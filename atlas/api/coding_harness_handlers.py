@@ -56,6 +56,10 @@ _PRESET_DESCRIPTIONS: dict[str, str] = {
     "kimi": "Kimi CLI coding agent speaking native ACP.",
     "goose": "Block's open-source Rust coding agent speaking native ACP.",
     "cline": "Open-source autonomous coding CLI speaking native ACP.",
+    "gemini": "Google Gemini CLI coding agent speaking experimental ACP.",
+    "claude-acp": "Claude Code driven via the open-source Agent Client Protocol adapter.",
+    "codex-acp": "Codex CLI driven via the open-source Agent Client Protocol adapter.",
+    "amp": "Sourcegraph Amp coding agent speaking native ACP.",
 }
 
 _PRESET_INSTALL_HINTS: dict[str, str] = {
@@ -66,6 +70,10 @@ _PRESET_INSTALL_HINTS: dict[str, str] = {
     "kimi": "uv tool install kimi-cli",
     "goose": "brew install block-goose-cli",
     "cline": "npm install -g cline",
+    "gemini": "npm install -g @google/gemini-cli",
+    "claude-acp": "npm install -g @agentclientprotocol/claude-agent-acp",
+    "codex-acp": "npm install -g @agentclientprotocol/codex-acp",
+    "amp": "npm install -g @sourcegraph/amp",
 }
 
 

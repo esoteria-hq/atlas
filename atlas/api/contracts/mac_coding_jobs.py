@@ -642,3 +642,32 @@ class CodingPullRequestResult(BaseModel):
     job_id: JobId
     state: PullRequestState
     items: list[PullRequestItem] = Field(default_factory=list[PullRequestItem])
+
+
+class DeviceCodingJobEnded(BaseModel):
+    """A coding job on this Mac ended a turn: how it stands now. Sent again after each hello until
+    the engine answers it with `coding_job_heard`
+    (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["coding_job_ended"]
+    job: CodingJobOnTheMac
+
+
+class DeviceCodingJobProgress(BaseModel):
+    """A running coding job on this computer pushed live steps, diff counts or a permission ask."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["coding_job_progress"]
+    progress: CodingProgressOnTheMac
+
+
+class DeviceCodingJobHeard(BaseModel):
+    """The engine kept how the coding job `job_id` ended: the Mac stops telling it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["coding_job_heard"] = "coding_job_heard"
+    job_id: str

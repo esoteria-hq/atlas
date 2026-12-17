@@ -18,6 +18,7 @@ from atlas import files_computer
 from atlas.api import mac_pull_requests
 from atlas.api.contracts.mac_coding_jobs import (
     CodingJobOnTheMac,
+    CodingProgressOnTheMac,
     CodingStatusParams,
     CodingStopParams,
 )
@@ -44,6 +45,22 @@ READ_S = 10
 _GAVE_UP = "Atlas couldn't read how it ended: the user's {computer} didn't say by its time limit."
 
 type Ended = Callable[[OnTheLine, CodingJobOnTheMac], None]
+type Progress = Callable[[OnTheLine, CodingProgressOnTheMac], None]
+type ProgressPublish = Callable[[sqlite3.Connection, Job, CodingProgressOnTheMac], None]
+
+
+def progress_with(devices: Devices, publish: ProgressPublish) -> Progress:
+    """Verify the Device owns the coding job before publishing live `coding_job_progress`."""
+
+    def progress(device: OnTheLine, said: CodingProgressOnTheMac) -> None:
+        database = devices.database
+        job = coding_jobs.find(database, said.job_id)
+        if job is None or job.place != MAC or job.device_id != device.device_id:
+            logger.warning("%s sent progress for a coding job it doesn't run", device.name)
+            return
+        publish(database, job, said)
+
+    return progress
 
 
 def ended_with(devices: Devices) -> Ended:

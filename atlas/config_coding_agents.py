@@ -16,6 +16,8 @@ from atlas.coding_agent_kinds import (
     AGENT_NAMES,
     ATLAS,
     MAX_ACP_HARNESSES,
+    MAX_CONCURRENT_LIMIT,
+    MOST_RUNNING,
     PI,
     USERS,
     AcpHarness,
@@ -34,6 +36,15 @@ def users_coding_agents_on() -> tuple[UsersAgent, ...]:
     each is off unless set to on. Read on every call, so a switch needs no restart."""
     switches = section(load(paths.config_file()), "coding_agents")
     return tuple(agent for agent in USERS if switches.get(agent) is True)
+
+
+def max_concurrent_jobs() -> int:
+    """Maximum parallel coding jobs per harness (`coding_agents.max_concurrent` in config.yaml),
+    clamped to `1..MAX_CONCURRENT_LIMIT`, defaulting to `MOST_RUNNING`."""
+    raw = section(load(paths.config_file()), "coding_agents").get("max_concurrent")
+    if isinstance(raw, bool) or not isinstance(raw, int):
+        return MOST_RUNNING
+    return max(1, min(MAX_CONCURRENT_LIMIT, raw))
 
 
 def harnesses_file() -> Path:

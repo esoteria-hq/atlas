@@ -376,7 +376,19 @@ def test_acp_preset_catalog_validation_hints_and_single_probe(
     client: TestClient,
     rpc: Rpc,
 ) -> None:
-    expected_order = ["opencode", "openhands", "qwen", "hermes", "kimi", "goose", "cline"]
+    expected_order = [
+        "opencode",
+        "openhands",
+        "qwen",
+        "hermes",
+        "kimi",
+        "goose",
+        "cline",
+        "gemini",
+        "claude-acp",
+        "codex-acp",
+        "amp",
+    ]
     initial = rpc.call("coding_harness.read")
     presets_by_id = {each["id"]: each for each in initial["presets"]}
     _save_preset(rpc, presets_by_id, "openhands")
@@ -440,6 +452,9 @@ def test_acp_preset_catalog_validation_hints_and_single_probe(
         "kimi",
         "goose",
         "cline",
+        "gemini",
+        "npx",
+        "amp",
         "custom-cli",
     }
     for preset in connected["presets"]:

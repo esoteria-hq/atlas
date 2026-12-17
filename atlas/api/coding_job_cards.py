@@ -17,6 +17,7 @@ from __future__ import annotations
 import contextlib
 import re
 import sqlite3
+from collections.abc import Callable
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Any, cast
 
@@ -32,6 +33,7 @@ from atlas.api.contracts.coding_jobs import (
     CodingJobEntry,
     CodingJobListParams,
     CodingJobListResult,
+    CodingJobProgressPayload,
     CodingJobPullRequest,
     CodingJobPullRequestState,
     CodingJobState,
@@ -40,8 +42,13 @@ from atlas.api.contracts.coding_jobs import (
     CodingJobStopResult,
     CodingJobWorkParams,
     CodingJobWorkResult,
+    CodingPendingPermission,
 )
-from atlas.api.contracts.mac_coding_jobs import CodingTranscriptParams
+from atlas.api.contracts.mac_coding_jobs import (
+    CodingProgressOnTheMac,
+    CodingTranscriptEntry,
+    CodingTranscriptParams,
+)
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
@@ -80,6 +87,17 @@ _STEPS_ON_THE_MAC = (
 )
 _STEPS_OUT_OF_REACH = "Atlas can't reach the cloud computer to read its steps right now."
 _READ_S = 10
+_pending_permissions: dict[str, CodingPendingPermission] = {}
+
+
+def _pending_permission_of(job_id: str) -> CodingPendingPermission | None:
+    """Latest pending interactive permission prompt cached for `job_id`, if any."""
+    return _pending_permissions.get(job_id)
+
+
+def clear_pending_permission(job_id: str) -> None:
+    """Clear any cached pending interactive permission prompt for `job_id`."""
+    _pending_permissions.pop(job_id, None)
 
 
 def view(session_id: str, job: Job, database: sqlite3.Connection) -> CodingJobCard:
@@ -155,15 +173,68 @@ def _artifact(database: sqlite3.Connection, job: Job, each: Artifact) -> CodingJ
     )
 
 
+def _chats_of(database: sqlite3.Connection, job: Job) -> list[str]:
+    launched = _session_of(database, job)
+    chats = [launched] if launched else []
+    chats += [each for each in coding_jobs.watchers(database, job.job_id) if each not in chats]
+    return chats
+
+
+def _publish_progress(
+    sessions: LiveSessions,
+    database: sqlite3.Connection,
+    job: Job,
+    progress: CodingProgressOnTheMac,
+) -> None:
+    """Cache latest `pending_permission` and publish live `coding_job.progress` to the launching
+    and watching chats."""
+    if progress.pending_permission is not None:
+        _pending_permissions[job.job_id] = progress.pending_permission
+    else:
+        _pending_permissions.pop(job.job_id, None)
+    entries = [_entry_from_mac(each, job) for each in progress.entries]
+    changes = (
+        CodingJobChanges(
+            added=progress.changes.added,
+            removed=progress.changes.removed,
+            files=progress.changes.files,
+        )
+        if progress.changes is not None
+        else None
+    )
+    for session_id in _chats_of(database, job):
+        sessions.publish(
+            session_id,
+            CodingJobProgressPayload(
+                job_id=job.job_id,
+                session_id=session_id,
+                entries=entries,
+                cut=progress.cut,
+                changes=changes,
+                pending_permission=progress.pending_permission,
+            ),
+        )
+
+
+def progress_publisher(
+    sessions: LiveSessions,
+) -> Callable[[sqlite3.Connection, Job, CodingProgressOnTheMac], None]:
+    """Bind `_publish_progress` to `sessions` for `mac_coding_jobs.progress_with`."""
+
+    def publish(database: sqlite3.Connection, job: Job, progress: CodingProgressOnTheMac) -> None:
+        _publish_progress(sessions, database, job, progress)
+
+    return publish
+
+
 def publishing(sessions: LiveSessions) -> None:
     """Have every change to how a job stands reach the clients of its chat and of each chat
     watching it as `coding_job.card`."""
 
     def published(database: sqlite3.Connection, job: Job) -> None:
-        launched = _session_of(database, job)
-        chats = [launched] if launched else []
-        chats += [each for each in coding_jobs.watchers(database, job.job_id) if each not in chats]
-        for session_id in chats:
+        if job.ended or job.state not in _UNDER_WAY:
+            clear_pending_permission(job.job_id)
+        for session_id in _chats_of(database, job):
             card = view(session_id, job, database)
             sessions.publish(session_id, CodingJobCardPayload(card=card))
 
@@ -172,6 +243,7 @@ def publishing(sessions: LiveSessions) -> None:
 
 def stop_publishing() -> None:
     """The sessions are closing: a job's change reaches no chat's clients."""
+    _pending_permissions.clear()
     coding_jobs.show_changes_with(None)
 
 
@@ -193,6 +265,7 @@ async def stop(connection: RpcConnection, params: CodingJobStopParams) -> Coding
     if job is None or task is None:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "There's no such coding job.")
     now = connection.accounts.clock().timestamp()
+    clear_pending_permission(job.job_id)
     if job.state in _UNDER_WAY:
         coding_jobs.stopped_on_its_card(database, job.job_id, now=now)
     if job.state in _UNDER_WAY and job.place == MAC:
@@ -227,6 +300,7 @@ async def work(connection: RpcConnection, params: CodingJobWorkParams) -> Coding
         entries=[],
         summary=_from_its_repository(summary, job) if summary else None,
         commits=[subject for _, subject in result.commits] if result else [],
+        pending_permission=_pending_permission_of(job.job_id),
     )
     transcript = await (
         _transcript_on_the_mac(connection, job)
@@ -284,6 +358,22 @@ async def _transcript_on_the_cloud_computer(
         return _STEPS_OUT_OF_REACH
 
 
+def _entry_from_mac(said: CodingTranscriptEntry, job: Job) -> CodingJobEntry:
+    return CodingJobEntry(
+        role=said.role,
+        text=_from_its_repository(said.text, job),
+        steps=[
+            CodingJobStep(
+                tool=each.tool,
+                status=each.status,
+                title=_from_its_repository(each.title, job),
+                output=_step_output(each.output, job),
+            )
+            for each in said.tools
+        ],
+    )
+
+
 def _entry(said: dict[str, Any], job: Job) -> CodingJobEntry:
     tools = cast(list[dict[str, Any]], said.get("tools") or [])
     return CodingJobEntry(
@@ -318,7 +408,10 @@ def stop_the_chats(connection: RpcConnection, session_id: str) -> bool:
     dropped (`coding_jobs.stop_unfinished_in`: nothing told, so its end wakes no one), its Stop
     owed where it runs (`coding_job_stops`). Whether any job was stopped."""
     now = connection.accounts.clock().timestamp()
-    return bool(coding_jobs.stop_unfinished_in(connection.database, session_id, now=now))
+    stopped = coding_jobs.stop_unfinished_in(connection.database, session_id, now=now)
+    for job in stopped:
+        clear_pending_permission(job.job_id)
+    return bool(stopped)
 
 
 async def _cancel_on_the_cloud_computer(connection: RpcConnection, job: Job) -> None:

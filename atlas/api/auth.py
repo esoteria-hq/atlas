@@ -25,6 +25,7 @@ from atlas.bearer import (
     refuse,
     token_digest,
 )
+from atlas.coding_mcp_route import profile_of as coding_mcp_profile
 from atlas.model_relay_route import profile_of as model_relay_profile
 from atlas.profile_tokens import (
     DeviceToken,
@@ -226,8 +227,9 @@ class RequireProfileToken:
 def reached_without_the_desktop(scope: Scope) -> bool:
     """A request no desktop makes, so it carries neither the token nor a desktop version: a
     sign-in's return, an admin link, a share, the public OAuth client description, a provider's
-    event delivery, a coding job's model call (its job's token, `atlas.api.model_relay`), or the
-    self-hosted web entry pages. Each checks itself."""
+    event delivery, a coding job's model call or Atlas Context MCP call (its job's token,
+    `atlas.api.model_relay`, `atlas.api.coding_mcp`), or the self-hosted web entry pages. Each
+    checks itself."""
     return (
         _is_sign_in_return(scope)
         or _is_admin_link(scope)
@@ -236,6 +238,7 @@ def reached_without_the_desktop(scope: Scope) -> bool:
         or is_share(scope)
         or route_of(scope) is not None
         or model_relay_profile(scope) is not None
+        or coding_mcp_profile(scope) is not None
     )
 
 

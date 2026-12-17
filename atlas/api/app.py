@@ -34,6 +34,7 @@ from atlas.api.background_loops import BackgroundLoops
 from atlas.api.canvas_pages import add_canvas_page_routes
 from atlas.api.card_lists import proposed_by, work_cards_by
 from atlas.api.card_publications import CardPublications
+from atlas.api.coding_mcp import add_coding_mcp_routes
 from atlas.api.computer_updates import computer_update
 from atlas.api.contracts.stored_sessions import SessionTitlePayload
 from atlas.api.custom_mcp import HostedMcp
@@ -251,6 +252,7 @@ def _mount_routes(
         engine.loops,
         engine.speech_downloads,
         stop_live_runs=engine.agent.stop_all,
+        sessions=engine.sessions,
     )
     mac_route(
         app,
@@ -263,6 +265,7 @@ def _mount_routes(
     add_model_relay_routes(
         app, using.database, transport, engine.language_model.effort.run, profile, clock
     )
+    add_coding_mcp_routes(app, using.database, profile, clock)
     composer = Composer(engine.agent, using.database, clock)
     socket = (
         engine.agent,

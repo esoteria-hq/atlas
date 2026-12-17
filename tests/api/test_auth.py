@@ -297,6 +297,10 @@ REACHED_WITHOUT_THE_DESKTOP = {
     ("GET", "/events/whatsapp_business/{route}"): "WhatsApp's challenge, verified",
     ("POST", "/model-relay/{named}/v1/responses"): "a coding job's model call, on its job's token",
     ("POST", "/model-relay/{named}/v1/messages"): "a coding job's model call, on its job's token",
+    (
+        "POST",
+        "/coding-mcp/{named}/mcp",
+    ): "a coding job's read-only Atlas Context MCP call, on its job's token",
 }
 _ANY = "0123456789abcdef0123456789abcdef"
 

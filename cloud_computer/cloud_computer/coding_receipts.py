@@ -52,7 +52,7 @@ from cloud_computer.files import Artifact, Conflict, FileRefusal, NoSuchFile
 from cloud_computer.terminal import Terminal
 from cloud_computer.workspaces import Workspaces
 
-MOST_RUNNING = 2
+MOST_RUNNING = 6
 MOST_ENTRIES = 400
 MOST_WORDS = 20_000
 MOST_OUTPUT = 4_000

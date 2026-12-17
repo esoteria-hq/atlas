@@ -3546,11 +3546,14 @@ export interface CodingJobEntry {
   steps?: CodingJobStep[];
 }
 
+export type CodingPermissionOptionKind =
+  "allow_once" | "allow_always" | "reject_once" | "reject_always" | "other";
+
 /** One permission choice offered by an interactive coding harness. */
 export interface CodingPermissionOption {
   id: string;
   label: string;
-  kind?: string;
+  kind?: CodingPermissionOptionKind;
 }
 
 /** An active permission prompt waiting for the user in Build mode. */
@@ -5652,22 +5655,6 @@ export interface DeviceMacRoute {
   on: boolean;
 }
 
-/**
- * A coding job on this Mac ended a turn: how it stands now. Sent again after each hello until
- * the engine answers it with `coding_job_heard`
- * (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
- */
-export interface DeviceCodingJobEnded {
-  type: "coding_job_ended";
-  job: CodingJobOnTheMac;
-}
-
-/** A running coding job on this computer pushed live steps, diff counts or a permission ask. */
-export interface DeviceCodingJobProgress {
-  type: "coding_job_progress";
-  progress: CodingProgressOnTheMac;
-}
-
 /** The user is using this Device now; Atlas asks the one used last first. */
 export interface DeviceActive {
   type: "active";
@@ -6141,12 +6128,6 @@ export interface DeviceReady {
 export interface DeviceCancel {
   type: "cancel";
   id: string;
-}
-
-/** The engine kept how the coding job `job_id` ended: the Mac stops telling it. */
-export interface DeviceCodingJobHeard {
-  type: "coding_job_heard";
-  job_id: string;
 }
 
 export type DeviceEngineFrame = DeviceReady | DeviceAsk | DeviceCancel | DeviceCodingJobHeard;
@@ -8892,6 +8873,28 @@ export interface CodingPullRequestResult {
   job_id: JobId;
   state: PullRequestState;
   items?: PullRequestItem[];
+}
+
+/**
+ * A coding job on this Mac ended a turn: how it stands now. Sent again after each hello until
+ * the engine answers it with `coding_job_heard`
+ * (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
+ */
+export interface DeviceCodingJobEnded {
+  type: "coding_job_ended";
+  job: CodingJobOnTheMac;
+}
+
+/** A running coding job on this computer pushed live steps, diff counts or a permission ask. */
+export interface DeviceCodingJobProgress {
+  type: "coding_job_progress";
+  progress: CodingProgressOnTheMac;
+}
+
+/** The engine kept how the coding job `job_id` ended: the Mac stops telling it. */
+export interface DeviceCodingJobHeard {
+  type: "coding_job_heard";
+  job_id: string;
 }
 
 // atlas.api.contracts.mac_commands: What chat asks of Commands on the user's Mac over the device

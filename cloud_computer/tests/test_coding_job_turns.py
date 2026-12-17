@@ -21,7 +21,9 @@ from tests.conftest import KEY
 STAND_IN = Path(__file__).parent / "fake_opencode.py"
 OWNER = {"session_id": "chat-1", "trigger": "chat", "task_id": "task-1", "folder": "chats/Site"}
 RELAY = {"base_url": "https://atlas.example.com/model-relay/dana/v1", "token": "job-token-" * 3}
-REPOSITORIES = ("one", "two", "three", "four")
+REPOSITORIES = ("one", "two", "three", "four", "five", "six", "seven", "eight")
+WAIT_ONE = REPOSITORIES[MOST_RUNNING]
+WAIT_TWO = REPOSITORIES[MOST_RUNNING + 1]
 
 
 def _service(data_dir: Path) -> TestClient:
@@ -109,52 +111,56 @@ def _running(service: TestClient) -> list[str]:
 def test_a_start_past_the_limit_waits_its_turn_and_starts_when_a_running_job_ends(
     service: TestClient,
 ) -> None:
-    first, second = _running(service)
+    first, *others = _running(service)
 
-    waiting = _start(service, "job-three", "three", "Fix the header")
+    waiting = _start(service, f"job-{WAIT_ONE}", WAIT_ONE, "Fix the header")
 
     assert waiting["state"] == "waiting", waiting
     assert waiting["error"] is None
     time.sleep(0.5)
-    assert _status(service, "job-three")["state"] == "waiting"
+    assert _status(service, f"job-{WAIT_ONE}")["state"] == "waiting"
     assert _cancel(service, first)["state"] == "stopped"
-    job = _until(service, "job-three", "done", "failed", "stopped", "unknown")
+    job = _until(service, f"job-{WAIT_ONE}", "done", "failed", "stopped", "unknown")
     assert job["state"] == "done", job["error"]
     assert [commit["subject"] for commit in job["commits"]] == ["Fix the header"]
-    assert _status(service, second)["state"] == "working"
-    _cancel(service, second)
+    assert _status(service, others[0])["state"] == "working"
+    for job_id in others:
+        _cancel(service, job_id)
 
 
 def test_waiting_jobs_start_in_the_order_they_came(service: TestClient) -> None:
-    first, second = _running(service)
-    assert _start(service, "job-three", "three", "SLOW header")["state"] == "waiting"
-    assert _start(service, "job-four", "four", "SLOW footer")["state"] == "waiting"
+    first, *others = _running(service)
+    assert _start(service, f"job-{WAIT_ONE}", WAIT_ONE, "SLOW header")["state"] == "waiting"
+    assert _start(service, f"job-{WAIT_TWO}", WAIT_TWO, "SLOW footer")["state"] == "waiting"
 
     _cancel(service, first)
 
-    _until(service, "job-three", "working")
+    _until(service, f"job-{WAIT_ONE}", "working")
     time.sleep(0.5)
-    assert _status(service, "job-four")["state"] == "waiting"
-    for job_id in (second, "job-three", "job-four"):
+    assert _status(service, f"job-{WAIT_TWO}")["state"] == "waiting"
+    for job_id in (*others, f"job-{WAIT_ONE}", f"job-{WAIT_TWO}"):
         _cancel(service, job_id)
 
 
 def test_a_job_stopped_while_it_waits_never_starts(service: TestClient) -> None:
-    first, second = _running(service)
-    assert _start(service, "job-three", "three", "Fix the header")["state"] == "waiting"
+    first, *others = _running(service)
+    assert _start(service, f"job-{WAIT_ONE}", WAIT_ONE, "Fix the header")["state"] == "waiting"
 
-    stopped = _cancel(service, "job-three")
+    stopped = _cancel(service, f"job-{WAIT_ONE}")
 
     assert stopped["state"] == "stopped"
     _cancel(service, first)
     time.sleep(1.0)
-    job = _status(service, "job-three")
+    job = _status(service, f"job-{WAIT_ONE}")
     assert (job["state"], job["commits"]) == ("stopped", [])
-    transcript = service.post("/coding/transcript", json={**OWNER, "job_id": "job-three"}).json()
+    transcript = service.post(
+        "/coding/transcript", json={**OWNER, "job_id": f"job-{WAIT_ONE}"}
+    ).json()
     assert [entry for entry in transcript["entries"] if entry["role"] == "assistant"] == []
-    assert _start(service, "job-four", "four", "Fix the footer")["state"] == "starting"
-    assert _until(service, "job-four", "done")["state"] == "done"
-    _cancel(service, second)
+    assert _start(service, f"job-{WAIT_TWO}", WAIT_TWO, "Fix the footer")["state"] == "starting"
+    assert _until(service, f"job-{WAIT_TWO}", "done")["state"] == "done"
+    for job_id in others:
+        _cancel(service, job_id)
 
 
 def test_a_restart_ends_a_waiting_job_saying_it_never_started(
@@ -163,10 +169,10 @@ def test_a_restart_ends_a_waiting_job_saying_it_never_started(
     os.chmod(STAND_IN, 0o755)
     with _service(data_dir) as service:
         running = _running(service)
-        assert _start(service, "job-three", "three", "Fix the header")["state"] == "waiting"
+        assert _start(service, f"job-{WAIT_ONE}", WAIT_ONE, "Fix the header")["state"] == "waiting"
 
     with _service(data_dir) as restarted:
-        job = _status(restarted, "job-three")
+        job = _status(restarted, f"job-{WAIT_ONE}")
         assert job["state"] == "unknown"
         assert "never started" in (job["error"] or "")
         for job_id in running:

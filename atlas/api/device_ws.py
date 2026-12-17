@@ -23,6 +23,7 @@ from atlas.api.contracts.device import (
     DeviceCancel,
     DeviceCodingJobEnded,
     DeviceCodingJobHeard,
+    DeviceCodingJobProgress,
     DeviceConnectors,
     DeviceFrame,
     DeviceHello,
@@ -32,7 +33,7 @@ from atlas.api.contracts.device import (
     DeviceScreenAborted,
     DeviceTimezone,
 )
-from atlas.api.contracts.mac_coding_jobs import CodingJobOnTheMac
+from atlas.api.contracts.mac_coding_jobs import CodingJobOnTheMac, CodingProgressOnTheMac
 from atlas.api.contracts.registry import DEVICE_METHODS
 from atlas.bearer import named_device
 from atlas.devices.devices import (
@@ -66,14 +67,25 @@ class _Answer:
 type Heard = Callable[[OnTheLine, LineSaid, frozenset[str]], None]
 # Told each coding job's end a Device says, as it says it.
 type CodingEnded = Callable[[OnTheLine, CodingJobOnTheMac], None]
+# Told each coding job's live progress snapshot a Device pushes while it runs.
+type CodingProgress = Callable[[OnTheLine, CodingProgressOnTheMac], None]
 # Told each foreground screen-control abort a Device reports, as it arrives.
 type ScreenAborted = Callable[[OnTheLine, DeviceScreenAborted], None]
+
+
+@dataclass(frozen=True)
+class CodingCallbacks:
+    """Coding-job callbacks notified when a Device reports a job ending or live progress."""
+
+    ended: CodingEnded | None = None
+    progress: CodingProgress | None = None
 
 
 @dataclass(frozen=True)
 class _DeviceCallbacks:
     heard: Heard
     coding_ended: CodingEnded
+    coding_progress: CodingProgress
     screen_aborted: ScreenAborted
 
 
@@ -81,15 +93,16 @@ def add_device_routes(
     app: FastAPI,
     devices: Devices,
     heard: Heard | None = None,
-    coding_ended: CodingEnded | None = None,
+    coding: CodingCallbacks | None = None,
     screen_aborted: ScreenAborted | None = None,
 ) -> None:
     """WS /device. `heard` is told each hello, switch and `active` once it is answered, and each
-    line closing; `coding_ended`, each coding job's end a Device tells; `screen_aborted`, each
-    foreground screen-control abort frame."""
+    line closing; `coding`, each coding job end and live progress frame a Device tells;
+    `screen_aborted`, each foreground screen-control abort frame."""
     callbacks = _DeviceCallbacks(
         heard=heard or _nobody,
-        coding_ended=coding_ended or _no_coding,
+        coding_ended=(coding.ended if coding and coding.ended else _no_coding),
+        coding_progress=(coding.progress if coding and coding.progress else _no_coding_progress),
         screen_aborted=screen_aborted or _no_screen_abort,
     )
 
@@ -140,20 +153,7 @@ async def _serve(
             frame = await line.receive()
             before, open_before = device.connectors, device.files_open
             _take(frame, line, devices, device)
-            if isinstance(frame, DeviceConnectors):
-                await line.send(DeviceReady())
-                same = before == device.connectors and open_before == device.files_open
-                if not same or device.files_open is None:
-                    callbacks.heard(device, "connectors", before)
-            elif isinstance(frame, DeviceTimezone | DeviceMacRoute):
-                await line.send(DeviceReady())
-            elif isinstance(frame, DeviceActive):
-                callbacks.heard(device, "active", before)
-            elif isinstance(frame, DeviceCodingJobEnded):
-                callbacks.coding_ended(device, frame.job)
-                await line.send(DeviceCodingJobHeard(job_id=frame.job.job_id))
-            elif isinstance(frame, DeviceScreenAborted):
-                callbacks.screen_aborted(device, frame)
+            await _notify_frame(frame, line, device, callbacks, (before, open_before))
     except _Gone as gone:
         if gone.code == _SIGNED_OUT:
             devices.signed_out(device)
@@ -162,11 +162,41 @@ async def _serve(
         callbacks.heard(device, "gone", device.connectors)
 
 
+async def _notify_frame(
+    frame: "DeviceFrame | _Answer",
+    line: "_SocketLine",
+    device: OnTheLine,
+    callbacks: _DeviceCallbacks,
+    previous: tuple[frozenset[str], frozenset[str] | None],
+) -> None:
+    before, open_before = previous
+    if isinstance(frame, DeviceConnectors):
+        await line.send(DeviceReady())
+        same = before == device.connectors and open_before == device.files_open
+        if not same or device.files_open is None:
+            callbacks.heard(device, "connectors", before)
+    elif isinstance(frame, DeviceTimezone | DeviceMacRoute):
+        await line.send(DeviceReady())
+    elif isinstance(frame, DeviceActive):
+        callbacks.heard(device, "active", before)
+    elif isinstance(frame, DeviceCodingJobEnded):
+        callbacks.coding_ended(device, frame.job)
+        await line.send(DeviceCodingJobHeard(job_id=frame.job.job_id))
+    elif isinstance(frame, DeviceCodingJobProgress):
+        callbacks.coding_progress(device, frame.progress)
+    elif isinstance(frame, DeviceScreenAborted):
+        callbacks.screen_aborted(device, frame)
+
+
 def _nobody(device: OnTheLine, said: LineSaid, before: frozenset[str]) -> None:
     pass
 
 
 def _no_coding(device: OnTheLine, said: CodingJobOnTheMac) -> None:
+    pass
+
+
+def _no_coding_progress(device: OnTheLine, said: CodingProgressOnTheMac) -> None:
     pass
 
 
@@ -185,7 +215,7 @@ def _take(
         devices.route_switched(device, frame.on)
     elif isinstance(frame, DeviceActive):
         devices.active(device)
-    elif isinstance(frame, DeviceCodingJobEnded):
+    elif isinstance(frame, DeviceCodingJobEnded | DeviceCodingJobProgress):
         pass
     elif isinstance(frame, DeviceScreenAborted):
         devices.screen_leases.mark_aborted(device.device_id, frame.lease_id, frame.reason)

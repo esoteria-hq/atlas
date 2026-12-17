@@ -202,6 +202,7 @@ async def reply(connection: RpcConnection, params: CodingJobReplyParams) -> Codi
     if not text:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "Write a follow-up message to send.")
     job, task = _find_job_and_task(connection.database, params.job_id)
+    coding_job_cards.clear_pending_permission(job.job_id)
     now = connection.accounts.clock().timestamp()
     if job.place == MAC:
         return await _reply_on_mac(connection, job, task, params, now)

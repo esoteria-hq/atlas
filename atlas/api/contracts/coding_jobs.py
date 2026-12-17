@@ -157,13 +157,18 @@ class CodingJobEntry(BaseModel):
     steps: list[CodingJobStep] = Field(default_factory=list[CodingJobStep])
 
 
+type CodingPermissionOptionKind = Literal[
+    "allow_once", "allow_always", "reject_once", "reject_always", "other"
+]
+
+
 class CodingPermissionOption(BaseModel):
     """One permission choice offered by an interactive coding harness."""
 
     model_config = ConfigDict(extra="forbid")
     id: str
     label: str
-    kind: str = "allow_once"
+    kind: CodingPermissionOptionKind = "allow_once"
 
 
 class CodingPendingPermission(BaseModel):

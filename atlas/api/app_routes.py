@@ -10,6 +10,7 @@ from fastapi import FastAPI
 
 from atlas import __version__, paths
 from atlas.api import (
+    coding_job_cards,
     custom_webhook_events,
     github_events,
     google_events,
@@ -27,9 +28,10 @@ from atlas.api.compatibility import RequireDesktopVersion, compatibility
 from atlas.api.contracts.health import Health
 from atlas.api.debug_reports import add_debug_report_routes
 from atlas.api.desktop_crashes import add_desktop_crash_routes
-from atlas.api.device_ws import Heard, add_device_routes
+from atlas.api.device_ws import CodingCallbacks, Heard, add_device_routes
 from atlas.api.emergency_stop import add_emergency_stop_routes
 from atlas.api.feedback_reports import add_feedback_report_routes
+from atlas.api.live_sessions import LiveSessions
 from atlas.api.mac_route_ws import MacRouteRelay, MacRouteTiming, add_mac_route
 from atlas.api.recordings import RecordingProcessor, add_recording_routes
 from atlas.api.screen_ws import add_screen_routes
@@ -75,6 +77,7 @@ def http_routes(
     loops: BackgroundLoops,
     local_models: LocalModels,
     stop_live_runs: Callable[[], int] = lambda: 0,
+    sessions: LiveSessions | None = None,
 ) -> None:
     app.get("/client/compatibility")(compatibility)
     add_desktop_crash_routes(app, using.clock)
@@ -85,7 +88,20 @@ def http_routes(
     voice = speech_to_text or ChosenSpeech(local_models, using.clock, using.database)
     add_voice_routes(app, voice, using.clock)
     add_recording_routes(app, recordings)
-    add_device_routes(app, devices, heard=heard, coding_ended=mac_coding_jobs.ended_with(devices))
+    progress = (
+        mac_coding_jobs.progress_with(devices, coding_job_cards.progress_publisher(sessions))
+        if sessions is not None
+        else None
+    )
+    add_device_routes(
+        app,
+        devices,
+        heard=heard,
+        coding=CodingCallbacks(
+            ended=mac_coding_jobs.ended_with(devices),
+            progress=progress,
+        ),
+    )
     add_sign_in_routes(app, sign_ins)
     add_self_hosted_web_routes(app)
     add_screen_routes(app, using.cloud_computer)
