@@ -167,6 +167,7 @@ export function pageReads(engine: EngineClient, today = new Date()): PageReads {
       ahead(secretsQuery(engine)),
     ],
     documents: [documents],
+    code: [],
     trail: [trail, ...money],
     memory: [ahead(memoryOverviewQuery(memory)), ahead(memoryFilesQuery(memory))],
     home: [

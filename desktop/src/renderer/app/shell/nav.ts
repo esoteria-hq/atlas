@@ -83,6 +83,7 @@ export const EVERY_PAGE: readonly Destination[] = [...PAGES, ...ACCOUNT_MENU, ..
 
 const OFF_RAIL: Partial<Record<Section, string>> = {
   approvals: "Needs you",
+  code: "Code",
   session: "Session",
   meeting: "Meeting",
   person: "Person",
@@ -98,7 +99,7 @@ const OFF_RAIL: Partial<Record<Section, string>> = {
 };
 
 /** Pages that keep their place while the user opens and closes something inside them. */
-export const KEEPS_ITS_PLACE: readonly Section[] = ["trail", "settings", "make"];
+export const KEEPS_ITS_PLACE: readonly Section[] = ["trail", "settings", "make", "code"];
 
 export const RAIL_PARENT: Partial<Record<Section, Section>> = {
   documents: "home",

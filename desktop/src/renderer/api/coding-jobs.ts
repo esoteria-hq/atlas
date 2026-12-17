@@ -139,6 +139,12 @@ function upsertCodingJobCard(queries: QueryClient, card: CodingJobCard): void {
       ? cards.map((each) => (each.id === card.id ? card : each))
       : [...cards, card],
   );
+  queries.setQueryData<CodingJobCard[] | null>(ALL_CODING_JOBS_KEY, (cards) => {
+    if (!cards) return [card];
+    return cards.some((each) => each.id === card.id)
+      ? cards.map((each) => (each.id === card.id ? card : each))
+      : [card, ...cards];
+  });
 }
 
 /** Direct coding RPC mutations for composer launch, harness handoff, live permission replies,
@@ -201,6 +207,7 @@ export const ALL_CODING_JOBS_KEY = ["coding-jobs", "all"] as const;
  * never retries. */
 export function useAllCodingJobs(): CodingJobCard[] | null {
   const engine = useEngine();
+  const queries = useQueryClient();
   const read = useQuery({
     queryKey: ALL_CODING_JOBS_KEY,
     enabled: LISTS_ACROSS_CHATS || acrossChatsReader !== null,
@@ -216,5 +223,14 @@ export function useAllCodingJobs(): CodingJobCard[] | null {
     refetchOnWindowFocus: false,
     staleTime: 60_000,
   });
+  useEffect(
+    () =>
+      engine.onEvent((event) => {
+        if (event.type === "coding_job.card") {
+          upsertCodingJobCard(queries, event.payload.card);
+        }
+      }),
+    [engine, queries],
+  );
   return read.data ?? null;
 }

@@ -43,6 +43,7 @@ export const RETURNABLE_SECTIONS: readonly Section[] = [
   "settings",
   "documents",
   "memory",
+  "code",
   "session",
   "meeting",
   "person",
