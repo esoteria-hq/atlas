@@ -29,7 +29,8 @@ from atlas.harness.codex_app_server import AppServer, Connection
 from atlas.harness.wall_clock import utc_now
 from atlas.one_off_tasks import OneOffTasks
 from atlas.store.model_keys import SignInFolder
-from atlas.store.sessions import JsonObject
+from atlas.store.sessions import JsonObject, ToolCall
+from atlas.tools.registry import concrete_call, parse_arguments, waits_on
 
 if TYPE_CHECKING:
     from claude_agent_sdk.types import (
@@ -63,6 +64,12 @@ def sign_in_digest(sign_in: ClaudeSignIn) -> str:
     if isinstance(sign_in, SecretStr):
         return f"token:{text_digest(sign_in.get_secret_value())}"
     return sign_in
+
+
+def waits_for_user(call: ToolCall) -> bool:
+    """True when `call` hands the turn to a user widget/sign-in card (never parked warm)."""
+    name, arguments = concrete_call(call.name, call.arguments)
+    return waits_on(name, parse_arguments(arguments) or {}) is not None
 
 
 def eligible(run: RunContext) -> bool:
@@ -231,6 +238,42 @@ async def close_codex_parts(
     finally:
         with suppress(OSError):
             folder.cleanup()
+
+
+async def open_cold_claude(
+    key: ClaudeWarmKey,
+    instructions_text: str,
+    bridge: ClaudeSessionBridge,
+    open_client: Callable[[Path, ClaudeSessionBridge], ClaudeClient],
+) -> WarmClaudeSession:
+    """Open a fresh `ClaudeClient` backed by a temp instructions file and bound bridge."""
+    folder = tempfile.TemporaryDirectory(prefix="atlas-claude-")
+    instructions = Path(folder.name) / "instructions.md"
+    instructions.write_text(instructions_text, encoding="utf-8")
+    client = open_client(instructions, bridge)
+    try:
+        await client.__aenter__()
+    except BaseException:
+        bridge.unbind()
+        with suppress(OSError):
+            folder.cleanup()
+        raise
+    return WarmClaudeSession(key, client, bridge, folder, model=None, history=HistorySnapshot(()))
+
+
+def park_warm_session(
+    run: RunContext,
+    handle: WarmSession,
+    after_items: Sequence[JsonObject],
+) -> bool:
+    """Snapshot post-turn history and park `handle` in `run.warm_chats`."""
+    if run.warm_chats is None:
+        return False
+    handle.history = snapshot_history(after_items)
+    if isinstance(handle, WarmClaudeSession):
+        handle.bridge.unbind()
+    run.warm_chats.park(run.session_id, handle)
+    return True
 
 
 async def open_codex_process(

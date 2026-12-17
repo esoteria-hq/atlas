@@ -7,6 +7,7 @@ the turn, and the record Atlas keeps is shaped as a key run's
 
 import json
 import os
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,7 @@ from atlas.harness.codex_turns import NOT_ATLAS, NOT_SIGNED_IN, ON_AN_API_KEY, O
 from atlas.store.db import connect
 from tests.api.google_accounts import connect_google
 from tests.api.rpc import Rpc
+from tests.fakes.clock import MovableClock
 from tests.fakes.fake_codex import MODEL as CODEX_MODEL
 from tests.fakes.fake_codex import Ask, Call, FakeCodex, Own, Step
 from tests.fakes.fake_google import FakeGoogle
@@ -113,27 +115,36 @@ def test_a_lookup_then_the_answer_runs_on_codex_through_atlass_tools(
 
 
 @pytest.mark.parametrize(
-    "steps",
-    [(Step(_said(ANSWER)),), (Step(Own("commandExecution")),)],
+    ("steps", "expect_closed"),
+    [(Step(_said(ANSWER)), False), (Step(Own("commandExecution")), True)],
     ids=["answered", "ended on atlas's side"],
 )
 def test_a_turn_is_told_complete_only_once_its_codex_has_ended(
-    rpc: Rpc, fake_codex: FakeCodex, monkeypatch: pytest.MonkeyPatch, steps: tuple[Step, ...]
+    rpc: Rpc,
+    fake_codex: FakeCodex,
+    monkeypatch: pytest.MonkeyPatch,
+    steps: Step,
+    expect_closed: bool,
 ) -> None:
     publish = LiveSession.publish
-    codex_ended: list[bool] = []
+    codex_settled: list[bool] = []
 
     def noting_codex(session: LiveSession, payload: BaseModel) -> None:
         if isinstance(payload, MessageCompletePayload):
-            codex_ended.append(all(each.closed for each in fake_codex.runs))
+            if expect_closed:
+                codex_settled.append(all(each.closed for each in fake_codex.runs))
+            else:
+                codex_settled.append(
+                    all(each.interrupted and not each.closed for each in fake_codex.runs)
+                )
         publish(session, payload)
 
     monkeypatch.setattr(LiveSession, "publish", noting_codex)
-    fake_codex.turn(*steps)
+    fake_codex.turn(steps)
 
     rpc.submit(rpc.call("session.create")["session_id"], "Who is Dana?")
 
-    assert codex_ended == [True]
+    assert codex_settled == [True]
 
 
 def test_the_runs_record_names_the_model_codex_ran_it_on(rpc: Rpc, fake_codex: FakeCodex) -> None:
@@ -235,13 +246,14 @@ def test_a_tool_of_codexs_own_starting_ends_the_turn(rpc: Rpc, fake_codex: FakeC
 
 
 def test_the_second_message_tells_codex_what_the_first_turn_found(
-    rpc: Rpc, fake_codex: FakeCodex
+    rpc: Rpc, fake_codex: FakeCodex, clock: MovableClock
 ) -> None:
     fake_codex.turn(Step(Call("SearchRolodex", LOOKUP, "call_look")), Step(_said(ANSWER)))
     fake_codex.turn(Step(_said("Then add her when you meet her.", "call_again")))
     session = rpc.call("session.create")["session_id"]
     rpc.submit(session, "Who is Dana?")
 
+    clock.now += timedelta(seconds=301)
     rpc.submit(session, "OK, what now?")
 
     later = fake_codex.runs[1].prompt
@@ -339,7 +351,7 @@ def test_a_message_sent_while_codex_thinks_redirects_the_same_warm_thread(
     events = rpc.events_until_complete(session_id=session)
 
     [codex] = fake_codex.runs
-    assert codex.interrupted and codex.closed and codex.played == 0
+    assert codex.interrupted and not codex.closed and codex.played == 0
     assert "call_look" not in codex.answers
     assert len(codex.prompts) == 2
     assert "I mean Dana at Globex." in codex.prompts[1]
@@ -373,7 +385,7 @@ def test_a_message_sent_during_a_codex_tool_call_reuses_the_warm_thread(
     events = rpc.events_until_complete(session_id=session)
 
     [codex] = fake_codex.runs
-    assert codex.interrupted and codex.closed
+    assert codex.interrupted and not codex.closed
     assert "call_look" in codex.answers
     assert len(codex.prompts) == 2
     assert "I mean Dana at Globex." in codex.prompts[1]
@@ -705,7 +717,7 @@ def test_compose_point_screenshot_reaches_codex_as_image_input_and_survives_foll
 
 
 def test_mid_run_correction_with_picture_reaches_codex_and_persists_to_next_turn(
-    rpc: Rpc, fake_codex: FakeCodex
+    rpc: Rpc, fake_codex: FakeCodex, clock: MovableClock
 ) -> None:
     import base64
     import io
@@ -741,6 +753,7 @@ def test_mid_run_correction_with_picture_reaches_codex_and_persists_to_next_turn
     follow_up_images = [item for item in codex.inputs if item.get("type") == "image"]
     assert follow_up_images == [{"type": "image", "url": f"data:image/png;base64,{png}"}]
 
+    clock.now += timedelta(seconds=301)
     rpc.submit(session, "What color was it?")
     next_run = fake_codex.runs[1]
     next_images = [item for item in next_run.inputs if item.get("type") == "image"]

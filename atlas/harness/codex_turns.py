@@ -4,6 +4,7 @@
 import asyncio
 import json
 import logging
+import os
 import uuid
 from collections.abc import AsyncGenerator, Callable, Sequence
 from contextlib import aclosing
@@ -21,30 +22,70 @@ from atlas.harness import (
     plan_limit,
     stopped_calls,
     subscription_choice,
-    task_endings,
+    warm_chat_sessions,
 )
 from atlas.harness.after_step import hands_over
-from atlas.harness.call_so_far import SoFar, safe_call
+from atlas.harness.call_so_far import SoFar
 from atlas.harness.claude_history import PromptPart, first_message, follow_up
 from atlas.harness.codex_app_server import CodexBroke, Connection
+from atlas.harness.codex_wire import (
+    dynamic_tool as _dynamic,
+)
+from atlas.harness.codex_wire import (
+    error_kind as error_kind,
+)
+from atlas.harness.codex_wire import (
+    function_tools as _function_tools,
+)
+from atlas.harness.codex_wire import (
+    resets_at as resets_at,
+)
+from atlas.harness.codex_wire import (
+    tool_answer as _answer,
+)
+from atlas.harness.codex_wire import (
+    turn_inputs as turn_inputs,
+)
+from atlas.harness.codex_wire import (
+    usage_of as usage_of,
+)
 from atlas.harness.control import CallCancelled
 from atlas.harness.corrections import sync_instruction_revision, take_corrections
 from atlas.harness.events import MessageComplete, RunEvent, RunFailure, ToolComplete
 from atlas.harness.loop import compress_due, deliver_reply, refresh_turn_skills, wrap_up
 from atlas.harness.model_errors import PlanLimitFailover
 from atlas.harness.openai_transport import ModelRequest
+from atlas.harness.subscription_turn_common import (
+    ParkState,
+    can_park_warm,
+    chosen_subscription_model,
+    pre_step_abort,
+    prepare_redirect,
+    record_run_usage,
+    save_assistant_message,
+    steps_left,
+    stored_tool_result,
+)
 from atlas.harness.tool_call import tool_start
 from atlas.harness.tool_step import run_tool
-from atlas.source_evidence import tool_result
-from atlas.store import model_holds, model_keys, runs, task_progress, tasks, waits
+from atlas.harness.warm_chat_sessions import (
+    CodexWarmKey,
+    HistorySnapshot,
+    WarmCodexSession,
+    close_codex_parts,
+    close_warm_codex,
+    json_digest,
+    open_codex_process,
+    snapshot_history,
+    text_digest,
+    waits_for_user,
+)
+from atlas.store import model_holds, runs, task_progress, tasks
 from atlas.store import sessions as stored
 from atlas.store import subscription_waterfall as waterfall_store
-from atlas.store.db import transaction
 from atlas.store.model_keys import SignInFolder
-from atlas.store.sessions import JsonObject, ToolCall, active_history, add_message
-from atlas.store.usage import Usage, record_usage
-from atlas.text_security import redact
-from atlas.tools.registry import from_others
+from atlas.store.sessions import JsonObject, ToolCall
+from atlas.store.usage import Usage
 
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
@@ -126,7 +167,7 @@ async def codex_turns(
         conversation_notes.write(run, grace=False)
         run.relevant_skills = ""
         sync_instruction_revision(run)
-        spent = _steps_left(run) <= 0
+        spent = steps_left(run) <= 0
         if not spent:
             turn = _Turn(run, offered, total, codex, allow_failover=allow_failover)
             async with aclosing(turn.events(request)) as events:
@@ -140,12 +181,6 @@ async def codex_turns(
                 async for event in closing:
                     yield event
             return
-
-
-def _steps_left(run: "RunContext") -> int:
-    task = run.tool_context.run_state.task
-    spent = tasks.find(run.connection, task.id) if task else None
-    return execution_policy().iterations - (spent.iterations if spent else 0)
 
 
 @dataclass(frozen=True)
@@ -178,25 +213,26 @@ class _Turn:
         self._thread = ""
         self._turn = ""
         self._words = ""
-        sub = model_keys.saved_subagent(run.connection) if run.tool_context.run.subagent else None
-        if sub is not None and sub.mode == "subscription" and sub.subscription == "chatgpt":
-            self._chosen_model: str | None = sub.model
-        else:
-            chosen_sub = waterfall_store.subscription_for(run.connection, "chatgpt")
-            self._chosen_model = chosen_sub.model if chosen_sub else None
+        self._chosen_model = chosen_subscription_model(run, "chatgpt")
         self._model = codex_program.model(self._chosen_model)
         self._usage: list[Usage] = []
         self._error: str | None = None
         self._sign_in: SignInFolder = "program"
         self._resets_at: float | None = None
+        self._warm_eligible = warm_chat_sessions.eligible(run)
         self._completed = False
         self._ended = False
         self._redirected = False
+        self._saw_activity = False
+        self._broke = False
+        self._handed_over = False
+        self._settling_warm = False
 
     async def events(self, request: Callable[[], ModelRequest]) -> AsyncGenerator[RunEvent]:
         """The thread's events, ending with the run's MessageComplete, or with none when the run
         goes on in a fresh thread (for example after compaction or an interrupt timeout)."""
         body = self._run.transport.responses_body(request())
+        items = cast(list[JsonObject], body["input"])
         ending: MessageComplete | None = None
         sign_in = self._sign_in = codex_subscription.signed_in_with(self._run.connection)
         if subscription_choice.atlas_folder_gone("chatgpt", sign_in):
@@ -211,56 +247,44 @@ class _Turn:
             )
             yield self._failed(words, "your_key")
             return
-        folder = codex_subscription.work_folder()
+        handle: WarmCodexSession | None = None
+        reused = False
+        parked = False
         try:
-            async with codex_program.opened(
-                self._codex,
-                Path(folder.name),
-                sign_in,
-                chosen_model=self._chosen_model,
-                effort=self._run.effort,
-            ) as codex:
-                ending = self._refused(codex, sign_in)
-                if ending is None:
-                    self._connection = codex.connection
-                    await self._start(codex, body)
-                    while True:
-                        async for event in self._steps():
-                            if isinstance(event, MessageComplete):
-                                ending = event
-                            else:
-                                yield event
-                        if not self._redirected or ending is not None:
-                            break
-                        if not self._completed and not await self._interrupt_and_drain():
-                            break
-                        if self._run.control.stop_requested:
-                            for event in stopped_calls.stop(self._run, self._so_far(), self.total):
-                                if isinstance(event, MessageComplete):
-                                    ending = event
-                                else:
-                                    yield event
-                            break
-                        compacted_any = False
-                        async for compacted in compress_due(self._run):
-                            compacted_any = True
-                            yield compacted
-                        if compacted_any:
-                            break
-                        if _steps_left(self._run) <= 0:
-                            self.spent = True
-                            break
-                        taken, prompt = await self._next_follow_up(request)
-                        for event in taken:
+            handle, ending, reused = await self._acquire(body, items, sign_in)
+            if handle is not None and ending is None:
+                while True:
+                    async for event in self._steps():
+                        if isinstance(event, MessageComplete):
+                            ending = event
+                        else:
                             yield event
-                        if prompt is None:
-                            break
-                        self._reset_for_follow_up()
-                        await self._start_turn(prompt)
-                    if not self._completed:
-                        await self._connection.ask(
-                            "turn/interrupt", {"threadId": self._thread, "turnId": self._turn}
-                        )
+                    if ending is not None:
+                        parked = await self._maybe_park(handle, ending, request)
+                        break
+                    if not self._redirected:
+                        break
+                    if not self._completed and not await self._interrupt_and_drain():
+                        break
+                    redirect = await prepare_redirect(
+                        self._run, self._offered, self._so_far(), self.total, request
+                    )
+                    for event in redirect.events:
+                        yield event
+                    if redirect.ending is not None:
+                        ending = redirect.ending
+                        break
+                    if redirect.spent:
+                        self.spent = True
+                        break
+                    if redirect.follow_up is None:
+                        break
+                    self._reset_for_follow_up()
+                    await self._start_turn(redirect.follow_up)
+                if not parked and not self._completed and self._connection is not None:
+                    await self._connection.ask(
+                        "turn/interrupt", {"threadId": self._thread, "turnId": self._turn}
+                    )
         except TimeoutError:
             logger.warning("the Codex thread timed out waiting for output")
             ending = self._failed(NOT_FINISHED, "too_slow", retryable=True)
@@ -277,25 +301,109 @@ class _Turn:
             ending = self._failed(said, "your_key")
         except CodexBroke as broke:
             logger.warning("the Codex thread failed: %s", broke)
-            ending = self._failed(NOT_FINISHED, "model_busy", retryable=True)
+            ending = (
+                None
+                if reused and not self._saw_activity
+                else self._failed(NOT_FINISHED, "model_busy", retryable=True)
+            )
         finally:
-            folder.cleanup()
+            if handle is not None and not parked:
+                await close_warm_codex(handle)
+        if reused and not self._saw_activity and self._broke:
+            return
         if ending is not None:
             yield ending
 
-    async def _next_follow_up(
-        self, request: Callable[[], ModelRequest]
-    ) -> tuple[Sequence[RunEvent], tuple[PromptPart, ...] | None]:
-        before = len(cast(list[JsonObject], self._run.transport.responses_body(request())["input"]))
-        taken = await take_corrections(self._run, cut=None)
-        if not taken:
-            return [], None
-        await refresh_turn_skills(self._run, offered=self._offered)
-        conversation_notes.write(self._run, grace=False)
-        self._run.relevant_skills = ""
-        sync_instruction_revision(self._run)
+    def _warm_key(self, body: dict[str, object], sign_in: SignInFolder) -> CodexWarmKey:
+        return CodexWarmKey(
+            codex=self._codex,
+            sign_in=sign_in,
+            model=self._chosen_model,
+            effort=self._run.effort,
+            instructions_sha256=text_digest(str(body["instructions"])),
+            tools_sha256=json_digest([_dynamic(tool) for tool in self._tools]),
+            codex_home=os.environ.get("CODEX_HOME", ""),
+        )
+
+    async def _acquire(
+        self, body: dict[str, object], items: list[JsonObject], sign_in: SignInFolder
+    ) -> tuple[WarmCodexSession | None, MessageComplete | None, bool]:
+        key = self._warm_key(body, sign_in)
+        if self._warm_eligible and self._run.warm_chats is not None:
+            taken = self._run.warm_chats.take_codex(self._run.session_id, key, items)
+            if taken is not None:
+                warm, delta = taken
+                reused = await self._try_reuse(warm, delta, sign_in)
+                if reused is not None:
+                    return reused
+        return await self._open_cold(body, items, key, sign_in)
+
+    async def _try_reuse(
+        self, warm: WarmCodexSession, delta: list[JsonObject], sign_in: SignInFolder
+    ) -> tuple[WarmCodexSession | None, MessageComplete | None, bool] | None:
+        try:
+            found = await warm.opened.connection.request("account/read", {})
+            account, plan, email = codex_program.parse_account(found.get("account"))
+            checked = replace(warm.opened, account=account, plan=plan, email=email)
+            if (refused := self._refused(checked, sign_in)) is not None:
+                await close_warm_codex(warm)
+                return None, refused, False
+            self._connection = warm.opened.connection
+            self._thread = warm.thread_id
+            self._model = warm.model
+            runs.ran_on(self._model)
+            await self._start_turn(follow_up(delta))
+        except (CodexBroke, OSError):
+            await close_warm_codex(warm)
+            self._connection = None
+            return None
+        return warm, None, True
+
+    async def _open_cold(
+        self,
+        body: dict[str, object],
+        items: list[JsonObject],
+        key: CodexWarmKey,
+        sign_in: SignInFolder,
+    ) -> tuple[WarmCodexSession | None, MessageComplete | None, bool]:
+        server, codex, folder = await open_codex_process(
+            self._codex, sign_in, chosen_model=self._chosen_model, effort=self._run.effort
+        )
+        try:
+            if (refused := self._refused(codex, sign_in)) is not None:
+                await close_codex_parts(server, folder)
+                return None, refused, False
+            self._connection = codex.connection
+            await self._start(codex, body)
+        except BaseException:
+            await close_codex_parts(server, folder)
+            raise
+        warm = WarmCodexSession(
+            key, server, codex, self._thread, self._model, folder, HistorySnapshot(())
+        )
+        return warm, None, False
+
+    async def _maybe_park(
+        self,
+        handle: WarmCodexSession,
+        ending: MessageComplete,
+        request: Callable[[], ModelRequest],
+    ) -> bool:
+        if not self._can_park(ending):
+            return False
+        settled = await self._interrupt_and_drain() if self._settling_warm else self._completed
+        if not settled or self._run.warm_chats is None:
+            return False
         after = cast(list[JsonObject], self._run.transport.responses_body(request())["input"])
-        return taken, follow_up(after[before:])
+        handle.history = snapshot_history(after)
+        self._run.warm_chats.park(self._run.session_id, handle)
+        return True
+
+    def _can_park(self, ending: MessageComplete) -> bool:
+        state = ParkState(
+            self._warm_eligible, self.spent, self._error is not None, self._handed_over
+        )
+        return can_park_warm(self._run, ending, state)
 
     def _refused(
         self, codex: codex_program.Opened, sign_in: SignInFolder
@@ -416,19 +524,32 @@ class _Turn:
     async def _one_message(self, wait: float) -> AsyncGenerator[JsonObject | _Ended]:
         assert self._connection is not None
         async with asyncio.timeout(wait):
-            message = await self._connection.next()
-        if message is None:
-            yield _Ended()
-            return
-        yield message
+            while True:
+                message = await self._connection.next()
+                if message is None:
+                    yield _Ended()
+                    return
+                if "id" in message or self._for_this_turn(message):
+                    yield message
+                    return
 
     def _answered(self) -> None:
         """The plan's model answered: held work goes on, as after a call on a key
         (`model_holds.works`)."""
+        self._saw_activity = True
         model_holds.works(self._run.connection, now=self._run.now())
         if not self._cleared_cooldown:
             waterfall_store.clear_cooldown(self._run.connection, "chatgpt")
             self._cleared_cooldown = True
+
+    def _for_this_turn(self, message: JsonObject) -> bool:
+        params = message.get("params")
+        if not isinstance(params, dict):
+            return True
+        turn_id = params.get("turnId")
+        if turn_id is None and isinstance(turn := params.get("turn"), dict):
+            turn_id = turn.get("id")
+        return not (self._turn and isinstance(turn_id, str) and turn_id != self._turn)
 
     async def _took(self, message: JsonObject | _Ended) -> AsyncGenerator[RunEvent]:
         match message:
@@ -461,6 +582,7 @@ class _Turn:
                 for event in self._finished(cast(JsonObject, turn)):
                     yield event
             case _Ended() if not self._ended:
+                self._broke = True
                 logger.warning("Codex ended before its turn completed")
                 yield self._failed(NOT_FINISHED, "model_busy", retryable=True)
             case _:
@@ -486,13 +608,12 @@ class _Turn:
         call = ToolCall(call_id, name, arguments)
         async for event in self._step(call):
             yield event
-        if not self._ended or self._redirected:
+        if not self._ended or self._redirected or self._settling_warm:
             await self._connection.answer(asked, _answer(self._result(call), success=True))
 
     async def _step(self, call: ToolCall) -> AsyncGenerator[RunEvent]:
         run = self._run
-        task = run.tool_context.run_state.task
-        if _steps_left(run) <= 0:
+        if steps_left(run) <= 0:
             self.spent = self._ended = True
             return
         before, to_type = deliver_reply(run, self._words)
@@ -500,30 +621,10 @@ class _Turn:
             yield self._end(MessageComplete("interrupted", "", usage=self.total))
             return
         self._words = ""
-        lost = task is not None and task_endings.lost(
-            run.connection, task, run.control, now=run.now()
-        )
-        if lost or run.control.stop_requested:
+        if aborted := pre_step_abort(run, call, self._so_far(), self.total):
             self._ended = True
-            for event in stopped_calls.not_run(run, [call], stopped_calls.CANCELLED):
+            for event in aborted:
                 yield event
-            for event in stopped_calls.stop(run, self._so_far(), self.total):
-                yield event
-            return
-        if run.control.restart_requested:
-            for event in stopped_calls.not_run(
-                run, [call], stopped_calls.RESTARTED, summary=stopped_calls.NOT_RUN_RESTARTED
-            ):
-                yield event
-            yield self._end(MessageComplete("yielded", "", usage=self.total, restarting=True))
-            return
-        current = tasks.find(run.connection, task.id) if task else None
-        if current and current.wait_reason in waits.STOPS_A_RUNS_CALLS:
-            for event in stopped_calls.not_run(
-                run, [call], "Paused to reconcile an unknown outcome."
-            ):
-                yield event
-            yield self._end(MessageComplete("interrupted", "", usage=self.total))
             return
         done: ToolComplete | None = None
         yield tool_start(call, at=run.now())
@@ -556,6 +657,10 @@ class _Turn:
         if done is not None and done.ends_run:
             if done.ok and hands_over(run, call):
                 run.control.hand_over()
+            if waits_for_user(call):
+                self._handed_over = True
+            elif self._warm_eligible:
+                self._settling_warm = True
             ended = MessageComplete(
                 "complete",
                 before,
@@ -627,55 +732,15 @@ class _Turn:
         return [self._end(answered)]
 
     def _save(self, message: stored.Message) -> bool:
-        run, task = self._run, self._run.tool_context.run_state.task
-        message = replace(
-            stopped_calls.kept(run, message),
-            tool_calls=[safe_call(call) for call in message.tool_calls],
-            reasoning_model=self._model,
-        )
-        now = run.now()
-        with transaction(run.connection):
-            if task and not tasks.same_execution(run.connection, task):
-                return False
-            message_id = add_message(
-                run.connection, run.session_id, message, now=now, task_id=task.id if task else None
-            )
-            run.last_reply_id = message_id
-            self._record_left(message_id)
-        if task:
-            task_progress.reset_retry(run.connection, task.id)
-            tasks.advance_iteration(run.connection, task)
-        return True
+        return save_assistant_message(self._run, message, self._model, self._record_left)
 
     def _record_left(self, message_id: int | None = None) -> None:
         taken, self._usage = self._usage, []
         for usage in taken:
-            record_usage(
-                self._run.connection,
-                self._run.session_id,
-                task="run",
-                model=self._model,
-                usage=usage,
-                now=self._run.now(),
-                message_id=message_id,
-                call_id=None,
-            )
-            self.total += usage
+            self.total += record_run_usage(self._run, self._model, usage, message_id)
 
     def _result(self, call: ToolCall) -> str:
-        for kept in reversed(active_history(self._run.connection, self._run.session_id)):
-            message = kept.message
-            if message.role == "tool" and message.tool_call_id == call.call_id:
-                sent = message.content if message.api_content is None else message.api_content
-                return tool_result(
-                    redact(sent),
-                    tool=message.tool_name,
-                    from_others=from_others(message.tool_name),
-                    call_id=message.tool_call_id,
-                    references=message.source_refs,
-                    news=tuple(note.news for note in message.notes if note.news),
-                )
-        return "Not run: the turn ended."
+        return stored_tool_result(self._run, call, "Not run: the turn ended.")
 
     def _end(self, ending: MessageComplete) -> MessageComplete:
         self._ended = True
@@ -704,77 +769,3 @@ class _Turn:
     def _so_far(self) -> SoFar:
         words, _ = deliver_reply(self._run, self._words)
         return SoFar(self._model, text=words)
-
-
-def _function_tools(tools: object) -> list[JsonObject]:
-    return [
-        tool
-        for tool in cast(list[JsonObject], tools)
-        if tool.get("type") == "function" and isinstance(tool.get("name"), str)
-    ]
-
-
-def _dynamic(tool: JsonObject) -> JsonObject:
-    parameters = tool.get("parameters")
-    schema = cast(JsonObject, parameters) if isinstance(parameters, dict) else {}
-    return {
-        "type": "function",
-        "name": str(tool["name"]),
-        "description": str(tool.get("description") or ""),
-        "inputSchema": {"type": "object", **schema, "properties": schema.get("properties", {})},
-    }
-
-
-def _answer(text: str, *, success: bool) -> JsonObject:
-    return {"contentItems": [{"type": "inputText", "text": text}], "success": success}
-
-
-def error_kind(error: JsonObject) -> str | None:
-    """Codex's name for what went wrong (`unauthorized`, `usageLimitExceeded`), when it gives
-    one."""
-    info = error.get("codexErrorInfo")
-    if isinstance(info, str):
-        return info
-    if isinstance(info, dict):
-        return next(iter(cast(JsonObject, info)), None)
-    return None
-
-
-def resets_at(limits: JsonObject) -> float | None:
-    """When the plan's usage limit resets (Unix seconds), from Codex's rate limits
-    (`account/rateLimits/updated`): the latest reset of a window used up; None when none is."""
-    windows = [each for each in (limits.get("primary"), limits.get("secondary")) if each]
-    resets = [
-        float(window["resetsAt"])
-        for window in cast(list[JsonObject], windows)
-        if isinstance(window.get("usedPercent"), int)
-        and cast(int, window["usedPercent"]) >= 100
-        and isinstance(window.get("resetsAt"), int)
-    ]
-    return max(resets) if resets else None
-
-
-def usage_of(reported: JsonObject) -> Usage:
-    """One model call's usage as Codex reports it, at no cost: the user's plan pays for it."""
-
-    def tokens(name: str) -> int:
-        value = reported.get(name)
-        return value if isinstance(value, int) else 0
-
-    return Usage(
-        input_tokens=tokens("inputTokens"),
-        cached_tokens=tokens("cachedInputTokens"),
-        cache_write_tokens=tokens("cacheWriteInputTokens"),
-        output_tokens=tokens("outputTokens"),
-    )
-
-
-def turn_inputs(parts: Sequence[PromptPart]) -> list[JsonObject]:
-    """Text and picture parts as Codex `turn/start` `input` items."""
-    items: list[JsonObject] = [
-        {"type": "text", "text": part, "text_elements": []}
-        if isinstance(part, str)
-        else {"type": "image", "url": f"data:{part.media_type};base64,{part.data}"}
-        for part in parts
-    ]
-    return items or [{"type": "text", "text": "", "text_elements": []}]

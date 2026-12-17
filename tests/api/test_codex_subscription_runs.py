@@ -92,11 +92,11 @@ def test_a_subagent_runs_on_codex_and_its_report_wakes_its_parent(
     assert [e["payload"]["content"] for e in events if e["type"] == "message.sent"] == [
         "Acme renews in March, per the research."
     ]
-    parent, child, woken = fake_codex.runs
+    parent, child = fake_codex.runs
     assert _child(child) and "Research Acme" in child.prompt
     assert "SendToUser" in parent.tools and "SendToUser" not in child.tools
     assert "Task" not in child.tools
-    assert REPORT in woken.prompt
+    assert REPORT in parent.prompts[-1]
     [helper] = [task for task in rpc.call("task.list")["tasks"] if task["parent_id"]]
     assert helper["status"] == "completed"
     assert _runs(fake_openai) == []
@@ -150,8 +150,10 @@ def test_a_subagent_on_codex_checkpoints_then_reports_at_its_limit(
     assert first.played == second.played == 3
     assert first.interrupted and len(first.answers) == 3
     assert "Checkpoint: three searches on Acme." in second.prompt
-    woken = fake_codex.runs[-1]
-    assert "Stopped at its limit of 4 model calls" in woken.prompt and REPORT in woken.prompt
+    woken = fake_codex.runs[0]
+    assert (
+        "Stopped at its limit of 4 model calls" in woken.prompts[-1] and REPORT in woken.prompts[-1]
+    )
     [helper] = [task for task in rpc.call("task.list")["tasks"] if task["parent_id"]]
     assert (helper["status"], helper["wait_reason"]) == ("completed", None)
 

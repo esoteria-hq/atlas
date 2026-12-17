@@ -154,6 +154,7 @@ type Turn = tuple[Matcher | None, tuple[Step, ...]]
 class FakeClaude:
     turns: list[Turn] = field(default_factory=list[Turn])
     sessions: list[Session] = field(default_factory=list[Session])
+    clients: list["_Client"] = field(default_factory=list["_Client"])
     answers: deque[tuple[Matcher | None, str | None]] = field(
         default_factory=deque[tuple[Matcher | None, str | None]]
     )
@@ -210,7 +211,9 @@ class FakeClaude:
             self.opened_calls.append(session)
             return _Call(self, session)
         self.sessions.append(session)
-        return _Client(self, session)
+        client = _Client(self, session)
+        self.clients.append(client)
+        return client
 
     def taken(self, session: Session) -> tuple[Step, ...]:
         """The turn `session`, sent its first message, plays."""

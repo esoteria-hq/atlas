@@ -149,6 +149,7 @@ class FakeCodex:
     )
     fallbacks: list[tuple[Matcher, str]] = field(default_factory=list[tuple[Matcher, str]])
     started: list[Started] = field(default_factory=list[Started])
+    servers: list["_Server"] = field(default_factory=list["_Server"])
     # Who it is signed in as: a ChatGPT plan, an API key ("apiKey") or nobody (None).
     account: str | None = "chatgpt"
     plan: str = "pro"
@@ -225,7 +226,9 @@ class FakeCodex:
     async def start(self, argv: list[str], env: dict[str, str], cwd: Path) -> "_Server":
         started = _started(argv, env, cwd)
         self.started.append(started)
-        return _Server(self, started)
+        server = _Server(self, started)
+        self.servers.append(server)
+        return server
 
 
 class _Server:
