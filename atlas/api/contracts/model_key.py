@@ -40,6 +40,7 @@ type ProgramState = Literal["missing", "signed-out", "signed-in"]
 type SignInFolder = Literal["program", "atlas"]
 # How the chosen plan's program signs in: from a folder, or for Claude with a pasted token.
 type SignIn = Literal["program", "atlas", "token"]
+type SubscriptionRole = Literal["primary", "backup"]
 
 
 class ModelProviderView(BaseModel):
@@ -197,6 +198,28 @@ class DataRecipient(BaseModel):
     )
 
 
+class SubscriptionFallbackView(BaseModel):
+    """Primary subscription is cooling down at its usage limit while the backup $0 subscription
+    serves turns automatically."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    primary: SubscriptionName
+    active: SubscriptionName
+    resets_at: float | None = None
+
+
+class PaidFallbackView(BaseModel):
+    """Explicit user consent to use the saved paid API key while every connected $0 subscription
+    is at its usage limit, automatically expiring at `approved_until`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    approved_until: float
+    provider: ModelProviderName
+    model: str
+
+
 class ModelKeyView(BaseModel):
     """Settings › Language: whose key calls go out on, the Plan the gateway named (None with no
     gateway), the saved key's provider and model, when it was saved, and when the provider
@@ -216,6 +239,10 @@ class ModelKeyView(BaseModel):
     notes: list[str]
     providers: list[ModelProviderView]
     subscription: SubscriptionView | None
+    backup_subscription: SubscriptionView | None = None
+    active_fallback: SubscriptionFallbackView | None = None
+    paid_fallback: PaidFallbackView | None = None
+    subscriptions_limited_until: float | None = None
     background: BackgroundModelView | None = None
     subagent: SubagentModelView = Field(default_factory=SubagentInheritView)
     effort: ReasoningEffort = "high"
@@ -320,9 +347,31 @@ class ModelKeyUseSubscriptionParams(Keyed):
     token: Annotated[SecretStr, Field(min_length=1, max_length=8192)] | None = None
     sign_in: SignInFolder | None = None
     model: Annotated[str, Field(max_length=200)] | None = None
+    role: SubscriptionRole = "primary"
 
 
 class ModelKeyLeaveSubscriptionParams(Keyed):
+    model_config = ConfigDict(extra="forbid")
+
+    name: SubscriptionName | None = None
+
+
+class ModelKeySwapSubscriptionsParams(Keyed):
+    """Swap the primary and backup subscriptions so the backup becomes primary."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class ModelKeyApprovePaidFallbackParams(Keyed):
+    """Explicitly allow Atlas to use the saved paid API key while connected $0 subscriptions are
+    at their usage limits, automatically expiring once a subscription resets."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class ModelKeyRevokePaidFallbackParams(Keyed):
+    """Stop using the saved paid API key as a fallback for limited subscriptions."""
+
     model_config = ConfigDict(extra="forbid")
 
 

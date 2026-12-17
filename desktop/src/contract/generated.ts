@@ -6222,7 +6222,7 @@ export type RunStatus = "complete" | "interrupted" | "error" | "yielded";
 export type RunFailure =
   "model_off" | "allowance_used" | "your_key" | "model_busy" | "too_slow" | "other";
 
-export type StatusKind = "compacting" | "compacted";
+export type StatusKind = "compacting" | "compacted" | "fallback";
 
 export type JsonValue =
   string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
@@ -10088,6 +10088,8 @@ export type SignInFolder = "program" | "atlas";
 
 export type SignIn = "program" | "atlas" | "token";
 
+export type SubscriptionRole = "primary" | "backup";
+
 /**
  * A provider the user can bring a key to: the models offered, the first the default, where
  * its keys are made (None: the user's own model server, which takes a key only if it asks for
@@ -10222,6 +10224,26 @@ export interface DataRecipient {
 }
 
 /**
+ * Primary subscription is cooling down at its usage limit while the backup $0 subscription
+ * serves turns automatically.
+ */
+export interface SubscriptionFallbackView {
+  primary: SubscriptionName;
+  active: SubscriptionName;
+  resets_at?: number | null;
+}
+
+/**
+ * Explicit user consent to use the saved paid API key while every connected $0 subscription
+ * is at its usage limit, automatically expiring at `approved_until`.
+ */
+export interface PaidFallbackView {
+  approved_until: number;
+  provider: ModelProviderName;
+  model: string;
+}
+
+/**
  * Settings › Language: whose key calls go out on, the Plan the gateway named (None with no
  * gateway), the saved key's provider and model, when it was saved, and when the provider
  * refused it, in the user's words; for the user's own model server, the address its check
@@ -10239,6 +10261,10 @@ export interface ModelKeyView {
   notes: string[];
   providers: ModelProviderView[];
   subscription: SubscriptionView | null;
+  backup_subscription?: SubscriptionView | null;
+  active_fallback?: SubscriptionFallbackView | null;
+  paid_fallback?: PaidFallbackView | null;
+  subscriptions_limited_until?: number | null;
   background?: BackgroundModelView | null;
   subagent?: SubagentModelView;
   effort: ReasoningEffort;
@@ -10339,9 +10365,29 @@ export interface ModelKeyUseSubscriptionParams {
   token?: string | null;
   sign_in?: SignInFolder | null;
   model?: string | null;
+  role?: SubscriptionRole;
 }
 
 export interface ModelKeyLeaveSubscriptionParams {
+  request_key?: string | null;
+  name?: SubscriptionName | null;
+}
+
+/** Swap the primary and backup subscriptions so the backup becomes primary. */
+export interface ModelKeySwapSubscriptionsParams {
+  request_key?: string | null;
+}
+
+/**
+ * Explicitly allow Atlas to use the saved paid API key while connected $0 subscriptions are
+ * at their usage limits, automatically expiring once a subscription resets.
+ */
+export interface ModelKeyApprovePaidFallbackParams {
+  request_key?: string | null;
+}
+
+/** Stop using the saved paid API key as a fallback for limited subscriptions. */
+export interface ModelKeyRevokePaidFallbackParams {
   request_key?: string | null;
 }
 
@@ -16862,6 +16908,14 @@ export interface RpcMethods {
    */
   "model.health": { params: ModelHealthParams; result: ModelHealthResult };
   /**
+   * Explicitly allow Atlas to use the saved paid API key while connected $0 subscriptions are at
+   * their usage limits, until the earliest limit resets.
+   */
+  "model_key.approve_paid_fallback": {
+    params: ModelKeyApprovePaidFallbackParams;
+    result: ModelKeyView;
+  };
+  /**
    * Whose key the profile's model calls go out on, the saved key's provider and model, and the
    * providers a key can be brought to. Never the key.
    */
@@ -16900,6 +16954,11 @@ export interface RpcMethods {
   "model_key.remove_background": { params: ModelKeyRemoveParams; result: ModelKeyView };
   /** Forget the dedicated subagent model so interactive subagents use the primary model again. */
   "model_key.remove_subagent": { params: ModelKeyRemoveParams; result: ModelKeyView };
+  /** Stop using the saved paid API key as a fallback for limited subscriptions. */
+  "model_key.revoke_paid_fallback": {
+    params: ModelKeyRevokePaidFallbackParams;
+    result: ModelKeyView;
+  };
   /**
    * Check the user's key with its provider in one free read and try the model with one small call
    * that offers it a tool, then keep the key, sealed, for every later model call; a null key keeps
@@ -16925,6 +16984,8 @@ export interface RpcMethods {
    * subscriptions, API keys, and local servers.
    */
   "model_key.set_effort": { params: ModelKeySetEffortParams; result: ModelKeyView };
+  /** Swap the primary and backup subscriptions so the backup becomes primary. */
+  "model_key.swap_subscriptions": { params: ModelKeySwapSubscriptionsParams; result: ModelKeyView };
   /**
    * Ask the provider about the key typed, or the one saved for it, in the same free read Save
    * makes, and say in a sentence whether it works; for the user's own model server, check it again
