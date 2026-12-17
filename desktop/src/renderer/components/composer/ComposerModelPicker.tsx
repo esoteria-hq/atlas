@@ -66,7 +66,7 @@ export function ComposerModelPicker({ disabled = false }: { disabled?: boolean |
           option.shown.toLowerCase().includes(query) || option.name.toLowerCase().includes(query),
       )
     : options;
-  const current = currentModel(view);
+  const current = currentModel(view, options);
   const label = modelLabel(view, options, current);
   const effortWords = EFFORT_WORDS[view.effort];
 
@@ -200,9 +200,9 @@ export function ComposerModelPicker({ disabled = false }: { disabled?: boolean |
   );
 }
 
-function currentModel(view: ModelKeyView): string | null {
+function currentModel(view: ModelKeyView, options: ModelOption[]): string | null {
   if (view.use === "claude-subscription" || view.use === "chatgpt-subscription")
-    return view.subscription?.model ?? view.model;
+    return view.subscription?.model ?? options[0]?.name ?? null;
   return view.model;
 }
 
@@ -251,5 +251,9 @@ function modelOptions(
 function modelLabel(view: ModelKeyView, options: ModelOption[], current: string | null): string {
   if (view.use === "atlas-key") return "Atlas AI";
   const shown = options.find((option) => option.name === current)?.shown;
-  return shown ?? current ?? "Choose a model";
+  if (shown) return shown;
+  if (current) return current;
+  if (view.use === "chatgpt-subscription") return "ChatGPT";
+  if (view.use === "claude-subscription") return "Claude";
+  return "Choose a model";
 }

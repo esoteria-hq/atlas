@@ -166,6 +166,7 @@ class Opened:
     email: str | None
     version: str | None
     models: tuple[model_lists.ModelChoice, ...] = ()
+    rate_limits: JsonObject | None = None
 
 
 def environment(sign_in: SignInFolder = "program") -> dict[str, str]:
@@ -492,10 +493,17 @@ async def _open_session(
         account, plan, email = parse_account(found.get("account"))
         version = parse_version(hello.get("userAgent"))
         listed: tuple[model_lists.ModelChoice, ...] = ()
-        if list_models and account == "chatgpt":
+        rate_limits: JsonObject | None = None
+        if account == "chatgpt":
+            if list_models:
+                with suppress(CodexBroke):
+                    listed = _parse_model_list(await connection.request("model/list", {}))
             with suppress(CodexBroke):
-                listed = _parse_model_list(await connection.request("model/list", {}))
-        yield Opened(connection, work, account, plan, email, version, listed)
+                raw_limits = await connection.request("account/rateLimits/read", {})
+                found_limits = raw_limits.get("rateLimits")
+                if isinstance(found_limits, dict):
+                    rate_limits = cast(JsonObject, found_limits)
+        yield Opened(connection, work, account, plan, email, version, listed, rate_limits)
     finally:
         with suppress(OSError):
             await server.close()

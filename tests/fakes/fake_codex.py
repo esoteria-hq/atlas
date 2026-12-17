@@ -169,6 +169,7 @@ class FakeCodex:
     config_plugins: Json = field(default_factory=dict[str, Any])
     config_apps: Json = field(default_factory=dict[str, Any])
     models_list: list[Json] = field(default_factory=list[Json])
+    rate_limits: Json | None = None
 
     def at_its_limit(self, resets_at: float, *, when: Matcher | None = None) -> None:
         """Put the plan at its usage limit until `plan_resets`, for the turns `when` matches
@@ -262,6 +263,8 @@ class _Server:
                 self._reply(asked, {"account": self._account(), "requiresOpenaiAuth": True})
             case "model/list":
                 self._reply(asked, {"data": list(self._fake.models_list)})
+            case "account/rateLimits/read":
+                self._reply(asked, {"rateLimits": self._fake.rate_limits})
             case "config/read":
                 self._reply(
                     asked,

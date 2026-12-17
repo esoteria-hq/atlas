@@ -6,7 +6,7 @@ import json
 import logging
 import uuid
 from collections.abc import AsyncGenerator, Callable, Sequence
-from contextlib import aclosing
+from contextlib import aclosing, suppress
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
@@ -209,6 +209,8 @@ class _Turn:
             ) as codex:
                 ending = self._refused(codex, sign_in)
                 if ending is None:
+                    if codex.rate_limits is not None:
+                        plan_limit.codex_reported(self._run, codex.rate_limits)
                     self._connection = codex.connection
                     await self._start(codex, body)
                     while True:
@@ -244,7 +246,9 @@ class _Turn:
                             break
                         self._reset_for_follow_up()
                         await self._start_turn(prompt)
-                    if not self._completed:
+                    if self._completed:
+                        await self._refresh_rate_limits()
+                    else:
                         await self._connection.ask(
                             "turn/interrupt", {"threadId": self._thread, "turnId": self._turn}
                         )
@@ -269,6 +273,15 @@ class _Turn:
             folder.cleanup()
         if ending is not None:
             yield ending
+
+    async def _refresh_rate_limits(self) -> None:
+        if self._connection is None:
+            return
+        with suppress(CodexBroke):
+            refreshed = await self._connection.request("account/rateLimits/read", {})
+            found_limits = refreshed.get("rateLimits")
+            if isinstance(found_limits, dict):
+                plan_limit.codex_reported(self._run, cast(JsonObject, found_limits))
 
     async def _next_follow_up(
         self, request: Callable[[], ModelRequest]

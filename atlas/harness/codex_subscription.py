@@ -18,18 +18,19 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
 from atlas import paths
-from atlas.harness import codex_program, model_lists, subscription_choice
+from atlas.harness import codex_program, model_lists, plan_limit, subscription_choice
 from atlas.harness.codex_app_server import CodexBroke
 from atlas.harness.events import MessageComplete, RunEvent
 from atlas.harness.model_errors import YourKeyNeeded
 from atlas.harness.subscription_choice import Found, NotSignedOut, PlanAccount
-from atlas.store import model_keys
+from atlas.store import model_keys, subscription_limits
 from atlas.store.model_keys import SignInFolder
 
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
     from atlas.harness.openai_transport import ModelReply, ModelRequest
     from atlas.harness.side_workers import SideCallPool
+    from atlas.store.sessions import JsonObject
 
 NEEDS_A_KEY = subscription_choice.NEEDS_A_KEY["chatgpt"]
 INSTALL = (
@@ -107,6 +108,18 @@ class Checked:
     version: str | None = None
     account: PlanAccount | None = None
     models: tuple[model_lists.ModelChoice, ...] = ()
+    rate_limits: "JsonObject | None" = None
+
+
+def record_rate_limits(
+    database: sqlite3.Connection, limits: "JsonObject | None", *, now: float
+) -> None:
+    """Keep live rate-limit windows reported by Codex (`account/rateLimits/read`)."""
+    if limits is None:
+        return
+    subscription_limits.record_windows(
+        database, "chatgpt", plan_limit.codex_windows(limits), now=now
+    )
 
 
 def chosen(database: sqlite3.Connection | None) -> bool:
@@ -162,6 +175,7 @@ async def check(sign_in: SignInFolder) -> Checked:
             account, plan, version = opened.account, opened.plan, opened.version
             email = opened.email
             listed = opened.models
+            rate_limits = opened.rate_limits
     except OSError:
         return Checked("atlas-not-installed" if sign_in == "atlas" else "not-installed")
     except (CodexBroke, TimeoutError) as broke:
@@ -181,7 +195,7 @@ async def check(sign_in: SignInFolder) -> Checked:
                     time.monotonic(),  # real clock: cache expiry for Codex model list
                     chosen_models,
                 )
-            return Checked("signed-in", version, named, chosen_models)
+            return Checked("signed-in", version, named, chosen_models, rate_limits)
         case "api-key" if sign_in == "atlas":
             return Checked("atlas-api-account", version)
         case "api-key":

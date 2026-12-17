@@ -318,3 +318,31 @@ def test_a_used_up_window_with_no_hold_still_says_the_plans_limit_is_reached(
         ("seven_day", "warning"),
     ]
     assert reset["limit"] is None
+
+
+def test_codex_rate_limits_read_populates_chatgpt_windows_immediately(
+    rpc: Rpc, fake_codex: FakeCodex, clock: MovableClock
+) -> None:
+    resets = int((clock.now + timedelta(days=4)).timestamp())
+    fake_codex.rate_limits = {
+        "limitId": "codex",
+        "primary": {"usedPercent": 21, "windowDurationMins": 10080, "resetsAt": resets},
+        "secondary": None,
+        "planType": "pro",
+    }
+
+    rpc.call("model_key.use_subscription", {"name": "chatgpt", "request_key": "rl-read-1"})
+    shown = rpc.call("model_key.usage", {})
+
+    assert shown["use"] == "chatgpt-subscription"
+    assert shown["windows"] == [
+        {
+            "key": "primary",
+            "label": "7-day window",
+            "used_percent": 21.0,
+            "resets_at": float(resets),
+            "status": "ok",
+            "window_minutes": 10080,
+            "updated_at": clock.now.timestamp(),
+        }
+    ]

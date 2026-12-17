@@ -471,14 +471,16 @@ async def _use_chatgpt(
             raise RpcError(RpcErrorCode.UNAVAILABLE, codex_subscription.SIGN_IN_WORDS[found])
         case found:
             raise RpcError(RpcErrorCode.INVALID_PARAMS, codex_subscription.SIGN_IN_WORDS[found])
+    now = connection.accounts.clock().timestamp()
     model_keys.choose_subscription(
         connection.database,
         "chatgpt",
         sign_in=sign_in,
         version=checked.version,
         model=chosen_model,
-        now=connection.accounts.clock().timestamp(),
+        now=now,
     )
+    codex_subscription.record_rate_limits(connection.database, checked.rate_limits, now=now)
     _works(connection)
     return view(connection)
 
