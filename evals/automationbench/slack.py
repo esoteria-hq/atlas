@@ -1,9 +1,10 @@
 """Slack between Atlas and AutomationBench: AutomationBench takes reads only as GET, refuses in
-sentences where Slack gives codes, names a search match's channel by a string, and omits the root
-message from `conversations.replies`."""
+sentences where Slack gives codes, names a search match's channel by a string, matches search only
+by raw substring, and omits the root message from `conversations.replies`."""
 
 import re
-from datetime import UTC, datetime
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime
 from typing import Any
 
 import httpx
@@ -71,9 +72,39 @@ class Slack:
         return Asked("POST", sent.url, sent.params, given)
 
     async def answer(self, request: httpx.Request, fetch: Fetch) -> httpx.Response:
-        if _method(request) == "conversations.replies":
+        method = _method(request)
+        if method == "conversations.replies":
             return await self._answer_replies(request, fetch)
+        if method == "search.messages":
+            return await self._answer_search(request, fetch)
         return await one_call(self, request, fetch)
+
+    async def _answer_search(self, request: httpx.Request, fetch: Fetch) -> httpx.Response:
+        asked = self.asked(request)
+        text = await fetch(Asked("GET", asked.url, {"query": ""}))
+        found = json_object(parsed(text))
+        if found is None or _is_error(found):
+            return self.response(request, text)
+        query = _parse_search_query(str(asked.params.get("query") or ""))
+        base_url = asked.url.removesuffix("search.messages")
+        channel_names = await _channel_names(base_url, fetch)
+        user_ids = await _user_lookup(base_url, fetch) if query.authors else {}
+        allowed_channels = _resolve_channels(query.channels, channel_names)
+        allowed_authors = _resolve_authors(query.authors, user_ids)
+        raw_matches = json_objects((json_object(found.get("messages")) or {}).get("matches"))
+        normalized = [_message(_match(m, channel_names)) for m in raw_matches]
+        filtered = [
+            m for m in normalized if _matches_search(m, query, allowed_channels, allowed_authors)
+        ]
+        reverse = str(asked.params.get("sort_dir") or "desc").lower() != "asc"
+        filtered.sort(key=lambda m: _ts_key(str(m.get("ts") or "")) or (0, 0), reverse=reverse)
+        limit = _int_param(asked.params.get("count"))
+        shown = filtered[: max(0, limit)] if limit is not None else filtered
+        return answer(
+            request,
+            200,
+            {"ok": True, "messages": {"total": len(filtered), "matches": shown}},
+        )
 
     async def _answer_replies(self, request: httpx.Request, fetch: Fetch) -> httpx.Response:
         asked = self.asked(request)
@@ -236,11 +267,155 @@ def _same_ts(left: Any, right: Any) -> bool:
     return left_key is not None and left_key == right_key
 
 
-def _match(match: Json) -> Json:
+def _match(match: Json, channel_names: dict[str, str] | None = None) -> Json:
     channel = match.get("channel")
     if isinstance(channel, str):
-        return {**match, "channel": {"id": channel, "name": channel}}
+        name = (channel_names or {}).get(channel, channel)
+        return {**match, "channel": {"id": channel, "name": name}}
     return match
+
+
+_TOKEN_RE = re.compile(r'"([^"]*)"|(\S+)')
+
+
+@dataclass
+class _SearchQuery:
+    terms: list[str] = field(default_factory=list)
+    channels: list[str] = field(default_factory=list)
+    authors: list[str] = field(default_factory=list)
+    after: date | None = None
+    before: date | None = None
+    has_link: bool = False
+    is_thread: bool = False
+
+
+def _parse_search_query(raw: str) -> _SearchQuery:
+    parsed_query = _SearchQuery()
+    for match in _TOKEN_RE.finditer(raw):
+        quoted, bare = match.group(1), match.group(2)
+        if quoted is not None:
+            if quoted.strip():
+                parsed_query.terms.append(quoted.strip().lower())
+            continue
+        assert bare is not None
+        lower = bare.lower()
+        if lower.startswith("in:"):
+            parsed_query.channels.append(bare[3:])
+        elif lower.startswith("from:"):
+            parsed_query.authors.append(bare[5:])
+        elif lower.startswith("after:"):
+            parsed_query.after = _iso_date(bare[6:]) or parsed_query.after
+        elif lower.startswith("before:"):
+            parsed_query.before = _iso_date(bare[7:]) or parsed_query.before
+        elif lower == "has:link":
+            parsed_query.has_link = True
+        elif lower == "is:thread":
+            parsed_query.is_thread = True
+        else:
+            parsed_query.terms.append(lower)
+    return parsed_query
+
+
+def _iso_date(raw: str) -> date | None:
+    try:
+        return date.fromisoformat(raw.strip())
+    except ValueError:
+        return None
+
+
+async def _channel_names(base_url: str, fetch: Fetch) -> dict[str, str]:
+    found = json_object(parsed(await fetch(Asked("GET", base_url + "conversations.list", {}))))
+    if found is None or _is_error(found):
+        return {}
+    names: dict[str, str] = {}
+    for ch in json_objects(found.get("channels")):
+        cid, name = ch.get("id"), ch.get("name")
+        if isinstance(cid, str):
+            names[cid] = name if isinstance(name, str) and name else cid
+    return names
+
+
+async def _user_lookup(base_url: str, fetch: Fetch) -> dict[str, str]:
+    found = json_object(parsed(await fetch(Asked("GET", base_url + "users.list", {}))))
+    if found is None or _is_error(found):
+        return {}
+    lookup: dict[str, str] = {}
+    for user in json_objects(found.get("members")):
+        uid = user.get("id")
+        if not isinstance(uid, str):
+            continue
+        lookup[uid.lower()] = uid
+        for key in ("name", "real_name"):
+            if isinstance(user.get(key), str) and user[key]:
+                lookup[str(user[key]).lower()] = uid
+        profile = json_object(user.get("profile")) or {}
+        for key in ("display_name", "email"):
+            if isinstance(profile.get(key), str) and profile[key]:
+                lookup[str(profile[key]).lower()] = uid
+    return lookup
+
+
+def _resolve_channels(targets: list[str], channel_names: dict[str, str]) -> set[str] | None:
+    if not targets:
+        return None
+    by_name = {name.lower(): cid for cid, name in channel_names.items()}
+    resolved: set[str] = set()
+    for target in targets:
+        cleaned = target.strip().removeprefix("#").removeprefix("<@").removesuffix(">")
+        if cid := by_name.get(cleaned.lower()):
+            resolved.add(cid.lower())
+        resolved.add(cleaned.lower())
+    return resolved
+
+
+def _resolve_authors(targets: list[str], user_ids: dict[str, str]) -> set[str] | None:
+    if not targets:
+        return None
+    resolved: set[str] = set()
+    for target in targets:
+        cleaned = target.strip().removeprefix("<@").removesuffix(">").removeprefix("@")
+        if uid := user_ids.get(cleaned.lower()):
+            resolved.add(uid.lower())
+        resolved.add(cleaned.lower())
+    return resolved
+
+
+def _matches_search(
+    message: Json,
+    query: _SearchQuery,
+    allowed_channels: set[str] | None,
+    allowed_authors: set[str] | None,
+) -> bool:
+    if allowed_channels is not None:
+        ch = json_object(message.get("channel")) or {}
+        cid = str(ch.get("id") or "").lower()
+        cname = str(ch.get("name") or "").lower()
+        if cid not in allowed_channels and cname not in allowed_channels:
+            return False
+    if allowed_authors is not None:
+        author = str(message.get("user") or message.get("username") or "").lower()
+        if author not in allowed_authors:
+            return False
+    if query.after is not None or query.before is not None:
+        msg_date = _ts_date(str(message.get("ts") or ""))
+        if msg_date is not None:
+            if query.after is not None and not (msg_date > query.after):
+                return False
+            if query.before is not None and not (msg_date < query.before):
+                return False
+    body = str(message.get("text") or "").lower()
+    if query.has_link and "http://" not in body and "https://" not in body:
+        return False
+    if query.is_thread and not message.get("thread_ts"):
+        return False
+    return all(term in body for term in query.terms)
+
+
+def _ts_date(value: str) -> date | None:
+    key = _ts_key(value)
+    if key is None:
+        return None
+    return datetime.fromtimestamp(key[0], tz=UTC).date()
 
 
 def _message(item: Json) -> Json:
