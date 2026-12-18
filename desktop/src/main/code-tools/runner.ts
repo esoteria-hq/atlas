@@ -1,8 +1,9 @@
-// Atlas Code sandboxed workspace tool runner composing file, search, and shell handlers for all
-// 9 `code.*` device methods.
+// Atlas Code sandboxed workspace tool runner composing file, search, shell, and git handlers for
+// all 13 `code.*` device methods.
 import type { JobBox } from "../coding-jobs/job-box";
 import type { DeviceHandlers } from "../device/asks";
 import { createFileOps } from "./file-ops";
+import { createGitOps } from "./git-ops";
 import { createSearchOps } from "./search-ops";
 import { createShellOps } from "./shell-ops";
 import { DEFAULT_MAX_INLINE_CHARS } from "./workspace";
@@ -18,6 +19,10 @@ export type CodeToolHandlers = Pick<
   | "code.shell_check"
   | "code.shell_stop"
   | "code.git_context"
+  | "code.git_status"
+  | "code.git_diff"
+  | "code.git_worktrees"
+  | "code.git_action"
 >;
 
 export interface CodeToolsOptions {
@@ -44,7 +49,8 @@ export interface LocalCodeTools {
   stopAll(): void;
 }
 
-/** Creates the 9 sandboxed workspace `code.*` handlers and their background-job lifecycle hooks. */
+/** Creates the 13 sandboxed workspace `code.*` handlers and their background-job lifecycle
+ * hooks. */
 export function localCodeTools(ports: CodeToolsPorts): LocalCodeTools {
   const maxInlineChars = ports.options?.maxInlineChars ?? DEFAULT_MAX_INLINE_CHARS;
   const fileHandlers = createFileOps({
@@ -69,11 +75,14 @@ export function localCodeTools(ports: CodeToolsPorts): LocalCodeTools {
     tempsDir: ports.options?.tempsDir,
   });
 
+  const gitHandlers = createGitOps({ env: ports.env, offLimits: ports.offLimits });
+
   return {
     handlers: {
       ...fileHandlers,
       ...searchHandlers,
       ...shellOps.handlers,
+      ...gitHandlers,
     },
     busy: shellOps.busy,
     stopAll: shellOps.stopAll,

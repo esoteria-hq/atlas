@@ -2,6 +2,7 @@
 optional advisor (reviewer) model, mid-turn model override, and step budget."""
 
 import sqlite3
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal, cast
 
@@ -58,18 +59,48 @@ def _row_to_session(row: tuple[object, ...]) -> CodeSession:
     )
 
 
+_COLUMNS = """
+    session_id, workspace_root, device_id, branch, repo, approval_mode,
+    advisor_model, model_override, step_budget, updated_at
+"""
+
+
 def get(connection: sqlite3.Connection, session_id: str) -> CodeSession | None:
     """Return the Atlas Code workspace binding for `session_id`, or None."""
     row = connection.execute(
-        """
-        SELECT session_id, workspace_root, device_id, branch, repo, approval_mode,
-               advisor_model, model_override, step_budget, updated_at
-        FROM code_sessions
-        WHERE session_id = ?
-        """,
+        f"SELECT {_COLUMNS} FROM code_sessions WHERE session_id = ?",
         (session_id,),
     ).fetchone()
     return _row_to_session(row) if row is not None else None
+
+
+def list_sessions(connection: sqlite3.Connection, limit: int = 50) -> list[CodeSession]:
+    """Atlas Code workspace bindings, most recently updated first."""
+    rows = connection.execute(
+        f"SELECT {_COLUMNS} FROM code_sessions ORDER BY updated_at DESC, session_id LIMIT ?",
+        (max(0, limit),),
+    ).fetchall()
+    return [_row_to_session(row) for row in rows]
+
+
+def list_by_ids(
+    connection: sqlite3.Connection, session_ids: Sequence[str]
+) -> dict[str, CodeSession]:
+    """The Atlas Code workspace bindings among `session_ids`, by session id (absent: a chat)."""
+    unique = list(dict.fromkeys(session_ids))
+    found: dict[str, CodeSession] = {}
+    # SQLite caps bound parameters per statement, so look the ids up in bounded chunks.
+    for start in range(0, len(unique), 500):
+        chunk = unique[start : start + 500]
+        marks = ", ".join("?" for _ in chunk)
+        rows = connection.execute(
+            f"SELECT {_COLUMNS} FROM code_sessions WHERE session_id IN ({marks})",
+            chunk,
+        ).fetchall()
+        for row in rows:
+            session = _row_to_session(row)
+            found[session.session_id] = session
+    return found
 
 
 def upsert(connection: sqlite3.Connection, session: CodeSession) -> CodeSession:

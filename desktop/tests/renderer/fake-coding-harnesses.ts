@@ -1,5 +1,7 @@
-// Stateful coding harness RPC mock for renderer Settings tests (`coding_harness.*`).
+// Stateful coding harness RPC mock for renderer Settings tests (`coding_harness.*`), with the
+// default Atlas Code session and git workspace handlers (`fake-code-sessions.ts`).
 import type { Handler } from "./fake-approval-cards-engine";
+import { type CodeSessionMethods, codeSessionHandlers } from "./fake-code-sessions";
 
 interface PresetSeed {
   id: string;
@@ -179,7 +181,8 @@ export class FakeCodingHarnesses {
     "coding_harness.set_default": Handler<"coding_harness.set_default">;
     "coding_harness.save": Handler<"coding_harness.save">;
     "coding_harness.remove": Handler<"coding_harness.remove">;
-  } = {
+  } & { [M in CodeSessionMethods]: Handler<M> } = {
+    ...codeSessionHandlers,
     "coding_harness.read": (_params, { answer }) => answer(this.view()),
     "coding_harness.set_default": (params, { answer }) => {
       this.defaultAgent = params.agent;

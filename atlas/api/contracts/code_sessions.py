@@ -1,0 +1,232 @@
+"""WebSocket contracts for Atlas Code sessions (`code_session.*`) and git workspace operations
+(`code_git.*`)."""
+
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from atlas.api.contracts.code_tools import (
+    CodeApprovalMode,
+    CodeGitActionKind,
+    CodeGitActionResult,
+    CodeGitDiffResult,
+    CodeGitStatusResult,
+    CodeGitWorktreesResult,
+)
+from atlas.api.contracts.request_keys import Keyed
+
+
+class CodeSessionView(BaseModel):
+    """One Atlas Code session bound to a local or device workspace."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str
+    workspace_root: str
+    device_id: str | None = None
+    branch: str = ""
+    repo: str = ""
+    approval_mode: CodeApprovalMode = "ask"
+    advisor_model: str | None = None
+    model_override: str | None = None
+    step_budget: int = 90
+    updated_at: float = 0.0
+    title: str = ""
+    last_activity_at: float | None = None
+
+
+class CodeSessionCreateParams(Keyed):
+    """Create a new Atlas Code session or attach an existing `session_id` to a workspace."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    workspace_root: Annotated[str, Field(min_length=1)]
+    session_id: str | None = Field(default=None, min_length=1, max_length=120)
+    device_id: str | None = Field(default=None, min_length=1, max_length=120)
+    approval_mode: CodeApprovalMode = "ask"
+    advisor_model: str | None = Field(default=None, min_length=1, max_length=120)
+    model_override: str | None = Field(default=None, min_length=1, max_length=120)
+    step_budget: Annotated[int, Field(ge=1, le=500)] = 90
+
+
+class CodeSessionCreateResult(BaseModel):
+    """The created or attached Atlas Code session and its live event epoch."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session: CodeSessionView
+    epoch: str
+
+
+class CodeSessionGetParams(BaseModel):
+    """Read the Atlas Code workspace binding for `session_id`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: Annotated[str, Field(min_length=1)]
+
+
+class CodeSessionGetResult(BaseModel):
+    """The bound Atlas Code session, or null when `session_id` is a regular chat."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session: CodeSessionView | None = None
+
+
+class CodeSessionListParams(BaseModel):
+    """List Atlas Code sessions, most recently updated first."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    limit: Annotated[int, Field(ge=1, le=200)] = 50
+
+
+class CodeSessionListResult(BaseModel):
+    """Atlas Code sessions ordered by most recent update."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    sessions: list[CodeSessionView]
+
+
+class CodeSessionUpdateParams(Keyed):
+    """Update mid-session Atlas Code settings (approval mode, model, advisor, budget, workspace)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: Annotated[str, Field(min_length=1)]
+    approval_mode: CodeApprovalMode | None = None
+    advisor_model: str | None = Field(default=None, max_length=120)
+    clear_advisor_model: bool = False
+    model_override: str | None = Field(default=None, max_length=120)
+    clear_model_override: bool = False
+    step_budget: Annotated[int, Field(ge=1, le=500)] | None = None
+    workspace_root: str | None = Field(default=None, min_length=1)
+
+
+class CodeSessionUpdateResult(BaseModel):
+    """The updated Atlas Code session."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session: CodeSessionView
+
+
+class CodeSessionDetachParams(Keyed):
+    """Detach the Atlas Code workspace binding from `session_id`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: Annotated[str, Field(min_length=1)]
+
+
+class CodeSessionDetachResult(BaseModel):
+    """Confirmation that the workspace binding was removed."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    detached: bool
+
+
+class CodeSessionGitStatusParams(BaseModel):
+    """Read git status for a bound Atlas Code session or explicit workspace path."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str | None = Field(default=None, min_length=1)
+    workspace_root: str | None = Field(default=None, min_length=1)
+    device_id: str | None = Field(default=None, min_length=1)
+
+
+class CodeSessionGitDiffParams(BaseModel):
+    """Read unified git diff for a bound Atlas Code session or explicit workspace path."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str | None = Field(default=None, min_length=1)
+    workspace_root: str | None = Field(default=None, min_length=1)
+    device_id: str | None = Field(default=None, min_length=1)
+    path: str | None = None
+    staged: bool = False
+
+
+class CodeSessionGitWorktreesParams(BaseModel):
+    """List git worktrees and branches for a bound Atlas Code session or workspace path."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str | None = Field(default=None, min_length=1)
+    workspace_root: str | None = Field(default=None, min_length=1)
+    device_id: str | None = Field(default=None, min_length=1)
+
+
+class CodeSessionGitActionParams(Keyed):
+    """Run an explicit user-triggered git action on a bound Atlas Code session or workspace."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str | None = Field(default=None, min_length=1)
+    workspace_root: str | None = Field(default=None, min_length=1)
+    device_id: str | None = Field(default=None, min_length=1)
+    action: CodeGitActionKind
+    paths: list[str] = Field(default_factory=list[str])
+    message: str | None = None
+    branch: str | None = None
+
+
+class CodeGitReposParams(BaseModel):
+    """List discoverable local and recent git repositories for the Atlas Code repo picker."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    root: str | None = Field(default=None, min_length=1)
+    device_id: str | None = Field(default=None, min_length=1)
+    limit: Annotated[int, Field(ge=1, le=200)] = 50
+
+
+class CodeGitRepoEntry(BaseModel):
+    """One local git repository candidate for attaching to an Atlas Code session."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    path: str
+    branch: str = ""
+    repo: str = ""
+    device_id: str | None = None
+    last_used_at: float | None = None
+
+
+class CodeGitReposResult(BaseModel):
+    """Discoverable local git repositories, most recently used first."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    repos: list[CodeGitRepoEntry]
+
+
+__all__ = [
+    "CodeGitActionResult",
+    "CodeGitDiffResult",
+    "CodeGitRepoEntry",
+    "CodeGitReposParams",
+    "CodeGitReposResult",
+    "CodeGitStatusResult",
+    "CodeGitWorktreesResult",
+    "CodeSessionCreateParams",
+    "CodeSessionCreateResult",
+    "CodeSessionDetachParams",
+    "CodeSessionDetachResult",
+    "CodeSessionGetParams",
+    "CodeSessionGetResult",
+    "CodeSessionGitActionParams",
+    "CodeSessionGitDiffParams",
+    "CodeSessionGitStatusParams",
+    "CodeSessionGitWorktreesParams",
+    "CodeSessionListParams",
+    "CodeSessionListResult",
+    "CodeSessionUpdateParams",
+    "CodeSessionUpdateResult",
+    "CodeSessionView",
+]

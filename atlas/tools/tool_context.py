@@ -223,6 +223,9 @@ class RunContext:
     stopped: asyncio.Event | None = None
     waiting: StepWaiting | None = None
     evidence_sources: tuple[SourceRef, ...] = ()
+    # Streams the next piece of what the call prints to its step, live (a CodeShell command's
+    # output); called on the run's event loop. None where nothing shows it.
+    emit_output: Callable[[str], None] | None = None
 
 
 @dataclass(frozen=True)

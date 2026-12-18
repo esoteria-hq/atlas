@@ -52,6 +52,7 @@ export function storedPart(part: HistoryPart): ReplyPart {
         waiting: null,
         at: part.at ?? null,
         infoCards: part.info_cards ?? [],
+        ...(part.output ? { output: part.output } : {}),
       };
     case "approval":
       return { kind: "approval", card: part.card, deciding: false, problem: null };
@@ -221,6 +222,8 @@ export function withRunEvent(reply: Reply, event: SessionEvent): Partial<Reply> 
         parts: withWaitingStep(reply.parts, event.payload),
         waiting: stillWaiting(reply.waiting, event.payload),
       };
+    case "tool.output_delta":
+      return { parts: withPrintedStep(reply.parts, event.payload) };
     case "screen.requested": {
       const { tool_call_id, purpose, reason, at, offers } = event.payload;
       return withPart(reply, {
@@ -439,6 +442,19 @@ const withWaitingStep = (
 ): ReplyPart[] =>
   parts.map((part) =>
     part.kind === "tool" && part.callId === tool_call_id ? { ...part, waiting: wait } : part,
+  );
+
+/** Max live output kept per step: its tail, matching the engine's in-flight reply. */
+const STEP_OUTPUT_CHARS = 16_000;
+
+const withPrintedStep = (
+  parts: ReplyPart[],
+  { tool_call_id, chunk }: EventPayloads["tool.output_delta"],
+): ReplyPart[] =>
+  parts.map((part) =>
+    part.kind === "tool" && part.callId === tool_call_id
+      ? { ...part, output: ((part.output ?? "") + chunk).slice(-STEP_OUTPUT_CHARS) }
+      : part,
   );
 
 const withFinishedStep = (

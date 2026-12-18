@@ -3340,6 +3340,149 @@ export interface SecretRequestResult {
   request: SecretRequest;
 }
 
+// atlas.api.contracts.code_sessions: WebSocket contracts for Atlas Code sessions (`code_session.*`)
+// and git workspace operations (`code_git.*`).
+
+/** One Atlas Code session bound to a local or device workspace. */
+export interface CodeSessionView {
+  session_id: string;
+  workspace_root: string;
+  device_id?: string | null;
+  branch?: string;
+  repo?: string;
+  approval_mode: CodeApprovalMode;
+  advisor_model?: string | null;
+  model_override?: string | null;
+  step_budget?: number;
+  updated_at?: number;
+  title?: string;
+  last_activity_at?: number | null;
+}
+
+/** Create a new Atlas Code session or attach an existing `session_id` to a workspace. */
+export interface CodeSessionCreateParams {
+  request_key?: string | null;
+  workspace_root: string;
+  session_id?: string | null;
+  device_id?: string | null;
+  approval_mode?: CodeApprovalMode;
+  advisor_model?: string | null;
+  model_override?: string | null;
+  step_budget?: number;
+}
+
+/** The created or attached Atlas Code session and its live event epoch. */
+export interface CodeSessionCreateResult {
+  session: CodeSessionView;
+  epoch: string;
+}
+
+/** Read the Atlas Code workspace binding for `session_id`. */
+export interface CodeSessionGetParams {
+  session_id: string;
+}
+
+/** The bound Atlas Code session, or null when `session_id` is a regular chat. */
+export interface CodeSessionGetResult {
+  session?: CodeSessionView | null;
+}
+
+/** List Atlas Code sessions, most recently updated first. */
+export interface CodeSessionListParams {
+  limit?: number;
+}
+
+/** Atlas Code sessions ordered by most recent update. */
+export interface CodeSessionListResult {
+  sessions: CodeSessionView[];
+}
+
+/** Update mid-session Atlas Code settings (approval mode, model, advisor, budget, workspace). */
+export interface CodeSessionUpdateParams {
+  request_key?: string | null;
+  session_id: string;
+  approval_mode?: CodeApprovalMode | null;
+  advisor_model?: string | null;
+  clear_advisor_model?: boolean;
+  model_override?: string | null;
+  clear_model_override?: boolean;
+  step_budget?: number | null;
+  workspace_root?: string | null;
+}
+
+/** The updated Atlas Code session. */
+export interface CodeSessionUpdateResult {
+  session: CodeSessionView;
+}
+
+/** Detach the Atlas Code workspace binding from `session_id`. */
+export interface CodeSessionDetachParams {
+  request_key?: string | null;
+  session_id: string;
+}
+
+/** Confirmation that the workspace binding was removed. */
+export interface CodeSessionDetachResult {
+  detached: boolean;
+}
+
+/** Read git status for a bound Atlas Code session or explicit workspace path. */
+export interface CodeSessionGitStatusParams {
+  session_id?: string | null;
+  workspace_root?: string | null;
+  device_id?: string | null;
+}
+
+/** Read unified git diff for a bound Atlas Code session or explicit workspace path. */
+export interface CodeSessionGitDiffParams {
+  session_id?: string | null;
+  workspace_root?: string | null;
+  device_id?: string | null;
+  path?: string | null;
+  staged?: boolean;
+}
+
+/** List git worktrees and branches for a bound Atlas Code session or workspace path. */
+export interface CodeSessionGitWorktreesParams {
+  session_id?: string | null;
+  workspace_root?: string | null;
+  device_id?: string | null;
+}
+
+/** Run an explicit user-triggered git action on a bound Atlas Code session or workspace. */
+export interface CodeSessionGitActionParams {
+  request_key?: string | null;
+  session_id?: string | null;
+  workspace_root?: string | null;
+  device_id?: string | null;
+  action: CodeGitActionKind;
+  paths?: string[];
+  message?: string | null;
+  branch?: string | null;
+}
+
+/** List discoverable local and recent git repositories for the Atlas Code repo picker. */
+export interface CodeGitReposParams {
+  root?: string | null;
+  device_id?: string | null;
+  limit?: number;
+}
+
+/** One local git repository candidate for attaching to an Atlas Code session. */
+export interface CodeGitRepoEntry {
+  name: string;
+  path: string;
+  branch?: string;
+  repo?: string;
+  device_id?: string | null;
+  last_used_at?: number | null;
+}
+
+/** Discoverable local git repositories, most recently used first. */
+export interface CodeGitReposResult {
+  repos: CodeGitRepoEntry[];
+}
+
 // atlas.api.contracts.code_tools: Atlas Code workspace tool wire contracts over the device line (WS
 // /device): repo-scoped hashline reads and edits, writes, ripgrep search, file listing, sandboxed
 // shell jobs, and git workspace context.
@@ -3352,8 +3495,12 @@ export type CodeEditStrategy = "hashline" | "exact";
 
 export type CodeShellSafety = "read_only" | "mutating" | "forbidden";
 
-/** Maximum foreground or poll seconds for an Atlas Code shell command. */
-export const CODE_SHELL_MAX_SECONDS = 600;
+/**
+ * Maximum foreground or poll seconds for an Atlas Code shell command. Kept at 240s (4 minutes) so
+ * long-running builds/tests return before Anthropic's 5-minute prompt cache TTL expires, refreshing
+ * the KV prefix cache instead of suffering cold misses.
+ */
+export const CODE_SHELL_MAX_SECONDS = 240;
 
 /** Default lines returned by one code.read call. */
 export const CODE_READ_DEFAULT_LINES = 250;
@@ -3520,6 +3667,93 @@ export interface CodeGitContextResult {
   instruction_files?: { [key: string]: string };
 }
 
+export type CodeGitActionKind =
+  "stage" | "unstage" | "revert" | "commit" | "create_branch" | "checkout";
+
+export type CodeGitFileStatus = "M" | "A" | "D" | "R" | "C" | "U" | "T" | "??";
+
+/** Inspect detailed git status (branch, ahead/behind, changed files) for a workspace. */
+export interface CodeGitStatusParams {
+  workspace: string;
+}
+
+/** One modified, staged, or untracked file in a workspace git repository. */
+export interface CodeGitFileEntry {
+  path: string;
+  status: CodeGitFileStatus;
+  staged?: boolean;
+  unstaged?: boolean;
+  untracked?: boolean;
+  added?: number;
+  removed?: number;
+}
+
+/** Detailed git working-tree status for the Atlas Code Changes inspector. */
+export interface CodeGitStatusResult {
+  root: string;
+  branch?: string | null;
+  head?: string | null;
+  ahead?: number;
+  behind?: number;
+  dirty?: boolean;
+  files?: CodeGitFileEntry[];
+}
+
+/** Read unified git diff for a workspace, optionally scoped to one file or staged changes. */
+export interface CodeGitDiffParams {
+  workspace: string;
+  path?: string | null;
+  staged?: boolean;
+}
+
+/** Bounded unified git diff for the Atlas Code Changes inspector. */
+export interface CodeGitDiffResult {
+  root: string;
+  diff: string;
+  added?: number;
+  removed?: number;
+  truncated?: boolean;
+}
+
+/** List git worktrees and local branches for a workspace repository. */
+export interface CodeGitWorktreesParams {
+  workspace: string;
+}
+
+/** One git worktree attached to a repository. */
+export interface CodeGitWorktreeEntry {
+  path: string;
+  branch?: string | null;
+  head?: string | null;
+  is_main?: boolean;
+  is_bare?: boolean;
+}
+
+/** Repository worktrees and local branch names. */
+export interface CodeGitWorktreesResult {
+  root: string;
+  worktrees?: CodeGitWorktreeEntry[];
+  branches?: string[];
+}
+
+/** Execute one explicit user-triggered git action inside a workspace. */
+export interface CodeGitActionParams {
+  workspace: string;
+  action: CodeGitActionKind;
+  paths?: string[];
+  message?: string | null;
+  branch?: string | null;
+}
+
+/** Outcome of a user-triggered git action. */
+export interface CodeGitActionResult {
+  ok: boolean;
+  action: CodeGitActionKind;
+  summary: string;
+  commit_sha?: string | null;
+  branch?: string | null;
+}
+
 export type CodeDeviceMethod =
   | "code.read"
   | "code.edit"
@@ -3529,7 +3763,11 @@ export type CodeDeviceMethod =
   | "code.shell"
   | "code.shell_check"
   | "code.shell_stop"
-  | "code.git_context";
+  | "code.git_context"
+  | "code.git_status"
+  | "code.git_diff"
+  | "code.git_worktrees"
+  | "code.git_action";
 
 export type CodeDeviceParams =
   | CodeReadParams
@@ -3540,7 +3778,11 @@ export type CodeDeviceParams =
   | CodeShellParams
   | CodeShellCheckParams
   | CodeShellStopParams
-  | CodeGitContextParams;
+  | CodeGitContextParams
+  | CodeGitStatusParams
+  | CodeGitDiffParams
+  | CodeGitWorktreesParams
+  | CodeGitActionParams;
 
 export type CodeDeviceResult =
   | CodeReadResult
@@ -3550,7 +3792,11 @@ export type CodeDeviceResult =
   | CodeGlobResult
   | CodeShellResult
   | CodeShellStopResult
-  | CodeGitContextResult;
+  | CodeGitContextResult
+  | CodeGitStatusResult
+  | CodeGitDiffResult
+  | CodeGitWorktreesResult
+  | CodeGitActionResult;
 
 // atlas.api.contracts.coding_harnesses: Coding harness Settings over /ws: inspect available
 // open-source and configured coding harnesses, pick the default harness and run location, and add,
@@ -6025,86 +6271,85 @@ export interface FilesFetchResult {
   end: boolean;
 }
 
-export type DeviceMethod =
-  | (
-      | "obsidian.search"
-      | "obsidian.read"
-      | "obsidian.write"
-      | "notes.search"
-      | "notes.read"
-      | "notes.create"
-      | "notes.append"
-      | "imessage.search"
-      | "imessage.read"
-      | "imessage.send"
-      | "imessage.stage"
-      | "imessage.attachment"
-      | "imessage.chats"
-      | "imessage.activity"
-      | "contacts.find"
-      | "mail.accounts"
-      | "mail.search"
-      | "mail.read"
-      | "mail.draft"
-      | "files.scope"
-      | "files.changed"
-      | "files.present"
-      | "files.fetch"
-      | "files.search"
-      | "files.list"
-      | "files.read"
-      | "files.open"
-      | "files.change"
-      | "files.write"
-      | "files.patch"
-      | "coding_tools.read"
-      | "commands.run"
-      | "commands.shell"
-      | "commands.check"
-      | "commands.stop"
-      | "coding.start"
-      | "coding.reply"
-      | "coding.stop"
-      | "coding.status"
-      | "coding.dump"
-      | "coding.transcript"
-      | "coding.remove"
-      | "coding.projects"
-      | "coding.pull_request"
-      | "coding.artifact"
-      | "coding.check"
-      | "coding.diff"
-      | "coding.open_folder"
-      | "apps.list"
-      | "apps.resolve"
-      | "apps.permissions"
-      | "apps.state"
-      | "apps.screenshot"
-      | "apps.click"
-      | "apps.drag"
-      | "apps.move"
-      | "apps.scroll"
-      | "apps.key"
-      | "apps.type"
-      | "apps.set_value"
-      | "apps.action"
-      | "apps.focus"
-      | "apps.wait"
-      | "screen.lease_start"
-      | "screen.lease_suspend"
-      | "screen.lease_resume"
-      | "screen.lease_end"
-      | "screen.screenshot"
-      | "screen.click"
-      | "screen.drag"
-      | "screen.move"
-      | "screen.scroll"
-      | "screen.key"
-      | "screen.type"
-      | "screen.hit_test"
-      | "canvas.render"
-    )
-  | CodeDeviceMethod;
+export type CoreDeviceMethod =
+  | "obsidian.search"
+  | "obsidian.read"
+  | "obsidian.write"
+  | "notes.search"
+  | "notes.read"
+  | "notes.create"
+  | "notes.append"
+  | "imessage.search"
+  | "imessage.read"
+  | "imessage.send"
+  | "imessage.stage"
+  | "imessage.attachment"
+  | "imessage.chats"
+  | "imessage.activity"
+  | "contacts.find"
+  | "mail.accounts"
+  | "mail.search"
+  | "mail.read"
+  | "mail.draft"
+  | "files.scope"
+  | "files.changed"
+  | "files.present"
+  | "files.fetch"
+  | "files.search"
+  | "files.list"
+  | "files.read"
+  | "files.open"
+  | "files.change"
+  | "files.write"
+  | "files.patch"
+  | "coding_tools.read"
+  | "commands.run"
+  | "commands.shell"
+  | "commands.check"
+  | "commands.stop"
+  | "coding.start"
+  | "coding.reply"
+  | "coding.stop"
+  | "coding.status"
+  | "coding.dump"
+  | "coding.transcript"
+  | "coding.remove"
+  | "coding.projects"
+  | "coding.pull_request"
+  | "coding.artifact"
+  | "coding.check"
+  | "coding.diff"
+  | "coding.open_folder"
+  | "apps.list"
+  | "apps.resolve"
+  | "apps.permissions"
+  | "apps.state"
+  | "apps.screenshot"
+  | "apps.click"
+  | "apps.drag"
+  | "apps.move"
+  | "apps.scroll"
+  | "apps.key"
+  | "apps.type"
+  | "apps.set_value"
+  | "apps.action"
+  | "apps.focus"
+  | "apps.wait"
+  | "screen.lease_start"
+  | "screen.lease_suspend"
+  | "screen.lease_resume"
+  | "screen.lease_end"
+  | "screen.screenshot"
+  | "screen.click"
+  | "screen.drag"
+  | "screen.move"
+  | "screen.scroll"
+  | "screen.key"
+  | "screen.type"
+  | "screen.hit_test"
+  | "canvas.render";
+
+export type DeviceMethod = CoreDeviceMethod | CodeDeviceMethod;
 
 export type DeviceParams =
   | ObsidianSearchParams
@@ -6628,10 +6873,79 @@ export interface ToolStartPayload {
   at?: number | null;
 }
 
+/** Structured outcome of a `CodeEdit` step. */
+export interface CodeEditDetail {
+  kind: "edit";
+  path: string;
+  diff?: string;
+  added?: number;
+  removed?: number;
+}
+
+/** Structured outcome of a `CodeWrite` step. */
+export interface CodeWriteDetail {
+  kind: "write";
+  path: string;
+  diff?: string;
+  added?: number;
+  removed?: number;
+  created?: boolean;
+}
+
+/** Structured outcome of a `CodeShell` or `CodeTerminateJob` step. */
+export interface CodeShellDetail {
+  kind: "shell";
+  output?: string;
+  exit_code?: number | null;
+  running?: boolean;
+  job_id?: string | null;
+  sandboxed?: boolean;
+  timed_out?: boolean;
+  spilled_path?: string | null;
+}
+
+/** Structured outcome of a `CodeAdvisor` review step. */
+export interface CodeAdvisorDetail {
+  kind: "advisor";
+  output?: string;
+  advisor_model?: string;
+}
+
+/** Structured outcome of a `CodeRead` step. */
+export interface CodeReadDetail {
+  kind: "read";
+  path: string;
+  spilled_path?: string | null;
+}
+
+/** Structured outcome of a `CodeGrep` or `CodeGlob` step. */
+export interface CodeSearchDetail {
+  kind: "search";
+  match_count?: number;
+  spilled_path?: string | null;
+}
+
+export type CodeStepDetail =
+  | CodeEditDetail
+  | CodeWriteDetail
+  | CodeShellDetail
+  | CodeAdvisorDetail
+  | CodeReadDetail
+  | CodeSearchDetail;
+
+/** A live stdout or stderr chunk streamed while a tool call (such as `CodeShell`) runs. */
+export interface ToolOutputDeltaPayload {
+  tool_call_id: string;
+  chunk: string;
+  stream: "stdout" | "stderr";
+  /** When, in Unix seconds. */
+  at?: number | null;
+}
+
 /**
  * A tool call finished: whether it worked, and one short line saying what happened.
  * `info_cards`: what a `ShowInfoCards` step that worked showed under the reply; empty for any
- * other step.
+ * other step. `detail`: structured Atlas Code metadata (diff, exit code, output, advisor).
  */
 export interface ToolCompletePayload {
   tool_call_id: string;
@@ -6641,6 +6955,7 @@ export interface ToolCompletePayload {
   /** When, in Unix seconds. */
   at?: number | null;
   info_cards?: InfoCard[];
+  detail?: CodeStepDetail | null;
 }
 
 export type MacPermissionConnector =
@@ -6696,13 +7011,15 @@ export interface ToolWaitingPayload {
  * What Atlas is thinking about before its next step, in the user's words.
  *
  * `text` is a heading of the reasoning summary OpenAI streams ("Checking when Acme renews").
- * Live only, never in session.history; the next tool.start, message.delta or message.complete
- * moves past it.
+ * `detail` carries the full reasoning summary markdown when available (used by Atlas Code's
+ * expandable Thinking block). Live only, never in session.history; the next tool.start,
+ * message.delta or message.complete moves past it.
  */
 export interface ReasoningThoughtPayload {
   text: string;
   /** When, in Unix seconds. */
   at?: number | null;
+  detail?: string | null;
 }
 
 /**
@@ -14074,6 +14391,8 @@ export interface InflightRun {
   on_cloud_computer?: boolean;
   /** The run is a Comeback's; null for any other run. */
   comeback?: InflightComeback | null;
+  /** Reasoning summaries streamed so far in the current in-flight run. */
+  thoughts?: ReasoningThoughtPayload[];
 }
 
 /**
@@ -14702,6 +15021,12 @@ export interface SessionListParams {
   limit?: number;
 }
 
+/** Compact Atlas Code workspace badge shown on an engineering thread in `session.list`. */
+export interface CodeSessionBadge {
+  workspace: string;
+  branch?: string;
+}
+
 /** One chat session in the user's list; its title is empty until it is named ("New chat"). */
 export interface SessionListEntry {
   id: string;
@@ -14720,6 +15045,8 @@ export interface SessionListEntry {
   area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   /** The starter it was started with (its id); null for none. */
   starter?: string | null;
+  /** Bound Atlas Code workspace for engineering threads; null for regular chats. */
+  code?: CodeSessionBadge | null;
 }
 
 /** The user's chat sessions, most recently active first. */
@@ -14765,6 +15092,10 @@ export interface HistoryToolStep {
   at?: number | null;
   /** What a `show_info_cards` step that worked showed under the reply; empty for any other step. */
   info_cards?: InfoCard[];
+  /** Live streamed output collected while an Atlas Code shell step runs. */
+  output?: string;
+  /** Structured Atlas Code outcome (diff, exit code, output, advisor review). */
+  detail?: CodeStepDetail | null;
 }
 
 /** A message the user sent while Atlas worked on the reply, where the run took it in. */
@@ -17030,6 +17361,41 @@ export interface RpcMethods {
   /** Update quantity for an existing cart item. */
   "cart.update": { params: CartUpdateParams; result: CartListResult };
   /**
+   * Run one explicit git action the user pressed (stage, unstage, revert, commit, create_branch,
+   * checkout) in an Atlas Code workspace.
+   */
+  "code_git.action": { params: CodeSessionGitActionParams; result: CodeGitActionResult };
+  /**
+   * Read the bounded unified git diff of an Atlas Code workspace, whole or one file, unstaged or
+   * staged.
+   */
+  "code_git.diff": { params: CodeSessionGitDiffParams; result: CodeGitDiffResult };
+  /**
+   * List git repositories to attach an Atlas Code session to: recently used workspaces first, then
+   * repositories found on this computer or the named desktop.
+   */
+  "code_git.repos": { params: CodeGitReposParams; result: CodeGitReposResult };
+  /** Read git branch, HEAD, ahead/behind and changed files for an Atlas Code workspace. */
+  "code_git.status": { params: CodeSessionGitStatusParams; result: CodeGitStatusResult };
+  /** List the git worktrees and local branches of an Atlas Code workspace's repository. */
+  "code_git.worktrees": { params: CodeSessionGitWorktreesParams; result: CodeGitWorktreesResult };
+  /**
+   * Start an Atlas Code session bound to a local or desktop git workspace (or bind an existing chat
+   * session) and attach this client to it.
+   */
+  "code_session.create": { params: CodeSessionCreateParams; result: CodeSessionCreateResult };
+  /** Remove a session's Atlas Code workspace binding; the chat itself stays. */
+  "code_session.detach": { params: CodeSessionDetachParams; result: CodeSessionDetachResult };
+  /** Read a session's Atlas Code workspace binding; null for a regular chat. */
+  "code_session.get": { params: CodeSessionGetParams; result: CodeSessionGetResult };
+  /** List Atlas Code sessions, most recently updated first, with their chat titles. */
+  "code_session.list": { params: CodeSessionListParams; result: CodeSessionListResult };
+  /**
+   * Change an Atlas Code session's approval mode, advisor model, model override, step budget or
+   * workspace mid-session.
+   */
+  "code_session.update": { params: CodeSessionUpdateParams; result: CodeSessionUpdateResult };
+  /**
    * Read the user's coding harnesses (built-in OpenCode, Pi, any enabled closed-source agents, and
    * configured open-source ACP harnesses), the default harness and run location, and quick-fill ACP
    * presets.
@@ -18510,6 +18876,8 @@ export interface EventPayloads {
   "status_line.set": StatusLineSetPayload;
   /** A tool call finished: whether it worked and what happened. */
   "tool.complete": ToolCompletePayload;
+  /** A live stdout or stderr chunk streamed while an Atlas Code shell step is running. */
+  "tool.output_delta": ToolOutputDeltaPayload;
   /**
    * A tool call is about to run, or a stop kept it from running and its tool.complete follows at
    * once.
@@ -18620,8 +18988,21 @@ export interface DeviceMethods {
   "canvas.render": { params: CanvasRenderParams; result: CanvasRenderResult };
   /** Apply hashline-anchored or exact-match edits atomically inside an Atlas Code workspace. */
   "code.edit": { params: CodeEditParams; result: CodeEditResult };
+  /**
+   * Run an explicit user-triggered git action (stage, unstage, revert, commit, branch, checkout)
+   * inside an Atlas Code workspace.
+   */
+  "code.git_action": { params: CodeGitActionParams; result: CodeGitActionResult };
   /** Inspect git branch, status, and repo instruction files for an Atlas Code workspace. */
   "code.git_context": { params: CodeGitContextParams; result: CodeGitContextResult };
+  /** Read bounded unified git diff for an Atlas Code workspace. */
+  "code.git_diff": { params: CodeGitDiffParams; result: CodeGitDiffResult };
+  /**
+   * Read detailed git branch, ahead/behind, and changed file status for an Atlas Code workspace.
+   */
+  "code.git_status": { params: CodeGitStatusParams; result: CodeGitStatusResult };
+  /** List git worktrees and local branches for an Atlas Code workspace. */
+  "code.git_worktrees": { params: CodeGitWorktreesParams; result: CodeGitWorktreesResult };
   /** List files in an Atlas Code workspace respecting ignore rules. */
   "code.glob": { params: CodeGlobParams; result: CodeGlobResult };
   /** Search an Atlas Code workspace with ripgrep, spilling large output to disk. */

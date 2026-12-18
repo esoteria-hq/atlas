@@ -1,6 +1,7 @@
 """One tool call of a run's step: its step recorded once, the guard asked before and after, the
-tool run as its own task (`tool_call.run_call`) with its waits on busy providers reported, and its
-result saved right after it ran (`tool_results.save_result`), then reported."""
+tool run as its own task (`tool_call.run_call`) with its waits on busy providers and what it prints
+reported, and its result saved right after it ran (`tool_results.save_result`), then reported with
+an Atlas Code step's structured outcome (`code_step_detail`)."""
 
 import time
 from collections.abc import AsyncGenerator
@@ -9,7 +10,8 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from atlas.harness.code_advisor import LOOP_ADVISOR_ESCALATION_NOTE
-from atlas.harness.events import ToolComplete, ToolWaiting
+from atlas.harness.code_step_detail import extract_code_detail
+from atlas.harness.events import ToolComplete, ToolOutputDelta, ToolWaiting
 from atlas.harness.loop_guards import STALLED
 from atlas.harness.tool_call import run_call
 from atlas.harness.tool_results import save_result
@@ -35,9 +37,9 @@ def _advisor_escalation(run: "RunContext", name: str, offered: frozenset[str], n
 
 async def run_tool(
     run: "RunContext", call: ToolCall, offered: frozenset[str]
-) -> AsyncGenerator[ToolWaiting | ToolComplete]:
-    """Run one call, reporting its step's waits on busy providers as they start and end; save its
-    result, then report it."""
+) -> AsyncGenerator[ToolWaiting | ToolOutputDelta | ToolComplete]:
+    """Run one call, reporting its step's waits on busy providers as they start and end and what
+    it prints as it prints it; save its result, then report it."""
     task = run.tool_context.run_state.task
     name, arguments = concrete_call(call.name, call.arguments)
     if task and not tasks.start_step(run.connection, task, call.call_id, name, arguments):
@@ -76,7 +78,13 @@ async def run_tool(
             run.recorded_tool_outputs[call.call_id] = answered.recorded_output
         save_result(run, call, answered)
         yield ToolComplete(
-            call.call_id, name, answered.ok, answered.summary, answered.ends_run, at=run.now()
+            call.call_id,
+            name,
+            answered.ok,
+            answered.summary,
+            answered.ends_run,
+            at=run.now(),
+            detail=extract_code_detail(name, answered.output),
         )
         return
     context = replace(
@@ -95,6 +103,9 @@ async def run_tool(
     waited, started = False, time.time()  # noqa: TID251 - measures how long a real call took
     async with aclosing(run_call(call.name, call.arguments, context, offered=offered)) as told:
         async for event in told:
+            if isinstance(event, ToolOutputDelta):
+                yield replace(event, at=run.now())
+                continue
             if isinstance(event, ToolWaiting):
                 waited = waited or event.wait is not None
                 yield event
@@ -116,4 +127,5 @@ async def run_tool(
                 event.ends_run,
                 at=run.now(),
                 parks=event.parks,
+                detail=extract_code_detail(name, event.output),
             )

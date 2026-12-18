@@ -30,11 +30,14 @@ from atlas.harness import (
     task_endings,
     undelivered_reply,
 )
+from atlas.harness.async_compaction import AsyncCompactor
+from atlas.harness.async_compaction import compress as _compress
+from atlas.harness.async_compaction import compress_due as compress_due
 from atlas.harness.budget import Closing
 from atlas.harness.call_so_far import SoFar
 from atlas.harness.checkpoint_call import stream as checkpoint_stream
 from atlas.harness.compose_instructions import ComposeStreamBuffer, declared_kind
-from atlas.harness.compression import CompressionPlan, Compressor
+from atlas.harness.compression import Compressor
 from atlas.harness.control import CallCancelled, RunControl
 from atlas.harness.corrections import sync_instruction_revision, take_corrections
 from atlas.harness.events import (
@@ -126,6 +129,7 @@ class RunContext:
     tool_context: ToolContext
     control: RunControl
     compressor: Compressor
+    async_compactor: AsyncCompactor = field(default_factory=AsyncCompactor)
     pictures: Mapping[int, Sequence[Picture]] = field(default_factory=dict[int, Sequence[Picture]])
 
     answer_filter: Callable[[str], str] | None = None
@@ -211,6 +215,7 @@ async def run_turns(run: RunContext) -> AsyncGenerator[RunEvent]:
                 yield event
     finally:
         run.control.end()
+        await run.async_compactor.aclose()
 
 
 def on_subscription(run: RunContext) -> SubscriptionName | None:
@@ -244,21 +249,6 @@ async def wrap_up(run: RunContext, total: Usage) -> AsyncGenerator[RunEvent]:
     if reply is not None:
         for event in _checkpoint_events(run, reply, total + reply.usage):
             yield event
-
-
-async def compress_due(
-    run: RunContext, *, grace: bool = False
-) -> AsyncIterator[Compacting | Compacted]:
-    """Compress the history first when the run's next call would reach the threshold; a failed
-    compression is logged and the call goes as it is."""
-    plan = run.compressor.plan(run.session_id, request=model_request(run, grace=grace))
-    if plan is None:
-        return
-    try:
-        async for event in _compress(run, plan):
-            yield event
-    except ModelError as error:
-        logger.warning("compression failed session=%s status=%s", run.session_id, error.status)
 
 
 async def _turns(run: RunContext, offered: frozenset[str]) -> AsyncGenerator[RunEvent]:
@@ -669,19 +659,6 @@ async def _model_call(
             raise overflow
     async for part in _call(run, grace=grace):
         yield part
-
-
-async def _compress(
-    run: RunContext, plan: CompressionPlan
-) -> AsyncIterator[Compacting | Compacted]:
-    if run.compressor.try_prune(run.session_id, plan):
-        return
-    yield Compacting()
-    compaction = await run.compressor.compress(run.session_id, plan)
-    if compaction is not None:
-        run.instructions = compaction.instructions
-        conversation_notes.after_summary(run)
-        yield Compacted(compaction.compacted_through)
 
 
 async def _relevant_skills(

@@ -74,6 +74,9 @@ export interface ToolStep {
   at: number | null;
   /** What a `show_info_cards` step that worked showed under the reply; empty for any other. */
   infoCards: InfoCard[];
+  /** What an Atlas Code shell step printed as it ran, its latest 16,000 characters; absent for
+   * a step that printed nothing. */
+  output?: string;
 }
 
 /**

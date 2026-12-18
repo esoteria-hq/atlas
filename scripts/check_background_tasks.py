@@ -32,6 +32,12 @@ EXCEPTIONS: dict[tuple[str, str], tuple[int, str]] = {
     ("atlas/harness/tool_call.py", "_Waits.changed_or"): (1, _AWAITED),
     ("atlas/harness/tool_batches.py", "together"): (1, _AWAITED),
     ("atlas/harness/claude_turns.py", "_Turn.events"): (1, _AWAITED),
+    # Early background compaction for one active run, cancelled and awaited on run exit
+    # (docs/adr/2026-10-09-compression-rewrites-a-session-in-place.md).
+    ("atlas/harness/async_compaction.py", "AsyncCompactor.maybe_start"): (
+        1,
+        "a run's early summary, cancelled and awaited by AsyncCompactor.aclose when the run ends",
+    ),
     ("atlas/devices/devices.py", "_within"): (2, _AWAITED),
     ("atlas/proactive/worker.py", "Worker._run_held"): (2, _AWAITED),
     # Each cadence's page looks, a task group the page-change Loop concern awaits.

@@ -14,6 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { CODE_SHELL_MAX_SECONDS } from "../../src/contract/generated";
 import {
   applyExactEdit,
   applyHashlineEdits,
@@ -575,7 +576,7 @@ describe("Atlas Code workspace tools", () => {
       expect(ctx.status_summary).toContain("dirty.txt");
     });
 
-    it("maps all 9 code.* methods to mac_commands and wires them through localApps", () => {
+    it("maps all 13 code.* methods to mac_commands and wires them through localApps", () => {
       const methods: Array<keyof CodeToolHandlers> = [
         "code.read",
         "code.edit",
@@ -586,6 +587,10 @@ describe("Atlas Code workspace tools", () => {
         "code.shell_check",
         "code.shell_stop",
         "code.git_context",
+        "code.git_status",
+        "code.git_diff",
+        "code.git_worktrees",
+        "code.git_action",
       ];
       for (const method of methods) {
         expect(isDeviceMethod(method)).toBe(true);
@@ -612,6 +617,10 @@ describe("Atlas Code workspace tools", () => {
       for (const method of methods) {
         expect(typeof wired[method]).toBe("function");
       }
+    });
+
+    it("caps shell foreground and poll waits at 240 seconds", () => {
+      expect(CODE_SHELL_MAX_SECONDS).toBe(240);
     });
 
     it("supports wholeFolder in both macOS and Linux JobBox profiles", () => {

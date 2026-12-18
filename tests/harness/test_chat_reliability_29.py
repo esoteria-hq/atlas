@@ -76,6 +76,11 @@ class _StubCompressor:
     ) -> CompressionPlan | None:
         return self._overflow_plan if overflowed else None
 
+    def plan_early(
+        self, session_id: str, *, request: ModelRequest | None = None
+    ) -> CompressionPlan | None:
+        return None
+
     def try_prune(self, session_id: str, plan: CompressionPlan) -> bool:
         return False
 

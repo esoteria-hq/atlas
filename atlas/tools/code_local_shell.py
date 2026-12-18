@@ -8,6 +8,7 @@ real-clock polling loops (`TID251` / `check_clock_reads.py`).
 from __future__ import annotations
 
 import asyncio
+import codecs
 import contextlib
 import os
 import re
@@ -15,6 +16,7 @@ import signal
 import subprocess
 import threading
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -36,6 +38,8 @@ class ShellRunOptions:
     background: bool = False
     unsandboxed: bool = False
     cwd: str | None = None
+    # Shown each piece of a foreground command's output as it arrives, on the event loop.
+    on_output: Callable[[str], None] | None = None
 
 
 @dataclass(frozen=True)
@@ -94,6 +98,30 @@ class _LocalShellJob:
 
 
 _JOBS: dict[str, _LocalShellJob] = {}
+
+
+class _OutputRead:
+    """A foreground command's output read as it arrives: kept whole, and each piece shown to
+    `on_output` decoded (a character split across reads waits for its end)."""
+
+    def __init__(self, on_output: Callable[[str], None] | None) -> None:
+        self._on_output = on_output
+        self._chunks: list[bytes] = []
+        self._decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+
+    async def until_closed(self, proc: asyncio.subprocess.Process) -> None:
+        """Read until the command's output closes, then wait for it to exit. Cancelling it keeps
+        what was read; reading again goes on from there."""
+        stream = proc.stdout
+        if stream is not None:
+            while chunk := await stream.read(4096):
+                self._chunks.append(chunk)
+                if self._on_output is not None and (shown := self._decoder.decode(chunk)):
+                    self._on_output(shown)
+        await proc.wait()
+
+    def text(self) -> str:
+        return b"".join(self._chunks).decode("utf-8", errors="replace")
 
 
 def _signal_group(pid: int, sig: int, fallback: Any) -> None:
@@ -181,20 +209,24 @@ async def run_shell(
         stderr=asyncio.subprocess.STDOUT,
         start_new_session=True,
     )
+    read = _OutputRead(opts.on_output)
     timed_out = False
     try:
         timeout = opts.seconds if opts.seconds > 0 else None
-        stdout_bytes, _ = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+        await asyncio.wait_for(read.until_closed(proc), timeout=timeout)
     except TimeoutError:
         timed_out = True
         _kill_async_proc(proc, force=False)
         try:
-            stdout_bytes, _ = await asyncio.wait_for(proc.communicate(), timeout=2)
+            await asyncio.wait_for(read.until_closed(proc), timeout=2)
         except TimeoutError:
             _kill_async_proc(proc, force=True)
-            stdout_bytes, _ = await proc.communicate()
+            await read.until_closed(proc)
+    except asyncio.CancelledError:
+        _kill_async_proc(proc, force=True)
+        raise
 
-    raw_out = stdout_bytes.decode("utf-8", errors="replace")
+    raw_out = read.text()
     shown, truncated, spilled_path = spill_if_large(root, "shell", raw_out)
     return {
         "job_id": None,

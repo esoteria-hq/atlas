@@ -13,8 +13,10 @@ type CodeEditOp = Literal["replace", "insert_after", "delete"]
 type CodeEditStrategy = Literal["hashline", "exact"]
 type CodeShellSafety = Literal["read_only", "mutating", "forbidden"]
 
-# Maximum foreground or poll seconds for an Atlas Code shell command.
-CODE_SHELL_MAX_SECONDS = 600
+# Maximum foreground or poll seconds for an Atlas Code shell command. Kept at 240s (4 minutes)
+# so long-running builds/tests return before Anthropic's 5-minute prompt cache TTL expires,
+# refreshing the KV prefix cache instead of suffering cold misses.
+CODE_SHELL_MAX_SECONDS = 240
 # Default lines returned by one code.read call.
 CODE_READ_DEFAULT_LINES = 250
 
@@ -238,6 +240,124 @@ class CodeGitContextResult(BaseModel):
     instruction_files: dict[str, str] = Field(default_factory=dict[str, str])
 
 
+type CodeGitActionKind = Literal[
+    "stage", "unstage", "revert", "commit", "create_branch", "checkout"
+]
+type CodeGitFileStatus = Literal["M", "A", "D", "R", "C", "U", "T", "??"]
+
+
+class CodeGitStatusParams(BaseModel):
+    """Inspect detailed git status (branch, ahead/behind, changed files) for a workspace."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    workspace: Annotated[str, Field(min_length=1)]
+
+
+class CodeGitFileEntry(BaseModel):
+    """One modified, staged, or untracked file in a workspace git repository."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    path: str
+    status: CodeGitFileStatus
+    staged: bool = False
+    unstaged: bool = False
+    untracked: bool = False
+    added: int = 0
+    removed: int = 0
+
+
+class CodeGitStatusResult(BaseModel):
+    """Detailed git working-tree status for the Atlas Code Changes inspector."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    root: str
+    branch: str | None = None
+    head: str | None = None
+    ahead: int = 0
+    behind: int = 0
+    dirty: bool = False
+    files: list[CodeGitFileEntry] = Field(default_factory=list[CodeGitFileEntry])
+
+
+class CodeGitDiffParams(BaseModel):
+    """Read unified git diff for a workspace, optionally scoped to one file or staged changes."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    workspace: Annotated[str, Field(min_length=1)]
+    path: str | None = None
+    staged: bool = False
+
+
+class CodeGitDiffResult(BaseModel):
+    """Bounded unified git diff for the Atlas Code Changes inspector."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    root: str
+    diff: str
+    added: int = 0
+    removed: int = 0
+    truncated: bool = False
+
+
+class CodeGitWorktreesParams(BaseModel):
+    """List git worktrees and local branches for a workspace repository."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    workspace: Annotated[str, Field(min_length=1)]
+
+
+class CodeGitWorktreeEntry(BaseModel):
+    """One git worktree attached to a repository."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    path: str
+    branch: str | None = None
+    head: str | None = None
+    is_main: bool = False
+    is_bare: bool = False
+
+
+class CodeGitWorktreesResult(BaseModel):
+    """Repository worktrees and local branch names."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    root: str
+    worktrees: list[CodeGitWorktreeEntry] = Field(default_factory=list[CodeGitWorktreeEntry])
+    branches: list[str] = Field(default_factory=list[str])
+
+
+class CodeGitActionParams(BaseModel):
+    """Execute one explicit user-triggered git action inside a workspace."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    workspace: Annotated[str, Field(min_length=1)]
+    action: CodeGitActionKind
+    paths: list[str] = Field(default_factory=list[str])
+    message: str | None = None
+    branch: str | None = None
+
+
+class CodeGitActionResult(BaseModel):
+    """Outcome of a user-triggered git action."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ok: bool
+    action: CodeGitActionKind
+    summary: str
+    commit_sha: str | None = None
+    branch: str | None = None
+
+
 type CodeDeviceMethod = Literal[
     "code.read",
     "code.edit",
@@ -248,6 +368,10 @@ type CodeDeviceMethod = Literal[
     "code.shell_check",
     "code.shell_stop",
     "code.git_context",
+    "code.git_status",
+    "code.git_diff",
+    "code.git_worktrees",
+    "code.git_action",
 ]
 type CodeDeviceParams = (
     CodeReadParams
@@ -259,6 +383,10 @@ type CodeDeviceParams = (
     | CodeShellCheckParams
     | CodeShellStopParams
     | CodeGitContextParams
+    | CodeGitStatusParams
+    | CodeGitDiffParams
+    | CodeGitWorktreesParams
+    | CodeGitActionParams
 )
 type CodeDeviceResult = (
     CodeReadResult
@@ -269,6 +397,10 @@ type CodeDeviceResult = (
     | CodeShellResult
     | CodeShellStopResult
     | CodeGitContextResult
+    | CodeGitStatusResult
+    | CodeGitDiffResult
+    | CodeGitWorktreesResult
+    | CodeGitActionResult
 )
 
 
@@ -326,5 +458,31 @@ CODE_DEVICE_METHODS: tuple[MethodContract[Any, Any], ...] = (
         CodeGitContextParams,
         CodeGitContextResult,
         "Inspect git branch, status, and repo instruction files for an Atlas Code workspace.",
+    ),
+    MethodContract(
+        "code.git_status",
+        CodeGitStatusParams,
+        CodeGitStatusResult,
+        "Read detailed git branch, ahead/behind, and changed file status for an Atlas Code"
+        " workspace.",
+    ),
+    MethodContract(
+        "code.git_diff",
+        CodeGitDiffParams,
+        CodeGitDiffResult,
+        "Read bounded unified git diff for an Atlas Code workspace.",
+    ),
+    MethodContract(
+        "code.git_worktrees",
+        CodeGitWorktreesParams,
+        CodeGitWorktreesResult,
+        "List git worktrees and local branches for an Atlas Code workspace.",
+    ),
+    MethodContract(
+        "code.git_action",
+        CodeGitActionParams,
+        CodeGitActionResult,
+        "Run an explicit user-triggered git action (stage, unstage, revert, commit, branch,"
+        " checkout) inside an Atlas Code workspace.",
     ),
 )

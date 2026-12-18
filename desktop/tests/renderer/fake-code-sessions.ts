@@ -1,0 +1,39 @@
+// Default FakeEngine handlers for Atlas Code sessions and their git workspaces (`code_session.*`,
+// `code_git.*`): an empty engine with no bound sessions, whose changes are not mocked.
+import type { Handler } from "./fake-approval-cards-engine";
+
+export type CodeSessionMethods =
+  | "code_session.create"
+  | "code_session.get"
+  | "code_session.list"
+  | "code_session.update"
+  | "code_session.detach"
+  | "code_git.status"
+  | "code_git.diff"
+  | "code_git.worktrees"
+  | "code_git.action"
+  | "code_git.repos";
+
+const NOT_MOCKED = { code: -32000, message: "Not mocked in unit test." };
+
+export const codeSessionHandlers: { [M in CodeSessionMethods]: Handler<M> } = {
+  "code_session.create": (params, { answer }) =>
+    answer({
+      session: {
+        session_id: params.session_id ?? "code-session",
+        workspace_root: params.workspace_root,
+        device_id: params.device_id ?? null,
+        approval_mode: params.approval_mode ?? "ask",
+      },
+      epoch: "fake-epoch",
+    }),
+  "code_session.get": (_params, { answer }) => answer({ session: null }),
+  "code_session.list": (_params, { answer }) => answer({ sessions: [] }),
+  "code_session.update": (_params, { refuse }) => refuse(NOT_MOCKED),
+  "code_session.detach": (_params, { answer }) => answer({ detached: false }),
+  "code_git.status": (params, { answer }) => answer({ root: params.workspace_root ?? "" }),
+  "code_git.diff": (params, { answer }) => answer({ root: params.workspace_root ?? "", diff: "" }),
+  "code_git.worktrees": (params, { answer }) => answer({ root: params.workspace_root ?? "" }),
+  "code_git.action": (_params, { refuse }) => refuse(NOT_MOCKED),
+  "code_git.repos": (_params, { answer }) => answer({ repos: [] }),
+};

@@ -345,6 +345,7 @@ export function takeEvent(working: Working, event: SessionEvent): EventOutcome {
     case "tool.start":
     case "tool.complete":
     case "tool.waiting":
+    case "tool.output_delta":
       break;
     default: {
       const _exhaustive: never = event;

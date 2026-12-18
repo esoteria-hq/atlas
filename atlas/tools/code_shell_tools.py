@@ -30,7 +30,9 @@ from atlas.tools.untrusted import FROM_OTHERS
 _SHELL_ANSWER_BUFFER_S = 15.0
 _DEFAULT_SHELL_SECONDS = 120
 _DEFAULT_CHECK_SECONDS = 30
-_MAX_SHELL_SECONDS = 600
+# At most four minutes a call (the API's CODE_SHELL_MAX_SECONDS): a long build or test comes back
+# inside the provider's five-minute prompt cache, so the next model call reads it warm.
+_MAX_SHELL_SECONDS = 240
 
 
 class CodeShellToolParams(BaseModel):
@@ -192,6 +194,7 @@ async def code_shell(args: JsonObject, context: ToolContext) -> str:
         background=background,
         unsandboxed=flag(args, "unsandboxed"),
         cwd=text(args, "cwd"),
+        on_output=context.run_state.emit_output,
     )
     result = await _run_shell_command(session, context, command, opts, is_mutating=is_mutating)
     if isinstance(result, str):
