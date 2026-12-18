@@ -9,7 +9,7 @@ import json
 import logging
 import sqlite3
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import assert_never
@@ -453,6 +453,45 @@ def _plan(history: Sequence[StoredMessage]) -> CompressionPlan | None:
     return CompressionPlan(previous, messages[:start]) if start > 0 else None
 
 
+def _tool_call_owners(messages: Sequence[Message]) -> dict[str, int]:
+    return {
+        call.call_id: index
+        for index, message in enumerate(messages)
+        if message.role == "assistant"
+        for call in message.tool_calls
+        if call.call_id
+    }
+
+
+def _earliest_split_owner(
+    tail: Sequence[Message], start: int, owners: Mapping[str, int]
+) -> int | None:
+    split = [
+        owner
+        for message in tail
+        if message.role == "tool" and message.tool_call_id
+        if (owner := owners.get(message.tool_call_id)) is not None and owner < start
+    ]
+    return min(split) if split else None
+
+
+def _atomic_boundary(messages: Sequence[Message], start: int) -> int:
+    """Keep every assistant `tool_calls` message grouped with all of its matching `tool` results
+    so compaction never splits a tool-call turn across `compacted` and `tail`."""
+    if start <= 0 or start >= len(messages):
+        return max(0, min(start, len(messages)))
+    owners = _tool_call_owners(messages)
+    while start > 0:
+        if messages[start].role == "tool":
+            start -= 1
+            continue
+        split_owner = _earliest_split_owner(messages[start:], start, owners)
+        if split_owner is None:
+            break
+        start = split_owner
+    return start
+
+
 def _tail_start(messages: Sequence[Message]) -> int:
     sizes = [_tokens([message]) for message in messages]
     start, kept = len(messages), 0
@@ -462,14 +501,13 @@ def _tail_start(messages: Sequence[Message]) -> int:
     latest_rep = max((i for i, m in enumerate(messages) if m.role == "user"), default=None)
     if start == 0 and latest_rep is not None:
         start = latest_rep
-    while 0 < start < len(messages) and messages[start].role == "tool":
-        start -= 1
+    start = _atomic_boundary(messages, start)
     if (
         latest_rep is not None
         and latest_rep < start
         and sum(sizes[latest_rep:]) <= TAIL_CEILING_TOKENS
     ):
-        start = latest_rep
+        start = _atomic_boundary(messages, latest_rep)
     return start
 
 

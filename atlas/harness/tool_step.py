@@ -8,6 +8,7 @@ from contextlib import aclosing
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
+from atlas.harness.code_advisor import LOOP_ADVISOR_ESCALATION_NOTE
 from atlas.harness.events import ToolComplete, ToolWaiting
 from atlas.harness.loop_guards import STALLED
 from atlas.harness.tool_call import run_call
@@ -19,6 +20,17 @@ from atlas.tools.registry import ToolOutcome, concrete_call
 
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
+
+
+def _advisor_escalation(run: "RunContext", name: str, offered: frozenset[str], note: str) -> str:
+    if (
+        not note
+        or run.tool_context.run.kind.name != "code"
+        or "CodeAdvisor" not in offered
+        or name == "CodeAdvisor"
+    ):
+        return note
+    return f"{note} {LOOP_ADVISOR_ESCALATION_NOTE}"
 
 
 async def run_tool(
@@ -43,7 +55,17 @@ async def run_tool(
         yield ToolComplete(call.call_id, name, False, outcome.summary, at=run.now())
         return
     if refusal := run.guard.before(name, arguments):
-        save_result(run, call, ToolOutcome(refusal.output, False, refusal.summary))
+        escalation = (
+            LOOP_ADVISOR_ESCALATION_NOTE
+            if (
+                not refusal.pause
+                and run.tool_context.run.kind.name == "code"
+                and "CodeAdvisor" in offered
+                and name != "CodeAdvisor"
+            )
+            else ""
+        )
+        save_result(run, call, ToolOutcome(refusal.output, False, refusal.summary), note=escalation)
         if task and refusal.pause:
             tasks.stall(run.connection, task, STALLED.format(tool=name))
         yield ToolComplete(call.call_id, name, False, refusal.summary, at=run.now())
@@ -79,7 +101,12 @@ async def run_tool(
                 continue
             if task:
                 tasks.resource_wait(run.connection, run.session_id, False)
-            said = run.guard.after(name, arguments, event.output, ok=event.ok, waited=waited)
+            said = _advisor_escalation(
+                run,
+                name,
+                offered,
+                run.guard.after(name, arguments, event.output, ok=event.ok, waited=waited),
+            )
             save_result(run, call, event, note=said, started_at=started)
             yield ToolComplete(
                 call.call_id,

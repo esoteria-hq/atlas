@@ -1,0 +1,148 @@
+"""System prompt builder for Atlas Code (`surface="code"`)."""
+
+from collections.abc import Collection
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from atlas.harness import session_context
+from atlas.harness.rep_time import started_line
+from atlas.store.code_sessions import CodeSession
+
+CODE_ADVISOR_TOOL = "CodeAdvisor"
+MAX_INSTRUCTION_FILE_BYTES = 16_384
+INSTRUCTION_CANDIDATES: tuple[str, ...] = ("AGENTS.md", "CLAUDE.md", ".claude/CLAUDE.md")
+
+_IDENTITY = (
+    "# Atlas Code\n"
+    "You are Atlas Code, Atlas's engineering agent operating directly on the user's repository "
+    "or worktree. Work carefully, inspect code before changing it, and verify every claim "
+    "against real files and command output."
+)
+
+_EDITING_DISCIPLINE = (
+    "# Editing discipline\n"
+    "- Prefer `CodeRead`, `CodeEdit`, `CodeWrite`, `CodeGrep`, and `CodeGlob` over shell "
+    "commands for reading, searching, and editing files.\n"
+    "- Read files before editing them and use the exact `<line>:<hash>` anchors returned by "
+    "`CodeRead` when calling `CodeEdit`.\n"
+    "- Keep changes surgical, preserve surrounding style and invariants, and avoid unrelated "
+    "refactors."
+)
+
+_READONLY_NOTICE = (
+    "You are currently in read-only planning mode: inspect the codebase and propose a plan "
+    "without editing files or running mutating commands."
+)
+
+_SHELL_AND_VERIFICATION = (
+    "# Shell and verification discipline\n"
+    "- `CodeShell` runs sandboxed by default; keep commands focused and non-destructive.\n"
+    "- Run focused tests, typechecks, and linters to verify your changes before finishing.\n"
+    "- Report exact command outcomes and never fabricate or guess test results."
+)
+
+_ADVISOR_PAIRING = (
+    "# Advisor pairing\n"
+    "You have `CodeAdvisor`, a read-only senior reviewer model with visibility into this "
+    "session. Consult it at three checkpoints:\n"
+    "- Planner: before complex or multi-file changes, share your proposed approach and ask for "
+    "architectural risks or edge cases.\n"
+    "- Working advisor: when blocked, uncertain between approaches, or stuck on unexpected "
+    "failures, ask for a fresh diagnosis before spinning.\n"
+    "- Final Verifier: before delivering high-stakes or non-trivial changes, ask it to review "
+    "your diff summary and verification coverage."
+)
+
+_OUTPUT_DISCIPLINE = (
+    "# Output discipline\n"
+    "- Reply directly in clear, concise Markdown prose.\n"
+    "- Cite exact file paths, line numbers, symbols, and observed command results.\n"
+    "- State clearly what changed, what was verified, and anything left open."
+)
+
+
+def discover_instruction_files(workspace_root: str) -> tuple[tuple[str, str], ...]:
+    """Read bounded repository instruction files from a local workspace root."""
+    root = Path(workspace_root).resolve()
+    if not root.is_dir():
+        return ()
+    found: list[tuple[str, str]] = []
+    for rel_path in INSTRUCTION_CANDIDATES:
+        candidate = root / rel_path
+        try:
+            resolved = candidate.resolve(strict=True)
+            resolved.relative_to(root)
+            if not resolved.is_file():
+                continue
+            raw = resolved.read_bytes()
+        except (OSError, ValueError):
+            continue
+        truncated = len(raw) > MAX_INSTRUCTION_FILE_BYTES
+        content = raw[:MAX_INSTRUCTION_FILE_BYTES].decode("utf-8", errors="replace").strip()
+        if not content:
+            continue
+        if truncated:
+            content += "\n\n[truncated at 16 KiB]"
+        found.append((rel_path, content))
+    return tuple(found)
+
+
+def _workspace_section(code_session: CodeSession | None, git_status: str | None) -> str:
+    if code_session is None and not git_status:
+        return ""
+    lines = ["## Workspace"]
+    if code_session is not None:
+        lines.append(f"- Workspace root: `{code_session.workspace_root}`")
+        if code_session.repo:
+            lines.append(f"- Repository: `{code_session.repo}`")
+        if code_session.branch:
+            lines.append(f"- Branch: `{code_session.branch}`")
+        lines.append(f"- Approval mode: `{code_session.approval_mode}`")
+    if git_status:
+        status_text = git_status.strip()
+        if status_text:
+            lines.append(f"- Git status:\n```text\n{status_text}\n```")
+    blocks = ["\n".join(lines)]
+    if code_session is not None and code_session.device_id is None:
+        for rel_path, content in discover_instruction_files(code_session.workspace_root):
+            blocks.append(f"## Repository instructions (`{rel_path}`)\n{content}")
+    return "\n\n".join(blocks)
+
+
+@dataclass(frozen=True)
+class CodePromptInput:
+    """Session and workspace inputs used to build an Atlas Code system prompt."""
+
+    started_at: datetime
+    zone: ZoneInfo | None
+    tool_names: Collection[str] = ()
+    code_session: CodeSession | None = None
+    git_status: str | None = None
+    instructions: str | None = None
+    readonly: bool = False
+
+
+def build_code_prompt(prompt_input: CodePromptInput) -> str:
+    """Build the lean Atlas Code system prompt with stable rules first and workspace context in
+    `<session_context>` for prefix caching."""
+    names = frozenset(prompt_input.tool_names)
+    code_session = prompt_input.code_session
+    plan_only = prompt_input.readonly or (
+        code_session is not None and code_session.approval_mode == "plan"
+    )
+    editing = f"{_EDITING_DISCIPLINE}\n- {_READONLY_NOTICE}" if plan_only else _EDITING_DISCIPLINE
+    stable = [
+        _IDENTITY,
+        editing,
+        _SHELL_AND_VERIFICATION,
+        _ADVISOR_PAIRING if CODE_ADVISOR_TOOL in names else "",
+        _OUTPUT_DISCIPLINE,
+    ]
+    context = [
+        started_line(prompt_input.started_at, prompt_input.zone),
+        _workspace_section(code_session, prompt_input.git_status),
+        prompt_input.instructions or "",
+    ]
+    return session_context.appended("\n\n".join(section for section in stable if section), context)

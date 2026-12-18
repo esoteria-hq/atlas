@@ -11,8 +11,10 @@ from openai import AsyncOpenAI
 
 from atlas.config import LanguageModelConfig, rep_timezone
 from atlas.harness import (
+    agent_streams,
     app_act_reading,
     auto_review,
+    code_run,
     draft_revising,
     frozen_prompt,
     mcp_effects,
@@ -29,6 +31,7 @@ from atlas.harness import (
     warm_chat_sessions,
 )
 from atlas.harness.auto_review_runs import RunReviews
+from atlas.harness.code_advisor import AdvisorRuntime
 from atlas.harness.compression import Compressor
 from atlas.harness.control import Correction, CorrectionRefused, HandedOver, RunControl
 from atlas.harness.delegation import Delegations
@@ -63,8 +66,6 @@ from atlas.memory.store import MemoryStore
 from atlas.one_off_tasks import OneOffTasks
 from atlas.pictures import Picture
 from atlas.store import (
-    connect_cards,
-    model_setup_cards,
     review_sources,
     run_kind,
     runs,
@@ -173,6 +174,10 @@ class Agent:
         model = language_model.model
         self._transport = self._side_pool.transport(
             openai, model=model, profile=profile, database=connection, side_slot=False
+        )
+        fallback = reviewer.transport if reviewer_openai is not None else self._transport
+        self._advisor = AdvisorRuntime(
+            connection, self._transport_for, fallback, clock, language_model.effort.run
         )
         self._routing = TurnRouter(
             openai, language_model=language_model, profile=profile, database=connection, clock=clock
@@ -391,7 +396,10 @@ class Agent:
         speech never makes a typed yes (`typed_yes`)."""
         now, zone, control = self._clock(), rep_timezone(), RunControl()
         kind = subagent_type or (resume_task.subagent_type if resume_task else None)
-        model = session_fork.model_for_run(self._connection, session_id, kind, self._model_of(kind))
+        default_model = code_run.model_override_for(
+            self._connection, session_id, kind, self._model_of(kind)
+        )
+        model = session_fork.model_for_run(self._connection, session_id, kind, default_model)
         with transaction(self._connection):
             if truncate_before is not None:
                 self._truncate(session_id, truncate_before)
@@ -462,9 +470,23 @@ class Agent:
         )
         if not run_kind.kind_of(toolset).sealed:
             events = self._follow_run(session_id, events, trigger, resume_task is None)
-        offered = capability_names(tools, catalog)
+        return self._wrap_run(
+            task,
+            events,
+            control,
+            (capability_names(tools, catalog), model, message_id, answer_filter is None),
+        )
+
+    def _wrap_run(
+        self,
+        task: tasks.Task,
+        events: AsyncIterator[RunEvent],
+        control: RunControl,
+        meta: tuple[frozenset[str], str, int, bool],
+    ) -> Run:
+        offered, model, message_id, raw_compose = meta
         speaks = SEND_TO_USER in offered and task.parent_id is None
-        quiet = speaks or trigger == "compose"
+        quiet = speaks or task.trigger == "compose"
         track = quiet or task.parent_id is not None
         visible = self._task_events(
             task,
@@ -472,14 +494,13 @@ class Agent:
             control,
             model,
             names_files=self._tool_answers is None
-            and trigger == "chat"
+            and task.trigger == "chat"
             and not speaks
             and "PublishFile" in offered,
         )
-        browsing = tasks.browser_owner(self._connection, task).session_id
         stream = self.status_lines.settle_stream(task, visible) if track else visible
-        out = self._then_after_run(task, browsing, stream)
-        return Run(message_id, out, control, quiet, trigger == "compose" and answer_filter is None)
+        out = agent_streams.then_after_run(self._connection, task, stream, self._after_run)
+        return Run(message_id, out, control, quiet, task.trigger == "compose" and raw_compose)
 
     def _turns(
         self,
@@ -503,6 +524,9 @@ class Agent:
             context=TransportContext(self._profile, self._connection, self._clock),
             transcriber=self._transcriber,
         )
+        summary, max_iterations = code_run.turn_settings(
+            self._connection, task, self._language_model.reasoning_summary
+        )
         return run_turns(
             RunContext(
                 self._connection,
@@ -511,7 +535,8 @@ class Agent:
                 instructions=prompt,
                 tools=tools,
                 effort=effort,
-                reasoning_summary=self._language_model.reasoning_summary,
+                reasoning_summary=summary,
+                max_iterations=max_iterations,
                 clock=self._clock,
                 zone=zone,
                 tool_context=run,
@@ -534,7 +559,7 @@ class Agent:
         new_task: bool,
     ) -> AsyncIterator[RunEvent]:
         if new_task and trigger != "compose":
-            events = self._titling_first(session_id, events)
+            events = agent_streams.titling_first(self._titler, session_id, events)
         elif trigger != "compose":
             self._titler.chat_goes_on(session_id)
         return events
@@ -561,6 +586,7 @@ class Agent:
                 look_at=self._looker.for_session(task.session_id),
                 devices=self._devices,
                 coding_wire=self._transport.coding_wire,
+                ask_advisor=code_run.advisor_for_task(self._advisor, task),
             ),
             run_state=ToolRunContext(trigger=task.trigger, stopped=control.stopped, task=task),
             decision=DecisionContext(
@@ -648,7 +674,9 @@ class Agent:
                         event.name,
                         begun.arguments if begun else {},
                         waiting,
-                        connect_card=self._asked_card(task.session_id, event.call_id),
+                        connect_card=agent_streams.asked_card(
+                            self._connection, task.session_id, event.call_id
+                        ),
                     )
                 if isinstance(event, MessageComplete) and event.status == "yielded":
                     now = self._clock().timestamp()
@@ -698,38 +726,6 @@ class Agent:
                 runs.current.reset(run_token)
                 execution_allowance.reset(allowance_token)
                 model_task_context.reset(history_token)
-
-    def _asked_card(self, session_id: str, call_id: str) -> bool:
-        return (
-            connect_cards.of_call(self._connection, session_id, call_id) is not None
-            or model_setup_cards.of_call(self._connection, session_id, call_id) is not None
-        )
-
-    async def _titling_first(
-        self, session_id: str, events: AsyncIterator[RunEvent]
-    ) -> AsyncIterator[RunEvent]:
-        self._titler.rep_message_saved(session_id)
-        async for event in events:
-            yield event
-
-    async def _then_after_run(
-        self, task: tasks.Task, browsing: str, events: AsyncIterator[RunEvent]
-    ) -> AsyncIterator[RunEvent]:
-        try:
-            async for event in events:
-                yield event
-        finally:
-            if self._after_run is not None and not self._parent_still_running(task):
-                await self._after_run(browsing)
-
-    def _parent_still_running(self, task: tasks.Task) -> bool:
-        current = task
-        while current.subagent_type == "computerUse" and current.parent_id:
-            parent = tasks.find(self._connection, current.parent_id)
-            if parent is None or parent.status == "running":
-                return parent is not None
-            current = parent
-        return False
 
     def _frozen(
         self,

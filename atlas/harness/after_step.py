@@ -51,7 +51,11 @@ def nudge(run: "RunContext", names: list[str], *, started: bool) -> bool:
     newest tool result gets: once its first Subagent started, `HANDED_OFF`; once its own second
     round passed with none started, `DELEGATE_NOW`. Each is sent once a run. Returns whether this
     call counted as a round or a hand-off."""
-    if not run.tool_context.run.kind.own_conversation or run.handed_off:
+    if (
+        not run.tool_context.run.kind.own_conversation
+        or run.tool_context.run.kind.name == "code"
+        or run.handed_off
+    ):
         return False
     if started:
         run.handed_off = True

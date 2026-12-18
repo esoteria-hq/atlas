@@ -67,6 +67,7 @@ def test_only_the_users_own_conversation_is_offered_to_save_a_skill(
 
 EVERY_KIND: dict[str, tuple[Trigger, str, Surface | None, str | None, str]] = {
     "chat": ("chat", "chat", None, None, "## How a turn works"),
+    "code": ("chat", "code", "code", None, "# Atlas Code"),
     "compose": ("compose", "compose", None, None, "## Compose\n"),
     "routine_run": ("job", "routine", "routine", "routineRun", "## Routine run"),
     "routine_dry_run": ("job", "routine_dry_run", "routine", None, "# Rules that always hold"),

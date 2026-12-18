@@ -13,6 +13,7 @@ from atlas.harness import (
     background_prompts,
     chat_instructions,
     chat_prompt,
+    code_prompt,
     compose_instructions,
     coordinator_prompt,
     session_context,
@@ -114,6 +115,7 @@ from atlas.harness.sending_prompt import (
 from atlas.home_paths import TOP, shown
 from atlas.memory.store import prompt_blocks
 from atlas.model_providers import PromptSize
+from atlas.store.code_sessions import CodeSession
 from atlas.tools.registry import (
     ASK_USER_QUESTION,
     GET_DYNAMIC_TOOLS,
@@ -125,6 +127,7 @@ from atlas.tools.registry import (
 type Trigger = Literal["chat", "compose", "job", "event", "round"]
 type Surface = Literal[
     "chat",
+    "code",
     "compose",
     "routine",
     "wake",
@@ -178,11 +181,15 @@ def build_system_prompt(
     task_folder: str | None = None,
     chat_facts: chat_instructions.ChatFacts | None = None,
     size: PromptSize = "full",
+    code_session: CodeSession | None = None,
+    git_status: str | None = None,
 ) -> str:
     """The system prompt frozen for a session, built again when its version or model changes.
     Sections are joined by blank lines, most stable first, so prompts share the longest possible
     prefix: the stable tier, then the run's context, then what is particular to this session."""
-    shown = surface or SURFACE_OF[trigger]
+    shown: Surface = (
+        "code" if surface == "code" or kind.name == "code" else (surface or SURFACE_OF[trigger])
+    )
     request = _Request(
         kind,
         frozenset(tool_names),
@@ -198,6 +205,8 @@ def build_system_prompt(
         task_folder,
         chat_facts or chat_instructions.ChatFacts(),
         size,
+        code_session,
+        git_status,
     )
     build = _OWN_PROMPTS.get(shown) or (
         _subagent if kind.subagent or kind.background else _SURFACE_PROMPTS.get(shown, _main)
@@ -223,6 +232,8 @@ class _Request:
     task_folder: str | None
     chat_facts: chat_instructions.ChatFacts
     size: PromptSize
+    code_session: CodeSession | None = None
+    git_status: str | None = None
 
     @property
     def started(self) -> str:
@@ -489,7 +500,22 @@ def _main(request: _Request) -> str:
     )
 
 
+def _code(request: _Request) -> str:
+    return code_prompt.build_code_prompt(
+        code_prompt.CodePromptInput(
+            started_at=request.started_at,
+            zone=request.zone,
+            tool_names=request.names,
+            code_session=request.code_session,
+            git_status=request.git_status,
+            instructions=request.instructions,
+            readonly=request.readonly,
+        )
+    )
+
+
 _OWN_PROMPTS: dict[Surface, Callable[[_Request], str]] = {
+    "code": _code,
     "rolodex": _rolodex_reading,
     "tidy_up": _tidy_up,
     "settle": _tidy_up,
