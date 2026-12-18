@@ -41,9 +41,9 @@ export function UnderWay({
   return (
     <section data-shelf="underWay" aria-label={SHELF.underWay} className="flex flex-col gap-3">
       <SectionLabel>{SHELF.underWay}</SectionLabel>
-      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+      <ul className="m-0 grid list-none grid-cols-1 gap-2.5 p-0 min-[640px]:grid-cols-2 min-[1040px]:grid-cols-4">
         {running.map((one) => (
-          <li key={one.id}>
+          <li key={one.id} className="min-w-0">
             <RunningBar
               title={runningTitle(one)}
               progress={progress?.get(one.id) ?? null}

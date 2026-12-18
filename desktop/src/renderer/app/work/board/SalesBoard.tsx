@@ -15,6 +15,8 @@ import { DealLine, DealsHead } from "./DealsTable";
 import { FilledListTile } from "./FilledListTile";
 import { ListTile } from "./ListTile";
 import { PersonTile } from "./PersonTile";
+import { SalesHealthShelf } from "./SalesHealthShelf";
+import { SalesPipelineShelf, SalesSequenceGuardBanner } from "./SalesPipelineShelf";
 import { MadeShelf, ReadsShelf, useOpenPiece } from "./shared-shelves";
 import { Shelf } from "./Shelf";
 
@@ -24,7 +26,7 @@ const DEAL_ROWS = 5;
 /** One thing on `Lists`: a list Atlas fills, or a sheet it published. */
 type OnLists = { filled: ProspectListView } | { sheet: Piece };
 
-export function SalesBoard({ reads, shelves, arrived }: BoardProps) {
+export function SalesBoard({ reads, shelves, arrived, salesSummary, salesHealth }: BoardProps) {
   const navigator = useNavigator();
   const openPage = useOpenPage();
   const openPiece = useOpenPiece(reads.documents);
@@ -33,8 +35,13 @@ export function SalesBoard({ reads, shelves, arrived }: BoardProps) {
     ...shelves.prospectLists.map((filled) => ({ filled })),
     ...shelves.lists.map((sheet) => ({ sheet })),
   ];
+  const summary = salesSummary ?? null;
+  const health = salesHealth ?? null;
+  const hygieneByKey = new Map((summary?.deal_hygiene ?? []).map((item) => [item.deal_key, item]));
   return (
     <>
+      <SalesSequenceGuardBanner warnings={summary?.sequence_guard ?? []} />
+      <SalesPipelineShelf summary={summary} />
       <Shelf
         id="campaigns"
         label={SHELF.campaigns}
@@ -50,6 +57,7 @@ export function SalesBoard({ reads, shelves, arrived }: BoardProps) {
           />
         )}
       </Shelf>
+      <SalesHealthShelf health={health} />
       <Shelf
         id="lists"
         label={SHELF.lists}
@@ -97,7 +105,13 @@ export function SalesBoard({ reads, shelves, arrived }: BoardProps) {
         table={{ head: <DealsHead />, rows: DEAL_ROWS }}
       >
         {(row) => (
-          <DealLine row={row} now={now} zone={reads.zone} onOpen={() => openPage(row.entry.path)} />
+          <DealLine
+            row={row}
+            now={now}
+            zone={reads.zone}
+            hygiene={hygieneByKey.get(row.key)}
+            onOpen={() => openPage(row.entry.path)}
+          />
         )}
       </Shelf>
       <MadeShelf made={shelves.made} now={now} documents={reads.documents} />

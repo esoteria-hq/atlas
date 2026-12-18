@@ -346,6 +346,10 @@ class ExecutionListParams(BaseModel):
     followups: ExecutionFollowups = Field(
         default="all", description="A desktop that doesn't ask lists every follow-up."
     )
+    area: WorkArea | None = Field(
+        default=None,
+        description="Only execution cards belonging to this work area; null lists every area.",
+    )
 
 
 class ExecutionListResult(BaseModel):

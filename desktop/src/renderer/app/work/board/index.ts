@@ -7,6 +7,8 @@ export {
   useBoardReads,
   useBoardTiles,
 } from "./AreaBoard";
+export { AreaEmptyPreview } from "./AreaEmptyPreview";
+export { SalesKpiLine } from "./SalesPipelineShelf";
 export { boardHolds, type BoardReads, boardShelves, SHELF_ORDER } from "./board-data";
 export { ListOpened } from "./ListView";
 export { AppMark } from "./AppMark";

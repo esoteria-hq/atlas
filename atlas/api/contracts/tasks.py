@@ -14,6 +14,20 @@ from atlas.work_areas import WorkArea
 
 type TaskState = Literal["ready", "running", "waiting", "completed", "failed", "stopped"]
 type TaskStepStatus = Literal["started", "completed", "uncertain"]
+type TaskProgressTone = Literal["grow", "save", "neutral"]
+
+
+class TaskProgressView(BaseModel):
+    """Structured live progress for Work Under way cards: connector chain, done-of-total, live
+    step, and semantic book tone."""
+
+    model_config = ConfigDict(extra="forbid")
+    done: int | None = None
+    total: int | None = None
+    step: str | None = None
+    connectors: list[str] = Field(default_factory=list[str])
+    tone: TaskProgressTone = "neutral"
+    metric_label: str | None = None
 
 
 class TaskStepView(BaseModel):
@@ -110,6 +124,13 @@ class TaskView(BaseModel):
         description=(
             "What the Status line says for this task while it waits on background work; "
             "null when it says nothing."
+        ),
+    )
+    progress: TaskProgressView | None = Field(
+        default=None,
+        description=(
+            "Structured live progress for Work Under way cards: connector chain, counts, current "
+            "step, and Grow/Save tone."
         ),
     )
     result: str

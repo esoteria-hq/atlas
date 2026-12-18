@@ -268,16 +268,25 @@ export const undoHeard = (target: string) => {
   $heard.set(Object.fromEntries(Object.entries($heard.get()).filter(([id]) => id !== target)));
 };
 
-export const UNDO_SEND_KINDS = new Set([
+const UNDO_SEND_KIND_LIST = [
   "email.send",
   "slack.send",
   "imessage.send",
   "browser.send",
   "instantly.send",
-]);
+  "crm.change",
+  "tool.action",
+  "calendar.change",
+  "app.launch",
+  "google.request",
+  "microsoft.request",
+  "notes.append",
+] as const satisfies readonly ApprovalCard["kind"][];
 
-/** How long `heard` waits for Undo: outbound send approvals keep the brief grace window so a
- * misclick can be pulled back before the message goes out; other approval decisions act at once. */
+export const UNDO_SEND_KINDS: ReadonlySet<string> = new Set(UNDO_SEND_KIND_LIST);
+
+/** How long `heard` waits for Undo: non-payment outbound approvals keep the brief grace window so
+ * a misclick can be pulled back before acting; payment and click-only decisions act at once. */
 export const undoFor = (heard: Heard) => {
   const reviewedCard = heard.submission?.reviewedCard;
   if (reviewedCard) {

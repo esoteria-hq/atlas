@@ -363,20 +363,47 @@ def cards_listed(connection: Connection, params: ExecutionListParams) -> Executi
     reads = _reads(connection.database)
     with rolodex_pages.one_read():
         if params.set_aside:
-            aside = execution_cards.set_aside_cards(connection.database)[:_MOST_LISTED]
-            worked = [(card, _work(connection, card, reads)) for card in aside]
+            all_aside = execution_cards.set_aside_cards(connection.database)
+            if params.area is not None:
+                worked = [
+                    (card, work) for card in all_aside if (work := _work(connection, card, reads))
+                ]
+                areas = chat_areas.areas(
+                    connection.database, (work.task.session_id for _, work in worked)
+                )
+                worked = [
+                    (card, work)
+                    for card, work in worked
+                    if areas.get(work.task.session_id) == params.area
+                ][:_MOST_LISTED]
+            else:
+                worked = [
+                    (card, _work(connection, card, reads)) for card in all_aside[:_MOST_LISTED]
+                ]
             return ExecutionListResult(
                 cards=[_listed(card, params) for card in _views(connection, worked, reads)]
             )
         shown: list[tuple[execution_cards.Card, _Work]] = []
         gone = briefs.off_home(connection.database, now)
         day = working_day.current()
-        for card in execution_cards.list_cards(connection.database):
+        all_cards = execution_cards.list_cards(connection.database)
+        areas: dict[str, WorkArea] | None = None
+        if params.area is not None:
+            sessions_for_area = {
+                t.session_id
+                for card in all_cards
+                for t in reads.by_root.get(card.task_id, ())
+                if t.id == card.task_id
+            }
+            areas = chat_areas.areas(connection.database, sessions_for_area)
+        for card in all_cards:
             if len(shown) == _MOST_LISTED:
                 break
             if card.task_id in gone:
                 continue
             work = _work(connection, card, reads)
+            if areas is not None and areas.get(work.task.session_id) != params.area:
+                continue
             if not card_liveness.faded(
                 connection.database,
                 card,

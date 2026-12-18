@@ -11,6 +11,7 @@ import { useDocuments } from "../../api/documents";
 import { useModelOff } from "../../api/health";
 import { useNeeds } from "../../api/needs";
 import { useRoutineSuggestions } from "../../api/routines";
+import { useSalesSummary } from "../../api/sales";
 import { useSkills } from "../../api/skills";
 import { WithoutLight } from "../../components/lit-card";
 import { Page, ReadFailed, Skeleton } from "../../components/page";
@@ -34,10 +35,12 @@ import { AreaBox, type BoxState, boxWith, EMPTY_BOX, useStartHere } from "./Area
 import {
   AppsSide,
   AreaBoard,
+  AreaEmptyPreview,
   boardHolds as holdsOf,
   boardShelves,
   ListOpened,
   RoutinesSide,
+  SalesKpiLine,
   TodaySide,
   UnderWay,
   useBoardReads,
@@ -119,6 +122,8 @@ function AreaPage({ area }: { area: Area }) {
   const chats = useStore(useChatStores().sessions.$sessions).sessions;
   const listId = useStore(navigator.$nav).view?.list || null;
   const boardReads = useBoardReads({ area, view }, { drawn: !needsRead.failed && !listId });
+  const salesSummary =
+    useSalesSummary(area.id === "sales" && !needsRead.failed && !listId).data ?? null;
   const boardHolds = holdsOf(boardReads);
   const openList = listId ? (boardReads.prospectLists?.find((l) => l.id === listId) ?? null) : null;
   const closeList = () => {
@@ -244,6 +249,7 @@ function AreaPage({ area }: { area: Area }) {
         money={moneyOnBoard ? null : view.money}
         quiet={!dayOne}
       />
+      {area.id === "sales" && <SalesKpiLine summary={salesSummary} />}
       <div className="flex flex-col gap-2">
         <AreaBox
           area={area}
@@ -356,6 +362,7 @@ function AreaPage({ area }: { area: Area }) {
             )}
           </div>
         )}
+        {dayOne && <AreaEmptyPreview area={area} onConnect={() => navigator.go("connectors")} />}
         <div
           ref={wideRef}
           onKeyDown={wideKeys}

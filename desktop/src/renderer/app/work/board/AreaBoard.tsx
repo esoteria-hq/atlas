@@ -13,6 +13,7 @@ import { useFinancePicture } from "../../../api/finance-picture";
 import { useMeetings } from "../../../api/meetings";
 import { useOpenItems } from "../../../api/open-items";
 import { useProspectLists } from "../../../api/prospect-lists";
+import { useSalesCampaignsHealth, useSalesSummary } from "../../../api/sales";
 import { allPublishedQuery } from "../../../api/published-files";
 import { useGuestPages, useListRows } from "../../../api/rolodex-pages";
 import { useRoutines } from "../../../api/routines";
@@ -29,6 +30,7 @@ import {
   boardCount,
   boardHolds,
   boardShelves,
+  hasSalesAnalytics,
   ofCategory,
   onBoardCount,
   type BoardShelves,
@@ -173,8 +175,21 @@ function AreaBoardOwn({ area, view }: { area: Area; view: AreaView }) {
 function BoardDrawn({ reads, shelves }: { reads: BoardReads; shelves: BoardShelves }) {
   const arrived = useArrived(shelves, reads);
   const offline = useReachNow() === "offline";
-  if (onBoardCount(shelves) === 0) return null;
-  return <BoardView reads={reads} shelves={shelves} offline={offline} arrived={arrived} />;
+  const isSales = reads.area.id === "sales";
+  const salesSummary = useSalesSummary(isSales).data ?? null;
+  const salesHealth = useSalesCampaignsHealth(isSales).data ?? null;
+  if (onBoardCount(shelves) === 0 && !hasSalesAnalytics(reads.area.id, salesSummary, salesHealth))
+    return null;
+  return (
+    <BoardView
+      reads={reads}
+      shelves={shelves}
+      offline={offline}
+      arrived={arrived}
+      salesSummary={salesSummary}
+      salesHealth={salesHealth}
+    />
+  );
 }
 
 export function BoardView(props: BoardProps) {

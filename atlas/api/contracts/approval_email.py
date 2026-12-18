@@ -101,6 +101,29 @@ class CardFile(BaseModel):
     )
 
 
+class EmailSignalSpan(BaseModel):
+    """One verified signal fact bound to an inline span inside a signal-grounded email draft."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    chip_label: str = Field(min_length=1)
+    span_text: str = Field(min_length=1)
+    source_connector: str = Field(default="")
+
+
+class EmailSignalContext(BaseModel):
+    """Optional signal-grounded outbound provenance for side-by-side generic vs. grounded diff."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provenance_chain: list[str] = Field(default_factory=list[str])
+    injected_signals: list[EmailSignalSpan] = Field(default_factory=list[EmailSignalSpan])
+    generic_template: str | None = Field(
+        default=None,
+        description="Optional generic baseline draft skipped in favor of the signal-grounded copy.",
+    )
+
+
 class EmailDraft(BaseModel):
     """An email exactly as it will go out: Atlas sends these words and nothing else."""
 
@@ -156,6 +179,13 @@ class EmailDraft(BaseModel):
     from_options: list[EmailSenderOption] = Field(
         default_factory=list[EmailSenderOption],
         description="Verified aliases and (for new emails) connected mailboxes the user can pick.",
+    )
+    signal_context: EmailSignalContext | None = Field(
+        default=None,
+        description=(
+            "Optional signal provenance and skipped generic baseline when Atlas grounded this "
+            "outbound draft in verified Clay, CRM, or call signals."
+        ),
     )
     reply_link: str | None = Field(
         default=None,

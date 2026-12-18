@@ -78,6 +78,7 @@ from atlas.api.rolodex_pages import ROLODEX_PAGE_ANSWERS
 from atlas.api.routine_handlers import ROUTINE_ANSWERS
 from atlas.api.routine_resilience import ROUTINE_RESILIENCE_ANSWERS
 from atlas.api.safety_handlers import SAFETY_ANSWERS
+from atlas.api.sales_handlers import SALES_ANSWERS
 from atlas.api.saved_logins import SAVED_LOGIN_ANSWERS
 from atlas.api.screen_control import SCREEN_ANSWERS
 from atlas.api.screen_webauthn import SCREEN_WEBAUTHN_ANSWERS
@@ -180,6 +181,7 @@ AREA_ANSWERS = (
     *ROUTINE_ANSWERS,
     *ROUTINE_RESILIENCE_ANSWERS,
     *SAFETY_ANSWERS,
+    *SALES_ANSWERS,
     *SAVED_LOGIN_ANSWERS,
     *CODING_JOB_ANSWERS,
     *CODING_JOB_ACTION_ANSWERS,

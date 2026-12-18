@@ -375,6 +375,9 @@ TABLES: dict[str, Fate] = {
         "made_campaigns",
     ),
     **_all(_LISTS, "prospect_lists", "prospect_rows"),
+    "sales_pipeline_snapshots": NoWords(
+        "weekly numeric pipeline counts and totals by ISO week and currency"
+    ),
     **_all(
         _SETTINGS,
         "allowed_recipients",

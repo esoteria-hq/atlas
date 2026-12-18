@@ -60,6 +60,7 @@ async def _approval_list(
             now=now,
             set_aside=params.set_aside,
             include_recent=params.include_recent,
+            area=params.area,
         )
     )
 

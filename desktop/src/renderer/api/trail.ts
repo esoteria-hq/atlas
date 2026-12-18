@@ -10,10 +10,19 @@ import { useEffect } from "react";
 import { useEngine } from "./engine-context";
 import { useTrailApi } from "./engine-trail";
 import { followed } from "./followed-pages";
-import type { FinancialView, TrailByKind, TrailKind, TrailUndo } from "../../contract/generated";
+import type {
+  FinancialView,
+  TrailByKind,
+  TrailKind,
+  TrailListParams,
+  TrailUndo,
+} from "../../contract/generated";
 import type { CardWorth } from "./worth";
 
 export type { TrailKind };
+
+/** A work area, as `trail.list` takes it. */
+type TrailArea = NonNullable<TrailListParams["area"]>;
 
 /** Where a record leads: a page, or the record itself opened beside the list. */
 export type Link =
@@ -138,17 +147,17 @@ export interface TrailPage {
 
 export interface TrailApi {
   /** The Trail, newest first; `before` reads the page that starts there; `words` narrows it to
-   * the records they find. */
-  trail(before: string | null, words?: string): Promise<TrailPage>;
+   * the records they find; `area` scopes it to one work area before pagination. */
+  trail(before: string | null, words?: string, area?: TrailArea): Promise<TrailPage>;
   /** The user has seen these Trail records (by id): they stop being raised. */
   markTrailRead(ids: readonly string[]): Promise<void>;
 }
 
 /** The Trail, a page at a time; `fetchNextPage` reads further back. `words` narrows it to the
- * records they find, the last list shown while those are read. */
-export function useTrail(words = "") {
+ * records they find, and `area` scopes it to one work area before pagination. */
+export function useTrail(words = "", area?: TrailArea) {
   useTrailFollowsCards();
-  return useInfiniteQuery(trailQuery(useTrailApi(), words));
+  return useInfiniteQuery(trailQuery(useTrailApi(), words, area));
 }
 
 function useTrailFollowsCards() {
@@ -166,11 +175,11 @@ function useTrailFollowsCards() {
 
 /** The Trail's read; the whole Trail is kept in the page copy and followed (pages.changed
  * "trail"), a Find's records aren't. */
-export function trailQuery(sources: Pick<TrailApi, "trail">, words = "") {
+export function trailQuery(sources: Pick<TrailApi, "trail">, words = "", area?: TrailArea) {
   const find = words.trim();
   return infiniteQueryOptions({
-    queryKey: ["trail", find],
-    queryFn: ({ pageParam }) => sources.trail(pageParam, find || undefined),
+    queryKey: ["trail", find, area ?? ""],
+    queryFn: ({ pageParam }) => sources.trail(pageParam, find || undefined, area),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.next,
     placeholderData: keepPreviousData,
