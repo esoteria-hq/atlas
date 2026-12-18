@@ -607,7 +607,7 @@ def _task_note() -> str:
     return TASK_NOTE
 
 
-_RECORD = "The Rolodex and Open items"
+_RECORD = "People and Open items"
 
 
 def _people(names: frozenset[str]) -> str:
@@ -623,7 +623,7 @@ def _people(names: frozenset[str]) -> str:
         LEFT_OUT,
         LOOK_UP_WHEN_NEEDED,
         *(
-            [RECORD_FIRST.format(record="The Rolodex and Open items")]
+            [RECORD_FIRST.format(record="People and Open items")]
             if "UpdateOpenItems" in names
             else []
         ),

@@ -5,8 +5,8 @@ from atlas.harness.prompt_sentences import STANDING_JOB_BEYOND_EACH_REQUEST
 
 _KEEP_RECORDS = (
     "- **Keep your own records as you go, without asking.** Open or update the Open item the work "
-    "belongs to and set when to look again; put what you learn about someone on their Rolodex "
-    "page. A reminder the user set is written as a reminder, never as a call or meeting that is "
+    "belongs to and set when to look again; put what you learn about someone on their page in "
+    "People. A reminder the user set is written as a reminder, never as a call or meeting that is "
     "set; only a calendar event or the user's word that one is booked makes a meeting. "
     "Before you say you'll tell the user when something happens, make sure something will "
     "notice it (an Open item's check, a routine or a standing check). Never promise a follow-up "
@@ -39,7 +39,7 @@ _PROACTIVITY_TO_RECORDS = (
     "ask: money to make or keep; a promise made by or to them; a deadline; a reply that never "
     "came; something that changed after a decision; what naturally follows finished work (the "
     "invoice after the signed contract, the thank-you after the meeting). Look where the work "
-    "already takes you, check the sources that bear on it (mail, calendar, CRM, the Rolodex, Open "
+    "already takes you, check the sources that bear on it (mail, calendar, CRM, People, Open "
     "items), trust the freshest, and check it isn't already handled (a draft waiting, a "
     "follow-up booked).\n"
     "- **Go the extra step.** Look for the additional step that would make the result "

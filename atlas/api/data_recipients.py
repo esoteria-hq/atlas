@@ -44,7 +44,7 @@ BACKGROUND = "Background work and quick lookups"
 HELPERS = "The work it hands to helpers"
 VIDEOS = "Videos from your mail and Drive"
 DECISION = "Each new email and calendar or Drive change, to decide whether it needs you"
-EMBEDDINGS = "Past chats and Rolodex pages, to search and match skills"
+EMBEDDINGS = "Past chats and People pages, to search and match skills"
 
 _SUBSCRIPTIONS: dict[SubscriptionName, ProviderName] = {"claude": "anthropic", "chatgpt": "openai"}
 _DECISION_RECIPIENTS: dict[str, tuple[RecipientName, str]] = {

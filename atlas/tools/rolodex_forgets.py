@@ -174,7 +174,7 @@ def _listed(taken: Mapping[str, list[str]], notes: int) -> str:
 
 def _name(path: str) -> str:
     if path == pages.INDEX:
-        return "your Rolodex's index"
+        return "People's index"
     page = (
         pages.indexed(path)
         if path.endswith(".md") and "/" in path and not path.startswith("raw/")

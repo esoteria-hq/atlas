@@ -115,13 +115,13 @@ def test_an_undo_of_a_page_added_with_its_tie_waits_on_its_card_and_takes_both(
     events = rpc.submit(rpc.call("session.create")["session_id"], "Undo adding Sam")
 
     [card] = [e["payload"]["card"] for e in events if e["type"] == "approval.request"]
-    assert card["summary"] == "Delete from your Rolodex: Sam Cole"
+    assert card["summary"] == "Delete from People: Sam Cole"
     fake_openai.reply("Sam is gone.")
     decide(rpc, card, "approve")
 
     settled = updates_until_settled(rpc)[-1]
     assert settled["status"] == "sent"
-    assert settled["heading"] == "Allow Atlas to delete 1 Rolodex page?"
+    assert settled["heading"] == "Allow Atlas to delete 1 page from People?"
     assert read("people/sam-cole.md") is None
     assert read(PAGES[1]).text == NORTHWIND  # pyright: ignore[reportOptionalMemberAccess] - Northwind's page is kept
 

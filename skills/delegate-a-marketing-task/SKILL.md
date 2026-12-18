@@ -26,7 +26,7 @@ Every brief has these parts, in this order:
 Cap the brief at one screen. Anything longer goes in a file beside it.
 
 ## When the user names a person for it
-1. Take the person and how to reach them from the user, or from their Rolodex page (ReadRolodexFile).
+1. Take the person and how to reach them from the user, or from their People page (ReadRolodexFile).
 2. Write the full brief to `pm/briefs/<item-id>.md` in the Project selected for this work
    (project_list); with none selected, in this task's folder, telling the user it won't carry into
    another chat until they select a Project for it.

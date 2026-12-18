@@ -65,7 +65,7 @@ action that Atlas or the user performed.
 - Unified [Settings › Models](#atlas/settings/model) across Claude, ChatGPT and API providers
   with adjustable reasoning effort.
 - Light mode by default, streamlined Needs you cards, and refreshed Work, Make, Calendar, Meeting
-  and Rolodex pages.
+  and People pages.
 - Monochrome connector icons with linked skills, Esc/Stop chat controls, queued follow-up notes
   and canary update opt-in.
 

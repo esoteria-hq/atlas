@@ -60,7 +60,7 @@ def read_index(args: JsonObject, context: ToolContext) -> str:
     assert page is not None
     shown = kept(context, "Rolodex index.md", page.text, _FILE_CHARS)
     kinds = [counted(len(pages.listed(kind)), f"{kind} page") for kind in _KINDS]
-    message = f"The Rolodex has {', '.join(kinds[:-1])} and {kinds[-1]}."
+    message = f"People has {', '.join(kinds[:-1])} and {kinds[-1]}."
     return answer(text=shown.text, version=page.version, **shown.saved, message=message)
 
 
@@ -253,7 +253,7 @@ register(
     ),
     read_index,
     namespace="atlas",
-    step=("look", "through your Rolodex"),
+    step=("look", "through People"),
     status="people",
 )
 register(
@@ -275,7 +275,7 @@ register(
     ),
     search,
     namespace="atlas",
-    step=Step(("search", "your Rolodex"), about=step_words.looked_up(" in your Rolodex", "words")),
+    step=Step(("search", "People"), about=step_words.looked_up(" in People", "words")),
     status="people",
     from_others=True,
 )
@@ -294,7 +294,7 @@ register(
     ),
     read_file,
     namespace="atlas",
-    step=("read", "a page in your Rolodex"),
+    step=("read", "a page in People"),
     status="people",
     from_others=True,
 )
@@ -337,6 +337,6 @@ register(
     ),
     list_history,
     namespace="atlas",
-    step=("check", "what changed in your Rolodex"),
+    step=("check", "what changed in People"),
     status="people",
 )

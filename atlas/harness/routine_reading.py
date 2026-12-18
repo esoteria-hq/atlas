@@ -16,7 +16,7 @@ from atlas.tools.registry import ROLODEX_READS, definitions
 # What Atlas keeps itself, which a routine reads with no connection.
 BUILT_IN_SOURCES: list[JsonObject] = [
     {
-        "name": "Rolodex",
+        "name": "People",
         "reads": "the user's people and companies, a page each: their deals, who owes what and"
         " every touch between them",
         "tools": list(ROLODEX_READS),
@@ -32,7 +32,7 @@ Input: sentence; name (the user's name, or null); editing (null, or the saved ro
 is changing: its name, instruction and description, the sentence being how it should now be); \
 timezone and now (the user's zone and local time); connections (the user's \
 connected accounts: id, provider, address, name, state); built_in_sources (sources Atlas keeps \
-itself, such as the Rolodex, which need no connection); tools (the tools a routine can \
+itself, such as People, which need no connection); tools (the tools a routine can \
 use, one line each).
 
 A routine is four things: a name, an instruction, when it runs, and an optional end date.
@@ -82,7 +82,7 @@ Outlook, Teams and OneDrive are microsoft), or email or calendar for mail or a c
 the sentence names. Naming a company is not asking for the user's data in its app: news, \
 launches, pricing or anything else public about HubSpot, Salesforce or any company whose app \
 Atlas can connect comes from the public web with no connection needed; don't ask which was \
-meant. [] when it reaches none (the web, the Rolodex). Code checks each is connected.
+meant. [] when it reaches none (the web, People). Code checks each is connected.
 - problem: null, or the one thing the user must decide before this can be saved, asked in plain \
 words: a missing time for timed work, an unclear source, unclear watch criteria, or which account \
 to use when more than one fits (name the accounts by their names or addresses, never by id). Ask \

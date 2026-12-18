@@ -27,9 +27,7 @@ def readings(database: sqlite3.Connection) -> list[Entry]:
             id=f"inbox:{day}:{'ok' if well else 'failed'}",
             kind="did",
             at=float(at),
-            text="Read what's new into your Rolodex"
-            if well
-            else "Couldn't read what's new into your Rolodex",
+            text="Read what's new into People" if well else "Couldn't read what's new into People",
             detail=_checks(int(count), bool(well)),
             origin="inbox-sweep",
             by=By("own"),
@@ -61,7 +59,7 @@ def page_updates(database: sqlite3.Connection, zone: tzinfo) -> list[Entry]:
                 kind="learned",
                 at=at,
                 text=f"Updated {names[path]}'s page",
-                detail="In your Rolodex",
+                detail="In People",
                 origin=ROLODEX,
             )
             for path, at in newest[:PEOPLE_A_DAY]

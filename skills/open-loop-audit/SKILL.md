@@ -9,7 +9,7 @@ A loop needs sourced evidence of an ask, commitment, decision, question, promise
 
 1. Pull changed artifacts inside approved CRM, mailbox, calendar, Slack/Teams, notes, and task scopes.
 2. Extract explicit asks, commitments, decisions, dates, owners, and destinations.
-3. Reconcile against CRM activity, tasks, sent mail, calendar, and workspace records, the user's Open items (open_items) and the owes lines on their people's Rolodex pages (ReadRolodexFile).
+3. Reconcile against CRM activity, tasks, sent mail, calendar, and workspace records, the user's Open items (open_items) and the owes lines on their People pages (ReadRolodexFile).
 4. Deduplicate the same loop across sources.
 5. Classify Open, Drafted, Waiting, Blocked, Closed, or Unknown.
 6. Return evidence, missing destination, proposed owner, due state, closure action, and source.

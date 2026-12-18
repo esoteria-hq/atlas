@@ -19,7 +19,7 @@ ROLODEX_TOOLS = [
 
 
 def _rolodex(sources: list[Json]) -> Json:
-    [rolodex] = [source for source in sources if source["name"] == "Rolodex"]
+    [rolodex] = [source for source in sources if source["name"] == "People"]
     return rolodex
 
 

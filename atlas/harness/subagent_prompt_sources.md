@@ -241,7 +241,7 @@ Written in the routine run's layout, keeping every rule the earlier prompts had:
   (`brief_execution.BRIEF_INSTRUCTIONS`: each connected source a read failed on and why, or none,
   never a source it chose not to read); quiet; SetBriefCategory before the complete brief; the
   brief is its final message, which Atlas puts on its card (through the Coordinator only when it
-  ran on its schedule).
+  ran on its schedule). Refers to People rather than "the Rolodex" in `background_run_text.py` to match the user-facing name.
 - **financial** ("# Financial run", ahead of the Rules and `financial_prompt.ROLE`, the way a
   routine's run section comes ahead of the chat's prompt): nobody watches and nothing it writes is
   shown; it investigates and assesses, never carries out the card's work, changes records or

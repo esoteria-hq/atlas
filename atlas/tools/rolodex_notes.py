@@ -24,7 +24,7 @@ from atlas.tools.registry import (
 from atlas.tools.untrusted import carries_a_secret
 
 _LEFT = (
-    "Left note {id} for the next Rolodex reading, which checks it against its sources before"
+    "Left note {id} for the next People reading, which checks it against its sources before"
     " changing a page. Don't tell the user the page changed."
 )
 _NEEDS = (
@@ -42,8 +42,8 @@ def leave_note(args: JsonObject, context: ToolContext) -> str:
     marks = _forgotten(context, (about, claim, words))
     if marks:
         return tool_error(
-            f"The user said to forget {rolodex_forgotten.name_of(context.database, marks)}: the"
-            " Rolodex keeps nothing of it, notes included. Leave it out."
+            f"The user said to forget {rolodex_forgotten.name_of(context.database, marks)}: People"
+            " keeps nothing of it, notes included. Leave it out."
         )
     if problem := _guard_note(context, (about, claim, words, source)):
         return tool_error(problem)
@@ -96,11 +96,11 @@ def _users_session(context: ToolContext) -> str | None:
 def _guard_note(context: ToolContext, texts: tuple[str, ...]) -> str | None:
     for item in texts:
         if holds_a_credential(item) or carries_a_secret(item):
-            return "Keep credentials and secrets out of Rolodex notes."
+            return "Keep credentials and secrets out of People notes."
         if first_threat_message(item):
-            return "Rolodex notes cannot hold instruction-like text."
+            return "People notes cannot hold instruction-like text."
     if vault.memory_refusal(context.database, list(texts)) is not None:
-        return "Vault-protected content cannot be saved in Rolodex notes."
+        return "Vault-protected content cannot be saved in People notes."
     return None
 
 
@@ -151,7 +151,7 @@ register(
     ),
     leave_note,
     namespace="atlas",
-    step=("note", "what to check for your Rolodex"),
+    step=("note", "what to check for People"),
 )
 register(
     "SettleRolodexNote",
@@ -164,5 +164,5 @@ register(
     ),
     settle_note,
     namespace="atlas",
-    step=("record", "what came of a note for your Rolodex"),
+    step=("record", "what came of a note for People"),
 )

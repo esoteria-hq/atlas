@@ -100,8 +100,7 @@ _WORK_TABS: dict[str, RolodexTab] = {
 _STALE_AFTER = 90 * 86400
 _UNDO_WORDS = "Undo, from History"
 _UNDO_REFUSED = (
-    "Your Rolodex as it is now can't take that change back. Ask Atlas in chat to change the page"
-    " instead."
+    "People as it is now can't take that change back. Ask Atlas in chat to change the page instead."
 )
 # Every list, in the order a page's `shown_on` and the counts name them.
 LIST_TABS: tuple[ListTab, ...] = get_args(ListTab.__value__)

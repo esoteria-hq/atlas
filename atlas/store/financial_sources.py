@@ -19,7 +19,7 @@ from atlas.tool_names import current_name
 
 @dataclass(frozen=True)
 class Source:
-    """`place` is where a thing named in its fields is ("your Rolodex"); None when its name stands
+    """`place` is where a thing named in its fields is ("People"); None when its name stands
     alone."""
 
     name: str
@@ -43,7 +43,7 @@ _TOPICS: dict[CardKind, tuple[str, str]] = {
     "email.send": ("about", "subject"),
     "calendar.change": ("for", "title"),
 }
-_ROLODEX = "your Rolodex"
+_ROLODEX = "People"
 _PLACES = {
     "ReadRolodexIndex": _ROLODEX,
     "SearchRolodex": _ROLODEX,

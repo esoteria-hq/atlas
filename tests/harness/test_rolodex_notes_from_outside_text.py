@@ -85,7 +85,7 @@ async def test_a_run_someone_elses_message_started_leaves_a_note_and_changes_no_
     )
 
     assert "does not exist" in str(edited["error"])
-    assert "next Rolodex reading" in noted["message"]
+    assert "next People reading" in noted["message"]
     assert read("people/sam-lee.md").text == SAM  # pyright: ignore[reportOptionalMemberAccess] - the page was written above
     with closing(connect()) as database:
         (note,) = rolodex_notes.pending(database)

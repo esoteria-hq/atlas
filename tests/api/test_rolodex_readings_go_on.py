@@ -102,7 +102,7 @@ def test_a_reading_waiting_on_its_delete_card_holds_up_no_other_reading(
     connect_google(rpc, browser, fake_google, "dana@example.com")
     wait_until(lambda: _reading_tasks() == [("first_fill", "waiting", "approval")])
     [card] = rpc.call("approval.list")["cards"]
-    assert card["heading"] == "Allow Atlas to delete 1 Rolodex page?"
+    assert card["heading"] == "Allow Atlas to delete 1 page from People?"
 
     fake_google.mailbox("dana@example.com").add(
         Mail(

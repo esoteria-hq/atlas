@@ -124,7 +124,7 @@ def create_page(
             changes,
             by="user",
             why=f"Added {name}",
-            users_word=f"Added {name} to Rolodex",
+            users_word=f"Added {name} to People",
             from_code=True,
             touches=True,
         )
@@ -289,7 +289,7 @@ def merge_pages(
 ) -> tuple[list[str], Commit]:
     keep_path, merge_path = params.keep_path, params.merge_path
     if not is_page_path(keep_path) or not is_page_path(merge_path):
-        raise RpcError(RpcErrorCode.INVALID_PARAMS, "Both paths must name Rolodex pages.")
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, "Both paths must name People pages.")
     if keep_path == merge_path:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "Choose two different pages to merge.")
     keep = pages.read(keep_path)

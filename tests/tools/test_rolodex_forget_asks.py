@@ -174,7 +174,7 @@ def test_a_forgets_answer_says_it_took_only_the_lines_it_took(
     )
 
     assert "Brightwater: “- Met the user at an expo.”" in took["message"], took
-    assert "your Rolodex's index: “- [[companies/brightwater]]: met at an expo”" in took["message"]
+    assert "People's index: “- [[companies/brightwater]]: met at an expo”" in took["message"]
     assert "index.md" not in took["message"]
 
 

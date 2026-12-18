@@ -31,7 +31,7 @@ Prepare a concise, actionable weekly priority plan grounded in the user's real c
 ## Each Run
 
 1. Inspect the user's upcoming 7 days of calendar events and identify double-bookings, back-to-back crunches, and gaps for deep work matching `focus_hours`.
-2. Read active obligations with `UpdateOpenItems` and check key participants in the Rolodex (`SearchRolodex`) for upcoming high-stakes meetings.
+2. Read active obligations with `UpdateOpenItems` and check key participants in People (`SearchRolodex`) for upcoming high-stakes meetings.
 3. Compare against prior week's priorities in working `state` to flag anything that carried over without progress.
 4. Present a tight plan with:
    - Top priorities for the week (capped at `top_priorities_limit`, default 3).

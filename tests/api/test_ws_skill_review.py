@@ -462,10 +462,8 @@ def test_the_review_reads_each_chat_as_it_went_and_the_ones_where_a_skill_fell_s
     chat: list[str] = first["the_chat"]
     assert chat[0] == "user: Write the Monday pipeline email"
     assert chat[1] == f"skill loaded: {PIPELINE}"
-    assert chat[2] == "step: Looked up Acme in your Rolodex", "a step in plain words"
-    assert chat[3] == "step: Looked up Globex in your Rolodex", (
-        "a dynamic call as the tool it calls"
-    )
+    assert chat[2] == "step: Looked up Acme in People", "a step in plain words"
+    assert chat[3] == "step: Looked up Globex in People", "a dynamic call as the tool it calls"
     assert chat[4].startswith(
         "step failed: Worked on your ask (Tool 'crm_lookup' does not exist."
     ), "a failed step in plain words, with what its result said"

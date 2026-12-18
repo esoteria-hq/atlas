@@ -4,7 +4,7 @@ from atlas import files_computer
 from atlas.harness.prompt_sentences import THE_USERS_CONTACTS
 
 HOW_IT_IS_KEPT = (
-    "The Rolodex reading keeps the pages, every hour something is new, from the user's mail, "
+    "Atlas's People reading keeps the pages, every hour something is new, from the user's mail, "
     "calendar, CRM, Slack and Mac. Someone who first wrote today may have no page yet, and mass "
     "mail, system mail and pitches the user ignored get none: no page doesn't mean a stranger, so "
     "search their mail."
