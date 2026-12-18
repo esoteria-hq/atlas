@@ -285,13 +285,16 @@ def test_editing_cells_in_a_sheet_still_runs_with_no_card_on_always_allow(
     assert (edited.url.path, edited.body) == (SHEETS_EDIT, body)
 
 
+USER = "rowan@example.com"
+
+
 def test_catalogue_notes_fields_examples_use_dots_not_slashes_and_succeed_against_editors(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
     doc = DriveFile(DOC, "Team plan Q1", GOOGLE_DOC, given_to_atlas=False, text="Q1 goals")
     deck = DriveFile("deck-1", "Kickoff", GOOGLE_SLIDES, given_to_atlas=False, text="Kickoff")
-    fake_google.drive(REP).add(doc)  # allow-word: rep
-    fake_google.drive(REP).add(deck)  # allow-word: rep
+    fake_google.drive(USER).add(doc)
+    fake_google.drive(USER).add(deck)
 
     doc_fields = re.findall(r"'([^']*revisionId[^']*)'", google_catalogue.NOTES["docs"])
     slide_fields = re.findall(r"'([^']*revisionId[^']*)'", google_catalogue.NOTES["slides"])
@@ -316,9 +319,7 @@ def test_catalogue_notes_fields_examples_use_dots_not_slashes_and_succeed_agains
 def test_a_read_400_mentioning_revision_returns_googles_error_not_file_changed(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
-    fake_google.drive(REP).add(
-        DriveFile(DOC, "Team plan Q1", GOOGLE_DOC, given_to_atlas=False)
-    )  # allow-word: rep
+    fake_google.drive(USER).add(DriveFile(DOC, "Team plan Q1", GOOGLE_DOC, given_to_atlas=False))
     bad_fields = "revisionId,body.content(startIndex,endIndex,paragraph/elements(textRun/content))"
 
     outputs, _ = run_calls(
@@ -354,7 +355,7 @@ def test_an_unguarded_write_400_mentioning_revision_is_not_rewritten_as_file_cha
 def test_reading_a_drive_hidden_google_doc_succeeds_without_leaking_connection_problems(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
-    fake_google.drive(REP).add(  # allow-word: rep
+    fake_google.drive(USER).add(
         DriveFile(DOC, "Team plan Q1", GOOGLE_DOC, given_to_atlas=False, text="Q1 priorities")
     )
     bridge_read = ToolCall(
@@ -363,7 +364,7 @@ def test_reading_a_drive_hidden_google_doc_succeeds_without_leaking_connection_p
             "namespace": "apps",
             "toolName": "ReadConnectedFile",
             "arguments": {
-                "account": REP,
+                "account": USER,
                 "file_id": f"https://docs.google.com/document/d/{DOC}/edit?tab=t.0",
             },
         },
@@ -380,9 +381,7 @@ def test_reading_a_drive_hidden_google_doc_succeeds_without_leaking_connection_p
 def test_editing_a_drive_hidden_google_doc_does_not_leak_not_found_connection_problems(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
-    fake_google.drive(REP).add(
-        DriveFile(DOC, "Team plan Q1", GOOGLE_DOC, given_to_atlas=False)
-    )  # allow-word: rep
+    fake_google.drive(USER).add(DriveFile(DOC, "Team plan Q1", GOOGLE_DOC, given_to_atlas=False))
     bridge_edit = ToolCall(
         "CallDynamicTool",
         {
@@ -402,3 +401,25 @@ def test_editing_a_drive_hidden_google_doc_does_not_leak_not_found_connection_pr
 
     assert "error" not in outputs["edit-1"], outputs["edit-1"]
     assert "connection_problems" not in outputs["edit-1"]
+
+
+def test_reading_a_missing_google_doc_still_reports_connection_problems(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    bridge_read = ToolCall(
+        "CallDynamicTool",
+        {
+            "namespace": "apps",
+            "toolName": "ReadConnectedFile",
+            "arguments": {
+                "account": USER,
+                "file_id": "https://docs.google.com/document/d/missing-doc/edit",
+            },
+        },
+        call_id="read-missing",
+    )
+
+    outputs, _ = run_calls(fake_openai, rpc, bridge_read)
+
+    assert "error" in outputs["read-missing"]
+    assert outputs["read-missing"]["connection_problems"][0]["category"] == "not_found"
