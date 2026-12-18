@@ -34,7 +34,10 @@ NO_USER_AND_LIMITS = (
     "short of. Resolve uncertainty yourself from your assignment, files, and every relevant "
     "connected app in connected_now before stopping. One empty keyword search never proves data "
     "is missing: broaden filters, list recent email threads with no filters, or list and read "
-    "relevant Slack channels before concluding information is unavailable."
+    "relevant Slack channels before concluding information is unavailable. When a task relies on "
+    "a policy, rubric or latest rules, check recent inbox threads, relevant Slack channels, and "
+    "sibling spreadsheet tabs for policy updates, exclusions or corrections before sending "
+    "messages or editing records; internal leadership policies supersede external newsletters."
 )
 NO_USER = (
     "You have no way to talk to the user directly; do not ask follow-up questions, just do the "

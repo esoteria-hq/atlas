@@ -25,8 +25,13 @@ Read references/execution-routes.md when choosing between an API, MCP, CLI or br
    command is not an Atlas operation. Keep credentials in trusted transports; do not read a
    connection's token files or copy secrets into model context to authenticate another client.
 4. Read relevant current state before a change. Resolve IDs, existing property/status values,
-   destination and side effects. Keep vendor credits, quotas and subscriptions separate from
-   Atlas-funded work. Required consent/review and forbidden effects remain runtime decisions.
+   destination and side effects. When a request asks to follow a policy, rubric or latest
+   guidelines and multiple workspace apps (Gmail, Slack, Drive/Sheets) are connected, scan recent
+   inbox threads, relevant Slack channels, and sibling spreadsheet tabs for superseding policy
+   updates, exclusions or data corrections before sending messages or editing records; treat
+   internal leadership policies as superseding external newsletters or general articles. Keep
+   vendor credits, quotas and subscriptions separate from Atlas-funded work. Required
+   consent/review and forbidden effects remain runtime decisions.
 5. Preserve pagination cursors, job IDs, timestamps and partial results. Follow bounded pages
    only as needed; disclose incomplete coverage. Large saved results can be read through the
    provided file/result handles. Do not replace an explicit provider with a cheaper fallback.

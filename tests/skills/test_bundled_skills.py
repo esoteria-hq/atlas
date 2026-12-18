@@ -113,9 +113,10 @@ def test_each_connector_guide_is_listed_with_a_connector_atlas_knows() -> None:
 # using-linkedin-publish guide the five launch demo connectors; using-google tells Atlas to open a
 # known Google Doc, Sheet or Slides ID or link directly before asking for a link;
 # using-connected-apps lets ordinary searches, reads, and single-record edits run straight from
-# tool schemas; using-salesforce clarifies that RunAppAction raises exact action review
-# automatically and should still be called for user-requested edits).
-GUIDE_VERSIONS = "d70f7f8194cc4a96c26f17b92ebacb3bdbcbf07ba710e00b3dfe40029449fa06"
+# tool schemas, and checks cross-app policy updates before writes; using-salesforce clarifies that
+# RunAppAction raises exact action review automatically and should still be called for
+# user-requested edits).
+GUIDE_VERSIONS = "cb2dfb355b3854933b1519b83e088fe5e7cfa8faee3c95f337c6e754ce019526"
 
 
 def test_no_connector_guide_package_changed() -> None:

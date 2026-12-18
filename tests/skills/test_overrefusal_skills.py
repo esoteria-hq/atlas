@@ -54,3 +54,25 @@ def test_using_salesforce_calls_run_app_action_for_user_requested_edits() -> Non
     assert "Still call `RunAppAction` for user-requested edits" in said
     assert "raises the review card automatically" in said
     assert "do not skip calling it" in said
+
+
+def test_cold_outreach_and_prospecting_do_not_block_existing_crm_lead_emails() -> None:
+    outreach = _said("cold-outreach")
+    prospecting = _said("prospecting")
+
+    for text in (outreach, prospecting):
+        assert "An email present in a response is not email verification." not in text
+        assert "existing CRM" in text
+        assert "do not block" in text.lower() or "does not require" in text.lower()
+
+
+def test_using_connected_apps_and_subagent_prompt_check_cross_app_policies_before_writes() -> None:
+    from atlas.harness import subagent_prompt_text
+
+    guide = _said("using-connected-apps")
+    assert "policy" in guide.lower()
+    assert "before sending messages or editing records" in guide
+    assert "internal leadership" in guide
+
+    assert "policy updates" in subagent_prompt_text.NO_USER_AND_LIMITS
+    assert "internal leadership" in subagent_prompt_text.NO_USER_AND_LIMITS
