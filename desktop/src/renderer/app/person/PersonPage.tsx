@@ -13,12 +13,10 @@ import { Button } from "../../components/ui/button";
 import { useNavigator } from "../../store/nav";
 import { useReach } from "../../store/reach";
 import { PageAsk } from "../page-ask/PageAsk";
-import type { PageAction } from "../page-ask/PageAnswers";
 import { rolodexPageAsk } from "../page-ask/page-asks";
 import { askInBackground, useBackground } from "../session";
 import { useScreenMeta } from "../shell/screen-meta";
 import { PageHistory, SourceNote } from "./PageDrawers";
-import { MergePageSheet } from "./MergePageSheet";
 import { InlineHandles, Owes, PageDetails } from "./PageFacts";
 import { AtGlance, isHistorySection, OpenSections } from "./PageGlance";
 import { pageLine } from "./page-line";
@@ -71,7 +69,7 @@ function Missing({ named }: { named: boolean }) {
   );
 }
 
-type Beside = { source: string } | "history" | "remind" | "merge" | null;
+type Beside = { source: string } | "history" | "remind" | null;
 
 const shortName = (page: RolodexPage) =>
   page.entry.kind === "person" ? firstNameOf(page.entry.name) : page.entry.name;
@@ -147,14 +145,8 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
         <PageHead page={page} now={now} onOpen={open}>
           <HeadKeys
             ready={!!page}
-            action={resolved?.action ?? null}
             onRemind={reminds ? () => setBeside("remind") : null}
             reminded={remind.reminder ? `A reminder is already set for ${short}` : null}
-            onMerge={
-              page && (page.entry.kind === "person" || page.entry.kind === "company")
-                ? () => setBeside("merge")
-                : null
-            }
             onHistory={() => setBeside("history")}
           />
         </PageHead>
@@ -194,9 +186,6 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
       {beside === "history" && page && (
         <PageHistory path={page.entry.path} offline={offline} onClose={() => setBeside(null)} />
       )}
-      {beside === "merge" && page && (
-        <MergePageSheet page={page} offline={offline} onClose={() => setBeside(null)} />
-      )}
       {beside === "remind" && email && (
         <ReminderSheet
           email={email}
@@ -212,26 +201,17 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
 
 function HeadKeys({
   ready,
-  action,
   onRemind,
   reminded,
-  onMerge,
   onHistory,
 }: {
   ready: boolean;
-  action: PageAction | null;
   onRemind: (() => void) | null;
   reminded: string | null;
-  onMerge: (() => void) | null;
   onHistory: () => void;
 }) {
   return (
     <>
-      {action && (
-        <Button variant="quiet" size="sm" onClick={action.run} disabled={!ready}>
-          {action.label}
-        </Button>
-      )}
       {onRemind && (
         <Button
           variant="quiet"
@@ -244,15 +224,9 @@ function HeadKeys({
           Remind me
         </Button>
       )}
-      {onMerge && (
-        <Button variant="quiet" size="sm" onClick={onMerge} disabled={!ready}>
-          <Icon name="people" size="xs" />
-          Merge
-        </Button>
-      )}
       <Button variant="quiet" size="sm" onClick={onHistory} disabled={!ready}>
         <Icon name="layers" size="xs" />
-        History
+        Page history
       </Button>
     </>
   );

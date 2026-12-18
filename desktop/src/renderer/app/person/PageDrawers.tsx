@@ -62,7 +62,7 @@ export function PageHistory({
     });
   };
   return (
-    <Drawer title="History" onClose={onClose}>
+    <Drawer title="Page history" onClose={onClose}>
       {refused && (
         <p role="alert" className="m-0 rounded-inset bg-paper-3 px-3 py-2 text-meta text-ink">
           Atlas couldn't undo that change. {refused}

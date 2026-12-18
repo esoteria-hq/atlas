@@ -118,8 +118,12 @@ it("leads with At a glance: bold headings, Your move callout, Where it stands, a
     OVERVIEW.standing[2]?.text ?? "",
   );
   expect(overview).toHaveTextContent(`Next: ${OVERVIEW.next}`);
-  expect(screen.getByRole("button", { name: "Merge" })).toHaveAttribute("data-variant", "quiet");
-  expect(screen.getByRole("button", { name: "History" })).toHaveAttribute("data-variant", "quiet");
+  expect(screen.queryByRole("button", { name: "Merge" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Draft a check-in" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Page history" })).toHaveAttribute(
+    "data-variant",
+    "quiet",
+  );
   expect(screen.queryByRole("button", { name: /^On this page/ })).toBeNull();
 });
 

@@ -385,8 +385,8 @@ it("lists the page's History, and Undo asks the engine to undo that change", asy
   engine.rolodexPages.touchedSince.add("c1");
   const { user } = await openPriya(engine);
 
-  await user.click(screen.getByRole("button", { name: "History" }));
-  const history = await screen.findByRole("dialog", { name: "History" });
+  await user.click(screen.getByRole("button", { name: "Page history" }));
+  const history = await screen.findByRole("dialog", { name: "Page history" });
   const changes = await within(history).findByRole("list", { name: "Changes" });
   expect(
     within(changes)
@@ -420,8 +420,8 @@ it("History shows the page's older changes past its newest fifty when asked", as
   }));
   const { user } = await openPriya(engine);
 
-  await user.click(screen.getByRole("button", { name: "History" }));
-  const history = await screen.findByRole("dialog", { name: "History" });
+  await user.click(screen.getByRole("button", { name: "Page history" }));
+  const history = await screen.findByRole("dialog", { name: "Page history" });
   const changes = await within(history).findByRole("list", { name: "Changes" });
   expect(within(changes).getAllByRole("listitem")).toHaveLength(50);
 
@@ -442,7 +442,7 @@ it("the page's line prints no cue and omits repetitive top status: the box at th
   expect(document.querySelectorAll("[data-ask-cue]")).toHaveLength(0);
 });
 
-it("a step lapsed after weeks of quiet is never pushed: header and Say row offer Draft a check-in without a redundant orb block", async () => {
+it("a step lapsed after weeks of quiet is never pushed: Say row offers Draft a check-in without header clutter or a redundant orb block", async () => {
   const engine = engineWithPages();
   engine.rolodexPages.add(
     pageOf(
@@ -471,15 +471,13 @@ it("a step lapsed after weeks of quiet is never pushed: header and Say row offer
     }),
   );
 
-  expect(await screen.findByRole("button", { name: "Draft a check-in" })).toHaveAttribute(
-    "data-variant",
-    "quiet",
-  );
   expect(
-    within(screen.getByRole("group", { name: "Things to say" })).getByRole("button", {
+    await within(await screen.findByRole("group", { name: "Things to say" })).findByRole("button", {
       name: "“Draft a check-in”",
     }),
   ).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Draft a check-in" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Merge" })).toBeNull();
   expect(screen.queryByText(/Still open from then:/)).toBeNull();
   expect(screen.queryByText(/^Next:/)).toBeNull();
   expect(screen.queryByRole("button", { name: "Do it" })).toBeNull();
