@@ -41,7 +41,7 @@ from atlas.integrations.public_address import (
 from atlas.integrations.tokens import CredentialsShut, Tokens, save_tokens
 from atlas.native_connectors import DeviceFlow, Loopback, ReturnThrough
 from atlas.one_off_tasks import OneOffTasks
-from atlas.sign_in_return import Page, SignInReturn
+from atlas.sign_in_return import Page, SignInClient, SignInReturn
 from atlas.store.admin_links import use_admin_link
 from atlas.store.connections import (
     PROVIDER_NAMES,
@@ -171,6 +171,7 @@ class SignIns:
         *,
         admin_link: str | None = None,
         login_hint: str | None = None,
+        client: SignInClient = "desktop",
     ) -> Started:
         """The consent page for a new sign-in with `provider_name` coming `back` (Apollo's
         registers the profile with Apollo first, at its first sign-in from this return address;
@@ -238,6 +239,7 @@ class SignIns:
                 at=at,
                 settings=kept,
                 admin_link=admin_link,
+                client=client,
             ),
         )
         return Started(url, host)
@@ -357,7 +359,7 @@ class SignIns:
         if not returned.code:
             return sign_in_return.EXPIRED
         name = PROVIDER_NAMES.get(flow.provider, flow.provider)
-        return_href = "" if flow.admin_link else None
+        return_href = sign_in_pages.return_href_for(flow.client, admin_link=flow.admin_link)
         try:
             tokens = await exchange_code(
                 provider,
@@ -706,12 +708,8 @@ def add_sign_in_routes(app: FastAPI, sign_ins: SignIns) -> None:
             and self_hosted_web.web_dist_dir() is not None
         ):
             return RedirectResponse(url=self_hosted_web.APP_PATH, status_code=302)
-        relayed = bool(request.headers.get("authorization"))
-        page = sign_in_pages.with_web_return(
-            await sign_ins.finish(
-                Returned(code, state, error, error_description, admin_consent, company)
-            ),
-            relayed=relayed,
+        page = await sign_ins.finish(
+            Returned(code, state, error, error_description, admin_consent, company)
         )
         return HTMLResponse(
             page.html(), status_code=page.status, headers=sign_in_return.LOCKED_DOWN_PAGE_HEADERS

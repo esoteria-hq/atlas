@@ -86,7 +86,7 @@ from atlas.api.sign_ins import SignIns
 from atlas.api.task_admission import refuse_if_paused, take_in_message
 from atlas.api.task_cleanup import forget_session, revoke_stopped
 from atlas.api.teaching_processor import TeachingProcessor
-from atlas.bearer import named_device
+from atlas.bearer import authenticated_by_cookie, named_device
 from atlas.compose.compose import Composer
 from atlas.connections.instant_sources import InstantSources
 from atlas.connections.reach import Using
@@ -103,6 +103,7 @@ from atlas.local_embeddings import LocalEmbeddingDownloads
 from atlas.local_models import LocalModels
 from atlas.local_tts import LocalTtsDownloads
 from atlas.side_model import SideModel
+from atlas.sign_in_return import SignInClient
 from atlas.store import (
     action_reviews,
     chat_areas,
@@ -175,6 +176,8 @@ class RpcConnection:
     views: Views = field(default_factory=Views)
     # The website Device this socket came from, as only the gateway names it; None elsewhere.
     website: str | None = None
+    # Which Atlas client opened this socket, so OAuth callbacks return the user there.
+    client: SignInClient = "desktop"
     # Where people other than the user reach this engine, which a share's link starts with: the
     # server's public address the gateway was reached at; None when the app reached its engine
     # directly (a self-hosted Atlas, a developer's), at an address nobody else can open.
@@ -614,6 +617,14 @@ def websocket_router(
     async def websocket(socket: WebSocket) -> None:
         await accept_with_bearer(socket)
         public_address = sign_in_return.public_url(socket.headers)
+        website = named_device(socket.headers, "website")
+        client: SignInClient = (
+            "website"
+            if website is not None
+            else "web"
+            if authenticated_by_cookie(socket.scope)
+            else "desktop"
+        )
         connection = RpcConnection(
             agent,
             composer,
@@ -626,7 +637,8 @@ def websocket_router(
             loops,
             public_address or socket_address(socket.url),
             Outbox(sessions.buffers),
-            website=named_device(socket.headers, "website"),
+            website=website,
+            client=client,
             public_address=public_address,
         )
         sessions.connect(connection.outbox)

@@ -2,14 +2,14 @@
 
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from atlas import sign_in_return
 from atlas.integrations import microsoft, navan
 from atlas.integrations.oauth import OAuthApp
 from atlas.integrations.providers import Provider
-from atlas.sign_in_return import ActionLink, Detail, Page
+from atlas.sign_in_return import ActionLink, Detail, Page, SignInClient
 from atlas.store.connections import PROVIDER_NAMES
 from atlas.store.sign_in_flows import SignInFlow
 
@@ -143,7 +143,7 @@ def connected_page(
         missing=tuple(unticked),
         callout_title="Some permissions were not granted" if unticked else "",
         callout_text=callout_text,
-        return_href="" if flow.admin_link else None,
+        return_href=return_href_for(flow.client, admin_link=flow.admin_link),
         hint="" if flow.admin_link else "You can close this tab.",
     )
 
@@ -158,7 +158,7 @@ def refused_page(
 ) -> Refusal:
     """Classify a provider refusal into an admin-approval warning page or an error page."""
     name = PROVIDER_NAMES.get(flow.provider, flow.provider)
-    return_href = "" if flow.admin_link else None
+    return_href = return_href_for(flow.client, admin_link=flow.admin_link)
     if flow.provider == "microsoft":
         diagnosis = microsoft.diagnose(refused.error, refused.description)
         if diagnosis is not None:
@@ -245,14 +245,20 @@ def refused_page(
     )
 
 
-def with_web_return(page: Page, *, relayed: bool = False) -> Page:
-    """Attach a Return to Atlas button pointing at `/app` when the self-hosted web UI is built,
-    unless the request came through the desktop relay or the page suppressed it."""
-    from atlas.api import self_hosted_web
+def return_href_for(client: SignInClient, *, admin_link: str | None = None) -> str:
+    """Return target for a sign-in callback page: empty for an admin link, `atlas://connectors`
+    for desktop, `/app` for self-hosted web when its bundle is built, and `/` for the website."""
+    if admin_link is not None:
+        return ""
+    match client:
+        case "desktop":
+            return sign_in_return.DESKTOP_RETURN_HREF
+        case "web":
+            from atlas.api import self_hosted_web
 
-    if not relayed and page.return_href is None and self_hosted_web.web_dist_dir() is not None:
-        return replace(page, return_href=self_hosted_web.APP_PATH)
-    return page
+            return self_hosted_web.APP_PATH if self_hosted_web.web_dist_dir() is not None else ""
+        case "website":
+            return "/"
 
 
 def _error_code(error: str, error_description: str) -> str:
