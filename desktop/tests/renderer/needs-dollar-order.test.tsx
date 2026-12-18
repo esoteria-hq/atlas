@@ -1,4 +1,4 @@
-// Dollar-sorted Needs you queue and floating Ready-for-your-yes approval bar.
+// Dollar-sorted Needs you queue without a floating Ready-for-your-yes bar.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -56,8 +56,8 @@ const NO_MONEY_NEWEST: ApprovalCard = {
 
 afterEach(() => setPressUndoMs(0));
 
-describe("Needs you dollar sorting and Ready bar", () => {
-  it("opens the highest-dollar card first and shows the Ready for your yes approval bar", async () => {
+describe("Needs you dollar sorting", () => {
+  it("opens the highest-dollar card first without rendering a floating Ready for your yes bar", async () => {
     const engine = new FakeEngine();
     engine.cards.set(NO_MONEY_NEWEST.id, structuredClone(NO_MONEY_NEWEST));
     engine.cards.set(SAVE_CREDIT.id, structuredClone(SAVE_CREDIT));
@@ -69,39 +69,34 @@ describe("Needs you dollar sorting and Ready bar", () => {
     const openCard = await screen.findByRole("region", { name: GROW_SOW.summary });
     expect(openCard).toHaveTextContent("$48,000");
     expect(openCard).toHaveTextContent("Grow");
-
-    const bar = await screen.findByRole("region", { name: "Ready for your yes" });
-    expect(bar).toHaveTextContent("Ready for your yes");
-    expect(bar).toHaveTextContent("$48,000");
-    expect(bar).toHaveTextContent("Grow");
+    expect(screen.queryByRole("region", { name: "Ready for your yes" })).toBeNull();
 
     setPressUndoMs(UNDO_MS);
-    await user.click(within(bar).getByRole("button", { name: /Send/i }));
+    await user.click(within(openCard).getByRole("button", { name: /^Send$/ }));
 
-    await waitFor(() => expect(within(bar).getByRole("button", { name: "Undo" })).toBeVisible());
+    await waitFor(() =>
+      expect(within(openCard).getByRole("button", { name: "Undo" })).toBeVisible(),
+    );
+    expect(screen.queryByRole("region", { name: "Ready for your yes" })).toBeNull();
     expect(engine.decisions).toHaveLength(0);
 
-    await user.click(within(bar).getByRole("button", { name: "Undo" }));
+    await user.click(within(openCard).getByRole("button", { name: "Undo" }));
     expect(engine.decisions).toHaveLength(0);
-    expect(within(bar).queryByRole("button", { name: "Undo" })).toBeNull();
+    expect(within(openCard).queryByRole("button", { name: "Undo" })).toBeNull();
   });
 
-  it("hides the Ready bar when switching to Done or when no approval is waiting", async () => {
+  it("sends from the open card without a floating bar or redundant filter tabs", async () => {
     const engine = new FakeEngine();
     engine.cards.set(GROW_SOW.id, structuredClone(GROW_SOW));
 
     const { user } = await openMainWindow({ engine });
     await railTo(user, /^Needs you/);
 
-    await screen.findByRole("region", { name: "Ready for your yes" });
-    await user.click(within(screen.getByRole("tablist")).getByRole("tab", { name: /^Approvals/ }));
-    expect(screen.getByRole("region", { name: "Ready for your yes" })).toBeInTheDocument();
+    const openCard = await screen.findByRole("region", { name: GROW_SOW.summary });
+    expect(screen.queryByRole("region", { name: "Ready for your yes" })).toBeNull();
+    expect(screen.queryByRole("tablist", { name: "Filter Needs you" })).toBeNull();
 
-    const bar = screen.getByRole("region", { name: "Ready for your yes" });
-    await user.click(within(bar).getByRole("button", { name: /Send/i }));
+    await user.click(within(openCard).getByRole("button", { name: /^Send$/ }));
     await waitFor(() => expect(engine.decisions).toHaveLength(1));
-    await waitFor(() =>
-      expect(screen.queryByRole("region", { name: "Ready for your yes" })).toBeNull(),
-    );
   });
 });
