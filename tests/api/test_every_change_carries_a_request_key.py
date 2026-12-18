@@ -39,6 +39,7 @@ READS = frozenset(
         "canvas.versions",
         "cart.list",
         "code_git.diff",
+        "code_git.files",
         "code_git.repos",
         "code_git.status",
         "code_git.worktrees",

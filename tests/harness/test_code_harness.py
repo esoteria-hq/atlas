@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from atlas.config import Efforts, LanguageModelConfig
+from atlas.harness import code_run
 from atlas.harness.agent import Agent
 from atlas.harness.budget import Budget
 from atlas.harness.code_advisor import (
@@ -650,3 +651,52 @@ def test_atomic_compaction_never_splits_tool_calls_from_results(
                 item.message.tool_call_id for item in tail if item.message.role == "tool"
             }
             assert compacted_calls.isdisjoint(tail_tool_ids)
+
+
+async def test_effort_override_applies_to_top_level_only(
+    tmp_path: Path, fake_openai: FakeOpenAI
+) -> None:
+    workspace = tmp_path / "repo"
+    workspace.mkdir()
+
+    with closing(connect()) as connection:
+        _setup_code_session(connection, "s-effort", workspace, model="gpt-6-luna")
+        assert code_run.effort_override_for(connection, "s-effort", None, "high") == "high"
+        assert code_run.effort_override_for(connection, "missing", None, "high") == "high"
+
+        updated = code_sessions.upsert(
+            connection,
+            code_sessions.CodeSession(
+                session_id="s-effort",
+                workspace_root=str(workspace),
+                effort_override="low",
+                updated_at=NOW.timestamp() + 1,
+            ),
+        )
+        assert updated.effort_override == "low"
+        loaded = code_sessions.get(connection, "s-effort")
+        assert loaded is not None and loaded.effort_override == "low"
+
+        assert code_run.effort_override_for(connection, "s-effort", None, "high") == "low"
+        assert code_run.effort_override_for(connection, "s-effort", "research", "high") == "high"
+
+        fake_openai.reply("Done with low effort.")
+        agent = Agent(
+            connection,
+            fake_openai.client(),
+            profile="dev",
+            language_model=_model_config("gpt-6-luna"),
+            clock=lambda: NOW,
+        )
+        run = agent.run(
+            "s-effort",
+            "Say hi",
+            trigger="chat",
+            toolset="code",
+            surface="code",
+        )
+        events = [event async for event in run.events]
+        await agent.aclose()
+
+    assert any(isinstance(event, MessageComplete) for event in events)
+    assert fake_openai.requests[-1]["reasoning"]["effort"] == "low"

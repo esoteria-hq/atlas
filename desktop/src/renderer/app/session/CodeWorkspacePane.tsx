@@ -4,7 +4,12 @@
 import { useStore } from "@nanostores/react";
 import { type ReactNode, useState } from "react";
 import type { CodeGitActionKind, CodeGitFileEntry } from "../../../contract/generated";
-import { useCodeGitAction, useCodeGitDiff, useCodeGitStatus } from "../../api/code-sessions";
+import {
+  useCodeGitAction,
+  useCodeGitDiff,
+  useCodeGitStatus,
+  useCodeRunCommand,
+} from "../../api/code-sessions";
 import { Icon } from "../../components/icon";
 import { Skeleton } from "../../components/page";
 import { toast } from "../../components/toast";
@@ -456,24 +461,193 @@ function shellSteps(messages: readonly TranscriptMessage[]): ToolStep[] {
   return steps;
 }
 
+/** A command the user ran by hand in this workspace from the Terminal tab. */
+interface ManualRun {
+  id: number;
+  command: string;
+  running: boolean;
+  exitCode: number | null;
+  output: string;
+  timedOut: boolean;
+  sandboxed: boolean;
+  spilledPath: string | null;
+  error: string | null;
+}
+
 function TerminalTab({ sessionId }: { sessionId: string }) {
   const chat = useStore(useChatStores().chat.$chat);
   const steps = chat.sessionId === sessionId ? shellSteps(chat.messages) : [];
-  if (steps.length === 0)
-    return (
-      <p className="m-0 p-sheet text-meta text-ink-3">
-        Shell commands run by Atlas Code appear here.
-      </p>
-    );
+  const run = useCodeRunCommand();
+  const [runs, setRuns] = useState<ManualRun[]>([]);
+  const [draft, setDraft] = useState("");
+  // Which earlier command ArrowUp has brought back into the box (null: a fresh line).
+  const [recalled, setRecalled] = useState<number | null>(null);
+  const busy = runs.some((entry) => entry.running);
+  const change = (id: number, patch: Partial<ManualRun>) =>
+    setRuns((all) => all.map((entry) => (entry.id === id ? { ...entry, ...patch } : entry)));
+
+  const submit = async () => {
+    const command = draft.trim();
+    if (!command || busy) return;
+    const id = runs.length;
+    setRuns([
+      ...runs,
+      {
+        id,
+        command,
+        running: true,
+        exitCode: null,
+        output: "",
+        timedOut: false,
+        sandboxed: false,
+        spilledPath: null,
+        error: null,
+      },
+    ]);
+    setDraft("");
+    setRecalled(null);
+    try {
+      const done = await run.mutateAsync({ session_id: sessionId, command });
+      if (!("output" in done)) {
+        change(id, { running: false });
+        return;
+      }
+      change(id, {
+        running: false,
+        exitCode: done.exit_code ?? null,
+        output: done.output,
+        timedOut: !!done.timed_out,
+        sandboxed: !!done.sandboxed,
+        spilledPath: done.spilled_path ?? null,
+      });
+    } catch (error) {
+      change(id, { running: false, error: errorWords(error, "Atlas couldn't run that command.") });
+    }
+  };
+
+  const recall = (step: 1 | -1) => {
+    const next = recalled === null ? (step < 0 ? runs.length - 1 : null) : recalled + step;
+    if (next === null || runs.length === 0) return;
+    if (next >= runs.length) {
+      setRecalled(null);
+      setDraft("");
+      return;
+    }
+    const at = Math.max(0, next);
+    setRecalled(at);
+    setDraft(runs[at]?.command ?? "");
+  };
+
   return (
-    <ol
-      aria-label="Shell commands"
-      className="m-0 flex min-h-0 flex-1 list-none flex-col gap-3 overflow-y-auto p-3.5"
+    <div className="flex min-h-0 flex-1 flex-col">
+      {steps.length === 0 && runs.length === 0 ? (
+        <p className="m-0 flex-1 p-sheet text-meta text-ink-3">
+          Shell commands run by Atlas Code appear here.
+        </p>
+      ) : (
+        <ol
+          aria-label="Shell commands"
+          className="m-0 flex min-h-0 flex-1 list-none flex-col gap-3 overflow-y-auto p-3.5"
+        >
+          {steps.map((step) => (
+            <ShellBlock key={step.callId} step={step} />
+          ))}
+          {runs.map((entry) => (
+            <ManualBlock key={`manual-${entry.id}`} entry={entry} />
+          ))}
+        </ol>
+      )}
+      <form
+        aria-label="Run a command"
+        className="flex flex-none items-center gap-1.5 border-t border-hair-2 bg-paper-2 px-3 py-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
+      >
+        <span aria-hidden="true" className="flex-none font-mono text-meta text-ink-3">
+          $
+        </span>
+        <input
+          type="text"
+          aria-label="Run command in workspace"
+          placeholder="Run a command in this workspace..."
+          value={draft}
+          autoComplete="off"
+          spellCheck={false}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            setRecalled(null);
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+            event.preventDefault();
+            recall(event.key === "ArrowUp" ? -1 : 1);
+          }}
+          className="h-[30px] min-w-0 flex-1 rounded-md bg-paper px-2.5 font-mono text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] outline-none placeholder:text-ink-4 focus-visible:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
+        />
+        <Button type="submit" size="sm" variant="primary" disabled={busy || !draft.trim()}>
+          Run
+        </Button>
+      </form>
+    </div>
+  );
+}
+
+function ManualBlock({ entry }: { entry: ManualRun }) {
+  const said = entry.running
+    ? "running"
+    : entry.error
+      ? "failed"
+      : entry.timedOut
+        ? "timed out"
+        : entry.exitCode === null
+          ? "done"
+          : `exit ${entry.exitCode}`;
+  const ok = !entry.running && !entry.error && !entry.timedOut && (entry.exitCode ?? 0) === 0;
+  const output = entry.error ?? entry.output;
+  return (
+    <li
+      data-manual-run={entry.id}
+      className="flex flex-col overflow-hidden rounded-md border border-hair bg-paper"
     >
-      {steps.map((step) => (
-        <ShellBlock key={step.callId} step={step} />
-      ))}
-    </ol>
+      <div className="flex min-w-0 items-center gap-2 border-b border-hair-2 px-3 py-1.5">
+        <Icon name="term" size="xs" />
+        <code
+          className="min-w-0 flex-1 truncate font-mono text-faint text-ink"
+          title={entry.command}
+        >
+          {entry.command}
+        </code>
+        <span className="rounded-full bg-paper-3 px-2 text-faint text-ink-3">Manual</span>
+        {entry.sandboxed && (
+          <span className="rounded-full bg-paper-3 px-2 text-faint text-ink-3">sandboxed</span>
+        )}
+        <span
+          role="status"
+          className={cn("flex-none tabular-nums text-faint", ok ? "text-done" : "text-ink")}
+        >
+          {said}
+        </span>
+      </div>
+      {output ? (
+        <pre
+          aria-label={`Output of ${entry.command}`}
+          className="m-0 max-h-72 overflow-auto bg-well p-3 font-mono text-faint leading-relaxed whitespace-pre-wrap text-ink-2"
+        >
+          {output}
+        </pre>
+      ) : (
+        <p className="m-0 px-3 py-2 text-faint text-ink-3">
+          {entry.running ? "Waiting for output" : "No output."}
+        </p>
+      )}
+      {entry.spilledPath && (
+        <p className="m-0 border-t border-hair-2 px-3 py-1.5 font-mono text-faint text-ink-3">
+          Full output: {entry.spilledPath}
+        </p>
+      )}
+    </li>
   );
 }
 

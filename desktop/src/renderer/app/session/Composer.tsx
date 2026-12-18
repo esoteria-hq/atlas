@@ -40,6 +40,14 @@ import {
   continueMarkdownLine,
   type EmojiEntry,
 } from "./composer-craft";
+import {
+  activeCodeTrigger,
+  applyCodeTrigger,
+  CodeAutocompleteMenu,
+  type CodeAutocompleteItem,
+  codeMenuKey,
+  useCodeAutocomplete,
+} from "./CodeAutocompleteMenu";
 import { EmojiMenu } from "./EmojiMenu";
 import { MentionMenu } from "./MentionMenu";
 import { activeMention, applyMention, type MentionItem } from "./mention-query";
@@ -116,6 +124,11 @@ export function Composer({
     query: "",
     index: 0,
   });
+  const [codeDismissedAt, setCodeDismissedAt] = useState<number | null>(null);
+  const [codePick, setCodePick] = useState<{ query: string; index: number }>({
+    query: "",
+    index: 0,
+  });
   const sendWithModEnter = useSendWithModEnter();
   const code = useCodeSessionControls(codeSession, onDetachRepo);
   const screen = use(ScreenContext);
@@ -127,7 +140,18 @@ export function Composer({
   const inTheBox = !!text.trim() || files.files.length > 0;
   const key = stopKey(turn);
   const activeCaret = caretState.session === sessionId ? caretState.pos : text.length;
-  const mention = activeMention(text, activeCaret);
+  // Atlas Code's box completes workspace files (`@`) and skills (`/`) instead of mentions.
+  const mention = codeSession ? null : activeMention(text, activeCaret);
+  const codeTrigger = codeSession ? activeCodeTrigger(text, activeCaret) : null;
+  if (codeDismissedAt !== null && codeTrigger?.start !== codeDismissedAt) setCodeDismissedAt(null);
+  const codeShut = codeTrigger?.start === codeDismissedAt;
+  const codeAuto = useCodeAutocomplete(sessionId, codeTrigger, !codeShut);
+  const codeOpen =
+    codeTrigger !== null && !codeShut && (codeAuto.items.length > 0 || codeAuto.loading);
+  const codeIndex =
+    codeTrigger && codePick.query === codeTrigger.query
+      ? Math.min(codePick.index, Math.max(0, codeAuto.items.length - 1))
+      : 0;
   const mentionDismissed =
     dismissedAt !== null &&
     dismissedAt.session === sessionId &&
@@ -138,7 +162,7 @@ export function Composer({
     mention && mentionPick.query === mention.query
       ? Math.min(mentionPick.index, Math.max(0, mentionItems.length - 1))
       : 0;
-  const emojiMatch = mentionOpen ? null : activeEmojiQuery(text, activeCaret);
+  const emojiMatch = mentionOpen || codeOpen ? null : activeEmojiQuery(text, activeCaret);
   const emojiDismissed =
     emojiDismissedAt !== null &&
     emojiDismissedAt.session === sessionId &&
@@ -148,7 +172,7 @@ export function Composer({
     emojiMatch && emojiPick.query === emojiMatch.query
       ? Math.min(emojiPick.index, Math.max(0, emojiMatch.items.length - 1))
       : 0;
-  useEscapeStops(key, inTheBox, onStop, mentionOpen || emojiOpen);
+  useEscapeStops(key, inTheBox, onStop, mentionOpen || emojiOpen || codeOpen);
   const handOver = useHandOver(sessionId, onSendFiles);
   const waitsOnNewChat = handOver.busy && sessionId === null;
   const [from, setFrom] = useState<string | null>(null);
@@ -224,6 +248,13 @@ export function Composer({
     const next = applyEmojiChoice(text, emojiMatch, entry.emoji);
     setEmojiDismissedAt({ session: sessionId, start: emojiMatch.start });
     setEmojiPick({ query: "", index: 0 });
+    applyEditAndFocus(next.text, next.caret);
+  };
+
+  const pickCode = (item: CodeAutocompleteItem) => {
+    if (!codeTrigger) return;
+    const next = applyCodeTrigger(text, codeTrigger, item.insert);
+    setCodePick({ query: "", index: 0 });
     applyEditAndFocus(next.text, next.caret);
   };
 
@@ -328,6 +359,18 @@ export function Composer({
             />
           </div>
         )}
+        {codeOpen && codeTrigger && (
+          <div className="absolute right-0 bottom-full left-0 z-30 mb-2">
+            <CodeAutocompleteMenu
+              items={codeAuto.items}
+              activeIndex={codeIndex}
+              kind={codeTrigger.kind}
+              loading={codeAuto.loading}
+              onPick={pickCode}
+              onHover={(index) => setCodePick({ query: codeTrigger.query, index })}
+            />
+          </div>
+        )}
         {emojiOpen && emojiMatch && (
           <div className="absolute right-0 bottom-full left-0 z-30 mb-2">
             <EmojiMenu
@@ -382,8 +425,8 @@ export function Composer({
               ref={field}
               sendWithModEnter={sendWithModEnter}
               aria-label="Message Atlas"
-              aria-expanded={mentionOpen || emojiOpen || undefined}
-              aria-haspopup={mentionOpen || emojiOpen ? "listbox" : undefined}
+              aria-expanded={mentionOpen || emojiOpen || codeOpen || undefined}
+              aria-haspopup={mentionOpen || emojiOpen || codeOpen ? "listbox" : undefined}
               placeholder={
                 placeholder ??
                 (codeSession
@@ -433,6 +476,7 @@ export function Composer({
               onSelect={(event) => syncCaret(event.currentTarget)}
               onBlur={() => {
                 if (mention) setDismissedAt({ session: sessionId, start: mention.start });
+                if (codeTrigger) setCodeDismissedAt(codeTrigger.start);
                 if (emojiMatch)
                   setEmojiDismissedAt({ session: sessionId, start: emojiMatch.start });
               }}
@@ -471,6 +515,18 @@ export function Composer({
                     }
                     return;
                   }
+                }
+                if (codeOpen) {
+                  const step = codeMenuKey(event, codeIndex, codeAuto.items.length);
+                  const chosen = codeAuto.items[codeIndex];
+                  if (step === null || !codeTrigger) return;
+                  event.preventDefault();
+                  if (step === "close") event.stopPropagation();
+                  if (step === "close") setCodeDismissedAt(codeTrigger.start);
+                  else if (step === "pick") {
+                    if (chosen) pickCode(chosen);
+                  } else setCodePick({ query: codeTrigger.query, index: step.index });
+                  return;
                 }
                 if (mentionOpen && mention) {
                   if (event.key === "Escape") {

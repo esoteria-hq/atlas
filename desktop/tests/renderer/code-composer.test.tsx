@@ -1,7 +1,8 @@
 // Atlas Code's composer controls: the approval shield, model and reviewer, branch switcher, Attach
-// repo, and the box showing its workspace strip only while a chat is a code session.
+// repo, the effort picker, the box showing its workspace strip only while a chat is a code session,
+// and the empty chat inviting coding starters.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -14,12 +15,15 @@ import {
   CodeWorkspaceStrip,
   useCodeSessionControls,
 } from "../../src/renderer/app/session/CodeComposerControls";
+import { BoxHandlesContext, type BoxHandles } from "../../src/renderer/app/session/box-handle";
 import { Composer } from "../../src/renderer/app/session/Composer";
+import { NewChatInvite } from "../../src/renderer/app/session/new-chat-invite";
 import { IDLE } from "../../src/renderer/store/turns";
 import { createUnsent } from "../../src/renderer/store/unsent";
 import { EngineClient } from "../../src/shared/engine-client";
 import { DEV_SERVER, fakeBridge } from "./fake-bridge";
 import { FakeComputer } from "./fake-grants";
+import { openMainWindow } from "./open-main-window";
 
 const SESSION: CodeSessionView = {
   session_id: "s1",
@@ -168,6 +172,35 @@ describe("Atlas Code composer controls", () => {
     expect(screen.getByTitle("Estimated context window usage")).toHaveTextContent("34%");
   });
 
+  it("picks the effort beside the model and clears it back to the profile default", async () => {
+    const { wrapper, writes } = startEngine();
+    const user = userEvent.setup();
+    const { rerender } = render(<Wired />, { wrapper });
+    expect(screen.getByRole("button", { name: "Effort" })).toHaveTextContent("Effort: Default");
+
+    for (const [name, effort] of [
+      ["High", "high"],
+      ["Low", "low"],
+    ] as const) {
+      await user.click(screen.getByRole("button", { name: "Effort" }));
+      await user.click(await screen.findByRole("menuitem", { name }));
+      await waitFor(() =>
+        expect(writes.at(-1)).toEqual({
+          method: "code_session.update",
+          params: { session_id: "s1", effort_override: effort },
+        }),
+      );
+    }
+
+    rerender(<Wired session={{ ...SESSION, effort_override: "medium" }} />);
+    expect(screen.getByRole("button", { name: "Effort" })).toHaveTextContent("Effort: Medium");
+    await user.click(screen.getByRole("button", { name: "Effort" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Profile default" }));
+    await waitFor(() =>
+      expect(writes.at(-1)?.params).toEqual({ session_id: "s1", clear_effort_override: true }),
+    );
+  });
+
   it("checks out and creates branches through code_git.action", async () => {
     const { wrapper, writes } = startEngine();
     const user = userEvent.setup();
@@ -287,5 +320,59 @@ describe("Composer in a code session", () => {
     expect(screen.getByRole("button", { name: "Reviewer" })).toBeVisible();
     expect(screen.getByTitle("Estimated context window usage")).toHaveTextContent("12%");
     expect(screen.getByRole("button", { name: "Send" })).toBeVisible();
+  });
+});
+
+describe("an empty chat's invitation in a code session", () => {
+  const CODE_STARTERS = [
+    "Explain this repo",
+    "Review uncommitted diff",
+    "Fix a failing test",
+    "Plan a change",
+  ];
+
+  function invite(codeSession: CodeSessionView | null, put = vi.fn(() => true)) {
+    const { wrapper } = startEngine();
+    const box: BoxHandles = {
+      attach: () => () => undefined,
+      focus: () => undefined,
+      put,
+      stageMarkup: () => false,
+    };
+    render(
+      <BoxHandlesContext value={box}>
+        <NewChatInvite codeSession={codeSession} />
+      </BoxHandlesContext>,
+      { wrapper },
+    );
+    return put;
+  }
+
+  it("asks what to build, names the repo and branch, and offers coding starters", async () => {
+    const put = invite(SESSION);
+    const region = screen.getByRole("region", { name: "What should we build?" });
+    expect(region).toHaveTextContent("atlas · main");
+    const starters = within(region).getByRole("list", { name: "Start with" });
+    expect(
+      within(starters)
+        .getAllByRole("button")
+        .map((chip) => chip.textContent),
+    ).toEqual(CODE_STARTERS);
+    expect(screen.queryByText("Research a company")).toBeNull();
+    expect(screen.queryByText("Draft an email")).toBeNull();
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Review uncommitted diff" }));
+    expect(put).toHaveBeenLastCalledWith(
+      "Review my current uncommitted git diff for bugs, edge cases, and polish.",
+    );
+  });
+
+  it("keeps the day's invitation in a plain chat", async () => {
+    const page = await openMainWindow();
+    await page.user.click(screen.getByRole("button", { name: "Start a new chat" }));
+    const region = await screen.findByRole("region", { name: "What should we work on?" });
+    expect(within(region).getByText("Research a company")).toBeVisible();
+    expect(within(region).getByText("Draft an email")).toBeVisible();
+    for (const words of CODE_STARTERS) expect(within(region).queryByText(words)).toBeNull();
   });
 });

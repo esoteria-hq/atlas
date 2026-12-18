@@ -517,7 +517,10 @@ class Agent:
         tools, run = frozen_prompt.on_the_line(tools, catalog, self._tool_context(task, control))
         message_id, sent = pictures
         sent_pictures.remember(task.session_id, message_id, sent)
-        effort = self._routing.effort_for(task, model=model)
+        fallback = self._routing.effort_for(task, model=model)
+        effort = code_run.effort_override_for(
+            self._connection, task.session_id, task.subagent_type, fallback
+        )
         transport = model_transports.resolve_turn_transport(
             task.subagent_type,
             lambda: self._routing.route(task, model=model, transport_for=self._transport_for)[1],

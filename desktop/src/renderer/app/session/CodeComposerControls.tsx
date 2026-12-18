@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
 import type {
   CodeApprovalMode,
+  CodeEffort,
   CodeSessionUpdateParams,
   CodeSessionView,
 } from "../../../contract/generated";
@@ -41,6 +42,12 @@ const APPROVALS: readonly Approval[] = [
   { mode: "plan", label: "Plan", says: "Plan: read-only" },
   ASK,
   { mode: "auto", label: "Auto", says: "Auto: run sandboxed edits & commands" },
+];
+
+const EFFORTS: readonly { effort: CodeEffort; label: string }[] = [
+  { effort: "low", label: "Low" },
+  { effort: "medium", label: "Medium" },
+  { effort: "high", label: "High" },
 ];
 
 const baseName = (path: string): string => path.replace(/\/+$/, "").split("/").pop() || path;
@@ -243,6 +250,57 @@ function ModelPicker({
   );
 }
 
+/** How hard the model thinks on each turn: the profile's default, or one the user picked here. */
+function EffortPicker({
+  codeSession,
+  onUpdate,
+}: {
+  codeSession: CodeSessionView;
+  onUpdate: (patch: CodeSessionPatch) => void;
+}) {
+  const effort = codeSession.effort_override ?? null;
+  const shown = EFFORTS.find((item) => item.effort === effort)?.label ?? "Default";
+  return (
+    <MenuShell
+      label="Effort"
+      trigger={
+        <>
+          <Icon name="bolt" size="xs" />
+          <span className="truncate">Effort: {shown}</span>
+          <Icon name="down" size="xs" />
+        </>
+      }
+    >
+      {(close) => (
+        <>
+          <DropdownMenuItem
+            onSelect={() => {
+              onUpdate({ clear_effort_override: true });
+              close();
+            }}
+          >
+            <Check on={effort === null} />
+            Profile default
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          {EFFORTS.map((item) => (
+            <DropdownMenuItem
+              key={item.effort}
+              onSelect={() => {
+                onUpdate({ effort_override: item.effort });
+                close();
+              }}
+            >
+              <Check on={effort === item.effort} />
+              {item.label}
+            </DropdownMenuItem>
+          ))}
+        </>
+      )}
+    </MenuShell>
+  );
+}
+
 function ReviewerPicker({
   codeSession,
   onUpdate,
@@ -306,7 +364,7 @@ function ReviewerPicker({
 }
 
 /** The box's bottom row in a code session: what the user brings (`leading`) and the model,
- * reviewer, and context on the left; the context ring and the voice and send keys (`trailing`) on
+ * effort, and reviewer on the left; the context ring and the voice and send keys (`trailing`) on
  * the right. */
 export function CodeComposerInnerControls({
   codeSession,
@@ -322,13 +380,17 @@ export function CodeComposerInnerControls({
   trailing?: ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 items-center gap-1 px-1.5 pb-1.5 text-ink-3">
-      {leading}
-      <ModelPicker codeSession={codeSession} onUpdate={onUpdate} />
-      <ReviewerPicker codeSession={codeSession} onUpdate={onUpdate} />
-      <span className="flex-1" />
-      <UsageRing percent={usagePercent} />
-      {trailing}
+    <div className="flex min-w-0 flex-wrap items-center gap-1 px-1.5 pb-1.5 text-ink-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-1">
+        {leading}
+        <ModelPicker codeSession={codeSession} onUpdate={onUpdate} />
+        <EffortPicker codeSession={codeSession} onUpdate={onUpdate} />
+        <ReviewerPicker codeSession={codeSession} onUpdate={onUpdate} />
+      </div>
+      <div className="ml-auto flex flex-none items-center gap-1">
+        <UsageRing percent={usagePercent} />
+        {trailing}
+      </div>
     </div>
   );
 }

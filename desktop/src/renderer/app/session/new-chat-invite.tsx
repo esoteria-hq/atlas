@@ -1,6 +1,6 @@
 // An empty new chat's invitation; a press puts its words in the chat's box, unsent.
 import { useId } from "react";
-import type { StartersTodayResult } from "../../../contract/generated";
+import type { CodeSessionView, StartersTodayResult } from "../../../contract/generated";
 import { useNeeds, needWords } from "../../api/needs";
 import { useModelOff } from "../../api/health";
 import {
@@ -50,6 +50,29 @@ export const OR_TRY: readonly CanDo[] = [
   { icon: "mail", words: "Draft an email", starts: "Draft an email to " },
   { icon: "cal", words: "Find a time", starts: "Find a time with " },
   { icon: "people", words: "Build a list", starts: "Build a list of " },
+];
+
+const CODE_STARTERS: readonly CanDo[] = [
+  {
+    icon: "book",
+    words: "Explain this repo",
+    starts: "Give me a concise tour of this repository's architecture and key entry points.",
+  },
+  {
+    icon: "pen",
+    words: "Review uncommitted diff",
+    starts: "Review my current uncommitted git diff for bugs, edge cases, and polish.",
+  },
+  {
+    icon: "term",
+    words: "Fix a failing test",
+    starts: "Run the test suite, find any failing test, diagnose the root cause, and fix it.",
+  },
+  {
+    icon: "layers",
+    words: "Plan a change",
+    starts: "Help me plan the architecture and file changes for ",
+  },
 ];
 
 interface DayFacts {
@@ -102,7 +125,62 @@ export function chatStarters(
   };
 }
 
-export function NewChatInvite() {
+/** A code session's invitation asks what to build, with starters about the attached repo; a
+ * plain chat gets the day's invitation. */
+export function NewChatInvite({
+  codeSession = null,
+}: { codeSession?: CodeSessionView | null } = {}) {
+  return codeSession ? <CodeInvite codeSession={codeSession} /> : <ChatInvite />;
+}
+
+function CodeInvite({ codeSession }: { codeSession: CodeSessionView }) {
+  const box = useBoxHandles();
+  const short = useShortWindow();
+  const headingId = useId();
+  const tryId = useId();
+  const where = [codeSession.repo, codeSession.branch].filter(Boolean).join(" · ");
+  return (
+    <section
+      aria-labelledby={headingId}
+      className="mx-auto flex w-full max-w-[580px] flex-col items-center gap-5 px-5 py-10 text-center"
+    >
+      <div className={short ? "flex items-center gap-3" : "flex flex-col items-center gap-3.5"}>
+        <Orb size={short ? 36 : 72} state="idle" />
+        <div className="flex flex-col items-center gap-1">
+          <h2 id={headingId} className="m-0 font-display text-[24px] leading-8 text-ink">
+            What should we build?
+          </h2>
+          {where && <p className="m-0 font-mono text-faint text-ink-3">{where}</p>}
+        </div>
+      </div>
+      <div className="w-full">
+        <span id={tryId} className="sr-only">
+          Start with
+        </span>
+        <ul
+          aria-labelledby={tryId}
+          className="m-0 flex list-none flex-wrap justify-center gap-2 p-0"
+        >
+          {CODE_STARTERS.map((one) => (
+            <li key={one.words}>
+              <button
+                type="button"
+                data-raw="chip"
+                onClick={() => void box?.put(one.starts)}
+                className="flex items-center gap-1.5 rounded-full border border-hair-2 bg-paper-2 px-3 py-1.5 text-meta text-ink-2 transition-colors hover:bg-paper"
+              >
+                <Icon name={one.icon} size="xs" />
+                {one.words}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+function ChatInvite() {
   const box = useBoxHandles();
   const short = useShortWindow();
   const today = useToday();

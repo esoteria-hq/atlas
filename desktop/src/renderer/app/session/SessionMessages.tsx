@@ -295,7 +295,7 @@ export function SessionMessages({
               ) : hasAttachedCard ? (
                 <AttachedCardInvite />
               ) : (
-                <NewChatInvite />
+                <NewChatInvite codeSession={codeSession} />
               ))}
             {messages.map(drawMessage)}
             {after}

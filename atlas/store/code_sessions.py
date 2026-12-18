@@ -1,5 +1,5 @@
 """Atlas Code workspace bindings per session: repo/worktree root, target device, approval mode,
-optional advisor (reviewer) model, mid-turn model override, and step budget."""
+optional advisor (reviewer) model, mid-turn model and effort overrides, and step budget."""
 
 import sqlite3
 from collections.abc import Sequence
@@ -9,9 +9,11 @@ from typing import Literal, cast
 from atlas.store.db import transaction
 
 type CodeApprovalMode = Literal["plan", "ask", "auto"]
+type CodeEffort = Literal["low", "medium", "high"]
 
 DEFAULT_CODE_STEP_BUDGET = 90
 _VALID_MODES: frozenset[str] = frozenset({"plan", "ask", "auto"})
+_VALID_EFFORTS: frozenset[str] = frozenset({"low", "medium", "high"})
 
 
 @dataclass(frozen=True)
@@ -28,6 +30,7 @@ class CodeSession:
     model_override: str | None = None
     step_budget: int = DEFAULT_CODE_STEP_BUDGET
     updated_at: float = 0.0
+    effort_override: CodeEffort | None = None
 
 
 def _row_to_session(row: tuple[object, ...]) -> CodeSession:
@@ -42,9 +45,11 @@ def _row_to_session(row: tuple[object, ...]) -> CodeSession:
         model_override,
         step_budget,
         updated_at,
+        raw_effort,
     ) = row
     raw_mode = str(raw_mode_val)
     mode: CodeApprovalMode = cast(CodeApprovalMode, raw_mode if raw_mode in _VALID_MODES else "ask")
+    effort = cast(CodeEffort, raw_effort) if raw_effort in _VALID_EFFORTS else None
     return CodeSession(
         session_id=str(session_id),
         workspace_root=str(workspace_root),
@@ -56,12 +61,13 @@ def _row_to_session(row: tuple[object, ...]) -> CodeSession:
         model_override=str(model_override) if model_override is not None else None,
         step_budget=int(cast(int, step_budget)),
         updated_at=float(cast(float, updated_at)),
+        effort_override=effort,
     )
 
 
 _COLUMNS = """
     session_id, workspace_root, device_id, branch, repo, approval_mode,
-    advisor_model, model_override, step_budget, updated_at
+    advisor_model, model_override, step_budget, updated_at, effort_override
 """
 
 
@@ -109,13 +115,16 @@ def upsert(connection: sqlite3.Connection, session: CodeSession) -> CodeSession:
         raise ValueError(f"Unsupported approval_mode: {session.approval_mode!r}")
     if session.step_budget < 1:
         raise ValueError(f"step_budget must be >= 1, got {session.step_budget}")
+    if session.effort_override is not None and session.effort_override not in _VALID_EFFORTS:
+        raise ValueError(f"Unsupported effort_override: {session.effort_override!r}")
     with transaction(connection):
         connection.execute(
             """
             INSERT INTO code_sessions (
                 session_id, workspace_root, device_id, branch, repo,
-                approval_mode, advisor_model, model_override, step_budget, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                approval_mode, advisor_model, model_override, step_budget, updated_at,
+                effort_override
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(session_id) DO UPDATE SET
                 workspace_root = excluded.workspace_root,
                 device_id = excluded.device_id,
@@ -125,7 +134,8 @@ def upsert(connection: sqlite3.Connection, session: CodeSession) -> CodeSession:
                 advisor_model = excluded.advisor_model,
                 model_override = excluded.model_override,
                 step_budget = excluded.step_budget,
-                updated_at = excluded.updated_at
+                updated_at = excluded.updated_at,
+                effort_override = excluded.effort_override
             """,
             (
                 session.session_id,
@@ -138,6 +148,7 @@ def upsert(connection: sqlite3.Connection, session: CodeSession) -> CodeSession:
                 session.model_override,
                 session.step_budget,
                 session.updated_at,
+                session.effort_override,
             ),
         )
     return session

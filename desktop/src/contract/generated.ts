@@ -3343,6 +3343,8 @@ export interface SecretRequestResult {
 // atlas.api.contracts.code_sessions: WebSocket contracts for Atlas Code sessions (`code_session.*`)
 // and git workspace operations (`code_git.*`).
 
+export type CodeEffort = "low" | "medium" | "high";
+
 /** One Atlas Code session bound to a local or device workspace. */
 export interface CodeSessionView {
   session_id: string;
@@ -3353,6 +3355,7 @@ export interface CodeSessionView {
   approval_mode: CodeApprovalMode;
   advisor_model?: string | null;
   model_override?: string | null;
+  effort_override?: CodeEffort | null;
   step_budget?: number;
   updated_at?: number;
   title?: string;
@@ -3406,6 +3409,8 @@ export interface CodeSessionUpdateParams {
   clear_advisor_model?: boolean;
   model_override?: string | null;
   clear_model_override?: boolean;
+  effort_override?: CodeEffort | null;
+  clear_effort_override?: boolean;
   step_budget?: number | null;
   workspace_root?: string | null;
 }
@@ -3481,6 +3486,39 @@ export interface CodeGitRepoEntry {
 /** Discoverable local git repositories, most recently used first. */
 export interface CodeGitReposResult {
   repos: CodeGitRepoEntry[];
+}
+
+/** List workspace files for `@file` autocomplete in an Atlas Code session. */
+export interface CodeSessionFilesParams {
+  session_id: string;
+  pattern?: string | null;
+  limit?: number;
+}
+
+/** Workspace-relative file paths for `@file` autocomplete. */
+export interface CodeSessionFilesResult {
+  files: string[];
+  truncated?: boolean;
+}
+
+/** Run an explicit user-entered shell command inside an Atlas Code session's workspace. */
+export interface CodeSessionRunCommandParams {
+  request_key?: string | null;
+  session_id: string;
+  command: string;
+  seconds?: number;
+  cwd?: string | null;
+}
+
+/** Outcome of a user-entered command run from the Atlas Code Terminal pane. */
+export interface CodeSessionRunCommandResult {
+  command: string;
+  exit_code?: number | null;
+  output: string;
+  timed_out?: boolean;
+  truncated?: boolean;
+  sandboxed?: boolean;
+  spilled_path?: string | null;
 }
 
 // atlas.api.contracts.code_tools: Atlas Code workspace tool wire contracts over the device line (WS
@@ -17370,6 +17408,8 @@ export interface RpcMethods {
    * staged.
    */
   "code_git.diff": { params: CodeSessionGitDiffParams; result: CodeGitDiffResult };
+  /** List an Atlas Code workspace's files, newest first, for `@file` autocomplete. */
+  "code_git.files": { params: CodeSessionFilesParams; result: CodeSessionFilesResult };
   /**
    * List git repositories to attach an Atlas Code session to: recently used workspaces first, then
    * repositories found on this computer or the named desktop.
@@ -17391,8 +17431,16 @@ export interface RpcMethods {
   /** List Atlas Code sessions, most recently updated first, with their chat titles. */
   "code_session.list": { params: CodeSessionListParams; result: CodeSessionListResult };
   /**
-   * Change an Atlas Code session's approval mode, advisor model, model override, step budget or
-   * workspace mid-session.
+   * Run one command the user typed into an Atlas Code session's Terminal pane, in its workspace on
+   * this computer or its desktop; forbidden commands are refused.
+   */
+  "code_session.run_command": {
+    params: CodeSessionRunCommandParams;
+    result: CodeSessionRunCommandResult;
+  };
+  /**
+   * Change an Atlas Code session's approval mode, advisor model, model or effort override, step
+   * budget or workspace mid-session.
    */
   "code_session.update": { params: CodeSessionUpdateParams; result: CodeSessionUpdateResult };
   /**

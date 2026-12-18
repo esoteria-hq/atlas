@@ -1,5 +1,5 @@
-"""Atlas Code run helpers kept beside `agent.py` and `loop.py`: model override, advisor wiring,
-step-budget warning, clean limit closing, and single empty-response retry."""
+"""Atlas Code run helpers kept beside `agent.py` and `loop.py`: model and effort overrides,
+advisor wiring, step-budget warning, clean limit closing, and single empty-response retry."""
 
 import sqlite3
 from typing import TYPE_CHECKING
@@ -10,6 +10,7 @@ from atlas.harness.budget import Budget, Closing
 from atlas.harness.checkpoint_call import closing_kind
 from atlas.harness.code_advisor import AdvisorRuntime, CodeAdvisorCallable
 from atlas.harness.openai_transport import ModelReply
+from atlas.model_settings import Effort
 from atlas.store import code_sessions, tasks
 
 if TYPE_CHECKING:
@@ -34,6 +35,16 @@ def model_override_for(
         return fallback
     session = code_sessions.get(connection, session_id)
     return session.model_override if session is not None and session.model_override else fallback
+
+
+def effort_override_for(
+    connection: sqlite3.Connection, session_id: str, kind: str | None, fallback: Effort
+) -> Effort:
+    """Resolve `code_sessions.effort_override` on top-level turns, else `fallback`."""
+    if kind is not None:
+        return fallback
+    session = code_sessions.get(connection, session_id)
+    return session.effort_override if session is not None and session.effort_override else fallback
 
 
 def turn_settings(

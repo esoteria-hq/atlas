@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   CodeSessionCreateParams,
   CodeSessionGitActionParams,
+  CodeSessionRunCommandParams,
   CodeSessionUpdateParams,
 } from "../../contract/generated";
 import { useEngine } from "./engine-context";
@@ -163,6 +164,35 @@ export function useCodeGitAction() {
         void queries.invalidateQueries({ queryKey: CODE_SESSION_KEY(sid) });
       }
       void queries.invalidateQueries({ queryKey: CODE_SESSION_LIST_KEY });
+    },
+  });
+}
+
+const CODE_GIT_FILES_KEY = (sessionId: string | null) =>
+  ["code_git.files", sessionId ?? ""] as const;
+
+/** The workspace's tracked and untracked file paths, for `@file` autocomplete in the box. */
+export function useCodeWorkspaceFiles(sessionId: string | null, enabled = true) {
+  const engine = useEngine();
+  return useQuery({
+    queryKey: CODE_GIT_FILES_KEY(sessionId),
+    queryFn: () => engine.request("code_git.files", { session_id: sessionId ?? "", limit: 300 }),
+    enabled: enabled && sessionId !== null,
+    staleTime: 15_000,
+  });
+}
+
+/** A command the user types into the Terminal tab, run in the session's workspace. */
+export function useCodeRunCommand() {
+  const engine = useEngine();
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: (params: Omit<CodeSessionRunCommandParams, "request_key">) =>
+      engine.once("code_session.run_command", params),
+    onSuccess: (_res, params) => {
+      void queries.invalidateQueries({ queryKey: CODE_GIT_STATUS_KEY(params.session_id) });
+      void queries.invalidateQueries({ queryKey: ["code_git.diff", params.session_id] });
+      void queries.invalidateQueries({ queryKey: CODE_GIT_FILES_KEY(params.session_id) });
     },
   });
 }

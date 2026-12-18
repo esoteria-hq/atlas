@@ -1,5 +1,6 @@
 """Atlas Code sessions over /ws (`code_session.*`): bind a chat session to a local or desktop git
-workspace, read and list those bindings, change their settings mid-session, and detach them.
+workspace, read and list those bindings, change their settings mid-session, detach them, and run
+the commands the user types into a session's Terminal pane.
 
 A bound session is still a chat session (same history, events and `prompt.submit`); its binding
 makes its runs use the Atlas Code toolset and prompt (`ws._start_run`)."""
@@ -22,18 +23,28 @@ from atlas.api.contracts.code_sessions import (
     CodeSessionGetResult,
     CodeSessionListParams,
     CodeSessionListResult,
+    CodeSessionRunCommandParams,
+    CodeSessionRunCommandResult,
     CodeSessionUpdateParams,
     CodeSessionUpdateResult,
     CodeSessionView,
 )
-from atlas.api.contracts.code_tools import CodeGitContextParams, CodeGitContextResult
+from atlas.api.contracts.code_tools import (
+    CodeGitContextParams,
+    CodeGitContextResult,
+    CodeShellParams,
+    CodeShellResult,
+)
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.api.session_follow import observable_session
+from atlas.code_shell_policy import classify_shell_command
 from atlas.store import code_sessions
 from atlas.store import sessions as stored
 from atlas.store.code_sessions import CodeSession
+from atlas.tools import code_local_shell
+from atlas.tools.code_local_shell import ShellRunOptions
 
 if TYPE_CHECKING:
     from atlas.api.live_sessions import LiveSession
@@ -69,6 +80,7 @@ def _view(connection: RpcConnection, bound: CodeSession) -> CodeSessionView:
         approval_mode=bound.approval_mode,
         advisor_model=bound.advisor_model,
         model_override=bound.model_override,
+        effort_override=bound.effort_override,
         step_budget=bound.step_budget,
         updated_at=bound.updated_at,
         title=(found.title or "") if found else "",
@@ -154,7 +166,7 @@ def _picked(current: str | None, given: str | None, *, clear: bool) -> str | Non
 async def update(
     connection: RpcConnection, params: CodeSessionUpdateParams
 ) -> CodeSessionUpdateResult:
-    """Change a bound session's approval mode, models, step budget or workspace."""
+    """Change a bound session's approval mode, models, effort, step budget or workspace."""
     current = _bound(connection, params.session_id)
     changed = dataclasses.replace(
         current,
@@ -165,6 +177,9 @@ async def update(
         model_override=_picked(
             current.model_override, params.model_override, clear=params.clear_model_override
         ),
+        effort_override=None
+        if params.clear_effort_override
+        else params.effort_override or current.effort_override,
         step_budget=params.step_budget or current.step_budget,
         updated_at=connection.now(),
     )
@@ -182,6 +197,59 @@ async def detach(
 ) -> CodeSessionDetachResult:
     return CodeSessionDetachResult(
         detached=code_sessions.delete(connection.database, params.session_id)
+    )
+
+
+_SHELL_ANSWER_BUFFER_S = 15.0
+
+
+async def _shell_on_device(
+    connection: RpcConnection, device: str, bound: CodeSession, params: CodeSessionRunCommandParams
+) -> CodeShellResult:
+    asked = CodeShellParams(
+        workspace=bound.workspace_root,
+        command=params.command,
+        seconds=params.seconds,
+        background=False,
+        unsandboxed=False,
+        cwd=params.cwd,
+    )
+    within_s = params.seconds + _SHELL_ANSWER_BUFFER_S
+    return await ask_device(connection, device, asked, CodeShellResult, within_s=within_s)
+
+
+async def _shell_here(bound: CodeSession, params: CodeSessionRunCommandParams) -> CodeShellResult:
+    options = ShellRunOptions(seconds=params.seconds, cwd=params.cwd)
+    try:
+        ran = await code_local_shell.run_shell(bound.workspace_root, params.command, options)
+    except (ValueError, OSError) as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
+    return CodeShellResult.model_validate(ran)
+
+
+async def run_command(
+    connection: RpcConnection, params: CodeSessionRunCommandParams
+) -> CodeSessionRunCommandResult:
+    """Run one command the user typed into a session's Terminal pane, in its workspace; a
+    forbidden command is refused before it reaches a shell."""
+    bound = _bound(connection, params.session_id)
+    classification = classify_shell_command(params.command)
+    if classification.safety == "forbidden":
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, f"Command refused: {classification.reason}")
+    device = remote_device(bound.device_id)
+    ran = (
+        await _shell_here(bound, params)
+        if device is None
+        else await _shell_on_device(connection, device, bound, params)
+    )
+    return CodeSessionRunCommandResult(
+        command=params.command,
+        exit_code=ran.exit_code,
+        output=ran.output,
+        timed_out=ran.timed_out,
+        truncated=ran.truncated,
+        sandboxed=ran.sandboxed,
+        spilled_path=ran.spilled_path,
     )
 
 
@@ -208,13 +276,21 @@ CODE_SESSION_ANSWERS = (
         "code_session.update",
         update,
         (
-            "Change an Atlas Code session's approval mode, advisor model, model override, step"
-            " budget or workspace mid-session."
+            "Change an Atlas Code session's approval mode, advisor model, model or effort"
+            " override, step budget or workspace mid-session."
         ),
     ),
     rpc(
         "code_session.detach",
         detach,
         "Remove a session's Atlas Code workspace binding; the chat itself stays.",
+    ),
+    rpc(
+        "code_session.run_command",
+        run_command,
+        (
+            "Run one command the user typed into an Atlas Code session's Terminal pane, in its"
+            " workspace on this computer or its desktop; forbidden commands are refused."
+        ),
     ),
 )

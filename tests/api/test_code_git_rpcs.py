@@ -321,3 +321,25 @@ def test_repos_lists_recent_workspaces_first_then_scanned_ones(
         "device_id": None,
         "last_used_at": None,
     }
+
+
+def test_files_lists_workspace_files_and_filters_by_pattern(rpc: Rpc, repo: Path) -> None:
+    (repo / "src").mkdir()
+    (repo / "src" / "util.py").write_text("x = 1\n")
+    session_id = _bound(rpc, repo)
+
+    all_files = rpc.call("code_git.files", {"session_id": session_id})
+    assert set(all_files["files"]) == {"app.py", "README.md", "src/util.py"}
+    assert all_files["truncated"] is False
+
+    py_only = rpc.call("code_git.files", {"session_id": session_id, "pattern": "*.py"})
+    assert set(py_only["files"]) == {"app.py", "src/util.py"}
+    assert py_only["truncated"] is False
+
+    capped = rpc.call("code_git.files", {"session_id": session_id, "limit": 1})
+    assert len(capped["files"]) == 1
+    assert capped["truncated"] is True
+
+    with pytest.raises(RpcError) as unbound:
+        rpc.call("code_git.files", {"session_id": "no-such-session"})
+    assert unbound.value.code == RpcErrorCode.SESSION_NOT_FOUND

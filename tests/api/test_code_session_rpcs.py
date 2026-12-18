@@ -99,20 +99,43 @@ def test_update_settings_mid_session(rpc: Rpc, repo: Path, tmp_path: Path) -> No
     def update(**changes: object) -> Json:
         return rpc.call("code_session.update", {"session_id": session_id, **changes})["session"]
 
-    changed = update(approval_mode="plan", model_override="gpt-x", advisor_model="reviewer-1")
-    assert (changed["approval_mode"], changed["model_override"], changed["advisor_model"]) == (
+    changed = update(
+        approval_mode="plan",
+        model_override="gpt-x",
+        advisor_model="reviewer-1",
+        effort_override="low",
+    )
+    assert (
+        changed["approval_mode"],
+        changed["model_override"],
+        changed["advisor_model"],
+        changed["effort_override"],
+    ) == (
         "plan",
         "gpt-x",
         "reviewer-1",
+        "low",
     )
     kept = update(step_budget=12)
-    assert (kept["model_override"], kept["advisor_model"], kept["step_budget"]) == (
+    assert (
+        kept["model_override"],
+        kept["advisor_model"],
+        kept["effort_override"],
+        kept["step_budget"],
+    ) == (
         "gpt-x",
         "reviewer-1",
+        "low",
         12,
     )
-    cleared = update(clear_model_override=True, clear_advisor_model=True)
-    assert (cleared["model_override"], cleared["advisor_model"]) == (None, None)
+    cleared = update(
+        clear_model_override=True, clear_advisor_model=True, clear_effort_override=True
+    )
+    assert (cleared["model_override"], cleared["advisor_model"], cleared["effort_override"]) == (
+        None,
+        None,
+        None,
+    )
     assert cleared["approval_mode"] == "plan"
 
     other = _repo(tmp_path / "other", branch="develop")
@@ -162,3 +185,33 @@ def test_a_bound_session_runs_with_the_code_toolset_and_shows_its_workspace(
     fake_openai.reply("Back to chat.")
     rpc.submit(coding, "Thanks")
     assert toolsets[-1] == ("chat", None)
+
+
+def test_run_command_executes_safe_command_and_refuses_forbidden(rpc: Rpc, repo: Path) -> None:
+    session_id = rpc.call("code_session.create", {"workspace_root": str(repo)})["session"][
+        "session_id"
+    ]
+
+    ran = rpc.call(
+        "code_session.run_command",
+        {"session_id": session_id, "command": "echo hello-terminal"},
+    )
+    assert ran["command"] == "echo hello-terminal"
+    assert ran["exit_code"] == 0
+    assert "hello-terminal" in ran["output"]
+    assert ran["timed_out"] is False
+
+    with pytest.raises(RpcError) as forbidden:
+        rpc.call(
+            "code_session.run_command",
+            {"session_id": session_id, "command": "rm -rf /"},
+        )
+    assert forbidden.value.code == RpcErrorCode.INVALID_PARAMS
+    assert "Command refused:" in forbidden.value.message
+
+    with pytest.raises(RpcError) as unbound:
+        rpc.call(
+            "code_session.run_command",
+            {"session_id": "no-such-session", "command": "echo hi"},
+        )
+    assert unbound.value.code == RpcErrorCode.SESSION_NOT_FOUND

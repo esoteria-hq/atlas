@@ -8,10 +8,12 @@ export type CodeSessionMethods =
   | "code_session.list"
   | "code_session.update"
   | "code_session.detach"
+  | "code_session.run_command"
   | "code_git.status"
   | "code_git.diff"
   | "code_git.worktrees"
   | "code_git.action"
+  | "code_git.files"
   | "code_git.repos";
 
 const NOT_MOCKED = { code: -32000, message: "Not mocked in unit test." };
@@ -31,9 +33,20 @@ export const codeSessionHandlers: { [M in CodeSessionMethods]: Handler<M> } = {
   "code_session.list": (_params, { answer }) => answer({ sessions: [] }),
   "code_session.update": (_params, { refuse }) => refuse(NOT_MOCKED),
   "code_session.detach": (_params, { answer }) => answer({ detached: false }),
+  "code_session.run_command": (params, { answer }) =>
+    answer({
+      command: params.command,
+      exit_code: 0,
+      output: "",
+      timed_out: false,
+      truncated: false,
+      sandboxed: true,
+      spilled_path: null,
+    }),
   "code_git.status": (params, { answer }) => answer({ root: params.workspace_root ?? "" }),
   "code_git.diff": (params, { answer }) => answer({ root: params.workspace_root ?? "", diff: "" }),
   "code_git.worktrees": (params, { answer }) => answer({ root: params.workspace_root ?? "" }),
   "code_git.action": (_params, { refuse }) => refuse(NOT_MOCKED),
+  "code_git.files": (_params, { answer }) => answer({ files: [], truncated: false }),
   "code_git.repos": (_params, { answer }) => answer({ repos: [] }),
 };

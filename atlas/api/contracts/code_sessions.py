@@ -1,7 +1,7 @@
 """WebSocket contracts for Atlas Code sessions (`code_session.*`) and git workspace operations
 (`code_git.*`)."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -14,6 +14,8 @@ from atlas.api.contracts.code_tools import (
     CodeGitWorktreesResult,
 )
 from atlas.api.contracts.request_keys import Keyed
+
+type CodeEffort = Literal["low", "medium", "high"]
 
 
 class CodeSessionView(BaseModel):
@@ -29,6 +31,7 @@ class CodeSessionView(BaseModel):
     approval_mode: CodeApprovalMode = "ask"
     advisor_model: str | None = None
     model_override: str | None = None
+    effort_override: CodeEffort | None = None
     step_budget: int = 90
     updated_at: float = 0.0
     title: str = ""
@@ -101,6 +104,8 @@ class CodeSessionUpdateParams(Keyed):
     clear_advisor_model: bool = False
     model_override: str | None = Field(default=None, max_length=120)
     clear_model_override: bool = False
+    effort_override: CodeEffort | None = None
+    clear_effort_override: bool = False
     step_budget: Annotated[int, Field(ge=1, le=500)] | None = None
     workspace_root: str | None = Field(default=None, min_length=1)
 
@@ -206,7 +211,52 @@ class CodeGitReposResult(BaseModel):
     repos: list[CodeGitRepoEntry]
 
 
+class CodeSessionFilesParams(BaseModel):
+    """List workspace files for `@file` autocomplete in an Atlas Code session."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: Annotated[str, Field(min_length=1)]
+    pattern: str | None = None
+    limit: Annotated[int, Field(ge=1, le=500)] = 200
+
+
+class CodeSessionFilesResult(BaseModel):
+    """Workspace-relative file paths for `@file` autocomplete."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    files: list[str]
+    truncated: bool = False
+
+
+class CodeSessionRunCommandParams(Keyed):
+    """Run an explicit user-entered shell command inside an Atlas Code session's workspace."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: Annotated[str, Field(min_length=1)]
+    command: Annotated[str, Field(min_length=1)]
+    seconds: Annotated[int, Field(ge=1, le=240)] = 60
+    cwd: str | None = None
+
+
+class CodeSessionRunCommandResult(BaseModel):
+    """Outcome of a user-entered command run from the Atlas Code Terminal pane."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    command: str
+    exit_code: int | None = None
+    output: str
+    timed_out: bool = False
+    truncated: bool = False
+    sandboxed: bool = True
+    spilled_path: str | None = None
+
+
 __all__ = [
+    "CodeEffort",
     "CodeGitActionResult",
     "CodeGitDiffResult",
     "CodeGitRepoEntry",
@@ -218,6 +268,8 @@ __all__ = [
     "CodeSessionCreateResult",
     "CodeSessionDetachParams",
     "CodeSessionDetachResult",
+    "CodeSessionFilesParams",
+    "CodeSessionFilesResult",
     "CodeSessionGetParams",
     "CodeSessionGetResult",
     "CodeSessionGitActionParams",
@@ -226,6 +278,8 @@ __all__ = [
     "CodeSessionGitWorktreesParams",
     "CodeSessionListParams",
     "CodeSessionListResult",
+    "CodeSessionRunCommandParams",
+    "CodeSessionRunCommandResult",
     "CodeSessionUpdateParams",
     "CodeSessionUpdateResult",
     "CodeSessionView",

@@ -1,5 +1,6 @@
 """Atlas Code git workspace operations over /ws (`code_git.*`): status, diff, worktrees, explicit
-user-triggered actions (stage, unstage, revert, commit, branch, checkout) and the repo picker.
+user-triggered actions (stage, unstage, revert, commit, branch, checkout), the repo picker and the
+workspace file list behind `@file` autocomplete.
 
 A request names its workspace by `session_id` (its Atlas Code binding) or by an explicit
 `workspace_root` (and `device_id`). A workspace on a connected desktop is asked over the device
@@ -21,6 +22,8 @@ from atlas.api.contracts.code_sessions import (
     CodeGitRepoEntry,
     CodeGitReposParams,
     CodeGitReposResult,
+    CodeSessionFilesParams,
+    CodeSessionFilesResult,
     CodeSessionGitActionParams,
     CodeSessionGitDiffParams,
     CodeSessionGitStatusParams,
@@ -36,6 +39,8 @@ from atlas.api.contracts.code_tools import (
     CodeGitStatusResult,
     CodeGitWorktreesParams,
     CodeGitWorktreesResult,
+    CodeGlobParams,
+    CodeGlobResult,
 )
 from atlas.api.contracts.project_folders import CodingProjectsParams, CodingProjectsResult
 from atlas.api.contracts.rpc import RpcErrorCode
@@ -43,6 +48,7 @@ from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.devices.devices import ENGINE_DEVICE_ID, NotAnswered, Refused
 from atlas.store import code_sessions
+from atlas.tools import code_local_exec
 
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
@@ -96,19 +102,24 @@ async def run_locally[T](work: Callable[[], T]) -> T:
 
 
 async def ask_device[R: BaseModel](
-    connection: RpcConnection, device_id: str, params: BaseModel, answer: type[R]
+    connection: RpcConnection,
+    device_id: str,
+    params: BaseModel,
+    answer: type[R],
+    *,
+    within_s: float = _DEVICE_S,
 ) -> R:
     """Ask the desktop `device_id` the `code.*` (or `coding.projects`) method `params` belong to,
     under Commands, and read its answer as `answer`; a refusal or silence becomes an RpcError in
-    the user's words. Only `code.git_action` changes anything."""
+    the user's words. `code.git_action` and `code.shell` may change the workspace."""
     method = _METHOD_OF[type(params)]
-    changes = method == "code.git_action"
+    changes = method in ("code.git_action", "code.shell")
     try:
         answered = await connection.devices.ask(
             _COMMANDS,
             method,
             params.model_dump(mode="json", exclude_none=True),
-            within_s=_DEVICE_S,
+            within_s=within_s,
             device_id=device_id,
             changes=changes,
         )
@@ -197,6 +208,31 @@ async def action(
     return result
 
 
+async def files(
+    connection: RpcConnection, params: CodeSessionFilesParams
+) -> CodeSessionFilesResult:
+    """List an Atlas Code workspace's files (ignore rules respected, newest first) for `@file`."""
+    bound = code_sessions.get(connection.database, params.session_id)
+    if bound is None:
+        raise RpcError(
+            RpcErrorCode.SESSION_NOT_FOUND,
+            f"Session {params.session_id!r} has no Atlas Code workspace.",
+        )
+    if (device := remote_device(bound.device_id)) is not None:
+        asked = CodeGlobParams(
+            workspace=bound.workspace_root, pattern=params.pattern, limit=params.limit
+        )
+        found = await ask_device(connection, device, asked, CodeGlobResult)
+        return CodeSessionFilesResult(files=found.files, truncated=found.truncated)
+    try:
+        listed = await code_local_exec.glob_files(
+            bound.workspace_root, pattern=params.pattern, limit=params.limit
+        )
+    except (ValueError, OSError) as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
+    return CodeSessionFilesResult(files=list(listed["files"]), truncated=bool(listed["truncated"]))
+
+
 def _from_projects(found: CodingProjectsResult, device_id: str) -> list[CodeGitRepoEntry]:
     return [
         CodeGitRepoEntry(
@@ -268,6 +304,11 @@ CODE_GIT_ANSWERS = (
             "Run one explicit git action the user pressed (stage, unstage, revert, commit,"
             " create_branch, checkout) in an Atlas Code workspace."
         ),
+    ),
+    rpc(
+        "code_git.files",
+        files,
+        "List an Atlas Code workspace's files, newest first, for `@file` autocomplete.",
     ),
     rpc(
         "code_git.repos",
