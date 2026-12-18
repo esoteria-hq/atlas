@@ -384,6 +384,57 @@ class CodeScriptResult(BaseModel):
     error: str | None = None
 
 
+type CodeSkillsAction = Literal["list", "read"]
+
+
+class CodeSkillsParams(BaseModel):
+    """Discover or read workspace coding skills (`SKILL.md`) on a connected desktop."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    workspace: Annotated[str, Field(min_length=1)]
+    action: CodeSkillsAction = "list"
+    category: str | None = None
+    name: str | None = None
+    file: str | None = None
+
+
+class CodeSkillsCategory(BaseModel):
+    """One collapsed top-level skill category discovered on a desktop workspace."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    count: int
+    summary: str
+
+
+class CodeSkillsItem(BaseModel):
+    """One workspace coding skill entry discovered on a desktop workspace."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    category: str
+    description: str
+    path: str
+
+
+class CodeSkillsResult(BaseModel):
+    """Outcome of a `code.skills` list or read request on a connected desktop workspace."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    categories: list[CodeSkillsCategory] = Field(default_factory=list[CodeSkillsCategory])
+    skills: list[CodeSkillsItem] = Field(default_factory=list[CodeSkillsItem])
+    total_skills: int = 0
+    name: str = ""
+    path: str = ""
+    content: str = ""
+    sibling_files: list[str] = Field(default_factory=list[str])
+    truncated: bool = False
+
+
 type CodeDeviceMethod = Literal[
     "code.read",
     "code.edit",
@@ -399,6 +450,7 @@ type CodeDeviceMethod = Literal[
     "code.git_worktrees",
     "code.git_action",
     "code.script",
+    "code.skills",
 ]
 type CodeDeviceParams = (
     CodeReadParams
@@ -415,6 +467,7 @@ type CodeDeviceParams = (
     | CodeGitWorktreesParams
     | CodeGitActionParams
     | CodeScriptParams
+    | CodeSkillsParams
 )
 type CodeDeviceResult = (
     CodeReadResult
@@ -430,6 +483,7 @@ type CodeDeviceResult = (
     | CodeGitWorktreesResult
     | CodeGitActionResult
     | CodeScriptResult
+    | CodeSkillsResult
 )
 
 
@@ -519,5 +573,11 @@ CODE_DEVICE_METHODS: tuple[MethodContract[Any, Any], ...] = (
         CodeScriptParams,
         CodeScriptResult,
         "Run a sandboxed JavaScript Code Mode script batching workspace primitives in one step.",
+    ),
+    MethodContract(
+        "code.skills",
+        CodeSkillsParams,
+        CodeSkillsResult,
+        "Discover or read hierarchical workspace coding skills on a connected desktop.",
     ),
 )

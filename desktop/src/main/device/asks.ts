@@ -109,6 +109,7 @@ export const CONNECTOR_OF: Partial<Record<DeviceMethod, DeviceConnector>> = {
   "code.git_worktrees": "mac_commands",
   "code.git_action": "mac_commands",
   "code.script": "mac_commands",
+  "code.skills": "mac_commands",
   "apps.list": "mac_apps",
   "apps.resolve": "mac_apps",
   "apps.permissions": "mac_apps",

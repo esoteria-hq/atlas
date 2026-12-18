@@ -20,6 +20,15 @@ from atlas.store.code_sessions import CodeSession
 from atlas.tools import code_local_exec
 from atlas.tools.action_cards import ActionCard, Line
 from atlas.tools.arguments import count, exact_text, flag, text
+from atlas.tools.code_grants import (
+    code_call_has_session_grant as code_call_has_session_grant,
+)
+from atlas.tools.code_grants import (
+    has_code_session_grant as has_code_session_grant,
+)
+from atlas.tools.code_grants import (
+    shell_grant_key as shell_grant_key,
+)
 from atlas.tools.code_local_exec import EditRequest, GrepOptions, WorkspaceBoundaryError
 from atlas.tools.declarations import (
     ONLY_READS,
@@ -216,11 +225,12 @@ async def ask_code_device(
     return dict(answer.result)
 
 
-def _needs_review(session: CodeSession, context: ToolContext) -> bool:
+def _needs_review(session: CodeSession, context: ToolContext, tool_name: str) -> bool:
     return (
         session.approval_mode == "ask"
         and context.action.reviewed_card_id is None
         and context.decision.prepare_review is not None
+        and not has_code_session_grant(context, "tool", tool_name)
     )
 
 
@@ -364,7 +374,7 @@ async def code_edit(args: JsonObject, context: ToolContext) -> str:
     parsed = _parse_edit_request(args)
     if isinstance(parsed, str):
         return parsed
-    if _needs_review(session, context):
+    if _needs_review(session, context, "CodeEdit"):
         assert context.decision.prepare_review is not None
         return await context.decision.prepare_review("CodeEdit", args, context)
 
@@ -413,7 +423,7 @@ async def code_write(args: JsonObject, context: ToolContext) -> str:
     content = exact_text(args, "content")
     if path is None or content is None:
         return tool_error("path and content are required.")
-    if _needs_review(session, context):
+    if _needs_review(session, context, "CodeWrite"):
         assert context.decision.prepare_review is not None
         return await context.decision.prepare_review("CodeWrite", args, context)
 

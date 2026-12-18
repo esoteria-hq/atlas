@@ -38,6 +38,8 @@ from atlas.api.contracts.code_tools import (
     CodeGitContextResult,
     CodeShellParams,
     CodeShellResult,
+    CodeSkillsParams,
+    CodeSkillsResult,
 )
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import rpc
@@ -261,10 +263,35 @@ async def run_command(
 async def skills(
     connection: RpcConnection, params: CodeSessionSkillsParams
 ) -> CodeSessionSkillsResult:
-    """List hierarchical repo-local coding skills discovered for a bound workspace."""
+    """List hierarchical workspace coding skills discovered for a bound workspace."""
     bound = _bound(connection, params.session_id)
-    if bound.device_id is not None:
-        return CodeSessionSkillsResult()
+    device = remote_device(bound.device_id)
+    if device is not None:
+        remote = await ask_device(
+            connection,
+            device,
+            CodeSkillsParams(
+                workspace=bound.workspace_root,
+                action="list",
+                category=params.category,
+            ),
+            CodeSkillsResult,
+        )
+        return CodeSessionSkillsResult(
+            categories=[
+                CodeSkillCategoryView(name=cat.name, count=cat.count, summary=cat.summary)
+                for cat in remote.categories
+            ],
+            skills=[
+                CodeSkillEntry(
+                    name=item.name,
+                    category=item.category,
+                    description=item.description,
+                    path=item.path,
+                )
+                for item in remote.skills
+            ],
+        )
     discovered = await run_locally(lambda: discover_code_skills(bound.workspace_root))
     tree = build_skill_tree(discovered)
     categories = [

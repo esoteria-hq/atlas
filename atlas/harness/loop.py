@@ -257,7 +257,7 @@ async def _turns(run: RunContext, offered: frozenset[str]) -> AsyncGenerator[Run
     if run.tool_answers is None:
         early_wake.begin(run.connection, run.tool_context, offered)
     total = Usage()
-    reminded = budget_warned = empty_nudged = False
+    reminded = budget_warned = empty_nudged = truncated_nudged = advisor_escalated = False
     held = ""
     owed: tuple[str, undelivered_reply.Due] | None = None
     while True:
@@ -320,6 +320,9 @@ async def _turns(run: RunContext, offered: frozenset[str]) -> AsyncGenerator[Run
         budget_warned = code_run.apply_step_reminders(
             run, budget, offered, warned=budget_warned, had_tool_calls=bool(reply.tool_calls)
         )
+        advisor_escalated = await code_run.maybe_escalate_round(
+            run, reply, already_escalated=advisor_escalated
+        )
         interrupted = (
             run.control.stop_requested
             or run.control.has_corrections
@@ -329,8 +332,11 @@ async def _turns(run: RunContext, offered: frozenset[str]) -> AsyncGenerator[Run
             run.answering = True
             continue
         if (not reply.tool_calls or ends_run) and not run.control.has_corrections:
-            skip_empty = ends_run or empty_nudged or budget.grace or interrupted
-            if code_run.retry_empty_response(run, reply, skip=skip_empty):
+            skip_retry = ends_run or budget.grace or interrupted
+            if code_run.retry_truncated_response(run, reply, skip=skip_retry or truncated_nudged):
+                truncated_nudged = True
+                continue
+            if code_run.retry_empty_response(run, reply, skip=skip_retry or empty_nudged):
                 empty_nudged = True
                 continue
             if after_step.needs_reminder(run, ends_run, reminded, budget.grace):

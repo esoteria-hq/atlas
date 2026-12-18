@@ -240,7 +240,21 @@ class _OpenAIAudioChatTransport:
             text = said
             yield TextDelta(text)
             ending = "answered"
-            yield ModelReply(self.model, text, usage=usage, call_id=traced.id if traced else None)
+            raw_choices: object = payload.get("choices")
+            finish = (
+                cast(dict[str, Any], raw_choices[0]).get("finish_reason")
+                if isinstance(raw_choices, list)
+                and raw_choices
+                and isinstance(raw_choices[0], dict)
+                else None
+            )
+            yield ModelReply(
+                self.model,
+                text,
+                usage=usage,
+                call_id=traced.id if traced else None,
+                truncated=finish == "length",
+            )
         finally:
             traces.ended(
                 traced,

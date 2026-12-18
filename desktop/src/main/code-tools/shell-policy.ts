@@ -23,76 +23,47 @@ interface LexResult {
 
 const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 const FD_PREFIX = /^\d+$/;
+const FORK_BOMB_RE = /:\s*\(\s*\)\s*\{/;
+const AWK_SYSTEM_RE = /\bsystem\s*\(/;
 
 const PRIVILEGE_COMMANDS = new Set(["sudo", "su", "doas", "pkexec"]);
 const HTTP_CLIENT_COMMANDS = new Set(["curl", "wget"]);
+const SYSTEM_POWER_COMMANDS = new Set(["shutdown", "reboot", "halt", "poweroff"]);
 const COMMAND_WRAPPERS = new Set(["env", "command", "builtin", "nohup", "nice", "time"]);
-
-const SIMPLE_READ_ONLY = new Set([
-  "rg",
-  "grep",
-  "egrep",
-  "fgrep",
-  "ls",
-  "cat",
-  "head",
-  "tail",
-  "wc",
-  "pwd",
-  "echo",
-  "which",
-  "stat",
-  "file",
-  "uniq",
-  "cut",
-  "tr",
-  "basename",
-  "dirname",
-  "realpath",
-  "readlink",
-  "true",
-  "false",
-]);
-
-const GIT_READ_ONLY_SUBCOMMANDS = new Set(["status", "diff", "log", "show", "rev-parse"]);
+const DYNAMIC_EXEC_COMMANDS = new Set(
+  "eval exec source . xargs tee sh bash zsh dash fish node bun perl ruby".split(" "),
+);
+const SIMPLE_READ_ONLY = new Set(
+  "grep egrep fgrep ls cat head tail wc pwd echo which stat file cut tr basename dirname realpath readlink uname whoami id true false diff nl tree".split(
+    " ",
+  ),
+);
+const GIT_READ_ONLY_SUBCOMMANDS = new Set(
+  "status diff log show rev-parse ls-files ls-tree blame describe shortlog".split(" "),
+);
 const GIT_GLOBAL_VALUE_FLAGS = new Set(["-C", "--git-dir", "--work-tree", "--namespace"]);
 const GIT_GLOBAL_BOOL_FLAGS = new Set(["--no-pager", "-P", "--paginate", "-p", "--bare"]);
-
-const GIT_BRANCH_MUTATING_FLAGS = new Set([
-  "-d",
-  "-D",
-  "--delete",
-  "-m",
-  "-M",
-  "--move",
-  "-c",
-  "-C",
-  "--copy",
-  "-f",
-  "--force",
-  "-u",
-  "--set-upstream-to",
-  "--unset-upstream",
-  "--edit-description",
-]);
-
-const FIND_MUTATING_FLAGS = new Set([
-  "-exec",
-  "-execdir",
-  "-ok",
-  "-okdir",
-  "-delete",
-  "-fls",
-  "-fprint",
-  "-fprint0",
-  "-fprintf",
-]);
+const GIT_BRANCH_MUTATING_FLAGS = new Set(
+  "-d -D --delete -m -M --move -c -C --copy -f -F --force -u --set-upstream-to --unset-upstream --edit-description".split(
+    " ",
+  ),
+);
+const FIND_MUTATING_FLAGS = new Set(
+  "-exec -execdir -ok -okdir -delete -fls -fprint -fprint0 -fprintf".split(" "),
+);
+const DANGEROUS_RM_TARGETS = new Set(
+  "/ /* ~ ~/ ~/* $HOME ${HOME} $HOME/ ${HOME}/ .. /etc /usr /bin /sbin /System".split(" "),
+);
+const PYTEST_READ_ONLY_FLAGS = new Set(["--collect-only", "--co", "--version", "--help"]);
 
 /** Classifies a POSIX shell command string as `read_only`, `mutating`, or `forbidden`. */
 export function classifyShellCommand(command: string): ShellClassification {
   const trimmed = command.trim();
   if (trimmed.length === 0) {
     return { safety: "mutating", reason: "Empty command.", commands: [] };
+  }
+  if (FORK_BOMB_RE.test(trimmed)) {
+    return { safety: "forbidden", reason: "Shell fork bomb pattern is forbidden.", commands: [] };
   }
 
   const lexed = lexShell(trimmed);
@@ -213,12 +184,31 @@ function checkForbidden(cmd: string, args: readonly string[]): string | null {
     return `Privilege escalation command "${cmd}" is forbidden.`;
   }
   if (HTTP_CLIENT_COMMANDS.has(cmd)) {
-    return `Raw HTTP client "${cmd}" is forbidden.`;
+    return `Raw HTTP command "${cmd}" is forbidden; use WebFetch or WebSearch instead.`;
+  }
+  if (SYSTEM_POWER_COMMANDS.has(cmd) || cmd.startsWith("mkfs")) {
+    return `System administration command "${cmd}" is forbidden.`;
+  }
+  if (cmd === "dd" && args.some((arg) => arg.startsWith("of=/dev/"))) {
+    return "Writing directly to a block device with dd is forbidden.";
   }
   if (cmd === "rm" && isCatastrophicRm(args)) {
     return "Recursive rm targeting root or home directory is forbidden.";
   }
+  if ((cmd === "chmod" || cmd === "chown") && isRecursiveRootPermChange(args)) {
+    return `Recursive ${cmd} on root / is forbidden.`;
+  }
   return null;
+}
+
+function isRecursiveRootPermChange(args: readonly string[]): boolean {
+  const recursive = args.some(
+    (a) =>
+      a === "-R" ||
+      a === "--recursive" ||
+      (a.startsWith("-") && !a.startsWith("--") && a.includes("R")),
+  );
+  return recursive && args.some((a) => a === "/" || a === "/*");
 }
 
 function isCatastrophicRm(args: readonly string[]): boolean {
@@ -231,6 +221,9 @@ function isCatastrophicRm(args: readonly string[]): boolean {
     if (!afterDoubleDash && arg === "--") {
       afterDoubleDash = true;
       continue;
+    }
+    if (!afterDoubleDash && arg === "--no-preserve-root") {
+      return true;
     }
     if (!afterDoubleDash && arg.startsWith("--")) {
       if (arg === "--recursive") recursive = true;
@@ -250,37 +243,85 @@ function isCatastrophicRm(args: readonly string[]): boolean {
   if (!recursive || !force) return false;
   return targets.some((target) => {
     const cleaned = target.replace(/\/+/g, "/");
-    return (
-      cleaned === "/" ||
-      cleaned === "/*" ||
-      cleaned === "~" ||
-      cleaned === "~/" ||
-      cleaned === "~/*" ||
-      cleaned === "$HOME" ||
-      cleaned === "${HOME}" ||
-      cleaned === "$HOME/" ||
-      cleaned === "${HOME}/"
-    );
+    return DANGEROUS_RM_TARGETS.has(cleaned);
   });
 }
 
 function isReadOnlyCommand(cmd: string, args: readonly string[]): boolean {
-  if (SIMPLE_READ_ONLY.has(cmd)) {
-    return true;
+  if (DYNAMIC_EXEC_COMMANDS.has(cmd)) return false;
+  if (SIMPLE_READ_ONLY.has(cmd)) return true;
+  switch (cmd) {
+    case "git":
+      return isReadOnlyGit(args);
+    case "rg":
+      return !args.some((arg) => arg === "--pre" || arg.startsWith("--pre="));
+    case "sort":
+      return isReadOnlySort(args);
+    case "sed":
+      return isReadOnlySed(args);
+    case "awk":
+      return isReadOnlyAwk(args);
+    case "uniq":
+      return args.filter((arg) => !arg.startsWith("-")).length <= 1;
+    case "find":
+      return !args.some((arg) => FIND_MUTATING_FLAGS.has(arg));
+    case "pytest":
+      return args.some((arg) => PYTEST_READ_ONLY_FLAGS.has(arg));
+    case "python":
+    case "python3":
+      return isReadOnlyPython(args);
+    default:
+      return false;
   }
-  if (cmd === "git") {
-    return isReadOnlyGit(args);
+}
+
+function isReadOnlySort(args: readonly string[]): boolean {
+  for (const arg of args) {
+    if (arg === "--") break;
+    if (arg === "-o" || arg === "--output" || arg.startsWith("--output=") || arg.startsWith("-o")) {
+      return false;
+    }
+    if (arg.startsWith("-") && !arg.startsWith("--") && arg.slice(1).includes("o")) {
+      return false;
+    }
   }
-  if (cmd === "find") {
-    return !args.some((arg) => FIND_MUTATING_FLAGS.has(arg));
+  return true;
+}
+
+function isReadOnlySed(args: readonly string[]): boolean {
+  for (const arg of args) {
+    if (arg === "--") break;
+    if (arg === "--in-place" || arg.startsWith("--in-place=")) {
+      return false;
+    }
+    if (
+      arg.startsWith("-") &&
+      !arg.startsWith("--") &&
+      arg.length > 1 &&
+      arg.slice(1).includes("i")
+    ) {
+      return false;
+    }
   }
-  if (cmd === "pytest") {
-    return args.includes("--collect-only") || args.includes("--co");
+  return true;
+}
+
+function isReadOnlyAwk(args: readonly string[]): boolean {
+  for (const arg of args) {
+    if (AWK_SYSTEM_RE.test(arg) || arg.includes(">") || arg.includes("|")) {
+      return false;
+    }
+    if (
+      arg === "-i" ||
+      arg === "-l" ||
+      arg.startsWith("-i") ||
+      arg.startsWith("--include") ||
+      arg.startsWith("--load")
+    ) {
+      return false;
+    }
   }
-  if (cmd === "python" || cmd === "python3") {
-    return isReadOnlyPython(args);
-  }
-  return false;
+  return true;
 }
 
 function isReadOnlyGit(args: readonly string[]): boolean {
@@ -310,7 +351,8 @@ function isReadOnlyGit(args: readonly string[]): boolean {
 
   if (GIT_READ_ONLY_SUBCOMMANDS.has(sub)) {
     return !subArgs.some(
-      (arg) => arg === "-o" || arg === "--output" || arg.startsWith("--output="),
+      (arg) =>
+        arg === "-o" || arg === "--output" || arg.startsWith("--output=") || arg === "--ext-diff",
     );
   }
 
@@ -330,11 +372,17 @@ function isReadOnlyGit(args: readonly string[]): boolean {
 }
 
 function isReadOnlyPython(args: readonly string[]): boolean {
+  if (args.length === 1 && (args[0] === "--version" || args[0] === "-V")) return true;
   if (args.length < 2 || args[0] !== "-m") return false;
   if (args[1] === "py_compile") return true;
   if (args[1] === "pytest") {
     const rest = args.slice(2);
-    return rest.includes("--collect-only") || rest.includes("--co");
+    return (
+      rest.includes("--collect-only") ||
+      rest.includes("--co") ||
+      rest.includes("--version") ||
+      rest.includes("--help")
+    );
   }
   return false;
 }
@@ -433,6 +481,18 @@ function lexShell(input: string): LexResult {
       pushSegment();
       hasBackground = true;
       i += 1;
+      continue;
+    }
+
+    // Process substitution `<(...)` and `>(...)` outside quotes.
+    if ((ch === "<" || ch === ">") && input[i + 1] === "(") {
+      pushWord();
+      const parsed = readDollarSubshell(input, i + 2);
+      current.hasSubshell = true;
+      current.subshellCommands.push(parsed.inner);
+      if (!parsed.closed) hasSyntaxError = true;
+      current.words.push(`${ch}(${parsed.inner})`);
+      i = parsed.nextIndex;
       continue;
     }
 

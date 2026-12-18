@@ -88,6 +88,7 @@ class ModelReply:
     tool_calls: list[ToolCall] = field(default_factory=list[ToolCall])
     usage: Usage = Usage()
     call_id: str | None = None
+    truncated: bool = False
 
     def message(self) -> Message:
         """The reply as the assistant message stored and sent back with the history."""

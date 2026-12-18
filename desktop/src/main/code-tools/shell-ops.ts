@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync, realpathSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import {
   CODE_SHELL_MAX_SECONDS,
   type CodeShellResult,
@@ -36,6 +37,8 @@ interface ShellOpsConfig {
   killNow?: ((pid: number) => void) | undefined;
   maxInlineChars: number;
   tempsDir?: string | undefined;
+  onOutput?:
+    ((chunk: string, meta: { workspace: string; jobId: string | null }) => void) | undefined;
 }
 
 interface CodeShellOps {
@@ -53,6 +56,7 @@ interface ShellOutputBuffer {
 }
 
 interface ShellJob {
+  id: string | null;
   child: ChildProcess;
   workspace: string;
   sandboxed: boolean;
@@ -142,14 +146,9 @@ export function createShellOps(config: ShellOpsConfig): CodeShellOps {
       for (const listener of [...changed]) listener();
     };
     const output = makeOutputBuffer();
-    const onChunk = (chunk: Buffer) => {
-      output.add(chunk);
-      wake();
-    };
-    child.stdout?.on("data", onChunk);
-    child.stderr?.on("data", onChunk);
 
     const job: ShellJob = {
+      id: null,
       child,
       workspace,
       sandboxed,
@@ -161,6 +160,32 @@ export function createShellOps(config: ShellOpsConfig): CodeShellOps {
       changed,
     };
     live.add(job);
+
+    const attachStream = (stream: NodeJS.ReadableStream | null) => {
+      if (!stream) return;
+      const decoder = config.onOutput ? new StringDecoder("utf8") : null;
+      stream.on("data", (chunk: Buffer) => {
+        output.add(chunk);
+        if (config.onOutput && decoder) {
+          const text = decoder.write(chunk);
+          if (text.length > 0) {
+            config.onOutput(text, { workspace, jobId: job.id });
+          }
+        }
+        wake();
+      });
+      if (config.onOutput && decoder) {
+        const emit = config.onOutput;
+        stream.on("end", () => {
+          const tail = decoder.end();
+          if (tail.length > 0) {
+            emit(tail, { workspace, jobId: job.id });
+          }
+        });
+      }
+    };
+    attachStream(child.stdout);
+    attachStream(child.stderr);
 
     job.ended = new Promise<void>((resolve) => {
       const done = () => {
@@ -198,6 +223,7 @@ export function createShellOps(config: ShellOpsConfig): CodeShellOps {
 
   const keepJob = (job: ShellJob): string => {
     const id = randomUUID();
+    job.id = id;
     jobs.set(id, job);
     const ended = [...jobs].filter(([, each]) => !each.running);
     for (const [oldId] of ended.slice(0, Math.max(0, ended.length - KEPT_ENDED_JOBS))) {

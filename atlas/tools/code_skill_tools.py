@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import asyncio
 import json
-from typing import Literal
+from typing import Literal, cast
 
 from pydantic import BaseModel, Field
 
+from atlas.store.code_sessions import CodeSession
 from atlas.tools.arguments import text
 from atlas.tools.code_local_exec import WorkspaceBoundaryError
 from atlas.tools.code_skills import build_skill_tree, discover_code_skills, read_code_skill
-from atlas.tools.code_tools import session_or_error
+from atlas.tools.code_tools import DeviceCall, ask_code_device, session_or_error, use_device
 from atlas.tools.declarations import ONLY_READS, JsonObject, Step, Words, register
 from atlas.tools.tool_context import ToolContext
 from atlas.tools.tool_outcome import tool_error
@@ -118,25 +119,87 @@ async def _read_code_skill_action(workspace_root: str, args: JsonObject) -> str:
     return json.dumps(loaded, ensure_ascii=False)
 
 
+async def _remote_code_skill(
+    session: CodeSession,
+    context: ToolContext,
+    action: str,
+    args: JsonObject,
+) -> str:
+    category = text(args, "category")
+    name = text(args, "name")
+    rel_file = text(args, "file")
+    if action == "read" and name is None:
+        return tool_error(
+            "name is required when action is 'read'.",
+            category="invalid_arguments",
+        )
+    payload: JsonObject = {
+        "workspace": session.workspace_root,
+        "action": action,
+        "category": category,
+        "name": name,
+        "file": rel_file,
+    }
+    result = await ask_code_device(context, session, DeviceCall("code.skills", payload))
+    if isinstance(result, str):
+        return result
+    if action == "list":
+        raw_categories = result.get("categories")
+        categories = (
+            [
+                cast(JsonObject, item)
+                for item in cast(list[object], raw_categories)
+                if isinstance(item, dict)
+            ]
+            if isinstance(raw_categories, list)
+            else []
+        )
+        if category is None:
+            return json.dumps(
+                {
+                    "categories": categories,
+                    "total_skills": int(result.get("total_skills", 0)),
+                },
+                ensure_ascii=False,
+            )
+        cat_key = category.strip().strip("/").lower()
+        raw_skills = result.get("skills")
+        skills: list[object] = (
+            cast(list[object], raw_skills) if isinstance(raw_skills, list) else []
+        )
+        return json.dumps(
+            {
+                "category": cat_key,
+                "skills": skills,
+                "available_categories": [str(item.get("name", "")) for item in categories],
+            },
+            ensure_ascii=False,
+        )
+    return json.dumps(result, ensure_ascii=False)
+
+
 async def code_skill(args: JsonObject, context: ToolContext) -> str:
     session = session_or_error(context)
     if isinstance(session, str):
         return session
+
+    action = (text(args, "action") or "list").strip().lower()
+    if action not in {"list", "read"}:
+        return tool_error(
+            f"Unknown action {action!r}; use 'list' or 'read'.",
+            category="invalid_arguments",
+        )
+    if use_device(session, context):
+        return await _remote_code_skill(session, context, action, args)
     if session.device_id is not None:
         return tool_error(
-            "CodeSkill currently supports local workspaces only.",
+            "Remote device line is unavailable for CodeSkill.",
             code="unsupported_remote",
         )
 
-    action = (text(args, "action") or "list").strip().lower()
     if action == "list":
         return await _list_code_skills(session.workspace_root, text(args, "category"))
-    if action == "read":
-        return await _read_code_skill_action(session.workspace_root, args)
-    return tool_error(
-        f"Unknown action {action!r}; use 'list' or 'read'.",
-        category="invalid_arguments",
-    )
+    return await _read_code_skill_action(session.workspace_root, args)
 
 
 register(

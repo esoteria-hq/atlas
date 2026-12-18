@@ -26,8 +26,10 @@ from atlas.tools.code_local_exec import (
     resolve_workspace_root,
     spill_if_large,
 )
+from atlas.tools.code_local_sandbox import SandboxPlan, build_shell_invocation
 
 type JsonObject = dict[str, Any]
+_STREAM_READ_BYTES = 1024
 
 
 @dataclass(frozen=True)
@@ -38,7 +40,7 @@ class ShellRunOptions:
     background: bool = False
     unsandboxed: bool = False
     cwd: str | None = None
-    # Shown each piece of a foreground command's output as it arrives, on the event loop.
+    # Shown each piece of a command's output as it arrives, on the event loop.
     on_output: Callable[[str], None] | None = None
 
 
@@ -55,6 +57,9 @@ class _LocalShellJob:
     job_id: str
     workspace_root: Path
     proc: subprocess.Popen[bytes]
+    sandboxed: bool = False
+    on_output: Callable[[str], None] | None = None
+    loop: asyncio.AbstractEventLoop | None = None
     chunks: list[str] = field(default_factory=list[str])
     cond: threading.Condition = field(default_factory=threading.Condition)
     done: bool = False
@@ -69,18 +74,29 @@ class _LocalShellJob:
         )
         thread.start()
 
+    def _record_and_emit(self, text: str) -> None:
+        if not text:
+            return
+        with self.cond:
+            self.chunks.append(text)
+            self.cond.notify_all()
+        if self.on_output is None:
+            return
+        if self.loop is not None:
+            if not self.loop.is_closed():
+                with contextlib.suppress(RuntimeError):
+                    self.loop.call_soon_threadsafe(self.on_output, text)
+            return
+        self.on_output(text)
+
     def _pump_output(self) -> None:
+        decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
         try:
             stream = self.proc.stdout
             if stream is not None:
-                while True:
-                    chunk = stream.read(4096)
-                    if not chunk:
-                        break
-                    decoded = chunk.decode("utf-8", errors="replace")
-                    with self.cond:
-                        self.chunks.append(decoded)
-                        self.cond.notify_all()
+                while chunk := stream.read(_STREAM_READ_BYTES):
+                    self._record_and_emit(decoder.decode(chunk))
+                self._record_and_emit(decoder.decode(b"", final=True))
             self.proc.wait()
         finally:
             with self.cond:
@@ -114,10 +130,12 @@ class _OutputRead:
         what was read; reading again goes on from there."""
         stream = proc.stdout
         if stream is not None:
-            while chunk := await stream.read(4096):
+            while chunk := await stream.read(_STREAM_READ_BYTES):
                 self._chunks.append(chunk)
                 if self._on_output is not None and (shown := self._decoder.decode(chunk)):
                     self._on_output(shown)
+            if self._on_output is not None and (tail := self._decoder.decode(b"", final=True)):
+                self._on_output(tail)
         await proc.wait()
 
     def text(self) -> str:
@@ -146,29 +164,55 @@ def _kill_sync_proc(proc: subprocess.Popen[bytes], *, force: bool = False) -> No
     _signal_group(proc.pid, sig, proc.kill if force else proc.terminate)
 
 
-def _spawn_background_job(root: Path, work_dir: Path, command: str) -> _LocalShellJob:
+def _spawn_background_job(
+    root: Path,
+    work_dir: Path,
+    plan: SandboxPlan,
+    *,
+    on_output: Callable[[str], None] | None = None,
+    loop: asyncio.AbstractEventLoop | None = None,
+) -> _LocalShellJob:
     proc = subprocess.Popen(
-        ["/bin/sh", "-c", command],
+        list(plan.argv),
         cwd=str(work_dir),
+        env=plan.env,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         bufsize=0,
         start_new_session=True,
     )
     job_id = f"job-{uuid.uuid4().hex[:12]}"
-    job = _LocalShellJob(job_id=job_id, workspace_root=root, proc=proc)
+    job = _LocalShellJob(
+        job_id=job_id,
+        workspace_root=root,
+        proc=proc,
+        sandboxed=plan.sandboxed,
+        on_output=on_output,
+        loop=loop,
+    )
     job.start_reader()
     return job
 
 
 async def _run_background_shell(
-    root: Path, work_dir: Path, command: str, seconds: int
+    root: Path,
+    work_dir: Path,
+    plan: SandboxPlan,
+    opts: ShellRunOptions,
 ) -> JsonObject:
-    job = await asyncio.to_thread(_spawn_background_job, root, work_dir, command)
+    loop = asyncio.get_running_loop()
+    job = await asyncio.to_thread(
+        _spawn_background_job,
+        root,
+        work_dir,
+        plan,
+        on_output=opts.on_output,
+        loop=loop,
+    )
     job_id = job.job_id
     _JOBS[job_id] = job
-    if seconds > 0:
-        await asyncio.to_thread(job.wait_until, float(seconds), None)
+    if opts.seconds > 0:
+        await asyncio.to_thread(job.wait_until, float(opts.seconds), None)
     finished = job.done
     if finished:
         _JOBS.pop(job_id, None)
@@ -180,7 +224,7 @@ async def _run_background_shell(
         "output": shown,
         "timed_out": False,
         "truncated": truncated,
-        "sandboxed": False,
+        "sandboxed": job.sandboxed,
         "spilled_path": spilled_path,
     }
 
@@ -197,14 +241,17 @@ async def run_shell(
     if not work_dir.is_dir():
         raise NotADirectoryError(f"cwd is not a directory: {opts.cwd}")
 
+    plan = await asyncio.to_thread(
+        build_shell_invocation, root, work_dir, command, unsandboxed=opts.unsandboxed
+    )
+
     if opts.background:
-        return await _run_background_shell(root, work_dir, command, opts.seconds)
+        return await _run_background_shell(root, work_dir, plan, opts)
 
     proc = await asyncio.create_subprocess_exec(
-        "/bin/sh",
-        "-c",
-        command,
+        *plan.argv,
         cwd=str(work_dir),
+        env=plan.env,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.STDOUT,
         start_new_session=True,
@@ -235,7 +282,7 @@ async def run_shell(
         "output": shown,
         "timed_out": timed_out,
         "truncated": truncated,
-        "sandboxed": False,
+        "sandboxed": plan.sandboxed,
         "spilled_path": spilled_path,
     }
 
@@ -270,7 +317,7 @@ async def check_shell(
         "output": shown,
         "timed_out": False,
         "truncated": truncated,
-        "sandboxed": False,
+        "sandboxed": job.sandboxed,
         "spilled_path": spilled_path,
     }
 

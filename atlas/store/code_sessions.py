@@ -10,10 +10,12 @@ from atlas.store.db import transaction
 
 type CodeApprovalMode = Literal["plan", "ask", "auto"]
 type CodeEffort = Literal["low", "medium", "high"]
+type CodeGrantScope = Literal["tool", "shell_cmd", "deny_unsandboxed"]
 
 DEFAULT_CODE_STEP_BUDGET = 90
 _VALID_MODES: frozenset[str] = frozenset({"plan", "ask", "auto"})
 _VALID_EFFORTS: frozenset[str] = frozenset({"low", "medium", "high"})
+_VALID_GRANT_SCOPES: frozenset[str] = frozenset({"tool", "shell_cmd", "deny_unsandboxed"})
 
 
 @dataclass(frozen=True)
@@ -201,3 +203,90 @@ def delete(connection: sqlite3.Connection, session_id: str) -> bool:
     with transaction(connection):
         cur = connection.execute("DELETE FROM code_sessions WHERE session_id = ?", (session_id,))
     return cur.rowcount > 0
+
+
+def grant_session_allow(
+    connection: sqlite3.Connection,
+    session_id: str,
+    scope: CodeGrantScope,
+    pattern: str,
+    *,
+    now: float,
+) -> None:
+    """Record a session-scoped allow rule or per-turn denial marker for `session_id`."""
+    if scope not in _VALID_GRANT_SCOPES:
+        raise ValueError(f"Unsupported grant scope: {scope!r}")
+    cleaned = pattern.strip()
+    if not cleaned:
+        raise ValueError("Grant pattern must be non-empty.")
+    with transaction(connection):
+        connection.execute(
+            """
+            INSERT INTO code_session_grants (session_id, scope, pattern, created_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(session_id, scope, pattern) DO UPDATE SET created_at = excluded.created_at
+            """,
+            (session_id, scope, cleaned, now),
+        )
+
+
+def has_session_allow(
+    connection: sqlite3.Connection,
+    session_id: str,
+    scope: CodeGrantScope,
+    pattern: str,
+) -> bool:
+    """Whether `session_id` holds a grant or marker matching `(scope, pattern)` (or `*`)."""
+    cleaned = pattern.strip()
+    if not cleaned:
+        return False
+    row = connection.execute(
+        """
+        SELECT 1 FROM code_session_grants
+        WHERE session_id = ? AND scope = ? AND (pattern = ? OR pattern = '*')
+        LIMIT 1
+        """,
+        (session_id, scope, cleaned),
+    ).fetchone()
+    return row is not None
+
+
+def list_session_grants(
+    connection: sqlite3.Connection,
+    session_id: str,
+    scope: CodeGrantScope | None = None,
+) -> list[tuple[str, str]]:
+    """List `(scope, pattern)` grant rows for `session_id`, optionally filtered by `scope`."""
+    if scope is not None:
+        rows = connection.execute(
+            "SELECT scope, pattern FROM code_session_grants "
+            "WHERE session_id = ? AND scope = ? ORDER BY created_at, pattern",
+            (session_id, scope),
+        ).fetchall()
+    else:
+        rows = connection.execute(
+            "SELECT scope, pattern FROM code_session_grants "
+            "WHERE session_id = ? ORDER BY scope, created_at, pattern",
+            (session_id,),
+        ).fetchall()
+    return [(str(row[0]), str(row[1])) for row in rows]
+
+
+def clear_session_grants(
+    connection: sqlite3.Connection,
+    session_id: str,
+    scope: CodeGrantScope | None = None,
+) -> int:
+    """Clear grants or denial markers for `session_id` (all scopes or one specific `scope`)."""
+    with transaction(connection):
+        if scope is not None:
+            cur = connection.execute(
+                "DELETE FROM code_session_grants WHERE session_id = ? AND scope = ?",
+                (session_id, scope),
+            )
+        else:
+            cur = connection.execute(
+                "DELETE FROM code_session_grants WHERE session_id = ?",
+                (session_id,),
+            )
+    return cur.rowcount

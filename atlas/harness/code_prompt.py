@@ -48,9 +48,11 @@ _SHELL_AND_VERIFICATION = (
 
 _CODE_MODE = (
     "# Code mode (`CodeScript`)\n"
-    "- Batch multi-file reads, cross-file searches, dependency audits, or repeated checks in a "
-    "single `CodeScript` JavaScript call so full untruncated data stays in script memory and "
-    "only distilled findings enter the conversation.\n"
+    "- Batch multi-file reads, cross-file searches, dependency audits, web lookups, or cyclic "
+    "checks in a single `CodeScript` JavaScript call so full untruncated data stays in script "
+    "memory and only distilled findings enter the conversation.\n"
+    "- Inside `CodeScript`, call async helpers directly or via `tools.<name>(...)`: `read`, "
+    "`grep`, `glob`, `edit`, `write`, `shell`, `gitContext`, `webSearch`, `webFetch`.\n"
     "- Use single `CodeRead`/`CodeEdit`/`CodeGrep`/`CodeGlob` calls for simple targeted "
     "operations on one or two files."
 )
@@ -101,20 +103,23 @@ def discover_instruction_files(workspace_root: str) -> tuple[tuple[str, str], ..
     return tuple(found)
 
 
-def _local_workspace_blocks(workspace_root: str, *, include_skills: bool) -> list[str]:
+def _workspace_guidance_blocks(
+    instruction_files: tuple[tuple[str, str], ...],
+    skill_index: str,
+) -> list[str]:
     blocks = [
         f"## Repository instructions (`{rel_path}`)\n{content}"
-        for rel_path, content in discover_instruction_files(workspace_root)
+        for rel_path, content in instruction_files
+        if content.strip()
     ]
-    if include_skills:
-        skill_index = format_skill_index(workspace_root)
-        if skill_index:
-            blocks.append(
-                "## Workspace skills (hierarchical)\n"
-                f"{skill_index}\n\n"
-                "Use CodeSkill(action='list', category=...) to expand a category or "
-                "CodeSkill(action='read', name=...) to load a skill on demand."
-            )
+    cleaned_index = skill_index.strip()
+    if cleaned_index:
+        blocks.append(
+            "## Workspace skills (hierarchical)\n"
+            f"{cleaned_index}\n\n"
+            "Use CodeSkill(action='list', category=...) to expand a category or "
+            "CodeSkill(action='read', name=...) to load a skill on demand."
+        )
     return blocks
 
 
@@ -123,6 +128,8 @@ def _workspace_section(
     git_status: str | None,
     *,
     include_skills: bool = False,
+    remote_instructions: tuple[tuple[str, str], ...] = (),
+    remote_skill_index: str | None = None,
 ) -> str:
     if code_session is None and not git_status:
         return ""
@@ -138,10 +145,14 @@ def _workspace_section(
     if status_text:
         lines.append(f"- Git status:\n```text\n{status_text}\n```")
     blocks = ["\n".join(lines)]
-    if code_session is not None and code_session.device_id is None:
-        blocks.extend(
-            _local_workspace_blocks(code_session.workspace_root, include_skills=include_skills)
-        )
+    if code_session is not None:
+        if code_session.device_id is None:
+            instruction_files = discover_instruction_files(code_session.workspace_root)
+            skill_index = format_skill_index(code_session.workspace_root) if include_skills else ""
+        else:
+            instruction_files = remote_instructions
+            skill_index = (remote_skill_index or "") if include_skills else ""
+        blocks.extend(_workspace_guidance_blocks(instruction_files, skill_index))
     return "\n\n".join(blocks)
 
 
@@ -156,6 +167,8 @@ class CodePromptInput:
     git_status: str | None = None
     instructions: str | None = None
     readonly: bool = False
+    remote_instructions: tuple[tuple[str, str], ...] = ()
+    remote_skill_index: str = ""
 
 
 def build_code_prompt(prompt_input: CodePromptInput) -> str:
@@ -181,6 +194,8 @@ def build_code_prompt(prompt_input: CodePromptInput) -> str:
             code_session,
             prompt_input.git_status,
             include_skills=CODE_SKILL_TOOL in names,
+            remote_instructions=prompt_input.remote_instructions,
+            remote_skill_index=prompt_input.remote_skill_index,
         ),
         prompt_input.instructions or "",
     ]

@@ -16,10 +16,31 @@ type ShellSafety = Literal["read_only", "mutating", "forbidden"]
 _ENV_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=.*$", re.DOTALL)
 _FD_DUP_RE = re.compile(r"^\d*>&\d+$")
 _FORK_BOMB_RE = re.compile(r":\s*\(\s*\)\s*\{")
+_AWK_SYSTEM_RE = re.compile(r"\bsystem\s*\(")
 
 _PRIVILEGE_COMMANDS = frozenset({"sudo", "su", "doas", "pkexec"})
 _HTTP_COMMANDS = frozenset({"curl", "wget"})
 _SYSTEM_POWER_COMMANDS = frozenset({"shutdown", "reboot", "halt", "poweroff"})
+_COMMAND_WRAPPERS = frozenset({"builtin", "nohup", "nice", "time"})
+_DYNAMIC_EXEC_COMMANDS = frozenset(
+    {
+        "eval",
+        "exec",
+        "source",
+        ".",
+        "xargs",
+        "tee",
+        "sh",
+        "bash",
+        "zsh",
+        "dash",
+        "fish",
+        "node",
+        "bun",
+        "perl",
+        "ruby",
+    }
+)
 
 _SIMPLE_READ_ONLY = frozenset(
     {
@@ -237,6 +258,7 @@ class _PosixLexer:
         self._word.append("`" + inner + "`")
 
     def _consume_process_sub(self, ch: str) -> None:
+        self._flush_word()
         self.result.has_subshell = True
         self._in_word = True
         inner, self._i = _consume_dollar_paren(self._cmd, self._i + 2)
@@ -430,6 +452,14 @@ def _strip_leading_env_and_wrappers(tokens: Sequence[str]) -> list[str]:
             while idx < total and tokens[idx] in ("-p", "-v", "-V", "--"):
                 idx += 1
             continue
+        if base in _COMMAND_WRAPPERS:
+            idx += 1
+            while idx < total and tokens[idx].startswith("-") and len(tokens[idx]) > 1:
+                stop = tokens[idx] == "--"
+                idx += 1
+                if stop:
+                    break
+            continue
         break
     return list(tokens[idx:])
 
@@ -500,29 +530,69 @@ def _is_read_only_segment(tokens: Sequence[str]) -> tuple[bool, str]:
         return True, ""
     cmd = _command_name(tokens[0])
     args = tokens[1:]
-    if cmd in _SIMPLE_READ_ONLY:
-        return True, ""
-    if cmd == "git":
-        return _is_read_only_git(args)
-    if cmd in ("rg", "sort", "uniq", "find"):
-        return _is_read_only_filtered_tool(cmd, args)
-    if cmd in ("pytest", "python", "python3"):
-        return _is_read_only_python_tool(cmd, args)
-    return False, f"Command `{cmd}` is not in the read-only allowlist."
+    if cmd in _DYNAMIC_EXEC_COMMANDS:
+        result = (False, f"Dynamic or indirect execution command `{cmd}` is not read-only.")
+    elif cmd in _SIMPLE_READ_ONLY:
+        result = (True, "")
+    elif cmd == "git":
+        result = _is_read_only_git(args)
+    elif cmd in ("rg", "sort", "uniq", "find", "sed", "awk"):
+        result = _is_read_only_filtered_tool(cmd, args)
+    elif cmd in ("pytest", "python", "python3"):
+        result = _is_read_only_python_tool(cmd, args)
+    else:
+        result = (False, f"Command `{cmd}` is not in the read-only allowlist.")
+    return result
+
+
+def _is_read_only_sort(args: Sequence[str]) -> tuple[bool, str]:
+    for arg in args:
+        if arg == "--":
+            break
+        if arg in ("-o", "--output") or arg.startswith(("--output=", "-o")):
+            return False, "`sort -o` writes to a file."
+        if arg.startswith("-") and not arg.startswith("--") and "o" in arg[1:]:
+            return False, "`sort -o` writes to a file."
+    return True, ""
+
+
+def _is_read_only_sed(args: Sequence[str]) -> tuple[bool, str]:
+    for arg in args:
+        if arg == "--":
+            break
+        if arg == "--in-place" or arg.startswith("--in-place="):
+            return False, "`sed --in-place` edits files in place."
+        if arg.startswith("-") and not arg.startswith("--") and len(arg) > 1 and "i" in arg[1:]:
+            return False, "`sed -i` edits files in place."
+    return True, ""
+
+
+def _is_read_only_awk(args: Sequence[str]) -> tuple[bool, str]:
+    for arg in args:
+        if _AWK_SYSTEM_RE.search(arg) or ">" in arg or "|" in arg:
+            return False, "`awk` script with `system()`, redirection, or pipe is not read-only."
+        if arg in ("-i", "-l") or arg.startswith(("-i", "--include", "--load")):
+            return False, f"`awk {arg}` loads extensions or edits files in place."
+    return True, ""
 
 
 def _is_read_only_filtered_tool(cmd: str, args: Sequence[str]) -> tuple[bool, str]:
+    result: tuple[bool, str] = (True, "")
     if cmd == "rg" and any(a == "--pre" or a.startswith("--pre=") for a in args):
-        return False, "`rg --pre` executes an external preprocessor."
-    if cmd == "sort" and any(a in ("-o", "--output") or a.startswith("--output=") for a in args):
-        return False, "`sort -o` writes to a file."
-    if cmd == "uniq" and sum(1 for a in args if not a.startswith("-")) > 1:
-        return False, "`uniq` with an output file argument writes to disk."
-    if cmd == "find":
-        for arg in args:
-            if arg in _FIND_MUTATING_FLAGS:
-                return False, f"`find {arg}` can execute commands or mutate files."
-    return True, ""
+        result = (False, "`rg --pre` executes an external preprocessor.")
+    elif cmd == "sort":
+        result = _is_read_only_sort(args)
+    elif cmd == "sed":
+        result = _is_read_only_sed(args)
+    elif cmd == "awk":
+        result = _is_read_only_awk(args)
+    elif cmd == "uniq" and sum(1 for a in args if not a.startswith("-")) > 1:
+        result = (False, "`uniq` with an output file argument writes to disk.")
+    elif cmd == "find":
+        bad = next((a for a in args if a in _FIND_MUTATING_FLAGS), None)
+        if bad is not None:
+            result = (False, f"`find {bad}` can execute commands or mutate files.")
+    return result
 
 
 def _is_read_only_python_tool(cmd: str, args: Sequence[str]) -> tuple[bool, str]:
@@ -531,6 +601,13 @@ def _is_read_only_python_tool(cmd: str, args: Sequence[str]) -> tuple[bool, str]
             return True, ""
         return False, "`pytest` executes test code without `--collect-only`."
     if len(args) >= 2 and args[0] == "-m" and args[1] == "py_compile":
+        return True, ""
+    if (
+        len(args) >= 2
+        and args[0] == "-m"
+        and args[1] == "pytest"
+        and any(a in ("--collect-only", "--co", "--version", "--help") for a in args[2:])
+    ):
         return True, ""
     if len(args) == 1 and args[0] in ("--version", "-V"):
         return True, ""

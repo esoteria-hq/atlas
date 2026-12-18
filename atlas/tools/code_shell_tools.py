@@ -3,17 +3,27 @@
 from __future__ import annotations
 
 import json
+import sqlite3
+from collections.abc import Sequence
 
 from pydantic import BaseModel, Field
 
 from atlas.code_shell_policy import classify_shell_command
+from atlas.store import code_sessions
 from atlas.store.code_sessions import CodeSession
 from atlas.tools import code_local_shell
 from atlas.tools.action_cards import ActionCard, Line
 from atlas.tools.arguments import exact_text, flag, text, whole_number
 from atlas.tools.code_local_exec import WorkspaceBoundaryError
 from atlas.tools.code_local_shell import ShellCheckOptions, ShellRunOptions
-from atlas.tools.code_tools import DeviceCall, ask_code_device, session_or_error, use_device
+from atlas.tools.code_tools import (
+    DeviceCall,
+    ask_code_device,
+    has_code_session_grant,
+    session_or_error,
+    shell_grant_key,
+    use_device,
+)
 from atlas.tools.declarations import (
     ONLY_READS,
     AsItRuns,
@@ -138,6 +148,46 @@ async def _run_shell_command(
         return tool_error(str(err))
 
 
+def _unsandboxed_turn_marker(connection: sqlite3.Connection, session_id: str) -> str:
+    row = connection.execute(
+        "SELECT COUNT(*) FROM messages WHERE session_id = ? AND role = 'user' AND summary = 0",
+        (session_id,),
+    ).fetchone()
+    user_msg_count = int(row[0]) if row is not None else 0
+    return f"turn:{user_msg_count}"
+
+
+def record_unsandboxed_denial(
+    connection: sqlite3.Connection,
+    session_id: str,
+    *,
+    now: float,
+) -> None:
+    """Suppress further unsandboxed prompts for `session_id` until the user sends a new message."""
+    turn_marker = _unsandboxed_turn_marker(connection, session_id)
+    code_sessions.grant_session_allow(
+        connection,
+        session_id,
+        "deny_unsandboxed",
+        turn_marker,
+        now=now,
+    )
+
+
+def _shell_has_session_grant(
+    context: ToolContext,
+    commands: Sequence[str],
+    *,
+    unsandboxed: bool,
+) -> bool:
+    if unsandboxed:
+        return False
+    if has_code_session_grant(context, "tool", "CodeShell"):
+        return True
+    cmd_key = shell_grant_key(commands)
+    return bool(cmd_key) and has_code_session_grant(context, "shell_cmd", cmd_key)
+
+
 async def _gate_shell_execution(
     session: CodeSession,
     args: JsonObject,
@@ -160,11 +210,20 @@ async def _gate_shell_execution(
             code="plan_mode",
             safety=classification.safety,
         )
+    if unsandboxed and context.action.reviewed_card_id is None:
+        turn_marker = _unsandboxed_turn_marker(context.database, context.session_id)
+        if has_code_session_grant(context, "deny_unsandboxed", turn_marker):
+            return tool_error(
+                "Unsandboxed execution was already denied on this turn; do not ask again until "
+                "the user sends a new message.",
+                code="unsandboxed_denied",
+            )
     if (
         is_mutating
         and session.approval_mode == "ask"
         and context.action.reviewed_card_id is None
         and context.decision.prepare_review is not None
+        and not _shell_has_session_grant(context, classification.commands, unsandboxed=unsandboxed)
     ):
         return await context.decision.prepare_review("CodeShell", args, context)
     return classification.safety, is_mutating

@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 from typing import assert_never
 
 from atlas.config import Effort, execution_policy, rep_timezone
+from atlas.harness import code_run
 from atlas.harness.browser_history import enabled as browser_history_enabled
 from atlas.harness.compression_text import (
     CURRENT_TASK,
@@ -290,12 +291,22 @@ class Compressor:
             return None
         tail = [stored for stored in active if stored.id not in ids and not stored.message.summary]
         try:
+            if reply.truncated:
+                raise ModelError("Compression summary was truncated. Original history retained.")
             body, sent = summary_body(
                 session_id, plan, reply, tail=tail, available=available_skill_names()
             )
         except ModelError:
             self._diagnostic(boundary, "rejected", started)
             raise
+        if archived := code_run.archive_compacted_segment(
+            self._connection, session_id, plan.compacted
+        ):
+            body += (
+                f"\nFull pre-compaction transcript archived at {archived} "
+                "(inspect with CodeRead if exact earlier output is needed)."
+            )
+            sent = f"{SUMMARY_PREFIX}\n{body}\n\n{SUMMARY_END_MARKER}"
         instructions = self._rebuild_prompt(session_id)
         with transaction(self._connection):
             if plan.revision and plan.revision != self._revision(session_id):
@@ -709,6 +720,8 @@ def summary_body(
     tail: Sequence[StoredMessage] = (),
     available: frozenset[str] | None = None,
 ) -> tuple[str, str]:
+    if reply.truncated:
+        raise ModelError("Compression summary was truncated. Original history retained.")
     body = "\n".join(
         line
         for line in redact(reply.text.strip()).splitlines()

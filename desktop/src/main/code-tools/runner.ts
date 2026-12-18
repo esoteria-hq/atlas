@@ -1,5 +1,5 @@
-// Atlas Code sandboxed workspace tool runner composing file, search, shell, git, and script
-// handlers for all 14 `code.*` device methods.
+// Atlas Code sandboxed workspace tool runner composing file, search, shell, git, script, and
+// skill handlers for all 15 `code.*` device methods.
 import type { JobBox } from "../coding-jobs/job-box";
 import type { DeviceHandlers } from "../device/asks";
 import { createFileOps } from "./file-ops";
@@ -7,6 +7,7 @@ import { createGitOps } from "./git-ops";
 import { createScriptOps } from "./script-ops";
 import { createSearchOps } from "./search-ops";
 import { createShellOps } from "./shell-ops";
+import { createSkillsOps } from "./skills-ops";
 import { DEFAULT_MAX_INLINE_CHARS } from "./workspace";
 
 export type CodeToolHandlers = Pick<
@@ -25,6 +26,7 @@ export type CodeToolHandlers = Pick<
   | "code.git_worktrees"
   | "code.git_action"
   | "code.script"
+  | "code.skills"
 >;
 
 export interface CodeToolsOptions {
@@ -51,7 +53,7 @@ export interface LocalCodeTools {
   stopAll(): void;
 }
 
-/** Creates the 14 sandboxed workspace `code.*` handlers and their background-job lifecycle
+/** Creates the 15 sandboxed workspace `code.*` handlers and their background-job lifecycle
  * hooks. */
 export function localCodeTools(ports: CodeToolsPorts): LocalCodeTools {
   const maxInlineChars = ports.options?.maxInlineChars ?? DEFAULT_MAX_INLINE_CHARS;
@@ -78,6 +80,7 @@ export function localCodeTools(ports: CodeToolsPorts): LocalCodeTools {
   });
 
   const gitHandlers = createGitOps({ env: ports.env, offLimits: ports.offLimits });
+  const skillsHandlers = createSkillsOps({ offLimits: ports.offLimits });
   const scriptOps = createScriptOps({
     env: ports.env,
     shell: ports.shell,
@@ -97,6 +100,7 @@ export function localCodeTools(ports: CodeToolsPorts): LocalCodeTools {
       ...searchHandlers,
       ...shellOps.handlers,
       ...gitHandlers,
+      ...skillsHandlers,
       ...scriptOps.handlers,
     },
     busy: () => shellOps.busy() || scriptOps.busy(),

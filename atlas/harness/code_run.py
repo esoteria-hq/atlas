@@ -1,25 +1,44 @@
 """Atlas Code run helpers kept beside `agent.py` and `loop.py`: model and effort overrides,
-advisor wiring, step-budget warning, clean limit closing, and single empty-response retry."""
+advisor wiring, step-budget warning, clean limit closing, single empty/truncated retries,
+automatic advisor loop-breaker escalation, and pre-compaction transcript archiving."""
 
+import json
+import logging
 import sqlite3
-from typing import TYPE_CHECKING
+from collections.abc import Sequence
+from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
 from atlas.config import ReasoningSummary, execution_policy
 from atlas.harness import code_advisor, guide_reminders, proactive_research, silence_reminders
 from atlas.harness.budget import Budget, Closing
 from atlas.harness.checkpoint_call import closing_kind
-from atlas.harness.code_advisor import AdvisorRuntime, CodeAdvisorCallable
+from atlas.harness.code_advisor import (
+    LOOP_ADVISOR_ESCALATION_NOTE,
+    AdvisorRuntime,
+    CodeAdvisorCallable,
+)
+from atlas.harness.loop_guards import REFUSED_STEP
 from atlas.harness.openai_transport import ModelReply
 from atlas.model_settings import Effort
 from atlas.store import code_sessions, tasks
+from atlas.store.sessions import Message, StoredMessage, active_history
+from atlas.text_security import redact
 
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
+
+logger = logging.getLogger(__name__)
 
 EMPTY_RESPONSE_NUDGE = (
     "Your last turn returned an empty response with no tool calls. Continue your work with "
     "tools, or summarize cleanly what was completed and any blockers."
 )
+TRUNCATED_RESPONSE_NUDGE = (
+    "Your previous response was cut off by the output length limit before completing. Continue "
+    "cleanly from where you stopped without repeating earlier text."
+)
+_TRANSCRIPTS_SUBDIR = Path(".atlas-code") / "transcripts"
 
 
 def is_code_run(run: "RunContext") -> bool:
@@ -118,3 +137,173 @@ def retry_empty_response(run: "RunContext", reply: ModelReply, *, skip: bool) ->
         return False
     run.empty_retry = EMPTY_RESPONSE_NUDGE
     return True
+
+
+def retry_truncated_response(run: "RunContext", reply: ModelReply, *, skip: bool) -> bool:
+    """Queue a single continuation nudge when a `code` turn stops at the output length limit."""
+    if skip or not is_code_run(run) or not reply.truncated or reply.tool_calls:
+        return False
+    run.empty_retry = TRUNCATED_RESPONSE_NUDGE
+    return True
+
+
+async def maybe_escalate_to_advisor(
+    run: "RunContext",
+    *,
+    tripped_tool: str,
+    reason: str,
+    already_escalated: bool,
+) -> bool:
+    """Automatically consult `CodeAdvisor` once when a loop guardrail trips on a Code session."""
+    if already_escalated or not is_code_run(run) or tripped_tool == "CodeAdvisor":
+        return False
+    advisor = run.tool_context.services.ask_advisor
+    if advisor is None:
+        return False
+    session = code_sessions.get(run.connection, run.session_id)
+    if session is None or not session.advisor_model:
+        return False
+    question = (
+        f"I keep repeating {tripped_tool} without progress ({reason}). "
+        "What should I do differently to finish this task?"
+    )
+    try:
+        advice = await advisor(question, context_note=f"Loop-breaker diagnosis: {reason}")
+    except Exception:
+        logger.warning("automatic code advisor escalation failed", exc_info=True)
+        return False
+    cleaned = advice.strip()
+    if not cleaned:
+        return False
+    diagnosis = f"[Automatic CodeAdvisor loop-breaker diagnosis]\n{cleaned}"
+    run.reminder = f"{run.reminder}\n\n{diagnosis}" if run.reminder else diagnosis
+    return True
+
+
+async def maybe_escalate_round(
+    run: "RunContext", reply: ModelReply, *, already_escalated: bool
+) -> bool:
+    """Inspect a finished tool round for loop-guard trips and escalate once to `CodeAdvisor`."""
+    if already_escalated or not reply.tool_calls or not is_code_run(run):
+        return already_escalated
+    tripped = _detect_loop_trip(run, reply)
+    if tripped is None:
+        return False
+    tool_name, reason = tripped
+    return await maybe_escalate_to_advisor(
+        run,
+        tripped_tool=tool_name,
+        reason=reason,
+        already_escalated=False,
+    )
+
+
+def _detect_loop_trip(run: "RunContext", reply: ModelReply) -> tuple[str, str] | None:
+    call_ids = {call.call_id for call in reply.tool_calls}
+    for stored in reversed(active_history(run.connection, run.session_id)):
+        if stored.message.role != "tool" or stored.message.tool_call_id not in call_ids:
+            continue
+        if reason := _trip_reason(stored.message):
+            return stored.message.tool_name or "tool", reason
+    verdict = run.guard.policy_tracker.last_verdict
+    if verdict.action != "continue" and verdict.reminder:
+        return reply.tool_calls[-1].name, verdict.reminder
+    return None
+
+
+def _trip_reason(message: Message) -> str:
+    text = message.api_content if message.api_content is not None else message.content
+    if message.display_metadata.summary == REFUSED_STEP:
+        return _json_field(text, "error") or "repeated tool call refused by loop guard"
+    if note := _json_field(text, "atlas_note"):
+        return _clean_guard_note(note)
+    marker = "[Atlas note: "
+    if marker in text:
+        tail = text.rsplit(marker, 1)[-1].removesuffix("]").strip()
+        return _clean_guard_note(tail)
+    if LOOP_ADVISOR_ESCALATION_NOTE in text:
+        return "repeated no-progress tool calls"
+    return ""
+
+
+def _json_field(text: str, key: str) -> str:
+    try:
+        parsed = json.loads(text)
+    except ValueError:
+        return ""
+    if isinstance(parsed, dict):
+        value = cast(dict[str, object], parsed).get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return ""
+
+
+def _clean_guard_note(note: str) -> str:
+    cleaned = note.replace(LOOP_ADVISOR_ESCALATION_NOTE, "").strip()
+    return cleaned or "repeated no-progress tool calls"
+
+
+def _write_segment_file(root: Path, messages: Sequence[StoredMessage]) -> str | None:
+    if not root.is_dir():
+        return None
+    transcripts_dir = root / _TRANSCRIPTS_SUBDIR
+    if not transcripts_dir.resolve().is_relative_to(root):
+        return None
+    transcripts_dir.mkdir(parents=True, exist_ok=True)
+    path = _next_segment_path(transcripts_dir, root)
+    if path is None:
+        return None
+    lines = [json.dumps(_archive_record(stored), ensure_ascii=False) for stored in messages]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path.relative_to(root).as_posix()
+
+
+def archive_compacted_segment(
+    connection: sqlite3.Connection,
+    session_id: str,
+    messages: Sequence[StoredMessage],
+) -> str | None:
+    """Write dropped messages as sequential UTF-8 JSONL inside a local Code workspace."""
+    session = code_sessions.get(connection, session_id) if messages else None
+    if session is None or session.device_id is not None or not session.workspace_root:
+        return None
+    try:
+        return _write_segment_file(Path(session.workspace_root).resolve(), messages)
+    except OSError:
+        logger.warning("pre-compaction transcript archive failed session=%s", session_id)
+        return None
+
+
+def _next_segment_path(transcripts_dir: Path, root: Path) -> Path | None:
+    highest = 0
+    for entry in transcripts_dir.iterdir():
+        name = entry.name
+        if not (name.startswith("segment-") and name.endswith(".jsonl")):
+            continue
+        stem = name.removeprefix("segment-").removesuffix(".jsonl")
+        if stem.isdigit():
+            highest = max(highest, int(stem))
+    candidate = transcripts_dir / f"segment-{highest + 1:03d}.jsonl"
+    if not candidate.resolve().is_relative_to(root):
+        return None
+    return candidate
+
+
+def _archive_record(stored: StoredMessage) -> dict[str, object]:
+    msg = stored.message
+    content = msg.content if msg.api_content is None else msg.api_content
+    record: dict[str, object] = {
+        "id": stored.id,
+        "role": msg.role,
+        "content": redact(content),
+    }
+    if msg.tool_name:
+        record["tool_name"] = msg.tool_name
+    if msg.tool_call_id:
+        record["tool_call_id"] = msg.tool_call_id
+    if msg.tool_calls:
+        record["tool_calls"] = [
+            {"call_id": call.call_id, "name": call.name, "arguments": redact(call.arguments)}
+            for call in msg.tool_calls
+        ]
+    return record

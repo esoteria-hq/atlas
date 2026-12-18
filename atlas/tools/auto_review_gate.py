@@ -56,6 +56,7 @@ from atlas.tools.auto_review_calls import (
     works_the_users_computer,
 )
 from atlas.tools.card_claims import holds_the_turn
+from atlas.tools.code_grants import code_call_has_session_grant
 from atlas.tools.coding_place import goes_to_the_mac
 from atlas.tools.computer_commands import RUN_COMPUTER_COMMAND, chosen_computer, through_auto_review
 from atlas.tools.mac_app_steps import aimed_element
@@ -261,11 +262,12 @@ def _code_skips_auto_review(name: str, parsed: JsonObject, context: ToolContext)
     session = code_sessions.get(context.database, context.session_id)
     if session is None:
         return False
-    if session.approval_mode == "plan":
+    mode = session.approval_mode
+    if mode == "plan":
         return True
-    if session.approval_mode == "auto":
+    if mode == "auto":
         return not (name == "CodeShell" and bool(parsed.get("unsandboxed")))
-    return False
+    return mode == "ask" and code_call_has_session_grant(name, parsed, context)
 
 
 async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Review | LetGo | None:

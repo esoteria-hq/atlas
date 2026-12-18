@@ -3839,6 +3839,44 @@ export interface CodeScriptResult {
   error?: string | null;
 }
 
+export type CodeSkillsAction = "list" | "read";
+
+/** Discover or read workspace coding skills (`SKILL.md`) on a connected desktop. */
+export interface CodeSkillsParams {
+  workspace: string;
+  action: CodeSkillsAction;
+  category?: string | null;
+  name?: string | null;
+  file?: string | null;
+}
+
+/** One collapsed top-level skill category discovered on a desktop workspace. */
+export interface CodeSkillsCategory {
+  name: string;
+  count: number;
+  summary: string;
+}
+
+/** One workspace coding skill entry discovered on a desktop workspace. */
+export interface CodeSkillsItem {
+  name: string;
+  category: string;
+  description: string;
+  path: string;
+}
+
+/** Outcome of a `code.skills` list or read request on a connected desktop workspace. */
+export interface CodeSkillsResult {
+  categories?: CodeSkillsCategory[];
+  skills?: CodeSkillsItem[];
+  total_skills?: number;
+  name?: string;
+  path?: string;
+  content?: string;
+  sibling_files?: string[];
+  truncated?: boolean;
+}
+
 export type CodeDeviceMethod =
   | "code.read"
   | "code.edit"
@@ -3853,7 +3891,8 @@ export type CodeDeviceMethod =
   | "code.git_diff"
   | "code.git_worktrees"
   | "code.git_action"
-  | "code.script";
+  | "code.script"
+  | "code.skills";
 
 export type CodeDeviceParams =
   | CodeReadParams
@@ -3869,7 +3908,8 @@ export type CodeDeviceParams =
   | CodeGitDiffParams
   | CodeGitWorktreesParams
   | CodeGitActionParams
-  | CodeScriptParams;
+  | CodeScriptParams
+  | CodeSkillsParams;
 
 export type CodeDeviceResult =
   | CodeReadResult
@@ -3884,7 +3924,8 @@ export type CodeDeviceResult =
   | CodeGitDiffResult
   | CodeGitWorktreesResult
   | CodeGitActionResult
-  | CodeScriptResult;
+  | CodeScriptResult
+  | CodeSkillsResult;
 
 // atlas.api.contracts.coding_harnesses: Coding harness Settings over /ws: inspect available
 // open-source and configured coding harnesses, pick the default harness and run location, and add,
@@ -19130,6 +19171,8 @@ export interface DeviceMethods {
   "code.shell_check": { params: CodeShellCheckParams; result: CodeShellResult };
   /** Terminate a running Atlas Code background shell job and its process tree. */
   "code.shell_stop": { params: CodeShellStopParams; result: CodeShellStopResult };
+  /** Discover or read hierarchical workspace coding skills on a connected desktop. */
+  "code.skills": { params: CodeSkillsParams; result: CodeSkillsResult };
   /** Create or overwrite a file inside an Atlas Code workspace and return its unified diff. */
   "code.write": { params: CodeWriteParams; result: CodeWriteResult };
   /**

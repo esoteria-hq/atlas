@@ -18,6 +18,7 @@ import json
 import os
 import shutil
 import signal
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -34,6 +35,7 @@ from atlas.tools.code_local_exec import (
     resolve_workspace_root,
     spill_if_large,
 )
+from atlas.tools.code_local_sandbox import scrub_sandbox_env
 
 type JsonObject = dict[str, Any]
 
@@ -113,7 +115,7 @@ const BOOTSTRAP = `
       );
     });
   }
-  const api = Object.freeze({
+  const tools = Object.freeze({
     read: (path, opts) => call("read", [path, opts ?? null]),
     grep: (pattern, opts) => call("grep", [pattern, opts ?? null]),
     glob: (pattern, opts) => call("glob", [pattern ?? null, opts ?? null]),
@@ -121,14 +123,14 @@ const BOOTSTRAP = `
     write: (path, content) => call("write", [path, content]),
     shell: (command, opts) => call("shell", [command, opts ?? null]),
     gitContext: () => call("gitContext", []),
-    console: Object.freeze({
-      log: emitLog,
-      info: emitLog,
-      warn: emitLog,
-      error: emitLog,
-    }),
+    webSearch: (query, opts) => call("webSearch", [query, opts ?? null]),
+    webFetch: (url) => call("webFetch", [url]),
   });
-  return api;
+  return Object.freeze({
+    ...tools,
+    tools,
+    console: Object.freeze({ log: emitLog, info: emitLog, warn: emitLog, error: emitLog }),
+  });
 })
 `;
 
@@ -142,20 +144,15 @@ async function executeCode(code) {
   const api = makeApi(hostRpc, hostLog);
 
   const wrappedSource =
-    "(async function(read, grep, glob, edit, write, shell, gitContext, console) {\n" +
+    "(async function(read, grep, glob, edit, write, shell, gitContext, " +
+    "webSearch, webFetch, tools, console) {\n" +
     '"use strict";\n' +
     code +
     "\n})";
   const fn = vm.runInContext(wrappedSource, ctx, { filename: "code-script.js" });
   const value = await fn(
-    api.read,
-    api.grep,
-    api.glob,
-    api.edit,
-    api.write,
-    api.shell,
-    api.gitContext,
-    api.console,
+    api.read, api.grep, api.glob, api.edit, api.write, api.shell,
+    api.gitContext, api.webSearch, api.webFetch, api.tools, api.console,
   );
 
   let serialized = null;
@@ -186,14 +183,10 @@ rl.on("line", (line) => {
   if (msg.type === "run" && !started) {
     started = true;
     executeCode(String(msg.code || "")).then(
-      () => {
-        rl.close();
-      },
+      () => rl.close(),
       (err) => {
         const message =
-          err && typeof err === "object" && "message" in err
-            ? String(err.message)
-            : String(err);
+          err && typeof err === "object" && "message" in err ? String(err.message) : String(err);
         send({ type: "done", ok: false, error: message, logs });
         rl.close();
       },
@@ -214,11 +207,25 @@ rl.on("line", (line) => {
 """
 
 
+def scrubbed_runner_env() -> dict[str, str]:
+    """Return a minimal environment for the JS runner with secret keys stripped."""
+    return scrub_sandbox_env(os.environ)
+
+
+@dataclass(frozen=True)
+class ScriptWebHandlers:
+    """Optional async web search/fetch hooks exposed inside sandboxed Code Mode scripts."""
+
+    search: Callable[[str, int], Awaitable[JsonObject]] | None = None
+    fetch: Callable[[str], Awaitable[JsonObject]] | None = None
+
+
 @dataclass
 class _ScriptRunState:
     root: Path
     allow_mutations: bool
     seconds: int
+    web_handlers: ScriptWebHandlers | None = None
     tool_calls: int = 0
     mutated: bool = False
     logs: list[str] = field(default_factory=list[str])
@@ -243,6 +250,19 @@ def _kill_proc(proc: asyncio.subprocess.Process, *, force: bool = False) -> None
     _signal_group(proc.pid, sig, proc.kill if force else proc.terminate)
 
 
+def _binary_read_result(rel: str, size: int) -> JsonObject:
+    return {
+        "path": rel,
+        "content": f"[binary file: {size} bytes]",
+        "total_lines": 0,
+        "start_line": 1,
+        "end_line": 0,
+        "truncated": False,
+        "binary": True,
+        "spilled_path": None,
+    }
+
+
 def _read_untruncated(root: Path, path: str, opts: JsonObject | None) -> JsonObject:
     start_line = 1
     limit: int | None = None
@@ -260,29 +280,11 @@ def _read_untruncated(root: Path, path: str, opts: JsonObject | None) -> JsonObj
 
     raw = target.read_bytes()
     if b"\x00" in raw[:8192]:
-        return {
-            "path": rel,
-            "content": f"[binary file: {len(raw)} bytes]",
-            "total_lines": 0,
-            "start_line": 1,
-            "end_line": 0,
-            "truncated": False,
-            "binary": True,
-            "spilled_path": None,
-        }
+        return _binary_read_result(rel, len(raw))
     try:
         decoded = raw.decode("utf-8")
     except UnicodeDecodeError:
-        return {
-            "path": rel,
-            "content": f"[binary file: {len(raw)} bytes]",
-            "total_lines": 0,
-            "start_line": 1,
-            "end_line": 0,
-            "truncated": False,
-            "binary": True,
-            "spilled_path": None,
-        }
+        return _binary_read_result(rel, len(raw))
 
     if decoded == "":
         lines: list[str] = []
@@ -556,6 +558,33 @@ async def _rpc_git_context(state: _ScriptRunState, _args: list[object]) -> JsonO
     return await code_local_exec.git_context(state.root)
 
 
+async def _rpc_web_search(state: _ScriptRunState, args: list[object]) -> JsonObject:
+    if state.web_handlers is None or state.web_handlers.search is None:
+        raise RuntimeError("webSearch is not available in this session.")
+    if not args or not isinstance(args[0], str) or not args[0].strip():
+        raise ValueError("webSearch(query, opts?) requires a non-empty query string.")
+    max_results = 5
+    if len(args) > 1:
+        raw_opt = args[1]
+        raw_max: object
+        if isinstance(raw_opt, dict):
+            opt_dict = cast(JsonObject, raw_opt)
+            raw_max = opt_dict.get("max_results", opt_dict.get("maxResults"))
+        else:
+            raw_max = raw_opt
+        if isinstance(raw_max, int) and not isinstance(raw_max, bool):
+            max_results = max(1, min(raw_max, 20))
+    return await state.web_handlers.search(args[0], max_results)
+
+
+async def _rpc_web_fetch(state: _ScriptRunState, args: list[object]) -> JsonObject:
+    if state.web_handlers is None or state.web_handlers.fetch is None:
+        raise RuntimeError("webFetch is not available in this session.")
+    if not args or not isinstance(args[0], str) or not args[0].strip():
+        raise ValueError("webFetch(url) requires a non-empty URL string.")
+    return await state.web_handlers.fetch(args[0])
+
+
 _RPC_HANDLERS = {
     "read": _rpc_read,
     "grep": _rpc_grep,
@@ -564,6 +593,8 @@ _RPC_HANDLERS = {
     "write": _rpc_write,
     "shell": _rpc_shell,
     "gitContext": _rpc_git_context,
+    "webSearch": _rpc_web_search,
+    "webFetch": _rpc_web_fetch,
 }
 
 
@@ -640,6 +671,7 @@ async def run_script(
     *,
     allow_mutations: bool = False,
     seconds: int = 60,
+    web_handlers: ScriptWebHandlers | None = None,
 ) -> JsonObject:
     """Execute a sandboxed JavaScript Code Mode script against `workspace`."""
     if not code or not code.strip():
@@ -652,12 +684,18 @@ async def run_script(
             "CodeScript requires Node.js (`node`) or Bun (`bun`) on PATH, but neither was found."
         )
 
-    state = _ScriptRunState(root=root, allow_mutations=allow_mutations, seconds=clamped_seconds)
+    state = _ScriptRunState(
+        root=root,
+        allow_mutations=allow_mutations,
+        seconds=clamped_seconds,
+        web_handlers=web_handlers,
+    )
     proc = await asyncio.create_subprocess_exec(
         runtime,
         "-e",
         _RUNNER_JS,
         cwd=str(root),
+        env=scrubbed_runner_env(),
         stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
@@ -691,6 +729,23 @@ async def run_script(
             with contextlib.suppress(OSError):
                 await proc.wait()
 
+    return _finish_script_result(
+        root,
+        state,
+        done_msg,
+        timed_out=timed_out,
+        seconds=clamped_seconds,
+    )
+
+
+def _finish_script_result(
+    root: Path,
+    state: _ScriptRunState,
+    done_msg: JsonObject,
+    *,
+    timed_out: bool,
+    seconds: int,
+) -> JsonObject:
     if timed_out:
         combined = "\n".join(state.logs)
         shown, truncated, spilled_path = spill_if_large(
@@ -704,7 +759,7 @@ async def run_script(
             "timed_out": True,
             "truncated": truncated,
             "spilled_path": spilled_path,
-            "error": f"Script timed out after {clamped_seconds}s.",
+            "error": f"Script timed out after {seconds}s.",
         }
 
     raw_logs = done_msg.get("logs")
@@ -717,7 +772,6 @@ async def run_script(
     has_value = bool(done_msg.get("has_value"))
     value = done_msg.get("value") if isinstance(done_msg.get("value"), str) else None
     error = str(done_msg["error"]) if not ok and done_msg.get("error") is not None else None
-
     combined = _combine_output(logs, has_value=has_value, value=value)
     shown, truncated, spilled_path = spill_if_large(root, "script", combined, _SCRIPT_SPILL_LIMITS)
     return {
@@ -733,6 +787,8 @@ async def run_script(
 
 
 __all__ = [
+    "ScriptWebHandlers",
     "WorkspaceBoundaryError",
     "run_script",
+    "scrubbed_runner_env",
 ]
