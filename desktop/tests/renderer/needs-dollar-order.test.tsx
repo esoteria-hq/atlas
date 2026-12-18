@@ -290,20 +290,19 @@ describe("Needs you dollar sorting", () => {
       const { user } = await openMainWindow({ engine });
       await railTo(user, /^Needs you/);
 
-      const openCard = await screen.findByRole("region", { name: cardFixture.summary });
+      const actionLabel = cardFixture.yes_key ?? cardFixture.yes_word;
+      const actionBtn = await screen.findByRole("button", {
+        name: new RegExp(`^${actionLabel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`),
+      });
       setPressUndoMs(UNDO_MS);
-      await user.click(
-        within(openCard).getByRole("button", { name: new RegExp(`^${cardFixture.yes_word}$`) }),
-      );
+      await user.click(actionBtn);
 
-      await waitFor(() =>
-        expect(within(openCard).getByRole("button", { name: "Undo" })).toBeVisible(),
-      );
+      await waitFor(() => expect(screen.getByRole("button", { name: "Undo" })).toBeVisible());
       expect(engine.decisions).toHaveLength(0);
 
-      await user.click(within(openCard).getByRole("button", { name: "Undo" }));
+      await user.click(screen.getByRole("button", { name: "Undo" }));
       expect(engine.decisions).toHaveLength(0);
-      expect(within(openCard).queryByRole("button", { name: "Undo" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
     },
   );
 
@@ -320,11 +319,12 @@ describe("Needs you dollar sorting", () => {
       const { user } = await openMainWindow({ engine });
       await railTo(user, /^Needs you/);
 
-      const openCard = await screen.findByRole("region", { name: cardFixture.summary });
+      const actionLabel = cardFixture.yes_key ?? cardFixture.yes_word;
+      const actionBtn = await screen.findByRole("button", {
+        name: new RegExp(`^${actionLabel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`),
+      });
       setPressUndoMs(UNDO_MS);
-      await user.click(
-        within(openCard).getByRole("button", { name: new RegExp(`^${cardFixture.yes_word}$`) }),
-      );
+      await user.click(actionBtn);
 
       await waitFor(() => expect(engine.decisions).toHaveLength(1));
       expect(engine.decisions[0]).toMatchObject({
