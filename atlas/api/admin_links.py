@@ -18,7 +18,7 @@ from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.api.sign_in_pages import error_page
-from atlas.api.sign_ins import CALLBACK_PATH, CantStart, NotSetUp, SignIns
+from atlas.api.sign_ins import CALLBACK_PATH, CantStart, NotSetUp, SignIns, StartContext
 from atlas.config import finance_switched_on
 from atlas.integrations.providers import Providers
 from atlas.sign_in_return import ADMIN_LINK_PREFIX, Page, SignInReturn
@@ -87,7 +87,9 @@ class AdminLinks:
             return sign_in_return.EXPIRED
         try:
             started = await self._sign_ins.start(
-                link.provider, SignInReturn(link.return_address), admin_link=link.digest
+                link.provider,
+                SignInReturn(link.return_address),
+                context=StartContext(admin_link=link.digest),
             )
         except (NotSetUp, CantStart) as error:
             name = PROVIDER_NAMES.get(link.provider, link.provider)

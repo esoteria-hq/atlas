@@ -83,6 +83,18 @@ class Refused(Exception):
 
 
 @dataclass(frozen=True)
+class StartContext:
+    """Caller context for starting a sign-in flow: optional admin link, login hint, and client."""
+
+    admin_link: str | None = None
+    login_hint: str | None = None
+    client: SignInClient = "desktop"
+
+
+_DEFAULT_START_CONTEXT = StartContext()
+
+
+@dataclass(frozen=True)
 class Started:
     """A sign-in started: the consent page the user's browser opens, and, for an app at the user's
     own address, the host that page is on, which the desktop opens for this sign-in alone."""
@@ -169,9 +181,7 @@ class SignIns:
         back: SignInReturn,
         settings: Mapping[str, str] | None = None,
         *,
-        admin_link: str | None = None,
-        login_hint: str | None = None,
-        client: SignInClient = "desktop",
+        context: StartContext = _DEFAULT_START_CONTEXT,
     ) -> Started:
         """The consent page for a new sign-in with `provider_name` coming `back` (Apollo's
         registers the profile with Apollo first, at its first sign-in from this return address;
@@ -222,8 +232,8 @@ class SignIns:
             raise CantStart(
                 f"{name} didn't answer, so Atlas can't open its page. Try again."
             ) from error
-        if login_hint and provider_name in _HINTED:
-            url = f"{url}&{urlencode({'login_hint': login_hint})}"
+        if context.login_hint and provider_name in _HINTED:
+            url = f"{url}&{urlencode({'login_hint': context.login_hint})}"
         entry = app_named(provider_name)
         host = _page_host(name, url) if entry and address_asked(entry) is not None else None
         now = self._now()
@@ -238,8 +248,8 @@ class SignIns:
                 expires_at=now + _SIGN_IN_LINK_SECONDS,
                 at=at,
                 settings=kept,
-                admin_link=admin_link,
-                client=client,
+                admin_link=context.admin_link,
+                client=context.client,
             ),
         )
         return Started(url, host)

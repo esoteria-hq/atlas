@@ -30,7 +30,7 @@ from atlas.api.contracts.connectors import ConnectorListParams, ConnectorListRes
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
-from atlas.api.sign_ins import CantStart, NotSetUp, Refused, return_address
+from atlas.api.sign_ins import CantStart, NotSetUp, Refused, StartContext, return_address
 from atlas.harness import subscription_choice
 
 if TYPE_CHECKING:
@@ -55,8 +55,7 @@ async def _connection_start(
             params.provider,
             back,
             params.settings,
-            login_hint=params.login_hint,
-            client=connection.client,
+            context=StartContext(login_hint=params.login_hint, client=connection.client),
         )
     except (NotSetUp, Refused) as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error

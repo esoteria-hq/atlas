@@ -61,7 +61,9 @@ def test_callback_route_uses_flow_client_and_omits_return_for_expired_and_admin(
         assert "href='/app'" not in response.text
         assert "Return to Atlas" not in response.text
 
-    desktop_started = asyncio.run(tracker.start("microsoft", back, client="desktop"))
+    desktop_started = asyncio.run(
+        tracker.start("microsoft", back, context=sign_ins.StartContext(client="desktop"))
+    )
     desktop_state = dict(parse_qsl(urlsplit(desktop_started.url).query))["state"]
     desktop_direct = client.get(
         "/oauth/callback", params={"code": "desktop-direct", "state": desktop_state}
@@ -74,7 +76,9 @@ def test_callback_route_uses_flow_client_and_omits_return_for_expired_and_admin(
     assert "href='/app'" not in desktop_direct.text
     assert "target='_blank'" not in desktop_direct.text
 
-    relayed_started = asyncio.run(tracker.start("microsoft", back, client="desktop"))
+    relayed_started = asyncio.run(
+        tracker.start("microsoft", back, context=sign_ins.StartContext(client="desktop"))
+    )
     relayed_state = dict(parse_qsl(urlsplit(relayed_started.url).query))["state"]
     desktop_relayed = client.get(
         "/oauth/callback",
@@ -88,14 +92,18 @@ def test_callback_route_uses_flow_client_and_omits_return_for_expired_and_admin(
     )
     assert "href='/app'" not in desktop_relayed.text
 
-    web_started = asyncio.run(tracker.start("microsoft", back, client="web"))
+    web_started = asyncio.run(
+        tracker.start("microsoft", back, context=sign_ins.StartContext(client="web"))
+    )
     web_state = dict(parse_qsl(urlsplit(web_started.url).query))["state"]
     web_page = client.get("/oauth/callback", params={"code": "web-with-dist", "state": web_state})
     assert web_page.status_code == 200
     assert "<a class='btn btn-primary' href='/app'>Return to Atlas</a>" in web_page.text
 
     monkeypatch.setattr(self_hosted_web, "web_dist_dir", lambda: None)
-    web_no_dist_started = asyncio.run(tracker.start("microsoft", back, client="web"))
+    web_no_dist_started = asyncio.run(
+        tracker.start("microsoft", back, context=sign_ins.StartContext(client="web"))
+    )
     web_no_dist_state = dict(parse_qsl(urlsplit(web_no_dist_started.url).query))["state"]
     web_no_dist = client.get(
         "/oauth/callback", params={"code": "web-no-dist", "state": web_no_dist_state}
@@ -103,7 +111,9 @@ def test_callback_route_uses_flow_client_and_omits_return_for_expired_and_admin(
     assert web_no_dist.status_code == 200
     assert "Return to Atlas" not in web_no_dist.text
 
-    website_started = asyncio.run(tracker.start("microsoft", back, client="website"))
+    website_started = asyncio.run(
+        tracker.start("microsoft", back, context=sign_ins.StartContext(client="website"))
+    )
     website_state = dict(parse_qsl(urlsplit(website_started.url).query))["state"]
     website_page = client.get(
         "/oauth/callback", params={"code": "website-code", "state": website_state}
@@ -139,14 +149,18 @@ async def test_sign_ins_finish_error_pages_use_flow_client_and_suppress_admin_li
         ("website", "/"),
     )
     for client_name, expected_href in cases:
-        started = await tracker.start("microsoft", back, client=client_name)
+        started = await tracker.start(
+            "microsoft", back, context=sign_ins.StartContext(client=client_name)
+        )
         state = dict(parse_qsl(urlsplit(started.url).query))["state"]
         page = await tracker.finish(sign_ins.Returned(code="any", state=state))
         assert page.status == 502
         assert page.return_href == expected_href
         assert f"href='{expected_href}'" in page.html()
 
-    admin_started = await tracker.start("microsoft", back, admin_link="ab" * 32, client="desktop")
+    admin_started = await tracker.start(
+        "microsoft", back, context=sign_ins.StartContext(admin_link="ab" * 32, client="desktop")
+    )
     admin_state = dict(parse_qsl(urlsplit(admin_started.url).query))["state"]
     admin_page = await tracker.finish(sign_ins.Returned(code="any", state=admin_state))
     assert admin_page.status == 502

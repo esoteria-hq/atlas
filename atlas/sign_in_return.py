@@ -260,22 +260,21 @@ _ERROR_ICON = (
 def _safe_href(href: str | None) -> str | None:
     """Allow only `https://`, `http://`, relative `/` targets, or the allowlisted desktop deep link
     (`atlas://connectors`), rejecting control chars and protocol-relative URLs."""
-    if not href:
-        return None
-    cleaned = href.strip()
+    cleaned = href.strip() if href else ""
     if not cleaned or any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in cleaned):
         return None
     if cleaned == DESKTOP_RETURN_HREF:
         return cleaned
-    if cleaned.startswith("/"):
-        if cleaned.startswith(("//", "/\\")) or "\\" in cleaned:
-            return None
-        parsed = urlsplit(cleaned)
-        return cleaned if not parsed.scheme and not parsed.netloc else None
     parsed = urlsplit(cleaned)
-    if parsed.scheme in {"http", "https"} and parsed.netloc:
-        return cleaned
-    return None
+    if cleaned.startswith("/"):
+        valid_relative = (
+            not cleaned.startswith(("//", "/\\"))
+            and "\\" not in cleaned
+            and not parsed.scheme
+            and not parsed.netloc
+        )
+        return cleaned if valid_relative else None
+    return cleaned if parsed.scheme in {"http", "https"} and parsed.netloc else None
 
 
 def _is_external(href: str) -> bool:
