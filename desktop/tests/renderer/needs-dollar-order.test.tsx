@@ -85,18 +85,16 @@ describe("Needs you dollar sorting", () => {
     expect(within(openCard).queryByRole("button", { name: "Undo" })).toBeNull();
   });
 
-  it("keeps the floating bar absent across filter tabs and sends from the card", async () => {
+  it("sends from the open card without a floating bar or redundant filter tabs", async () => {
     const engine = new FakeEngine();
     engine.cards.set(GROW_SOW.id, structuredClone(GROW_SOW));
 
     const { user } = await openMainWindow({ engine });
     await railTo(user, /^Needs you/);
 
-    await screen.findByRole("region", { name: GROW_SOW.summary });
-    await user.click(within(screen.getByRole("tablist")).getByRole("tab", { name: /^Approvals/ }));
-
     const openCard = await screen.findByRole("region", { name: GROW_SOW.summary });
     expect(screen.queryByRole("region", { name: "Ready for your yes" })).toBeNull();
+    expect(screen.queryByRole("tablist", { name: "Filter Needs you" })).toBeNull();
 
     await user.click(within(openCard).getByRole("button", { name: /^Send$/ }));
     await waitFor(() => expect(engine.decisions).toHaveLength(1));
