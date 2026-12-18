@@ -84,3 +84,27 @@ export function registerProtocolClient(
   if (!app.isPackaged || options.verifyRun || options.customHome) return false;
   return app.setAsDefaultProtocolClient(ATLAS_SCHEME);
 }
+
+/** Wires `open-url`, cold-launch `argv`, OS protocol registration, and `second-instance` once
+ * ready; returns the `ready()` callback to invoke after the main window exists. */
+export function installDeepLinks(
+  app: Pick<Electron.App, "on" | "setAsDefaultProtocolClient" | "isPackaged">,
+  open: (page: MainWindowPage) => void,
+  show: () => void,
+  verifyRun: boolean,
+): () => void {
+  const deepLinks = createDeepLinkHandler({ open, show });
+  app.on("open-url", (event, url) => {
+    event.preventDefault();
+    deepLinks.handleUrl(url);
+  });
+  deepLinks.handleArgv(process.argv);
+  registerProtocolClient(app, { verifyRun, customHome: Boolean(process.env["ATLAS_HOME"]) });
+  return () => {
+    app.on("activate", show);
+    app.on("second-instance", (_event, argv) => {
+      if (!deepLinks.handleArgv(argv)) show();
+    });
+    deepLinks.ready();
+  };
+}
