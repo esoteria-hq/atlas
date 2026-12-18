@@ -368,6 +368,7 @@ describe("a run event", () => {
     });
     expect(withRunEvent(reply([]), event("reasoning.thought", { text: "Who is Bob?" }))).toEqual({
       thought: "Who is Bob?",
+      thoughts: [{ text: "Who is Bob?" }],
     });
   });
 

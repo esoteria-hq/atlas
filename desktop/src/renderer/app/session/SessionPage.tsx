@@ -12,17 +12,24 @@ import type { CanvasSelection } from "../../../contract/generated";
 import { type CanvasHost, CanvasHostContext } from "../files/canvas-host";
 import { toast } from "../../components/toast";
 import { useScreenStore } from "../../store/screen";
-import { useSidePane } from "../../store/side-pane";
+import { codeWorkspaceItem, useSidePane } from "../../store/side-pane";
+import { reason } from "../../api";
+import {
+  useCodeSession,
+  useCodeSessionCreate,
+  useCodeSessionDetach,
+} from "../../api/code-sessions";
 import { SidePane } from "../side-pane/SidePane";
 import "../screen/screen.css";
 import { useScreenMeta } from "../shell/screen-meta";
 import { useConversationTarget } from "../../store/conversation";
 import { useNavigator } from "../../store/nav";
 import { useChatStores } from "./chat-context";
-import { isStreaming } from "../../store/chat-transcript";
+import { isStreaming, type TranscriptMessage } from "../../store/chat-transcript";
 import { atWork, fallbackTurn, turnOf } from "../../store/turns";
 import { cloudComputerUse } from "../screen";
 import { CloudComputerEntry } from "./CloudComputerEntry";
+import { AttachRepoButton, CodeSessionHeaderBar } from "./CodeComposerControls";
 import { Composer } from "./Composer";
 import type { QuotedReply } from "./quote-reply";
 import { Announcer, SessionMessages } from "./SessionMessages";
@@ -90,6 +97,32 @@ export function SessionPage() {
           underReply(message).callIds.filter((call) => asking.has(call)).length,
     0,
   );
+  const codeSession = useCodeSession(state.sessionId).data ?? null;
+  const usagePercent = contextUsedPercent(state.messages);
+  const attachRepo = useCodeSessionCreate();
+  const detachRepo = useCodeSessionDetach();
+  const handleAttachRepo = (workspaceRoot: string) => {
+    const attachedTo = state.sessionId;
+    attachRepo.mutate(
+      { workspace_root: workspaceRoot, ...(attachedTo ? { session_id: attachedTo } : {}) },
+      {
+        onSuccess: (res) => {
+          sessions.refresh();
+          if (!attachedTo && "session" in res)
+            navigator.go("session", { id: res.session.session_id });
+        },
+        onError: (error) => toast(`Atlas couldn't attach that repo: ${reason(error)}`),
+      },
+    );
+  };
+  const handleDetachRepo = () => {
+    if (!state.sessionId) return;
+    detachRepo.mutate(state.sessionId, {
+      onSuccess: () => sessions.refresh(),
+      onError: (error) => toast(`Atlas couldn't detach that repo: ${reason(error)}`),
+    });
+  };
+  const paneCodeTab = here.showing?.kind === "code_workspace" ? here.showing.tab : null;
   const canSend = state.connection === "open" && !state.opening;
   const streamingReply = state.messages.find(isStreaming) ?? null;
   const streaming = streamingReply !== null;
@@ -215,6 +248,9 @@ export function SessionPage() {
       onJumpToQuote={jumpToQuote}
       quiet={chatHidden && waiting > 0}
       placeholder={holdsWork ? SAY_WHAT_TO_CHANGE : undefined}
+      codeSession={codeSession}
+      usagePercent={usagePercent}
+      onDetachRepo={handleDetachRepo}
     />
   );
   return (
@@ -237,6 +273,19 @@ export function SessionPage() {
             <header className={cn(READ_COLUMN, "flex flex-col gap-0.5 pt-2 pb-5")}>
               <div className="flex min-w-0 items-start gap-3">
                 <ChatHeading key={state.sessionId ?? ""} title={title} />
+                {codeSession && state.sessionId ? (
+                  <CodeSessionHeaderBar
+                    codeSession={codeSession}
+                    sessionId={state.sessionId}
+                    paneTab={paneCodeTab}
+                    onOpenPane={(tab) => {
+                      if (state.sessionId)
+                        sidePane.open(state.sessionId, codeWorkspaceItem(state.sessionId, tab));
+                    }}
+                  />
+                ) : (
+                  <AttachRepoButton onAttach={handleAttachRepo} compact />
+                )}
                 <CartHeaderButton
                   totalCount={cart.cart.total_count}
                   open={cartOpen}
@@ -260,6 +309,7 @@ export function SessionPage() {
             )}
             <SessionMessages
               sessionId={state.sessionId}
+              codeSession={codeSession}
               messages={state.messages}
               opening={state.opening}
               hasOlder={state.older !== null}
@@ -362,6 +412,19 @@ export function SessionPage() {
       </BoxHandlesContext>
     </ViewKeeperContext>
   );
+}
+
+/** A rough share of the model's context the chat fills: its words at four characters a token
+ * against a 200k window, never shown as full. */
+function contextUsedPercent(messages: readonly TranscriptMessage[]): number {
+  const chars = messages.reduce((sum, message) => {
+    if (message.role === "rep") return sum + message.text.length;
+    if (message.role !== "atlas") return sum;
+    return (
+      sum + message.parts.reduce((n, part) => (part.kind === "text" ? n + part.text.length : n), 0)
+    );
+  }, 0);
+  return Math.max(0, Math.min(99, Math.round((chars / 4 / 200_000) * 100)));
 }
 
 function paneLight({

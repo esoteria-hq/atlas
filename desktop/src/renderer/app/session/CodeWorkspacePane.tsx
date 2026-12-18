@@ -1,0 +1,538 @@
+// The side pane's Atlas Code inspector for a coding thread: Changes (git status, a file's or the
+// whole tree's unified diff, stage, unstage, revert, review notes and commit) and Terminal (each
+// shell command Atlas ran in the thread, with its exit and output).
+import { useStore } from "@nanostores/react";
+import { type ReactNode, useState } from "react";
+import type { CodeGitActionKind, CodeGitFileEntry } from "../../../contract/generated";
+import { useCodeGitAction, useCodeGitDiff, useCodeGitStatus } from "../../api/code-sessions";
+import { Icon } from "../../components/icon";
+import { Skeleton } from "../../components/page";
+import { toast } from "../../components/toast";
+import { Button } from "../../components/ui/button";
+import { Textarea } from "../../components/ui/textarea";
+import { cn } from "../../lib/utils";
+import type { ToolStep, TranscriptMessage } from "../../store/chat";
+import { useBoxHandles } from "./box-handle";
+import { useChatStores } from "./chat-context";
+
+type CodeWorkspaceTab = "changes" | "terminal";
+
+export function CodeWorkspacePane({
+  sessionId,
+  initialTab = "changes",
+  onComment,
+}: {
+  sessionId: string;
+  initialTab?: CodeWorkspaceTab;
+  /** Takes a review note the user wrote on the diff; else it goes into the chat's box. */
+  onComment?: (text: string) => void;
+}) {
+  const [tab, setTab] = useState<CodeWorkspaceTab>(initialTab);
+  const [asked, setAsked] = useState(initialTab);
+  // Opened again on the other tab (Changes or Terminal): that tab shows.
+  if (asked !== initialTab) {
+    setAsked(initialTab);
+    setTab(initialTab);
+  }
+  const status = useCodeGitStatus(sessionId);
+  const changed = status.data?.files?.length ?? 0;
+  return (
+    <div data-code-workspace="" className="flex min-h-0 flex-1 flex-col bg-paper-2">
+      <div
+        role="tablist"
+        aria-label="Code workspace"
+        className="flex flex-none items-center gap-1 border-b border-hair-2 px-3 py-1.5"
+      >
+        <PaneTab selected={tab === "changes"} onSelect={() => setTab("changes")}>
+          Changes
+          {changed > 0 && <span className="tabular-nums text-ink-3">{changed}</span>}
+        </PaneTab>
+        <PaneTab selected={tab === "terminal"} onSelect={() => setTab("terminal")}>
+          Terminal
+        </PaneTab>
+      </div>
+      {tab === "changes" ? (
+        <ChangesTab sessionId={sessionId} onComment={onComment} />
+      ) : (
+        <TerminalTab sessionId={sessionId} />
+      )}
+    </div>
+  );
+}
+
+function PaneTab({
+  selected,
+  onSelect,
+  children,
+}: {
+  selected: boolean;
+  onSelect: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      data-raw="tab"
+      type="button"
+      role="tab"
+      aria-selected={selected}
+      onClick={onSelect}
+      className={cn(
+        "flex h-[28px] items-center gap-1.5 rounded-lg px-2.5 text-meta text-ink-2 hover:bg-paper-3 hover:text-ink",
+        selected && "bg-paper text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] hover:bg-paper",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+const errorWords = (error: unknown, fallback: string) =>
+  error instanceof Error && error.message ? error.message : fallback;
+
+/** Who wants a file staged, unstaged or reverted: the change it has where. */
+const canStage = (file: CodeGitFileEntry) => !!(file.unstaged || file.untracked);
+const canUnstage = (file: CodeGitFileEntry) => !!file.staged;
+const canRevert = (file: CodeGitFileEntry) => !!file.unstaged && !file.untracked;
+
+function ChangesTab({
+  sessionId,
+  onComment,
+}: {
+  sessionId: string;
+  onComment: ((text: string) => void) | undefined;
+}) {
+  const status = useCodeGitStatus(sessionId);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [staged, setStaged] = useState(false);
+  const diff = useCodeGitDiff(sessionId, { path: selected, staged });
+  const action = useCodeGitAction();
+  const [message, setMessage] = useState("");
+  const [arming, setArming] = useState<string | null>(null);
+
+  const run = async (kind: CodeGitActionKind, more: { paths?: string[]; message?: string }) => {
+    try {
+      const done = await action.mutateAsync({ session_id: sessionId, action: kind, ...more });
+      if (!("summary" in done)) return true;
+      if (!done.ok) {
+        toast(done.summary || "Git didn't do that.");
+        return false;
+      }
+      if (kind === "commit" || kind === "revert") toast(done.summary || "Done.");
+      return true;
+    } catch (error) {
+      toast(errorWords(error, "Atlas couldn't run that git action."));
+      return false;
+    }
+  };
+
+  if (status.isError)
+    return (
+      <p role="alert" className="m-0 p-sheet text-meta text-ink-3">
+        {errorWords(status.error, "Atlas couldn't read this repository's changes.")}
+      </p>
+    );
+  if (!status.data)
+    return (
+      <div className="p-sheet">
+        <Skeleton />
+      </div>
+    );
+  const { branch, ahead = 0, behind = 0, files = [] } = status.data;
+  const added = files.reduce((sum, file) => sum + (file.added ?? 0), 0);
+  const removed = files.reduce((sum, file) => sum + (file.removed ?? 0), 0);
+  const unstaged = files.filter(canStage);
+  const anyStaged = files.some(canUnstage);
+  const commit = async () => {
+    const words = message.trim();
+    if (!words) return;
+    if (await run("commit", { message: words })) setMessage("");
+  };
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-meta">
+          <span className="min-w-0 truncate font-mono text-faint text-ink" title={branch ?? ""}>
+            {branch || "detached"}
+          </span>
+          {(ahead > 0 || behind > 0) && (
+            <span className="tabular-nums text-faint text-ink-3">
+              {ahead} ahead · {behind} behind
+            </span>
+          )}
+          <span
+            className="tabular-nums text-faint"
+            aria-label={`${added} added, ${removed} removed`}
+          >
+            <span className="text-done">+{added}</span> <span className="text-ink">-{removed}</span>
+          </span>
+          <div className="ml-auto flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Refresh changes"
+              title="Refresh"
+              onClick={() => {
+                void status.refetch();
+                void diff.refetch();
+              }}
+            >
+              <Icon name="reload" size="xs" />
+            </Button>
+          </div>
+        </div>
+        <div className="flex items-center gap-1" role="group" aria-label="Which changes">
+          {(["Unstaged", "Staged"] as const).map((label) => {
+            const pressed = (label === "Staged") === staged;
+            return (
+              <button
+                key={label}
+                data-raw="chip"
+                type="button"
+                aria-pressed={pressed}
+                onClick={() => setStaged(label === "Staged")}
+                className={cn(
+                  "h-[24px] rounded-full px-2.5 text-faint text-ink-3 hover:text-ink",
+                  pressed && "bg-paper text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)]",
+                )}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        {files.length === 0 ? (
+          <p className="m-0 text-meta text-ink-3">No changes in this workspace.</p>
+        ) : (
+          <ul
+            aria-label="Changed files"
+            className="m-0 flex list-none flex-col gap-px rounded-md border border-hair p-1.5"
+          >
+            <li>
+              <button
+                data-raw="row"
+                type="button"
+                aria-pressed={selected === null}
+                onClick={() => setSelected(null)}
+                className={cn(
+                  "flex h-[26px] w-full items-center rounded-md px-1.5 text-left text-faint text-ink-3 hover:bg-paper-3 hover:text-ink",
+                  selected === null && "bg-paper-3 text-ink",
+                )}
+              >
+                All files
+              </button>
+            </li>
+            {files.map((file) => (
+              <li
+                key={file.path}
+                data-file={file.path}
+                className={cn(
+                  "group/file flex min-w-0 items-center gap-1.5 rounded-md pr-1 hover:bg-paper-3",
+                  selected === file.path && "bg-paper-3",
+                )}
+              >
+                <button
+                  data-raw="row"
+                  type="button"
+                  aria-pressed={selected === file.path}
+                  aria-label={`${file.path}, ${file.status}`}
+                  onClick={() => setSelected(file.path)}
+                  className="flex h-[26px] min-w-0 flex-1 items-center gap-2 px-1.5 text-left text-meta"
+                >
+                  <span className="w-5 flex-none font-mono text-faint text-ink-3">
+                    {file.status}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate font-mono text-faint text-ink">
+                    {file.path}
+                  </span>
+                  <span className="flex-none tabular-nums text-faint">
+                    {(file.added ?? 0) > 0 && <span className="text-done">+{file.added} </span>}
+                    {(file.removed ?? 0) > 0 && <span className="text-ink">-{file.removed}</span>}
+                  </span>
+                </button>
+                {canStage(file) && (
+                  <Button
+                    variant="faint"
+                    size="sm"
+                    aria-label={`Stage ${file.path}`}
+                    disabled={action.isPending}
+                    onClick={() => void run("stage", { paths: [file.path] })}
+                  >
+                    Stage
+                  </Button>
+                )}
+                {canUnstage(file) && (
+                  <Button
+                    variant="faint"
+                    size="sm"
+                    aria-label={`Unstage ${file.path}`}
+                    disabled={action.isPending}
+                    onClick={() => void run("unstage", { paths: [file.path] })}
+                  >
+                    Unstage
+                  </Button>
+                )}
+                {canRevert(file) && (
+                  <Button
+                    variant={arming === file.path ? "deny" : "faint"}
+                    size="sm"
+                    aria-label={
+                      arming === file.path ? `Confirm revert ${file.path}` : `Revert ${file.path}`
+                    }
+                    disabled={action.isPending}
+                    onBlur={() => setArming((now) => (now === file.path ? null : now))}
+                    onClick={() => {
+                      if (arming === file.path) {
+                        setArming(null);
+                        void run("revert", { paths: [file.path] });
+                      } else setArming(file.path);
+                    }}
+                  >
+                    <Icon name="undo" size="xs" />
+                    {arming === file.path ? "Confirm" : "Revert"}
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <DiffView
+          key={`${selected ?? ""}:${staged}`}
+          path={selected}
+          read={diff}
+          onComment={onComment}
+        />
+      </div>
+      <form
+        aria-label="Commit"
+        className="flex flex-none items-center gap-1.5 border-t border-hair-2 bg-paper-2 px-3 py-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void commit();
+        }}
+      >
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={action.isPending || unstaged.length === 0}
+          onClick={() => void run("stage", { paths: unstaged.map((file) => file.path) })}
+        >
+          <Icon name="check" size="xs" />
+          Stage all
+        </Button>
+        <input
+          type="text"
+          aria-label="Commit message"
+          placeholder="Commit message"
+          value={message}
+          onChange={(event) => setMessage(event.target.value)}
+          className="h-[30px] min-w-0 flex-1 rounded-md bg-paper px-2.5 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] outline-none placeholder:text-ink-4 focus-visible:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
+        />
+        <Button
+          type="submit"
+          size="sm"
+          variant="primary"
+          disabled={action.isPending || !message.trim() || !anyStaged}
+        >
+          Commit
+        </Button>
+      </form>
+    </div>
+  );
+}
+
+function DiffView({
+  path,
+  read,
+  onComment,
+}: {
+  path: string | null;
+  read: ReturnType<typeof useCodeGitDiff>;
+  onComment: ((text: string) => void) | undefined;
+}) {
+  const box = useBoxHandles();
+  const [commenting, setCommenting] = useState(false);
+  const [note, setNote] = useState("");
+  const send = () => {
+    const words = note.trim();
+    if (!words) return;
+    const text = path ? `Review note on \`${path}\`: ${words}` : `Review note: ${words}`;
+    if (onComment) onComment(text);
+    else if (box?.put(text, path ? `Note on ${path}` : "Review note")) box.focus();
+    else {
+      void navigator.clipboard?.writeText(text);
+      toast("Copied the note. Paste it into your message.");
+    }
+    setNote("");
+    setCommenting(false);
+  };
+  if (read.isError)
+    return (
+      <p role="alert" className="m-0 text-meta text-ink-3">
+        {errorWords(read.error, "Atlas couldn't read this diff.")}
+      </p>
+    );
+  if (!read.data) return <Skeleton />;
+  const { diff, truncated } = read.data;
+  const lines = diff ? diff.split("\n") : [];
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-2">
+        <span className="min-w-0 flex-1 truncate font-mono text-faint text-ink-3">
+          {path ?? "All files"}
+        </span>
+        <Button
+          variant="faint"
+          size="sm"
+          aria-pressed={commenting}
+          onClick={() => setCommenting((open) => !open)}
+        >
+          <Icon name="pen" size="xs" />
+          Comment
+        </Button>
+      </div>
+      {commenting && (
+        <div className="flex flex-col gap-1.5">
+          <Textarea
+            aria-label="Review note"
+            placeholder={path ? `A note on ${path} for Atlas` : "A note on these changes for Atlas"}
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+          />
+          <div className="flex justify-end gap-1">
+            <Button size="sm" variant="ghost" onClick={() => setCommenting(false)}>
+              Cancel
+            </Button>
+            <Button size="sm" variant="primary" disabled={!note.trim()} onClick={send}>
+              Add to message
+            </Button>
+          </div>
+        </div>
+      )}
+      {truncated && (
+        <p className="m-0 text-faint text-ink-3">
+          Diff output was shortened to keep this view fast.
+        </p>
+      )}
+      {lines.length === 0 ? (
+        <p className="m-0 text-meta text-ink-3">No diff to show here.</p>
+      ) : (
+        <pre
+          aria-label="Unified diff"
+          className="m-0 overflow-x-auto rounded-md border border-hair bg-paper p-3 font-mono text-faint leading-relaxed"
+        >
+          {lines.map((line, index) => (
+            <div
+              key={index}
+              className={cn(
+                line.startsWith("+") && !line.startsWith("+++")
+                  ? "text-done"
+                  : line.startsWith("-") && !line.startsWith("---")
+                    ? "text-ink"
+                    : line.startsWith("@@") || line.startsWith("diff --git")
+                      ? "text-ink-3"
+                      : "text-ink-2",
+              )}
+            >
+              {line || " "}
+            </div>
+          ))}
+        </pre>
+      )}
+    </div>
+  );
+}
+
+/** Each shell command Atlas ran in the chat, oldest first. */
+function shellSteps(messages: readonly TranscriptMessage[]): ToolStep[] {
+  const steps: ToolStep[] = [];
+  for (const message of messages) {
+    if (message.role !== "atlas") continue;
+    for (const part of message.parts)
+      if (part.kind === "tool" && (part.name === "CodeShell" || part.detail?.kind === "shell"))
+        steps.push(part);
+  }
+  return steps;
+}
+
+function TerminalTab({ sessionId }: { sessionId: string }) {
+  const chat = useStore(useChatStores().chat.$chat);
+  const steps = chat.sessionId === sessionId ? shellSteps(chat.messages) : [];
+  if (steps.length === 0)
+    return (
+      <p className="m-0 p-sheet text-meta text-ink-3">
+        Shell commands run by Atlas Code appear here.
+      </p>
+    );
+  return (
+    <ol
+      aria-label="Shell commands"
+      className="m-0 flex min-h-0 flex-1 list-none flex-col gap-3 overflow-y-auto p-3.5"
+    >
+      {steps.map((step) => (
+        <ShellBlock key={step.callId} step={step} />
+      ))}
+    </ol>
+  );
+}
+
+function ShellBlock({ step }: { step: ToolStep }) {
+  const shell = step.detail?.kind === "shell" ? step.detail : null;
+  const command =
+    typeof step.arguments.command === "string"
+      ? step.arguments.command
+      : typeof step.arguments.job_id === "string"
+        ? `job ${step.arguments.job_id}`
+        : step.doing || step.did || "Shell";
+  const running = step.state === "running" || !!shell?.running;
+  const exit = shell?.exit_code;
+  const said = running
+    ? "running"
+    : typeof exit === "number"
+      ? `exit ${exit}`
+      : step.state === "failed"
+        ? "failed"
+        : "done";
+  const output = step.output || shell?.output || "";
+  return (
+    <li
+      data-shell-step={step.callId}
+      className="flex flex-col overflow-hidden rounded-md border border-hair bg-paper"
+    >
+      <div className="flex min-w-0 items-center gap-2 border-b border-hair-2 px-3 py-1.5">
+        <Icon name="term" size="xs" />
+        <code className="min-w-0 flex-1 truncate font-mono text-faint text-ink" title={command}>
+          {command}
+        </code>
+        {shell?.sandboxed && (
+          <span className="rounded-full bg-paper-3 px-2 text-faint text-ink-3">sandboxed</span>
+        )}
+        {shell?.timed_out && (
+          <span className="rounded-full bg-paper-3 px-2 text-faint text-ink-3">timed out</span>
+        )}
+        <span
+          role="status"
+          className={cn(
+            "flex-none tabular-nums text-faint",
+            running ? "text-ink-3" : exit === 0 || said === "done" ? "text-done" : "text-ink",
+          )}
+        >
+          {said}
+        </span>
+      </div>
+      {output ? (
+        <pre
+          aria-label={`Output of ${command}`}
+          className="m-0 max-h-72 overflow-auto bg-well p-3 font-mono text-faint leading-relaxed whitespace-pre-wrap text-ink-2"
+        >
+          {output}
+        </pre>
+      ) : (
+        <p className="m-0 px-3 py-2 text-faint text-ink-3">
+          {running ? "Waiting for output" : "No output."}
+        </p>
+      )}
+    </li>
+  );
+}

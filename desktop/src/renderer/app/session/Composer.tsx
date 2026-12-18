@@ -1,6 +1,11 @@
 // Where the user writes to Atlas (old Atlas's steer box): a paper frame in the 760px column.
 import { type FormEvent, use, useEffect, useRef, useState } from "react";
-import type { AttachedCard, CanvasSelection, Turn } from "../../../contract/generated";
+import type {
+  AttachedCard,
+  CanvasSelection,
+  CodeSessionView,
+  Turn,
+} from "../../../contract/generated";
 import { reason } from "../../api";
 import { useChatExtras } from "../../api/chat-extras";
 import { Icon } from "../../components/icon";
@@ -18,6 +23,11 @@ import { ScreenContext } from "../../store/screen";
 import { stopKey } from "../../store/turns";
 import type { Unsent } from "../../store/unsent";
 import { AttachedCardChip } from "./AttachedCardView";
+import {
+  CodeComposerInnerControls,
+  CodeWorkspaceStrip,
+  useCodeSessionControls,
+} from "./CodeComposerControls";
 import { AttachKey, FileChips, FileDrop, useMessageFiles } from "./ComposerFiles";
 import { matchOnePasswordMention, OnePasswordMention } from "./OnePasswordMention";
 import { DictateKey } from "../../components/voice-keys";
@@ -58,6 +68,9 @@ export function Composer({
   quiet = false,
   placeholder,
   handles,
+  codeSession = null,
+  usagePercent = 0,
+  onDetachRepo,
 }: {
   sessionId: string | null;
   opened: number;
@@ -78,6 +91,10 @@ export function Composer({
   quiet?: boolean | undefined;
   placeholder?: string | undefined;
   handles?: BoxHandles | undefined;
+  /** The Atlas Code workspace this chat works in: the box grows its code controls and strip. */
+  codeSession?: CodeSessionView | null | undefined;
+  usagePercent?: number | undefined;
+  onDetachRepo?: (() => void) | undefined;
 }) {
   const [text, setText] = useUnsent(unsent, sessionId);
   const [caretState, setCaretState] = useState<{ session: string | null; pos: number }>({
@@ -100,6 +117,7 @@ export function Composer({
     index: 0,
   });
   const sendWithModEnter = useSendWithModEnter();
+  const code = useCodeSessionControls(codeSession, onDetachRepo);
   const screen = use(ScreenContext);
   const field = useRef<HTMLTextAreaElement | null>(null);
   const box = useRef<HTMLFormElement>(null);
@@ -269,6 +287,27 @@ export function Composer({
     unsent.saveText();
   };
 
+  const attachKey = takesFiles && <AttachKey onFiles={files.add} disabled={!canSend} />;
+  const dictateKey = (
+    <DictateKey
+      disabled={!canSend}
+      onWords={(words) => {
+        const nextText = text ? `${text.trimEnd()} ${words}` : words;
+        setText(nextText);
+        setCaretState({ session: sessionId, pos: nextText.length });
+      }}
+    />
+  );
+  const sendKey = (
+    <SendKey
+      canStop={key !== null || waitsOnNewChat}
+      stopping={key === "stopping" && !waitsOnNewChat}
+      disabled={!canSend || handOver.busy}
+      ready={inTheBox}
+      onStop={onStop}
+    />
+  );
+
   return (
     <div
       className={cn(
@@ -333,9 +372,12 @@ export function Composer({
           )}
           {takesFiles && <FileDrop onFiles={files.add} onDropped={() => field.current?.focus()} />}
           <div
-            className={cn("flex items-end gap-2 py-1.5 pr-1.5", takesFiles ? "pl-1.5" : "pl-3.5")}
+            className={cn(
+              "flex items-end gap-2 py-1.5 pr-1.5",
+              takesFiles && !codeSession ? "pl-1.5" : "pl-3.5",
+            )}
           >
-            {takesFiles && <AttachKey onFiles={files.add} disabled={!canSend} />}
+            {!codeSession && attachKey}
             <PromptField
               ref={field}
               sendWithModEnter={sendWithModEnter}
@@ -344,13 +386,15 @@ export function Composer({
               aria-haspopup={mentionOpen || emojiOpen ? "listbox" : undefined}
               placeholder={
                 placeholder ??
-                (attachedCard
-                  ? "Ask Atlas about this…"
-                  : key !== null
-                    ? "Add a note, or Esc to stop"
-                    : started
-                      ? "Follow up"
-                      : "Talk to Atlas, or type")
+                (codeSession
+                  ? "Ask Atlas Code to read, edit, test, or review... (@file, /skill)"
+                  : attachedCard
+                    ? "Ask Atlas about this…"
+                    : key !== null
+                      ? "Add a note, or Esc to stop"
+                      : started
+                        ? "Follow up"
+                        : "Talk to Atlas, or type")
               }
               value={text}
               onChange={(event) => {
@@ -485,24 +529,36 @@ export function Composer({
               onPaste={takesFiles ? files.onPaste : undefined}
               className="flex-1 py-1.5 text-[0.875rem] leading-[22px]"
             />
-            <DictateKey
-              disabled={!canSend}
-              onWords={(words) => {
-                const nextText = text ? `${text.trimEnd()} ${words}` : words;
-                setText(nextText);
-                setCaretState({ session: sessionId, pos: nextText.length });
-              }}
-            />
-            {!inTheBox && key === null && !quiet && <VoiceKeysHint said={started} />}
-            <SendKey
-              canStop={key !== null || waitsOnNewChat}
-              stopping={key === "stopping" && !waitsOnNewChat}
-              disabled={!canSend || handOver.busy}
-              ready={inTheBox}
-              onStop={onStop}
-            />
+            {!codeSession && dictateKey}
+            {!codeSession && !inTheBox && key === null && !quiet && (
+              <VoiceKeysHint said={started} />
+            )}
+            {!codeSession && sendKey}
           </div>
+          {codeSession && (
+            <CodeComposerInnerControls
+              codeSession={codeSession}
+              usagePercent={usagePercent}
+              onUpdate={code.onUpdate}
+              leading={attachKey}
+              trailing={
+                <>
+                  {dictateKey}
+                  {sendKey}
+                </>
+              }
+            />
+          )}
         </form>
+        {codeSession && sessionId && (
+          <CodeWorkspaceStrip
+            codeSession={codeSession}
+            sessionId={sessionId}
+            onUpdate={code.onUpdate}
+            onSwitchBranch={code.onSwitchBranch}
+            onDetach={code.onDetach}
+          />
+        )}
       </div>
     </div>
   );
