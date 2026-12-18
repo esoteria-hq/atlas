@@ -5,7 +5,8 @@ from typing import Any, Protocol
 
 import httpx
 
-from atlas.integrations.cloud_computer_types import Asker
+from atlas.integrations.cloud_computer_answers import answered, response_object
+from atlas.integrations.cloud_computer_types import Asker, FileInfo
 
 
 class FileSender(Protocol):
@@ -48,3 +49,21 @@ async def file_response(
         session_id=asker.session_id if asker else None,
         before_dispatch=asker.before_dispatch if asker else None,
     )
+
+
+def parse_file_info(response: httpx.Response) -> FileInfo:
+    """Decode name, size, and digest metadata from a `/files/info` response."""
+    is_json = response.headers.get("content-type", "").startswith("application/json")
+    answer = answered(response, response_object(response) if is_json else {})
+    return FileInfo(
+        name=str(answer["name"]), size=int(answer["size"]), digest=str(answer.get("digest", ""))
+    )
+
+
+def parse_file_bytes(response: httpx.Response) -> bytes:
+    """Return raw file bytes from a `/files/read` response or raise via `answered`."""
+    if response.is_success:
+        return response.content
+    is_json = response.headers.get("content-type", "").startswith("application/json")
+    answered(response, response_object(response) if is_json else {})
+    raise AssertionError("unreachable: _answered raises for a failed response")

@@ -193,7 +193,6 @@ const SIGN_IN_HOSTS: Record<Provider, readonly string[] | "own_address"> = {
   link: ["login.link.com"],
   quickbooks: ["appcenter.intuit.com"],
   xero: ["login.xero.com"],
-  intercom: ["mcp.intercom.com"],
   calendly: ["calendly.com"],
   fireflies: ["api.fireflies.ai"],
   dropbox: ["www.dropbox.com"],

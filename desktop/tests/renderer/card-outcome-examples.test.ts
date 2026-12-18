@@ -22,7 +22,7 @@ const named = EXAMPLES.map(
 
 describe("the engine's card outcome examples", () => {
   it("cover every state", () => {
-    expect(new Set(EXAMPLES.map(({ card }) => card.outcome.state)).size).toBe(12);
+    expect(new Set(EXAMPLES.map(({ card }) => card.outcome.state)).size).toBe(13);
   });
 
   it.each(named)("the fake engine decides %s as the engine does", (_, { card, kept }) => {

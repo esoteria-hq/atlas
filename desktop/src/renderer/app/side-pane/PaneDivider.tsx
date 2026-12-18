@@ -23,8 +23,10 @@ export function PaneDivider({ pane }: { pane: RefObject<HTMLElement | null> }) {
       aria-label="Resize the side pane"
       aria-valuemin={PANE_MIN}
       aria-valuenow={current()}
+      title="Drag to resize, or double-click to reset"
       tabIndex={0}
       className="group absolute inset-y-0 -left-1 z-20 w-2 cursor-col-resize outline-none max-[900px]:hidden"
+      onDoubleClick={() => sidePane.resetWidth()}
       onPointerDown={(event) => {
         drag.current = { x: event.clientX, width: current() };
         event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -38,6 +40,11 @@ export function PaneDivider({ pane }: { pane: RefObject<HTMLElement | null> }) {
         event.currentTarget.releasePointerCapture?.(event.pointerId);
       }}
       onKeyDown={(event) => {
+        if (event.key === "Home") {
+          event.preventDefault();
+          sidePane.resetWidth();
+          return;
+        }
         const step = { ArrowLeft: KEY_STEP, ArrowRight: -KEY_STEP }[event.key];
         if (step === undefined) return;
         event.preventDefault();

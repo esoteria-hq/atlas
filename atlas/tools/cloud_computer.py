@@ -9,6 +9,7 @@ from pathlib import PurePosixPath
 from typing import cast
 from urllib.parse import urlsplit
 
+from atlas import app_sites, qr_sign_in
 from atlas.approvals import site_sends
 from atlas.integrations.cloud_computer import (
     CloudComputer,
@@ -80,6 +81,8 @@ async def browser_navigate(args: JsonObject, context: ToolContext) -> str:
         return tool_error(f"Atlas opens only web addresses (http or https), not {url!r}.")
     if carries_a_secret(url):
         return tool_error(secret_refusal(url))
+    if refusal := connect_first.instead_of_browsing(context, url, is_url=True):
+        return tool_error(refusal)
     new_tab = flag(args, "new_tab")
     return await page_tool(
         context,
@@ -499,6 +502,13 @@ def browser_ask_user(args: JsonObject, context: ToolContext) -> str:
     if reason not in TAKE_OVER_REASONS:
         return tool_error("Choose reason: auth, captcha, payment or other.")
     nobody_there = LEAVE_LOGIN_CARD in context.catalog.offered
+    raw_url = str(args.get("url") or "").strip() or None
+    raw_domain = str(args.get("domain") or "").strip() or None
+    site_url = (
+        raw_url
+        or (f"https://{raw_domain}" if raw_domain else None)
+        or connect_first.last_page(context)
+    )
     if reason == "auth" and (
         instead := connect_first.instead_of_take_over(context, in_chat=not nobody_there)
     ):
@@ -508,17 +518,29 @@ def browser_ask_user(args: JsonObject, context: ToolContext) -> str:
             "This run doesn't wait for the user to sign in: leave a login card with "
             f"{LEAVE_LOGIN_CARD} and carry on with the rest of the work."
         )
+    matched_connector = app_sites.app_of(site_url) if site_url else None
+    raw_qr = str(args.get("qr_url") or "").strip() or None
+    qr_info = qr_sign_in.classify_qr_sign_in(raw_qr, page_url=site_url) if raw_qr else None
     message = f"Asked the user to take over on the Screen: {instruction.rstrip('.')}."
     waiting = "the user to take over, do it, and hand back"
-    return json.dumps(
-        {
-            "message": message,
-            "waiting_for": waiting,
-            "reason": reason,
-            "task_id": context.run_state.task.id if context.run_state.task else None,
-        },
-        ensure_ascii=False,
-    )
+    result: dict[str, object] = {
+        "message": message,
+        "waiting_for": waiting,
+        "reason": reason,
+        "task_id": context.run_state.task.id if context.run_state.task else None,
+    }
+    if site_url:
+        result["site_url"] = site_url
+    if matched_connector:
+        result["connector"] = matched_connector
+    if qr_info is not None:
+        result["qr_sign_in"] = {
+            "kind": qr_info.kind,
+            "url": qr_info.url,
+            "domain": qr_info.domain,
+            "label": qr_info.label,
+        }
+    return json.dumps(result, ensure_ascii=False)
 
 
 async def browser_tabs(args: JsonObject, context: ToolContext) -> str:

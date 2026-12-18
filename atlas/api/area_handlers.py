@@ -16,10 +16,12 @@ from atlas.api.campaigns import CAMPAIGN_ANSWERS
 from atlas.api.can_handlers import CAN_ANSWERS
 from atlas.api.canvases import CANVAS_ANSWERS
 from atlas.api.card_value import CARD_VALUE_ANSWERS
+from atlas.api.cart_handlers import CART_ANSWERS
 from atlas.api.cloud_secret_handlers import CLOUD_SECRET_ANSWERS
 from atlas.api.coding_harness_handlers import CODING_HARNESS_ANSWERS
 from atlas.api.coding_job_actions import CODING_JOB_ACTION_ANSWERS
 from atlas.api.coding_job_cards import CODING_JOB_ANSWERS
+from atlas.api.commerce_handlers import COMMERCE_ANSWERS
 from atlas.api.compose_submit import COMPOSE_ANSWERS
 from atlas.api.connect_cards import CONNECT_CARD_ANSWERS
 from atlas.api.connection_handlers import CONNECTION_ANSWERS
@@ -50,13 +52,16 @@ from atlas.api.meeting_handlers import MEETING_ANSWERS
 from atlas.api.memory_edit_handlers import MEMORY_EDIT_ANSWERS
 from atlas.api.memory_forget import MEMORY_FORGET_ANSWERS
 from atlas.api.memory_handlers import MEMORY_ANSWERS
+from atlas.api.memory_import import MEMORY_IMPORT_ANSWERS
 from atlas.api.message_files import MESSAGE_FILE_ANSWERS
 from atlas.api.model_health import MODEL_HEALTH_ANSWERS
 from atlas.api.model_key_handlers import MODEL_KEY_ANSWERS
 from atlas.api.model_setup_cards import MODEL_SETUP_CARD_ANSWERS
 from atlas.api.month_worth import WORTH_ANSWERS
+from atlas.api.network_security import NETWORK_SECURITY_ANSWERS
 from atlas.api.notifications import NOTIFICATION_ANSWERS
 from atlas.api.offer_handlers import OFFER_ANSWERS
+from atlas.api.onepassword_broker import ONEPASSWORD_ANSWERS
 from atlas.api.open_item_list import OPEN_ITEM_ANSWERS
 from atlas.api.own_app_handlers import OWN_APP_ANSWERS
 from atlas.api.page_chat import PAGE_ASK_ANSWERS
@@ -71,10 +76,12 @@ from atlas.api.request_keys import REQUEST_KEY_ANSWERS
 from atlas.api.research import RESEARCH_ANSWERS
 from atlas.api.rolodex_pages import ROLODEX_PAGE_ANSWERS
 from atlas.api.routine_handlers import ROUTINE_ANSWERS
+from atlas.api.routine_resilience import ROUTINE_RESILIENCE_ANSWERS
 from atlas.api.safety_handlers import SAFETY_ANSWERS
 from atlas.api.sales_handlers import SALES_ANSWERS
 from atlas.api.saved_logins import SAVED_LOGIN_ANSWERS
 from atlas.api.screen_control import SCREEN_ANSWERS
+from atlas.api.screen_webauthn import SCREEN_WEBAUTHN_ANSWERS
 from atlas.api.secret_requests import SECRET_REQUEST_ANSWERS
 from atlas.api.secure_forms import SECURE_FORM_ANSWERS
 from atlas.api.sent_once import SENT_ONCE_ANSWERS
@@ -83,6 +90,7 @@ from atlas.api.skills import SKILL_ANSWERS
 from atlas.api.source_handlers import SOURCE_ANSWERS
 from atlas.api.speech_handlers import SPEECH_ANSWERS
 from atlas.api.suggestion_events import SUGGESTION_EVENT_ANSWERS
+from atlas.api.sync_handlers import SYNC_ANSWERS
 from atlas.api.task_methods import TASK_ANSWERS
 from atlas.api.teaching import TEACHING_ANSWERS
 from atlas.api.text_send_handlers import TEXT_SEND_ANSWERS
@@ -109,6 +117,8 @@ AREA_ANSWERS = (
     *CAN_ANSWERS,
     *CANVAS_ANSWERS,
     *CARD_VALUE_ANSWERS,
+    *CART_ANSWERS,
+    *COMMERCE_ANSWERS,
     *CLOUD_SECRET_ANSWERS,
     *CODING_HARNESS_ANSWERS,
     *MODEL_KEY_ANSWERS,
@@ -144,11 +154,13 @@ AREA_ANSWERS = (
     *MEETING_ANSWERS,
     *MEMORY_EDIT_ANSWERS,
     *MEMORY_FORGET_ANSWERS,
+    *MEMORY_IMPORT_ANSWERS,
     *MEMORY_ANSWERS,
     *MESSAGE_FILE_ANSWERS,
     *MODEL_HEALTH_ANSWERS,
     *BROWSER_HEALTH_ANSWERS,
     *WORTH_ANSWERS,
+    *NETWORK_SECURITY_ANSWERS,
     *NOTIFICATION_ANSWERS,
     *OFFER_ANSWERS,
     *OPEN_ITEM_ANSWERS,
@@ -167,19 +179,23 @@ AREA_ANSWERS = (
     *RESEARCH_ANSWERS,
     *ROLODEX_PAGE_ANSWERS,
     *ROUTINE_ANSWERS,
+    *ROUTINE_RESILIENCE_ANSWERS,
     *SAFETY_ANSWERS,
     *SALES_ANSWERS,
     *SAVED_LOGIN_ANSWERS,
     *CODING_JOB_ANSWERS,
     *CODING_JOB_ACTION_ANSWERS,
     *SCREEN_ANSWERS,
+    *SCREEN_WEBAUTHN_ANSWERS,
     *SECRET_REQUEST_ANSWERS,
+    *ONEPASSWORD_ANSWERS,
     *SECURE_FORM_ANSWERS,
     *SENT_ONCE_ANSWERS,
     *SHARE_ANSWERS,
     *SKILL_ANSWERS,
     *SOURCE_ANSWERS,
     *SPEECH_ANSWERS,
+    *SYNC_ANSWERS,
     *TASK_ANSWERS,
     *TEACHING_ANSWERS,
     *TEXT_SEND_ANSWERS,

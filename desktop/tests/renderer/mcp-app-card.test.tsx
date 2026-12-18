@@ -4,7 +4,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { McpAppCard, McpAppPage } from "../../src/contract/generated";
-import { APPS_ON_YOUR_COMPUTER } from "../../src/shared/app-views";
 import { webBridge } from "../../web/bridge";
 import { FakeEngine } from "./fake-engine";
 import { engineDoes, openSessionPage } from "./open-session";
@@ -200,7 +199,7 @@ it("passes the engine's refusal of a change back to the app in its words", async
   );
 });
 
-it("on the website says the view shows in Atlas on the user's computer, with nothing to try again", async () => {
+it("on the website serves the view on a sandboxed /mcp-apps URL and renders its iframe natively", async () => {
   const engine = new FakeEngine();
   const opened = await openSessionPage(engine);
   vi.spyOn(window.atlas.pages, "serveApp").mockImplementation(webBridge().pages.serveApp);
@@ -215,9 +214,9 @@ it("on the website says the view shows in Atlas on the user's computer, with not
   });
 
   const view = await screen.findByRole("group", { name: NAME });
-  expect(await within(view).findByText(APPS_ON_YOUR_COMPUTER)).toBeInTheDocument();
-  expect(within(view).queryByRole("button", { name: "Try again" })).toBeNull();
-  expect(view.querySelector("iframe")).toBeNull();
+  const frame = await within(view).findByTitle(NAME);
+  expect(frame).toHaveAttribute("sandbox", "allow-scripts allow-pointer-lock");
+  expect(frame.getAttribute("src")).toMatch(/^\/mcp-apps\//);
 });
 
 it("ignores what any other window says", async () => {

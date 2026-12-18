@@ -66,7 +66,7 @@ Atlas can't do this step yet: Dropbox shared links and file requests
 
 - OneDrive (the `using-microsoft` skill) for the user's Microsoft storage, or their organization's OneDrive for work files: `UploadFile` to store, sharing through `RunMicrosoftMethod`.
 
-- Box (the `using-box` skill (missing)) for shared links and collaborator invitations in a personal or company Box.
+- Box (the `using-box` skill) for shared links and collaborator invitations in a personal or company Box.
 
 - Use `GetDynamicTools` to find other connectors and `Skill` to find related skills.
 

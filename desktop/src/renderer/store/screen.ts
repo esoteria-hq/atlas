@@ -60,6 +60,10 @@ export interface ScreenState {
   inWindow: boolean;
   /** Show is waiting for Atlas's browser's window to open; its keys wait too. */
   opening: boolean;
+  /** Whether Atlas's Chrome reported its page live or closed over `/screen`; null until heard. */
+  chromeStatus: "live" | "closed" | null;
+  /** The tab the user currently has active on the Screen, forwarded on Hand back. */
+  activeTabId: string | null;
   /** Take over or Hand back is in flight; its button waits until the engine answers. */
   pending: "takeOver" | "handBack" | null;
   /** Why taking over or handing back didn't go through. */
@@ -136,6 +140,8 @@ const EMPTY: ScreenState = {
   watching: false,
   inWindow: false,
   opening: false,
+  chromeStatus: null,
+  activeTabId: null,
   pending: null,
   problem: null,
 };
@@ -192,6 +198,10 @@ export interface Screen {
   /** Follows the pane and the cloud computer's updates again after `stop` (a card shown again). */
   start(): void;
   stop(): void;
+  /** Record whether Atlas's Chrome reported live or closed on the current session's `/screen`. */
+  setChromeStatus(status: "live" | "closed" | null): void;
+  /** Record the currently active tab id on the Screen so Hand back resumes on that tab. */
+  setActiveTab(tabId: string | null): void;
 }
 
 export function createScreen(engine: EngineClient, pane: SidePane): Screen {
@@ -368,6 +378,14 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
     stop: () => {
       for (const stop of stops ?? []) stop();
       stops = null;
+    },
+    setChromeStatus: (status) => {
+      const now = $screen.get();
+      if (now.chromeStatus !== status) $screen.set({ ...now, chromeStatus: status });
+    },
+    setActiveTab: (tabId) => {
+      const now = $screen.get();
+      if (now.activeTabId !== tabId) $screen.set({ ...now, activeTabId: tabId });
     },
   };
   return screen;
@@ -626,6 +644,7 @@ async function handBack(core: ScreenCore, ending: HandBackEnding, step?: AskedSt
         continue_session: true,
         ending,
         ...(now.ask ? { ask: now.ask } : {}),
+        ...(now.activeTabId ? { active_tab_id: now.activeTabId } : {}),
       })
       .then(answerOf);
     const after = $screen.get();

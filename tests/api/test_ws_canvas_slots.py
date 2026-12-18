@@ -2,14 +2,18 @@
 snapshot's shape."""
 
 import shutil
+from contextlib import closing
 
 import pytest
 
+from atlas.store import canvas_values
+from atlas.store.db import connect
 from atlas.tools.registry import JsonObject
 from tests.api.rpc import Rpc
+from tests.api.test_automatic_routines import settled
 from tests.api.test_ws_canvas_live import live_module
 from tests.api.tool_runs import run_tool
-from tests.fakes.fake_openai import FakeOpenAI
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Canvases compile with Node")
 
@@ -96,3 +100,54 @@ def test_a_new_version_that_changes_a_slot_draws_its_new_snapshot_not_the_old_va
     shown = rpc.call("canvas.get", {"file_id": rewritten["file"]["id"]})["canvas"]
     deals = next(source for source in shown["sources"] if source["id"] == "deals")
     assert deals["value"] == {"rows": [], "total": 0} and deals["as_of"] is None
+
+
+def test_a_routine_filling_a_slot_records_canvas_and_routine_lineage(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    written = _canvas(fake_openai, rpc)
+    routine = rpc.call(
+        "routine.save",
+        {
+            "name": "Daily deal slot",
+            "instruction": "Fill the deals slot.",
+            "trigger": {"kind": "schedule", "cron": "0 8 * * *"},
+        },
+    )["routine"]
+    fake_openai.reply(
+        ToolCall(
+            "SetCanvasData",
+            {
+                "canvas_id": written["canvas_id"],
+                "source_id": "deals",
+                "value": {"open": 19},
+            },
+        )
+    )
+    fake_openai.reply("Updated deals slot.")
+
+    task = settled(rpc, rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"])
+    assert task["status"] == "completed"
+
+    with closing(connect()) as database:
+        kept = canvas_values.kept(database, written["canvas_id"])
+    assert kept["deals"].routine_id == routine["id"]
+    assert kept["deals"].task_id == task["id"]
+
+    shown = rpc.call("canvas.get", {"file_id": written["file"]["id"]})["canvas"]
+    assert [item["id"] for item in shown["linked_routines"]] == [routine["id"]]
+    assert shown["updated_by_routine"]["id"] == routine["id"]
+    assert shown["updated_by_routine"]["schedule"] == "0 8 * * *"
+    assert shown["updated_by_routine"]["last_updated_at"] == kept["deals"].as_of
+
+    [listed_routine] = [
+        item for item in rpc.call("routine.list")["routines"] if item["id"] == routine["id"]
+    ]
+    assert listed_routine["linked_canvases"] == [
+        {
+            "canvas_id": written["canvas_id"],
+            "file_id": written["file"]["id"],
+            "title": "Live pipeline",
+            "last_updated_at": kept["deals"].as_of,
+        }
+    ]

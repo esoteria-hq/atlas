@@ -101,6 +101,7 @@ def test_a_wake_ups_heading_names_the_change_until_atlas_writes_one() -> None:
     untitled = {"issue": {"identifier": "ENG-42"}}
     assert heading("linear.issue", current_issue=untitled) == "ENG-42 changed in Linear"
     assert heading("google.calendar", "approaching:1791558000:3") == "A meeting starts soon"
+    assert heading("pagerduty.incident") == "An incident changed in PagerDuty"
     assert heading("connection.ready") == "Your Gmail connection is ready"
     for source in get_args(observations.ObservationSource.__value__):
         said = heading(source)

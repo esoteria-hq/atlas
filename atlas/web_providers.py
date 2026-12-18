@@ -17,7 +17,9 @@ from typing import Literal
 from atlas import config, provider_keys
 
 type ProviderId = Literal["free", "tavily", "perplexity", "exa", "brave", "firecrawl"]
+type SearchChoice = ProviderId | Literal["subscription"]
 type Does = Literal["search", "pages"]
+SUBSCRIPTION: Literal["subscription"] = "subscription"
 
 
 @dataclass(frozen=True)
@@ -96,15 +98,26 @@ PROVIDERS: dict[ProviderId, WebProvider] = {
 FREE = PROVIDERS["free"]
 
 
+def picked_choice() -> SearchChoice | None:
+    """The search choice the user picked in Settings › Search: a provider id, `"subscription"`, or
+    None when none is saved."""
+    picked = config.setting("web_search")
+    if picked == SUBSCRIPTION:
+        return SUBSCRIPTION
+    provider = next((each for each in PROVIDERS.values() if each.id == picked), None)
+    return provider.id if provider is not None else None
+
+
 def chosen() -> WebProvider | None:
-    """The provider the user picked in Settings › Search; None when they picked none."""
+    """The provider the user picked in Settings › Search; None when they picked none or
+    `"subscription"`."""
     picked = config.setting("web_search")
     return next((each for each in PROVIDERS.values() if each.id == picked), None)
 
 
-def choose(provider: ProviderId) -> None:
+def choose(provider: SearchChoice) -> None:
     """Search with `provider` from the next search on. ValueError for one Atlas doesn't know."""
-    if provider not in PROVIDERS:
+    if provider != SUBSCRIPTION and provider not in PROVIDERS:
         raise ValueError(f"{provider!r} isn't a web search Atlas offers.")
     config.save_line("web_search", provider)
 

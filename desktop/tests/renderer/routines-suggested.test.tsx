@@ -115,7 +115,8 @@ it("Add routine adds a suggestion at once, and Not now sets one aside with Undo"
       { name: "Add routine" },
     ),
   );
-  await waitFor(() => expect(statuses()).toContain("Added Friday pipeline recap.Undo"));
+  await waitFor(() => expect(statuses()).toContain("Added Friday pipeline recap."));
+  expect(screen.queryByRole("button", { name: /^Undo/ })).toBeNull();
   expect(rowOf("Friday pipeline recap")).toBeInTheDocument();
   expect(screen.queryByRole("article", { name: "Friday pipeline recap" })).toBeNull();
 

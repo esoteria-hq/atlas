@@ -8,7 +8,14 @@ import { after } from "../../lib/timers";
 import { cn } from "../../lib/utils";
 import { useScreenStore } from "../../store/screen";
 import { SCREEN_ITEM, useSidePane } from "../../store/side-pane";
-import { isCloudComputer, placeWords, stageDetail, stageWords } from "../screen";
+import {
+  BrowserStatusDot,
+  browserStatus,
+  isCloudComputer,
+  placeWords,
+  stageDetail,
+  stageWords,
+} from "../screen";
 
 /** How long the entry stays lit after Atlas leaves the computer. */
 export const LIT_AFTER_MS = 2_500;
@@ -37,8 +44,12 @@ export function CloudComputerEntry({
   const name = placeWords(screen.browser).name;
   const busy = `Atlas is using ${staged ? "its cloud computer" : "its browser"} right now`;
   const stage = staged ? stageWords(screen.lifecycle) : null;
+  const status = browserStatus(screen, now || (lit && screen.chromeStatus !== "closed"));
   const why = stageDetail(screen);
-  const described = [stage && stageId, why && whyId, lit && busyId].filter(Boolean).join(" ");
+  const described = [stage && stageId, status && stageId, why && whyId, lit && busyId]
+    .filter(Boolean)
+    .join(" ");
+  const compact = status !== null && open;
   return (
     <button
       type="button"
@@ -46,21 +57,49 @@ export function CloudComputerEntry({
       aria-label={name}
       aria-describedby={described || undefined}
       aria-expanded={open}
-      title={lit ? busy : (why ?? (open ? "Hide the Screen" : "Show the Screen"))}
+      title={lit ? busy : (why ?? (open ? `Hide ${name}` : `Show ${name}`))}
       data-lit={lit || undefined}
       className={cn(
-        "flex flex-none items-center gap-2 rounded-[8px] px-2 py-1 text-meta outline-none hover:bg-paper-3 focus-visible:ring-2 focus-visible:ring-grow-line",
-        lit ? "text-ink" : "text-ink-3",
+        "flex flex-none items-center rounded-[8px] py-1 text-meta outline-none hover:bg-paper-3 focus-visible:ring-2 focus-visible:ring-grow-line",
+        compact ? "gap-1.5 px-2" : "gap-2 px-2",
+        lit || status?.kind === "yours" ? "text-ink" : "text-ink-3",
         open && "bg-paper-2",
       )}
       onClick={() => (open ? pane.close(sessionId) : pane.open(sessionId, SCREEN_ITEM))}
     >
       <Icon name="computer" size="s" />
-      <span className="font-medium">{name}</span>
-      {stage && (
-        <span id={stageId} className="text-ink-3">
-          {stage}
-        </span>
+      {status ? (
+        compact ? (
+          <>
+            <BrowserStatusDot kind={status.kind} />
+            <span id={stageId} className="sr-only">
+              {status.label}
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="font-medium">Browser</span>
+            <span id={stageId} className="text-ink-3">
+              {status.label}
+            </span>
+            <BrowserStatusDot kind={status.kind} />
+          </>
+        )
+      ) : (
+        <>
+          <span className="font-medium">{name}</span>
+          {stage && (
+            <span id={stageId} className="text-ink-3">
+              {stage}
+            </span>
+          )}
+          {lit && (
+            <span
+              aria-hidden="true"
+              className="size-[6px] rounded-full bg-work animate-pulse motion-reduce:animate-none"
+            />
+          )}
+        </>
       )}
       {why && (
         <span id={whyId} className="sr-only">
@@ -68,15 +107,9 @@ export function CloudComputerEntry({
         </span>
       )}
       {lit && (
-        <>
-          <span id={busyId} className="sr-only">
-            {busy}
-          </span>
-          <span
-            aria-hidden="true"
-            className="size-[6px] rounded-full bg-work animate-pulse motion-reduce:animate-none"
-          />
-        </>
+        <span id={busyId} className="sr-only">
+          {busy}
+        </span>
       )}
     </button>
   );

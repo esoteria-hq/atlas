@@ -1,4 +1,4 @@
-"""The 13 apps reached through their own MCP servers."""
+"""The 12 apps reached through their own MCP servers."""
 
 import json
 from datetime import timedelta
@@ -11,7 +11,7 @@ from atlas import paths
 from atlas.integrations.tokens import read_private
 from tests.api.apollo_chat import run_tool
 from tests.api.app_sign_ins import connect_app, query, start
-from tests.api.rpc import Rpc, RpcError
+from tests.api.rpc import Rpc
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_mcp_vendor import FakeMcpVendor, VendorUser
 from tests.fakes.fake_openai import FakeOpenAI
@@ -54,6 +54,12 @@ PRIYA = VendorUser("priya@acme.com", name="Priya Rao", team="1001")
             "https://mcp.airtable.com",
         ),
         ("calendly", "https://calendly.com/oauth/authorize", None, "https://mcp.calendly.com/"),
+        (
+            "fireflies",
+            "https://api.fireflies.ai/oauth/authorize",
+            "profile email",
+            "https://api.fireflies.ai/mcp",
+        ),
         (
             "dropbox",
             "https://www.dropbox.com/oauth2/authorize",
@@ -344,21 +350,14 @@ def test_each_apps_deletes_admin_and_run_anything_tools_are_refused_by_name_with
     assert all(fake.requests == [] for fake in fake_vendor_mcp_apps.values())
 
 
-@pytest.mark.parametrize(
-    ("app", "name"),
-    [
-        ("fireflies", "Fireflies"),
-        ("intercom", "Intercom"),
-    ],
-)
-def test_the_two_apps_whose_vendors_havent_let_atlas_in_are_off_the_page_and_cant_connect(
-    rpc: Rpc, app: str, name: str
+def test_fireflies_is_listed_on_the_page_and_can_connect(
+    rpc: Rpc,
+    browser: TestClient,
+    fake_vendor_mcp_apps: dict[str, FakeMcpVendor],
 ) -> None:
     listed = [c["id"] for c in rpc.call("connector.list")["connectors"]]
-    with pytest.raises(RpcError) as refused:
-        start(rpc, app)
-
-    assert app not in listed
-    assert refused.value.message == (
-        f"Atlas can't connect {name} until {name} allows apps like Atlas to use it."
-    )
+    assert "fireflies" in listed
+    url = start(rpc, "fireflies")
+    code = fake_vendor_mcp_apps["fireflies"].sign_in(url, PRIYA)
+    browser.get("/oauth/callback", params={"code": code, "state": query(url)["state"]})
+    assert "fireflies" in {c["provider"] for c in rpc.call("connection.list")["connections"]}

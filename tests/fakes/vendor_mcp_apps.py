@@ -237,8 +237,36 @@ MIRO = McpVendor(
     gives_secrets=True,
 )
 
+# Fireflies' MCP server at api.fireflies.ai/mcp, asking profile and email scopes.
+FIREFLIES = McpVendor(
+    app="fireflies",
+    mcp_url="https://api.fireflies.ai/mcp",
+    resource="https://api.fireflies.ai/mcp",
+    metadata_at_path=False,
+    issuer="https://api.fireflies.ai",
+    authorize_path="/oauth/authorize",
+    token_path="/oauth/token",
+    register_path="/oauth/register",
+    revoke_path=None,
+    scopes=("profile", "email"),
+    account_tool=None,
+    account=_nobody,
+)
+
 VENDOR_MCP_VENDORS = (
-    *(ATLASSIAN, ASANA, MONDAY, CLICKUP, TODOIST, AIRTABLE, CALENDLY, DROPBOX, GAMMA, CANVA),
+    *(
+        ATLASSIAN,
+        ASANA,
+        MONDAY,
+        CLICKUP,
+        TODOIST,
+        AIRTABLE,
+        CALENDLY,
+        FIREFLIES,
+        DROPBOX,
+        GAMMA,
+        CANVA,
+    ),
     MIRO,
 )
 

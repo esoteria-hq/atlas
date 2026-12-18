@@ -159,6 +159,8 @@ function closedLine(card: OlderCard, dismissed: DismissedLifecycle): Line {
     return at("cancelled", "Cancelled by your new message", null, card.summary);
   if (problem.startsWith("Saved to "))
     return at("saved", "Saved", null, problem.replace(/^Saved to /, "In "));
+  if (problem.startsWith("Superseded by "))
+    return at("superseded", "Superseded", null, problem || card.summary);
   if (dismissed.decided_by)
     return HELD.has(card.kind)
       ? at("denied", "Denied", null, "Atlas won't do this")

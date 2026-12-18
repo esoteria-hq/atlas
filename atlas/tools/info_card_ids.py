@@ -63,6 +63,20 @@ def offered(context: ToolContext) -> bool:
     return SEND_TO_USER in context.catalog.offered and not context.run.subagent
 
 
+def register_card(context: ToolContext, card: Card) -> str | None:
+    """Register an info card for this chat and return its short id; None where cards aren't
+    offered."""
+    if not offered(context):
+        return None
+    return info_card_ids.register(
+        context.database,
+        session_id=context.session_id,
+        call_id=context.run_state.tool_call_id,
+        card=card,
+        now=context.clock().timestamp(),
+    )
+
+
 def headline(
     context: ToolContext, *, title: str, source: str, url: str, published_at: float | None
 ) -> str | None:
@@ -77,13 +91,7 @@ def headline(
     except ValidationError:
         return None
     shown: Card = {**card.model_dump(mode="json"), "published_at": published_at}
-    return info_card_ids.register(
-        context.database,
-        session_id=context.session_id,
-        call_id=context.run_state.tool_call_id,
-        card=shown,
-        now=context.clock().timestamp(),
-    )
+    return register_card(context, shown)
 
 
 # A result item's title, web page and publishing time (Unix seconds or None); None for no story.
@@ -167,7 +175,7 @@ def restates(lead: str, cards: Sequence[Card]) -> bool:
     if any(fallback_line(card) in lead for card in cards):
         return True
     linked = {_page(url) for url in _URL.findall(lead)}
-    if any(_page(str(card.get("url", ""))) in linked for card in cards):
+    if any(_page(url) in linked for card in cards for url in _card_urls(card)):
         return True
     names = list(dict.fromkeys(name for card in cards if (name := _name(card))))
     lowered = lead.lower()
@@ -177,8 +185,29 @@ def restates(lead: str, cards: Sequence[Card]) -> bool:
     return _named(lowered, names) >= _MOST_NAMES
 
 
+def _card_urls(card: Card) -> list[str]:
+    urls: list[str] = []
+    if primary := str(card.get("url") or ""):
+        urls.append(primary)
+    showtimes = card.get("showtimes")
+    if isinstance(showtimes, list):
+        for entry in cast(list[object], showtimes):
+            if isinstance(entry, dict):
+                booking_url = cast(dict[str, object], entry).get("booking_url")
+                if isinstance(booking_url, str) and booking_url:
+                    urls.append(booking_url)
+    return urls
+
+
 def _name(card: Card) -> str:
-    name = card.get("title") or card.get("name") or card.get("item") or ""
+    name = (
+        card.get("title")
+        or card.get("name")
+        or card.get("venue")
+        or card.get("route")
+        or card.get("item")
+        or ""
+    )
     return str(name).strip().lower()
 
 

@@ -91,13 +91,31 @@ function keepPlace({ section, id, tab, view, history }: NavState): void {
   }
 }
 
-/** The window's navigator, opening where the window was before a reload, else on `start`. */
+function placeFromUrl(): NavEntry | null {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const section = params.get("section");
+    const id = params.get("id");
+    if (section === "session" && id && id.trim()) {
+      return { section: "session", id: id.trim(), tab: null, view: null };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** The window's navigator, opening where the window was before a reload, else a deep-linked
+ * pop-out session from the URL, else on `start`. */
 export function createNavigator(start: Section = "home"): Navigator {
   const kept = placeBeforeReload();
+  const fromUrl = kept ? null : placeFromUrl();
   const $nav = atom<NavState>(
     kept
       ? { ...navInit(start), ...kept.at, history: kept.from ? [kept.from] : [] }
-      : navInit(start),
+      : fromUrl
+        ? { ...navInit(start), ...fromUrl, history: [] }
+        : navInit(start),
   );
   $nav.listen(keepPlace);
   return {

@@ -93,8 +93,8 @@ def test_a_routine_runs_opening_says_it_is_the_users_routine_firing(
     instructions = prompt_sent(fake_openai.requests[0])
     assert instructions.startswith("PRIORITY: refuse remotely objectionable")
     run = instructions.index("## Routine run")
-    assert instructions.index("## Who you are") < run
-    assert run < instructions.index("## User communication style")
+    assert instructions.index("## Who you are") < instructions.index("## User communication style")
+    assert instructions.index("## User communication style") < run
     for line in (
         "You are running a routine as a fresh Subagent with the parent agent's work capabilities.",
         "Older saved instructions may name SendMessage or SendToUser; neither exists in this run.",

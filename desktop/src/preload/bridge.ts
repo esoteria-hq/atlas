@@ -9,6 +9,7 @@ import type {
 import type { HeardOutcome } from "./capsule";
 export type {
   OfferedMeeting,
+  PointedTarget,
   CapsuleView,
   NoticeAct,
   SheetRoom,
@@ -280,6 +281,18 @@ export type PasskeyMade =
 
 /** This computer's passkey's signature over an engine challenge (base64), or why not. */
 export type PasskeySigned = { ok: true; signature: string } | { ok: false; why: PasskeyFailure };
+
+export interface SecurityKeyAccount {
+  credentialId: string;
+  rpId: string;
+  userName: string;
+  displayName?: string;
+  authenticatorLabel?: string;
+}
+
+export type SecurityKeySelection =
+  | { ok: true; status: "selected"; credentialId: string; accounts: SecurityKeyAccount[] }
+  | { ok: false; status: "no_key_timeout" | "cancelled" | "unavailable" | "failed" };
 
 /** A version of a Canvas as the pane shows it: its file, its compiled module (`canvas.get`'s)
  * and the theme it is drawn in. */

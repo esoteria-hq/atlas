@@ -10,6 +10,10 @@ import {
   type HeardFile,
   type HeardIn,
   type MemoryFile,
+  type MemoryImportCommitItem,
+  type MemoryImportCommitResult,
+  type MemoryImportPreviewResult,
+  type MemoryImportSource,
   type MemoryPointGroup,
   type MemoryPointKind,
   type MemorySource,
@@ -228,6 +232,13 @@ export interface MemoryApi {
   dismissHeard(key: string): Promise<void>;
   /** Refreshes Your voice on demand from sent mail and draft edits. */
   refreshVoice(): Promise<VoiceRefreshStatus>;
+  /** Parses and scrubs a ChatGPT, Claude, Grok, or pasted memory export for review. */
+  importPreview?(source: MemoryImportSource, rawText: string): Promise<MemoryImportPreviewResult>;
+  /** Saves user-approved imported memory items with forget and PCI guards. */
+  importCommit?(
+    source: MemoryImportSource,
+    items: readonly MemoryImportCommitItem[],
+  ): Promise<MemoryImportCommitResult>;
 }
 
 /** The Memory reads, for what changes them to read again. */

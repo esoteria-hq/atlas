@@ -248,6 +248,9 @@ function UpdateConfirm({
   onStopAndUpdate: () => void;
   onClose: () => void;
 }) {
+  const [notesOpen, setNotesOpen] = useState(false);
+  const notesId = useId();
+  const hasNotes = hasNotesContent(notes);
   const subtitle =
     current && current !== version ? `Ready to install · You're on ${current}` : "Ready to install";
   return (
@@ -270,30 +273,49 @@ function UpdateConfirm({
             <p className="m-0 text-faint text-ink-3">{subtitle}</p>
           </div>
         </div>
-        {hasNotesContent(notes) && (
-          <div className="rounded-[14px] bg-paper p-3.5">
-            <WhatsNewList notes={notes} />
-          </div>
-        )}
         <p className="m-0 text-meta text-ink-3">
           {waiting
             ? RESTARTING_WHEN_IDLE_COPY
             : "Atlas will quit and reopen in a few seconds. Your chats, drafts, and work stay right where they are."}
         </p>
+        {hasNotes && notesOpen && (
+          <div id={notesId} className="max-h-[38vh] overflow-y-auto rounded-[14px] bg-paper p-3.5">
+            <WhatsNewList notes={notes} />
+          </div>
+        )}
         {failure && <output className="text-meta text-warn">{failure}</output>}
-        <div className="flex justify-end gap-2 border-t border-hair-2 pt-3">
-          <Button size="sm" variant="quiet" disabled={installing || stopping} onClick={onClose}>
-            Not now
-          </Button>
-          {waiting ? (
-            <Button size="sm" variant="primary" disabled={stopping} onClick={onStopAndUpdate}>
-              {stopping ? UPDATING : "Stop and update"}
-            </Button>
-          ) : (
-            <Button size="sm" variant="primary" disabled={installing} onClick={onRestart}>
-              {installing ? UPDATING : "Restart to update"}
-            </Button>
+        <div
+          className={cn(
+            "flex items-center gap-2 border-t border-hair-2 pt-3",
+            hasNotes ? "justify-between" : "justify-end",
           )}
+        >
+          {hasNotes && (
+            <span className="text-meta text-ink-2">
+              <Button
+                variant="link"
+                aria-expanded={notesOpen}
+                aria-controls={notesId}
+                onClick={() => setNotesOpen((open) => !open)}
+              >
+                {notesOpen ? "Hide release notes" : "Release notes"}
+              </Button>
+            </span>
+          )}
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="quiet" disabled={installing || stopping} onClick={onClose}>
+              Not now
+            </Button>
+            {waiting ? (
+              <Button size="sm" variant="primary" disabled={stopping} onClick={onStopAndUpdate}>
+                {stopping ? UPDATING : "Stop and update"}
+              </Button>
+            ) : (
+              <Button size="sm" variant="primary" disabled={installing} onClick={onRestart}>
+                {installing ? UPDATING : "Restart to update"}
+              </Button>
+            )}
+          </div>
         </div>
       </DialogContent>
     </Dialog>

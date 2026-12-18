@@ -171,7 +171,7 @@ export function AppsSide({
           const connected = app.status === "on" || app.status === "need";
           const stopped = app.status === "need";
           const line = connected
-            ? app.access?.found || app.reads || null
+            ? app.access?.read?.found || app.reads || null
             : app.copy?.why || app.what || null;
           const state = connected ? statusOf(app, offline, new Date(now)) : CONNECT;
           return (

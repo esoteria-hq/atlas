@@ -9,6 +9,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import combinations
 
+from atlas.pci_scrub import scrub_pci
+
 LABEL_WORDS = 4
 _WORD = re.compile(r"[^\W_]+(?:['’][^\W_]+)*")
 # Words too common to say two texts are about the same thing.
@@ -105,7 +107,8 @@ class Topic:
 def topic_of(words: str) -> Topic:
     """The topic of a line `words` say (a labelled line's words after its label, as the caller
     gives them)."""
-    found = [word for word in _WORD.findall(words.strip()) if _telling(word)]
+    safe_words = scrub_pci(words, "")
+    found = [word for word in _WORD.findall(safe_words.strip()) if _telling(word)]
     unique: dict[str, str] = {}
     for word in found:
         unique.setdefault(stem(word), word)
@@ -113,7 +116,7 @@ def topic_of(words: str) -> Topic:
         enumerate(unique.values()), key=lambda pair: (not pair[1][:1].isupper(), -len(pair[1]))
     )
     kept = sorted(ranked[:LABEL_WORDS])
-    label = " ".join(word for _, word in kept) or words.strip()[:40]
+    label = " ".join(word for _, word in kept) or safe_words.strip()[:40]
     return Topic(label)
 
 

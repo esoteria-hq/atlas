@@ -95,7 +95,17 @@ function pickerLabel(app: string | null, rect: LocalRect): string {
   return app ? `${app} · ${size}` : `Selected area · ${size}`;
 }
 
-const PICKER_PAGE = `<!doctype html>
+const ATLAS_RETICLE_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28">' +
+    '<circle cx="14" cy="14" r="8" fill="none" stroke="#09090d" stroke-opacity="0.72" stroke-width="3"/>' +
+    '<path d="M14 2v5M14 21v5M2 14h5M21 14h5" stroke="#09090d" stroke-opacity="0.72" stroke-width="3" stroke-linecap="round"/>' +
+    '<circle cx="14" cy="14" r="8" fill="none" stroke="#edebf0" stroke-width="1.5"/>' +
+    '<path d="M14 2v5M14 21v5M2 14h5M21 14h5" stroke="#edebf0" stroke-width="1.5" stroke-linecap="round"/>' +
+    '<circle cx="14" cy="14" r="2.5" fill="#6c85ff" stroke="#09090d" stroke-width="0.9"/>' +
+    "</svg>",
+)}") 14 14, crosshair`;
+
+export const PICKER_PAGE = `<!doctype html>
 <html>
 <head>
 <meta charset="utf-8" />
@@ -107,7 +117,7 @@ const PICKER_PAGE = `<!doctype html>
     height: 100%;
     overflow: hidden;
     background: rgba(9, 9, 13, 0.14);
-    cursor: crosshair;
+    cursor: ${ATLAS_RETICLE_CURSOR};
     user-select: none;
     -webkit-user-select: none;
     font-family: system-ui, -apple-system, sans-serif;

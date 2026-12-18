@@ -8,6 +8,7 @@ import json
 import os
 import subprocess
 import sys
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,7 @@ from atlas.integrations import image_providers
 from atlas.store.db import connect
 from tests.api.google_accounts import connect_google
 from tests.api.rpc import Rpc
+from tests.fakes.clock import MovableClock
 from tests.fakes.fake_claude import MODEL as CLAUDE_MODEL
 from tests.fakes.fake_claude import FakeClaude, Step, Use, claude_program
 from tests.fakes.fake_google import FakeGoogle
@@ -132,13 +134,14 @@ def test_each_step_is_saved_with_its_call_before_the_call_runs(
 
 
 def test_the_second_message_tells_claude_what_the_first_turn_found(
-    rpc: Rpc, fake_claude: FakeClaude
+    rpc: Rpc, fake_claude: FakeClaude, clock: MovableClock
 ) -> None:
     fake_claude.turn(Step(_atlas("SearchRolodex", LOOKUP, "toolu_look")), Step(_said(ANSWER)))
     fake_claude.turn(Step(_said("Then add her when you meet her.", "toolu_again")))
     session = rpc.call("session.create")["session_id"]
     rpc.submit(session, "Who is Dana?")
 
+    clock.now += timedelta(seconds=301)
     rpc.submit(session, "OK, what now?")
 
     later = fake_claude.sessions[1].prompt
@@ -235,7 +238,7 @@ def test_a_message_sent_while_claude_thinks_redirects_the_same_warm_session(
     events = rpc.events_until_complete(session_id=session)
 
     [claude] = fake_claude.sessions
-    assert claude.interrupted and claude.closed and claude.played == 0
+    assert claude.interrupted and not claude.closed and claude.played == 1
     assert "toolu_look" not in claude.answers
     assert len(claude.prompts) == 2
     assert "I mean Dana at Globex." in claude.prompts[1]
@@ -269,7 +272,7 @@ def test_a_message_sent_during_a_claude_tool_call_reuses_the_warm_session(
     events = rpc.events_until_complete(session_id=session)
 
     [claude] = fake_claude.sessions
-    assert claude.interrupted and claude.closed
+    assert claude.interrupted and not claude.closed
     assert "toolu_look" in claude.answers
     assert len(claude.prompts) == 2
     assert "I mean Dana at Globex." in claude.prompts[1]
@@ -578,3 +581,126 @@ def test_claude_turn_attaches_relevant_skills_when_embeddings_active(
     assert RETRIEVED_PER_TURN in claude.instructions
     assert "<relevant_skills>" in claude.prompt
     assert "- stage-gate-audit:" in claude.prompt
+
+
+def test_compose_point_screenshot_reaches_claude_as_image_block_and_survives_follow_up(
+    rpc: Rpc, fake_claude: FakeClaude
+) -> None:
+    import base64
+    import io
+
+    from PIL import Image
+
+    def make_jpeg(color: tuple[int, int, int]) -> str:
+        buf = io.BytesIO()
+        Image.new("RGB", (64, 48), color).save(buf, "JPEG")
+        return base64.b64encode(buf.getvalue()).decode()
+
+    first_jpeg = make_jpeg((220, 40, 40))
+    second_jpeg = make_jpeg((40, 120, 220))
+    fake_claude.turn(Step("It shows a red card."))
+    fake_claude.turn(Step("Now it shows a blue card."))
+
+    rpc.call(
+        "compose.submit",
+        {
+            "instruction": "what does this say",
+            "screen": {
+                "app": "Orca",
+                "title": "Orca · 751 × 324",
+                "image": {"media_type": "image/jpeg", "data": first_jpeg},
+            },
+        },
+    )
+    rpc.events_until_complete()
+
+    first_session = fake_claude.sessions[0]
+    assert len(first_session.messages) == 1
+    first_blocks = first_session.messages[0]["message"]["content"]
+    first_images = [block for block in first_blocks if block.get("type") == "image"]
+    assert first_images == [
+        {
+            "type": "image",
+            "source": {"type": "base64", "media_type": "image/jpeg", "data": first_jpeg},
+        }
+    ]
+    assert "(a picture)" not in first_session.prompt
+
+    rpc.call(
+        "compose.submit",
+        {
+            "instruction": "and this one?",
+            "screen": {
+                "app": "Orca",
+                "title": "Orca · 400 × 200",
+                "image": {"media_type": "image/jpeg", "data": second_jpeg},
+            },
+        },
+    )
+    rpc.events_until_complete()
+
+    second_session = fake_claude.sessions[1]
+    assert len(second_session.messages) == 1
+    second_blocks = second_session.messages[0]["message"]["content"]
+    second_images = [block for block in second_blocks if block.get("type") == "image"]
+    assert second_images == [
+        {
+            "type": "image",
+            "source": {"type": "base64", "media_type": "image/jpeg", "data": first_jpeg},
+        },
+        {
+            "type": "image",
+            "source": {"type": "base64", "media_type": "image/jpeg", "data": second_jpeg},
+        },
+    ]
+
+
+def test_mid_run_correction_with_picture_reaches_claude_and_persists_to_next_turn(
+    rpc: Rpc, fake_claude: FakeClaude, clock: MovableClock
+) -> None:
+    import base64
+    import io
+
+    from PIL import Image
+
+    from tests.api.message_uploads import upload
+
+    buf = io.BytesIO()
+    Image.new("RGB", (32, 32), (10, 180, 90)).save(buf, "PNG")
+    raw_png = buf.getvalue()
+    png_b64 = base64.b64encode(raw_png).decode()
+
+    hold = Hold()
+    fake_claude.turn(
+        Step(hold, _atlas("SearchRolodex", LOOKUP, "toolu_look")),
+        Step(_said("Initial answer.")),
+    )
+    fake_claude.turn(Step(_said("Saw the attachment.")))
+    fake_claude.turn(Step(_said("Still remember the attachment.")))
+
+    session = rpc.call("session.create")["session_id"]
+    file_id = upload(rpc, session, "shot.png", raw_png, "image/png", 1024 * 1024)
+    rpc.call("prompt.submit", {"session_id": session, "text": "Look up Dana"})
+    hold.wait_reached()
+    rpc.call(
+        "prompt.submit",
+        {"session_id": session, "text": "Here is the screenshot", "file_ids": [file_id]},
+    )
+    rpc.events_until_complete(session_id=session)
+
+    first_session = fake_claude.sessions[0]
+    assert len(first_session.messages) == 1
+    follow_up_blocks = first_session.messages[0]["message"]["content"]
+    follow_up_images = [block for block in follow_up_blocks if block.get("type") == "image"]
+    assert follow_up_images == [
+        {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": png_b64}}
+    ]
+
+    clock.now += timedelta(seconds=301)
+    rpc.submit(session, "What was in it?")
+    next_session = fake_claude.sessions[1]
+    next_blocks = next_session.messages[0]["message"]["content"]
+    next_images = [block for block in next_blocks if block.get("type") == "image"]
+    assert next_images == [
+        {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": png_b64}}
+    ]

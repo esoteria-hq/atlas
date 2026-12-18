@@ -21,6 +21,7 @@ from atlas.api.contracts.card_outcome import (
     OutcomeRateLimited,
     OutcomeSavedToDrafts,
     OutcomeSavingToDrafts,
+    OutcomeSuperseded,
     YesForms,
 )
 from atlas.api.kind_views import view_of, yes_word
@@ -34,6 +35,7 @@ from atlas.store.card_outcomes import (
     SavedToDrafts,
     SavingToDrafts,
     SentYourself,
+    Superseded,
 )
 
 CANT_TELL = "Check whether it went through before trying again."
@@ -151,6 +153,8 @@ def _closed(view: ApprovalCard, dismissed: DismissedLifecycle, decided: Outcome)
             return _Line("expired", "Expired", None, _expired_line(waited))
         case Cancelled():
             return _Line("cancelled", "Cancelled by your new message", None, view.summary)
+        case Superseded():
+            return _Line("superseded", "Superseded", None, dismissed.problem or view.summary)
         case SavedToDrafts(mailbox=mailbox):
             return _Line("saved", "Saved", None, f"In your {mailbox} Drafts.")
         case SavingToDrafts() | None:
@@ -168,6 +172,8 @@ def _reason(reason: Reason | None) -> CardOutcomeReason | None:
             return OutcomeExpired(kind="expired", waited=waited)
         case Cancelled():
             return OutcomeCancelled(kind="new_message")
+        case Superseded(by_card_id=by_card_id):
+            return OutcomeSuperseded(kind="superseded", by_card_id=by_card_id)
         case SavingToDrafts():
             return OutcomeSavingToDrafts(kind="saving_to_drafts")
         case SavedToDrafts(mailbox=mailbox):

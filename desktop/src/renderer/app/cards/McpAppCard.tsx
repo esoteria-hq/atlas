@@ -12,6 +12,6 @@ import { ViewInChat } from "../views/ViewCard";
 
 export { MOST_CALLS_PER_CLICK } from "../views/view-keeper";
 
-export function McpAppInChat({ shown }: { shown: McpAppShown }) {
-  return <ViewInChat shown={shown} />;
+export function McpAppInChat({ shown, fromHelper }: { shown: McpAppShown; fromHelper?: boolean }) {
+  return <ViewInChat shown={shown} {...(fromHelper !== undefined ? { fromHelper } : {})} />;
 }

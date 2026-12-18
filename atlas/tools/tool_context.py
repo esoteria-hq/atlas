@@ -29,6 +29,7 @@ from atlas.tools.services import (
     CloudComputerAccess,
     DeviceLine,
     ProviderAccess,
+    SubscriptionWebSearch,
     Transcriber,
     WebSearch,
 )
@@ -194,6 +195,7 @@ class ServiceContext:
     providers: ProviderAccess | None = None
     cloud_computer: CloudComputerAccess | None = None
     web: WebSearch | None = None
+    subscription_web: SubscriptionWebSearch | None = None
     transcriber: Transcriber | None = None
     devices: DeviceLine | None = None
     look_at: Look | None = None

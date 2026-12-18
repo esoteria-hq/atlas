@@ -10,8 +10,10 @@ from typing import TYPE_CHECKING
 from atlas import provider_keys, web_providers
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.web_search import (
+    SubscriptionSearchView,
     WebKeyCheckView,
     WebProviderView,
+    WebSearchChoice,
     WebSearchChooseParams,
     WebSearchGetParams,
     WebSearchRemoveKeyParams,
@@ -23,16 +25,17 @@ from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.browsing_place import where_atlas_browses
 from atlas.config_profile import capabilities
+from atlas.harness import subscription_waterfall
 from atlas.integrations import search_providers
 from atlas.tools import research
 
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
-    from atlas.web_providers import ProviderId, WebProvider
+    from atlas.web_providers import WebProvider
 
 
-async def get(_connection: RpcConnection, _: WebSearchGetParams) -> WebSearchView:
-    return view()
+async def get(connection: RpcConnection, _: WebSearchGetParams) -> WebSearchView:
+    return view(connection)
 
 
 def _require_self_hosted() -> None:
@@ -43,13 +46,21 @@ def _require_self_hosted() -> None:
         )
 
 
-async def choose(_connection: RpcConnection, params: WebSearchChooseParams) -> WebSearchView:
+async def choose(connection: RpcConnection, params: WebSearchChooseParams) -> WebSearchView:
     _require_self_hosted()
+    if params.provider == web_providers.SUBSCRIPTION:
+        if not subscription_waterfall.connected_subscriptions(connection.database):
+            raise RpcError(
+                RpcErrorCode.INVALID_PARAMS,
+                "Connect a Claude or ChatGPT subscription in Settings › Models first.",
+            )
+        web_providers.choose(web_providers.SUBSCRIPTION)
+        return view(connection)
     provider = web_providers.PROVIDERS[params.provider]
     if provider.key_name is not None and web_providers.key(provider) is None:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, f"Add your {provider.name} key first.")
     web_providers.choose(provider.id)
-    return view()
+    return view(connection)
 
 
 async def save_key(connection: RpcConnection, params: WebSearchSaveKeyParams) -> WebKeyCheckView:
@@ -62,13 +73,13 @@ async def save_key(connection: RpcConnection, params: WebSearchSaveKeyParams) ->
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(refused)) from None
     if provider.key_prefix is not None and not key.startswith(provider.key_prefix):
         said = f"That isn't a {provider.name} key: theirs start with {provider.key_prefix}."
-        return WebKeyCheckView(works=False, said=said, search=view())
+        return WebKeyCheckView(works=False, said=said, search=view(connection))
     checked = await search_providers.check(provider, key, now=connection.accounts.clock())
     if checked.works:
         assert provider.key_name is not None
         provider_keys.save(provider.key_name, key)
         web_providers.choose(provider.id)
-    return WebKeyCheckView(works=checked.works, said=checked.words, search=view())
+    return WebKeyCheckView(works=checked.works, said=checked.words, search=view(connection))
 
 
 async def test_key(connection: RpcConnection, params: WebSearchTestKeyParams) -> WebKeyCheckView:
@@ -78,34 +89,50 @@ async def test_key(connection: RpcConnection, params: WebSearchTestKeyParams) ->
     if key is None:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, f"No {provider.name} key is saved.")
     checked = await search_providers.check(provider, key, now=connection.accounts.clock())
-    return WebKeyCheckView(works=checked.works, said=checked.words, search=view())
+    return WebKeyCheckView(works=checked.works, said=checked.words, search=view(connection))
 
 
-async def remove_key(_connection: RpcConnection, params: WebSearchRemoveKeyParams) -> WebSearchView:
+async def remove_key(connection: RpcConnection, params: WebSearchRemoveKeyParams) -> WebSearchView:
     _require_self_hosted()
     provider = _keyed(params.provider)
     assert provider.key_name is not None
     provider_keys.remove(provider.key_name)
-    return view()
+    return view(connection)
 
 
-def view() -> WebSearchView:
+def _subscription_view(connection: RpcConnection) -> tuple[SubscriptionSearchView | None, bool]:
+    connected = subscription_waterfall.connected_subscriptions(connection.database)
+    if not connected:
+        return None, False
+    now = connection.accounts.clock().timestamp()
+    ordered = subscription_waterfall.ordered_subscriptions(connection.database, now=now)
+    primary = connected[0]
+    backup = connected[1] if len(connected) > 1 else None
+    label = "Claude subscription" if primary == "claude" else "ChatGPT subscription"
+    return (
+        SubscriptionSearchView(name=primary, label=label, backup=backup, limited=not ordered),
+        bool(ordered),
+    )
+
+
+def view(connection: RpcConnection) -> WebSearchView:
     """Settings › Search as it stands: what each search goes to now is the tools' own route."""
-    via = research.route()
-    in_use: ProviderId | None
+    subscription, subscription_available = _subscription_view(connection)
+    via = research.search_route(subscription_available=subscription_available)
+    in_use: WebSearchChoice | None
     match via:
         case research.OwnKey():
             in_use = via.provider.id
         case "server":
             in_use = "tavily"
-        case "free" | None:
+        case "free" | "subscription" | None:
             in_use = via
-    picked = web_providers.chosen()
     return WebSearchView(
         providers=[_provider(each) for each in web_providers.PROVIDERS.values()],
-        picked=picked.id if picked else None,
+        picked=web_providers.picked_choice(),
         in_use=in_use,
         browser=where_atlas_browses() == "atlas_chrome",
+        subscription=subscription,
     )
 
 

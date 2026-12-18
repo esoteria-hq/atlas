@@ -3,9 +3,11 @@ import type {
   BrowserPlace,
   HumanControlPurpose,
   HumanControlRequest,
+  ScreenHandoffOffer,
 } from "../../../contract/generated";
 import { useStore } from "@nanostores/react";
 import { useState } from "react";
+import { useConnectors } from "../../api/connectors";
 import {
   CardFoot,
   CardFrame,
@@ -21,8 +23,11 @@ import { Button } from "../../components/ui/button";
 import type { Reply } from "../../store/chat";
 import { type AskedStep, type HandBackEnding, useScreenStore } from "../../store/screen";
 import { SCREEN_ITEM, useSidePane } from "../../store/side-pane";
+import { useSignInHere } from "../cards/use-sign-in-here";
 import { askIn, controlWords, pictureOf, placeWords, ScreenPreview, waitsForRep } from "../screen";
 import { useChatStores } from "./chat-context";
+import { QrSignInCard } from "./QrSignInCard";
+import { WebAuthnPickerCard } from "./WebAuthnPickerCard";
 
 export function CloudComputerCard({ reply, newest }: { reply: Reply; newest: boolean }) {
   const screen = useScreenStore();
@@ -48,6 +53,7 @@ export function CloudComputerCard({ reply, newest }: { reply: Reply; newest: boo
         browser={state.browser}
         problem={state.problem}
         sessionId={sessionId}
+        offers={ask.offers}
         onTakeOver={() => screen.takeOver(true, step)}
         onHandBack={(ending) => screen.handBack(ending, step)}
         onOpen={() => pane.open(sessionId, SCREEN_ITEM)}
@@ -89,6 +95,7 @@ export function SignInCard({
       problem={here ? state.problem : null}
       sessionId={sessionId}
       taskId={request?.task_id ?? taskId}
+      offers={request?.offers}
       onTakeOver={() => screen.takeOver(true, step)}
       onHandBack={(ending) => screen.handBack(ending, step)}
       onOpen={() => screen.signIn(sessionId, request?.task_id)}
@@ -103,6 +110,43 @@ const ENDED: Record<HandBackEnding, Pick<SettledLine, "outcome" | "tone">> = {
   expired: { outcome: "Expired", tone: "quiet" },
 };
 
+function ConnectorHandoffOffer({
+  connector,
+  connectorName,
+}: {
+  connector: string;
+  connectorName: string;
+}) {
+  const connectors = useConnectors();
+  const match = connectors.data?.connectors.find((entry) => entry.id === connector);
+  const alreadyConnected = match?.status === "on";
+  const signIn = useSignInHere(connector, connectorName);
+  if (alreadyConnected) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-hair bg-paper px-3 py-2.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-row font-medium text-ink">
+          Connect {connectorName} directly instead
+        </span>
+        <span className="text-faint text-ink-3">
+          {signIn.waiting
+            ? `Finish signing in to ${connectorName} in your browser. This handoff closes automatically.`
+            : `Skip browser sign-in and let Atlas continue with ${connectorName} once connected.`}
+        </span>
+      </div>
+      {signIn.waiting ? (
+        <Button variant="quiet" size="sm" onClick={signIn.reopen}>
+          Reopen
+        </Button>
+      ) : (
+        <Button variant="primary" size="sm" onClick={() => void signIn.start()}>
+          Connect {connectorName}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function AskCard({
   purpose,
   instruction,
@@ -112,6 +156,7 @@ function AskCard({
   problem,
   sessionId,
   taskId,
+  offers,
   onTakeOver,
   onHandBack,
   onOpen,
@@ -124,6 +169,7 @@ function AskCard({
   problem: string | null;
   sessionId: string | null;
   taskId?: string | null | undefined;
+  offers?: readonly ScreenHandoffOffer[] | undefined;
   onTakeOver: () => Promise<void>;
   onHandBack: (ending: HandBackEnding) => Promise<void>;
   onOpen: () => void;
@@ -184,6 +230,27 @@ function AskCard({
     <div className="max-w-[min(80%,560px,100%_-_82px)]">
       <CardFrame label={title} compact>
         {head}
+        {offers?.map((offer, idx) => {
+          if (offer.kind === "connector") {
+            return (
+              <ConnectorHandoffOffer
+                key={`connector-${offer.connector}-${idx}`}
+                connector={offer.connector}
+                connectorName={offer.connector_name}
+              />
+            );
+          }
+          if (offer.kind === "webauthn") {
+            return (
+              <WebAuthnPickerCard
+                key={`webauthn-${offer.challenge_id}`}
+                challenge={offer}
+                sessionId={sessionId}
+              />
+            );
+          }
+          return <QrSignInCard key={`qr-${offer.url}-${idx}`} qr={offer} />;
+        })}
         {pictureOf({ browser }) !== null ? (
           <ScreenPreview
             sessionId={sessionId}

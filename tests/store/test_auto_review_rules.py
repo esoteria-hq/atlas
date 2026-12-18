@@ -272,3 +272,51 @@ def test_a_rule_moved_into_a_full_list_is_refused_and_stays_where_it_was(
     kept = rules.auto_review_rules(database)
     assert kept.allow_automatically == (sam,)
     assert reworded is not None and kept.ask_first == (reworded, *full[1:])
+
+
+def test_full_allow_list_evicts_least_recently_used_rule_older_than_seven_days(
+    database: sqlite3.Connection,
+) -> None:
+    full = _fill(database, "allow_automatically")
+    eight_days = rules.PROTECTION_WINDOW_SECONDS + 86_400.0
+
+    # Touch the oldest rule (index 0) recently so index 1 becomes the LRU stale rule.
+    rules.touch_rule(database, full[0].text, now=eight_days - 3_600.0)
+    rules.check_room(database, "Run pytest in workspace", now=eight_days)
+    added = rules.add_rule(
+        database, "Run pytest in workspace", "allow_automatically", "card", now=eight_days
+    )
+
+    kept = rules.auto_review_rules(database).allow_automatically
+    kept_ids = {rule.id for rule in kept}
+    assert len(kept) == rules.MOST_RULES
+    assert added.id in kept_ids
+    assert full[0].id in kept_ids
+    assert full[1].id not in kept_ids
+
+
+def test_seven_day_protection_refuses_eviction_when_all_allow_rules_are_recent(
+    database: sqlite3.Connection,
+) -> None:
+    full = _fill(database, "allow_automatically")
+    six_days = rules.PROTECTION_WINDOW_SECONDS - 86_400.0
+
+    with pytest.raises(rules.RulesFull):
+        rules.check_room(database, "Run pytest in workspace", now=six_days)
+    with pytest.raises(rules.RulesFull):
+        rules.add_rule(
+            database, "Run pytest in workspace", "allow_automatically", "card", now=six_days
+        )
+
+    assert len(rules.auto_review_rules(database).allow_automatically) == rules.MOST_RULES
+    assert rules.auto_review_rules(database).allow_automatically[0].id == full[0].id
+
+
+def test_ask_first_rules_are_never_evicted_even_after_seven_days(
+    database: sqlite3.Connection,
+) -> None:
+    _fill(database, "ask_first")
+    thirty_days = rules.PROTECTION_WINDOW_SECONDS * 4
+
+    with pytest.raises(rules.RulesFull):
+        rules.add_rule(database, "Ask before deploying", "ask_first", "settings", now=thirty_days)

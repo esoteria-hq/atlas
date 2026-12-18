@@ -23,6 +23,13 @@
       "what": "The width in pixels the user dragged the side pane to, one for every session."
     },
     {
+      "key": "atlas.composer.sendWithModEnter",
+      "in": "localStorage",
+      "owner": "src/renderer/store/composer-prefs.ts",
+      "signOut": "keep",
+      "what": "Whether the chat composer sends on ⌘↵ / Ctrl+↵ and inserts a newline on plain Enter: \"1\"."
+    },
+    {
       "key": "atlas.views-off",
       "in": "localStorage",
       "owner": "src/renderer/store/views-off.ts",
@@ -113,6 +120,13 @@
       "owner": "src/renderer/store/seen.ts",
       "signOut": "forget",
       "what": "Which sessions' replies the user has seen: { since, at: { sessionId: time } }."
+    },
+    {
+      "key": "atlas.offline-queue",
+      "in": "localStorage",
+      "owner": "src/renderer/store/offline-queue.ts",
+      "signOut": "forget",
+      "what": "Text messages the user queued to send while offline, keyed by idempotent retryKey."
     },
     {
       "key": "atlas.card-draft.",

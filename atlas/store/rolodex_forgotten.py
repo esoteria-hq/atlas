@@ -13,6 +13,7 @@ from typing import Literal, cast
 import yaml
 
 from atlas.forgotten_topics import Topic
+from atlas.pci_scrub import scrub_pci
 from atlas.store import rolodex_page_index as page_index
 from atlas.store.db import transaction
 from atlas.store.rolodex_rules import folded
@@ -98,7 +99,9 @@ def keep_marker(database: sqlite3.Connection, topics: Sequence[Topic], *, now: f
     """The one marker of a Forget whose wordings have `topics`, the forgotten wording's first; a
     marker already holding that first topic gains any topic it lacks, so forgetting again keeps
     the one marker."""
-    wanted = of_topics(topics).names
+    wanted = tuple(
+        cleaned for raw in of_topics(topics).names if (cleaned := scrub_pci(raw, "").strip())
+    ) or ("redacted",)
     with transaction(database):
         kept = next((each for each in markers(database) if wanted[0] in each.topics), None)
         if kept is None:

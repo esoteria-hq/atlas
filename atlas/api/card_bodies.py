@@ -4,9 +4,10 @@ import json
 from dataclasses import asdict
 from datetime import UTC, datetime
 from typing import Any, cast
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode, urlsplit
 from zoneinfo import ZoneInfo
 
+from atlas import item_links
 from atlas.api.contracts.approval_actions import (
     ApiRequest,
     BrowserSend,
@@ -45,7 +46,9 @@ from atlas.api.contracts.approval_money import (
     FinanceLine,
     FinanceMoney,
     FinancePurchase,
+    PurchaseProvider,
     PurchaseReceipt,
+    PurchaseWalletOption,
     SequenceEmail,
     SpendOutcome,
 )
@@ -120,6 +123,46 @@ def _signal_context_of(payload: JsonObject) -> EmailSignalContext | None:
     )
 
 
+def _safe_http_url(raw: object) -> str | None:
+    if not isinstance(raw, str):
+        return None
+    cleaned = raw.strip()
+    if not cleaned:
+        return None
+    parts = urlsplit(cleaned)
+    return cleaned if parts.scheme in ("http", "https") and bool(parts.hostname) else None
+
+
+def reply_link_of(payload: JsonObject, account: str, *, mailbox: str | None = None) -> str | None:
+    """Web deep-link to the email a reply answers, when one is stored or can be built."""
+    answered = cast(dict[str, Any] | None, payload.get("replying_to"))
+    candidates: tuple[object, ...] = (
+        payload.get("reply_link"),
+        answered.get("reply_link") if isinstance(answered, dict) else None,
+        answered.get("web_link") if isinstance(answered, dict) else None,
+        payload.get("web_link"),
+    )
+    for candidate in candidates:
+        if (link := _safe_http_url(candidate)) is not None:
+            return link
+    provider = str(payload.get("provider") or "").strip().lower()
+    shown_mailbox = str(mailbox or payload.get("mailbox") or "").strip().lower()
+    thread_id = str(payload.get("thread_id") or "").strip()
+    reply_to = str(
+        payload.get("reply_to")
+        or (answered.get("message_id") if isinstance(answered, dict) else "")
+        or ""
+    ).strip()
+    if provider == "google" or shown_mailbox == "gmail":
+        target = thread_id or reply_to
+        return item_links.gmail(account or None, target) if target else None
+    if provider == "microsoft" or shown_mailbox == "outlook":
+        target = reply_to or thread_id
+        if target:
+            return f"https://outlook.office.com/mail/deeplink/read/{quote(target, safe='')}"
+    return None
+
+
 def email_of(payload: JsonObject, account: str) -> EmailDraft:
     """The email a card sends from `account`, and the email it answers or forwards, if any."""
     answered = cast(dict[str, Any] | None, payload.get("replying_to"))
@@ -171,6 +214,8 @@ def email_of(payload: JsonObject, account: str) -> EmailDraft:
             and entry.get("connection_id")
         ],
         signal_context=_signal_context_of(payload),
+        reply_link=reply_link_of(payload, account),
+        signature_removed=bool(payload.get("signature_removed")),
     )
 
 
@@ -359,12 +404,48 @@ def finance_change(card: Card) -> FinanceChange:
     )
 
 
+def _wire_provider(name: str) -> PurchaseProvider:
+    if name in ("link", "ramp", "vault_card", "shop_pay"):
+        return name
+    return "link"
+
+
+_RICH_PURCHASE_FIELDS = (
+    "ship_to",
+    "return_policy",
+    "promo_note",
+    "savings_display",
+    "gift_note",
+    "buy_then_ceiling",
+)
+
+
 def finance_purchase(card: Card) -> FinancePurchase:
     payload = card.payload
     outcome = card.outcome or {}
     shown = purchases.card_words(payload)
+    current_provider = _wire_provider(purchases.provider(payload))
+    options = [
+        PurchaseWalletOption.model_validate(opt)
+        for opt in cast(list[object], payload.get("wallet_options") or [])
+        if isinstance(opt, dict)
+    ]
+    rich = {
+        field: str(payload[field])
+        for field in _RICH_PURCHASE_FIELDS
+        if str(payload.get(field) or "")
+    }
+    expired = bool(payload.get("expired", False))
+    extended = (
+        current_provider in purchases.VAULT_PROVIDERS
+        or any(opt.provider in purchases.VAULT_PROVIDERS for opt in options)
+        or len({opt.provider for opt in options}) > 1
+        or card.content_revision > 1
+        or expired
+        or bool(rich)
+    )
     return FinancePurchase(
-        provider="ramp" if purchases.provider(payload) == purchases.RAMP else "link",
+        provider=current_provider,
         app=str(payload["app"]),
         item=str(payload["item"]),
         merchant=str(payload["merchant"]),
@@ -384,6 +465,11 @@ def finance_purchase(card: Card) -> FinancePurchase:
         outcome=str(outcome["said"]) if outcome.get("said") else None,
         confirmation=str(outcome["confirmation"]) if outcome.get("confirmation") else None,
         receipt=PurchaseReceipt.model_validate(paid) if (paid := purchases.receipt(card)) else None,
+        wallet_options=options if extended else [],
+        expires_at=float(payload.get("expires_at") or 0.0) if extended else 0.0,
+        expired=expired,
+        price_verified_at=float(payload.get("price_verified_at") or 0.0) if extended else 0.0,
+        **rich,
     )
 
 

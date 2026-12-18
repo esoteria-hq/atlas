@@ -11,7 +11,7 @@ from atlas.harness.approval_outcomes import outcome
 from atlas.harness.rep_time import api_content
 from atlas.store import saved_results
 from atlas.store.approvals import Card, CardStatus
-from atlas.store.card_outcomes import Cancelled, Expired
+from atlas.store.card_outcomes import Cancelled, Expired, Superseded
 
 NOW = datetime(2026, 10, 16, 9, 30, tzinfo=UTC)
 
@@ -218,3 +218,17 @@ def test_a_saved_mailbox_draft_is_reported_as_saved_without_sending() -> None:
     assert "saved to the mailbox's Drafts" in told
     assert "Nothing was sent" in told
     assert "refused" not in told
+
+
+def test_a_superseded_card_names_its_replacement_in_the_transcript() -> None:
+    card = replace(
+        _card("email.send", "dismissed", EMAIL),
+        problem="Superseded by a newer draft (card-99).",
+        outcome={"superseded_by": "card-99"},
+        decided_by=None,
+    )
+
+    told = outcome(card)
+
+    assert told.endswith(": superseded by card card-99 (withdrawn; only the newer draft waits)")
+    assert outcome(replace(card, outcome=None), ending=Superseded("card-99")) == told

@@ -132,7 +132,8 @@ def test_a_bearer_refused_by_a_business_tool_offers_reconnect_even_when_listing_
         "RunAppAction",
         {"app": "custom_mcp", "connection": saved["id"], "action": "find_contact", "arguments": {}},
     )
-    assert "error" in result
+    assert "connect_card" in result
+    assert "reconnect" in result["message"].lower()
     [current] = identity_rpc.call("mcp.list")["connections"]
     assert current["state"] == "needs_reconnect"
 

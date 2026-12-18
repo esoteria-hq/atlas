@@ -78,4 +78,4 @@ pack](references/website-pack.md).
 ## Available connectors
 
 - Facebook (the `using-facebook` skill (missing))
-- Instagram (the `using-instagram` skill (missing))
+- Instagram (the `using-instagram` skill)

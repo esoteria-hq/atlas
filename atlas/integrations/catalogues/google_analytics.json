@@ -1,0 +1,278 @@
+{
+  "source": "https://developers.google.com/analytics/devguides/reporting/data/v1",
+  "operations": [
+    {
+      "id": "list_account_summaries",
+      "method": "GET",
+      "path": "/v1beta/accountSummaries",
+      "about": "List Google Analytics 4 account summaries and accessible properties.",
+      "reads": true,
+      "parameters": {
+        "pageSize": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum account summaries to return (1 to 200)."
+        },
+        "pageToken": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Pagination token returned from a previous call."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "pageToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_property",
+      "method": "GET",
+      "path": "/v1beta/properties/{property_id}",
+      "about": "Read display name, time zone, currency code, and configuration for the GA4 property.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "property_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "run_report",
+      "method": "POST",
+      "path": "/v1beta/properties/{property_id}:runReport",
+      "about": "Run a Google Analytics 4 report over date ranges, metrics, optional dimensions, filters, and ordering.",
+      "reads": true,
+      "parameters": {},
+      "body": {
+        "dateRanges": "array: Date ranges with startDate and endDate.",
+        "metrics": "array: Metrics to return, each with a name.",
+        "dimensions": "array: Optional dimensions to group by.",
+        "dimensionFilter": "object: Optional GA4 FilterExpression for dimensions.",
+        "metricFilter": "object: Optional GA4 FilterExpression for metrics.",
+        "orderBys": "array: Optional GA4 OrderBy list.",
+        "limit": "integer: Maximum rows to return (1 to 10000).",
+        "offset": "integer: Row offset for pagination.",
+        "currencyCode": "string: Optional ISO-4217 currency code.",
+        "keepEmptyRows": "boolean: Whether to include rows with all-zero metrics.",
+        "returnPropertyQuota": "boolean: Whether to return GA4 property quota usage."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "property_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "dateRanges": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "properties": {
+                "startDate": { "type": "string", "minLength": 1, "maxLength": 32 },
+                "endDate": { "type": "string", "minLength": 1, "maxLength": 32 },
+                "name": { "type": "string", "minLength": 1, "maxLength": 64 }
+              },
+              "required": ["startDate", "endDate"],
+              "additionalProperties": false
+            }
+          },
+          "metrics": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string", "minLength": 1, "maxLength": 128 },
+                "expression": { "type": "string", "minLength": 1, "maxLength": 256 },
+                "invisible": { "type": "boolean" }
+              },
+              "required": ["name"],
+              "additionalProperties": false
+            }
+          },
+          "dimensions": {
+            "type": "array",
+            "maxItems": 9,
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string", "minLength": 1, "maxLength": 128 }
+              },
+              "required": ["name"],
+              "additionalProperties": false
+            }
+          },
+          "dimensionFilter": { "type": "object" },
+          "metricFilter": { "type": "object" },
+          "orderBys": { "type": "array", "maxItems": 10, "items": { "type": "object" } },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 10000 },
+          "offset": { "type": "integer", "minimum": 0 },
+          "currencyCode": { "type": "string", "minLength": 3, "maxLength": 3 },
+          "keepEmptyRows": { "type": "boolean" },
+          "returnPropertyQuota": { "type": "boolean" }
+        },
+        "required": ["dateRanges", "metrics"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "run_realtime_report",
+      "method": "POST",
+      "path": "/v1beta/properties/{property_id}:runRealtimeReport",
+      "about": "Run a GA4 realtime report over the last 30 minutes of active user and event data.",
+      "reads": true,
+      "parameters": {},
+      "body": {
+        "metrics": "array: Realtime metrics to return.",
+        "dimensions": "array: Optional realtime dimensions.",
+        "dimensionFilter": "object: Optional GA4 FilterExpression for dimensions.",
+        "metricFilter": "object: Optional GA4 FilterExpression for metrics.",
+        "orderBys": "array: Optional GA4 OrderBy list.",
+        "limit": "integer: Maximum rows to return (1 to 10000).",
+        "minuteRanges": "array: Optional minute ranges within the last 30 minutes.",
+        "returnPropertyQuota": "boolean: Whether to include quota usage."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "property_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "metrics": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string", "minLength": 1, "maxLength": 128 }
+              },
+              "required": ["name"],
+              "additionalProperties": false
+            }
+          },
+          "dimensions": {
+            "type": "array",
+            "maxItems": 9,
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string", "minLength": 1, "maxLength": 128 }
+              },
+              "required": ["name"],
+              "additionalProperties": false
+            }
+          },
+          "dimensionFilter": { "type": "object" },
+          "metricFilter": { "type": "object" },
+          "orderBys": { "type": "array", "maxItems": 10, "items": { "type": "object" } },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 10000 },
+          "minuteRanges": {
+            "type": "array",
+            "maxItems": 2,
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string", "maxLength": 64 },
+                "startMinutesAgo": { "type": "integer", "minimum": 0, "maximum": 29 },
+                "endMinutesAgo": { "type": "integer", "minimum": 0, "maximum": 29 }
+              },
+              "additionalProperties": false
+            }
+          },
+          "returnPropertyQuota": { "type": "boolean" }
+        },
+        "required": ["metrics"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_metadata",
+      "method": "GET",
+      "path": "/v1beta/properties/{property_id}/metadata",
+      "about": "List available standard and custom dimensions and metrics for the GA4 property.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "property_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_key_events",
+      "method": "GET",
+      "path": "/v1beta/properties/{property_id}/keyEvents",
+      "about": "List GA4 key events (conversions) configured on the property.",
+      "reads": true,
+      "parameters": {
+        "pageSize": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum key events to return (1 to 200)."
+        },
+        "pageToken": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Pagination token returned from a previous call."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "property_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "pageToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ]
+}

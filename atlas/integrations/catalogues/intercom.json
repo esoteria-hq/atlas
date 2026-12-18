@@ -1,0 +1,541 @@
+{
+  "source": "https://developers.intercom.com/docs/references/rest-api/api.intercom.io/",
+  "operations": [
+    {
+      "id": "get_me",
+      "method": "GET",
+      "path": "/me",
+      "about": "Identify the currently authorized Intercom admin and workspace app.",
+      "reads": true,
+      "parameters": {},
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_conversations",
+      "method": "GET",
+      "path": "/conversations",
+      "about": "List Intercom conversations with cursor pagination.",
+      "reads": true,
+      "parameters": {
+        "per_page": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum conversations to return per page (capped at 50)."
+        },
+        "starting_after": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Pagination cursor from pages.next.starting_after."
+        },
+        "display_as": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Set to plaintext to return bodies without HTML markup."
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "starting_after": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "display_as": {
+            "type": "string",
+            "enum": ["plaintext", "html"]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_conversation",
+      "method": "GET",
+      "path": "/conversations/{id}",
+      "about": "Fetch a single Intercom conversation by ID, including its conversation parts.",
+      "reads": true,
+      "parameters": {
+        "id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Intercom conversation ID."
+        },
+        "display_as": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Set to plaintext to return bodies without HTML markup."
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "display_as": {
+            "type": "string",
+            "enum": ["plaintext", "html"]
+          }
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "search_conversations",
+      "method": "POST",
+      "path": "/conversations/search",
+      "about": "Search Intercom conversations using a structured filter query and optional pagination.",
+      "reads": true,
+      "parameters": {},
+      "body": {
+        "query": "object: Intercom filter query object (field/operator/value or AND/OR group).",
+        "pagination": "object: Optional pagination object with per_page and starting_after.",
+        "sort": "object: Optional sort object with field and order."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "object",
+            "properties": {
+              "field": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "operator": {
+                "type": "string",
+                "enum": ["=", "!=", "IN", "NIN", "<", ">", "~", "!~", "AND", "OR"]
+              },
+              "value": {
+                "type": ["string", "integer", "number", "boolean", "array", "null"]
+              }
+            },
+            "required": ["operator", "value"],
+            "additionalProperties": false
+          },
+          "pagination": {
+            "type": "object",
+            "properties": {
+              "per_page": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50
+              },
+              "starting_after": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            },
+            "additionalProperties": false
+          },
+          "sort": {
+            "type": "object",
+            "properties": {
+              "field": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "order": {
+                "type": "string",
+                "enum": ["ascending", "descending"]
+              }
+            },
+            "required": ["field"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "search_contacts",
+      "method": "POST",
+      "path": "/contacts/search",
+      "about": "Search Intercom contacts by email, name, external ID, or other attributes.",
+      "reads": true,
+      "parameters": {},
+      "body": {
+        "query": "object: Intercom filter query object (field/operator/value or AND/OR group).",
+        "pagination": "object: Optional pagination object with per_page and starting_after."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "object",
+            "properties": {
+              "field": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "operator": {
+                "type": "string",
+                "enum": ["=", "!=", "IN", "NIN", "<", ">", "~", "!~", "AND", "OR"]
+              },
+              "value": {
+                "type": ["string", "integer", "number", "boolean", "array", "null"]
+              }
+            },
+            "required": ["operator", "value"],
+            "additionalProperties": false
+          },
+          "pagination": {
+            "type": "object",
+            "properties": {
+              "per_page": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50
+              },
+              "starting_after": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_contact",
+      "method": "GET",
+      "path": "/contacts/{id}",
+      "about": "Fetch a single Intercom contact by ID.",
+      "reads": true,
+      "parameters": {
+        "id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Intercom contact ID."
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_companies",
+      "method": "GET",
+      "path": "/companies",
+      "about": "List Intercom companies with pagination.",
+      "reads": true,
+      "parameters": {
+        "per_page": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum companies to return per page (capped at 50)."
+        },
+        "page": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Page number starting at 1."
+        },
+        "order": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Sort order (asc or desc)."
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "order": {
+            "type": "string",
+            "enum": ["asc", "desc"]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_articles",
+      "method": "GET",
+      "path": "/articles",
+      "about": "List Intercom Help Center articles with pagination.",
+      "reads": true,
+      "parameters": {
+        "per_page": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum articles to return per page (capped at 50)."
+        },
+        "page": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Page number starting at 1."
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_article",
+      "method": "GET",
+      "path": "/articles/{id}",
+      "about": "Fetch a single Intercom Help Center article by ID.",
+      "reads": true,
+      "parameters": {
+        "id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Intercom article ID."
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_admins",
+      "method": "GET",
+      "path": "/admins",
+      "about": "List Intercom workspace admins and teammates.",
+      "reads": true,
+      "parameters": {},
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "reply_conversation",
+      "method": "POST",
+      "path": "/conversations/{id}/reply",
+      "about": "Reply to an Intercom conversation as an admin with a customer comment or internal note.",
+      "reads": false,
+      "parameters": {
+        "id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Intercom conversation ID."
+        }
+      },
+      "body": {
+        "message_type": "string: Reply visibility, either comment (customer-visible) or note (internal).",
+        "type": "string: Sender actor type, always admin.",
+        "admin_id": "string: Intercom admin ID sending the reply.",
+        "body": "string: Reply body text or HTML.",
+        "attachment_urls": "array: Optional list of public attachment URLs."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "message_type": {
+            "type": "string",
+            "enum": ["comment", "note"]
+          },
+          "type": {
+            "type": "string",
+            "enum": ["admin"]
+          },
+          "admin_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65536
+          },
+          "attachment_urls": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            }
+          }
+        },
+        "required": ["id", "message_type", "type", "admin_id", "body"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "create_note",
+      "method": "POST",
+      "path": "/contacts/{id}/notes",
+      "about": "Add an internal note to an Intercom contact.",
+      "reads": false,
+      "parameters": {
+        "id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Intercom contact ID."
+        }
+      },
+      "body": {
+        "body": "string: Internal note text.",
+        "admin_id": "string: Optional Intercom admin ID authoring the note."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65536
+          },
+          "admin_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": ["id", "body"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "create_article",
+      "method": "POST",
+      "path": "/articles",
+      "about": "Create an Intercom Help Center article as a draft or published article.",
+      "reads": false,
+      "parameters": {},
+      "body": {
+        "title": "string: Article title.",
+        "description": "string: Optional short summary shown in Help Center listings.",
+        "body": "string: Optional HTML content of the article.",
+        "author_id": "integer: Intercom admin ID of the article author.",
+        "state": "string: Publication state, either draft or published.",
+        "parent_id": "integer: Optional collection or section ID.",
+        "parent_type": "string: Type of parent_id, either collection or section."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 200000
+          },
+          "author_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "state": {
+            "type": "string",
+            "enum": ["draft", "published"]
+          },
+          "parent_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "parent_type": {
+            "type": "string",
+            "enum": ["collection", "section"]
+          }
+        },
+        "required": ["title", "author_id"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

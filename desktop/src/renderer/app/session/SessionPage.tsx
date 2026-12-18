@@ -2,11 +2,12 @@
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/SessionFrame.tsx.
 import { useStore } from "@nanostores/react";
 import { cn } from "../../lib/utils";
+import { prefersReducedMotion } from "../../lib/reduced-motion";
 import { nextFrame } from "../../lib/timers";
 import { READ_COLUMN } from "../../components/page";
 import { OutOfDateNote } from "../../components/out-of-date";
 import { useShownReach } from "../../store/reach";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CanvasSelection } from "../../../contract/generated";
 import { type CanvasHost, CanvasHostContext } from "../files/canvas-host";
 import { toast } from "../../components/toast";
@@ -23,6 +24,7 @@ import { atWork, fallbackTurn, turnOf } from "../../store/turns";
 import { cloudComputerUse } from "../screen";
 import { CloudComputerEntry } from "./CloudComputerEntry";
 import { Composer } from "./Composer";
+import type { QuotedReply } from "./quote-reply";
 import { Announcer, SessionMessages } from "./SessionMessages";
 import { ChatTaskCards, ChatTaskPlan } from "./ChatTaskProgress";
 import { AtlasAsks, SettledAsks, type ShownReply } from "./AtlasAsks";
@@ -38,8 +40,11 @@ import { fromView, SAY_WHAT_TO_CHANGE } from "../views/view-words";
 import { BoxHandlesContext, createBoxHandles } from "./box-handle";
 import { useSomethingLit } from "../../store/lit-card";
 import { useEngine } from "../../api/engine-context";
+import { useSessionCart } from "../../store/cart";
 import { useChatViews } from "../views/use-chat-views";
 import { ViewKeeperContext } from "../views/view-keeper";
+import { CartDrawer } from "./CartDrawer";
+import { CartHeaderButton } from "./CartHeaderButton";
 
 export function SessionPage() {
   const { chat, sessions, unsent } = useChatStores();
@@ -88,6 +93,7 @@ export function SessionPage() {
   const canSend = state.connection === "open" && !state.opening;
   const streamingReply = state.messages.find(isStreaming) ?? null;
   const streaming = streamingReply !== null;
+  const canCompose = !state.opening && (state.connection === "open" || !streaming);
   const said = useStore(chat.$turns).get(state.sessionId ?? "");
   const job = useChatJob({
     sessionId: state.sessionId,
@@ -131,15 +137,35 @@ export function SessionPage() {
   };
   useConversationTarget("chat", (words, onScreen) => chat.send(words, { onScreen }));
   const sessionId = state.sessionId;
+  const cart = useSessionCart(sessionId);
+  const [cartOpenFor, setCartOpenFor] = useState<string | null>(null);
+  const cartOpen = sessionId !== null && cartOpenFor === sessionId;
+  const messagesColumn = useRef<HTMLDivElement>(null);
   const [pickedIn, setPickedIn] = useState<{ in: string | null; at: CanvasSelection } | null>(null);
   const picked = pickedIn?.in === sessionId ? pickedIn.at : null;
+  const [quotedIn, setQuotedIn] = useState<{ in: string | null; at: QuotedReply } | null>(null);
+  const quoted = quotedIn?.in === sessionId ? quotedIn.at : null;
+  const quoteMessage = (quote: QuotedReply) => {
+    setQuotedIn({ in: sessionId, at: quote });
+    boxHandles.focus();
+  };
+  const jumpToQuote = (messageId: string) => {
+    const target = messagesColumn.current?.querySelector<HTMLElement>(
+      `article[data-message="${CSS.escape(messageId)}"]`,
+    );
+    target?.scrollIntoView({
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+      block: "center",
+    });
+  };
   const canvasHost: CanvasHost = {
     pick: (at) => setPickedIn({ in: sessionId, at }),
     reply: (text) => {
-      if (!chat.send(text)) toast("Atlas can't take that yet. Press it again in a moment.");
+      if (state.connection !== "open" || !chat.send(text))
+        toast("Atlas can't take that yet. Press it again in a moment.");
     },
     applyComments: (summary, reviewComments) => {
-      if (chat.send(summary, { reviewComments })) return true;
+      if (state.connection === "open" && chat.send(summary, { reviewComments })) return true;
       toast("Atlas can't take that yet. Press it again in a moment.");
       return false;
     },
@@ -167,7 +193,7 @@ export function SessionPage() {
       opened={opened}
       unsent={unsent}
       started={started}
-      canSend={canSend}
+      canSend={canCompose}
       turn={turn}
       onSend={(text, sentWith) => {
         const holding = screen.$screen.get();
@@ -184,6 +210,9 @@ export function SessionPage() {
       onUnpick={() => setPickedIn(null)}
       attachedCard={state.attachedCard}
       onDetachCard={chat.detachCard}
+      quoted={quoted}
+      onClearQuote={() => setQuotedIn(null)}
+      onJumpToQuote={jumpToQuote}
       quiet={chatHidden && waiting > 0}
       placeholder={holdsWork ? SAY_WHAT_TO_CHANGE : undefined}
     />
@@ -198,6 +227,7 @@ export function SessionPage() {
           )}
         >
           <div
+            ref={messagesColumn}
             hidden={chatHidden}
             className={cn(
               "flex h-full min-h-0 min-w-0 flex-1 flex-col max-[900px]:h-auto max-[900px]:min-h-full",
@@ -207,6 +237,13 @@ export function SessionPage() {
             <header className={cn(READ_COLUMN, "flex flex-col gap-0.5 pt-2 pb-5")}>
               <div className="flex min-w-0 items-start gap-3">
                 <ChatHeading key={state.sessionId ?? ""} title={title} />
+                <CartHeaderButton
+                  totalCount={cart.cart.total_count}
+                  open={cartOpen}
+                  onClick={() =>
+                    setCartOpenFor((was) => (was === state.sessionId ? null : state.sessionId))
+                  }
+                />
                 <CloudComputerEntry
                   key={`computer-${state.sessionId ?? ""}`}
                   sessionId={state.sessionId}
@@ -231,6 +268,9 @@ export function SessionPage() {
               onEdit={chat.edit}
               onAskAgain={chat.regenerate}
               onRate={(request) => void chat.rate(request)}
+              onQuote={quoteMessage}
+              onResend={chat.resendMessage}
+              onDelete={chat.deleteUnsentMessage}
               working={working}
               stopping={turn.state === "stopping"}
               statusLine={statusLine}
@@ -283,6 +323,17 @@ export function SessionPage() {
             </SessionMessages>
             <Announcer messages={state.messages} />
             {!chatHidden && composer}
+            <CartDrawer
+              sessionId={state.sessionId}
+              open={cartOpen}
+              onClose={() => setCartOpenFor(null)}
+              onCheckoutPrompt={(prompt) => {
+                setCartOpenFor(null);
+                if (!chat.send(prompt)) {
+                  toast("Atlas can't take that yet. Press it again in a moment.");
+                }
+              }}
+            />
           </div>
           <CanvasHostContext value={canvasHost}>
             <SidePane

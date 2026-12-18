@@ -10,6 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { McpAppCard, McpAppPage } from "../../../contract/generated";
 import { APPS_ON_YOUR_COMPUTER } from "../../../shared/app-views";
+import { isRecord } from "../../../shared/narrow";
 import { useAskedCards, type McpAppShown } from "../../api/asked-cards";
 import { Skeleton } from "../../components/page";
 import { Button } from "../../components/ui/button";
@@ -29,21 +30,33 @@ import { actsOnReturn } from "../../components/fresh-press-guard";
 const NEAR = "200% 0px 200% 0px";
 const WIDE = "(min-width: 901px)";
 
+function isHelperBubbledCard(card: McpAppCard, fromHelper?: boolean): boolean {
+  if (fromHelper === true) return true;
+  if (card.tool_call_id.startsWith("helper:")) return true;
+  if ("source_helper" in card && Boolean((card as { source_helper?: unknown }).source_helper))
+    return true;
+  const meta = isRecord(card.tool_result) ? card.tool_result["_meta"] : undefined;
+  return isRecord(meta) && Boolean(meta["source_helper"]);
+}
+
 export function useServedView(card: McpAppCard, page: McpAppPage) {
   return useQuery({
     queryKey: ["mcp-app-frame", card.id],
-    queryFn: () =>
-      window.atlas.pages.serveApp(page.html, {
+    queryFn: () => {
+      const origins = {
         connect: page.connect_domains,
         resource: page.resource_domains,
-      }),
+        ...(window.atlas.platform === "web" ? { cardId: card.id } : {}),
+      };
+      return window.atlas.pages.serveApp(page.html, origins);
+    },
     staleTime: Infinity,
     gcTime: Infinity,
     retry: false,
   });
 }
 
-export function ViewInChat({ shown }: { shown: McpAppShown }) {
+export function ViewInChat({ shown, fromHelper }: { shown: McpAppShown; fromHelper?: boolean }) {
   const keeper = useViewKeeper();
   const pane = useSidePane();
   const paneState = useStore(pane.$pane);
@@ -54,19 +67,27 @@ export function ViewInChat({ shown }: { shown: McpAppShown }) {
   const on = useViewsShown(shown.server);
   const asRow = beside || place !== "frame" || state?.fits === false;
   const holder = useKeptTop(asRow);
+  const helper = isHelperBubbledCard(shown, fromHelper);
   if (!shown.page || !keeper || !on) return null;
   const openBeside = () => pane.open(shown.session_id, viewItem(shown));
   return (
-    <div ref={holder}>
+    <div ref={holder} className="w-full">
       {asRow ? (
         <ViewRow
           server={shown.server}
           past={place === "past"}
           current={beside}
+          fromHelper={helper}
           onOpen={openBeside}
         />
       ) : (
-        <NearView card={shown} page={shown.page} keeper={keeper} onOpenBeside={openBeside} />
+        <NearView
+          card={shown}
+          page={shown.page}
+          keeper={keeper}
+          fromHelper={helper}
+          onOpenBeside={openBeside}
+        />
       )}
     </div>
   );
@@ -102,11 +123,13 @@ export function NearView({
   card,
   page,
   keeper,
+  fromHelper = false,
   onOpenBeside,
 }: {
   card: McpAppCard;
   page: McpAppPage;
   keeper: ViewKeeper;
+  fromHelper?: boolean;
   onOpenBeside: () => void;
 }) {
   const holder = useRef<HTMLDivElement>(null);
@@ -139,23 +162,33 @@ export function NearView({
     return (
       <section
         aria-label={viewLabel(card.server)}
-        className="rounded-[14px] bg-paper-2 shadow-(--shadow-card)"
+        className="w-full rounded-[14px] bg-paper-2 shadow-(--shadow-card)"
       >
         <div ref={holder} className="h-40" />
       </section>
     );
-  return <CardView card={card} page={page} keeper={keeper} onOpenBeside={onOpenBeside} />;
+  return (
+    <CardView
+      card={card}
+      page={page}
+      keeper={keeper}
+      fromHelper={fromHelper}
+      onOpenBeside={onOpenBeside}
+    />
+  );
 }
 
 function CardView({
   card,
   page,
   keeper,
+  fromHelper = false,
   onOpenBeside,
 }: {
   card: McpAppCard;
   page: McpAppPage;
   keeper: ViewKeeper;
+  fromHelper?: boolean;
   onOpenBeside: () => void;
 }) {
   const served = useServedView(card, page);
@@ -182,11 +215,16 @@ function CardView({
         surface.current?.querySelector<HTMLIFrameElement>("iframe[data-view]")?.focus();
       }}
       className={cn(
-        "flex flex-col overflow-hidden rounded-[14px] bg-paper-2 shadow-(--shadow-card) forced-colors:outline forced-colors:outline-1",
+        "flex w-full flex-col overflow-hidden rounded-[14px] bg-paper-2 shadow-(--shadow-card) forced-colors:outline forced-colors:outline-1",
         raised && "raise",
       )}
     >
-      <ViewHead server={card.server} raised={raised} onOpenBeside={onOpenBeside} />
+      <ViewHead
+        server={card.server}
+        raised={raised}
+        fromHelper={fromHelper}
+        onOpenBeside={onOpenBeside}
+      />
       {failed ? (
         <ViewFailed
           card={card}
@@ -237,9 +275,16 @@ export function ViewSlot({
   const loading = state?.phase !== "ready";
   return (
     <div
-      className={cn("relative", mode === "fullscreen" && "flex min-h-0 flex-1 flex-col", className)}
+      className={cn(
+        "relative w-full",
+        mode === "fullscreen" && "flex min-h-0 flex-1 flex-col",
+        className,
+      )}
     >
-      <div ref={slot} className={cn(mode === "fullscreen" && "flex min-h-0 flex-1 flex-col")} />
+      <div
+        ref={slot}
+        className={cn("w-full", mode === "fullscreen" && "flex min-h-0 flex-1 flex-col")}
+      />
       {loading && state?.skeleton && (
         <div aria-hidden="true" className="absolute inset-0 overflow-hidden p-3">
           <Skeleton rows={2} />

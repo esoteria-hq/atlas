@@ -190,7 +190,8 @@ TABLE_RETENTION: dict[str, RetentionKind] = _build_table_retention(
         message_files messages model_setup_cards notepad_pages offers passkey_challenges
         research_runs researches returned_cards review_source_guards reviewed_calls
         routine_cards run_marks run_texts runs screen_endings screen_hand_overs
-        sends_not_made_again sessions spoken_approval_confirms tasks trace_call_texts
+        sends_not_made_again sessions shopping_cart_items spoken_approval_confirms
+        tasks trace_call_texts
         trace_calls trace_tool_calls voice_memo_audio
         """,
     ),
@@ -203,8 +204,8 @@ TABLE_RETENTION: dict[str, RetentionKind] = _build_table_retention(
         coding_jobs compaction_attempts compaction_coverage computer_admissions
         connector_result_sources execution_answers execution_attention execution_cards
         execution_followups execution_input_files login_cards mac_shell_jobs
-        message_notes model_request_estimates notepad_reads question_attention
-        reconnect_waits requested_actions routine_progress routine_retries
+        message_notes model_request_estimates notepad_reads onepassword_login_requests
+        question_attention reconnect_waits requested_actions routine_progress routine_retries
         routine_run_changes routine_run_starts saved_login_rows secret_requests
         secure_forms sent_messages status_cards stuck_cards task_authority
         task_checkpoint_attempts task_checkpoints task_fences task_notifications
@@ -221,7 +222,7 @@ TABLE_RETENTION: dict[str, RetentionKind] = _build_table_retention(
         coordinator_reports day_starters demonstrations desktop_beats draft_revisions
         environment_problems failed_yeses financial_assessments financial_cards
         financial_evidence financial_ledger financial_outcomes financial_overrides
-        glances harness_entry_outcomes model_subscription observation_owners
+        glances harness_entry_outcomes model_subscription observation_owners subscription_backup
         open_item_attempts open_item_checks open_item_coverage open_item_history
         open_item_notes open_item_reconciliations open_item_routines open_item_steps
         open_item_touches open_item_watch_health open_items page_asks page_suggestions
@@ -244,6 +245,7 @@ TABLE_RETENTION: dict[str, RetentionKind] = _build_table_retention(
         campaign_providers campaign_reply_work campaign_revisions campaign_work campaigns
         canvas_images canvas_live_consents canvas_refreshes canvas_source_values
         canvas_versions canvases card_seen cloud_secrets coding_agent_choices
+        commerce_deliveries commerce_spend_log commerce_watches
         computer_cost_checkpoint connections connector_instructions
         connector_write_intents custom_mcp custom_webhook_receipts
         declared_resource_watches device_action_receipts device_source_bootstraps
@@ -259,20 +261,23 @@ TABLE_RETENTION: dict[str, RetentionKind] = _build_table_retention(
         last_looked left_out_people linear_event_receipts mac_app_grants mac_execution
         mac_pull_request_reads made_campaigns made_files meeting_promises meetings
         memory_upkeep_glances messaging_events model_effort model_plan model_problem
+        subscription_cooldown subscription_paid_fallback
         notices_taken open_items_cleanup opportunity_declines owed_mac_coding_stops
         own_model_key passkeys permission_levels playbook_adoptions projects
-        prospect_lists prospect_rows published_files recordings rejected_notices
-        rep_aliases research_charges rolodex_glances_read round_slots rounds
-        routine_automation routine_controls routine_fixed routine_folders routine_memory
-        routine_origins routine_projects routine_rewrites routine_runs
-        routine_schedule_dispatches routine_stopped_by_its_run routine_stuck
-        routine_suggestions routines sales_pipeline_snapshots saved_drafts sent_files
-        sign_in_flows sign_in_name
-        source_account_reviews source_bootstraps source_observation_clock
-        source_observation_watermarks source_positions source_wakes
-        spoken_approval_counts stopped_checks subagent_model task_cleanup task_folders
-        task_revocation_tries task_revocations text_sends_without_asking trace_outbox
-        tried_models usage vault_entries vault_key vault_new_passwords
+        prospect_lists prospect_rows published_files reconnect_alert_deliveries
+        recordings rejected_notices rep_aliases research_charges rolodex_glances_read
+        round_slots rounds routine_automation routine_controls routine_fixed
+        routine_folders routine_memory routine_origins routine_projects routine_rewrites
+        routine_runs routine_schedule_dispatches routine_source_health
+        routine_stopped_by_its_run routine_stuck routine_suggestions routine_watch_cursors
+        routines sales_pipeline_snapshots saved_drafts sent_files session_seen_cursors
+        sign_in_flows sign_in_name source_account_reviews source_bootstraps
+        source_observation_clock source_observation_watermarks source_positions
+        source_wakes spoken_approval_counts stopped_checks subagent_model
+        sync_preferences tailscale_accounts task_cleanup task_folders task_revocation_tries
+        task_revocations text_sends_without_asking trace_outbox tried_models trusted_ca_certs
+        usage user_pins
+        vault_entries vault_key vault_new_passwords
         watched_stuck_cards web_monitors website_clocks write_up_crm write_up_parts
         youtube_key_projects youtube_quota_requests
         """,

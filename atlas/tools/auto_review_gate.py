@@ -26,7 +26,7 @@ from atlas.store import (
 )
 from atlas.store.approvals import Card, create_card, forget_unseen
 from atlas.store.auto_review_blocks import RETRIED_IN_ITS_RUN_KEY
-from atlas.store.auto_review_rules import auto_review_rules
+from atlas.store.auto_review_rules import auto_review_rules, touch_rule
 from atlas.store.card_recipients import recipients
 from atlas.store.requested_actions import ASKED, Allowed
 from atlas.store.reviewed_calls import LetGo, on_the_cloud_computer
@@ -71,9 +71,8 @@ from atlas.tools.tool_context import ReviewAnswer, ReviewedCall, no_reviewer
 from atlas.tools.tool_effects import private_work
 from atlas.tools.toolsets import DRIVES_THE_USERS_SCREEN, USERS_SCREEN_CONTROL
 
-# The calls that open or read a page by the address they name, whose Allow once covers that
-# site alone.
-_BY_ADDRESS = frozenset({"OpenUrl", "WebFetch"})
+# The calls that open a page by the address they name, whose Allow once covers that site alone.
+_BY_ADDRESS = frozenset({"OpenUrl"})
 # The execution surface of a command run on the cloud computer, never the user's own computer.
 ISOLATED_BOX = "isolated_box"
 USERS_COMPUTER = "users_computer"
@@ -248,11 +247,7 @@ async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Rev
     a rule of the user's or on its own, the user's Allow on this exact call's card, or their Allow
     once earlier in the turn), or None when nothing checked it."""
     check = effects(name).auto_review
-    if (
-        not isinstance(check, AsItRuns)
-        or only_looks(name, parsed)
-        or (check.could_carry_out is not None and not check.could_carry_out(parsed, context))
-    ):
+    if not isinstance(check, AsItRuns) or only_looks(name, parsed):
         return None
     if refused := _command_refusal(name, parsed):
         return refused
@@ -457,12 +452,25 @@ def _command(name: str, arguments: JsonObject, context: ToolContext) -> JsonObje
         }
     if name == "Shell":
         folder = task_folders.folder_of(context.database, context.session_id, now=context.clock())
-        return {
+        payload: JsonObject = {
             "command": arguments.get("command"),
             "folder": arguments.get("working_directory") or home_paths.shown(folder),
             "execution_surface": ISOLATED_BOX,
             "block_until_ms": arguments.get("block_until_ms"),
         }
+        if context.run_state.task is not None:
+            turn_ids = {
+                context.run_state.task.id,
+                tasks.root(context.database, context.run_state.task).id,
+            }
+            paired_writes: list[str] = []
+            for tid in turn_ids:
+                for p in auto_review_blocks.allowed_write_paths_this_turn(context.database, tid):
+                    if p not in paired_writes:
+                        paired_writes.append(p)
+            if paired_writes:
+                payload["paired_allowed_writes"] = paired_writes
+        return payload
     if name != "RunSkillHelper":
         return None
     skill, entrypoint = str(arguments.get("name") or ""), str(arguments.get("entrypoint") or "")
@@ -496,7 +504,10 @@ def _allowed(answer: ReviewAnswer, context: ToolContext) -> Allowed:
 
 def _rule_applied(answer: ReviewAnswer, context: ToolContext) -> str | None:
     allow = {rule.text for rule in auto_review_rules(context.database).allow_automatically}
-    return next((each for each in answer.applied_rules if each in allow), None)
+    matched = next((each for each in answer.applied_rules if each in allow), None)
+    if matched is not None:
+        touch_rule(context.database, matched, now=context.clock().timestamp())
+    return matched
 
 
 async def _checked(
@@ -549,7 +560,7 @@ async def _checked(
     # input or a page read by its address only on the same site, and never when its site can't be
     # known.
     site = (
-        # A page the browser opens or WebFetch reads is on the site its address names.
+        # A page the browser opens is on the site its address names.
         site_of({"url": arguments.get("url")})
         if name in _BY_ADDRESS
         else site_of(context.action.action_evidence)
@@ -560,6 +571,19 @@ async def _checked(
     if (site is not None or not (works_a_screen(name) or name in _BY_ADDRESS)) and any(
         auto_review_blocks.allowed_this_turn(context.database, each, name, account, effect, site)
         for each in turn
+    ):
+        return "this_turn"
+    if (
+        name == "WriteFile"
+        and kept is None
+        and isinstance(arguments.get("path"), str)
+        and not file_write_review.runs_on_its_own(str(arguments["path"]))
+        and any(
+            auto_review_blocks.paired_shell_allowed_this_turn(
+                context.database, each, str(arguments["path"])
+            )
+            for each in turn
+        )
     ):
         return "this_turn"
     reviewer = context.decision.auto_review or no_reviewer

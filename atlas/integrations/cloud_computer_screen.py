@@ -34,8 +34,16 @@ def holder_of(control: dict[str, Any]) -> Holder | None:
     return Holder(held_by, epoch, shown=control.get("shown") is True)
 
 
-def control_body(task_id: str | None, **flags: bool) -> dict[str, Any]:
-    return {"task_id": task_id, **{name: True for name, on in flags.items() if on}}
+def control_body(
+    task_id: str | None, *, active_tab_id: str | None = None, **flags: bool
+) -> dict[str, Any]:
+    body: dict[str, Any] = {
+        "task_id": task_id,
+        **{name: True for name, on in flags.items() if on},
+    }
+    if active_tab_id:
+        body["active_tab_id"] = active_tab_id
+    return body
 
 
 def moved_holder(control: dict[str, Any]) -> Holder:

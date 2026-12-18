@@ -25,6 +25,7 @@ from atlas.harness.events import (
     MessageSentRetract,
     Reacted,
     RunEvent,
+    SubscriptionFallback,
     Thinking,
     ToolComplete,
     ToolStart,
@@ -119,7 +120,9 @@ class InflightReply:
                 for part in self.parts:
                     if isinstance(part, HistoryCorrection) and part.message_id == message_id:
                         part.reaction = emoji
-            case Compacting() | Compacted() | Thinking() | MessageComplete():
+            case (
+                Compacting() | Compacted() | Thinking() | MessageComplete() | SubscriptionFallback()
+            ):
                 pass
 
     def add_card(self, card: ApprovalCard) -> None:

@@ -27,7 +27,14 @@ from atlas.api.contracts.approval_lifecycle import (
 from atlas.api.contracts.approvals import ApprovalCard, MacAppUse
 from atlas.api.outcome_views import outcome_view
 from atlas.store.approvals import Card
-from atlas.store.card_outcomes import Cancelled, Ending, Expired, SentYourself, card_outcome
+from atlas.store.card_outcomes import (
+    Cancelled,
+    Ending,
+    Expired,
+    SentYourself,
+    Superseded,
+    card_outcome,
+)
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "tests" / "api" / "card_outcome_examples.json"
 
@@ -75,6 +82,8 @@ def _ending(ending: dict[str, Any] | None) -> Ending | None:
         return None
     if ending["kind"] == "sent_yourself":
         return SentYourself(ending["stage"])
+    if ending["kind"] == "superseded":
+        return Superseded(ending["by_card_id"])
     return Expired(ending["waited"]) if ending["kind"] == "expired" else Cancelled()
 
 

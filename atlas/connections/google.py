@@ -75,11 +75,37 @@ class _Gmail:
     async def search(self, line: Line, fields: SearchFields, *, limit: int) -> list[ThreadSummary]:
         """Newest first; each thread's summary is its own request, so each keeps within Gmail's
         quota."""
-        http, query = line.http, gmail.search_query(fields, config.rep_timezone() or UTC)
+        http, zone = line.http, config.rep_timezone() or UTC
+        query = gmail.search_query(fields, zone)
         ids = await _paced(
             line,
             gmail.THREAD_UNITS,
             lambda token: gmail.thread_ids(http, token, query, limit=limit),
+        )
+        if not ids and (fallback := gmail.relaxed_search_query(fields, zone)):
+            ids = await _paced(
+                line,
+                gmail.THREAD_UNITS,
+                lambda token: gmail.thread_ids(http, token, fallback, limit=limit),
+            )
+        return list(
+            await asyncio.gather(
+                *(
+                    _paced(line, gmail.THREAD_UNITS, _summary_of(http, thread_id))
+                    for thread_id in ids
+                )
+            )
+        )
+
+    async def search_spam(
+        self, line: Line, query: str = "", *, limit: int = 20
+    ) -> list[ThreadSummary]:
+        """Spam threads matching `query`, newest first, paced within Gmail's quota."""
+        http = line.http
+        ids = await _paced(
+            line,
+            gmail.THREAD_UNITS,
+            lambda token: gmail.search_spam(http, token, query, limit=limit),
         )
         return list(
             await asyncio.gather(
@@ -88,6 +114,15 @@ class _Gmail:
                     for thread_id in ids
                 )
             )
+        )
+
+    async def unspam_message(self, line: Line, message_id: str) -> None:
+        """Move a Gmail message out of SPAM and back into INBOX."""
+        http = line.http
+        await _paced(
+            line,
+            gmail.MODIFY_UNITS,
+            lambda token: gmail.unspam_message(http, token, message_id),
         )
 
     async def read_thread(self, line: Line, thread_id: str) -> MailThread:
@@ -690,9 +725,21 @@ def _mime(email: Outgoing) -> bytes:
     )
 
 
+async def search_spam(line: Line, query: str = "", *, limit: int = 20) -> list[ThreadSummary]:
+    """Spam threads matching `query` on a Gmail connection, paced within Gmail's quota."""
+    return await _GMAIL.search_spam(line, query, limit=limit)
+
+
+async def unspam_message(line: Line, message_id: str) -> None:
+    """Move a Gmail message out of SPAM and back into INBOX."""
+    await _GMAIL.unspam_message(line, message_id)
+
+
+_GMAIL = _Gmail()
+
 CLIENTS = Clients(
     products={"mail": "Gmail", "calendar": "Calendar", "files": "Drive", "contacts": "Contacts"},
-    mail=_Gmail(),
+    mail=_GMAIL,
     mail_reading=_GmailReading(),
     calendar=_GoogleCalendar(),
     calendar_reading=_GoogleCalendarReading(),

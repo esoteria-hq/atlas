@@ -428,6 +428,10 @@ export function connectorsRead(
             c.connects_by === "sign_in" && SIGN_INS[c.id].ticks ? connection.products : null,
           answers: connection.settings,
           spine: mailboxes.length === 1 && mailboxes[0]?.id === connection.id,
+          scope:
+            c.id === "github" && typeof connection.selected_repositories === "number"
+              ? { kind: "github" as const, selectedRepositories: connection.selected_repositories }
+              : null,
         },
         issue: {
           signInProblem,

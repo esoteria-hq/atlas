@@ -15,6 +15,9 @@ SIGN_IN_ORDER = (
     "Microsoft and the rest on the Connectors page) is read through its connection instead, never "
     "signed in to in the browser; when it isn't connected or needs reconnecting, ask for the "
     "connection (AskToConnect in chat; in work nobody watches, a stuck card with fix connect). If "
-    'a page says "This browser or app may not be secure", stop and use the connection. Never ask '
-    "for a password or code in chat."
+    'a page says "This browser or app may not be secure", stop and use the connection. Before '
+    "creating a new account or signing up on any website for the first time, check if the user "
+    "already has an account (Vault or saved logins) and ask whether to sign in to an existing "
+    "account or create a new one; never silently sign up for a duplicate account. Never ask for a "
+    "password or code in chat."
 )

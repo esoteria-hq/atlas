@@ -8,9 +8,28 @@ import stat
 import subprocess
 import sys
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 
 from atlas import paths, process_families
+from atlas.integrations.pptx_qa import (
+    PptxQaReport,
+    export_companion_pdf,
+    lint_and_fix_pptx_bytes,
+    lint_pptx,
+    versioned_filename,
+)
+
+__all__ = [
+    "PptxQaReport",
+    "PptxWriteOptions",
+    "PptxWriteResult",
+    "convert",
+    "export_companion_pdf",
+    "render",
+    "versioned_filename",
+    "write_pptx_deck",
+]
 
 # Macros never run: every conversion's profile holds the highest macro security.
 _SETTINGS = (
@@ -142,3 +161,45 @@ def render(source: Path, root: Path, *, limit: int = 100) -> tuple[bytes, list[s
     if len(images) != pages or sum(p.stat().st_size for p in images) > 8 * 1024 * 1024:
         raise ValueError("Page rendering was incomplete or too large.")
     return pdf.read_bytes(), [base64.b64encode(p.read_bytes()).decode() for p in images]
+
+
+@dataclass(frozen=True)
+class PptxWriteOptions:
+    """Controls `.pptx` post-build QA auto-fixing and optional companion PDF export."""
+
+    auto_fix: bool = True
+    companion_pdf: bool = False
+    office: str | None = None
+
+
+@dataclass(frozen=True)
+class PptxWriteResult:
+    """Outcome of writing a `.pptx` deck with versioned naming and post-build QA."""
+
+    pptx_path: Path
+    pdf_path: Path | None
+    qa_report: PptxQaReport
+
+
+def write_pptx_deck(
+    content: bytes,
+    directory: Path,
+    name: str,
+    *,
+    options: PptxWriteOptions | None = None,
+) -> PptxWriteResult:
+    """Write a `.pptx` deck with versioned naming, bounded QA auto-fix, and optional PDF export."""
+    opts = options or PptxWriteOptions()
+    directory.mkdir(parents=True, exist_ok=True)
+    existing = [entry.name for entry in directory.iterdir()]
+    final_name = versioned_filename(name, existing)
+    if opts.auto_fix:
+        final_bytes, qa_report = lint_and_fix_pptx_bytes(content)
+    else:
+        final_bytes, qa_report = content, lint_pptx(content)
+    pptx_path = directory / final_name
+    pptx_path.write_bytes(final_bytes)
+    pdf_path: Path | None = None
+    if opts.companion_pdf:
+        pdf_path = export_companion_pdf(pptx_path, office=_find_office(opts.office))
+    return PptxWriteResult(pptx_path=pptx_path, pdf_path=pdf_path, qa_report=qa_report)

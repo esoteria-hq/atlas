@@ -25,6 +25,13 @@ import { loginHint } from "../../lib/login-hint";
 import { useSignInWait } from "../connectors/ConsentSheet";
 import { noticeOf } from "../connectors/data-notice";
 
+interface RegionChoiceField {
+  id: string;
+  label: string;
+  value?: string | null;
+  choices: readonly { value: string; label: string }[];
+}
+
 export function useSignInHere(connector: string, name: string) {
   const engine = useEngine();
   const connectorsApi = useConnectorsApi();
@@ -38,6 +45,7 @@ export function useSignInHere(connector: string, name: string) {
   const [keyFallback, setKeyFallback] = useState<{ message: string; keys: PastedKeys } | null>(
     null,
   );
+  const [chosenRegion, setSelectedRegion] = useState<string | null>(null);
   const tiles = connectors.data?.connectors ?? [];
   const tile =
     tiles.find((c) => c.id === connector) ??
@@ -45,12 +53,24 @@ export function useSignInHere(connector: string, name: string) {
     tiles.find((c) => connectorId(c) === connector);
   const shelf = connectors.data?.shelves.find((each) => each.id === tile?.shelf)?.name;
   const how = tile?.connect;
+  const fields = how?.kind === "signIn" ? (how.fields ?? []) : [];
+  const onlyField = fields.length === 1 ? fields[0] : null;
+  const singleChoice =
+    onlyField?.kind === "choice" && onlyField.choices.length > 0 ? onlyField : null;
   const plain =
     how?.kind === "signIn" &&
     signsInNow(how.ownApp ?? null) &&
-    !how.fields?.length &&
+    (fields.length === 0 || singleChoice !== null) &&
     !how.beforehand &&
     !how.adminInvite;
+  const regionField: RegionChoiceField | null = plain ? singleChoice : null;
+  const defaultRegion = regionField
+    ? (regionField.value ?? regionField.choices[0]?.value ?? "")
+    : "";
+  const selectedRegion =
+    regionField && chosenRegion && regionField.choices.some((c) => c.value === chosenRegion)
+      ? chosenRegion
+      : defaultRegion;
   const reread = () => {
     clearAccountCache(engine);
     for (const queryKey of [CONNECTORS_KEY, MAIL_ACCOUNT_KEY])
@@ -62,9 +82,10 @@ export function useSignInHere(connector: string, name: string) {
     setSignInProblem(null);
     setKeyFallback(null);
     const as = needsYou(to) ? undefined : loginHint({ connector, account });
+    const settings = regionField ? { [regionField.id]: selectedRegion } : undefined;
     wait(
       (signal, shown) =>
-        connectorsApi.signInTo(to.id, signal, undefined, as, shown, (startedUrl) =>
+        connectorsApi.signInTo(to.id, signal, settings, as, shown, (startedUrl) =>
           setUrl(startedUrl),
         ),
       reread,
@@ -74,9 +95,11 @@ export function useSignInHere(connector: string, name: string) {
           toast(
             `Atlas stopped waiting for that sign-in. Nothing changed; press Connect to try again.`,
           );
-        else if (error instanceof SignInNotConnected)
-          setSignInProblem({ text: error.message, adminLink: null });
-        else if (to.connect?.kind === "signIn" && to.connect.orKey)
+        else if (error instanceof SignInNotConnected) {
+          const adminLink =
+            "adminLink" in error && typeof error.adminLink === "string" ? error.adminLink : null;
+          setSignInProblem({ text: error.message, adminLink });
+        } else if (to.connect?.kind === "signIn" && to.connect.orKey)
           setKeyFallback({ message: reason(error), keys: to.connect.orKey.keys });
         else toast(`Atlas couldn't start connecting ${name}. ${reason(error)}`);
       },
@@ -97,12 +120,24 @@ export function useSignInHere(connector: string, name: string) {
         void navigator.clipboard?.writeText(activeUrl);
       }
     : null;
+  const tileProblem = tile?.issue?.signInProblem ?? null;
+  const problem = waiting
+    ? null
+    : tileProblem
+      ? {
+          text: tileProblem.text,
+          adminLink: tileProblem.adminLink ?? signInProblem?.adminLink ?? null,
+        }
+      : signInProblem;
   return {
     start,
     reopen,
     copyLink,
     url: activeUrl,
     here: !!tile && plain,
+    regionField,
+    selectedRegion,
+    setSelectedRegion,
     loading: connectors.isPending,
     asking: asking ? notice : null,
     agree: () => {
@@ -113,7 +148,8 @@ export function useSignInHere(connector: string, name: string) {
     waiting,
     stillWaiting,
     code: stage.kind === "code" ? stage.code : null,
-    problem: waiting ? null : (tile?.issue?.signInProblem ?? signInProblem),
+    problem,
+    lostProblem: !waiting && tile && needsYou(tile) ? (tile.issue?.problem ?? null) : null,
     keyFallback,
     hint: how?.kind === "signIn" ? (how.hint ?? null) : null,
     about: [shelf, tile?.reads].filter(Boolean).join(" · "),

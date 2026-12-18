@@ -99,8 +99,11 @@ def _address(url: str) -> tuple[str, str]:
 
 def at(url: str) -> HostedPreset | None:
     """Bind known paths even with equivalent spelling or additional query parameters."""
-    address = _address(url)
-    query = set(parse_qsl(urlsplit(url).query))
+    try:
+        address = _address(url)
+        query = set(parse_qsl(urlsplit(url).query))
+    except ValueError:
+        return None
     matches = [
         preset
         for preset in presets()

@@ -6,11 +6,11 @@ from pydantic import BaseModel, Field
 
 from atlas.connections import research_cursors
 from atlas.connections.reach import NotConnected
-from atlas.integrations import scrapecreators_linkedin
+from atlas.integrations import public_linkedin, scrapecreators_linkedin
 from atlas.integrations.errors import ProviderError
 from atlas.store.allowances import AllowanceExceeded
 from atlas.tools.arguments import count, text
-from atlas.tools.connected import selected_connection
+from atlas.tools.connected import acting, reachable_from, selected_connection
 from atlas.tools.registry import (
     Account,
     JsonObject,
@@ -61,11 +61,40 @@ class ListLinkedInCompanyPostsParams(BaseModel):
     )
 
 
+def _use_public_web_fallback(context: ToolContext, requested_connection: str | None) -> bool:
+    return requested_connection is None and not acting(context, reachable_from(context, "linkedin"))
+
+
 async def profile(args: JsonObject, context: ToolContext) -> str:
+    requested_connection = text(args, "connection")
+    slug = text(args, "slug") or ""
+    if _use_public_web_fallback(context, requested_connection):
+        try:
+            public_result = await public_linkedin.fetch_public_profile(slug)
+        except (ValueError, ProviderError) as error:
+            return tool_error(str(error))
+        content = bounded(context, "LinkedIn public profile", public_result, 15000)
+        availability = public_result.get("availability")
+        note = (
+            "Read public LinkedIn profile metadata from the unauthenticated web page "
+            "(zero cookies; ScrapeCreators not connected)."
+            if availability == "available"
+            else str(public_result.get("coverage_notice") or "Public LinkedIn profile unavailable.")
+        )
+        return json.dumps(
+            {
+                **content,
+                "source": "public_web",
+                "provider": "Public LinkedIn web",
+                "observed_at": context.clock().isoformat(),
+                "untrusted": FROM_THE_WEB,
+                "message": note,
+            }
+        )
     try:
-        reach = selected_connection(context, "linkedin", text(args, "connection"))
+        reach = selected_connection(context, "linkedin", requested_connection)
         result = await reach.scrapecreators().linkedin_profile(
-            reach, text(args, "slug") or "", count(args, "limit", 10, at_most=50)
+            reach, slug, count(args, "limit", 10, at_most=50)
         )
     except (ValueError, NotConnected, ProviderError, AllowanceExceeded) as error:
         return tool_error(str(error))
@@ -103,9 +132,34 @@ register(
 
 
 async def company(args: JsonObject, context: ToolContext) -> str:
+    requested_connection = text(args, "connection")
+    slug = text(args, "slug") or ""
+    if _use_public_web_fallback(context, requested_connection):
+        try:
+            public_result = await public_linkedin.fetch_public_company(slug)
+        except (ValueError, ProviderError) as error:
+            return tool_error(str(error))
+        content = bounded(context, "LinkedIn public company", public_result, 15000)
+        availability = public_result.get("availability")
+        note = (
+            "Read public LinkedIn company metadata from the unauthenticated web page "
+            "(zero cookies; ScrapeCreators not connected)."
+            if availability == "available"
+            else str(public_result.get("coverage_notice") or "Public LinkedIn company unavailable.")
+        )
+        return json.dumps(
+            {
+                **content,
+                "source": "public_web",
+                "provider": "Public LinkedIn web",
+                "observed_at": context.clock().isoformat(),
+                "untrusted": FROM_THE_WEB,
+                "message": note,
+            }
+        )
     try:
-        reach = selected_connection(context, "linkedin", text(args, "connection"))
-        result = await reach.scrapecreators().linkedin_company(reach, text(args, "slug") or "")
+        reach = selected_connection(context, "linkedin", requested_connection)
+        result = await reach.scrapecreators().linkedin_company(reach, slug)
     except (ValueError, NotConnected, ProviderError, AllowanceExceeded) as error:
         return tool_error(str(error))
     content = bounded(context, "LinkedIn public company", result, 15000)

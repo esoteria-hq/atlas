@@ -15,7 +15,7 @@ from atlas import config, paths
 from atlas.api import routine_descriptions
 from atlas.harness import own_model, titles
 from atlas.harness.compression_text import SUMMARIZER_INSTRUCTIONS as SUMMARIZER
-from atlas.store import model_holds, model_keys, model_spend, routines
+from atlas.store import model_keys, model_spend, routines
 from atlas.store.db import connect
 from atlas.store.routine_descriptions import MOST_TRIES
 from tests.api.keyless_engine import keyless_engine
@@ -285,20 +285,20 @@ def _named(session_id: str) -> tuple[str] | None:
 
 
 def test_a_chat_held_for_want_of_a_key_is_named_once_its_run_carries_on(
-    client: TestClient, rpc: Rpc, providers: FakeProviders, clock: MovableClock
+    client: TestClient, rpc: Rpc, providers: FakeProviders
 ) -> None:
     _own_key_plan(client)
     session_id = rpc.call("session.create")["session_id"]
     rpc.submit(session_id, "Who renews first?")
     held(rpc, session_id)
+    unnamed_while_held = _named(session_id)
 
-    _save(rpc, CLAUDE_KEY)
-    unnamed_once_saved = _named(session_id)
     providers.reply("Acme renews first.")
-    clock.now += timedelta(seconds=model_holds.TRY_EVERY + 1)
-    rpc.events_until_complete()
+    _save(rpc, CLAUDE_KEY)
+    later = rpc.events_until_complete(session_id=session_id)[-1]["payload"]
 
-    assert unnamed_once_saved is None
+    assert unnamed_while_held is None
+    assert (later["status"], later["text"]) == ("complete", "Acme renews first.")
     assert until(lambda: _named(session_id)) == ("Pilot outcome",)
 
 
@@ -325,19 +325,17 @@ def test_a_guest_held_at_their_allowance_who_pays_for_the_own_key_plan_goes_on_o
     rpc: Rpc,
     fake_openai: FakeOpenAI,
     providers: FakeProviders,
-    clock: MovableClock,
 ) -> None:
     config.save_model_allowance(used_up=True)
     session_id = rpc.call("session.create")["session_id"]
     first = rpc.submit(session_id, "Who renews first?")[-1]["payload"]
     held(rpc, session_id)
 
+    providers.reply("Acme renews first, on your own key.")
     _own_key_plan(client)
     config.save_model_allowance(used_up=False)
     _save(rpc, CLAUDE_KEY)
-    providers.reply("Acme renews first, on your own key.")
-    clock.now += timedelta(seconds=model_holds.TRY_EVERY + 1)
-    later = rpc.events_until_complete()[-1]["payload"]
+    later = rpc.events_until_complete(session_id=session_id)[-1]["payload"]
 
     assert (first["reason"], first["held"]) == ("allowance_used", True)
     assert (later["status"], later["text"]) == ("complete", "Acme renews first, on your own key.")

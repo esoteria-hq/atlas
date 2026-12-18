@@ -18,6 +18,7 @@ from tests.api.rolodex_readings import (
     DONE_WHAT,
     ROLE,
     connect_crm,
+    document_checks,
     ended,
     log_heading,
     quiet,
@@ -170,7 +171,9 @@ def test_beside_a_mac_a_changed_document_is_on_one_of_the_users_computers(
     fake_google: FakeGoogle,
     fake_openai: FakeOpenAI,
     clock: MovableClock,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    checks = document_checks(monkeypatch)
     files_computer.engine_reads_on("linux", beside_a_mac=True)
     config.save_rep_timezone("UTC")
     folders = MacFolders()
@@ -182,7 +185,8 @@ def test_beside_a_mac_a_changed_document_is_on_one_of_the_users_computers(
         connect_crm("dana@example.com")
         wait_until(lambda: ended("first_fill") == ["completed"])
         clock.now = datetime(2026, 10, 9, 4, 0, tzinfo=UTC)
-        quiet()
+        checks.wait_for(clock.now, fake_openai)
+        assert ended("documents") == []
 
         edited = datetime(2026, 10, 9, 4, 20, tzinfo=UTC).timestamp()
         folders.change("~/Desktop/Call notes.txt", b"$92,000, three weeks", changed=edited)
@@ -259,7 +263,9 @@ def test_beside_a_mac_a_document_changed_on_the_computer_not_used_last_is_read_a
     fake_google: FakeGoogle,
     fake_openai: FakeOpenAI,
     clock: MovableClock,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    checks = document_checks(monkeypatch)
     files_computer.engine_reads_on("linux", beside_a_mac=True)
     config.save_rep_timezone("UTC")
     on_the_mac, on_this_computer = MacFolders(), MacFolders(home="/home/maya")
@@ -267,17 +273,18 @@ def test_beside_a_mac_a_document_changed_on_the_computer_not_used_last_is_read_a
     on_this_computer.add("~/Documents/Call notes.txt", b"$87,500", changed=day_before)
     _fill_done(fake_openai, DONE_WHAT, DOCUMENTS_DONE)
     with (
+        mac_on_the_line(client, "mac_files") as mac,
         mac_on_the_line(
             client, "mac_files", device_id=ENGINE_DEVICE_ID, name="framework", platform="linux"
         ) as engine,
-        mac_on_the_line(client, "mac_files") as mac,
-        engine.serving(on_this_computer),
         mac.serving(on_the_mac),
+        engine.serving(on_this_computer),
     ):
         connect_crm("dana@example.com")
         wait_until(lambda: ended("first_fill") == ["completed"])
         clock.now = datetime(2026, 10, 9, 4, 0, tzinfo=UTC)
-        quiet()
+        checks.wait_for(clock.now, fake_openai)
+        assert ended("documents") == []
 
         edited = datetime(2026, 10, 9, 4, 20, tzinfo=UTC).timestamp()
         on_this_computer.change("~/Documents/Call notes.txt", b"$92,000", changed=edited)

@@ -16,8 +16,10 @@ from atlas.store.card_outcomes import (
     Outcome,
     SavedToDrafts,
     SavingToDrafts,
+    Superseded,
     card_outcome,
     endings,
+    mark_superseded,
 )
 from atlas.store.db import connect
 
@@ -92,6 +94,12 @@ STATES: dict[str, tuple[CardStatus, DecidedBy | None, Ending | None, Outcome | N
         None,
         Cancelled(),
         Outcome("cancelled", Cancelled()),
+    ),
+    "superseded by a newer draft": (
+        "dismissed",
+        None,
+        Superseded("card-2"),
+        Outcome("superseded", Superseded("card-2")),
     ),
 }
 
@@ -257,3 +265,24 @@ def test_sending_a_brought_back_saved_draft_card_is_never_settled_as_a_draft_sav
     assert found.status == "sending"
     assert found.problem is None
     assert card_outcome(found) == Outcome("working")
+
+
+def test_a_superseded_card_reads_superseded_from_its_stamped_outcome() -> None:
+    with closing(connect()) as database:
+        sessions.create_session(database, "chat", source="chat", model="", now=1)
+        old = _made(database, "old")
+        newer = _made(database, "newer")
+        approvals.dismiss(
+            database,
+            old.id,
+            now=2,
+            problem=f"Superseded by a newer draft ({newer.id}).",
+        )
+        mark_superseded(database, old.id, newer.id)
+        found = approvals.find_card(database, old.id)
+        assert found is not None
+        kept = endings(database, [found])
+
+    assert kept == {old.id: Superseded(newer.id)}
+    assert card_outcome(found) == Outcome("superseded", Superseded(newer.id))
+    assert card_outcome(found, kept.get(found.id)) == Outcome("superseded", Superseded(newer.id))

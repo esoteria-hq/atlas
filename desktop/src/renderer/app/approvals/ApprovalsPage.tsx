@@ -25,14 +25,7 @@ import { WorkAsks } from "../cards/WorkAsks";
 import { DoneToday } from "../needs/DoneToday";
 import { NeedsLine } from "../needs/NeedsLine";
 import { NeedsList } from "../needs/NeedsList";
-import { NeedsReadyBar } from "../needs/NeedsReadyBar";
-import {
-  DoneTodayList,
-  filterNeeds,
-  type NeedsTab,
-  NeedsToolbar,
-  QueueStepper,
-} from "../needs/NeedsToolbar";
+import { DoneTodayList, type NeedsTab, NeedsToolbar, QueueStepper } from "../needs/NeedsToolbar";
 import { focusFree } from "../shell/keep-place";
 import { useScreenMeta } from "../shell/screen-meta";
 import { ActionUpdates } from "./ActionUpdates";
@@ -67,14 +60,13 @@ export function ApprovalsPage() {
   const [tab, setTab] = useState<NeedsTab>("all");
   const [steppedKey, setSteppedKey] = useState<string | null>(null);
   const openKey = useStore($openNeedKey);
-  const queueTab = tab !== "aside" && tab !== "done";
-  const tabShown = queueTab ? filterNeeds(shown, tab) : [];
+  const queueTab = tab === "all";
+  const tabShown = queueTab ? shown : [];
   const activePicked =
     steppedKey && tabShown.some((need) => need.key === steppedKey)
       ? steppedKey
       : pickedBy(tabShown, selected, openedCard);
   const openIndex = tabShown.findIndex((need) => need.key === (openKey ?? activePicked));
-  const activeNeed = (openIndex >= 0 ? tabShown[openIndex] : tabShown[0]) ?? undefined;
   const stepQueue = (delta: -1 | 1) => {
     if (tabShown.length < 2) return;
     const base = Math.max(openIndex, 0);
@@ -144,10 +136,8 @@ export function ApprovalsPage() {
       ) : (
         <>
           {bothListsRead && !readFailed && tabShown.length === 0 && (
-            <Empty
-              title={tab === "all" ? "Nothing is stopping Atlas." : `Nothing in ${tabLabel(tab)}.`}
-            >
-              {tab === "all" && (doneCount > 0 || setAsideCount > 0) && (
+            <Empty title="Nothing is stopping Atlas.">
+              {(doneCount > 0 || setAsideCount > 0) && (
                 <p className="m-0 text-meta text-ink-3">
                   {[
                     doneCount > 0 ? `${doneCount} handled today` : null,
@@ -158,7 +148,7 @@ export function ApprovalsPage() {
                 </p>
               )}
               {/* It asks what only the model answers, so with the model off it gives way. */}
-              {tab === "all" && !modelOff && <EmptySay />}
+              {!modelOff && <EmptySay />}
             </Empty>
           )}
           <section
@@ -169,32 +159,15 @@ export function ApprovalsPage() {
             data-ui-anchor="cards"
             className="flex flex-col gap-8"
           >
-            {drawn && (
-              <NeedsList
-                items={tabShown}
-                grouped={tab === "all"}
-                quickActions
-                picked={activePicked}
-              />
-            )}
+            {drawn && <NeedsList items={tabShown} grouped quickActions picked={activePicked} />}
           </section>
-          {tab === "all" && <ActionUpdates recentOnly />}
-          {tab === "all" && <SetAsideCards read={setAside} />}
-          {drawn && <NeedsReadyBar need={activeNeed} />}
+          <ActionUpdates recentOnly />
+          <SetAsideCards read={setAside} />
         </>
       )}
       <DoneToday />
     </Page>
   );
-}
-
-function tabLabel(tab: NeedsTab): string {
-  if (tab === "stopping") return "Stopping";
-  if (tab === "questions") return "Questions";
-  if (tab === "approvals") return "Approvals";
-  if (tab === "aside") return "Set aside";
-  if (tab === "done") return "Done";
-  return "Needs you";
 }
 
 function EmptySay() {

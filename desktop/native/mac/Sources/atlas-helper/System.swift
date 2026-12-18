@@ -24,7 +24,7 @@ enum System {
     /// Asks macOS to make the running app `pid` the active app, as a click on it would. `activated`:
     /// whether macOS took the request.
     static func activate(pid: pid_t) -> [String: Any] {
-        guard let app = NSRunningApplication(processIdentifier: pid) else {
+        guard let app = AppTarget.runningApp(pid: pid) else {
             return failure("app_not_running")
         }
         return ["ok": true, "activated": app.activate(options: [])]

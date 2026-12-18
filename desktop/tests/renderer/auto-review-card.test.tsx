@@ -190,4 +190,24 @@ describe("an Auto Review card", () => {
       within(card()).getByText("Auto Review couldn't check this one. Its model was busy."),
     ).toBeVisible();
   });
+
+  it("shows website attribution, Needs approval pause label, and U+XXXX pills on non-command fields", async () => {
+    await proposed(
+      {
+        ...BLOCK,
+        site: "stripe.com",
+        lines: [{ label: "Target", value: "Submit\u202epayment" }],
+      },
+      { pause_source: "needs_approval" },
+    );
+
+    expect(card()).toHaveTextContent("Website");
+    expect(card()).toHaveTextContent("stripe.com");
+    expect(within(card()).getByText("Paused by your Needs approval setting")).toBeVisible();
+    expect(within(card()).getByRole("button", { name: "Edit setting" })).toBeVisible();
+    const escapes = [...card().querySelectorAll('[data-local-tool-escape="true"]')].map(
+      (node) => node.textContent,
+    );
+    expect(escapes).toEqual(["U+202E"]);
+  });
 });

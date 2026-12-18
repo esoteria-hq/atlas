@@ -18,6 +18,7 @@ from atlas.store import (
     approvals,
     chat_areas,
     model_setup_cards,
+    onepassword_broker,
     routine_states,
     routines,
     secure_forms,
@@ -29,6 +30,7 @@ from atlas.store.chat_lifecycles import (
     CARD_WORK_AREAS,
     COMPACTION_ATTEMPTS,
     DEMONSTRATIONS,
+    ONEPASSWORD_LOGIN_REQUESTS,
     SECRET_REQUESTS,
     WORK_AREAS,
 )
@@ -57,6 +59,10 @@ from tests.store.test_campaign_and_money_lifecycle_writers import (
     CampaignControlWriters,
     CampaignOperationWriters,
     FinancialCardWriters,
+)
+from tests.store.test_commerce_lifecycle_writers import (
+    CommerceWatchWriters,
+    ShoppingCartItemWriters,
 )
 from tests.store.test_lifecycle_writers import (
     CardWriters,
@@ -441,6 +447,137 @@ def test_model_setup_cards_stay_declared() -> None:
     in_random_order(ModelSetupCardWriters)
 
 
+class OnePasswordLoginRequestWriters(Writers):
+    """Drives ONEPASSWORD_LOGIN_REQUESTS through pending -> approved/filling/filled/failed/ended."""
+
+    lifecycle = ONEPASSWORD_LOGIN_REQUESTS
+    ended = ("declined", "expired", "ended", "filled")
+    moves = {
+        "create_req": frozenset(),
+        "approve": moves_to(("pending",), "approved"),
+        "decline": moves_to(("pending",), "declined"),
+        "begin_fill": moves_to(("approved", "failed"), "filling"),
+        "finish_fill": moves_to(("filling",), "filled"),
+        "fail_fill": moves_to(("filling",), "failed"),
+        "expire": moves_to(("pending", "approved", "filling"), "expired"),
+        "retry": moves_to(("failed",), "approved"),
+        "end_waiting": moves_to(("pending", "approved", "filling", "failed"), "ended"),
+    }
+    promises = ("declared", "own moves", "ended stays ended")
+    checked: ClassVar[Counter[str]]
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.task_id = ""
+        self.seq = 0
+
+    @initialize()
+    def seed_task(self) -> None:
+        self.task_id = seed_task(self.database, self.session, "e-op", self.now).id
+        self.create_req()
+
+    @writer()
+    def create_req(self) -> None:
+        if len(self.ids) >= 3:
+            return
+        self.now += 1.0
+        self.seq += 1
+        created = onepassword_broker.create_request(
+            self.database,
+            spec=onepassword_broker.NewLoginRequest(
+                session_id=self.session,
+                task_id=self.task_id,
+                tool_call_id=f"op-call-{self.seq}",
+                goal="Sign in to Acme",
+                reason="Check billing status",
+                logins=[
+                    onepassword_broker.RequestedLoginSpec(
+                        site="acme.com",
+                        origin="https://acme.com",
+                        label="Acme",
+                        parts=("username", "password"),
+                    )
+                ],
+                expires_at=self.now + 600.0,
+            ),
+            now=self.now,
+        )
+        self.ids.append(created.id)
+
+    @writer(pick=st.integers(min_value=0, max_value=9))
+    def approve(self, pick: int) -> None:
+        if not self.ids:
+            return
+        self.now += 1.0
+        onepassword_broker.approve_request(
+            self.database, self.ids[pick % len(self.ids)], now=self.now
+        )
+
+    @writer(pick=st.integers(min_value=0, max_value=9))
+    def decline(self, pick: int) -> None:
+        if not self.ids:
+            return
+        self.now += 1.0
+        onepassword_broker.decline_request(
+            self.database, self.ids[pick % len(self.ids)], now=self.now
+        )
+
+    @writer(pick=st.integers(min_value=0, max_value=9))
+    def begin_fill(self, pick: int) -> None:
+        if not self.ids:
+            return
+        self.now += 1.0
+        onepassword_broker.mark_filling(self.database, self.ids[pick % len(self.ids)], now=self.now)
+
+    @writer(pick=st.integers(min_value=0, max_value=9))
+    def finish_fill(self, pick: int) -> None:
+        if not self.ids:
+            return
+        self.now += 1.0
+        onepassword_broker.mark_filled(self.database, self.ids[pick % len(self.ids)], now=self.now)
+
+    @writer(pick=st.integers(min_value=0, max_value=9))
+    def fail_fill(self, pick: int) -> None:
+        if not self.ids:
+            return
+        self.now += 1.0
+        onepassword_broker.mark_failed(
+            self.database,
+            self.ids[pick % len(self.ids)],
+            error_code="extension_sleeping",
+            error_message="Wake 1Password extension.",
+            now=self.now,
+        )
+
+    @writer(pick=st.integers(min_value=0, max_value=9))
+    def expire(self, pick: int) -> None:
+        if not self.ids:
+            return
+        self.now += 1.0
+        onepassword_broker.mark_expired(self.database, self.ids[pick % len(self.ids)], now=self.now)
+
+    @writer(pick=st.integers(min_value=0, max_value=9))
+    def retry(self, pick: int) -> None:
+        if not self.ids:
+            return
+        self.now += 1.0
+        onepassword_broker.retry_fill(self.database, self.ids[pick % len(self.ids)], now=self.now)
+
+    @writer(scoped=st.booleans())
+    def end_waiting(self, scoped: bool) -> None:
+        self.now += 1.0
+        onepassword_broker.end_waiting_requests(
+            self.database,
+            self.session,
+            now=self.now,
+            task_ids={self.task_id} if scoped else None,
+        )
+
+
+def test_onepassword_login_requests_stay_declared() -> None:
+    in_random_order(OnePasswordLoginRequestWriters)
+
+
 def test_every_declared_lifecycle_is_covered_by_a_stateful_writer_suite() -> None:
     """Every lifecycle in `atlas.store.lifecycles.DECLARED` has a stateful Hypothesis suite."""
     primary = {
@@ -464,6 +601,9 @@ def test_every_declared_lifecycle_is_covered_by_a_stateful_writer_suite() -> Non
             CompactionWriters,
             RoutineControlWriters,
             ModelSetupCardWriters,
+            OnePasswordLoginRequestWriters,
+            CommerceWatchWriters,
+            ShoppingCartItemWriters,
         )
     }
     co_driven = {

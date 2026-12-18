@@ -123,6 +123,7 @@ TABLES: dict[str, Fate] = {
         "notepad_pages",
         "notepad_reads",
         "offers",
+        "onepassword_login_requests",
         "passkey_challenges",
         "question_attention",
         "reconnect_waits",
@@ -141,6 +142,7 @@ TABLES: dict[str, Fate] = {
         "secure_forms",
         "sends_not_made_again",
         "sent_messages",
+        "shopping_cart_items",
         "stuck_cards",
         "task_authority",
         "task_checkpoint_attempts",
@@ -180,6 +182,11 @@ TABLES: dict[str, Fate] = {
         "a plan on an account for Atlas alone",
         keeps="a plan chosen on its program's own sign-in or a token pasted for it, the user's to"
         " change in Settings, and one config.yaml names, Settings can't",
+    ),
+    "subscription_backup": Thinned(
+        "a plan on an account for Atlas alone",
+        keeps="a backup plan chosen on its program's own sign-in or a token pasted for it, the"
+        " user's to change in Settings",
     ),
     "routine_progress": Forgotten("routine memory"),
     "page_asks": Forgotten("page asks"),
@@ -304,6 +311,8 @@ TABLES: dict[str, Fate] = {
     **_all(
         _ROUTINES,
         "routines",
+        "commerce_deliveries",
+        "commerce_watches",
         "github_routine_ends",
         "playbook_adoptions",
         "routine_automation",
@@ -383,7 +392,9 @@ TABLES: dict[str, Fate] = {
         "permission_levels",
         "projects",
         "routine_suggestions",
+        "sync_preferences",
         "text_sends_without_asking",
+        "user_pins",
         "write_up_crm",
     ),
     **_all(
@@ -408,6 +419,7 @@ TABLES: dict[str, Fate] = {
     **_all(
         _MONEY,
         "call_allowances",
+        "commerce_spend_log",
         "research_charges",
         "usage",
     ),
@@ -468,12 +480,18 @@ TABLES: dict[str, Fate] = {
         "jobs",
         "last_looked",
         "model_problem",
+        "subscription_cooldown",
+        "subscription_paid_fallback",
         "notices_taken",
         "open_items_cleanup",
         "opportunity_declines",
+        "reconnect_alert_deliveries",
         "round_slots",
         "routine_fixed",
         "routine_schedule_dispatches",
+        "routine_source_health",
+        "routine_watch_cursors",
+        "session_seen_cursors",
         "sign_in_flows",
         "source_account_reviews",
         "source_bootstraps",
@@ -491,6 +509,8 @@ TABLES: dict[str, Fate] = {
         "youtube_quota_requests",
     ),
     "mcp_app_pages": NoWords("a vendor's app page, as its server serves it"),
+    "tailscale_accounts": _CONNECTIONS,
+    "trusted_ca_certs": _SETTINGS,
     "public_feeds": NoWords("public pages Atlas watches"),
     "web_monitors": Kept(
         "which Perplexity monitor each kept routine's web watch drives, by ids and a hash of the "

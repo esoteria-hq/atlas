@@ -6,9 +6,9 @@ from typing import Any, cast
 
 from atlas import config
 from atlas.api.approval_cards import ApprovalDesk
-from atlas.approvals import new_emails, thread_replies
+from atlas.approvals import redrafts, thread_replies
 from atlas.store import approvals as cards
-from atlas.store import card_redrafts, related_work
+from atlas.store import card_outcomes, card_redrafts, related_work
 from atlas.store.approvals import Card, JsonObject
 from atlas.store.card_recipients import recipients
 from atlas.store.card_threads import thread_of
@@ -48,20 +48,23 @@ def keep_one_reply(desk: ApprovalDesk, output: str, context: ToolContext) -> str
     for each in decided:
         if each.theirs:
             desk.dismiss(each.card.id, by=None, problem=_THEIRS_STAYS)
-    for card in replaced:
-        desk.dismiss(
-            card.id,
-            by=None,
-            problem=(
-                thread_replies.REPLACED
-                if card.payload.get("thread_id")
-                else "Replaced by a newer draft in this chat."
-            ),
-        )
+    dismissed_ids: set[str] = set()
     for each in decided:
-        if not each.theirs and each.older:
-            card_redrafts.record(context.database, each.card.id, each.older[0].payload)
-            desk.published(each.card)
+        if each.theirs or not each.older:
+            continue
+        for old in each.older:
+            if old.id in dismissed_ids:
+                continue
+            dismissed_ids.add(old.id)
+            problem = (
+                thread_replies.REPLACED
+                if old.payload.get("thread_id")
+                else "Superseded by a newer draft."
+            )
+            desk.dismiss(old.id, by=None, problem=problem)
+            card_outcomes.mark_superseded(context.database, old.id, each.card.id)
+        card_redrafts.record(context.database, each.card.id, each.older[0].payload)
+        desk.published(each.card)
     if decided and all(each.theirs for each in decided):
         return tool_error(
             "Nothing new was proposed: the user changed the reply still waiting on this thread,"
@@ -96,10 +99,7 @@ def _decide(context: ToolContext, desk: ApprovalDesk, card: Card, made: list[Car
     besides = {each.id for each in made}
     older = [
         each
-        for each in [
-            *thread_replies.waiting_on_its_thread(context.database, card),
-            *new_emails.replaced_by(context.database, card, context.run_state.task),
-        ]
+        for each in redrafts.replaced_by(context.database, card, context.run_state.task)
         if each.id not in besides
     ]
     theirs = [each for each in older if thread_replies.theirs(each, desk.editing)]

@@ -5,12 +5,15 @@ export interface BoxHandle {
   focus(): void;
   /** Puts `text` in an empty, open box; true when it did. `from` is the line over it until sent. */
   put(text: string, from?: string): boolean;
+  /** Stages a marked-up image file and appends optional pin instructions to the open composer. */
+  stageMarkup(file: File, prompt?: string): boolean;
 }
 
 export interface BoxHandles {
   attach(handle: BoxHandle): () => void;
   focus(): void;
   put(text: string, from?: string): boolean;
+  stageMarkup(file: File, prompt?: string): boolean;
 }
 
 export function createBoxHandles(): BoxHandles {
@@ -24,6 +27,7 @@ export function createBoxHandles(): BoxHandles {
     },
     focus: () => current?.focus(),
     put: (text, from) => current?.put(text, from) ?? false,
+    stageMarkup: (file, prompt) => current?.stageMarkup(file, prompt) ?? false,
   };
 }
 

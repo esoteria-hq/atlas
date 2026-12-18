@@ -68,6 +68,7 @@ def test_malformed_mutation_reply_is_uncertain_and_never_replayed(
 def test_disabled_finance_server_cannot_be_enrolled_as_custom(
     fake_openai: FakeOpenAI, url: str
 ) -> None:
+    switch_finance(ramp=False)
     server = Server()
     app = application(httpx.AsyncClient(transport=httpx.MockTransport(server.answer)), fake_openai)
     with rep_client(app) as browser, browser.websocket_connect("/ws") as socket:
@@ -148,7 +149,11 @@ def test_oauth_business_refusal_repairs_later_calls_without_replaying(
             "arguments": {},
         }
         result, _ = run_tool(fake_openai, rpc, "RunAppAction", args)
-        assert "error" in result
+        if refreshes:
+            assert "error" in result
+        else:
+            assert result["connect_card"]
+            assert "card" in result
         assert len(business) == 1
         [current] = rpc.call("mcp.list")["connections"]
         assert current["state"] == ("connected" if refreshes else "needs_reconnect")

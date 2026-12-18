@@ -154,6 +154,7 @@ type Turn = tuple[Matcher | None, tuple[Step, ...]]
 class FakeClaude:
     turns: list[Turn] = field(default_factory=list[Turn])
     sessions: list[Session] = field(default_factory=list[Session])
+    clients: list["_Client"] = field(default_factory=list["_Client"])
     answers: deque[tuple[Matcher | None, str | None]] = field(
         default_factory=deque[tuple[Matcher | None, str | None]]
     )
@@ -210,7 +211,9 @@ class FakeClaude:
             self.opened_calls.append(session)
             return _Call(self, session)
         self.sessions.append(session)
-        return _Client(self, session)
+        client = _Client(self, session)
+        self.clients.append(client)
+        return client
 
     def taken(self, session: Session) -> tuple[Step, ...]:
         """The turn `session`, sent its first message, plays."""
@@ -350,7 +353,7 @@ class _Client:
         message_id = f"msg_{next(_ids)}"
         cap = self._session.options.max_turns
         steps = self._fake.taken(self._session)
-        for step in steps:
+        for turn_played, step in enumerate(steps):
             if self._session.closed:
                 return
             if self._interrupted.is_set():
@@ -365,7 +368,7 @@ class _Client:
                     result="",
                 )
                 return
-            if cap is not None and self._session.played >= cap:
+            if cap is not None and turn_played >= cap:
                 # As Claude Code ends a session at its max turns, before the next model call.
                 yield ResultMessage("error_max_turns", 10, 10, True, cap, "session-1", usage={})
                 return

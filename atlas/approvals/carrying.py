@@ -27,6 +27,7 @@ from atlas.approvals import (
     site_sends,
     skill_suggestions,
     text_files,
+    vault_purchases,
 )
 from atlas.approvals.approval_authority import CardRefused
 from atlas.approvals.card_endings import finish
@@ -40,7 +41,7 @@ from atlas.connections import crm_changes as crm_proposals
 from atlas.connections.calendar import change_calendar
 from atlas.connections.reach import Reach, Using, reach_by_id
 from atlas.devices.devices import Devices, NotAnswered, Refused
-from atlas.integrations import api_call, provider_catalogues
+from atlas.integrations import api_call, api_request_identity, provider_catalogues
 from atlas.integrations.errors import AuthorityChanged, ProviderError, may_have_done
 from atlas.integrations.mail_types import Outgoing
 from atlas.store import campaign_bounces, campaign_cards
@@ -106,6 +107,11 @@ class _Done:
 _MAILBOXES = {"Google": "Gmail", "Microsoft": "Outlook"}
 
 
+def idempotency_key_for(card_id: str) -> str:
+    """Deterministic idempotency key bound to one approval card across retries."""
+    return f"atlas-card-{card_id}"
+
+
 def taking_the_send(card: Card, provider: str) -> str:
     """The send's taker as the user knows it: the mailbox ("Gmail", "Outlook") for an email, else
     the provider."""
@@ -144,7 +150,8 @@ def _by_its_module(
     ],
 ) -> Route:
     async def carry(card: Card, reach: Reach, using: Using) -> Card:
-        done = await carry_out(card, reach, using.database)
+        with api_request_identity.exact_call(card.id, reach.connection.id):
+            done = await carry_out(card, reach, using.database)
         logger.info("executed a %s card: %s", card.kind, done.status)
         return finish(card, using, done.status, problem=done.problem, outcome=done.outcome)
 
@@ -267,7 +274,7 @@ async def outgoing(card: Card, reach: Reach) -> Outgoing:
         in_reply_to=payload.get("in_reply_to"),
         references=payload.get("references"),
         attachments=[(file.name, file.mime_type, file.content) for file in files],
-        signature=payload.get("signature") or "",
+        signature="" if payload.get("signature_removed") else (payload.get("signature") or ""),
         footer=payload.get("footer") or "",
         stamp=card.id,
         forwarded_plain=fwd_plain,
@@ -400,6 +407,9 @@ def _email_edits(card: Card, payload: JsonObject, edits: Mapping[str, Any]) -> J
                 raise CardRefused(f"{written} isn't an email address.")
     if "from_address" in edits:
         payload = _email_from_edit(card, before, payload, str(edits["from_address"] or ""))
+    if "remove_signature" in edits:
+        payload.pop("remove_signature", None)
+        payload["signature_removed"] = bool(edits["remove_signature"])
     subject = str(payload.get("subject") or "").strip()
     if before.get("thread_id"):
         if "subject" in edits and subject != str(before.get("subject") or "").strip():
@@ -583,9 +593,19 @@ _MONEY_APP = Carrying(
     unknown=finance_cards.UNKNOWN_FINANCE,
     disconnected=lambda card: f"{card.payload['app']} was disconnected, so nothing was changed.",
 )
-# Only a Ramp purchase is approved here: Link's own Allow is a Link purchase's yes.
+
+
+async def _carry_purchase(card: Card, using: Using, devices: Devices) -> Card:
+    if purchases.is_vault(card.payload):
+        done = await vault_purchases.execute(card, using, using.database)
+        logger.info("executed a %s card: %s", card.kind, done.status)
+        return finish(card, using, done.status, problem=done.problem, outcome=done.outcome)
+    return await _by_its_module(ramp_purchases.execute)(card, using, devices)
+
+
+# Ramp and Vault purchases execute synchronously here: Link's own Allow is a Link purchase's yes.
 _PURCHASE = Carrying(
-    route=_by_its_module(ramp_purchases.execute),
+    route=_carry_purchase,
     unknown=purchases.UNKNOWN_PURCHASE,
     disconnected=lambda card: f"{card.payload['app']} was disconnected, so nothing was bought.",
     release=_cancel_at_link,

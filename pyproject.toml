@@ -1,6 +1,6 @@
 [project]
 name = "atlas"
-version = "0.1.16"
+version = "0.1.18"
 description = "Atlas engine: the open-source proactive AI agent that runs on your computer or server"
 requires-python = ">=3.12,<3.13"
 dependencies = [
@@ -277,11 +277,13 @@ layers = [
     # The rules and tables those read; these may import each other: the apps table's parts, the
     # native connector entries, the memory store, credential, instruction and text checks, sales
     # rules, source evidence.
-    """apps_automation : apps_books : apps_crm : apps_dataverse : apps_docs : apps_find_people : \
-    apps_find_people_api : apps_launch_connectors : apps_mail_and_calendar : \
+    """apps_automation : apps_books : apps_commerce_social_connectors : apps_crm : \
+    apps_data_connectors : apps_dataverse : \
+    apps_devops_connectors : apps_docs : apps_finance_analytics_connectors : apps_find_people : \
+    apps_find_people_api : apps_growth_connectors : apps_launch_connectors : apps_mail_and_calendar : \
     apps_mail_knowledge_apis : apps_outreach : \
     apps_projects : apps_research : apps_research_apis : apps_twilio : apps_web_apis : \
-    apps_whatsapp : apps_zoho : campaign_types : client_description : config_coding_agents : \
+    apps_whatsapp : apps_workplace_connectors : apps_zoho : campaign_types : client_description : config_coding_agents : \
     config_decision : config_embeddings : config_supplies : config_voice : \
     connector_action_words : credential_logging : credential_privacy : github_sheet : \
     instruction_security : listened : memory : native_connectors : own_app_steps : release : \
@@ -294,15 +296,16 @@ layers = [
     credential_shapes : \
     credential_values : crm_account : document_models : embedding_models : file_kinds : \
     file_limits : file_locks : files_computer : folder_delete : forgotten_topics : home_paths : \
-    host_load : http_pools : install_git : item_links : key_file : kokoro_phonemizer : \
+    host_load : http_pools : info_card_shapes : install_git : item_links : key_file : kokoro_phonemizer : \
     linear_event_route : local_embeddings : local_models : local_tts : \
     local_secrets : model_providers : model_relay_route : model_settings : no_follow : \
     ocr_models : one_off_tasks : \
-    page_ground : paths : process_families : profile_tokens : \
-    pictures : \
+    page_ground : paths : pci_scrub : process_families : profile_tokens : \
+    pictures : qr_sign_in : \
     reading_settings : \
     sales_access : sealed_commands : server_disk : smolvm_runtime : speech_models : \
     sign_in_return : slack_event_signing : source_event_route : source_refs : \
+    tailscale_network : \
     time_zones : tool_names : tts_models : units : user_feedback : vault_passwords : vault_totp : versions : web_bot_auth : \
     web_origins : work_areas : workspace""",
 ]

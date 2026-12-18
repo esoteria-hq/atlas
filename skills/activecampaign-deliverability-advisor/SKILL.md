@@ -18,7 +18,6 @@ Activate when the user:
 - Is setting up sending for the first time
 - Asks "why aren't my emails being delivered?" or "how do I improve my deliverability?"
 
-Atlas can't do this step yet: connectors switched off in this build
 ## Available tools
 
 ### Campaign metrics (deliverability signals)

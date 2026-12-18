@@ -2,11 +2,12 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApprovalCard, PageDeal } from "../../src/contract/generated";
+import { clearUndo, runUndo } from "../../src/renderer/store/undo";
 import type { TestServed as Served } from "./open-main-window";
 import { FakeEngine } from "./fake-engine";
 import { FakePeople } from "./fake-people";
 import { entryOf, pageOf } from "./fake-rolodex-pages";
-import { openMainWindow, railTo } from "./open-main-window";
+import { openMainWindow, railTo, statuses } from "./open-main-window";
 import { NOW } from "./people-fixtures";
 
 const PRIYA = pageOf(
@@ -86,7 +87,10 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  clearUndo();
+});
 
 it("renders the page's markdown with its facts, and a [[link]] opens the linked page in place", async () => {
   const engine = engineWithPages();
@@ -529,7 +533,7 @@ it("reads the page again when the engine says the Rolodex changed", async () => 
   expect(await screen.findByRole("heading", { level: 2, name: "Since the kickoff" })).toBeVisible();
 });
 
-it("Remind me sets a reminder by the page's address", async () => {
+it("Remind me sets a reminder by the page's address without an Undo button, while ⌘Z cancels it", async () => {
   const engine = engineWithPages();
   const people = new FakePeople([]);
   const page = await openMainWindow({ engine, sources: people.reminderSources });
@@ -546,6 +550,13 @@ it("Remind me sets a reminder by the page's address", async () => {
       expect.stringMatching(/^remind priya@northwind.com .* Call Priya$/),
     ]),
   );
+  await waitFor(() =>
+    expect(statuses().some((said) => said?.startsWith("Reminder set for "))).toBe(true),
+  );
+  expect(screen.queryByRole("button", { name: /^Undo/ })).toBeNull();
+
+  await act(() => runUndo());
+  await waitFor(() => expect(people.calls.at(-1)).toBe("cancel reminder r1"));
 });
 
 it("⌘K opens someone it knows by address on the page that holds the address", async () => {

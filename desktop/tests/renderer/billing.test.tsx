@@ -1,11 +1,12 @@
 // Settings' Billing: the Plan and its price, the next payment, the card, the invoices and Stripe's
 // page.
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { AccountView, BillingView, PlanView } from "../../src/contract/generated";
+import { clearUndo, runUndo } from "../../src/renderer/store/undo";
 import { FakeAccount } from "./fake-bridge";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, settingsTo, signIn } from "./open-main-window";
+import { openMainWindow, settingsTo, signIn, statuses } from "./open-main-window";
 
 // Stripe's times are instants; pinned to New York's evening, a day read in UTC prints the next day.
 const ZONE = process.env.TZ;
@@ -16,6 +17,7 @@ afterAll(() => {
   if (ZONE === undefined) delete process.env.TZ;
   else process.env.TZ = ZONE;
 });
+afterEach(() => clearUndo());
 
 const PAID: PlanView = {
   plan: "ok",
@@ -107,9 +109,15 @@ describe("Settings' Billing", () => {
     expect(
       await within(billing).findByText("Cancelled. Atlas stays on until 19 November 2026."),
     ).toBeVisible();
+    expect(statuses()).toContain("Plan cancelled. Atlas stays on until 19 November 2026.");
+    expect(screen.queryByRole("button", { name: /^Undo/ })).toBeNull();
     expect(account.cancelled).toEqual(["too_expensive"]);
     expect(account.billingOpened).toEqual([]);
     expect(within(billing).queryByRole("button", { name: "Cancel plan" })).toBeNull();
+
+    await act(() => runUndo());
+    expect(await within(billing).findByText("Renews on 19 November 2026")).toBeVisible();
+    expect(account.kept).toBe(1);
   });
 
   it("keeps the Plan when the rep changes their mind on the confirm screen", async () => {

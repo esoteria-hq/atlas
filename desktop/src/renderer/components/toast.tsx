@@ -2,6 +2,7 @@
 // from old Atlas apps/desktop/src/renderer/components/atlas/Toast.tsx).
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { dropUndo, dropUndoSlot, pushUndo } from "../store/undo";
+import { Icon } from "./icon";
 import { Button } from "./ui/button";
 import { keyedTimers, useTimer } from "../lib/timers";
 
@@ -12,9 +13,14 @@ export interface ToastOptions {
   action?: { label: string; onClick: () => void };
   /** Runs at the deadline unless the action was pressed or the slot superseded it. */
   onExpire?: () => void;
-  /** This toast's own life; an Undo needs its whole window. */
+  /** How long the toast stays visible on screen (ms). */
   ms?: number;
 }
+
+type UndoToastOptions = Omit<ToastOptions, "action"> & {
+  /** How long ⌘Z stays available on the undo stack (ms); defaults to `UNDO_MS`. */
+  undoMs?: number;
+};
 
 interface ToastSpec extends ToastOptions {
   id: number;
@@ -37,17 +43,17 @@ export function toast(message: string, options: ToastOptions = {}): number {
 }
 
 /** A toast whose Undo is also on ⌘Z's stack, named for what it takes back (`label`: "Remove tag",
- * read "Undo Remove tag" in the Edit menu). The toast's words, button and time are as `toast`
- * gives them; whichever of the button or ⌘Z comes first undoes it, once. */
+ * read "Undo Remove tag" in the Edit menu). Visible for `UNDO_TOAST_MS` (5 s) by default while
+ * ⌘Z stays live for `UNDO_MS` (30 s); whichever of the button or ⌘Z comes first undoes it, once. */
 export function toastWithUndo(
   message: string,
   undo: { label: string; run: () => void },
-  options: Omit<ToastOptions, "action"> = {},
+  options: UndoToastOptions = {},
 ): void {
-  const ms = options.ms ?? UNDO_MS;
+  const { undoMs = UNDO_MS, ms = UNDO_TOAST_MS, ...toastOptions } = options;
   const key = `toast:${nextId}`;
   const id = toast(message, {
-    ...options,
+    ...toastOptions,
     ms,
     action: {
       label: "Undo",
@@ -60,8 +66,8 @@ export function toastWithUndo(
   pushUndo({
     key,
     label: undo.label,
-    until: Date.now() + ms,
-    ...(options.slot !== undefined && { slot: options.slot }),
+    until: Date.now() + undoMs,
+    ...(toastOptions.slot !== undefined && { slot: toastOptions.slot }),
     undo: () => {
       if ([...pressers].some((press) => press(id))) return;
       dropUndo(key);
@@ -70,7 +76,31 @@ export function toastWithUndo(
   });
 }
 
+/** A plain confirmation toast with no Undo button, while still pushing the action onto ⌘Z's stack
+ * for `UNDO_MS` (30 s). */
+export function toastWithSilentUndo(
+  message: string,
+  undo: { label: string; run: () => void },
+  options: UndoToastOptions = {},
+): void {
+  const { undoMs = UNDO_MS, ...toastOptions } = options;
+  const key = `toast:${nextId}`;
+  toast(message, toastOptions);
+  pushUndo({
+    key,
+    label: undo.label,
+    until: Date.now() + undoMs,
+    ...(toastOptions.slot !== undefined && { slot: toastOptions.slot }),
+    undo: () => {
+      dropUndo(key);
+      undo.run();
+    },
+  });
+}
+
 const TOAST_MS = 3200;
+
+export const UNDO_TOAST_MS = 5_000;
 
 export const UNDO_MS = 30_000;
 
@@ -153,6 +183,7 @@ export function ToastHost() {
   const lift = useToastLift(item !== null);
   const showing = useRef<ToastSpec | null>(null);
   const press = useRef<(spec: ToastSpec) => void>(() => undefined);
+  const close = useRef<(spec: ToastSpec) => void>(() => undefined);
 
   useEffect(() => {
     const pending = new Map<number, ToastSpec>();
@@ -187,6 +218,11 @@ export function ToastHost() {
       dismiss(spec.id);
       spec.action?.onClick();
     };
+    close.current = (spec) => {
+      if (showing.current?.id !== spec.id) return;
+      if (!spec.onExpire) clear(spec.id);
+      dismiss(spec.id);
+    };
     const pressById = (id: number) => {
       const held = pending.get(id);
       if (!held) return false;
@@ -203,6 +239,7 @@ export function ToastHost() {
       timers.cancelAll();
       showing.current = null;
       press.current = () => undefined;
+      close.current = () => undefined;
     };
   }, []);
 
@@ -223,17 +260,26 @@ export function ToastHost() {
           className="toast pointer-events-auto flex min-h-11 w-full animate-toast-in motion-reduce:animate-none items-center gap-3 rounded-[10px] bg-paper-2 py-1.5 pr-1.5 pl-4 text-meta text-ink shadow-(--shadow-pop)"
         >
           <span className="min-w-0 text-pretty">{item.message}</span>
-          {item.action && (
+          <div className="ml-auto flex flex-none items-center gap-0.5">
+            {item.action && (
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={`${item.action.label}: ${item.message.replace(/\.$/, "")}`}
+                onClick={() => press.current(item)}
+              >
+                {item.action.label}
+              </Button>
+            )}
             <Button
-              variant="ghost"
-              size="sm"
-              className="ml-auto flex-none"
-              aria-label={`${item.action.label}: ${item.message.replace(/\.$/, "")}`}
-              onClick={() => press.current(item)}
+              variant="faint"
+              size="icon-xs"
+              aria-label="Close notification"
+              onClick={() => close.current(item)}
             >
-              {item.action.label}
+              <Icon name="x" size="xs" />
             </Button>
-          )}
+          </div>
         </div>
       )}
     </div>

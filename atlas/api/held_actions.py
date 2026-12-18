@@ -48,14 +48,14 @@ def offers_always(card: Card, paused_by_rule: str | None) -> bool:
     return paused_by_rule is None and policy(card.kind).offers_always(card)
 
 
-def check_always(database: sqlite3.Connection, card: Card) -> None:
+def check_always(database: sqlite3.Connection, card: Card, *, now: float | None = None) -> None:
     """Refuse Always allow before anything changes: raises approvals.CardRefused for a card that
     can't take it."""
     if draft_mode.paused_by_rule(database, card) is not None:
         raise approvals.CardRefused(ALWAYS_ON_THE_FLOOR)
     kind = policy(card.kind)
     if kind.check_always is not None:
-        kind.check_always(database, card)
+        kind.check_always(database, card, now)
     elif not kind.offers_always(card):
         raise approvals.CardRefused(ALWAYS_ON_THE_FLOOR)
 

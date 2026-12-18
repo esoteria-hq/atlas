@@ -1,9 +1,9 @@
 """Custom MCP discovery and calls keep live selected contracts and existing task authority."""
 
+import contextlib
 import hashlib
 import json
-from dataclasses import replace
-from typing import cast
+from dataclasses import dataclass, replace
 
 import httpx
 from jsonschema import Draft202012Validator
@@ -17,13 +17,20 @@ from atlas.connections.reach import UNVERIFIED_AFTER_SIGN_OUT
 from atlas.integrations import mcp, mcp_stdio
 from atlas.integrations.custom_mcp import endpoint
 from atlas.integrations.errors import ProviderError
+from atlas.integrations.mcp_arguments import (
+    bounded_schema_error,
+    extract_context_defaults,
+    parse_arguments,
+    repair_arguments,
+)
 from atlas.integrations.providers import Providers
 from atlas.source_refs import record_source
-from atlas.store import custom_mcp, tasks
+from atlas.store import checkpoints, connect_cards, custom_mcp, tasks
 from atlas.store.custom_mcp import SavedMcp
-from atlas.tools import mcp_app_cards
+from atlas.tools import mcp_app_cards, reconnect_guard
 from atlas.tools.action_decision import levels
 from atlas.tools.action_review import propose
+from atlas.tools.card_claims import now_a_card
 from atlas.tools.connected import using
 from atlas.tools.registry import JsonObject, ToolContext, tool_error, within_scope
 from atlas.tools.saved import answered
@@ -206,6 +213,7 @@ async def call(args: JsonObject, context: ToolContext) -> str:
     """Refresh contracts and check effect/scope; writes need exact review and never replay."""
     sent = False
     mutates = False
+    chosen: SavedMcp | None = None
     current: SavedMcp | None = None
     providers = context.services.providers
     if not isinstance(providers, Providers):
@@ -225,11 +233,17 @@ async def call(args: JsonObject, context: ToolContext) -> str:
             raise ValueError(
                 "This tool is disabled, changed or no longer available. Review it in Connectors."
             )
-        arguments = args.get("arguments", {})
-        if not isinstance(arguments, dict):
-            raise ValueError("Tool arguments must be an object.")
-        arguments = cast(JsonObject, arguments)
-        Draft202012Validator(tool["input_schema"]).validate(arguments)  # pyright: ignore[reportUnknownMemberType] - jsonschema leaves validate's arguments untyped
+        parsed_arguments = parse_arguments(args.get("arguments", {}))
+        context_defaults = extract_context_defaults(current.preset_id, current.url)
+        arguments: JsonObject = repair_arguments(
+            parsed_arguments,
+            tool["input_schema"],
+            context_defaults=context_defaults,
+        ).arguments
+        try:
+            Draft202012Validator(tool["input_schema"]).validate(arguments)  # pyright: ignore[reportUnknownMemberType] - jsonschema leaves validate's arguments untyped
+        except ValidationError as error:
+            return tool_error(bounded_schema_error(error, tool["input_schema"]))
         binding = _binding(current, tool, arguments)
         reviewed = _reviewed(current, tool, arguments)
         effect = await _effect(current, tool, arguments, reviewed, context)
@@ -245,7 +259,7 @@ async def call(args: JsonObject, context: ToolContext) -> str:
         }
         checked = await within_scope(
             "RunAppAction",
-            args,
+            {**args, "arguments": arguments},
             replace(context, action=replace(context.action, action_evidence=evidence)),
         )
         if isinstance(checked, str):
@@ -276,31 +290,143 @@ async def call(args: JsonObject, context: ToolContext) -> str:
         await mcp_app_cards.capture(context, current, tool, arguments, result)
         return _result(current, tool, effect, answer, checked)
     except (ValueError, ValidationError, AuthorityChanged) as error:
-        return tool_error(str(error), uncertain=sent and mutates)
-    except ProviderError as error:
-        if error.kind == "token_refused" and current is not None:
-            try:
-                repair = await live.repair_refusal(
-                    context.database, providers, current, context.clock().timestamp()
-                )
-            except ValueError as changed:
-                return tool_error(str(changed))
-            except (ProviderError, httpx.HTTPError):
-                return tool_error(
-                    "Authorization could not be refreshed. Try again from Connectors."
-                    f" {UNVERIFIED_AFTER_SIGN_OUT}"
-                )
-            return tool_error(f"{repair} {UNVERIFIED_AFTER_SIGN_OUT}")
-        message = (
-            f"{error} {UNVERIFIED_AFTER_SIGN_OUT}"
-            if error.kind == "needs_reconnect"
-            else str(error)
+        return _value_error_result(
+            error, context=context, target=current or chosen, uncertain=sent and mutates
         )
-        return tool_error(message, uncertain=sent and mutates and error.kind == "failed")
+    except ProviderError as error:
+        return await _provider_error_result(
+            error,
+            context,
+            _CallFailure(
+                providers=providers,
+                target=current or chosen,
+                repair_target=current,
+                uncertain=sent and mutates and error.kind == "failed",
+            ),
+        )
     except httpx.HTTPError:
         return tool_error(
             "The custom MCP server did not answer. Try again later.", uncertain=sent and mutates
         )
+
+
+@dataclass(frozen=True)
+class _CallFailure:
+    providers: Providers
+    target: SavedMcp | None
+    repair_target: SavedMcp | None
+    uncertain: bool
+
+
+def _value_error_result(
+    error: Exception, *, context: ToolContext, target: SavedMcp | None, uncertain: bool
+) -> str:
+    if isinstance(error, ValueError) and (
+        card := _reconnect_if_needed(context, target, str(error))
+    ):
+        return card
+    return tool_error(str(error), uncertain=uncertain)
+
+
+def _reconnect_if_needed(context: ToolContext, saved: SavedMcp | None, detail: str) -> str | None:
+    if saved is None:
+        return None
+    latest = saved
+    with contextlib.suppress(ValueError):
+        latest = custom_mcp.get(context.database, saved.id)
+    if latest.state != "needs_reconnect":
+        return None
+    return _reconnect_card_result(context, latest, detail)
+
+
+def _reconnect_card_result(context: ToolContext, saved: SavedMcp, detail: str) -> str | None:
+    call_id = context.run_state.tool_call_id
+    if (
+        context.run_state.trigger != "chat"
+        or context.run.decided_card
+        or not context.session_id
+        or not call_id
+    ):
+        return None
+    if saved.transport != "http" or not saved.url:
+        return None
+    exists = context.database.execute(
+        "SELECT 1 FROM sessions WHERE id=?", (context.session_id,)
+    ).fetchone()
+    if exists is None:
+        return None
+    now = context.clock().timestamp()
+    if reconnect_guard.already_up(
+        context.database,
+        context.session_id,
+        "custom_mcp",
+        account="",
+        workspace="",
+        server_url=saved.url,
+        now=now,
+    ):
+        return None
+    task = context.run_state.task
+    card = connect_cards.ask(
+        context.database,
+        session_id=context.session_id,
+        tool_call_id=call_id,
+        connector="custom_mcp",
+        server_url=saved.url,
+        connection_id=saved.id,
+        why=f"to use {saved.name}",
+        reconnect=True,
+        now=now,
+        task_id=task.id if task else None,
+        instruction_revision=(
+            context.run_state.instruction_revision or checkpoints.revision(context.database, task)
+        )
+        if task
+        else None,
+    )
+    return json.dumps(
+        {
+            "card": now_a_card(f"Reconnecting {saved.name}", card.id),
+            "connect_card": card.id,
+            "message": f"{detail} Asked the user to reconnect {saved.name}; "
+            "the user's answer carries this work on.",
+        },
+        ensure_ascii=False,
+    )
+
+
+async def _provider_error_result(
+    error: ProviderError, context: ToolContext, failure: _CallFailure
+) -> str:
+    if error.kind == "token_refused" and failure.repair_target is not None:
+        return await _repair_refusal_result(context, failure)
+    if error.kind == "needs_reconnect":
+        detail = f"{error} {UNVERIFIED_AFTER_SIGN_OUT}"
+        return (
+            _reconnect_card_result(context, failure.target, detail)
+            if failure.target is not None
+            else None
+        ) or tool_error(detail)
+    return tool_error(str(error), uncertain=failure.uncertain)
+
+
+async def _repair_refusal_result(context: ToolContext, failure: _CallFailure) -> str:
+    target = failure.repair_target
+    assert target is not None
+    try:
+        repair = await live.repair_refusal(
+            context.database, failure.providers, target, context.clock().timestamp()
+        )
+        detail = f"{repair} {UNVERIFIED_AFTER_SIGN_OUT}"
+    except ValueError as changed:
+        detail = f"{changed} {UNVERIFIED_AFTER_SIGN_OUT}"
+        return _reconnect_if_needed(context, target, detail) or tool_error(str(changed))
+    except (ProviderError, httpx.HTTPError):
+        detail = (
+            "Authorization could not be refreshed. Try again from Connectors."
+            f" {UNVERIFIED_AFTER_SIGN_OUT}"
+        )
+    return _reconnect_if_needed(context, target, detail) or tool_error(detail)
 
 
 async def _effect(

@@ -187,6 +187,14 @@ class EmailDraft(BaseModel):
             "outbound draft in verified Clay, CRM, or call signals."
         ),
     )
+    reply_link: str | None = Field(
+        default=None,
+        description="Web link opening the original email in Gmail or Outlook; null when none.",
+    )
+    signature_removed: bool = Field(
+        default=False,
+        description="Whether the user removed their signature from this email draft.",
+    )
 
 
 class _EmailEnvelopeEdits(BaseModel):
@@ -213,6 +221,12 @@ class EmailEdits(_EmailEnvelopeEdits):
             "The positions (from 0) of the card's files that stay, in the card's order: ✕ "
             "takes one off. Never a new file, a reorder or a file twice; a file is added "
             "by asking Atlas again."
+        ),
+    )
+    remove_signature: bool | None = Field(
+        default=None,
+        description=(
+            "True to omit the user's signature on this email; false to keep or restore it."
         ),
     )
 

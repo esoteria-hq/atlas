@@ -10,8 +10,8 @@ type RunStatus = Literal["complete", "interrupted", "error", "yielded"]
 type RunFailure = Literal[
     "model_off", "allowance_used", "your_key", "model_busy", "too_slow", "other"
 ]
-# What a status line is about: compression starting, and compression done.
-type StatusKind = Literal["compacting", "compacted"]
+# What a status line is about: compression starting/done, or automatic subscription failover.
+type StatusKind = Literal["compacting", "compacted", "fallback"]
 type JsonValue = str | int | float | bool | None | list[JsonValue] | dict[str, JsonValue]
 
 

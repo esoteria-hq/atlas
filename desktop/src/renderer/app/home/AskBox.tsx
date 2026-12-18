@@ -4,6 +4,7 @@ import { AskFrame, AskSend } from "../../components/ask-frame";
 import { DictateKey } from "../../components/voice-keys";
 import { PromptField } from "../../components/ui/prompt-field";
 import { useChatExtras } from "../../api/chat-extras";
+import { appendMarkupPrompt } from "../../lib/image-markup";
 import { useNavigator } from "../../store/nav";
 import {
   AttachKey,
@@ -12,6 +13,8 @@ import {
   startSession,
   startSessionWithFiles,
   useChatStores,
+  matchOnePasswordMention,
+  OnePasswordMention,
   useMessageFiles,
 } from "../session";
 import { useModelOff } from "../../api/health";
@@ -24,6 +27,7 @@ export function AskBox({ rest = true }: { rest?: boolean } = {}) {
   const navigator = useNavigator();
   const field = useRef<HTMLTextAreaElement | null>(null);
   const [text, setText] = useKeptAsk(KEPT_AS);
+  const [caret, setCaret] = useState<number | null>(null);
   const takesFiles = useChatExtras().messageFiles;
   const files = useMessageFiles(unsent, KEPT_AS);
   const [busy, setBusy] = useState(false);
@@ -59,7 +63,29 @@ export function AskBox({ rest = true }: { rest?: boolean } = {}) {
     <>
       <AskFrame
         onSubmit={(event) => void start(event)}
-        above={takesFiles && <FileChips files={files} />}
+        above={
+          <>
+            {takesFiles && (
+              <FileChips
+                files={files}
+                onAppendText={(prompt) => {
+                  setText((current) => appendMarkupPrompt(current, prompt));
+                  setCaret(null);
+                }}
+              />
+            )}
+            {matchOnePasswordMention(text, caret ?? text.length) && (
+              <OnePasswordMention
+                text={text}
+                caret={caret}
+                onInsert={(nextText, nextCaret) => {
+                  setText(nextText);
+                  setCaret(nextCaret);
+                }}
+              />
+            )}
+          </>
+        }
         attach={takesFiles && <AttachKey onFiles={files.add} disabled={busy} />}
       >
         {takesFiles && <FileDrop onFiles={files.add} onDropped={() => field.current?.focus()} />}
@@ -71,7 +97,11 @@ export function AskBox({ rest = true }: { rest?: boolean } = {}) {
           placeholder="Talk to Atlas, or type"
           dir="auto"
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            setText(event.target.value);
+            setCaret(event.target.selectionStart);
+          }}
+          onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
           onPaste={takesFiles ? files.onPaste : undefined}
           className="flex-1 self-center py-2 text-base leading-6"
         />

@@ -75,6 +75,21 @@ NO_ITEM = {"which_item": "none"}
         ),
         ({"money": 0.87, "problem": 0.76, "ask_or_promise": 0.72, "scam": 0.85}, {}, False),
         ({"money": 0.87, "problem": 0.76, "scam": 0.85, "asked_to_watch": 0.8}, {}, True),
+        (
+            {
+                "open_item": 0.96,
+                "ask_or_promise": 0.99,
+                "date": 0.81,
+                "money": 0.99,
+                "problem": 0.99,
+                "automated": 0.99,
+                "nothing_to_act_on": 0.01,
+                "nothing_new": 0.94,
+            },
+            ITEM,
+            True,
+        ),
+        ({"open_item": 0.6, "problem": 0.55, "nothing_new": 0.94}, ITEM, False),
     ],
 )
 def test_which_yes_lifts_which_stop(

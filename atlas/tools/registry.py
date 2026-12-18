@@ -31,6 +31,9 @@ from atlas.tools.added_fields import without_quiet as without_quiet
 from atlas.tools.audio_parts import compact_if_large as compact_if_large
 from atlas.tools.audio_parts import transcribe_audio as transcribe_audio
 from atlas.tools.auto_review_calls import works_a_screen as works_a_screen
+from atlas.tools.auto_review_payloads import ChunkSlice as ChunkSlice
+from atlas.tools.auto_review_payloads import split_list_chunks as split_list_chunks
+from atlas.tools.auto_review_payloads import summarize_blobs as summarize_blobs
 from atlas.tools.call_refusals import COMMAND_TOOLS as _COMMAND_TOOLS
 from atlas.tools.call_refusals import call_refusal as call_refusal
 from atlas.tools.call_refusals import disclosure_refused as disclosure_refused
@@ -112,7 +115,12 @@ from atlas.tools.sent_message import read_sent as read_sent
 from atlas.tools.sent_message import with_cards as with_cards
 from atlas.tools.services import CloudComputerAccess as CloudComputerAccess
 from atlas.tools.services import DeviceLine as DeviceLine
+from atlas.tools.services import Found as Found
+from atlas.tools.services import FoundPicture as FoundPicture
 from atlas.tools.services import ProviderAccess as ProviderAccess
+from atlas.tools.services import SearchEvidence as SearchEvidence
+from atlas.tools.services import SubscriptionSearchError as SubscriptionSearchError
+from atlas.tools.services import SubscriptionWebSearch as SubscriptionWebSearch
 from atlas.tools.services import Transcriber as Transcriber
 from atlas.tools.services import WebSearch as WebSearch
 from atlas.tools.skill_guides import connected_connectors as connected_connectors
@@ -162,6 +170,7 @@ from atlas.tools.tool_context import ToolContext as ToolContext
 from atlas.tools.tool_context import review_failed as review_failed
 from atlas.tools.tool_effects import only_reads as only_reads
 from atlas.tools.tool_effects import parallel_safe as parallel_safe
+from atlas.tools.tool_effects import read_only_call as read_only_call
 from atlas.tools.tool_outcome import ToolOutcome as ToolOutcome
 from atlas.tools.tool_outcome import already as already
 from atlas.tools.tool_outcome import invalid_arguments as invalid_arguments

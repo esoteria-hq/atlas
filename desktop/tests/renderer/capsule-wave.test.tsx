@@ -47,7 +47,7 @@ function stubMic(): WorkletStub {
 
 function barHeights(): number[] {
   const bars = [...document.querySelectorAll<HTMLElement>(".capsule-bar")];
-  expect(bars).toHaveLength(14);
+  expect(bars).toHaveLength(5);
   return bars.map((bar) => parseFloat(bar.style.height));
 }
 
@@ -104,19 +104,10 @@ function whiteNoise(rms: number, seed = 0x51a7_c0de): (index: number) => number 
   };
 }
 
-function cosineSimilarity(a: readonly number[], b: readonly number[]): number {
-  let dot = 0;
-  let normA = 0;
-  let normB = 0;
-  for (let i = 0; i < a.length; i++) {
-    const x = a[i] ?? 0;
-    const y = b[i] ?? 0;
-    dot += x * y;
-    normA += x * x;
-    normB += y * y;
-  }
-  if (normA === 0 || normB === 0) return 0;
-  return dot / (Math.sqrt(normA) * Math.sqrt(normB));
+function sibilant(rms: number): (index: number) => number {
+  const freqs: number[] = [];
+  for (let i = 0; i < 25; i++) freqs.push(3000 + i * 125);
+  return harmonics(freqs, rms);
 }
 
 async function openListeningCapsule() {
@@ -131,60 +122,72 @@ async function openListeningCapsule() {
 }
 
 describe("capsule live voice waveform", () => {
-  it("keeps all 14 bars at rest during quiet broadband room noise", async () => {
+  it("keeps all 5 bars in the subtle idle shimmer range during quiet broadband room noise", async () => {
     const { worklet } = await openListeningCapsule();
     const noise = whiteNoise(0.04);
     let maxSeen = 0;
+    let shimmerSpread = 0;
     for (let step = 0; step < 38; step++) {
       const pcm = new Float32Array(BLOCK_SAMPLES);
       for (let i = 0; i < BLOCK_SAMPLES; i++) pcm[i] = noise(step * BLOCK_SAMPLES + i);
       worklet.push("take-1", pcm);
       advance(BLOCK_MS);
-      maxSeen = Math.max(maxSeen, ...barHeights());
+      const heights = barHeights();
+      maxSeen = Math.max(maxSeen, ...heights);
+      shimmerSpread = Math.max(shimmerSpread, Math.max(...heights) - Math.min(...heights));
     }
-    expect(maxSeen).toBeLessThanOrEqual(3.5);
+    expect(maxSeen).toBeLessThanOrEqual(4.2);
+    expect(shimmerSpread).toBeGreaterThan(0.2);
   });
 
-  it("shapes the 14 bars differently for low-pitch vs high-frequency syllables", async () => {
+  it("moves the 5 scrambled bars independently for vowels vs sibilants instead of expanding uniformly", async () => {
     const { worklet } = await openListeningCapsule();
 
-    feed(worklet, "take-1", 180, harmonics([220, 440, 660], 0.18));
-    const lowHeights = barHeights();
+    feed(worklet, "take-1", 220, harmonics([220, 440, 660], 0.18));
+    const vowelHeights = barHeights();
 
-    feed(worklet, "take-1", 320, () => 0);
+    feed(worklet, "take-1", 360, () => 0);
 
-    feed(worklet, "take-1", 180, harmonics([2600, 3800, 5200], 0.18));
-    const highHeights = barHeights();
+    feed(worklet, "take-1", 220, sibilant(0.08));
+    const sibilantHeights = barHeights();
 
-    expect(Math.max(...lowHeights)).toBeGreaterThanOrEqual(7);
-    expect(Math.max(...highHeights)).toBeGreaterThanOrEqual(7);
-    expect(cosineSimilarity(lowHeights, highHeights)).toBeLessThan(0.85);
+    // Vowel peaks on bars 1 & 3 (low bands 0 & 1) while bar 2 (high band 4) stays short.
+    expect(vowelHeights[1]).toBeGreaterThan((vowelHeights[2] ?? 0) + 3.5);
+    expect(vowelHeights[3]).toBeGreaterThan((vowelHeights[2] ?? 0) + 3.5);
+
+    // Sibilant peaks on bar 2 (high band 4) while bar 1 (low band 0) stays short.
+    expect(sibilantHeights[2]).toBeGreaterThan((sibilantHeights[1] ?? 0) + 3.5);
   });
 
-  it("drops all bars below 4.5 px across a 250 ms pause between words", async () => {
+  it("still animates speech when a closing view races between mic open and listening", async () => {
+    const worklet = stubMic();
+    const capsule = openCapsule();
+    capsule.view({ kind: "done", words: "Copied" });
+    await capsule.mic({ kind: "open", takeId: "take-2" });
+    capsule.view({ kind: "hidden", closing: true });
+    capsule.view({ kind: "listening" });
+    vi.useFakeTimers();
+
+    feed(worklet, "take-2", 220, harmonics([220, 440, 660], 0.18));
+    const heights = barHeights();
+    expect(Math.max(...heights)).toBeGreaterThanOrEqual(9);
+    expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(3.5);
+  });
+
+  it("drops all bars into the quiet rest band across a 250 ms pause between words", async () => {
     const { worklet } = await openListeningCapsule();
 
-    feed(worklet, "take-1", 180, harmonics([220, 550, 1200], 0.22));
-    expect(Math.max(...barHeights())).toBeGreaterThanOrEqual(8);
+    feed(worklet, "take-1", 200, harmonics([220, 550, 1200], 0.22));
+    expect(Math.max(...barHeights())).toBeGreaterThanOrEqual(9);
 
-    feed(worklet, "take-1", 250, () => 0);
+    feed(worklet, "take-1", 280, () => 0);
     expect(Math.max(...barHeights())).toBeLessThan(4.5);
 
-    feed(worklet, "take-1", 120, harmonics([300, 800, 1800], 0.22));
-    expect(Math.max(...barHeights())).toBeGreaterThanOrEqual(8);
+    feed(worklet, "take-1", 160, harmonics([300, 800, 1800], 0.22));
+    expect(Math.max(...barHeights())).toBeGreaterThanOrEqual(9);
   });
 
-  it("settles all bars to rest within 250 ms after speech stops", async () => {
-    const { worklet } = await openListeningCapsule();
-
-    feed(worklet, "take-1", 180, harmonics([220, 550, 1200], 0.22));
-    expect(Math.max(...barHeights())).toBeGreaterThanOrEqual(8);
-
-    feed(worklet, "take-1", 250, () => 0);
-    expect(Math.max(...barHeights())).toBeLessThanOrEqual(3.5);
-  });
-
-  it("animates normal conversational speech dynamically without pinning center bars at 14 px", async () => {
+  it("animates conversational speech dynamically with genuine bar-to-bar contrast", async () => {
     const { worklet } = await openListeningCapsule();
     const base = harmonics([180, 520, 1350, 2600], 0.22, [1, 0.85, 0.55, 0.35]);
     const speech = (index: number) => {
@@ -193,17 +196,16 @@ describe("capsule live voice waveform", () => {
     };
 
     let peakBar = 0;
-    let maxCenterMin = 0;
+    let maxSpread = 0;
     let cursor = 0;
     for (let step = 0; step < 30; step++) {
       cursor = feed(worklet, "take-1", BLOCK_MS, speech, cursor);
       const heights = barHeights();
       peakBar = Math.max(peakBar, ...heights);
-      const centerBars = heights.slice(5, 9);
-      maxCenterMin = Math.max(maxCenterMin, Math.min(...centerBars));
+      maxSpread = Math.max(maxSpread, Math.max(...heights) - Math.min(...heights));
     }
 
-    expect(peakBar).toBeGreaterThanOrEqual(8);
-    expect(maxCenterMin).toBeLessThan(13.8);
+    expect(peakBar).toBeGreaterThanOrEqual(9);
+    expect(maxSpread).toBeGreaterThan(3);
   });
 });

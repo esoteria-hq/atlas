@@ -34,9 +34,11 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Generator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -104,38 +106,161 @@ def _pinned(table: dict[tuple[str, str], Download], what: str) -> Download:
     return table[key]
 
 
-def _fetched(download: Download) -> Path:
+if sys.platform == "win32":
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    class _Overlapped(ctypes.Structure):
+        _fields_ = [
+            ("Internal", ctypes.c_size_t),
+            ("InternalHigh", ctypes.c_size_t),
+            ("Offset", wintypes.DWORD),
+            ("OffsetHigh", wintypes.DWORD),
+            ("hEvent", wintypes.HANDLE),
+        ]
+
+    _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    _LockFileEx = _kernel32.LockFileEx
+    _LockFileEx.argtypes = [
+        wintypes.HANDLE,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        ctypes.POINTER(_Overlapped),
+    ]
+    _LockFileEx.restype = wintypes.BOOL
+    _UnlockFileEx = _kernel32.UnlockFileEx
+    _UnlockFileEx.argtypes = [
+        wintypes.HANDLE,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        ctypes.POINTER(_Overlapped),
+    ]
+    _UnlockFileEx.restype = wintypes.BOOL
+    _LOCKFILE_EXCLUSIVE_LOCK = 0x2
+
+    def _lock_fd(fd: int) -> None:
+        handle = msvcrt.get_osfhandle(fd)
+        if not _LockFileEx(handle, _LOCKFILE_EXCLUSIVE_LOCK, 0, 1, 0, ctypes.byref(_Overlapped())):
+            raise ctypes.WinError(ctypes.get_last_error())
+
+    def _unlock_fd(fd: int) -> None:
+        handle = msvcrt.get_osfhandle(fd)
+        if not _UnlockFileEx(handle, 0, 1, 0, ctypes.byref(_Overlapped())):
+            raise ctypes.WinError(ctypes.get_last_error())
+
+else:
+    import fcntl
+
+    def _lock_fd(fd: int) -> None:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+
+    def _unlock_fd(fd: int) -> None:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+
+
+_THREAD_LOCKS_GUARD = threading.Lock()
+_THREAD_LOCKS: dict[Path, threading.Lock] = {}
+
+
+def _thread_lock(path: Path) -> threading.Lock:
+    with _THREAD_LOCKS_GUARD:
+        lock = _THREAD_LOCKS.get(path)
+        if lock is None:
+            lock = threading.Lock()
+            _THREAD_LOCKS[path] = lock
+        return lock
+
+
+@contextmanager
+def _cache_lock(folder: Path) -> Generator[None]:
+    """Serialize cache writes in `folder` across threads and processes."""
+    folder.mkdir(parents=True, exist_ok=True)
+    lock_path = (folder / ".lock").resolve()
+    with _thread_lock(lock_path):
+        fd = os.open(lock_path, os.O_RDWR | os.O_CREAT, 0o600)
+        try:
+            _lock_fd(fd)
+            try:
+                yield
+            finally:
+                _unlock_fd(fd)
+        finally:
+            os.close(fd)
+
+
+def _fetch_unlocked(download: Download) -> Path:
     path = CACHE / download.sha256 / download.url.rsplit("/", 1)[-1]
-    if path.exists():
+    if path.is_file():
         return path
     path.parent.mkdir(parents=True, exist_ok=True)
-    partial = path.with_suffix(path.suffix + ".partial")
-    print(f"formal: fetching {download.url}")
-    digest = hashlib.sha256()
-    with urllib.request.urlopen(download.url) as response, partial.open("wb") as out:
-        while chunk := response.read(1 << 20):
-            digest.update(chunk)
-            out.write(chunk)
-    found = digest.hexdigest()
-    if found != download.sha256:
-        partial.unlink()
-        raise SystemExit(f"formal: {download.url} has sha256 {found}, not {download.sha256}")
-    partial.rename(path)
+    fd, raw_staging = tempfile.mkstemp(prefix=f"{path.name}.", suffix=".tmp", dir=path.parent)
+    staging = Path(raw_staging)
+    try:
+        print(f"formal: fetching {download.url}")
+        digest = hashlib.sha256()
+        with os.fdopen(fd, "wb") as out, urllib.request.urlopen(download.url) as response:
+            while chunk := response.read(1 << 20):
+                digest.update(chunk)
+                out.write(chunk)
+        found = digest.hexdigest()
+        if found != download.sha256:
+            raise SystemExit(f"formal: {download.url} has sha256 {found}, not {download.sha256}")
+        try:
+            os.replace(staging, path)
+        except OSError:
+            if path.is_file():
+                staging.unlink(missing_ok=True)
+                return path
+            raise
+    except BaseException:
+        staging.unlink(missing_ok=True)
+        raise
     return path
 
 
-def _unpacked(download: Download, name: str, unpack: Callable[[Path, Path], None]) -> Path:
+def _fetched(download: Download) -> Path:
+    path = CACHE / download.sha256 / download.url.rsplit("/", 1)[-1]
+    if path.is_file():
+        return path
+    with _cache_lock(path.parent):
+        return _fetch_unlocked(download)
+
+
+def _unpacked(
+    download: Download,
+    name: str,
+    unpack: Callable[[Path, Path], None],
+    *,
+    expected: str | None = None,
+) -> Path:
     folder = CACHE / download.sha256 / name
-    if folder.exists():
+    if folder.is_dir():
         return folder
-    archive = _fetched(download)
-    partial = folder.with_name(f"{name}.partial")
-    shutil.rmtree(partial, ignore_errors=True)
-    partial.mkdir()
-    unpack(archive, partial)
-    partial.rename(folder)
-    archive.unlink()
-    return folder
+    with _cache_lock(folder.parent):
+        if folder.is_dir():
+            return folder
+        archive = _fetch_unlocked(download)
+        staging = Path(tempfile.mkdtemp(prefix=f"{name}.", suffix=".tmp", dir=folder.parent))
+        try:
+            unpack(archive, staging)
+            if expected is not None and not any(path.is_file() for path in staging.glob(expected)):
+                raise SystemExit(f"formal: {download.url} unpacked without {expected}")
+            try:
+                staging.rename(folder)
+            except OSError:
+                if folder.is_dir():
+                    shutil.rmtree(staging, ignore_errors=True)
+                    return folder
+                raise
+        except BaseException:
+            shutil.rmtree(staging, ignore_errors=True)
+            raise
+        archive.unlink(missing_ok=True)
+        return folder
 
 
 def _untar(archive: Path, into: Path) -> None:
@@ -149,18 +274,20 @@ def _unzstd(archive: Path, into: Path) -> None:
         raise SystemExit("formal: Lean's archive needs zstd (brew install zstd)")
     with subprocess.Popen(["zstd", "-dc", str(archive)], stdout=subprocess.PIPE) as unpacking:
         subprocess.run(["tar", "-x", "-C", str(into)], stdin=unpacking.stdout, check=True)
+    if unpacking.returncode != 0:
+        raise subprocess.CalledProcessError(unpacking.returncode, unpacking.args)
 
 
 def install() -> tuple[Path, Path]:
     """The pinned Java and TLC jar, installed once into the cache."""
-    jre = _unpacked(_pinned(JAVA, "Java"), "jre", _untar)
+    jre = _unpacked(_pinned(JAVA, "Java"), "jre", _untar, expected="**/bin/java")
     [java] = [path for path in jre.glob("**/bin/java") if path.is_file()]
     return java, _fetched(TLC)
 
 
 def install_lean() -> Path:
     """The pinned Lean, installed once into the cache."""
-    unpacked = _unpacked(_pinned(LEAN, "Lean"), "lean", _unzstd)
+    unpacked = _unpacked(_pinned(LEAN, "Lean"), "lean", _unzstd, expected="*/bin/lean")
     [lean] = [path for path in unpacked.glob("*/bin/lean") if path.is_file()]
     return lean
 

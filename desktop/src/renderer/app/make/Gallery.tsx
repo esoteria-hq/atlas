@@ -1,5 +1,6 @@
 // What Atlas made: the kind control, Today and Earlier, and the grid of pieces.
-import { useEffect, useState } from "react";
+import { use, useEffect, useState } from "react";
+import { EngineContext } from "../../api/engine-context";
 import { Icon } from "../../components/icon";
 import { Empty, ReadFailed, SectionLabel, SKELETON_AFTER_MS, Tabs } from "../../components/page";
 import { SearchField } from "../../components/ui/search-field";
@@ -13,6 +14,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { useRovingList } from "../../components/use-roving-list";
 import { after } from "../../lib/timers";
+import { syncTogglePinnedLibrary, usePinnedLibrary } from "../../store/sync-state";
 import { areaLabel } from "../work";
 import type { MadeHere } from "./made-here";
 import { MAKE_WORDS } from "./make-words";
@@ -83,10 +85,22 @@ export function Gallery({
   const byArea = filteredByArea(pieces, shownArea);
   const offered = filtersFor(byArea);
   const shown = offered.some((one) => one.key === filter) ? filter : "all";
+  const engine = use(EngineContext);
+  const pinnedLibrary = usePinnedLibrary();
+  const pinnedSet = new Set(pinnedLibrary);
   const picked = searched(filtered(byArea, shown), searchable ? find : "");
-  const shelves = manage
-    ? [{ label: MAKE_WORDS.earlier, pieces: bySize(picked) }]
-    : shelvesOf(picked, now, many);
+  const pinnedPieces = picked.filter((piece) => pinnedSet.has(piece.id));
+  const unpinnedPieces =
+    pinnedPieces.length > 0 ? picked.filter((piece) => !pinnedSet.has(piece.id)) : picked;
+  const baseShelves = manage
+    ? unpinnedPieces.length > 0
+      ? [{ label: MAKE_WORDS.earlier, pieces: bySize(unpinnedPieces) }]
+      : []
+    : shelvesOf(unpinnedPieces, now, many);
+  const shelves =
+    pinnedPieces.length > 0
+      ? [{ label: MAKE_WORDS.pinned, pieces: pinnedPieces }, ...baseShelves]
+      : baseShelves;
 
   if (read === "failed" && !pieces.length)
     return <ReadFailed what={MAKE_WORDS.readFailed} onRetry={onRetry} />;
@@ -182,6 +196,8 @@ export function Gallery({
                   showSize={manage}
                   onOpen={onOpen}
                   arrived={!!piece.made && arrived.has(piece.made.id)}
+                  pinned={pinnedSet.has(piece.id)}
+                  onTogglePin={() => void syncTogglePinnedLibrary(engine, piece.id)}
                 />
               ))}
             </ul>

@@ -143,6 +143,7 @@ _CODEX_SEES_ALL_OF = ("LC_", "XDG_")
 CODEX_MAY = frozenset(
     {"userMessage", "agentMessage", "reasoning", "plan", "contextCompaction", "dynamicToolCall"}
 )
+CODEX_SEARCH_MAY = CODEX_MAY | frozenset({"webSearch"})
 DECLINE: dict[str, JsonObject] = {
     "item/commandExecution/requestApproval": {"decision": "decline"},
     "item/fileChange/requestApproval": {"decision": "decline"},
@@ -374,12 +375,25 @@ def _parse_model_list(response: object) -> tuple[model_lists.ModelChoice, ...]:
     return tuple(choices)
 
 
+def _search_arguments(
+    codex: Path,
+    models: Path,
+    chosen_model: str | None = None,
+    *,
+    sign_in: SignInFolder = "program",
+) -> list[str]:
+    """`codex app-server` with every local tool off and only Codex's live web search enabled."""
+    argv = arguments(codex, models, chosen_model, "low", sign_in=sign_in)
+    return ['web_search="live"' if item == 'web_search="disabled"' else item for item in argv]
+
+
 def write_models(
     folder: Path,
     chosen_model: str | None = None,
     effort: Effort | None = None,
     *,
     sign_in: SignInFolder = "program",
+    allow_web_search: bool = False,
 ) -> Path:
     """The model entry Codex reads, written in `folder`: starts from Atlas's isolated `MODEL_ENTRY`
     and overlays only safe capability metadata from Codex's `models_cache.json` when present."""
@@ -393,6 +407,8 @@ def write_models(
         "slug": slug,
         "default_reasoning_level": _effective_effort(effort, chosen_model, sign_in=sign_in),
     }
+    if allow_web_search:
+        entry["supports_search_tool"] = True
     models.write_text(json.dumps({"models": [entry]}), encoding="utf-8")
     return models
 
@@ -516,6 +532,21 @@ async def opened(
     answers."""
     models_path = write_models(folder, chosen_model, effort, sign_in=sign_in)
     argv = arguments(codex, models_path, chosen_model, effort, sign_in=sign_in)
+    async with _open_session(argv, folder, sign_in) as session:
+        yield session
+
+
+@asynccontextmanager
+async def opened_for_search(
+    codex: Path,
+    folder: Path,
+    sign_in: SignInFolder,
+    *,
+    chosen_model: str | None = None,
+) -> AsyncGenerator[Opened]:
+    """Open an isolated read-only `codex app-server` with only Codex's live web search enabled."""
+    models_path = write_models(folder, chosen_model, "low", sign_in=sign_in, allow_web_search=True)
+    argv = _search_arguments(codex, models_path, chosen_model, sign_in=sign_in)
     async with _open_session(argv, folder, sign_in) as session:
         yield session
 

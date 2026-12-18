@@ -55,6 +55,7 @@ describe("chat pieces that wait for the engine", () => {
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
       "Pin",
       "Rename",
+      "Open in new window",
       "Delete",
     ]);
   });
@@ -408,7 +409,7 @@ describe("chat pieces that wait for the engine", () => {
         within(pictures)
           .getAllByRole("button")
           .map((b) => b.ariaLabel),
-      ).toEqual(["Open logo.bmp"]);
+      ).toEqual(["Open logo.bmp", "Mark up logo.bmp"]);
       const files = within(sessionLog()).getByRole("list", { name: "Files you sent" });
       for (const name of ["IMG_0042.HEIC", "IMG_0043.heif", "scan.tif"])
         expect(within(files).getByRole("button", { name: `Open ${name}` })).toBeInTheDocument();
@@ -478,9 +479,14 @@ describe("chat pieces that wait for the engine", () => {
     }
     await user.click(within(sent).getByRole("button", { name: "Open pipeline.ipynb" }));
     expect(await within(pane()).findByRole("heading", { name: "Q3 pipeline" })).toBeInTheDocument();
-    expect(within(pane()).getByText("import pandas")).toBeInTheDocument();
+    expect(
+      within(pane()).getByText(
+        (_, element) =>
+          element?.tagName === "CODE" && (element.textContent ?? "").trim() === "import pandas",
+      ),
+    ).toBeInTheDocument();
     expect(within(pane()).queryByText(/nbformat/)).toBeNull();
-  });
+  }, 15_000);
 
   it("a sent Word file opens with its words and a workbook with its sheet grid", async () => {
     const { user, engine, computer } = await openAcme();

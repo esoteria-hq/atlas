@@ -6,12 +6,15 @@ from contextlib import closing
 from datetime import UTC, datetime
 from typing import Any
 
+import pytest
+
 from atlas import config
+from atlas.api import rolodex_reading
 from atlas.store import rolodex_held
 from atlas.store.connections import save_connection
 from atlas.store.db import connect
 from atlas.store.lifecycles import TASKS
-from tests.api.loop_passes import Passes
+from tests.api.loop_passes import Passes, engine_passes
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation, prompt_sent
 from tests.fakes.google_data import Mail
@@ -115,6 +118,35 @@ def looked(passes: Passes, holds: Callable[[], bool]) -> None:
     two puts that next look past the moved clock, where a test leaves it."""
     wait_until(holds)
     passes.wait()
+
+
+class DocumentChecks:
+    """Hours for which `RolodexReadings._documents_changed_since` has finished, so a test can wait
+    for an hour's document-change check to finish before editing a file or advancing the clock."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self._done: set[float] = set()
+        original = rolodex_reading.RolodexReadings._documents_changed_since  # pyright: ignore[reportPrivateUsage] - wait for the hourly document-change check to finish
+
+        async def checked(
+            readings_tick: rolodex_reading.RolodexReadings, devices: Any, since: float
+        ) -> None:
+            hour = readings_tick._documents_asked  # pyright: ignore[reportPrivateUsage] - matches the hour recorded by _ask_documents_changed
+            try:
+                await original(readings_tick, devices, since)
+            finally:
+                self._done.add(hour)
+
+        monkeypatch.setattr(rolodex_reading.RolodexReadings, "_documents_changed_since", checked)
+
+    def wait_for(self, when: datetime, fake: FakeOpenAI) -> None:
+        hour = when.replace(minute=0, second=0, microsecond=0).timestamp()
+        wait_until(lambda: hour in self._done)
+        engine_passes(fake)
+
+
+def document_checks(monkeypatch: pytest.MonkeyPatch) -> DocumentChecks:
+    return DocumentChecks(monkeypatch)
 
 
 def to_read() -> list[tuple[Any, ...]]:

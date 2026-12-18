@@ -9,9 +9,11 @@ from collections.abc import Callable
 from contextlib import suppress
 from typing import TYPE_CHECKING
 
+from atlas.api import screen_control, take_over_connect
 from atlas.api.connection_keys import add_key
 from atlas.api.connectors import find_connector
 from atlas.api.contracts.connect_cards import (
+    CompanionOffer,
     ConnectCard,
     ConnectCardListParams,
     ConnectCardListResult,
@@ -31,6 +33,7 @@ from atlas.harness.agent import Agent
 from atlas.integrations.providers import Providers
 from atlas.store import connect_cards, tasks
 from atlas.store.db import transaction
+from atlas.tools import connectable_apps
 
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
@@ -43,6 +46,16 @@ def view(
 ) -> ConnectCard:
     account, workspace = connect_cards.connected_as(database, card)
     missed_account, missed_workspace = connect_cards.missed_as(database, card)
+    companions = (
+        [
+            CompanionOffer(id=cid, name=cname, about=cabout)
+            for cid, cname, cabout in connectable_apps.companions_for(
+                database, card.connector, providers
+            )
+        ]
+        if card.state == "connected"
+        else []
+    )
     return ConnectCard(
         id=card.id,
         session_id=card.session_id,
@@ -63,6 +76,8 @@ def view(
         key_help=key_help(card.connector, providers),
         server_url=card.server_url,
         connection_id=card.connection_id,
+        reconnect=card.reconnect,
+        companions=companions,
     )
 
 
@@ -154,6 +169,11 @@ async def save_key(
     )
     if added.connection is not None:
         carry_on_connected(connection.agent, connection.sessions, database, now)
+        take_over_connect.close_take_overs_for_provider(
+            screen_control.HandBackUsing(database, accounts.desk, connection.agent),
+            card.connector,
+            now=now,
+        )
     saved = connect_cards.find(database, card.id)
     assert saved is not None
     return ConnectCardSaveKeyResult(

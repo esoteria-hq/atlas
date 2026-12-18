@@ -25,6 +25,12 @@ export function togglePinnedChat(sessionId: string): void {
   keep(KEY, next.length > 0 ? JSON.stringify(next) : null);
 }
 
+export function setPinnedChats(sessionIds: readonly string[]): void {
+  const next = [...new Set(sessionIds)];
+  $pinnedChats.set(next);
+  keep(KEY, next.length > 0 ? JSON.stringify(next) : null);
+}
+
 export function clearPinnedChats(): void {
   $pinnedChats.set([]);
   keep(KEY, null);

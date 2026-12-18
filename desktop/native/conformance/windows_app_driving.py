@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import base64
 import contextlib
+import ctypes
 import json
 import os
 import queue
@@ -145,6 +146,31 @@ def checks(binary: str) -> int:
     return report.failures
 
 
+def short_path(path: str) -> str:
+    """The path's 8.3 short name, via Win32 GetShortPathNameW."""
+    windll: Any = getattr(ctypes, "windll", None)
+    if windll is None:
+        raise OSError("GetShortPathNameW is only available on Windows")
+    get_short = windll.kernel32.GetShortPathNameW
+    get_short.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint32]
+    get_short.restype = ctypes.c_uint32
+    length = int(get_short(path, None, 0))
+    if length == 0:
+        raise _win_error(f"GetShortPathNameW failed for {path!r}")
+    buffer = ctypes.create_unicode_buffer(length)
+    written = int(get_short(path, buffer, length))
+    if written == 0:
+        raise _win_error(f"GetShortPathNameW failed for {path!r}")
+    if written >= length:
+        raise OSError(f"GetShortPathNameW buffer too small for {path!r}: {written} >= {length}")
+    return buffer.value
+
+
+def _win_error(message: str) -> OSError:
+    win_error: Any = getattr(ctypes, "WinError", None)
+    return cast(OSError, win_error()) if win_error is not None else OSError(message)
+
+
 class fixture:
     """The fixture app, built and running; its pid while inside the block. `short_folder` runs it
     from its folder's 8.3 short name, as GitHub's Windows runner does (its temp folder is under
@@ -164,10 +190,7 @@ class fixture:
         )
         folder = self.folder.name
         if self.short_folder:
-            folder = windows_window_text.powershell(
-                "(New-Object -ComObject Scripting.FileSystemObject).GetFolder("
-                f"'{folder.replace("'", "''")}').ShortPath"
-            ).strip()
+            folder = short_path(folder)
         self.exe = os.path.join(folder, "AtlasAppFixture.exe")
         self.process = subprocess.Popen(
             [self.exe],

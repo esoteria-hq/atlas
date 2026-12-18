@@ -23,7 +23,7 @@ from atlas.harness.codex_app_server import CodexBroke
 from atlas.harness.events import MessageComplete, RunEvent
 from atlas.harness.model_errors import YourKeyNeeded
 from atlas.harness.subscription_choice import Found, NotSignedOut, PlanAccount
-from atlas.store import model_keys
+from atlas.store import subscription_waterfall as waterfall_store
 from atlas.store.model_keys import SignInFolder
 
 if TYPE_CHECKING:
@@ -116,10 +116,10 @@ def chosen(database: sqlite3.Connection | None) -> bool:
 
 
 def signed_in_with(database: sqlite3.Connection | None) -> SignInFolder:
-    """The folder Codex signs in from for the ChatGPT subscription chosen in Settings › Language:
-    Atlas's own, or Codex's own, as with config.yaml's line and no choice made."""
-    chosen = model_keys.subscription(database) if database is not None else None
-    on_atlas = chosen is not None and chosen.name == "chatgpt" and chosen.sign_in == "atlas"
+    """The folder Codex signs in from for the ChatGPT subscription (primary or backup): Atlas's own,
+    or Codex's own, as with config.yaml's line and no choice made."""
+    chosen = waterfall_store.subscription_for(database, "chatgpt") if database is not None else None
+    on_atlas = chosen is not None and chosen.sign_in == "atlas"
     return "atlas" if on_atlas else "program"
 
 
@@ -245,7 +245,11 @@ def _found_of(checked: Checked) -> Found:
 
 
 async def turns(
-    run: "RunContext", offered: frozenset[str], request: Callable[[], "ModelRequest"]
+    run: "RunContext",
+    offered: frozenset[str],
+    request: Callable[[], "ModelRequest"],
+    *,
+    allow_failover: bool = False,
 ) -> AsyncGenerator[RunEvent]:
     """The run's turn on the user's ChatGPT subscription (`codex_turns`), or one MessageComplete
     saying Codex isn't installed."""
@@ -256,7 +260,9 @@ async def turns(
         return
     from atlas.harness.codex_turns import codex_turns
 
-    async with aclosing(codex_turns(run, offered, request, codex)) as events:
+    async with aclosing(
+        codex_turns(run, offered, request, codex, allow_failover=allow_failover)
+    ) as events:
         async for event in events:
             yield event
 
@@ -283,8 +289,10 @@ async def once(
         raise YourKeyNeeded(not_installed(sign_in), cause="Codex is not installed")
     from atlas.harness import codex_once
 
-    chosen_sub = model_keys.subscription(database) if database is not None else None
-    chosen_model = chosen_sub.model if chosen_sub and chosen_sub.name == "chatgpt" else None
+    chosen_sub = (
+        waterfall_store.subscription_for(database, "chatgpt") if database is not None else None
+    )
+    chosen_model = chosen_sub.model if chosen_sub else None
     return await codex_once.reply_to(
         request,
         body,

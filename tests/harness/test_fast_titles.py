@@ -284,19 +284,22 @@ def test_codex_pool_reuses_warm_server_and_recovers_after_disconnect(
             assert r1.text == '{"title": "Unread emails"}'
             assert r2.text == '{"title": "Bangalore weather"}'
             assert len(fake.started) == 1
-            assert fake.started[0].prompts == ["Check unread emails", "Rain in Bangalore?"]
+            assert [call.prompt for call in fake.calls] == [
+                "Check unread emails",
+                "Rain in Bangalore?",
+            ]
             assert fake.started[0].thread is not None
             assert fake.started[0].thread["config"] == {
                 "mcp_servers": {"node_repl": {"enabled": False}}
             }
 
             title_slot = pool._codex_slots["title"]  # pyright: ignore[reportPrivateUsage] - simulates process death
-            assert title_slot.warm is not None
+            assert title_slot.idle
 
             async def broken_send(_message: object) -> None:
                 raise BrokenPipeError("codex exited")
 
-            monkeypatch.setattr(title_slot.warm.server, "send", broken_send)
+            monkeypatch.setattr(title_slot.idle[-1].server, "send", broken_send)
             req3 = title_request("Find my resume", "none")
             r3 = await codex_once.reply_to(req3, _body(req3), target)
             assert r3.text == '{"title": "Resume lookup"}'

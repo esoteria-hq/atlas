@@ -316,6 +316,21 @@ def remember(
                     )
 
 
+def has_removed_connection(database: sqlite3.Connection, session: str) -> bool:
+    """Whether any evidence connection recorded for `session` was removed from `connections`."""
+    for (raw,) in database.execute(
+        "SELECT refs FROM financial_evidence WHERE session_id=?", (session,)
+    ):
+        for ref in read_sources(raw):
+            if ref.connection_id:
+                connected = database.execute(
+                    "SELECT 1 FROM connections WHERE id=?", (ref.connection_id,)
+                ).fetchone()
+                if connected is None:
+                    return True
+    return False
+
+
 def fence(database: sqlite3.Connection, session: str) -> None:
     """Require a current research binding, active source work and every account the evidence
     came from still granted; an account that only needs reconnecting is still granted."""
@@ -326,16 +341,8 @@ def fence(database: sqlite3.Connection, session: str) -> None:
     if row is None:
         raise ValueError("This prepared card's financial revision is no longer current.")
     source = origin_task(database, row[0], row[1])
-    for (raw,) in database.execute(
-        "SELECT refs FROM financial_evidence WHERE session_id=?", (session,)
-    ):
-        for ref in read_sources(raw):
-            if ref.connection_id:
-                connected = database.execute(
-                    "SELECT state FROM connections WHERE id=?", (ref.connection_id,)
-                ).fetchone()
-                if connected is None:
-                    raise ValueError("A financial evidence connection was removed or revoked.")
+    if has_removed_connection(database, session):
+        raise ValueError("A financial evidence connection was removed or revoked.")
     if source and (source.stop_requested or source.superseded or source.status == "stopped"):
         raise ValueError("The work that prepared this card stopped or was superseded.")
 

@@ -17,6 +17,9 @@ from atlas.api.contracts.request_keys import Keyed
 
 # The level picker's choices; Off is the toggle (`enabled`), and the level stays while it is off.
 type PermissionLevelChoice = Literal["always_allow", "auto_review", "needs_approval"]
+# Whether a permission change applies across all connected accounts of the same service or only
+# this account.
+type PermissionScope = Literal["service", "account"]
 # What the action does there: reads, keeps a private draft nobody else sees, changes, sends or
 # spends.
 type ActionEffect = Literal["reads", "drafts", "changes", "sends", "spends"]
@@ -63,6 +66,13 @@ class PermissionLevelsView(BaseModel):
             "must name; None for any other connection."
         ),
     )
+    sibling_accounts: int = Field(
+        default=0,
+        description=(
+            "Number of other connected accounts of the same app or MCP server that share "
+            "service-wide policy changes."
+        ),
+    )
 
 
 class PermissionLevelsReadParams(BaseModel):
@@ -84,6 +94,13 @@ class PermissionLevelSetParams(Keyed):
         description=(
             "Switching a custom MCP tool on: the revision the page showed, so a tool "
             "whose definition changed since is never switched on unseen."
+        ),
+    )
+    scope: PermissionScope = Field(
+        default="account",
+        description=(
+            'Whether this change applies across every connected account of this service ("service")'
+            ' or only this connection ("account").'
         ),
     )
 

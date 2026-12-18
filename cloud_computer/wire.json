@@ -4521,8 +4521,22 @@
     },
     "HandBack": {
       "additionalProperties": false,
-      "description": "The user gives the task back. `declined`: they skipped the step Atlas asked for (a\nSkip), and control returns without checking the page: every read,\npicture and input checks the page itself as it asks.",
+      "description": "The user gives the task back. `declined`: they skipped the step Atlas asked for (a\nSkip), and control returns without checking the page: every read,\npicture and input checks the page itself as it asks. `active_tab_id`: the browser tab target\nthe user left open on the Screen so Atlas resumes on that exact tab.",
       "properties": {
+        "active_tab_id": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Active Tab Id"
+        },
         "declined": {
           "default": false,
           "title": "Declined",

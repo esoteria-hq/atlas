@@ -54,7 +54,7 @@ Atlas can't do this step yet: Notion database rows and properties
 
 - Dropbox (the `using-dropbox` skill) for notes and documents stored as files in Dropbox.
 
-- Box (the `using-box` skill (missing)) for notes and documents in a Box workspace.
+- Box (the `using-box` skill) for notes and documents in a Box workspace.
 
 - Use `GetDynamicTools` to find other connectors and `Skill` to find related skills.
 

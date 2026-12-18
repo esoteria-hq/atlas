@@ -3,8 +3,10 @@
 import sqlite3
 from typing import Literal
 
+from atlas.api.contracts.approvals import PauseSource
 from atlas.card_kinds import AUTO_REVIEW_CARD
 from atlas.store import (
+    action_permissions,
     auto_review_blocks,
     auto_review_rules,
     draft_rule_choices,
@@ -12,6 +14,7 @@ from atlas.store import (
     text_allowances,
 )
 from atlas.store.approvals import Card
+from atlas.store.auto_review_blocks import FLOOR_HELD
 from atlas.store.auto_review_rules import AutoReviewRule
 from atlas.store.card_recipients import recipients
 from atlas.store.db import transaction
@@ -51,6 +54,24 @@ def paused_by_rule(database: sqlite3.Connection, card: Card) -> str | None:
     return rule if isinstance(rule, str) else None
 
 
+def pause_source(database: sqlite3.Connection, card: Card) -> PauseSource | None:
+    """Why `card` paused for user approval: an Ask first rule, a Needs approval setting, Atlas's
+    safety floor, or Auto Review; None when not applicable."""
+    if paused_by_rule(database, card) is not None:
+        return "ask_first_rule"
+    block = auto_review_blocks.of_card(database, card.id)
+    if block is not None:
+        return "safety_floor" if block.verdict.get("decision") == FLOOR_HELD else "auto_review"
+    if (
+        card.connection_id is not None
+        and (action := action_permissions.action_of(card))
+        and permission_levels.permission(database, card.connection_id, action).level
+        == "needs_approval"
+    ):
+        return "needs_approval"
+    return None
+
+
 def drafts_off(database: sqlite3.Connection, card: Card, *, now: float) -> None:
     """Send without a draft from now on: Drafts off for the account's sends `card` is one of.
     Raises ValueError for a card that isn't an email or Slack draft card with an account, and
@@ -79,7 +100,9 @@ def save_send_rule(database: sqlite3.Connection, card: Card, *, now: float) -> A
     )
 
 
-def send_rule_to_carry(database: sqlite3.Connection, card: Card) -> str:
+def send_rule_to_carry(
+    database: sqlite3.Connection, card: Card, *, now: float | None = None
+) -> str:
     """The rule Allow these recipients carries with the user's Send on `card` as it goes (its
     edits in its payload): the one for exactly who it goes to, kept until the send settles
     (`draft_rule_choices`, `settle_send_rule`). Raises ValueError for a card that offers none, or
@@ -87,7 +110,7 @@ def send_rule_to_carry(database: sqlite3.Connection, card: Card) -> str:
     rule = offered_send_rule(database, card)
     if rule is None:
         raise ValueError(NO_RULE_TO_ALLOW)
-    auto_review_rules.check_room(database, rule, conversation=conversation(card))
+    auto_review_rules.check_room(database, rule, conversation=conversation(card), now=now)
     return rule
 
 

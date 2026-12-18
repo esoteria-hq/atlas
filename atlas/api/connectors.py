@@ -143,7 +143,9 @@ def connector_list(
 ) -> ConnectorListResult:
     """Every connector, offered here or not, but a finance one the profile switched off; where the
     user may register their own app, the steps, with `own_app_return` as its return address."""
-    connections = [connection_view(connection) for connection in list_connections(database)]
+    connections = [
+        connection_view(connection, database=database) for connection in list_connections(database)
+    ]
     seen = app_days(database, now=now)
     finance = finance_switches()
     listed: list[ConnectorView] = []

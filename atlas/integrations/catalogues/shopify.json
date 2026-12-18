@@ -1,0 +1,721 @@
+{
+  "source": "https://shopify.dev/docs/api/admin-rest",
+  "operations": [
+    {
+      "id": "get_shop",
+      "method": "GET",
+      "path": "/shop.json",
+      "about": "Read store metadata, currency, timezone, plan, and contact details for the connected Shopify store.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_orders",
+      "method": "GET",
+      "path": "/orders.json",
+      "about": "List Shopify orders filtered by status, financial status, fulfillment status, and time window.",
+      "reads": true,
+      "parameters": {
+        "status": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Order status filter: open, closed, cancelled, or any."
+        },
+        "financial_status": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Financial status filter, such as authorized, pending, paid, partially_paid, refunded, voided, or any."
+        },
+        "fulfillment_status": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Fulfillment status filter, such as shipped, partial, unshipped, unfulfilled, or any."
+        },
+        "created_at_min": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Return orders created at or after this ISO-8601 timestamp."
+        },
+        "created_at_max": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Return orders created at or before this ISO-8601 timestamp."
+        },
+        "updated_at_min": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Return orders last updated at or after this ISO-8601 timestamp."
+        },
+        "since_id": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Restrict results to orders after this numeric order ID."
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum orders to return (1 to 250)."
+        },
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated list of order fields to include."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["open", "closed", "cancelled", "any"]
+          },
+          "financial_status": {
+            "type": "string",
+            "enum": ["authorized", "pending", "paid", "partially_paid", "refunded", "voided", "partially_refunded", "any", "unpaid"]
+          },
+          "fulfillment_status": {
+            "type": "string",
+            "enum": ["shipped", "partial", "unshipped", "any", "unfulfilled"]
+          },
+          "created_at_min": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 64
+          },
+          "created_at_max": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 64
+          },
+          "updated_at_min": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 64
+          },
+          "since_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 250
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_order",
+      "method": "GET",
+      "path": "/orders/{order_id}.json",
+      "about": "Read a single Shopify order including line items, totals, customer, and fulfillment state.",
+      "reads": true,
+      "parameters": {
+        "order_id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Numeric Shopify order ID."
+        },
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated list of fields to include."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": ["integer", "string"]
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "required": ["order_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_products",
+      "method": "GET",
+      "path": "/products.json",
+      "about": "List Shopify products filtered by status, product type, vendor, or collection.",
+      "reads": true,
+      "parameters": {
+        "status": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Product status: active, archived, or draft."
+        },
+        "product_type": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Filter by product type."
+        },
+        "vendor": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Filter by product vendor."
+        },
+        "collection_id": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Filter by numeric collection ID."
+        },
+        "created_at_min": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Return products created at or after this ISO-8601 timestamp."
+        },
+        "updated_at_min": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Return products updated at or after this ISO-8601 timestamp."
+        },
+        "since_id": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Restrict results to products after this numeric ID."
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum products to return (1 to 250)."
+        },
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated list of product fields to include."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["active", "archived", "draft"]
+          },
+          "product_type": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "vendor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "collection_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "created_at_min": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 64
+          },
+          "updated_at_min": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 64
+          },
+          "since_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 250
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_product",
+      "method": "GET",
+      "path": "/products/{product_id}.json",
+      "about": "Read full details and variants for a single Shopify product.",
+      "reads": true,
+      "parameters": {
+        "product_id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Numeric Shopify product ID."
+        },
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated list of fields to include."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": ["integer", "string"]
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "required": ["product_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_customers",
+      "method": "GET",
+      "path": "/customers.json",
+      "about": "List Shopify customers with order counts, total spend, and contact fields.",
+      "reads": true,
+      "parameters": {
+        "ids": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated numeric customer IDs."
+        },
+        "since_id": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Restrict results to customers after this numeric ID."
+        },
+        "created_at_min": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Return customers created at or after this ISO-8601 timestamp."
+        },
+        "updated_at_min": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Return customers updated at or after this ISO-8601 timestamp."
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum customers to return (1 to 250)."
+        },
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated list of customer fields to include."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "since_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "created_at_min": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 64
+          },
+          "updated_at_min": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 64
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 250
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_customer",
+      "method": "GET",
+      "path": "/customers/{customer_id}.json",
+      "about": "Read profile, addresses, tags, and lifetime spend for a single Shopify customer.",
+      "reads": true,
+      "parameters": {
+        "customer_id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Numeric Shopify customer ID."
+        },
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated list of fields to include."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": ["integer", "string"]
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "required": ["customer_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_inventory_levels",
+      "method": "GET",
+      "path": "/inventory_levels.json",
+      "about": "List inventory levels filtered by inventory item IDs and/or location IDs.",
+      "reads": true,
+      "parameters": {
+        "inventory_item_ids": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated numeric inventory item IDs."
+        },
+        "location_ids": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated numeric location IDs."
+        },
+        "updated_at_min": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Return inventory levels updated at or after this ISO-8601 timestamp."
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum inventory levels to return (1 to 250)."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "inventory_item_ids": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "location_ids": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "updated_at_min": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 64
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 250
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_locations",
+      "method": "GET",
+      "path": "/locations.json",
+      "about": "List fulfillment and warehouse locations configured on the Shopify store.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_collections",
+      "method": "GET",
+      "path": "/custom_collections.json",
+      "about": "List custom or smart product collections on the Shopify store.",
+      "reads": true,
+      "parameters": {
+        "collection_type": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Collection kind: custom (default) or smart."
+        },
+        "title": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Filter collections by exact title."
+        },
+        "product_id": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Filter collections containing this numeric product ID."
+        },
+        "since_id": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Restrict results to collections after this numeric ID."
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum collections to return (1 to 250)."
+        },
+        "fields": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated list of collection fields to include."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "collection_type": {
+            "type": "string",
+            "enum": ["custom", "smart"]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "product_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "since_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 250
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "create_draft_order",
+      "method": "POST",
+      "path": "/draft_orders.json",
+      "about": "Create a new Shopify draft order with line items, optional customer, note, and discount.",
+      "reads": false,
+      "parameters": {},
+      "body": {
+        "draft_order": "object: Shopify draft order payload with line_items and optional customer/note/tags."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "draft_order": {
+            "type": "object",
+            "properties": {
+              "line_items": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 100,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "variant_id": { "type": "integer", "minimum": 1 },
+                    "title": { "type": "string", "minLength": 1, "maxLength": 256 },
+                    "price": { "type": "string", "minLength": 1, "maxLength": 32 },
+                    "quantity": { "type": "integer", "minimum": 1, "maximum": 10000 }
+                  },
+                  "required": ["quantity"],
+                  "additionalProperties": false
+                }
+              },
+              "customer": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "integer", "minimum": 1 }
+                },
+                "required": ["id"],
+                "additionalProperties": false
+              },
+              "email": { "type": "string", "minLength": 3, "maxLength": 256 },
+              "note": { "type": "string", "maxLength": 2048 },
+              "tags": { "type": "string", "maxLength": 512 },
+              "use_customer_default_address": { "type": "boolean" }
+            },
+            "required": ["line_items"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["draft_order"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "update_product",
+      "method": "PUT",
+      "path": "/products/{product_id}.json",
+      "about": "Update an existing Shopify product's title, description, vendor, product type, status, or tags.",
+      "reads": false,
+      "parameters": {
+        "product_id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Numeric Shopify product ID to update."
+        }
+      },
+      "body": {
+        "product": "object: Product fields to update (title, body_html, vendor, product_type, status, tags)."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": ["integer", "string"]
+          },
+          "product": {
+            "type": "object",
+            "properties": {
+              "title": { "type": "string", "minLength": 1, "maxLength": 256 },
+              "body_html": { "type": "string", "maxLength": 16384 },
+              "vendor": { "type": "string", "minLength": 1, "maxLength": 256 },
+              "product_type": { "type": "string", "maxLength": 256 },
+              "status": { "type": "string", "enum": ["active", "archived", "draft"] },
+              "tags": { "type": "string", "maxLength": 1024 }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": ["product_id", "product"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "cancel_order",
+      "method": "POST",
+      "path": "/orders/{order_id}/cancel.json",
+      "about": "Cancel an existing Shopify order with optional cancellation reason, email notification, and restock flag.",
+      "reads": false,
+      "parameters": {
+        "order_id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Numeric Shopify order ID to cancel."
+        }
+      },
+      "body": {
+        "reason": "string: Optional cancellation reason (customer, fraud, inventory, declined, staff, other).",
+        "email": "boolean: Whether to send a cancellation email to the customer.",
+        "restock": "boolean: Whether to restock cancelled line items.",
+        "amount": "string: Optional refund amount.",
+        "currency": "string: Optional 3-letter currency code."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": ["integer", "string"]
+          },
+          "reason": {
+            "type": "string",
+            "enum": ["customer", "fraud", "inventory", "declined", "staff", "other"]
+          },
+          "email": {
+            "type": "boolean"
+          },
+          "restock": {
+            "type": "boolean"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^\\d+(?:\\.\\d{1,2})?$"
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3
+          }
+        },
+        "required": ["order_id"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

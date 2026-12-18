@@ -158,7 +158,7 @@ they did (a `PressOutcome`: the window's outcome and the capsule's notice, an or
 capsule's card, or nothing); a packaged release never offers it (`tests/main/verify-run.test.ts`).
 
 The capsule's look (ADR-345 and ADR-1790; `src/renderer/app/capsule/`, no Tailwind): the thin ink capsule, 28px tall and as wide as what is
-on it, holds the orb and the 14-bar wave (`wave.ts`) and no words but a notice's; Compose's sheet
+on it, holds the orb and the 5-bar wave (`wave.ts`) and no words but a notice's; Compose's sheet
 sits above it in the app's paper (`ComposeViews.tsx`, `sheet-parts.tsx`, `sheet.css`). The orb
 says what Atlas is doing (`orbStateFor` in `Capsule.tsx`): listening while the mic is open,
 thinking while the words are read and the window captured (the working view's `going` false), working

@@ -116,4 +116,4 @@ export const HELP = `atlas-verify.mjs <command> [--run <id>]   (every command bu
   --undo <name>                 exact Undo button name for click-undo/say-undo (default: Undo); --in and
                                 --nth apply to the action, while Undo searches the whole page unless scoped
   --undo-in <role>:<name>       scope Undo lookup for click-undo/say-undo (e.g. --undo-in "region:Post in #deals"
-                                when both a card and Ready for your yes show an Undo button)`;
+                                when more than one Undo button is on screen)`;

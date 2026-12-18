@@ -41,6 +41,13 @@ class KeyDefinition:
     # Tests the key with one cheap read and says whose account it is, given the settings asked
     # beside the key (Clay's research function, checked too). Raises KeyRefused.
     check: Callable[[httpx.AsyncClient, str, Mapping[str, str]], Awaitable[KeyAccount]]
+    check_secrets: (
+        Callable[
+            [httpx.AsyncClient, str, Mapping[str, str], Mapping[str, str]],
+            Awaitable[KeyAccount],
+        ]
+        | None
+    ) = None
 
 
 def _pasted(
@@ -105,4 +112,7 @@ def key_definition(provider: str) -> KeyDefinition | None:
     return KeyDefinition(
         app=lambda: api_keys.key_app(app),
         check=lambda http, key, settings: api_keys.check_key(app, http, key, settings),
+        check_secrets=lambda http, key, settings, secrets: api_keys.check_key(
+            app, http, key, settings, secrets
+        ),
     )

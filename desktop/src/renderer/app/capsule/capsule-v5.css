@@ -76,6 +76,9 @@
   .sheet {
     border: 1px solid CanvasText;
   }
+  .capsule-bar {
+    background: CanvasText;
+  }
   .sheet-key,
   .sheet-key-words,
   .sheet-chip,

@@ -60,13 +60,13 @@ async function paneOpened(engine: FakeEngine, { running = false } = {}) {
 }
 
 describe("the chat's entry, with Atlas's Chrome", () => {
-  it("names Atlas's browser with no stage, opens automatically when browsing, and respects closing", async () => {
+  it("opens automatically when browsing, collapses while open, and respects closing", async () => {
     const engine = new FakeEngine();
     const { user } = await browsing(engine, "atlas_chrome");
 
     expect(screen.queryByRole("button", { name: "Cloud computer" })).toBeNull();
     const entry = screen.getByRole("button", { name: "Atlas's browser" });
-    expect(entry).not.toHaveTextContent("Awake");
+    expect(entry).not.toHaveTextContent("Atlas's browser");
     expect(entry).not.toHaveTextContent("Cloud computer");
     await waitFor(() => expect(drawn.map((view) => view.picture)).toEqual(["page"]));
     expect(within(sidePane()).queryByText("Cloud computer")).toBeNull();

@@ -81,6 +81,10 @@ export function memorySources(engine: EngineClient): MemoryApi {
       await engine.once("memory.dismiss_heard", { key });
     },
     refreshVoice: async () => (await engine.once("memory.refresh_voice", {}).then(answerOf)).status,
+    importPreview: async (source, rawText) =>
+      engine.request("memory.import_preview", { source, raw_text: rawText }),
+    importCommit: async (source, items) =>
+      engine.once("memory.import_commit", { source, items: [...items] }).then(answerOf),
   };
 }
 

@@ -83,3 +83,28 @@ def test_a_card_raised_from_a_pages_or_a_meetings_ask_box_lives_on_approvals(
     places = {card["id"]: card["place"] for card in rpc.call("approval.list")["cards"]}
 
     assert places == {from_page: "approvals", from_meeting: "approvals"}
+
+
+def test_commerce_trigger_card_in_chat_routes_to_approvals_with_save_category(
+    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, fake_openai: FakeOpenAI
+) -> None:
+    connection = connect_google(rpc, browser, fake_google, ACCOUNT)
+    chat = rpc.call("session.create")["session_id"]
+    fake_openai.reply("On it.")
+    rpc.submit(chat, "Watch this price drop and cancel the trial.")
+    with closing(db.connect()) as database:
+        routed_id = approvals.create_card(
+            database,
+            session_id=chat,
+            tool_call_id="commerce-trigger-call",
+            connection_id=connection,
+            account=ACCOUNT,
+            kind="email.send",
+            payload={**EMAIL, "place_in_approvals": True, "category": "save"},
+            summary="Cancel streaming trial saving $144",
+            now=1791558000,
+        ).id
+
+    cards = {card["id"]: card for card in rpc.call("approval.list")["cards"]}
+    assert cards[routed_id]["place"] == "approvals"
+    assert cards[routed_id]["category"] == "save"

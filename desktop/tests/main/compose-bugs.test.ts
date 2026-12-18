@@ -140,6 +140,7 @@ describe("Bug 2: multi-round QuestionsView click keeps the capsule prompted", ()
       ring: { show: () => undefined },
       refusal: () => null,
       resetGesture: () => undefined,
+      startLatched: () => undefined,
       newPressId: () => "press-1",
       pasteKey: "⌘V",
       atlasWindow,

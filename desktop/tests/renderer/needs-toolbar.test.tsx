@@ -1,4 +1,4 @@
-// Needs you's minimal filter bar, queue stepper, safe batch send, and urgent alert routing.
+// Needs you's mutually exclusive lifecycle tabs, queue stepper, safe batch send, and urgent alerts.
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
@@ -26,7 +26,7 @@ const SECOND_EMAIL: ApprovalCard = {
   proposed_at: NOW - 300,
 };
 
-it("steps through queued items with the header stepper and filters with tabs", async () => {
+it("steps through queued items with the header stepper and hides the tab bar when nothing is set aside or done", async () => {
   const engine = new FakeEngine();
   engine.cards.set(INVITE.id, structuredClone(INVITE));
   engine.cards.set(EMAIL.id, structuredClone(EMAIL));
@@ -41,24 +41,52 @@ it("steps through queued items with the header stepper and filters with tabs", a
   await railTo(user, /^Needs you/);
 
   await screen.findByRole("region", { name: "Atlas stopped watching Linear" });
+  expect(screen.queryByRole("tablist", { name: "Filter Needs you" })).toBeNull();
+  expect(screen.queryByRole("tab", { name: /^Stopping/ })).toBeNull();
+  expect(screen.queryByRole("tab", { name: /^Approvals/ })).toBeNull();
+  expect(screen.queryByRole("tab", { name: /^Questions/ })).toBeNull();
+
   const stepper = screen.getByRole("group", { name: "Queue navigation" });
   expect(stepper).toHaveTextContent("1 / 3");
 
   await user.click(within(stepper).getByRole("button", { name: "Next item" }));
   await screen.findByRole("region", { name: INVITE.summary });
   expect(stepper).toHaveTextContent("2 / 3");
-
-  const tabs = screen.getByRole("tablist", { name: "Filter Needs you" });
-  await user.click(within(tabs).getByRole("tab", { name: /^Stopping/ }));
-  await screen.findByRole("region", { name: "Atlas stopped watching Linear" });
-  expect(screen.queryByRole("button", { name: /Email to sam/ })).toBeNull();
-
-  await user.click(within(tabs).getByRole("tab", { name: /^Approvals/ }));
-  await screen.findByRole("region", { name: INVITE.summary });
-  expect(screen.queryByRole("region", { name: "Atlas stopped watching Linear" })).toBeNull();
 });
 
-it("batch-sends only safe everyday drafts and never click-only cards", async () => {
+it("shows only All, Set aside, and Done tabs once items exist outside the waiting queue", async () => {
+  const engine = new FakeEngine();
+  engine.cards.set(INVITE.id, structuredClone(INVITE));
+  engine.cards.set(EMAIL.id, structuredClone(EMAIL));
+
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, /^Needs you/);
+
+  const openCard = await screen.findByRole("region", { name: INVITE.summary });
+  expect(screen.queryByRole("tablist", { name: "Filter Needs you" })).toBeNull();
+
+  await user.click(within(openCard).getByRole("button", { name: "Not now" }));
+
+  const tabs = await screen.findByRole("tablist", { name: "Filter Needs you" });
+  expect(
+    within(tabs)
+      .getAllByRole("tab")
+      .map((tab) => tab.textContent),
+  ).toEqual(["All1", "Set aside1"]);
+  expect(within(tabs).queryByRole("tab", { name: /^Stopping/ })).toBeNull();
+  expect(within(tabs).queryByRole("tab", { name: /^Approvals/ })).toBeNull();
+  expect(within(tabs).queryByRole("tab", { name: /^Questions/ })).toBeNull();
+
+  await user.click(within(tabs).getByRole("tab", { name: /^Set aside/ }));
+  const aside = await screen.findByRole("region", { name: "Set aside" });
+  expect(aside).toHaveTextContent(INVITE.summary);
+  expect(screen.queryByRole("region", { name: EMAIL.summary })).toBeNull();
+
+  await user.click(within(tabs).getByRole("tab", { name: /^All/ }));
+  await screen.findByRole("region", { name: EMAIL.summary });
+});
+
+it("batch-sends only safe everyday drafts and never click-only cards even without lifecycle tabs", async () => {
   const engine = new FakeEngine();
   engine.cards.set(EMAIL.id, structuredClone(EMAIL));
   engine.cards.set(SECOND_EMAIL.id, structuredClone(SECOND_EMAIL));
@@ -67,6 +95,7 @@ it("batch-sends only safe everyday drafts and never click-only cards", async () 
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Needs you/);
 
+  expect(screen.queryByRole("tablist", { name: "Filter Needs you" })).toBeNull();
   const sendAll = await screen.findByRole("button", { name: "Send 2 drafts" });
   await user.click(sendAll);
 

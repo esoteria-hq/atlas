@@ -14,7 +14,7 @@ import {
 const words = (list: readonly { word: string }[]) => list.map((kind) => kind.word);
 
 describe("the kind menu", () => {
-  it("lists the table in order, Video and Audio last and coming", () => {
+  it("lists the table in order, with Video and Audio unlocked", () => {
     const kinds = kindsFor(null);
     expect(words(kinds)).toEqual([
       "Anything",
@@ -26,10 +26,7 @@ describe("the kind menu", () => {
       "Video",
       "Audio",
     ]);
-    expect(kinds.filter((kind) => kind.coming).map((kind) => kind.word)).toEqual([
-      "Video",
-      "Audio",
-    ]);
+    expect(kinds.filter((kind) => kind.coming)).toEqual([]);
   });
 
   it("leaves Picture out when a read says GenerateImage is not offered", () => {
@@ -89,12 +86,9 @@ describe("make.kinds, served", () => {
     expect(askOf(kindById("banner", kinds), "spring sale")).toBe("Design a banner: spring sale");
   });
 
-  it("draws video as coming while the engine says it is not available, and plain once it is", () => {
+  it("omits video when the engine says it is not available, and lists it ready once available", () => {
     const off = kindsFor([{ id: "video", word: "Video", available: false }]);
-    expect(off.map((kind) => [kind.word, !!kind.coming])).toEqual([
-      ["Anything", false],
-      ["Video", true],
-    ]);
+    expect(off.map((kind) => [kind.word, !!kind.coming])).toEqual([["Anything", false]]);
     const on = kindsFor([{ id: "video", word: "Video", available: true }]);
     expect(on.map((kind) => [kind.word, !!kind.coming])).toEqual([
       ["Anything", false],

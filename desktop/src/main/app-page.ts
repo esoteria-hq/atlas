@@ -14,13 +14,23 @@ function devServer(): string | null {
   return process.env["ELECTRON_RENDERER_URL"] || null;
 }
 
-/** Loads Atlas's page into `window`, at `hash` when given (the capsule's). Electron's loadFile
+/** Loads Atlas's page into `window`, at `hash` and `search` when given. Electron's loadFile
  * leaves a % in the folder's name unencoded, an address no decoder reads back, so the page's
  * address is encoded here. */
-export function loadAtlasPage(window: BrowserWindow, hash?: string): Promise<void> {
+export function loadAtlasPage(
+  window: BrowserWindow,
+  hash?: string,
+  search?: string,
+): Promise<void> {
   const dev = devServer();
-  if (dev) return window.loadURL(hash ? `${dev}#${hash}` : dev);
+  if (dev) {
+    const page = new URL(dev);
+    if (search) page.search = search;
+    if (hash) page.hash = hash;
+    return window.loadURL(page.href);
+  }
   const page = pathToFileURL(PACKAGED_PAGE);
+  if (search) page.search = search;
   if (hash) page.hash = hash;
   return window.loadURL(page.href);
 }

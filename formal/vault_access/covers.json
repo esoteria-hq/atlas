@@ -1,12 +1,13 @@
 {
-  "sync": "557b55fbda58a48e2175e7dd5d54d7087c20aa78",
+  "sync": "d60c61ffbf330dee1551768a885695ca8d0be974",
   "skill": "formal-vault-access",
   "covers": {
     "atlas/tools/vault.py": {
-      "shown": "51e730ed4fe6ca82",
-      "vault_update": "a7fdd88ce5be4e3b",
+      "shown": "8176d0f14fc88b44",
+      "vault_update": "4df624fa66adbba7",
+      "_apply_update": "852a62f085da1802",
       "_login_changed": "39db7b11fdd2cd7b",
-      "vault_delete": "e4543b2e2269677f",
+      "vault_delete": "419fbe0119cc5785",
       "_changes_only_its_nickname": "2f587de3e25fb159",
       "_keeps_its_hint": "fe414d47f7d7e611",
       "_removes_a_contact": "853d89ea82845c53"
@@ -16,7 +17,7 @@
       "new_password_worked": "832ca74090cff44b"
     },
     "atlas/vault_entries.py": {
-      "VaultUpdateArguments._by_kind": "887484f7055b3238"
+      "VaultUpdateArguments._by_kind": "a1fe6b76126c0fc8"
     }
   }
 }

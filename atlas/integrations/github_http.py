@@ -4,6 +4,7 @@ limit is `rate_limited` with how long GitHub asks Atlas to wait, never lost acce
 import hashlib
 import json
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -53,6 +54,31 @@ def _store_etag(key: tuple[str, str] | None, response: httpx.Response) -> None:
         del _ETAG_CACHE[next(iter(_ETAG_CACHE))]
 
 
+def sso_authorize_url(headers: httpx.Headers) -> str | None:
+    """Return the validated `https://github.com/...` SAML SSO authorize URL from `X-GitHub-SSO`,
+    or None when the header is absent, has no `url=` parameter, or points elsewhere."""
+    raw = headers.get("x-github-sso")
+    if not isinstance(raw, str) or not raw:
+        return None
+    for part in raw.split(";"):
+        key, sep, value = part.partition("=")
+        if not sep or key.strip().lower() != "url":
+            continue
+        candidate = value.strip().strip('"').strip("'")
+        if not candidate or any(ch.isspace() or ord(ch) < 32 for ch in candidate):
+            return None
+        parts = urlsplit(candidate)
+        if (
+            parts.scheme == "https"
+            and parts.netloc.lower() == "github.com"
+            and parts.path.startswith("/")
+            and len(parts.path) > 1
+        ):
+            return candidate
+        return None
+    return None
+
+
 def _raise_for_error(method: str, response: httpx.Response, now: float) -> None:
     if method != "GET" and response.status_code >= 500:
         raise ProviderError("failed", "GitHub did not confirm this write. Reconcile its outcome.")
@@ -61,6 +87,13 @@ def _raise_for_error(method: str, response: httpx.Response, now: float) -> None:
     if (limited := _rate_limited(response, now)) is not None:
         raise limited
     if response.status_code == 403:
+        if (sso_url := sso_authorize_url(response.headers)) is not None:
+            raise ProviderError(
+                "not_allowed",
+                "This GitHub organization requires SAML SSO authorization."
+                f" Authorize Atlas at {sso_url} and try again.",
+                status=403,
+            )
         raise ProviderError(
             "not_allowed", "GitHub access was removed or permissions are insufficient."
         )

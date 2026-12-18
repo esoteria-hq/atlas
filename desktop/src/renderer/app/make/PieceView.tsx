@@ -26,6 +26,7 @@ import { downloadFile, isCanvas } from "../files/download";
 import { DRIVE } from "../files/DriveFileKey";
 import { refusedWords } from "../files/FileKeys";
 import { FileBody } from "../files/FileView";
+import { SharePanel } from "../files/SharePanel";
 import { fileWord, sizeOf } from "../files/file-words";
 import { usePicture } from "../files/PictureViewer";
 import { viewedPicture } from "../files/viewed-pictures";
@@ -65,9 +66,11 @@ export function PieceView({
   reviseBox: ReactNode;
   canvas?: ReactNode;
 }) {
+  const [sharingFor, setSharingFor] = useState<string | null>(null);
   const shown = piece.versions.find((one) => one.id === selected) ?? piece.versions[0];
   const titleId = useId();
   if (!shown) return null;
+  const sharing = sharingFor === shown.id;
   const shownIndex = piece.versions.findIndex((one) => one.id === shown.id);
   const versionNumber = piece.versions.length - Math.max(shownIndex, 0);
   const paged = piece.kind !== "canvas" && isPdfOrPagedOffice(shown);
@@ -109,10 +112,14 @@ export function PieceView({
             file={shown}
             revising={revising}
             onToggleRevise={() => onToggleRevise()}
+            sharing={sharing}
+            onToggleShare={() => setSharingFor((was) => (was === shown.id ? null : shown.id))}
             onClose={onClose}
             onDeleted={onDeleted}
           />
         </header>
+
+        {sharing && <SharePanel file={openFile(shown)} />}
 
         <div className="flex min-h-0 flex-1 gap-4 max-[860px]:flex-col">
           <div
@@ -123,12 +130,12 @@ export function PieceView({
               "relative flex min-h-[calc(100dvh-165px)] min-w-0 flex-1 flex-col overflow-hidden rounded-sheet shadow-(--shadow-line) outline-none",
               paged
                 ? "bg-paper"
-                : shown.kind === "image"
+                : shown.kind === "image" || piece.kind === "video" || piece.kind === "audio"
                   ? "items-center justify-center bg-paper p-6"
                   : "bg-paper-2 p-6",
             )}
           >
-            {piece.kind === "canvas" && canvas ? canvas : <Shown file={shown} />}
+            {piece.kind === "canvas" && canvas ? canvas : <Shown file={shown} kind={piece.kind} />}
           </div>
 
           {revising && (
@@ -175,6 +182,8 @@ function BarActions({
   file,
   revising,
   onToggleRevise,
+  sharing,
+  onToggleShare,
   onClose,
   onDeleted,
 }: {
@@ -182,6 +191,8 @@ function BarActions({
   file: ArtifactView;
   revising: boolean;
   onToggleRevise: () => void;
+  sharing: boolean;
+  onToggleShare: () => void;
   onClose: () => void;
   onDeleted: () => void;
 }) {
@@ -323,6 +334,18 @@ function BarActions({
         {MAKE_WORDS.placeholderChange}
       </Button>
 
+      <Button
+        type="button"
+        variant={sharing ? "outline" : "quiet"}
+        size="sm"
+        aria-pressed={sharing}
+        disabled={offline}
+        onClick={onToggleShare}
+      >
+        <Icon name="link" size="xs" />
+        Share
+      </Button>
+
       {copy && showDownload && (
         <Button size="sm" variant="ghost" onClick={() => void showCopy(copy)}>
           {showInFolderWord()}
@@ -339,9 +362,14 @@ function BarActions({
   );
 }
 
-function Shown({ file }: { file: ArtifactView }) {
+function Shown({ file, kind }: { file: ArtifactView; kind: Piece["kind"] }) {
   if (file.kind === "image") return <Picture file={file} />;
-  return <FileBody file={openFile(file)} />;
+  const opened = openFile(file);
+  if (kind === "audio" && opened.kind !== "audio")
+    return <FileBody file={{ ...opened, kind: "audio" }} />;
+  if (kind === "video" && opened.kind !== "video")
+    return <FileBody file={{ ...opened, kind: "video" }} />;
+  return <FileBody file={opened} />;
 }
 
 function Picture({ file }: { file: ArtifactView }) {

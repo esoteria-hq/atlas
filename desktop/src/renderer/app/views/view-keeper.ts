@@ -3,7 +3,8 @@
 import { createContext, use, useSyncExternalStore } from "react";
 import type { JsonValue, McpAppCard } from "../../../contract/generated";
 import { after, type Cancel, every } from "../../lib/timers";
-import { answer, type HostAction } from "../cards/mcp-app-host";
+import { answer, clampAutoExpandHeight, type HostAction } from "../cards/mcp-app-host";
+import { requestComposerPrefill } from "../cards/mcp-composer-prefill";
 import {
   CARD_LEAST,
   CARD_MOST,
@@ -14,6 +15,7 @@ import {
 import {
   ASK_IN_THE_CHAT_OPENING,
   DID_NOT_ANSWER_ENDING,
+  fromView,
   NOT_DECIDED,
   viewLabel,
 } from "./view-words";
@@ -36,6 +38,7 @@ export interface ViewState {
   skeleton: boolean;
   said: number;
   height: number;
+  autoExpand: boolean;
   mode: DisplayMode;
   listed: DisplayMode[];
   foot: ViewFoot | null;
@@ -158,7 +161,9 @@ export function createViewKeeper(given: KeeperDeps): ViewKeeper {
     if (each.state.phase !== "loading") return;
     const first = each.state.fits === null;
     const fits =
-      each.state.fits ?? (each.state.listed.includes("inline") && each.state.said <= CARD_MOST);
+      each.state.fits ??
+      (each.state.autoExpand ||
+        (each.state.listed.includes("inline") && each.state.said <= CARD_MOST));
     changed(each, { phase: "ready", skeleton: false, fits });
     each.frame.classList.add("animate-open");
     showFrame(each);
@@ -260,9 +265,14 @@ export function createViewKeeper(given: KeeperDeps): ViewKeeper {
         timer(each, FIRST_SIZE_MS, () => reveal(each));
         return;
       case "resize": {
-        const height = clampCard(action.height);
+        const autoExpand = action.autoExpand === true;
+        const height = autoExpand ? clampAutoExpandHeight(action.height) : clampCard(action.height);
         lastHeights.set(each.card.page_id, height);
-        changed(each, { said: action.height, height });
+        changed(each, {
+          said: action.height,
+          height,
+          ...(autoExpand ? { autoExpand: true, fits: true } : {}),
+        });
         if (each.state.phase === "loading" && each.initialized) reveal(each);
         return showFrame(each);
       }
@@ -275,13 +285,21 @@ export function createViewKeeper(given: KeeperDeps): ViewKeeper {
         const mode = deps.requestMode(each.card, action.mode, each.state.said);
         return post(each, { id: action.id, result: { mode } });
       }
-      case "offer":
-        return deps.offer(each.card, action.text)
-          ? post(each, { id: action.id, result: {} })
-          : post(each, {
-              id: action.id,
-              error: { code: -32000, message: "The box has words in it already" },
-            });
+      case "offer": {
+        const accepted = deps.offer(each.card, action.text);
+        if (accepted) {
+          requestComposerPrefill(each.card.session_id, action.text, fromView(each.card.server));
+          if (action.id !== null) post(each, { id: action.id, result: {} });
+          return;
+        }
+        if (action.id !== null) {
+          post(each, {
+            id: action.id,
+            error: { code: -32000, message: "The box has words in it already" },
+          });
+        }
+        return;
+      }
       case "share":
         deps.share?.(each.card, action.text);
         return post(each, { id: action.id, result: {} });
@@ -413,6 +431,7 @@ export function createViewKeeper(given: KeeperDeps): ViewKeeper {
           skeleton: false,
           said: 0,
           height: FIRST_BOX,
+          autoExpand: false,
           mode: "inline",
           listed: [],
           foot: null,

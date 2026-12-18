@@ -16,9 +16,7 @@ from atlas.config import Effort, ReasoningSummary, execution_policy
 from atlas.harness import (
     after_step,
     card_answer,
-    claude_subscription,
     closing_words,
-    codex_subscription,
     conversation_notes,
     disk_pressure,
     early_wake,
@@ -29,6 +27,7 @@ from atlas.harness import (
     silence_reminders,
     stopped_calls,
     subscription_choice,
+    subscription_waterfall,
     task_endings,
     undelivered_reply,
 )
@@ -38,10 +37,7 @@ from atlas.harness.checkpoint_call import closing_kind
 from atlas.harness.checkpoint_call import stream as checkpoint_stream
 from atlas.harness.compose_instructions import ComposeStreamBuffer, declared_kind
 from atlas.harness.compression import CompressionPlan, Compressor
-from atlas.harness.control import (
-    CallCancelled,
-    RunControl,
-)
+from atlas.harness.control import CallCancelled, RunControl
 from atlas.harness.corrections import sync_instruction_revision, take_corrections
 from atlas.harness.events import (
     Compacted,
@@ -56,8 +52,10 @@ from atlas.harness.events import (
     Thinking,
     ToolComplete,
 )
+from atlas.harness.helper_clocks import HelperClocks
 from atlas.harness.loop_guards import LoopGuard
-from atlas.harness.loop_history import model_history
+from atlas.harness.loop_history import RUN_ANSWER_TOKENS as RUN_ANSWER_TOKENS
+from atlas.harness.loop_history import model_request
 from atlas.harness.model_errors import AllowanceUsedUp, UsedUpUntil, YourKeyNeeded
 from atlas.harness.openai_transport import (
     ContextOverflow,
@@ -65,7 +63,6 @@ from atlas.harness.openai_transport import (
     ModelError,
     ModelNotSetUp,
     ModelReply,
-    ModelRequest,
     OpenAITransport,
     OutputLimitReached,
     ReasoningThought,
@@ -78,6 +75,7 @@ from atlas.harness.request_size import input_tokens
 from atlas.harness.send_stream import SendStreamParser
 from atlas.harness.speaking import spoken
 from atlas.harness.tool_round import run_tool_round as _tool_round
+from atlas.harness.warm_chat_sessions import WarmChatPool
 from atlas.pictures import Picture
 from atlas.store import (
     checkpoints,
@@ -104,8 +102,11 @@ from atlas.tools.registry import (
 
 logger = logging.getLogger(__name__)
 
-# Output is billed as produced, so the cap costs nothing.
-RUN_ANSWER_TOKENS = 16_000
+_CONTEXT_LIMIT_ERROR = (
+    "This conversation reached the model's context limit, so Atlas stopped cleanly. "
+    "Start a new chat, or ask about a smaller part of it."
+)
+_KNOWN_CONTEXT_PREFIXES = ("This conversation is too long", "This input is too large")
 
 type ToolAnswers = Callable[[str, str], ToolOutcome]
 
@@ -132,6 +133,7 @@ class RunContext:
     answer_filter: Callable[[str], str] | None = None
     tool_answers: ToolAnswers | None = None
     cache_scope: str | None = None
+    warm_chats: WarmChatPool | None = None
     skill_note: str = ""
     relevant_skills: str = ""
     recorded_tool_outputs: dict[str, str] = field(default_factory=dict[str, str])
@@ -150,6 +152,7 @@ class RunContext:
     prefix_refreshed: bool = False
     owes_send: str = ""
     guard: LoopGuard = field(init=False)
+    clocks: HelperClocks = field(init=False)
     closing: Closing = "checkpoint"
     turn_chars: int = 0
     noted: bool = False
@@ -164,6 +167,7 @@ class RunContext:
         self.guard = LoopGuard(
             self.connection, self.tool_context.run_state.task, execution_policy()
         )
+        self.clocks = HelperClocks.for_run(self)
 
     def now(self) -> float:
         return self.clock().timestamp()
@@ -177,13 +181,20 @@ async def run_turns(run: RunContext) -> AsyncGenerator[RunEvent]:
         run.disk_pressure_reminder = await disk_pressure.check(run)
     if run.speaks and (stored := active_history(run.connection, run.session_id)):
         run.began_after = stored[-1].id
-    match on_subscription(run):
-        case "claude":
-            turns = claude_subscription.turns(run, offered, lambda: _request(run, False))
-        case "chatgpt":
-            turns = codex_subscription.turns(run, offered, lambda: _request(run, False))
-        case None:
-            turns = _turns(run, offered)
+    if (
+        on_subscription(run) is not None
+        and (
+            sub_turns := subscription_waterfall.turns(
+                run, offered, lambda: model_request(run, grace=False)
+            )
+        )
+        is not None
+    ):
+        turns = sub_turns
+    else:
+        if run.warm_chats is not None:
+            run.warm_chats.evict(run.session_id)
+        turns = _turns(run, offered)
     if run.speaks:
         turns = spoken(
             turns,
@@ -240,7 +251,7 @@ async def compress_due(
 ) -> AsyncIterator[Compacting | Compacted]:
     """Compress the history first when the run's next call would reach the threshold; a failed
     compression is logged and the call goes as it is."""
-    plan = run.compressor.plan(run.session_id, request=_request(run, grace))
+    plan = run.compressor.plan(run.session_id, request=model_request(run, grace=grace))
     if plan is None:
         return
     try:
@@ -428,39 +439,37 @@ def _send_stream_events(
 
 
 def _reply_error_events(
-    run: RunContext,
-    error: ModelError,
-    grace: bool,
-    total: Usage,
-    call: SoFar,
-    said: str,
+    run: RunContext, error: ModelError, grace: bool, total: Usage, call: SoFar, said: str
 ) -> list[RunEvent]:
     task = run.tool_context.run_state.task
+    retract: list[RunEvent] = [MessageRetract(said)] if said else []
     if isinstance(error, OutputLimitReached) and not grace and not run.output_limited:
         run.output_limited = True
-        return [MessageRetract(said)] if said else []
+        return retract
     # A Compose press never waits
     # (docs/adr/2026-10-25-a-model-nobody-can-call-holds-the-work.md).
     pressed = run.tool_context.run.in_compose
+    context_limit = isinstance(error, InputTooLarge | ContextOverflow)
+    retryable = not (grace or pressed or context_limit) and error.retryable
     if isinstance(error, UsedUpUntil):
         if waiting := _plan_limit_hit(run, error, total, grace=grace):
-            return [*([] if not said else [MessageRetract(said)]), waiting]
-    elif task and not grace and not pressed and error.retryable and _tried_later(run, task, error):
-        return [
-            *([] if not said else [MessageRetract(said)]),
-            MessageComplete("yielded", "", usage=total, retry_after=run.now()),
-        ]
+            return [*retract, waiting]
+    elif task and retryable and _tried_later(run, task, error):
+        return [*retract, MessageComplete("yielded", "", usage=total, retry_after=run.now())]
     model_held = False
     if task and isinstance(error, ModelNotSetUp):
         model_held = _model_off(run, task, error, pressed=pressed)
-    elif task and (grace or isinstance(error, InputTooLarge | ContextOverflow)):
+    elif task and (grace or context_limit):
         tasks.pause(run.connection, task, "checkpoint" if grace else "context")
     text, _ = deliver_reply(run, call.text)
+    raw = str(error).strip()
+    if context_limit and not raw.startswith(_KNOWN_CONTEXT_PREFIXES):
+        raw = _CONTEXT_LIMIT_ERROR
     return [
         MessageComplete(
             "error",
             "" if grace else text,
-            str(error),
+            raw,
             usage=total,
             reason=error.failure,
             model_held=model_held,
@@ -641,17 +650,22 @@ async def _model_call(
         async for part in _call(run, grace=grace):
             yield part
         return
-    except (ContextOverflow, InputTooLarge):
-        plan = run.compressor.plan(run.session_id, overflowed=True, request=_request(run, grace))
+    except (ContextOverflow, InputTooLarge) as overflow:
+        plan = run.compressor.plan(
+            run.session_id, overflowed=True, request=model_request(run, grace=grace)
+        )
         if plan is None:
             raise
-    try:
-        async for event in _compress(run, plan):
-            yield event
-    except ModelError as error:
-        raise ContextOverflow(
-            "Compression failed after provider overflow; original history retained."
-        ) from error
+        compacting = compacted = False
+        try:
+            async for event in _compress(run, plan):
+                compacting = compacting or isinstance(event, Compacting)
+                compacted = compacted or isinstance(event, Compacted)
+                yield event
+        except ModelError as error:
+            raise ContextOverflow(_CONTEXT_LIMIT_ERROR) from error
+        if compacting and not compacted:
+            raise overflow
     async for part in _call(run, grace=grace):
         yield part
 
@@ -726,12 +740,13 @@ async def _call(run: RunContext, *, grace: bool) -> AsyncIterator[StreamPart | C
         yield taken
     offered = capability_names(run.tools, run.tool_context.catalog.tool_catalog)
     await refresh_turn_skills(run, offered=offered, grace=grace)
+    run.clocks.before_model_call(run, grace=grace)
     conversation_notes.write(run, grace)
     task = run.tool_context.run_state.task
     if grace and task:
         run.checkpoint_revision = checkpoints.revision(run.connection, task)
     sync_instruction_revision(run)
-    request = _request(run, grace)
+    request = model_request(run, grace=grace)
     run.turn_chars = 0
     stream = (
         checkpoint_stream(run, request)
@@ -746,31 +761,14 @@ async def _call(run: RunContext, *, grace: bool) -> AsyncIterator[StreamPart | C
             yield part
 
 
-def _request(run: RunContext, grace: bool) -> ModelRequest:
-    """Each call is the one before plus what happened since
-    (docs/adr/2026-10-22-the-conversation-is-written-once.md)."""
-    return ModelRequest(
-        run.instructions,
-        model_history(run),
-        run.effort,
-        RUN_ANSWER_TOKENS,
-        run.tools,
-        cache_scope=run.cache_scope or run.session_id,
-        runs_own=True,
-        calls_allowed=not grace and not run.answering,
-        recorded_tool_outputs=run.recorded_tool_outputs,
-        reasoning_summary=run.reasoning_summary,
-        note=conversation_notes.private_request(run, grace),
-    )
-
-
 def _save_reply(run: RunContext, reply: ModelReply) -> None:
     now = run.now()
+    run.clocks.after_reply(run, now=now, tool_calls=reply.tool_calls)
     task = run.tool_context.run_state.task
     with transaction(run.connection):
         if task and not tasks.same_execution(run.connection, task):
             return
-        estimate = input_tokens(_request(run, False))
+        estimate = input_tokens(model_request(run, grace=False))
         message_id = add_message(
             run.connection,
             run.session_id,

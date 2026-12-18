@@ -6,7 +6,15 @@ import { withoutMedia } from "../../components/media-lines";
 import { cn } from "../../lib/utils";
 import { WebhookSetup } from "./WebhookSetup";
 import { useNavigator } from "../../store/nav";
-import { ENDED_WORDS, type Routine, endsSaid, useRunWords, watchingSaid } from "../../api/routines";
+import { openPiece } from "../make";
+import {
+  ENDED_WORDS,
+  type Routine,
+  endsSaid,
+  routineLinkedCanvases,
+  useRunWords,
+  watchingSaid,
+} from "../../api/routines";
 import { Drawer } from "../../components/drawer";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
@@ -146,6 +154,32 @@ export function RoutineRuns({
         r.worth?.map((worth) => (
           <WorthLine key={`${worth.book} ${worth.other?.currency ?? "USD"}`} worth={worth} />
         ))}
+      {routineLinkedCanvases(r).length > 0 && (
+        <section aria-label="Linked Canvases" className="flex flex-col gap-2">
+          <h3 className="m-0 text-meta font-medium text-ink-2">Linked Canvases</h3>
+          <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+            {routineLinkedCanvases(r).map((canvas) => (
+              <li
+                key={canvas.canvasId}
+                className="flex items-center justify-between gap-2 rounded-inset bg-well px-3 py-1.5 text-meta"
+              >
+                <span className="flex min-w-0 items-center gap-1.5 text-ink">
+                  <Icon name="dashboard" size="xs" />
+                  <span className="truncate">{canvas.title}</span>
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="quiet"
+                  onClick={() => openPiece(navigator, `of:${canvas.canvasId}`)}
+                >
+                  Open in Make
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <Facts
         facts={[
           { term: "How often", value: howOften(r) },

@@ -2,6 +2,7 @@
 that best match some words, each connected or not for the user and available in this build or
 not."""
 
+import sqlite3
 from dataclasses import dataclass
 from typing import cast
 
@@ -9,6 +10,7 @@ from atlas import apps, config
 from atlas import hosted_mcp_catalog as hosted
 from atlas.connections.reach import products_on_connecting
 from atlas.connector_lines import tile_line
+from atlas.integrations.providers import Providers
 from atlas.integrations.sign_out_reasons import SignOutReason, stop_retrying
 from atlas.native_connectors import native_connector
 from atlas.store import connections, custom_mcp
@@ -50,6 +52,27 @@ _POPULAR: tuple[str, ...] = (
 
 _SUITE_PEER: dict[str, str] = {"google": "microsoft", "microsoft": "google"}
 
+_ALIASES: dict[str, tuple[str, ...]] = {
+    "google": ("gmail", "gcal", "gdrive", "gdocs", "gsheets", "google workspace", "gsuite"),
+    "microsoft": ("o365", "m365", "office 365", "outlook", "onedrive", "teams", "sharepoint"),
+    "atlassian": ("jira", "confluence"),
+    "salesforce": ("sfdc",),
+    "quickbooks": ("qbo", "intuit"),
+    "github": ("gh",),
+    "whatsapp_business": ("whatsapp", "waba"),
+    "zoho_crm": ("zoho",),
+    "hubspot": ("hs",),
+    "x": ("twitter",),
+    "x_official": ("twitter",),
+    "linkedin_publish": ("linkedin",),
+    "docusign": ("esign",),
+    "monday": ("monday.com",),
+    "wordpress-com": ("wordpress", "wp"),
+    "huggingface-skills": ("hf", "hugging face"),
+    "feishu": ("飞书",),
+    "lark": ("飞书",),
+}
+
 _KIND_WORDS = {
     "mail": "mail email inbox mailbox",
     "calendar": "calendar meetings events invites",
@@ -66,7 +89,6 @@ class _App:
     about: str
     connected: bool
     available: bool
-    hosted: bool
     named: str = ""
     described: str = ""
 
@@ -80,8 +102,6 @@ class _App:
         }
         if not self.available:
             shown["reason"] = NOT_AVAILABLE
-        if self.hosted:
-            shown["connects_on"] = "its tile on the Connectors page"
         return shown
 
 
@@ -96,10 +116,10 @@ def search(context: ToolContext, query: str) -> JsonObject:
         (
             Entry(
                 app.id,
-                f"{app.name} {app.id} {app.named}",
+                f"{app.name} {app.id} {app.named} {' '.join(_ALIASES.get(app.id, ()))}",
                 f"{app.about} {app.described}",
                 app,
-                (app.name.lower(),),
+                (app.name.lower(), *_ALIASES.get(app.id, ())),
                 later=not app.available,
             )
             for app in _apps(context)
@@ -114,8 +134,7 @@ def search(context: ToolContext, query: str) -> JsonObject:
     return {
         "matches": [app.view() for app in found],
         "next": "To connect one that is available and not connected, call AskToConnect with "
-        "its id as connector; a hosted one connects from its tile on the Connectors page, so "
-        "point the user there. When the user named no service and several available ones fit "
+        "its id as connector. When the user named no service and several available ones fit "
         "(Google or Microsoft for mail or calendar), ask which in one question widget first.",
     }
 
@@ -167,14 +186,47 @@ def suggest(context: ToolContext) -> JsonObject:
     return {"matches": matches, "next": _suggestion_guidance(matches)}
 
 
+def companions_for(
+    database: sqlite3.Connection,
+    connector: str,
+    providers: Providers | None = None,
+    *,
+    limit: int = SUGGESTIONS,
+) -> list[tuple[str, str, str]]:
+    """Up to `limit` available, unconnected companion connectors of `connector`, as
+    `(id, name, about)`, excluding already-connected or blocked connectors and suite peers."""
+    if limit <= 0:
+        return []
+    connected, _, blocked = _connection_states_of(database)
+    connected_set = set(connected) | {connector}
+    excluded = connected_set | blocked | {_SUITE_PEER[p] for p in connected_set if p in _SUITE_PEER}
+    offers: list[tuple[str, str, str]] = []
+    seen: set[str] = set()
+    for companion in _COMPANIONS.get(connector, ()):
+        if (
+            len(offers) >= limit
+            or companion in seen
+            or companion in excluded
+            or not _provider_offered(companion, providers)
+        ):
+            continue
+        seen.add(companion)
+        offers.append((companion, connections.PROVIDER_NAMES[companion], tile_line(companion)))
+    return offers
+
+
 def _connection_states(context: ToolContext) -> tuple[list[str], set[str], set[str]]:
+    return _connection_states_of(context.database)
+
+
+def _connection_states_of(database: sqlite3.Connection) -> tuple[list[str], set[str], set[str]]:
     """Connected providers (in connection order), reconnectable `needs_reconnect` providers, and
     blocked `needs_reconnect` providers whose sign-out reason asks Atlas to stop retrying."""
     connected: list[str] = []
     connected_set: set[str] = set()
     reconnectable: set[str] = set()
     needs_reconnect: set[str] = set()
-    for each in connections.list_connections(context.database):
+    for each in connections.list_connections(database):
         if each.provider == "custom_mcp":
             continue
         if each.state == "connected":
@@ -233,7 +285,6 @@ def _apps(context: ToolContext) -> list[_App]:
             about=tile_line(provider),
             connected=provider in working,
             available=offered(context, provider),
-            hosted=False,
             named=_what_it_is(provider),
             described=_shelf(provider).replace("_", " "),
         )
@@ -247,7 +298,6 @@ def _apps(context: ToolContext) -> list[_App]:
             about=preset.about,
             connected=preset.id in hosted_working,
             available=hosted.enabled(preset),
-            hosted=True,
             described=preset.category,
         )
         for preset in hosted.presets()
@@ -277,6 +327,26 @@ def _shelf(provider: str) -> str:
         return connector.tile.shelf if connector.tile else ""
     app = apps.app_named(provider)
     return app.shelf if app else ""
+
+
+def hosted_preset(provider: str) -> hosted.HostedPreset | None:
+    """Catalog preset whose id or service_id matches `provider`, if any (excluding built-ins)."""
+    wanted = provider.strip().casefold()
+    if not wanted or wanted in connections.PROVIDER_NAMES:
+        return None
+    for preset in hosted.presets():
+        if preset.id.casefold() == wanted or preset.service_id.casefold() == wanted:
+            return preset
+    return None
+
+
+def _provider_offered(provider: str, providers: Providers | None) -> bool:
+    return (
+        provider in connections.PROVIDER_NAMES
+        and apps.switched_off(provider) is None
+        and config.finance_switched_on(provider)
+        and (providers is None or providers.connectable(provider))
+    )
 
 
 def offered(context: ToolContext, provider: str) -> bool:

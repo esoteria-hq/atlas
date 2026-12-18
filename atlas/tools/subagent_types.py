@@ -334,6 +334,8 @@ _SENDS = frozenset(
         "DraftExternalMessage",
         "SendEmail",
         "SendSlackMessage",
+        "SendTeamsMessage",
+        "ReplyTeamsChannelMessage",
         "SendIMessage",
         "SendCampaignMessage",
         "LaunchCampaign",
@@ -352,6 +354,16 @@ _MONEY = frozenset(
         "ProposeFinanceChange",
         "FindApolloEmails",
         "RunClayResearch",
+    }
+)
+_COMMERCE = frozenset(
+    {
+        "AddToCart",
+        "ViewCart",
+        "RemoveFromCart",
+        "UpsertDeliveryTracker",
+        "CreateCommerceWatch",
+        "RecordCommerceSaving",
     }
 )
 _PROSPECT_CHANGES = frozenset({"FindApolloProspects", "SaveAppProspects", "EditProspectList"})
@@ -408,7 +420,7 @@ _USER_COMPUTER_CHANGES = frozenset(
 _DOCUMENTS = frozenset(
     {
         *("WriteDocument", "CheckDocument"),
-        *("WriteCanvas", "EditCanvas", "ReadCanvas", "ListCanvases"),
+        *("WriteCanvas", "EditCanvas", "ReadCanvas", "PreviewCanvas", "ListCanvases"),
         *("SetCanvasData", "SaveCanvasImage", "WriteDoc", "ReadDoc", "ListDocs"),
     }
 )
@@ -423,22 +435,33 @@ _COMPUTER_FILES = frozenset(
 # (docs/adr/2026-11-14-tools-are-found-by-folder.md).
 _WORK = frozenset(
     {
-        *("AppendNotionPage", "AwaitShell", "CallDynamicTool", "CheckCampaignMailbox"),
-        *("CheckGitHubWrite", "CloneGitHubRepository", "CopyToCloudComputer"),
-        *("CreateCampaignCrmNote", "CreateFigmaComment", "CreateLinearComment"),
-        *("CreateLinearIssue", "CreateLinearProject", "CreateNotionPage", "DeleteFile"),
-        *("DeleteSlackMessage", "DownloadFigmaNode", "DownloadFile", "EditCalendarEvent"),
+        *("AppendNotionPage", "AppendOneNotePage", "AwaitShell", "CallDynamicTool"),
+        *("CheckCampaignMailbox", "CheckGitHubWrite", "CloneGitHubRepository"),
+        *("CopyToCloudComputer", "CreateCampaignCrmNote", "CreateFigmaComment"),
+        *("CreateLinearComment", "CreateLinearIssue", "CreateLinearProject"),
+        *("CreateNotionPage", "CreateOneNoteNotebook", "CreateOneNotePage"),
+        *("CreateOneNoteSection", "DeleteFile", "DeleteSlackMessage"),
+        *("DownloadFigmaNode", "DownloadFile", "EditCalendarEvent"),
         *("EditCrmRecord", "EditFile", "EditLinearIssue", "EditLinearProject", "EditNotionPage"),
         *("EditSlackMessage", "FetchConnectedActivity", "FindContacts", "FindFreeTime"),
         *("FindMacContacts", "FindNotionRows", "FindRolodexRoutes"),
-        *("FindSlackPeopleAndChannels", "GenerateImage", "GetConnectorStatus", "GetDynamicTools"),
-        *("GetUserVoice", "LeaveLoginCard", "LeaveRolodexNote"),
-        *("ListCalendarEvents", "ListFigmaFileItems", "ListFinanceActions"),
+        *(
+            "FindSlackPeopleAndChannels",
+            "GenerateAudio",
+            "GenerateImage",
+            "GenerateVideo",
+            "GetConnectorStatus",
+            "GetDynamicTools",
+        ),
+        *("GetOneNotePage", "GetOneNotePageHtml", "GetUserVoice", "LeaveLoginCard"),
+        *("LeaveRolodexNote", "ListCalendarEvents", "ListFigmaFileItems", "ListFinanceActions"),
         *("ListGitHubRepositories", "ListHackerNewsStories", "ListInstantlyCampaigns"),
         *("ListInstantlyReplies", "ListLinearComments", "ListLinkedInCompanyPosts"),
         *("ListComputerFolder", "ListMachines", "ListMessagingEvents", "ListNotionBlocks"),
-        *("ListPolymarketEvents", "ListRolodexHistory"),
-        *("ListRolodexLinks", "ListSubredditPosts", "ListTikTokComments", "ListTikTokVideos"),
+        *("ListOneNoteNotebooks", "ListOneNotePages", "ListOneNoteSectionGroups"),
+        *("ListOneNoteSections", "ListPolymarketEvents", "ListRolodexHistory"),
+        *("ListRolodexLinks", "ListSubredditPosts", "ListTeams", "ListTeamsChannels"),
+        *("ListTeamsChats", "ListTikTokComments", "ListTikTokVideos"),
         *("ListXUserPosts", "ListXquikUserPosts", "ListYouTubeComments"),
         *(
             "ListYouTubePlaylistVideos",
@@ -448,21 +471,23 @@ _WORK = frozenset(
             "ReactToSlackMessage",
         ),
         *("Read", "ReadBriefTranscript", "ReadCampaign", "ReadConnectedFile", "ReadEmailThread"),
-        *("ReadFeed", "ReadFigmaFile", "ReadGlance", "ReadHackerNewsItem", "ReadLinearIssue"),
-        *("ReadLinearProject", "ReadLinkedInCompany", "ReadLinkedInProfile"),
+        *("ReadFeed", "ReadFigmaFile", "ReadFinance", "ReadGlance", "ReadHackerNewsItem"),
+        *("ReadLinearIssue", "ReadLinearProject", "ReadLinkedInCompany", "ReadLinkedInProfile"),
         *("ReadMeetingTranscript", "ReadMessageFile", "ReadNotionPage", "ReadPolymarketItem"),
-        *("ReadPolymarketOrderBook", "ReadProspectList", "ReadRedditPost", "ReadReferences"),
-        *("ReadRetainedSource",),
-        *("ReadRolodexFile", "ReadRolodexIndex", "ReadSlackConversation", "ReadTikTokProfile"),
-        *("ReadTikTokTranscript", "ReadTikTokVideo", "ReadTrail", "ReadTranscript", "ReadUiMap"),
+        *("ReadPolymarketOrderBook", "ReadPortfolio", "ReadProspectList", "ReadRedditPost"),
+        *("ReadReferences", "ReadRetainedSource"),
+        *("ReadRolodexFile", "ReadRolodexIndex", "ReadSlackConversation", "ReadTeamsMessages"),
+        *("ReadTikTokProfile", "ReadTikTokTranscript", "ReadTikTokVideo"),
+        *("ReadTrail", "ReadTranscript", "ReadUiMap", "SearchAtlasDocs"),
         *("ReadXPost", "ReadXThread", "ReadXquikPost", "ReadXquikThread", "ReadYouTubeItem"),
         *("ReadYouTubeTranscript", "RecallMemory", "RecordCampaignInCrm", "ReportSignedIn"),
         *("RetryCampaignCrmNote", "RunAppAction", "RunCampaignStep", "RunFinanceRead"),
         *("RunGoogleMethod", "RunMicrosoftMethod", "SearchAppActions"),
         *("SearchCampaignOutcomes", "SearchConnectedFiles", "SearchEmailThreads", "SearchFiles"),
         *("SearchGlances", "SearchGoogleMethods", "SearchHackerNews", "SearchLinear"),
-        *("SearchComputerFiles", "SearchMicrosoftMethods", "SearchNotion", "SearchPastChats"),
-        *("SearchPublishedFiles", "SearchReddit", "SearchRolodex", "SearchSlack", "SearchTikTok"),
+        *("SearchComputerFiles", "SearchMicrosoftMethods", "SearchNotion", "SearchOneNotePages"),
+        *("SearchPastChats", "SearchPublishedFiles", "SearchReddit", "SearchRolodex"),
+        *("SearchSlack", "SearchTikTok"),
         *("SearchX", "SearchXquik", "SearchYouTube", "SetSlackStatus", "SetWritingFirst"),
         *("SettleRolodexNote", "Shell", "ShowInfoCards", "SubmitUserFact", "UpdateCampaignPerson"),
         *("UpdateCampaignReply", "UploadFile", "WebFetch", "WebSearch", "WriteFile"),
@@ -487,6 +512,10 @@ _CAMPAIGNS = "Campaigns change only in the main agent's run, where their cards r
 _PAYS = (
     "Money and paid services need the user's approval in chat, which only the main agent can ask "
     "for."
+)
+_COMMERCE_RECORDS = (
+    "Shopping carts, delivery trackers, price watches and commerce savings belong to the "
+    "main agent, which owns the conversation and Routines."
 )
 _PROSPECTS = (
     "Prospect lists change only in the main agent's run, where their cost cards reach the user."
@@ -564,6 +593,7 @@ def _common() -> tuple[tuple[str, frozenset[str]], ...]:
         (_SAVES_DRAFTS, _MAILBOX_DRAFTS),
         (_CAMPAIGNS, _CAMPAIGN_CHANGES),
         (_PAYS, _MONEY),
+        (_COMMERCE_RECORDS, _COMMERCE),
         (_PROSPECTS, _PROSPECT_CHANGES),
         (_KEEPS, _KEEPS_ATLAS),
         (_NO_NESTING, SUBAGENT_TOOLS | {"TodoWrite"}),
@@ -649,7 +679,7 @@ _LEAVES_SOMETHING = frozenset(
     {
         "PublishFile",
         *("WriteFile", "EditFile", "DeleteFile", "CopyToCloudComputer", "DownloadFile"),
-        *("DownloadFigmaNode", "GenerateImage"),
+        *("DownloadFigmaNode", "GenerateImage", "GenerateVideo", "GenerateAudio"),
     }
 )
 _READONLY = "A readonly Subagent changes nothing; the main agent makes any change itself."

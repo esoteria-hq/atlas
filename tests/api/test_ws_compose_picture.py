@@ -289,3 +289,173 @@ def test_a_picture_larger_than_the_model_takes_reaches_it_shrunk(
     header, data = sent.split(",", 1)
     shown = Image.open(io.BytesIO(base64.b64decode(data)))
     assert (header, shown.size) == ("data:image/jpeg;base64", (2048, 1280))
+
+
+@pytest.mark.parametrize(
+    "provider,model,key",
+    [
+        ("anthropic", "claude-sonnet-5-5", "sk-ant-good-key"),
+        ("openrouter", "anthropic/claude-sonnet-5.5", "sk-or-good-key"),
+    ],
+)
+def test_compose_point_screenshot_reaches_messages_providers_and_is_scrubbed_from_traces(
+    rpc: Rpc,
+    monkeypatch: pytest.MonkeyPatch,
+    provider: str,
+    model: str,
+    key: str,
+) -> None:
+    from pydantic import SecretStr
+
+    from atlas import trace_view
+    from atlas.harness import own_model
+    from atlas.store import model_keys, runs, traces
+    from tests.fakes.fake_model_providers import FakeProviders
+
+    monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(range(32))).decode())
+    fake = FakeProviders(keys={key})
+    fake.reply("Total is $420.")
+    own_model.use_http(fake)
+    try:
+        with closing(connect()) as database:
+            model_keys.save(database, provider, model, SecretStr(key), now=1_800_000_000.0)
+        _press(
+            rpc,
+            "what is the total?",
+            {"app": "Orca", "title": "Orca · 420 × 260", "image": PICTURE},
+        )
+    finally:
+        own_model.use_http(None)
+
+    assert len(fake.requests) == 1
+    _, body = fake.requests[0]
+    blocks: list[Json] = body["messages"][-1]["content"]
+    image_blocks = [b for b in blocks if b.get("type") == "image"]
+    assert image_blocks == [
+        {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": JPEG}}
+    ]
+    with closing(connect()) as database:
+        dump = "\n".join(database.iterdump())
+        assert JPEG not in dump
+        [run] = runs.recent(database, limit=5)
+        [call] = traces.calls(database, run.id)
+        rendered = trace_view.shown(database, run)
+    assert "[picture image/jpeg," in rendered
+    assert call.id
+
+
+def test_compose_point_screenshot_reaches_gemini_api_and_is_scrubbed_from_traces(
+    rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from pydantic import SecretStr
+
+    from atlas import trace_view
+    from atlas.harness import own_model
+    from atlas.store import model_keys, runs
+    from tests.fakes.fake_model_providers import FakeProviders
+
+    monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(range(32))).decode())
+    key = "AIzaSy-test-gemini-key"
+    fake = FakeProviders(keys={key})
+    fake.reply("Total is $420.")
+    own_model.use_http(fake)
+    try:
+        with closing(connect()) as database:
+            model_keys.save(database, "gemini", "gemini-2.0-flash", SecretStr(key), now=1_800_000.0)
+        _press(
+            rpc,
+            "what is the total?",
+            {"app": "Orca", "title": "Orca · 420 × 260", "image": PICTURE},
+        )
+    finally:
+        own_model.use_http(None)
+
+    assert len(fake.requests) == 1
+    _, body = fake.requests[0]
+    parts: list[Json] = body["contents"][-1]["parts"]
+    inline_parts = [p for p in parts if "inlineData" in p]
+    assert inline_parts == [{"inlineData": {"mimeType": "image/jpeg", "data": JPEG}}]
+    with closing(connect()) as database:
+        dump = "\n".join(database.iterdump())
+        assert JPEG not in dump
+        [run] = runs.recent(database, limit=5)
+        rendered = trace_view.shown(database, run)
+    assert "[image/jpeg," in rendered
+
+
+def test_compose_point_screenshot_works_on_local_model_server_vision_and_text_only_fallback(
+    rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from collections.abc import AsyncGenerator
+
+    from pydantic import SecretStr
+
+    from atlas.harness import image_fallback, own_model
+    from atlas.harness.openai_transport import ModelReply, ModelRequest, StreamPart, TextDelta
+    from atlas.model_providers import ServerModel
+    from atlas.store import model_keys
+    from tests.fakes.fake_model_server import FakeModelServer
+
+    monkeypatch.setenv("ATLAS_VAULT_KEY", base64.urlsafe_b64encode(bytes(range(32))).decode())
+    image_fallback.clear_cache()
+
+    local_openai = FakeOpenAI()
+    local_openai.reply("Vision server saw $420.")
+    local_openai.reply("Fallback saw $420.")
+    server = FakeModelServer(openai=local_openai)
+    own_model.use_http(server)
+
+    class _Helper:
+        model = "qwen2.5vl:7b"
+
+        async def stream(
+            self, request: ModelRequest, *, heard: object = None
+        ) -> AsyncGenerator[StreamPart]:
+            del request, heard
+            note = "Cropped invoice showing total $420."
+            yield TextDelta(note)
+            yield ModelReply(self.model, note)
+
+    try:
+        with closing(connect()) as database:
+            model_keys.save(
+                database,
+                "model-server",
+                "gemma3:4b",
+                SecretStr(""),
+                now=1_800_000_000.0,
+                server=ServerModel(
+                    "http://127.0.0.1:11434/v1", window=131_072, acts=True, sees=True
+                ),
+            )
+        _press(
+            rpc,
+            "what is the total?",
+            {"app": "Orca", "title": "Orca · 420 × 260", "image": PICTURE},
+        )
+        assert _sent_pictures(server.calls[0][1]) == [f"data:image/jpeg;base64,{JPEG}"]
+
+        image_fallback.use_vision_helper(lambda _p, _db, _clk: _Helper())
+        with closing(connect()) as database:
+            model_keys.save(
+                database,
+                "model-server",
+                "qwen3:4b",
+                SecretStr(""),
+                now=1_800_000_001.0,
+                server=ServerModel(
+                    "http://127.0.0.1:11434/v1", window=131_072, acts=True, sees=False
+                ),
+            )
+        _press(
+            rpc,
+            "confirm the total",
+            {"app": "Orca", "title": "Orca · 420 × 260", "image": PICTURE},
+        )
+        _, fallback_body = server.calls[-1]
+        assert _sent_pictures(fallback_body) == []
+        assert "Cropped invoice showing total $420." in json.dumps(fallback_body["input"])
+    finally:
+        image_fallback.use_vision_helper(None)
+        image_fallback.clear_cache()
+        own_model.use_http(None)

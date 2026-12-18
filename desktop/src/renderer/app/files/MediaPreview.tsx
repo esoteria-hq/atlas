@@ -4,6 +4,7 @@ import { useState } from "react";
 import { type OpenFile, PREVIEW_READ } from "../../api/files";
 import { useFilesApi } from "../../api/published-files";
 import { PictureViewer } from "./PictureViewer";
+import { AudioPlayer, VideoPlayer } from "./VideoPlayer";
 import { viewedPicture } from "./viewed-pictures";
 
 const GUESSED_TYPE: Partial<Record<OpenFile["kind"], string>> = {
@@ -18,8 +19,7 @@ export function MediaPreview({ file }: { file: OpenFile }) {
   const [viewing, setViewing] = useState(false);
   if (read.isError) return <p role="alert">Preview unavailable. Download the original file.</p>;
   if (!read.data) return <p role="status">Opening the preview</p>;
-  if (file.kind === "audio")
-    return <audio ref={attach} aria-label={`Play ${file.name}`} controls className="w-full" />;
+  if (file.kind === "audio") return <AudioPlayer name={file.name} attach={attach} />;
   return file.kind === "image" ? (
     <div className="flex min-w-0 justify-center">
       <button
@@ -44,13 +44,7 @@ export function MediaPreview({ file }: { file: OpenFile }) {
       )}
     </div>
   ) : (
-    <video
-      ref={attach}
-      aria-label={file.name}
-      controls
-      preload="metadata"
-      className="max-h-[70vh] max-w-full"
-    />
+    <VideoPlayer name={file.name} attach={attach} />
   );
 }
 

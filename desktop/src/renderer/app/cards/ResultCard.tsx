@@ -24,6 +24,7 @@ import {
 import { Markdown } from "../../components/markdown";
 import { withoutMedia } from "../../components/media-lines";
 import { Button } from "../../components/ui/button";
+import { Icon } from "../../components/icon";
 import { CardMore } from "../../components/card-more";
 import { StepLine } from "../session/StepLine";
 import { READING } from "../session/steps";
@@ -36,6 +37,7 @@ import { FigureSource } from "../approvals/FigureSource";
 import { PictureViewer } from "../files/PictureViewer";
 import { viewedPicture } from "../files/viewed-pictures";
 import { WorkFileCard } from "../session/FileCards";
+import { canvasPieceOf, openPiece } from "../make";
 import { trailIdOfFile } from "../shell/links";
 import { TaskDetails } from "./TaskDetails";
 import { STOP_BRINGING, useCardAttention } from "./use-card-attention";
@@ -46,6 +48,7 @@ export function ResultCard({ work, bare = false }: { work: ExecutionCard; bare?:
   const attention = useCardAttention(work);
   const nav = useNavigator();
   const { chat } = useChatStores();
+  const canvasLink = canvasPieceOf(work.files);
   const followups = work.followups ?? [];
   const latest = followups.at(-1);
   const answering = !work.chat_session_id && !!latest && ANSWERING.has(latest.status);
@@ -102,6 +105,12 @@ export function ResultCard({ work, bare = false }: { work: ExecutionCard; bare?:
         <Button size="sm" variant="ghost" disabled={attention.busy} onClick={attention.dismiss}>
           Dismiss
         </Button>
+        {canvasLink && (
+          <Button size="sm" variant="quiet" onClick={() => openPiece(nav, canvasLink.pieceId)}>
+            <Icon name="dashboard" size="xs" />
+            Open in Make
+          </Button>
+        )}
         {work.chat_session_id ? (
           <CardMainKey onClick={openChat}>Open chat</CardMainKey>
         ) : (
@@ -134,22 +143,29 @@ function WorkFiles({ work }: { work: ExecutionCard }) {
   const [viewing, setViewing] = useState<number | null>(null);
   const files = work.files ?? [];
   const prepared = files.filter((file) => work.prepared_files?.includes(file.id));
-  const shown = (prepared.length ? prepared : files).map(sessionFileOf);
+  const raw = prepared.length ? prepared : files;
+  const shown = raw.map(sessionFileOf);
   if (!shown.length) return null;
   const pictures = shown.filter((file) => file.kind === "image");
   return (
     <div className="grid w-fit max-w-full gap-2">
-      {shown.map((file) => (
-        <WorkFileCard
-          key={file.id}
-          file={file}
-          onOpen={() =>
-            file.kind === "image"
-              ? setViewing(pictures.indexOf(file))
-              : nav.go("trail", { id: trailIdOfFile(file.id) })
-          }
-        />
-      ))}
+      {shown.map((file, index) => {
+        const rawFile = raw[index];
+        const canvasLink = rawFile ? canvasPieceOf([rawFile]) : null;
+        return (
+          <WorkFileCard
+            key={file.id}
+            file={file}
+            onOpen={() =>
+              file.kind === "image"
+                ? setViewing(pictures.indexOf(file))
+                : canvasLink
+                  ? openPiece(nav, canvasLink.pieceId)
+                  : nav.go("trail", { id: trailIdOfFile(file.id) })
+            }
+          />
+        );
+      })}
       {viewing !== null && (
         <PictureViewer
           pictures={pictures.map((picture) => viewedPicture(filesApi, picture))}

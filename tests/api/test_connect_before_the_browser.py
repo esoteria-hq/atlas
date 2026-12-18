@@ -73,6 +73,8 @@ def _asked_to_connect_instead(fake_openai: FakeOpenAI) -> list[str]:
 
 
 def _stuck_on(fake_openai: FakeOpenAI, page: str, *fixes: Json) -> None:
+    if page in {HUBSPOT, SALESFORCE}:
+        script_browser_step(fake_openai, ToolCall("OpenUrl", {"url": page}))
     script_browser_step(fake_openai, ToolCall("OpenUrl", {"url": page}))
     for fix in fixes:
         fake_openai.reply(ToolCall("PublishResultCard", {**RESULT, "stuck_reason": REASON, **fix}))

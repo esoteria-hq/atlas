@@ -1,0 +1,1040 @@
+{
+  "source": "https://developer.pagerduty.com/api-reference/",
+  "operations": [
+    {
+      "id": "get_current_user",
+      "method": "GET",
+      "path": "/users/me",
+      "about": "Read the PagerDuty user that owns the connected API token.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_incidents",
+      "method": "GET",
+      "path": "/incidents",
+      "about": "List PagerDuty incidents with optional status, urgency, service, user, team, and time filters.",
+      "reads": true,
+      "parameters": {
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum incidents to return per page (1 to 100)."
+        },
+        "offset": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Pagination offset."
+        },
+        "total": {
+          "in": "query",
+          "type": "boolean",
+          "required": false,
+          "about": "Whether to include the total count in the response."
+        },
+        "since": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "ISO-8601 start of the incident date range."
+        },
+        "until": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "ISO-8601 end of the incident date range."
+        },
+        "statuses[]": {
+          "in": "query",
+          "type": "array",
+          "required": false,
+          "repeated": true,
+          "about": "Filter by incident status: triggered, acknowledged, or resolved."
+        },
+        "urgencies[]": {
+          "in": "query",
+          "type": "array",
+          "required": false,
+          "repeated": true,
+          "about": "Filter by urgency: high or low."
+        },
+        "service_ids[]": {
+          "in": "query",
+          "type": "array",
+          "required": false,
+          "repeated": true,
+          "about": "Filter incidents belonging to specific service IDs."
+        },
+        "user_ids[]": {
+          "in": "query",
+          "type": "array",
+          "required": false,
+          "repeated": true,
+          "about": "Filter incidents assigned to specific user IDs."
+        },
+        "team_ids[]": {
+          "in": "query",
+          "type": "array",
+          "required": false,
+          "repeated": true,
+          "about": "Filter incidents belonging to specific team IDs."
+        },
+        "sort_by": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Sort order such as created_at:desc or urgency:desc."
+        },
+        "include[]": {
+          "in": "query",
+          "type": "array",
+          "required": false,
+          "repeated": true,
+          "about": "Extra models to include such as users, services, or teams."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total": {
+            "type": "boolean"
+          },
+          "since": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "until": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "statuses[]": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["triggered", "acknowledged", "resolved"]
+            },
+            "maxItems": 3
+          },
+          "urgencies[]": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["high", "low"]
+            },
+            "maxItems": 2
+          },
+          "service_ids[]": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "maxItems": 50
+          },
+          "user_ids[]": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "maxItems": 50
+          },
+          "team_ids[]": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "maxItems": 50
+          },
+          "sort_by": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "include[]": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "maxItems": 20
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_incident",
+      "method": "GET",
+      "path": "/incidents/{id}",
+      "about": "Read full details for a single PagerDuty incident by incident ID or number.",
+      "reads": true,
+      "parameters": {
+        "id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "PagerDuty incident ID or incident number."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_incident_notes",
+      "method": "GET",
+      "path": "/incidents/{id}/notes",
+      "about": "List responder notes recorded on a PagerDuty incident.",
+      "reads": true,
+      "parameters": {
+        "id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "PagerDuty incident ID."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_oncalls",
+      "method": "GET",
+      "path": "/oncalls",
+      "about": "List current or upcoming PagerDuty on-call responders across schedules and escalation policies.",
+      "reads": true,
+      "parameters": {
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum on-call entries to return per page (1 to 100)."
+        },
+        "offset": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Pagination offset."
+        },
+        "since": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "ISO-8601 start of the on-call window."
+        },
+        "until": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "ISO-8601 end of the on-call window."
+        },
+        "schedule_ids[]": {
+          "in": "query",
+          "type": "array",
+          "required": false,
+          "repeated": true,
+          "about": "Filter on-calls by schedule IDs."
+        },
+        "escalation_policy_ids[]": {
+          "in": "query",
+          "type": "array",
+          "required": false,
+          "repeated": true,
+          "about": "Filter on-calls by escalation policy IDs."
+        },
+        "user_ids[]": {
+          "in": "query",
+          "type": "array",
+          "required": false,
+          "repeated": true,
+          "about": "Filter on-calls by user IDs."
+        },
+        "earliest": {
+          "in": "query",
+          "type": "boolean",
+          "required": false,
+          "about": "Return only the earliest on-call per escalation policy, level, and user."
+        },
+        "include[]": {
+          "in": "query",
+          "type": "array",
+          "required": false,
+          "repeated": true,
+          "about": "Extra models to include such as users, schedules, or escalation_policies."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "since": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "until": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "schedule_ids[]": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "maxItems": 50
+          },
+          "escalation_policy_ids[]": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "maxItems": 50
+          },
+          "user_ids[]": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "maxItems": 50
+          },
+          "earliest": {
+            "type": "boolean"
+          },
+          "include[]": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "maxItems": 20
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_services",
+      "method": "GET",
+      "path": "/services",
+      "about": "List PagerDuty services with their status, escalation policy, and team references.",
+      "reads": true,
+      "parameters": {
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum services to return per page (1 to 100)."
+        },
+        "offset": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Pagination offset."
+        },
+        "query": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Filter services whose names match the query."
+        },
+        "team_ids[]": {
+          "in": "query",
+          "type": "array",
+          "required": false,
+          "repeated": true,
+          "about": "Filter services belonging to specific team IDs."
+        },
+        "sort_by": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Sort order such as name or name:desc."
+        },
+        "include[]": {
+          "in": "query",
+          "type": "array",
+          "required": false,
+          "repeated": true,
+          "about": "Extra models to include such as escalation_policies, teams, or integrations."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "team_ids[]": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "maxItems": 50
+          },
+          "sort_by": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "include[]": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "maxItems": 20
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_escalation_policies",
+      "method": "GET",
+      "path": "/escalation_policies",
+      "about": "List PagerDuty escalation policies and their escalation rules.",
+      "reads": true,
+      "parameters": {
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum escalation policies to return per page (1 to 100)."
+        },
+        "offset": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Pagination offset."
+        },
+        "query": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Filter escalation policies by name."
+        },
+        "user_ids[]": {
+          "in": "query",
+          "type": "array",
+          "required": false,
+          "repeated": true,
+          "about": "Filter escalation policies that include specific user IDs."
+        },
+        "team_ids[]": {
+          "in": "query",
+          "type": "array",
+          "required": false,
+          "repeated": true,
+          "about": "Filter escalation policies belonging to specific team IDs."
+        },
+        "include[]": {
+          "in": "query",
+          "type": "array",
+          "required": false,
+          "repeated": true,
+          "about": "Extra models to include such as services, teams, or targets."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "user_ids[]": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "maxItems": 50
+          },
+          "team_ids[]": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "maxItems": 50
+          },
+          "include[]": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "maxItems": 20
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_schedules",
+      "method": "GET",
+      "path": "/schedules",
+      "about": "List PagerDuty on-call schedules.",
+      "reads": true,
+      "parameters": {
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum schedules to return per page (1 to 100)."
+        },
+        "offset": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Pagination offset."
+        },
+        "query": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Filter schedules by name."
+        },
+        "include[]": {
+          "in": "query",
+          "type": "array",
+          "required": false,
+          "repeated": true,
+          "about": "Extra models to include such as schedule_layers."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "include[]": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "maxItems": 20
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_log_entries",
+      "method": "GET",
+      "path": "/log_entries",
+      "about": "List PagerDuty incident timeline log entries across the account.",
+      "reads": true,
+      "parameters": {
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum log entries to return per page (1 to 100)."
+        },
+        "offset": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Pagination offset."
+        },
+        "since": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "ISO-8601 start of the timeline range."
+        },
+        "until": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "ISO-8601 end of the timeline range."
+        },
+        "is_overview": {
+          "in": "query",
+          "type": "boolean",
+          "required": false,
+          "about": "When true, return only overview log entries."
+        },
+        "include[]": {
+          "in": "query",
+          "type": "array",
+          "required": false,
+          "repeated": true,
+          "about": "Extra models to include such as incidents, services, or channels."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "since": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "until": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "is_overview": {
+            "type": "boolean"
+          },
+          "include[]": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "maxItems": 20
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "update_incident",
+      "method": "PUT",
+      "path": "/incidents/{id}",
+      "about": "Acknowledge, resolve, reassign, escalate, or update a PagerDuty incident.",
+      "reads": false,
+      "parameters": {
+        "id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "PagerDuty incident ID."
+        }
+      },
+      "body": {
+        "incident": "object: Updated incident fields (type, status, title, urgency, resolution, priority, escalation_level, assignments, escalation_policy)."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "incident": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": ["incident", "incident_reference"]
+              },
+              "status": {
+                "type": "string",
+                "enum": ["acknowledged", "resolved"]
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              },
+              "urgency": {
+                "type": "string",
+                "enum": ["high", "low"]
+              },
+              "resolution": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "escalation_level": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "priority": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": ["priority_reference"]
+                  }
+                },
+                "required": ["id", "type"],
+                "additionalProperties": false
+              },
+              "escalation_policy": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": ["escalation_policy_reference"]
+                  }
+                },
+                "required": ["id", "type"],
+                "additionalProperties": false
+              },
+              "assignments": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "assignee": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": ["user_reference"]
+                        }
+                      },
+                      "required": ["id", "type"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["assignee"],
+                  "additionalProperties": false
+                },
+                "maxItems": 20
+              }
+            },
+            "required": ["type"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["id", "incident"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "add_incident_note",
+      "method": "POST",
+      "path": "/incidents/{id}/notes",
+      "about": "Post a responder note onto a PagerDuty incident.",
+      "reads": false,
+      "parameters": {
+        "id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "PagerDuty incident ID."
+        }
+      },
+      "body": {
+        "note": "object: Note payload with content text."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "note": {
+            "type": "object",
+            "properties": {
+              "content": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 65536
+              }
+            },
+            "required": ["content"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["id", "note"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "create_incident",
+      "method": "POST",
+      "path": "/incidents",
+      "about": "Create and trigger a new PagerDuty incident on a service.",
+      "reads": false,
+      "parameters": {},
+      "body": {
+        "incident": "object: New incident payload with type, title, service, and optional urgency, body, priority, escalation_policy, or assignments."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "incident": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": ["incident"]
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              },
+              "service": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": ["service_reference"]
+                  }
+                },
+                "required": ["id", "type"],
+                "additionalProperties": false
+              },
+              "urgency": {
+                "type": "string",
+                "enum": ["high", "low"]
+              },
+              "incident_key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255
+              },
+              "body": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": ["incident_body"]
+                  },
+                  "details": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16384
+                  }
+                },
+                "required": ["type", "details"],
+                "additionalProperties": false
+              },
+              "priority": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": ["priority_reference"]
+                  }
+                },
+                "required": ["id", "type"],
+                "additionalProperties": false
+              },
+              "escalation_policy": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": ["escalation_policy_reference"]
+                  }
+                },
+                "required": ["id", "type"],
+                "additionalProperties": false
+              },
+              "assignments": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "assignee": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": ["user_reference"]
+                        }
+                      },
+                      "required": ["id", "type"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["assignee"],
+                  "additionalProperties": false
+                },
+                "maxItems": 20
+              }
+            },
+            "required": ["type", "title", "service"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["incident"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "snooze_incident",
+      "method": "POST",
+      "path": "/incidents/{id}/snooze",
+      "about": "Snooze an acknowledged PagerDuty incident for a bounded number of seconds.",
+      "reads": false,
+      "parameters": {
+        "id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "PagerDuty incident ID."
+        }
+      },
+      "body": {
+        "duration": "integer: Snooze duration in seconds (60 to 86400)."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "duration": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 86400
+          }
+        },
+        "required": ["id", "duration"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 // A finished answer's keys (old Atlas `.akeys`): Copy, the user's thumbs, and Ask it again.
+import type { RefObject } from "react";
 import type { ReplyRating } from "../../../contract/generated";
 import { CopyKey } from "../../components/copy-key";
 import { Icon } from "../../components/icon";
@@ -23,24 +24,29 @@ const THUMBS = [
   { rating: "down", label: "Bad answer", icon: "thdn" },
 ] as const;
 
-/** The room the most keys take: Copy, both thumbs and Ask it again, each `icon-sm` (28px), with
- * the row's `gap-0.5` (2px) between them. */
-export const WIDEST_KEYS = "w-[118px]";
+/** The room the most keys take: Copy, Reply, both thumbs and Ask it again, each `icon-sm` (28px),
+ * with the row's `gap-0.5` (2px) between them. */
+export const WIDEST_KEYS = "w-[148px]";
 
 export function AnswerKeys({
   text,
   newest,
   rating,
   askAgain,
+  onQuote,
   beside = false,
+  containerRef,
 }: {
   text: string;
   newest: boolean;
   beside?: boolean;
   rating: Rating | null;
   askAgain: AskAgain | null;
+  onQuote?: (() => void) | undefined;
+  containerRef?: RefObject<HTMLElement | null> | undefined;
 }) {
-  if (text.trim() === "" && !rating && !askAgain) return null;
+  const canQuote = Boolean(onQuote && text.trim() !== "");
+  if (text.trim() === "" && !rating && !askAgain && !canQuote) return null;
   return (
     <div
       className={cn(
@@ -51,7 +57,12 @@ export function AnswerKeys({
           "opacity-0 transition-opacity duration-150 group-focus-within/answer:opacity-100 group-hover/answer:opacity-100",
       )}
     >
-      {text.trim() !== "" && <CopyKey text={text} />}
+      {text.trim() !== "" && <CopyKey text={text} rich containerRef={containerRef} />}
+      {canQuote && (
+        <Button variant="faint" size="icon-sm" aria-label="Reply" title="Reply" onClick={onQuote}>
+          <Icon name="chat" size="xs" />
+        </Button>
+      )}
       {rating &&
         THUMBS.map((thumb) => {
           const pressed = rating.value === thumb.rating;

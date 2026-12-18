@@ -56,6 +56,11 @@ URGENCY = [
         (Card("a", "result", deadline=H), Urgency("a", None)),
         zone="UTC",
     ),
+    Row(
+        "urgency-an-urgent-result-is-now",
+        (Card("a", "result", urgent="Security alert: new Mac sign-in."), Urgency("a", "now")),
+        zone="UTC",
+    ),
 ]
 
 

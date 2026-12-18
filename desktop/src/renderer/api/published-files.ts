@@ -41,22 +41,32 @@ function unfinishedOf(checks: ArtifactView["verification"]): SessionFile["unfini
 export const chatOf = (file: Pick<ArtifactView, "session_id" | "root_session_id">): string =>
   file.root_session_id ?? file.session_id;
 
-export const openFile = (file: ArtifactView): OpenFile => ({
-  id: file.id,
-  name: file.name,
-  kind: file.kind,
-  at: new Date(file.created_at * 1000).toISOString(),
-  meta: {
-    bytes: file.size,
-    mediaType: file.media_type,
-    retained: true,
-    ...(file.verification !== undefined ? { verification: file.verification } : {}),
-  },
-  madeBy: { askSession: chatOf(file) },
-  drive: file.drive_file
-    ? { file: file.drive_file, removed: file.drive_problem === "removed" }
-    : null,
-});
+const openFileVersions = new WeakMap<OpenFile, string>();
+
+/** Canvas lineage id remembered for an OpenFile returned by openFile(). */
+export const openFileVersionOf = (file: OpenFile): string | null =>
+  openFileVersions.get(file) ?? null;
+
+export const openFile = (file: ArtifactView): OpenFile => {
+  const opened: OpenFile = {
+    id: file.id,
+    name: file.name,
+    kind: file.kind,
+    at: new Date(file.created_at * 1000).toISOString(),
+    meta: {
+      bytes: file.size,
+      mediaType: file.media_type,
+      retained: true,
+      ...(file.verification !== undefined ? { verification: file.verification } : {}),
+    },
+    madeBy: { askSession: chatOf(file) },
+    drive: file.drive_file
+      ? { file: file.drive_file, removed: file.drive_problem === "removed" }
+      : null,
+  };
+  if (file.version_of) openFileVersions.set(opened, file.version_of);
+  return opened;
+};
 
 const decoded = (data: string) => Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
 

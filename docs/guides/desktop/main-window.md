@@ -51,7 +51,10 @@ user only walked past.
   said in them (`session.search`, the matched words marked), and its last row asks Atlas in a new
   session. Its rows come from `palette-sources.ts`: a page that joins ⌘K adds its hook there. Menus and dialogs are Radix through shadcn (`components/ui/dropdown-menu.tsx`,
   `dialog.tsx`) in old Atlas's paper look.
-  `components/toast.tsx` is the one toast host, at the window's bottom right; a box pinned at the
+  `components/toast.tsx` is the one toast host, at the window's bottom right, each toast carrying
+  a close button (`×`): plain toasts (`toast`, `toastWithSilentUndo`) stay 3.2 s, Undo banners
+  (`toastWithUndo`) stay 5 s, and both keep their `⌘Z` entry on `store/undo.ts` for 30 s even
+  after fading or being closed; a box pinned at the
   window's foot (the chat's message box, a page's ask box, a drawer's keys) is a floor
   (`useToastFloor`) that a toast over it rises above, so it never covers their keys; one beside the
   toast (the message box with the side pane open) leaves it at the foot. `components/crash.tsx`

@@ -3,11 +3,20 @@ Subagents of its turns that asked the user to Take over, with the call that star
 
 import json
 import sqlite3
+from dataclasses import dataclass
 
 from pydantic import ValidationError
 
+from atlas import app_sites, apps, qr_sign_in
 from atlas.api.contracts.campaigns import CampaignView
-from atlas.api.contracts.computer import HumanControlPurpose, HumanControlRequest
+from atlas.api.contracts.computer import (
+    ConnectorHandoff,
+    HumanControlPurpose,
+    HumanControlRequest,
+    QrSignInPrompt,
+    ScreenHandoffOffer,
+    ScreenRequestedPayload,
+)
 from atlas.api.contracts.tasks import (
     TaskProgressTone,
     TaskProgressView,
@@ -201,6 +210,81 @@ _PURPOSES: dict[str, HumanControlPurpose] = {
 }
 
 
+@dataclass(frozen=True)
+class TakeOverDetails:
+    purpose: HumanControlPurpose
+    reason: str
+    offers: tuple[ScreenHandoffOffer, ...] = ()
+
+
+_NATIVE_NAMES: dict[str, str] = {
+    "google": "Google",
+    "microsoft": "Microsoft",
+    "slack": "Slack",
+    "github": "GitHub",
+    "linear": "Linear",
+    "hubspot": "HubSpot",
+    "salesforce": "Salesforce",
+    "notion": "Notion",
+    "stripe": "Stripe",
+    "quickbooks": "QuickBooks",
+    "ramp": "Ramp",
+    "link": "Link",
+}
+
+
+def _connector_display_name(provider: str) -> str:
+    if provider in _NATIVE_NAMES:
+        return _NATIVE_NAMES[provider]
+    app = apps.app_named(provider)
+    if app is not None:
+        return app.name
+    return provider.replace("_", " ").replace("-", " ").title()
+
+
+def take_over_details(arguments: JsonObject) -> TakeOverDetails:
+    """Extract screen purpose, instruction, and typed smart-handoff offers."""
+    purpose, instruction = take_over_words(arguments)
+    raw_url = str(arguments.get("url") or "").strip() or None
+    raw_domain = str(arguments.get("domain") or "").strip() or None
+    site_url = raw_url or (f"https://{raw_domain}" if raw_domain else None)
+    offers: list[ScreenHandoffOffer] = []
+    if site_url and (connector := app_sites.app_of(site_url)):
+        offers.append(
+            ConnectorHandoff(
+                connector=connector,
+                connector_name=_connector_display_name(connector),
+                site_url=site_url,
+            )
+        )
+    raw_qr = str(arguments.get("qr_url") or "").strip() or None
+    qr_info = qr_sign_in.classify_qr_sign_in(raw_qr, page_url=site_url) if raw_qr else None
+    if qr_info is not None:
+        offers.append(
+            QrSignInPrompt(
+                kind="google_phone" if qr_info.kind == "google_phone" else "qr_link",
+                url=qr_info.url,
+                domain=qr_info.domain,
+                label=qr_info.label,
+            )
+        )
+    return TakeOverDetails(purpose=purpose, reason=instruction, offers=tuple(offers))
+
+
+def screen_requested_payload(
+    call_id: str, arguments: JsonObject, at: float | None
+) -> ScreenRequestedPayload:
+    """Build a `ScreenRequestedPayload` from `browser_ask_user` arguments."""
+    details = take_over_details(arguments)
+    return ScreenRequestedPayload(
+        tool_call_id=call_id,
+        purpose=details.purpose,
+        reason=details.reason,
+        at=at,
+        offers=list(details.offers),
+    )
+
+
 def take_over_words(arguments: JsonObject) -> tuple[HumanControlPurpose, str]:
     """The requested Screen purpose and instruction, from the tool arguments."""
     reason, instruction = take_over_asked(arguments)
@@ -216,8 +300,13 @@ def human_control(database: sqlite3.Connection, task: tasks.Task) -> HumanContro
     if (call := screen_hand_overs.asked(database, task.id, TAKE_OVER_NAMES)) is None:
         return None
     try:
-        purpose, instruction = take_over_words(json.loads(call.arguments))
-        return HumanControlRequest(task_id=task.id, purpose=purpose, reason=instruction)
+        details = take_over_details(json.loads(call.arguments))
+        return HumanControlRequest(
+            task_id=task.id,
+            purpose=details.purpose,
+            reason=details.reason,
+            offers=list(details.offers),
+        )
     except (ValueError, TypeError, KeyError, ValidationError):
         return None
 

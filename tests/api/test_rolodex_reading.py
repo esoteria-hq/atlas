@@ -29,6 +29,7 @@ from tests.api.rolodex_readings import (
     READ_PRIYA,
     ROLE,
     connect_crm,
+    document_checks,
     ended,
     log_heading,
     mail_from_priya,
@@ -230,7 +231,9 @@ def test_a_document_edited_after_its_reading_is_read_again_within_the_hour(
     fake_google: FakeGoogle,
     fake_openai: FakeOpenAI,
     clock: MovableClock,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    checks = document_checks(monkeypatch)
     config.save_rep_timezone("UTC")
     folders = MacFolders()
     folders.add(
@@ -241,7 +244,7 @@ def test_a_document_edited_after_its_reading_is_read_again_within_the_hour(
         connect_crm("dana@example.com")
         wait_until(lambda: ended("first_fill") == ["completed"])
         clock.now = datetime(2026, 10, 9, 4, 0, tzinfo=UTC)
-        quiet()
+        checks.wait_for(clock.now, fake_openai)
         assert ended("documents") == []
 
         edited = datetime(2026, 10, 9, 4, 20, tzinfo=UTC).timestamp()
