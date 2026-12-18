@@ -82,6 +82,7 @@ import type { ScreenAbortReason } from "../contract/generated";
 import { startAudioSettings } from "./audio-settings";
 import { answerKeyWatch, KeyWatch, routeKeyEvent } from "./keys";
 import { answerLinks } from "./links";
+import { createDeepLinkHandler, registerProtocolClient } from "./deep-link";
 import { startOnboarding } from "./onboarding";
 import { answerOpenAtLogin, openAtLogin } from "./open-at-login";
 import { type GrantPorts, noteHelperSwitchOff, readGrants } from "./grants";
@@ -166,6 +167,16 @@ function startAtlas(): void {
   );
 
   const startup = guardStartup();
+  const deepLinks = createDeepLinkHandler({ open: showMainPage, show: showMainWindow });
+  app.on("open-url", (event, url) => {
+    event.preventDefault();
+    deepLinks.handleUrl(url);
+  });
+  deepLinks.handleArgv(process.argv);
+  registerProtocolClient(app, {
+    verifyRun: isVerifyRun(),
+    customHome: Boolean(process.env["ATLAS_HOME"]),
+  });
   const starting = app.whenReady().then(async () => {
     if (await promptMoveToApplicationsIfNeeded()) return;
     configureMainNetwork({
@@ -231,6 +242,7 @@ function startAtlas(): void {
     answerOpenAtLogin(login);
     const mainWindow = createMainWindow({ shown: !login.openedAtLogin() });
     startup.watch(mainWindow);
+    deepLinks.ready();
     answerClipboard(mainWindow, clipboard);
     const started: { helper?: Helper; glances?: Glances; screenControl?: ScreenControlController } =
       {};
@@ -396,7 +408,9 @@ function startAtlas(): void {
       tray.destroy();
     });
     app.on("activate", showMainWindow);
-    app.on("second-instance", showMainWindow);
+    app.on("second-instance", (_event, argv) => {
+      if (!deepLinks.handleArgv(argv)) showMainWindow();
+    });
     return deviceLine.then(() =>
       answeredAll(
         [

@@ -86,6 +86,7 @@ writeFileSync(nsisInclude, installerInclude({ version, commit }));
 const names = artifactNames({ version, commit, platform, arch });
 const config = {
   ...identity,
+  protocols: [{ name: "Atlas", schemes: ["atlas"] }],
   extraMetadata: { version, desktopName: `${identity.appId}.desktop` },
   // Channels live in separate feed folders (/stable/ vs /nightly/), so keep latest-*.yml names.
   detectUpdateChannel: false,
