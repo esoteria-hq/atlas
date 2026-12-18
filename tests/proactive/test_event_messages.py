@@ -129,3 +129,43 @@ def test_an_outlook_events_utc_times_are_named_on_the_users_clock_with_their_wee
     said = event_messages.event_times(outlook, KOLKATA)
     assert "starts Saturday, November 21, 2026, 21:30" in said
     assert "ends Sunday, November 22, 2026, 01:30" in said
+
+
+def test_account_notes_recent_connection_time_and_omits_older_ones() -> None:
+    from contextlib import closing
+
+    from atlas.store import connections, db
+
+    with closing(db.connect()) as database:
+        saved = connections.save_connection(
+            database,
+            provider="google",
+            address="vivek@acme.com",
+            name="Vivek",
+            scopes=(),
+            now=AT,
+        )
+        recent = event_messages.account(database, saved.id, now=AT + 300.0, zone=KOLKATA)
+        assert "vivek@acme.com (Google)" in recent
+        assert f"connection_id {saved.id}" in recent
+        assert "connected Friday, October 09, 2026, 20:30" in recent
+        assert "Asia/Kolkata" in recent
+
+        older = event_messages.account(database, saved.id, now=AT + 90_000.0, zone=KOLKATA)
+        assert older == f"vivek@acme.com (Google), connection_id {saved.id}"
+
+        observations.receive(
+            database,
+            observations.Observation("mail.changed", saved.id, "m1", "m1", AT + 120.0, {}),
+            AT + 120.0,
+        )
+        inferred_recent = event_messages.account(database, saved.id, zone=KOLKATA)
+        assert "connected Friday, October 09, 2026, 20:30" in inferred_recent
+
+        observations.receive(
+            database,
+            observations.Observation("mail.changed", saved.id, "m2", "m2", AT + 90_000.0, {}),
+            AT + 90_000.0,
+        )
+        inferred_older = event_messages.account(database, saved.id, zone=KOLKATA)
+        assert inferred_older == f"vivek@acme.com (Google), connection_id {saved.id}"

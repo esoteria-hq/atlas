@@ -26,6 +26,7 @@ from atlas.tools.arguments import exact_text, text
 from atlas.tools.registry import (
     Effects,
     Handler,
+    InARun,
     JsonObject,
     Step,
     ToolContext,
@@ -601,4 +602,5 @@ register(
         deletes_for_good=deletes,
         held_in_atlas_own_work=forgets,
     ),
+    in_a_run=InARun(progress=True),
 )

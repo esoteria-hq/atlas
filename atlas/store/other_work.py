@@ -5,7 +5,7 @@ import sqlite3
 from dataclasses import dataclass
 from typing import Literal
 
-from atlas.store import card_liveness, round_wake_ups
+from atlas.store import card_liveness, execution_cards, round_wake_ups, working_day
 
 
 @dataclass(frozen=True)
@@ -70,34 +70,73 @@ class Card:
     task_id: str
     title: str
     item_id: str | None
-    state: Literal["live", "set_aside", "dismissed", "withdrawn"]
+    state: Literal["live", "faded", "set_aside", "dismissed", "withdrawn"]
     at: float
     until_at: float | None
     withdrawn_reason: str | None
 
 
-def recent_cards(database: sqlite3.Connection, moment: float) -> list[Card]:
-    """Atlas's cards shown at or after `moment` and still in front of the user, every card set
-    aside now, and those dismissed or withdrawn at or after `moment`."""
+def recent_cards(database: sqlite3.Connection, moment: float, *, now: float) -> list[Card]:
+    """Atlas's cards shown at or after `moment` (live or already faded off Home at `now`), every
+    card set aside now, and those dismissed or withdrawn at or after `moment`."""
     cards: list[Card] = []
     standing = card_liveness.STANDING
+    day = working_day.current()
     for row in database.execute(
-        "SELECT c.task_id,c.title,c.open_item_id,COALESCE(c.shown_at,c.scheduled_at),"
-        f"a.until_at,{standing},d.dismissed_at,d.withdrawn_reason "
+        f"SELECT c.*,t.status,a.until_at,{standing},d.dismissed_at,d.withdrawn_reason "
         f"FROM execution_cards c {card_liveness.JOIN} "
+        "LEFT JOIN tasks t ON t.id=c.task_id "
         "LEFT JOIN card_dismissals d ON d.card='atlas' AND d.card_id=c.task_id "
         f"WHERE ({standing}='dismissed' AND d.dismissed_at>=?) OR {standing}='set_aside' "
         f"OR ({standing}='shown' AND COALESCE(c.shown_at,c.scheduled_at)>=?)",
         (moment, moment),
     ):
-        task_id, title, item_id, shown_at, until_at, stood, dismissed_at, reason = row
+        *fields, status, until_at, stood, dismissed_at, reason = row
+        exec_card = execution_cards.Card(*fields)
+        shown_at = exec_card.shown_at if exec_card.shown_at is not None else exec_card.scheduled_at
         if stood == "dismissed":
-            state = "withdrawn" if reason else "dismissed"
-            cards.append(Card(task_id, title, item_id, state, dismissed_at, None, reason))
+            state: Literal["live", "faded", "set_aside", "dismissed", "withdrawn"] = (
+                "withdrawn" if reason else "dismissed"
+            )
+            cards.append(
+                Card(
+                    exec_card.task_id,
+                    exec_card.title,
+                    exec_card.open_item_id,
+                    state,
+                    dismissed_at,
+                    None,
+                    reason,
+                )
+            )
         elif stood == "set_aside":
-            cards.append(Card(task_id, title, item_id, "set_aside", shown_at, until_at, None))
+            cards.append(
+                Card(
+                    exec_card.task_id,
+                    exec_card.title,
+                    exec_card.open_item_id,
+                    "set_aside",
+                    shown_at,
+                    until_at,
+                    None,
+                )
+            )
         else:
-            cards.append(Card(task_id, title, item_id, "live", shown_at, None, None))
+            faded = execution_cards.faded_off_home(
+                database, exec_card, status=status or "", now=now, day=day
+            )
+            state = "faded" if card_liveness.standing(stood, faded=faded) == "faded" else "live"
+            cards.append(
+                Card(
+                    exec_card.task_id,
+                    exec_card.title,
+                    exec_card.open_item_id,
+                    state,
+                    shown_at,
+                    None,
+                    None,
+                )
+            )
     return sorted(cards, key=lambda card: (-card.at, card.task_id))
 
 

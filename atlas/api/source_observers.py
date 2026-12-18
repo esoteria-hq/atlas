@@ -22,6 +22,7 @@ from atlas.api import (
     graph_mail_folders,
     graph_observers,
     linear_startup,
+    oauth_connect_echoes,
     promise_context,
     quiet_sources,
     routine_filters,
@@ -562,6 +563,9 @@ async def _mail(using: Using, reach: Reach) -> None:
         read_any = True
         if not source_authority.permits(reach):
             return
+        if oauth_connect_echoes.is_oauth_connect_alert(database, reach.connection, header, current):
+            passed.append(_passed_over_mail(reach, header, "echo"))
+            continue
         observation = _mail_observation(reach, header, current, catchup)
         why = observations.unrecordable(observation)
         if why is None:

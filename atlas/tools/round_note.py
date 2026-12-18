@@ -12,6 +12,7 @@ from atlas.store.db import transaction
 from atlas.tools import declarations
 from atlas.tools.declarations import Account, OnTheMac
 from atlas.tools.registry import (
+    InARun,
     JsonObject,
     ToolContext,
     concrete_call,
@@ -223,4 +224,5 @@ register(
     ends_run=True,
     namespace="atlas",
     step=("note", "what this round went over"),
+    in_a_run=InARun(progress=True),
 )

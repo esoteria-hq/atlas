@@ -17,6 +17,7 @@ from atlas.browser_state import (
 from atlas.config import ExecutionPolicy
 from atlas.harness.loop_policy import (
     SEND_TO_USER_TOOL,
+    LoopPolicyConfig,
     LoopPolicyTracker,
     LoopVerdict,
 )
@@ -30,6 +31,8 @@ _CYCLE_NOTE_LAPS = 3
 _LONGEST_CYCLE = 4
 _CYCLE_HISTORY = 64
 _NAVIGATION_FAILURE_LIMIT = 2
+_READ_HEAVY_TOOLSETS = frozenset({"round", "rolodex_check", "rolodex_reading", "child"})
+_READ_HEAVY_PROGRESS_CAP_LIMIT = 40
 
 
 def _stagnation_inputs() -> frozenset[str]:
@@ -301,6 +304,16 @@ class LoopGuard:
     _revision: str | None = None
     _counts: _Counts | None = None
     policy_tracker: LoopPolicyTracker = field(default_factory=LoopPolicyTracker)
+
+    def __post_init__(self) -> None:
+        if (
+            self.task is not None
+            and self.task.toolset in _READ_HEAVY_TOOLSETS
+            and self.policy_tracker.config == LoopPolicyConfig()
+        ):
+            self.policy_tracker = LoopPolicyTracker(
+                LoopPolicyConfig(progress_cap_limit=_READ_HEAVY_PROGRESS_CAP_LIMIT)
+            )
 
     def record_user_turn(self) -> None:
         """Reset 5-tier loop policy counters on a fresh user turn or direction."""

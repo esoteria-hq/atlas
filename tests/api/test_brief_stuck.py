@@ -1,5 +1,6 @@
 """A brief Atlas couldn't start in its window or couldn't finish is a Stuck card with Try again, a
-finished brief tells no one, and losing the calendar meeting briefs read is one Stuck card."""
+finished brief rings once with a message notice, and losing the calendar meeting briefs read is one
+Stuck card."""
 
 import hashlib
 import json
@@ -88,7 +89,9 @@ def test_a_morning_brief_that_could_not_start_in_its_window_is_stuck_until_tried
     [document] = wait_documents(rpc, 1)
     assert document["for_date"] == "2026-10-10" and document["task_id"] == card["id"]
     until(lambda: not needing(rpc))
-    assert notifications_of(card["id"]) == 1
+    assert notifications_of(card["id"]) == 2
+    notified = rpc.call("notification.claim", {"device_id": "brief-device"})["notifications"]
+    assert [n["kind"] for n in notified if n["task_id"] == card["id"]] == ["message"]
 
 
 def test_a_morning_brief_missed_while_atlas_was_not_running_is_stuck(
@@ -139,7 +142,7 @@ def test_a_write_up_that_fails_is_stuck_and_the_meeting_says_so_until_tried_agai
     [document] = wait_documents(rpc, 1)
     assert document["kind"] == "post"
     notified = rpc.call("notification.claim", {"device_id": "brief-device"})["notifications"]
-    assert [n["kind"] for n in notified if n["task_id"] == card["id"]] == []
+    assert [n["kind"] for n in notified if n["task_id"] == card["id"]] == ["message"]
 
 
 def test_a_pre_meeting_brief_that_fails_says_so_on_the_meeting_and_tries_again(
@@ -364,3 +367,41 @@ def test_a_calendar_atlas_lost_access_to_is_its_connection_stuck_card(
     clock.now += timedelta(seconds=31)
     passes.wait()
     assert [c["id"] for c in needing(rpc)] == [card["id"]]
+
+
+def test_calendar_disconnect_reconnect_flap_does_not_spam_duplicate_cards(
+    rpc: Rpc,
+    browser: TestClient,
+    fake_google: FakeGoogle,
+    fake_openai: FakeOpenAI,
+    clock: MovableClock,
+    passes: Passes,
+) -> None:
+    account = connected_calendar(rpc, browser, fake_google, fake_openai, clock)
+    rpc.call("connection.remove", {"connection_id": account})
+    [first] = until(lambda: needing(rpc))
+    assert first["title"] == "Meeting briefs need your calendar"
+
+    clock.now += timedelta(minutes=3)
+    again = connect_google(rpc, browser, fake_google, USER)
+    until(lambda: needing(rpc) == [])
+
+    clock.now += timedelta(minutes=4)
+    rpc.call("connection.remove", {"connection_id": again})
+    passes.wait()
+    assert needing(rpc) == []
+
+    clock.now += timedelta(minutes=29)
+    passes.wait()
+    assert needing(rpc) == []
+    with closing(db.connect()) as database:
+        count = database.execute(
+            "SELECT COUNT(*) FROM execution_cards WHERE origin_kind='connection' AND origin_id=?",
+            ("calendar",),
+        ).fetchone()[0]
+    assert count == 1
+
+    clock.now += timedelta(minutes=35)
+    [reopened] = until(lambda: needing(rpc))
+    assert reopened["title"] == "Meeting briefs need your calendar"
+    assert reopened["id"] != first["id"]

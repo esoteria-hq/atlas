@@ -71,7 +71,7 @@ def opening(
         _items(database, zone, now),
         _in_progress(database),
         round_other_work.other_work_since(database, since, zone, first=last is None),
-        round_other_work.cards(database, slot_at - RECENT, zone),
+        round_other_work.cards(database, slot_at - RECENT, zone, now=now),
         _closing(closes_day),
     ]
     return Opening(heading, "\n\n".join(part for part in parts if part), apps)

@@ -41,7 +41,7 @@ def test_ready_transcript_creates_writeup_once_and_grounds_meeting_chat(
     assert client.put(f"/recordings/{recording_id}/audio", content=b"audio").status_code == 200
     assert len(rpc.call("document.list")["documents"]) == 1
     notices = rpc.call("notification.claim", {"device_id": "brief-device"})["notifications"]
-    assert not any(n["task_id"] == doc["task_id"] for n in notices)
+    assert [n["kind"] for n in notices if n["task_id"] == doc["task_id"]] == ["message"]
     from tests.api.meeting_questions import ask_about_meeting
 
     fake_openai.reply("The retained write-up marks the owner unresolved.")

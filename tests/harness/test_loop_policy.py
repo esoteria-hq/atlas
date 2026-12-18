@@ -1,11 +1,19 @@
 import json
+from contextlib import closing
 
+import pytest
+
+from atlas.config import ExecutionPolicy
+from atlas.harness.loop_guards import LoopGuard
 from atlas.harness.loop_policy import (
     LoopPolicyConfig,
     LoopPolicyTracker,
     LoopVerdict,
     canonical_hash,
 )
+from atlas.store import sessions, tasks
+from atlas.store.db import connect
+from atlas.tools.run_counts import makes_progress
 
 
 def test_canonical_hash_normalizes_json_key_order() -> None:
@@ -211,3 +219,129 @@ def test_custom_config_limits_apply() -> None:
     assert verdict.tier == "tolerant_repeat"
     assert verdict.action == "nudge"
     assert verdict.count == 2
+
+
+def test_get_dynamic_tools_is_exempt_from_progress_cap_but_still_catches_repeats() -> None:
+    tracker = LoopPolicyTracker()
+
+    for idx in range(25):
+        verdict = tracker.record_tool_call(
+            "GetDynamicTools", {"query": f"tool-{idx}"}, {"tools": [f"Tool{idx}"]}, ok=True
+        )
+        assert verdict.action == "continue"
+    assert tracker.no_progress_steps == 0
+
+    for idx in range(20):
+        tracker.record_tool_call("Read", {"path": f"file_{idx}.md"}, f"body-{idx}", ok=True)
+    assert tracker.no_progress_steps == 20
+    assert (
+        tracker.before_tool_call("GetDynamicTools", {"pattern": "WriteRoundNote"}).action
+        == "continue"
+    )
+    after_lookup = tracker.record_tool_call(
+        "GetDynamicTools", {"pattern": "WriteRoundNote"}, {"tools": ["WriteRoundNote"]}, ok=True
+    )
+    assert after_lookup.action == "continue"
+    assert tracker.no_progress_steps == 20
+
+    # Exact identical repeat on GetDynamicTools is still caught.
+    fresh = LoopPolicyTracker()
+    args = {"pattern": "gmail"}
+    out = {"tools": ["SearchEmailThreads"]}
+    assert fresh.record_tool_call("GetDynamicTools", args, out, ok=True).action == "continue"
+    nudge = fresh.record_tool_call("GetDynamicTools", args, out, ok=True)
+    stop = fresh.record_tool_call("GetDynamicTools", args, out, ok=True)
+    assert (nudge.tier, nudge.action, nudge.count) == ("identical_repeat", "nudge", 2)
+    assert (stop.tier, stop.action, stop.count) == ("identical_repeat", "stop", 3)
+
+    changing = LoopPolicyTracker()
+    verdicts = [
+        changing.record_tool_call("GetDynamicTools", args, {"v": idx}, ok=True)
+        for idx in range(1, 7)
+    ]
+    last = verdicts[-1]
+    assert (last.tier, last.action, last.count) == ("changing_result", "nudge", 6)
+    blocked = changing.before_tool_call("GetDynamicTools", args)
+    assert (blocked.tier, blocked.action, blocked.count) == ("changing_result", "stop", 7)
+
+
+def test_round_and_record_keeping_writes_count_as_progress() -> None:
+    assert makes_progress("WriteRoundNote", {"note": "Went over Gmail."})
+    assert makes_progress("StartWakeUp", {"open_item": "oi-1", "why": "Reply arrived."})
+    for action in ("write", "close", "withdraw_card"):
+        assert makes_progress("UpdateOpenItems", {"action": action}), action
+    for action in ("read", "search_closed", "get", "search"):
+        assert not makes_progress("UpdateOpenItems", {"action": action}), action
+    for action in ("write", "edit", "undo", "forget", "log"):
+        assert makes_progress("UpdateRolodex", {"action": action}), action
+
+
+@pytest.mark.parametrize("toolset", ["round", "rolodex_check", "rolodex_reading", "child"])
+def test_loop_guard_gives_read_heavy_toolsets_higher_progress_cap(toolset: str) -> None:
+    with closing(connect()) as database:
+        sessions.create_session(database, f"s-{toolset}", source="round", model="m", now=10.0)
+        message_id = sessions.add_message(
+            database, f"s-{toolset}", sessions.Message("user", "Run."), now=10.0
+        )
+        task = tasks.begin(
+            database,
+            session_id=f"s-{toolset}",
+            message_id=message_id,
+            instruction="Run.",
+            trigger="round" if toolset == "round" else "job",
+            toolset=toolset,
+            owner="atlas",
+            now=10.0,
+        )
+        guard = LoopGuard(database, task, ExecutionPolicy())
+
+        assert guard.policy_tracker.config.progress_cap_limit == 40
+        assert guard.policy_tracker.config.identical_repeat_limit == 2
+        assert guard.policy_tracker.config.changing_result_limit == 6
+
+        for idx in range(25):
+            args = json.dumps({"path": f"doc_{idx}.md"})
+            assert guard.before("Read", args) is None
+            assert guard.after("Read", args, json.dumps({"content": f"v{idx}"}), ok=True) == ""
+
+        # Even at the cap (40 reads), progress writes and GetDynamicTools stay allowed and reset.
+        for idx in range(25, 40):
+            args = json.dumps({"path": f"doc_{idx}.md"})
+            assert guard.before("Read", args) is None
+            guard.after("Read", args, json.dumps({"content": f"v{idx}"}), ok=True)
+
+        assert guard.before("Read", json.dumps({"path": "doc_40.md"})) is not None
+        assert guard.before("GetDynamicTools", json.dumps({"pattern": "Round"})) is None
+        assert guard.before("WriteRoundNote", json.dumps({"note": "Done."})) is None
+        assert guard.before("StartWakeUp", json.dumps({"open_item": "oi-1", "why": "Due"})) is None
+        write_args = json.dumps({"action": "write", "block": "x"})
+        assert guard.before("UpdateOpenItems", write_args) is None
+        guard.after(
+            "UpdateOpenItems",
+            write_args,
+            json.dumps({"version": 2}),
+            ok=True,
+        )
+        assert guard.policy_tracker.no_progress_steps == 0
+
+
+def test_loop_guard_keeps_default_progress_cap_for_chat_and_wake_up() -> None:
+    with closing(connect()) as database:
+        sessions.create_session(database, "s-chat", source="chat", model="m", now=10.0)
+        message_id = sessions.add_message(
+            database, "s-chat", sessions.Message("user", "Hi."), now=10.0
+        )
+        chat_task = tasks.begin(
+            database,
+            session_id="s-chat",
+            message_id=message_id,
+            instruction="Hi.",
+            trigger="chat",
+            toolset="chat",
+            owner="atlas",
+            now=10.0,
+        )
+        chat_guard = LoopGuard(database, chat_task, ExecutionPolicy())
+        bare_guard = LoopGuard(database, None, ExecutionPolicy())
+        assert chat_guard.policy_tracker.config.progress_cap_limit == 20
+        assert bare_guard.policy_tracker.config.progress_cap_limit == 20

@@ -193,7 +193,7 @@ def _publish(
     if title is None:
         return tool_error(
             f"The heading can't go on the card: at most {card_headings.MOST_CHARS} characters "
-            "in the user's terms, with no address, link or id, not starting with Atlas, no "
+            "in the user's terms, with no address, link or id, never Atlas as its subject, no "
             "machine words, and only figures the sources write."
         )
     with transaction(context.database):

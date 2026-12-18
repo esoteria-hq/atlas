@@ -37,6 +37,9 @@ DEFAULT_TOLERANT_TOOLS: frozenset[str] = frozenset(
 )
 
 
+DEFAULT_PROGRESS_EXEMPT_TOOLS: frozenset[str] = frozenset({"GetDynamicTools"})
+
+
 @dataclass(frozen=True)
 class LoopVerdict:
     """Decision returned after inspecting a tool call or outbound message."""
@@ -60,6 +63,7 @@ class LoopPolicyConfig:
     progress_cap_limit: int = 20
     message_flood_limit: int = 8
     tolerant_tools: frozenset[str] = DEFAULT_TOLERANT_TOOLS
+    progress_exempt_tools: frozenset[str] = DEFAULT_PROGRESS_EXEMPT_TOOLS
 
 
 def canonical_hash(value: object) -> str:
@@ -215,7 +219,11 @@ class LoopPolicyTracker:
                 count=next_same_args,
                 reminder=_changing_result_reminder(tool, next_same_args, action="stop"),
             )
-        if not made_progress and self._no_progress_steps >= self.config.progress_cap_limit:
+        if (
+            not made_progress
+            and tool not in self.config.progress_exempt_tools
+            and self._no_progress_steps >= self.config.progress_cap_limit
+        ):
             next_steps = self._no_progress_steps + 1
             return LoopVerdict(
                 tier="progress_cap",
@@ -260,13 +268,27 @@ class LoopPolicyTracker:
         args_key = (tool, args_hash)
         same_args_count = self._same_args_counts.get(args_key, 0) + 1
         self._same_args_counts[args_key] = same_args_count
-        self._no_progress_steps += 1
+        progress_exempt = tool in self.config.progress_exempt_tools
+        if not progress_exempt:
+            self._no_progress_steps += 1
 
-        verdict = self._evaluate(tool, same_args_count, tolerant=tool in self.config.tolerant_tools)
+        verdict = self._evaluate(
+            tool,
+            same_args_count,
+            tolerant=tool in self.config.tolerant_tools,
+            check_progress_cap=not progress_exempt,
+        )
         self._last_verdict = verdict
         return verdict
 
-    def _evaluate(self, tool: str, same_args_count: int, *, tolerant: bool) -> LoopVerdict:
+    def _evaluate(
+        self,
+        tool: str,
+        same_args_count: int,
+        *,
+        tolerant: bool,
+        check_progress_cap: bool = True,
+    ) -> LoopVerdict:
         exact_limit = (
             self.config.tolerant_repeat_limit if tolerant else self.config.identical_repeat_limit
         )
@@ -292,7 +314,7 @@ class LoopPolicyTracker:
             )
 
         progress_verdict: LoopVerdict | None = None
-        if self._no_progress_steps >= self.config.progress_cap_limit:
+        if check_progress_cap and self._no_progress_steps >= self.config.progress_cap_limit:
             action = "stop" if self._no_progress_steps > self.config.progress_cap_limit else "nudge"
             progress_verdict = LoopVerdict(
                 tier="progress_cap",

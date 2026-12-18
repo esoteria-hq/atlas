@@ -1,11 +1,12 @@
 """Notifications: durable
-notices, each leased to one of the rep's Devices at a time. An approval, question or stuck card
-notifies, once when it first needs the rep and again only when it needs them afresh (a new
-question, a new stuck reason, a newly prepared approval card); a finished run or a result never
-does, but for a Comeback that showed the user a message, which rings once opening its chat
-(`MESSAGE`). What a notice says is worked out when a Device claims it: what its card
-needs now, the most pressing first, and that card's heading (`open_need`; an approval card's own
-heading is read by `atlas.api.notifications`); a notice whose need closed first is never shown.
+notices, each leased to one of the user's Devices at a time. An approval, question or stuck card
+notifies, once when it first needs the user and again only when it needs them afresh (a new
+question, a new stuck reason, a newly prepared approval card); a completed Brief, an
+Atlas-initiated Finding with real communication, or a Comeback that showed the user a message rings
+once (`MESSAGE`) under `may_ring`. What a notice says is worked out when a Device claims it: what
+its card needs now, the most pressing first, and that card's heading (`open_need`; an approval
+card's own heading is read by `atlas.api.notifications`); a notice whose need closed first is never
+shown.
 A notice for a card Atlas brought unasked settles `SETTLE` before a Device may show it, so a
 second card about the same thing can join it first, and at most the day's limit of such cards
 ring (`may_ring`, the user's `writing_first.notifications_a_day`, else
@@ -166,13 +167,50 @@ def _finished(database: sqlite3.Connection, task_id: str, status: str, now: floa
     ):
         return
     if execution_cards.is_brief(database, task_id):
-        if status == "completed" and not _brief_for_the_coordinator(database, task_id, now):
-            execution_cards.surface(database, task_id, now)
+        if (
+            status == "completed"
+            and not _brief_for_the_coordinator(database, task_id, now)
+            and execution_cards.surface(database, task_id, now)
+        ):
+            database.execute("UPDATE tasks SET last_notice=? WHERE id=?", (status, task_id))
+            _notify_finished(database, task_id, now)
         return
     if status == "completed" and _for_the_coordinator(database, task_id, now):
         return
     if execution_cards.surface(database, task_id, now, urgent=status != "completed"):
         database.execute("UPDATE tasks SET last_notice=? WHERE id=?", (status, task_id))
+        if status == "completed":
+            _notify_finished(database, task_id, now)
+
+
+def _notify_finished(database: sqlite3.Connection, task_id: str, now: float) -> None:
+    card = execution_cards.find(database, task_id)
+    if card is None:
+        return
+    is_brief = execution_cards.is_brief(database, task_id)
+    if not is_brief and not (
+        execution_cards.atlas_initiated(database, task_id)
+        and bool((card.communication or "").strip())
+    ):
+        return
+    if execution_cards.waits_on_rep(database, task_id) or open_need(database, task_id) is not None:
+        return
+    if database.execute(
+        "SELECT 1 FROM task_notifications WHERE task_id=? AND kind=? LIMIT 1",
+        (task_id, MESSAGE),
+    ).fetchone():
+        return
+    if not may_ring(database, task_id, now):
+        return
+    said = (card.title or card.communication or "").strip()
+    if not said:
+        return
+    database.execute(
+        "INSERT INTO task_notifications(id,task_id,session_id,kind,heading,created_at,unasked,"
+        "writes_first,settlement_checked) SELECT ?,id,session_id,?,?,?,1,1,1 FROM tasks "
+        "WHERE id=?",
+        (uuid.uuid4().hex, MESSAGE, _heading(said), now, task_id),
+    )
 
 
 def _for_the_coordinator(database: sqlite3.Connection, task_id: str, now: float) -> bool:

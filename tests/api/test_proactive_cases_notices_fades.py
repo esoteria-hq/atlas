@@ -20,6 +20,7 @@ from tests.api.proactive_cases_notices import (
     Listed,
     M,
     Row,
+    Seen,
     Stop,
     rows,
     run_row,
@@ -38,6 +39,7 @@ FADES = [
         f"a-result-fades-{name}",
         (
             Card("a", "result", useful_until=moment),
+            *((Seen("a"),) if seen else ()),
             At(after - M),
             Listed(("a",)),
             At(after),
@@ -46,14 +48,15 @@ FADES = [
         ),
         **extra,
     )
-    for name, moment, after, extra in cast(
-        list[tuple[str, str, timedelta, dict[str, Any]]],
+    for name, moment, after, seen, extra in cast(
+        list[tuple[str, str, timedelta, bool, dict[str, Any]]],
         [
-            ("at-the-days-end", "", DAY_END, {}),
-            ("at-its-moment", "2026-10-09T13:00", 2 * H, {}),
-            ("at-the-days-end-before-a-later-moment", "2026-10-10T09:00", DAY_END, {}),
-            ("after-a-whole-day-with-no-zone", "", 24 * H, {"zone": None}),
-            ("at-a-midnight-day-end", "", 13 * H, {"day_end_hour": 24}),
+            ("at-the-days-end-when-seen", "", DAY_END, True, {}),
+            ("at-48h-when-unseen", "", 48 * H, False, {}),
+            ("at-its-moment", "2026-10-09T13:00", 2 * H, False, {}),
+            ("at-the-days-end-before-a-later-moment", "2026-10-10T09:00", DAY_END, True, {}),
+            ("after-a-whole-day-with-no-zone", "", 24 * H, True, {"zone": None}),
+            ("at-a-midnight-day-end", "", 13 * H, True, {"day_end_hour": 24}),
         ],
     )
 ]
