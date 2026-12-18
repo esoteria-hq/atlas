@@ -3,8 +3,8 @@
 // and every path the user names must resolve strictly inside it. Mirrors
 // atlas/api/code_git_ops.py.
 import { execFile } from "node:child_process";
-import { readFileSync, statSync } from "node:fs";
-import { devNull } from "node:os";
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { devNull, tmpdir } from "node:os";
 import { join } from "node:path";
 import type {
   CodeGitActionKind,
@@ -231,6 +231,21 @@ async function isUntrackedFile(root: string, git: Git, rel: string): Promise<boo
   }
 }
 
+async function untrackedDiff(git: Git, base: readonly string[], rel: string): Promise<string> {
+  // --no-index exits 1 when the files differ, so its output is read either way.
+  if (process.platform !== "win32") {
+    return (await git([...base, "--no-index", "--", devNull, rel])).stdout;
+  }
+  const dir = mkdtempSync(join(tmpdir(), "atlas-git-empty-"));
+  const empty = join(dir, "empty");
+  try {
+    writeFileSync(empty, "");
+    return (await git([...base, "--no-index", "--", empty, rel])).stdout;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 async function gitDiff(
   workspace: string,
   path: string | null | undefined,
@@ -242,8 +257,7 @@ async function gitDiff(
   const base = ["diff", "--no-color", "--no-ext-diff"];
   let text: string;
   if (rel !== null && !staged && (await isUntrackedFile(root, git, rel))) {
-    // --no-index exits 1 when the files differ, so its output is read either way.
-    text = (await git([...base, "--no-index", "--", devNull, rel])).stdout;
+    text = await untrackedDiff(git, base, rel);
   } else {
     const ran = await git([
       ...base,

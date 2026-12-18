@@ -172,7 +172,16 @@ WORKING_FOLDER = re.compile(
     r"|\broot(?:path|dir)\b|\binvocation_(?:params|dir)\b"
 )
 # The calls that start a command, which runs in the working folder unless given `cwd=`.
-STARTS = {"run", "Popen", "check_output", "check_call", "call", "create_subprocess_exec"}
+STARTS = {
+    "run",
+    "Popen",
+    "check_output",
+    "check_call",
+    "call",
+    "create_subprocess_exec",
+    "start_sync",
+    "start_async",
+}
 
 
 @dataclass

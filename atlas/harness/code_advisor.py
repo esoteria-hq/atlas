@@ -88,7 +88,7 @@ def _format_message(message: Message) -> str:
     return f"[TOOL {tool_label} ({status})]: {_truncate(content, MAX_TOOL_RESULT_CHARS)}"
 
 
-def build_transcript_digest(
+def _build_transcript_digest(
     history: Sequence[StoredMessage], *, max_chars: int = MAX_TRANSCRIPT_CHARS
 ) -> str:
     """Build a compact, bounded transcript digest preserving initial goal and recent steps."""
@@ -153,7 +153,7 @@ async def ask_code_advisor(
             )
 
     history = active_history(runtime.connection, session_id)
-    digest = build_transcript_digest(history)
+    digest = _build_transcript_digest(history)
     sections: list[str] = []
     if code_session is not None:
         meta = [f"workspace_root={code_session.workspace_root}"]

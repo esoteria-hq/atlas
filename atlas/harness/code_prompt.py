@@ -77,7 +77,7 @@ _OUTPUT_DISCIPLINE = (
 )
 
 
-def discover_instruction_files(workspace_root: str) -> tuple[tuple[str, str], ...]:
+def _discover_instruction_files(workspace_root: str) -> tuple[tuple[str, str], ...]:
     """Read bounded repository instruction files from a local workspace root."""
     root = Path(workspace_root).resolve()
     if not root.is_dir():
@@ -147,7 +147,7 @@ def _workspace_section(
     blocks = ["\n".join(lines)]
     if code_session is not None:
         if code_session.device_id is None:
-            instruction_files = discover_instruction_files(code_session.workspace_root)
+            instruction_files = _discover_instruction_files(code_session.workspace_root)
             skill_index = format_skill_index(code_session.workspace_root) if include_skills else ""
         else:
             instruction_files = remote_instructions

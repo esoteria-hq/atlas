@@ -1,8 +1,8 @@
 """Payloads of the events a session pushes to its clients while a run works."""
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, model_serializer
 
 from atlas.api.contracts.info_cards import InfoCard
 
@@ -248,6 +248,9 @@ type CodeStepDetail = Annotated[
 ]
 
 
+type ToolOutputStream = Literal["stdout", "stderr"]
+
+
 class ToolOutputDeltaPayload(BaseModel):
     """A live stdout or stderr chunk streamed while a tool call (such as `CodeShell`) runs."""
 
@@ -255,7 +258,7 @@ class ToolOutputDeltaPayload(BaseModel):
 
     tool_call_id: str
     chunk: str
-    stream: Literal["stdout", "stderr"] = "stdout"
+    stream: ToolOutputStream = "stdout"
     at: float | None = Field(default=None, description="When, in Unix seconds.")
 
 
@@ -273,6 +276,13 @@ class ToolCompletePayload(BaseModel):
     at: float | None = Field(default=None, description="When, in Unix seconds.")
     info_cards: list[InfoCard] = Field(default_factory=list[InfoCard])
     detail: CodeStepDetail | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_unset_detail(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data = dict(handler(self))
+        if self.detail is None:
+            data.pop("detail", None)
+        return data
 
 
 type MacPermissionConnector = Literal[

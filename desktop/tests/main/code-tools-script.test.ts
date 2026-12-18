@@ -20,10 +20,27 @@ import {
 import type { BoxedJob, JobBox } from "../../src/main/coding-jobs/job-box";
 import { stopTree } from "../../src/main/mac-commands/shell";
 
+const WINDOWS = process.platform === "win32";
+
+function platformShell(command: string): { program: string; args: string[] } {
+  return WINDOWS
+    ? { program: process.env["COMSPEC"] || "cmd.exe", args: ["/d", "/c", command] }
+    : { program: "/bin/sh", args: ["-c", command] };
+}
+
 function makePassThroughBox(seen: BoxedJob[]): JobBox {
   return {
     around: (job) => {
       seen.push(job);
+      if (WINDOWS) {
+        return {
+          program: process.execPath,
+          args: [
+            "-e",
+            "const { spawnSync } = require('node:child_process'); const r = spawnSync(process.argv[1], process.argv.slice(2), { stdio: 'inherit' }); process.exit(r.status ?? 1);",
+          ],
+        };
+      }
       return { program: "/usr/bin/env", args: ["--"] };
     },
     holdsAll: false,
@@ -53,8 +70,8 @@ describe("Atlas Code code.script (Code Mode)", () => {
     const ports: CodeToolsPorts = {
       home: sandboxRoot,
       env: { PATH: process.env["PATH"] ?? "/usr/bin:/bin", HOME: sandboxRoot },
-      shell: (command) => ({ program: "/bin/sh", args: ["-c", command] }),
-      boxShell: (command) => ({ program: "/bin/sh", args: ["-c", command] }),
+      shell: platformShell,
+      boxShell: platformShell,
       box: makePassThroughBox(seen),
       stop: stopTree(process.platform),
       ...(overrides?.options !== undefined && { options: overrides.options }),

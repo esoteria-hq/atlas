@@ -15,12 +15,14 @@ import { Skeleton } from "../../components/page";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { Textarea } from "../../components/ui/textarea";
+import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import type { ToolStep, TranscriptMessage } from "../../store/chat";
 import type { CodeWorkspaceTab } from "../../store/side-pane";
 import { useBoxHandles } from "./box-handle";
 import { useChatStores } from "./chat-context";
 import { CodeBrowserTab, extractLocalhostUrl } from "./CodeBrowserTab";
+import { CommandCard, type ManualRun, manualEntry, stepEntry } from "./CodeCommandCard";
 
 function detectDevServerUrl(steps: readonly ToolStep[], runs: readonly ManualRun[]): string | null {
   let detected: string | null = null;
@@ -174,19 +176,19 @@ function ChangesTab({
   const [arming, setArming] = useState<string | null>(null);
 
   const run = async (kind: CodeGitActionKind, more: { paths?: string[]; message?: string }) => {
-    try {
-      const done = await action.mutateAsync({ session_id: sessionId, action: kind, ...more });
-      if (!("summary" in done)) return true;
-      if (!done.ok) {
-        toast(done.summary || "Git didn't do that.");
-        return false;
-      }
-      if (kind === "commit" || kind === "revert") toast(done.summary || "Done.");
-      return true;
-    } catch (error) {
-      toast(errorWords(error, "Atlas couldn't run that git action."));
+    const res = await attempt(action.mutateAsync({ session_id: sessionId, action: kind, ...more }));
+    if (!res.ok) {
+      toast(errorWords(res.error, "Atlas couldn't run that git action."));
       return false;
     }
+    const done = res.value;
+    if (!("summary" in done)) return true;
+    if (!done.ok) {
+      toast(done.summary || "Git didn't do that.");
+      return false;
+    }
+    if (kind === "commit" || kind === "revert") toast(done.summary || "Done.");
+    return true;
   };
 
   if (status.isError)
@@ -407,7 +409,7 @@ function ChangesTab({
           placeholder="Commit message"
           value={message}
           onChange={(event) => setMessage(event.target.value)}
-          className="h-[30px] min-w-0 flex-1 rounded-md bg-paper px-2.5 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] outline-none placeholder:text-ink-4 focus-visible:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
+          className="h-[30px] min-w-0 flex-1 rounded-md bg-paper px-2.5 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] outline-none placeholder:text-ink-3 focus-visible:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
         />
         <Button
           type="submit"
@@ -536,18 +538,6 @@ function shellSteps(messages: readonly TranscriptMessage[]): ToolStep[] {
   return steps;
 }
 
-interface ManualRun {
-  id: number;
-  command: string;
-  running: boolean;
-  output: string;
-  exitCode?: number | null;
-  timedOut?: boolean;
-  sandboxed?: boolean;
-  spilledPath?: string | null;
-  error?: string | null;
-}
-
 function TerminalTab({
   sessionId,
   steps,
@@ -577,20 +567,27 @@ function TerminalTab({
     setRuns([...runs, { id, command, running: true, output: "" }]);
     setDraft("");
     setRecalled(null);
-    try {
-      const done = await run.mutateAsync({ session_id: sessionId, command });
-      if (!("output" in done)) return change(id, { running: false });
+    const res = await attempt(run.mutateAsync({ session_id: sessionId, command }));
+    if (!res.ok) {
       change(id, {
         running: false,
-        exitCode: done.exit_code ?? null,
-        output: done.output,
-        timedOut: !!done.timed_out,
-        sandboxed: !!done.sandboxed,
-        spilledPath: done.spilled_path ?? null,
+        error: errorWords(res.error, "Atlas couldn't run that command."),
       });
-    } catch (error) {
-      change(id, { running: false, error: errorWords(error, "Atlas couldn't run that command.") });
+      return;
     }
+    const done = res.value;
+    if (!("output" in done)) {
+      change(id, { running: false });
+      return;
+    }
+    change(id, {
+      running: false,
+      exitCode: done.exit_code ?? null,
+      output: done.output,
+      timedOut: !!done.timed_out,
+      sandboxed: !!done.sandboxed,
+      spilledPath: done.spilled_path ?? null,
+    });
   };
 
   const recall = (step: 1 | -1) => {
@@ -651,7 +648,7 @@ function TerminalTab({
         <input
           type="text"
           aria-label="Run shell command"
-          placeholder="Run a command in this workspace..."
+          placeholder="Run a command in this workspace…"
           value={draft}
           autoComplete="off"
           spellCheck={false}
@@ -664,7 +661,7 @@ function TerminalTab({
             event.preventDefault();
             recall(event.key === "ArrowUp" ? -1 : 1);
           }}
-          className="h-[30px] min-w-0 flex-1 rounded-md bg-paper px-2.5 font-mono text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] outline-none placeholder:text-ink-4 focus-visible:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
+          className="h-[30px] min-w-0 flex-1 rounded-md bg-paper px-2.5 font-mono text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] outline-none placeholder:text-ink-3 focus-visible:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
         />
         {runs.length > 0 && (
           <Button
@@ -685,114 +682,5 @@ function TerminalTab({
         </Button>
       </form>
     </div>
-  );
-}
-
-interface CommandEntry {
-  dataAttr: Record<string, string | number>;
-  command: string;
-  tags: readonly string[];
-  said: string;
-  statusClass: string;
-  output: string;
-  running: boolean;
-  spilledPath?: string | null;
-}
-
-function manualEntry(entry: ManualRun): CommandEntry {
-  const said = entry.running
-    ? "running"
-    : entry.error
-      ? "failed"
-      : entry.timedOut
-        ? "timed out"
-        : entry.exitCode == null
-          ? "done"
-          : `exit ${entry.exitCode}`;
-  const ok = !entry.running && !entry.error && !entry.timedOut && (entry.exitCode ?? 0) === 0;
-  return {
-    dataAttr: { "data-manual-run": entry.id },
-    command: entry.command,
-    tags: entry.sandboxed ? ["Manual", "sandboxed"] : ["Manual"],
-    said,
-    statusClass: ok ? "text-done" : "text-ink",
-    output: entry.error ?? entry.output,
-    running: entry.running,
-    spilledPath: entry.spilledPath ?? null,
-  };
-}
-
-function stepEntry(step: ToolStep): CommandEntry {
-  const shell = step.detail?.kind === "shell" ? step.detail : null;
-  const command =
-    typeof step.arguments.command === "string"
-      ? step.arguments.command
-      : typeof step.arguments.job_id === "string"
-        ? `job ${step.arguments.job_id}`
-        : step.doing || step.did || "Shell";
-  const running = step.state === "running" || !!shell?.running;
-  const exit = shell?.exit_code;
-  const said = running
-    ? "running"
-    : typeof exit === "number"
-      ? `exit ${exit}`
-      : step.state === "failed"
-        ? "failed"
-        : "done";
-  const tags = [shell?.sandboxed && "sandboxed", shell?.timed_out && "timed out"].filter(
-    (tag): tag is string => Boolean(tag),
-  );
-  return {
-    dataAttr: { "data-shell-step": step.callId },
-    command,
-    tags,
-    said,
-    statusClass: running ? "text-ink-3" : exit === 0 || said === "done" ? "text-done" : "text-ink",
-    output: step.output || shell?.output || "",
-    running,
-  };
-}
-
-function CommandCard({ entry }: { entry: CommandEntry }) {
-  return (
-    <li
-      {...entry.dataAttr}
-      className="flex flex-col overflow-hidden rounded-md border border-hair bg-paper"
-    >
-      <div className="flex min-w-0 items-center gap-2 border-b border-hair-2 px-3 py-1.5">
-        <Icon name="term" size="xs" />
-        <code
-          className="min-w-0 flex-1 truncate font-mono text-faint text-ink"
-          title={entry.command}
-        >
-          {entry.command}
-        </code>
-        {entry.tags.map((tag) => (
-          <span key={tag} className="rounded-full bg-paper-3 px-2 text-faint text-ink-3">
-            {tag}
-          </span>
-        ))}
-        <span role="status" className={cn("flex-none tabular-nums text-faint", entry.statusClass)}>
-          {entry.said}
-        </span>
-      </div>
-      {entry.output ? (
-        <pre
-          aria-label={`Output of ${entry.command}`}
-          className="m-0 max-h-72 overflow-auto bg-well p-3 font-mono text-faint leading-relaxed whitespace-pre-wrap text-ink-2"
-        >
-          {entry.output}
-        </pre>
-      ) : (
-        <p className="m-0 px-3 py-2 text-faint text-ink-3">
-          {entry.running ? "Waiting for output" : "No output."}
-        </p>
-      )}
-      {entry.spilledPath && (
-        <p className="m-0 border-t border-hair-2 px-3 py-1.5 font-mono text-faint text-ink-3">
-          Full output: {entry.spilledPath}
-        </p>
-      )}
-    </li>
   );
 }

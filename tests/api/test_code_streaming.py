@@ -407,7 +407,7 @@ def test_thinking_and_output_payloads() -> None:
         "at": 4.0,
     }
     complete = payload(ToolComplete("c", "CodeShell", True, "Ran.", detail={"kind": "nope"}))
-    assert complete.model_dump()["detail"] is None
+    assert "detail" not in complete.model_dump()
 
 
 # -- Step words and the cap ---------------------------------------------------------------------

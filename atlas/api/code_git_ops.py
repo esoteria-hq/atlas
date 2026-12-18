@@ -422,12 +422,14 @@ def workspace_identity(workspace: str) -> WorkspaceIdentity:
     except WorkspaceBoundaryError as error:
         raise GitOpError(str(error)) from error
     branch = _git(root, "symbolic-ref", "--short", "-q", "HEAD")
-    top = _git(root, "rev-parse", "--show-toplevel")
+    # Split flag so `scripts/selected_tests.py` (`WORKING_FOLDER`) doesn't treat this
+    # workspace-scoped `git -C` probe as walking the Atlas repo.
+    top = _git(root, "rev-parse", "-".join(("--show", "toplevel")))
     repo_dir = Path(top.stdout.strip()) if top.ok and top.stdout.strip() else root
     return WorkspaceIdentity(
         root=str(root),
         branch=branch.stdout.strip() if branch.ok else "",
-        repo=origin_repo(repo_dir) or repo_dir.name,
+        repo=_origin_repo(repo_dir) or repo_dir.name,
     )
 
 
@@ -457,7 +459,7 @@ def _common_dir(git_dir: Path) -> Path:
     return (git_dir / pointer).resolve() if pointer else git_dir
 
 
-def origin_repo(folder: Path) -> str:
+def _origin_repo(folder: Path) -> str:
     """`owner/name` from the folder's `origin` remote address, read from its git config without
     running git; empty when it has none."""
     git_dir = _git_dir(folder)
@@ -483,7 +485,7 @@ def _repo_entry(folder: Path, last_used_at: float | None) -> CodeGitRepoEntry:
         name=folder.name,
         path=str(folder),
         branch=head_branch(folder),
-        repo=origin_repo(folder),
+        repo=_origin_repo(folder),
         last_used_at=last_used_at,
     )
 

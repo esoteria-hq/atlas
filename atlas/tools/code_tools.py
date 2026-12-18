@@ -522,6 +522,7 @@ register(
     step=_about_path("read", "a workspace file"),
     status="coding",
     effects=ONLY_READS,
+    needs=None,
     from_others=True,
 )
 
@@ -552,6 +553,7 @@ register(
         review="mixed",
         auto_review=AsItRuns("edits a file inside the Atlas Code workspace"),
     ),
+    needs=None,
     in_a_run=InARun(progress=True),
     from_others=True,
 )
@@ -582,6 +584,7 @@ register(
         review="mixed",
         auto_review=AsItRuns("creates or overwrites a file inside the Atlas Code workspace"),
     ),
+    needs=None,
     in_a_run=InARun(progress=True),
 )
 
@@ -600,6 +603,7 @@ register(
     step=("search", "workspace files"),
     status="coding",
     effects=ONLY_READS,
+    needs=None,
     from_others=True,
 )
 
@@ -617,5 +621,6 @@ register(
     step=("find", "workspace files"),
     status="coding",
     effects=ONLY_READS,
+    needs=None,
     from_others=True,
 )

@@ -394,7 +394,7 @@ function RepoPicker({ busy, onPick }: { busy: boolean; onPick: (path: string) =>
           placeholder="/path/to/repo-or-worktree"
           value={path}
           onChange={(event) => setPath(event.target.value)}
-          className="h-[28px] min-w-0 flex-1 rounded-md bg-paper px-2 font-mono text-faint text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] outline-none placeholder:text-ink-4 focus-visible:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
+          className="h-[28px] min-w-0 flex-1 rounded-md bg-paper px-2 font-mono text-faint text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] outline-none placeholder:text-ink-3 focus-visible:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
         />
         <Button type="submit" size="sm" disabled={busy || !path.trim()}>
           Open

@@ -58,7 +58,7 @@ if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
 
 
-async def probe_workspace(
+async def _probe_workspace(
     connection: RpcConnection, workspace_root: str, device_id: str | None
 ) -> WorkspaceIdentity:
     """The workspace's real root, git branch and repo name: checked on this computer, or asked of
@@ -129,7 +129,7 @@ async def create(
     connection: RpcConnection, params: CodeSessionCreateParams
 ) -> CodeSessionCreateResult:
     """Start a new chat session bound to a workspace, or bind an existing `session_id`."""
-    workspace = await probe_workspace(connection, params.workspace_root, params.device_id)
+    workspace = await _probe_workspace(connection, params.workspace_root, params.device_id)
     live = _live(connection, params.session_id, params.model_override)
     bound = code_sessions.upsert(
         connection.database,
@@ -191,7 +191,7 @@ async def update(
         updated_at=connection.now(),
     )
     if params.workspace_root is not None:
-        workspace = await probe_workspace(connection, params.workspace_root, current.device_id)
+        workspace = await _probe_workspace(connection, params.workspace_root, current.device_id)
         changed = dataclasses.replace(
             changed, workspace_root=workspace.root, branch=workspace.branch, repo=workspace.repo
         )

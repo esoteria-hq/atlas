@@ -60,22 +60,23 @@ export function SessionPage() {
   const nav = useStore(navigator.$nav);
   const named = nav.id;
   const state = useStore(chat.$chat);
+  const sessionId = state.sessionId;
   const screen = useScreenStore();
-  useEffect(() => screen.follow(state.sessionId), [screen, state.sessionId]);
+  useEffect(() => screen.follow(sessionId), [screen, sessionId]);
   const opened = nav.opened;
   useEffect(() => {
     if (named) chat.open(named);
   }, [named, opened, chat]);
   useEffect(() => {
-    if (!named && state.sessionId) navigator.settle(state.sessionId);
-  }, [named, state.sessionId, navigator]);
+    if (!named && sessionId) navigator.settle(sessionId);
+  }, [named, sessionId, navigator]);
   const list = useStore(sessions.$sessions);
   const known = [...list.sessions, ...(list.found ?? [])];
-  const title = known.find((s) => s.id === state.sessionId)?.title ?? nav.view?.title ?? "";
-  const codeSession = useCodeSession(state.sessionId).data ?? null;
-  const isCodeSession = Boolean(codeSession && state.sessionId);
+  const title = known.find((s) => s.id === sessionId)?.title ?? nav.view?.title ?? "";
+  const codeSession = useCodeSession(sessionId).data ?? null;
+  const isCodeSession = Boolean(codeSession && sessionId);
   useScreenMeta(
-    codeSession && state.sessionId
+    codeSession && sessionId
       ? { crumbs: [["Code"], [title || repoShortName(codeSession)]], hideBar: true }
       : { crumbs: [["Chats"], [title || NEW_CHAT]] },
   );
@@ -106,15 +107,19 @@ export function SessionPage() {
   );
   const usagePercent = contextUsedPercent(state.messages);
   const attachRepo = useCodeSessionCreate();
+  const attachRepoMutate = attachRepo.mutate;
   const detachRepo = useCodeSessionDetach();
+  const detachRepoMutate = detachRepo.mutate;
   const handleAttachRepo = (workspaceRoot: string) => {
-    const attachedTo = state.sessionId;
-    attachRepo.mutate(
-      { workspace_root: workspaceRoot, ...(attachedTo ? { session_id: attachedTo } : {}) },
+    attachRepoMutate(
+      {
+        workspace_root: workspaceRoot,
+        ...(sessionId ? { session_id: sessionId } : {}),
+      },
       {
         onSuccess: (res) => {
           sessions.refresh();
-          if (!attachedTo && "session" in res)
+          if (!sessionId && "session" in res)
             navigator.go("session", { id: res.session.session_id });
         },
         onError: (error) => toast(`Atlas couldn't attach that repo: ${reason(error)}`),
@@ -122,17 +127,17 @@ export function SessionPage() {
     );
   };
   const handleDetachRepo = () => {
-    if (!state.sessionId) return;
-    detachRepo.mutate(state.sessionId, {
+    if (!sessionId) return;
+    detachRepoMutate(sessionId, {
       onSuccess: () => sessions.refresh(),
       onError: (error) => toast(`Atlas couldn't detach that repo: ${reason(error)}`),
     });
   };
   const paneCodeTab = here.showing?.kind === "code_workspace" ? here.showing.tab : null;
   const handleToggleCodeTab = (tab: CodeWorkspaceTab) => {
-    if (!state.sessionId) return;
-    if (paneCodeTab === tab) sidePane.close(state.sessionId);
-    else sidePane.open(state.sessionId, codeWorkspaceItem(state.sessionId, tab));
+    if (!sessionId) return;
+    if (paneCodeTab === tab) sidePane.close(sessionId);
+    else sidePane.open(sessionId, codeWorkspaceItem(sessionId, tab));
   };
   const canSend = state.connection === "open" && !state.opening;
   const streamingReply = state.messages.find(isStreaming) ?? null;
@@ -180,8 +185,7 @@ export function SessionPage() {
     });
   };
   useConversationTarget("chat", (words, onScreen) => chat.send(words, { onScreen }));
-  const sessionId = state.sessionId;
-  const cart = useSessionCart(sessionId);
+  const cartCount = useSessionCart(sessionId).cart.total_count;
   const [cartOpenFor, setCartOpenFor] = useState<string | null>(null);
   const cartOpen = sessionId !== null && cartOpenFor === sessionId;
   const messagesColumn = useRef<HTMLDivElement>(null);
@@ -237,7 +241,7 @@ export function SessionPage() {
 
   const composer = (
     <Composer
-      sessionId={state.sessionId}
+      sessionId={sessionId}
       opened={opened}
       unsent={unsent}
       started={started}
@@ -245,7 +249,7 @@ export function SessionPage() {
       turn={turn}
       onSend={(text, sentWith) => {
         const holding = screen.$screen.get();
-        if (holding.holder === "user" && !holding.asked && holding.sessionId === state.sessionId)
+        if (holding.holder === "user" && !holding.asked && holding.sessionId === sessionId)
           void screen.handBack("done");
         const sent = chat.send(text, sentWith);
         if (sent) views.clearFoot();
@@ -300,18 +304,18 @@ export function SessionPage() {
               {!isCodeSession && (
                 <header className={cn(READ_COLUMN, "flex flex-col gap-0.5 pt-2 pb-5")}>
                   <div className="flex min-w-0 items-start gap-3">
-                    <ChatHeading key={state.sessionId ?? ""} title={title} />
+                    <ChatHeading key={sessionId ?? ""} title={title} />
                     <AttachRepoButton onAttach={handleAttachRepo} compact />
                     <CartHeaderButton
-                      totalCount={cart.cart.total_count}
+                      totalCount={cartCount}
                       open={cartOpen}
                       onClick={() =>
-                        setCartOpenFor((was) => (was === state.sessionId ? null : state.sessionId))
+                        setCartOpenFor((was) => (was === sessionId ? null : sessionId))
                       }
                     />
                     <CloudComputerEntry
-                      key={`computer-${state.sessionId ?? ""}`}
-                      sessionId={state.sessionId}
+                      key={`computer-${sessionId ?? ""}`}
+                      sessionId={sessionId}
                       now={onComputerNow}
                       used={usedComputer}
                     />

@@ -16,7 +16,7 @@ def asked_card(connection: sqlite3.Connection, session_id: str, call_id: str) ->
     )
 
 
-def parent_still_running(connection: sqlite3.Connection, task: tasks.Task) -> bool:
+def _parent_still_running(connection: sqlite3.Connection, task: tasks.Task) -> bool:
     """Whether a computerUse child still has a running ancestor."""
     current = task
     while current.subagent_type == "computerUse" and current.parent_id:
@@ -47,5 +47,5 @@ async def then_after_run(
         async for event in events:
             yield event
     finally:
-        if after_run is not None and not parent_still_running(connection, task):
+        if after_run is not None and not _parent_still_running(connection, task):
             await after_run(tasks.browser_owner(connection, task).session_id)

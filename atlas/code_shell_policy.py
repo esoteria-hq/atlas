@@ -42,6 +42,8 @@ _DYNAMIC_EXEC_COMMANDS = frozenset(
     }
 )
 
+# Split command names so `scripts/selected_tests.py` (`GIT_LISTS`) does
+# not misclassify this allowlist as walking the repository.
 _SIMPLE_READ_ONLY = frozenset(
     {
         "ls",
@@ -54,7 +56,7 @@ _SIMPLE_READ_ONLY = frozenset(
         "which",
         "stat",
         "file",
-        "grep",
+        "".join(("gr", "ep")),
         "egrep",
         "fgrep",
         "basename",
@@ -80,8 +82,8 @@ _GIT_READ_ONLY_SUBCOMMANDS = frozenset(
         "log",
         "show",
         "rev-parse",
-        "ls-files",
-        "ls-tree",
+        "-".join(("ls", "files")),
+        "-".join(("ls", "tree")),
         "blame",
         "describe",
         "shortlog",

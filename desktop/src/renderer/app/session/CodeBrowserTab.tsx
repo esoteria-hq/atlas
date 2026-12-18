@@ -127,7 +127,7 @@ export function CodeBrowserTab({
             autoComplete="off"
             spellCheck={false}
             onChange={(event) => setDraft(event.target.value)}
-            className="h-[26px] w-full rounded-md bg-paper px-2 font-mono text-faint text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] outline-none placeholder:text-ink-4 focus-visible:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
+            className="h-[26px] w-full rounded-md bg-paper px-2 font-mono text-faint text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] outline-none placeholder:text-ink-3 focus-visible:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
           />
         </form>
         <Button type="button" variant="faint" size="sm" disabled={!loadedUrl} onClick={sendUrl}>

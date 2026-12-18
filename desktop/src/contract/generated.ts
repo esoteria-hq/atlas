@@ -7073,11 +7073,13 @@ export type CodeStepDetail =
   | CodeSearchDetail
   | CodeScriptDetail;
 
+export type ToolOutputStream = "stdout" | "stderr";
+
 /** A live stdout or stderr chunk streamed while a tool call (such as `CodeShell`) runs. */
 export interface ToolOutputDeltaPayload {
   tool_call_id: string;
   chunk: string;
-  stream: "stdout" | "stderr";
+  stream: ToolOutputStream;
   /** When, in Unix seconds. */
   at?: number | null;
 }

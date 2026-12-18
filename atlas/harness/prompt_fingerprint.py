@@ -51,6 +51,7 @@ SOURCES: tuple[str, ...] = (
     "atlas.tools.toolsets",
     "atlas.tools.offered_toolsets",
     "atlas.tools.subagent_types",
+    "atlas.tools.code_skills",
     "atlas.coding_agent_kinds",
     "atlas.files_computer",
     "atlas.store.run_kind",

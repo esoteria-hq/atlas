@@ -300,7 +300,7 @@ describe("Composer in a code session", () => {
     const { container } = render(box(SESSION), { wrapper });
     expect(screen.getByRole("textbox", { name: "Message Atlas" })).toHaveAttribute(
       "placeholder",
-      "Ask Atlas Code to read, edit, test, or review... (@file, /skill)",
+      "Ask Atlas Code to read, edit, test, or review… (@file, /skill)",
     );
     const form = container.querySelector("form");
     const underLine = container.querySelector("[data-code-under-line]");

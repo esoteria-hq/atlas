@@ -41,7 +41,7 @@ TRUNCATED_RESPONSE_NUDGE = (
 _TRANSCRIPTS_SUBDIR = Path(".atlas-code") / "transcripts"
 
 
-def is_code_run(run: "RunContext") -> bool:
+def _is_code_run(run: "RunContext") -> bool:
     """Whether `run` is an Atlas Code session run."""
     return run.tool_context.run.kind.name == "code"
 
@@ -86,7 +86,7 @@ def advisor_for_task(runtime: AdvisorRuntime, task: tasks.Task) -> CodeAdvisorCa
 
 def closing_for_grace(run: "RunContext", *, budget_grace: bool, timed_out: bool) -> Closing:
     """Select the closing call kind when a run enters its grace turn."""
-    if is_code_run(run) and budget_grace:
+    if _is_code_run(run) and budget_grace:
         return "code_limit"
     if budget_grace or timed_out:
         return closing_kind(run.connection, run.tool_context.run_state.task)
@@ -118,14 +118,14 @@ def apply_step_reminders(
             run.connection, run.session_id, delegates="Task" in offered
         )
         return warned
-    return warn_step_budget(run, budget, warned=warned, had_tool_calls=had_tool_calls)
+    return _warn_step_budget(run, budget, warned=warned, had_tool_calls=had_tool_calls)
 
 
-def warn_step_budget(
+def _warn_step_budget(
     run: "RunContext", budget: Budget, *, warned: bool, had_tool_calls: bool
 ) -> bool:
     """Inject the step-budget countdown warning once on `code` runs entering the last 10 steps."""
-    if not warned and had_tool_calls and is_code_run(run) and (warning := budget.code_warning()):
+    if not warned and had_tool_calls and _is_code_run(run) and (warning := budget.code_warning()):
         run.reminder = warning
         return True
     return warned
@@ -133,7 +133,7 @@ def warn_step_budget(
 
 def retry_empty_response(run: "RunContext", reply: ModelReply, *, skip: bool) -> bool:
     """Queue a single corrective nudge when a `code` turn returns empty text and no tool calls."""
-    if skip or not is_code_run(run) or reply.tool_calls or reply.text.strip():
+    if skip or not _is_code_run(run) or reply.tool_calls or reply.text.strip():
         return False
     run.empty_retry = EMPTY_RESPONSE_NUDGE
     return True
@@ -141,7 +141,7 @@ def retry_empty_response(run: "RunContext", reply: ModelReply, *, skip: bool) ->
 
 def retry_truncated_response(run: "RunContext", reply: ModelReply, *, skip: bool) -> bool:
     """Queue a single continuation nudge when a `code` turn stops at the output length limit."""
-    if skip or not is_code_run(run) or not reply.truncated or reply.tool_calls:
+    if skip or not _is_code_run(run) or not reply.truncated or reply.tool_calls:
         return False
     run.empty_retry = TRUNCATED_RESPONSE_NUDGE
     return True
@@ -155,7 +155,7 @@ async def maybe_escalate_to_advisor(
     already_escalated: bool,
 ) -> bool:
     """Automatically consult `CodeAdvisor` once when a loop guardrail trips on a Code session."""
-    if already_escalated or not is_code_run(run) or tripped_tool == "CodeAdvisor":
+    if already_escalated or not _is_code_run(run) or tripped_tool == "CodeAdvisor":
         return False
     advisor = run.tool_context.services.ask_advisor
     if advisor is None:
@@ -184,7 +184,7 @@ async def maybe_escalate_round(
     run: "RunContext", reply: ModelReply, *, already_escalated: bool
 ) -> bool:
     """Inspect a finished tool round for loop-guard trips and escalate once to `CodeAdvisor`."""
-    if already_escalated or not reply.tool_calls or not is_code_run(run):
+    if already_escalated or not reply.tool_calls or not _is_code_run(run):
         return already_escalated
     tripped = _detect_loop_trip(run, reply)
     if tripped is None:

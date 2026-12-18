@@ -56,6 +56,7 @@ describe("code.git_status, code.git_diff, code.git_worktrees, and code.git_actio
     writeFileSync(join(workspace, "app.py"), "one\ntwo\nthree\n");
     writeFileSync(join(workspace, "README.md"), "# Project\n");
     git("init", "-q", "-b", "main");
+    git("config", "core.autocrlf", "false");
     git("add", "-A");
     git("commit", "-q", "-m", "initial");
   });

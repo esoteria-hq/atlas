@@ -67,7 +67,7 @@ function Chevron({ end = true }: { end?: boolean }) {
       aria-hidden="true"
       className={cn(
         end && "ml-auto",
-        "flex-none text-ink-4 transition-transform duration-150 group-open/card:rotate-90 motion-reduce:transition-none",
+        "flex-none text-ink-3 transition-transform duration-150 group-open/card:rotate-90 motion-reduce:transition-none",
       )}
     >
       <Icon name="chev" size="xs" />
@@ -99,7 +99,7 @@ export function CodeThinkingBlock({
           </span>
         ) : (
           <span>
-            Thought <span className="text-ink-4">· {count}</span>
+            Thought <span className="text-ink-3">· {count}</span>
           </span>
         )}
         <Chevron end={false} />
@@ -185,7 +185,7 @@ export function CodeReadGroup({ steps }: { steps: readonly ToolStep[] }) {
               {target}
             </code>
           ))}
-          {more > 0 && <span className="flex-none text-label text-ink-4">+{more} more</span>}
+          {more > 0 && <span className="flex-none text-label text-ink-3">+{more} more</span>}
         </span>
         <Chevron end={false} />
       </summary>
@@ -419,7 +419,7 @@ export function CodeScriptCard({ step }: { step: ToolStep }) {
             <span>View script</span>
             <span
               aria-hidden="true"
-              className="ml-auto flex-none text-ink-4 transition-transform duration-150 group-open/code:rotate-90 motion-reduce:transition-none"
+              className="ml-auto flex-none text-ink-3 transition-transform duration-150 group-open/code:rotate-90 motion-reduce:transition-none"
             >
               <Icon name="chev" size="xs" />
             </span>

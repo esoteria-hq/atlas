@@ -242,7 +242,9 @@ register(
     schema_from_model(
         "Run a sandboxed JavaScript Code Mode script that batches multiple workspace reads, "
         "searches, globs, git context checks, web lookups, edits, writes, and shell commands in "
-        "a single step. Inside the script, `read`, `grep`, `glob`, and `shell` receive full "
+        "a single step. Not for single simple file reads, searches, or edits where `CodeRead`, "
+        "`CodeGrep`, `CodeGlob`, `CodeEdit`, or `CodeWrite` suffice on their own. Inside the "
+        "script, `read`, `grep`, `glob`, and `shell` receive full "
         "untruncated data so you can filter, join, count, or transform results in code and return "
         "only the distilled answer. Read-only scripts (`allow_mutations=false`, default) run "
         "without approval; mutating scripts (`allow_mutations=true`) follow the session's "

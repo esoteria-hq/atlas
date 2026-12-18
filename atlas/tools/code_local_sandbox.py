@@ -16,6 +16,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from atlas import paths
+
 SandboxBackend = Literal["bwrap", "seatbelt", "none"]
 
 _PROBE_TIMEOUT_SECONDS = 5.0
@@ -93,6 +95,7 @@ def _probe_bwrap(bwrap_bin: str) -> bool:
             ],
             capture_output=True,
             check=False,
+            env=paths.program_environment(),
             timeout=_PROBE_TIMEOUT_SECONDS,
         )
         ok = result.returncode == 0

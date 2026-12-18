@@ -10,9 +10,7 @@ from __future__ import annotations
 import asyncio
 import codecs
 import contextlib
-import os
 import re
-import signal
 import subprocess
 import threading
 import uuid
@@ -21,6 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from atlas import process_families
 from atlas.tools.code_local_exec import (
     resolve_workspace_path,
     resolve_workspace_root,
@@ -57,6 +56,7 @@ class _LocalShellJob:
     job_id: str
     workspace_root: Path
     proc: subprocess.Popen[bytes]
+    family: process_families.Family
     sandboxed: bool = False
     on_output: Callable[[str], None] | None = None
     loop: asyncio.AbstractEventLoop | None = None
@@ -99,6 +99,7 @@ class _LocalShellJob:
                 self._record_and_emit(decoder.decode(b"", final=True))
             self.proc.wait()
         finally:
+            self.family.stop()
             with self.cond:
                 self.done = True
                 self.cond.notify_all()
@@ -142,28 +143,6 @@ class _OutputRead:
         return b"".join(self._chunks).decode("utf-8", errors="replace")
 
 
-def _signal_group(pid: int, sig: int, fallback: Any) -> None:
-    try:
-        os.killpg(pid, sig)
-    except (ProcessLookupError, PermissionError, OSError):
-        with contextlib.suppress(ProcessLookupError, OSError):
-            fallback()
-
-
-def _kill_async_proc(proc: asyncio.subprocess.Process, *, force: bool = False) -> None:
-    if proc.returncode is not None:
-        return
-    sig = signal.SIGKILL if force else signal.SIGTERM
-    _signal_group(proc.pid, sig, proc.kill if force else proc.terminate)
-
-
-def _kill_sync_proc(proc: subprocess.Popen[bytes], *, force: bool = False) -> None:
-    if proc.poll() is not None:
-        return
-    sig = signal.SIGKILL if force else signal.SIGTERM
-    _signal_group(proc.pid, sig, proc.kill if force else proc.terminate)
-
-
 def _spawn_background_job(
     root: Path,
     work_dir: Path,
@@ -172,20 +151,22 @@ def _spawn_background_job(
     on_output: Callable[[str], None] | None = None,
     loop: asyncio.AbstractEventLoop | None = None,
 ) -> _LocalShellJob:
-    proc = subprocess.Popen(
-        list(plan.argv),
-        cwd=str(work_dir),
+    proc, family = process_families.start_sync(
+        plan.argv,
+        cwd=work_dir,
         env=plan.env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        bufsize=0,
-        start_new_session=True,
+        options=process_families.SpawnOptions(
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            bufsize=0,
+        ),
     )
     job_id = f"job-{uuid.uuid4().hex[:12]}"
     job = _LocalShellJob(
         job_id=job_id,
         workspace_root=root,
         proc=proc,
+        family=family,
         sandboxed=plan.sandboxed,
         on_output=on_output,
         loop=loop,
@@ -248,13 +229,14 @@ async def run_shell(
     if opts.background:
         return await _run_background_shell(root, work_dir, plan, opts)
 
-    proc = await asyncio.create_subprocess_exec(
-        *plan.argv,
-        cwd=str(work_dir),
+    proc, family = await process_families.start_async(
+        plan.argv,
+        cwd=work_dir,
         env=plan.env,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.STDOUT,
-        start_new_session=True,
+        options=process_families.SpawnOptions(
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+        ),
     )
     read = _OutputRead(opts.on_output)
     timed_out = False
@@ -263,15 +245,17 @@ async def run_shell(
         await asyncio.wait_for(read.until_closed(proc), timeout=timeout)
     except TimeoutError:
         timed_out = True
-        _kill_async_proc(proc, force=False)
+        family.terminate()
         try:
             await asyncio.wait_for(read.until_closed(proc), timeout=2)
         except TimeoutError:
-            _kill_async_proc(proc, force=True)
+            family.stop()
             await read.until_closed(proc)
     except asyncio.CancelledError:
-        _kill_async_proc(proc, force=True)
+        family.stop()
         raise
+    finally:
+        family.stop()
 
     raw_out = read.text()
     shown, truncated, spilled_path = spill_if_large(root, "shell", raw_out)
@@ -328,10 +312,10 @@ async def stop_shell(job_id: str) -> JsonObject:
     if job is None:
         raise KeyError(f"Unknown background shell job: {job_id}")
     if not job.done:
-        _kill_sync_proc(job.proc, force=False)
+        job.family.terminate()
         await asyncio.to_thread(job.wait_until, 2.0, None)
         if not job.done:
-            _kill_sync_proc(job.proc, force=True)
+            job.family.stop()
             await asyncio.to_thread(job.wait_until, 2.0, None)
     return {
         "job_id": job_id,

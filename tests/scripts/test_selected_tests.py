@@ -618,6 +618,9 @@ def test_every_path_on_the_rerun_everything_list_exists() -> None:
 
 
 GIT_IN_A_FOLDER_OF_ITS_OWN = {
+    "atlas/api/code_git_ops.py": "runs git inside the user's bound Atlas Code workspace",
+    "atlas/tools/code_local_exec.py": "searches the user's bound Atlas Code workspace",
+    "atlas/tools/code_script_exec.py": "runs Code Mode helpers inside the user's bound workspace",
     "tests/fakes/fake_github_git.py": "the bare repo the fake makes in a scratch folder",
 }
 

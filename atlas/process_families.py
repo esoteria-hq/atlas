@@ -8,7 +8,10 @@ import asyncio
 import os
 import subprocess
 import sys
+from collections.abc import Mapping, Sequence
 from contextlib import suppress
+from dataclasses import dataclass
+from pathlib import Path
 
 from atlas import paths
 
@@ -24,6 +27,14 @@ class Family:
         self.leader = leader
         self._job = job
 
+    def terminate(self) -> None:
+        """Ask every process of the family to exit (SIGTERM on POSIX, Job end on Windows)."""
+        if sys.platform == "win32":
+            self.stop()
+        else:
+            with suppress(ProcessLookupError, PermissionError, OSError):
+                os.killpg(self.leader, signal.SIGTERM)
+
     def stop(self) -> None:
         """Kill every process of the family; nothing when they are gone already."""
         if sys.platform == "win32":
@@ -31,8 +42,80 @@ class Family:
             if job is not None:
                 _end(job)
         else:
-            with suppress(ProcessLookupError):
+            with suppress(ProcessLookupError, PermissionError, OSError):
                 os.killpg(self.leader, signal.SIGKILL)
+
+
+@dataclass(frozen=True)
+class SpawnOptions:
+    """Process stream and resource options for `start_sync` and `start_async`."""
+
+    stdin: int | None = None
+    stdout: int | None = subprocess.PIPE
+    stderr: int | None = subprocess.STDOUT
+    bufsize: int = -1
+    limit: int | None = None
+    memory_mb: float | None = None
+
+
+_DEFAULT_SPAWN = SpawnOptions()
+
+
+def start_sync(
+    argv: Sequence[str],
+    *,
+    cwd: str | Path | None = None,
+    env: Mapping[str, str],
+    options: SpawnOptions = _DEFAULT_SPAWN,
+) -> tuple[subprocess.Popen[bytes], Family]:
+    """Start `argv` synchronously as a family's leader with an explicit `env`."""
+    process = subprocess.Popen(
+        list(argv),
+        cwd=None if cwd is None else str(cwd),
+        env=env,
+        stdin=options.stdin,
+        stdout=options.stdout,
+        stderr=options.stderr,
+        bufsize=options.bufsize,
+        start_new_session=_NEW_SESSION,
+        creationflags=_CREATION,
+    )
+    return process, _gathered(process.pid, options.memory_mb)
+
+
+async def start_async(
+    argv: Sequence[str],
+    *,
+    cwd: str | Path | None = None,
+    env: Mapping[str, str],
+    options: SpawnOptions = _DEFAULT_SPAWN,
+) -> tuple[asyncio.subprocess.Process, Family]:
+    """Start `argv` asynchronously as a family's leader with an explicit `env`."""
+    cwd_str = None if cwd is None else str(cwd)
+    if options.limit is None:
+        process = await asyncio.create_subprocess_exec(
+            *argv,
+            cwd=cwd_str,
+            env=env,
+            stdin=options.stdin,
+            stdout=options.stdout,
+            stderr=options.stderr,
+            start_new_session=_NEW_SESSION,
+            creationflags=_CREATION,
+        )
+    else:
+        process = await asyncio.create_subprocess_exec(
+            *argv,
+            cwd=cwd_str,
+            env=env,
+            stdin=options.stdin,
+            stdout=options.stdout,
+            stderr=options.stderr,
+            start_new_session=_NEW_SESSION,
+            creationflags=_CREATION,
+            limit=options.limit,
+        )
+    return process, _gathered(process.pid, options.memory_mb)
 
 
 async def started(

@@ -17,12 +17,12 @@ import contextlib
 import json
 import os
 import shutil
-import signal
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, cast
 
+from atlas import process_families
 from atlas.code_hashline import HashlineEdit, format_hashlines
 from atlas.code_shell_policy import classify_shell_command
 from atlas.tools import code_local_exec
@@ -233,21 +233,6 @@ class _ScriptRunState:
 
 def _find_js_runtime() -> str | None:
     return shutil.which("node") or shutil.which("bun")
-
-
-def _signal_group(pid: int, sig: int, fallback: Any) -> None:
-    try:
-        os.killpg(pid, sig)
-    except (ProcessLookupError, PermissionError, OSError):
-        with contextlib.suppress(ProcessLookupError, OSError):
-            fallback()
-
-
-def _kill_proc(proc: asyncio.subprocess.Process, *, force: bool = False) -> None:
-    if proc.returncode is not None:
-        return
-    sig = signal.SIGKILL if force else signal.SIGTERM
-    _signal_group(proc.pid, sig, proc.kill if force else proc.terminate)
 
 
 def _binary_read_result(rel: str, size: int) -> JsonObject:
@@ -466,29 +451,31 @@ async def _run_shell_untruncated(
     if not work_dir.is_dir():
         raise NotADirectoryError(f"cwd is not a directory: {cwd_arg}")
 
-    proc = await asyncio.create_subprocess_exec(
-        "/bin/sh",
-        "-c",
-        command,
-        cwd=str(work_dir),
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.STDOUT,
-        start_new_session=True,
+    proc, family = await process_families.start_async(
+        ["/bin/sh", "-c", command],
+        cwd=work_dir,
+        env=scrubbed_runner_env(),
+        options=process_families.SpawnOptions(
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+        ),
     )
     timed_out = False
     try:
         stdout_bytes, _ = await asyncio.wait_for(proc.communicate(), timeout=float(cmd_seconds))
     except TimeoutError:
         timed_out = True
-        _kill_proc(proc, force=False)
+        family.terminate()
         try:
             stdout_bytes, _ = await asyncio.wait_for(proc.communicate(), timeout=2.0)
         except TimeoutError:
-            _kill_proc(proc, force=True)
+            family.stop()
             stdout_bytes, _ = await proc.communicate()
     except asyncio.CancelledError:
-        _kill_proc(proc, force=True)
+        family.stop()
         raise
+    finally:
+        family.stop()
 
     raw_text = stdout_bytes.decode("utf-8", errors="replace")
     truncated = len(raw_text) > _INTERNAL_MAX_CHARS
@@ -690,17 +677,16 @@ async def run_script(
         seconds=clamped_seconds,
         web_handlers=web_handlers,
     )
-    proc = await asyncio.create_subprocess_exec(
-        runtime,
-        "-e",
-        _RUNNER_JS,
-        cwd=str(root),
+    proc, family = await process_families.start_async(
+        [runtime, "-e", _RUNNER_JS],
+        cwd=root,
         env=scrubbed_runner_env(),
-        stdin=asyncio.subprocess.PIPE,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-        start_new_session=True,
-        limit=_STREAM_LIMIT_BYTES,
+        options=process_families.SpawnOptions(
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            limit=_STREAM_LIMIT_BYTES,
+        ),
     )
 
     timed_out = False
@@ -712,20 +698,20 @@ async def run_script(
         )
     except TimeoutError:
         timed_out = True
-        _kill_proc(proc, force=False)
+        family.terminate()
         try:
             await asyncio.wait_for(proc.wait(), timeout=2.0)
         except TimeoutError:
-            _kill_proc(proc, force=True)
+            family.stop()
             await proc.wait()
     except asyncio.CancelledError:
-        _kill_proc(proc, force=True)
+        family.stop()
         raise
     finally:
         if proc.stdin is not None and not proc.stdin.is_closing():
             proc.stdin.close()
+        family.stop()
         if proc.returncode is None:
-            _kill_proc(proc, force=True)
             with contextlib.suppress(OSError):
                 await proc.wait()
 

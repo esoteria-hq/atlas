@@ -1,7 +1,7 @@
 // Atlas Code's calm composer controls: model/effort, approval, reviewer, context usage ring,
 // and the quiet under-composer line with branch and workspace pickers.
 import { useQuery } from "@tanstack/react-query";
-import { type KeyboardEvent, type ReactNode, useState } from "react";
+import { type KeyboardEvent, memo, type ReactNode, useState } from "react";
 import type {
   CodeApprovalMode,
   CodeEffort,
@@ -184,7 +184,7 @@ function UsageRing({ percent }: { percent: number }) {
           fill="none"
           stroke="currentColor"
           strokeWidth={1.5}
-          className="text-ink-4"
+          className="text-ink-3"
         />
         <circle
           cx={7}
@@ -593,7 +593,7 @@ function BranchMenu({
         )}
         <MenuField
           label="New branch name"
-          placeholder="New branch..."
+          placeholder="New branch…"
           action="Create"
           onTake={(name) => {
             onSwitchBranch(name, true);
@@ -606,7 +606,7 @@ function BranchMenu({
 }
 
 /** Attach a repo from any chat: a recent one, or a typed path. */
-export function AttachRepoButton({
+export const AttachRepoButton = memo(function AttachRepoButton({
   onAttach,
   compact = false,
 }: {
@@ -658,4 +658,4 @@ export function AttachRepoButton({
       </DropdownMenu>
     </span>
   );
-}
+});

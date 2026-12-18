@@ -440,7 +440,7 @@ export function Composer({
               placeholder={
                 placeholder ??
                 (codeSession
-                  ? "Ask Atlas Code to read, edit, test, or review... (@file, /skill)"
+                  ? "Ask Atlas Code to read, edit, test, or review… (@file, /skill)"
                   : attachedCard
                     ? "Ask Atlas about this…"
                     : key !== null

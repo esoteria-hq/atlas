@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, cast
 
+from atlas import paths
 from atlas.code_hashline import (
     HashlineEdit,
     apply_exact_edit,
@@ -103,7 +104,7 @@ class GrepOptions:
 
 def resolve_workspace_root(workspace: str | Path) -> Path:
     """Resolve and validate that `workspace` exists and is a directory."""
-    root = Path(workspace).expanduser().resolve()
+    root = paths.expand_user_path(workspace).resolve()
     if not root.exists() or not root.is_dir():
         raise WorkspaceBoundaryError(
             f"Workspace root does not exist or is not a directory: {workspace}"
@@ -414,6 +415,7 @@ async def _grep_with_rg(
     proc = await asyncio.create_subprocess_exec(
         *cmd,
         cwd=str(root),
+        env=paths.program_environment(),
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
     )
@@ -546,6 +548,7 @@ async def _glob_with_rg(
     proc = await asyncio.create_subprocess_exec(
         *cmd,
         cwd=str(root),
+        env=paths.program_environment(),
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
     )
@@ -577,6 +580,7 @@ async def _run_git(root: Path, *git_args: str) -> str | None:
             "git",
             *git_args,
             cwd=str(root),
+            env=paths.program_environment(),
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
