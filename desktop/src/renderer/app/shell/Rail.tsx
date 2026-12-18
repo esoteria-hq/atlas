@@ -9,14 +9,14 @@
 // their row drags the window. The Dock's badge counts what needs the user now (the set that rings,
 // so it clears as they act: Apple HIG, a badge counts what's unread).
 import { useStore } from "@nanostores/react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { useCustomMcp } from "../../api/custom-mcp";
 import { useLostConnectors } from "../../api/local-connectors";
 import { APP_LOCKUP, AtlasMark, Lockup } from "../../components/brand";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { onPcKeyboard } from "../../lib/platform";
-import { useHoverPeek } from "../../lib/use-hover-peek";
+import { type HoverPeek } from "../../lib/use-hover-peek";
 import { cn } from "../../lib/utils";
 import { blockedConnections, needCounts, useNeeds } from "../../api/needs";
 import { useNavigator } from "../../store/nav";
@@ -40,12 +40,16 @@ export const SHORT_OPEN_ROWS = "[@media(max-height:760px)]:gap-0";
 
 const LIT_ROW = '[aria-current="page"], [data-rail-here]';
 export function Rail({
+  navRef,
+  peek,
   fold,
   lights,
   menuOpen,
   onCloseMenu,
   onSearch,
 }: {
+  navRef: RefObject<HTMLElement | null>;
+  peek: HoverPeek;
   fold: RailFold;
   lights: boolean;
   menuOpen: boolean;
@@ -75,11 +79,7 @@ export function Rail({
       : { tone: "grey", said: `${waiting}` },
   };
   const readAhead = useReadPageAhead();
-  const navRef = useRef<HTMLElement>(null);
-  const { peeking, closePeek, onPointerEnter, onPointerLeave, onPointerDown } = useHoverPeek(
-    navRef,
-    fold.folded && !fold.menu,
-  );
+  const { peeking, closePeek, onPointerEnter, onPointerLeave, onPointerDown } = peek;
   const shownFolded = fold.folded && !peeking;
   const middleRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -160,6 +160,7 @@ export function Rail({
       onPointerDown={onPointerDown}
       className={cn(
         "relative flex h-full min-w-0 flex-col gap-px overflow-hidden bg-paper px-2.5 pb-3",
+        (peeking || menuOpen) && "no-drag",
         peeking && "absolute inset-y-0 left-0 z-40 border-r border-hair-2 shadow-pop",
         "max-[760px]:fixed max-[760px]:inset-y-0 max-[760px]:left-0 max-[760px]:z-60 max-[760px]:w-[280px] max-[760px]:shadow-pop max-[760px]:transition-transform",
         !menuOpen && "max-[760px]:-translate-x-full",
@@ -169,6 +170,8 @@ export function Rail({
         folded={shownFolded}
         menu={fold.menu}
         lights={lights}
+        peeking={peeking}
+        menuOpen={menuOpen}
         onCloseMenu={onCloseMenu}
         foldKey={foldKey}
       />
@@ -285,19 +288,23 @@ function RailHead({
   folded,
   menu,
   lights,
+  peeking,
+  menuOpen,
   onCloseMenu,
   foldKey,
 }: {
   folded: boolean;
   menu: boolean;
   lights: boolean;
+  peeking: boolean;
+  menuOpen: boolean;
   onCloseMenu: () => void;
   foldKey: ReactNode;
 }) {
   const navigator = useNavigator();
   return (
     <>
-      {lights && (
+      {lights && !peeking && !menuOpen && (
         <div
           aria-hidden="true"
           data-rail-lights=""
@@ -313,7 +320,7 @@ function RailHead({
         <div
           data-rail-brand=""
           className={cn(
-            "mb-2.5 flex h-10 items-center gap-2.5 px-2",
+            "no-drag mb-2.5 flex h-10 items-center gap-2.5 px-2",
             !folded && "gap-2 pr-0",
             lights && "h-11",
             folded && "justify-center px-0",

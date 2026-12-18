@@ -12,6 +12,7 @@ from typing import cast
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+from atlas.sign_in_return import SignInClient
 from atlas.store.db import transaction
 
 _NONCE = 12
@@ -51,6 +52,15 @@ class SignInFlow:
     settings: dict[str, str] = field(default_factory=dict[str, str])
     # The SHA-256 of the admin link that started it; None for the user's own sign-in.
     admin_link: str | None = None
+    client: SignInClient = "desktop"
+
+
+def _normalize_client(value: object) -> SignInClient:
+    if value == "web":
+        return "web"
+    if value == "website":
+        return "website"
+    return "desktop"
 
 
 def digest_of(state: str) -> str:
@@ -63,8 +73,8 @@ def save_flow(database: sqlite3.Connection, state: str, flow: SignInFlow) -> Non
         database.execute(
             "INSERT OR REPLACE INTO sign_in_flows"
             " (state_sha256, provider, verifier, redirect_uri, started_at, expires_at, at,"
-            " settings_json, admin_link)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " settings_json, admin_link, client)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 digest,
                 flow.provider,
@@ -75,6 +85,7 @@ def save_flow(database: sqlite3.Connection, state: str, flow: SignInFlow) -> Non
                 flow.at,
                 json.dumps(flow.settings),
                 flow.admin_link,
+                flow.client,
             ),
         )
 
@@ -85,7 +96,7 @@ def consume_flow(database: sqlite3.Connection, state: str, *, now: float) -> Sig
     with transaction(database):
         row = database.execute(
             "SELECT provider, verifier, redirect_uri, started_at, expires_at, at,"
-            " settings_json, admin_link"
+            " settings_json, admin_link, client"
             " FROM sign_in_flows WHERE state_sha256 = ?",
             (digest,),
         ).fetchone()
@@ -101,6 +112,7 @@ def consume_flow(database: sqlite3.Connection, state: str, *, now: float) -> Sig
         at,
         settings_json,
         admin_link,
+        raw_client,
     ) = row
     if expires_at < now:
         return None
@@ -122,6 +134,7 @@ def consume_flow(database: sqlite3.Connection, state: str, *, now: float) -> Sig
         at=at,
         settings=settings,
         admin_link=admin_link,
+        client=_normalize_client(raw_client),
     )
 
 

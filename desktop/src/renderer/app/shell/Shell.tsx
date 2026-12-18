@@ -42,6 +42,7 @@ import {
 } from "./keep-place";
 import { useKeepOpenedInView } from "./open-in-view";
 import { useStartingScroll } from "../../lib/starting-scroll";
+import { useHoverPeek } from "../../lib/use-hover-peek";
 
 const railStyle = (px: number): CSSProperties & { "--rail-width": string } => ({
   "--rail-width": `${px}px`,
@@ -57,6 +58,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const [menuVisit, setMenuVisit] = useState<number | null>(null);
   const menuOpen = menuVisit === nav.visit;
   const closeMenu = () => setMenuVisit(null);
+  const railRef = useRef<HTMLElement>(null);
+  const peek = useHoverPeek(railRef, !takeover && fold.folded && !fold.menu);
   const [searching, setSearching] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -113,6 +116,8 @@ export function Shell({ children }: { children: ReactNode }) {
     >
       <div className="relative min-h-0 min-w-0 max-[760px]:contents">
         <Rail
+          navRef={railRef}
+          peek={peek}
           fold={fold}
           lights={lights}
           menuOpen={menuOpen}
@@ -136,9 +141,11 @@ export function Shell({ children }: { children: ReactNode }) {
       )}
       <div className="m-2 ml-0 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-sheet bg-paper-2 shadow-sheet max-[760px]:m-0 max-[760px]:rounded-none">
         <Banners />
+        {/* TopBar sits later in DOM order than Rail, so its drag region overrides Rail's no-drag overlays in Chromium. */}
         <TopBar
           folded={fold.folded}
           lights={lights}
+          draggable={!peek.peeking && !menuOpen}
           onMenu={() => setMenuVisit(menuOpen ? null : nav.visit)}
         />
         {/* Relative, so a page's absolutely placed screen-reader words can't hang below it as empty scroll. */}

@@ -145,6 +145,8 @@ def profile_of_admin_link(token: str) -> str | None:
     return match[1] if match else None
 
 
+type SignInClient = Literal["desktop", "web", "website"]
+DESKTOP_RETURN_HREF = "atlas://connectors"
 type PageKind = Literal["connected", "partial", "warning", "error"]
 
 
@@ -256,22 +258,23 @@ _ERROR_ICON = (
 
 
 def _safe_href(href: str | None) -> str | None:
-    """Allow only `https://`, `http://`, or relative `/` targets, rejecting control chars and
-    protocol-relative URLs."""
-    if not href:
-        return None
-    cleaned = href.strip()
+    """Allow only `https://`, `http://`, relative `/` targets, or the allowlisted desktop deep link
+    (`atlas://connectors`), rejecting control chars and protocol-relative URLs."""
+    cleaned = href.strip() if href else ""
     if not cleaned or any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in cleaned):
         return None
-    if cleaned.startswith("/"):
-        if cleaned.startswith(("//", "/\\")) or "\\" in cleaned:
-            return None
-        parsed = urlsplit(cleaned)
-        return cleaned if not parsed.scheme and not parsed.netloc else None
-    parsed = urlsplit(cleaned)
-    if parsed.scheme in {"http", "https"} and parsed.netloc:
+    if cleaned == DESKTOP_RETURN_HREF:
         return cleaned
-    return None
+    parsed = urlsplit(cleaned)
+    if cleaned.startswith("/"):
+        valid_relative = (
+            not cleaned.startswith(("//", "/\\"))
+            and "\\" not in cleaned
+            and not parsed.scheme
+            and not parsed.netloc
+        )
+        return cleaned if valid_relative else None
+    return cleaned if parsed.scheme in {"http", "https"} and parsed.netloc else None
 
 
 def _is_external(href: str) -> bool:

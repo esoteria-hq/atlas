@@ -65,7 +65,10 @@ def oauth_error_message(error: OAuthError) -> str:
 async def start(connection: Any, params: McpStartParams) -> McpStartResult:
     try:
         return await _service(connection).start(
-            params, connection.accounts.clock().timestamp(), connection.public_url
+            params,
+            connection.accounts.clock().timestamp(),
+            connection.public_url,
+            client=connection.client,
         )
     except (ValueError, SchemaError) as error:
         raise RpcError(

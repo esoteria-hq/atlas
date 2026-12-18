@@ -1,6 +1,9 @@
 """Pending OAuth sign-in flows persisted by SHA-256 of state, consumed once before expiry."""
 
 import sqlite3
+from typing import Literal
+
+import pytest
 
 from atlas.store.sign_in_flows import (
     SignInFlow,
@@ -10,8 +13,15 @@ from atlas.store.sign_in_flows import (
     save_flow,
 )
 
+type _Client = Literal["desktop", "web", "website"]
 
-def _sample(started_at: float = 1000.0, expires_at: float = 4600.0) -> SignInFlow:
+
+def _sample(
+    started_at: float = 1000.0,
+    expires_at: float = 4600.0,
+    *,
+    client: _Client = "desktop",
+) -> SignInFlow:
     return SignInFlow(
         provider="google",
         verifier="pkce-verifier-secret",
@@ -21,6 +31,7 @@ def _sample(started_at: float = 1000.0, expires_at: float = 4600.0) -> SignInFlo
         at="https://acme.example.com",
         settings={"region": "eu", "organization": "42"},
         admin_link="ab" * 32,
+        client=client,
     )
 
 
@@ -63,3 +74,28 @@ def test_prune_expired_flows_removes_only_expired_rows(database: sqlite3.Connect
     assert consume_flow(database, "state-expired", now=600.0) is None
     assert consume_flow(database, "state-exact", now=600.0) is not None
     assert consume_flow(database, "state-live", now=600.0) is not None
+
+
+@pytest.mark.parametrize("client", ["desktop", "web", "website"])
+def test_save_and_consume_round_trips_client(database: sqlite3.Connection, client: _Client) -> None:
+    state = f"v1.rowan.{client}." + "d" * 50
+    flow = _sample(client=client)
+    save_flow(database, state, flow)
+
+    consumed = consume_flow(database, state, now=2000.0)
+    assert consumed is not None
+    assert consumed.client == client
+
+
+def test_consume_normalizes_unexpected_client_to_desktop(database: sqlite3.Connection) -> None:
+    state = "v1.rowan." + "e" * 64
+    save_flow(database, state, _sample(client="web"))
+    database.execute(
+        "UPDATE sign_in_flows SET client = ? WHERE state_sha256 = ?",
+        ("unexpected-client", digest_of(state)),
+    )
+    database.commit()
+
+    consumed = consume_flow(database, state, now=2000.0)
+    assert consumed is not None
+    assert consumed.client == "desktop"

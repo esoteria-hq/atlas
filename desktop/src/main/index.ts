@@ -82,6 +82,7 @@ import type { ScreenAbortReason } from "../contract/generated";
 import { startAudioSettings } from "./audio-settings";
 import { answerKeyWatch, KeyWatch, routeKeyEvent } from "./keys";
 import { answerLinks } from "./links";
+import { installDeepLinks } from "./deep-link";
 import { startOnboarding } from "./onboarding";
 import { answerOpenAtLogin, openAtLogin } from "./open-at-login";
 import { type GrantPorts, noteHelperSwitchOff, readGrants } from "./grants";
@@ -166,6 +167,7 @@ function startAtlas(): void {
   );
 
   const startup = guardStartup();
+  const deepLinksReady = installDeepLinks(app, showMainPage, showMainWindow, isVerifyRun());
   const starting = app.whenReady().then(async () => {
     if (await promptMoveToApplicationsIfNeeded()) return;
     configureMainNetwork({
@@ -231,6 +233,7 @@ function startAtlas(): void {
     answerOpenAtLogin(login);
     const mainWindow = createMainWindow({ shown: !login.openedAtLogin() });
     startup.watch(mainWindow);
+    deepLinksReady();
     answerClipboard(mainWindow, clipboard);
     const started: { helper?: Helper; glances?: Glances; screenControl?: ScreenControlController } =
       {};
@@ -395,8 +398,6 @@ function startAtlas(): void {
       void deviceLine.then((line) => line.stop());
       tray.destroy();
     });
-    app.on("activate", showMainWindow);
-    app.on("second-instance", showMainWindow);
     return deviceLine.then(() =>
       answeredAll(
         [

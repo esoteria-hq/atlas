@@ -244,3 +244,19 @@ def test_a_link_for_stripe_switched_off_since_says_so_to_the_admin(
         200,
         True,
     )
+
+
+def test_an_expired_admin_link_never_links_to_the_web_app(
+    rpc: Rpc, browser: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from atlas.api import self_hosted_web
+
+    monkeypatch.setattr(self_hosted_web, "web_dist_dir", lambda: tmp_path)
+    profile, _ = link_parts(invite(rpc)["url"])
+
+    response = browser.get(f"/connect/{profile}." + "ab" * 32, follow_redirects=False)
+
+    assert response.status_code == 400
+    assert EXPIRED in response.text
+    assert "href='/app'" not in response.text
+    assert "Return to Atlas" not in response.text

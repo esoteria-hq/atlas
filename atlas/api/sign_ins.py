@@ -41,7 +41,7 @@ from atlas.integrations.public_address import (
 from atlas.integrations.tokens import CredentialsShut, Tokens, save_tokens
 from atlas.native_connectors import DeviceFlow, Loopback, ReturnThrough
 from atlas.one_off_tasks import OneOffTasks
-from atlas.sign_in_return import Page, SignInReturn
+from atlas.sign_in_return import Page, SignInClient, SignInReturn
 from atlas.store.admin_links import use_admin_link
 from atlas.store.connections import (
     PROVIDER_NAMES,
@@ -80,6 +80,18 @@ class CantStart(Exception):
 class Refused(Exception):
     """What the user gave before the sign-in won't do: an app at their own address without it, or
     at one Atlas won't reach, or settings an app doesn't ask. Says why in their words."""
+
+
+@dataclass(frozen=True)
+class StartContext:
+    """Caller context for starting a sign-in flow: optional admin link, login hint, and client."""
+
+    admin_link: str | None = None
+    login_hint: str | None = None
+    client: SignInClient = "desktop"
+
+
+_DEFAULT_START_CONTEXT = StartContext()
 
 
 @dataclass(frozen=True)
@@ -169,8 +181,7 @@ class SignIns:
         back: SignInReturn,
         settings: Mapping[str, str] | None = None,
         *,
-        admin_link: str | None = None,
-        login_hint: str | None = None,
+        context: StartContext = _DEFAULT_START_CONTEXT,
     ) -> Started:
         """The consent page for a new sign-in with `provider_name` coming `back` (Apollo's
         registers the profile with Apollo first, at its first sign-in from this return address;
@@ -221,8 +232,8 @@ class SignIns:
             raise CantStart(
                 f"{name} didn't answer, so Atlas can't open its page. Try again."
             ) from error
-        if login_hint and provider_name in _HINTED:
-            url = f"{url}&{urlencode({'login_hint': login_hint})}"
+        if context.login_hint and provider_name in _HINTED:
+            url = f"{url}&{urlencode({'login_hint': context.login_hint})}"
         entry = app_named(provider_name)
         host = _page_host(name, url) if entry and address_asked(entry) is not None else None
         now = self._now()
@@ -237,7 +248,8 @@ class SignIns:
                 expires_at=now + _SIGN_IN_LINK_SECONDS,
                 at=at,
                 settings=kept,
-                admin_link=admin_link,
+                admin_link=context.admin_link,
+                client=context.client,
             ),
         )
         return Started(url, host)
@@ -357,7 +369,7 @@ class SignIns:
         if not returned.code:
             return sign_in_return.EXPIRED
         name = PROVIDER_NAMES.get(flow.provider, flow.provider)
-        return_href = "" if flow.admin_link else None
+        return_href = sign_in_pages.return_href_for(flow.client, admin_link=flow.admin_link)
         try:
             tokens = await exchange_code(
                 provider,
@@ -706,12 +718,8 @@ def add_sign_in_routes(app: FastAPI, sign_ins: SignIns) -> None:
             and self_hosted_web.web_dist_dir() is not None
         ):
             return RedirectResponse(url=self_hosted_web.APP_PATH, status_code=302)
-        relayed = bool(request.headers.get("authorization"))
-        page = sign_in_pages.with_web_return(
-            await sign_ins.finish(
-                Returned(code, state, error, error_description, admin_consent, company)
-            ),
-            relayed=relayed,
+        page = await sign_ins.finish(
+            Returned(code, state, error, error_description, admin_consent, company)
         )
         return HTMLResponse(
             page.html(), status_code=page.status, headers=sign_in_return.LOCKED_DOWN_PAGE_HEADERS

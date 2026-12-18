@@ -5,15 +5,12 @@ import hashlib
 import re
 import sqlite3
 from datetime import UTC, datetime
-from pathlib import Path
 
 import pytest
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
 from starlette.datastructures import URL
 
 from atlas import sign_in_return
-from atlas.api import custom_mcp, self_hosted_web, sign_in_pages, sign_ins, ws
+from atlas.api import custom_mcp, sign_in_pages, sign_ins, ws
 from atlas.integrations.providers import Providers
 from atlas.sign_in_return import ActionLink, Detail, Page
 from atlas.store.sign_in_flows import SignInFlow
@@ -242,6 +239,11 @@ def test_page_legacy_positional_constructor_and_link_only() -> None:
         "/\\evil.example.com",
         "https://example.com/\ninjected",
         "ftp://files.example.com/a",
+        "file:///etc/passwd",
+        "atlas://evil",
+        "atlas://connectors?x=1",
+        "atlas://connectors/extra",
+        "atlas://connectors#frag",
     ],
 )
 def test_page_blocks_unsafe_hrefs_across_action_link_and_return_href(bad_href: str) -> None:
@@ -257,6 +259,24 @@ def test_page_blocks_unsafe_hrefs_across_action_link_and_return_href(bad_href: s
 
     assert "<a " not in rendered
     assert "href=" not in rendered
+
+
+def test_page_accepts_desktop_return_href_without_external_attrs() -> None:
+    page = Page(
+        200,
+        "Google is ready",
+        "priya@acme.com is connected. You can go back to Atlas.",
+        kind="connected",
+        eyebrow="Connected",
+        provider="google",
+        provider_name="Google",
+        return_href="atlas://connectors",
+    )
+    rendered = page.html()
+
+    assert "<a class='btn btn-primary' href='atlas://connectors'>Return to Atlas</a>" in rendered
+    assert "target='_blank'" not in rendered
+    assert "↗" not in rendered
 
 
 def test_page_escapes_html_and_xss_in_every_field() -> None:
@@ -314,85 +334,6 @@ def test_standard_pages_preserve_contracts() -> None:
     )
     assert "Atlas is approved" not in not_approved
     assert "class='node warn'" in not_approved
-
-
-def test_callback_route_guards_return_to_atlas_for_relayed_and_admin_pages(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    from atlas.store import db
-
-    database = sqlite3.connect(":memory:", check_same_thread=False)
-    db.migrate(database)
-    app = FastAPI()
-    tracker = sign_ins.SignIns(
-        database=database,
-        providers=Providers(),
-        profile="rowan",
-        clock=MovableClock(datetime(2026, 10, 15, 12, 0, tzinfo=UTC)),
-    )
-    sign_ins.add_sign_in_routes(app, tracker)
-    client = TestClient(app)
-
-    monkeypatch.setattr(self_hosted_web, "web_dist_dir", lambda: None)
-    without_web = client.get("/oauth/callback")
-    assert without_web.status_code == 400
-    assert "Return to Atlas" not in without_web.text
-
-    monkeypatch.setattr(self_hosted_web, "web_dist_dir", lambda: tmp_path)
-    normal = client.get("/oauth/callback")
-    assert normal.status_code == 400
-    assert "href='/app'" in normal.text
-    assert "Return to Atlas" in normal.text
-
-    relayed = client.get("/oauth/callback", headers={"Authorization": "Bearer relay-tok"})
-    assert relayed.status_code == 400
-    assert "href='/app'" not in relayed.text
-    assert "Return to Atlas" not in relayed.text
-
-    approved = client.get("/oauth/callback", params={"admin_consent": "True"})
-    assert approved.status_code == 200
-    assert "href='/app'" not in approved.text
-    assert "Return to Atlas" not in approved.text
-
-    not_approved = client.get(
-        "/oauth/callback", params={"admin_consent": "True", "error": "consent_required"}
-    )
-    assert not_approved.status_code == 200
-    assert "href='/app'" not in not_approved.text
-    assert "Return to Atlas" not in not_approved.text
-
-
-def test_with_web_return_attaches_only_for_non_relayed_user_pages(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.setattr(self_hosted_web, "web_dist_dir", lambda: tmp_path)
-    user_flow = SignInFlow("google", "v", "http://localhost:8700/oauth/callback", 0.0, 3600.0)
-    admin_flow = SignInFlow(
-        "stripe", "v", "https://atlas.example/oauth/callback", 0.0, 3600.0, admin_link="digest"
-    )
-
-    normal = sign_in_pages.with_web_return(
-        sign_in_pages.connected_page(user_flow, "priya@acme.com", ["Gmail"], [])
-    )
-    assert normal.return_href == "/app"
-    assert "href='/app'" in normal.html()
-
-    relayed = sign_in_pages.with_web_return(
-        sign_in_pages.connected_page(user_flow, "priya@acme.com", ["Gmail"], []),
-        relayed=True,
-    )
-    assert relayed.return_href is None
-    assert "Return to Atlas" not in relayed.html()
-
-    for external_page in (
-        sign_in_return.APPROVED,
-        sign_in_return.NOT_APPROVED,
-        sign_in_pages.connected_page(admin_flow, "finance@acme.com", [], []),
-    ):
-        wrapped = sign_in_pages.with_web_return(external_page)
-        assert wrapped.return_href == ""
-        assert "Return to Atlas" not in wrapped.html()
-        assert "href='/app'" not in wrapped.html()
 
 
 def test_connected_page_partial_scopes_and_admin_link_do_not_repeat_copy() -> None:
