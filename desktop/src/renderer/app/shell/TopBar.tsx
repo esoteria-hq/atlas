@@ -25,10 +25,12 @@ import { composeKeyName, computerWord } from "../../lib/platform";
 export function TopBar({
   folded,
   lights,
+  draggable = true,
   onMenu,
 }: {
   folded: boolean;
   lights: boolean;
+  draggable?: boolean;
   onMenu: () => void;
 }) {
   const navigator = useNavigator();
@@ -101,7 +103,10 @@ export function TopBar({
           </span>
         )}
       </nav>
-      <div aria-hidden="true" className="drag mx-3 min-w-0 flex-1 self-stretch" />
+      <div
+        aria-hidden="true"
+        className={cn(draggable && "drag", "mx-3 min-w-0 flex-1 self-stretch")}
+      />
       <BarLine />
       <TalkKey />
     </header>

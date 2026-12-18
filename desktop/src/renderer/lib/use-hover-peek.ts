@@ -164,3 +164,5 @@ export function useHoverPeek(panelRef: RefObject<HTMLElement | null>, enabled: b
 
   return { peeking, closePeek, onPointerEnter, onPointerLeave, onPointerDown };
 }
+
+export type HoverPeek = ReturnType<typeof useHoverPeek>;
