@@ -242,6 +242,10 @@ class Files(Protocol):
         """The words of a file only its provider's apps open (`sheet`: one sheet); else None."""
         ...
 
+    async def sheet_titles(self, line: Line, found: FileItem) -> list[str]:
+        """Every sheet title in a native spreadsheet workbook, in order; empty for other files."""
+        ...
+
     async def native_pdf(self, line: Line, found: FileItem) -> bytes | None:
         """None for any file but one only the provider's own apps open."""
         ...

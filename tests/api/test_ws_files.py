@@ -180,6 +180,40 @@ def test_a_google_sheet_reads_as_csv_per_sheet_or_one_sheet_when_asked(
     assert one["text"] == "Sheet: Q3\nPlan\nTeam"
 
 
+def test_reading_one_sheet_lists_the_workbooks_other_tabs(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    account = "rowan@example.com"
+    sheets = {
+        "Pending Invoices": [["Vendor", "Amount"], ["Acme", "500"]],
+        "Blocked Vendors": [["Vendor", "Reason"], ["ShadowPeak", "Fraud hold"]],
+    }
+    fake_google.drive(account).add(
+        DriveFile("ss_inv_tracker", "Invoice Tracker", GOOGLE_SHEET, sheets=sheets)
+    )
+    fake_google.drive(account).add(
+        DriveFile("ss_single", "Single Tab", GOOGLE_SHEET, sheets={"Only": [["A"], ["1"]]})
+    )
+
+    one, _ = run_tool(
+        fake_openai,
+        rpc,
+        "ReadConnectedFile",
+        {"account": account, "file_id": "ss_inv_tracker", "sheet": "Pending Invoices"},
+    )
+    single, _ = run_tool(
+        fake_openai,
+        rpc,
+        "ReadConnectedFile",
+        {"account": account, "file_id": "ss_single", "sheet": "Only"},
+    )
+
+    assert one["text"] == "Sheet: Pending Invoices\nVendor,Amount\nAcme,500"
+    assert one["sheets"] == ["Pending Invoices", "Blocked Vendors"]
+    assert "Blocked Vendors" in one["message"]
+    assert "other sheets" not in single["message"]
+
+
 @pytest.mark.parametrize(
     ("mime_type", "content"),
     [

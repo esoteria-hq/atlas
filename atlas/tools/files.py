@@ -20,6 +20,7 @@ from atlas.connections.files import (
     email_attachment_named,
     save,
     search,
+    sheet_titles,
     words_or_bytes,
 )
 from atlas.connections.reach import NO_SLACK, NotConnected, Reach, not_allowed
@@ -121,10 +122,11 @@ async def connected_file_read(args: JsonObject, context: ToolContext) -> str:
     file_id = text(args, "file_id")
     posted = slack_file(file_id) if file_id else None
     try:
+        tabs: list[str] = []
         if posted is not None:
             where, name, mime_type, read = await _read_slack(posted, args, context)
         else:
-            reach, name, mime_type, read = await _read(args, context)
+            reach, name, mime_type, read, tabs = await _read(args, context)
             where = {"account": reach.account}
         words = await _words(name, mime_type, read, args, context)
     except (_Refused, slack_files.NotPosted) as refused:
@@ -136,10 +138,24 @@ async def connected_file_read(args: JsonObject, context: ToolContext) -> str:
     which = file_id or text(args, "attachment_id") or ""
     shown = kept(context, f"{name} {which}", words.text, _TEXT_CHARS)
     message = f"Read {name}.{words.said}"
+    if tabs:
+        requested = text(args, "sheet") or ""
+        other = [tab for tab in tabs if tab.casefold() != requested.casefold()]
+        if other:
+            message += (
+                f" This workbook also has other sheets: {', '.join(other)}"
+                " (pass sheet=<name> or omit sheet to read them)."
+            )
     if len(words.text) > _TEXT_CHARS:
         message += " It is long, so its start and end are here"
         message += "." if posted else "; for a sheet, read one with sheet."
-    result = {"name": name, "type": _TYPES.get(mime_type, mime_type), "text": shown.text}
+    result: JsonObject = {
+        "name": name,
+        "type": _TYPES.get(mime_type, mime_type),
+        "text": shown.text,
+    }
+    if tabs:
+        result["sheets"] = tabs
     return json.dumps({**where, **result, **shown.saved, "message": message}, ensure_ascii=False)
 
 
@@ -205,7 +221,9 @@ def _posted_in(reach: Reach, found: SlackFile) -> JsonObject:
     return {"workspace": reach.connection.workspace_name, "link": found.link}
 
 
-async def _read(args: JsonObject, context: ToolContext) -> tuple[Reach, str, str, str | bytes]:
+async def _read(
+    args: JsonObject, context: ToolContext
+) -> tuple[Reach, str, str, str | bytes, list[str]]:
     file_id, message_id = text(args, "file_id"), text(args, "message_id")
     attachment_id = text(args, "attachment_id")
     attachment_name = text(args, "attachment_name")
@@ -234,17 +252,19 @@ async def _read(args: JsonObject, context: ToolContext) -> tuple[Reach, str, str
             account=reach.account,
             resource=thread_id or f"{message_id}:{attachment_id}",
         )
-        return reach, found.name, found.mime_type, found.content
+        return reach, found.name, found.mime_type, found.content, []
     if not reach.allows("files"):
         raise _Refused(not_allowed([reach], "files"))
-    item, read = await words_or_bytes(reach, file_id, sheet=text(args, "sheet"))
+    sheet = text(args, "sheet")
+    item, read = await words_or_bytes(reach, file_id, sheet=sheet)
+    tabs = await sheet_titles(reach, item) if sheet is not None else []
     record_source(
         connection_id=reach.connection.id,
         provider=reach.connection.provider,
         account=reach.account,
         resource=item.file_id or file_id,
     )
-    return reach, item.name, item.mime_type, read
+    return reach, item.name, item.mime_type, read, tabs
 
 
 def _drives(context: ToolContext, account: str | None) -> list[Reach]:

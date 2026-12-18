@@ -361,6 +361,9 @@ class _OneDrive:
     async def native_text(self, line: Line, found: FileItem, *, sheet: str | None) -> str | None:
         return None
 
+    async def sheet_titles(self, line: Line, found: FileItem) -> list[str]:
+        return []
+
     async def native_pdf(self, line: Line, found: FileItem) -> bytes | None:
         return None
 
