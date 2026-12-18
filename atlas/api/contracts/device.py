@@ -16,6 +16,25 @@ from atlas.api.contracts.apple_mail import (
     MailSearchResult,
 )
 from atlas.api.contracts.canvases import CanvasRenderParams, CanvasRenderResult
+from atlas.api.contracts.code_tools import (
+    CodeEditParams,
+    CodeEditResult,
+    CodeGitContextParams,
+    CodeGitContextResult,
+    CodeGlobParams,
+    CodeGlobResult,
+    CodeGrepParams,
+    CodeGrepResult,
+    CodeReadParams,
+    CodeReadResult,
+    CodeShellCheckParams,
+    CodeShellParams,
+    CodeShellResult,
+    CodeShellStopParams,
+    CodeShellStopResult,
+    CodeWriteParams,
+    CodeWriteResult,
+)
 from atlas.api.contracts.coding_tool_setup import CodingToolsReadParams, CodingToolsReadResult
 from atlas.api.contracts.imessage import (
     ImessageActivityParams,
@@ -538,6 +557,15 @@ type DeviceMethod = Literal[
     "coding.check",
     "coding.diff",
     "coding.open_folder",
+    "code.read",
+    "code.edit",
+    "code.write",
+    "code.grep",
+    "code.glob",
+    "code.shell",
+    "code.shell_check",
+    "code.shell_stop",
+    "code.git_context",
     "apps.list",
     "apps.resolve",
     "apps.permissions",
@@ -615,6 +643,15 @@ type DeviceParams = (
     | CodingCheckParams
     | CodingDiffParams
     | CodingOpenFolderParams
+    | CodeReadParams
+    | CodeEditParams
+    | CodeWriteParams
+    | CodeGrepParams
+    | CodeGlobParams
+    | CodeShellParams
+    | CodeShellCheckParams
+    | CodeShellStopParams
+    | CodeGitContextParams
     | AppsListParams
     | AppsResolveParams
     | AppsPermissionsParams
@@ -677,6 +714,14 @@ type DeviceResult = (
     | CodingCheckResult
     | CodingDiffResult
     | CodingOpenFolderResult
+    | CodeReadResult
+    | CodeEditResult
+    | CodeWriteResult
+    | CodeGrepResult
+    | CodeGlobResult
+    | CodeShellResult
+    | CodeShellStopResult
+    | CodeGitContextResult
     | AppsListResult
     | AppsResolveResult
     | AppsPermissionsResult

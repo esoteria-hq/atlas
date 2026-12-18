@@ -3340,6 +3340,186 @@ export interface SecretRequestResult {
   request: SecretRequest;
 }
 
+// atlas.api.contracts.code_tools: Atlas Code workspace tool wire contracts over the device line (WS
+// /device): repo-scoped hashline reads and edits, writes, ripgrep search, file listing, sandboxed
+// shell jobs, and git workspace context.
+
+export type CodeApprovalMode = "plan" | "ask" | "auto";
+
+export type CodeEditOp = "replace" | "insert_after" | "delete";
+
+export type CodeEditStrategy = "hashline" | "exact";
+
+export type CodeShellSafety = "read_only" | "mutating" | "forbidden";
+
+/** Maximum foreground or poll seconds for an Atlas Code shell command. */
+export const CODE_SHELL_MAX_SECONDS = 600;
+
+/** Default lines returned by one code.read call. */
+export const CODE_READ_DEFAULT_LINES = 250;
+
+/** Read a workspace-relative or workspace-bound file with line numbers and hashline anchors. */
+export interface CodeReadParams {
+  workspace: string;
+  path: string;
+  start_line?: number;
+  limit?: number;
+}
+
+/** One bounded slice of a workspace file, each line formatted as `<num>:<hash>|<text>`. */
+export interface CodeReadResult {
+  path: string;
+  content: string;
+  total_lines: number;
+  start_line: number;
+  end_line: number;
+  truncated: boolean;
+  binary?: boolean;
+  spilled_path?: string | null;
+}
+
+/** One anchored edit referencing `<line>:<2-char-hash>` tags emitted by `code.read`. */
+export interface CodeHashlineEdit {
+  op: CodeEditOp;
+  start_ref: string;
+  end_ref?: string | null;
+  content?: string;
+}
+
+/** Apply either hashline-anchored edits or an exact-string replacement inside `workspace`. */
+export interface CodeEditParams {
+  workspace: string;
+  path: string;
+  edits?: CodeHashlineEdit[];
+  old_string?: string | null;
+  new_string?: string | null;
+  replace_all?: boolean;
+}
+
+/** Outcome of an atomic file edit with its unified diff and line counts. */
+export interface CodeEditResult {
+  path: string;
+  diff: string;
+  added: number;
+  removed: number;
+  strategy: CodeEditStrategy;
+}
+
+/** Create or overwrite a file inside `workspace`, creating missing parent directories. */
+export interface CodeWriteParams {
+  workspace: string;
+  path: string;
+  content: string;
+}
+
+/** Outcome of a file write with its unified diff and whether the file was newly created. */
+export interface CodeWriteResult {
+  path: string;
+  diff: string;
+  added: number;
+  removed: number;
+  created: boolean;
+}
+
+/** Search workspace files with ripgrep (`rg`), spilling oversized output to disk. */
+export interface CodeGrepParams {
+  workspace: string;
+  pattern: string;
+  path?: string | null;
+  glob?: string | null;
+  fixed_strings?: boolean;
+  case_sensitive?: boolean;
+  max_matches?: number;
+}
+
+/** One ripgrep match inside the workspace. */
+export interface CodeGrepMatch {
+  path: string;
+  line: number;
+  hash: string;
+  text: string;
+}
+
+/** Matches found in the workspace, with `spilled_path` when full output was written to disk. */
+export interface CodeGrepResult {
+  matches: CodeGrepMatch[];
+  total_matches: number;
+  truncated: boolean;
+  spilled_path?: string | null;
+}
+
+/** List workspace files matching an optional glob via `rg --files`, newest first. */
+export interface CodeGlobParams {
+  workspace: string;
+  pattern?: string | null;
+  path?: string | null;
+  limit?: number;
+}
+
+/** Workspace-relative file paths matching a glob request. */
+export interface CodeGlobResult {
+  files: string[];
+  total_files: number;
+  truncated: boolean;
+}
+
+/** Run a shell command inside `workspace`, sandboxed by default via Seatbelt or bwrap. */
+export interface CodeShellParams {
+  workspace: string;
+  command: string;
+  seconds?: number;
+  background?: boolean;
+  unsandboxed?: boolean;
+  cwd?: string | null;
+}
+
+/** Output and lifecycle state of a workspace shell command or background job. */
+export interface CodeShellResult {
+  job_id?: string | null;
+  running?: boolean;
+  exit_code?: number | null;
+  output: string;
+  timed_out?: boolean;
+  truncated?: boolean;
+  sandboxed?: boolean;
+  spilled_path?: string | null;
+}
+
+/** Poll or wait on a running Atlas Code background shell job. */
+export interface CodeShellCheckParams {
+  job_id: string;
+  seconds?: number;
+  pattern?: string | null;
+}
+
+/** Terminate an Atlas Code background shell job and its process group. */
+export interface CodeShellStopParams {
+  job_id: string;
+}
+
+/** Confirmation that a background shell job was stopped. */
+export interface CodeShellStopResult {
+  job_id: string;
+  stopped: boolean;
+  output?: string;
+  exit_code?: number | null;
+}
+
+/** Inspect workspace git metadata and repo instruction files (`AGENTS.md`, `CLAUDE.md`). */
+export interface CodeGitContextParams {
+  workspace: string;
+}
+
+/** Workspace root, git state, and discovered instruction file contents for Atlas Code. */
+export interface CodeGitContextResult {
+  root: string;
+  branch?: string | null;
+  head?: string | null;
+  dirty?: boolean;
+  status_summary?: string;
+  instruction_files?: { [key: string]: string };
+}
+
 // atlas.api.contracts.coding_harnesses: Coding harness Settings over /ws: inspect available
 // open-source and configured coding harnesses, pick the default harness and run location, and add,
 // edit or remove custom open-source ACP harnesses.
@@ -5862,6 +6042,15 @@ export type DeviceMethod =
   | "coding.check"
   | "coding.diff"
   | "coding.open_folder"
+  | "code.read"
+  | "code.edit"
+  | "code.write"
+  | "code.grep"
+  | "code.glob"
+  | "code.shell"
+  | "code.shell_check"
+  | "code.shell_stop"
+  | "code.git_context"
   | "apps.list"
   | "apps.resolve"
   | "apps.permissions"
@@ -5939,6 +6128,15 @@ export type DeviceParams =
   | CodingCheckParams
   | CodingDiffParams
   | CodingOpenFolderParams
+  | CodeReadParams
+  | CodeEditParams
+  | CodeWriteParams
+  | CodeGrepParams
+  | CodeGlobParams
+  | CodeShellParams
+  | CodeShellCheckParams
+  | CodeShellStopParams
+  | CodeGitContextParams
   | AppsListParams
   | AppsResolveParams
   | AppsPermissionsParams
@@ -6001,6 +6199,14 @@ export type DeviceResult =
   | CodingCheckResult
   | CodingDiffResult
   | CodingOpenFolderResult
+  | CodeReadResult
+  | CodeEditResult
+  | CodeWriteResult
+  | CodeGrepResult
+  | CodeGlobResult
+  | CodeShellResult
+  | CodeShellStopResult
+  | CodeGitContextResult
   | AppsListResult
   | AppsResolveResult
   | AppsPermissionsResult
@@ -18401,6 +18607,24 @@ export interface DeviceMethods {
   "apps.wait": { params: AppsWaitParams; result: AppsWaitResult };
   /** Render a compiled Canvas module offscreen in a hidden sandboxed window and return a PNG. */
   "canvas.render": { params: CanvasRenderParams; result: CanvasRenderResult };
+  /** Apply hashline-anchored or exact-match edits atomically inside an Atlas Code workspace. */
+  "code.edit": { params: CodeEditParams; result: CodeEditResult };
+  /** Inspect git branch, status, and repo instruction files for an Atlas Code workspace. */
+  "code.git_context": { params: CodeGitContextParams; result: CodeGitContextResult };
+  /** List files in an Atlas Code workspace respecting ignore rules. */
+  "code.glob": { params: CodeGlobParams; result: CodeGlobResult };
+  /** Search an Atlas Code workspace with ripgrep, spilling large output to disk. */
+  "code.grep": { params: CodeGrepParams; result: CodeGrepResult };
+  /** Read a file inside an Atlas Code workspace with line numbers and hashline anchors. */
+  "code.read": { params: CodeReadParams; result: CodeReadResult };
+  /** Run a command in an Atlas Code workspace, sandboxed by default via Seatbelt or bwrap. */
+  "code.shell": { params: CodeShellParams; result: CodeShellResult };
+  /** Read output or wait on a running Atlas Code background shell job. */
+  "code.shell_check": { params: CodeShellCheckParams; result: CodeShellResult };
+  /** Terminate a running Atlas Code background shell job and its process tree. */
+  "code.shell_stop": { params: CodeShellStopParams; result: CodeShellStopResult };
+  /** Create or overwrite a file inside an Atlas Code workspace and return its unified diff. */
+  "code.write": { params: CodeWriteParams; result: CodeWriteResult };
   /**
    * Send up to 1 MiB of a screenshot or recording a coding job on a computer with no Files (Linux)
    * saved in its repository's atlas-artifacts/, as files.read sends a file; anything else, a link

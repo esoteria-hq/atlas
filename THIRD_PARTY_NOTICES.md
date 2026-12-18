@@ -1020,3 +1020,12 @@ is fetched from upstream and verified by pinned size and SHA-256.
   [thewh1teagle/kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) (MIT License).
 - Misaki English lexicons (`us_gold.json`, `us_silver.json`, `gb_gold.json`, `gb_silver.json`):
   [hexgrad/misaki](https://github.com/hexgrad/misaki) (Apache License 2.0).
+
+## can1357/oh-my-pi (hashline anchor editing concept)
+
+Atlas Code's line-hash edit anchoring (`atlas/code_hashline.py` and
+`desktop/src/main/code-tools/hashline.ts`) adopts the hashline `<line>:<hash>` edit anchoring
+pattern pioneered by `oh-my-pi` (OMP), implemented clean-room in Python and TypeScript with no
+upstream source code copied.
+
+- Reference project: [can1357/oh-my-pi](https://github.com/can1357/oh-my-pi), MIT License.
