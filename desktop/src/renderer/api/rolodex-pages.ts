@@ -31,6 +31,7 @@ import { rolodexSources } from "./rolodex";
 
 export type {
   ListTab,
+  PageConnection,
   PageDeal,
   PageLink,
   PageOwed,

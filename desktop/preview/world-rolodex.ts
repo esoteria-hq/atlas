@@ -46,6 +46,13 @@ export function seedRolodexPages(engine: FakeEngine): void {
           { path: "people/rosa-lima.md", name: "Rosa Lima" },
         ],
         linked_from: [{ path: "people/nina-ross.md", name: "Nina Ross" }],
+        connections: [
+          {
+            kind: "mutual",
+            via: [{ path: "people/nina-ross.md", name: "Nina Ross" }],
+            reason: "Nina introduced Priya during the Q3 pilot kickoff.",
+          },
+        ],
       },
     ),
   );
