@@ -1,11 +1,23 @@
 // Hovering the collapsed rail pops it out over the page without pinning it open.
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow } from "./open-main-window";
 
 const rail = () => screen.getByRole("navigation", { name: "Atlas" });
+const topBar = () => screen.getByRole("banner");
 const shellGrid = () => rail().closest<HTMLElement>("[style*='--rail-width']");
+
+function windowWidth(px: number) {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.split(" and ").every((part) => {
+      const [, kind, value] = /\((min|max)-width:\s*(\d+)px\)/.exec(part) ?? [];
+      return kind === "min" ? px >= Number(value) : kind === "max" ? px <= Number(value) : false;
+    }),
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+}
 
 function hoverEnter(target: Element, pointerType: "mouse" | "touch" = "mouse") {
   fireEvent.pointerEnter(target, { pointerType });
@@ -115,4 +127,66 @@ describe("hover-to-peek collapsed rail", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(rail()).not.toHaveAttribute("data-rail-peeking"));
   });
+
+  it.each(["darwin", "linux"] as const)(
+    "drops all window drag regions while peeking on %s and restores them on leave or pin",
+    async (platform) => {
+      localStorage.setItem("atlas.rail.folded", "1");
+      const { user } = await openMainWindow({ engine: new FakeEngine(), platform });
+
+      expect(topBar().querySelector(".drag")).not.toBeNull();
+      if (platform === "darwin") {
+        expect(rail().querySelector("[data-rail-lights]")).toHaveClass("drag");
+      }
+
+      hoverEnter(rail());
+      await waitFor(() => expect(rail()).toHaveAttribute("data-rail-peeking"));
+      expect(document.querySelectorAll(".drag")).toHaveLength(0);
+      expect(rail()).toHaveClass("no-drag");
+      expect(
+        within(rail()).getByRole("button", { name: "Expand sidebar" }).closest(".no-drag"),
+      ).not.toBeNull();
+
+      hoverLeave(rail());
+      await waitFor(() => expect(rail()).not.toHaveAttribute("data-rail-peeking"));
+      expect(topBar().querySelector(".drag")).not.toBeNull();
+      if (platform === "darwin") {
+        expect(rail().querySelector("[data-rail-lights]")).toHaveClass("drag");
+      }
+
+      hoverEnter(rail());
+      await waitFor(() => expect(rail()).toHaveAttribute("data-rail-peeking"));
+      expect(document.querySelectorAll(".drag")).toHaveLength(0);
+
+      await user.click(within(rail()).getByRole("button", { name: "Expand sidebar" }));
+      expect(rail()).not.toHaveAttribute("data-rail-peeking");
+      expect(topBar().querySelector(".drag")).not.toBeNull();
+      if (platform === "darwin") {
+        expect(rail().querySelector("[data-rail-lights]")).toHaveClass("drag");
+      }
+    },
+  );
+
+  it.each(["darwin", "linux"] as const)(
+    "drops window drag regions while the narrow menu drawer is open on %s and restores them on close",
+    async (platform) => {
+      windowWidth(600);
+      const { user } = await openMainWindow({ engine: new FakeEngine(), platform });
+
+      expect(topBar().querySelector(".drag")).not.toBeNull();
+
+      await user.click(screen.getByRole("button", { name: "Menu" }));
+      expect(document.querySelectorAll(".drag")).toHaveLength(0);
+      expect(rail()).toHaveClass("no-drag");
+      expect(
+        within(rail()).getByRole("button", { name: "Close menu" }).closest(".no-drag"),
+      ).not.toBeNull();
+
+      await user.click(within(rail()).getByRole("button", { name: "Close menu" }));
+      expect(topBar().querySelector(".drag")).not.toBeNull();
+      if (platform === "darwin") {
+        expect(document.querySelector("[data-rail-lights]")).toHaveClass("drag");
+      }
+    },
+  );
 });
