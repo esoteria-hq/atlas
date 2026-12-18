@@ -590,3 +590,91 @@ def test_slack_replies_prepends_root_merges_iso_and_unix_replies_and_filters_win
         }
     )
     assert [m["ts"] for m in one_reply["messages"]] == ["1773997500.000000"]
+
+
+def test_slack_search_parses_channel_user_date_phrase_and_multiword_queries() -> None:
+    import asyncio
+
+    import httpx
+
+    from evals.automationbench.slack import Slack
+
+    channels: list[Json] = [
+        {"id": "C_TAX", "name": "tax-updates"},
+        {"id": "ch_data_ops", "name": "data-ops"},
+        {"id": "C_SOC_OPS", "name": "social-ops"},
+    ]
+    users: list[Json] = [
+        {"id": "U_CFO", "name": "cfo", "profile": {"display_name": "cfo"}},
+        {"id": "U_OPS", "name": "opslead", "profile": {"display_name": "Ops Lead"}},
+    ]
+    messages: list[Json] = [
+        {
+            "ts": "1772536000.000100",  # 2026-03-03
+            "channel": "C_TAX",
+            "user": "U_CFO",
+            "text": "FYI the state effective rate changed from 5% to 4.5% effective March 1.",
+        },
+        {
+            "ts": "2026-01-28T00:00:00Z",
+            "channel": "ch_data_ops",
+            "user": "U_OPS",
+            "text": "Team update on CRM audit process: use tag CLEAN-2026-Q1. https://intranet/sop",
+            "thread_ts": "2026-01-28T00:00:00Z",
+        },
+        {
+            "ts": "2026-01-27T10:00:00Z",
+            "channel": "C_SOC_OPS",
+            "user": "U_OPS",
+            "text": "For today's social queue processing: include SOCQ-TAG-W05 in the subject.",
+        },
+    ]
+
+    async def fetch(asked: Asked) -> str:
+        method = asked.url.rsplit("/", 1)[-1]
+        if method == "conversations.list":
+            return json.dumps({"ok": True, "channels": channels})
+        if method == "users.list":
+            return json.dumps({"ok": True, "members": users})
+        if method == "search.messages":
+            q = str(asked.params.get("query") or "").lower()
+            hits = [m for m in messages if q in str(m["text"]).lower()]
+            return json.dumps({"ok": True, "messages": {"total": len(hits), "matches": hits}})
+        raise AssertionError(f"unexpected Slack call: {asked}")
+
+    slack = Slack("UBENCH0USER")
+
+    def search(query: str, *, count: int = 20) -> list[Json]:
+        req = httpx.Request(
+            "GET",
+            "https://slack.com/api/search.messages",
+            params={"query": query, "sort": "timestamp", "sort_dir": "desc", "count": str(count)},
+        )
+        body = asyncio.run(slack.answer(req, fetch)).json()
+        assert body["ok"] is True
+        return list(body["messages"]["matches"])
+
+    # Channel modifier + multi-word non-contiguous AND tokens
+    tax_hits = search("state effective 4.5% in:#tax-updates")
+    assert len(tax_hits) == 1
+    assert tax_hits[0]["channel"] == {"id": "C_TAX", "name": "tax-updates"}
+
+    # Channel-only filter (e.g. SearchSlack(channel="social-ops"))
+    soc_hits = search("in:#social-ops")
+    assert len(soc_hits) == 1
+    assert "SOCQ-TAG-W05" in soc_hits[0]["text"]
+
+    # Quoted phrase + from:@handle + has:link + is:thread
+    ops_hits = search('"CRM audit" from:@opslead has:link is:thread')
+    assert len(ops_hits) == 1
+    assert ops_hits[0]["channel"] == {"id": "ch_data_ops", "name": "data-ops"}
+
+    # Date boundaries (exclusive) + from:<@UID>
+    march_hits = search("from:<@U_CFO> after:2026-03-01 before:2026-03-10")
+    assert len(march_hits) == 1
+    assert march_hits[0]["channel"]["id"] == "C_TAX"
+    assert search("from:<@U_CFO> after:2026-03-03") == []
+
+    # Respects count and newest-first timestamp order
+    top_one = search("in:#data-ops", count=1)
+    assert len(top_one) == 1
