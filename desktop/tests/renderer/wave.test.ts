@@ -1,4 +1,4 @@
-// Pure DSP and frame-driver tests for the capsule's 14-bar voice waveform.
+// Pure DSP and frame-driver tests for the capsule's 5-bar Vowen-style voice waveform.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -10,19 +10,13 @@ import {
   WaveDriver,
   WaveMeter,
   barHeights,
+  idleShimmer,
 } from "../../src/renderer/app/capsule/wave";
 
 function mean(values: readonly number[]): number {
   let sum = 0;
   for (const v of values) sum += v;
   return values.length > 0 ? sum / values.length : 0;
-}
-
-function centerOuterMeans(heights: readonly number[]): { center: number; outer: number } {
-  return {
-    center: mean(heights.slice(5, 9)),
-    outer: mean([...heights.slice(0, 2), ...heights.slice(12)]),
-  };
 }
 
 function rmsFromDb(db: number): number {
@@ -159,12 +153,18 @@ function measureRealSpeech(raw: Float32Array, targetDb: number) {
   const activeRms = Math.sqrt(activeSq / Math.max(1, activeSamples));
   const scale = rmsFromDb(targetDb) / activeRms;
 
-  const meter = new WaveMeter();
+  let seed = 0x1357_9bdf;
+  const rng = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 0x1_0000_0000;
+  };
+  const meter = new WaveMeter(rng);
   const block = new Float32Array(blockLen);
   const barSums = new Float64Array(BAR_COUNT);
+  const barPeaks = new Float64Array(BAR_COUNT);
   let voicedFrames = 0;
   let flatVoicedFrames = 0;
-  let activeBarsSum = 0;
+  let spreadSum = 0;
 
   for (let b = 0; b < blockCount; b++) {
     const base = b * blockLen;
@@ -173,22 +173,26 @@ function measureRealSpeech(raw: Float32Array, targetDb: number) {
     meter.advance(8);
     if ((blockRms[b] ?? 0) > fileRms * 0.25) {
       voicedFrames += 1;
-      let activeBars = 0;
+      let lo = Infinity;
+      let hi = 0;
       for (let bar = 0; bar < BAR_COUNT; bar++) {
         const h = meter.heights[bar] ?? BAR_MIN_PX;
         barSums[bar] = (barSums[bar] ?? 0) + h;
-        if (h > BAR_MIN_PX + 0.2) activeBars += 1;
+        if (h > (barPeaks[bar] ?? 0)) barPeaks[bar] = h;
+        if (h < lo) lo = h;
+        if (h > hi) hi = h;
       }
-      if (activeBars === 0) flatVoicedFrames += 1;
-      activeBarsSum += activeBars;
+      if (hi <= BAR_MIN_PX + 0.2) flatVoicedFrames += 1;
+      spreadSum += hi - lo;
     }
   }
   const barMeans = Array.from(barSums, (sum) => sum / Math.max(1, voicedFrames));
   return {
     voicedFrames,
     flatPct: (flatVoicedFrames / Math.max(1, voicedFrames)) * 100,
-    meanActiveBars: activeBarsSum / Math.max(1, voicedFrames),
+    meanSpreadPx: spreadSum / Math.max(1, voicedFrames),
     barMeans,
+    barPeaks: [...barPeaks],
   };
 }
 
@@ -220,7 +224,7 @@ function stubDomEnvironment(reducedMotion = false) {
   const container = {
     querySelectorAll: () => bars,
   } as unknown as HTMLElement;
-  return { container, bars, stepFrame };
+  return { container, bars, stepFrame, pendingFrames: () => frames.size };
 }
 
 afterEach(() => {
@@ -228,30 +232,22 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("barHeights", () => {
-  it("maps all-zero and all-one band vectors to rest and lane ceiling", () => {
-    expect(barHeights(Array.from({ length: BAR_COUNT }, () => 0))).toEqual(
-      Array.from({ length: BAR_COUNT }, () => BAR_MIN_PX),
-    );
-    expect(barHeights(Array.from({ length: BAR_COUNT }, () => 1))).toEqual(
-      Array.from({ length: BAR_COUNT }, () => BAR_MAX_PX),
-    );
-  });
+describe("Vowen 5-bar geometry and idle shimmer", () => {
+  it("uses 5 bars in a 3..16 px lane mapped in Vowen's scrambled [2, 0, 4, 1, 3] order", () => {
+    expect(BAR_COUNT).toBe(5);
+    expect(BAR_MIN_PX).toBe(3);
+    expect(BAR_MAX_PX).toBe(16);
 
-  it("places lower bands toward the center and higher bands toward the outer edges", () => {
-    const lowHeavy = Array.from({ length: BAR_COUNT }, (_, i) => 1 - (i / (BAR_COUNT - 1)) * 0.8);
-    const highHeavy = Array.from(
-      { length: BAR_COUNT },
-      (_, i) => 0.2 + (i / (BAR_COUNT - 1)) * 0.8,
-    );
+    expect(barHeights([0, 0, 0, 0, 0])).toEqual([3, 3, 3, 3, 3]);
+    expect(barHeights([1, 1, 1, 1, 1])).toEqual([16, 16, 16, 16, 16]);
 
-    const lowBars = barHeights(lowHeavy);
-    const highBars = barHeights(highHeavy);
-
-    const lowTilt = centerOuterMeans(lowBars);
-    const highTilt = centerOuterMeans(highBars);
-    expect(lowTilt.center).toBeGreaterThan(lowTilt.outer);
-    expect(highTilt.outer).toBeGreaterThan(highTilt.center);
+    // Bands [0, 1, 2, 3, 4] map to bars [1, 3, 0, 4, 2] via BAR_TO_BAND = [2, 0, 4, 1, 3].
+    const heights = barHeights([0.2, 0.4, 0.6, 0.8, 1]);
+    expect(heights[0]).toBeCloseTo(3 + 0.6 * 13, 5);
+    expect(heights[1]).toBeCloseTo(3 + 0.2 * 13, 5);
+    expect(heights[2]).toBeCloseTo(3 + 1 * 13, 5);
+    expect(heights[3]).toBeCloseTo(3 + 0.4 * 13, 5);
+    expect(heights[4]).toBeCloseTo(3 + 0.8 * 13, 5);
   });
 
   it("clamps non-finite and out-of-range inputs safely", () => {
@@ -263,11 +259,21 @@ describe("barHeights", () => {
       expect(h).toBeLessThanOrEqual(BAR_MAX_PX);
     }
   });
+
+  it("computes subtle phase-offset idle shimmer in [0, 0.08] matching sin(t/300 + i*1.2)*0.04 + 0.04", () => {
+    const samples = Array.from({ length: BAR_COUNT }, (_, i) => idleShimmer(600, i));
+    for (let i = 0; i < BAR_COUNT; i++) {
+      expect(samples[i]).toBeCloseTo(Math.sin(600 / 300 + i * 1.2) * 0.04 + 0.04, 6);
+      expect(samples[i]).toBeGreaterThanOrEqual(0);
+      expect(samples[i]).toBeLessThanOrEqual(0.08 + 1e-9);
+    }
+    expect(Math.max(...samples) - Math.min(...samples)).toBeGreaterThan(0.03);
+  });
 });
 
 describe("WaveMeter", () => {
   it("starts settled at rest and ignores empty or non-finite samples", () => {
-    const meter = new WaveMeter();
+    const meter = new WaveMeter(() => 0);
     expect(meter.settled).toBe(true);
     expect(meter.voiceLevel).toBe(0);
     expect([...meter.heights]).toEqual(Array.from({ length: BAR_COUNT }, () => BAR_MIN_PX));
@@ -285,18 +291,18 @@ describe("WaveMeter", () => {
   });
 
   it("rejects DC offset, 62.5 Hz hum, white noise and pink noise up to 0.04 RMS", () => {
-    const dcMeter = new WaveMeter();
+    const dcMeter = new WaveMeter(() => 1);
     dcMeter.push(new Float32Array(256).fill(0.5));
     dcMeter.advance(32);
     expect(Math.max(...dcMeter.heights)).toBe(BAR_MIN_PX);
     expect(dcMeter.voiceLevel).toBe(0);
 
-    const humMeter = new WaveMeter();
+    const humMeter = new WaveMeter(() => 1);
     humMeter.push(sineBlock(62.5, 0.02, 256));
     humMeter.advance(32);
     expect(Math.max(...humMeter.heights)).toBe(BAR_MIN_PX);
 
-    const whiteMeter = new WaveMeter();
+    const whiteMeter = new WaveMeter(() => 1);
     for (let block = 0; block < 20; block++) {
       whiteMeter.push(noiseBlock(0.04, 128, 0x1000 + block * 97));
       whiteMeter.advance(8);
@@ -304,7 +310,7 @@ describe("WaveMeter", () => {
     expect(Math.max(...whiteMeter.heights)).toBe(BAR_MIN_PX);
     expect(whiteMeter.voiceLevel).toBe(0);
 
-    const pinkMeter = new WaveMeter();
+    const pinkMeter = new WaveMeter(() => 1);
     const pink = pinkNoiseStream(0.04, 128 * 30);
     for (let block = 0; block < 30; block++) {
       pinkMeter.push(pink.subarray(block * 128, (block + 1) * 128));
@@ -314,50 +320,76 @@ describe("WaveMeter", () => {
     expect(pinkMeter.voiceLevel).toBe(0);
   });
 
-  it("expands all 14 bars across vowels and broadband sibilants while tilting center vs outer", () => {
-    const vowelMeter = new WaveMeter();
-    const vowel = harmonicBlock([220, 440, 660], 0.15, 128 * 20);
-    for (let i = 0; i < 20; i++) {
+  it("moves bars independently across scrambled frequency bands for vowels vs sibilants", () => {
+    const vowelMeter = new WaveMeter(() => 0);
+    const vowel = harmonicBlock([220, 440, 660], 0.15, 128 * 24);
+    for (let i = 0; i < 24; i++) {
       vowelMeter.push(vowel.subarray(i * 128, (i + 1) * 128));
       vowelMeter.advance(8);
     }
     const vowelHeights = [...vowelMeter.heights];
-    const vowelTilt = centerOuterMeans(vowelHeights);
-    expect(Math.min(...vowelHeights)).toBeGreaterThan(BAR_MIN_PX + 1.5);
-    expect(vowelTilt.center).toBeGreaterThan(vowelTilt.outer);
+    // Low vowel formants drive band 0 (bar 1) and band 1 (bar 3), leaving band 4 (bar 2) short.
+    expect(vowelHeights[1]).toBeGreaterThan((vowelHeights[2] ?? 0) + 4);
+    expect(vowelHeights[3]).toBeGreaterThan((vowelHeights[2] ?? 0) + 4);
+    expect(Math.max(...vowelHeights) - Math.min(...vowelHeights)).toBeGreaterThan(5);
     expect(vowelMeter.voiceLevel).toBeGreaterThan(0.4);
 
-    const sibilantMeter = new WaveMeter();
+    const sibilantMeter = new WaveMeter(() => 0);
     const sibilant = sibilantBlock(rmsFromDb(-22), 128 * 24);
     for (let i = 0; i < 24; i++) {
       sibilantMeter.push(sibilant.subarray(i * 128, (i + 1) * 128));
       sibilantMeter.advance(8);
     }
     const sibilantHeights = [...sibilantMeter.heights];
-    const sibilantTilt = centerOuterMeans(sibilantHeights);
-    expect(Math.min(...sibilantHeights)).toBeGreaterThan(BAR_MIN_PX + 1);
-    expect(sibilantTilt.outer).toBeGreaterThan(sibilantTilt.center);
+    // High sibilants drive band 4 (bar 2, center), leaving band 0 (bar 1) short.
+    expect(sibilantHeights[2]).toBeGreaterThan((sibilantHeights[1] ?? 0) + 4);
+    expect(Math.max(...sibilantHeights) - Math.min(...sibilantHeights)).toBeGreaterThan(5);
   });
 
-  it("activates all 14 bars across real speech at normal and soft levels without a center hole", () => {
+  it("adds voice-proportional organic jitter during speech and zero jitter in silence", () => {
+    const quietZero = new WaveMeter(() => 0);
+    const quietMax = new WaveMeter(() => 1);
+    const silence = new Float32Array(128);
+    for (let i = 0; i < 10; i++) {
+      quietZero.push(silence);
+      quietZero.advance(8);
+      quietMax.push(silence);
+      quietMax.advance(8);
+    }
+    expect([...quietZero.heights]).toEqual([...quietMax.heights]);
+
+    const speechZero = new WaveMeter(() => 0);
+    const speechMax = new WaveMeter(() => 1);
+    const vowel = harmonicBlock([220, 440, 660], 0.12, 128 * 20);
+    for (let i = 0; i < 20; i++) {
+      const slice = vowel.subarray(i * 128, (i + 1) * 128);
+      speechZero.push(slice);
+      speechZero.advance(8);
+      speechMax.push(slice);
+      speechMax.advance(8);
+    }
+    // Non-dominant band (bar 2) receives bounded organic lift (~0.15 * env) when rng() === 1.
+    expect(speechMax.heights[2]).toBeGreaterThan((speechZero.heights[2] ?? 0) + 0.5);
+    expect((speechMax.heights[2] ?? 0) - (speechZero.heights[2] ?? 0)).toBeLessThan(2.5);
+  });
+
+  it("animates all 5 bars independently across real speech without expanding as a uniform block", () => {
     const speech = loadAskNotSpeech();
 
     const normal = measureRealSpeech(speech, -26);
     expect(normal.voicedFrames).toBeGreaterThan(100);
     expect(normal.flatPct).toBe(0);
-    expect(normal.meanActiveBars).toBeGreaterThanOrEqual(13);
-    const overallMean = mean(normal.barMeans);
-    const centerMean = mean([normal.barMeans[6] ?? 0, normal.barMeans[7] ?? 0]);
-    expect(centerMean).toBeGreaterThan(overallMean * 0.75);
-    expect(Math.min(...normal.barMeans)).toBeGreaterThan(BAR_MIN_PX + 2);
+    // Every bar participates over the sentence, and per-frame spread stays genuinely varied.
+    expect(Math.min(...normal.barPeaks)).toBeGreaterThan(8);
+    expect(normal.meanSpreadPx).toBeGreaterThan(3.5);
 
     const soft = measureRealSpeech(speech, -35);
-    expect(soft.meanActiveBars).toBeGreaterThanOrEqual(10);
     expect(soft.flatPct).toBeLessThan(10);
+    expect(Math.max(...soft.barPeaks)).toBeGreaterThan(6.5);
   });
 
   it("tracks loudness monotonically in one take and recovers immediately after loud speech", () => {
-    const meter = new WaveMeter();
+    const meter = new WaveMeter(() => 0.5);
     let sampleOffset = 0;
     const feedLevel = (db: number, blocks: number) => {
       const pcm = harmonicBlock([220, 440, 660, 1200], rmsFromDb(db), 128 * blocks, sampleOffset);
@@ -369,19 +401,19 @@ describe("WaveMeter", () => {
       return mean([...meter.heights]);
     };
 
-    const softMean = feedLevel(-32, 25);
-    const normalMean = feedLevel(-24, 25);
-    const loudMean = feedLevel(-16, 25);
-    const recoveredMean = feedLevel(-32, 35);
+    const softMean = feedLevel(-32, 30);
+    const normalMean = feedLevel(-24, 30);
+    const loudMean = feedLevel(-16, 30);
+    const recoveredMean = feedLevel(-32, 45);
 
     expect(softMean).toBeGreaterThan(BAR_MIN_PX + 1);
     expect(normalMean).toBeGreaterThan(softMean + 1);
     expect(loudMean).toBeGreaterThan(normalMean + 1);
-    expect(Math.abs(recoveredMean - softMean)).toBeLessThan(0.5);
+    expect(Math.abs(recoveredMean - softMean)).toBeLessThan(0.8);
   });
 
   it("decays an elevated noise floor during digital silence so soft speech still expands", () => {
-    const meter = new WaveMeter();
+    const meter = new WaveMeter(() => 0);
     for (let i = 0; i < 20; i++) {
       meter.push(noiseBlock(0.04, 128, 0x2000 + i * 31));
       meter.advance(8);
@@ -393,16 +425,16 @@ describe("WaveMeter", () => {
       meter.advance(8);
     }
 
-    const soft = harmonicBlock([220, 440, 660, 1200], rmsFromDb(-32), 128 * 25);
+    const soft = harmonicBlock([220, 440, 900, 1800], rmsFromDb(-32), 128 * 25);
     for (let i = 0; i < 25; i++) {
       meter.push(soft.subarray(i * 128, (i + 1) * 128));
       meter.advance(8);
     }
-    expect(Math.min(...meter.heights)).toBeGreaterThan(BAR_MIN_PX + 1);
+    expect(Math.max(...meter.heights)).toBeGreaterThan(BAR_MIN_PX + 2.5);
   });
 
   it("preserves an 8 ms burst across a 16 ms frame even when followed by silence", () => {
-    const meter = new WaveMeter();
+    const meter = new WaveMeter(() => 0);
     const burst = harmonicBlock([220, 440, 660], 0.2, 256);
     meter.push(burst.subarray(0, 128));
     meter.push(burst.subarray(128, 256));
@@ -410,29 +442,29 @@ describe("WaveMeter", () => {
     meter.push(new Float32Array(128));
 
     meter.advance(16);
-    expect(Math.max(...meter.heights)).toBeGreaterThan(BAR_MIN_PX + 2);
+    expect(Math.max(...meter.heights)).toBeGreaterThan(BAR_MIN_PX + 2.5);
     expect(meter.voiceLevel).toBeGreaterThan(0.15);
 
     meter.push(new Float32Array(128));
     meter.push(new Float32Array(128));
-    for (let i = 0; i < 40; i++) meter.advance(16);
+    for (let i = 0; i < 45; i++) meter.advance(16);
     expect(meter.settled).toBe(true);
   });
 
-  it("soft-knees loud peaks without clipping below BAR_MAX_PX", () => {
-    const meter = new WaveMeter();
-    for (let i = 0; i < 20; i++) {
+  it("soft-knees loud peaks without clipping above BAR_MAX_PX", () => {
+    const meter = new WaveMeter(() => 0.5);
+    for (let i = 0; i < 24; i++) {
       meter.push(sineBlock(250, 0.7, 128, i * 128));
       meter.advance(8);
     }
     const peak = Math.max(...meter.heights);
-    expect(peak).toBeGreaterThan(13);
+    expect(peak).toBeGreaterThan(14);
     expect(peak).toBeLessThanOrEqual(BAR_MAX_PX);
   });
 
   it("decays smoothly after release, clamps huge dt spikes and snaps on reset", () => {
-    const meter = new WaveMeter();
-    for (let i = 0; i < 16; i++) {
+    const meter = new WaveMeter(() => 0);
+    for (let i = 0; i < 20; i++) {
       meter.push(sineBlock(250, 0.25, 128, i * 128));
       meter.advance(8);
     }
@@ -444,13 +476,12 @@ describe("WaveMeter", () => {
     expect(meter.advance(-10)).toBe(true);
     expect(meter.advance(Number.NaN)).toBe(true);
 
-    // Clamping dtMs to 100 ms keeps a 5000 ms jump decaying smoothly instead of snapping.
     const stillMoving = meter.advance(5_000);
     expect(stillMoving).toBe(true);
     expect(Math.max(...meter.heights)).toBeGreaterThan(BAR_MIN_PX);
     expect(Math.max(...meter.heights)).toBeLessThan(activePeak);
 
-    for (let i = 0; i < 40; i++) meter.advance(16);
+    for (let i = 0; i < 45; i++) meter.advance(16);
     expect(meter.settled).toBe(true);
     expect(Math.max(...meter.heights)).toBe(BAR_MIN_PX);
     expect(meter.voiceLevel).toBe(0);
@@ -475,7 +506,7 @@ describe("WaveDriver", () => {
     expect(bars.every((bar) => bar.style.height === "3.0px")).toBe(true);
     expect(driver.voice.level).toBe(0);
 
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 16; i++) {
       driver.push(sineBlock(250, 0.2, 128, i * 128));
       stepFrame(8);
     }
@@ -485,82 +516,50 @@ describe("WaveDriver", () => {
     expect(driver.voice.level).toBeGreaterThan(0.5);
 
     driver.release();
-    for (let i = 0; i < 30; i++) stepFrame(16);
+    for (let i = 0; i < 40; i++) stepFrame(16);
     expect(bars.every((bar) => bar.style.height === "3.0px")).toBe(true);
     expect(driver.voice.level).toBe(0);
 
     driver.dispose();
   });
 
-  it("freezes live heights for closing animation and resets cleanly for the next take", () => {
+  it("shimmers gently while listening in silence and stops rAF once listening ends", () => {
     vi.useFakeTimers();
-    const { container, bars, stepFrame } = stubDomEnvironment();
+    const { container, bars, stepFrame, pendingFrames } = stubDomEnvironment();
     const driver = new WaveDriver();
     driver.bind(container);
 
-    for (let i = 0; i < 12; i++) {
-      driver.push(sineBlock(250, 0.25, 128, i * 128));
-      stepFrame(8);
-    }
-    const beforeFreeze = bars.map((bar) => bar.style.height);
-    expect(Math.max(...beforeFreeze.map(parseFloat))).toBeGreaterThan(10);
-
-    driver.freeze();
-    driver.push(new Float32Array(256));
-    for (let i = 0; i < 20; i++) stepFrame(16);
-    expect(bars.map((bar) => bar.style.height)).toEqual(beforeFreeze);
-
-    driver.reset();
-    expect(bars.every((bar) => bar.style.height === "3.0px")).toBe(true);
-
-    for (let i = 0; i < 12; i++) {
-      driver.push(sineBlock(250, 0.25, 128, i * 128));
-      stepFrame(8);
-    }
-    expect(Math.max(...bars.map((bar) => parseFloat(bar.style.height)))).toBeGreaterThan(10);
-
-    driver.dispose();
-  });
-
-  it("unfreezes after a closing freeze without interrupting an active take", () => {
-    vi.useFakeTimers();
-    const { container, bars, stepFrame } = stubDomEnvironment();
-    const driver = new WaveDriver();
-    driver.bind(container);
-
-    for (let i = 0; i < 12; i++) {
-      driver.push(sineBlock(250, 0.25, 128, i * 128));
-      stepFrame(8);
-    }
-    const activeHeights = bars.map((bar) => bar.style.height);
-    driver.unfreeze();
-    expect(bars.map((bar) => bar.style.height)).toEqual(activeHeights);
-
-    driver.freeze();
-    driver.push(sineBlock(250, 0.25, 256));
+    driver.setListening(true);
     stepFrame(16);
-    expect(bars.map((bar) => bar.style.height)).toEqual(activeHeights);
+    const heightsA = bars.map((bar) => parseFloat(bar.style.height));
+    expect(Math.max(...heightsA)).toBeGreaterThan(BAR_MIN_PX + 0.3);
+    expect(Math.max(...heightsA)).toBeLessThanOrEqual(4.1);
+    expect(Math.max(...heightsA) - Math.min(...heightsA)).toBeGreaterThan(0.2);
 
-    driver.unfreeze();
+    stepFrame(240);
+    const heightsB = bars.map((bar) => parseFloat(bar.style.height));
+    expect(heightsB).not.toEqual(heightsA);
+
+    driver.setListening(false);
+    stepFrame(16);
     expect(bars.every((bar) => bar.style.height === "3.0px")).toBe(true);
-
-    for (let i = 0; i < 12; i++) {
-      driver.push(sineBlock(250, 0.25, 128, i * 128));
-      stepFrame(8);
-    }
-    expect(Math.max(...bars.map((bar) => parseFloat(bar.style.height)))).toBeGreaterThan(10);
+    expect(pendingFrames()).toBe(0);
 
     driver.dispose();
   });
 
-  it("throttles DOM writes under prefers-reduced-motion while still painting final rest", () => {
+  it("disables idle shimmer and throttles DOM writes under prefers-reduced-motion", () => {
     vi.useFakeTimers();
-    const { container, bars, stepFrame } = stubDomEnvironment(true);
+    const { container, bars, stepFrame, pendingFrames } = stubDomEnvironment(true);
     const driver = new WaveDriver();
     driver.bind(container);
+
+    driver.setListening(true);
+    expect(pendingFrames()).toBe(0);
+    expect(bars.every((bar) => bar.style.height === "3.0px")).toBe(true);
 
     let writes = 0;
-    const targetBar = bars[5];
+    const targetBar = bars[1];
     if (!targetBar) throw new Error("missing bar");
     let current = targetBar.style.height;
     Object.defineProperty(targetBar.style, "height", {
@@ -580,8 +579,69 @@ describe("WaveDriver", () => {
     expect(parseFloat(current)).toBeGreaterThan(8);
 
     driver.release();
-    for (let i = 0; i < 40; i++) stepFrame(16);
+    for (let i = 0; i < 45; i++) stepFrame(16);
     expect(current).toBe("3.0px");
+
+    driver.dispose();
+  });
+
+  it("freezes live heights for closing animation and resets cleanly for the next take", () => {
+    vi.useFakeTimers();
+    const { container, bars, stepFrame } = stubDomEnvironment();
+    const driver = new WaveDriver();
+    driver.bind(container);
+
+    for (let i = 0; i < 16; i++) {
+      driver.push(sineBlock(250, 0.25, 128, i * 128));
+      stepFrame(8);
+    }
+    const beforeFreeze = bars.map((bar) => bar.style.height);
+    expect(Math.max(...beforeFreeze.map(parseFloat))).toBeGreaterThan(10);
+
+    driver.freeze();
+    driver.push(new Float32Array(256));
+    for (let i = 0; i < 20; i++) stepFrame(16);
+    expect(bars.map((bar) => bar.style.height)).toEqual(beforeFreeze);
+
+    driver.reset();
+    expect(bars.every((bar) => bar.style.height === "3.0px")).toBe(true);
+
+    for (let i = 0; i < 16; i++) {
+      driver.push(sineBlock(250, 0.25, 128, i * 128));
+      stepFrame(8);
+    }
+    expect(Math.max(...bars.map((bar) => parseFloat(bar.style.height)))).toBeGreaterThan(10);
+
+    driver.dispose();
+  });
+
+  it("unfreezes after a closing freeze without interrupting an active take", () => {
+    vi.useFakeTimers();
+    const { container, bars, stepFrame } = stubDomEnvironment();
+    const driver = new WaveDriver();
+    driver.bind(container);
+
+    for (let i = 0; i < 16; i++) {
+      driver.push(sineBlock(250, 0.25, 128, i * 128));
+      stepFrame(8);
+    }
+    const activeHeights = bars.map((bar) => bar.style.height);
+    driver.unfreeze();
+    expect(bars.map((bar) => bar.style.height)).toEqual(activeHeights);
+
+    driver.freeze();
+    driver.push(sineBlock(250, 0.25, 256));
+    stepFrame(16);
+    expect(bars.map((bar) => bar.style.height)).toEqual(activeHeights);
+
+    driver.unfreeze();
+    expect(bars.every((bar) => bar.style.height === "3.0px")).toBe(true);
+
+    for (let i = 0; i < 16; i++) {
+      driver.push(sineBlock(250, 0.25, 128, i * 128));
+      stepFrame(8);
+    }
+    expect(Math.max(...bars.map((bar) => parseFloat(bar.style.height)))).toBeGreaterThan(10);
 
     driver.dispose();
   });
