@@ -16,25 +16,7 @@ from atlas.api.contracts.apple_mail import (
     MailSearchResult,
 )
 from atlas.api.contracts.canvases import CanvasRenderParams, CanvasRenderResult
-from atlas.api.contracts.code_tools import (
-    CodeEditParams,
-    CodeEditResult,
-    CodeGitContextParams,
-    CodeGitContextResult,
-    CodeGlobParams,
-    CodeGlobResult,
-    CodeGrepParams,
-    CodeGrepResult,
-    CodeReadParams,
-    CodeReadResult,
-    CodeShellCheckParams,
-    CodeShellParams,
-    CodeShellResult,
-    CodeShellStopParams,
-    CodeShellStopResult,
-    CodeWriteParams,
-    CodeWriteResult,
-)
+from atlas.api.contracts.code_tools import CodeDeviceMethod, CodeDeviceParams, CodeDeviceResult
 from atlas.api.contracts.coding_tool_setup import CodingToolsReadParams, CodingToolsReadResult
 from atlas.api.contracts.imessage import (
     ImessageActivityParams,
@@ -508,93 +490,87 @@ class FilesFetchResult(BaseModel):
     end: bool = Field(description="These bytes reach the end of the file.")
 
 
-type DeviceMethod = Literal[
-    "obsidian.search",
-    "obsidian.read",
-    "obsidian.write",
-    "notes.search",
-    "notes.read",
-    "notes.create",
-    "notes.append",
-    "imessage.search",
-    "imessage.read",
-    "imessage.send",
-    "imessage.stage",
-    "imessage.attachment",
-    "imessage.chats",
-    "imessage.activity",
-    "contacts.find",
-    "mail.accounts",
-    "mail.search",
-    "mail.read",
-    "mail.draft",
-    "files.scope",
-    "files.changed",
-    "files.present",
-    "files.fetch",
-    "files.search",
-    "files.list",
-    "files.read",
-    "files.open",
-    "files.change",
-    "files.write",
-    "files.patch",
-    "coding_tools.read",
-    "commands.run",
-    "commands.shell",
-    "commands.check",
-    "commands.stop",
-    "coding.start",
-    "coding.reply",
-    "coding.stop",
-    "coding.status",
-    "coding.dump",
-    "coding.transcript",
-    "coding.remove",
-    "coding.projects",
-    "coding.pull_request",
-    "coding.artifact",
-    "coding.check",
-    "coding.diff",
-    "coding.open_folder",
-    "code.read",
-    "code.edit",
-    "code.write",
-    "code.grep",
-    "code.glob",
-    "code.shell",
-    "code.shell_check",
-    "code.shell_stop",
-    "code.git_context",
-    "apps.list",
-    "apps.resolve",
-    "apps.permissions",
-    "apps.state",
-    "apps.screenshot",
-    "apps.click",
-    "apps.drag",
-    "apps.move",
-    "apps.scroll",
-    "apps.key",
-    "apps.type",
-    "apps.set_value",
-    "apps.action",
-    "apps.focus",
-    "apps.wait",
-    "screen.lease_start",
-    "screen.lease_suspend",
-    "screen.lease_resume",
-    "screen.lease_end",
-    "screen.screenshot",
-    "screen.click",
-    "screen.drag",
-    "screen.move",
-    "screen.scroll",
-    "screen.key",
-    "screen.type",
-    "screen.hit_test",
-    "canvas.render",
-]
+type DeviceMethod = (
+    Literal[
+        "obsidian.search",
+        "obsidian.read",
+        "obsidian.write",
+        "notes.search",
+        "notes.read",
+        "notes.create",
+        "notes.append",
+        "imessage.search",
+        "imessage.read",
+        "imessage.send",
+        "imessage.stage",
+        "imessage.attachment",
+        "imessage.chats",
+        "imessage.activity",
+        "contacts.find",
+        "mail.accounts",
+        "mail.search",
+        "mail.read",
+        "mail.draft",
+        "files.scope",
+        "files.changed",
+        "files.present",
+        "files.fetch",
+        "files.search",
+        "files.list",
+        "files.read",
+        "files.open",
+        "files.change",
+        "files.write",
+        "files.patch",
+        "coding_tools.read",
+        "commands.run",
+        "commands.shell",
+        "commands.check",
+        "commands.stop",
+        "coding.start",
+        "coding.reply",
+        "coding.stop",
+        "coding.status",
+        "coding.dump",
+        "coding.transcript",
+        "coding.remove",
+        "coding.projects",
+        "coding.pull_request",
+        "coding.artifact",
+        "coding.check",
+        "coding.diff",
+        "coding.open_folder",
+        "apps.list",
+        "apps.resolve",
+        "apps.permissions",
+        "apps.state",
+        "apps.screenshot",
+        "apps.click",
+        "apps.drag",
+        "apps.move",
+        "apps.scroll",
+        "apps.key",
+        "apps.type",
+        "apps.set_value",
+        "apps.action",
+        "apps.focus",
+        "apps.wait",
+        "screen.lease_start",
+        "screen.lease_suspend",
+        "screen.lease_resume",
+        "screen.lease_end",
+        "screen.screenshot",
+        "screen.click",
+        "screen.drag",
+        "screen.move",
+        "screen.scroll",
+        "screen.key",
+        "screen.type",
+        "screen.hit_test",
+        "canvas.render",
+    ]
+    | CodeDeviceMethod
+)
 type DeviceParams = (
     ObsidianSearchParams
     | ObsidianReadParams
@@ -643,15 +619,7 @@ type DeviceParams = (
     | CodingCheckParams
     | CodingDiffParams
     | CodingOpenFolderParams
-    | CodeReadParams
-    | CodeEditParams
-    | CodeWriteParams
-    | CodeGrepParams
-    | CodeGlobParams
-    | CodeShellParams
-    | CodeShellCheckParams
-    | CodeShellStopParams
-    | CodeGitContextParams
+    | CodeDeviceParams
     | AppsListParams
     | AppsResolveParams
     | AppsPermissionsParams
@@ -714,14 +682,7 @@ type DeviceResult = (
     | CodingCheckResult
     | CodingDiffResult
     | CodingOpenFolderResult
-    | CodeReadResult
-    | CodeEditResult
-    | CodeWriteResult
-    | CodeGrepResult
-    | CodeGlobResult
-    | CodeShellResult
-    | CodeShellStopResult
-    | CodeGitContextResult
+    | CodeDeviceResult
     | AppsListResult
     | AppsResolveResult
     | AppsPermissionsResult

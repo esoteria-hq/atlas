@@ -20,8 +20,8 @@ class CodeSession:
     session_id: str
     workspace_root: str
     device_id: str | None = None
-    branch: str | None = None
-    repo: str | None = None
+    branch: str = ""
+    repo: str = ""
     approval_mode: CodeApprovalMode = "ask"
     advisor_model: str | None = None
     model_override: str | None = None
@@ -29,20 +29,32 @@ class CodeSession:
     updated_at: float = 0.0
 
 
-def _row_to_session(row: sqlite3.Row) -> CodeSession:
-    raw_mode = str(row["approval_mode"])
+def _row_to_session(row: tuple[object, ...]) -> CodeSession:
+    (
+        session_id,
+        workspace_root,
+        device_id,
+        branch,
+        repo,
+        raw_mode_val,
+        advisor_model,
+        model_override,
+        step_budget,
+        updated_at,
+    ) = row
+    raw_mode = str(raw_mode_val)
     mode: CodeApprovalMode = cast(CodeApprovalMode, raw_mode if raw_mode in _VALID_MODES else "ask")
     return CodeSession(
-        session_id=str(row["session_id"]),
-        workspace_root=str(row["workspace_root"]),
-        device_id=str(row["device_id"]) if row["device_id"] is not None else None,
-        branch=str(row["branch"]) if row["branch"] is not None else None,
-        repo=str(row["repo"]) if row["repo"] is not None else None,
+        session_id=str(session_id),
+        workspace_root=str(workspace_root),
+        device_id=str(device_id) if device_id is not None else None,
+        branch=str(branch) if branch is not None else "",
+        repo=str(repo) if repo is not None else "",
         approval_mode=mode,
-        advisor_model=str(row["advisor_model"]) if row["advisor_model"] is not None else None,
-        model_override=str(row["model_override"]) if row["model_override"] is not None else None,
-        step_budget=int(row["step_budget"]),
-        updated_at=float(row["updated_at"]),
+        advisor_model=str(advisor_model) if advisor_model is not None else None,
+        model_override=str(model_override) if model_override is not None else None,
+        step_budget=int(cast(int, step_budget)),
+        updated_at=float(cast(float, updated_at)),
     )
 
 
@@ -60,25 +72,12 @@ def get(connection: sqlite3.Connection, session_id: str) -> CodeSession | None:
     return _row_to_session(row) if row is not None else None
 
 
-def upsert(
-    connection: sqlite3.Connection,
-    *,
-    session_id: str,
-    workspace_root: str,
-    now: float,
-    device_id: str | None = None,
-    branch: str | None = None,
-    repo: str | None = None,
-    approval_mode: CodeApprovalMode = "ask",
-    advisor_model: str | None = None,
-    model_override: str | None = None,
-    step_budget: int = DEFAULT_CODE_STEP_BUDGET,
-) -> CodeSession:
-    """Create or replace the Atlas Code workspace binding for `session_id`."""
-    if approval_mode not in _VALID_MODES:
-        raise ValueError(f"Unsupported approval_mode: {approval_mode!r}")
-    if step_budget < 1:
-        raise ValueError(f"step_budget must be >= 1, got {step_budget}")
+def upsert(connection: sqlite3.Connection, session: CodeSession) -> CodeSession:
+    """Create or replace the Atlas Code workspace binding for `session.session_id`."""
+    if session.approval_mode not in _VALID_MODES:
+        raise ValueError(f"Unsupported approval_mode: {session.approval_mode!r}")
+    if session.step_budget < 1:
+        raise ValueError(f"step_budget must be >= 1, got {session.step_budget}")
     with transaction(connection):
         connection.execute(
             """
@@ -98,30 +97,19 @@ def upsert(
                 updated_at = excluded.updated_at
             """,
             (
-                session_id,
-                workspace_root,
-                device_id,
-                branch,
-                repo,
-                approval_mode,
-                advisor_model,
-                model_override,
-                step_budget,
-                now,
+                session.session_id,
+                session.workspace_root,
+                session.device_id,
+                session.branch or None,
+                session.repo or None,
+                session.approval_mode,
+                session.advisor_model,
+                session.model_override,
+                session.step_budget,
+                session.updated_at,
             ),
         )
-    return CodeSession(
-        session_id=session_id,
-        workspace_root=workspace_root,
-        device_id=device_id,
-        branch=branch,
-        repo=repo,
-        approval_mode=approval_mode,
-        advisor_model=advisor_model,
-        model_override=model_override,
-        step_budget=step_budget,
-        updated_at=now,
-    )
+    return session
 
 
 def set_model_override(

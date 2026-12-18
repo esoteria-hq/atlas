@@ -238,6 +238,40 @@ class CodeGitContextResult(BaseModel):
     instruction_files: dict[str, str] = Field(default_factory=dict[str, str])
 
 
+type CodeDeviceMethod = Literal[
+    "code.read",
+    "code.edit",
+    "code.write",
+    "code.grep",
+    "code.glob",
+    "code.shell",
+    "code.shell_check",
+    "code.shell_stop",
+    "code.git_context",
+]
+type CodeDeviceParams = (
+    CodeReadParams
+    | CodeEditParams
+    | CodeWriteParams
+    | CodeGrepParams
+    | CodeGlobParams
+    | CodeShellParams
+    | CodeShellCheckParams
+    | CodeShellStopParams
+    | CodeGitContextParams
+)
+type CodeDeviceResult = (
+    CodeReadResult
+    | CodeEditResult
+    | CodeWriteResult
+    | CodeGrepResult
+    | CodeGlobResult
+    | CodeShellResult
+    | CodeShellStopResult
+    | CodeGitContextResult
+)
+
+
 CODE_DEVICE_METHODS: tuple[MethodContract[Any, Any], ...] = (
     MethodContract(
         "code.read",
