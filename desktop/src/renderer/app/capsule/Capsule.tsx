@@ -155,7 +155,10 @@ export function Capsule() {
       new Microphone({
         onPcm: (pcm) => wave.push(pcm),
         onRelease: () => wave.release(),
-        onLive: () => setMicLive(true),
+        onLive: () => {
+          setMicLive(true);
+          wave.setListening(true);
+        },
       }),
   );
   const [cues] = useState(() => new CuePlayer());

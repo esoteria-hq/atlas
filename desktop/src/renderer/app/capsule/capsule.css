@@ -51,8 +51,8 @@ html.capsule-shell #root {
 }
 
 .capsule {
-  --bar-count: 14; /* BAR_COUNT in wave.ts */
-  --bar-w: 3px;
+  --bar-count: 5; /* BAR_COUNT in wave.ts */
+  --bar-w: 5px;
   --bar-gap: 3px;
   --wave-w: calc(var(--bar-count) * var(--bar-w) + (var(--bar-count) - 1) * var(--bar-gap));
   --mark-pad: 13px;
@@ -91,7 +91,7 @@ html.capsule-shell #root {
 .capsule-lane {
   flex: none;
   width: var(--wave-w);
-  height: 14px;
+  height: 16px;
   display: flex;
   align-items: center;
   overflow: hidden;
@@ -101,16 +101,16 @@ html.capsule-shell #root {
   display: flex;
   align-items: center;
   gap: var(--bar-gap);
-  height: 14px;
+  height: 16px;
 }
 
 .capsule-bar {
   flex: none;
   width: var(--bar-w);
   height: 3px;
-  border-radius: 2px;
-  background: var(--ink-on-void);
-  opacity: 0.95;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(237, 235, 240, 0.9), rgba(237, 235, 240, 0.6));
+  opacity: 1;
 }
 
 .capsule:not([data-view="listening"]) .capsule-bar {
