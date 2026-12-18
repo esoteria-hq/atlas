@@ -75,7 +75,7 @@ export function dayInvites(
   if (next)
     fromDay.push({
       icon: "cal",
-      words: `Prep me for ${next.title}`,
+      words: `Prep me for ${next.title.trim() ? next.title : `my ${next.time} meeting today`}`,
       line: `Your next meeting, at ${next.time}`,
     });
   const stop = stops[0];
