@@ -109,9 +109,9 @@ Note for the reviewer, with timestamps:
 Atlas has no Esoteria account or password. The reviewer needs a Mac, a Google account of their own
 choosing (a test account), and an AI key, which we provide with a spending limit.
 
-> 1. On a Mac (Apple silicon or Intel, macOS `CHECK:` the minimum version), download Atlas from
->    `CHECK:` the download link, for example https://esoteria.ai/download, open the disk image and
->    drag Atlas to Applications. Or run the one-line installer:
+> 1. On a Mac (Apple silicon or Intel, macOS 13+), download Atlas from
+>    https://esoteria.ai/download, open the disk image and drag Atlas to Applications. Or run the
+>    one-line installer:
 >    `curl -fsSL https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.sh | bash`
 > 2. Open Atlas. When it asks for an AI key, choose `CHECK:` the provider, and paste this key:
 >    `CHECK:` a key made for the review, with a spending limit of about 20 USD. It works only for
