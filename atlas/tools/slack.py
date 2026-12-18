@@ -109,9 +109,7 @@ async def slack_find(args: JsonObject, context: ToolContext) -> str:
         if fallback is not None:
             person = channel = fallback
         else:
-            return tool_error(
-                "Say who or what to find: person (a name or email) or channel (a name)."
-            )
+            channel = "*"
     reaches = reachable_from(context, "slack")
     if not reaches:
         return tool_error(NO_SLACK)
@@ -271,8 +269,8 @@ def search_found_message(shown: int, total: int) -> str:
     if shown == 0:
         return (
             "Found 0 messages. One empty search does not mean nothing is in Slack: try fewer or "
-            "simpler words, or call FindSlackPeopleAndChannels to list channels and people and "
-            "read relevant channel history with ReadSlackConversation."
+            "simpler words, or call FindSlackPeopleAndChannels (with no arguments or channel='*') "
+            "to list all channels and read relevant channel history with ReadSlackConversation."
         )
     if total > shown:
         return (
@@ -316,7 +314,8 @@ class FindSlackPeopleAndChannelsParams(BaseModel):
     person: str | None = Field(default=None, description="A name, email or member id.")
     channel: str | None = Field(
         default=None,
-        description="A channel's name, or words in it (acme deal), or its id.",
+        description="A channel's name, words in it (acme deal), its id, or '*' (or omit both"
+        " person and channel) to list channels in the workspace.",
     )
     max_results: int | None = Field(
         default=None,
@@ -340,7 +339,8 @@ _SEARCH_SCHEMA: JsonObject = schema_from_model(
 )
 
 _FIND_SCHEMA: JsonObject = schema_from_model(
-    "Find people and channels in every connected Slack workspace. Returns, for a person by"
+    "Find or list people and channels in every connected Slack workspace. Omit both person and"
+    " channel (or pass channel='*') to list all channels you can see. Returns, for a person by"
     " name, email or member id, their name, title, email, timezone and member id (which"
     " SearchSlack takes as person); for a channel by name or id, whether it is private,"
     " whether it is shared with another company (people outside the user's company can read"

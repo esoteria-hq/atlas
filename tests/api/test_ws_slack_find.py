@@ -240,11 +240,15 @@ def test_a_find_without_arguments_lists_channels(
     fake_slack: FakeSlack,
 ) -> None:
     connect_slack(rpc, browser, fake_slack, ACME, PRIYA)
+    fake_slack.content(ACME).add(
+        SlackChannel("C0ACME", "acme-deal"),
+        SlackChannel("C0GEN", "general"),
+    )
 
     result = run_tool(fake_openai, rpc, "FindSlackPeopleAndChannels", {})
 
     assert "error" not in result
-    assert {ch["name"] for ch in result["channels"]} >= {"#acme-deal", "#general"}
+    assert {ch["name"] for ch in result["channels"]} == {"#acme-deal", "#general"}
 
 
 def test_a_find_that_cant_run_says_why(

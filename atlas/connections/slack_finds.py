@@ -11,6 +11,7 @@ from atlas.integrations.slack_web import SlackChannel, SlackPerson, is_channel_i
 
 _LOOKING = 60.0
 _SEVERAL = 5
+_LIST_ALL = frozenset({"", "*", "all"})
 
 type _Page[T] = Callable[[str], Awaitable[tuple[list[T], str]]]
 
@@ -57,7 +58,11 @@ async def find_people(reach: Reach, query: str, *, limit: int) -> Finds[SlackPer
         return await _one(slack.person(reach, query))
     if "@" in query.removeprefix("@"):
         return await _one(slack.person_by_email(reach, query.lower()))
-    words = query.lower().removeprefix("@").split()
+    words = (
+        []
+        if query.strip().lower().removeprefix("@") in _LIST_ALL
+        else query.lower().removeprefix("@").split()
+    )
 
     def matches(person: SlackPerson) -> bool:
         named = f"{person.name} {person.display_name} {person.handle}".lower()
@@ -105,7 +110,8 @@ async def find_channels(reach: Reach, query: str, *, limit: int) -> Finds[SlackC
     if is_channel_id(query):
         return await _one(slack.channel(reach, query))
     asked = query.strip()
-    words = re.split(r"[\s\-_]+", asked.lower().removeprefix("#").strip())
+    cleaned = asked.lower().removeprefix("#").strip()
+    words = [] if cleaned in _LIST_ALL else [w for w in re.split(r"[\s\-_]+", cleaned) if w]
 
     def matches(channel: SlackChannel) -> bool:
         return channel.channel_id == asked or all(word in channel.name.lower() for word in words)
