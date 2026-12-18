@@ -27,7 +27,10 @@ function hoverLeave(target: Element, pointerType: "mouse" | "touch" = "mouse") {
   fireEvent.pointerLeave(target, { pointerType });
 }
 
-afterEach(() => localStorage.clear());
+afterEach(() => {
+  localStorage.clear();
+  vi.unstubAllGlobals();
+});
 
 describe("hover-to-peek collapsed rail", () => {
   it("pops out on mouse hover without shifting the grid or pinning, and collapses when the mouse leaves", async () => {
