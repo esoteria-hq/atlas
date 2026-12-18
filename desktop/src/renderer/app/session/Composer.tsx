@@ -23,11 +23,7 @@ import { ScreenContext } from "../../store/screen";
 import { stopKey } from "../../store/turns";
 import type { Unsent } from "../../store/unsent";
 import { AttachedCardChip } from "./AttachedCardView";
-import {
-  CodeComposerInnerControls,
-  CodeWorkspaceStrip,
-  useCodeSessionControls,
-} from "./CodeComposerControls";
+import { CodeComposerInnerControls, useCodeSessionControls } from "./CodeComposerControls";
 import { AttachKey, FileChips, FileDrop, useMessageFiles } from "./ComposerFiles";
 import { matchOnePasswordMention, OnePasswordMention } from "./OnePasswordMention";
 import { DictateKey } from "../../components/voice-keys";
@@ -130,7 +126,7 @@ export function Composer({
     index: 0,
   });
   const sendWithModEnter = useSendWithModEnter();
-  const code = useCodeSessionControls(codeSession, onDetachRepo);
+  const code = useCodeSessionControls(codeSession?.session_id ?? null, onDetachRepo);
   const screen = use(ScreenContext);
   const field = useRef<HTMLTextAreaElement | null>(null);
   const box = useRef<HTMLFormElement>(null);
@@ -606,15 +602,6 @@ export function Composer({
             />
           )}
         </form>
-        {codeSession && sessionId && (
-          <CodeWorkspaceStrip
-            codeSession={codeSession}
-            sessionId={sessionId}
-            onUpdate={code.onUpdate}
-            onSwitchBranch={code.onSwitchBranch}
-            onDetach={code.onDetach}
-          />
-        )}
       </div>
     </div>
   );

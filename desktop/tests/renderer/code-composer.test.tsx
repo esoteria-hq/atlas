@@ -1,6 +1,5 @@
-// Atlas Code's composer controls: the approval shield, model and reviewer, branch switcher, Attach
-// repo, the effort picker, the box showing its workspace strip only while a chat is a code session,
-// and the empty chat inviting coding starters.
+// Atlas Code's unified single-box composer controls: combined model and effort picker, reviewer,
+// approval shield, shared RepoMenu and BranchMenu, Attach repo, and the Code Home invitation.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -10,9 +9,9 @@ import type { CodeSessionView, RpcMethod } from "../../src/contract/generated";
 import { EngineContext } from "../../src/renderer/api/engine-context";
 import {
   AttachRepoButton,
+  BranchMenu,
   CodeComposerInnerControls,
-  CodeSessionHeaderBar,
-  CodeWorkspaceStrip,
+  RepoMenu,
   useCodeSessionControls,
 } from "../../src/renderer/app/session/CodeComposerControls";
 import { BoxHandlesContext, type BoxHandles } from "../../src/renderer/app/session/box-handle";
@@ -61,6 +60,7 @@ function startEngine() {
         root: "/work/atlas",
         files: [{ path: "a.ts", status: "M", added: 4, removed: 1 }],
       });
+    if (method === "code_session.skills") return Promise.resolve({ skills: [] });
     return Promise.reject(new Error(`unmocked ${method}`));
   }) as never);
   vi.spyOn(client, "once").mockImplementation(((
@@ -79,24 +79,27 @@ function startEngine() {
   return { wrapper, reads, writes };
 }
 
-/** The strip and the box's controls wired as the composer wires them. */
+/** The unified composer controls and shared header menus wired through useCodeSessionControls. */
 function Wired({
   session = SESSION,
   onDetach,
+  worktreeLabel,
 }: {
   session?: CodeSessionView;
   onDetach?: () => void;
+  worktreeLabel?: string;
 }) {
-  const code = useCodeSessionControls(session, onDetach);
+  const code = useCodeSessionControls(session.session_id, onDetach);
   return (
     <>
       <CodeComposerInnerControls codeSession={session} usagePercent={34} onUpdate={code.onUpdate} />
-      <CodeWorkspaceStrip
+      <RepoMenu codeSession={session} onUpdate={code.onUpdate} onDetach={code.onDetach} />
+      <BranchMenu
         codeSession={session}
         sessionId={session.session_id}
         onUpdate={code.onUpdate}
         onSwitchBranch={code.onSwitchBranch}
-        onDetach={code.onDetach}
+        worktreeLabel={worktreeLabel}
       />
     </>
   );
@@ -128,19 +131,46 @@ describe("Atlas Code composer controls", () => {
     }
   });
 
-  it("sets and clears the model override", async () => {
+  it("combines model and effort in a single picker", async () => {
     const { wrapper, writes } = startEngine();
     const user = userEvent.setup();
-    render(<Wired session={{ ...SESSION, model_override: "gpt-5" }} />, { wrapper });
-    expect(screen.getByRole("button", { name: "Model" })).toHaveTextContent("gpt-5");
+    const { rerender } = render(<Wired />, { wrapper });
+    expect(screen.getByRole("button", { name: "Model and effort" })).toHaveTextContent("Default");
 
-    await user.click(screen.getByRole("button", { name: "Model" }));
-    await user.click(await screen.findByRole("menuitem", { name: /Default: claude-sonnet/ }));
+    // Pick effort from the combined dropdown.
+    await user.click(screen.getByRole("button", { name: "Model and effort" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "High" }));
+    await waitFor(() =>
+      expect(writes.at(-1)).toEqual({
+        method: "code_session.update",
+        params: { session_id: "s1", effort_override: "high" },
+      }),
+    );
+
+    rerender(<Wired session={{ ...SESSION, effort_override: "medium" }} />);
+    expect(screen.getByRole("button", { name: "Model and effort" })).toHaveTextContent(
+      "Default · Medium",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Model and effort" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Default" }));
+    await waitFor(() =>
+      expect(writes.at(-1)?.params).toEqual({ session_id: "s1", clear_effort_override: true }),
+    );
+
+    // Override and clear model in the same picker.
+    rerender(<Wired session={{ ...SESSION, model_override: "gpt-5", effort_override: "high" }} />);
+    expect(screen.getByRole("button", { name: "Model and effort" })).toHaveTextContent(
+      "gpt-5 · High",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Model and effort" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: /Default: claude-sonnet/ }));
     await waitFor(() =>
       expect(writes.at(-1)?.params).toEqual({ session_id: "s1", clear_model_override: true }),
     );
 
-    await user.click(screen.getByRole("button", { name: "Model" }));
+    await user.click(screen.getByRole("button", { name: "Model and effort" }));
     await user.type(await screen.findByRole("textbox", { name: "Model name" }), "o3{Enter}");
     await waitFor(() =>
       expect(writes.at(-1)?.params).toEqual({ session_id: "s1", model_override: "o3" }),
@@ -166,45 +196,18 @@ describe("Atlas Code composer controls", () => {
     );
   });
 
-  it("shows the context ring with its percentage", () => {
+  it("shows the Atlas Code badge and context ring with its percentage", () => {
     const { wrapper } = startEngine();
     render(<Wired />, { wrapper });
+    expect(screen.getByText("Atlas Code")).toBeVisible();
     expect(screen.getByTitle("Estimated context window usage")).toHaveTextContent("34%");
   });
 
-  it("picks the effort beside the model and clears it back to the profile default", async () => {
+  it("checks out and creates branches through code_git.action and renders worktreeLabel", async () => {
     const { wrapper, writes } = startEngine();
     const user = userEvent.setup();
-    const { rerender } = render(<Wired />, { wrapper });
-    expect(screen.getByRole("button", { name: "Effort" })).toHaveTextContent("Effort: Default");
-
-    for (const [name, effort] of [
-      ["High", "high"],
-      ["Low", "low"],
-    ] as const) {
-      await user.click(screen.getByRole("button", { name: "Effort" }));
-      await user.click(await screen.findByRole("menuitem", { name }));
-      await waitFor(() =>
-        expect(writes.at(-1)).toEqual({
-          method: "code_session.update",
-          params: { session_id: "s1", effort_override: effort },
-        }),
-      );
-    }
-
-    rerender(<Wired session={{ ...SESSION, effort_override: "medium" }} />);
-    expect(screen.getByRole("button", { name: "Effort" })).toHaveTextContent("Effort: Medium");
-    await user.click(screen.getByRole("button", { name: "Effort" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Profile default" }));
-    await waitFor(() =>
-      expect(writes.at(-1)?.params).toEqual({ session_id: "s1", clear_effort_override: true }),
-    );
-  });
-
-  it("checks out and creates branches through code_git.action", async () => {
-    const { wrapper, writes } = startEngine();
-    const user = userEvent.setup();
-    render(<Wired />, { wrapper });
+    render(<Wired worktreeLabel="spurdog" />, { wrapper });
+    expect(screen.getByRole("button", { name: "Branch" })).toHaveTextContent("spurdog · main");
 
     await user.click(screen.getByRole("button", { name: "Branch" }));
     await user.click(await screen.findByRole("menuitem", { name: "feature" }));
@@ -234,8 +237,6 @@ describe("Atlas Code composer controls", () => {
     const user = userEvent.setup();
     const onDetach = vi.fn();
     render(<Wired onDetach={onDetach} />, { wrapper });
-    expect(screen.getByText("This computer")).toBeVisible();
-    expect(screen.getByText("Atlas Code")).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: "Workspace" }));
     await user.click(await screen.findByRole("menuitem", { name: /orca/ }));
@@ -262,20 +263,6 @@ describe("Atlas Code composer controls", () => {
     await user.type(await screen.findByRole("textbox", { name: "Repo path" }), "/tmp/new{Enter}");
     expect(onAttach).toHaveBeenLastCalledWith("/tmp/new");
   });
-
-  it("opens the Changes and Terminal panes from the header", async () => {
-    const { wrapper } = startEngine();
-    const user = userEvent.setup();
-    const onOpenPane = vi.fn();
-    render(<CodeSessionHeaderBar codeSession={SESSION} sessionId="s1" onOpenPane={onOpenPane} />, {
-      wrapper,
-    });
-    expect(await screen.findByRole("button", { name: /Changes\s*\+4 -1/ })).toBeVisible();
-    await user.click(screen.getByRole("button", { name: /Changes/ }));
-    expect(onOpenPane).toHaveBeenLastCalledWith("changes");
-    await user.click(screen.getByRole("button", { name: /Terminal/ }));
-    expect(onOpenPane).toHaveBeenLastCalledWith("terminal");
-  });
 });
 
 describe("Composer in a code session", () => {
@@ -295,7 +282,7 @@ describe("Composer in a code session", () => {
     />
   );
 
-  it("hides the workspace strip in a normal chat", () => {
+  it("keeps normal chat clean without code controls", () => {
     const { wrapper } = startEngine();
     render(box(null), { wrapper });
     expect(screen.getByRole("textbox", { name: "Message Atlas" })).toHaveAttribute(
@@ -304,19 +291,20 @@ describe("Composer in a code session", () => {
     );
     expect(screen.queryByLabelText("Code workspace")).toBeNull();
     expect(screen.queryByRole("button", { name: "Approval" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Model" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Model and effort" })).toBeNull();
   });
 
-  it("shows the strip, the controls, and the code placeholder in a code session", () => {
+  it("shows unified single-box controls inside the form and omits CodeWorkspaceStrip", () => {
     const { wrapper } = startEngine();
     render(box(SESSION), { wrapper });
     expect(screen.getByRole("textbox", { name: "Message Atlas" })).toHaveAttribute(
       "placeholder",
       "Ask Atlas Code to read, edit, test, or review... (@file, /skill)",
     );
-    expect(screen.getByLabelText("Code workspace")).toBeVisible();
+    expect(screen.queryByLabelText("Code workspace")).toBeNull();
+    expect(screen.getByText("Atlas Code")).toBeVisible();
     expect(screen.getByRole("button", { name: "Approval" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Model" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Model and effort" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Reviewer" })).toBeVisible();
     expect(screen.getByTitle("Estimated context window usage")).toHaveTextContent("12%");
     expect(screen.getByRole("button", { name: "Send" })).toBeVisible();
@@ -325,9 +313,9 @@ describe("Composer in a code session", () => {
 
 describe("an empty chat's invitation in a code session", () => {
   const CODE_STARTERS = [
-    "Explain this repo",
     "Review uncommitted diff",
-    "Fix a failing test",
+    "Run tests and checks",
+    "Explain this architecture",
     "Plan a change",
   ];
 
@@ -348,20 +336,19 @@ describe("an empty chat's invitation in a code session", () => {
     return put;
   }
 
-  it("asks what to build, names the repo and branch, and offers coding starters", async () => {
+  it("shows the worktree home heading and offers coding starter cards", async () => {
     const put = invite(SESSION);
-    const region = screen.getByRole("region", { name: "What should we build?" });
-    expect(region).toHaveTextContent("atlas · main");
+    const region = screen.getByRole("region", { name: "atlas" });
     const starters = within(region).getByRole("list", { name: "Start with" });
-    expect(
-      within(starters)
-        .getAllByRole("button")
-        .map((chip) => chip.textContent),
-    ).toEqual(CODE_STARTERS);
+    const buttons = within(starters).getAllByRole("button");
+    expect(buttons).toHaveLength(CODE_STARTERS.length);
+    for (const [index, title] of CODE_STARTERS.entries()) {
+      expect(buttons[index]).toHaveTextContent(title);
+    }
     expect(screen.queryByText("Research a company")).toBeNull();
     expect(screen.queryByText("Draft an email")).toBeNull();
 
-    await userEvent.setup().click(screen.getByRole("button", { name: "Review uncommitted diff" }));
+    await userEvent.setup().click(buttons[0] as HTMLElement);
     expect(put).toHaveBeenLastCalledWith(
       "Review my current uncommitted git diff for bugs, edge cases, and polish.",
     );

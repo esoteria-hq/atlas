@@ -29,7 +29,9 @@ import { isStreaming, type TranscriptMessage } from "../../store/chat-transcript
 import { atWork, fallbackTurn, turnOf } from "../../store/turns";
 import { cloudComputerUse } from "../screen";
 import { CloudComputerEntry } from "./CloudComputerEntry";
-import { AttachRepoButton, CodeSessionHeaderBar } from "./CodeComposerControls";
+import { CodeBottomTerminal } from "./CodeBottomTerminal";
+import { AttachRepoButton } from "./CodeComposerControls";
+import { CodeWorktreeBar, repoShortName } from "./CodeWorktreeBar";
 import { Composer } from "./Composer";
 import type { QuotedReply } from "./quote-reply";
 import { Announcer, SessionMessages } from "./SessionMessages";
@@ -71,7 +73,13 @@ export function SessionPage() {
   const list = useStore(sessions.$sessions);
   const known = [...list.sessions, ...(list.found ?? [])];
   const title = known.find((s) => s.id === state.sessionId)?.title ?? nav.view?.title ?? "";
-  useScreenMeta({ crumbs: [["Chats"], [title || NEW_CHAT]] });
+  const codeSession = useCodeSession(state.sessionId).data ?? null;
+  const isCodeSession = Boolean(codeSession && state.sessionId);
+  useScreenMeta(
+    codeSession && state.sessionId
+      ? { crumbs: [["Code"], [title || repoShortName(codeSession)]], hideBar: true }
+      : { crumbs: [["Chats"], [title || NEW_CHAT]] },
+  );
   const started = state.messages.some((message) => message.role === "rep");
   const shownReach = useShownReach();
   const sidePane = useSidePane();
@@ -97,7 +105,6 @@ export function SessionPage() {
           underReply(message).callIds.filter((call) => asking.has(call)).length,
     0,
   );
-  const codeSession = useCodeSession(state.sessionId).data ?? null;
   const usagePercent = contextUsedPercent(state.messages);
   const attachRepo = useCodeSessionCreate();
   const detachRepo = useCodeSessionDetach();
@@ -123,6 +130,16 @@ export function SessionPage() {
     });
   };
   const paneCodeTab = here.showing?.kind === "code_workspace" ? here.showing.tab : null;
+  const [terminalOpen, setTerminalOpen] = useState(false);
+  const handleToggleChanges = () => {
+    if (!state.sessionId) return;
+    if (paneCodeTab === "changes") sidePane.close(state.sessionId);
+    else sidePane.open(state.sessionId, codeWorkspaceItem(state.sessionId, "changes"));
+  };
+  const handleOpenCommit = () => {
+    if (!state.sessionId) return;
+    sidePane.open(state.sessionId, codeWorkspaceItem(state.sessionId, "changes"));
+  };
   const canSend = state.connection === "open" && !state.opening;
   const streamingReply = state.messages.find(isStreaming) ?? null;
   const streaming = streamingReply !== null;
@@ -256,158 +273,171 @@ export function SessionPage() {
   return (
     <ViewKeeperContext value={views}>
       <BoxHandlesContext value={boxHandles}>
-        <div
-          className={cn(
-            "relative flex h-full min-h-0 min-w-0",
-            chatHidden && "flex-col overflow-x-clip",
+        <div className="flex h-full min-h-0 min-w-0 flex-col">
+          {codeSession && state.sessionId && (
+            <CodeWorktreeBar
+              codeSession={codeSession}
+              sessionId={state.sessionId}
+              title={title}
+              changesOpen={paneCodeTab === "changes"}
+              terminalOpen={terminalOpen}
+              onToggleChanges={handleToggleChanges}
+              onToggleTerminal={() => setTerminalOpen((was) => !was)}
+              onCommit={handleOpenCommit}
+              onDetachRepo={handleDetachRepo}
+            />
           )}
-        >
           <div
-            ref={messagesColumn}
-            hidden={chatHidden}
             className={cn(
-              "flex h-full min-h-0 min-w-0 flex-1 flex-col max-[900px]:h-auto max-[900px]:min-h-full",
-              paneShowing && "max-[900px]:hidden",
+              "relative flex min-h-0 min-w-0 flex-1",
+              chatHidden && "flex-col overflow-x-clip",
             )}
           >
-            <header className={cn(READ_COLUMN, "flex flex-col gap-0.5 pt-2 pb-5")}>
-              <div className="flex min-w-0 items-start gap-3">
-                <ChatHeading key={state.sessionId ?? ""} title={title} />
-                {codeSession && state.sessionId ? (
-                  <CodeSessionHeaderBar
-                    codeSession={codeSession}
-                    sessionId={state.sessionId}
-                    paneTab={paneCodeTab}
-                    onOpenPane={(tab) => {
-                      if (state.sessionId)
-                        sidePane.open(state.sessionId, codeWorkspaceItem(state.sessionId, tab));
-                    }}
-                  />
-                ) : (
-                  <AttachRepoButton onAttach={handleAttachRepo} compact />
-                )}
-                <CartHeaderButton
-                  totalCount={cart.cart.total_count}
-                  open={cartOpen}
-                  onClick={() =>
-                    setCartOpenFor((was) => (was === state.sessionId ? null : state.sessionId))
-                  }
-                />
-                <CloudComputerEntry
-                  key={`computer-${state.sessionId ?? ""}`}
-                  sessionId={state.sessionId}
-                  now={onComputerNow}
-                  used={usedComputer}
-                />
-              </div>
-              {started && <span className="sr-only">You asked Atlas</span>}
-            </header>
-            {/* The out-of-date words, quiet, and never beside the top bar's offline line (a loss is said
+            <div
+              ref={messagesColumn}
+              hidden={chatHidden}
+              className={cn(
+                "flex h-full min-h-0 min-w-0 flex-1 flex-col max-[900px]:h-auto max-[900px]:min-h-full",
+                paneShowing && "max-[900px]:hidden",
+              )}
+            >
+              {!isCodeSession && (
+                <header className={cn(READ_COLUMN, "flex flex-col gap-0.5 pt-2 pb-5")}>
+                  <div className="flex min-w-0 items-start gap-3">
+                    <ChatHeading key={state.sessionId ?? ""} title={title} />
+                    <AttachRepoButton onAttach={handleAttachRepo} compact />
+                    <CartHeaderButton
+                      totalCount={cart.cart.total_count}
+                      open={cartOpen}
+                      onClick={() =>
+                        setCartOpenFor((was) => (was === state.sessionId ? null : state.sessionId))
+                      }
+                    />
+                    <CloudComputerEntry
+                      key={`computer-${state.sessionId ?? ""}`}
+                      sessionId={state.sessionId}
+                      now={onComputerNow}
+                      used={usedComputer}
+                    />
+                  </div>
+                  {started && <span className="sr-only">You asked Atlas</span>}
+                </header>
+              )}
+              {/* The out-of-date words, quiet, and never beside the top bar's offline line (a loss is said
             once a page); it goes once the chat is read again, with no press. */}
-            {(state.refreshWhenBack || job.outOfDate) && shownReach !== "offline" && (
-              <OutOfDateNote className={cn(READ_COLUMN, "pb-3")} />
-            )}
-            <SessionMessages
-              sessionId={state.sessionId}
-              codeSession={codeSession}
-              messages={state.messages}
-              opening={state.opening}
-              hasOlder={state.older !== null}
-              onShowOlder={() => void chat.showOlder()}
-              canAct={canAct}
-              onEdit={chat.edit}
-              onAskAgain={chat.regenerate}
-              onRate={(request) => void chat.rate(request)}
-              onQuote={quoteMessage}
-              onResend={chat.resendMessage}
-              onDelete={chat.deleteUnsentMessage}
-              working={working}
-              stopping={turn.state === "stopping"}
-              statusLine={statusLine}
-              statusNote={statusNote}
-              hasAttachedCard={state.attachedCard !== null}
-              plan={
-                <ChatTaskPlan
-                  job={job}
-                  newest={newest}
-                  connected={state.connection === "open" && !state.refreshWhenBack}
-                />
-              }
-              settledIn={(replyId) => (
-                <>
-                  <SettledAsks
-                    sessionId={state.sessionId}
-                    replyId={replyId}
-                    home={askingReply}
-                    replies={replies}
+              {(state.refreshWhenBack || job.outOfDate) && shownReach !== "offline" && (
+                <OutOfDateNote className={cn(READ_COLUMN, "pb-3")} />
+              )}
+              <SessionMessages
+                sessionId={state.sessionId}
+                codeSession={codeSession}
+                messages={state.messages}
+                opening={state.opening}
+                hasOlder={state.older !== null}
+                onShowOlder={() => void chat.showOlder()}
+                canAct={canAct}
+                onEdit={chat.edit}
+                onAskAgain={chat.regenerate}
+                onRate={(request) => void chat.rate(request)}
+                onQuote={quoteMessage}
+                onResend={chat.resendMessage}
+                onDelete={chat.deleteUnsentMessage}
+                working={working}
+                stopping={turn.state === "stopping"}
+                statusLine={statusLine}
+                statusNote={statusNote}
+                hasAttachedCard={state.attachedCard !== null}
+                plan={
+                  <ChatTaskPlan
+                    job={job}
+                    newest={newest}
+                    connected={state.connection === "open" && !state.refreshWhenBack}
                   />
-                  {handOvers.length > 0 && (
-                    <HandOverCards
-                      handOvers={handOvers}
+                }
+                settledIn={(replyId) => (
+                  <>
+                    <SettledAsks
+                      sessionId={state.sessionId}
                       replyId={replyId}
                       home={askingReply}
                       replies={replies}
                     />
-                  )}
-                </>
-              )}
-              asks={
-                <>
-                  <ChatTaskCards job={job} />
-                  <AtlasAsks
-                    sessionId={state.sessionId}
-                    running={streaming}
-                    canSend={canSend}
-                    under={askingReply}
-                  />
-                </>
-              }
-            >
-              <AtlasAsks
-                optional
-                sessionId={state.sessionId}
-                running={streaming}
-                canSend={canSend}
-                under={askingReply}
-              />
-            </SessionMessages>
-            <Announcer messages={state.messages} />
-            {!chatHidden && composer}
-            <CartDrawer
-              sessionId={state.sessionId}
-              open={cartOpen}
-              onClose={() => setCartOpenFor(null)}
-              onCheckoutPrompt={(prompt) => {
-                setCartOpenFor(null);
-                if (!chat.send(prompt)) {
-                  toast("Atlas can't take that yet. Press it again in a moment.");
+                    {handOvers.length > 0 && (
+                      <HandOverCards
+                        handOvers={handOvers}
+                        replyId={replyId}
+                        home={askingReply}
+                        replies={replies}
+                      />
+                    )}
+                  </>
+                )}
+                asks={
+                  <>
+                    <ChatTaskCards job={job} />
+                    <AtlasAsks
+                      sessionId={state.sessionId}
+                      running={streaming}
+                      canSend={canSend}
+                      under={askingReply}
+                    />
+                  </>
                 }
-              }}
-            />
+              >
+                <AtlasAsks
+                  optional
+                  sessionId={state.sessionId}
+                  running={streaming}
+                  canSend={canSend}
+                  under={askingReply}
+                />
+              </SessionMessages>
+              <Announcer messages={state.messages} />
+              {!chatHidden && composer}
+              {codeSession && state.sessionId && (
+                <CodeBottomTerminal
+                  sessionId={state.sessionId}
+                  codeSession={codeSession}
+                  open={terminalOpen}
+                  onToggle={() => setTerminalOpen((was) => !was)}
+                />
+              )}
+              <CartDrawer
+                sessionId={state.sessionId}
+                open={cartOpen}
+                onClose={() => setCartOpenFor(null)}
+                onCheckoutPrompt={(prompt) => {
+                  setCartOpenFor(null);
+                  if (!chat.send(prompt)) {
+                    toast("Atlas can't take that yet. Press it again in a moment.");
+                  }
+                }}
+              />
+            </div>
+            <CanvasHostContext value={canvasHost}>
+              <SidePane
+                sessionId={state.sessionId}
+                light={paneLight({ chatHidden, waiting, working, holdsWork, somethingLit })}
+                browsingNow={onComputerNow}
+              />
+            </CanvasHostContext>
+            {chatHidden && (
+              <FullBox
+                waiting={waiting}
+                working={working}
+                stopping={turn.state === "stopping"}
+                statusLine={statusLine}
+                statusNote={statusNote}
+                onShow={() => sidePane.toggleExpanded(state.sessionId)}
+                onBeside={() => {
+                  sidePane.toggleExpanded(state.sessionId);
+                  nextFrame(() => document.querySelector<HTMLElement>("aside[data-pane]")?.focus());
+                }}
+              >
+                {composer}
+              </FullBox>
+            )}
           </div>
-          <CanvasHostContext value={canvasHost}>
-            <SidePane
-              sessionId={state.sessionId}
-              light={paneLight({ chatHidden, waiting, working, holdsWork, somethingLit })}
-              browsingNow={onComputerNow}
-            />
-          </CanvasHostContext>
-          {chatHidden && (
-            <FullBox
-              waiting={waiting}
-              working={working}
-              stopping={turn.state === "stopping"}
-              statusLine={statusLine}
-              statusNote={statusNote}
-              onShow={() => sidePane.toggleExpanded(state.sessionId)}
-              onBeside={() => {
-                sidePane.toggleExpanded(state.sessionId);
-                nextFrame(() => document.querySelector<HTMLElement>("aside[data-pane]")?.focus());
-              }}
-            >
-              {composer}
-            </FullBox>
-          )}
         </div>
       </BoxHandlesContext>
     </ViewKeeperContext>

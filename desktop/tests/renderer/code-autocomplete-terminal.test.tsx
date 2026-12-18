@@ -10,6 +10,7 @@ import type { CodeSessionView, RpcMethod, SkillView } from "../../src/contract/g
 import { EngineContext } from "../../src/renderer/api/engine-context";
 import type { ChatStores } from "../../src/renderer/app/session/chat-context";
 import { ChatContext } from "../../src/renderer/app/session/chat-context";
+import { CodeBottomTerminal } from "../../src/renderer/app/session/CodeBottomTerminal";
 import { CodeWorkspacePane } from "../../src/renderer/app/session/CodeWorkspacePane";
 import { Composer } from "../../src/renderer/app/session/Composer";
 import type { Reply } from "../../src/renderer/store/chat";
@@ -243,5 +244,108 @@ describe("CodeWorkspacePane Terminal manual commands", () => {
     expect(input).toHaveValue("false");
     await user.keyboard("{ArrowDown}");
     expect(input).toHaveValue("");
+  });
+});
+
+describe("CodeBottomTerminal", () => {
+  function setupTerminal(options: { open: boolean; onToggle?: () => void; messages?: Reply[] }) {
+    const ran: { session_id: string; command: string }[] = [];
+    const answer = async (method: string, params: Record<string, unknown>) => {
+      if (method === "code_session.run_command") {
+        const command = String(params.command);
+        ran.push({ session_id: String(params.session_id), command });
+        if (command === "git status -s") {
+          return {
+            command,
+            exit_code: 0,
+            output: " M src/reply.ts\n",
+            sandboxed: true,
+          };
+        }
+        return {
+          command,
+          exit_code: 2,
+          output: "command failed\n",
+          sandboxed: false,
+        };
+      }
+      throw new Error(`Unexpected ${method}`);
+    };
+    const client = { request: answer, once: answer } as unknown as EngineClient;
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const stores = {
+      chat: { $chat: atom({ sessionId: "s1", messages: options.messages ?? [] }) },
+    } as unknown as ChatStores;
+    const onToggle = options.onToggle ?? vi.fn();
+
+    render(
+      <QueryClientProvider client={queries}>
+        <EngineContext value={client}>
+          <ChatContext value={stores}>
+            <CodeBottomTerminal
+              sessionId="s1"
+              codeSession={SESSION}
+              open={options.open}
+              onToggle={onToggle}
+            />
+          </ChatContext>
+        </EngineContext>
+      </QueryClientProvider>,
+    );
+    return { ran, onToggle, user: userEvent.setup() };
+  }
+
+  it("renders a collapsed status bar and toggles open when clicked", async () => {
+    const { onToggle, user } = setupTerminal({ open: false });
+    const bar = screen.getByRole("button", { name: "Open terminal" });
+    expect(bar).toHaveTextContent("Terminal");
+    expect(bar).toHaveTextContent("atlas · main");
+    expect(bar).toHaveTextContent("Ready");
+    await user.click(bar);
+    expect(onToggle).toHaveBeenCalledOnce();
+  });
+
+  it("runs manual commands, shows CodeShell steps, clears manual log, and closes", async () => {
+    const shellReply = {
+      id: "r1",
+      role: "atlas",
+      parts: [
+        {
+          kind: "tool",
+          callId: "c1",
+          name: "CodeShell",
+          state: "done",
+          arguments: { command: "bun test" },
+          output: "all tests passed\n",
+          detail: { kind: "shell", exit_code: 0, output: "all tests passed\n", running: false },
+        },
+      ],
+    } as unknown as Reply;
+    const { ran, onToggle, user } = setupTerminal({ open: true, messages: [shellReply] });
+
+    const drawer = screen.getByRole("region", { name: "Terminal" });
+    expect(within(drawer).getByText("atlas · main")).toBeVisible();
+    expect(within(drawer).getByText("$ bun test")).toBeVisible();
+    expect(within(drawer).getByLabelText("Output of bun test")).toHaveTextContent(
+      "all tests passed",
+    );
+
+    const input = screen.getByRole("textbox", { name: "Run shell command" });
+    await user.type(input, "git status -s{Enter}");
+    await waitFor(() => expect(ran).toEqual([{ session_id: "s1", command: "git status -s" }]));
+    expect(await screen.findByText("$ git status -s")).toBeVisible();
+    expect(screen.getByLabelText("Output of git status -s")).toHaveTextContent("M src/reply.ts");
+
+    await user.type(input, "false{Enter}");
+    await waitFor(() => expect(ran).toHaveLength(2));
+    expect(screen.getByLabelText("Output of false")).toHaveTextContent("command failed");
+
+    // Clear removes manual runs while keeping Atlas CodeShell steps.
+    await user.click(screen.getByRole("button", { name: "Clear" }));
+    expect(screen.queryByText("$ git status -s")).toBeNull();
+    expect(screen.getByText("$ bun test")).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Close terminal" }));
+    expect(onToggle).toHaveBeenCalledOnce();
   });
 });

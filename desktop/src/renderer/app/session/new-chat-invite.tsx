@@ -1,6 +1,11 @@
 // An empty new chat's invitation; a press puts its words in the chat's box, unsent.
 import { useId } from "react";
-import type { CodeSessionView, StartersTodayResult } from "../../../contract/generated";
+import type {
+  CodeApprovalMode,
+  CodeSessionView,
+  StartersTodayResult,
+} from "../../../contract/generated";
+import { useCodeGitStatus, useCodeSessionSkills } from "../../api/code-sessions";
 import { useNeeds, needWords } from "../../api/needs";
 import { useModelOff } from "../../api/health";
 import {
@@ -19,6 +24,7 @@ import { useNow } from "../../lib/use-now";
 import { useShortWindow } from "../../lib/use-window-height";
 import { useToday } from "../home";
 import { useBoxHandles } from "./box-handle";
+import { repoShortName } from "./CodeWorktreeBar";
 
 export interface Invite {
   icon: IconName;
@@ -52,28 +58,42 @@ export const OR_TRY: readonly CanDo[] = [
   { icon: "people", words: "Build a list", starts: "Build a list of " },
 ];
 
-const CODE_STARTERS: readonly CanDo[] = [
+interface CodeStarter {
+  words: string;
+  line: string;
+  starts: string;
+}
+
+const CODE_STARTERS: readonly CodeStarter[] = [
   {
-    icon: "book",
-    words: "Explain this repo",
-    starts: "Give me a concise tour of this repository's architecture and key entry points.",
-  },
-  {
-    icon: "pen",
     words: "Review uncommitted diff",
+    line: "Audit diff hunks for regressions, edge cases, and missing tests",
     starts: "Review my current uncommitted git diff for bugs, edge cases, and polish.",
   },
   {
-    icon: "term",
-    words: "Fix a failing test",
+    words: "Run tests and checks",
+    line: "Run the test suite, diagnose any failure, and fix the root cause",
     starts: "Run the test suite, find any failing test, diagnose the root cause, and fix it.",
   },
   {
-    icon: "layers",
+    words: "Explain this architecture",
+    line: "Map key modules, entry points, and data flow in this repo",
+    starts: "Give me a concise tour of this repository's architecture and key entry points.",
+  },
+  {
     words: "Plan a change",
+    line: "Inspect files first and propose an edit plan before changing code",
     starts: "Help me plan the architecture and file changes for ",
   },
 ];
+
+const APPROVAL_LABELS: Record<CodeApprovalMode, string> = {
+  plan: "Plan",
+  ask: "Ask",
+  auto: "Auto",
+};
+
+const baseName = (path: string): string => path.replace(/\/+$/, "").split("/").pop() || path;
 
 interface DayFacts {
   next: { title: string; time: string } | null;
@@ -138,19 +158,81 @@ function CodeInvite({ codeSession }: { codeSession: CodeSessionView }) {
   const short = useShortWindow();
   const headingId = useId();
   const tryId = useId();
-  const where = [codeSession.repo, codeSession.branch].filter(Boolean).join(" · ");
+  const status = useCodeGitStatus(codeSession.session_id).data;
+  const skillsQuery = useCodeSessionSkills(codeSession.session_id);
+  const files = status?.files ?? [];
+  const added = files.reduce((sum, file) => sum + (file.added ?? 0), 0);
+  const removed = files.reduce((sum, file) => sum + (file.removed ?? 0), 0);
+  const skillCount = skillsQuery.data?.skills?.length ?? 0;
+  const groupCount = skillsQuery.data?.categories?.length ?? 0;
+  const repoShort = repoShortName(codeSession);
+  const worktreeBase = baseName(codeSession.workspace_root);
+  const approvalLabel = APPROVAL_LABELS[codeSession.approval_mode] ?? "Ask";
+  const targetLabel = codeSession.device_id ? "Connected Mac" : "Local";
+  const rawBranch = codeSession.branch || "detached";
+  const displayBranch =
+    rawBranch.length > 20 && rawBranch.includes("/")
+      ? rawBranch.slice(rawBranch.indexOf("/") + 1)
+      : rawBranch;
   return (
     <section
       aria-labelledby={headingId}
-      className="mx-auto flex w-full max-w-[580px] flex-col items-center gap-5 px-5 py-10 text-center"
+      className="@container mx-auto flex w-full max-w-[640px] flex-col gap-5 px-5 py-8 text-left"
     >
-      <div className={short ? "flex items-center gap-3" : "flex flex-col items-center gap-3.5"}>
-        <Orb size={short ? 36 : 72} state="idle" />
-        <div className="flex flex-col items-center gap-1">
-          <h2 id={headingId} className="m-0 font-display text-[24px] leading-8 text-ink">
-            What should we build?
+      <div className="flex items-center gap-3.5">
+        <Orb size={short ? 32 : 40} state="idle" />
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 id={headingId} className="m-0 font-display text-[22px] leading-7 text-ink">
+            {repoShort}
+            {worktreeBase && worktreeBase !== repoShort && (
+              <>
+                {" "}
+                <span className="font-normal text-ink-3">/ {worktreeBase}</span>
+              </>
+            )}
           </h2>
-          {where && <p className="m-0 font-mono text-faint text-ink-3">{where}</p>}
+          <p className="m-0 text-meta text-ink-3">
+            Worktree ready · {targetLabel} sandboxed workspace tools + Code Mode enabled
+          </p>
+        </div>
+      </div>
+      <div
+        aria-label="Workspace snapshot"
+        className="grid w-full grid-cols-2 gap-px overflow-hidden rounded-[10px] border border-hair bg-hair text-left @[540px]:grid-cols-4"
+      >
+        <div className="flex min-w-0 flex-col gap-0.5 bg-paper-2 px-3 py-2.5">
+          <span className="text-faint text-ink-3">Branch</span>
+          <span title={rawBranch} className="truncate font-mono text-meta text-ink">
+            {displayBranch}
+          </span>
+        </div>
+        <div className="flex min-w-0 flex-col gap-0.5 bg-paper-2 px-3 py-2.5">
+          <span className="text-faint text-ink-3">Working tree</span>
+          {files.length > 0 ? (
+            <span className="truncate font-mono text-meta tabular-nums">
+              <span className="text-done">+{added}</span>{" "}
+              <span className="text-ink-3">-{removed}</span>{" "}
+              <span className="text-ink-2">
+                · {files.length} {files.length === 1 ? "file" : "files"}
+              </span>
+            </span>
+          ) : (
+            <span className="truncate text-meta text-ink">Clean</span>
+          )}
+        </div>
+        <div className="flex min-w-0 flex-col gap-0.5 bg-paper-2 px-3 py-2.5">
+          <span className="text-faint text-ink-3">Repo skills</span>
+          <span className="truncate text-meta text-ink">
+            {skillsQuery.data
+              ? `${skillCount} (${groupCount} ${groupCount === 1 ? "group" : "groups"})`
+              : "Ready"}
+          </span>
+        </div>
+        <div className="flex min-w-0 flex-col gap-0.5 bg-paper-2 px-3 py-2.5">
+          <span className="text-faint text-ink-3">Mode</span>
+          <span className="truncate text-meta text-ink">
+            {targetLabel} · {approvalLabel}
+          </span>
         </div>
       </div>
       <div className="w-full">
@@ -159,18 +241,18 @@ function CodeInvite({ codeSession }: { codeSession: CodeSessionView }) {
         </span>
         <ul
           aria-labelledby={tryId}
-          className="m-0 flex list-none flex-wrap justify-center gap-2 p-0"
+          className="m-0 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-2"
         >
           {CODE_STARTERS.map((one) => (
             <li key={one.words}>
               <button
                 type="button"
-                data-raw="chip"
+                data-raw="tile"
                 onClick={() => void box?.put(one.starts)}
-                className="flex items-center gap-1.5 rounded-full border border-hair-2 bg-paper-2 px-3 py-1.5 text-meta text-ink-2 transition-colors hover:bg-paper"
+                className="flex h-full w-full flex-col gap-0.5 rounded-[10px] border border-hair bg-paper px-3.5 py-2.5 text-left transition-colors hover:border-hair-2 hover:bg-paper-2"
               >
-                <Icon name={one.icon} size="xs" />
-                {one.words}
+                <span className="text-meta font-medium text-ink">{one.words}</span>
+                <span className="text-faint text-ink-3">{one.line}</span>
               </button>
             </li>
           ))}

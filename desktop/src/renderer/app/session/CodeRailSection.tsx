@@ -19,22 +19,44 @@ import { sessionName } from "./session-name";
 interface CodeThread {
   id: string;
   title: string;
+  repo: string;
   workspace: string;
+  worktree: string;
   branch: string;
   /** Its line in the chat list, for its menu; null for a thread with no message yet. */
   entry: SessionListEntry | null;
 }
 
 interface RepoGroup {
+  key: string;
+  repo: string;
   workspace: string;
   name: string;
   threads: CodeThread[];
 }
 
-/** The last folder of a workspace path: what the user calls the repository. */
-function repoName(workspace: string): string {
-  const parts = workspace.split(/[\\/]+/).filter(Boolean);
-  return parts.at(-1) ?? workspace;
+/** The last path segment of a folder or worktree path. */
+function pathBasename(path: string): string {
+  const parts = path.split(/[\\/]+/).filter(Boolean);
+  return parts.at(-1) ?? path;
+}
+
+/** Short canonical repo label: segment after `/` for `owner/repo`, else workspace basename. */
+function canonicalRepoName(repo: string, workspace: string): string {
+  const clean = repo.trim().replace(/\.git$/, "");
+  if (clean) {
+    const parts = clean.split("/").filter(Boolean);
+    return parts.at(-1) ?? clean;
+  }
+  return pathBasename(workspace);
+}
+
+/** Strips a long username/namespace prefix before `/` when a branch name exceeds 22 chars. */
+function shortBranch(branch: string): string {
+  if (branch.length <= 22) return branch;
+  const slash = branch.indexOf("/");
+  if (slash > 0 && slash < branch.length - 1) return branch.slice(slash + 1);
+  return branch;
 }
 
 /** Listed code threads first, in the chat list's order, then code sessions not listed yet. */
@@ -42,16 +64,22 @@ function codeThreads(
   listed: readonly SessionListEntry[],
   bound: readonly CodeSessionView[],
 ): CodeThread[] {
+  const boundById = new Map<string, CodeSessionView>();
+  for (const session of bound) boundById.set(session.session_id, session);
   const threads: CodeThread[] = [];
   const seen = new Set<string>();
   for (const entry of listed) {
     if (!entry.code) continue;
     seen.add(entry.id);
+    const view = boundById.get(entry.id);
+    const workspace = entry.code.workspace;
     threads.push({
       id: entry.id,
       title: entry.title,
-      workspace: entry.code.workspace,
-      branch: entry.code.branch ?? "",
+      repo: view?.repo?.trim() ?? "",
+      workspace,
+      worktree: pathBasename(workspace),
+      branch: entry.code.branch || view?.branch || "",
       entry,
     });
   }
@@ -61,7 +89,9 @@ function codeThreads(
     threads.push({
       id: session.session_id,
       title: session.title ?? "",
+      repo: session.repo?.trim() ?? "",
       workspace: session.workspace_root,
+      worktree: pathBasename(session.workspace_root),
       branch: session.branch ?? "",
       entry: null,
     });
@@ -72,12 +102,15 @@ function codeThreads(
 function groupByRepo(threads: readonly CodeThread[]): RepoGroup[] {
   const groups = new Map<string, RepoGroup>();
   for (const thread of threads) {
-    const group = groups.get(thread.workspace);
+    const key = thread.repo || thread.workspace;
+    const group = groups.get(key);
     if (group) group.threads.push(thread);
     else
-      groups.set(thread.workspace, {
+      groups.set(key, {
+        key,
+        repo: thread.repo,
         workspace: thread.workspace,
-        name: repoName(thread.workspace),
+        name: canonicalRepoName(thread.repo, thread.workspace),
         threads: [thread],
       });
   }
@@ -97,7 +130,7 @@ function useStartCodeThread() {
       sessions.refresh();
       if ("session" in made) navigator.go("session", { id: made.session.session_id });
     } catch (error) {
-      toast(error instanceof Error ? error.message : `Atlas couldn't open ${repoName(root)}.`);
+      toast(error instanceof Error ? error.message : `Atlas couldn't open ${pathBasename(root)}.`);
     }
   };
   return { start, busy: create.isPending };
@@ -163,7 +196,7 @@ export function CodeRailSection({
         >
           {groups.map((group) => (
             <RepoRows
-              key={group.workspace}
+              key={group.key}
               group={group}
               here={here}
               busy={busy}
@@ -193,14 +226,22 @@ function RepoRows({
   waitsOf: (session: SessionListEntry) => boolean;
   onNew: () => void;
 }) {
+  const [open, setOpen] = useState(true);
+  const fullTip = group.repo ? `${group.repo} (${group.workspace})` : group.workspace;
   return (
-    <div data-rail-repo={group.workspace} className="flex flex-col gap-px">
-      <div
-        className="group/repo flex h-[28px] min-w-0 items-center gap-2 pl-2.5 text-meta text-ink-2"
-        title={group.workspace}
-      >
-        <Icon name="folder" size="xs" />
-        <span className="min-w-0 flex-1 truncate font-medium">{group.name}</span>
+    <div data-rail-repo={group.key} className="flex flex-col gap-0.5">
+      <div className="group/repo flex h-[28px] min-w-0 items-center gap-1 pl-1 text-meta text-ink-2">
+        <button
+          data-raw="row"
+          type="button"
+          aria-expanded={open}
+          title={fullTip}
+          onClick={() => setOpen((was) => !was)}
+          className="flex h-[26px] min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 text-left text-meta text-ink-2 hover:bg-paper-3 hover:text-ink"
+        >
+          <Icon name={open ? "down" : "chev"} size="xs" className="text-ink-3" />
+          <span className="min-w-0 flex-1 truncate font-medium">{group.name}</span>
+        </button>
         <Button
           variant="ghost"
           size="icon-xs"
@@ -212,17 +253,19 @@ function RepoRows({
           <Icon name="plus" size="xs" />
         </Button>
       </div>
-      <div className="ml-2.5 flex flex-col gap-px border-l border-hair pl-2">
-        {group.threads.map((thread) => (
-          <ThreadRow
-            key={thread.id}
-            thread={thread}
-            current={thread.id === here}
-            fresh={thread.entry ? freshOf(thread.entry) : false}
-            waits={thread.entry ? waitsOf(thread.entry) : false}
-          />
-        ))}
-      </div>
+      {open && (
+        <div className="ml-2.5 flex flex-col gap-0.5 border-l border-hair pl-2">
+          {group.threads.map((thread) => (
+            <ThreadRow
+              key={thread.id}
+              thread={thread}
+              current={thread.id === here}
+              fresh={thread.entry ? freshOf(thread.entry) : false}
+              waits={thread.entry ? waitsOf(thread.entry) : false}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -245,6 +288,22 @@ function ThreadRow({
   const [menu, setMenu] = useState(false);
   const name = thread.title ? sessionName(thread) : "New code thread";
   const { entry } = thread;
+  const branchShort = thread.branch ? shortBranch(thread.branch) : "";
+  const subtitle =
+    thread.worktree && branchShort
+      ? `${thread.worktree} · ${branchShort}`
+      : thread.worktree || branchShort;
+  const subtitleTitle =
+    thread.worktree && thread.branch
+      ? `${thread.worktree} · ${thread.branch}`
+      : thread.worktree || thread.branch;
+  const dotClass = current
+    ? "bg-ink ring-2 ring-hair"
+    : waits
+      ? "bg-ink"
+      : fresh
+        ? "bg-done"
+        : "bg-ink-4";
   return (
     <div className="group/row relative flex items-center">
       {renaming && entry ? (
@@ -268,17 +327,20 @@ function ThreadRow({
             setMenu(true);
           }}
           className={cn(
-            "flex min-h-[30px] w-full min-w-0 items-center gap-2 rounded-lg px-2 py-1 text-left text-meta text-ink-2 hover:bg-paper-3 hover:text-ink",
+            "flex w-full min-w-0 flex-col gap-0.5 rounded-lg px-2 py-1.5 text-left text-meta text-ink-2 hover:bg-paper-3 hover:text-ink",
             "focus-visible:bg-paper-3 focus-visible:text-ink focus-visible:shadow-[inset_0_0_0_1px_var(--color-hair)] focus-visible:outline-none",
             current &&
-              "bg-paper-2 text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] hover:bg-paper-2",
+              "bg-paper text-ink shadow-[inset_0_0_0_1px_var(--color-hair)] hover:bg-paper",
           )}
         >
-          <Icon name="eng" size="xs" />
-          <span className="flex min-w-0 flex-1 flex-col">
+          <span className="flex min-w-0 items-center gap-2">
+            <span
+              aria-hidden="true"
+              className={cn("h-1.5 w-1.5 flex-none rounded-full", dotClass)}
+            />
             <span
               className={cn(
-                "truncate",
+                "min-w-0 flex-1 truncate",
                 fresh && "font-bold text-ink",
                 !thread.title && "text-ink-3",
               )}
@@ -286,10 +348,12 @@ function ThreadRow({
             >
               {name}
             </span>
-            {thread.branch && (
-              <span className="truncate font-mono text-faint text-ink-3">{thread.branch}</span>
-            )}
           </span>
+          {subtitle && (
+            <span className="truncate pl-3.5 font-mono text-faint text-ink-3" title={subtitleTitle}>
+              {subtitle}
+            </span>
+          )}
         </button>
       )}
       {!renaming && entry && (
@@ -316,7 +380,7 @@ function RepoPicker({ busy, onPick }: { busy: boolean; onPick: (path: string) =>
       data-repo-picker=""
       className="mb-1.5 flex flex-col gap-1 rounded-[10px] border border-hair bg-paper-2 p-1.5 shadow-card"
     >
-      <div className="px-1.5 pt-0.5 text-faint text-ink-3">Open repository</div>
+      <div className="px-1.5 pt-0.5 text-faint text-ink-3">Open repository or worktree</div>
       {repos.isPending && <div className="px-1.5 text-faint text-ink-3">Looking for repos</div>}
       {found.length > 0 && (
         <ul
@@ -355,7 +419,7 @@ function RepoPicker({ busy, onPick }: { busy: boolean; onPick: (path: string) =>
         <input
           type="text"
           aria-label="Local folder path"
-          placeholder="/path/to/repo"
+          placeholder="/path/to/repo-or-worktree"
           value={path}
           onChange={(event) => setPath(event.target.value)}
           className="h-[28px] min-w-0 flex-1 rounded-md bg-paper px-2 font-mono text-faint text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] outline-none placeholder:text-ink-4 focus-visible:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"

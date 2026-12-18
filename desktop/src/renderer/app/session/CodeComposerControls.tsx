@@ -1,7 +1,5 @@
-// Atlas Code's seamless composer: the model, reviewer, and context controls inside the box, the
-// workspace strip under it (machine, repo, branch, approval), the header's Code pills, and the
-// quiet Attach repo key that turns any chat into a code session. Nothing here draws in a normal
-// chat: a chat without a workspace only gets Attach repo.
+// Atlas Code's seamless composer controls: combined model and effort picker, reviewer, approval
+// mode, context usage ring, and shared repo/branch pickers for the worktree header.
 import { useQuery } from "@tanstack/react-query";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
 import type {
@@ -12,15 +10,14 @@ import type {
 } from "../../../contract/generated";
 import { reason } from "../../api";
 import {
-  useCodeGitRepos,
-  useCodeGitStatus,
-  useCodeGitWorktrees,
   useCodeGitAction,
+  useCodeGitRepos,
+  useCodeGitWorktrees,
   useCodeSessionUpdate,
 } from "../../api/code-sessions";
 import { useEngine } from "../../api/engine-context";
 import { modelKeyQuery } from "../../api/model-key";
-import { Icon, type IconName } from "../../components/icon";
+import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import {
@@ -50,33 +47,37 @@ const EFFORTS: readonly { effort: CodeEffort; label: string }[] = [
   { effort: "high", label: "High" },
 ];
 
+const DEFAULT_VALUE = "__default__";
+
 const baseName = (path: string): string => path.replace(/\/+$/, "").split("/").pop() || path;
 
-/** What the code controls do to the engine: the one place the update and git actions are called,
- * so the box and the strip only say what the user picked. */
+/** What the code controls do to the engine: the one place update and git actions are called. */
 export function useCodeSessionControls(
-  codeSession: CodeSessionView | null | undefined,
-  onDetachRepo?: (() => void) | undefined,
-) {
+  sessionId: string | null,
+  onDetach?: () => void,
+): {
+  onUpdate: (patch: CodeSessionPatch) => void;
+  onSwitchBranch: (branch: string, create?: boolean) => void;
+  onDetach: () => void;
+} {
   const update = useCodeSessionUpdate();
   const git = useCodeGitAction();
-  const id = codeSession?.session_id ?? null;
   return {
     onUpdate: (patch: CodeSessionPatch) => {
-      if (!id) return;
+      if (!sessionId) return;
       update.mutate(
-        { session_id: id, ...patch },
+        { session_id: sessionId, ...patch },
         { onError: (error) => toast(`Atlas couldn't change that: ${reason(error)}`) },
       );
     },
     onSwitchBranch: (branch: string, create = false) => {
-      if (!id) return;
+      if (!sessionId) return;
       git.mutate(
-        { session_id: id, action: create ? "create_branch" : "checkout", branch },
+        { session_id: sessionId, action: create ? "create_branch" : "checkout", branch },
         { onError: (error) => toast(`Atlas couldn't switch the branch: ${reason(error)}`) },
       );
     },
-    onDetach: () => onDetachRepo?.(),
+    onDetach: () => onDetach?.(),
   };
 }
 
@@ -195,7 +196,8 @@ function UsageRing({ percent }: { percent: number }) {
   );
 }
 
-function ModelPicker({
+/** Combined model and effort picker: single compact trigger with radio groups for both. */
+function ModelEffortPicker({
   codeSession,
   onUpdate,
 }: {
@@ -203,38 +205,47 @@ function ModelPicker({
   onUpdate: (patch: CodeSessionPatch) => void;
 }) {
   const key = useQuery(modelKeyQuery(useEngine())).data;
-  const fallback = key?.model ?? "Default model";
+  const fallback = key?.model ?? "Profile default";
   const override = codeSession.model_override || null;
+  const effort = codeSession.effort_override ?? null;
+  const effortLabel = EFFORTS.find((item) => item.effort === effort)?.label ?? null;
+  const modelLabel = override ?? "Default";
+  const triggerText = effortLabel ? `${modelLabel} · ${effortLabel}` : modelLabel;
+
   return (
     <MenuShell
-      label="Model"
+      label="Model and effort"
       trigger={
         <>
           <Icon name="spark" size="xs" />
-          <span className="truncate">{override ?? fallback}</span>
+          <span className="truncate">{triggerText}</span>
           <Icon name="down" size="xs" />
         </>
       }
-      className="max-w-[200px]"
+      className="max-w-[220px]"
     >
       {(close) => (
         <>
-          <DropdownMenuItem
-            onSelect={() => {
-              onUpdate({ clear_model_override: true });
+          <DropdownMenuItem variant="quiet" disabled>
+            Model
+          </DropdownMenuItem>
+          <DropdownMenuRadioGroup
+            value={override ?? DEFAULT_VALUE}
+            onValueChange={(value) => {
+              if (value === DEFAULT_VALUE) onUpdate({ clear_model_override: true });
+              else onUpdate({ model_override: value });
               close();
             }}
           >
-            <Check on={override === null} />
-            <span className="truncate">Default: {fallback}</span>
-          </DropdownMenuItem>
-          {override && (
-            <DropdownMenuItem variant="quiet" disabled>
-              <Check on />
-              <span className="truncate">{override}</span>
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuSeparator />
+            <DropdownMenuRadioItem value={DEFAULT_VALUE}>
+              <span className="truncate">Default: {fallback}</span>
+            </DropdownMenuRadioItem>
+            {override && (
+              <DropdownMenuRadioItem value={override}>
+                <span className="truncate">{override}</span>
+              </DropdownMenuRadioItem>
+            )}
+          </DropdownMenuRadioGroup>
           <MenuField
             label="Model name"
             placeholder="Use another model"
@@ -244,57 +255,29 @@ function ModelPicker({
               close();
             }}
           />
-        </>
-      )}
-    </MenuShell>
-  );
-}
-
-/** How hard the model thinks on each turn: the profile's default, or one the user picked here. */
-function EffortPicker({
-  codeSession,
-  onUpdate,
-}: {
-  codeSession: CodeSessionView;
-  onUpdate: (patch: CodeSessionPatch) => void;
-}) {
-  const effort = codeSession.effort_override ?? null;
-  const shown = EFFORTS.find((item) => item.effort === effort)?.label ?? "Default";
-  return (
-    <MenuShell
-      label="Effort"
-      trigger={
-        <>
-          <Icon name="bolt" size="xs" />
-          <span className="truncate">Effort: {shown}</span>
-          <Icon name="down" size="xs" />
-        </>
-      }
-    >
-      {(close) => (
-        <>
-          <DropdownMenuItem
-            onSelect={() => {
-              onUpdate({ clear_effort_override: true });
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="quiet" disabled>
+            Effort
+          </DropdownMenuItem>
+          <DropdownMenuRadioGroup
+            value={effort ?? DEFAULT_VALUE}
+            onValueChange={(value) => {
+              if (value === DEFAULT_VALUE) {
+                onUpdate({ clear_effort_override: true });
+              } else {
+                const picked = EFFORTS.find((item) => item.effort === value);
+                if (picked) onUpdate({ effort_override: picked.effort });
+              }
               close();
             }}
           >
-            <Check on={effort === null} />
-            Profile default
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          {EFFORTS.map((item) => (
-            <DropdownMenuItem
-              key={item.effort}
-              onSelect={() => {
-                onUpdate({ effort_override: item.effort });
-                close();
-              }}
-            >
-              <Check on={effort === item.effort} />
-              {item.label}
-            </DropdownMenuItem>
-          ))}
+            <DropdownMenuRadioItem value={DEFAULT_VALUE}>Default</DropdownMenuRadioItem>
+            {EFFORTS.map((item) => (
+              <DropdownMenuRadioItem key={item.effort} value={item.effort}>
+                {item.label}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
         </>
       )}
     </MenuShell>
@@ -363,9 +346,47 @@ function ReviewerPicker({
   );
 }
 
-/** The box's bottom row in a code session: what the user brings (`leading`) and the model,
- * effort, and reviewer on the left; the context ring and the voice and send keys (`trailing`) on
- * the right. */
+function ApprovalMenu({
+  codeSession,
+  onUpdate,
+}: {
+  codeSession: CodeSessionView;
+  onUpdate: (patch: CodeSessionPatch) => void;
+}) {
+  const current = APPROVALS.find((item) => item.mode === codeSession.approval_mode) ?? ASK;
+  return (
+    <MenuShell
+      label="Approval"
+      align="end"
+      trigger={
+        <>
+          <Icon name="shield" size="xs" />
+          <span>{current.label}</span>
+          <Icon name="down" size="xs" />
+        </>
+      }
+    >
+      {() => (
+        <DropdownMenuRadioGroup
+          value={current.mode}
+          onValueChange={(mode) => {
+            const picked = APPROVALS.find((item) => item.mode === mode);
+            if (picked) onUpdate({ approval_mode: picked.mode });
+          }}
+        >
+          {APPROVALS.map((item) => (
+            <DropdownMenuRadioItem key={item.mode} value={item.mode}>
+              {item.says}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      )}
+    </MenuShell>
+  );
+}
+
+/** The box's single bottom row in a code session: attach, badge, model/effort, and reviewer on
+ * the left; approval mode, context ring, and voice/send keys on the right. */
 export function CodeComposerInnerControls({
   codeSession,
   usagePercent = 0,
@@ -378,16 +399,19 @@ export function CodeComposerInnerControls({
   onUpdate: (patch: CodeSessionPatch) => void;
   leading?: ReactNode;
   trailing?: ReactNode;
-}) {
+}): ReactNode {
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-1 px-1.5 pb-1.5 text-ink-3">
       <div className="flex min-w-0 flex-wrap items-center gap-1">
         {leading}
-        <ModelPicker codeSession={codeSession} onUpdate={onUpdate} />
-        <EffortPicker codeSession={codeSession} onUpdate={onUpdate} />
+        <span className="rounded-md border border-hair bg-paper-2 px-2 py-0.5 text-faint text-ink-2">
+          Atlas Code
+        </span>
+        <ModelEffortPicker codeSession={codeSession} onUpdate={onUpdate} />
         <ReviewerPicker codeSession={codeSession} onUpdate={onUpdate} />
       </div>
       <div className="ml-auto flex flex-none items-center gap-1">
+        <ApprovalMenu codeSession={codeSession} onUpdate={onUpdate} />
         <UsageRing percent={usagePercent} />
         {trailing}
       </div>
@@ -395,7 +419,7 @@ export function CodeComposerInnerControls({
   );
 }
 
-function RepoMenu({
+export function RepoMenu({
   codeSession,
   onUpdate,
   onDetach,
@@ -403,7 +427,7 @@ function RepoMenu({
   codeSession: CodeSessionView;
   onUpdate: (patch: CodeSessionPatch) => void;
   onDetach: () => void;
-}) {
+}): ReactNode {
   const repos = useCodeGitRepos(null).data ?? [];
   const root = codeSession.workspace_root;
   return (
@@ -457,28 +481,44 @@ function RepoMenu({
   );
 }
 
-function BranchMenu({
+export function BranchMenu({
   codeSession,
   sessionId,
   onUpdate,
   onSwitchBranch,
+  worktreeLabel,
 }: {
   codeSession: CodeSessionView;
   sessionId: string;
   onUpdate: (patch: CodeSessionPatch) => void;
   onSwitchBranch: (branch: string, create?: boolean) => void;
-}) {
+  worktreeLabel?: string | undefined;
+}): ReactNode {
   const [open, setOpen] = useState(false);
   const trees = useCodeGitWorktrees(sessionId, open).data;
   const branch = codeSession.branch || "detached";
+  const displayBranch =
+    branch.length > 20 && branch.includes("/") ? branch.slice(branch.indexOf("/") + 1) : branch;
+  const triggerLabel = worktreeLabel ? `${worktreeLabel} · ${displayBranch}` : displayBranch;
+  const fullLabel = worktreeLabel ? `${worktreeLabel} · ${branch}` : branch;
   const worktrees = (trees?.worktrees ?? []).filter((tree) => !tree.is_bare);
   const branches = trees?.branches ?? [];
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="picker" aria-label="Branch" className="max-w-[200px]">
+        <Button
+          type="button"
+          variant="picker"
+          aria-label="Branch"
+          className={worktreeLabel ? "max-w-[260px]" : "max-w-[200px]"}
+        >
           <Icon name="layers" size="xs" />
-          <span className="max-w-[160px] truncate">{branch}</span>
+          <span
+            title={fullLabel}
+            className={cn("truncate", worktreeLabel ? "font-mono text-faint" : "max-w-[160px]")}
+          >
+            {triggerLabel}
+          </span>
           <Icon name="down" size="xs" />
         </Button>
       </DropdownMenuTrigger>
@@ -535,84 +575,6 @@ function BranchMenu({
   );
 }
 
-function ApprovalMenu({
-  codeSession,
-  onUpdate,
-}: {
-  codeSession: CodeSessionView;
-  onUpdate: (patch: CodeSessionPatch) => void;
-}) {
-  const current = APPROVALS.find((item) => item.mode === codeSession.approval_mode) ?? ASK;
-  return (
-    <MenuShell
-      label="Approval"
-      align="end"
-      trigger={
-        <>
-          <Icon name="shield" size="xs" />
-          <span>{current.label}</span>
-          <Icon name="down" size="xs" />
-        </>
-      }
-    >
-      {() => (
-        <DropdownMenuRadioGroup
-          value={current.mode}
-          onValueChange={(mode) => {
-            const picked = APPROVALS.find((item) => item.mode === mode);
-            if (picked) onUpdate({ approval_mode: picked.mode });
-          }}
-        >
-          {APPROVALS.map((item) => (
-            <DropdownMenuRadioItem key={item.mode} value={item.mode}>
-              {item.says}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      )}
-    </MenuShell>
-  );
-}
-
-/** The slim line under the box in a code session: where Atlas works (machine, repo, branch) on the
- * left, and how freely it may act on the right. */
-export function CodeWorkspaceStrip({
-  codeSession,
-  sessionId,
-  onUpdate,
-  onSwitchBranch,
-  onDetach,
-}: {
-  codeSession: CodeSessionView | null | undefined;
-  sessionId: string;
-  onUpdate: (patch: CodeSessionPatch) => void;
-  onSwitchBranch: (branch: string, create?: boolean) => void;
-  onDetach: () => void;
-}) {
-  if (!codeSession) return null;
-  return (
-    <div
-      aria-label="Code workspace"
-      className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 px-1 text-ink-3"
-    >
-      <span className="flex h-7 items-center gap-1 px-2 text-faint text-ink-3">
-        <Icon name="computer" size="xs" />
-        {codeSession.device_id ? "Connected Mac" : "This computer"}
-      </span>
-      <RepoMenu codeSession={codeSession} onUpdate={onUpdate} onDetach={onDetach} />
-      <BranchMenu
-        codeSession={codeSession}
-        sessionId={sessionId}
-        onUpdate={onUpdate}
-        onSwitchBranch={onSwitchBranch}
-      />
-      <span className="flex-1" />
-      <ApprovalMenu codeSession={codeSession} onUpdate={onUpdate} />
-      <span className="rounded-full bg-paper-3 px-2 py-0.5 text-faint text-ink-3">Atlas Code</span>
-    </div>
-  );
-}
-
 /** Attach a repo from any chat: a recent one, or a typed path. */
 export function AttachRepoButton({
   onAttach,
@@ -665,74 +627,5 @@ export function AttachRepoButton({
         </DropdownMenuContent>
       </DropdownMenu>
     </span>
-  );
-}
-
-function HeaderKey({
-  icon,
-  pressed,
-  onClick,
-  children,
-}: {
-  icon: IconName;
-  pressed: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <Button type="button" variant="faint" size="sm" aria-pressed={pressed} onClick={onClick}>
-      <Icon name={icon} size="xs" />
-      {children}
-    </Button>
-  );
-}
-
-/** The header's Code pills: the repo and branch, the changes so far, and the terminal. */
-export function CodeSessionHeaderBar({
-  codeSession,
-  sessionId,
-  onOpenPane,
-  paneTab = null,
-}: {
-  codeSession: CodeSessionView;
-  sessionId: string;
-  onOpenPane: (tab: "changes" | "terminal") => void;
-  paneTab?: "changes" | "terminal" | null;
-}) {
-  const files = useCodeGitStatus(sessionId).data?.files ?? [];
-  const added = files.reduce((sum, file) => sum + (file.added ?? 0), 0);
-  const removed = files.reduce((sum, file) => sum + (file.removed ?? 0), 0);
-  const where = [codeSession.repo || baseName(codeSession.workspace_root), codeSession.branch]
-    .filter(Boolean)
-    .join(" · ");
-  return (
-    <div className="flex min-w-0 shrink-0 items-center gap-1 text-ink-3">
-      <span className="flex h-7 items-center gap-1 rounded-full bg-paper-3 px-2 text-faint text-ink-3">
-        <Icon name="eng" size="xs" />
-        Code
-      </span>
-      <span className="hidden max-w-[220px] truncate font-mono text-faint text-ink-3 min-[900px]:inline">
-        {where}
-      </span>
-      <HeaderKey
-        icon="layers"
-        pressed={paneTab === "changes"}
-        onClick={() => onOpenPane("changes")}
-      >
-        Changes
-        {(added > 0 || removed > 0) && (
-          <span className="tabular-nums">
-            +{added} -{removed}
-          </span>
-        )}
-      </HeaderKey>
-      <HeaderKey
-        icon="term"
-        pressed={paneTab === "terminal"}
-        onClick={() => onOpenPane("terminal")}
-      >
-        Terminal
-      </HeaderKey>
-    </div>
   );
 }

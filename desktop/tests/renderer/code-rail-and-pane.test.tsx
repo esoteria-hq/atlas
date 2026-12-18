@@ -77,7 +77,7 @@ describe("the rail's Code section", () => {
     });
     expect(within(atlas).getByText("atlas")).toBeInTheDocument();
     expect(within(atlas).getByRole("button", { name: "Fix flaky test" })).toBeInTheDocument();
-    expect(within(atlas).getByText("fix/flaky-test")).toHaveClass("font-mono");
+    expect(within(atlas).getByText("atlas · fix/flaky-test")).toHaveClass("font-mono");
     // A thread with no message yet shows at once under its repository.
     expect(within(atlas).getByRole("button", { name: "New code thread" })).toBeInTheDocument();
     const site = codeGroup().querySelector<HTMLElement>(`[data-rail-repo="${SITE}"]`);
@@ -86,6 +86,57 @@ describe("the rail's Code section", () => {
     expect(within(chatsGroup()).getByRole("button", { name: "Offsite plan" })).toBeInTheDocument();
     expect(within(chatsGroup()).queryByRole("button", { name: "Fix flaky test" })).toBeNull();
     expect(within(chatsGroup()).queryByRole("button", { name: "Add retries" })).toBeNull();
+  });
+
+  it("groups worktrees under their canonical repo, formats subtitles, and collapses groups", async () => {
+    const SPURDOG = "/Users/dev/orca/atlas/spurdog";
+    const KESTREL = "/Users/dev/orca/atlas/kestrel";
+    const LONG_BRANCH = "vivek/redesign-worktree-sidebar";
+    const { engine } = codeEngine(
+      {
+        "code-1": { workspace: SPURDOG, branch: LONG_BRANCH },
+        "code-2": { workspace: KESTREL, branch: "main" },
+      },
+      [
+        {
+          session_id: "code-1",
+          workspace_root: SPURDOG,
+          repo: "esoteria-hq/atlas",
+          branch: LONG_BRANCH,
+          approval_mode: "ask",
+        },
+        {
+          session_id: "code-2",
+          workspace_root: KESTREL,
+          repo: "esoteria-hq/atlas",
+          branch: "main",
+          approval_mode: "ask",
+        },
+      ],
+    );
+    engine.seed("code-1", [["rep", "Polish sidebar"]], "Polish sidebar");
+    engine.seed("code-2", [["rep", "Check build"]], "Check build");
+    const { user } = await openSessionPage(engine);
+
+    const atlas = await waitFor(() => {
+      const repo = codeGroup().querySelector<HTMLElement>('[data-rail-repo="esoteria-hq/atlas"]');
+      expect(repo).not.toBeNull();
+      return repo as HTMLElement;
+    });
+    const toggle = within(atlas).getByRole("button", { name: "atlas" });
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const sub1 = within(atlas).getByText("spurdog · redesign-worktree-sidebar");
+    expect(sub1).toHaveClass("font-mono");
+    expect(sub1).toHaveAttribute("title", `spurdog · ${LONG_BRANCH}`);
+    expect(within(atlas).getByText("kestrel · main")).toHaveClass("font-mono");
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(within(atlas).queryByRole("button", { name: "Polish sidebar" })).toBeNull();
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(within(atlas).getByRole("button", { name: "Polish sidebar" })).toBeInTheDocument();
   });
 
   it("starts a coding thread in a repository from its + and opens it", async () => {
@@ -191,18 +242,27 @@ describe("the side pane's code workspace", () => {
 
     const files = await screen.findByRole("list", { name: "Changed files" });
     expect(screen.getByRole("tab", { name: /Changes/ })).toHaveTextContent("Changes3");
-    expect(within(files).getByRole("button", { name: "src/app.ts, M" })).toBeInTheDocument();
-    expect(within(files).getByRole("button", { name: "src/new.ts, ??" })).toBeInTheDocument();
+    expect(screen.getByText("Changes (3)")).toBeInTheDocument();
+    expect(screen.getByText("Unified")).toBeInTheDocument();
+    const appRow = within(files).getByRole("button", { name: "src/app.ts, M" });
+    expect(appRow).toHaveAttribute("title", "src/app.ts");
+    expect(within(appRow).getByText("app.ts")).toBeInTheDocument();
+    expect(within(appRow).getByText("M")).toHaveClass("text-ink");
+    const newRow = within(files).getByRole("button", { name: "src/new.ts, ??" });
+    expect(within(newRow).getByText("??")).toHaveClass("text-done");
     expect(screen.getByText("fix/flaky-test")).toBeInTheDocument();
     expect(screen.getByText("2 ahead · 0 behind")).toBeInTheDocument();
     const diff = await screen.findByLabelText("Unified diff");
     expect(within(diff).getByText("+const b = 3;")).toHaveClass("text-done");
     expect(within(diff).getByText("-const b = 2;")).toHaveClass("text-ink");
 
-    await user.click(within(files).getByRole("button", { name: "src/app.ts, M" }));
+    await user.click(appRow);
     await waitFor(() => expect(diffs.at(-1)).toMatchObject({ path: "src/app.ts", staged: false }));
     await user.click(screen.getByRole("button", { name: "Staged" }));
     await waitFor(() => expect(diffs.at(-1)).toMatchObject({ path: "src/app.ts", staged: true }));
+
+    await user.click(screen.getByRole("button", { name: "Comment" }));
+    expect(screen.getByRole("button", { name: "Send to Atlas Code" })).toBeInTheDocument();
   });
 
   it("stages a file, stages all, and commits through code_git.action", async () => {

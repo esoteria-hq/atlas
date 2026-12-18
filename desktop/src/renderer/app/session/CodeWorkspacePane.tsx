@@ -99,6 +99,19 @@ const canStage = (file: CodeGitFileEntry) => !!(file.unstaged || file.untracked)
 const canUnstage = (file: CodeGitFileEntry) => !!file.staged;
 const canRevert = (file: CodeGitFileEntry) => !!file.unstaged && !file.untracked;
 
+/** Returns the filename at the end of a relative repo path. */
+function fileBasename(path: string): string {
+  const parts = path.split(/[\\/]+/).filter(Boolean);
+  return parts.at(-1) ?? path;
+}
+
+/** Token color for a git status badge. */
+function statusTone(status: string): string {
+  if (status === "M") return "text-ink";
+  if (status === "A" || status === "??") return "text-done";
+  return "text-ink-3";
+}
+
 function ChangesTab({
   sessionId,
   onComment,
@@ -156,20 +169,15 @@ function ChangesTab({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3.5">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-meta">
-          <span className="min-w-0 truncate font-mono text-faint text-ink" title={branch ?? ""}>
-            {branch || "detached"}
-          </span>
-          {(ahead > 0 || behind > 0) && (
-            <span className="tabular-nums text-faint text-ink-3">
-              {ahead} ahead · {behind} behind
-            </span>
-          )}
+        <div className="flex min-w-0 items-center gap-2 text-meta">
+          <span className="font-medium text-ink">Changes ({files.length})</span>
+          <span className="rounded-md bg-paper-3 px-1.5 py-0.5 text-faint text-ink-3">Unified</span>
           <span
             className="tabular-nums text-faint"
             aria-label={`${added} added, ${removed} removed`}
           >
-            <span className="text-done">+{added}</span> <span className="text-ink">-{removed}</span>
+            <span className="text-done">+{added}</span>{" "}
+            <span className="text-ink-3">-{removed}</span>
           </span>
           <div className="ml-auto flex items-center gap-1">
             <Button
@@ -186,32 +194,45 @@ function ChangesTab({
             </Button>
           </div>
         </div>
-        <div className="flex items-center gap-1" role="group" aria-label="Which changes">
-          {(["Unstaged", "Staged"] as const).map((label) => {
-            const pressed = (label === "Staged") === staged;
-            return (
-              <button
-                key={label}
-                data-raw="chip"
-                type="button"
-                aria-pressed={pressed}
-                onClick={() => setStaged(label === "Staged")}
-                className={cn(
-                  "h-[24px] rounded-full px-2.5 text-faint text-ink-3 hover:text-ink",
-                  pressed && "bg-paper text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)]",
-                )}
-              >
-                {label}
-              </button>
-            );
-          })}
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <div className="flex items-center gap-1" role="group" aria-label="Which changes">
+            {(["Unstaged", "Staged"] as const).map((label) => {
+              const pressed = (label === "Staged") === staged;
+              return (
+                <button
+                  key={label}
+                  data-raw="chip"
+                  type="button"
+                  aria-pressed={pressed}
+                  onClick={() => setStaged(label === "Staged")}
+                  className={cn(
+                    "h-[24px] rounded-full px-2.5 text-faint text-ink-3 hover:text-ink",
+                    pressed && "bg-paper text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)]",
+                  )}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+          <span
+            className="ml-auto min-w-0 truncate font-mono text-faint text-ink-3"
+            title={branch ?? ""}
+          >
+            {branch || "detached"}
+          </span>
+          {(ahead > 0 || behind > 0) && (
+            <span className="tabular-nums text-faint text-ink-3">
+              {ahead} ahead · {behind} behind
+            </span>
+          )}
         </div>
         {files.length === 0 ? (
           <p className="m-0 text-meta text-ink-3">No changes in this workspace.</p>
         ) : (
           <ul
             aria-label="Changed files"
-            className="m-0 flex list-none flex-col gap-px rounded-md border border-hair p-1.5"
+            className="m-0 flex list-none flex-col gap-0.5 rounded-lg border border-hair p-1.5"
           >
             <li>
               <button
@@ -220,8 +241,9 @@ function ChangesTab({
                 aria-pressed={selected === null}
                 onClick={() => setSelected(null)}
                 className={cn(
-                  "flex h-[26px] w-full items-center rounded-md px-1.5 text-left text-faint text-ink-3 hover:bg-paper-3 hover:text-ink",
-                  selected === null && "bg-paper-3 text-ink",
+                  "flex h-[26px] w-full items-center rounded-md px-2 text-left text-faint text-ink-3 hover:bg-paper-3 hover:text-ink",
+                  selected === null &&
+                    "bg-paper text-ink shadow-[inset_0_0_0_1px_var(--color-hair)] hover:bg-paper",
                 )}
               >
                 All files
@@ -233,7 +255,8 @@ function ChangesTab({
                 data-file={file.path}
                 className={cn(
                   "group/file flex min-w-0 items-center gap-1.5 rounded-md pr-1 hover:bg-paper-3",
-                  selected === file.path && "bg-paper-3",
+                  selected === file.path &&
+                    "bg-paper shadow-[inset_0_0_0_1px_var(--color-hair)] hover:bg-paper",
                 )}
               >
                 <button
@@ -241,18 +264,24 @@ function ChangesTab({
                   type="button"
                   aria-pressed={selected === file.path}
                   aria-label={`${file.path}, ${file.status}`}
+                  title={file.path}
                   onClick={() => setSelected(file.path)}
-                  className="flex h-[26px] min-w-0 flex-1 items-center gap-2 px-1.5 text-left text-meta"
+                  className="flex h-[26px] min-w-0 flex-1 items-center gap-2 px-2 text-left text-meta"
                 >
-                  <span className="w-5 flex-none font-mono text-faint text-ink-3">
+                  <span
+                    className={cn(
+                      "w-4 flex-none font-mono text-faint font-medium",
+                      statusTone(file.status),
+                    )}
+                  >
                     {file.status}
                   </span>
                   <span className="min-w-0 flex-1 truncate font-mono text-faint text-ink">
-                    {file.path}
+                    {fileBasename(file.path)}
                   </span>
                   <span className="flex-none tabular-nums text-faint">
                     {(file.added ?? 0) > 0 && <span className="text-done">+{file.added} </span>}
-                    {(file.removed ?? 0) > 0 && <span className="text-ink">-{file.removed}</span>}
+                    {(file.removed ?? 0) > 0 && <span className="text-ink-3">-{file.removed}</span>}
                   </span>
                 </button>
                 {canStage(file) && (
@@ -410,7 +439,7 @@ function DiffView({
               Cancel
             </Button>
             <Button size="sm" variant="primary" disabled={!note.trim()} onClick={send}>
-              Add to message
+              Send to Atlas Code
             </Button>
           </div>
         </div>
