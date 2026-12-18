@@ -1,11 +1,11 @@
-// The capsule's live 14-bar voice waveform: 16 kHz speech loudness, overlapping spectral shaping,
-// release-decayed peak-hold and frame-driven DOM updates.
+// The capsule's live 5-bar Vowen-style voice waveform: 16 kHz speech bands in scrambled order,
+// voice-proportional organic jitter, subtle idle shimmer, peak-hold and frame-driven DOM updates.
 import { onReducedMotionChange, prefersReducedMotion } from "../../lib/reduced-motion";
 import { type Cancel, nextFrame } from "../../lib/timers";
 
-export const BAR_COUNT = 14;
+export const BAR_COUNT = 5;
 export const BAR_MIN_PX = 3;
-export const BAR_MAX_PX = 14;
+export const BAR_MAX_PX = 16;
 export const SAMPLE_RATE = 16_000;
 
 const FFT_SIZE = 256;
@@ -45,26 +45,20 @@ const MACRO6: readonly (readonly [lo: number, hi: number])[] = [
   [64, 96],
 ];
 
-// 14 overlapping integrated speech bands across bins 2..96 (125 Hz..6000 Hz at 62.5 Hz/bin).
+// 5 independent speech frequency bands across bins 2..96 (125 Hz..6000 Hz at 62.5 Hz/bin).
 const BAND_BINS: readonly (readonly [lo: number, hi: number])[] = [
-  [2, 4],
-  [3, 5],
-  [4, 7],
-  [6, 9],
-  [8, 12],
-  [11, 16],
-  [14, 20],
-  [18, 25],
-  [22, 31],
-  [28, 39],
-  [35, 48],
-  [44, 60],
-  [55, 76],
-  [68, 96],
+  [2, 5],
+  [6, 11],
+  [12, 22],
+  [23, 42],
+  [43, 96],
 ];
 
-// Center-outward layout: lower formants tilt toward the center while sibilants tilt outward.
-const BAR_TO_BAND: readonly number[] = [12, 10, 8, 6, 4, 2, 0, 1, 3, 5, 7, 9, 11, 13];
+// Speech rolloff tilt per band so upper formants and sibilants reach full height independently.
+const BAND_TILT_DB: readonly number[] = [0, 2, 5.5, 9, 11.5];
+
+// Scrambled bar-to-band map so adjacent bars move organically rather than as a uniform block.
+const BAR_TO_BAND: readonly number[] = [2, 0, 4, 1, 3];
 
 const NOISE_FLOOR_MIN_DB = -60;
 const NOISE_FLOOR_MAX_DB = -24;
@@ -75,17 +69,18 @@ const NOISE_FLOOR_UP_SLOW_TAU_MS = 60;
 const LOUD_FLOOR_DB = -48;
 const LOUD_CEIL_DB = -5;
 const LOUD_GAMMA = 1.35;
+const BAND_FLOOR_DB = -54;
+const BAND_CEIL_DB = -12;
+const BAND_FLOOR_OFFSET_DB = 4;
+const BAND_GAMMA = 1.25;
 const GATE_MARGIN_DB = 5.5;
 const GATE_WIDTH_DB = 6;
 const FLAT_PENALTY_MAX_DB = 12;
-const BAND_TILT_DB = 4.5;
-const SHAPE_SPAN_DB = 24;
-const MOD_MIN = 0.25;
-const MOD_DEPTH = 0.7;
+const JITTER_SCALE = 0.15;
 const KNEE = 0.8;
 
-const ATTACK_TAU_MS = 14;
-const RELEASE_TAU_MS = 44;
+const ATTACK_TAU_MS = 20;
+const RELEASE_TAU_MS = 58;
 const VOICE_ATTACK_TAU_MS = 18;
 const VOICE_RELEASE_TAU_MS = 60;
 const MAX_DT_MS = 100;
@@ -173,22 +168,26 @@ function fft256(re: Float64Array, im: Float64Array): void {
   }
 }
 
-/** Maps 14 normalized band levels [0, 1] (low to high frequency) into center-outward heights. */
+/** Maps 5 normalized band levels [0, 1] into Vowen's scrambled [2, 0, 4, 1, 3] bar heights. */
 export function barHeights(bands: readonly number[]): number[] {
   const span = BAR_MAX_PX - BAR_MIN_PX;
   return BAR_TO_BAND.map((band) => BAR_MIN_PX + clampUnit(bands[band] ?? 0) * span);
 }
 
+/** Subtle listening-mode shimmer in [0, 0.08] so the 5 bars feel alive even in silence. */
+export function idleShimmer(nowMs: number, barIndex: number): number {
+  return Math.sin(nowMs / 300 + barIndex * 1.2) * 0.04 + 0.04;
+}
+
 /** Pure 16 kHz PCM analyzer and envelope smoother with zero hot-path allocations. */
 export class WaveMeter {
   readonly heights = new Float64Array(BAR_COUNT);
+  private readonly rng: () => number;
   private readonly ring = new Float32Array(FFT_SIZE);
   private readonly re = new Float64Array(FFT_SIZE);
   private readonly im = new Float64Array(FFT_SIZE);
   private readonly power = new Float64Array(SPEECH_HI_BIN + 1);
-  private readonly bandDb = new Float64Array(BAR_COUNT);
-  private readonly shapeRaw = new Float64Array(BAR_COUNT);
-  private readonly shapeSmooth = new Float64Array(BAR_COUNT);
+  private readonly bandLevels = new Float64Array(BAR_COUNT);
   private readonly latestTargets = new Float64Array(BAR_COUNT);
   private readonly pendingTargets = new Float64Array(BAR_COUNT);
   private readonly levels = new Float64Array(BAR_COUNT);
@@ -209,7 +208,8 @@ export class WaveMeter {
   private pendingVoiceTarget = 0;
   private _voiceLevel = 0;
 
-  constructor() {
+  constructor(rng: () => number = Math.random) {
+    this.rng = rng;
     this.heights.fill(BAR_MIN_PX);
   }
 
@@ -320,47 +320,34 @@ export class WaveMeter {
     const flatPenaltyDb = FLAT_PENALTY_MAX_DB * clampUnit((macroFlat - 0.55) / 0.3);
     const gateDb = Math.max(LOUD_FLOOR_DB, this.noiseFloorDb + GATE_MARGIN_DB) + flatPenaltyDb;
     const snrDb = speechDb - gateDb;
+    let smoothGate = 0;
     let env = 0;
     if (snrDb > 0) {
       const g = Math.min(1, snrDb / GATE_WIDTH_DB);
-      const smoothGate = g * g * (3 - 2 * g);
+      smoothGate = g * g * (3 - 2 * g);
       const norm = Math.max(0, (speechDb - LOUD_FLOOR_DB) / (LOUD_CEIL_DB - LOUD_FLOOR_DB));
       env = smoothGate * Math.pow(norm, LOUD_GAMMA);
     }
 
     if (env > 0) {
-      let maxBandDb = -Infinity;
+      const bandFloorDb = Math.max(BAND_FLOOR_DB, this.noiseFloorDb - BAND_FLOOR_OFFSET_DB);
+      const bandSpanDb = Math.max(1, BAND_CEIL_DB - bandFloorDb);
       for (let band = 0; band < BAR_COUNT; band++) {
         const range = BAND_BINS[band];
         const lo = range ? range[0] : SPEECH_LO_BIN;
         const hi = range ? range[1] : SPEECH_LO_BIN;
         let bandPower = 0;
         for (let k = lo; k <= hi; k++) bandPower += this.power[k] ?? 0;
-        const db = 10 * Math.log10(bandPower + POWER_EPS) + (band / (BAR_COUNT - 1)) * BAND_TILT_DB;
-        this.bandDb[band] = db;
-        if (db > maxBandDb) maxBandDb = db;
+        const db = 10 * Math.log10(bandPower + POWER_EPS) + (BAND_TILT_DB[band] ?? 0);
+        const normBand = Math.max(0, (db - bandFloorDb) / bandSpanDb);
+        this.bandLevels[band] = smoothGate * Math.pow(normBand, BAND_GAMMA);
       }
 
       for (let bar = 0; bar < BAR_COUNT; bar++) {
         const band = BAR_TO_BAND[bar] ?? 0;
-        const db = this.bandDb[band] ?? maxBandDb;
-        this.shapeRaw[bar] = clampUnit((db - (maxBandDb - SHAPE_SPAN_DB)) / SHAPE_SPAN_DB);
-      }
-
-      let shapeSum = 0;
-      for (let bar = 0; bar < BAR_COUNT; bar++) {
-        const left = this.shapeRaw[bar > 0 ? bar - 1 : 0] ?? 0;
-        const center = this.shapeRaw[bar] ?? 0;
-        const right = this.shapeRaw[bar + 1 < BAR_COUNT ? bar + 1 : BAR_COUNT - 1] ?? 0;
-        const smoothed = 0.2 * left + 0.6 * center + 0.2 * right;
-        this.shapeSmooth[bar] = smoothed;
-        shapeSum += smoothed;
-      }
-      const shapeMean = shapeSum / BAR_COUNT;
-
-      for (let bar = 0; bar < BAR_COUNT; bar++) {
-        const mod = Math.max(MOD_MIN, 1 + MOD_DEPTH * ((this.shapeSmooth[bar] ?? 0) - shapeMean));
-        this.latestTargets[bar] = softKnee(env * mod);
+        const bandLevel = this.bandLevels[band] ?? 0;
+        const jitter = clampUnit(this.rng()) * JITTER_SCALE * env;
+        this.latestTargets[bar] = softKnee(bandLevel + jitter);
       }
       this.latestVoiceTarget = softKnee(env);
     } else {
@@ -457,13 +444,14 @@ type DriverState =
   | { kind: "frozen" }
   | { kind: "disposed" };
 
-/** Drives the capsule's 14 bar elements directly on animation frames without React re-renders. */
+/** Drives the capsule's 5 bar elements directly on animation frames without React re-renders. */
 export class WaveDriver {
   readonly voice: VoiceFrame;
   readonly bind: (container: HTMLElement | null) => void;
   private readonly meter = new WaveMeter();
   private readonly offReducedMotion: () => void;
   private reducedMotion: boolean;
+  private listening = false;
   private container: HTMLElement | null = null;
   private bars: HTMLElement[] = [];
   private state: DriverState = { kind: "idle" };
@@ -478,8 +466,40 @@ export class WaveDriver {
     this.reducedMotion = prefersReducedMotion();
     this.offReducedMotion = onReducedMotionChange(() => {
       this.reducedMotion = prefersReducedMotion();
+      if (this.state.kind === "disposed" || this.state.kind === "frozen") return;
+      if (this.shimmerActive) {
+        if (this.state.kind === "idle" && this.container) this.start();
+      } else if (this.meter.settled) {
+        if (this.state.kind === "running") {
+          this.state.cancel();
+          this.state = { kind: "idle" };
+        }
+        this.paint(performance.now());
+      }
     });
     this.bind = (container) => this.attach(container);
+  }
+
+  private get shimmerActive(): boolean {
+    return this.listening && !this.reducedMotion;
+  }
+
+  /** Toggles subtle idle shimmer while the mic is actively listening. */
+  setListening(listening: boolean): void {
+    if (this.listening === listening) return;
+    this.listening = listening;
+    if (this.state.kind === "disposed" || this.state.kind === "frozen") return;
+    if (this.shimmerActive) {
+      if (this.state.kind === "idle" && this.container) this.start();
+      return;
+    }
+    if (this.meter.settled) {
+      if (this.state.kind === "running") {
+        this.state.cancel();
+        this.state = { kind: "idle" };
+      }
+      this.paint(performance.now());
+    }
   }
 
   push(pcm: Float32Array): void {
@@ -490,13 +510,22 @@ export class WaveDriver {
 
   release(): void {
     if (this.state.kind === "disposed" || this.state.kind === "frozen") return;
+    this.listening = false;
     this.meter.release();
     if (!this.meter.settled && this.state.kind === "idle") this.start();
+    else if (this.meter.settled) {
+      if (this.state.kind === "running") {
+        this.state.cancel();
+        this.state = { kind: "idle" };
+      }
+      this.paint(performance.now());
+    }
   }
 
   /** Stops frame writes while keeping current bar heights so exit.css bar-furl shrinks smoothly. */
   freeze(): void {
     if (this.state.kind === "disposed") return;
+    this.listening = false;
     if (this.state.kind === "running") this.state.cancel();
     this.state = { kind: "frozen" };
   }
@@ -508,14 +537,16 @@ export class WaveDriver {
 
   reset(): void {
     if (this.state.kind === "disposed") return;
+    this.listening = false;
     if (this.state.kind === "running") this.state.cancel();
     this.meter.reset();
     this.state = { kind: "idle" };
-    this.paint();
+    this.paint(performance.now());
   }
 
   dispose(): void {
     if (this.state.kind === "disposed") return;
+    this.listening = false;
     if (this.state.kind === "running") this.state.cancel();
     this.offReducedMotion();
     this.container = null;
@@ -537,8 +568,8 @@ export class WaveDriver {
     }
     if (this.state.kind === "disposed") return;
     this.bars = [...container.querySelectorAll<HTMLElement>(".capsule-bar")];
-    if (this.state.kind !== "frozen") this.paint();
-    if (!this.meter.settled && this.state.kind === "idle") this.start();
+    if (this.state.kind !== "frozen") this.paint(performance.now());
+    if ((!this.meter.settled || this.shimmerActive) && this.state.kind === "idle") this.start();
   }
 
   private start(): void {
@@ -552,9 +583,10 @@ export class WaveDriver {
     const now = performance.now();
     const dt = now - this.state.lastFrameAt;
     let lastPaintAt = this.state.lastPaintAt;
-    const keepGoing = this.meter.advance(dt);
+    const audioMoving = this.meter.advance(dt);
+    const keepGoing = audioMoving || this.shimmerActive;
     if (!this.reducedMotion || !keepGoing || now - lastPaintAt >= REDUCED_MOTION_INTERVAL_MS) {
-      this.paint();
+      this.paint(now);
       lastPaintAt = now;
     }
     if (keepGoing) {
@@ -565,12 +597,18 @@ export class WaveDriver {
     }
   }
 
-  private paint(): void {
+  private paint(nowMs: number): void {
     const heights = this.meter.heights;
+    const shimmer = this.shimmerActive;
+    const span = BAR_MAX_PX - BAR_MIN_PX;
     for (let i = 0; i < this.bars.length; i++) {
       const bar = this.bars[i];
       if (!bar) continue;
-      const height = heights[i] ?? BAR_MIN_PX;
+      let height = heights[i] ?? BAR_MIN_PX;
+      if (shimmer) {
+        const floor = BAR_MIN_PX + idleShimmer(nowMs, i) * span;
+        if (floor > height) height = floor;
+      }
       bar.style.height = `${height.toFixed(1)}px`;
     }
   }
