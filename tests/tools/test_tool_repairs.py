@@ -321,16 +321,77 @@ def test_slack_find_searches_both_people_and_channels_for_query_or_name(
     assert result["message"] == "Found 1 person and 1 channel."
 
 
-def test_slack_find_without_any_argument_keeps_error(
+def test_slack_find_without_any_argument_lists_channels(
     database_in_memory: sqlite3.Connection,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     ctx = _context(database_in_memory)
+    fake_reach = cast(Reach, _FakeReach(_connection("conn-slack", "slack", "Esoteria")))
+    asked_channels: list[str] = []
+
+    async def fake_find_channels(_reach: Reach, query: str, *, limit: int) -> Finds[SlackChannel]:
+        asked_channels.append(query)
+        return Finds(
+            [
+                SlackChannel(
+                    channel_id="C_TAX",
+                    name="tax-updates",
+                    kind="channel",
+                    private=False,
+                    shared=False,
+                    members=4,
+                )
+            ]
+        )
+
+    _patch_slack_reach(monkeypatch, fake_reach)
+    monkeypatch.setattr(slack.slack_finds, "find_channels", fake_find_channels)
 
     result = json.loads(asyncio.run(slack.slack_find({}, ctx)))
 
-    assert result == {
-        "error": "Say who or what to find: person (a name or email) or channel (a name)."
-    }
+    assert asked_channels == ["*"]
+    assert result["channels"][0]["channel_id"] == "C_TAX"
+    assert result["channels"][0]["name"] == "#tax-updates"
+
+
+@pytest.mark.parametrize("wildcard", ["*", "all", ""])
+def test_find_channels_and_people_accept_wildcards(wildcard: str) -> None:
+    from atlas.connections import slack_finds
+    from atlas.integrations.slack_web import SlackChannel, SlackPerson
+
+    channels = [
+        SlackChannel("C_TAX", "tax-updates", "channel", False, False, members=4),
+        SlackChannel("ch_data_ops", "data-ops", "channel", False, False, members=6),
+    ]
+    people = [
+        SlackPerson("U1", "Alice", "alice", "alice", "Eng", "alice@acme.com", "UTC", False, False),
+        SlackPerson("U2", "Bot", "bot", "bot", "", "", "UTC", False, True),
+    ]
+
+    class _FakeSlackClient:
+        async def channels(
+            self, _reach: object, *, cursor: str = ""
+        ) -> tuple[list[SlackChannel], str]:
+            return (channels if not cursor else []), ""
+
+        async def people(
+            self, _reach: object, *, cursor: str = ""
+        ) -> tuple[list[SlackPerson], str]:
+            return (people if not cursor else []), ""
+
+    class _StubReach:
+        def now(self) -> float:
+            return 0.0
+
+        def slack(self) -> _FakeSlackClient:
+            return _FakeSlackClient()
+
+    reach = cast(Reach, _StubReach())
+    found_ch = asyncio.run(slack_finds.find_channels(reach, wildcard, limit=10))
+    found_ppl = asyncio.run(slack_finds.find_people(reach, wildcard, limit=10))
+
+    assert [c.channel_id for c in found_ch.found] == ["C_TAX", "ch_data_ops"]
+    assert [p.member_id for p in found_ppl.found] == ["U1"]
 
 
 def test_run_app_action_wraps_flat_salesforce_parameters_into_parameters_object(

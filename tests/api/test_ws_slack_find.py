@@ -233,34 +233,29 @@ def test_a_workspace_too_big_to_look_through_in_a_minute_says_how_far_atlas_got(
     assert len(fake_slack.calls("users.list")) == 3
 
 
-@pytest.mark.parametrize(
-    ("connected", "arguments", "error"),
-    [
-        (
-            True,
-            {},
-            "Say who or what to find: person (a name or email) or channel (a name).",
-        ),
-        (
-            False,
-            {"person": "Raj"},
-            "No Slack workspace is connected. Ask the user to connect Slack on the Connectors"
-            " page.",
-        ),
-    ],
-)
+def test_a_find_without_arguments_lists_channels(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    browser: TestClient,
+    fake_slack: FakeSlack,
+) -> None:
+    connect_slack(rpc, browser, fake_slack, ACME, PRIYA)
+
+    result = run_tool(fake_openai, rpc, "FindSlackPeopleAndChannels", {})
+
+    assert "error" not in result
+    assert {ch["name"] for ch in result["channels"]} >= {"#acme-deal", "#general"}
+
+
 def test_a_find_that_cant_run_says_why(
     fake_openai: FakeOpenAI,
     rpc: Rpc,
     browser: TestClient,
     fake_slack: FakeSlack,
-    connected: bool,
-    arguments: dict[str, str],
-    error: str,
 ) -> None:
-    if connected:
-        connect_slack(rpc, browser, fake_slack, ACME, PRIYA)
+    result = run_tool(fake_openai, rpc, "FindSlackPeopleAndChannels", {"person": "Raj"})
 
-    result = run_tool(fake_openai, rpc, "FindSlackPeopleAndChannels", arguments)
-
-    assert result == {"error": error}
+    assert result == {
+        "error": "No Slack workspace is connected. Ask the user to connect Slack on the Connectors"
+        " page."
+    }
