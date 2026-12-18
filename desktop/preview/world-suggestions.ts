@@ -36,7 +36,7 @@ export function previewSuggestions(page: SuggestedPage): PageSuggestion[] {
     }
     case "people list":
       return [
-        { icon: "people", label: "Who's gone quiet?", ask: "Who in my Rolodex has gone quiet?" },
+        { icon: "people", label: "Who's gone quiet?", ask: "Who in People has gone quiet?" },
         { icon: "mail", label: "Who do I owe a reply?", ask: "Who am I waiting to reply to?" },
       ];
     case "calendar": {

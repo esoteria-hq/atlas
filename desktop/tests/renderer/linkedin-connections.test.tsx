@@ -51,7 +51,7 @@ describe("Connectors: LinkedIn connections", () => {
     await user.upload(box(), zip);
 
     const toRolodex = await screen.findByRole("button", {
-      name: "Open the Rolodex: Your LinkedIn connections are handed in. Atlas is reading 1,240 connections into your Rolodex: they'll show on its pages once read, and a newer file shows who moved",
+      name: "Open People: Your LinkedIn connections are handed in. Atlas is reading 1,240 connections into People: they'll show on its pages once read, and a newer file shows who moved",
     });
     expect(engine.linkedIn.uploads).toEqual([
       { name: "Connections.csv", text: CONNECTIONS, continues: false },
@@ -63,7 +63,7 @@ describe("Connectors: LinkedIn connections", () => {
       "Basic_LinkedInDataExport_10-09-2026.zip",
     );
     await user.click(toRolodex);
-    expect(await screen.findByRole("heading", { level: 1, name: "Rolodex" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "People" })).toBeInTheDocument();
   });
 
   it("Connections.csv itself goes too, a large one in parts that each carry the header", async () => {
@@ -78,7 +78,7 @@ describe("Connectors: LinkedIn connections", () => {
     await user.upload(box(), new File([text], "Connections.csv", { type: "text/csv" }));
 
     await screen.findByRole("button", {
-      name: "Open the Rolodex: Your LinkedIn connections are handed in. Atlas is reading 2,500 connections into your Rolodex: they'll show on its pages once read, and a newer file shows who moved",
+      name: "Open People: Your LinkedIn connections are handed in. Atlas is reading 2,500 connections into People: they'll show on its pages once read, and a newer file shows who moved",
     });
     const parts = engine.linkedIn.uploads;
     expect(parts.map((p) => [p.name, p.continues])).toEqual([

@@ -25,7 +25,7 @@ afterEach(() => vi.useRealTimers());
 
 async function openPriya(engine: FakeEngine) {
   const page = await openMainWindow({ engine });
-  await railTo(page.user, "Rolodex");
+  await railTo(page.user, "People");
   await page.user.click(
     within(await screen.findByRole("tabpanel")).getByRole("button", { name: /^Priya Shah/ }),
   );
@@ -114,16 +114,16 @@ describe("the doors Home prints under its ask box", () => {
 });
 
 describe("a phrase said on a company's page", () => {
-  it("“Back to Rolodex” leaves a company Atlas has no page for at once", async () => {
+  it("“Back to People” leaves a company Atlas has no page for at once", async () => {
     const { say } = await openAcme(weekEngine());
-    await screen.findByRole("heading", { level: 1, name: "Not in your Rolodex" });
+    await screen.findByRole("heading", { level: 1, name: "Not in People" });
 
-    expect(await say("back to Rolodex")).toMatchObject({
+    expect(await say("back to People")).toMatchObject({
       kind: "acted",
-      notice: "Going back to your Rolodex.",
-      short: "Going back.",
+      notice: "Going back to People.",
+      short: "Going back to People.",
     });
-    expect(await screen.findByRole("heading", { level: 1, name: "Rolodex" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "People" })).toBeInTheDocument();
   });
 
   it("“Try again” reads a company that didn't load, at once", async () => {

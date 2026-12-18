@@ -20,7 +20,7 @@ describe("behind the scenes, closed", () => {
       behindSaid([
         record("Updated Tushar Vora's page", "rolodex", { kind: "learned" }),
         record("Updated 141 more pages", "rolodex", { kind: "learned", display: { covers: 141 } }),
-        record("Read what's new into your Rolodex", "inbox-sweep"),
+        record("Read what's new into People", "inbox-sweep"),
         record("Weekday unread mail digest", "cron:digest", {
           attribution: { by: { kind: "routine", name: "mail digest" } },
         }),
@@ -30,7 +30,7 @@ describe("behind the scenes, closed", () => {
         record("Sells to CFOs", "memory", { kind: "learned" }),
       ]),
     ).toBe(
-      "Kept 142 Rolodex pages up to date · Ran your mail digest routine · Checked 1 open item · " +
+      "Kept 142 People pages up to date · Ran your mail digest routine · Checked 1 open item · " +
         "Learned 3 things about how you work",
     );
   });
@@ -52,7 +52,7 @@ describe("behind the scenes, closed", () => {
           attribution: { inboxRun: { status: "failed", count: 1 } },
         }),
       ]),
-    ).toBe("Couldn't read what's new into your Rolodex");
+    ).toBe("Couldn't read what's new into People");
   });
 
   it("says the coding jobs Atlas handed off, never as other things", () => {

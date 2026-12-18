@@ -230,7 +230,7 @@ it("does not refetch an unmounted followed page on pages.changed until the user 
   engine.pages.follows = ["rolodex"];
   await openMainWindow({ engine });
   const user = userOnTheClock();
-  await railTo(user, "Rolodex");
+  await railTo(user, "People");
   await after(1_000);
   await railTo(user, "Home");
   const read = reads(engine, "rolodex.pages");
@@ -239,6 +239,6 @@ it("does not refetch an unmounted followed page on pages.changed until the user 
   await after(1_000);
   expect(reads(engine, "rolodex.pages")).toBe(read);
 
-  await railTo(user, "Rolodex");
+  await railTo(user, "People");
   await eventually(() => expect(reads(engine, "rolodex.pages")).toBe(read + 1));
 });

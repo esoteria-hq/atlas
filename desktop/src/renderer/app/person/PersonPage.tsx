@@ -38,7 +38,7 @@ export function PersonPage() {
   const read = useRolodexPage(ref);
   const missing = !id || read.data === null;
   useScreenMeta({
-    crumbs: [["Rolodex", ["rolodex"]], [missing ? "Not found" : (read.data?.entry.name ?? "")]],
+    crumbs: [["People", ["rolodex"]], [missing ? "Not found" : (read.data?.entry.name ?? "")]],
   });
   if (missing) return <Missing named={!!id} />;
   return <OnePage key={id} read={read} />;
@@ -47,22 +47,22 @@ export function PersonPage() {
 function Missing({ named }: { named: boolean }) {
   const navigator = useNavigator();
   const text = named
-    ? "Atlas has no page for them in your Rolodex yet."
+    ? "Atlas has no page for them in People yet."
     : "No one was named, so there is no page to show.";
   return (
     <Page
-      title="Not in your Rolodex"
+      title="Not in People"
       measure="wide"
       line={
         <AtlasLine
           text={text}
           acts={[
             {
-              label: "Back to Rolodex",
+              label: "Back to People",
               run: () => navigator.go("rolodex"),
               primary: true,
               effect: "goes",
-              doing: "Going back to your Rolodex",
+              doing: "Going back to People",
             },
           ]}
         />
@@ -109,7 +109,7 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
           doIt: (what) =>
             askInBackground(
               background,
-              `${what} (${page.entry.name}, Rolodex page ${page.entry.path})`,
+              `${what} (${page.entry.name}, People page ${page.entry.path})`,
               "Atlas is on it. A message it drafts waits in Needs you unless one of your rules lets it go.",
             ),
           openMeeting: (m) => navigator.go("meeting", { id: m.id }),

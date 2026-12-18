@@ -247,7 +247,7 @@ describe("MentionMenu", () => {
 
     const listbox = screen.getByRole("listbox", { name: "Mention suggestions" });
     expect(within(listbox).getByText("Apps")).toBeInTheDocument();
-    expect(within(listbox).getByText("Rolodex")).toBeInTheDocument();
+    expect(within(listbox).getByText("People")).toBeInTheDocument();
     expect(within(listbox).getByText("Documents")).toBeInTheDocument();
 
     const options = within(listbox).getAllByRole("option");
@@ -279,7 +279,7 @@ describe("MentionMenu", () => {
       />,
     );
 
-    expect(screen.getByText("Rolodex")).toBeInTheDocument();
+    expect(screen.getByText("People")).toBeInTheDocument();
     expect(screen.queryByText("Apps")).toBeNull();
     expect(screen.queryByText("Documents")).toBeNull();
   });

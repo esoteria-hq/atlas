@@ -324,19 +324,19 @@ describe("Connectors: connected apps", () => {
       new File([text], "hubspot.csv", { type: "text/csv" }),
     );
     const toRolodex = await screen.findByRole("button", {
-      name: "Open the Rolodex: hubspot.csv: Atlas is reading 9 rows into your Rolodex: they'll show on its pages once read",
+      name: "Open People: hubspot.csv: Atlas is reading 9 rows into People: they'll show on its pages once read",
     });
     expect(
       within(within(ways).getByRole("list", { name: "Files you handed Atlas" })).getByText(
-        "Atlas is reading 9 rows into your Rolodex: they'll show on its pages once read.",
+        "Atlas is reading 9 rows into People: they'll show on its pages once read.",
       ),
     ).toBeInTheDocument();
     expect(within(ways).getByRole("button", { name: "Drop a contacts CSV" })).toHaveTextContent(
-      "Atlas is reading 9 rows into your Rolodex",
+      "Atlas is reading 9 rows into People",
     );
     expect(engine.rolodex.uploads).toEqual([{ name: "hubspot.csv", text }]);
     await user.click(toRolodex);
-    expect(await screen.findByRole("heading", { level: 1, name: "Rolodex" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "People" })).toBeInTheDocument();
   });
 
   it("a CSV Atlas won't read says why in Atlas's words, and one too large never goes", async () => {
@@ -394,7 +394,7 @@ describe("Connectors: connected apps", () => {
 
     await railTo(user, "Home");
     await railTo(user, /^Connectors/);
-    expect(await handed()).toHaveTextContent("Atlas is reading 1 row into your Rolodex");
+    expect(await handed()).toHaveTextContent("Atlas is reading 1 row into People");
   });
 
   it("an Atlas that takes no files directly shows no Other ways in", async () => {

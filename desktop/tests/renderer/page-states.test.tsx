@@ -61,7 +61,7 @@ describe("the pages", () => {
 
   it("Rolodex, empty: Atlas adds people, with Add someone", async () => {
     const { user } = await openMainWindow();
-    await railTo(user, "Rolodex");
+    await railTo(user, "People");
     await screen.findByText("Atlas adds people as you work with them.");
     const empty = expectEmpty("Atlas adds people as you work with them.");
     expect(within(empty).getByRole("button", { name: "Add someone" })).toBeVisible();
@@ -71,7 +71,7 @@ describe("the pages", () => {
     const engine = new FakeEngine();
     engine.rolodexPages.failing = true;
     const { user } = await openMainWindow({ engine });
-    await railTo(user, "Rolodex");
+    await railTo(user, "People");
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Atlas couldn't read your people. Nothing was changed.",
     );

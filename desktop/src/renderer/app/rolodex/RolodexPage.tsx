@@ -73,7 +73,7 @@ function usePlace() {
 type Place = ReturnType<typeof usePlace>;
 
 export function RolodexPage() {
-  useScreenMeta({ crumbs: [["Rolodex"]] });
+  useScreenMeta({ crumbs: [["People"]] });
   const place = usePlace();
   const list = useRolodexList(LIST_OF[place.tab]);
   const now = useNow(60_000);
@@ -83,7 +83,7 @@ export function RolodexPage() {
   const stopped = first?.first_fill.stopped_by ?? null;
 
   return (
-    <Page title="Rolodex" measure="wide">
+    <Page title="People" measure="wide">
       {first?.counts.some((tab) => tab.count > 0) ? (
         <>
           <Everyone list={list} place={place} />
@@ -118,7 +118,7 @@ export function RolodexPage() {
           }}
           onAskAtlas={() => {
             place.closeAdd();
-            place.ask("Add someone to my Rolodex");
+            place.ask("Add someone to People");
           }}
           onClose={place.closeAdd}
         />

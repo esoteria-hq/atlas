@@ -108,7 +108,7 @@ function offLimitsAt({ x, y }: Point<Range>): boolean {
 
 const area = extract(({ document }) => {
   if (document.querySelector('main [role="log"][aria-label="Messages"]')) return "Chat";
-  const sections = ["Home", "Needs you", "Routines", "Connectors", "Settings", "Work", "Calendar", "Rolodex"];
+  const sections = ["Home", "Needs you", "Routines", "Connectors", "Settings", "Work", "Calendar", "People"];
   return sections.find((name) => document.title.endsWith(name + " · Atlas")) ?? "Other";
 });
 

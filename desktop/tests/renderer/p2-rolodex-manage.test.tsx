@@ -31,10 +31,10 @@ it("creates a person via the manual Add drawer and merges a duplicate from a per
   );
 
   const { user } = await openMainWindow({ engine });
-  await railTo(user, "Rolodex");
+  await railTo(user, "People");
 
   await user.click(await screen.findByRole("button", { name: "Add someone" }));
-  const addDrawer = await screen.findByRole("dialog", { name: "Add to Rolodex" });
+  const addDrawer = await screen.findByRole("dialog", { name: "Add to People" });
   await user.type(within(addDrawer).getByLabelText("Name"), "Maya Lin");
   await user.type(within(addDrawer).getByLabelText("Email or phone"), "maya@acme.com");
   await user.click(within(addDrawer).getByRole("button", { name: "Add person" }));
@@ -53,7 +53,7 @@ it("creates a person via the manual Add drawer and merges a duplicate from a per
   );
 
   // Now open Priya Shah and merge Priya S. into her.
-  await railTo(user, "Rolodex");
+  await railTo(user, "People");
   await user.click(await screen.findByRole("button", { name: /Priya Shah/ }));
   await user.click(await screen.findByRole("button", { name: "Merge" }));
   const mergeDrawer = await screen.findByRole("dialog", { name: "Merge into Priya Shah" });

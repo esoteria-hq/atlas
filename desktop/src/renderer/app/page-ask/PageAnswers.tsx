@@ -23,7 +23,7 @@ const PLACES: Record<Place, { icon: IconName; label: string }> = {
   mail: { icon: "mail", label: "Your mail" },
   calendar: { icon: "cal", label: "Your calendar" },
   meetings: { icon: "headset", label: "Your meetings" },
-  rolodex: { icon: "people", label: "Your Rolodex" },
+  rolodex: { icon: "people", label: "People" },
   memory: { icon: "book", label: "Memory" },
   files: { icon: "file", label: "Your files" },
   messages: { icon: "chat", label: "Your messages" },

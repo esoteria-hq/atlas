@@ -75,7 +75,7 @@ function engineWithPages(): FakeEngine {
 
 async function openPriya(engine: FakeEngine, options: { served?: Served } = {}) {
   const page = await openMainWindow({ engine, ...options });
-  await railTo(page.user, "Rolodex");
+  await railTo(page.user, "People");
   await page.user.click(
     await within(await screen.findByRole("tabpanel")).findByRole("button", { name: /Priya Shah/ }),
   );
@@ -464,7 +464,7 @@ it("a step lapsed after weeks of quiet is never pushed: header and Say row offer
     ),
   );
   const { user } = await openMainWindow({ engine });
-  await railTo(user, "Rolodex");
+  await railTo(user, "People");
   await user.click(
     await within(await screen.findByRole("tabpanel")).findByRole("button", {
       name: /Jai Wadhwani/,
@@ -537,7 +537,7 @@ it("Remind me sets a reminder by the page's address without an Undo button, whil
   const engine = engineWithPages();
   const people = new FakePeople([]);
   const page = await openMainWindow({ engine, sources: people.reminderSources });
-  await railTo(page.user, "Rolodex");
+  await railTo(page.user, "People");
   await page.user.click(
     await within(await screen.findByRole("tabpanel")).findByRole("button", { name: /Priya Shah/ }),
   );

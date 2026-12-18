@@ -185,7 +185,7 @@ function GuestRow({ w }: { w: Who }) {
       <span className="flex min-w-0 flex-col">
         <b className="text-meta font-medium text-ink">{shown.name}</b>
         <span className="text-[max(10px,0.75rem)] text-ink-3 [overflow-wrap:anywhere]">
-          {shown.about || (w.person ? "In your Rolodex" : "")}
+          {shown.about || (w.person ? "In People" : "")}
         </span>
       </span>
     </>

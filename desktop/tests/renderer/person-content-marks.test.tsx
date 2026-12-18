@@ -33,7 +33,7 @@ async function openPriya() {
     ),
   );
   const window = await openMainWindow({ engine });
-  await railTo(window.user, "Rolodex");
+  await railTo(window.user, "People");
   await window.user.click(
     await within(await screen.findByRole("tabpanel")).findByRole("button", { name: /Priya Shah/ }),
   );

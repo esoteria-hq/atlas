@@ -76,7 +76,7 @@ export function AddPageSheet({
           },
       {
         onSuccess: (created) => {
-          toast(`Added ${name.trim()} to your Rolodex.`);
+          toast(`Added ${name.trim()} to People.`);
           onCreated(created.path);
         },
         onError: (err) =>
@@ -86,7 +86,7 @@ export function AddPageSheet({
   };
 
   return (
-    <Drawer title="Add to Rolodex" onClose={onClose}>
+    <Drawer title="Add to People" onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <div role="radiogroup" aria-label="Kind" className="flex gap-2">
           {(["person", "company"] as const).map((option) => (

@@ -7,7 +7,7 @@ import { openMainWindow, railTo } from "./open-main-window";
 import { NOW } from "./people-fixtures";
 
 const STOPPED =
-  "Atlas stopped filling your Rolodex when it lost access to Google. Reconnect Google to bring in the rest.";
+  "Atlas stopped building your People list when it lost access to Google. Reconnect Google to bring in the rest.";
 async function stoppedLine(): Promise<HTMLElement> {
   const box = (await screen.findByText(STOPPED)).parentElement;
   if (!box) throw new Error("the stopped line has no box");
@@ -99,8 +99,8 @@ function engineWith(...entries: ReturnType<typeof entryOf>[]): FakeEngine {
 
 async function openRolodex(engine: FakeEngine) {
   const page = await openMainWindow({ engine });
-  await railTo(page.user, "Rolodex");
-  await screen.findByRole("heading", { level: 1, name: "Rolodex" });
+  await railTo(page.user, "People");
+  await screen.findByRole("heading", { level: 1, name: "People" });
   return page;
 }
 
@@ -221,9 +221,9 @@ describe("the Rolodex on its pages", () => {
     const { user } = await openRolodex(engine);
 
     await user.click(await screen.findByRole("button", { name: "Add someone" }));
-    const drawer = await screen.findByRole("dialog", { name: "Add to Rolodex" });
+    const drawer = await screen.findByRole("dialog", { name: "Add to People" });
     await user.click(within(drawer).getByRole("button", { name: "Ask Atlas instead" }));
-    expect((await engine.nextRun()).prompt).toBe("Add someone to my Rolodex");
+    expect((await engine.nextRun()).prompt).toBe("Add someone to People");
   });
 
   it("finds pages through the engine once typing settles", async () => {
@@ -369,7 +369,7 @@ describe("the Rolodex on its pages", () => {
     await openRolodex(engine);
     expect(
       await screen.findByText(
-        "Atlas is still filling your Rolodex: it has read back to Aug 1 so far.",
+        "Atlas is still building your People list: it has read back to Aug 1 so far.",
       ),
     ).toBeVisible();
 
@@ -382,7 +382,7 @@ describe("the Rolodex on its pages", () => {
       stopped_by: null,
     };
     act(() => engine.rolodexChanged());
-    await waitFor(() => expect(screen.queryByText(/still filling your Rolodex/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/still building your People list/)).toBeNull());
   });
 
   it("once the mail is read back, says how many people are left to read as they go", async () => {
@@ -397,13 +397,13 @@ describe("the Rolodex on its pages", () => {
     };
     await openRolodex(engine);
     expect(
-      await screen.findByText("Atlas is still filling your Rolodex: 34 people left to read."),
+      await screen.findByText("Atlas is still building your People list: 34 people left to read."),
     ).toBeVisible();
 
     engine.rolodexPages.firstFill = { ...engine.rolodexPages.firstFill, people_left: 8 };
     act(() => engine.rolodexChanged());
     expect(
-      await screen.findByText("Atlas is still filling your Rolodex: 8 people left to read."),
+      await screen.findByText("Atlas is still building your People list: 8 people left to read."),
     ).toBeVisible();
   });
 
@@ -419,7 +419,7 @@ describe("the Rolodex on its pages", () => {
     };
     await openRolodex(engine);
     expect(
-      await screen.findByRole("heading", { name: /^Atlas is still filling your Rolodex/ }),
+      await screen.findByRole("heading", { name: /^Atlas is still building your People list/ }),
     ).toBeVisible();
   });
 
@@ -448,7 +448,7 @@ describe("the Rolodex on its pages", () => {
     act(() => engine.rolodexChanged());
     expect(
       await screen.findByRole("heading", {
-        name: "Atlas is still filling your Rolodex: 2 people left to read.",
+        name: "Atlas is still building your People list: 2 people left to read.",
       }),
     ).toBeVisible();
     expect(screen.queryByText(STOPPED)).toBeNull();
@@ -488,7 +488,7 @@ describe("the Rolodex on its pages", () => {
     await openRolodex(engine);
     const line = await stoppedLine();
     expect(rowNames()).toEqual(["Priya Shah"]);
-    expect(screen.queryByText(/still filling your Rolodex/)).toBeNull();
+    expect(screen.queryByText(/still building your People list/)).toBeNull();
     expect(within(line).getByRole("button", { name: "Reconnect Google" })).toBeVisible();
   });
 
@@ -507,11 +507,13 @@ describe("the Rolodex on its pages", () => {
     };
     await openRolodex(engine);
     const line = await screen.findByText(
-      "Atlas stopped filling your Rolodex when it lost access to Google (dana@northwind.io). Reconnect Google to bring in the rest.",
+      "Atlas stopped building your People list when it lost access to Google (dana@northwind.io). Reconnect Google to bring in the rest.",
     );
     expect(line).toBeVisible();
     expect(
-      screen.getByText("Atlas is still filling your Rolodex: it has read back to Aug 1 so far."),
+      screen.getByText(
+        "Atlas is still building your People list: it has read back to Aug 1 so far.",
+      ),
     ).toBeVisible();
     expect(screen.queryByText("Atlas adds people as you work with them.")).toBeNull();
   });

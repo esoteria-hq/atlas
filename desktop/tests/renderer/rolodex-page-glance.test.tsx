@@ -87,7 +87,7 @@ async function open(page: ReturnType<typeof priya>) {
 
 async function openIn(engine: FakeEngine) {
   const window = await openMainWindow({ engine });
-  await railTo(window.user, "Rolodex");
+  await railTo(window.user, "People");
   await window.user.click(
     await within(await screen.findByRole("tabpanel")).findByRole("button", { name: /Priya Shah/ }),
   );

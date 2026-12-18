@@ -38,7 +38,7 @@ export const WORK: readonly Destination[] = [
 
 export const RECORDS: readonly Destination[] = [
   { section: "calendar", label: "Calendar", icon: "cal" },
-  { section: "rolodex", label: "Rolodex", icon: "people" },
+  { section: "rolodex", label: "People", icon: "people" },
   { section: "routines", label: "Routines", icon: "repeat" },
 ];
 

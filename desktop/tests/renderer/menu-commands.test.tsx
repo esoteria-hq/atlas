@@ -88,7 +88,7 @@ describe("the menu's commands", () => {
       ["Finance", "6"],
       ["Operations", "7"],
       ["Calendar", "8"],
-      ["Rolodex", "9"],
+      ["People", "9"],
       ["Routines", "0"],
     ]);
   });

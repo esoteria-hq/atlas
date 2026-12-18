@@ -31,8 +31,8 @@ function engineWithClients(n: number): FakeEngine {
 
 async function openRolodex(engine: FakeEngine) {
   const page = await openMainWindow({ engine });
-  await railTo(page.user, "Rolodex");
-  await screen.findByRole("heading", { level: 1, name: "Rolodex" });
+  await railTo(page.user, "People");
+  await screen.findByRole("heading", { level: 1, name: "People" });
   return page;
 }
 

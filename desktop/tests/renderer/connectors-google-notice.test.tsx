@@ -264,7 +264,7 @@ describe("Disconnect Google", () => {
     expect(keep).toBeChecked();
     expect(remove).not.toBeChecked();
     expect(confirm).toHaveTextContent(
-      "Atlas also deletes what it kept from this account: the changes it noticed in your mail, calendar and files, the passages it quoted, and the meetings it didn't record, with their briefs. Your chats, Rolodex and memory stay; Forget everything in Settings › Privacy deletes those. What the AI and other companies already got stays with them, under their own terms.",
+      "Atlas also deletes what it kept from this account: the changes it noticed in your mail, calendar and files, the passages it quoted, and the meetings it didn't record, with their briefs. Your chats, People and memory stay; Forget everything in Settings › Privacy deletes those. What the AI and other companies already got stays with them, under their own terms.",
     );
     expect(confirm).not.toHaveTextContent("Nothing it already read is deleted");
 

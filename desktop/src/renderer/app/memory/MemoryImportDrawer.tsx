@@ -53,7 +53,7 @@ const TARGET_LABEL: Record<MemoryImportTarget, string> = {
   context: "Context",
   preferences: "Preference",
   business: "Fact",
-  rolodex: "Rolodex",
+  rolodex: "People",
 };
 
 export function MemoryImportDrawer({ onClose }: { onClose: () => void }) {

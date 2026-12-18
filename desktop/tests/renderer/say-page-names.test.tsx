@@ -22,7 +22,7 @@ describe("a page's name, said", () => {
     ["open Activity", "Activity", "Opening Activity."],
     ["open what Atlas did", "Activity", "Opening Activity."],
     ["open what Atlas knows", "What Atlas knows", "Opening What Atlas knows."],
-    ["Go to the Rolodex.", "Rolodex", "Opening Rolodex."],
+    ["Go to People.", "People", "Opening People."],
     ["show me routines", "Routines", "Opening Routines."],
     ["take me to my calendar", /^Calendar/, "Opening Calendar."],
     ["Connectors", "Connectors", "Opening Connectors."],
