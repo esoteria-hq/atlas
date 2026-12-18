@@ -20,7 +20,7 @@ Every card Atlas brings the user is one of these kinds in one frame: a draft car
 
 ## How to get to it (user POV)
 
-- Needs you in the rail (`aria-label` `Needs you, <now> stopping Atlas, <waiting> in all` when items stop Atlas, or `Needs you, <waiting>` when only approvals wait): filter tablist (`All`, `Stopping`, `Questions`, `Approvals`, `Set aside`, `Done`), `QueueStepper` (`Previous item` / `Next item`), batch `Send N drafts` button when multiple drafts wait, every waiting card off a chat grouped `Now`, `Today`, `Whenever`, then `Set aside`, then `Done today: N ·` and `See all in Activity` (the page header also has a `What Atlas did` button).
+- Needs you in the rail (`aria-label` `Needs you, <now> stopping Atlas, <waiting> in all` when items stop Atlas, or `Needs you, <waiting>` when only approvals wait): lifecycle tablist (`All`, `Set aside`, `Done` when `Set aside` or `Done` has items), `QueueStepper` (`Previous item` / `Next item`), batch `Send N drafts` button when multiple drafts wait, every waiting card off a chat grouped `Now`, `Today`, `Whenever`, then `Set aside`, then `Done today: N ·` and `See all in Activity` (the page header also has a `What Atlas did` button).
 - Home: the day line (`Atlas is stopped on N thing(s).`), `Stopping Atlas` (`All N` and a row for each item Atlas is stopped on), `Updates` (or `Since you were last here` when returning; a result opens in place), and `Meetings`.
 - Routines: a routine's `Stuck` tag badge, stuck line, and its fix; direct `Run <name> now` play button on the row (when enabled and not stuck) or `More for <name>` › `Run now` for a routine's cards.
 - The chat that asked; Home's `Ask Atlas` box starts one.
