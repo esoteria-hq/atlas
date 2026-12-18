@@ -1,16 +1,18 @@
 """Google Docs, Sheets and Slides through any product."""
 
 import json
+import re
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+from atlas.integrations import google_catalogue
 from tests.api.google_accounts import connect_google
 from tests.api.rpc import Rpc
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
-from tests.fakes.google_data import GOOGLE_DOC, DriveFile
+from tests.fakes.google_data import GOOGLE_DOC, GOOGLE_SLIDES, DriveFile
 
 type Json = dict[str, Any]
 
@@ -281,3 +283,122 @@ def test_editing_cells_in_a_sheet_still_runs_with_no_card_on_always_allow(
     assert cards(events) == []
     [edited] = fake_google.calls(SHEETS)
     assert (edited.url.path, edited.body) == (SHEETS_EDIT, body)
+
+
+def test_catalogue_notes_fields_examples_use_dots_not_slashes_and_succeed_against_editors(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    doc = DriveFile(DOC, "Team plan Q1", GOOGLE_DOC, given_to_atlas=False, text="Q1 goals")
+    deck = DriveFile("deck-1", "Kickoff", GOOGLE_SLIDES, given_to_atlas=False, text="Kickoff")
+    fake_google.drive(REP).add(doc)  # allow-word: rep
+    fake_google.drive(REP).add(deck)  # allow-word: rep
+
+    doc_fields = re.findall(r"'([^']*revisionId[^']*)'", google_catalogue.NOTES["docs"])
+    slide_fields = re.findall(r"'([^']*revisionId[^']*)'", google_catalogue.NOTES["slides"])
+    assert doc_fields and slide_fields
+    assert all("/" not in f for f in [*doc_fields, *slide_fields])
+
+    outputs, _ = run_calls(
+        fake_openai,
+        rpc,
+        call("doc-get", "docs.documents.get", {"documentId": DOC, "fields": doc_fields[0]}),
+        call(
+            "slide-get",
+            "slides.presentations.get",
+            {"presentationId": "deck-1", "fields": slide_fields[0]},
+        ),
+    )
+
+    assert "error" not in outputs["doc-get"], outputs["doc-get"]
+    assert "error" not in outputs["slide-get"], outputs["slide-get"]
+
+
+def test_a_read_400_mentioning_revision_returns_googles_error_not_file_changed(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    fake_google.drive(REP).add(
+        DriveFile(DOC, "Team plan Q1", GOOGLE_DOC, given_to_atlas=False)
+    )  # allow-word: rep
+    bad_fields = "revisionId,body.content(startIndex,endIndex,paragraph/elements(textRun/content))"
+
+    outputs, _ = run_calls(
+        fake_openai,
+        rpc,
+        call("call-1", "docs.documents.get", {"documentId": DOC, "fields": bad_fields}),
+    )
+
+    error = outputs["call-1"]["error"]
+    assert "Invalid field selection" in error
+    assert "The file changed after Atlas read it" not in error
+
+
+def test_an_unguarded_write_400_mentioning_revision_is_not_rewritten_as_file_changed(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    fake_google.answer(
+        "POST",
+        DOCS,
+        EDIT,
+        {"error": {"code": 400, "message": "Invalid revision parameter in replaceAllText."}},
+        status=400,
+    )
+    replace_only = {"requests": [{"replaceAllText": {"containsText": {"text": "Q1"}}}]}
+
+    outputs, _ = run_calls(fake_openai, rpc, edit_doc("call-1", replace_only))
+
+    error = outputs["call-1"]["error"]
+    assert "Invalid revision parameter" in error
+    assert "The file changed after Atlas read it" not in error
+
+
+def test_reading_a_drive_hidden_google_doc_succeeds_without_leaking_connection_problems(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    fake_google.drive(REP).add(  # allow-word: rep
+        DriveFile(DOC, "Team plan Q1", GOOGLE_DOC, given_to_atlas=False, text="Q1 priorities")
+    )
+    bridge_read = ToolCall(
+        "CallDynamicTool",
+        {
+            "namespace": "apps",
+            "toolName": "ReadConnectedFile",
+            "arguments": {
+                "account": REP,
+                "file_id": f"https://docs.google.com/document/d/{DOC}/edit?tab=t.0",
+            },
+        },
+        call_id="read-1",
+    )
+
+    outputs, _ = run_calls(fake_openai, rpc, bridge_read)
+
+    assert outputs["read-1"]["name"] == "Team plan Q1"
+    assert "Q1 priorities" in outputs["read-1"]["text"]
+    assert "connection_problems" not in outputs["read-1"]
+
+
+def test_editing_a_drive_hidden_google_doc_does_not_leak_not_found_connection_problems(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    fake_google.drive(REP).add(
+        DriveFile(DOC, "Team plan Q1", GOOGLE_DOC, given_to_atlas=False)
+    )  # allow-word: rep
+    bridge_edit = ToolCall(
+        "CallDynamicTool",
+        {
+            "namespace": "google",
+            "toolName": "RunGoogleMethod",
+            "arguments": {
+                "method": "docs.documents.batchUpdate",
+                "parameters": {"documentId": DOC},
+                "body": GUARDED_EDIT,
+                "summary": "Add Next Steps to Team plan Q1",
+            },
+        },
+        call_id="edit-1",
+    )
+
+    outputs, _ = run_calls(fake_openai, rpc, bridge_edit)
+
+    assert "error" not in outputs["edit-1"], outputs["edit-1"]
+    assert "connection_problems" not in outputs["edit-1"]
