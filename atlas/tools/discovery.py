@@ -255,15 +255,38 @@ _ADDED: dict[str, frozenset[str]] = {
         }
     ),
 }
-DEFINED_ANYWHERE = CORE.union(*_ADDED.values(), CHAT_ALWAYS_SENT, COMPOSE_ALWAYS_SENT)
+_CODE_TOOLS = frozenset(
+    {
+        "CodeRead",
+        "CodeEdit",
+        "CodeWrite",
+        "CodeGrep",
+        "CodeGlob",
+        "CodeShell",
+        "CodeTerminateJob",
+        "CodeAdvisor",
+        "Task",
+        "CheckSubagent",
+        "MessageSubagent",
+        "StopSubagent",
+        "Skill",
+        "TodoWrite",
+        "WebSearch",
+        "WebFetch",
+    }
+)
+DEFINED_ANYWHERE = CORE.union(*_ADDED.values(), CHAT_ALWAYS_SENT, COMPOSE_ALWAYS_SENT, _CODE_TOOLS)
 
 
 def defined(toolset: str, size: PromptSize = "full") -> frozenset[str]:
     """The tools a kind of run defines in every request, before narrowing to what it may use: a
-    chat's or Compose press's always-sent tools (its core ones on the slim prompt), or `CORE` (or
-    `SLIM_BACKGROUND_CORE` on a local model server) plus the run's own additions."""
+    chat's or Compose press's always-sent tools (its core ones on the slim prompt), Atlas Code's
+    direct toolset, or `CORE` (or `SLIM_BACKGROUND_CORE` on a local model server) plus the run's
+    own additions."""
     if toolset == "chat":
         return SLIM_CHAT_SENT if size == "slim" else CHAT_ALWAYS_SENT
+    if toolset == "code":
+        return _CODE_TOOLS
     if toolset == "compose":
         return SLIM_COMPOSE_SENT if size == "slim" else COMPOSE_ALWAYS_SENT
     base = SLIM_BACKGROUND_CORE if size == "slim" else CORE

@@ -1,0 +1,262 @@
+"""Engine-local shell execution and background job lifecycle for Atlas Code.
+
+Uses `subprocess.Popen` + a daemon pipe reader thread + `threading.Condition.wait_for` for
+background jobs so there are zero unowned asyncio tasks (`check_background_tasks.py`) and zero
+real-clock polling loops (`TID251` / `check_clock_reads.py`).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import os
+import re
+import signal
+import subprocess
+import threading
+import uuid
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from atlas.tools.code_local_exec import (
+    resolve_workspace_path,
+    resolve_workspace_root,
+    spill_if_large,
+)
+
+type JsonObject = dict[str, Any]
+
+
+@dataclass(frozen=True)
+class ShellRunOptions:
+    """Execution parameters for `run_shell`."""
+
+    seconds: int = 120
+    background: bool = False
+    unsandboxed: bool = False
+    cwd: str | None = None
+
+
+@dataclass(frozen=True)
+class ShellCheckOptions:
+    """Wait/filter parameters for `check_shell`."""
+
+    seconds: int = 30
+    pattern: str | None = None
+
+
+@dataclass
+class _LocalShellJob:
+    job_id: str
+    workspace_root: Path
+    proc: subprocess.Popen[bytes]
+    chunks: list[str] = field(default_factory=list[str])
+    cond: threading.Condition = field(default_factory=threading.Condition)
+    done: bool = False
+
+    def output_text(self) -> str:
+        with self.cond:
+            return "".join(self.chunks)
+
+    def start_reader(self) -> None:
+        thread = threading.Thread(
+            target=self._pump_output, name=f"atlas-code-{self.job_id}", daemon=True
+        )
+        thread.start()
+
+    def _pump_output(self) -> None:
+        try:
+            stream = self.proc.stdout
+            if stream is not None:
+                while True:
+                    chunk = stream.read(4096)
+                    if not chunk:
+                        break
+                    decoded = chunk.decode("utf-8", errors="replace")
+                    with self.cond:
+                        self.chunks.append(decoded)
+                        self.cond.notify_all()
+            self.proc.wait()
+        finally:
+            with self.cond:
+                self.done = True
+                self.cond.notify_all()
+
+    def wait_until(self, timeout_s: float, compiled: re.Pattern[str] | None) -> None:
+        def _ready() -> bool:
+            if self.done:
+                return True
+            return compiled is not None and compiled.search("".join(self.chunks)) is not None
+
+        with self.cond:
+            self.cond.wait_for(_ready, timeout=timeout_s)
+
+
+_JOBS: dict[str, _LocalShellJob] = {}
+
+
+def _signal_group(pid: int, sig: int, fallback: Any) -> None:
+    try:
+        os.killpg(pid, sig)
+    except (ProcessLookupError, PermissionError, OSError):
+        with contextlib.suppress(ProcessLookupError, OSError):
+            fallback()
+
+
+def _kill_async_proc(proc: asyncio.subprocess.Process, *, force: bool = False) -> None:
+    if proc.returncode is not None:
+        return
+    sig = signal.SIGKILL if force else signal.SIGTERM
+    _signal_group(proc.pid, sig, proc.kill if force else proc.terminate)
+
+
+def _kill_sync_proc(proc: subprocess.Popen[bytes], *, force: bool = False) -> None:
+    if proc.poll() is not None:
+        return
+    sig = signal.SIGKILL if force else signal.SIGTERM
+    _signal_group(proc.pid, sig, proc.kill if force else proc.terminate)
+
+
+def _spawn_background_job(root: Path, work_dir: Path, command: str) -> _LocalShellJob:
+    proc = subprocess.Popen(
+        ["/bin/sh", "-c", command],
+        cwd=str(work_dir),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        bufsize=0,
+        start_new_session=True,
+    )
+    job_id = f"job-{uuid.uuid4().hex[:12]}"
+    job = _LocalShellJob(job_id=job_id, workspace_root=root, proc=proc)
+    job.start_reader()
+    return job
+
+
+async def _run_background_shell(
+    root: Path, work_dir: Path, command: str, seconds: int
+) -> JsonObject:
+    job = await asyncio.to_thread(_spawn_background_job, root, work_dir, command)
+    job_id = job.job_id
+    _JOBS[job_id] = job
+    if seconds > 0:
+        await asyncio.to_thread(job.wait_until, float(seconds), None)
+    finished = job.done
+    if finished:
+        _JOBS.pop(job_id, None)
+    shown, truncated, spilled_path = spill_if_large(root, "shell", job.output_text())
+    return {
+        "job_id": job_id,
+        "running": not finished,
+        "exit_code": job.proc.returncode if finished else None,
+        "output": shown,
+        "timed_out": False,
+        "truncated": truncated,
+        "sandboxed": False,
+        "spilled_path": spilled_path,
+    }
+
+
+async def run_shell(
+    workspace: str | Path,
+    command: str,
+    options: ShellRunOptions | None = None,
+) -> JsonObject:
+    """Run a shell command locally inside `workspace`, foreground or background."""
+    opts = options or ShellRunOptions()
+    root = resolve_workspace_root(workspace)
+    work_dir, _ = resolve_workspace_path(root, opts.cwd or ".", must_exist=True)
+    if not work_dir.is_dir():
+        raise NotADirectoryError(f"cwd is not a directory: {opts.cwd}")
+
+    if opts.background:
+        return await _run_background_shell(root, work_dir, command, opts.seconds)
+
+    proc = await asyncio.create_subprocess_exec(
+        "/bin/sh",
+        "-c",
+        command,
+        cwd=str(work_dir),
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.STDOUT,
+        start_new_session=True,
+    )
+    timed_out = False
+    try:
+        timeout = opts.seconds if opts.seconds > 0 else None
+        stdout_bytes, _ = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+    except TimeoutError:
+        timed_out = True
+        _kill_async_proc(proc, force=False)
+        try:
+            stdout_bytes, _ = await asyncio.wait_for(proc.communicate(), timeout=2)
+        except TimeoutError:
+            _kill_async_proc(proc, force=True)
+            stdout_bytes, _ = await proc.communicate()
+
+    raw_out = stdout_bytes.decode("utf-8", errors="replace")
+    shown, truncated, spilled_path = spill_if_large(root, "shell", raw_out)
+    return {
+        "job_id": None,
+        "running": False,
+        "exit_code": proc.returncode,
+        "output": shown,
+        "timed_out": timed_out,
+        "truncated": truncated,
+        "sandboxed": False,
+        "spilled_path": spilled_path,
+    }
+
+
+async def check_shell(
+    job_id: str,
+    options: ShellCheckOptions | None = None,
+) -> JsonObject:
+    """Poll or wait on a local background shell job without real-clock sleep loops."""
+    opts = options or ShellCheckOptions()
+    job = _JOBS.get(job_id)
+    if job is None:
+        raise KeyError(f"Unknown background shell job: {job_id}")
+    compiled: re.Pattern[str] | None = None
+    if opts.pattern is not None:
+        try:
+            compiled = re.compile(opts.pattern, re.MULTILINE)
+        except re.error as err:
+            raise ValueError(f"Invalid pattern regex: {err}") from err
+
+    if opts.seconds > 0 and not job.done:
+        await asyncio.to_thread(job.wait_until, float(opts.seconds), compiled)
+
+    finished = job.done
+    if finished:
+        _JOBS.pop(job_id, None)
+    shown, truncated, spilled_path = spill_if_large(job.workspace_root, "shell", job.output_text())
+    return {
+        "job_id": job_id,
+        "running": not finished,
+        "exit_code": job.proc.returncode if finished else None,
+        "output": shown,
+        "timed_out": False,
+        "truncated": truncated,
+        "sandboxed": False,
+        "spilled_path": spilled_path,
+    }
+
+
+async def stop_shell(job_id: str) -> JsonObject:
+    """Terminate a running local background shell job and its process group."""
+    job = _JOBS.pop(job_id, None)
+    if job is None:
+        raise KeyError(f"Unknown background shell job: {job_id}")
+    if not job.done:
+        _kill_sync_proc(job.proc, force=False)
+        await asyncio.to_thread(job.wait_until, 2.0, None)
+        if not job.done:
+            _kill_sync_proc(job.proc, force=True)
+            await asyncio.to_thread(job.wait_until, 2.0, None)
+    return {
+        "job_id": job_id,
+        "stopped": True,
+        "output": job.output_text(),
+        "exit_code": job.proc.returncode,
+    }

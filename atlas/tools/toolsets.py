@@ -2,6 +2,7 @@
 
 from collections.abc import MutableMapping
 
+from atlas.tools.code_local_exec import CODE_TOOLSET as _CODE
 from atlas.tools.offered_toolsets import LOOKS_AT_THE_SCREEN as LOOKS_AT_THE_SCREEN
 from atlas.tools.offered_toolsets import OfferedToolsets
 from atlas.tools.offered_toolsets import drives_the_screen as drives_the_screen
@@ -777,6 +778,8 @@ _TOOLSETS["coordinator"] = (
     "ReadRolodexFile",
     CODING_AGENT,
 )
+
+_TOOLSETS["code"] = _CODE
 
 
 TOOLSETS: MutableMapping[str, tuple[str, ...]] = OfferedToolsets(_TOOLSETS)
