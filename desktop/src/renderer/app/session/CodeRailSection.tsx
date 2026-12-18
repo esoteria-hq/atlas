@@ -51,14 +51,6 @@ function canonicalRepoName(repo: string, workspace: string): string {
   return pathBasename(workspace);
 }
 
-/** Strips a long username/namespace prefix before `/` when a branch name exceeds 22 chars. */
-function shortBranch(branch: string): string {
-  if (branch.length <= 22) return branch;
-  const slash = branch.indexOf("/");
-  if (slash > 0 && slash < branch.length - 1) return branch.slice(slash + 1);
-  return branch;
-}
-
 /** Listed code threads first, in the chat list's order, then code sessions not listed yet. */
 function codeThreads(
   listed: readonly SessionListEntry[],
@@ -286,24 +278,14 @@ function ThreadRow({
   const pinned = usePinnedChats();
   const [renaming, setRenaming] = useState(false);
   const [menu, setMenu] = useState(false);
-  const name = thread.title ? sessionName(thread) : "New code thread";
+  const name = thread.title ? sessionName(thread) : "New thread";
   const { entry } = thread;
-  const branchShort = thread.branch ? shortBranch(thread.branch) : "";
-  const subtitle =
-    thread.worktree && branchShort
-      ? `${thread.worktree} · ${branchShort}`
-      : thread.worktree || branchShort;
-  const subtitleTitle =
+  const location =
     thread.worktree && thread.branch
       ? `${thread.worktree} · ${thread.branch}`
       : thread.worktree || thread.branch;
-  const dotClass = current
-    ? "bg-ink ring-2 ring-hair"
-    : waits
-      ? "bg-ink"
-      : fresh
-        ? "bg-done"
-        : "bg-ink-4";
+  const rowTitle = location || name;
+  const dotClass = current || waits ? "bg-ink" : fresh ? "bg-done" : "bg-ink-4";
   return (
     <div className="group/row relative flex items-center">
       {renaming && entry ? (
@@ -320,6 +302,7 @@ function ThreadRow({
           type="button"
           aria-label={waits ? `${name}, waits on you` : name}
           aria-current={current ? "page" : undefined}
+          title={rowTitle}
           onClick={() => navigator.go("session", { id: thread.id })}
           onContextMenu={(event) => {
             if (!entry) return;
@@ -327,33 +310,22 @@ function ThreadRow({
             setMenu(true);
           }}
           className={cn(
-            "flex w-full min-w-0 flex-col gap-0.5 rounded-lg px-2 py-1.5 text-left text-meta text-ink-2 hover:bg-paper-3 hover:text-ink",
+            "flex h-[29px] w-full min-w-0 items-center gap-2 rounded-lg px-2 text-left text-meta text-ink-2 hover:bg-paper-3 hover:text-ink",
             "focus-visible:bg-paper-3 focus-visible:text-ink focus-visible:shadow-[inset_0_0_0_1px_var(--color-hair)] focus-visible:outline-none",
             current &&
               "bg-paper text-ink shadow-[inset_0_0_0_1px_var(--color-hair)] hover:bg-paper",
           )}
         >
-          <span className="flex min-w-0 items-center gap-2">
-            <span
-              aria-hidden="true"
-              className={cn("h-1.5 w-1.5 flex-none rounded-full", dotClass)}
-            />
-            <span
-              className={cn(
-                "min-w-0 flex-1 truncate",
-                fresh && "font-bold text-ink",
-                !thread.title && "text-ink-3",
-              )}
-              title={name}
-            >
-              {name}
-            </span>
+          <span aria-hidden="true" className={cn("h-1.5 w-1.5 shrink-0 rounded-full", dotClass)} />
+          <span
+            className={cn(
+              "min-w-0 flex-1 truncate",
+              fresh && "font-bold text-ink",
+              !thread.title && "text-ink-3",
+            )}
+          >
+            {name}
           </span>
-          {subtitle && (
-            <span className="truncate pl-3.5 font-mono text-faint text-ink-3" title={subtitleTitle}>
-              {subtitle}
-            </span>
-          )}
         </button>
       )}
       {!renaming && entry && (

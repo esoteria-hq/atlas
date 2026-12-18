@@ -1,5 +1,5 @@
-// Live `@file` & `/skill` autocomplete in Atlas Code's Composer, and interactive manual command
-// execution in CodeWorkspacePane's Terminal tab.
+// Live `@file` & `/skill` autocomplete in Atlas Code's Composer, plus interactive manual commands
+// and live Browser preview in CodeWorkspacePane.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -8,9 +8,9 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { CodeSessionView, RpcMethod, SkillView } from "../../src/contract/generated";
 import { EngineContext } from "../../src/renderer/api/engine-context";
+import { BoxHandlesContext, createBoxHandles } from "../../src/renderer/app/session/box-handle";
 import type { ChatStores } from "../../src/renderer/app/session/chat-context";
 import { ChatContext } from "../../src/renderer/app/session/chat-context";
-import { CodeBottomTerminal } from "../../src/renderer/app/session/CodeBottomTerminal";
 import { CodeWorkspacePane } from "../../src/renderer/app/session/CodeWorkspacePane";
 import { Composer } from "../../src/renderer/app/session/Composer";
 import type { Reply } from "../../src/renderer/store/chat";
@@ -167,8 +167,10 @@ describe("Atlas Code composer autocomplete", () => {
   });
 });
 
-describe("CodeWorkspacePane Terminal manual commands", () => {
-  it("runs a manual command via code_session.run_command, shows output & exit code, and cycles history", async () => {
+describe("CodeWorkspacePane Terminal and Browser tabs", () => {
+  function renderWorkspace(
+    options: { messages?: Reply[]; initialTab?: "changes" | "terminal" | "browser" } = {},
+  ) {
     const ran: { session_id: string; command: string }[] = [];
     const answer = async (method: string, params: Record<string, unknown>) => {
       if (method === "code_git.status") {
@@ -185,81 +187,12 @@ describe("CodeWorkspacePane Terminal manual commands", () => {
             sandboxed: true,
           };
         }
-        return {
-          command,
-          exit_code: 2,
-          output: "command failed\n",
-          sandboxed: false,
-        };
-      }
-      throw new Error(`Unexpected ${method}`);
-    };
-    const client = { request: answer, once: answer } as unknown as EngineClient;
-    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const reply = { id: "r1", role: "atlas", parts: [] } as unknown as Reply;
-    const stores = {
-      chat: { $chat: atom({ sessionId: "code-1", messages: [reply] }) },
-    } as unknown as ChatStores;
-
-    render(
-      <QueryClientProvider client={queries}>
-        <EngineContext value={client}>
-          <ChatContext value={stores}>
-            <CodeWorkspacePane sessionId="code-1" initialTab="terminal" />
-          </ChatContext>
-        </EngineContext>
-      </QueryClientProvider>,
-    );
-
-    const user = userEvent.setup();
-    const input = screen.getByRole("textbox", { name: "Run command in workspace" });
-
-    await user.type(input, "git status -s{Enter}");
-
-    await waitFor(() => expect(ran).toEqual([{ session_id: "code-1", command: "git status -s" }]));
-    const list = await screen.findByRole("list", { name: "Shell commands" });
-    const items = within(list).getAllByRole("listitem");
-    expect(items).toHaveLength(1);
-    const first = items[0] as HTMLElement;
-    expect(within(first).getByText("Manual")).toBeInTheDocument();
-    expect(within(first).getByText("sandboxed")).toBeInTheDocument();
-    expect(within(first).getByRole("status")).toHaveTextContent("exit 0");
-    expect(within(first).getByLabelText("Output of git status -s")).toHaveTextContent(
-      "M src/reply.ts",
-    );
-    expect(input).toHaveValue("");
-
-    // Run a second command, then cycle history with ArrowUp / ArrowDown.
-    await user.type(input, "false{Enter}");
-    await waitFor(() => expect(ran).toHaveLength(2));
-    const updatedItems = within(list).getAllByRole("listitem");
-    expect(updatedItems).toHaveLength(2);
-    expect(within(updatedItems[1] as HTMLElement).getByRole("status")).toHaveTextContent("exit 2");
-
-    await user.keyboard("{ArrowUp}");
-    expect(input).toHaveValue("false");
-    await user.keyboard("{ArrowUp}");
-    expect(input).toHaveValue("git status -s");
-    await user.keyboard("{ArrowDown}");
-    expect(input).toHaveValue("false");
-    await user.keyboard("{ArrowDown}");
-    expect(input).toHaveValue("");
-  });
-});
-
-describe("CodeBottomTerminal", () => {
-  function setupTerminal(options: { open: boolean; onToggle?: () => void; messages?: Reply[] }) {
-    const ran: { session_id: string; command: string }[] = [];
-    const answer = async (method: string, params: Record<string, unknown>) => {
-      if (method === "code_session.run_command") {
-        const command = String(params.command);
-        ran.push({ session_id: String(params.session_id), command });
-        if (command === "git status -s") {
+        if (command === "bun dev") {
           return {
             command,
             exit_code: 0,
-            output: " M src/reply.ts\n",
-            sandboxed: true,
+            output: "Ready on http://localhost:3000\n",
+            sandboxed: false,
           };
         }
         return {
@@ -273,39 +206,30 @@ describe("CodeBottomTerminal", () => {
     };
     const client = { request: answer, once: answer } as unknown as EngineClient;
     const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const reply = { id: "r1", role: "atlas", parts: [] } as unknown as Reply;
     const stores = {
-      chat: { $chat: atom({ sessionId: "s1", messages: options.messages ?? [] }) },
+      chat: { $chat: atom({ sessionId: "code-1", messages: options.messages ?? [reply] }) },
     } as unknown as ChatStores;
-    const onToggle = options.onToggle ?? vi.fn();
+    const box = createBoxHandles();
+    const put = vi.fn(() => true);
+    const focus = vi.fn();
+    box.attach({ focus, put, stageMarkup: () => false });
 
     render(
       <QueryClientProvider client={queries}>
         <EngineContext value={client}>
-          <ChatContext value={stores}>
-            <CodeBottomTerminal
-              sessionId="s1"
-              codeSession={SESSION}
-              open={options.open}
-              onToggle={onToggle}
-            />
-          </ChatContext>
+          <BoxHandlesContext value={box}>
+            <ChatContext value={stores}>
+              <CodeWorkspacePane sessionId="code-1" initialTab={options.initialTab ?? "terminal"} />
+            </ChatContext>
+          </BoxHandlesContext>
         </EngineContext>
       </QueryClientProvider>,
     );
-    return { ran, onToggle, user: userEvent.setup() };
+    return { ran, put, focus, user: userEvent.setup() };
   }
 
-  it("renders a collapsed status bar and toggles open when clicked", async () => {
-    const { onToggle, user } = setupTerminal({ open: false });
-    const bar = screen.getByRole("button", { name: "Open terminal" });
-    expect(bar).toHaveTextContent("Terminal");
-    expect(bar).toHaveTextContent("atlas · main");
-    expect(bar).toHaveTextContent("Ready");
-    await user.click(bar);
-    expect(onToggle).toHaveBeenCalledOnce();
-  });
-
-  it("runs manual commands, shows CodeShell steps, clears manual log, and closes", async () => {
+  it("runs manual commands, shows output & exit code, cycles history, and clears manual runs", async () => {
     const shellReply = {
       id: "r1",
       role: "atlas",
@@ -321,31 +245,73 @@ describe("CodeBottomTerminal", () => {
         },
       ],
     } as unknown as Reply;
-    const { ran, onToggle, user } = setupTerminal({ open: true, messages: [shellReply] });
-
-    const drawer = screen.getByRole("region", { name: "Terminal" });
-    expect(within(drawer).getByText("atlas · main")).toBeVisible();
-    expect(within(drawer).getByText("$ bun test")).toBeVisible();
-    expect(within(drawer).getByLabelText("Output of bun test")).toHaveTextContent(
-      "all tests passed",
-    );
-
+    const { ran, user } = renderWorkspace({ messages: [shellReply] });
     const input = screen.getByRole("textbox", { name: "Run shell command" });
-    await user.type(input, "git status -s{Enter}");
-    await waitFor(() => expect(ran).toEqual([{ session_id: "s1", command: "git status -s" }]));
-    expect(await screen.findByText("$ git status -s")).toBeVisible();
-    expect(screen.getByLabelText("Output of git status -s")).toHaveTextContent("M src/reply.ts");
 
+    await user.type(input, "git status -s{Enter}");
+
+    await waitFor(() => expect(ran).toEqual([{ session_id: "code-1", command: "git status -s" }]));
+    const list = await screen.findByRole("list", { name: "Shell commands" });
+    const items = within(list).getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    const manual = items[1] as HTMLElement;
+    expect(within(manual).getByText("Manual")).toBeInTheDocument();
+    expect(within(manual).getByText("sandboxed")).toBeInTheDocument();
+    expect(within(manual).getByRole("status")).toHaveTextContent("exit 0");
+    expect(within(manual).getByLabelText("Output of git status -s")).toHaveTextContent(
+      "M src/reply.ts",
+    );
+    expect(input).toHaveValue("");
+
+    // Run a second command, then cycle history with ArrowUp / ArrowDown.
     await user.type(input, "false{Enter}");
     await waitFor(() => expect(ran).toHaveLength(2));
-    expect(screen.getByLabelText("Output of false")).toHaveTextContent("command failed");
+    const updatedItems = within(list).getAllByRole("listitem");
+    expect(updatedItems).toHaveLength(3);
+    expect(within(updatedItems[2] as HTMLElement).getByRole("status")).toHaveTextContent("exit 2");
+
+    await user.keyboard("{ArrowUp}");
+    expect(input).toHaveValue("false");
+    await user.keyboard("{ArrowUp}");
+    expect(input).toHaveValue("git status -s");
+    await user.keyboard("{ArrowDown}");
+    expect(input).toHaveValue("false");
+    await user.keyboard("{ArrowDown}");
+    expect(input).toHaveValue("");
 
     // Clear removes manual runs while keeping Atlas CodeShell steps.
     await user.click(screen.getByRole("button", { name: "Clear" }));
-    expect(screen.queryByText("$ git status -s")).toBeNull();
-    expect(screen.getByText("$ bun test")).toBeVisible();
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(list).getByLabelText("Output of bun test")).toHaveTextContent("all tests passed");
+  });
 
-    await user.click(screen.getByRole("button", { name: "Close terminal" }));
-    expect(onToggle).toHaveBeenCalledOnce();
+  it("detects a localhost dev server, opens the Browser tab, navigates URLs, and sends URL to composer", async () => {
+    const { put, focus, user } = renderWorkspace();
+    const input = screen.getByRole("textbox", { name: "Run shell command" });
+
+    await user.type(input, "bun dev{Enter}");
+
+    const openBtn = await screen.findByRole("button", { name: "Open Browser" });
+    expect(screen.getByText(/Dev server listening on/)).toBeInTheDocument();
+    await user.click(openBtn);
+
+    expect(screen.getByRole("tab", { name: "Browser" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByTitle("Browser preview")).toHaveAttribute("src", "http://localhost:3000");
+
+    const urlBox = screen.getByRole("textbox", { name: "Preview URL" });
+    expect(urlBox).toHaveValue("http://localhost:3000");
+    await user.clear(urlBox);
+    await user.type(urlBox, "localhost:5173{Enter}");
+
+    expect(urlBox).toHaveValue("http://localhost:5173");
+    expect(screen.getByTitle("Browser preview")).toHaveAttribute("src", "http://localhost:5173");
+    expect(screen.getByText("localhost:5173")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Send URL" }));
+    expect(put).toHaveBeenCalledWith(
+      "Inspect the preview at http://localhost:5173",
+      "Browser preview",
+    );
+    expect(focus).toHaveBeenCalledOnce();
   });
 });

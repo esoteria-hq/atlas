@@ -23,7 +23,11 @@ import { ScreenContext } from "../../store/screen";
 import { stopKey } from "../../store/turns";
 import type { Unsent } from "../../store/unsent";
 import { AttachedCardChip } from "./AttachedCardView";
-import { CodeComposerInnerControls, useCodeSessionControls } from "./CodeComposerControls";
+import {
+  CodeComposerInnerControls,
+  CodeUnderComposerLine,
+  useCodeSessionControls,
+} from "./CodeComposerControls";
 import { AttachKey, FileChips, FileDrop, useMessageFiles } from "./ComposerFiles";
 import { matchOnePasswordMention, OnePasswordMention } from "./OnePasswordMention";
 import { DictateKey } from "../../components/voice-keys";
@@ -75,6 +79,7 @@ export function Composer({
   codeSession = null,
   usagePercent = 0,
   onDetachRepo,
+  centered = false,
 }: {
   sessionId: string | null;
   opened: number;
@@ -99,6 +104,8 @@ export function Composer({
   codeSession?: CodeSessionView | null | undefined;
   usagePercent?: number | undefined;
   onDetachRepo?: (() => void) | undefined;
+  /** Centered empty Code home layout: no sticky bottom chrome, generous card padding. */
+  centered?: boolean | undefined;
 }) {
   const [text, setText] = useUnsent(unsent, sessionId);
   const [caretState, setCaretState] = useState<{ session: string | null; pos: number }>({
@@ -337,12 +344,17 @@ export function Composer({
 
   return (
     <div
-      className={cn(
-        READ_COLUMN,
-        "max-[900px]:sticky max-[900px]:bottom-0 max-[900px]:z-[2] max-[900px]:bg-paper-2",
-      )}
+      data-composer-centered={centered ? "" : undefined}
+      className={
+        centered
+          ? "w-full"
+          : cn(
+              READ_COLUMN,
+              "max-[900px]:sticky max-[900px]:bottom-0 max-[900px]:z-[2] max-[900px]:bg-paper-2",
+            )
+      }
     >
-      <div className="relative mt-3 mb-4">
+      <div className={cn("relative", centered ? "m-0" : "mt-3 mb-4")}>
         {mentionOpen && (
           <div className="absolute right-0 bottom-full left-0 z-30 mb-2">
             <MentionMenu
@@ -382,7 +394,8 @@ export function Composer({
           onSubmit={(event) => void submit(event)}
           autoComplete="off"
           className={cn(
-            "group/ask flex w-full flex-col rounded-[18px] bg-paper-2 shadow-(--shadow-ask) transition-shadow duration-200 field-raise",
+            "group/ask flex w-full flex-col rounded-[18px] bg-paper-2 transition-shadow duration-200 field-raise",
+            centered ? "shadow-sheet" : "shadow-(--shadow-ask)",
           )}
         >
           {shownFrom && <p className="m-0 px-3.5 pt-2.5 text-meta text-ink-3">{shownFrom}</p>}
@@ -412,7 +425,8 @@ export function Composer({
           {takesFiles && <FileDrop onFiles={files.add} onDropped={() => field.current?.focus()} />}
           <div
             className={cn(
-              "flex items-end gap-2 py-1.5 pr-1.5",
+              "flex items-end gap-2 pr-1.5",
+              centered ? "pt-3 pb-2" : "py-1.5",
               takesFiles && !codeSession ? "pl-1.5" : "pl-3.5",
             )}
           >
@@ -579,7 +593,10 @@ export function Composer({
                 }
               }}
               onPaste={takesFiles ? files.onPaste : undefined}
-              className="flex-1 py-1.5 text-[0.875rem] leading-[22px]"
+              className={cn(
+                "flex-1 py-1.5 text-[0.875rem] leading-[22px]",
+                centered && "min-h-[44px]",
+              )}
             />
             {!codeSession && dictateKey}
             {!codeSession && !inTheBox && key === null && !quiet && (
@@ -602,6 +619,15 @@ export function Composer({
             />
           )}
         </form>
+        {codeSession && sessionId && (
+          <CodeUnderComposerLine
+            codeSession={codeSession}
+            sessionId={sessionId}
+            onUpdate={code.onUpdate}
+            onSwitchBranch={code.onSwitchBranch}
+            onDetach={code.onDetach}
+          />
+        )}
       </div>
     </div>
   );

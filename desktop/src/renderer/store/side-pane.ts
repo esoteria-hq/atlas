@@ -33,12 +33,14 @@ export interface PaneCodingJob {
   name: string;
   jobId: string;
 }
+export type CodeWorkspaceTab = "changes" | "terminal" | "browser";
+
 interface PaneCodeWorkspace {
   kind: "code_workspace";
   id: string;
   name: string;
   sessionId: string;
-  tab: "changes" | "terminal";
+  tab: CodeWorkspaceTab;
 }
 export type PaneItem = PaneFile | PaneScreen | PaneView | PaneCodingJob | PaneCodeWorkspace;
 export interface PaneView {
@@ -66,13 +68,19 @@ export const codingJobItem = (job: { id: string; title: string }): PaneCodingJob
   jobId: job.id,
 });
 
+const CODE_TAB_NAME: Record<CodeWorkspaceTab, string> = {
+  changes: "Changes",
+  terminal: "Terminal",
+  browser: "Browser",
+};
+
 export const codeWorkspaceItem = (
   sessionId: string,
-  tab: "changes" | "terminal" = "changes",
+  tab: CodeWorkspaceTab = "changes",
 ): PaneCodeWorkspace => ({
   kind: "code_workspace",
   id: `code-workspace:${sessionId}`,
-  name: tab === "terminal" ? "Terminal" : "Changes",
+  name: CODE_TAB_NAME[tab],
   sessionId,
   tab,
 });

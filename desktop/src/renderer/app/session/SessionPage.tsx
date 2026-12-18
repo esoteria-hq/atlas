@@ -12,7 +12,7 @@ import type { CanvasSelection } from "../../../contract/generated";
 import { type CanvasHost, CanvasHostContext } from "../files/canvas-host";
 import { toast } from "../../components/toast";
 import { useScreenStore } from "../../store/screen";
-import { codeWorkspaceItem, useSidePane } from "../../store/side-pane";
+import { codeWorkspaceItem, type CodeWorkspaceTab, useSidePane } from "../../store/side-pane";
 import { reason } from "../../api";
 import {
   useCodeSession,
@@ -29,7 +29,6 @@ import { isStreaming, type TranscriptMessage } from "../../store/chat-transcript
 import { atWork, fallbackTurn, turnOf } from "../../store/turns";
 import { cloudComputerUse } from "../screen";
 import { CloudComputerEntry } from "./CloudComputerEntry";
-import { CodeBottomTerminal } from "./CodeBottomTerminal";
 import { AttachRepoButton } from "./CodeComposerControls";
 import { CodeWorktreeBar, repoShortName } from "./CodeWorktreeBar";
 import { Composer } from "./Composer";
@@ -130,15 +129,10 @@ export function SessionPage() {
     });
   };
   const paneCodeTab = here.showing?.kind === "code_workspace" ? here.showing.tab : null;
-  const [terminalOpen, setTerminalOpen] = useState(false);
-  const handleToggleChanges = () => {
+  const handleToggleCodeTab = (tab: CodeWorkspaceTab) => {
     if (!state.sessionId) return;
-    if (paneCodeTab === "changes") sidePane.close(state.sessionId);
-    else sidePane.open(state.sessionId, codeWorkspaceItem(state.sessionId, "changes"));
-  };
-  const handleOpenCommit = () => {
-    if (!state.sessionId) return;
-    sidePane.open(state.sessionId, codeWorkspaceItem(state.sessionId, "changes"));
+    if (paneCodeTab === tab) sidePane.close(state.sessionId);
+    else sidePane.open(state.sessionId, codeWorkspaceItem(state.sessionId, tab));
   };
   const canSend = state.connection === "open" && !state.opening;
   const streamingReply = state.messages.find(isStreaming) ?? null;
@@ -237,6 +231,10 @@ export function SessionPage() {
       : [],
   );
 
+  const emptyCodeHome =
+    isCodeSession && !state.opening && state.messages.length === 0 && !chatHidden;
+  const browserLive = onComputerNow || hasLocalServerUrl(state.messages);
+
   const composer = (
     <Composer
       sessionId={state.sessionId}
@@ -268,6 +266,7 @@ export function SessionPage() {
       codeSession={codeSession}
       usagePercent={usagePercent}
       onDetachRepo={handleDetachRepo}
+      centered={emptyCodeHome}
     />
   );
   return (
@@ -276,15 +275,12 @@ export function SessionPage() {
         <div className="flex h-full min-h-0 min-w-0 flex-col">
           {codeSession && state.sessionId && (
             <CodeWorktreeBar
-              codeSession={codeSession}
               sessionId={state.sessionId}
               title={title}
-              changesOpen={paneCodeTab === "changes"}
-              terminalOpen={terminalOpen}
-              onToggleChanges={handleToggleChanges}
-              onToggleTerminal={() => setTerminalOpen((was) => !was)}
-              onCommit={handleOpenCommit}
-              onDetachRepo={handleDetachRepo}
+              lined={state.messages.length > 0 || paneShowing}
+              paneTab={paneCodeTab}
+              browserLive={browserLive}
+              onToggleTab={handleToggleCodeTab}
             />
           )}
           <div
@@ -328,79 +324,87 @@ export function SessionPage() {
               {(state.refreshWhenBack || job.outOfDate) && shownReach !== "offline" && (
                 <OutOfDateNote className={cn(READ_COLUMN, "pb-3")} />
               )}
-              <SessionMessages
-                sessionId={state.sessionId}
-                codeSession={codeSession}
-                messages={state.messages}
-                opening={state.opening}
-                hasOlder={state.older !== null}
-                onShowOlder={() => void chat.showOlder()}
-                canAct={canAct}
-                onEdit={chat.edit}
-                onAskAgain={chat.regenerate}
-                onRate={(request) => void chat.rate(request)}
-                onQuote={quoteMessage}
-                onResend={chat.resendMessage}
-                onDelete={chat.deleteUnsentMessage}
-                working={working}
-                stopping={turn.state === "stopping"}
-                statusLine={statusLine}
-                statusNote={statusNote}
-                hasAttachedCard={state.attachedCard !== null}
-                plan={
-                  <ChatTaskPlan
-                    job={job}
-                    newest={newest}
-                    connected={state.connection === "open" && !state.refreshWhenBack}
-                  />
-                }
-                settledIn={(replyId) => (
-                  <>
-                    <SettledAsks
-                      sessionId={state.sessionId}
-                      replyId={replyId}
-                      home={askingReply}
-                      replies={replies}
-                    />
-                    {handOvers.length > 0 && (
-                      <HandOverCards
-                        handOvers={handOvers}
-                        replyId={replyId}
-                        home={askingReply}
-                        replies={replies}
+              {emptyCodeHome && codeSession ? (
+                <div
+                  data-code-home=""
+                  className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 pb-16"
+                >
+                  <div className="flex w-full max-w-[620px] flex-col items-center gap-5">
+                    <h2 className="m-0 text-center font-display text-[26px] leading-8 text-ink">
+                      {repoShortName(codeSession)}
+                    </h2>
+                    <div className="w-full">{composer}</div>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <SessionMessages
+                    sessionId={state.sessionId}
+                    codeSession={codeSession}
+                    messages={state.messages}
+                    opening={state.opening}
+                    hasOlder={state.older !== null}
+                    onShowOlder={() => void chat.showOlder()}
+                    canAct={canAct}
+                    onEdit={chat.edit}
+                    onAskAgain={chat.regenerate}
+                    onRate={(request) => void chat.rate(request)}
+                    onQuote={quoteMessage}
+                    onResend={chat.resendMessage}
+                    onDelete={chat.deleteUnsentMessage}
+                    working={working}
+                    stopping={turn.state === "stopping"}
+                    statusLine={statusLine}
+                    statusNote={statusNote}
+                    hasAttachedCard={state.attachedCard !== null}
+                    plan={
+                      <ChatTaskPlan
+                        job={job}
+                        newest={newest}
+                        connected={state.connection === "open" && !state.refreshWhenBack}
                       />
+                    }
+                    settledIn={(replyId) => (
+                      <>
+                        <SettledAsks
+                          sessionId={state.sessionId}
+                          replyId={replyId}
+                          home={askingReply}
+                          replies={replies}
+                        />
+                        {handOvers.length > 0 && (
+                          <HandOverCards
+                            handOvers={handOvers}
+                            replyId={replyId}
+                            home={askingReply}
+                            replies={replies}
+                          />
+                        )}
+                      </>
                     )}
-                  </>
-                )}
-                asks={
-                  <>
-                    <ChatTaskCards job={job} />
+                    asks={
+                      <>
+                        <ChatTaskCards job={job} />
+                        <AtlasAsks
+                          sessionId={state.sessionId}
+                          running={streaming}
+                          canSend={canSend}
+                          under={askingReply}
+                        />
+                      </>
+                    }
+                  >
                     <AtlasAsks
+                      optional
                       sessionId={state.sessionId}
                       running={streaming}
                       canSend={canSend}
                       under={askingReply}
                     />
-                  </>
-                }
-              >
-                <AtlasAsks
-                  optional
-                  sessionId={state.sessionId}
-                  running={streaming}
-                  canSend={canSend}
-                  under={askingReply}
-                />
-              </SessionMessages>
-              <Announcer messages={state.messages} />
-              {!chatHidden && composer}
-              {codeSession && state.sessionId && (
-                <CodeBottomTerminal
-                  sessionId={state.sessionId}
-                  codeSession={codeSession}
-                  open={terminalOpen}
-                  onToggle={() => setTerminalOpen((was) => !was)}
-                />
+                  </SessionMessages>
+                  <Announcer messages={state.messages} />
+                  {!chatHidden && composer}
+                </>
               )}
               <CartDrawer
                 sessionId={state.sessionId}
@@ -442,6 +446,21 @@ export function SessionPage() {
       </BoxHandlesContext>
     </ViewKeeperContext>
   );
+}
+
+const LOCAL_SERVER_RE = /https?:\/\/(?:localhost|127\.0\.0\.1):\d+/;
+
+function hasLocalServerUrl(messages: readonly TranscriptMessage[]): boolean {
+  for (const message of messages) {
+    if (message.role !== "atlas") continue;
+    for (const part of message.parts) {
+      if (part.kind !== "tool" || part.name !== "CodeShell") continue;
+      const shellOut = part.detail?.kind === "shell" ? (part.detail.output ?? "") : "";
+      const text = part.output || shellOut;
+      if (text && LOCAL_SERVER_RE.test(text)) return true;
+    }
+  }
+  return false;
 }
 
 /** A rough share of the model's context the chat fills: its words at four characters a token

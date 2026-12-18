@@ -1,8 +1,8 @@
 // The side pane's Atlas Code inspector for a coding thread: Changes (git status, a file's or the
-// whole tree's unified diff, stage, unstage, revert, review notes and commit) and Terminal (each
-// shell command Atlas ran in the thread, with its exit and output).
+// whole tree's unified diff, stage, unstage, revert, review notes and commit), Terminal (each
+// shell command Atlas or the user ran in the thread), and Browser (local dev-server preview).
 import { useStore } from "@nanostores/react";
-import { type ReactNode, useState } from "react";
+import { type Dispatch, type ReactNode, type SetStateAction, useState } from "react";
 import type { CodeGitActionKind, CodeGitFileEntry } from "../../../contract/generated";
 import {
   useCodeGitAction,
@@ -17,10 +17,20 @@ import { Button } from "../../components/ui/button";
 import { Textarea } from "../../components/ui/textarea";
 import { cn } from "../../lib/utils";
 import type { ToolStep, TranscriptMessage } from "../../store/chat";
+import type { CodeWorkspaceTab } from "../../store/side-pane";
 import { useBoxHandles } from "./box-handle";
 import { useChatStores } from "./chat-context";
+import { CodeBrowserTab, extractLocalhostUrl } from "./CodeBrowserTab";
 
-type CodeWorkspaceTab = "changes" | "terminal";
+function detectDevServerUrl(steps: readonly ToolStep[], runs: readonly ManualRun[]): string | null {
+  let detected: string | null = null;
+  for (const step of steps) {
+    const out = step.output || (step.detail?.kind === "shell" ? step.detail.output : "") || "";
+    detected = extractLocalhostUrl(out) ?? detected;
+  }
+  for (const entry of runs) detected = extractLocalhostUrl(entry.error ?? entry.output) ?? detected;
+  return detected;
+}
 
 export function CodeWorkspacePane({
   sessionId,
@@ -34,13 +44,31 @@ export function CodeWorkspacePane({
 }) {
   const [tab, setTab] = useState<CodeWorkspaceTab>(initialTab);
   const [asked, setAsked] = useState(initialTab);
-  // Opened again on the other tab (Changes or Terminal): that tab shows.
+  const [prevSession, setPrevSession] = useState(sessionId);
+  const [runs, setRuns] = useState<ManualRun[]>([]);
+  const [activeUrl, setActiveUrl] = useState<string | null>(null);
+  // Opened again on another tab (Changes, Terminal, or Browser): that tab shows.
   if (asked !== initialTab) {
     setAsked(initialTab);
     setTab(initialTab);
   }
+  if (prevSession !== sessionId) {
+    setPrevSession(sessionId);
+    setRuns([]);
+    setActiveUrl(null);
+  }
   const status = useCodeGitStatus(sessionId);
   const changed = status.data?.files?.length ?? 0;
+  const chat = useStore(useChatStores().chat.$chat);
+  const steps = chat.sessionId === sessionId ? shellSteps(chat.messages) : [];
+  const detectedUrl = detectDevServerUrl(steps, runs);
+  const previewUrl = activeUrl ?? detectedUrl;
+
+  const openBrowser = (url: string) => {
+    setActiveUrl(url);
+    setTab("browser");
+  };
+
   return (
     <div data-code-workspace="" className="flex min-h-0 flex-1 flex-col bg-paper-2">
       <div
@@ -55,11 +83,29 @@ export function CodeWorkspacePane({
         <PaneTab selected={tab === "terminal"} onSelect={() => setTab("terminal")}>
           Terminal
         </PaneTab>
+        <PaneTab selected={tab === "browser"} onSelect={() => setTab("browser")}>
+          Browser
+          {previewUrl && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-done" />}
+        </PaneTab>
       </div>
       {tab === "changes" ? (
         <ChangesTab sessionId={sessionId} onComment={onComment} />
+      ) : tab === "terminal" ? (
+        <TerminalTab
+          sessionId={sessionId}
+          steps={steps}
+          runs={runs}
+          setRuns={setRuns}
+          detectedUrl={detectedUrl}
+          onOpenBrowser={openBrowser}
+        />
       ) : (
-        <TerminalTab sessionId={sessionId} />
+        <CodeBrowserTab
+          sessionId={sessionId}
+          detectedUrl={detectedUrl}
+          activeUrl={activeUrl}
+          onNavigate={setActiveUrl}
+        />
       )}
     </div>
   );
@@ -490,26 +536,35 @@ function shellSteps(messages: readonly TranscriptMessage[]): ToolStep[] {
   return steps;
 }
 
-/** A command the user ran by hand in this workspace from the Terminal tab. */
 interface ManualRun {
   id: number;
   command: string;
   running: boolean;
-  exitCode: number | null;
   output: string;
-  timedOut: boolean;
-  sandboxed: boolean;
-  spilledPath: string | null;
-  error: string | null;
+  exitCode?: number | null;
+  timedOut?: boolean;
+  sandboxed?: boolean;
+  spilledPath?: string | null;
+  error?: string | null;
 }
 
-function TerminalTab({ sessionId }: { sessionId: string }) {
-  const chat = useStore(useChatStores().chat.$chat);
-  const steps = chat.sessionId === sessionId ? shellSteps(chat.messages) : [];
+function TerminalTab({
+  sessionId,
+  steps,
+  runs,
+  setRuns,
+  detectedUrl,
+  onOpenBrowser,
+}: {
+  sessionId: string;
+  steps: readonly ToolStep[];
+  runs: readonly ManualRun[];
+  setRuns: Dispatch<SetStateAction<ManualRun[]>>;
+  detectedUrl: string | null;
+  onOpenBrowser: (url: string) => void;
+}) {
   const run = useCodeRunCommand();
-  const [runs, setRuns] = useState<ManualRun[]>([]);
   const [draft, setDraft] = useState("");
-  // Which earlier command ArrowUp has brought back into the box (null: a fresh line).
   const [recalled, setRecalled] = useState<number | null>(null);
   const busy = runs.some((entry) => entry.running);
   const change = (id: number, patch: Partial<ManualRun>) =>
@@ -519,28 +574,12 @@ function TerminalTab({ sessionId }: { sessionId: string }) {
     const command = draft.trim();
     if (!command || busy) return;
     const id = runs.length;
-    setRuns([
-      ...runs,
-      {
-        id,
-        command,
-        running: true,
-        exitCode: null,
-        output: "",
-        timedOut: false,
-        sandboxed: false,
-        spilledPath: null,
-        error: null,
-      },
-    ]);
+    setRuns([...runs, { id, command, running: true, output: "" }]);
     setDraft("");
     setRecalled(null);
     try {
       const done = await run.mutateAsync({ session_id: sessionId, command });
-      if (!("output" in done)) {
-        change(id, { running: false });
-        return;
-      }
+      if (!("output" in done)) return change(id, { running: false });
       change(id, {
         running: false,
         exitCode: done.exit_code ?? null,
@@ -579,12 +618,24 @@ function TerminalTab({ sessionId }: { sessionId: string }) {
           className="m-0 flex min-h-0 flex-1 list-none flex-col gap-3 overflow-y-auto p-3.5"
         >
           {steps.map((step) => (
-            <ShellBlock key={step.callId} step={step} />
+            <CommandCard key={step.callId} entry={stepEntry(step)} />
           ))}
           {runs.map((entry) => (
-            <ManualBlock key={`manual-${entry.id}`} entry={entry} />
+            <CommandCard key={`manual-${entry.id}`} entry={manualEntry(entry)} />
           ))}
         </ol>
+      )}
+      {detectedUrl && (
+        <div className="flex flex-none items-center gap-2 border-t border-hair bg-paper px-3 py-2 text-meta">
+          <span aria-hidden="true" className="h-1.5 w-1.5 flex-none rounded-full bg-done" />
+          <span className="min-w-0 flex-1 truncate text-ink-2">
+            Dev server listening on{" "}
+            <code className="font-mono text-faint text-ink">{detectedUrl}</code>
+          </span>
+          <Button variant="quiet" size="sm" onClick={() => onOpenBrowser(detectedUrl)}>
+            Open Browser
+          </Button>
+        </div>
       )}
       <form
         aria-label="Run a command"
@@ -599,7 +650,7 @@ function TerminalTab({ sessionId }: { sessionId: string }) {
         </span>
         <input
           type="text"
-          aria-label="Run command in workspace"
+          aria-label="Run shell command"
           placeholder="Run a command in this workspace..."
           value={draft}
           autoComplete="off"
@@ -615,6 +666,20 @@ function TerminalTab({ sessionId }: { sessionId: string }) {
           }}
           className="h-[30px] min-w-0 flex-1 rounded-md bg-paper px-2.5 font-mono text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] outline-none placeholder:text-ink-4 focus-visible:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
         />
+        {runs.length > 0 && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => {
+              setRuns([]);
+              setRecalled(null);
+            }}
+          >
+            Clear
+          </Button>
+        )}
         <Button type="submit" size="sm" variant="primary" disabled={busy || !draft.trim()}>
           Run
         </Button>
@@ -623,64 +688,41 @@ function TerminalTab({ sessionId }: { sessionId: string }) {
   );
 }
 
-function ManualBlock({ entry }: { entry: ManualRun }) {
+interface CommandEntry {
+  dataAttr: Record<string, string | number>;
+  command: string;
+  tags: readonly string[];
+  said: string;
+  statusClass: string;
+  output: string;
+  running: boolean;
+  spilledPath?: string | null;
+}
+
+function manualEntry(entry: ManualRun): CommandEntry {
   const said = entry.running
     ? "running"
     : entry.error
       ? "failed"
       : entry.timedOut
         ? "timed out"
-        : entry.exitCode === null
+        : entry.exitCode == null
           ? "done"
           : `exit ${entry.exitCode}`;
   const ok = !entry.running && !entry.error && !entry.timedOut && (entry.exitCode ?? 0) === 0;
-  const output = entry.error ?? entry.output;
-  return (
-    <li
-      data-manual-run={entry.id}
-      className="flex flex-col overflow-hidden rounded-md border border-hair bg-paper"
-    >
-      <div className="flex min-w-0 items-center gap-2 border-b border-hair-2 px-3 py-1.5">
-        <Icon name="term" size="xs" />
-        <code
-          className="min-w-0 flex-1 truncate font-mono text-faint text-ink"
-          title={entry.command}
-        >
-          {entry.command}
-        </code>
-        <span className="rounded-full bg-paper-3 px-2 text-faint text-ink-3">Manual</span>
-        {entry.sandboxed && (
-          <span className="rounded-full bg-paper-3 px-2 text-faint text-ink-3">sandboxed</span>
-        )}
-        <span
-          role="status"
-          className={cn("flex-none tabular-nums text-faint", ok ? "text-done" : "text-ink")}
-        >
-          {said}
-        </span>
-      </div>
-      {output ? (
-        <pre
-          aria-label={`Output of ${entry.command}`}
-          className="m-0 max-h-72 overflow-auto bg-well p-3 font-mono text-faint leading-relaxed whitespace-pre-wrap text-ink-2"
-        >
-          {output}
-        </pre>
-      ) : (
-        <p className="m-0 px-3 py-2 text-faint text-ink-3">
-          {entry.running ? "Waiting for output" : "No output."}
-        </p>
-      )}
-      {entry.spilledPath && (
-        <p className="m-0 border-t border-hair-2 px-3 py-1.5 font-mono text-faint text-ink-3">
-          Full output: {entry.spilledPath}
-        </p>
-      )}
-    </li>
-  );
+  return {
+    dataAttr: { "data-manual-run": entry.id },
+    command: entry.command,
+    tags: entry.sandboxed ? ["Manual", "sandboxed"] : ["Manual"],
+    said,
+    statusClass: ok ? "text-done" : "text-ink",
+    output: entry.error ?? entry.output,
+    running: entry.running,
+    spilledPath: entry.spilledPath ?? null,
+  };
 }
 
-function ShellBlock({ step }: { step: ToolStep }) {
+function stepEntry(step: ToolStep): CommandEntry {
   const shell = step.detail?.kind === "shell" ? step.detail : null;
   const command =
     typeof step.arguments.command === "string"
@@ -697,43 +739,58 @@ function ShellBlock({ step }: { step: ToolStep }) {
       : step.state === "failed"
         ? "failed"
         : "done";
-  const output = step.output || shell?.output || "";
+  const tags = [shell?.sandboxed && "sandboxed", shell?.timed_out && "timed out"].filter(
+    (tag): tag is string => Boolean(tag),
+  );
+  return {
+    dataAttr: { "data-shell-step": step.callId },
+    command,
+    tags,
+    said,
+    statusClass: running ? "text-ink-3" : exit === 0 || said === "done" ? "text-done" : "text-ink",
+    output: step.output || shell?.output || "",
+    running,
+  };
+}
+
+function CommandCard({ entry }: { entry: CommandEntry }) {
   return (
     <li
-      data-shell-step={step.callId}
+      {...entry.dataAttr}
       className="flex flex-col overflow-hidden rounded-md border border-hair bg-paper"
     >
       <div className="flex min-w-0 items-center gap-2 border-b border-hair-2 px-3 py-1.5">
         <Icon name="term" size="xs" />
-        <code className="min-w-0 flex-1 truncate font-mono text-faint text-ink" title={command}>
-          {command}
-        </code>
-        {shell?.sandboxed && (
-          <span className="rounded-full bg-paper-3 px-2 text-faint text-ink-3">sandboxed</span>
-        )}
-        {shell?.timed_out && (
-          <span className="rounded-full bg-paper-3 px-2 text-faint text-ink-3">timed out</span>
-        )}
-        <span
-          role="status"
-          className={cn(
-            "flex-none tabular-nums text-faint",
-            running ? "text-ink-3" : exit === 0 || said === "done" ? "text-done" : "text-ink",
-          )}
+        <code
+          className="min-w-0 flex-1 truncate font-mono text-faint text-ink"
+          title={entry.command}
         >
-          {said}
+          {entry.command}
+        </code>
+        {entry.tags.map((tag) => (
+          <span key={tag} className="rounded-full bg-paper-3 px-2 text-faint text-ink-3">
+            {tag}
+          </span>
+        ))}
+        <span role="status" className={cn("flex-none tabular-nums text-faint", entry.statusClass)}>
+          {entry.said}
         </span>
       </div>
-      {output ? (
+      {entry.output ? (
         <pre
-          aria-label={`Output of ${command}`}
+          aria-label={`Output of ${entry.command}`}
           className="m-0 max-h-72 overflow-auto bg-well p-3 font-mono text-faint leading-relaxed whitespace-pre-wrap text-ink-2"
         >
-          {output}
+          {entry.output}
         </pre>
       ) : (
         <p className="m-0 px-3 py-2 text-faint text-ink-3">
-          {running ? "Waiting for output" : "No output."}
+          {entry.running ? "Waiting for output" : "No output."}
+        </p>
+      )}
+      {entry.spilledPath && (
+        <p className="m-0 border-t border-hair-2 px-3 py-1.5 font-mono text-faint text-ink-3">
+          Full output: {entry.spilledPath}
         </p>
       )}
     </li>

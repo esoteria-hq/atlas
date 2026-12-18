@@ -1,5 +1,5 @@
-// Atlas Code's seamless composer controls: combined model and effort picker, reviewer, approval
-// mode, context usage ring, and shared repo/branch pickers for the worktree header.
+// Atlas Code's calm composer controls: model/effort, approval, reviewer, context usage ring,
+// and the quiet under-composer line with branch and workspace pickers.
 import { useQuery } from "@tanstack/react-query";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
 import type {
@@ -50,6 +50,15 @@ const EFFORTS: readonly { effort: CodeEffort; label: string }[] = [
 const DEFAULT_VALUE = "__default__";
 
 const baseName = (path: string): string => path.replace(/\/+$/, "").split("/").pop() || path;
+
+const shortRepoName = (codeSession: CodeSessionView): string => {
+  const clean = (codeSession.repo ?? "").trim().replace(/\.git$/, "");
+  if (clean) {
+    const parts = clean.split("/").filter(Boolean);
+    return parts.at(-1) ?? clean;
+  }
+  return baseName(codeSession.workspace_root);
+};
 
 /** What the code controls do to the engine: the one place update and git actions are called. */
 export function useCodeSessionControls(
@@ -296,6 +305,7 @@ function ReviewerPicker({
   return (
     <MenuShell
       label="Reviewer"
+      align="end"
       trigger={
         <>
           <Icon name="eye" size="xs" />
@@ -357,7 +367,6 @@ function ApprovalMenu({
   return (
     <MenuShell
       label="Approval"
-      align="end"
       trigger={
         <>
           <Icon name="shield" size="xs" />
@@ -385,8 +394,8 @@ function ApprovalMenu({
   );
 }
 
-/** The box's single bottom row in a code session: attach, badge, model/effort, and reviewer on
- * the left; approval mode, context ring, and voice/send keys on the right. */
+/** The box's single bottom row in a code session: attach, model/effort, and approval on the
+ * left; reviewer, context ring, and voice/send keys on the right. */
 export function CodeComposerInnerControls({
   codeSession,
   usagePercent = 0,
@@ -404,14 +413,11 @@ export function CodeComposerInnerControls({
     <div className="flex min-w-0 flex-wrap items-center gap-1 px-1.5 pb-1.5 text-ink-3">
       <div className="flex min-w-0 flex-wrap items-center gap-1">
         {leading}
-        <span className="rounded-md border border-hair bg-paper-2 px-2 py-0.5 text-faint text-ink-2">
-          Atlas Code
-        </span>
         <ModelEffortPicker codeSession={codeSession} onUpdate={onUpdate} />
-        <ReviewerPicker codeSession={codeSession} onUpdate={onUpdate} />
+        <ApprovalMenu codeSession={codeSession} onUpdate={onUpdate} />
       </div>
       <div className="ml-auto flex flex-none items-center gap-1">
-        <ApprovalMenu codeSession={codeSession} onUpdate={onUpdate} />
+        <ReviewerPicker codeSession={codeSession} onUpdate={onUpdate} />
         <UsageRing percent={usagePercent} />
         {trailing}
       </div>
@@ -419,7 +425,41 @@ export function CodeComposerInnerControls({
   );
 }
 
-export function RepoMenu({
+/** Quiet borderless line directly beneath the code composer: branch and repo pickers on the left,
+ * muted Atlas Code label on the right. */
+export function CodeUnderComposerLine({
+  codeSession,
+  sessionId,
+  onUpdate,
+  onSwitchBranch,
+  onDetach,
+}: {
+  codeSession: CodeSessionView;
+  sessionId: string;
+  onUpdate: (patch: CodeSessionPatch) => void;
+  onSwitchBranch: (branch: string, create?: boolean) => void;
+  onDetach: () => void;
+}): ReactNode {
+  return (
+    <div
+      data-code-under-line=""
+      className="mt-2 flex items-center justify-between gap-2 px-1.5 text-faint text-ink-3"
+    >
+      <div className="flex min-w-0 items-center gap-1">
+        <BranchMenu
+          codeSession={codeSession}
+          sessionId={sessionId}
+          onUpdate={onUpdate}
+          onSwitchBranch={onSwitchBranch}
+        />
+        <RepoMenu codeSession={codeSession} onUpdate={onUpdate} onDetach={onDetach} />
+      </div>
+      <span className="shrink-0 text-faint text-ink-3">Atlas Code</span>
+    </div>
+  );
+}
+
+function RepoMenu({
   codeSession,
   onUpdate,
   onDetach,
@@ -437,12 +477,12 @@ export function RepoMenu({
         <>
           <Icon name="folder" size="xs" />
           <span className="truncate" title={root}>
-            {codeSession.repo || baseName(root)}
+            {shortRepoName(codeSession)}
           </span>
           <Icon name="down" size="xs" />
         </>
       }
-      className="max-w-[200px]"
+      className="max-w-[180px]"
     >
       {(close) => (
         <>
@@ -481,43 +521,33 @@ export function RepoMenu({
   );
 }
 
-export function BranchMenu({
+function BranchMenu({
   codeSession,
   sessionId,
   onUpdate,
   onSwitchBranch,
-  worktreeLabel,
 }: {
   codeSession: CodeSessionView;
   sessionId: string;
   onUpdate: (patch: CodeSessionPatch) => void;
   onSwitchBranch: (branch: string, create?: boolean) => void;
-  worktreeLabel?: string | undefined;
 }): ReactNode {
   const [open, setOpen] = useState(false);
   const trees = useCodeGitWorktrees(sessionId, open).data;
   const branch = codeSession.branch || "detached";
   const displayBranch =
     branch.length > 20 && branch.includes("/") ? branch.slice(branch.indexOf("/") + 1) : branch;
-  const triggerLabel = worktreeLabel ? `${worktreeLabel} · ${displayBranch}` : displayBranch;
-  const fullLabel = worktreeLabel ? `${worktreeLabel} · ${branch}` : branch;
+  const worktree = baseName(codeSession.workspace_root);
+  const fullLabel = worktree ? `${worktree} · ${branch}` : branch;
   const worktrees = (trees?.worktrees ?? []).filter((tree) => !tree.is_bare);
   const branches = trees?.branches ?? [];
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="picker"
-          aria-label="Branch"
-          className={worktreeLabel ? "max-w-[260px]" : "max-w-[200px]"}
-        >
+        <Button type="button" variant="picker" aria-label="Branch" className="max-w-[180px]">
           <Icon name="layers" size="xs" />
-          <span
-            title={fullLabel}
-            className={cn("truncate", worktreeLabel ? "font-mono text-faint" : "max-w-[160px]")}
-          >
-            {triggerLabel}
+          <span title={fullLabel} className="max-w-[140px] truncate">
+            {displayBranch}
           </span>
           <Icon name="down" size="xs" />
         </Button>

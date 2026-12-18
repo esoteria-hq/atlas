@@ -1,12 +1,13 @@
-// The unified 44px top bar for an Atlas Code worktree session: thread title, branch and repo
-// controls on the left, window drag and health notice in the middle, and Changes, Terminal, and
-// Commit actions on the right.
+// The whisper-quiet 44px top bar for an Atlas Code thread: thread title on the left, window drag
+// and health notice in the middle, and Changes, Terminal, and Browser toggles on the right.
 import type { CodeSessionView } from "../../../contract/generated";
 import { useCodeGitStatus } from "../../api/code-sessions";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
+import { useModKey } from "../../lib/use-window-key";
+import { cn } from "../../lib/utils";
+import type { CodeWorkspaceTab } from "../../store/side-pane";
 import { BarLine } from "../shell/TopBar";
-import { BranchMenu, RepoMenu, useCodeSessionControls } from "./CodeComposerControls";
 
 const baseName = (path: string): string => path.replace(/\/+$/, "").split("/").pop() || path;
 
@@ -18,101 +19,88 @@ export function repoShortName(codeSession: CodeSessionView): string {
 }
 
 export function CodeWorktreeBar({
-  codeSession,
   sessionId,
   title,
-  changesOpen,
-  terminalOpen,
-  onToggleChanges,
-  onToggleTerminal,
-  onCommit,
-  onDetachRepo,
+  lined,
+  paneTab,
+  browserLive = false,
+  onToggleTab,
 }: {
-  codeSession: CodeSessionView;
   sessionId: string;
   title: string;
-  changesOpen: boolean;
-  terminalOpen: boolean;
-  onToggleChanges: () => void;
-  onToggleTerminal: () => void;
-  onCommit: () => void;
-  onDetachRepo: () => void;
+  lined: boolean;
+  paneTab: CodeWorkspaceTab | null;
+  browserLive?: boolean;
+  onToggleTab: (tab: CodeWorkspaceTab) => void;
 }) {
-  const controls = useCodeSessionControls(sessionId, onDetachRepo);
+  useModKey("j", () => onToggleTab("terminal"));
   const files = useCodeGitStatus(sessionId).data?.files ?? [];
   const added = files.reduce((sum, file) => sum + (file.added ?? 0), 0);
   const removed = files.reduce((sum, file) => sum + (file.removed ?? 0), 0);
-  const worktreeBase = baseName(codeSession.workspace_root);
   const hasTitle = title.trim().length > 0;
-  const heading = title.trim() || repoShortName(codeSession);
+  const heading = hasTitle ? title.trim() : "New thread";
 
   return (
     <header
       data-code-worktree-bar=""
-      className="flex h-11 flex-none items-center justify-between gap-2 border-b border-hair bg-paper px-3.5"
+      className={cn(
+        "flex h-11 flex-none items-center justify-between gap-2 bg-paper px-3.5",
+        lined && "border-b border-hair",
+      )}
     >
-      <div className="flex min-w-0 items-center gap-1.5">
-        <h1
-          tabIndex={-1}
-          title={heading}
-          className={
-            hasTitle
-              ? "m-0 min-w-0 max-w-[220px] truncate text-meta font-semibold text-ink outline-none"
-              : "sr-only"
-          }
-        >
-          {heading}
-        </h1>
-        <RepoMenu
-          codeSession={codeSession}
-          onUpdate={controls.onUpdate}
-          onDetach={controls.onDetach}
-        />
-        <BranchMenu
-          codeSession={codeSession}
-          sessionId={sessionId}
-          worktreeLabel={worktreeBase}
-          onUpdate={controls.onUpdate}
-          onSwitchBranch={controls.onSwitchBranch}
-        />
-        <span className="hidden rounded-[6px] bg-paper-2 px-1.5 py-0.5 text-faint text-ink-3 min-[980px]:inline">
-          {codeSession.device_id ? "Connected Mac" : "Local"}
-        </span>
-      </div>
-      <div aria-hidden="true" className="drag mx-1 min-w-[16px] flex-1 self-stretch" />
+      <h1
+        tabIndex={-1}
+        title={heading}
+        className={cn(
+          "m-0 min-w-0 max-w-[260px] truncate text-meta outline-none",
+          hasTitle ? "font-medium text-ink" : "font-normal text-ink-3",
+        )}
+      >
+        {heading}
+      </h1>
+      <div aria-hidden="true" className="drag mx-2 min-w-[16px] flex-1 self-stretch" />
       <BarLine />
-      <div className="flex flex-none items-center gap-1.5">
+      <div className="flex flex-none items-center gap-1">
         <Button
           type="button"
-          variant={changesOpen ? "quiet" : "faint"}
+          variant={paneTab === "changes" ? "quiet" : "faint"}
           size="sm"
-          aria-pressed={changesOpen}
-          onClick={onToggleChanges}
+          aria-label="Changes"
+          aria-pressed={paneTab === "changes"}
+          onClick={() => onToggleTab("changes")}
         >
           <Icon name="layers" size="xs" />
-          <span>Changes{files.length > 0 ? ` (${files.length})` : ""}</span>
-          {(added > 0 || removed > 0) && (
+          {added > 0 || removed > 0 ? (
             <span className="flex items-center gap-1 font-mono text-faint tabular-nums">
               <span className="text-done">+{added}</span>
               <span className="text-ink-3">-{removed}</span>
             </span>
+          ) : (
+            <span>Changes</span>
           )}
         </Button>
         <Button
           type="button"
-          variant={terminalOpen ? "quiet" : "faint"}
+          variant={paneTab === "terminal" ? "quiet" : "faint"}
           size="sm"
-          aria-pressed={terminalOpen}
-          onClick={onToggleTerminal}
+          aria-label="Terminal"
+          aria-pressed={paneTab === "terminal"}
+          onClick={() => onToggleTab("terminal")}
         >
           <Icon name="term" size="xs" />
-          Terminal
         </Button>
-        {files.length > 0 && (
-          <Button type="button" variant="primary" size="sm" onClick={onCommit}>
-            Commit
-          </Button>
-        )}
+        <Button
+          type="button"
+          variant={paneTab === "browser" ? "quiet" : "faint"}
+          size="sm"
+          aria-label="Browser"
+          aria-pressed={paneTab === "browser"}
+          onClick={() => onToggleTab("browser")}
+        >
+          {browserLive && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-done" />}
+          <Icon name="eye" size="xs" />
+          <span>Browser</span>
+        </Button>
       </div>
     </header>
   );

@@ -17,6 +17,7 @@ import type { ChatStores } from "../../src/renderer/app/session/chat-context";
 import { ChatContext } from "../../src/renderer/app/session/chat-context";
 import { CodeWorkspacePane } from "../../src/renderer/app/session/CodeWorkspacePane";
 import type { Reply, ToolStep } from "../../src/renderer/store/chat";
+import type { CodeWorkspaceTab } from "../../src/renderer/store/side-pane";
 import type { EngineClient } from "../../src/shared/engine-client";
 import { FakeEngine } from "./fake-engine";
 import { openSessionPage } from "./open-session";
@@ -76,10 +77,11 @@ describe("the rail's Code section", () => {
       return repo as HTMLElement;
     });
     expect(within(atlas).getByText("atlas")).toBeInTheDocument();
-    expect(within(atlas).getByRole("button", { name: "Fix flaky test" })).toBeInTheDocument();
-    expect(within(atlas).getByText("atlas · fix/flaky-test")).toHaveClass("font-mono");
+    const flakyBtn = within(atlas).getByRole("button", { name: "Fix flaky test" });
+    expect(flakyBtn).toBeInTheDocument();
+    expect(flakyBtn).toHaveAttribute("title", "atlas · fix/flaky-test");
     // A thread with no message yet shows at once under its repository.
-    expect(within(atlas).getByRole("button", { name: "New code thread" })).toBeInTheDocument();
+    expect(within(atlas).getByRole("button", { name: "New thread" })).toBeInTheDocument();
     const site = codeGroup().querySelector<HTMLElement>(`[data-rail-repo="${SITE}"]`);
     expect(site && within(site).getByRole("button", { name: "Add retries" })).toBeTruthy();
 
@@ -125,10 +127,14 @@ describe("the rail's Code section", () => {
     });
     const toggle = within(atlas).getByRole("button", { name: "atlas" });
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-    const sub1 = within(atlas).getByText("spurdog · redesign-worktree-sidebar");
-    expect(sub1).toHaveClass("font-mono");
-    expect(sub1).toHaveAttribute("title", `spurdog · ${LONG_BRANCH}`);
-    expect(within(atlas).getByText("kestrel · main")).toHaveClass("font-mono");
+    expect(within(atlas).getByRole("button", { name: "Polish sidebar" })).toHaveAttribute(
+      "title",
+      `spurdog · ${LONG_BRANCH}`,
+    );
+    expect(within(atlas).getByRole("button", { name: "Check build" })).toHaveAttribute(
+      "title",
+      "kestrel · main",
+    );
 
     await user.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -149,7 +155,7 @@ describe("the rail's Code section", () => {
     );
 
     await waitFor(() => expect(created).toEqual([ATLAS]));
-    const opened = await within(codeGroup()).findByRole("button", { name: "New code thread" });
+    const opened = await within(codeGroup()).findByRole("button", { name: "New thread" });
     await waitFor(() => expect(opened).toHaveAttribute("aria-current", "page"));
   });
 
@@ -217,7 +223,7 @@ const shell = (callId: string, command: string, more: Partial<ToolStep> = {}): T
   ...more,
 });
 
-function openPane(steps: ToolStep[] = [], tab: "changes" | "terminal" = "changes") {
+function openPane(steps: ToolStep[] = [], tab: CodeWorkspaceTab = "changes") {
   const { client, actions, diffs } = paneEngine();
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const reply = { id: "r1", role: "atlas", parts: steps } as unknown as Reply;
@@ -336,5 +342,25 @@ describe("the side pane's code workspace", () => {
   it("says where shell commands will appear before Atlas runs any", () => {
     openPane([], "terminal");
     expect(screen.getByText("Shell commands run by Atlas Code appear here.")).toBeInTheDocument();
+  });
+
+  it("renders Changes, Terminal, and Browser tabs and quick-launches a local preview", async () => {
+    const { user } = openPane();
+    expect(screen.getByRole("tab", { name: /Changes/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Terminal" })).toHaveAttribute("aria-selected", "false");
+    expect(screen.getByRole("tab", { name: "Browser" })).toHaveAttribute("aria-selected", "false");
+
+    await user.click(screen.getByRole("tab", { name: "Browser" }));
+    expect(screen.getByRole("tab", { name: "Browser" })).toHaveAttribute("aria-selected", "true");
+    expect(
+      screen.getByText("Preview a local dev server here, or start one in Terminal."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("No server connected")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "localhost:3000" }));
+    const frame = screen.getByTitle("Browser preview");
+    expect(frame).toHaveAttribute("src", "http://localhost:3000");
+    expect(screen.getByText("localhost:3000")).toBeInTheDocument();
+    expect(screen.getByText("Local preview")).toBeInTheDocument();
   });
 });

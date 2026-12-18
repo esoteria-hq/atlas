@@ -1,7 +1,7 @@
-// Atlas Code's unified single-box composer controls: combined model and effort picker, reviewer,
-// approval shield, shared RepoMenu and BranchMenu, Attach repo, and the Code Home invitation.
+// Atlas Code's calm composer controls: model/effort, approval, reviewer, context usage ring,
+// quiet under-composer line (branch, workspace, Atlas Code), centered mode, and Attach repo.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -9,20 +9,16 @@ import type { CodeSessionView, RpcMethod } from "../../src/contract/generated";
 import { EngineContext } from "../../src/renderer/api/engine-context";
 import {
   AttachRepoButton,
-  BranchMenu,
   CodeComposerInnerControls,
-  RepoMenu,
+  CodeUnderComposerLine,
   useCodeSessionControls,
 } from "../../src/renderer/app/session/CodeComposerControls";
-import { BoxHandlesContext, type BoxHandles } from "../../src/renderer/app/session/box-handle";
 import { Composer } from "../../src/renderer/app/session/Composer";
-import { NewChatInvite } from "../../src/renderer/app/session/new-chat-invite";
 import { IDLE } from "../../src/renderer/store/turns";
 import { createUnsent } from "../../src/renderer/store/unsent";
 import { EngineClient } from "../../src/shared/engine-client";
 import { DEV_SERVER, fakeBridge } from "./fake-bridge";
 import { FakeComputer } from "./fake-grants";
-import { openMainWindow } from "./open-main-window";
 
 const SESSION: CodeSessionView = {
   session_id: "s1",
@@ -79,27 +75,24 @@ function startEngine() {
   return { wrapper, reads, writes };
 }
 
-/** The unified composer controls and shared header menus wired through useCodeSessionControls. */
+/** The calm composer controls and under-line wired through useCodeSessionControls. */
 function Wired({
   session = SESSION,
   onDetach,
-  worktreeLabel,
 }: {
   session?: CodeSessionView;
   onDetach?: () => void;
-  worktreeLabel?: string;
 }) {
   const code = useCodeSessionControls(session.session_id, onDetach);
   return (
     <>
       <CodeComposerInnerControls codeSession={session} usagePercent={34} onUpdate={code.onUpdate} />
-      <RepoMenu codeSession={session} onUpdate={code.onUpdate} onDetach={code.onDetach} />
-      <BranchMenu
+      <CodeUnderComposerLine
         codeSession={session}
         sessionId={session.session_id}
         onUpdate={code.onUpdate}
         onSwitchBranch={code.onSwitchBranch}
-        worktreeLabel={worktreeLabel}
+        onDetach={code.onDetach}
       />
     </>
   );
@@ -196,18 +189,23 @@ describe("Atlas Code composer controls", () => {
     );
   });
 
-  it("shows the Atlas Code badge and context ring with its percentage", () => {
+  it("shows the quiet Atlas Code under-line and context ring with its percentage", () => {
     const { wrapper } = startEngine();
     render(<Wired />, { wrapper });
     expect(screen.getByText("Atlas Code")).toBeVisible();
     expect(screen.getByTitle("Estimated context window usage")).toHaveTextContent("34%");
   });
 
-  it("checks out and creates branches through code_git.action and renders worktreeLabel", async () => {
+  it("checks out and creates branches through code_git.action with short branch label", async () => {
     const { wrapper, writes } = startEngine();
     const user = userEvent.setup();
-    render(<Wired worktreeLabel="spurdog" />, { wrapper });
-    expect(screen.getByRole("button", { name: "Branch" })).toHaveTextContent("spurdog · main");
+    render(<Wired session={{ ...SESSION, branch: "vivek/really-long-feature-branch" }} />, {
+      wrapper,
+    });
+    expect(screen.getByRole("button", { name: "Branch" })).toHaveTextContent(
+      "really-long-feature-branch",
+    );
+    expect(screen.getByTitle("atlas · vivek/really-long-feature-branch")).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: "Branch" }));
     await user.click(await screen.findByRole("menuitem", { name: "feature" }));
@@ -266,7 +264,7 @@ describe("Atlas Code composer controls", () => {
 });
 
 describe("Composer in a code session", () => {
-  const box = (codeSession: CodeSessionView | null) => (
+  const box = (codeSession: CodeSessionView | null, centered = false) => (
     <Composer
       sessionId="s1"
       opened={0}
@@ -279,87 +277,56 @@ describe("Composer in a code session", () => {
       onStop={() => undefined}
       codeSession={codeSession}
       usagePercent={12}
+      centered={centered}
     />
   );
 
-  it("keeps normal chat clean without code controls", () => {
+  it("keeps normal chat clean without code controls or under-line", () => {
     const { wrapper } = startEngine();
-    render(box(null), { wrapper });
+    const { container } = render(box(null), { wrapper });
     expect(screen.getByRole("textbox", { name: "Message Atlas" })).toHaveAttribute(
       "placeholder",
       "Talk to Atlas, or type",
     );
-    expect(screen.queryByLabelText("Code workspace")).toBeNull();
+    expect(container.querySelector("[data-code-under-line]")).toBeNull();
     expect(screen.queryByRole("button", { name: "Approval" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Model and effort" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Branch" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Workspace" })).toBeNull();
   });
 
-  it("shows unified single-box controls inside the form and omits CodeWorkspaceStrip", () => {
+  it("shows calm controls inside the form and quiet under-line beneath it", () => {
     const { wrapper } = startEngine();
-    render(box(SESSION), { wrapper });
+    const { container } = render(box(SESSION), { wrapper });
     expect(screen.getByRole("textbox", { name: "Message Atlas" })).toHaveAttribute(
       "placeholder",
       "Ask Atlas Code to read, edit, test, or review... (@file, /skill)",
     );
-    expect(screen.queryByLabelText("Code workspace")).toBeNull();
-    expect(screen.getByText("Atlas Code")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Approval" })).toBeVisible();
+    const form = container.querySelector("form");
+    const underLine = container.querySelector("[data-code-under-line]");
+    expect(form).not.toBeNull();
+    expect(underLine).not.toBeNull();
+    expect(form?.contains(underLine)).toBe(false);
+    expect(form?.textContent).not.toContain("Atlas Code");
+    expect(underLine?.textContent).toContain("Atlas Code");
     expect(screen.getByRole("button", { name: "Model and effort" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Approval" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Reviewer" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Branch" })).toHaveTextContent("main");
+    expect(screen.getByRole("button", { name: "Workspace" })).toHaveTextContent("atlas");
     expect(screen.getByTitle("Estimated context window usage")).toHaveTextContent("12%");
     expect(screen.getByRole("button", { name: "Send" })).toBeVisible();
   });
-});
 
-describe("an empty chat's invitation in a code session", () => {
-  const CODE_STARTERS = [
-    "Review uncommitted diff",
-    "Run tests and checks",
-    "Explain this architecture",
-    "Plan a change",
-  ];
-
-  function invite(codeSession: CodeSessionView | null, put = vi.fn(() => true)) {
+  it("supports centered mode without sticky bottom chrome", () => {
     const { wrapper } = startEngine();
-    const box: BoxHandles = {
-      attach: () => () => undefined,
-      focus: () => undefined,
-      put,
-      stageMarkup: () => false,
-    };
-    render(
-      <BoxHandlesContext value={box}>
-        <NewChatInvite codeSession={codeSession} />
-      </BoxHandlesContext>,
-      { wrapper },
+    const { container } = render(box(SESSION, true), { wrapper });
+    const root = container.querySelector("[data-composer-centered]");
+    expect(root).not.toBeNull();
+    expect(root?.className).not.toContain("sticky");
+    expect(container.querySelector("form")?.className).toContain("shadow-sheet");
+    expect(screen.getByRole("textbox", { name: "Message Atlas" }).className).toContain(
+      "min-h-[44px]",
     );
-    return put;
-  }
-
-  it("shows the worktree home heading and offers coding starter cards", async () => {
-    const put = invite(SESSION);
-    const region = screen.getByRole("region", { name: "atlas" });
-    const starters = within(region).getByRole("list", { name: "Start with" });
-    const buttons = within(starters).getAllByRole("button");
-    expect(buttons).toHaveLength(CODE_STARTERS.length);
-    for (const [index, title] of CODE_STARTERS.entries()) {
-      expect(buttons[index]).toHaveTextContent(title);
-    }
-    expect(screen.queryByText("Research a company")).toBeNull();
-    expect(screen.queryByText("Draft an email")).toBeNull();
-
-    await userEvent.setup().click(buttons[0] as HTMLElement);
-    expect(put).toHaveBeenLastCalledWith(
-      "Review my current uncommitted git diff for bugs, edge cases, and polish.",
-    );
-  });
-
-  it("keeps the day's invitation in a plain chat", async () => {
-    const page = await openMainWindow();
-    await page.user.click(screen.getByRole("button", { name: "Start a new chat" }));
-    const region = await screen.findByRole("region", { name: "What should we work on?" });
-    expect(within(region).getByText("Research a company")).toBeVisible();
-    expect(within(region).getByText("Draft an email")).toBeVisible();
-    for (const words of CODE_STARTERS) expect(within(region).queryByText(words)).toBeNull();
   });
 });
