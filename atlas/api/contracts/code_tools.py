@@ -358,6 +358,32 @@ class CodeGitActionResult(BaseModel):
     branch: str | None = None
 
 
+class CodeScriptParams(BaseModel):
+    """Run a sandboxed JavaScript Code Mode script over workspace primitives."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    workspace: Annotated[str, Field(min_length=1)]
+    code: Annotated[str, Field(min_length=1)]
+    allow_mutations: bool = False
+    seconds: Annotated[int, Field(ge=1, le=CODE_SHELL_MAX_SECONDS)] = 60
+
+
+class CodeScriptResult(BaseModel):
+    """Outcome of a sandboxed Code Mode script execution."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ok: bool
+    output: str
+    tool_calls: int = 0
+    mutated: bool = False
+    timed_out: bool = False
+    truncated: bool = False
+    spilled_path: str | None = None
+    error: str | None = None
+
+
 type CodeDeviceMethod = Literal[
     "code.read",
     "code.edit",
@@ -372,6 +398,7 @@ type CodeDeviceMethod = Literal[
     "code.git_diff",
     "code.git_worktrees",
     "code.git_action",
+    "code.script",
 ]
 type CodeDeviceParams = (
     CodeReadParams
@@ -387,6 +414,7 @@ type CodeDeviceParams = (
     | CodeGitDiffParams
     | CodeGitWorktreesParams
     | CodeGitActionParams
+    | CodeScriptParams
 )
 type CodeDeviceResult = (
     CodeReadResult
@@ -401,6 +429,7 @@ type CodeDeviceResult = (
     | CodeGitDiffResult
     | CodeGitWorktreesResult
     | CodeGitActionResult
+    | CodeScriptResult
 )
 
 
@@ -484,5 +513,11 @@ CODE_DEVICE_METHODS: tuple[MethodContract[Any, Any], ...] = (
         CodeGitActionResult,
         "Run an explicit user-triggered git action (stage, unstage, revert, commit, branch,"
         " checkout) inside an Atlas Code workspace.",
+    ),
+    MethodContract(
+        "code.script",
+        CodeScriptParams,
+        CodeScriptResult,
+        "Run a sandboxed JavaScript Code Mode script batching workspace primitives in one step.",
     ),
 )

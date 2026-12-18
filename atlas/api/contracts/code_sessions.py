@@ -255,6 +255,45 @@ class CodeSessionRunCommandResult(BaseModel):
     spilled_path: str | None = None
 
 
+class CodeSkillEntry(BaseModel):
+    """One repo-local coding skill discovered in an Atlas Code workspace."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    category: str
+    description: str = ""
+    path: str
+
+
+class CodeSkillCategoryView(BaseModel):
+    """One collapsed category in the hierarchical coding skill catalog."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    count: int
+    summary: str = ""
+
+
+class CodeSessionSkillsParams(BaseModel):
+    """List hierarchical coding skills discovered for an Atlas Code session's workspace."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: Annotated[str, Field(min_length=1)]
+    category: str | None = None
+
+
+class CodeSessionSkillsResult(BaseModel):
+    """Hierarchical categories and matching coding skills for an Atlas Code workspace."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    categories: list[CodeSkillCategoryView] = Field(default_factory=list[CodeSkillCategoryView])
+    skills: list[CodeSkillEntry] = Field(default_factory=list[CodeSkillEntry])
+
+
 __all__ = [
     "CodeEffort",
     "CodeGitActionResult",
@@ -280,7 +319,11 @@ __all__ = [
     "CodeSessionListResult",
     "CodeSessionRunCommandParams",
     "CodeSessionRunCommandResult",
+    "CodeSessionSkillsParams",
+    "CodeSessionSkillsResult",
     "CodeSessionUpdateParams",
     "CodeSessionUpdateResult",
     "CodeSessionView",
+    "CodeSkillCategoryView",
+    "CodeSkillEntry",
 ]

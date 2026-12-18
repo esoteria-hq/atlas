@@ -9,6 +9,7 @@ export type CodeSessionMethods =
   | "code_session.update"
   | "code_session.detach"
   | "code_session.run_command"
+  | "code_session.skills"
   | "code_git.status"
   | "code_git.diff"
   | "code_git.worktrees"
@@ -43,6 +44,7 @@ export const codeSessionHandlers: { [M in CodeSessionMethods]: Handler<M> } = {
       sandboxed: true,
       spilled_path: null,
     }),
+  "code_session.skills": (_params, { answer }) => answer({ categories: [], skills: [] }),
   "code_git.status": (params, { answer }) => answer({ root: params.workspace_root ?? "" }),
   "code_git.diff": (params, { answer }) => answer({ root: params.workspace_root ?? "", diff: "" }),
   "code_git.worktrees": (params, { answer }) => answer({ root: params.workspace_root ?? "" }),

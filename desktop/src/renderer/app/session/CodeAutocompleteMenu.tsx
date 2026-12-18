@@ -1,7 +1,7 @@
 // `@file` and `/skill` autocomplete for the Atlas Code box: the trigger the caret sits in, the
 // workspace files or skills that match it, and the listbox that shows them.
 import { useQuery } from "@tanstack/react-query";
-import { useCodeWorkspaceFiles } from "../../api/code-sessions";
+import { useCodeSessionSkills, useCodeWorkspaceFiles } from "../../api/code-sessions";
 import { useEngine } from "../../api/engine-context";
 import { skillsQuery } from "../../api/skills";
 import { Icon } from "../../components/icon";
@@ -65,30 +65,36 @@ function rankFiles(files: readonly string[], query: string): CodeAutocompleteIte
   return scored.slice(0, MAX_ITEMS).map(({ path }) => ({ insert: path }));
 }
 
-function rankSkills(
-  skills: readonly { id: string; name: string; description: string }[],
-  query: string,
-): CodeAutocompleteItem[] {
+interface SkillCandidate {
+  id: string;
+  name: string;
+  description: string;
+  detail: string;
+  category?: string;
+}
+
+function rankSkills(skills: readonly SkillCandidate[], query: string): CodeAutocompleteItem[] {
   const q = query.toLowerCase();
   const scored: { item: CodeAutocompleteItem; score: number }[] = [];
   for (const skill of skills) {
     const id = skill.id.toLowerCase();
     const name = skill.name.toLowerCase();
+    const category = (skill.category ?? "").toLowerCase();
     const score =
       !q || id.startsWith(q) || name.startsWith(q)
         ? 0
-        : id.includes(q) || name.includes(q)
+        : id.includes(q) || name.includes(q) || (category !== "" && category.startsWith(q))
           ? 1
-          : skill.description.toLowerCase().includes(q)
+          : skill.description.toLowerCase().includes(q) || (category !== "" && category.includes(q))
             ? 2
             : 3;
-    if (score < 3) scored.push({ item: { insert: skill.id, detail: skill.description }, score });
+    if (score < 3) scored.push({ item: { insert: skill.id, detail: skill.detail }, score });
   }
   scored.sort((a, b) => a.score - b.score);
   return scored.slice(0, MAX_ITEMS).map(({ item }) => item);
 }
 
-/** The matches for the trigger: workspace files for `@`, enabled skills for `/`. */
+/** The matches for the trigger: workspace files for `@`, repo & profile skills for `/`. */
 export function useCodeAutocomplete(
   sessionId: string | null,
   trigger: CodeTrigger | null,
@@ -97,19 +103,49 @@ export function useCodeAutocomplete(
   const wantsFiles = enabled && trigger?.kind === "file";
   const wantsSkills = enabled && trigger?.kind === "skill";
   const files = useCodeWorkspaceFiles(sessionId, wantsFiles);
+  const repoSkills = useCodeSessionSkills(sessionId, wantsSkills);
   const skills = useQuery({ ...skillsQuery(useEngine()), enabled: wantsSkills });
   if (!trigger || !enabled) return { items: [], loading: false };
   if (wantsFiles) {
     return { items: rankFiles(files.data?.files ?? [], trigger.query), loading: files.isPending };
   }
+  if (!wantsSkills) return { items: [], loading: false };
+  const combined: SkillCandidate[] = [];
+  const seen = new Set<string>();
+  for (const skill of repoSkills.data?.skills ?? []) {
+    const key = skill.name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const description = skill.description ?? "";
+    const category = skill.category ?? "";
+    const detail = category
+      ? description
+        ? `${category} · ${description}`
+        : category
+      : description;
+    combined.push({
+      id: skill.name,
+      name: skill.name,
+      description,
+      detail,
+      category,
+    });
+  }
+  for (const skill of skills.data ?? []) {
+    if (!skill.enabled) continue;
+    const key = skill.id.toLowerCase();
+    if (seen.has(key) || seen.has(skill.name.toLowerCase())) continue;
+    seen.add(key);
+    combined.push({
+      id: skill.id,
+      name: skill.name,
+      description: skill.description,
+      detail: skill.description,
+    });
+  }
   return {
-    items: wantsSkills
-      ? rankSkills(
-          (skills.data ?? []).filter((s) => s.enabled),
-          trigger.query,
-        )
-      : [],
-    loading: wantsSkills && skills.isPending,
+    items: rankSkills(combined, trigger.query),
+    loading: skills.isPending && (sessionId === null || repoSkills.isPending),
   };
 }
 

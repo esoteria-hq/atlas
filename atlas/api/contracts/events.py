@@ -223,13 +223,27 @@ class CodeSearchDetail(BaseModel):
     spilled_path: str | None = None
 
 
+class CodeScriptDetail(BaseModel):
+    """Structured outcome of a `CodeScript` (Code Mode) step."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["script"] = "script"
+    output: str = ""
+    tool_calls: int = 0
+    mutated: bool = False
+    timed_out: bool = False
+    spilled_path: str | None = None
+
+
 type CodeStepDetail = Annotated[
     CodeEditDetail
     | CodeWriteDetail
     | CodeShellDetail
     | CodeAdvisorDetail
     | CodeReadDetail
-    | CodeSearchDetail,
+    | CodeSearchDetail
+    | CodeScriptDetail,
     Field(discriminator="kind"),
 ]
 

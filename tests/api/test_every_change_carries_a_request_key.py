@@ -45,6 +45,7 @@ READS = frozenset(
         "code_git.worktrees",
         "code_session.get",
         "code_session.list",
+        "code_session.skills",
         "coding_harness.read",
         "coding_job.diff",
         "coding_job.list",

@@ -215,3 +215,42 @@ def test_run_command_executes_safe_command_and_refuses_forbidden(rpc: Rpc, repo:
             {"session_id": "no-such-session", "command": "echo hi"},
         )
     assert unbound.value.code == RpcErrorCode.SESSION_NOT_FOUND
+
+
+def test_skills_rpc_lists_categories_and_filters_by_category(rpc: Rpc, repo: Path) -> None:
+    for folder, desc in (
+        ("formal-money", "Check ledger invariants."),
+        ("formal-routines", "Check routine invariants."),
+        ("poteto-mode", "Rigorous engineering playbook."),
+    ):
+        skill_dir = repo / ".claude" / "skills" / folder
+        skill_dir.mkdir(parents=True)
+        (skill_dir / "SKILL.md").write_text(
+            f"---\nname: {folder}\ndescription: {desc}\n---\n\n# {folder}\n",
+            encoding="utf-8",
+        )
+
+    session_id = rpc.call("code_session.create", {"workspace_root": str(repo)})["session"][
+        "session_id"
+    ]
+
+    all_skills = rpc.call("code_session.skills", {"session_id": session_id})
+    categories = {cat["name"]: cat for cat in all_skills["categories"]}
+    assert categories["formal"]["count"] == 2
+    assert categories["engineering"]["count"] == 1
+    assert {entry["name"] for entry in all_skills["skills"]} == {
+        "formal-money",
+        "formal-routines",
+        "poteto-mode",
+    }
+
+    filtered = rpc.call(
+        "code_session.skills",
+        {"session_id": session_id, "category": "formal"},
+    )
+    assert {cat["name"] for cat in filtered["categories"]} == {"engineering", "formal"}
+    assert [entry["name"] for entry in filtered["skills"]] == ["formal-money", "formal-routines"]
+
+    with pytest.raises(RpcError) as missing:
+        rpc.call("code_session.skills", {"session_id": "no-such-session"})
+    assert missing.value.code == RpcErrorCode.SESSION_NOT_FOUND

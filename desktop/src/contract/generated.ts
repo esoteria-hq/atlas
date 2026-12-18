@@ -3521,6 +3521,33 @@ export interface CodeSessionRunCommandResult {
   spilled_path?: string | null;
 }
 
+/** One repo-local coding skill discovered in an Atlas Code workspace. */
+export interface CodeSkillEntry {
+  name: string;
+  category: string;
+  description?: string;
+  path: string;
+}
+
+/** One collapsed category in the hierarchical coding skill catalog. */
+export interface CodeSkillCategoryView {
+  name: string;
+  count: number;
+  summary?: string;
+}
+
+/** List hierarchical coding skills discovered for an Atlas Code session's workspace. */
+export interface CodeSessionSkillsParams {
+  session_id: string;
+  category?: string | null;
+}
+
+/** Hierarchical categories and matching coding skills for an Atlas Code workspace. */
+export interface CodeSessionSkillsResult {
+  categories?: CodeSkillCategoryView[];
+  skills?: CodeSkillEntry[];
+}
+
 // atlas.api.contracts.code_tools: Atlas Code workspace tool wire contracts over the device line (WS
 // /device): repo-scoped hashline reads and edits, writes, ripgrep search, file listing, sandboxed
 // shell jobs, and git workspace context.
@@ -3792,6 +3819,26 @@ export interface CodeGitActionResult {
   branch?: string | null;
 }
 
+/** Run a sandboxed JavaScript Code Mode script over workspace primitives. */
+export interface CodeScriptParams {
+  workspace: string;
+  code: string;
+  allow_mutations?: boolean;
+  seconds?: number;
+}
+
+/** Outcome of a sandboxed Code Mode script execution. */
+export interface CodeScriptResult {
+  ok: boolean;
+  output: string;
+  tool_calls?: number;
+  mutated?: boolean;
+  timed_out?: boolean;
+  truncated?: boolean;
+  spilled_path?: string | null;
+  error?: string | null;
+}
+
 export type CodeDeviceMethod =
   | "code.read"
   | "code.edit"
@@ -3805,7 +3852,8 @@ export type CodeDeviceMethod =
   | "code.git_status"
   | "code.git_diff"
   | "code.git_worktrees"
-  | "code.git_action";
+  | "code.git_action"
+  | "code.script";
 
 export type CodeDeviceParams =
   | CodeReadParams
@@ -3820,7 +3868,8 @@ export type CodeDeviceParams =
   | CodeGitStatusParams
   | CodeGitDiffParams
   | CodeGitWorktreesParams
-  | CodeGitActionParams;
+  | CodeGitActionParams
+  | CodeScriptParams;
 
 export type CodeDeviceResult =
   | CodeReadResult
@@ -3834,7 +3883,8 @@ export type CodeDeviceResult =
   | CodeGitStatusResult
   | CodeGitDiffResult
   | CodeGitWorktreesResult
-  | CodeGitActionResult;
+  | CodeGitActionResult
+  | CodeScriptResult;
 
 // atlas.api.contracts.coding_harnesses: Coding harness Settings over /ws: inspect available
 // open-source and configured coding harnesses, pick the default harness and run location, and add,
@@ -6963,13 +7013,24 @@ export interface CodeSearchDetail {
   spilled_path?: string | null;
 }
 
+/** Structured outcome of a `CodeScript` (Code Mode) step. */
+export interface CodeScriptDetail {
+  kind: "script";
+  output?: string;
+  tool_calls?: number;
+  mutated?: boolean;
+  timed_out?: boolean;
+  spilled_path?: string | null;
+}
+
 export type CodeStepDetail =
   | CodeEditDetail
   | CodeWriteDetail
   | CodeShellDetail
   | CodeAdvisorDetail
   | CodeReadDetail
-  | CodeSearchDetail;
+  | CodeSearchDetail
+  | CodeScriptDetail;
 
 /** A live stdout or stderr chunk streamed while a tool call (such as `CodeShell`) runs. */
 export interface ToolOutputDeltaPayload {
@@ -17439,6 +17500,10 @@ export interface RpcMethods {
     result: CodeSessionRunCommandResult;
   };
   /**
+   * List hierarchical repo-local coding skills discovered for an Atlas Code session's workspace.
+   */
+  "code_session.skills": { params: CodeSessionSkillsParams; result: CodeSessionSkillsResult };
+  /**
    * Change an Atlas Code session's approval mode, advisor model, model or effort override, step
    * budget or workspace mid-session.
    */
@@ -19057,6 +19122,8 @@ export interface DeviceMethods {
   "code.grep": { params: CodeGrepParams; result: CodeGrepResult };
   /** Read a file inside an Atlas Code workspace with line numbers and hashline anchors. */
   "code.read": { params: CodeReadParams; result: CodeReadResult };
+  /** Run a sandboxed JavaScript Code Mode script batching workspace primitives in one step. */
+  "code.script": { params: CodeScriptParams; result: CodeScriptResult };
   /** Run a command in an Atlas Code workspace, sandboxed by default via Seatbelt or bwrap. */
   "code.shell": { params: CodeShellParams; result: CodeShellResult };
   /** Read output or wait on a running Atlas Code background shell job. */

@@ -197,6 +197,7 @@ _CODE_WORDS: dict[str, Callable[[JsonObject], Words]] = {
     "CodeShell": _code_shell,
     "CodeTerminateJob": lambda _arguments: ("stop", "a running command"),
     "CodeAdvisor": lambda _arguments: ("ask", "the reviewer for advice"),
+    "CodeScript": lambda _arguments: ("run", "a workspace script"),
 }
 
 

@@ -105,6 +105,8 @@ def test_code_toolset_and_registration() -> None:
         "CodeGlob",
         "CodeShell",
         "CodeTerminateJob",
+        "CodeScript",
+        "CodeSkill",
         "CodeAdvisor",
         "Task",
         "CheckSubagent",

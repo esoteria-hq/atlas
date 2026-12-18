@@ -576,7 +576,7 @@ describe("Atlas Code workspace tools", () => {
       expect(ctx.status_summary).toContain("dirty.txt");
     });
 
-    it("maps all 13 code.* methods to mac_commands and wires them through localApps", () => {
+    it("maps all 14 code.* methods to mac_commands and wires them through localApps", () => {
       const methods: Array<keyof CodeToolHandlers> = [
         "code.read",
         "code.edit",
@@ -591,6 +591,7 @@ describe("Atlas Code workspace tools", () => {
         "code.git_diff",
         "code.git_worktrees",
         "code.git_action",
+        "code.script",
       ];
       for (const method of methods) {
         expect(isDeviceMethod(method)).toBe(true);

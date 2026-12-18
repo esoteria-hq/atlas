@@ -26,10 +26,12 @@ import {
   CodeDiffCard,
   CodeGenericStep,
   CodeReadGroup,
+  CodeScriptCard,
   CodeShellCard,
   CodeThinkingBlock,
   EDIT_TOOLS,
   READ_TOOLS,
+  SCRIPT_TOOL,
   SHELL_TOOLS,
 } from "./CodeStepCards";
 import { FileCards, useSessionId } from "./FileCards";
@@ -216,6 +218,9 @@ function CodeParts({
 function CodeStep({ step }: { step: ToolStep }) {
   if (EDIT_TOOLS.has(step.name)) return <CodeDiffCard step={step} />;
   if (SHELL_TOOLS.has(step.name)) return <CodeShellCard step={step} />;
+  if (step.name === SCRIPT_TOOL || step.detail?.kind === "script") {
+    return <CodeScriptCard step={step} />;
+  }
   if (step.name === ADVISOR_TOOL) return <CodeAdvisorCard step={step} />;
   return <CodeGenericStep step={step} />;
 }

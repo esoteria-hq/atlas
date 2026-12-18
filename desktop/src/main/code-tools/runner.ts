@@ -1,9 +1,10 @@
-// Atlas Code sandboxed workspace tool runner composing file, search, shell, and git handlers for
-// all 13 `code.*` device methods.
+// Atlas Code sandboxed workspace tool runner composing file, search, shell, git, and script
+// handlers for all 14 `code.*` device methods.
 import type { JobBox } from "../coding-jobs/job-box";
 import type { DeviceHandlers } from "../device/asks";
 import { createFileOps } from "./file-ops";
 import { createGitOps } from "./git-ops";
+import { createScriptOps } from "./script-ops";
 import { createSearchOps } from "./search-ops";
 import { createShellOps } from "./shell-ops";
 import { DEFAULT_MAX_INLINE_CHARS } from "./workspace";
@@ -23,6 +24,7 @@ export type CodeToolHandlers = Pick<
   | "code.git_diff"
   | "code.git_worktrees"
   | "code.git_action"
+  | "code.script"
 >;
 
 export interface CodeToolsOptions {
@@ -49,7 +51,7 @@ export interface LocalCodeTools {
   stopAll(): void;
 }
 
-/** Creates the 13 sandboxed workspace `code.*` handlers and their background-job lifecycle
+/** Creates the 14 sandboxed workspace `code.*` handlers and their background-job lifecycle
  * hooks. */
 export function localCodeTools(ports: CodeToolsPorts): LocalCodeTools {
   const maxInlineChars = ports.options?.maxInlineChars ?? DEFAULT_MAX_INLINE_CHARS;
@@ -76,6 +78,18 @@ export function localCodeTools(ports: CodeToolsPorts): LocalCodeTools {
   });
 
   const gitHandlers = createGitOps({ env: ports.env, offLimits: ports.offLimits });
+  const scriptOps = createScriptOps({
+    env: ports.env,
+    shell: ports.shell,
+    boxShell: ports.boxShell,
+    box: ports.box,
+    offLimits: ports.offLimits,
+    stop: ports.stop,
+    killNow: ports.killNow,
+    rgBinary: ports.options?.rgBinary,
+    tempsDir: ports.options?.tempsDir,
+    maxInlineChars,
+  });
 
   return {
     handlers: {
@@ -83,8 +97,12 @@ export function localCodeTools(ports: CodeToolsPorts): LocalCodeTools {
       ...searchHandlers,
       ...shellOps.handlers,
       ...gitHandlers,
+      ...scriptOps.handlers,
     },
-    busy: shellOps.busy,
-    stopAll: shellOps.stopAll,
+    busy: () => shellOps.busy() || scriptOps.busy(),
+    stopAll: () => {
+      shellOps.stopAll();
+      scriptOps.stopAll();
+    },
   };
 }

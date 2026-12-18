@@ -264,6 +264,8 @@ _CODE_TOOLS = frozenset(
         "CodeGlob",
         "CodeShell",
         "CodeTerminateJob",
+        "CodeScript",
+        "CodeSkill",
         "CodeAdvisor",
         "Task",
         "CheckSubagent",

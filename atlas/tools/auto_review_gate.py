@@ -79,7 +79,7 @@ _BY_ADDRESS = frozenset({"OpenUrl"})
 ISOLATED_BOX = "isolated_box"
 USERS_COMPUTER = "users_computer"
 CODING_AGENT = "CodingAgent"
-_CODE_MUTATING_TOOLS = frozenset({"CodeEdit", "CodeWrite", "CodeShell"})
+_CODE_MUTATING_TOOLS = frozenset({"CodeEdit", "CodeWrite", "CodeShell", "CodeScript"})
 _CODING_ON_THE_MAC = (
     "starts a coding job on the user's own computer or sends one more work: a coding agent there,"
     " under the user's own sign-ins, changes, tests and commits code in a repository in an Atlas"
@@ -246,7 +246,10 @@ def _bind_computer_review(
 def _code_skips_auto_review(name: str, parsed: JsonObject, context: ToolContext) -> bool:
     """Atlas Code sessions govern sandboxed mutations by `code_sessions.approval_mode`:
     `plan` and forbidden shell commands let the tool return its immediate refusal; `auto` runs
-    sandboxed edits and commands directly while `unsandboxed=True` still goes through review."""
+    sandboxed edits, scripts, and commands directly while `unsandboxed=True` still goes through
+    review."""
+    if name == "CodeScript" and not bool(parsed.get("allow_mutations")):
+        return True
     if name == "CodeShell":
         raw_cmd = parsed.get("command")
         if (

@@ -9,8 +9,11 @@ from zoneinfo import ZoneInfo
 from atlas.harness import session_context
 from atlas.harness.rep_time import started_line
 from atlas.store.code_sessions import CodeSession
+from atlas.tools.registry import format_skill_index
 
 CODE_ADVISOR_TOOL = "CodeAdvisor"
+CODE_SCRIPT_TOOL = "CodeScript"
+CODE_SKILL_TOOL = "CodeSkill"
 MAX_INSTRUCTION_FILE_BYTES = 16_384
 INSTRUCTION_CANDIDATES: tuple[str, ...] = ("AGENTS.md", "CLAUDE.md", ".claude/CLAUDE.md")
 
@@ -41,6 +44,15 @@ _SHELL_AND_VERIFICATION = (
     "- `CodeShell` runs sandboxed by default; keep commands focused and non-destructive.\n"
     "- Run focused tests, typechecks, and linters to verify your changes before finishing.\n"
     "- Report exact command outcomes and never fabricate or guess test results."
+)
+
+_CODE_MODE = (
+    "# Code mode (`CodeScript`)\n"
+    "- Batch multi-file reads, cross-file searches, dependency audits, or repeated checks in a "
+    "single `CodeScript` JavaScript call so full untruncated data stays in script memory and "
+    "only distilled findings enter the conversation.\n"
+    "- Use single `CodeRead`/`CodeEdit`/`CodeGrep`/`CodeGlob` calls for simple targeted "
+    "operations on one or two files."
 )
 
 _ADVISOR_PAIRING = (
@@ -89,7 +101,29 @@ def discover_instruction_files(workspace_root: str) -> tuple[tuple[str, str], ..
     return tuple(found)
 
 
-def _workspace_section(code_session: CodeSession | None, git_status: str | None) -> str:
+def _local_workspace_blocks(workspace_root: str, *, include_skills: bool) -> list[str]:
+    blocks = [
+        f"## Repository instructions (`{rel_path}`)\n{content}"
+        for rel_path, content in discover_instruction_files(workspace_root)
+    ]
+    if include_skills:
+        skill_index = format_skill_index(workspace_root)
+        if skill_index:
+            blocks.append(
+                "## Workspace skills (hierarchical)\n"
+                f"{skill_index}\n\n"
+                "Use CodeSkill(action='list', category=...) to expand a category or "
+                "CodeSkill(action='read', name=...) to load a skill on demand."
+            )
+    return blocks
+
+
+def _workspace_section(
+    code_session: CodeSession | None,
+    git_status: str | None,
+    *,
+    include_skills: bool = False,
+) -> str:
     if code_session is None and not git_status:
         return ""
     lines = ["## Workspace"]
@@ -100,14 +134,14 @@ def _workspace_section(code_session: CodeSession | None, git_status: str | None)
         if code_session.branch:
             lines.append(f"- Branch: `{code_session.branch}`")
         lines.append(f"- Approval mode: `{code_session.approval_mode}`")
-    if git_status:
-        status_text = git_status.strip()
-        if status_text:
-            lines.append(f"- Git status:\n```text\n{status_text}\n```")
+    status_text = git_status.strip() if git_status else ""
+    if status_text:
+        lines.append(f"- Git status:\n```text\n{status_text}\n```")
     blocks = ["\n".join(lines)]
     if code_session is not None and code_session.device_id is None:
-        for rel_path, content in discover_instruction_files(code_session.workspace_root):
-            blocks.append(f"## Repository instructions (`{rel_path}`)\n{content}")
+        blocks.extend(
+            _local_workspace_blocks(code_session.workspace_root, include_skills=include_skills)
+        )
     return "\n\n".join(blocks)
 
 
@@ -136,13 +170,18 @@ def build_code_prompt(prompt_input: CodePromptInput) -> str:
     stable = [
         _IDENTITY,
         editing,
+        _CODE_MODE if CODE_SCRIPT_TOOL in names else "",
         _SHELL_AND_VERIFICATION,
         _ADVISOR_PAIRING if CODE_ADVISOR_TOOL in names else "",
         _OUTPUT_DISCIPLINE,
     ]
     context = [
         started_line(prompt_input.started_at, prompt_input.zone),
-        _workspace_section(code_session, prompt_input.git_status),
+        _workspace_section(
+            code_session,
+            prompt_input.git_status,
+            include_skills=CODE_SKILL_TOOL in names,
+        ),
         prompt_input.instructions or "",
     ]
     return session_context.appended("\n\n".join(section for section in stable if section), context)

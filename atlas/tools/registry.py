@@ -46,6 +46,7 @@ from atlas.tools.card_claims import waits_on_its_card as waits_on_its_card
 from atlas.tools.card_headings import give_heading
 from atlas.tools.catalog_hints import ATLAS_TOOLS_FIRST as ATLAS_TOOLS_FIRST
 from atlas.tools.catalog_hints import CATALOG_HINTS as CATALOG_HINTS
+from atlas.tools.code_skills import format_skill_index as format_skill_index  # for the harness
 from atlas.tools.coding_job_mentions import job_words_refused as job_words_refused
 from atlas.tools.coding_job_mentions import jobs_worked_on as jobs_worked_on
 from atlas.tools.computer_away import without_the_users_computer

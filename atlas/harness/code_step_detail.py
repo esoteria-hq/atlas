@@ -21,6 +21,7 @@ _KINDS = {
     "CodeRead": "read",
     "CodeGrep": "search",
     "CodeGlob": "search",
+    "CodeScript": "script",
 }
 
 
@@ -125,6 +126,22 @@ def _search(parsed: JsonObject) -> JsonObject:
     return {"match_count": count, "spilled_path": _text(parsed, "spilled_path")}
 
 
+def _script(parsed: JsonObject) -> JsonObject:
+    output = _head(_text(parsed, "output"))
+    tool_calls = _number(parsed, "tool_calls")
+    mutated = _flag(parsed, "mutated")
+    timed_out = _flag(parsed, "timed_out")
+    if output is None and tool_calls is None and mutated is None and timed_out is None:
+        return {}
+    return {
+        "output": output,
+        "tool_calls": tool_calls,
+        "mutated": mutated,
+        "timed_out": timed_out,
+        "spilled_path": _text(parsed, "spilled_path"),
+    }
+
+
 _READERS: dict[str, Callable[[JsonObject], JsonObject]] = {
     "edit": _edit,
     "write": _write,
@@ -132,4 +149,5 @@ _READERS: dict[str, Callable[[JsonObject], JsonObject]] = {
     "advisor": _advisor,
     "read": _read,
     "search": _search,
+    "script": _script,
 }

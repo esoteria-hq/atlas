@@ -170,6 +170,8 @@ export function useCodeGitAction() {
 
 const CODE_GIT_FILES_KEY = (sessionId: string | null) =>
   ["code_git.files", sessionId ?? ""] as const;
+const CODE_SESSION_SKILLS_KEY = (sessionId: string | null) =>
+  ["code_session.skills", sessionId ?? ""] as const;
 
 /** The workspace's tracked and untracked file paths, for `@file` autocomplete in the box. */
 export function useCodeWorkspaceFiles(sessionId: string | null, enabled = true) {
@@ -179,6 +181,17 @@ export function useCodeWorkspaceFiles(sessionId: string | null, enabled = true) 
     queryFn: () => engine.request("code_git.files", { session_id: sessionId ?? "", limit: 300 }),
     enabled: enabled && sessionId !== null,
     staleTime: 15_000,
+  });
+}
+
+/** Repo-local hierarchical coding skills, for `/skill` autocomplete in the box. */
+export function useCodeSessionSkills(sessionId: string | null, enabled = true) {
+  const engine = useEngine();
+  return useQuery({
+    queryKey: CODE_SESSION_SKILLS_KEY(sessionId),
+    queryFn: () => engine.request("code_session.skills", { session_id: sessionId ?? "" }),
+    enabled: enabled && sessionId !== null,
+    staleTime: 30_000,
   });
 }
 

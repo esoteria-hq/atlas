@@ -53,6 +53,8 @@ CODE_TOOLSET: tuple[str, ...] = (
     "CodeGlob",
     "CodeShell",
     "CodeTerminateJob",
+    "CodeScript",
+    "CodeSkill",
     "CodeAdvisor",
     "Task",
     "CheckSubagent",
@@ -467,6 +469,19 @@ def _grep_python(
             if compiled.search(line):
                 matches.append({"path": rel, "line": idx, "hash": line_hash(line), "text": line})
     return matches
+
+
+async def grep_matches_raw(
+    root: Path,
+    target: Path,
+    pattern: str,
+    opts: GrepOptions,
+) -> list[JsonObject]:
+    """Return untruncated workspace grep matches via ripgrep or the Python fallback."""
+    rg_bin = shutil.which("rg")
+    if rg_bin is not None:
+        return await _grep_with_rg(rg_bin, root, target, pattern, opts)
+    return await asyncio.to_thread(_grep_python, root, target, pattern, opts)
 
 
 def _iter_workspace_files(root: Path, base: Path) -> list[Path]:

@@ -25,9 +25,13 @@ from atlas.api.contracts.code_sessions import (
     CodeSessionListResult,
     CodeSessionRunCommandParams,
     CodeSessionRunCommandResult,
+    CodeSessionSkillsParams,
+    CodeSessionSkillsResult,
     CodeSessionUpdateParams,
     CodeSessionUpdateResult,
     CodeSessionView,
+    CodeSkillCategoryView,
+    CodeSkillEntry,
 )
 from atlas.api.contracts.code_tools import (
     CodeGitContextParams,
@@ -45,6 +49,7 @@ from atlas.store import sessions as stored
 from atlas.store.code_sessions import CodeSession
 from atlas.tools import code_local_shell
 from atlas.tools.code_local_shell import ShellRunOptions
+from atlas.tools.code_skills import build_skill_tree, discover_code_skills
 
 if TYPE_CHECKING:
     from atlas.api.live_sessions import LiveSession
@@ -253,6 +258,35 @@ async def run_command(
     )
 
 
+async def skills(
+    connection: RpcConnection, params: CodeSessionSkillsParams
+) -> CodeSessionSkillsResult:
+    """List hierarchical repo-local coding skills discovered for a bound workspace."""
+    bound = _bound(connection, params.session_id)
+    if bound.device_id is not None:
+        return CodeSessionSkillsResult()
+    discovered = await run_locally(lambda: discover_code_skills(bound.workspace_root))
+    tree = build_skill_tree(discovered)
+    categories = [
+        CodeSkillCategoryView(name=cat.name, count=cat.count, summary=cat.summary) for cat in tree
+    ]
+    if params.category is not None:
+        target = params.category.strip().strip("/").lower()
+        filtered = [item for item in discovered if item.category == target]
+    else:
+        filtered = discovered
+    entries = [
+        CodeSkillEntry(
+            name=item.name,
+            category=item.category,
+            description=item.description,
+            path=item.rel_path,
+        )
+        for item in filtered
+    ]
+    return CodeSessionSkillsResult(categories=categories, skills=entries)
+
+
 CODE_SESSION_ANSWERS = (
     rpc(
         "code_session.create",
@@ -291,6 +325,14 @@ CODE_SESSION_ANSWERS = (
         (
             "Run one command the user typed into an Atlas Code session's Terminal pane, in its"
             " workspace on this computer or its desktop; forbidden commands are refused."
+        ),
+    ),
+    rpc(
+        "code_session.skills",
+        skills,
+        (
+            "List hierarchical repo-local coding skills discovered for an Atlas Code session's"
+            " workspace."
         ),
     ),
 )

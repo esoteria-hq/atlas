@@ -8,9 +8,15 @@ import { cn } from "../../lib/utils";
 import type { ToolStep } from "../../store/chat";
 
 /** Steps that only look at the workspace, drawn together on one line when they come in a row. */
-export const READ_TOOLS: ReadonlySet<string> = new Set(["CodeRead", "CodeGrep", "CodeGlob"]);
+export const READ_TOOLS: ReadonlySet<string> = new Set([
+  "CodeRead",
+  "CodeGrep",
+  "CodeGlob",
+  "CodeSkill",
+]);
 export const EDIT_TOOLS: ReadonlySet<string> = new Set(["CodeEdit", "CodeWrite"]);
 export const SHELL_TOOLS: ReadonlySet<string> = new Set(["CodeShell", "CodeTerminateJob"]);
+export const SCRIPT_TOOL = "CodeScript";
 export const ADVISOR_TOOL = "CodeAdvisor";
 
 /** The most diff lines one card draws; the rest are counted, not drawn. */
@@ -32,6 +38,7 @@ function argText(step: ToolStep, key: string): string {
 const readOf = (step: ToolStep) => (step.detail?.kind === "read" ? step.detail : null);
 const searchOf = (step: ToolStep) => (step.detail?.kind === "search" ? step.detail : null);
 const shellOf = (step: ToolStep) => (step.detail?.kind === "shell" ? step.detail : null);
+const scriptOf = (step: ToolStep) => (step.detail?.kind === "script" ? step.detail : null);
 const advisorOf = (step: ToolStep) => (step.detail?.kind === "advisor" ? step.detail : null);
 const changeOf = (step: ToolStep) =>
   step.detail?.kind === "edit" || step.detail?.kind === "write" ? step.detail : null;
@@ -115,19 +122,40 @@ export function CodeThinkingBlock({
 function readLabel(steps: readonly ToolStep[]): string {
   const going = steps.some((step) => step.state === "running");
   const reads = steps.filter((step) => step.name === "CodeRead").length;
-  const searches = steps.length - reads;
-  const files = `${reads} ${reads === 1 ? "file" : "files"}`;
-  const times = `(${searches} steps)`;
-  if (searches === 0) return `${going ? "Reading" : "Read"} ${files}`;
-  const searched = `${going ? "Searching" : "Searched"} workspace${searches > 1 ? ` ${times}` : ""}`;
-  if (reads === 0) return searched;
-  return `${going ? "Reading" : "Read"} ${files} · ${searches === 1 ? "1 search" : `${searches} searches`}`;
+  const skills = steps.filter((step) => step.name === "CodeSkill").length;
+  const searches = steps.length - reads - skills;
+  const parts: string[] = [];
+  if (reads > 0) {
+    parts.push(`${going ? "Reading" : "Read"} ${reads} ${reads === 1 ? "file" : "files"}`);
+  }
+  if (searches > 0) {
+    if (parts.length === 0) {
+      parts.push(
+        `${going ? "Searching" : "Searched"} workspace${searches > 1 ? ` (${searches} steps)` : ""}`,
+      );
+    } else {
+      parts.push(searches === 1 ? "1 search" : `${searches} searches`);
+    }
+  }
+  if (skills > 0) {
+    const skillWord = skills === 1 ? "1 skill" : `${skills} skills`;
+    parts.push(parts.length === 0 ? `${going ? "Loading" : "Loaded"} ${skillWord}` : skillWord);
+  }
+  return parts.join(" · ");
 }
 
 function readTarget(step: ToolStep): string {
   if (step.name === "CodeRead") {
     const path = readOf(step)?.path || argText(step, "path");
     return path.split("/").filter(Boolean).at(-1) ?? path;
+  }
+  if (step.name === "CodeSkill") {
+    return (
+      argText(step, "name") ||
+      argText(step, "skill") ||
+      argText(step, "category") ||
+      argText(step, "path")
+    );
   }
   return argText(step, "pattern") || argText(step, "glob") || argText(step, "path");
 }
@@ -176,8 +204,17 @@ function ReadStep({ step }: { step: ToolStep }) {
   const where =
     step.name === "CodeRead"
       ? read?.path || argText(step, "path")
-      : argText(step, "pattern") || argText(step, "glob");
-  const scope = step.name === "CodeRead" ? "" : argText(step, "path");
+      : step.name === "CodeSkill"
+        ? argText(step, "name") || argText(step, "skill") || argText(step, "category")
+        : argText(step, "pattern") || argText(step, "glob");
+  const scope =
+    step.name === "CodeRead"
+      ? ""
+      : step.name === "CodeSkill"
+        ? argText(step, "name") && argText(step, "category")
+          ? argText(step, "category")
+          : ""
+        : argText(step, "path");
   const spilled = read?.spilled_path || search?.spilled_path;
   const matches = search?.match_count;
   return (
@@ -328,6 +365,93 @@ export function CodeShellCard({ step }: { step: ToolStep }) {
         </p>
       )}
     </details>
+  );
+}
+
+function scriptStatus(step: ToolStep): string {
+  const detail = scriptOf(step);
+  if (detail?.timed_out) return "timed out";
+  if (step.state === "running") return "running";
+  return step.state === "failed" ? "failed" : "done";
+}
+
+/** A Code Mode script step: call count, mutation state, expandable source, and output. */
+export function CodeScriptCard({ step }: { step: ToolStep }) {
+  const detail = scriptOf(step);
+  const running = step.state === "running";
+  const status = scriptStatus(step);
+  const toolCalls = detail?.tool_calls ?? 0;
+  const code = argText(step, "code").trim();
+  const output = running ? (step.output ?? "") : (detail?.output ?? step.output ?? "");
+  return (
+    <section data-code-script="" aria-label="Script" className={CARD}>
+      <header className="flex min-w-0 items-center gap-2 px-3 py-2 text-meta text-ink-2">
+        <span aria-hidden="true" className="flex-none text-ink-3">
+          <Icon name="bolt" size="xs" />
+        </span>
+        <span className="flex-none font-medium text-ink">Script</span>
+        {toolCalls > 0 && (
+          <span className={cn(BADGE, "tabular-nums")}>
+            {toolCalls === 1 ? "1 call" : `${toolCalls} calls`}
+          </span>
+        )}
+        {detail?.mutated === true && <span className={BADGE}>mutated</span>}
+        <span
+          role="status"
+          className={cn(
+            BADGE,
+            "ml-auto",
+            status === "running" && "flex items-center gap-1 text-ink",
+          )}
+        >
+          {status === "running" && (
+            <span
+              aria-hidden="true"
+              className="size-1.5 rounded-full bg-ink-2 animate-[working-dot_1.2s_ease-in-out_infinite] motion-reduce:animate-none"
+            />
+          )}
+          {status}
+        </span>
+      </header>
+      {code && (
+        <details data-code-script-code="" className="group/code border-t border-hair-2">
+          <summary className="flex min-w-0 cursor-pointer list-none items-center gap-2 px-3 py-1.5 text-faint text-ink-3 select-none hover:text-ink-2 [&::-webkit-details-marker]:hidden">
+            <span>View script</span>
+            <span
+              aria-hidden="true"
+              className="ml-auto flex-none text-ink-4 transition-transform duration-150 group-open/code:rotate-90 motion-reduce:transition-none"
+            >
+              <Icon name="chev" size="xs" />
+            </span>
+          </summary>
+          <pre
+            aria-label="Script source"
+            className="m-0 max-h-[260px] overflow-auto border-t border-hair-2 bg-paper px-3 py-2 font-mono text-faint leading-relaxed whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]"
+          >
+            {code}
+          </pre>
+        </details>
+      )}
+      {output ? (
+        <div className="flex max-h-[320px] flex-col-reverse overflow-auto border-t border-hair-2 bg-paper">
+          <pre
+            aria-label="Script output"
+            className="m-0 px-3 py-2 font-mono text-faint leading-relaxed whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]"
+          >
+            {output}
+          </pre>
+        </div>
+      ) : (
+        <p className="m-0 border-t border-hair-2 px-3 py-2 text-faint text-ink-3">
+          {running ? "Running script…" : step.summary || "No output."}
+        </p>
+      )}
+      {detail?.spilled_path && (
+        <p className="m-0 border-t border-hair-2 px-3 py-1.5 text-faint text-ink-3">
+          Full output saved to <code className="font-mono">{detail.spilled_path}</code>
+        </p>
+      )}
+    </section>
   );
 }
 
