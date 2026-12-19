@@ -4,33 +4,158 @@
 // (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 import type { RunStatus, SessionEvent } from "../../contract/generated";
 import { askedCardOf } from "../api/asked-cards";
-import { aReplyStreams, ERRORS, isStreaming, type Transcript } from "./chat-transcript";
+import { type Cancel, nextFrame } from "../lib/timers";
+import { aReplyStreams, ERRORS, isStreaming, type Reply, type Transcript } from "./chat-transcript";
 import { endedParts, withRunEvent } from "./reply";
+
+type PendingDelta =
+  { kind: "delta"; text: string } | { kind: "sent_delta"; toolCallId: string; text: string };
+
+interface RunEventListener {
+  (event: SessionEvent): void;
+  /** Synchronously applies any animation-frame-buffered streaming deltas to the transcript. */
+  flush(): void;
+  /** Discards buffered deltas and cancels any scheduled frame. */
+  cancel(): void;
+}
+
+const activeFlushers = new Set<() => void>();
+
+/** Synchronously flushes buffered streaming deltas across active chat stores. */
+export function flushChatDeltas(): void {
+  for (const flush of [...activeFlushers]) flush();
+}
 
 /**
  * The open session's event listener. Every run event first asks `showsRun` whether the run's
  * reply is on screen (it reloads the session when it isn't); Atlas saying something by itself
  * reads the session again (`readAgain`); `onActivity` hears every message Atlas sends and every
  * reply end.
+ *
+ * Rapid `message.delta` and `message.sent_delta` chunks are coalesced per animation frame via
+ * `nextFrame` so token bursts trigger at most one `$chat` update per frame, and flushed
+ * synchronously before any non-delta event to preserve exact ordering.
  */
 export function runEventListener(
   { $chat, updateReply, endReply, markCompacted, updateCard, react, setStatusLine }: Transcript,
   { showsRun, readAgain }: { showsRun: () => boolean; readAgain: () => void },
   /** Told of a reply's end with how it ended, so the window can read the model's health again. */
   onActivity?: (ended?: RunStatus) => void,
-): (event: SessionEvent) => void {
+): RunEventListener {
+  let pending: PendingDelta[] = [];
+  let bufferedSessionId: string | null = null;
+  let cancelFrame: Cancel | null = null;
+
+  const clearScheduled = () => {
+    if (cancelFrame) {
+      cancelFrame();
+      cancelFrame = null;
+    }
+  };
+
+  const flush = () => {
+    clearScheduled();
+    activeFlushers.delete(flush);
+    if (pending.length === 0) return;
+    const batch = pending;
+    const targetSession = bufferedSessionId;
+    pending = [];
+    bufferedSessionId = null;
+    if ($chat.get().sessionId !== targetSession) return;
+    if (!showsRun()) return;
+    updateReply((reply) => {
+      const current: Reply = { ...reply };
+      const merged: Partial<Reply> = {};
+      for (const item of batch) {
+        const synthetic: SessionEvent =
+          item.kind === "delta"
+            ? {
+                type: "message.delta",
+                session_id: targetSession ?? "",
+                seq: 0,
+                payload: { text: item.text },
+              }
+            : {
+                type: "message.sent_delta",
+                session_id: targetSession ?? "",
+                seq: 0,
+                payload: { tool_call_id: item.toolCallId, text: item.text },
+              };
+        const patch = withRunEvent(current, synthetic);
+        Object.assign(merged, patch);
+        Object.assign(current, patch);
+      }
+      return merged;
+    });
+  };
+
+  const cancel = () => {
+    clearScheduled();
+    activeFlushers.delete(flush);
+    pending = [];
+    bufferedSessionId = null;
+  };
+
+  const enqueueDelta = (item: PendingDelta) => {
+    const currentSession = $chat.get().sessionId;
+    if (pending.length > 0 && bufferedSessionId !== currentSession) {
+      cancel();
+    }
+    if (pending.length === 0 && !showsRun()) return;
+    bufferedSessionId = currentSession;
+    const last = pending.at(-1);
+    if (item.kind === "delta" && last?.kind === "delta") {
+      last.text += item.text;
+    } else if (
+      item.kind === "sent_delta" &&
+      last?.kind === "sent_delta" &&
+      last.toolCallId === item.toolCallId
+    ) {
+      last.text += item.text;
+    } else {
+      pending.push(item);
+    }
+    activeFlushers.add(flush);
+    if (!cancelFrame) {
+      cancelFrame = nextFrame(() => {
+        cancelFrame = null;
+        flush();
+      });
+    }
+  };
+
   const changeReply = (event: SessionEvent) => {
     if (showsRun()) updateReply((reply) => withRunEvent(reply, event));
   };
-  return (event) => {
+
+  const onEvent = (event: SessionEvent) => {
+    if (event.type === "message.delta") {
+      enqueueDelta({ kind: "delta", text: event.payload.text });
+      return;
+    }
+    if (event.type === "message.sent_delta") {
+      enqueueDelta({
+        kind: "sent_delta",
+        toolCallId: event.payload.tool_call_id,
+        text: event.payload.text,
+      });
+      return;
+    }
+    if (
+      event.type === "session.title" ||
+      event.type === "computer.update" ||
+      event.type === "coding_job.card"
+    ) {
+      return;
+    }
+    flush();
+
     switch (event.type) {
       case "message.sent":
         changeReply(event);
         onActivity?.();
         break;
-      case "message.sent_delta":
       case "message.sent_retract":
-      case "message.delta":
       case "message.retract":
       case "tool.start":
       case "reasoning.thought":
@@ -101,14 +226,12 @@ export function runEventListener(
       case "questions.asked":
         changeReply(event);
         break;
-      case "session.title":
-      case "computer.update":
-      case "coding_job.card":
-        break;
       default: {
         const _exhaustive: never = event;
         void _exhaustive;
       }
     }
   };
+
+  return Object.assign(onEvent, { flush, cancel });
 }

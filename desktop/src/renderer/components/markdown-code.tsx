@@ -1,9 +1,11 @@
 // Syntax-highlighted fenced code block for Markdown with a language header and copy button.
 import {
   Children,
+  createContext,
   Fragment,
   isValidElement,
   type ReactNode,
+  use,
   useEffect,
   useRef,
   useState,
@@ -11,6 +13,7 @@ import {
 import {
   colourLines,
   normalizeCodeLanguage,
+  peekColourLines,
   type CodeTheme,
   type Coloured,
 } from "../lib/code-colours";
@@ -19,6 +22,10 @@ import { useTheme } from "../store/theme";
 import { MermaidDiagramBlock } from "./mermaid-diagram";
 
 const COPY_FEEDBACK_MS = 1800;
+const STREAM_HIGHLIGHT_MS = 120;
+
+/** True while the surrounding Markdown block is still receiving streamed deltas. */
+export const MarkdownStreamingContext = createContext(false);
 
 interface CodeElementInfo {
   className: string | undefined;
@@ -26,8 +33,22 @@ interface CodeElementInfo {
 }
 
 interface HighlightedResult {
-  key: string;
+  lang: string;
+  theme: CodeTheme;
+  text: string;
   lines: Coloured[][];
+}
+
+interface HighlightTarget {
+  lang: string;
+  theme: CodeTheme;
+  text: string;
+  streaming: boolean;
+}
+
+interface HighlightDisplay {
+  lines: Coloured[][];
+  tail: string;
 }
 
 function textOf(value: unknown): string {
@@ -77,26 +98,99 @@ function useHighlightedLines(
   shikiLang: string | null,
   text: string,
   theme: CodeTheme,
-): Coloured[][] | null {
-  const key = shikiLang && text ? `${theme}:${shikiLang}:${text}` : null;
+  streaming: boolean,
+): HighlightDisplay | null {
+  const cached = shikiLang && text ? peekColourLines(text, shikiLang, theme) : undefined;
   const [highlighted, setHighlighted] = useState<HighlightedResult | null>(null);
+  const pendingTimer = useTimer();
+  const cooldownTimer = useTimer();
+  const latestRef = useRef<HighlightTarget | null>(null);
+  const lastRunRef = useRef<{ lang: string; theme: CodeTheme; text: string } | null>(null);
+  const wasStreamingRef = useRef(streaming);
+  const mountedRef = useRef(true);
+  const requestIdRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   // eslint-disable-next-line effect-reads/no-restricted-syntax -- colours the code with Shiki asynchronously on demand: compute work, not a read
   useEffect(() => {
-    if (!shikiLang || !text || !key) return;
-    let current = true;
-    void colourLines(text, shikiLang, theme).then(
-      (lines) => {
-        if (current) setHighlighted({ key, lines });
-      },
-      () => undefined,
-    );
-    return () => {
-      current = false;
-    };
-  }, [key, shikiLang, text, theme]);
+    const finishedStreaming = wasStreamingRef.current && !streaming;
+    wasStreamingRef.current = streaming;
 
-  return key && highlighted?.key === key ? highlighted.lines : null;
+    if (!shikiLang || !text) {
+      latestRef.current = null;
+      pendingTimer.cancel();
+      return;
+    }
+
+    if (cached) {
+      pendingTimer.cancel();
+      lastRunRef.current = { lang: shikiLang, theme, text };
+      return;
+    }
+
+    const run = (target: HighlightTarget) => {
+      const requestId = ++requestIdRef.current;
+      lastRunRef.current = { lang: target.lang, theme: target.theme, text: target.text };
+      cooldownTimer.start(STREAM_HIGHLIGHT_MS, () => undefined);
+      void colourLines(target.text, target.lang, target.theme, {
+        cache: !target.streaming,
+      }).then(
+        (lines) => {
+          if (mountedRef.current && requestIdRef.current === requestId) {
+            setHighlighted({
+              lang: target.lang,
+              theme: target.theme,
+              text: target.text,
+              lines,
+            });
+          }
+        },
+        () => undefined,
+      );
+    };
+
+    const target: HighlightTarget = { lang: shikiLang, theme, text, streaming };
+    latestRef.current = target;
+
+    const lastRun = lastRunRef.current;
+    const langOrThemeChanged =
+      lastRun !== null && (lastRun.lang !== shikiLang || lastRun.theme !== theme);
+    const alreadyCurrent =
+      lastRun !== null &&
+      lastRun.lang === shikiLang &&
+      lastRun.theme === theme &&
+      lastRun.text === text;
+
+    if (alreadyCurrent && !finishedStreaming) return;
+
+    if (!cooldownTimer.armed() || langOrThemeChanged || finishedStreaming) {
+      pendingTimer.cancel();
+      run(target);
+      return;
+    }
+
+    if (!pendingTimer.armed()) {
+      pendingTimer.start(STREAM_HIGHLIGHT_MS, () => {
+        const next = latestRef.current;
+        if (next) run(next);
+      });
+    }
+  }, [shikiLang, text, theme, streaming, cached, pendingTimer, cooldownTimer]);
+
+  if (!shikiLang || !text) return null;
+  if (cached) return { lines: cached, tail: "" };
+  if (!highlighted || highlighted.lang !== shikiLang) return null;
+  if (highlighted.text === text) return { lines: highlighted.lines, tail: "" };
+  if (highlighted.theme === theme && text.startsWith(highlighted.text)) {
+    return { lines: highlighted.lines, tail: text.slice(highlighted.text.length) };
+  }
+  return null;
 }
 
 function HighlightedCode({ lines }: { lines: Coloured[][] }) {
@@ -124,9 +218,10 @@ function FencedCodeBlock({ className, text }: { className: string | undefined; t
   const timer = useTimer();
   const [copied, setCopied] = useState(false);
   const { resolved } = useTheme();
+  const streaming = use(MarkdownStreamingContext);
 
   const { shikiLang, displayLabel } = normalizeCodeLanguage(languageTokenFromClassName(className));
-  const highlighted = useHighlightedLines(shikiLang, text, resolved);
+  const highlighted = useHighlightedLines(shikiLang, text, resolved, streaming);
 
   const copy = () => {
     const content = text || preRef.current?.textContent || "";
@@ -156,7 +251,14 @@ function FencedCodeBlock({ className, text }: { className: string | undefined; t
       </div>
       <pre ref={preRef}>
         <code className={className}>
-          {highlighted ? <HighlightedCode lines={highlighted} /> : text}
+          {highlighted ? (
+            <>
+              <HighlightedCode lines={highlighted.lines} />
+              {highlighted.tail || null}
+            </>
+          ) : (
+            text
+          )}
         </code>
       </pre>
     </div>

@@ -68,6 +68,7 @@ export function ReplyWords({ text, streaming }: { text: string; streaming: boole
         text={writing ? repairStreaming(segment.text) : segment.text}
         follow={follow}
         linkTitle={linkTitle}
+        streaming={writing}
       />
     );
   });

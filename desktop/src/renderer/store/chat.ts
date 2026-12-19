@@ -164,10 +164,17 @@ export function createChat(
     ...(onUnread ? { onUnread } : {}),
   });
   onMount(transcript.$chat, () => {
+    const stopFlushOnState = engine.onState((connection) => {
+      if (connection !== "open") onRunEvent.flush();
+    });
+    const stopFlushOnStale = engine.onStale(() => onRunEvent.flush());
     const stopSession = session.listen();
     const stopTurns = turns.listen();
     const stopSending = listenSending();
     return () => {
+      onRunEvent.cancel();
+      stopFlushOnState();
+      stopFlushOnStale();
       stopSending();
       stopSession();
       stopTurns();
@@ -178,19 +185,46 @@ export function createChat(
     $chat: transcript.$chat,
     $sessionId,
     $turns: turns.$turns,
-    send,
+    send: (text, sentWith) => {
+      onRunEvent.flush();
+      return send(text, sentWith);
+    },
     resendMessage,
     deleteUnsentMessage,
     sendFiles,
-    edit,
-    regenerate,
-    stop,
-    open: session.open,
-    reload: session.reload,
-    startNew: session.startNew,
+    edit: (id, text) => {
+      onRunEvent.flush();
+      return edit(id, text);
+    },
+    regenerate: () => {
+      onRunEvent.flush();
+      return regenerate();
+    },
+    stop: () => {
+      onRunEvent.flush();
+      return stop();
+    },
+    open: (sessionId) => {
+      onRunEvent.flush();
+      session.open(sessionId);
+    },
+    reload: (sessionId) => {
+      onRunEvent.flush();
+      session.reload(sessionId);
+    },
+    startNew: (from, card) => {
+      onRunEvent.flush();
+      session.startNew(from, card);
+    },
     detachCard: session.detachCard,
-    showOlder: session.showOlder,
-    readEarlierFor: session.readEarlierFor,
+    showOlder: () => {
+      onRunEvent.flush();
+      return session.showOlder();
+    },
+    readEarlierFor: (cards) => {
+      onRunEvent.flush();
+      return session.readEarlierFor(cards);
+    },
     decide: cardDecisions(engine, transcript),
     rate: replyRatings(engine, transcript),
   };

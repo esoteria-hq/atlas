@@ -350,9 +350,12 @@ function useReadingPlace(
   { messages, long }: { messages: TranscriptMessage[]; long: boolean },
 ): RefObject<ReadingPlace | null> {
   const place = useRef<ReadingPlace | null>(null);
+  const messageCount = messages.length;
+  const firstId = messages[0]?.id;
+  const lastId = messages.at(-1)?.id;
   useLayoutEffect(() => {
     place.current = !long && log.current ? readingPlace(log.current) : null;
-  }, [log, messages, long]);
+  }, [log, messageCount, firstId, lastId, long]);
   useEffect(() => {
     const element = log.current;
     if (!element || long) return;
@@ -367,17 +370,21 @@ function useReadingPlace(
 }
 
 function readingPlace(log: HTMLElement): ReadingPlace | null {
-  const shown = [
-    ...log.querySelectorAll<HTMLElement>(":scope > [data-log-column] > article[data-message]"),
-  ];
-  const first = shown[0];
+  const column = log.firstElementChild;
+  if (!(column instanceof HTMLElement) || !column.hasAttribute("data-log-column")) return null;
+  const first = column.querySelector<HTMLElement>(":scope > article[data-message]");
   const scroller = first ? scrollerOf(first) : null;
   if (!scroller) return null;
   if (showsEnd(scroller)) return { kind: "end" };
   const edge = scroller.getBoundingClientRect().top;
-  const reading = shown.find((message) => message.getBoundingClientRect().bottom > edge);
-  const id = reading?.dataset.message;
-  return reading && id ? { kind: "at", id, top: reading.getBoundingClientRect().top - edge } : null;
+  for (let node = column.firstElementChild; node; node = node.nextElementSibling) {
+    if (!(node instanceof HTMLElement)) continue;
+    const id = node.dataset.message;
+    if (!id || node.tagName !== "ARTICLE") continue;
+    const rect = node.getBoundingClientRect();
+    if (rect.bottom > edge) return { kind: "at", id, top: rect.top - edge };
+  }
+  return null;
 }
 
 function ratingOf(

@@ -277,24 +277,52 @@ export function jobCardsUnderLatest(messages: TranscriptMessage[]): TranscriptMe
 // React's compiler can't keep a value passed to a hook, so the same transcript must be the same
 // array.
 const drawnTranscripts = new WeakMap<TranscriptMessage[], TranscriptMessage[]>();
+const NO_JOB_PARTS: readonly SentMessage[] = [];
+const replyJobParts = new WeakMap<Reply, readonly SentMessage[]>();
 
-function withJobCardsUnderLatest(messages: TranscriptMessage[]): TranscriptMessage[] {
-  const latest = new Map<string, SentMessage>();
-  for (const message of messages) {
-    if (message.role !== "atlas") continue;
-    for (const part of message.parts) {
-      if (part.kind !== "message") continue;
-      for (const id of part.codingJobs) latest.set(id, part);
+function jobPartsOf(reply: Reply): readonly SentMessage[] {
+  const cached = replyJobParts.get(reply);
+  if (cached) return cached;
+  let found: SentMessage[] | null = null;
+  for (const part of reply.parts) {
+    if (part.kind === "message" && part.codingJobs.length > 0) {
+      if (!found) found = [];
+      found.push(part);
     }
   }
+  const result = found ?? NO_JOB_PARTS;
+  replyJobParts.set(reply, result);
+  return result;
+}
+
+function withJobCardsUnderLatest(messages: TranscriptMessage[]): TranscriptMessage[] {
+  let latest: Map<string, SentMessage> | null = null;
+  let hasDuplicate = false;
+  for (const message of messages) {
+    if (message.role !== "atlas") continue;
+    const jobParts = jobPartsOf(message);
+    if (jobParts.length === 0) continue;
+    if (!latest) latest = new Map();
+    for (const part of jobParts) {
+      for (const id of part.codingJobs) {
+        if (latest.has(id)) hasDuplicate = true;
+        latest.set(id, part);
+      }
+    }
+  }
+  if (!latest || !hasDuplicate) return messages;
   return messages.map((message) => {
     if (message.role === "rep") return message;
+    if (jobPartsOf(message).length === 0) return message;
+    let changed = false;
     const parts = message.parts.map((part) => {
-      if (part.kind !== "message") return part;
+      if (part.kind !== "message" || part.codingJobs.length === 0) return part;
       const codingJobs = part.codingJobs.filter((id) => latest.get(id) === part);
-      return codingJobs.length === part.codingJobs.length ? part : { ...part, codingJobs };
+      if (codingJobs.length === part.codingJobs.length) return part;
+      changed = true;
+      return { ...part, codingJobs };
     });
-    return parts.some((part, at) => part !== message.parts[at]) ? { ...message, parts } : message;
+    return changed ? { ...message, parts } : message;
   });
 }
 
