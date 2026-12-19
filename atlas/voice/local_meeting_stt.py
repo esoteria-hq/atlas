@@ -25,7 +25,8 @@ from atlas.local_models import (
     on_disk,
 )
 from atlas.speech_models import SPEAKER_LABELS, LocalModel
-from atlas.voice.bleed import RATE, cancel_bleed, stereo_samples
+from atlas.voice.bleed import RATE, cleaned_stereo
+from atlas.voice.bleed import stereo_samples as stereo_samples
 from atlas.voice.meeting_stt import (
     Json,
     MeetingTranscript,
@@ -331,15 +332,18 @@ async def _prepare(
 def split_channels(audio: Path, remote: Path, mic: Path) -> float | None:
     """`audio` with speaker bleed cancelled from the mic, split into 16 kHz mono WAVs at `remote`
     and `mic`; returns how late the bleed was, or None when none was found."""
-    cleaned = remote.with_name("cleaned.flac")
-    late = cancel_bleed(audio, cleaned)
-    with wave.open(str(remote), "wb") as far_file, wave.open(str(mic), "wb") as mic_file:
+    with (
+        cleaned_stereo(audio) as (late, pieces),
+        wave.open(str(remote), "wb") as far_file,
+        wave.open(str(mic), "wb") as mic_file,
+    ):
         for track in (far_file, mic_file):
             track.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
-        for samples in stereo_samples(cleaned):
+        for samples in pieces:
+            if not len(samples):
+                continue
             far_file.writeframesraw(samples[:, 0].tobytes())
             mic_file.writeframesraw(samples[:, 1].tobytes())
-    cleaned.unlink()
     return late
 
 

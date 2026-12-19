@@ -311,7 +311,7 @@ class MemoryUpkeep:
             {glance.id: glance for glance in seen.glances},
         )
         kept_names = self._kept_names()
-        forgotten = partial(self._forgotten_with, kept_names)
+        forgotten = self._forgotten_with(kept_names)
         kept = [
             (answered, learning)
             for answered in _answered(reply.text)
@@ -456,8 +456,9 @@ class MemoryUpkeep:
             for name in (page.name, *cast("list[object]", page.top.get("other_names") or []))
         ]
 
-    def _forgotten_with(self, kept: list[str], text: str) -> bool:
-        return bool(rolodex_forgotten.named_in(self._database, text, kept))
+    def _forgotten_with(self, kept: list[str]) -> Callable[[str], bool]:
+        named = rolodex_forgotten.naming(self._database, kept)
+        return lambda text: bool(named(text))
 
     def _shown(self, message: NewMessage) -> dict[str, Any]:
         return {

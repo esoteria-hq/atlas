@@ -3,6 +3,7 @@ cards and files their own work prepared."""
 
 import json
 import sqlite3
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -632,3 +633,166 @@ def destination(database: sqlite3.Connection, task_id: str) -> str | None:
         (task_id, task_id),
     ).fetchone()
     return row[0] if row else None
+
+
+def find_many(database: sqlite3.Connection, task_ids: Sequence[str]) -> dict[str, Card]:
+    """The execution cards that exist, keyed by task_id."""
+    unique = sorted(set(task_ids))
+    found: dict[str, Card] = {}
+    for start in range(0, len(unique), 500):
+        chunk = unique[start : start + 500]
+        marks = ",".join("?" * len(chunk))
+        rows = database.execute(f"SELECT * FROM execution_cards WHERE task_id IN ({marks})", chunk)
+        for row in rows:
+            found[str(row[0])] = Card(*row)
+    return found
+
+
+def all_shown_cards(database: sqlite3.Connection) -> dict[str, list[tuple[Card, str]]]:
+    """Every Open item's shown cards, newest first, with each card's task status."""
+    grouped: dict[str, list[tuple[Card, str]]] = {}
+    for *fields, status in database.execute(
+        f"SELECT c.*,t.status FROM execution_cards c {card_liveness.JOIN} "
+        f"LEFT JOIN tasks t ON t.id=c.task_id WHERE c.open_item_id IS NOT NULL "
+        f"AND {card_liveness.where('shown')} ORDER BY c.scheduled_at DESC,c.rowid DESC"
+    ):
+        card = Card(*fields)
+        assert card.open_item_id is not None
+        grouped.setdefault(card.open_item_id, []).append((card, status or ""))
+    return grouped
+
+
+def user_waits_by_card(
+    database: sqlite3.Connection, card_ids: Sequence[str]
+) -> dict[str, list[UserWait]]:
+    """Current waits on the user for each card's family, oldest first."""
+    unique = sorted(set(card_ids))
+    if not unique:
+        return {}
+    wait_marks = ",".join("?" for _ in _ON_THE_USER)
+    grouped: dict[str, list[UserWait]] = {}
+    for start in range(0, len(unique), 250):
+        chunk = unique[start : start + 250]
+        marks = ",".join("?" * len(chunk))
+        rows = database.execute(
+            "WITH RECURSIVE family(card_id,id) AS ("
+            f"SELECT id,id FROM tasks WHERE id IN ({marks}) "
+            f"UNION ALL SELECT execution_id,task_id FROM execution_followups "
+            f"WHERE execution_id IN ({marks}) "
+            "UNION ALL SELECT f.card_id,t.id FROM tasks t JOIN family f ON t.parent_id=f.id) "
+            "SELECT DISTINCT f.card_id,t.id,t.wait_reason,t.updated_at FROM family f "
+            "JOIN tasks t ON t.id=f.id WHERE t.status='waiting' AND t.superseded=0 "
+            f"AND t.wait_reason IN ({wait_marks}) ORDER BY t.updated_at,t.id",
+            (*chunk, *chunk, *_ON_THE_USER),
+        ).fetchall()
+        for card_id, tid, reason, updated_at in rows:
+            grouped.setdefault(str(card_id), []).append(UserWait(tid, reason, updated_at))
+    return grouped
+
+
+def reviews_by_task(database: sqlite3.Connection) -> dict[str, list[tuple[float, int, str, str]]]:
+    """Non-internal review cards by proposing task_id as (created_at, rowid, card_id, status)."""
+    saved = review_visibility.SAVED_BY_ATLAS_SQL
+    grouped: dict[str, list[tuple[float, int, str, str]]] = {}
+    rows = database.execute(
+        "SELECT r.task_id,a.created_at,a.rowid,a.id,a.status FROM action_reviews r "
+        "JOIN approvals a ON a.id=r.card_id JOIN tasks t ON t.id=r.task_id "
+        "WHERE NOT (t.parent_id IS NOT NULL AND a.status='dismissed') "
+        "AND a.id NOT IN (SELECT action_id FROM requested_actions) "
+        f"AND a.id NOT IN (SELECT id FROM approvals WHERE {saved}) "
+        "AND NOT EXISTS (SELECT 1 FROM task_steps s WHERE s.task_id=r.task_id "
+        "AND s.call_id=a.tool_call_id AND s.status='started' AND t.status='running') "
+        "ORDER BY a.created_at,a.rowid"
+    ).fetchall()
+    for task_id, created_at, rowid, card_id, status in rows:
+        grouped.setdefault(str(task_id), []).append(
+            (float(created_at), int(rowid), str(card_id), str(status))
+        )
+    return grouped
+
+
+def _task_roots(database: sqlite3.Connection, unique: list[str]) -> dict[str, tuple[str, str]]:
+    roots: dict[str, tuple[str, str]] = {}
+    for start in range(0, len(unique), 500):
+        chunk = unique[start : start + 500]
+        marks = ",".join("?" * len(chunk))
+        for orig, root_id, session_id in database.execute(
+            "WITH RECURSIVE up(orig,id,parent_id,session_id) AS ("
+            f"SELECT id,id,parent_id,session_id FROM tasks WHERE id IN ({marks}) "
+            "UNION ALL SELECT up.orig,t.id,t.parent_id,t.session_id FROM tasks t "
+            "JOIN up ON t.id=up.parent_id) "
+            "SELECT orig,id,session_id FROM up WHERE parent_id IS NULL",
+            chunk,
+        ):
+            roots[str(orig)] = (str(root_id), str(session_id))
+    return roots
+
+
+def _destinations(database: sqlite3.Connection, root_ids: list[str]) -> dict[str, str]:
+    dest: dict[str, str] = {}
+    for start in range(0, len(root_ids), 500):
+        chunk = root_ids[start : start + 500]
+        marks = ",".join("?" * len(chunk))
+        for tid, eid in database.execute(
+            f"SELECT task_id,execution_id FROM execution_followups WHERE task_id IN ({marks})",
+            chunk,
+        ):
+            dest[str(tid)] = str(eid)
+        for (tid,) in database.execute(
+            f"SELECT task_id FROM execution_cards WHERE task_id IN ({marks})", chunk
+        ):
+            dest.setdefault(str(tid), str(tid))
+    return dest
+
+
+def owning_cards(
+    database: sqlite3.Connection, task_ids: Sequence[str], *, discussions: bool = True
+) -> dict[str, str]:
+    """Batch version of `owning_card` for `task_ids`."""
+    unique = sorted(set(task_ids))
+    roots = _task_roots(database, unique) if unique else {}
+    if not roots:
+        return {}
+    root_ids = sorted({root_id for root_id, _ in roots.values()})
+    excluded: set[tuple[str, str]] = set()
+    if not discussions:
+        for start in range(0, len(root_ids), 500):
+            chunk = root_ids[start : start + 500]
+            marks = ",".join("?" * len(chunk))
+            rows = database.execute(
+                "SELECT f.task_id,c.discussion_session_id FROM execution_followups f "
+                "JOIN execution_cards c ON c.task_id=f.execution_id "
+                f"WHERE f.task_id IN ({marks}) AND c.discussion_session_id IS NOT NULL",
+                chunk,
+            )
+            excluded.update((str(tid), str(sid)) for tid, sid in rows)
+    dest = _destinations(database, root_ids)
+    return {
+        orig: dest[rid]
+        for orig, (rid, sid) in roots.items()
+        if (rid, sid) not in excluded and rid in dest
+    }
+
+
+def own_work_ids(database: sqlite3.Connection, task_ids: Sequence[str]) -> set[str]:
+    """Subset of `task_ids` where `own_work_card(database, task_id) is not None`."""
+    owners = owning_cards(database, task_ids, discussions=False)
+    unique = sorted(set(owners.values()))
+    atlas_cards: set[str] = set()
+    for start in range(0, len(unique), 500):
+        chunk = unique[start : start + 500]
+        marks = ",".join("?" * len(chunk))
+        rows = database.execute(
+            "SELECT c.task_id,c.origin_kind,COALESCE(r.origin,i.check_origin) "
+            "FROM execution_cards c LEFT JOIN routines r ON r.id=c.routine_id "
+            "LEFT JOIN open_items i ON i.id=c.open_item_id AND c.origin_kind='check' "
+            f"AND c.routine_id IS NULL WHERE c.task_id IN ({marks})",
+            chunk,
+        )
+        atlas_cards.update(
+            str(cid)
+            for cid, kind, made in rows
+            if kind != "rep"
+            and (kind not in {"routine", "check"} or made is None or made == "atlas_initiated")
+        )
+    return {tid for tid, cid in owners.items() if cid in atlas_cards}

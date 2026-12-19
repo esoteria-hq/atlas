@@ -15,6 +15,7 @@ from atlas import config, paths
 from atlas.store.lifecycles import OPEN_ITEM_MONITORING
 
 if TYPE_CHECKING:
+    from atlas.store import card_expiry, open_item_health, open_item_work
     from atlas.store.execution_cards import Card
 
 type _Cards = Callable[[str], list[Card]]
@@ -68,12 +69,21 @@ class Block:
 def render(database: sqlite3.Connection, *, now: float) -> Document:
     """Both files as they read at `now`: a Finding that faded off Home by then is no item's Live
     card."""
-    return _document(database, lambda item_id: _live_cards(database, item_id, now), now=now)
+    return _document(database, now=now)
 
 
 def stored(database: sqlite3.Connection) -> Document:
     """Both files as stored, with no clock read: the copy on disk."""
-    return _document(database, lambda item_id: _shown_cards(database, item_id), now=None)
+    return _document(database, now=None)
+
+
+@dataclass(frozen=True)
+class _BulkKept:
+    cards: dict[str, list["Card"]]
+    expiries: dict[str, "card_expiry.Expiry"]
+    notes: dict[tuple[str, str], list[str]]
+    work: dict[str, "open_item_work.WorkSoFar"]
+    health: "open_item_health.BulkHealth"
 
 
 @dataclass(frozen=True)
@@ -83,13 +93,19 @@ class _BlockContext:
     closed: bool = False
     reader: str | None = None
     now: float | None = None
+    bulk: _BulkKept | None = None
 
 
-def _document(database: sqlite3.Connection, cards: _Cards, *, now: float | None) -> Document:
+def _document(database: sqlite3.Connection, *, now: float | None) -> Document:
     zone = _zone()
     rows = database.execute(f"SELECT {_ROW} FROM open_items ORDER BY created_at,id").fetchall()
-    open_ctx = _BlockContext(zone, cards, now=now)
-    closed_ctx = _BlockContext(zone, cards, closed=True, now=now)
+    bulk = _load_bulk(database, rows, now=now) if rows else None
+    empty: list[Card] = []
+    cards_fn: _Cards = (
+        (lambda item_id: bulk.cards.get(item_id, empty)) if bulk is not None else (lambda _: empty)
+    )
+    open_ctx = _BlockContext(zone, cards_fn, now=now, bulk=bulk)
+    closed_ctx = _BlockContext(zone, cards_fn, closed=True, now=now, bulk=bulk)
     opened = [_block(database, row, open_ctx) for row in rows if row[6] == "open"]
     closed = [_block(database, row, closed_ctx) for row in rows if row[6] != "open"]
     header = f"<!-- Times are in {getattr(zone, 'key', 'UTC')}. -->\n"
@@ -446,36 +462,194 @@ def _kept(
 ) -> list[tuple[str, str]]:
     from atlas.store import open_item_health, open_item_notes, open_item_work
 
-    live = ctx.cards(item_id)
-    notes = {
-        kind: "; ".join(open_item_notes.lines(database, item_id, kind)) or "none"
-        for kind in ("asked", "told")
-    }
-    work = open_item_work.of(database, item_id, reader=ctx.reader)
-
     def fmt(at: float) -> str:
         return _when(at, ctx.zone)
 
-    live_line = (
-        "; ".join(_live_card(database, card.task_id, ctx.zone) for card in live) if live else "none"
-    )
+    bulk = ctx.bulk
+    if bulk is not None:
+        live = bulk.cards.get(item_id, [])
+        asked = "; ".join(bulk.notes.get((item_id, "asked"), ())) or "none"
+        told = "; ".join(bulk.notes.get((item_id, "told"), ())) or "none"
+        work = bulk.work.get(item_id) or open_item_work.WorkSoFar((), 0)
+        live_line = (
+            "; ".join(
+                _format_live_card(card.task_id, bulk.expiries.get(card.task_id), ctx.zone)
+                for card in live
+            )
+            if live
+            else "none"
+        )
+        steps = open_item_health.format_steps(bulk.health.steps.get(item_id, ()))
+        attempts = open_item_health.format_attempts(bulk.health.attempts.get(item_id, ()), fmt)
+        attention = (
+            ""
+            if ctx.closed
+            else open_item_health.format_attention(
+                bulk.health.health.get(item_id), deadline=deadline, now=ctx.now, fmt_when=fmt
+            )
+        )
+    else:
+        live = ctx.cards(item_id)
+        asked = "; ".join(open_item_notes.lines(database, item_id, "asked")) or "none"
+        told = "; ".join(open_item_notes.lines(database, item_id, "told")) or "none"
+        work = open_item_work.of(database, item_id, reader=ctx.reader)
+        live_line = (
+            "; ".join(_live_card(database, card.task_id, ctx.zone) for card in live)
+            if live
+            else "none"
+        )
+        steps = open_item_health.steps_line(database, item_id)
+        attempts = open_item_health.attempts_line(database, item_id, fmt)
+        attention = (
+            ""
+            if ctx.closed
+            else open_item_health.attention_line(
+                database, item_id, deadline=deadline, now=ctx.now, fmt_when=fmt
+            )
+        )
     entries: list[tuple[str, str]] = [
         ("Live card", live_line),
-        ("Decisions asked", notes["asked"]),
-        ("Already told", notes["told"]),
+        ("Decisions asked", asked),
+        ("Already told", told),
         ("Work so far", work.line(fmt)),
     ]
-    if steps := open_item_health.steps_line(database, item_id):
+    if steps:
         entries.append(("Steps", steps))
-    if attempts := open_item_health.attempts_line(database, item_id, fmt):
+    if attempts:
         entries.append(("Attempts", attempts))
-    if not ctx.closed and (
-        attention := open_item_health.attention_line(
-            database, item_id, deadline=deadline, now=ctx.now, fmt_when=fmt
-        )
-    ):
+    if attention:
         entries.append(("Attention", attention))
     return entries
+
+
+_EXPIRY_KINDS = {"question": "question", "approval": "ready to approve", "stuck": "stuck"}
+
+
+@dataclass(frozen=True)
+class _ExpiryInput:
+    day: Any
+    card_waits: Any
+    stuck_at: float | None
+    moment: Any
+    deadline: float | None
+
+
+def _load_bulk(
+    database: sqlite3.Connection, rows: list[tuple[Any, ...]], *, now: float | None
+) -> _BulkKept:
+    from atlas.store import (
+        card_expiry,
+        execution_cards,
+        open_item_health,
+        open_item_notes,
+        open_item_work,
+        working_day,
+    )
+
+    shown_by_item = execution_cards.all_shown_cards(database)
+    all_shown = [card for pairs in shown_by_item.values() for card, _ in pairs]
+    cards_by_item: dict[str, list[Card]] = {}
+    expiries: dict[str, card_expiry.Expiry] = {}
+    if all_shown:
+        shown_ids = [card.task_id for card in all_shown]
+        waits_by_card = execution_cards.user_waits_by_card(database, shown_ids)
+        stuck_by_card = _stuck_times(database, shown_ids)
+        moments_by_card = _card_moments(database, shown_ids)
+        day = working_day.current()
+        deadlines = {str(row[0]): row[11] for row in rows}
+        for item_id, pairs in shown_by_item.items():
+            kept: list[Card] = []
+            for card, status in pairs:
+                moment = moments_by_card.get(card.task_id)
+                info = _ExpiryInput(
+                    day=day,
+                    card_waits=waits_by_card.get(card.task_id, ()),
+                    stuck_at=stuck_by_card.get(card.task_id),
+                    moment=moment,
+                    deadline=deadlines.get(item_id),
+                )
+                if now is not None and _faded_card(card, status, info, now):
+                    continue
+                kept.append(card)
+                expiries[card.task_id] = _batch_expiry(card, info)
+            if kept:
+                cards_by_item[item_id] = kept
+    return _BulkKept(
+        cards=cards_by_item,
+        expiries=expiries,
+        notes=open_item_notes.all_lines(database),
+        work=open_item_work.all_of(database),
+        health=open_item_health.load_all(database),
+    )
+
+
+def _stuck_times(database: sqlite3.Connection, card_ids: list[str]) -> dict[str, float]:
+    found: dict[str, float] = {}
+    for start in range(0, len(card_ids), 500):
+        chunk = card_ids[start : start + 500]
+        marks = ",".join("?" * len(chunk))
+        for tid, stuck_at in database.execute(
+            f"SELECT task_id,stuck_at FROM stuck_cards WHERE task_id IN ({marks})", chunk
+        ):
+            found[str(tid)] = float(stuck_at)
+    return found
+
+
+def _card_moments(database: sqlite3.Connection, card_ids: list[str]) -> dict[str, Any]:
+    from atlas.store import card_moments
+
+    found: dict[str, card_moments.Moment] = {}
+    for start in range(0, len(card_ids), 500):
+        chunk = card_ids[start : start + 500]
+        marks = ",".join("?" * len(chunk))
+        for tid, until, why in database.execute(
+            f"SELECT task_id,useful_until,why FROM card_useful_until WHERE task_id IN ({marks})",
+            chunk,
+        ):
+            found[str(tid)] = card_moments.Moment(float(until), str(why))
+    return found
+
+
+def _faded_card(card: "Card", status: str, info: _ExpiryInput, now: float) -> bool:
+    needs_you = info.stuck_at is not None or bool(info.card_waits)
+    came = card.shown_at if card.shown_at is not None else card.scheduled_at
+    ends = info.day.end_after(came)
+    if info.moment is not None:
+        ends = min(ends, info.moment.at)
+    return (
+        not needs_you
+        and status == "completed"
+        and card.discussion_session_id is None
+        and now >= ends
+    )
+
+
+def _batch_expiry(card: "Card", info: _ExpiryInput) -> "card_expiry.Expiry":
+    from atlas.store import card_expiry, waits
+
+    came = card.shown_at if card.shown_at is not None else card.scheduled_at
+    began = [
+        (wait.since, _EXPIRY_KINDS[need])
+        for wait in info.card_waits
+        if (need := waits.need(wait.reason)) is not None
+    ]
+    if info.stuck_at is not None:
+        began.append((info.stuck_at, "stuck"))
+    own = [(info.moment.at, info.moment.why)] if info.moment is not None else []
+    if not began:
+        at, why = min([(info.day.end_after(came), card_expiry.DAY_END), *own], key=lambda e: e[0])
+        return card_expiry.Expiry("result", at, why)
+    candidates: list[card_expiry.Expiry] = []
+    for since, kind in began:
+        started = max(since, came)
+        ends = [(info.day.end_after(started), card_expiry.DAY_END)]
+        if info.deadline is not None and info.deadline > started:
+            ends.append((info.deadline, card_expiry.DEADLINE))
+        if info.moment is not None and info.moment.at > since:
+            ends += own
+        at, why = min(ends, key=lambda e: e[0])
+        candidates.append(card_expiry.Expiry(kind, at, why))
+    return min(candidates, key=lambda expiry: expiry.at)
 
 
 def _live_cards(database: sqlite3.Connection, item_id: str, now: float) -> list["Card"]:
@@ -484,16 +658,13 @@ def _live_cards(database: sqlite3.Connection, item_id: str, now: float) -> list[
     return execution_cards.live_cards(database, item_id, now=now)
 
 
-def _shown_cards(database: sqlite3.Connection, item_id: str) -> list["Card"]:
-    from atlas.store import execution_cards
-
-    return execution_cards.shown_cards(database, item_id)
-
-
 def _live_card(database: sqlite3.Connection, task_id: str, zone: tzinfo) -> str:
     from atlas.store import card_expiry
 
-    expiry = card_expiry.of(database, task_id)
+    return _format_live_card(task_id, card_expiry.of(database, task_id), zone)
+
+
+def _format_live_card(task_id: str, expiry: "card_expiry.Expiry | None", zone: tzinfo) -> str:
     if expiry is None:
         return task_id
     return f"{task_id} ({expiry.kind}, expires {_when(expiry.at, zone)}: {expiry.why})"

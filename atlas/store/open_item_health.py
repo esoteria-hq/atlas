@@ -616,7 +616,10 @@ def mark_escalations(database: sqlite3.Connection, now: float) -> list[Escalatio
 
 def steps_line(database: sqlite3.Connection, item_id: str) -> str:
     """Concise single-line checklist rendering, or '' when `item_id` has no steps."""
-    steps = steps_of(database, item_id)
+    return format_steps(steps_of(database, item_id))
+
+
+def format_steps(steps: Sequence[Step]) -> str:
     if not steps:
         return ""
     parts = [
@@ -631,7 +634,10 @@ def attempts_line(
     database: sqlite3.Connection, item_id: str, fmt_when: Callable[[float], str]
 ) -> str:
     """Concise single-line summary of the most recent attempts, or '' when none exist."""
-    recent = attempts_of(database, item_id, limit=3)
+    return format_attempts(attempts_of(database, item_id, limit=3), fmt_when)
+
+
+def format_attempts(recent: Sequence[Attempt], fmt_when: Callable[[float], str]) -> str:
     if not recent:
         return ""
     return "; ".join(
@@ -649,7 +655,18 @@ def attention_line(
     fmt_when: Callable[[float], str],
 ) -> str:
     """Escalation warning line for stuck or overdue open items, or '' for healthy items."""
-    health = health_of(database, item_id)
+    return format_attention(
+        health_of(database, item_id), deadline=deadline, now=now, fmt_when=fmt_when
+    )
+
+
+def format_attention(
+    health: WatchHealth | None,
+    *,
+    deadline: float | None,
+    now: float | None,
+    fmt_when: Callable[[float], str],
+) -> str:
     parts: list[str] = []
     if health and health.checks_without_progress >= STUCK_CHECK_THRESHOLD:
         parts.append(f"stuck ({health.checks_without_progress} checks without progress)")
@@ -667,3 +684,65 @@ def attention_line(
     ):
         parts.append(health.escalation_reason)
     return "; ".join(parts)
+
+
+@dataclass(frozen=True)
+class BulkHealth:
+    steps: dict[str, list[Step]]
+    attempts: dict[str, list[Attempt]]
+    health: dict[str, WatchHealth]
+
+
+def load_all(database: sqlite3.Connection) -> BulkHealth:
+    """Every item's steps, newest 3 attempts and watch health in three queries."""
+    steps: dict[str, list[Step]] = {}
+    for row in database.execute(
+        "SELECT item_id,step_id,position,title,status,note,updated_at "
+        "FROM open_item_steps ORDER BY item_id,position,step_id"
+    ):
+        item_id = str(row[0])
+        steps.setdefault(item_id, []).append(
+            Step(
+                item_id=item_id,
+                step_id=str(row[1]),
+                position=int(row[2]),
+                title=str(row[3]),
+                status=cast(StepStatus, str(row[4])),
+                note=str(row[5]),
+                updated_at=float(row[6]),
+            )
+        )
+    attempts: dict[str, list[Attempt]] = {}
+    for row in database.execute(
+        "SELECT id,item_id,summary,outcome,evidence,task_id,created_at "
+        "FROM open_item_attempts ORDER BY created_at DESC,id DESC"
+    ):
+        item_id = str(row[1])
+        bucket = attempts.setdefault(item_id, [])
+        if len(bucket) < 3:
+            bucket.append(
+                Attempt(
+                    id=int(row[0]),
+                    item_id=item_id,
+                    summary=str(row[2]),
+                    outcome=cast(AttemptOutcome, str(row[3])),
+                    evidence=str(row[4]),
+                    task_id=str(row[5]),
+                    created_at=float(row[6]),
+                )
+            )
+    health: dict[str, WatchHealth] = {}
+    for row in database.execute(
+        "SELECT item_id,checks_without_progress,last_progress_at,last_checked_at,"
+        "escalated_at,escalation_reason FROM open_item_watch_health"
+    ):
+        item_id = str(row[0])
+        health[item_id] = WatchHealth(
+            item_id=item_id,
+            checks_without_progress=int(row[1]),
+            last_progress_at=float(row[2]) if row[2] is not None else None,
+            last_checked_at=float(row[3]) if row[3] is not None else None,
+            escalated_at=float(row[4]) if row[4] is not None else None,
+            escalation_reason=str(row[5]),
+        )
+    return BulkHealth(steps, attempts, health)

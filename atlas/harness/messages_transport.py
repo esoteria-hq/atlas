@@ -7,7 +7,7 @@ import logging
 import sqlite3
 import time
 from collections.abc import AsyncGenerator, AsyncIterator, Callable, Collection
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, cast
 
@@ -326,8 +326,8 @@ class MessagesTransport:
             now=time.time(),  # noqa: TID251 - a Trace's times are the real clock's, as the Responses transport's
             runs_own=request.runs_own,
         )
-        reply = ModelReply(self.model, text="")
-        thoughts: list[str] = []
+        accumulated = _ReplyAccumulator(self.model)
+        usage = Usage()
         failure: tuple[int | None, str | None, str] | None = None
         first_token: float | None = None
         ending: traces.CallStatus = "cut"
@@ -346,7 +346,7 @@ class MessagesTransport:
                     if first_token is None:
                         first_token = time.time()  # noqa: TID251 - measures how long a real call took
                     for part in _parts(event, open_calls):
-                        reply = _accumulate(reply, part, thoughts)
+                        accumulated.add(part)
                         yield part
                 try:
                     final = await events.get_final_message()
@@ -364,7 +364,7 @@ class MessagesTransport:
                 raise ModelError(_DECLINED, retryable=False)
             usage = self._usage(final.usage)
             reply, ending = (
-                replace(reply, usage=usage, call_id=traced.id if traced else None),
+                accumulated.reply(usage=usage, call_id=traced.id if traced else None),
                 "answered",
             )
             allowances.settle(reservation, usage.cost_usd)
@@ -388,12 +388,12 @@ class MessagesTransport:
                 traced,
                 status="failed" if failure else ending,
                 output=traces.Output(
-                    reply.text,
-                    [(call.call_id, call.name, call.arguments) for call in reply.tool_calls],
-                    len(reply.reasoning_items),
-                    thoughts,
+                    accumulated.text,
+                    [(call.call_id, call.name, call.arguments) for call in accumulated.tool_calls],
+                    len(accumulated.reasoning_items),
+                    accumulated.thoughts,
                 ),
-                usage=reply.usage,
+                usage=usage,
                 first_token_at=first_token,
                 now=time.time(),  # noqa: TID251 - a Trace's times are the real clock's
                 error=failure,
@@ -409,19 +409,44 @@ class MessagesTransport:
         )
 
 
-def _accumulate(reply: ModelReply, part: StreamPart, thoughts: list[str]) -> ModelReply:
-    match part:
-        case TextDelta(text=text):
-            return replace(reply, text=reply.text + text)
-        case ReasoningThought(text=text):
-            thoughts.append(text)
-            return reply
-        case ReasoningDone(item=item):
-            return replace(reply, reasoning_items=[*reply.reasoning_items, item])
-        case ToolCallDone(call=call):
-            return replace(reply, tool_calls=[*reply.tool_calls, call])
-        case _:
-            return reply
+class _ReplyAccumulator:
+    """Accumulates streamed Messages API parts in O(N) time before building a `ModelReply`."""
+
+    def __init__(self, model: str) -> None:
+        self.model = model
+        self._text_parts: list[str] = []
+        self.thoughts: list[str] = []
+        self.reasoning_items: list[JsonObject] = []
+        self.tool_calls: list[ToolCall] = []
+
+    def add(self, part: StreamPart) -> None:
+        match part:
+            case TextDelta(text=text):
+                self._text_parts.append(text)
+            case ReasoningThought(text=text):
+                self.thoughts.append(text)
+            case ReasoningDone(item=item):
+                self.reasoning_items.append(item)
+            case ToolCallDone(call=call):
+                self.tool_calls.append(call)
+            case _:
+                pass
+
+    @property
+    def text(self) -> str:
+        if len(self._text_parts) > 1:
+            self._text_parts = ["".join(self._text_parts)]
+        return self._text_parts[0] if self._text_parts else ""
+
+    def reply(self, *, usage: Usage | None = None, call_id: str | None = None) -> ModelReply:
+        return ModelReply(
+            self.model,
+            text=self.text,
+            reasoning_items=list(self.reasoning_items),
+            tool_calls=list(self.tool_calls),
+            usage=Usage() if usage is None else usage,
+            call_id=call_id,
+        )
 
 
 _TOO_LONG_FOR_USER = (

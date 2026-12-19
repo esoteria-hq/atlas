@@ -18,9 +18,25 @@ const run: ProbeCommand = (binary, args) =>
       (error, stdout) => resolve(error ? null : stdout.trim()),
     ),
   );
+/** Check Zoom's muted-call process every 6th idle poll (30 s) when no mic is held and no meeting
+ * is live or starting soon. */
+const IDLE_ZOOM_POLL_INTERVAL = 6;
+const UPCOMING_MEETING_MS = 5 * 60_000;
+
+function hasLiveOrUpcomingMeeting(meetings: readonly Meeting[], now: number): boolean {
+  return meetings.some(
+    (m) =>
+      !m.all_day &&
+      !m.declined &&
+      Date.parse(m.start) <= now + UPCOMING_MEETING_MS &&
+      Date.parse(m.end) > now,
+  );
+}
+
 export class CallDetector {
   private prior: string | null = null;
   private tabHolds = 0;
+  private idleZoomPolls = 0;
   constructor(
     private readonly binary: string,
     private readonly probe: ProbeCommand = run,
@@ -70,12 +86,21 @@ export class CallDetector {
         return { signal: null, known: false, complete: false };
       }
     }
-    const zoom =
-      this.platform === "darwin"
-        ? await this.probe("/usr/bin/pgrep", ["-x", "CptHost"])
-        : await this.probe("tasklist.exe", ["/FI", "IMAGENAME eq CptHost.exe", "/NH"]);
-    if (this.platform === "darwin" ? !!zoom : /CptHost\.exe/i.test(zoom ?? ""))
-      return this.found("zoom", true);
+    const idle =
+      holders.length === 0 &&
+      !recording &&
+      this.prior !== "zoom" &&
+      !hasLiveOrUpcomingMeeting(meetings, Date.now());
+    const checkZoom = !idle || this.idleZoomPolls === 0;
+    this.idleZoomPolls = idle ? (this.idleZoomPolls + 1) % IDLE_ZOOM_POLL_INTERVAL : 0;
+    if (checkZoom) {
+      const zoom =
+        this.platform === "darwin"
+          ? await this.probe("/usr/bin/pgrep", ["-x", "CptHost"])
+          : await this.probe("tasklist.exe", ["/FI", "IMAGENAME eq CptHost.exe", "/NH"]);
+      if (this.platform === "darwin" ? !!zoom : /CptHost\.exe/i.test(zoom ?? ""))
+        return this.found("zoom", true);
+    }
     if (answer === null) return { signal: null, known: false, complete: false };
     if (recording && this.prior?.includes("|") && this.tabHolds < 60) {
       const holder = this.prior.split("|")[0] ?? "";
@@ -91,6 +116,7 @@ export class CallDetector {
   private found(signal: string, complete: boolean): CallReading {
     this.prior = signal;
     this.tabHolds = 0;
+    this.idleZoomPolls = 0;
     return { signal, known: true, complete };
   }
   private tabs(browser: string | null): Promise<string | null> {

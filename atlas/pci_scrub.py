@@ -15,6 +15,8 @@ _INVISIBLE_EXTRA = frozenset(
     "\u2060\u2061\u2062\u2063\u2064\u2066\u2067\u2068\u2069\ufeff\uffa0"
 )
 _DASHES = frozenset("\u2010\u2011\u2012\u2013\u2014\u2015\u2212\ufe58\ufe63\uff0d")
+# Every PCI match (card, CVV, expiry, SSN) requires at least 3 ASCII digits once normalized.
+_HAS_THREE_DIGITS = re.compile(r"\d[^\d]*\d[^\d]*\d")
 
 _CARD_CANDIDATE = re.compile(r"(?<![A-Za-z0-9_])(?:\d[\s.\-]?){12,18}\d(?![A-Za-z0-9_])")
 _CARD_CONTEXT = re.compile(
@@ -92,6 +94,12 @@ def _normalize_for_pci(text: str) -> tuple[str, list[int], list[bool]]:
     obf_flags: list[bool] = []
     dropped_invisible = False
     for idx, ch in enumerate(text):
+        if ch.isascii():
+            out_chars.append(ch)
+            index_map.append(idx)
+            obf_flags.append(dropped_invisible)
+            dropped_invisible = False
+            continue
         if _is_invisible(ch):
             dropped_invisible = True
             continue
@@ -169,6 +177,22 @@ def _find_card_matches(
     return found
 
 
+def _find_card_matches_ascii(text: str) -> list[PciMatch]:
+    found: list[PciMatch] = []
+    for m in _CARD_CANDIDATE.finditer(text):
+        digits = "".join(ch for ch in m.group(0) if ch.isdigit())
+        if not _luhn_valid(digits):
+            continue
+        window = text[max(0, m.start() - 32) : min(len(text), m.end() + 24)]
+        has_ctx = bool(_CARD_CONTEXT.search(window))
+        if not (_known_card_prefix(digits) or has_ctx):
+            continue
+        if m.start() > 0 and text[m.start() - 1] == "#" and not has_ctx:
+            continue
+        found.append(PciMatch("card", m.start(), m.end(), obfuscated=False))
+    return found
+
+
 def _merge_matches(matches: list[PciMatch]) -> list[PciMatch]:
     matches.sort(key=lambda item: (item.start, -item.end))
     merged: list[PciMatch] = []
@@ -188,15 +212,23 @@ def find_pci(text: str) -> list[PciMatch]:
     """Find payment cards, CVVs, card expiries, and labeled SSNs even across Unicode obfuscation."""
     if not text:
         return []
+    if text.isascii():
+        if _HAS_THREE_DIGITS.search(text) is None:
+            return []
+        matches = _find_card_matches_ascii(text)
+        for kind, pattern in _LABELED_PATTERNS:
+            for m in pattern.finditer(text):
+                matches.append(PciMatch(kind, m.start(1), m.end(1), obfuscated=False))
+        return _merge_matches(matches) if len(matches) > 1 else matches
     norm, index_map, obf_flags = _normalize_for_pci(text)
-    if not norm:
+    if not norm or _HAS_THREE_DIGITS.search(norm) is None:
         return []
     matches = _find_card_matches(norm, index_map, obf_flags, len(text))
     for kind, pattern in _LABELED_PATTERNS:
         for m in pattern.finditer(norm):
             s, e, obf = _span_in_original(m.start(1), m.end(1), index_map, obf_flags, len(text))
             matches.append(PciMatch(kind, s, e, obf or any(obf_flags[m.start() : m.end()])))
-    return _merge_matches(matches)
+    return _merge_matches(matches) if len(matches) > 1 else matches
 
 
 def holds_pci(text: str) -> bool:

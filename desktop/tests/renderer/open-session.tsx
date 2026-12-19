@@ -2,6 +2,7 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
 import type { ServerConnection } from "../../src/preload/bridge";
+import { flushChatDeltas } from "../../src/renderer/store/chat-run-events";
 import type { FakeEngine } from "./fake-engine";
 import { DEV_SERVER, openMainWindow } from "./open-main-window";
 
@@ -47,6 +48,7 @@ export async function engineDoes(action: () => void): Promise<void> {
     action();
     if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0);
     else await new Promise((resolve) => setTimeout(resolve, 0));
+    flushChatDeltas();
   });
 }
 

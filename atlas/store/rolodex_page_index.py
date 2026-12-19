@@ -26,8 +26,10 @@ CREATE TABLE IF NOT EXISTS pages (
     kind TEXT NOT NULL,
     name TEXT NOT NULL,
     top TEXT NOT NULL,
-    updated TEXT NOT NULL
+    updated TEXT NOT NULL,
+    body TEXT NOT NULL DEFAULT ''
 );
+CREATE INDEX IF NOT EXISTS pages_by_updated ON pages (updated DESC, path);
 CREATE TABLE IF NOT EXISTS handles (handle TEXT NOT NULL, path TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS handles_by_handle ON handles (handle);
 CREATE TABLE IF NOT EXISTS links (
@@ -66,7 +68,7 @@ class PageDocument:
     body: str
 
 
-_SHAPE = "6"
+_SHAPE = "7"
 
 
 def open_index(file: Path) -> sqlite3.Connection:
@@ -76,6 +78,7 @@ def open_index(file: Path) -> sqlite3.Connection:
     connection.execute("PRAGMA busy_timeout = 5000")
     state = _shape_state(connection)
     if state == "ready":
+        connection.execute("PRAGMA synchronous = NORMAL")
         return connection
     if state == "stale":
         connection.close()
@@ -84,6 +87,7 @@ def open_index(file: Path) -> sqlite3.Connection:
         connection = sqlite3.connect(file, check_same_thread=False)
         connection.execute("PRAGMA busy_timeout = 5000")
     connection.execute("PRAGMA journal_mode = WAL")
+    connection.execute("PRAGMA synchronous = NORMAL")
     connection.executescript(_SCHEMA)
     connection.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('shape', ?)", (_SHAPE,))
     connection.commit()
@@ -180,9 +184,9 @@ def page_documents(index: sqlite3.Connection, *, limit: int = 500) -> list[PageD
     if limit <= 0:
         return []
     rows = index.execute(
-        "SELECT p.path, p.kind, p.name, p.top, p.updated, s.body"
-        " FROM pages p JOIN search s ON s.path = p.path"
-        " ORDER BY p.updated DESC, p.path LIMIT ?",
+        "SELECT path, kind, name, top, updated, body"
+        " FROM pages"
+        " ORDER BY updated DESC, path LIMIT ?",
         (limit,),
     )
     return [PageDocument(_page(row[:5]), str(row[5] or "")) for row in rows]
@@ -262,14 +266,22 @@ def _put(index: sqlite3.Connection, folder: Path, path: str) -> None:
     except (UnicodeDecodeError, TopBlockProblem):
         return
     fields = json.loads(json.dumps(top.fields, default=_plain))
+    _, body = split_page(text)
+    searchable_body = _searchable(body)
     index.execute(
-        "INSERT INTO pages (path, kind, name, top, updated) VALUES (?, ?, ?, ?, ?)",
-        (path, top.kind, top.name, json.dumps(fields), str(fields.get("updated", ""))),
+        "INSERT INTO pages (path, kind, name, top, updated, body) VALUES (?, ?, ?, ?, ?, ?)",
+        (
+            path,
+            top.kind,
+            top.name,
+            json.dumps(fields),
+            str(fields.get("updated", "")),
+            searchable_body,
+        ),
     )
     index.executemany(
         "INSERT INTO handles (handle, path) VALUES (?, ?)", [(h, path) for h in top.handles]
     )
-    _, body = split_page(text)
     index.executemany(
         "INSERT OR IGNORE INTO links (from_path, to_path) VALUES (?, ?)",
         [(path, target) for target in sorted(_linked(body, fields, path))],
@@ -281,12 +293,14 @@ def _put(index: sqlite3.Connection, folder: Path, path: str) -> None:
             _searchable(top.name),
             _searchable(" ".join(fields.get("other_names") or ())),
             _searchable(f"{_facts(fields)} {_phones(top.handles)}"),
-            _searchable(body),
+            searchable_body,
         ),
     )
 
 
 def _searchable(words: str) -> str:
+    if words.isascii():
+        return words
     return _UNSPACED.sub(r" \1 ", unicodedata.normalize("NFKC", words))
 
 

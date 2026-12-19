@@ -47,7 +47,14 @@ def for_connection(name: str, found: CallAction, context: ToolContext) -> ToolCo
     if not kept.enabled:
         return switched_off(found, context)
     if not found.action.leveled:
-        return context
+        if found.kept is None:
+            return context
+        return replace(
+            context,
+            action=replace(
+                context.action, action_connection_id=found.connection_id, target=found.kept
+            ),
+        )
     bound = replace(
         context,
         action=replace(context.action, action_connection_id=found.connection_id, target=found.kept),
@@ -83,6 +90,15 @@ def _reading(actions: list[CallAction], context: ToolContext) -> ToolContext | s
         ).enabled
     }
     if not disabled:
+        if len(actions) == 1 and actions[0].kept is not None:
+            return replace(
+                context,
+                action=replace(
+                    context.action,
+                    action_connection_id=actions[0].connection_id,
+                    target=actions[0].kept,
+                ),
+            )
         return context
     if len(disabled) == len(actions):
         return switched_off(actions[0], context)

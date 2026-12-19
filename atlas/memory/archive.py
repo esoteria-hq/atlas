@@ -5,16 +5,19 @@ still true and still findable (docs/adr/2026-10-31-a-full-memory-file-makes-room
 import hashlib
 import json
 import logging
+import os
+import threading
 from collections.abc import Callable, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, replace
 from datetime import date
+from pathlib import Path
 from typing import Any, cast
 
 from atlas import paths
 from atlas.memory import layout, log
 from atlas.memory.evidence import parse as parse_evidence
-from atlas.memory.files import read_raw, records, write_file
+from atlas.memory.files import records, write_file
 from atlas.memory.layout import CHAR_LIMIT, RULES, Line, Section, Target, render, used
 from atlas.memory.matching import find_unique_match, sharing_words
 
@@ -247,10 +250,28 @@ def holding(forgotten: Callable[[str], bool]) -> bool:
     return found is None or any(forgotten(each.line.text) for each in found)
 
 
+type _StatKey = tuple[int, int, int, int, int]
+
+_CACHE_LOCK = threading.RLock()
+_cache: tuple[str, _StatKey, tuple[Archived, ...]] | None = None
+
+
+def _stat_of(path: Path) -> _StatKey:
+    st = path.stat()
+    return (st.st_mtime_ns, st.st_ctime_ns, st.st_size, st.st_ino, st.st_mode)
+
+
+def _invalidate_cache() -> None:
+    global _cache
+    with _CACHE_LOCK:
+        _cache = None
+
+
 def forget_all() -> None:
     """Delete Archived memory (the user's Forget everything). Called under the writer's lock."""
     with suppress(FileNotFoundError):
         paths.archived_memory_file().unlink()
+    _invalidate_cache()
 
 
 def _leaves_first(line: Line, index: int, *, written: bool) -> tuple[int, int, date, int, int]:
@@ -267,17 +288,52 @@ def _place_in_section(lines: list[Line], index: int) -> int:
 
 
 def _read() -> list[Archived] | None:
-    raw = read_raw(paths.archived_memory_file())
-    if raw is None:
+    global _cache
+    path = paths.archived_memory_file()
+    path_str = str(path)
+    try:
+        stat_key = _stat_of(path)
+    except FileNotFoundError:
+        _invalidate_cache()
+        return []
+    except OSError:
+        _invalidate_cache()
         return None
-    return [each for line in records(raw) if (each := _parsed(line)) is not None]
+    with _CACHE_LOCK:
+        if _cache is not None and _cache[0] == path_str and _cache[1] == stat_key:
+            return list(_cache[2])
+    try:
+        with path.open("r", encoding="utf-8-sig") as fh:
+            st = os.fstat(fh.fileno())
+            raw = fh.read()
+    except FileNotFoundError:
+        _invalidate_cache()
+        return []
+    except (OSError, UnicodeDecodeError):
+        _invalidate_cache()
+        return None
+    actual_stat: _StatKey = (st.st_mtime_ns, st.st_ctime_ns, st.st_size, st.st_ino, st.st_mode)
+    parsed = tuple(each for line in records(raw) if (each := _parsed(line)) is not None)
+    with _CACHE_LOCK:
+        _cache = (path_str, actual_stat, parsed)
+    return list(parsed)
 
 
 def _write(lines: list[Archived]) -> None:
+    global _cache
+    path = paths.archived_memory_file()
+    _invalidate_cache()
     write_file(
-        paths.archived_memory_file(),
+        path,
         "".join(json.dumps(_fields(each), ensure_ascii=False) + "\n" for each in lines),
     )
+    if all(each.line.text.strip() for each in lines):
+        try:
+            stat_key = _stat_of(path)
+        except OSError:
+            return
+        with _CACHE_LOCK:
+            _cache = (str(path), stat_key, tuple(lines))
 
 
 def _fields(archived: Archived) -> dict[str, Any]:

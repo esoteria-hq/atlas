@@ -19,6 +19,7 @@ asked for the work."""
 import inspect
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Literal, cast
 
 from pydantic import BaseModel, Field
@@ -522,18 +523,18 @@ class CodingAgentParams(BaseModel):
     )
 
 
-def _schema(own: Own, acp: tuple[AcpHarness, ...] = ()) -> JsonObject:
+@lru_cache(maxsize=32)
+def _cached_schema(
+    own: Own, acp: tuple[AcpHarness, ...], computer: str, _yours: str, open_desc: str
+) -> JsonObject:
     actions = {
         name: action
         for name, action in _ACTIONS.items()
         if not action.only_for or set(action.only_for) & set(own)
     }
-    computer = files_computer.coding_computer()
     listed = "".join(
         f"- {name}: {_said(action, own, acp, computer)}\n" for name, action in actions.items()
     )
-    open_ids = [PI, *(each.agent_id for each in acp)]
-    open_desc = ", ".join(f"{each} ({agent_display_name(each)})" for each in open_ids)
     closed_desc = (
         f", or the user's own {' or '.join(own)}, only when the user names it" if own else ""
     )
@@ -562,6 +563,14 @@ def _schema(own: Own, acp: tuple[AcpHarness, ...] = ()) -> JsonObject:
         + "".join(_HOW_IT_WORKS[each].format(computer=computer) for each in own)
     )
     return {"description": description, "parameters": parameters}
+
+
+def _schema(own: Own, acp: tuple[AcpHarness, ...] = ()) -> JsonObject:
+    open_ids = [PI, *(each.agent_id for each in acp)]
+    open_desc = ", ".join(f"{each} ({agent_display_name(each)})" for each in open_ids)
+    return _cached_schema(
+        own, acp, files_computer.coding_computer(), files_computer.coding_word(), open_desc
+    )
 
 
 def _said(action: Action, own: Own, acp: tuple[AcpHarness, ...], computer: str) -> str:

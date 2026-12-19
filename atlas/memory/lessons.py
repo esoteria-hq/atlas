@@ -327,18 +327,17 @@ def removed_by_user() -> list[Change]:
     of those words added since), oldest first."""
     log = _log()
     undone = {change.undoes for change in log if change.undoes}
+    added_after: set[str] = set()
     standing: list[Change] = []
-    for i, change in enumerate(log):
-        if change.by == "review" or change.id in undone or change.was is None:
-            continue
-        removed = _key(change.was.words)
-        if change.line is not None and _key(change.line.words) == removed:
-            continue
-        back = any(
-            later.line is not None and _key(later.line.words) == removed for later in log[i + 1 :]
-        )
-        if not back:
-            standing.append(change)
+    for change in reversed(log):
+        line_key = _key(change.line.words) if change.line is not None else None
+        if change.by != "review" and change.id not in undone and change.was is not None:
+            removed = _key(change.was.words)
+            if line_key != removed and removed not in added_after:
+                standing.append(change)
+        if line_key is not None:
+            added_after.add(line_key)
+    standing.reverse()
     return standing
 
 

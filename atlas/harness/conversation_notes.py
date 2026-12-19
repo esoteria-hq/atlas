@@ -56,15 +56,15 @@ _TOLD_STATUSES = TASKS.group("not_going")
 def history(run: "RunContext") -> list[Message]:
     """The run's next call's history: the active messages, well formed, with what was written
     into the conversation after each."""
-    return well_formed(
-        [
-            replace(
-                _addressed(stored) if run.speaks else stored.message,
-                pictures=run.pictures.get(stored.id, ()),
-            )
-            for stored in active_history(run.connection, run.session_id)
-        ]
-    )
+    pictures = run.pictures
+    speaks = run.speaks
+    messages: list[Message] = []
+    for stored in active_history(run.connection, run.session_id):
+        message = _addressed(stored) if speaks else stored.message
+        if pictures and (pics := pictures.get(stored.id)):
+            message = replace(message, pictures=pics)
+        messages.append(message)
+    return well_formed(messages)
 
 
 def _addressed(stored: StoredMessage) -> Message:

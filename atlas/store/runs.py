@@ -13,6 +13,8 @@ from atlas.store.db import transaction
 from atlas.store.lifecycles import RUNS
 from atlas.store.usage import Usage
 
+_encode_json = json.JSONEncoder(ensure_ascii=False).encode
+
 type Ending = Literal[
     "answered", "waiting", "stopped", "yielded", "failed", "superseded", "cancelled", "crashed"
 ]
@@ -164,18 +166,33 @@ def start_of(database: sqlite3.Connection, run_id: str) -> Start | None:
 
 def _record_start(database: sqlite3.Connection, run_id: str, start: Start) -> None:
     keep = trace_texts.Keeper(database)
-    named = {name: keep.text(words)[trace_texts.REF] for name, words in start.memory.items()}
-    state = {
-        name: keep.text(json.dumps(part, ensure_ascii=False))[trace_texts.REF]
-        for name, part in start.state.items()
-    }
-    database.executemany(
-        "INSERT OR IGNORE INTO run_texts (run_id, fingerprint) VALUES (?, ?)",
-        [(run_id, fingerprint) for fingerprint in keep.named],
-    )
+    memory_names = list(start.memory.keys())
+    state_names = list(start.state.keys())
+    entries: list[trace_texts.Entry] = [
+        trace_texts.text_entry(start.memory[name]) for name in memory_names
+    ]
+    for name in state_names:
+        part = start.state[name]
+        if name == "messages" and isinstance(part, list):
+            raw_items = [_encode_json(item) for item in cast(list[Any], part)]
+            raw_blob = "[" + ", ".join(raw_items) + "]"
+            entries.append(
+                trace_texts.text_entry(
+                    raw_blob,
+                    scrub=False,
+                    prepare=lambda items=raw_items: "[" + ", ".join(keep.scrub_texts(items)) + "]",
+                )
+            )
+        else:
+            entries.append(trace_texts.text_entry(_encode_json(part)))
+    refs = keep.keep_all(entries)
+    named = {name: refs[index][trace_texts.REF] for index, name in enumerate(memory_names)}
+    offset = len(memory_names)
+    state = {name: refs[offset + index][trace_texts.REF] for index, name in enumerate(state_names)}
+    trace_texts.link_run_texts(database, run_id, keep.named)
     kept = {
         "message_id": start.message_id,
-        "connected": json.loads(trace_texts.scrubbed(json.dumps(start.connected))),
+        "connected": json.loads(trace_texts.scrubbed(json.dumps(start.connected), keep.secrets)),
         "memory": named,
         "state": state,
     }

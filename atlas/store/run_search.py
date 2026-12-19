@@ -3,10 +3,18 @@ or toolset, whether they failed, and words their Trace holds."""
 
 import sqlite3
 from dataclasses import dataclass
+from typing import Any
 
 from atlas.store import run_marks, runs, trace_words
+from atlas.store.usage import Usage
 
 SHORTEST_SESSION_PREFIX = 8
+_RUN_COLUMNS = (
+    "id, session_id, task_id, trigger, toolset, surface, prompt_version, model, started_at,"
+    " ended_at, ending, detail, parent_run_id, routine_id, occurrence, input_tokens,"
+    " cached_tokens, cache_write_tokens, output_tokens, reasoning_tokens, cost_usd, outcome,"
+    " outcome_reason"
+)
 
 
 @dataclass(frozen=True)
@@ -23,25 +31,31 @@ class Search:
     failing: bool = False
 
 
+def _row_to_run(row: tuple[Any, ...]) -> runs.Run:
+    return runs.Run(*row[:15], usage=Usage(*row[15:21]), outcome=row[21], outcome_reason=row[22])
+
+
 def found(
     database: sqlite3.Connection, search: Search, *, limit: int, from_start: bool
 ) -> list[runs.Run]:
     """Up to `limit` matching runs: the earliest, oldest first, with `from_start`; else the
     latest, newest first."""
-    trace_words.register(database)
+    if search.words:
+        trace_words.register(database)
     clauses, args = _clauses(search)
     where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
     order = "ASC" if from_start else "DESC"
     rows = database.execute(
-        f"SELECT id FROM runs {where} ORDER BY started_at {order}, rowid {order} LIMIT ?",
+        f"SELECT {_RUN_COLUMNS} FROM runs {where} ORDER BY started_at {order}, rowid {order}"
+        " LIMIT ?",
         (*args, limit),
     ).fetchall()
-    listed = [runs.find(database, run_id) for (run_id,) in rows]
-    return [run for run in listed if run is not None]
+    return [_row_to_run(row) for row in rows]
 
 
 def counted(database: sqlite3.Connection, search: Search) -> int:
-    trace_words.register(database)
+    if search.words:
+        trace_words.register(database)
     clauses, args = _clauses(search)
     where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
     (matching,) = database.execute(f"SELECT count(*) FROM runs {where}", args).fetchone()

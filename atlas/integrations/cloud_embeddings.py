@@ -15,7 +15,9 @@ from atlas.embedding_models import CloudEmbeddingModel
 _TIMEOUT = httpx.Timeout(30.0, connect=10.0)
 _LIMITS = httpx.Limits(max_connections=20, max_keepalive_connections=5, keepalive_expiry=60.0)
 _OPENAI_URL = "https://api.openai.com/v1/embeddings"
-_BATCH_SIZE = 100
+# OpenAI accepts up to 2048 inputs / 300k tokens per call; Atlas caps texts at 2000 chars.
+_BATCH_SIZE = 256
+_MAX_CONCURRENT_BATCHES = 4
 _clients: WeakKeyDictionary[asyncio.AbstractEventLoop, httpx.AsyncClient] = WeakKeyDictionary()
 
 
@@ -72,6 +74,20 @@ def _parse_response(
     return (arr / np.clip(norms, 1e-12, None)).astype(np.float32)
 
 
+async def _embed_batch(
+    client: httpx.AsyncClient,
+    model: CloudEmbeddingModel,
+    key: str,
+    batch: list[str],
+) -> np.ndarray[Any, Any]:
+    response = await client.post(
+        _OPENAI_URL,
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+        json={"model": model.model, "input": batch, "encoding_format": "base64"},
+    )
+    return _parse_response(model, response, len(batch))
+
+
 async def embed_cloud(
     model: CloudEmbeddingModel,
     key: str,
@@ -83,15 +99,16 @@ async def embed_cloud(
     if not texts:
         return np.zeros((0, model.dimensions), dtype=np.float32)
     client = http if http is not None else _shared_client()
-    chunks: list[np.ndarray[Any, Any]] = []
-    for offset in range(0, len(texts), _BATCH_SIZE):
-        batch = texts[offset : offset + _BATCH_SIZE]
-        response = await client.post(
-            _OPENAI_URL,
-            headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-            json={"model": model.model, "input": batch, "encoding_format": "base64"},
-        )
-        chunks.append(_parse_response(model, response, len(batch)))
+    batches = [texts[offset : offset + _BATCH_SIZE] for offset in range(0, len(texts), _BATCH_SIZE)]
+    if len(batches) == 1:
+        return await _embed_batch(client, model, key, batches[0])
+    gate = asyncio.Semaphore(_MAX_CONCURRENT_BATCHES)
+
+    async def run(batch: list[str]) -> np.ndarray[Any, Any]:
+        async with gate:
+            return await _embed_batch(client, model, key, batch)
+
+    chunks = await asyncio.gather(*(run(batch) for batch in batches))
     return np.vstack(chunks)
 
 

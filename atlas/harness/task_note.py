@@ -3,7 +3,7 @@
 
 import json
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from typing import cast
 
@@ -43,6 +43,18 @@ HARNESS_NOTES_HEADING = "[Learned harness notes"
 _HARNESS_NOTES_CLOSE = "</learned_harness_notes>"
 
 
+def _lazy_forgotten_named(database: sqlite3.Connection) -> Callable[[str], tuple[int, ...]]:
+    cached: Callable[[str], tuple[int, ...]] | None = None
+
+    def check(text: str) -> tuple[int, ...]:
+        nonlocal cached
+        if cached is None:
+            cached = rolodex_forgotten.naming(database, _kept_rolodex_names())
+        return cached(text)
+
+    return check
+
+
 def task_note(
     database: sqlite3.Connection,
     task: tasks.Task | None,
@@ -64,13 +76,14 @@ def task_note(
     Connector custom instructions and routines changed since then, then whatever the call must do
     next: the Subagents' report, the wrap-up (`closing_request`) or the To-do reminder."""
     evidence: dict[str, object] = {}
+    tool_names = capability_names(tools, context.catalog.tool_catalog) if context else ()
     parts = [
         task_instructions(
             database,
             task,
             {message.tool_call_id for message in history if message.tool_call_id},
             now=as_of,
-            tool_names=capability_names(tools, context.catalog.tool_catalog) if context else (),
+            tool_names=tool_names,
             context=context,
             evidence=evidence,
             terms_in_prompt=TASK_NOTE_TERMS in frozen_prompt,
@@ -93,9 +106,9 @@ def task_note(
         parts.append(reading)
     if relevant_skills:
         parts.append(relevant_skills)
-    reference = "\n\n".join(
-        part
-        for part in (
+    with rolodex_pages.one_read():
+        forgotten_named = _lazy_forgotten_named(database)
+        mem_ctx = (
             current_memory_context(
                 frozen_prompt,
                 as_of=as_of,
@@ -103,31 +116,36 @@ def task_note(
                 told=told,
             )
             if _reads_memory(task, frozen_prompt)
-            else "",
-            _recalled_memory(database, task, frozen_prompt, history, told),
-            _harness_notes_context(database, task, frozen_prompt, history, as_of),
-            lessons,
-            pages_added(frozen_prompt, _told(history, PAGES_ADDED)),
-            skill_changes(skill_note, frozen_prompt, history),
-            connector_notes_now(database, frozen_prompt, history),
-            _connector_hints(database, task, history, context) if is_chat else "",
-            references_now(database, frozen_prompt, history),
-            routines_now(
-                database,
-                frozen_prompt,
-                history,
-                zone=as_of.tzinfo or UTC,
-                running=task and task.id,
-            ),
-            coding_job_news.in_the_chat(database, task.session_id)
-            if task
-            and context
-            and not context.run.subagent
-            and SEND_TO_USER in capability_names(tools, context.catalog.tool_catalog)
-            else "",
+            else ""
         )
-        if part
-    )
+        coding_news = (
+            coding_job_news.in_the_chat(database, task.session_id)
+            if task and context and not context.run.subagent and SEND_TO_USER in tool_names
+            else ""
+        )
+        reference = "\n\n".join(
+            part
+            for part in (
+                mem_ctx,
+                _recalled_memory(forgotten_named, task, frozen_prompt, history, told),
+                _harness_notes_context(forgotten_named, task, frozen_prompt, history, as_of),
+                lessons,
+                pages_added(frozen_prompt, _told(history, PAGES_ADDED)),
+                skill_changes(skill_note, frozen_prompt, history),
+                connector_notes_now(database, frozen_prompt, history),
+                _connector_hints(database, task, history, context) if is_chat else "",
+                references_now(database, frozen_prompt, history),
+                routines_now(
+                    database,
+                    frozen_prompt,
+                    history,
+                    zone=as_of.tzinfo or UTC,
+                    running=task and task.id,
+                ),
+                coding_news,
+            )
+            if part
+        )
     if reporting:
         parts.append(CHAT_REPORT if is_chat else BATCH_REPORT_NOTE)
     if closing_request is not None:
@@ -224,7 +242,7 @@ def _kept_rolodex_names() -> list[str]:
 
 
 def _recalled_memory(
-    database: sqlite3.Connection,
+    named: Callable[[str], tuple[int, ...]],
     task: tasks.Task | None,
     frozen_prompt: str,
     history: Sequence[Message],
@@ -236,11 +254,10 @@ def _recalled_memory(
     shown = newest.display_metadata
     if newest.role != "user" or shown.hidden or shown.from_atlas or not newest.content.strip():
         return ""
-    kept_names = _kept_rolodex_names()
     already = "\n".join([frozen_prompt, *told, *_told(history, RECALLED_MEMORY)])
     return recalled_memory_context(
         newest.content,
-        forgotten=lambda text: bool(rolodex_forgotten.named_in(database, text, kept_names)),
+        forgotten=lambda text: bool(named(text)),
         already_shown=already,
     )
 
@@ -259,8 +276,10 @@ def _harness_query(task: tasks.Task | None, history: Sequence[Message]) -> str:
     return task.instruction.strip() if task is not None and task.instruction else ""
 
 
-def _filter_forgotten_digest(database: sqlite3.Connection, digest: str) -> str:
-    named = rolodex_forgotten.naming(database, _kept_rolodex_names())
+def _filter_forgotten_digest(
+    digest: str,
+    named: Callable[[str], tuple[int, ...]],
+) -> str:
     raw_lines = digest.splitlines()
     if len(raw_lines) < 3:
         return digest
@@ -308,7 +327,7 @@ def _digest_entries(section: str) -> frozenset[str]:
 
 
 def _harness_notes_context(
-    database: sqlite3.Connection,
+    named: Callable[[str], tuple[int, ...]],
     task: tasks.Task | None,
     frozen_prompt: str,
     history: Sequence[Message],
@@ -320,7 +339,7 @@ def _harness_notes_context(
     digest, fp = continual_harness.render_digest(query=query, now=as_of.timestamp())
     if not digest:
         return ""
-    digest = _filter_forgotten_digest(database, digest)
+    digest = _filter_forgotten_digest(digest, named)
     if not digest:
         return ""
     marker = f"{HARNESS_NOTES_HEADING} fp={fp[:12]}]"

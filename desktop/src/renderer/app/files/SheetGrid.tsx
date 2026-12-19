@@ -1,15 +1,24 @@
-// A spreadsheet as a sheet grid: lettered columns, numbered rows, progressive streaming, and copy.
-import type { ClipboardEvent, KeyboardEvent, MouseEvent, RefObject } from "react";
-import { useRef, useState, useSyncExternalStore } from "react";
+// A spreadsheet as a sheet grid: lettered columns, numbered rows, row virtualization, and copy.
+import type {
+  ClipboardEvent,
+  KeyboardEvent,
+  MouseEvent,
+  ReactElement,
+  RefObject,
+  UIEvent,
+} from "react";
+import { useRef, useState } from "react";
 import type { Sheet } from "../../api/files";
 import { Icon } from "../../components/icon";
 import { Tabs } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import { writeRichClipboard } from "../../lib/rich-copy";
-import { type Cancel, nextFrame, useTimer } from "../../lib/timers";
+import { useTimer } from "../../lib/timers";
 
-export const INITIAL_SHEET_ROWS = 200;
-const SHEET_ROW_CHUNK = 400;
+export const VIRTUALIZE_SHEET_ROWS = 100;
+const ROW_HEIGHT = 28;
+const DEFAULT_VIEWPORT_HEIGHT = 600;
+const ROW_OVERSCAN = 15;
 const COPIED_MS = 1_500;
 
 type CellPos = { row: number; col: number };
@@ -103,78 +112,59 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-function isInBounds(bounds: SelectionBounds | null, row: number, col: number): boolean {
-  if (!bounds) return false;
-  return row >= bounds.top && row <= bounds.bottom && col >= bounds.left && col <= bounds.right;
-}
-
-function nextSelectionForArrow(
-  selection: CellRange | null,
-  delta: CellPos,
-  extend: boolean,
-  maxRow: number,
-  maxCol: number,
-): CellRange {
-  if (!selection) {
-    const start = { row: 0, col: 0 };
-    return { anchor: start, focus: start };
-  }
-  const next: CellPos = {
-    row: clamp(selection.focus.row + delta.row, 0, maxRow),
-    col: clamp(selection.focus.col + delta.col, 0, maxCol),
+function rowWindow(
+  scrollTop: number,
+  viewportHeight: number,
+  totalRows: number,
+): { start: number; end: number } {
+  if (totalRows <= VIRTUALIZE_SHEET_ROWS) return { start: 0, end: totalRows };
+  const first = Math.floor(Math.max(0, scrollTop) / ROW_HEIGHT);
+  const visible = Math.ceil(Math.max(ROW_HEIGHT, viewportHeight) / ROW_HEIGHT);
+  return {
+    start: Math.max(0, first - ROW_OVERSCAN),
+    end: Math.min(totalRows, first + visible + ROW_OVERSCAN),
   };
-  return { anchor: extend ? selection.anchor : next, focus: next };
 }
 
-class ProgressiveRowStream {
-  private shown: number;
-  private readonly total: number;
-  private cancel: Cancel | null = null;
-  private listeners = new Set<() => void>();
+function useRowWindow(sheet: Sheet) {
+  const totalRows = sheet.rows.length;
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const [trackedSheet, setTrackedSheet] = useState(sheet);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(DEFAULT_VIEWPORT_HEIGHT);
 
-  constructor(total: number) {
-    this.total = total;
-    this.shown = Math.min(INITIAL_SHEET_ROWS, total);
+  if (trackedSheet !== sheet) {
+    setTrackedSheet(sheet);
+    setScrollTop(0);
   }
 
-  getSnapshot = (): number => this.shown;
+  const range = rowWindow(scrollTop, viewportHeight, totalRows);
 
-  subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    this.schedule();
-    return () => {
-      this.listeners.delete(listener);
-      if (this.listeners.size === 0) {
-        this.cancel?.();
-        this.cancel = null;
-      }
-    };
+  const attachGrid = (element: HTMLDivElement | null) => {
+    gridRef.current = element;
+    const height = element?.clientHeight ?? 0;
+    if (height > 0 && height !== viewportHeight) setViewportHeight(height);
   };
 
-  private schedule(): void {
-    if (this.cancel !== null || this.shown >= this.total) return;
-    this.cancel = nextFrame(() => {
-      this.cancel = null;
-      this.shown = Math.min(this.total, this.shown + SHEET_ROW_CHUNK);
-      for (const listener of this.listeners) listener();
-      this.schedule();
-    });
-  }
-}
+  const onScroll = (event: UIEvent<HTMLDivElement>) => {
+    const el = event.currentTarget;
+    const nextHeight = el.clientHeight > 0 ? el.clientHeight : viewportHeight;
+    const nextRange = rowWindow(el.scrollTop, nextHeight, totalRows);
+    if (nextRange.start !== range.start || nextRange.end !== range.end) {
+      setScrollTop(el.scrollTop);
+    }
+    if (nextHeight !== viewportHeight) setViewportHeight(nextHeight);
+  };
 
-function useProgressiveRowCount(sheet: Sheet): number {
-  const [state, setState] = useState(() => ({
-    sheet,
-    stream: new ProgressiveRowStream(sheet.rows.length),
-  }));
-  if (state.sheet !== sheet) {
-    setState({ sheet, stream: new ProgressiveRowStream(sheet.rows.length) });
-  }
-  return useSyncExternalStore(
-    state.stream.subscribe,
-    state.stream.getSnapshot,
-    state.stream.getSnapshot,
-  );
+  return {
+    gridRef,
+    start: range.start,
+    end: range.end,
+    topPad: range.start * ROW_HEIGHT,
+    bottomPad: (totalRows - range.end) * ROW_HEIGHT,
+    attachGrid,
+    onScroll,
+  };
 }
 
 function SelectionBar({
@@ -233,8 +223,78 @@ function SheetHeader({ columns, bounds }: { columns: number[]; bounds: Selection
   );
 }
 
+function SheetRow({
+  rowIndex,
+  row,
+  columns,
+  rowSelected,
+  boundsLeft,
+  boundsRight,
+  activeCol,
+  onCellMouseDown,
+  onCellMouseEnter,
+}: {
+  rowIndex: number;
+  row: string[];
+  columns: number[];
+  rowSelected: boolean;
+  boundsLeft: number;
+  boundsRight: number;
+  activeCol: number;
+  onCellMouseDown: (row: number, col: number, event: MouseEvent<HTMLTableCellElement>) => void;
+  onCellMouseEnter: (row: number, col: number) => void;
+}) {
+  return (
+    <tr data-row={rowIndex} aria-rowindex={rowIndex + 2} className="h-7">
+      <th
+        scope="row"
+        className={
+          "sticky left-0 z-10 border-r border-b border-hair px-2 py-1 text-right " +
+          (rowSelected ? "bg-well font-medium text-ink" : "bg-paper-3 font-normal text-ink-3")
+        }
+      >
+        {rowIndex + 1}
+      </th>
+      {columns.map((c) => {
+        const cell = row[c] ?? "";
+        const selected = rowSelected && c >= boundsLeft && c <= boundsRight;
+        const active = activeCol === c;
+        const tone = active
+          ? "bg-well outline-1 -outline-offset-1 outline-ink"
+          : selected
+            ? "bg-paper-3"
+            : "";
+        return (
+          <td
+            key={c}
+            data-row={rowIndex}
+            data-col={c}
+            data-selected={selected ? "true" : undefined}
+            data-active={active ? "true" : undefined}
+            aria-selected={selected || undefined}
+            onMouseDown={(event) => onCellMouseDown(rowIndex, c, event)}
+            onMouseEnter={() => onCellMouseEnter(rowIndex, c)}
+            className={
+              "cursor-cell border-r border-b border-hair-2 px-3 py-1 " +
+              (isNumber(cell) ? "text-right " : "") +
+              tone
+            }
+          >
+            {/* A table cell ignores a width cap; a long value ends in … inside a box. */}
+            <div className="max-w-[24rem] truncate whitespace-nowrap">{cell}</div>
+          </td>
+        );
+      })}
+    </tr>
+  );
+}
+
 function SheetRows({
   rows,
+  start,
+  end,
+  topPad,
+  bottomPad,
   columns,
   bounds,
   focus,
@@ -242,62 +302,69 @@ function SheetRows({
   onCellMouseEnter,
 }: {
   rows: string[][];
+  start: number;
+  end: number;
+  topPad: number;
+  bottomPad: number;
   columns: number[];
   bounds: SelectionBounds | null;
   focus: CellPos | null;
   onCellMouseDown: (row: number, col: number, event: MouseEvent<HTMLTableCellElement>) => void;
   onCellMouseEnter: (row: number, col: number) => void;
 }) {
+  const visible: ReactElement[] = [];
+  for (let r = start; r < end; r++) {
+    const row = rows[r];
+    if (!row) continue;
+    const rowSelected = bounds !== null && r >= bounds.top && r <= bounds.bottom;
+    visible.push(
+      <SheetRow
+        key={r}
+        rowIndex={r}
+        row={row}
+        columns={columns}
+        rowSelected={rowSelected}
+        boundsLeft={rowSelected && bounds ? bounds.left : -1}
+        boundsRight={rowSelected && bounds ? bounds.right : -1}
+        activeCol={focus?.row === r ? focus.col : -1}
+        onCellMouseDown={onCellMouseDown}
+        onCellMouseEnter={onCellMouseEnter}
+      />,
+    );
+  }
   return (
     <tbody>
-      {rows.map((row, r) => {
-        const rowSelected = bounds !== null && r >= bounds.top && r <= bounds.bottom;
-        return (
-          <tr key={r}>
-            <th
-              scope="row"
-              className={
-                "sticky left-0 z-10 border-r border-b border-hair px-2 py-1 text-right " +
-                (rowSelected ? "bg-well font-medium text-ink" : "bg-paper-3 font-normal text-ink-3")
-              }
-            >
-              {r + 1}
-            </th>
-            {columns.map((c) => {
-              const cell = row[c] ?? "";
-              const selected = isInBounds(bounds, r, c);
-              const active = focus !== null && focus.row === r && focus.col === c;
-              const tone = active
-                ? "bg-well outline-1 -outline-offset-1 outline-ink"
-                : selected
-                  ? "bg-paper-3"
-                  : "";
-              return (
-                <td
-                  key={c}
-                  data-row={r}
-                  data-col={c}
-                  data-selected={selected ? "true" : undefined}
-                  data-active={active ? "true" : undefined}
-                  aria-selected={selected || undefined}
-                  onMouseDown={(event) => onCellMouseDown(r, c, event)}
-                  onMouseEnter={() => onCellMouseEnter(r, c)}
-                  className={
-                    "cursor-cell border-r border-b border-hair-2 px-3 py-1 " +
-                    (isNumber(cell) ? "text-right " : "") +
-                    tone
-                  }
-                >
-                  {/* A table cell ignores a width cap; a long value ends in … inside a box. */}
-                  <div className="max-w-[24rem] truncate whitespace-nowrap">{cell}</div>
-                </td>
-              );
-            })}
-          </tr>
-        );
-      })}
+      {topPad > 0 && (
+        <tr aria-hidden="true" data-spacer="top">
+          <td colSpan={columns.length + 1} style={{ height: topPad }} className="p-0" />
+        </tr>
+      )}
+      {visible}
+      {bottomPad > 0 && (
+        <tr aria-hidden="true" data-spacer="bottom">
+          <td colSpan={columns.length + 1} style={{ height: bottomPad }} className="p-0" />
+        </tr>
+      )}
     </tbody>
   );
+}
+
+function nextSelectionForArrow(
+  selection: CellRange | null,
+  delta: CellPos,
+  extend: boolean,
+  maxRow: number,
+  maxCol: number,
+): CellRange {
+  if (!selection) {
+    const start = { row: 0, col: 0 };
+    return { anchor: start, focus: start };
+  }
+  const next: CellPos = {
+    row: clamp(selection.focus.row + delta.row, 0, maxRow),
+    col: clamp(selection.focus.col + delta.col, 0, maxCol),
+  };
+  return { anchor: extend ? selection.anchor : next, focus: next };
 }
 
 function scrollCellIntoView(grid: HTMLDivElement | null, pos: CellPos): void {
@@ -379,8 +446,12 @@ function useSheetSelection(
     if (event.button !== 0) return;
     event.preventDefault();
     gridRef.current?.focus({ preventScroll: true });
-    if (event.shiftKey && selection) {
-      setSelection({ anchor: selection.anchor, focus: { row, col } });
+    if (event.shiftKey) {
+      setSelection((cur) =>
+        cur
+          ? { anchor: cur.anchor, focus: { row, col } }
+          : { anchor: { row, col }, focus: { row, col } },
+      );
       return;
     }
     dragging.current = true;
@@ -433,30 +504,33 @@ function SheetTable({ sheet }: { sheet: Sheet }) {
   const totalRows = sheet.rows.length;
   const width = sheet.rows.reduce((most, row) => Math.max(most, row.length), 1);
   const columns = Array.from({ length: width }, (_, c) => c);
-  const shownCount = useProgressiveRowCount(sheet);
-  const shownRows = shownCount === totalRows ? sheet.rows : sheet.rows.slice(0, shownCount);
-  const streaming = shownCount < totalRows;
-  const gridRef = useRef<HTMLDivElement>(null);
-  const sel = useSheetSelection(sheet, shownRows.length, width, gridRef);
+  const { gridRef, start, end, topPad, bottomPad, attachGrid, onScroll } = useRowWindow(sheet);
+  const sel = useSheetSelection(sheet, totalRows, width, gridRef);
   const summary = sel.bounds ? summarizeSelection(sheet.rows, sel.bounds) : null;
 
   return (
     <>
       {summary && <SelectionBar summary={summary} copied={sel.copied} onCopy={sel.copySelection} />}
       <div
-        ref={gridRef}
+        ref={attachGrid}
         tabIndex={0}
+        onScroll={onScroll}
         onKeyDown={sel.onKeyDown}
         onCopy={sel.onCopyEvent}
         className="max-h-[75vh] overflow-auto rounded-paper bg-paper-2 shadow-lift outline-none focus-visible:ring-1 focus-visible:ring-ink"
       >
         <table
           aria-label={sheet.name}
+          aria-rowcount={totalRows + 1}
           className="w-max min-w-full border-separate border-spacing-0 select-none text-meta tabular-nums"
         >
           <SheetHeader columns={columns} bounds={sel.bounds} />
           <SheetRows
-            rows={shownRows}
+            rows={sheet.rows}
+            start={start}
+            end={end}
+            topPad={topPad}
+            bottomPad={bottomPad}
             columns={columns}
             bounds={sel.bounds}
             focus={sel.focus}
@@ -465,11 +539,6 @@ function SheetTable({ sheet }: { sheet: Sheet }) {
           />
         </table>
       </div>
-      {streaming && (
-        <p role="status" className="m-0 text-faint text-ink-3 tabular-nums">
-          Loading rows ({shownCount.toLocaleString("en-US")} of {totalRows.toLocaleString("en-US")})
-        </p>
-      )}
       {sheet.truncated && (
         <p className="m-0 text-faint text-ink-3">
           Showing the first {sheet.rows.length.toLocaleString("en-US")} rows and {width} columns of
@@ -487,7 +556,7 @@ export function SheetGrid({ sheets }: { sheets: Sheet[] }) {
   if (!sheet) return <p className="m-0 text-meta text-ink-3">This file has no sheets.</p>;
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <SheetTable sheet={sheet} />
+      <SheetTable key={current} sheet={sheet} />
       {sheets.length > 1 && (
         <Tabs
           label="Sheets"

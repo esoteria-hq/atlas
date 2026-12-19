@@ -94,26 +94,38 @@ _LOOSE_END = " .!?,;:-–—/([{“‘"
 _SENTENCE, _CLAUSE, _WORD = 3, 2, 1
 
 
+@lru_cache(maxsize=4096)
+def _analyze(description: str) -> tuple[str, ...] | None:
+    if _TRIGGER.match(description) or not _TRIGGER.search(description):
+        return None
+    sentences = _sentences(description)
+    trigger = next(
+        (i for i, sentence in enumerate(sentences) if i and _TRIGGER.match(sentence)), None
+    )
+    if trigger is None:
+        return None
+    kept = {trigger}
+    candidates = [_laid_out(sentences, kept)]
+    for index in range(len(sentences)):
+        if index not in kept:
+            kept = kept | {index}
+            candidates.append(_laid_out(sentences, kept))
+    return tuple(candidates)
+
+
 @lru_cache(maxsize=16_384)
 def cut(description: str, longest: int) -> str:
     """`description` in at most `longest` characters, unchanged when it fits."""
     if len(description) <= longest:
         return description
-    if _TRIGGER.match(description) or not _TRIGGER.search(description):
-        return _at_a_break(description, longest - len(MARK))
-    sentences = _sentences(description)
-    trigger = next(
-        (i for i, sentence in enumerate(sentences) if i and _TRIGGER.match(sentence)), None
-    )
-    if trigger is not None:
-        kept = {trigger}
-        if len(_laid_out(sentences, kept)) <= longest:
-            for index in range(len(sentences)):
-                if index not in kept:
-                    if len(_laid_out(sentences, kept | {index})) > longest:
-                        break
-                    kept.add(index)
-            return _laid_out(sentences, kept)
+    candidates = _analyze(description)
+    if candidates is not None and len(candidates[0]) <= longest:
+        chosen = candidates[0]
+        for candidate in candidates[1:]:
+            if len(candidate) > longest:
+                break
+            chosen = candidate
+        return chosen
     return _at_a_break(description, longest - len(MARK))
 
 
@@ -173,11 +185,12 @@ def _at_a_break(text: str, budget: int) -> str:
     back = budget // 4
     sentence_floor, clause_floor = budget - min(40, back), budget - min(25, back)
     clause = word = None
+    has_backtick = "`" in text
     index = budget + 1
     while (index := text.rfind(" ", 1, index)) > 0:
         if index < sentence_floor and word is not None:
             break
-        if text.count("`", 0, index) % 2:
+        if has_backtick and text.count("`", 0, index) % 2:
             continue
         strength = _strength(text, index)
         if strength == _SENTENCE and index >= sentence_floor:

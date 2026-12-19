@@ -48,9 +48,10 @@ def waiting(limit: int) -> list[Learned]:
 def taken(learnings: Sequence[Learned]) -> None:
     """Mark the lines the upkeep read, once its learnings from them landed. Raises OSError when a
     daily file can't be rewritten."""
+    if not learnings:
+        return
     with file_lock(snapshot_lock()):
-        for learning in learnings:
-            daily.set_status(learning, "taken_by_upkeep")
+        daily.set_statuses(learnings, "taken_by_upkeep")
 
 
 def _handed() -> list[Learned]:

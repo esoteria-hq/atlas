@@ -11,22 +11,23 @@ from atlas import paths
 from atlas.harness import task_authority
 from atlas.store import frozen_prompts, tasks
 from atlas.store.db import transaction
-from atlas.store.sessions import active_history, find_session
+from atlas.store.sessions import Session, active_message_rows, find_session
+
+_MESSAGE_COLUMNS = (
+    "id, session_id, role, content, api_content, tool_calls, tool_call_id, tool_name,"
+    " reasoning_items, active, compacted, display_metadata, created_at, summary, task_id,"
+    " reasoning_model, source_refs"
+)
 
 
-def capture(database: sqlite3.Connection, task: tasks.Task) -> dict[str, Any]:
+def capture(
+    database: sqlite3.Connection, task: tasks.Task, *, session: Session | None = None
+) -> dict[str, Any]:
     """The run's behavior settings, accounts, directions, prompt pins and active history;
     credential files and media are never read."""
-    session = find_session(database, task.session_id)
+    session = session if session is not None else find_session(database, task.session_id)
     authority = task_authority.of(database, task)
-    visible = {message.id for message in active_history(database, task.session_id)}
-    messages = _rows(
-        database,
-        "SELECT id, session_id, role, content, api_content, tool_calls, tool_call_id, tool_name,"
-        " reasoning_items, active, compacted, display_metadata, created_at, summary, task_id,"
-        " reasoning_model, source_refs FROM messages WHERE session_id = ?",
-        (task.session_id,),
-    )
+    messages = active_message_rows(database, task.session_id, _MESSAGE_COLUMNS)
     try:
         settings = paths.config_file().read_text()
     except OSError:
@@ -46,7 +47,7 @@ def capture(database: sqlite3.Connection, task: tasks.Task) -> dict[str, Any]:
         "session_instructions": session.instructions if session else None,
         "tools": frozen_prompts.frozen_tools(database, task.session_id),
         "catalog": frozen_prompts.frozen_tool_catalog(database, task.session_id),
-        "messages": [message for message in messages if message["id"] in visible],
+        "messages": messages,
     }
 
 
@@ -82,9 +83,11 @@ def restore(
     (home / "config.yaml").write_text(state.get("config", ""))
     with transaction(database):
         database.execute("DELETE FROM connections")
+        connection_columns = [
+            column[1] for column in database.execute("PRAGMA table_info(connections)")
+        ]
         for row in state["connections"]:
-            columns = [column[1] for column in database.execute("PRAGMA table_info(connections)")]
-            kept = [name for name in columns if name in row]
+            kept = [name for name in connection_columns if name in row]
             fields, marks = ",".join(kept), ",".join("?" for _ in kept)
             database.execute(
                 f"INSERT INTO connections ({fields}) VALUES ({marks})",

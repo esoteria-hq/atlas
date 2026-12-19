@@ -19,7 +19,13 @@ from atlas.memory.daily import Learned, Said
 from atlas.memory.evidence import EARLIER_KEPT, Evidence, by_of, day_words, parse, said_words
 from atlas.memory.files import file_lock, path_of, read_raw, snapshot_lock
 from atlas.memory.layout import RULES, Line, Target
-from atlas.memory.matching import keyword_score, keywords
+from atlas.memory.matching import (
+    TermIndex,
+    build_term_index,
+    keywords,
+    keywords_from_words,
+    tokenize_words,
+)
 from atlas.memory.old_files import lines_of
 from atlas.memory.threats import scan_for_threats
 
@@ -100,10 +106,12 @@ def evidence_of(line: Line) -> dict[str, Any]:
 
 @dataclass(frozen=True)
 class _Indexed:
-    fingerprint: tuple[tuple[str, int, int], ...]
+    fingerprint: tuple[tuple[str, int, int, int, int, int], ...]
     conn: sqlite3.Connection
     facts: tuple[tuple[str, str, Learned | archive.Archived, date | None], ...]
     doc_freq: dict[str, int]
+    fact_index: TermIndex
+    context_index: TermIndex
     active_ids: frozenset[str]
     active_words: frozenset[tuple[str, str]]
     archived: frozenset[str]
@@ -116,15 +124,15 @@ _cache: _Indexed | None = None
 _CACHE_LOCK = threading.RLock()
 
 
-def _stat_key(path: Path) -> tuple[str, int, int]:
+def _stat_key(path: Path) -> tuple[str, int, int, int, int, int]:
     try:
         st = path.stat()
     except OSError:
-        return (str(path), -1, -1)
-    return (str(path), st.st_mtime_ns, st.st_size)
+        return (str(path), -1, -1, -1, -1, -1)
+    return (str(path), st.st_mtime_ns, st.st_ctime_ns, st.st_size, st.st_ino, st.st_mode)
 
 
-def _fingerprint() -> tuple[tuple[str, int, int], ...]:
+def _fingerprint() -> tuple[tuple[str, int, int, int, int, int], ...]:
     daily_dir = paths.daily_dir()
     daily_files = sorted(daily_dir.glob("*.jsonl")) if daily_dir.is_dir() else []
     tracked = [
@@ -157,7 +165,8 @@ def _index_locked() -> _Indexed:
             evidence.learning for _, line in held_now if (evidence := parse(line.evidence))
         )
         active_words = frozenset((target, line.text) for target, line in held_now)
-        removed = _removed_by_the_user(held_now)
+        changes = log.read() or []
+        removed = _removed_by_the_user(held_now, changes)
         all_daily = list(daily.newest_first())
         by_learning = {each.id: each for each in all_daily}
         learned = [
@@ -166,7 +175,7 @@ def _index_locked() -> _Indexed:
             if each.said.status not in _NEVER_SEARCHED
             and (each.target, each.learning) not in removed
         ]
-        gone = frozenset(_no_longer_held(held_now))
+        gone = frozenset(_no_longer_held(held_now, changes))
     kept_text = {each.id: (each.target, each.learning) for each in learned}
     facts: list[tuple[str, str, Learned | archive.Archived, date | None]] = [
         *((each.learning, each.said.words, each, each.said.at.date()) for each in learned),
@@ -183,10 +192,20 @@ def _index_locked() -> _Indexed:
         ),
     ]
     doc_freq: dict[str, int] = {}
+    fact_doc_words: list[set[str]] = []
+    ctx_doc_words: list[set[str]] = []
     for fact_text, context_text, _, _ in facts:
-        for term in keywords(f"{fact_text} {context_text}"):
+        f_list = tokenize_words(fact_text)
+        c_list = tokenize_words(context_text) if context_text else []
+        f_set = set(f_list)
+        c_set = set(c_list)
+        fact_doc_words.append(f_set)
+        ctx_doc_words.append(c_set)
+        for term in keywords_from_words((f_list, c_list), f_set | c_set):
             key = stem(term) if len(term) > 2 else term
             doc_freq[key] = doc_freq.get(key, 0) + 1
+    fact_index = build_term_index(fact_doc_words)
+    context_index = build_term_index(ctx_doc_words)
     conn = sqlite3.connect(":memory:", check_same_thread=False)
     conn.execute(
         "CREATE VIRTUAL TABLE learnings_fts USING fts5("
@@ -206,6 +225,8 @@ def _index_locked() -> _Indexed:
         conn=conn,
         facts=tuple(facts),
         doc_freq=doc_freq,
+        fact_index=fact_index,
+        context_index=context_index,
         active_ids=active_ids,
         active_words=active_words,
         archived=archived,
@@ -239,17 +260,22 @@ def _fts_bm25(indexed: _Indexed, terms: set[str]) -> dict[int, float]:
     return {int(rowid): float(rank) for rowid, rank in rows}
 
 
-def _idf_keyword_score(indexed: _Indexed, terms: set[str], text: str) -> float:
-    """Sum of IDF weights for query terms matched in `text`, rewarding rare distinctive words
-    over ubiquitous words like the user's name or product name."""
+def _field_idf_scores(
+    indexed: _Indexed, field_index: TermIndex, terms: set[str]
+) -> dict[int, float]:
+    """Sum of IDF weights per doc for query terms matched in `field_index`, accumulating in
+    `terms` iteration order so float sums match per-document keyword scoring."""
     total_docs = max(len(indexed.facts), 1)
-    score = 0.0
+    scores: dict[int, float] = {}
     for term in terms:
-        if keyword_score({term}, text) > 0:
-            key = stem(term) if len(term) > 2 else term
-            df = indexed.doc_freq.get(key, 0)
-            score += math.log(1.0 + total_docs / (1.0 + df))
-    return score
+        docs = field_index.matching_docs(term)
+        if not docs:
+            continue
+        key = stem(term) if len(term) > 2 else term
+        weight = math.log(1.0 + total_docs / (1.0 + indexed.doc_freq.get(key, 0)))
+        for order in docs:
+            scores[order] = scores.get(order, 0.0) + weight
+    return scores
 
 
 def _is_active(indexed: _Indexed, fact: Learned | archive.Archived) -> bool:
@@ -264,16 +290,13 @@ def _score_candidates(
     scored: list[tuple[float, float, int, int]] = []
     if terms:
         bm25_hits = _fts_bm25(indexed, terms)
-        candidates: set[int] = set(bm25_hits)
-        for order, (fact_text, context_text, _, _) in enumerate(indexed.facts):
-            if order in candidates:
-                continue
-            if keyword_score(terms, fact_text) > 0 or keyword_score(terms, context_text) > 0:
-                candidates.add(order)
+        fact_idfs = _field_idf_scores(indexed, indexed.fact_index, terms)
+        ctx_idfs = _field_idf_scores(indexed, indexed.context_index, terms)
+        candidates: set[int] = set(bm25_hits) | fact_idfs.keys() | ctx_idfs.keys()
         for order in candidates:
-            fact_text, context_text, fact_obj, _ = indexed.facts[order]
-            fact_idf = _idf_keyword_score(indexed, terms, fact_text)
-            ctx_idf = _idf_keyword_score(indexed, terms, context_text)
+            _, _, fact_obj, _ = indexed.facts[order]
+            fact_idf = fact_idfs.get(order, 0.0)
+            ctx_idf = ctx_idfs.get(order, 0.0)
             bm25 = bm25_hits.get(order, 0.0)
             active_bonus = 0.15 if _is_active(indexed, fact_obj) else 0.0
             # Primary relevance weights concise-fact IDF heavily (4x) over noisy raw source
@@ -347,19 +370,16 @@ def search(
 
 
 def _cold_candidates(indexed: _Indexed, terms: set[str]) -> list[tuple[float, float, int]]:
+    fact_idfs = _field_idf_scores(indexed, indexed.fact_index, terms)
+    if not fact_idfs:
+        return []
+    cold_orders = [order for order in fact_idfs if not _is_active(indexed, indexed.facts[order][2])]
+    if not cold_orders:
+        return []
     bm25_hits = _fts_bm25(indexed, terms)
-    candidates: set[int] = set(bm25_hits)
-    for order, (fact_text, _, _, _) in enumerate(indexed.facts):
-        if order not in candidates and keyword_score(terms, fact_text) > 0:
-            candidates.add(order)
     scored: list[tuple[float, float, int]] = []
-    for order in candidates:
-        fact_text, _, fact_obj, _ = indexed.facts[order]
-        if _is_active(indexed, fact_obj):
-            continue
-        fact_idf = _idf_keyword_score(indexed, terms, fact_text)
-        if fact_idf <= 0.0:
-            continue
+    for order in cold_orders:
+        fact_idf = fact_idfs[order]
         bm25 = bm25_hits.get(order, 0.0)
         scored.append((-((fact_idf * 4.0) + (-bm25 * 0.15)), bm25, order))
     return sorted(scored)
@@ -443,13 +463,17 @@ def _forgotten(fact: Learned | archive.Archived, forgotten: Callable[[str], bool
 _NEVER_SEARCHED = frozenset({"heard", "dismissed"})
 
 
-def _no_longer_held(held: list[tuple[Target, Line]] | None = None) -> set[str]:
+def _no_longer_held(
+    held: list[tuple[Target, Line]] | None = None,
+    changes: Sequence[log.MemoryChange] | None = None,
+) -> set[str]:
     held = _held() if held is None else held
+    changes = (log.read() or []) if changes is None else changes
     current = {evidence.learning for _, line in held if (evidence := parse(line.evidence))}
     words = {(target, line.text) for target, line in held}
     return {
         each.learning
-        for each in log.read() or []
+        for each in changes
         if each.learning is not None
         and each.learning not in current
         and (each.target, each.text) not in words
@@ -507,12 +531,18 @@ def _learnings_of(line: Line | None) -> list[str]:
     return [] if evidence is None else [evidence.learning, *evidence.earlier]
 
 
-def committed() -> set[str]:
+def committed(
+    *,
+    held: Sequence[tuple[Target, Line]] | None = None,
+    changes: Sequence[log.MemoryChange] | None = None,
+) -> set[str]:
     """Learning ids a memory file or the change log proves were written.
     A daily record alone may precede an interrupted write. A logged id remains complete after
     a later removal or replacement. The caller holds the memory writer's lock."""
-    return {id_ for _, line in _held() for id_ in _learnings_of(line)} | {
-        each.learning for each in log.read() or [] if each.learning is not None
+    held_lines = _held() if held is None else held
+    logged = (log.read() or []) if changes is None else changes
+    return {id_ for _, line in held_lines for id_ in _learnings_of(line)} | {
+        each.learning for each in logged if each.learning is not None
     }
 
 
@@ -525,11 +555,15 @@ def _held() -> list[tuple[Target, Line]]:
     ]
 
 
-def _removed_by_the_user(held: list[tuple[Target, Line]] | None = None) -> set[tuple[Target, str]]:
+def _removed_by_the_user(
+    held: list[tuple[Target, Line]] | None = None,
+    changes: Sequence[log.MemoryChange] | None = None,
+) -> set[tuple[Target, str]]:
     held = _held() if held is None else held
+    logged = (log.read() or []) if changes is None else changes
     removed: set[tuple[Target, str]] = {
         (each.target, each.text)
-        for each in log.read() or []
+        for each in logged
         if each.op == "remove" and each.source == "forgotten"
     }
     return removed - {(target, line.text) for target, line in held}

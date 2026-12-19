@@ -4,37 +4,63 @@
 /** A note's place and state, shared by every script: folder, account, locked, and shared when the
  * note or any folder it is in is shared, null when Notes won't say. */
 const ABOUT = `
-function folderShared(folder) {
+function folderInfo(folder, needAccount) {
+  var account = "";
+  var shared = null;
   var up = folder;
   for (var depth = 0; depth < 12; depth++) {
+    var cls;
     try {
-      if (up.class() === "account") return false;
-      if (up.shared()) return true;
+      cls = up.class();
+    } catch (e) {
+      if (shared === null) shared = "unknown";
+      break;
+    }
+    if (cls === "account") {
+      if (shared === null) shared = false;
+      if (needAccount) {
+        try { account = up.name(); } catch (e) {}
+      }
+      break;
+    }
+    if (shared === null) {
+      try {
+        if (up.shared()) {
+          shared = true;
+          if (!needAccount) break;
+        }
+      } catch (e) {
+        shared = "unknown";
+        if (!needAccount) break;
+      }
+    }
+    try {
       up = up.container();
-    } catch (e) { return null; }
+    } catch (e) {
+      if (shared === null) shared = "unknown";
+      break;
+    }
   }
-  return null;
+  return { account: account, shared: shared === "unknown" ? null : shared };
 }
 
-function about(note) {
-  var folder = note.container();
-  var account = "";
-  var up = folder;
-  for (var depth = 0; depth < 12; depth++) {
-    try {
-      up = up.container();
-      if (up.class() === "account") { account = up.name(); break; }
-    } catch (e) { break; }
-  }
+function folderShared(folder) {
+  return folderInfo(folder, false).shared;
+}
+
+function about(note, givenFolder, givenFolderName) {
+  var folder = givenFolder || note.container();
+  var folderName = givenFolderName !== undefined ? givenFolderName : folder.name();
+  var info = folderInfo(folder, true);
   var own = null;
   try { own = note.shared(); } catch (e) { own = null; }
-  var inFolder = folderShared(folder);
+  var inFolder = info.shared;
   var shared = own === true || inFolder === true ? true : own === false && inFolder === false ? false : null;
   return {
     id: note.id(),
     title: note.name(),
-    folder: folder.name(),
-    account: account,
+    folder: folderName,
+    account: info.account,
     modified: note.modificationDate().toISOString(),
     shared: shared,
     locked: note.passwordProtected(),
@@ -67,9 +93,11 @@ function run(argv) {
   var more = false;
   for (var k = 0; k < order.length; k++) {
     var note = Notes.notes.byId(ids[order[k]]);
-    var shown = about(note);
-    if (shown.folder === "Recently Deleted") continue;
+    var folder = note.container();
+    var folderName = folder.name();
+    if (folderName === "Recently Deleted") continue;
     if (notes.length === limit) { more = true; break; }
+    var shown = about(note, folder, folderName);
     shown.snippet = shown.locked ? "" : snippet(note.plaintext(), words);
     notes.push(shown);
   }

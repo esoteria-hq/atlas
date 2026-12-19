@@ -75,7 +75,7 @@ def _loose(words: str) -> str:
     return "".join(parts)
 
 
-@functools.lru_cache(maxsize=8)
+@functools.lru_cache(maxsize=64)
 def _forms(words: str) -> tuple[str, ...]:
     escaped = json.dumps(words, ensure_ascii=False)[1:-1]
     return tuple(dict.fromkeys((words.lower(), escaped.lower())))
@@ -85,7 +85,10 @@ def _text_holds(text: object, words: str) -> bool:
     if not isinstance(text, str):
         return False
     held = _unescaped(text).lower()
-    return any(form in held for form in _forms(words))
+    forms = _forms(words)
+    if len(forms) == 1:
+        return forms[0] in held
+    return any(form in held for form in forms)
 
 
 def _unescaped(text: str) -> str:

@@ -6,6 +6,7 @@ that transport instance if a proxy or gateway rejects compressed bodies with HTT
 """
 
 import gzip
+import threading
 from typing import Literal
 from urllib.parse import urlsplit
 
@@ -38,9 +39,20 @@ def encoding_for_url(base_url: str, *, wire: str) -> Encoding | None:
     return None
 
 
+_zstd_local = threading.local()
+
+
+def _zstd_compressor() -> zstandard.ZstdCompressor:
+    compressor: zstandard.ZstdCompressor | None = getattr(_zstd_local, "compressor", None)
+    if compressor is None:
+        compressor = zstandard.ZstdCompressor(level=ZSTD_LEVEL)
+        _zstd_local.compressor = compressor
+    return compressor
+
+
 def _compress(raw: bytes, encoding: Encoding) -> bytes:
     if encoding == "zstd":
-        return zstandard.ZstdCompressor(level=ZSTD_LEVEL).compress(raw)
+        return _zstd_compressor().compress(raw)
     return gzip.compress(raw, compresslevel=GZIP_LEVEL)
 
 

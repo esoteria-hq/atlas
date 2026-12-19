@@ -1,10 +1,17 @@
 """An approval card as the user sees it on the wire (`ApprovalCard`)."""
 
 import sqlite3
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from typing import Any, cast
 
-from atlas.api import card_about, card_bodies, card_ends, card_groups, expired_cards, held_actions
+from atlas.api import (
+    card_bodies,
+    card_groups,
+    execution_reads,
+    expired_cards,
+    held_actions,
+)
 from atlas.api.action_views import ActionView
 from atlas.api.auto_review_views import auto_review_title
 from atlas.api.card_connections import connection_of
@@ -30,12 +37,20 @@ from atlas.api.contracts.approval_lifecycle import (
 )
 from atlas.api.contracts.approvals import (
     ApprovalCard,
+    CardAbout,
+    CardEnd,
     SpokenConfirm,
 )
 from atlas.api.contracts.financial import FinancialView
 from atlas.api.contracts.worth import ProductivityCategory
 from atlas.api.contracts.worth import Worth as WireWorth
-from atlas.api.draft_mode import draft_fields, pause_source, paused_by_rule
+from atlas.api.draft_mode import (
+    DraftBatch,
+    draft_fields,
+    load_batch,
+    pause_source,
+    paused_by_rule,
+)
 from atlas.api.held_policies import computer_of
 from atlas.api.kind_views import CardContext, view_of, yes_key, yes_word
 from atlas.api.outcome_views import outcome_view
@@ -45,7 +60,7 @@ from atlas.api.spoken_questions import question
 from atlas.api.stopped_on import sentence as stopped_sentence
 from atlas.approvals import approvals, email_draft_saves
 from atlas.authority import AuthorityChanged
-from atlas.card_kinds import facts
+from atlas.card_kinds import CardKind, facts
 from atlas.store import (
     action_reviews,
     approval_attention,
@@ -61,6 +76,7 @@ from atlas.store import (
     financial,
     financial_accounting,
     payment_tags,
+    permission_levels,
     returned_cards,
     rolodex_people,
     routines,
@@ -196,9 +212,18 @@ def cards_viewed(
     named = _names(list(current.cards))
     connected = list_connections(database)
     apps = _apps(connected)
+    viewed = _cards_viewed(
+        database,
+        cards,
+        _ViewInput(connected=connected, named=named, apps=apps, now=now, in_play=in_play),
+    )
+    by_id = {view.id: view for view in viewed}
     titles = words(
         [
-            _title_input(card, card_view(card, CardContext(name_of=named, apps=apps)))
+            _title_input(
+                card,
+                by_id.get(card.id) or card_view(card, CardContext(name_of=named, apps=apps)),
+            )
             for card in current.cards
         ],
         current.needs_you,
@@ -210,8 +235,15 @@ def cards_viewed(
                 "row_detail": titles[view.id].detail,
             }
         )
-        for view in _cards_viewed(database, cards, connected, now=now, in_play=in_play)
+        for view in viewed
     ]
+
+
+def sent_link_app(card: Card, connected: list[Connection], apps: Mapping[str, str]) -> str | None:
+    """The app name a sent card's `result_link` opens in; raises `ValueError` for invalid card
+    payloads, matching `card_view`."""
+    view = card_view(card, CardContext(apps=apps))
+    return _link_app(card, view, connected) if card.result_link else None
 
 
 def _apps(connected: list[Connection]) -> dict[str, str]:
@@ -331,35 +363,135 @@ def _pending_meta(
     return card_redrafts.redrafted_from(database, pending), returned_cards.marks(database, pending)
 
 
-def _cards_viewed(
+@dataclass(frozen=True)
+class _ViewInput:
+    connected: list[Connection]
+    named: NameOf
+    apps: dict[str, str]
+    now: float
+    in_play: dict[str, financial_accounting.InPlay] | None
+
+
+@dataclass(frozen=True)
+class _BatchReads:
+    worths: dict[str, Worth]
+    figures: dict[str, dict[str, Any]]
+    in_chats: set[str]
+    session_sources: dict[str, sessions.Source]
+    session_areas: dict[str, WorkArea]
+    redrafted: dict[str, dict[str, Any]]
+    withdrawn: dict[str, card_outcomes.Ending]
+    spoken_counts: dict[CardKind, int]
+    batch: _BatchLifecycle
+    draft_batch: DraftBatch
+    execution_by_card: dict[str, str]
+    owners_by_id: dict[str, execution_cards.Card]
+    own_work_cards: set[str]
+    problems: dict[str, str]
+    abouts: dict[str, CardAbout]
+    ends: dict[str, CardEnd | None]
+    urgencies: dict[str, card_urgency.Urgency]
+
+
+def _batch_reads(
     database: sqlite3.Connection,
     cards: list[Card],
-    connected: list[Connection],
-    *,
-    now: float,
-    in_play: dict[str, financial_accounting.InPlay] | None,
-) -> list[ApprovalCard]:
+    params: _ViewInput,
+) -> _BatchReads:
+    connected, now, in_play = params.connected, params.now, params.in_play
     card_ids = [card.id for card in cards]
     worths = card_worth.worth_of_cards(database, card_ids)
     aside = approval_attention.until(database, card_ids)
     stuck = failed_cards.stuck(database, [c.id for c in cards if c.status == "failed"])
     sending = APPROVALS.group("sending_or_unknown")
     checking = checked_tries.checking(database, [c.id for c in cards if c.status in sending])
-    apps = _apps(connected)
-    own = frozenset(c.address.lower() for c in connected)
-    named = _names(cards)
     figures = financial.views(database, ["approval:" + cid for cid in card_ids], in_play)
     in_chats, session_sources, session_areas = _session_meta(database, cards)
     redrafted, returned = _pending_meta(database, cards)
     withdrawn = card_outcomes.endings(database, cards)
     spoken_counts = spoken_approvals.counts(database) if cards else {}
-    batch = _BatchLifecycle(database, connected, aside, stuck, checking, returned)
+    perm_cache: dict[tuple[str, str], permission_levels.ActionPermission] = {}
+
+    def permission_of(connection_id: str, action: str) -> permission_levels.ActionPermission:
+        key = (connection_id, action)
+        if key not in perm_cache:
+            perm_cache[key] = permission_levels.permission(database, connection_id, action)
+        return perm_cache[key]
+
+    draft_batch = load_batch(database, cards, permission_of=permission_of)
+    tasks_by_card = action_reviews.tasks_for(database, card_ids)
+    task_ids = [task.id for task in tasks_by_card.values()]
+    owners_by_task = execution_cards.owning_cards(database, task_ids)
+    execution_by_card = {
+        cid: owners_by_task[task.id]
+        for cid, task in tasks_by_card.items()
+        if task.id in owners_by_task
+    }
+    owners_by_id = execution_cards.find_many(database, list(owners_by_task.values()))
+    own_work_tasks = execution_cards.own_work_ids(database, task_ids)
+    own_work_cards = {cid for cid, task in tasks_by_card.items() if task.id in own_work_tasks}
+    checkable = [c for c in cards if c.status in APPROVALS.group("pending_or_failed")]
+    problems = action_reviews.problems_for(
+        database,
+        checkable,
+        now=now,
+        connected_ids={c.id for c in connected},
+        permission_of=permission_of,
+    )
+    owner_list = list(owners_by_id.values())
+    pending_owners = [
+        owners_by_id[eid]
+        for c in cards
+        if c.status == "pending" and (eid := execution_by_card.get(c.id)) in owners_by_id
+    ]
+    urgent_owners = [
+        owners_by_id[eid]
+        for c in cards
+        if (c.status == "pending" or c.id in stuck)
+        and (eid := execution_by_card.get(c.id)) in owners_by_id
+    ]
+    abouts = execution_reads.batch_abouts(database, owner_list, {c.id: c for c in connected})
+    ends = execution_reads.batch_card_ends(database, pending_owners)
+    urgencies = execution_reads.batch_urgencies(database, urgent_owners, now=now)
+    return _BatchReads(
+        worths=worths,
+        figures=figures,
+        in_chats=in_chats,
+        session_sources=session_sources,
+        session_areas=session_areas,
+        redrafted=redrafted,
+        withdrawn=withdrawn,
+        spoken_counts=spoken_counts,
+        batch=_BatchLifecycle(database, connected, aside, stuck, checking, returned),
+        draft_batch=draft_batch,
+        execution_by_card=execution_by_card,
+        owners_by_id=owners_by_id,
+        own_work_cards=own_work_cards,
+        problems=problems,
+        abouts=abouts,
+        ends=ends,
+        urgencies=urgencies,
+    )
+
+
+def _cards_viewed(
+    database: sqlite3.Connection,
+    cards: list[Card],
+    params: _ViewInput,
+) -> list[ApprovalCard]:
+    connected, named, apps = params.connected, params.named, params.apps
+    own = frozenset(c.address.lower() for c in connected)
+    reads_batch = _batch_reads(database, cards, params)
     viewed: list[ApprovalCard] = []
     for card in cards:
-        execution_id = _execution_id(database, card)
-        owner = execution_cards.find(database, execution_id) if execution_id else None
+        execution_id = reads_batch.execution_by_card.get(card.id)
+        owner = reads_batch.owners_by_id.get(execution_id) if execution_id else None
         worth, financial_value, category, reason = _money(
-            database, card, owner, worths.get(card.id), figures.get("approval:" + card.id)
+            database,
+            card,
+            owner,
+            reads_batch.worths.get(card.id),
+            reads_batch.figures.get("approval:" + card.id),
         )
         view = card_view(
             card,
@@ -368,66 +500,66 @@ def _cards_viewed(
                 acts_from=_acts_from(card, connected),
                 name_of=named,
                 own=own,
-                paused_by=paused_by_rule(database, card),
+                paused_by=paused_by_rule(database, card, batch=reads_batch.draft_batch),
                 apps=apps,
             ),
         )
-        reads = view_of(card.kind)
-        action = reads.action(card, apps) if reads.action else None
-        heading = (action.heading if action else "") or reads.heading(view, named)
-        lifecycle = _lifecycle_for(batch, card, view, heading)
+        heading: str | None = None
+        if card.status == "failed":
+            reads = view_of(card.kind)
+            action = reads.action(card, apps) if reads.action else None
+            heading = (action.heading if action else "") or reads.heading(view, named)
+        problem = reads_batch.problems.get(card.id)
         shown = view.model_copy(
             update={
-                "lifecycle": lifecycle,
+                "lifecycle": _lifecycle_for(reads_batch.batch, card, view, heading),
                 "financial": FinancialView(**financial_value) if financial_value else None,
                 "execution_id": execution_id,
-                "own_work": _own_work(database, card),
-                "ends": card_ends.of(database, execution_id)
+                "own_work": card.id in reads_batch.own_work_cards,
+                "ends": reads_batch.ends.get(execution_id)
                 if execution_id and card.status == "pending"
                 else None,
-                "urgency": _card_urgency(database, owner, card, stuck, now),
+                "urgency": reads_batch.urgencies.get(owner.task_id)
+                if owner is not None
+                and (card.status == "pending" or card.id in reads_batch.batch.stuck)
+                else None,
                 "place": "approvals"
                 if card.payload.get("place_in_approvals")
-                else ("chat" if card.session_id in in_chats else "approvals"),
-                "area": (resolved_area := card.area or session_areas.get(card.session_id)),
-                "review_problem": review_problem(database, card, now),
+                else ("chat" if card.session_id in reads_batch.in_chats else "approvals"),
+                "area": (
+                    resolved_area := card.area or reads_batch.session_areas.get(card.session_id)
+                ),
+                "review_problem": f"{problem} Your draft is kept here." if problem else None,
                 "category": financial_value["category"]
                 if financial_value and financial_value["category"]
                 else ("save" if card.payload.get("category") == "save" else category),
                 "category_reason": financial_value["assessment"]["reason"]
                 if financial_value and financial_value["assessment"]
                 else reason,
-                "about": card_about.about(database, owner) if owner else None,
-                "changed_in_revision": _changed_in_revision(card, redrafted.get(card.id))
+                "about": reads_batch.abouts.get(owner.task_id) if owner else None,
+                "changed_in_revision": _changed_in_revision(
+                    card, reads_batch.redrafted.get(card.id)
+                )
                 if card.status == "pending"
                 else [],
                 "spoken_confirm": SpokenConfirm(question=question(view))
-                if not view.click_only and spoken_counts.get(card.kind, 0) < 3
+                if not view.click_only and reads_batch.spoken_counts.get(card.kind, 0) < 3
                 else None,
                 "body": _body_with_mailbox(view, card, connected),
                 "group": card_groups.group_of(
-                    database, card, area=resolved_area, source=session_sources.get(card.session_id)
+                    database,
+                    card,
+                    area=resolved_area,
+                    source=reads_batch.session_sources.get(card.session_id),
                 ),
-                **draft_fields(database, card),
-                "pause_source": pause_source(database, card),
+                **draft_fields(database, card, batch=reads_batch.draft_batch),
+                "pause_source": pause_source(database, card, batch=reads_batch.draft_batch),
                 **_routine_title(database, card),
             }
         )
-        decided = card_outcome(card, withdrawn.get(card.id))
+        decided = card_outcome(card, reads_batch.withdrawn.get(card.id))
         viewed.append(shown.model_copy(update={"outcome": outcome_view(shown, decided)}))
     return viewed
-
-
-def _card_urgency(
-    database: sqlite3.Connection,
-    owner: execution_cards.Card | None,
-    card: Card,
-    stuck: set[str],
-    now: float,
-) -> card_urgency.Urgency | None:
-    if owner is None or (card.status != "pending" and card.id not in stuck):
-        return None
-    return card_urgency.of(database, owner, now=now)
 
 
 def _changed_in_revision(card: Card, redrafted_from: JsonObject | None) -> list[str]:
@@ -449,16 +581,6 @@ def _routine_title(database: sqlite3.Connection, card: Card) -> dict[str, object
     routine_id = arguments.get("id") if tool == UPDATE_ROUTINE else arguments.get("routine_id")
     routine = routines.find(database, routine_id) if isinstance(routine_id, str) else None
     return {"heading": auto_review_title(card, routine.name if routine else None)}
-
-
-def _execution_id(database: sqlite3.Connection, card: Card) -> str | None:
-    task = action_reviews.task_for(database, card.id)
-    return execution_cards.owning_card(database, task.id) if task else None
-
-
-def _own_work(database: sqlite3.Connection, card: Card) -> bool:
-    task = action_reviews.task_for(database, card.id)
-    return task is not None and execution_cards.own_work_card(database, task.id) is not None
 
 
 def _category(

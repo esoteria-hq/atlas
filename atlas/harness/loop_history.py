@@ -49,3 +49,12 @@ def model_request(run: "RunContext", *, grace: bool) -> ModelRequest:
         reasoning_summary=run.reasoning_summary,
         note=conversation_notes.private_request(run, grace),
     )
+
+
+def take_sent_request(run: "RunContext") -> ModelRequest | None:
+    """Consume `run.last_request` when it matches a `grace=False` estimate, else None."""
+    sent = run.last_request
+    run.last_request = None
+    if sent is None or (sent[1] and run.output_limited):
+        return None
+    return sent[0]

@@ -511,7 +511,7 @@ class _Reading:
     """One reply as its chunks come: its words, thoughts, calls and signatures."""
 
     def __init__(self) -> None:
-        self.text = ""
+        self._text_parts: list[str] = []
         self.thoughts: list[str] = []
         self.calls: list[ToolCall] = []
         self.signatures: list[JsonObject] = []
@@ -519,6 +519,12 @@ class _Reading:
         self.finish: str | None = None
         self.blocked = False
         self._thought: list[str] | None = None
+
+    @property
+    def text(self) -> str:
+        if len(self._text_parts) > 1:
+            self._text_parts = ["".join(self._text_parts)]
+        return self._text_parts[0] if self._text_parts else ""
 
     def read(self, chunk: JsonObject) -> list[StreamPart]:
         if isinstance(used := chunk.get("usageMetadata"), dict):
@@ -553,9 +559,12 @@ class _Reading:
 
     def _part(self, part: JsonObject) -> list[StreamPart]:
         if part.get("thought"):
-            started: list[StreamPart] = [ReasoningStarted()] if self._thought is None else []
-            self._thought = [*(self._thought or []), str(part.get("text") or "")]
-            return started
+            chunk_text = str(part.get("text") or "")
+            if self._thought is None:
+                self._thought = [chunk_text]
+                return [ReasoningStarted()]
+            self._thought.append(chunk_text)
+            return []
         found = self.thought_ended()
         call = part.get("functionCall")
         if isinstance(call, dict):
@@ -567,7 +576,7 @@ class _Reading:
             found += self._signature(part, call_id)
             return [*found, ToolCallDone(done)]
         if text := str(part.get("text") or ""):
-            self.text += text
+            self._text_parts.append(text)
             found.append(TextDelta(text))
         return [*found, *self._signature(part, "")]
 

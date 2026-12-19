@@ -1,6 +1,8 @@
 """What a card reaching people shows of how it goes out: draft or send, and its rule offers."""
 
 import sqlite3
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from typing import Literal
 
 from atlas.api.contracts.approvals import PauseSource
@@ -14,7 +16,7 @@ from atlas.store import (
     text_allowances,
 )
 from atlas.store.approvals import Card
-from atlas.store.auto_review_blocks import FLOOR_HELD
+from atlas.store.auto_review_blocks import FLOOR_HELD, Block
 from atlas.store.auto_review_rules import AutoReviewRule
 from atlas.store.card_recipients import recipients
 from atlas.store.db import transaction
@@ -24,51 +26,147 @@ from atlas.tools.action_decision.send_rules import conversation, send_rule, slac
 from atlas.tools.action_decision.sends import draft_sends
 
 type DraftMode = Literal["draft", "send"]
+type PermissionOf = Callable[[str, str], permission_levels.ActionPermission]
 
 # Allow these recipients sent with a card that offers no rule for them.
 NO_RULE_TO_ALLOW = "Only an email or Slack draft card can allow its recipients."
 
 
-def draft_fields(database: sqlite3.Connection, card: Card) -> dict[str, object]:
+@dataclass(frozen=True)
+class DraftBatch:
+    """Preloaded per-batch state for `draft_fields`, `paused_by_rule` and `pause_source`."""
+
+    blocks: dict[str, Block]
+    draft_rule_outcomes: dict[str, draft_rule_choices.RuleOutcome]
+    allowed_recipient_outcomes: dict[str, text_allowances.ChoiceOutcome]
+    allow_rules: tuple[AutoReviewRule, ...] | None
+    permission_of: PermissionOf
+
+
+def load_batch(
+    database: sqlite3.Connection,
+    cards: Sequence[Card],
+    *,
+    permission_of: PermissionOf | None = None,
+) -> DraftBatch:
+    """Batch-load auto_review_blocks, rule/recipient outcomes, and cached permissions."""
+    card_ids = [card.id for card in cards]
+    blocks = auto_review_blocks.of_cards(database, card_ids)
+    draft_outcomes: dict[str, draft_rule_choices.RuleOutcome] = {}
+    recipient_outcomes: dict[str, text_allowances.ChoiceOutcome] = {}
+    for start in range(0, len(card_ids), 500):
+        chunk = card_ids[start : start + 500]
+        marks = ",".join("?" * len(chunk))
+        for cid, outcome in database.execute(
+            f"SELECT card_id, outcome FROM draft_rule_choices WHERE card_id IN ({marks})", chunk
+        ):
+            draft_outcomes[str(cid)] = outcome
+        for cid, outcome in database.execute(
+            f"SELECT card_id, outcome FROM allowed_recipient_choices WHERE card_id IN ({marks})",
+            chunk,
+        ):
+            recipient_outcomes[str(cid)] = outcome
+    if permission_of is None:
+        cache: dict[tuple[str, str], permission_levels.ActionPermission] = {}
+
+        def _perm(connection_id: str, action: str) -> permission_levels.ActionPermission:
+            key = (connection_id, action)
+            if key not in cache:
+                cache[key] = permission_levels.permission(database, connection_id, action)
+            return cache[key]
+
+        permission_of = _perm
+    sends = draft_sends()
+    needs_rules = any(card.kind in sends and card.connection_id is not None for card in cards)
+    allow_rules = (
+        auto_review_rules.auto_review_rules(database).allow_automatically if needs_rules else None
+    )
+    return DraftBatch(blocks, draft_outcomes, recipient_outcomes, allow_rules, permission_of)
+
+
+def _rule_allowed(
+    database: sqlite3.Connection,
+    rule: str,
+    *,
+    conv: str | None,
+    batch: DraftBatch | None,
+) -> bool:
+    if batch is None or batch.allow_rules is None:
+        return auto_review_rules.allows(database, rule, conversation=conv)
+    words = " ".join(rule.split()).casefold()
+    return any(
+        each.text.casefold() == words and (conv is None or each.conversation == conv)
+        for each in batch.allow_rules
+    )
+
+
+def draft_fields(
+    database: sqlite3.Connection, card: Card, *, batch: DraftBatch | None = None
+) -> dict[str, object]:
     """The card view's `draft_mode`, `draft_rule`, `draft_rule_saved`, `draft_rule_outcome`,
     `allowed_recipient_outcome` and `auto_review_reason` for `card`."""
-    mode = _mode(database, card)
+    mode = _mode(database, card, batch=batch)
     rule = send_rule(card) if mode == "draft" else None
-    block = auto_review_blocks.of_card(database, card.id)
+    block = (
+        batch.blocks.get(card.id)
+        if batch is not None
+        else auto_review_blocks.of_card(database, card.id)
+    )
     return {
         "draft_mode": mode,
         "draft_rule": rule,
         "draft_rule_saved": rule is not None
-        and auto_review_rules.allows(database, rule, conversation=conversation(card)),
-        "draft_rule_outcome": draft_rule_choices.outcome(database, card.id),
-        "allowed_recipient_outcome": text_allowances.outcome(database, card.id),
+        and _rule_allowed(database, rule, conv=conversation(card), batch=batch),
+        "draft_rule_outcome": (
+            batch.draft_rule_outcomes.get(card.id)
+            if batch is not None
+            else draft_rule_choices.outcome(database, card.id)
+        ),
+        "allowed_recipient_outcome": (
+            batch.allowed_recipient_outcomes.get(card.id)
+            if batch is not None
+            else text_allowances.outcome(database, card.id)
+        ),
         "auto_review_reason": block.reason if block and card.kind != AUTO_REVIEW_CARD else None,
     }
 
 
-def paused_by_rule(database: sqlite3.Connection, card: Card) -> str | None:
+def paused_by_rule(
+    database: sqlite3.Connection, card: Card, *, batch: DraftBatch | None = None
+) -> str | None:
     """The user's Ask first rule, as saved, that paused `card`'s action (the card's "Paused by your
     Ask first rule"); None when nothing did, or Auto Review stopped it on its own."""
-    block = auto_review_blocks.of_card(database, card.id)
+    block = (
+        batch.blocks.get(card.id)
+        if batch is not None
+        else auto_review_blocks.of_card(database, card.id)
+    )
     rule: object = block.verdict.get("paused_by_rule") if block else None
     return rule if isinstance(rule, str) else None
 
 
-def pause_source(database: sqlite3.Connection, card: Card) -> PauseSource | None:
+def pause_source(
+    database: sqlite3.Connection, card: Card, *, batch: DraftBatch | None = None
+) -> PauseSource | None:
     """Why `card` paused for user approval: an Ask first rule, a Needs approval setting, Atlas's
     safety floor, or Auto Review; None when not applicable."""
-    if paused_by_rule(database, card) is not None:
-        return "ask_first_rule"
-    block = auto_review_blocks.of_card(database, card.id)
+    block = (
+        batch.blocks.get(card.id)
+        if batch is not None
+        else auto_review_blocks.of_card(database, card.id)
+    )
     if block is not None:
+        if isinstance(block.verdict.get("paused_by_rule"), str):
+            return "ask_first_rule"
         return "safety_floor" if block.verdict.get("decision") == FLOOR_HELD else "auto_review"
-    if (
-        card.connection_id is not None
-        and (action := action_permissions.action_of(card))
-        and permission_levels.permission(database, card.connection_id, action).level
-        == "needs_approval"
-    ):
-        return "needs_approval"
+    if card.connection_id is not None and (action := action_permissions.action_of(card)):
+        perm = (
+            batch.permission_of(card.connection_id, action)
+            if batch is not None
+            else permission_levels.permission(database, card.connection_id, action)
+        )
+        if perm.level == "needs_approval":
+            return "needs_approval"
     return None
 
 
@@ -162,8 +260,15 @@ def why_no_send_rule(card: Card) -> str | None:
     return None
 
 
-def _mode(database: sqlite3.Connection, card: Card) -> DraftMode | None:
+def _mode(
+    database: sqlite3.Connection, card: Card, *, batch: DraftBatch | None = None
+) -> DraftMode | None:
     action = draft_sends().get(card.kind)
     if action is None or card.connection_id is None:
         return None
-    return "send" if permission_levels.drafts_off(database, card.connection_id, action) else "draft"
+    off = (
+        batch.permission_of(card.connection_id, action).drafts_off
+        if batch is not None
+        else permission_levels.drafts_off(database, card.connection_id, action)
+    )
+    return "send" if off else "draft"

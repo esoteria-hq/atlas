@@ -3,7 +3,10 @@
 import base64
 import hashlib
 import json
+import os
+from collections import Counter
 from difflib import get_close_matches
+from pathlib import Path
 from typing import Any, Literal, cast
 
 from pydantic import BaseModel, Field
@@ -12,7 +15,7 @@ from atlas.integrations import cloud_computer_files, skill_execution
 from atlas.integrations.cloud_computer import CloudComputerError, NoAnswer
 from atlas.skills import catalog, management
 from atlas.store import work_area_rules
-from atlas.tools import skill_retrieval, skill_sources, step_words
+from atlas.tools import skill_guides, skill_retrieval, skill_sources, step_words
 from atlas.tools.action_cards import ActionCard, Line
 from atlas.tools.cloud_computer_asks import Stopped, ask_whole_cloud_computer, saved_secrets
 from atlas.tools.computer_cards import APP
@@ -122,15 +125,31 @@ MATCHES = 10
 _LOAD_ONE = "Call Skill with one of these names to load it."
 
 
+def _replaces_in_dir(directory: Path) -> list[Any]:
+    try:
+        record: Any = json.loads((directory / "SOURCE.json").read_text())
+    except (OSError, ValueError):
+        return []
+    if not isinstance(record, dict):
+        return []
+    replaces: Any = cast(dict[str, Any], record).get("replaces", [])
+    return cast(list[Any], replaces) if isinstance(replaces, list) else []
+
+
 def _replaced_by(name: str, skills: list[catalog.Skill]) -> str | None:
-    for skill in skills:
-        if skill.origin != "bundled":
-            continue
-        try:
-            record: Any = json.loads((skill.directory / "SOURCE.json").read_text())
-        except (OSError, ValueError):
-            continue
-        if isinstance(record, dict) and name in cast(dict[str, Any], record).get("replaces", []):
+    bundled = [skill for skill in skills if skill.origin == "bundled"]
+    if not bundled:
+        return None
+    shipped = catalog.SHIPPED_BUNDLED_DIR
+    prefix = str(shipped) + os.sep
+    if all(str(skill.directory).startswith(prefix) for skill in bundled):
+        dirs = skill_guides.replaced_by_index(shipped).get(name)
+        if not dirs:
+            return None
+        dir_set = set(dirs)
+        return next((skill.name for skill in bundled if skill.directory in dir_set), None)
+    for skill in bundled:
+        if name in _replaces_in_dir(skill.directory):
             return skill.name
     return None
 
@@ -172,10 +191,9 @@ def matches(
         found = (suggested + [skill for skill in found if skill not in suggested])[:MATCHES]
     if not found:
         return "No skill matches these words. Try other words."
+    counts = Counter(names)
     lines = [
-        skill_line(
-            {"name": s.id if names.count(s.name) > 1 else s.name, "description": s.description}
-        )
+        skill_line({"name": s.id if counts[s.name] > 1 else s.name, "description": s.description})
         for s in found
     ]
     return "\n".join([*lines, _LOAD_ONE])

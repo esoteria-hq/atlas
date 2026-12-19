@@ -9,7 +9,6 @@ from datetime import datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Literal
 
-import anthropic
 import httpx2
 import openai
 from pydantic import SecretStr
@@ -378,7 +377,6 @@ def transport_for(
     """Build a direct provider transport (Responses, Messages, or generateContent) for a BYO
     provider key or local model server, reusing the same client setup as Language."""
     from atlas.harness.generate_content_transport import GenerateContentTransport
-    from atlas.harness.messages_transport import MessagesTransport
     from atlas.harness.openai_transport import OpenAITransport
 
     chosen = provider(provider_name)
@@ -432,6 +430,10 @@ def transport_for(
             clock=context.clock,
             busy_tries=chosen.busy_tries,
         )
+    import anthropic
+
+    from atlas.harness.messages_transport import MessagesTransport
+
     keyed: dict[str, Any] = (
         {"api_key": key} if chosen.key_header == "x-api-key" else {"auth_token": key}
     )
@@ -486,7 +488,6 @@ def sent(
     transport writes it (`_transport`), but not streamed: the Responses API body, said again in
     the Messages API's or generateContent's words on those providers."""
     from atlas.harness.generate_content_transport import contents_request
-    from atlas.harness.messages_transport import messages_request
     from atlas.harness.openai_transport import OpenAITransport
 
     assert chosen.base_url is not None, "a model server is tried by `model_server.check`"
@@ -500,6 +501,8 @@ def sent(
         case "responses":
             return {key: value for key, value in body.items() if not isinstance(value, openai.Omit)}
         case "messages":
+            from atlas.harness.messages_transport import messages_request
+
             return messages_request(
                 body,
                 effort=effort,

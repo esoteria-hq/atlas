@@ -1,11 +1,14 @@
 """The Rolodex's index.md as the prompt shows it, frozen with the session like memory."""
 
 import re
+import threading
 from collections import defaultdict
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import cast
 
+from atlas import paths
 from atlas.harness import session_context
 from atlas.memory.threats import scan_for_threats
 from atlas.store import rolodex_pages as pages
@@ -39,14 +42,49 @@ class _Entry:
     line: str
 
 
+type _StatKey = tuple[int, int, int, int, int]
+
+_ENTRIES_LOCK = threading.RLock()
+_entries_cache: tuple[str, _StatKey, tuple[_Entry, ...]] | None = None
+
+
+def _stat_of(path: Path) -> _StatKey | None:
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    return (st.st_mtime_ns, st.st_ctime_ns, st.st_size, st.st_ino, st.st_mode)
+
+
+def _read_index_entries() -> list[_Entry] | None:
+    global _entries_cache
+    if not pages.made():
+        return None
+    index_path = paths.rolodex_dir() / pages.INDEX
+    st = _stat_of(index_path)
+    if st is None:
+        return None
+    key = str(index_path)
+    with _ENTRIES_LOCK:
+        if _entries_cache is not None and _entries_cache[0] == key and _entries_cache[1] == st:
+            return list(_entries_cache[2])
+    index = pages.read(pages.INDEX)
+    if index is None:
+        return None
+    entries = tuple(_entries(index.text))
+    if _stat_of(index_path) == st:
+        with _ENTRIES_LOCK:
+            _entries_cache = (key, st, entries)
+    return list(entries)
+
+
 def index_block(names: Collection[str]) -> str:
     """The block for a run with `names` among its tools; "" without SearchRolodex, or with no
     index line naming a page."""
     if "SearchRolodex" not in names:
         return ""
     with pages.one_read():
-        index = pages.read(pages.INDEX)
-        entries = _entries(index.text) if index is not None else []
+        entries = _read_index_entries() or []
         if not entries:
             return ""
         recent = _last_in_touch()
@@ -69,17 +107,20 @@ def pages_added(frozen_prompt: str, told: Sequence[str]) -> str:
     holds no index block, or when nothing was added."""
     if HEADER not in frozen_prompt:
         return ""
-    index = pages.read(pages.INDEX)
-    if index is None:
+    entries = _read_index_entries()
+    if entries is None:
         return ""
     shown = frozen_prompt[frozen_prompt.index(HEADER) :]
-    names = {page.path: page.name for page in pages.listed()}
-    added = [
+    unlinked = [
         entry
-        for entry in _entries(index.text)
-        if not _named(entry.path, names.get(entry.path), shown)
+        for entry in entries
+        if _linked(entry.path) not in shown
         and not any(_linked(entry.path) in note for note in told)
     ]
+    if not unlinked:
+        return ""
+    names = {page.path: page.name for page in pages.listed()}
+    added = [entry for entry in unlinked if not _named(entry.path, names.get(entry.path), shown)]
     if not added:
         return ""
     lines = [entry.line for entry in added[:_MOST_ADDED]]
@@ -121,15 +162,15 @@ def _entries(text: str) -> list[_Entry]:
 
 def _last_in_touch() -> dict[str, tuple[bool, str, str]]:
     rank: dict[str, tuple[bool, str, str]] = {}
-    company_of: dict[str, str] = {}
+    by_company: dict[str, list[tuple[bool, str, str]]] = defaultdict(list)
     for indexed in pages.listed("person"):
         day = str(indexed.top.get("last_touch") or "")
-        rank[indexed.path] = (bool(day), day, indexed.updated)
+        person_rank = (bool(day), day, indexed.updated)
+        rank[indexed.path] = person_rank
         if isinstance(found := indexed.top.get("company"), str):
-            company_of[indexed.path] = found.removesuffix(".md") + ".md"
+            by_company[found.removesuffix(".md") + ".md"].append(person_rank)
     for indexed in pages.listed("company"):
-        own = [rank[path] for path, at in company_of.items() if at == indexed.path]
-        rank[indexed.path] = _joined(own, indexed.updated)
+        rank[indexed.path] = _joined(by_company.get(indexed.path, []), indexed.updated)
     for kind, (_, field) in _BY_KIND.items():
         for indexed in pages.listed(kind):
             members = cast("list[object]", indexed.top.get(field) or [])

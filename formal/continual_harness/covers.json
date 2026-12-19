@@ -1,5 +1,5 @@
 {
-  "sync": "d60c61ffbf330dee1551768a885695ca8d0be974",
+  "sync": "e2c031762e3f6227b3bb75aa898007c66820674d",
   "skill": "formal-continual-harness",
   "covers": {
     "atlas/memory/continual_harness.py": {
@@ -9,12 +9,12 @@
       "_apply_transition_edit": "17a70275ef88ba70",
       "_apply_one_edit": "17678379dba67cf8",
       "_ledger_status_and_scope": "ed8087bc89e6171d",
-      "_persist_ledger": "a6766e35cb2e8410",
-      "commit_refinement": "6fb358b3838582b6",
+      "_persist_ledger": "2bc3ed9ea7b36591",
+      "commit_refinement": "3a3b659447cb37e6",
       "_restore_entry": "3332ac97f87c9677",
-      "rollback_refinement": "0d8c06fb05df3c46",
+      "rollback_refinement": "dee0762dc09dd00b",
       "mark_evaluated": "4fa7ca8b2d65b1a5",
-      "forget_all": "7d665caee0bcb7bf"
+      "forget_all": "f6b33f66833a8090"
     },
     "atlas/harness/refinement_evaluator.py": {
       "_live_entries": "563ed7ac6132ab9d",

@@ -59,7 +59,7 @@ def _begun(
                 for path in (paths.user_file(), paths.memory_file())
                 if (text := _memory_text(path)) is not None
             },
-            state=rerun_state.capture(database, task),
+            state=rerun_state.capture(database, task, session=session),
         ),
     )
 

@@ -5,7 +5,7 @@ import { memo, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { mathRehypePlugin, mathRemarkPlugin, prepareMathMarkdown } from "../lib/markdown-math";
-import { MarkdownCodeBlock } from "./markdown-code";
+import { MarkdownCodeBlock, MarkdownStreamingContext } from "./markdown-code";
 import { MarkdownTable } from "./markdown-table";
 
 const REMARK_PLUGINS = [remarkGfm, mathRemarkPlugin];
@@ -91,6 +91,7 @@ export const Markdown = memo(function Markdown({
   follow,
   linkTitle,
   inner = false,
+  streaming = false,
 }: {
   text: string;
   /**
@@ -104,6 +105,8 @@ export const Markdown = memo(function Markdown({
   follow?: Follow | undefined;
   /** Resolved title for a bare external URL, leaving explicit markdown labels untouched. */
   linkTitle?: ((href: string) => string | undefined) | undefined;
+  /** True while this markdown is actively receiving streamed deltas. */
+  streaming?: boolean | undefined;
 }) {
   const base = inner ? { ...COMPONENTS, ...STEPPED } : COMPONENTS;
   const components: Components =
@@ -135,14 +138,16 @@ export const Markdown = memo(function Markdown({
       : base;
   return (
     <div className={variant === "document" ? "markdown markdown-document" : "markdown"}>
-      <ReactMarkdown
-        remarkPlugins={REMARK_PLUGINS}
-        rehypePlugins={REHYPE_PLUGINS}
-        components={components}
-        skipHtml
-      >
-        {prepareMathMarkdown(text)}
-      </ReactMarkdown>
+      <MarkdownStreamingContext value={streaming}>
+        <ReactMarkdown
+          remarkPlugins={REMARK_PLUGINS}
+          rehypePlugins={REHYPE_PLUGINS}
+          components={components}
+          skipHtml
+        >
+          {prepareMathMarkdown(text)}
+        </ReactMarkdown>
+      </MarkdownStreamingContext>
     </div>
   );
 });

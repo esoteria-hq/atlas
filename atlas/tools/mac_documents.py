@@ -3,6 +3,7 @@ Atlas read on its own."""
 
 import json
 from datetime import UTC, datetime
+from functools import lru_cache
 
 from pydantic import BaseModel, Field
 
@@ -75,7 +76,8 @@ class ListChangedComputerDocumentsParams(BaseModel):
     cursor: str | None = Field(default=None, description="The cursor of the page before.")
 
 
-def _schema() -> JsonObject:
+@lru_cache(maxsize=32)
+def _cached_schema(*, _on_a_mac: bool, _word: str, _both: bool, _engine_word: str) -> JsonObject:
     alone = "on their Mac" if files_computer.on_a_mac() else "for their {computer}"
     switched = files_computer.said(f"switched on {alone}", "switched on for their computers")
     schema = schema_from_model(
@@ -89,6 +91,15 @@ def _schema() -> JsonObject:
     if files_computer.both():
         schema["parameters"]["properties"]["machineId"] = machine_id()
     return schema
+
+
+def _schema() -> JsonObject:
+    return _cached_schema(
+        _on_a_mac=files_computer.on_a_mac(),
+        _word=files_computer.word(),
+        _both=files_computer.both(),
+        _engine_word=files_computer.engine_word(),
+    )
 
 
 register(

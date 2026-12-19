@@ -10,6 +10,7 @@ is kept here too, with no review (`held_by_floor`), so its card's Allow works as
 import json
 import sqlite3
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, cast
 
@@ -184,6 +185,23 @@ def carded(database: sqlite3.Connection, block_id: str, card_id: str) -> None:
 
 def of_card(database: sqlite3.Connection, card_id: str) -> Block | None:
     return _find(database, "card_id = ?", (card_id,))
+
+
+def of_cards(database: sqlite3.Connection, card_ids: Sequence[str]) -> dict[str, Block]:
+    """First block for each card_id in `card_ids` that has one, matching `of_card`."""
+    unique = sorted(set(card_ids))
+    found: dict[str, Block] = {}
+    for start in range(0, len(unique), 500):
+        chunk = unique[start : start + 500]
+        marks = ",".join("?" * len(chunk))
+        for row in database.execute(
+            f"SELECT {_COLUMNS} FROM auto_review_blocks WHERE card_id IN ({marks}) ORDER BY rowid",
+            chunk,
+        ):
+            block = _block(row)
+            if block.card_id is not None:
+                found.setdefault(block.card_id, block)
+    return found
 
 
 def decided(database: sqlite3.Connection, card_id: str, decision: Decision, *, now: float) -> None:
@@ -370,8 +388,10 @@ def _find(database: sqlite3.Connection, where: str, values: tuple[object, ...]) 
     row = database.execute(
         f"SELECT {_COLUMNS} FROM auto_review_blocks WHERE {where} LIMIT 1", values
     ).fetchone()
-    if row is None:
-        return None
+    return None if row is None else _block(row)
+
+
+def _block(row: tuple[Any, ...]) -> Block:
     (
         block_id,
         session_id,

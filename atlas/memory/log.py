@@ -5,10 +5,13 @@ memory holds, the files do.
 
 import json
 import logging
+import os
 import secrets
+import threading
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import Any, Literal
 
 from atlas import paths
@@ -52,6 +55,45 @@ class MemoryChange:
     level: Bringing | None = None
 
 
+type _StatKey = tuple[int, int, int, int, int]
+
+
+@dataclass(frozen=True)
+class _LogCache:
+    path: str
+    stat: _StatKey
+    changes: tuple[MemoryChange, ...]
+    standing: tuple[MemoryChange, ...]
+
+
+_CACHE_LOCK = threading.RLock()
+_cache: _LogCache | None = None
+
+
+def _stat_of(path: Path) -> _StatKey:
+    st = path.stat()
+    return (st.st_mtime_ns, st.st_ctime_ns, st.st_size, st.st_ino, st.st_mode)
+
+
+def _invalidate_cache() -> None:
+    global _cache
+    with _CACHE_LOCK:
+        _cache = None
+
+
+def _update_standing(
+    standing: tuple[MemoryChange, ...], added: Sequence[MemoryChange]
+) -> tuple[MemoryChange, ...]:
+    current = list(standing)
+    for change in added:
+        if change.op in ("add", "replace"):
+            key = (change.target, change.text)
+            current = [each for each in current if (each.target, each.text) != key]
+        elif change.op == "remove" and change.source == "forgotten":
+            current.append(change)
+    return tuple(current)
+
+
 def append(
     target: Literal["memory", "user"],
     changes: Sequence[tuple[Operation, str, str | None]],
@@ -67,49 +109,110 @@ def append(
     replace naming the learning `learnings` gives its words, a remove the `level` its line moved
     to. Called under the store's lock; a failure to record is logged, never raised, since the
     change itself is already on disk."""
+    global _cache
     if not changes:
         return
-    lines = "".join(
-        _record(
-            MemoryChange(
-                secrets.token_hex(6),
-                at,
-                target,
-                op,
-                text,
-                was,
-                session_id,
-                source,
-                moved_from if op == "move" else None,
-                (learnings or {}).get(text) if op in ("add", "replace", "dismiss") else None,
-                level if op == "remove" else None,
-            )
+    built = [
+        MemoryChange(
+            secrets.token_hex(6),
+            at,
+            target,
+            op,
+            text,
+            was,
+            session_id,
+            source,
+            moved_from if op == "move" else None,
+            (learnings or {}).get(text) if op in ("add", "replace", "dismiss") else None,
+            level if op == "remove" else None,
         )
-        + "\n"
         for op, text, was in changes
-    )
+    ]
+    lines = "".join(_record(each) + "\n" for each in built)
+    path = paths.memory_log_file()
+    path_str = str(path)
+    prev_cache: tuple[tuple[MemoryChange, ...], tuple[MemoryChange, ...]] | None = None
     try:
-        append_records(paths.memory_log_file(), lines)
+        st_before: _StatKey | None = _stat_of(path)
+    except FileNotFoundError:
+        st_before = None
+        prev_cache = ((), ())
+    except OSError:
+        st_before = None
+    if st_before is not None:
+        with _CACHE_LOCK:
+            if _cache is not None and _cache.path == path_str and _cache.stat == st_before:
+                prev_cache = (_cache.changes, _cache.standing)
+    try:
+        append_records(path, lines)
     except OSError as error:
         logger.warning("Memory log not written: %s", error)
+        _invalidate_cache()
+        return
+    if prev_cache is not None:
+        try:
+            st_after = _stat_of(path)
+        except OSError:
+            _invalidate_cache()
+        else:
+            all_changes = prev_cache[0] + tuple(built)
+            all_standing = _update_standing(prev_cache[1], built)
+            with _CACHE_LOCK:
+                _cache = _LogCache(path_str, st_after, all_changes, all_standing)
+    else:
+        _invalidate_cache()
+
+
+def _load_cached() -> _LogCache | None:
+    global _cache
+    path = paths.memory_log_file()
+    path_str = str(path)
+    try:
+        stat_key = _stat_of(path)
+    except FileNotFoundError:
+        _invalidate_cache()
+        return _LogCache(path_str, (-1, -1, -1, -1, -1), (), ())
+    except OSError:
+        _invalidate_cache()
+        return None
+    with _CACHE_LOCK:
+        if _cache is not None and _cache.path == path_str and _cache.stat == stat_key:
+            return _cache
+    try:
+        with path.open("r", encoding="utf-8") as fh:
+            st = os.fstat(fh.fileno())
+            raw = fh.read()
+    except FileNotFoundError:
+        _invalidate_cache()
+        return _LogCache(path_str, (-1, -1, -1, -1, -1), (), ())
+    except (OSError, UnicodeDecodeError):
+        _invalidate_cache()
+        return None
+    actual_stat: _StatKey = (st.st_mtime_ns, st.st_ctime_ns, st.st_size, st.st_ino, st.st_mode)
+    parsed = tuple(change for line in records(raw) if (change := _parsed(line)))
+    entry = _LogCache(path_str, actual_stat, parsed, tuple(removes_standing(parsed)))
+    with _CACHE_LOCK:
+        _cache = entry
+    return entry
 
 
 def read() -> list[MemoryChange] | None:
     """Every change recorded, oldest first; None when the log exists but can't be read."""
-    path = paths.memory_log_file()
-    if not path.exists():
-        return []
-    try:
-        raw = path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        return None
-    return [change for line in records(raw) if (change := _parsed(line))]
+    loaded = _load_cached()
+    return None if loaded is None else list(loaded.changes)
+
+
+def standing_removes() -> list[MemoryChange]:
+    """Cached `removes_standing(read() or [])` for callers checking user removals repeatedly."""
+    loaded = _load_cached()
+    return [] if loaded is None else list(loaded.standing)
 
 
 def forget() -> None:
     """Delete the log (the user's Forget everything)."""
     with suppress(FileNotFoundError):
         paths.memory_log_file().unlink()
+    _invalidate_cache()
 
 
 def forget_holding(forgotten: Callable[[str], bool]) -> None:
@@ -135,6 +238,7 @@ def forget_holding(forgotten: Callable[[str], bool]) -> None:
             temporary.replace(path)
         finally:
             temporary.unlink(missing_ok=True)
+        _invalidate_cache()
 
 
 def holding(forgotten: Callable[[str], bool]) -> bool:
@@ -153,17 +257,16 @@ def wrote(change: MemoryChange) -> bool:
 def removes_standing(changes: Sequence[MemoryChange]) -> list[MemoryChange]:
     """The user's Removes (a remove stored `forgotten`) whose line nothing wrote again after:
     neither Undo nor a later save of the same words."""
-    return [
-        change
-        for at, change in enumerate(changes)
-        if change.op == "remove"
-        and change.source == "forgotten"
-        and not any(
-            later.op in ("add", "replace")
-            and (later.target, later.text) == (change.target, change.text)
-            for later in changes[at + 1 :]
-        )
-    ]
+    written_after: set[tuple[Literal["memory", "user"], str]] = set()
+    standing: list[MemoryChange] = []
+    for change in reversed(changes):
+        key = (change.target, change.text)
+        if change.op in ("add", "replace"):
+            written_after.add(key)
+        elif change.op == "remove" and change.source == "forgotten" and key not in written_after:
+            standing.append(change)
+    standing.reverse()
+    return standing
 
 
 def writer_of(

@@ -130,6 +130,7 @@ def open_database() -> sqlite3.Connection:
     if pages == 0:
         connection.execute(f"PRAGMA auto_vacuum={INCREMENTAL_AUTO_VACUUM}")
     connection.execute("PRAGMA journal_mode=WAL")
+    connection.execute("PRAGMA synchronous=NORMAL")
     connection.execute("PRAGMA foreign_keys=ON")
     return connection
 

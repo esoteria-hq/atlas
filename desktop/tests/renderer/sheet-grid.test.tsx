@@ -1,9 +1,9 @@
-// SheetGrid: progressive row streaming, range selection, keyboard navigation, and TSV copy.
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+// SheetGrid: row virtualization, range selection, keyboard navigation, and TSV copy.
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  INITIAL_SHEET_ROWS,
   SheetGrid,
+  VIRTUALIZE_SHEET_ROWS,
   columnLetters,
   parseNumericCell,
   rangeRef,
@@ -70,14 +70,7 @@ describe("SheetGrid interactions", () => {
     expect(screen.queryByText(/Loading rows/)).not.toBeInTheDocument();
   });
 
-  it("streams large sheets progressively across animation frames", () => {
-    const frames: FrameRequestCallback[] = [];
-    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
-      frames.push(cb);
-      return frames.length;
-    });
-    vi.stubGlobal("cancelAnimationFrame", () => undefined);
-
+  it("virtualizes large sheets to the visible viewport and updates rows on scroll", () => {
     const bigSheet = {
       name: "Ledger",
       rows: Array.from({ length: 1_000 }, (_, i) => [`Row ${i + 1}`, String(i + 1)]),
@@ -87,20 +80,26 @@ describe("SheetGrid interactions", () => {
     render(<SheetGrid sheets={[bigSheet]} />);
 
     const table = screen.getByRole("table", { name: "Ledger" });
-    expect(table.querySelectorAll("tbody tr")).toHaveLength(INITIAL_SHEET_ROWS);
-    expect(screen.getByText(/Loading rows \(200 of 1,000\)/)).toBeInTheDocument();
-
-    act(() => {
-      frames.shift()?.(16);
-    });
-    expect(table.querySelectorAll("tbody tr")).toHaveLength(600);
-    expect(screen.getByText(/Loading rows \(600 of 1,000\)/)).toBeInTheDocument();
-
-    act(() => {
-      frames.shift()?.(32);
-    });
-    expect(table.querySelectorAll("tbody tr")).toHaveLength(1_000);
+    const initialRows = table.querySelectorAll("tbody tr[data-row]");
+    expect(initialRows.length).toBeGreaterThan(0);
+    expect(initialRows.length).toBeLessThan(VIRTUALIZE_SHEET_ROWS);
+    expect(table.querySelector('td[data-row="0"][data-col="0"]')).toHaveTextContent("Row 1");
+    expect(table.querySelector('td[data-row="500"][data-col="0"]')).toBeNull();
     expect(screen.queryByText(/Loading rows/)).not.toBeInTheDocument();
+
+    const grid = must(table.parentElement, "grid container");
+    Object.defineProperty(grid, "clientHeight", { configurable: true, value: 560 });
+    Object.defineProperty(grid, "scrollTop", {
+      configurable: true,
+      value: 500 * 28,
+      writable: true,
+    });
+    fireEvent.scroll(grid);
+
+    const scrolledRows = table.querySelectorAll("tbody tr[data-row]");
+    expect(scrolledRows.length).toBeLessThan(VIRTUALIZE_SHEET_ROWS);
+    expect(table.querySelector('td[data-row="500"][data-col="0"]')).toHaveTextContent("Row 501");
+    expect(table.querySelector('td[data-row="0"][data-col="0"]')).toBeNull();
   });
 
   it("supports click, shift-click, drag selection, keyboard navigation, and TSV copy", async () => {

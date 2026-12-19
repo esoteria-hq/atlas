@@ -137,10 +137,22 @@ export function normalizeCodeLanguage(raw?: string): NormalizedLanguage {
   return { shikiLang: null, displayLabel: cleaned };
 }
 
+/** Reads already-highlighted lines from the in-memory LRU cache without triggering Shiki. */
+export function peekColourLines(
+  text: string,
+  language: string,
+  theme: CodeTheme = "light",
+): Coloured[][] | undefined {
+  const { shikiLang } = normalizeCodeLanguage(language);
+  if (!shikiLang) return undefined;
+  return cache.get(`${theme}:${shikiLang}:${text}`);
+}
+
 export async function colourLines(
   text: string,
   language: string,
   theme: CodeTheme = "light",
+  options: { cache?: boolean } = {},
 ): Promise<Coloured[][]> {
   const { shikiLang } = normalizeCodeLanguage(language);
   if (!shikiLang) return plainLines(text);
@@ -162,6 +174,6 @@ export async function colourLines(
       bold: ((token.fontStyle ?? 0) & BOLD) !== 0,
     })),
   );
-  if (text.length <= MAX_CACHED_TEXT_LENGTH) writeCache(cacheKey, lines);
+  if (options.cache !== false && text.length <= MAX_CACHED_TEXT_LENGTH) writeCache(cacheKey, lines);
   return lines;
 }

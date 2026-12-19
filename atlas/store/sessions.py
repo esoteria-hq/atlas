@@ -12,8 +12,8 @@ from atlas import config
 from atlas.credential_values import redact_json, redact_values
 from atlas.pictures import Picture
 from atlas.source_refs import SourceRef, read_sources, sources_json
-from atlas.store import frozen_prompts, saved_results, trace_outbox, traces
-from atlas.store.db import transaction
+from atlas.store import frozen_prompts, saved_results, session_cache, trace_outbox, traces
+from atlas.store.db import change_stamp, transaction
 from atlas.store.display_metadata import DisplayMetadata as DisplayMetadata
 from atlas.store.display_metadata import Rating as Rating
 from atlas.store.display_metadata import chat_display_json, display_json, display_of
@@ -452,22 +452,31 @@ def user_message(
     return Message("user", row[0], api_content=row[1]) if row else None
 
 
+def _task_filter() -> tuple[str, tuple[object, ...]]:
+    task_id = model_task_context.get()
+    if not task_id:
+        return "", ()
+    return (
+        " AND (task_id IS NULL OR task_id=? OR task_id IN (SELECT id FROM tasks "
+        "WHERE message_id<(SELECT message_id FROM tasks WHERE id=?) "
+        f"AND status IN {TASKS.sql('finished')}))",
+        (task_id, task_id),
+    )
+
+
 def active_messages(connection: sqlite3.Connection, session_id: str) -> list[Message]:
     """The current task's applicable summary, then visible originals not covered by it."""
     return [stored.message for stored in active_history(connection, session_id)]
 
 
 def active_history(connection: sqlite3.Connection, session_id: str) -> list[StoredMessage]:
-    task_id = model_task_context.get()
-    filter_task = ""
-    args: tuple[object, ...] = (session_id,)
-    if task_id:
-        filter_task = (
-            " AND (task_id IS NULL OR task_id=? OR task_id IN (SELECT id FROM tasks "
-            "WHERE message_id<(SELECT message_id FROM tasks WHERE id=?) "
-            f"AND status IN {TASKS.sql('finished')}))"
-        )
-        args = (session_id, task_id, task_id)
+    key = (session_id, model_task_context.get())
+    stamp = change_stamp(connection)
+    cached = session_cache.get(connection, key, stamp)
+    if cached is not None:
+        return list(cached)
+    filter_task, task_args = _task_filter()
+    args: tuple[object, ...] = (session_id, *task_args)
     visible_summary = connection.execute(
         "SELECT id FROM messages WHERE session_id=? AND summary=1 "
         "AND (active=1 OR compacted=1)" + filter_task + " ORDER BY id DESC LIMIT 1",
@@ -482,13 +491,41 @@ def active_history(connection: sqlite3.Connection, session_id: str) -> list[Stor
         "AND id NOT IN (SELECT message_id FROM compaction_coverage WHERE summary_id=?)))"
         + filter_task
         + " ORDER BY summary DESC, id",
-        (session_id, summary_id, summary_id, *args[1:]),
+        (session_id, summary_id, summary_id, *task_args),
     ).fetchall()
     notes = _notes(connection, [row[0] for row in rows])
-    return [
-        StoredMessage(row[0], replace(_message(*row[1:]), notes=notes.get(row[0], ())))
+    result = tuple(
+        StoredMessage(
+            row[0],
+            replace(_message(*row[1:]), notes=tuple(notes[row[0]]) if row[0] in notes else ()),
+        )
         for row in rows
-    ]
+    )
+    session_cache.put(connection, key, stamp, result)
+    return list(result)
+
+
+def active_message_rows(
+    connection: sqlite3.Connection, session_id: str, columns: str
+) -> list[dict[str, Any]]:
+    """The raw column dicts of the session's active visible messages, ordered by id."""
+    filter_task, task_args = _task_filter()
+    cursor = connection.execute(
+        "WITH latest_summary AS ("
+        " SELECT id FROM messages WHERE session_id=? AND summary=1"
+        " AND (active=1 OR compacted=1)" + filter_task + " ORDER BY id DESC LIMIT 1"
+        ")"
+        f" SELECT {columns} FROM messages"
+        " WHERE session_id=? AND ("
+        " id = COALESCE((SELECT id FROM latest_summary), -1)"
+        " OR (summary=0 AND (active=1 OR compacted=1)"
+        " AND id NOT IN (SELECT message_id FROM compaction_coverage"
+        " WHERE summary_id = COALESCE((SELECT id FROM latest_summary), -1)))"
+        ")" + filter_task + " ORDER BY id",
+        (session_id, *task_args, session_id, *task_args),
+    )
+    names = [column[0] for column in cursor.description]
+    return [dict(zip(names, row, strict=True)) for row in cursor]
 
 
 def add_note(

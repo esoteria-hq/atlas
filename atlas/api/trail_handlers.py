@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 from atlas import config
 from atlas.api import card_attention
-from atlas.api.card_views import cards_viewed
+from atlas.api.card_views import sent_link_app
 from atlas.api.contracts.financial import FinancialView
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.trail import (
@@ -47,6 +47,7 @@ from atlas.store import (
     card_seen,
     chat_areas,
     financial,
+    financial_accounting,
     how_much_moved,
     lessons_review,
     month_worth,
@@ -54,7 +55,8 @@ from atlas.store import (
     trail_kept,
     trail_seen,
 )
-from atlas.store.approvals import find_card
+from atlas.store.approvals import find_card, find_cards
+from atlas.store.connections import Connection, list_connections
 from atlas.store.trail import By, Entry, Link
 from atlas.tools.step_words import shown_summary
 from atlas.work_areas import WorkArea
@@ -76,6 +78,9 @@ class _Merged:
     counts: TrailCounts
     today: TrailToday
     month: list[TrailMonthBy]
+    in_play: dict[str, financial_accounting.InPlay]
+    connected: list[Connection]
+    apps: dict[str, str]
 
 
 def trail_answers(
@@ -99,6 +104,7 @@ def trail_answers(
     counts = {kind: sum(e.kind == kind for e in entries) for kind in ("made", "did", "learned")}
     month = month_worth.month_of(None, now=now, zone=zone)
     month_by = Counter(e.by for e in entries if e.out and month.start <= e.at < month.end)
+    connected = list_connections(database)
     merged = _Merged(
         entries,
         unreadable,
@@ -110,6 +116,9 @@ def trail_answers(
             made=sum(e.kind == "made" and e.live is None and is_today(e) for e in entries),
         ),
         [TrailMonthBy(by=_by(by), count=count) for by, count in month_by.items()],
+        financial_accounting.in_play(database),
+        connected,
+        {connection.id: connection.app_name for connection in connected},
     )
     answers = [_answer(database, params, merged) for params in asked]
     for params in every_page_of:
@@ -134,8 +143,10 @@ def _answer(
         shown = [e for e in shown if e.live is None and (e.at, e.id) < after]
     page = shown[: params.limit]
     more = len(shown) > params.limit
-    opens = _opens(database, page, now)
-    figures = financial.views(database, [key for e in page if (key := _financial_key(e))])
+    opens = _opens(database, page, merged.connected, merged.apps)
+    figures = financial.views(
+        database, [key for e in page if (key := _financial_key(e))], merged.in_play
+    )
     areas = chat_areas.areas(database, (e.session_id for e in page if e.session_id))
     return TrailListResult(
         records=[
@@ -264,25 +275,36 @@ def _seen(entry: Entry, seen: set[str], now: float) -> bool:
     return entry.live is not None or entry.id in seen or entry.at < now - trail_seen.SEEN_AFTER
 
 
-def _opens(database: sqlite3.Connection, page: list[Entry], now: float) -> dict[str, TrailOpens]:
+def _opens(
+    database: sqlite3.Connection,
+    page: list[Entry],
+    connected: list[Connection],
+    apps: dict[str, str],
+) -> dict[str, TrailOpens]:
+    card_entries = [
+        (entry.id, entry.id.removeprefix(trail_cards.CARD))
+        for entry in page
+        if entry.id.startswith(trail_cards.CARD)
+    ]
+    if not card_entries:
+        return {}
+    by_id = {card.id: card for card in find_cards(database, [cid for _, cid in card_entries])}
     opens: dict[str, TrailOpens] = {}
-    for entry in page:
-        if not entry.id.startswith(trail_cards.CARD):
-            continue
-        card = find_card(database, entry.id.removeprefix(trail_cards.CARD))
-        if card is None or card.status != "sent" or not card.result_link:
+    for entry_id, card_id in card_entries:
+        card = by_id.get(card_id)
+        if (
+            card is None
+            or card.status != "sent"
+            or not card.result_link
+            or not card.result_link.startswith("https://")
+        ):
             continue
         try:
-            [view] = cards_viewed(database, [card], now=now)
+            link_app = sent_link_app(card, connected, apps)
         except ValueError:
             continue
-        if (
-            view.lifecycle.status == "sent"
-            and view.lifecycle.link
-            and view.lifecycle.link.startswith("https://")
-            and view.lifecycle.link_app
-        ):
-            opens[entry.id] = TrailOpens(url=view.lifecycle.link, app=view.lifecycle.link_app)
+        if link_app:
+            opens[entry_id] = TrailOpens(url=card.result_link, app=link_app)
     return opens
 
 

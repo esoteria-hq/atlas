@@ -3,12 +3,14 @@ import { useStore } from "@nanostores/react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import {
   type RolodexFillStopped,
+  type RolodexPageEntry,
   type RolodexPagesResult,
   useRolodexFind,
   useRolodexList,
 } from "../../api/rolodex-pages";
 import { useRepZone } from "../../api/settings";
 import { Icon } from "../../components/icon";
+import { isLong, ListItem, LongList } from "../../components/long-list";
 import { Empty, Page, ReadFailed, Skeleton, Tabs } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import { SearchField } from "../../components/ui/search-field";
@@ -278,15 +280,19 @@ function Everyone({
         className="flex flex-col"
       >
         {shown.length > 0 ? (
-          shown.map((entry) => (
-            <PageRow
-              key={entry.path}
-              entry={entry}
-              now={dayStart}
-              zone={zone}
-              onOpen={() => place.open(entry.path)}
-            />
-          ))
+          isLong(shown.length) ? (
+            <RolodexLong entries={shown} now={dayStart} zone={zone} onOpen={place.open} />
+          ) : (
+            shown.map((entry) => (
+              <PageRow
+                key={entry.path}
+                entry={entry}
+                now={dayStart}
+                zone={zone}
+                onOpen={() => place.open(entry.path)}
+              />
+            ))
+          )
         ) : (
           <NoRow words={words} place={place} />
         )}
@@ -308,6 +314,38 @@ function Everyone({
           : ""}
       </output>
     </>
+  );
+}
+
+function RolodexLong({
+  entries,
+  now,
+  zone,
+  onOpen,
+}: {
+  entries: readonly RolodexPageEntry[];
+  now: number;
+  zone: string | undefined;
+  onOpen: (path: string) => void;
+}) {
+  const firstPath = entries[0]?.path;
+  const draw = (entry: RolodexPageEntry) => (
+    <ul role="presentation" className="m-0 list-none p-0">
+      <ListItem className="list-none">
+        {entry.path !== firstPath && <span aria-hidden="true" className="hidden" />}
+        <PageRow entry={entry} now={now} zone={zone} onOpen={() => onOpen(entry.path)} />
+      </ListItem>
+    </ul>
+  );
+  return (
+    <LongList
+      items={entries}
+      keyOf={(entry) => entry.path}
+      typeOf={() => "row"}
+      isRow={() => true}
+      estimate={56}
+      draw={draw}
+    />
   );
 }
 

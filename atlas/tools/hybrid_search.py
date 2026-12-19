@@ -6,9 +6,12 @@ to pure FTS5 when embeddings are disabled or unavailable."""
 import asyncio
 import hashlib
 import logging
+import os
 import re
 import sqlite3
+from collections import OrderedDict
 from collections.abc import Hashable, Sequence
+from functools import lru_cache
 from typing import Any, Required, TypedDict, Unpack, cast
 
 import numpy as np
@@ -34,10 +37,43 @@ _INF_RANK = 10**9
 _HEADING_LINE = re.compile(r"^#+\s+.*$")
 _UNCERTAINTIES_NONE = re.compile(r"^Uncertainties:\s*none\.?\s*$", re.IGNORECASE)
 _SKIP_TOP_KEYS = frozenset({"kind", "name", "other_names", "updated", "handles", "left_out"})
+_CACHE_LIMIT = 8
+type _RolodexVecMap = dict[str, tuple[str, np.ndarray[Any, Any]]]
+type _RolodexDocKey = tuple[tuple[str, str], ...]
+_rolodex_db_vectors: OrderedDict[tuple[str, str, int], tuple[int, int, _RolodexVecMap]] = (
+    OrderedDict()
+)
+_rolodex_matrix_cache: OrderedDict[
+    tuple[str, str, int, int, int, _RolodexDocKey],
+    tuple[list[int], np.ndarray[Any, Any]],
+] = OrderedDict()
 
 
+@lru_cache(maxsize=2048)
 def _content_hash(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:24]
+
+
+def _db_state(connection: sqlite3.Connection) -> tuple[str, int, int]:
+    row = connection.execute("PRAGMA database_list").fetchone()
+    db_path = str(row[2]) if row and row[2] else ""
+    if db_path:
+        try:
+            inode = os.stat(db_path).st_ino
+        except OSError:
+            inode = 0
+        db_key = f"{db_path}:{inode}"
+    else:
+        db_key = f":memory:{id(connection)}"
+    dv_row = connection.execute("PRAGMA data_version").fetchone()
+    return db_key, int(dv_row[0]) if dv_row else 0, connection.total_changes
+
+
+def _put_lru[K, V](cache: OrderedDict[K, V], key: K, value: V) -> None:
+    cache[key] = value
+    cache.move_to_end(key)
+    if len(cache) > _CACHE_LIMIT:
+        cache.popitem(last=False)
 
 
 async def _embed(
@@ -121,6 +157,7 @@ def _flatten_fact(value: object) -> str:
     return " ".join(str(value).split())
 
 
+@lru_cache(maxsize=2048)
 def _clean_rolodex_body(body: str) -> str:
     lines: list[str] = []
     for raw in body.splitlines():
@@ -194,37 +231,126 @@ async def _message_vectors(
     return vectors
 
 
-async def _rolodex_vectors(
+def _decode_rolodex_vectors(
+    connection: sqlite3.Connection, model: EmbeddingModel
+) -> _RolodexVecMap:
+    loaded: _RolodexVecMap = {}
+    for path, (digest, blob) in search_embeddings.load_rolodex_vectors(
+        connection, model.id
+    ).items():
+        vec = np.frombuffer(blob, dtype=np.float32)
+        if vec.size == model.dimensions:
+            loaded[path] = (digest, vec)
+    return loaded
+
+
+def _load_cached_rolodex_map(
+    connection: sqlite3.Connection,
+    model: EmbeddingModel,
+    items: Sequence[tuple[str, str, str]],
+    all_paths: Sequence[str],
+) -> tuple[str, int, int, _RolodexVecMap]:
+    db_key, data_version, total_changes = _db_state(connection)
+    vec_key = (db_key, model.id, model.dimensions)
+    cached_entry = _rolodex_db_vectors.get(vec_key)
+    cached_map = (
+        cached_entry[2]
+        if cached_entry is not None
+        and cached_entry[0] == data_version
+        and cached_entry[1] == total_changes
+        else None
+    )
+    if cached_map is None or any(
+        (hit := cached_map.get(path)) is None or hit[0] != digest for path, _, digest in items
+    ):
+        cached_map = _decode_rolodex_vectors(connection, model)
+        _put_lru(_rolodex_db_vectors, vec_key, (data_version, total_changes, cached_map))
+
+    keep_set = set(all_paths)
+    stale_paths = [path for path in cached_map if path not in keep_set]
+    if stale_paths:
+        search_embeddings.prune_rolodex_vectors(connection, model.id, all_paths)
+        for path in stale_paths:
+            cached_map.pop(path, None)
+        _, data_version, total_changes = _db_state(connection)
+        _put_lru(_rolodex_db_vectors, vec_key, (data_version, total_changes, cached_map))
+    return db_key, data_version, total_changes, cached_map
+
+
+async def _embed_missing_rolodex(
+    connection: sqlite3.Connection,
+    model: EmbeddingModel,
+    missing: Sequence[tuple[str, str, str]],
+    cached_map: _RolodexVecMap,
+    vec_key: tuple[str, str, int],
+) -> tuple[int, int]:
+    embedded = await _embed(model, [text for _, _, text in missing], is_query=False)
+    to_save: list[tuple[str, str, bytes]] = []
+    for idx, (path, digest, _) in enumerate(missing):
+        vec = embedded[idx].astype(np.float32, copy=False)
+        if vec.size == model.dimensions:
+            cached_map[path] = (digest, vec)
+        to_save.append((path, digest, vec.tobytes()))
+    search_embeddings.save_rolodex_vectors(connection, model.id, to_save)
+    _, data_version, total_changes = _db_state(connection)
+    _put_lru(_rolodex_db_vectors, vec_key, (data_version, total_changes, cached_map))
+    return data_version, total_changes
+
+
+def _stack_rolodex_matrix(
+    items: Sequence[tuple[str, str, str]],
+    cached_map: _RolodexVecMap,
+    dimensions: int,
+) -> tuple[list[int], np.ndarray[Any, Any]]:
+    indices: list[int] = []
+    rows: list[np.ndarray[Any, Any]] = []
+    for idx, (path, _, digest) in enumerate(items):
+        hit = cached_map.get(path)
+        if hit is not None and hit[0] == digest:
+            indices.append(idx)
+            rows.append(hit[1])
+    mat = (
+        np.vstack(rows).astype(np.float32, copy=False)
+        if rows
+        else np.empty((0, dimensions), dtype=np.float32)
+    )
+    return indices, mat
+
+
+async def _rolodex_matrix(
     connection: sqlite3.Connection,
     model: EmbeddingModel,
     docs: Sequence[PageDocument],
     all_paths: Sequence[str],
-) -> dict[str, np.ndarray[Any, Any]]:
-    search_embeddings.prune_rolodex_vectors(connection, model.id, all_paths)
-    cached = search_embeddings.load_rolodex_vectors(connection, model.id)
-    vectors: dict[str, np.ndarray[Any, Any]] = {}
-    missing: list[tuple[str, str, str]] = []
-    for doc in docs:
-        path = doc.page.path
-        text = _rolodex_embed_text(doc)
-        digest = _content_hash(text)
-        hit = cached.get(path)
-        if hit is not None and hit[0] == digest:
-            vec = np.frombuffer(hit[1], dtype=np.float32)
-            if vec.size == model.dimensions:
-                vectors[path] = vec
-                continue
-        missing.append((path, digest, text))
+) -> tuple[list[int], np.ndarray[Any, Any]]:
+    items = [
+        (doc.page.path, text, _content_hash(text))
+        for doc in docs
+        for text in (_rolodex_embed_text(doc),)
+    ]
+    db_key, data_version, total_changes, cached_map = _load_cached_rolodex_map(
+        connection, model, items, all_paths
+    )
+    doc_key: _RolodexDocKey = tuple((path, digest) for path, _, digest in items)
+    mat_key = (db_key, model.id, model.dimensions, data_version, total_changes, doc_key)
+    if mat_key in _rolodex_matrix_cache:
+        _rolodex_matrix_cache.move_to_end(mat_key)
+        return _rolodex_matrix_cache[mat_key]
 
+    missing = [
+        (path, digest, text)
+        for path, text, digest in items
+        if (hit := cached_map.get(path)) is None or hit[0] != digest
+    ]
     if missing:
-        embedded = await _embed(model, [text for _, _, text in missing], is_query=False)
-        to_save: list[tuple[str, str, bytes]] = []
-        for idx, (path, digest, _) in enumerate(missing):
-            vec = embedded[idx].astype(np.float32, copy=False)
-            vectors[path] = vec
-            to_save.append((path, digest, vec.tobytes()))
-        search_embeddings.save_rolodex_vectors(connection, model.id, to_save)
-    return vectors
+        data_version, total_changes = await _embed_missing_rolodex(
+            connection, model, missing, cached_map, (db_key, model.id, model.dimensions)
+        )
+        mat_key = (db_key, model.id, model.dimensions, data_version, total_changes, doc_key)
+
+    result = _stack_rolodex_matrix(items, cached_map, model.dimensions)
+    _put_lru(_rolodex_matrix_cache, mat_key, result)
+    return result
 
 
 class _PastChatSearchOptions(TypedDict, total=False):
@@ -279,22 +405,29 @@ async def hybrid_search_past_chats(
         return fts_matches
 
     try:
-        vectors = await _message_vectors(connection, model, candidates)
-        query_vec = (await _embed(model, [cleaned], is_query=True))[0]
+        vectors, query_batch = await asyncio.gather(
+            _message_vectors(connection, model, candidates),
+            _embed(model, [cleaned], is_query=True),
+        )
+        query_vec = query_batch[0]
     except Exception as error:  # noqa: BLE001 - fall back to FTS5 on any embedding error
         logger.warning("Past-chat semantic search fell back to FTS5: %s", error)
         return fts_matches
 
-    scored: list[tuple[float, MessageCandidate]] = []
+    aligned: list[MessageCandidate] = []
+    rows: list[np.ndarray[Any, Any]] = []
     for candidate in candidates:
         vec = vectors.get(candidate.message_id)
-        if vec is None or vec.shape != query_vec.shape:
-            continue
-        score = float(np.dot(query_vec, vec))
-        if score >= model.floor:
-            scored.append((score, candidate))
-    if not scored:
+        if vec is not None and vec.shape == query_vec.shape:
+            aligned.append(candidate)
+            rows.append(vec)
+    if not rows:
         return fts_matches
+    scores = np.vstack(rows) @ query_vec
+    hits = np.flatnonzero(scores >= model.floor)
+    if hits.size == 0:
+        return fts_matches
+    scored = [(float(scores[int(i)]), aligned[int(i)]) for i in hits]
 
     scored.sort(key=lambda item: (item[0], item[1].message_id), reverse=True)
     semantic_by_session: dict[str, MessageMatch] = {}
@@ -324,26 +457,31 @@ async def hybrid_search_past_chats(
 
 def _prune_empty_rolodex_cache(connection: sqlite3.Connection, model_id: str) -> None:
     try:
-        search_embeddings.prune_rolodex_vectors(connection, model_id, ())
+        has_rows = connection.execute(
+            "SELECT 1 FROM rolodex_embeddings WHERE model_id = ? LIMIT 1",
+            (model_id,),
+        ).fetchone()
+        if has_rows is not None:
+            search_embeddings.prune_rolodex_vectors(connection, model_id, ())
     except Exception as error:  # noqa: BLE001 - never fail search on cache prune
         logger.warning("Rolodex embedding cache prune failed: %s", error)
 
 
 def _score_rolodex_docs(
     docs: Sequence[PageDocument],
-    vectors: dict[str, np.ndarray[Any, Any]],
+    indices: Sequence[int],
+    mat: np.ndarray[Any, Any],
     query_vec: np.ndarray[Any, Any],
     *,
     floor: float,
 ) -> list[tuple[float, PageDocument]]:
-    scored: list[tuple[float, PageDocument]] = []
-    for doc in docs:
-        vec = vectors.get(doc.page.path)
-        if vec is None or vec.shape != query_vec.shape:
-            continue
-        score = float(np.dot(query_vec, vec))
-        if score >= floor:
-            scored.append((score, doc))
+    if mat.shape[0] == 0 or query_vec.ndim != 1 or query_vec.shape[0] != mat.shape[1]:
+        return []
+    scores = mat @ query_vec
+    hits = np.flatnonzero(scores >= floor)
+    if hits.size == 0:
+        return []
+    scored = [(float(scores[int(i)]), docs[indices[int(i)]]) for i in hits]
     scored.sort(key=lambda item: (-item[0], item[1].page.path))
     return scored
 
@@ -357,31 +495,42 @@ async def hybrid_search_rolodex(
 ) -> Found:
     """Hybrid FTS5 + semantic RRF search over Rolodex pages, keeping exact handle semantics and
     falling back to pure FTS5 when embeddings are off or unavailable."""
-    fts_found = pages.search(words, limit)
-    if is_handle(words):
-        return Found([], every_word=True) if not fts_found.every_word else fts_found
-
     cleaned = words.strip()
-    model = config_embeddings.active_embedding_model()
-    if not cleaned or model is None or paths.ROLODEX_HELD.get() is not None:
-        return fts_found
+    model = None if is_handle(words) else config_embeddings.active_embedding_model()
+    semantic_enabled = bool(cleaned and model is not None and paths.ROLODEX_HELD.get() is None)
 
+    docs: list[PageDocument] = []
+    all_paths: list[str] = []
     with pages.one_read():
-        all_paths = [page.path for page in pages.listed()]
+        fts_found = pages.search(words, limit)
+        if is_handle(words):
+            return Found([], every_word=True) if not fts_found.every_word else fts_found
+        if not semantic_enabled:
+            return fts_found
         docs = pages.documents(limit=candidate_limit)
+        all_paths = (
+            [doc.page.path for doc in docs]
+            if candidate_limit > 0 and len(docs) < candidate_limit
+            else [page.path for page in pages.listed()]
+        )
+
+    assert model is not None
     if not docs:
         if not all_paths:
             _prune_empty_rolodex_cache(connection, model.id)
         return fts_found
 
     try:
-        vectors = await _rolodex_vectors(connection, model, docs, all_paths)
-        query_vec = (await _embed(model, [cleaned], is_query=True))[0]
+        (indices, mat), query_batch = await asyncio.gather(
+            _rolodex_matrix(connection, model, docs, all_paths),
+            _embed(model, [cleaned], is_query=True),
+        )
+        query_vec = query_batch[0]
     except Exception as error:  # noqa: BLE001 - fall back to FTS5 on any embedding error
         logger.warning("Rolodex semantic search fell back to FTS5: %s", error)
         return fts_found
 
-    scored = _score_rolodex_docs(docs, vectors, query_vec, floor=model.floor)
+    scored = _score_rolodex_docs(docs, indices, mat, query_vec, floor=model.floor)
     if not scored:
         return fts_found
 

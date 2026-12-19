@@ -40,6 +40,15 @@ from atlas.api.contracts.stored_sessions import SessionListParams
 from atlas.api.contracts.trail import TrailListParams
 from atlas.api.live_sessions import LiveSessions
 from atlas.api.month_worth import tally_of, this_month
+from atlas.api.page_stamps import (
+    CONFIG_PAGES,
+    ROLODEX_PAGES,
+    ExtraStampContext,
+    PageStampCache,
+    config_stamp,
+    extra_stamp,
+    file_stamp,
+)
 from atlas.api.sign_ins import SignIns
 from atlas.api.trail_handlers import trail_answers
 from atlas.connections.reach import Using
@@ -50,7 +59,7 @@ from atlas.integrations.providers import Providers
 from atlas.store import briefs, chat_list, glances
 from atlas.store import financial as financial_store
 from atlas.store import rolodex_pages as rolodex_page_store
-from atlas.store.db import open_database
+from atlas.store.db import change_stamp, open_database
 
 if TYPE_CHECKING:
     from atlas.api.approval_cards import ApprovalDesk
@@ -58,7 +67,6 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 type _DbVersion = tuple[int, int]
-type _Stamp = tuple[_DbVersion, str | None, tuple[bool, bool] | None]
 
 
 @dataclass(frozen=True)
@@ -119,7 +127,7 @@ class _Stored:
 class _Served:
     ask: Callable[[_Looking], object]
     ready: Callable[[_Looking], object] | None = None
-    stamp: Callable[[PageAccounts, _DbVersion | None], object] | None = None
+    stamp: Callable[[PageAccounts, object], object] | None = None
 
 
 @dataclass(frozen=True)
@@ -174,22 +182,14 @@ def _whys(looking: _Looking) -> object:
     return app_days(looking.database, now=looking.accounts.clock().timestamp())
 
 
-def _config_bytes() -> bytes | None:
-    try:
-        return paths.config_file().read_bytes()
-    except OSError:
-        return None
-
-
-def _connections_stamp(accounts: PageAccounts, data_version: _DbVersion | None) -> object:
-    if data_version is None:
+def _connections_stamp(accounts: PageAccounts, connections_state: object) -> object:
+    if connections_state is None:
         return None
     return (
-        data_version,
+        connections_state,
         accounts.providers.revision,
         accounts.sign_ins.problem,
         glances.deletes(),
-        _config_bytes(),
     )
 
 
@@ -317,6 +317,9 @@ class PageChanges:
         self._reader_db: sqlite3.Connection | None = None
         self._reader_epoch = 0
         self._last_data_version: _DbVersion | None = None
+        self._last_connections_state: object = None
+        self._last_settle_change: tuple[int, int] | None = None
+        self._stamps = PageStampCache()
         self._read_at: dict[ChangedPage, _LastRead] = {}
         self._served_at: dict[ChangedPage, _LastRead] = {}
         sessions.first_tell(self._first_word)
@@ -364,9 +367,8 @@ class PageChanges:
                 stored.append((watched.page, shows))
             else:
                 asked.append((watched.page, shows))
-        for page, shows in stored:
-            if (settle := shows.settle) is not None:
-                _tried(f"settle what {page} shows", partial(settle, self._looking.database))
+        if any(shows.settle is not None for _, shows in stored):
+            self._settle(stored)
         moved = (
             set(await asyncio.get_running_loop().run_in_executor(self._reader, self._read, stored))
             if stored
@@ -376,8 +378,12 @@ class PageChanges:
         clock = self._looking.accounts.clock
         for page, shows in asked:
             if isinstance(shows, _Served) and shows.stamp is not None:
+                if not stored:
+                    await asyncio.get_running_loop().run_in_executor(
+                        self._reader, self._refresh_connections_state
+                    )
                 now = clock().timestamp()
-                served_stamp = shows.stamp(self._looking.accounts, self._last_data_version)
+                served_stamp = shows.stamp(self._looking.accounts, self._last_connections_state)
                 if self._served_waits(page, served_stamp, now):
                     continue
                 served_due.append((page, shows, served_stamp, now))
@@ -413,16 +419,44 @@ class PageChanges:
                 PagesChangedPayload(pages=[watched.page for watched in changed])
             )
 
+    def _settle(self, stored: Sequence[tuple[ChangedPage, _Stored]]) -> None:
+        current = _tried(
+            "check whether the database changed before settling",
+            partial(change_stamp, self._looking.database),
+        )
+        if not isinstance(current, _Unread) and current == self._last_settle_change:
+            return
+        all_ok = True
+        for page, shows in stored:
+            if (settle := shows.settle) is not None:
+                outcome = _tried(
+                    f"settle what {page} shows", partial(settle, self._looking.database)
+                )
+                if isinstance(outcome, _Unread):
+                    all_ok = False
+        if all_ok:
+            after = _tried(
+                "record database state after settling",
+                partial(change_stamp, self._looking.database),
+            )
+            if not isinstance(after, _Unread):
+                self._last_settle_change = after
+
     def _read(self, stored: list[tuple[ChangedPage, _Stored]]) -> list[ChangedPage]:
         clock = self._looking.accounts.clock
-        stamp, now = self._stamp(), clock().timestamp()
-        due: list[tuple[ChangedPage, _Stored]] = [
-            (page, shows) for page, shows in stored if not self._waits(page, shows, stamp, now)
+        now = clock().timestamp()
+        pages: list[ChangedPage] = [page for page, _ in stored]
+        stamps = self._stamp_pages(pages, include_connections="cards" in pages)
+        epoch = self._reader_epoch
+        due: list[tuple[ChangedPage, _Stored, object]] = [
+            (page, shows, None if stamps is None else stamps.get(page))
+            for page, shows in stored
+            if not self._waits(page, shows, None if stamps is None else stamps.get(page), now)
         ]
         if not due:
             return []
         moved: list[ChangedPage] = []
-        for page, shows in due:
+        for page, shows, page_stamp in due:
             database = _tried("open the database to look at the pages", self._reader_database)
             if isinstance(database, _Unread):
                 self._read_at.pop(page, None)
@@ -436,12 +470,13 @@ class PageChanges:
                 self._read_at.pop(page, None)
             else:
                 rest = max(0.0, ended - began) * RESTING
-                self._read_at[page] = _LastRead(stamp, now, ended + rest)
+                kept_stamp = page_stamp if self._reader_epoch == epoch else None
+                self._read_at[page] = _LastRead(kept_stamp, now, ended + rest)
             if self._moved(page, shown):
                 moved.append(page)
         return moved
 
-    def _waits(self, page: ChangedPage, shows: _Stored, stamp: _Stamp | None, now: float) -> bool:
+    def _waits(self, page: ChangedPage, shows: _Stored, stamp: object, now: float) -> bool:
         last = self._read_at.get(page)
         if last is None or now < last.at:
             return False
@@ -474,6 +509,8 @@ class PageChanges:
         self._read_at.clear()
         self._served_at.clear()
         self._last_data_version = None
+        self._last_connections_state = None
+        self._stamps.clear()
 
     def _tried_read[T](self, doing: str, attempt: Callable[[], T]) -> T | _Unread:
         try:
@@ -486,27 +523,90 @@ class PageChanges:
             logger.exception("Couldn't %s", doing)
             return _UNREAD
 
-    def _stamp(self) -> _Stamp | None:
+    def _refresh_connections_state(self) -> None:
+        self._stamp_pages((), include_connections=True)
+
+    def _stamp_pages(
+        self, pages: Sequence[ChangedPage], *, include_connections: bool
+    ) -> dict[ChangedPage, object] | None:
+        need: list[ChangedPage] = [page for page in pages if page != "browser"]
+        if include_connections:
+            need.append("connections")
+        if not self._refresh_db_stamps(need):
+            return None
+        context = self._extra_context(pages, include_connections=include_connections)
+        if include_connections:
+            self._last_connections_state = (
+                self._stamps.page_stamp("connections"),
+                context.config_state,
+            )
+        result: dict[ChangedPage, object] = {}
+        for page in pages:
+            if page == "browser":
+                result[page] = None
+                continue
+            ok, extra = extra_stamp(page, context)
+            result[page] = (self._stamps.page_stamp(page), extra) if ok else None
+        return result
+
+    def _refresh_db_stamps(self, need: Sequence[ChangedPage]) -> bool:
         try:
-            (version,) = self._reader_database().execute("PRAGMA data_version").fetchone()
+            database = self._reader_database()
+            (version,) = database.execute("PRAGMA data_version").fetchone()
             data_version = (self._reader_epoch, int(version))
             self._last_data_version = data_version
+            if self._stamps.needs_refresh(data_version, need):
+                database.execute("BEGIN")
+                try:
+                    (version,) = database.execute("PRAGMA data_version").fetchone()
+                    data_version = (self._reader_epoch, int(version))
+                    self._last_data_version = data_version
+                    self._stamps.refresh(database, data_version, need)
+                finally:
+                    if database.in_transaction:
+                        with suppress(sqlite3.Error):
+                            database.execute("ROLLBACK")
         except Exception:
             logger.exception("Couldn't tell whether the database changed; every page is read")
             self._drop_reader_database()
-            return None
-        try:
-            head = rolodex_page_store.head()
-        except Exception:
-            logger.exception("Couldn't tell whether the Rolodex changed; every page is read")
-            return None
+            return False
+        return True
+
+    def _extra_context(
+        self, pages: Sequence[ChangedPage], *, include_connections: bool
+    ) -> ExtraStampContext:
+        rolodex_head: str | None = None
+        rolodex_failed = False
+        if any(page in ROLODEX_PAGES for page in pages):
+            try:
+                rolodex_head = rolodex_page_store.head()
+            except Exception:
+                logger.exception(
+                    "Couldn't tell whether the Rolodex changed; every Rolodex page is read"
+                )
+                rolodex_failed = True
         devices = self._looking.accounts.devices
         mac_sources = (
             (bool(devices.switched_on("imessage")), bool(devices.files_open()))
-            if devices is not None
+            if "rolodex" in pages and devices is not None
             else None
         )
-        return data_version, head, mac_sources
+        config_state = (
+            config_stamp()
+            if include_connections or any(page in CONFIG_PAGES for page in pages)
+            else None
+        )
+        return ExtraStampContext(
+            rolodex_head=rolodex_head,
+            rolodex_failed=rolodex_failed,
+            mac_sources=mac_sources,
+            config_state=config_state,
+            atlas_key=self._looking.agent.atlas_key,
+            trail_files=lambda: (
+                file_stamp(paths.memory_log_file()),
+                file_stamp(paths.lessons_log_file()),
+            ),
+        )
 
     def _ready(self, readies: list[Callable[[_Looking], object]]) -> None:
         for ready in readies:

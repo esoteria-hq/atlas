@@ -401,6 +401,7 @@ def test_a_pass_run_again_after_its_progress_was_lost_adds_nothing_twice(
     fake_openai.reply(learned, when=is_memory_upkeep_call)
     clock.now += timedelta(hours=1)
     wait_until(lambda: len(_daily(isolated_home)) == 3, "the first pass")
+    upkeep_checked(clock)
     with closing(connect()) as database:
         database.execute("DELETE FROM memory_upkeep_read")
         database.commit()

@@ -3,6 +3,7 @@ sections (`convert`), under both files' locks, every line moved in the memory lo
 """
 
 import logging
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -26,6 +27,63 @@ def lines_of(target: Target, raw: str) -> list[Line]:
             for spot in placed(target, raw)
         ]
     )
+
+
+type _StatKey = tuple[int, int, int, int, int]
+
+_LAYOUT_LOCK = threading.RLock()
+_LAYOUT_OK: dict[str, _StatKey] = {}
+
+
+def _stat_of(path: Path) -> _StatKey:
+    st = path.stat()
+    return (st.st_mtime_ns, st.st_ctime_ns, st.st_size, st.st_ino, st.st_mode)
+
+
+def invalidate_layout_cache(path: Path | None = None) -> None:
+    """Drop cached layout-clean state for `path` (or all paths when None)."""
+    with _LAYOUT_LOCK:
+        if path is None:
+            _LAYOUT_OK.clear()
+        else:
+            _LAYOUT_OK.pop(str(path), None)
+
+
+def convert_unlocked_reading() -> dict[Target, str | None]:
+    """Like `convert_unlocked()`, returning the already-read raw text of each target when neither
+    needed conversion so callers can avoid reading the same files twice."""
+    raw_by_target: dict[Target, str | None] = {}
+    for target in ("user", "memory"):
+        path = path_of(target)
+        key = str(path)
+        try:
+            st = _stat_of(path)
+        except FileNotFoundError:
+            invalidate_layout_cache(path)
+            convert_unlocked(every_time=True)
+            return {}
+        except OSError:
+            invalidate_layout_cache(path)
+            raw_by_target[target] = None
+            continue
+        try:
+            text = path.read_bytes().decode("utf-8-sig")
+        except UnicodeDecodeError:
+            invalidate_layout_cache(path)
+            convert_unlocked(every_time=True)
+            return {}
+        except OSError:
+            invalidate_layout_cache(path)
+            raw_by_target[target] = None
+            continue
+        if not is_layout(text):
+            invalidate_layout_cache(path)
+            convert_unlocked(every_time=True)
+            return {}
+        with _LAYOUT_LOCK:
+            _LAYOUT_OK[key] = st
+        raw_by_target[target] = text
+    return raw_by_target
 
 
 def convert_unlocked(*, every_time: bool = False) -> list[str]:
@@ -57,12 +115,14 @@ def convert_unlocked(*, every_time: bool = False) -> list[str]:
             lines = ordered(lines)
             _keep_old(path_of("memory"), memory_raw if memory.converting else None)
             write_file(path_of("memory"), render("memory", lines))
+            invalidate_layout_cache(path_of("memory"))
             log.append(
                 "memory", _logged(memory.moves), at=moved_at, session_id=None, moved_from="memory"
             )
         if user.converting and user.lines is not None:
             _keep_old(path_of("user"), user_raw)
             write_file(path_of("user"), render("user", user.lines))
+            invalidate_layout_cache(path_of("user"))
             stays = [(line, was) for line, was in user.moves if line.target == "user"]
             log.append("user", _logged(stays), at=moved_at, session_id=None, moved_from="user")
             log.append(
@@ -101,14 +161,26 @@ def _keep_old(path: Path, raw: str | None) -> None:
 
 def _needs_converting(target: Target) -> bool:
     path = path_of(target)
-    if not path.exists():
-        return True
+    key = str(path)
     try:
-        return not is_layout(path.read_bytes().decode("utf-8-sig"))
-    except UnicodeDecodeError:
-        return True
-    except OSError:
+        st = _stat_of(path)
+    except OSError as error:
+        invalidate_layout_cache(path)
+        return isinstance(error, FileNotFoundError)
+    with _LAYOUT_LOCK:
+        if _LAYOUT_OK.get(key) == st:
+            return False
+    try:
+        ok = is_layout(path.read_bytes().decode("utf-8-sig"))
+    except (OSError, UnicodeDecodeError) as error:
+        invalidate_layout_cache(path)
+        return isinstance(error, UnicodeDecodeError)
+    if ok:
+        with _LAYOUT_LOCK:
+            _LAYOUT_OK[key] = st
         return False
+    invalidate_layout_cache(path)
+    return True
 
 
 def _logged(moved: list[tuple[Line, str]]) -> list[tuple[log.Operation, str, str | None]]:

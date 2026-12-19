@@ -1,5 +1,6 @@
 """Bounded skill discovery and supporting-file reads from explicitly configured roots."""
 
+import hashlib
 import json
 import os
 import re
@@ -8,7 +9,7 @@ import time
 from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import asdict, dataclass, replace
+from dataclasses import astuple, dataclass, replace
 from pathlib import Path
 from typing import Any, cast
 
@@ -29,6 +30,16 @@ SUPPORT = {"references", "scripts", "templates", "assets"}
 OVERLAYS_DIR = "_overlays"
 MAX_OVERLAY_BYTES = 16 * 1024
 _OVERLAY_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,99}")
+
+
+_SKIP_DIRS = frozenset(SUPPORT | {OVERLAYS_DIR})
+_PATHS_BASE = Path(paths.__file__).parent
+SHIPPED_BUNDLED_DIR = (
+    _PATHS_BASE / "bundled_skills"
+    if (_PATHS_BASE / "bundled_skills").exists()
+    else _PATHS_BASE.parent / "skills"
+)
+_CATALOG_ID = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16]
 
 
 _PLAYBOOK_KEYS = frozenset(
@@ -67,17 +78,13 @@ class Skill:
 
     def view(self) -> dict[str, Any]:
         return {
-            k: v
-            for k, v in asdict(self).items()
-            if k
-            not in {
-                "directory",
-                "requires_tools",
-                "packages",
-                "subagent_only",
-                "include_tools",
-                "playbook",
-            }
+            "id": self.id,
+            "name": self.name,
+            "description": self.description,
+            "origin": self.origin,
+            "version": self.version,
+            "enabled": self.enabled,
+            "problem": self.problem,
         }
 
 
@@ -317,8 +324,37 @@ def _as_asked(skill: Skill, offered: frozenset[str] | None, blocked: set[str]) -
     return replace(skill, problem=problem, enabled=enabled)
 
 
+def _shipped_bundled(root: Path) -> list[Skill]:
+    stamp = security.bundled_stamp(root, _SKIP_DIRS)
+    if stamp is not None and (raw := security.read_bundled_catalog(str(root), stamp, _CATALOG_ID)):
+        try:
+            cached: list[Skill] | None = [
+                security.decode_bundled(root, item, Skill, PlaybookSpec) for item in raw
+            ]
+        except (KeyError, TypeError, ValueError, IndexError):
+            cached = None
+        if cached is not None:
+            for skill in cached:
+                security.admit_cached("bundled", skill.version, skill.problem)
+            _built[("bundled", root)] = ((), 0.0, cached)
+            return cached
+    result = _listed("bundled", root)
+    security.keep_bundled({skill.version for skill in result})
+    if stamp is not None:
+        security.write_bundled_catalog(
+            str(root),
+            stamp,
+            _CATALOG_ID,
+            [security.encode_bundled(root, astuple(s)) for s in result],
+        )
+    _built[("bundled", root)] = ((), 0.0, result)
+    return result
+
+
 def _root_listed(origin: str, root: Path) -> list[Skill]:
     kept = _built.get((origin, root))
+    if origin == "bundled" and root == SHIPPED_BUNDLED_DIR:
+        return kept[2] if kept is not None else _shipped_bundled(root)
     now = time.monotonic()  # real clock: a cache's freshness: the bundled skills' tree
     if origin == "bundled" and kept is not None and now - kept[1] < _BUNDLED_LOOKED_AT_EVERY:
         return kept[2]
@@ -724,21 +760,33 @@ def cached_roots() -> list[tuple[str, Path]]:
     return [(p.name, p) for p in sorted(root.iterdir()) if p.is_dir() and not p.is_symlink()][:256]
 
 
+def _build_metadata_entries(skills: list[Skill]) -> list[dict[str, Any]]:
+    return [
+        {
+            "id": skill.id,
+            "name": skill.name,
+            "description": skill.description,
+            "origin": skill.origin,
+            "version": skill.version,
+            **({"subagent_only": True} if skill.subagent_only else {}),
+            **({"include_tools": list(skill.include_tools)} if skill.include_tools else {}),
+        }
+        for skill in effective(skills)
+        if skill.enabled and not skill.problem
+    ]
+
+
 def metadata(skills: list[Skill]) -> str:
+    """JSON-encoded `metadata_entries(skills)`."""
+    return json.dumps(_build_metadata_entries(skills))
+
+
+_DEFAULT_METADATA = metadata
+
+
+def metadata_entries(skills: list[Skill]) -> list[dict[str, Any]]:
     """Every usable skill's entry with its whole description; the
     prompt's list (`instruction_parts.skill_list`) shortens only what its budget can't fit."""
-    return json.dumps(
-        [
-            {
-                "id": skill.id,
-                "name": skill.name,
-                "description": skill.description,
-                "origin": skill.origin,
-                "version": skill.version,
-                **({"subagent_only": True} if skill.subagent_only else {}),
-                **({"include_tools": list(skill.include_tools)} if skill.include_tools else {}),
-            }
-            for skill in effective(skills)
-            if skill.enabled and not skill.problem
-        ]
-    )
+    if metadata is not _DEFAULT_METADATA:
+        return cast(list[dict[str, Any]], json.loads(metadata(skills)))
+    return _build_metadata_entries(skills)
