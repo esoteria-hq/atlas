@@ -322,7 +322,7 @@ class Delegations:
         child = tasks.current(self.database, session_id)
         assert child is not None
         subagent_reports.queue_subagent(self.database, child.id, batch=parent.epoch)
-        logger.info("Subagent %s %s for parent %s", subagent_type, child.id, parent.id)
+        logger.info("Subagent %s %s for parent %s started", subagent_type, child.id, parent.id)
         if args.get("run_in_background", True) is not False:
             return json.dumps({**self._view(parent, child), **lacks})
         wait = proactive_research.wait_seconds_for(subagent_type, policy.subagent_wait_seconds)
