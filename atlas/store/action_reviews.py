@@ -3,7 +3,8 @@ cards a task's end waits on (docs/adr/2026-11-11-a-new-message-keeps-a-waiting-c
 
 import json
 import sqlite3
-from collections.abc import Collection
+from collections.abc import Callable, Collection, Sequence
+from dataclasses import dataclass
 from typing import Literal, cast
 
 from atlas.authority import AuthorityChanged
@@ -15,11 +16,12 @@ from atlas.store import (
     campaign_operations,
     checked_tries,
     notifications,
+    permission_levels,
     review_sources,
     task_directions,
     tasks,
 )
-from atlas.store.approvals import proposed_by
+from atlas.store.approvals import Card, proposed_by
 from atlas.store.db import transaction
 from atlas.store.lifecycles import APPROVALS
 from atlas.tool_names import current_name, old_names
@@ -48,6 +50,270 @@ def task_for(database: sqlite3.Connection, card_id: str) -> tasks.Task | None:
         "SELECT task_id FROM action_reviews WHERE card_id=?", (card_id,)
     ).fetchone()
     return tasks.find(database, row[0]) if row else None
+
+
+def tasks_for(database: sqlite3.Connection, card_ids: Sequence[str]) -> dict[str, tasks.Task]:
+    """Batch version of `task_for` for `card_ids`."""
+    unique = sorted(set(card_ids))
+    if not unique:
+        return {}
+    cols = ",".join(f"t.{field}" for field in tasks.Task.__dataclass_fields__)
+    found: dict[str, tasks.Task] = {}
+    for start in range(0, len(unique), 500):
+        chunk = unique[start : start + 500]
+        marks = ",".join("?" * len(chunk))
+        for row in database.execute(
+            f"SELECT r.card_id,{cols} FROM action_reviews r JOIN tasks t ON t.id=r.task_id "
+            f"WHERE r.card_id IN ({marks})",
+            chunk,
+        ):
+            found[str(row[0])] = tasks.Task(*row[1:])
+    return found
+
+
+def _batch_missing_origins(database: sqlite3.Connection, task_ids: list[str]) -> set[str]:
+    missing: set[str] = set()
+    for start in range(0, len(task_ids), 250):
+        chunk = task_ids[start : start + 250]
+        marks = ",".join("?" * len(chunk))
+        for (orig,) in database.execute(
+            "WITH RECURSIVE family(orig,id) AS ("
+            f"SELECT id,id FROM tasks WHERE id IN ({marks}) "
+            "UNION SELECT f.orig,t.parent_id FROM tasks t JOIN family f ON t.id=f.id "
+            "WHERE t.parent_id IS NOT NULL "
+            "UNION SELECT f.orig,t.id FROM tasks t JOIN family f ON t.parent_id=f.id "
+            "UNION SELECT f.orig,e.execution_id FROM execution_followups e "
+            "JOIN family f ON e.task_id=f.id "
+            "UNION SELECT f.orig,e.task_id FROM execution_followups e "
+            "JOIN family f ON e.execution_id=f.id) "
+            "SELECT DISTINCT f.orig FROM family f LEFT JOIN execution_cards c ON c.task_id=f.id "
+            "WHERE (c.origin_kind='event' OR EXISTS(SELECT 1 FROM routine_runs r "
+            "WHERE r.task_id=f.id AND r.occurrence LIKE 'observation:%')) "
+            "AND NOT EXISTS(SELECT 1 FROM task_source_origins o WHERE o.task_id IN "
+            "(SELECT id FROM family f2 WHERE f2.orig=f.orig))",
+            chunk,
+        ):
+            missing.add(str(orig))
+    return missing
+
+
+def _batch_roots(
+    database: sqlite3.Connection, task_ids: list[str]
+) -> tuple[dict[str, tasks.Task], dict[str, str]]:
+    cols = ",".join(tasks.Task.__dataclass_fields__)
+    root_ids: dict[str, str] = {}
+    for start in range(0, len(task_ids), 500):
+        chunk = task_ids[start : start + 500]
+        marks = ",".join("?" * len(chunk))
+        for orig, root_id in database.execute(
+            "WITH RECURSIVE up(orig,id,parent_id) AS ("
+            f"SELECT id,id,parent_id FROM tasks WHERE id IN ({marks}) "
+            "UNION ALL SELECT up.orig,t.id,t.parent_id FROM tasks t JOIN up ON t.id=up.parent_id) "
+            "SELECT orig,id FROM up WHERE parent_id IS NULL",
+            chunk,
+        ):
+            root_ids[str(orig)] = str(root_id)
+    needed = sorted(set(task_ids) | set(root_ids.values()))
+    loaded: dict[str, tasks.Task] = {}
+    for start in range(0, len(needed), 500):
+        chunk = needed[start : start + 500]
+        marks = ",".join("?" * len(chunk))
+        for row in database.execute(f"SELECT {cols} FROM tasks WHERE id IN ({marks})", chunk):
+            task = tasks.Task(*row)
+            loaded[task.id] = task
+    return loaded, root_ids
+
+
+def _batch_directions(
+    database: sqlite3.Connection, root_tasks: list[tasks.Task]
+) -> dict[str, list[str]]:
+    auth: dict[str, list[str]] = {}
+    root_ids = sorted({t.id for t in root_tasks})
+    for start in range(0, len(root_ids), 500):
+        chunk = root_ids[start : start + 500]
+        marks = ",".join("?" * len(chunk))
+        for tid, instruction in database.execute(
+            "SELECT task_id,instruction FROM task_authority "
+            f"WHERE task_id IN ({marks}) ORDER BY id",
+            chunk,
+        ):
+            auth.setdefault(str(tid), []).append(str(instruction))
+    missing = [t for t in root_tasks if t.id not in auth]
+    from_atlas: set[int] = set()
+    msg_ids = sorted({t.message_id for t in missing})
+    for start in range(0, len(msg_ids), 500):
+        chunk = msg_ids[start : start + 500]
+        marks = ",".join("?" * len(chunk))
+        for (mid,) in database.execute(
+            f"SELECT id FROM messages WHERE id IN ({marks}) "
+            "AND json_extract(display_metadata,'$.from_atlas')",
+            chunk,
+        ):
+            from_atlas.add(int(mid))
+    for t in missing:
+        auth[t.id] = [] if t.message_id in from_atlas else [t.instruction]
+    return auth
+
+
+@dataclass(frozen=True)
+class _ProblemBatch:
+    now: float | None
+    connected_ids: set[str] | None
+    permission_of: Callable[[str, str], permission_levels.ActionPermission] | None
+    in_campaign: set[str]
+    invalidated_guards: set[str]
+    reviews: dict[str, tuple[str, str]]
+    missing_origins: set[str]
+    loaded_tasks: dict[str, tasks.Task]
+    root_ids: dict[str, str]
+    directions: dict[str, list[str]]
+    kept_on_stop: set[str]
+
+
+def _check_access_and_sources(
+    database: sqlite3.Connection, card: Card, batch: _ProblemBatch
+) -> str | None:
+    if batch.connected_ids is not None and batch.permission_of is not None:
+        if card.connection_id is not None and card.connection_id in batch.connected_ids:
+            action = action_permissions.action_of(card)
+            if action is not None and not batch.permission_of(card.connection_id, action).enabled:
+                try:
+                    action_permissions.check_card(database, card.id)
+                except AuthorityChanged as error:
+                    return str(error)
+    else:
+        try:
+            action_permissions.check_card(database, card.id)
+        except AuthorityChanged as error:
+            return str(error)
+    if card.id in batch.in_campaign:
+        try:
+            campaign_cards.check(database, card.id, now=batch.now)
+        except AuthorityChanged as error:
+            return str(error)
+    review = batch.reviews.get(card.id)
+    if review is not None and review[0] in batch.missing_origins:
+        return (
+            "The originating source identity is no longer retained. Start a new request naming "
+            "the current source so Atlas can recheck it and prepare a fresh action."
+        )
+    if card.id in batch.invalidated_guards:
+        return (
+            "The source changed after this action was prepared. Dismiss this draft so Atlas "
+            "can recheck the current source and prepare a fresh one."
+        )
+    return None
+
+
+def _check_review_task(card: Card, batch: _ProblemBatch) -> str | None:
+    review = batch.reviews.get(card.id)
+    if review is None:
+        return None
+    task_id, authority = review
+    task = batch.loaded_tasks.get(task_id)
+    if task is None:
+        return "The task that prepared this card no longer exists."
+    root = batch.loaded_tasks[batch.root_ids[task_id]]
+    given: list[str] = json.loads(authority)
+    stopped = (
+        task.stop_requested
+        or root.stop_requested
+        or task.status == "stopped"
+        or root.status == "stopped"
+    )
+    kept = task.id == root.id and answers_in_chat(task) and card.id in batch.kept_on_stop
+    if (
+        (stopped and not kept)
+        or task.superseded
+        or root.superseded
+        or batch.directions.get(root.id, [])[: len(given)] != given
+    ):
+        return "This card's task was stopped or changed. Ask for a fresh card."
+    return None
+
+
+def problems_for(
+    database: sqlite3.Connection,
+    cards: Sequence[Card],
+    *,
+    now: float | None = None,
+    connected_ids: set[str] | None = None,
+    permission_of: Callable[[str, str], permission_levels.ActionPermission] | None = None,
+) -> dict[str, str]:
+    """Batch version of `check`: maps each card_id that fails `check` to its AuthorityChanged
+    message."""
+    if not cards:
+        return {}
+    card_ids = [card.id for card in cards]
+    in_campaign: set[str] = set()
+    invalidated_guards: set[str] = set()
+    reviews: dict[str, tuple[str, str]] = {}
+    for start in range(0, len(card_ids), 500):
+        chunk = card_ids[start : start + 500]
+        marks = ",".join("?" * len(chunk))
+        for (cid,) in database.execute(
+            f"SELECT card_id FROM campaign_operation_cards WHERE card_id IN ({marks})", chunk
+        ):
+            in_campaign.add(str(cid))
+        for (cid,) in database.execute(
+            f"SELECT card_id FROM review_source_guards WHERE card_id IN ({marks}) "
+            "AND invalidated=1",
+            chunk,
+        ):
+            invalidated_guards.add(str(cid))
+        for cid, tid, authority in database.execute(
+            f"SELECT card_id,task_id,authority FROM action_reviews WHERE card_id IN ({marks})",
+            chunk,
+        ):
+            reviews[str(cid)] = (str(tid), str(authority))
+    review_tids = sorted({tid for tid, _ in reviews.values()})
+    missing_origins: set[str] = (
+        _batch_missing_origins(database, review_tids) if review_tids else set()
+    )
+    loaded_tasks, root_ids = _batch_roots(database, review_tids) if review_tids else ({}, {})
+    unique_roots = list({loaded_tasks[rid] for rid in root_ids.values() if rid in loaded_tasks})
+    directions = _batch_directions(database, unique_roots) if unique_roots else {}
+    stopped_cards = [
+        cid
+        for cid, (tid, _) in reviews.items()
+        if (task := loaded_tasks.get(tid)) is not None
+        and (root := loaded_tasks.get(root_ids.get(tid, ""))) is not None
+        and (
+            task.stop_requested
+            or root.stop_requested
+            or task.status == "stopped"
+            or root.status == "stopped"
+        )
+    ]
+    kept_on_stop: set[str] = set()
+    for start in range(0, len(stopped_cards), 500):
+        chunk = stopped_cards[start : start + 500]
+        marks = ",".join("?" * len(chunk))
+        for (cid,) in database.execute(
+            f"SELECT card_id FROM kept_on_stop_cards WHERE card_id IN ({marks})", chunk
+        ):
+            kept_on_stop.add(str(cid))
+    batch = _ProblemBatch(
+        now=now,
+        connected_ids=connected_ids,
+        permission_of=permission_of,
+        in_campaign=in_campaign,
+        invalidated_guards=invalidated_guards,
+        reviews=reviews,
+        missing_origins=missing_origins,
+        loaded_tasks=loaded_tasks,
+        root_ids=root_ids,
+        directions=directions,
+        kept_on_stop=kept_on_stop,
+    )
+    problems: dict[str, str] = {}
+    for card in cards:
+        problem = _check_access_and_sources(database, card, batch) or _check_review_task(
+            card, batch
+        )
+        if problem is not None:
+            problems[card.id] = problem
+    return problems
 
 
 def keep_own_cards(database: sqlite3.Connection, task_id: str) -> None:

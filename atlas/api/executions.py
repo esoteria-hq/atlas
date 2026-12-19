@@ -8,11 +8,10 @@ from datetime import UTC, datetime
 from typing import Any, cast
 
 from atlas import config
-from atlas.api import artifacts, card_attention, card_ends, secure_forms
+from atlas.api import artifacts, card_attention, execution_reads, secure_forms, task_views
 from atlas.api.artifacts import text_preview
 from atlas.api.card_about import about
 from atlas.api.card_views import cards_viewed
-from atlas.api.connection_holds import holds_by_connection
 from atlas.api.contracts.approvals import ApprovalCard
 from atlas.api.contracts.artifacts import ArtifactParams
 from atlas.api.contracts.executions import (
@@ -44,31 +43,26 @@ from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.stored_sessions import AttachedCard, HistoryMessage
 from atlas.api.contracts.tasks import TaskView
 from atlas.api.contracts.worth import Worth, WorthEstimate
+from atlas.api.execution_reads import Reads, ViewBatch, Work
 from atlas.api.history import history_messages
 from atlas.api.routines import Connection
 from atlas.api.rpc_errors import RpcError
-from atlas.api.task_views import view as task_view
 from atlas.harness.rep_time import on_rep_clock
 from atlas.store import (
-    approval_attention,
     briefs,
+    campaigns,
     card_dismissals,
     card_estimates,
-    card_liveness,
     card_urgency,
     card_worth,
     chat_areas,
+    chat_questions,
     closing_word_jobs,
-    connections,
     display_metadata,
     execution_attention,
     execution_cards,
     financial,
-    financial_accounting,
     info_card_ids,
-    notifications,
-    open_items,
-    published_files,
     review_sources,
     rolodex_pages,
     routines,
@@ -77,39 +71,32 @@ from atlas.store import (
     stuck_needs,
     task_inputs,
     task_states,
+    task_todos,
     tasks,
     unread_sources,
-    waits,
     working_day,
 )
-from atlas.store.approvals import Card, find_card
+from atlas.store.approvals import find_cards
 from atlas.store.db import transaction
 from atlas.store.lifecycles import TASKS
 from atlas.work_areas import WorkArea
 
 _MOST_LISTED = 200
-
-
-@dataclass(frozen=True)
-class _Reads:
-    by_root: dict[str, list[tasks.Task]]
-    answers: list[tuple[Any, ...]]
-    files: list[published_files.PublishedFile]
-    holds: dict[str, tuple[str | None, ...]]
-    # The connections that need reconnecting, by id.
-    reconnecting: dict[str, connections.Connection]
-    # The money in play, read once for every card's money and benefit (`financial.views`).
-    in_play: dict[str, financial_accounting.InPlay]
+_TRACKING: dict[str, OpenItemTracking] = {
+    "active": "active",
+    "paused": "paused",
+    "stopped": "stopped",
+}
 
 
 def _stuck_need(
     database: sqlite3.Connection,
     card: execution_cards.Card,
     stuck: stuck_cards.Stuck,
-    reads: _Reads,
+    reads: Reads,
 ) -> str:
     watched = (
-        connections.find_connection(database, card.origin_id)
+        reads.connections_by_id.get(card.origin_id)
         if card.origin_kind == "connection" and card.origin_id and stuck.fix == "try_again"
         else None
     )
@@ -130,167 +117,210 @@ def _stuck_need(
     )
 
 
-def _reads(database: sqlite3.Connection) -> _Reads:
-    by_root: dict[str, list[tasks.Task]] = {}
-    for task in tasks.list_tasks(database):
-        by_root.setdefault(tasks.root(database, task).id, []).append(task)
-    return _Reads(
-        by_root,
-        database.execute("SELECT * FROM execution_answers ORDER BY answered_at").fetchall(),
-        published_files.list_files(database),
-        holds_by_connection(database),
-        {
-            account.id: account
-            for account in connections.list_connections(database)
-            if account.state == "needs_reconnect"
-        },
-        financial_accounting.in_play(database),
-    )
-
-
-@dataclass(frozen=True)
-class _Work:
-    task: tasks.Task
-    followups: list[tasks.Task]
-    family: set[str]
-    stuck: stuck_cards.Stuck | None
-    reviews: list[Card]
-    needs_you: bool
-
-
-def _work(connection: Connection, card: execution_cards.Card, reads: _Reads) -> _Work:
-    task = tasks.find(connection.database, card.task_id)
-    assert task is not None
-    followups = [
-        found
-        for row in connection.database.execute(
-            "SELECT task_id FROM execution_followups WHERE execution_id=?", (task.id,)
-        )
-        if (found := tasks.find(connection.database, row[0]))
-    ]
-    members = [
-        each
-        for root in dict.fromkeys([task.id, *(f.id for f in followups)])
-        for each in reads.by_root.get(root, [])
-    ]
-    family = {each.id for each in members}
-    stuck = stuck_cards.find(connection.database, card.task_id)
-    reviews = [
-        found
-        for review in execution_cards.reviews(connection.database, card.task_id)
-        if (found := find_card(connection.database, review))
-    ]
-    pending = [r.id for r in reviews if r.status == "pending"]
-    aside = approval_attention.until(connection.database, pending)
-    waiting = [r for r in pending if r not in aside]
-    needs_you = (
-        stuck is not None
-        or bool(waiting)
-        or any(
-            t.id in family
-            and not t.superseded
-            and t.status == "waiting"
-            and waits.meaning(t.wait_reason) in {"question", "stuck", None}
-            for t in members
-        )
-    )
-    return _Work(task, followups, family, stuck, reviews, needs_you)
-
-
-_TRACKING: dict[str, OpenItemTracking] = {
-    "active": "active",
-    "paused": "paused",
-    "stopped": "stopped",
-}
-
-
-def _tracking(database: sqlite3.Connection, card: execution_cards.Card) -> OpenItemTracking | None:
-    item = open_items.get(database, card.open_item_id) if card.open_item_id else None
-    if item is None or item.status != "open":
-        return None
-    return _TRACKING.get(item.monitoring)
-
-
 def view(connection: Connection, card: execution_cards.Card) -> ExecutionCard:
-    reads = _reads(connection.database)
-    return _views(connection, [(card, _work(connection, card, reads))], reads)[0]
+    reads = execution_reads.load_reads(connection.database)
+    return _views(connection, [(card, execution_reads.work_for(card, reads))], reads)[0]
 
 
 def _views(
-    connection: Connection, shown: list[tuple[execution_cards.Card, _Work]], reads: _Reads
+    connection: Connection,
+    shown: list[tuple[execution_cards.Card, Work]],
+    reads: Reads,
+    *,
+    listed_params: ExecutionListParams | None = None,
 ) -> list[ExecutionCard]:
+    database = connection.database
+    now = connection.accounts.clock().timestamp()
+    all_review_ids = [rid for _, work in shown for rid in work.review_ids]
+    cards_by_id = {c.id: c for c in find_cards(database, all_review_ids)} if all_review_ids else {}
     reviewed = {
         each.id: each
         for each in cards_viewed(
-            connection.database,
-            [review for _, work in shown for review in work.reviews],
-            now=connection.accounts.clock().timestamp(),
+            database,
+            [cards_by_id[rid] for rid in all_review_ids if rid in cards_by_id],
+            now=now,
             in_play=reads.in_play,
         )
     }
     money = financial.views(
-        connection.database, ["execution:" + card.task_id for card, _ in shown], reads.in_play
+        database, ["execution:" + card.task_id for card, _ in shown], reads.in_play
     )
+    kept_followups = {
+        card.task_id: (
+            _live_tasks(work.followups)
+            if listed_params is not None and listed_params.followups == "live"
+            else work.followups
+        )
+        for card, work in shown
+    }
+    batch = execution_reads.load_view_batch(database, shown, reads, kept_followups, listed_params)
     return [
         _view(
             connection,
-            card,
-            work,
-            reads,
-            [reviewed[review.id] for review in work.reviews],
-            money.get("execution:" + card.task_id),
+            _CardViewInput(
+                card=card,
+                work=work,
+                reads=reads,
+                batch=batch,
+                reviews=[reviewed[rid] for rid in work.review_ids if rid in reviewed],
+                money=money.get("execution:" + card.task_id),
+                shown_followups=kept_followups[card.task_id],
+                now=now,
+            ),
         )
         for card, work in shown
     ]
 
 
-def _view(
-    connection: Connection,
+@dataclass(frozen=True)
+class _CardViewInput:
+    card: execution_cards.Card
+    work: Work
+    reads: Reads
+    batch: ViewBatch
+    reviews: list[ApprovalCard]
+    money: dict[str, Any] | None
+    shown_followups: list[tasks.Task]
+    now: float
+
+
+def _card_worth(
+    database: sqlite3.Connection, card: execution_cards.Card, work: Work, batch: ViewBatch
+) -> tuple[Any, card_estimates.Estimate | None]:
+    if card.routine_id and card.routine_id.startswith("brief:"):
+        return None, None
+    estimate = batch.estimates.get(card.task_id)
+    worth = next(
+        (
+            found
+            for rid in work.review_ids
+            if (found := batch.review_worths.get(rid)) is not None and found.deal_id is not None
+        ),
+        None,
+    )
+    if worth is None and (
+        card.task_id in batch.app_items_by_card or card.task_id in batch.brief_meetings
+    ):
+        worth = card_worth.worth_of_work(database, card.task_id)
+    return worth, estimate
+
+
+def _prepared_files(
+    database: sqlite3.Connection, card: execution_cards.Card, family: set[str], reads: Reads
+) -> list[str]:
+    linked = list(json.loads(card.communication_refs).get("files", []))
+    if not linked:
+        return []
+    owned = {f.id for f in reads.files if f.task_id in family}
+    if not all(fid in owned for fid in linked):
+        owned |= execution_cards.owned_files(database, card.task_id, linked)
+    return [fid for fid in linked if fid in owned]
+
+
+def _card_urgency(
+    card: execution_cards.Card, work: Work, batch: ViewBatch, now: float
+) -> card_urgency.Urgency | None:
+    if not (work.needs_you or card.task_id in batch.urgent_ids):
+        return None
+    item_info = batch.items.get(card.open_item_id) if card.open_item_id else None
+    zone = config.rep_timezone()
+    return execution_reads.urgency_for(
+        is_urgent=card.task_id in batch.urgent_ids,
+        deadline=item_info[2] if item_info else None,
+        now=now,
+        today=datetime.fromtimestamp(now, zone).date(),
+        zone=zone,
+    )
+
+
+def _batch_task_view(
+    database: sqlite3.Connection,
+    task: tasks.Task,
     card: execution_cards.Card,
-    work: _Work,
-    reads: _Reads,
-    reviews: list[ApprovalCard],
-    money: dict[str, Any] | None,
-) -> ExecutionCard:
-    task, followups, family, stuck = work.task, work.followups, work.family, work.stuck
+    reads: Reads,
+    batch: ViewBatch,
+) -> TaskView:
+    root = reads.root_of.get(task.id)
+    if root is not None:
+        dest = reads.followup_parent.get(root) or (root if root == card.task_id else None)
+        pcard = (
+            (card if card.origin_kind != "routine" else None)
+            if dest == card.task_id
+            else task_views.private_card(database, task)
+        )
+    else:
+        pcard = task_views.private_card(database, task)
+    question = chat_questions.pending(database, task)
+    todos = None
+    if pcard is None and task.id in batch.todo_tasks:
+        page = task_todos.page(database, task.id, limit=8)
+        if page.total:
+            todos = task_views.todo_page(page)
+    return TaskView.model_validate(task).model_copy(
+        update={
+            "area": batch.areas.get(task.session_id),
+            "optional_question_id": question.call_id if question else None,
+            "human_control": task_views.human_control(database, task)
+            if task.id in batch.takeover_tasks
+            else None,
+            "held_line": task_views.held_line(task),
+            "result": pcard.communication or ""
+            if pcard and task.id == pcard.task_id
+            else ""
+            if pcard
+            else task.result,
+            "todos": todos,
+            "campaigns": [
+                task_views.campaign_view(database, c)
+                for c in campaigns.list_campaigns(database, task_id=task.id)
+            ]
+            if task.id in batch.campaign_tasks
+            else [],
+        }
+    )
+
+
+def _view(connection: Connection, data: _CardViewInput) -> ExecutionCard:
+    database = connection.database
+    card, work, reads, batch = data.card, data.work, data.reads, data.batch
+    task, family, stuck = work.task, work.family, work.stuck
     roots = {
         each.id: top.session_id
-        for top in [task, *followups]
+        for top in [task, *work.followups]
         for each in reads.by_root.get(top.id, [])
     }
-    attention = execution_attention.find(connection.database, card.task_id)
-    estimate = card_estimates.find(connection.database, card.task_id)
-    worth = card_worth.worth_of_work(connection.database, card.task_id)
-    if card.routine_id and card.routine_id.startswith("brief:"):
-        worth, estimate = None, None
-    shown_task = task_view(connection.database, task)
-    chat_session_id, discussion = _discussion_of(connection, card)
+    attention = batch.attentions.get(card.task_id) or execution_attention.Attention(card.task_id)
+    worth, estimate = _card_worth(database, card, work, batch)
+    shown_task = _batch_task_view(database, task, card, reads, batch)
+    chat_session_id, discussion, left_out = _discussion_view(connection, card, batch)
+    forms = [
+        secure_forms.view(form)
+        for _, form in sorted(
+            (pair for tid in family for pair in batch.forms_by_task.get(tid, ())),
+            key=lambda pair: (pair[1].asked_at, pair[0]),
+        )
+    ]
+    item_info = batch.items.get(card.open_item_id) if card.open_item_id else None
+    tracking = _TRACKING.get(item_info[1]) if item_info and item_info[0] == "open" else None
     return ExecutionCard(
         area=shown_task.area,
-        **_financial_fields(card, money, reviews),
-        about=about(connection.database, card),
+        **_financial_fields(card, data.money, data.reviews),
+        about=batch.abouts[card.task_id],
         worth=Worth(**asdict(worth)) if worth else None,
         estimate=WorthEstimate(**asdict(estimate)) if estimate else None,
-        prepared_files=execution_cards.prepared(connection.database, card.task_id),
-        reviews=reviews,
-        secure_forms=secure_forms.of_tasks(connection.database, sorted(family)),
-        disposition=_disposition(connection.database, card.task_id, attention),
-        stuck=_stuck_view(connection.database, card, stuck, reads),
+        prepared_files=_prepared_files(database, card, family, reads),
+        reviews=data.reviews,
+        secure_forms=forms,
+        disposition=_disposition(database, card.task_id, attention),
+        stuck=_stuck_view(database, card, stuck, reads),
         needs_you=work.needs_you,
-        status_card=execution_cards.is_status(connection.database, card.task_id),
-        open_item=ExecutionOpenItem(
-            id=card.open_item_id,
-            tracking=_tracking(connection.database, card),
-        )
+        status_card=card.task_id in batch.status_ids,
+        open_item=ExecutionOpenItem(id=card.open_item_id, tracking=tracking)
         if card.open_item_id
         else None,
-        own_work=execution_cards.own_work_card(connection.database, card.task_id) is not None,
-        urgency=(
-            card_urgency.of(connection.database, card, now=connection.accounts.clock().timestamp())
-            if work.needs_you or notifications.urgent_reason(connection.database, card.task_id)
-            else None
-        ),
-        ends=card_ends.of(connection.database, card.task_id) if work.needs_you else None,
+        own_work=card.task_id in batch.own_work_ids,
+        urgency=_card_urgency(card, work, batch, data.now),
+        ends=batch.ends.get(card.task_id) if work.needs_you else None,
         answers=[
             ExecutionAnswer(
                 task_id=row[0],
@@ -300,8 +330,10 @@ def _view(
                 answered_at=row[4],
                 files=[
                     MessageFileView.model_validate(file)
-                    for file in task_inputs.retained(connection.database, row[0], row[1])
-                ],
+                    for file in task_inputs.retained(database, row[0], row[1])
+                ]
+                if (row[0], row[1]) in batch.answer_file_keys
+                else [],
             )
             for row in reads.answers
             if row[0] in family
@@ -319,28 +351,37 @@ def _view(
         scheduled_at=card.scheduled_at,
         task=shown_task,
         files=[
-            artifacts.view(connection.database, f, roots.get(f.task_id))
+            artifacts.view(database, f, roots.get(f.task_id))
             for f in reads.files
             if f.task_id in family
         ],
-        followups=[task_view(connection.database, t) for t in followups],
+        followups=[_batch_task_view(database, t, card, reads, batch) for t in data.shown_followups],
+        followups_left_out=len(work.followups) - len(data.shown_followups),
         chat_session_id=chat_session_id,
         discussion=discussion,
+        discussion_left_out=left_out,
     )
 
 
-def _discussion_of(
-    connection: Connection, card: execution_cards.Card
-) -> tuple[str | None, list[HistoryMessage]]:
-    if not card.discussion_session_id:
-        return None, []
-    found = sessions.find_session(connection.database, card.discussion_session_id)
-    if found is not None and found.source == "chat":
-        return found.id, []
-    return None, history_messages(
-        sessions.display_history(connection.database, card.discussion_session_id),
-        shown_cards=info_card_ids.shown_in(connection.database, card.discussion_session_id),
-        closing_jobs=closing_word_jobs.in_session(connection.database, card.discussion_session_id),
+def _discussion_view(
+    connection: Connection, card: execution_cards.Card, batch: ViewBatch
+) -> tuple[str | None, list[HistoryMessage], int]:
+    sid = card.discussion_session_id
+    if not sid:
+        return None, [], 0
+    if batch.session_sources.get(sid) == "chat":
+        return sid, [], 0
+    if batch.discussions is not None:
+        kept, left_out = batch.discussions.get(sid, ([], 0))
+        return None, kept, left_out
+    return (
+        None,
+        history_messages(
+            sessions.display_history(connection.database, sid),
+            shown_cards=info_card_ids.shown_in(connection.database, sid),
+            closing_jobs=closing_word_jobs.in_session(connection.database, sid),
+        ),
+        0,
     )
 
 
@@ -360,15 +401,15 @@ def cards_listed(connection: Connection, params: ExecutionListParams) -> Executi
     """What `list_cards` answers once every card whose morning came is back (which each pass's
     `card_attention` step does too); reads only."""
     now = connection.accounts.clock().timestamp()
-    reads = _reads(connection.database)
+    reads = execution_reads.load_reads(connection.database)
     with rolodex_pages.one_read():
         if params.set_aside:
             aside = execution_cards.set_aside_cards(connection.database)[:_MOST_LISTED]
-            worked = [(card, _work(connection, card, reads)) for card in aside]
+            worked = [(card, execution_reads.work_for(card, reads)) for card in aside]
             return ExecutionListResult(
-                cards=[_listed(card, params) for card in _views(connection, worked, reads)]
+                cards=_views(connection, worked, reads, listed_params=params)
             )
-        shown: list[tuple[execution_cards.Card, _Work]] = []
+        shown: list[tuple[execution_cards.Card, Work]] = []
         gone = briefs.off_home(connection.database, now)
         day = working_day.current()
         for card in execution_cards.list_cards(connection.database):
@@ -376,46 +417,35 @@ def cards_listed(connection: Connection, params: ExecutionListParams) -> Executi
                 break
             if card.task_id in gone:
                 continue
-            work = _work(connection, card, reads)
-            if not card_liveness.faded(
-                connection.database,
-                card,
-                needs_you=work.needs_you,
-                status=work.task.status,
-                now=now,
-                day=day,
-            ):
+            work = execution_reads.work_for(card, reads)
+            if not _is_faded(card, work, reads, now=now, day=day):
                 shown.append((card, work))
-        return ExecutionListResult(
-            cards=[_listed(card, params) for card in _views(connection, shown, reads)]
-        )
+        return ExecutionListResult(cards=_views(connection, shown, reads, listed_params=params))
 
 
-def _listed(card: ExecutionCard, params: ExecutionListParams) -> ExecutionCard:
-    whole = card.discussion
-    kept = whole[_newest_exchange(whole) :] if params.discussion == "newest" else whole
-    followups = _live(card.followups) if params.followups == "live" else card.followups
-    return card.model_copy(
-        update={
-            "discussion": [m.model_copy(update={"parts": []}) for m in kept],
-            "discussion_left_out": len(whole) - len(kept),
-            "followups": followups,
-            "followups_left_out": len(card.followups) - len(followups),
-        }
-    )
+def _is_faded(
+    card: execution_cards.Card,
+    work: Work,
+    reads: Reads,
+    *,
+    now: float,
+    day: working_day.WorkingDay,
+) -> bool:
+    if work.needs_you or work.task.status != "completed" or card.discussion_session_id is not None:
+        return False
+    came = card.shown_at if card.shown_at is not None else card.scheduled_at
+    ends = day.end_after(came)
+    if (moment := reads.moments.get(card.task_id)) is not None:
+        ends = min(ends, moment)
+    return now >= ends
 
 
-def _live(followups: list[TaskView]) -> list[TaskView]:
+def _live_tasks(followups: list[tasks.Task]) -> list[tasks.Task]:
     return [
         task
         for at, task in enumerate(followups)
         if at == len(followups) - 1 or task.status not in TASKS.group("finished")
     ]
-
-
-def _newest_exchange(discussion: list[HistoryMessage]) -> int:
-    asked = [at for at, message in enumerate(discussion) if message.role == "rep"]
-    return asked[-1] if asked else max(len(discussion) - 1, 0)
 
 
 async def get(connection: Connection, params: ExecutionParams) -> ExecutionGetResult:
@@ -645,7 +675,7 @@ def _stuck_view(
     database: sqlite3.Connection,
     card: execution_cards.Card,
     stuck: stuck_cards.Stuck | None,
-    reads: _Reads,
+    reads: Reads,
 ) -> ExecutionStuck | None:
     if stuck is None:
         return None

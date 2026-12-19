@@ -2,7 +2,7 @@
 user and what they were already told, one short line each."""
 
 import sqlite3
-from datetime import UTC, datetime
+from datetime import UTC, datetime, tzinfo
 
 from atlas import config
 from atlas.store import open_items_file
@@ -126,12 +126,30 @@ def lines(database: sqlite3.Connection, item_id: str, kind: str) -> list[str]:
     return _lines(database, item_id, kind, "")
 
 
+def all_lines(database: sqlite3.Connection) -> dict[tuple[str, str], list[str]]:
+    """Every item's asked and told lines as OPEN_ITEMS.md shows them, oldest first."""
+    zone = config.rep_timezone() or UTC
+    grouped: dict[tuple[str, str], list[str]] = {}
+    for item_id, kind, line, answer, is_unanswered, at, ended, card_kind in database.execute(
+        "SELECT item_id,kind,line,answer,not_responded,at,unanswered_at,card_kind "
+        "FROM open_item_notes WHERE kind IN ('asked','told') ORDER BY at,key"
+    ):
+        text = (
+            line
+            + (f" (answered: {answer})" if answer is not None else "")
+            + (_not_responded(at, card_kind, ended, zone=zone) if is_unanswered else "")
+        )
+        grouped.setdefault((str(item_id), str(kind)), []).append(text)
+    return grouped
+
+
 def _lines(database: sqlite3.Connection, item_id: str, kind: str, only: str) -> list[str]:
+    zone = config.rep_timezone() or UTC
     return [
         line
         + (f" (answered: {answer})" if answer is not None else "")
-        + (_not_responded(at, card_kind, ended) if unanswered else "")
-        for line, answer, unanswered, at, ended, card_kind in database.execute(
+        + (_not_responded(at, card_kind, ended, zone=zone) if is_unanswered else "")
+        for line, answer, is_unanswered, at, ended, card_kind in database.execute(
             "SELECT line,answer,not_responded,at,unanswered_at,card_kind FROM open_item_notes "
             f"WHERE item_id=? AND kind=? {only} ORDER BY at,key",
             (item_id, kind),
@@ -139,12 +157,14 @@ def _lines(database: sqlite3.Connection, item_id: str, kind: str, only: str) -> 
     ]
 
 
-def _not_responded(asked: float, card_kind: str | None, ended: float | None) -> str:
+def _not_responded(
+    asked: float, card_kind: str | None, ended: float | None, *, zone: tzinfo | None = None
+) -> str:
     if card_kind is None or ended is None:
         return " (not responded)"
     return (
-        f" (not responded: {_CARD_KINDS.get(card_kind, card_kind)}, asked {_moment(asked)}, "
-        f"went unanswered {_moment(ended)})"
+        f" (not responded: {_CARD_KINDS.get(card_kind, card_kind)}, "
+        f"asked {_moment(asked, zone=zone)}, went unanswered {_moment(ended, zone=zone)})"
     )
 
 
@@ -178,8 +198,10 @@ def _day(moment: float) -> str:
     return datetime.fromtimestamp(moment, zone).strftime("%d %b")
 
 
-def _moment(moment: float) -> str:
-    return datetime.fromtimestamp(moment, config.rep_timezone() or UTC).strftime("%d %b %H:%M")
+def _moment(moment: float, *, zone: tzinfo | None = None) -> str:
+    return datetime.fromtimestamp(moment, zone or config.rep_timezone() or UTC).strftime(
+        "%d %b %H:%M"
+    )
 
 
 def _marks(keys: list[str]) -> str:
