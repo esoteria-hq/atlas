@@ -1,6 +1,6 @@
-"""Deterministic POSIX shell lexer and pipeline safety classifier for Atlas Code.
+"""Deterministic tree-sitter-bash AST shell safety classifier for Atlas Code.
 
-Base layer module: Python standard library only, zero Atlas imports.
+Base layer module: Python standard library + tree-sitter-bash only, zero Atlas imports.
 """
 
 from __future__ import annotations
@@ -9,12 +9,15 @@ import os
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Literal
+
+import tree_sitter_bash
+from tree_sitter import Language, Node, Parser
 
 type ShellSafety = Literal["read_only", "mutating", "forbidden"]
 
 _ENV_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=.*$", re.DOTALL)
-_FD_DUP_RE = re.compile(r"^\d*>&\d+$")
 _FORK_BOMB_RE = re.compile(r":\s*\(\s*\)\s*\{")
 _AWK_SYSTEM_RE = re.compile(r"\bsystem\s*\(")
 
@@ -162,6 +165,23 @@ _DANGEROUS_RM_TARGETS = frozenset(
     {"/", "/*", "~", "~/", "$HOME", "${HOME}", "..", "/etc", "/usr", "/bin", "/sbin", "/System"}
 )
 
+_SUBSHELL_NODE_TYPES = frozenset({"subshell", "command_substitution", "process_substitution"})
+_CONTROL_NODE_TYPES = frozenset(
+    {
+        "for_statement",
+        "c_style_for_statement",
+        "while_statement",
+        "until_statement",
+        "if_statement",
+        "case_statement",
+        "select_statement",
+    }
+)
+_SKIP_COMMAND_CHILDREN = frozenset(
+    {"variable_assignment", "file_redirect", "heredoc_redirect", "herestring_redirect", "comment"}
+)
+_EXPANSION_MUTATE_OPS = frozenset({":=", "="})
+
 
 @dataclass(frozen=True)
 class ShellClassification:
@@ -173,263 +193,191 @@ class ShellClassification:
 
 
 @dataclass
-class _LexResult:
+class _AstAnalysis:
     segments: list[list[str]] = field(default_factory=list[list[str]])
-    subshells: list[str] = field(default_factory=list[str])
+    has_syntax_error: bool = False
+    has_fork_bomb: bool = False
     has_subshell: bool = False
     has_output_redirect: bool = False
     has_background: bool = False
-    unclosed_quote: bool = False
+    has_assignment_or_decl: bool = False
+    has_function_def: bool = False
+    has_compound_control: bool = False
 
 
-class _PosixLexer:
-    """Stateful POSIX shell tokenizer splitting commands by pipelines, chains, and subshells."""
-
-    def __init__(self, command: str) -> None:
-        self._cmd = command
-        self._n = len(command)
-        self._i = 0
-        self._segment: list[str] = []
-        self._word: list[str] = []
-        self._in_word = False
-        self.result = _LexResult()
-
-    def _flush_word(self) -> None:
-        if self._in_word:
-            self._segment.append("".join(self._word))
-            self._word.clear()
-            self._in_word = False
-
-    def _flush_segment(self) -> None:
-        self._flush_word()
-        if self._segment:
-            self.result.segments.append(list(self._segment))
-            self._segment.clear()
-
-    def _append_char(self, ch: str) -> None:
-        self._in_word = True
-        self._word.append(ch)
-
-    def _consume_single_quote(self) -> None:
-        self._in_word = True
-        self._i += 1
-        while self._i < self._n:
-            ch = self._cmd[self._i]
-            self._i += 1
-            if ch == "'":
-                return
-            self._word.append(ch)
-        self.result.unclosed_quote = True
-
-    def _consume_double_quote(self) -> None:
-        self._in_word = True
-        self._i += 1
-        while self._i < self._n:
-            ch = self._cmd[self._i]
-            if ch == '"':
-                self._i += 1
-                return
-            if (
-                ch == "\\"
-                and self._i + 1 < self._n
-                and self._cmd[self._i + 1] in ('"', "\\", "$", "`", "\n")
-            ):
-                self._word.append(self._cmd[self._i + 1])
-                self._i += 2
-            elif ch == "$" and self._i + 1 < self._n and self._cmd[self._i + 1] == "(":
-                self._consume_subshell_dollar()
-            elif ch == "`":
-                self._consume_subshell_backtick()
-            else:
-                self._word.append(ch)
-                self._i += 1
-        self.result.unclosed_quote = True
-
-    def _consume_subshell_dollar(self) -> None:
-        self.result.has_subshell = True
-        self._in_word = True
-        inner, self._i = _consume_dollar_paren(self._cmd, self._i + 2)
-        self.result.subshells.append(inner)
-        self._word.append("$(" + inner + ")")
-
-    def _consume_subshell_backtick(self) -> None:
-        self.result.has_subshell = True
-        self._in_word = True
-        inner, self._i = _consume_backtick(self._cmd, self._i + 1)
-        self.result.subshells.append(inner)
-        self._word.append("`" + inner + "`")
-
-    def _consume_process_sub(self, ch: str) -> None:
-        self._flush_word()
-        self.result.has_subshell = True
-        self._in_word = True
-        inner, self._i = _consume_dollar_paren(self._cmd, self._i + 2)
-        self.result.subshells.append(inner)
-        self._word.append(ch + "(" + inner + ")")
-
-    def _consume_ampersand(self) -> None:
-        nxt = self._cmd[self._i + 1] if self._i + 1 < self._n else ""
-        if nxt == "&":
-            self._flush_segment()
-            self._i += 2
-            return
-        if nxt == ">":
-            self._flush_word()
-            self.result.has_output_redirect = True
-            step = 3 if (self._i + 2 < self._n and self._cmd[self._i + 2] == ">") else 2
-            self._i = _skip_redirect_target(self._cmd, self._i + step)
-            return
-        self.result.has_background = True
-        self._flush_segment()
-        self._i += 1
-
-    def _consume_output_redirect(self) -> None:
-        redir_start = self._i
-        if self._cmd[self._i].isdigit():
-            self._i += 1
-        nxt = self._cmd[self._i + 1] if self._i + 1 < self._n else ""
-        if nxt == "&":
-            target_end = self._i + 2
-            while target_end < self._n and self._cmd[target_end].isdigit():
-                target_end += 1
-            if _FD_DUP_RE.fullmatch(self._cmd[redir_start:target_end]):
-                self._flush_word()
-                self._i = target_end
-                return
-        op_end = self._i + 2 if nxt in (">", "|", "&") else self._i + 1
-        self._flush_word()
-        self.result.has_output_redirect = True
-        self._i = _skip_redirect_target(self._cmd, op_end)
-
-    def _consume_input_redirect(self) -> None:
-        self._flush_word()
-        nxt = self._cmd[self._i + 1] if self._i + 1 < self._n else ""
-        if nxt == ">":
-            self.result.has_output_redirect = True
-            self._i = _skip_redirect_target(self._cmd, self._i + 2)
-        elif nxt == "<":
-            step = 3 if (self._i + 2 < self._n and self._cmd[self._i + 2] == "<") else 2
-            self._i += step
-        else:
-            self._i += 1
-
-    def _step_operator(self, ch: str) -> bool:
-        nxt = self._cmd[self._i + 1] if self._i + 1 < self._n else ""
-        if ch in ("<", ">") and nxt == "(":
-            self._consume_process_sub(ch)
-        elif ch in ("(", ")"):
-            self.result.has_subshell = True
-            self._flush_segment()
-            self._i += 1
-        elif ch in (";", "\n"):
-            self._flush_segment()
-            self._i += 1
-        elif ch == "|":
-            self._flush_segment()
-            self._i += 2 if nxt == "|" else 1
-        elif ch == "&":
-            self._consume_ampersand()
-        elif ch == ">" or (ch.isdigit() and not self._in_word and nxt == ">"):
-            self._consume_output_redirect()
-        elif ch == "<":
-            self._consume_input_redirect()
-        else:
-            return False
-        return True
-
-    def _step_quoting(self, ch: str) -> bool:
-        nxt = self._cmd[self._i + 1] if self._i + 1 < self._n else ""
-        if ch == "'":
-            self._consume_single_quote()
-        elif ch == '"':
-            self._consume_double_quote()
-        elif ch == "\\" and self._i + 1 < self._n:
-            if nxt != "\n":
-                self._append_char(nxt)
-            self._i += 2
-        elif ch == "$" and nxt == "(":
-            self._consume_subshell_dollar()
-        elif ch == "`":
-            self._consume_subshell_backtick()
-        else:
-            return False
-        return True
-
-    def lex(self) -> _LexResult:
-        while self._i < self._n:
-            ch = self._cmd[self._i]
-            if ch in (" ", "\t"):
-                self._flush_word()
-                self._i += 1
-            elif ch == "#" and not self._in_word:
-                while self._i < self._n and self._cmd[self._i] != "\n":
-                    self._i += 1
-            elif not self._step_quoting(ch) and not self._step_operator(ch):
-                self._append_char(ch)
-                self._i += 1
-        self._flush_segment()
-        return self.result
+@lru_cache(maxsize=1)
+def _bash_language() -> Language:
+    return Language(tree_sitter_bash.language())
 
 
-def _lex_posix(command: str) -> _LexResult:
-    return _PosixLexer(command).lex()
+def _node_text(node: Node) -> str:
+    raw = node.text
+    return raw.decode("utf-8", errors="replace") if raw is not None else ""
 
 
-def _consume_dollar_paren(command: str, start: int) -> tuple[str, int]:
-    depth = 1
-    i = start
-    n = len(command)
-    quote: str | None = None
-    while i < n and depth > 0:
-        c = command[i]
-        if c == "\\" and quote != "'" and i + 1 < n:
-            i += 2
-            continue
-        if quote is not None:
-            if c == quote:
-                quote = None
-        elif c in ("'", '"'):
-            quote = c
-        elif c == "(":
-            depth += 1
-        elif c == ")":
-            depth -= 1
-            if depth == 0:
-                return command[start:i], i + 1
-        i += 1
-    return command[start:i], i
-
-
-def _consume_backtick(command: str, start: int) -> tuple[str, int]:
-    i = start
-    n = len(command)
+def _unescape_word(text: str) -> str:
+    out: list[str] = []
+    i = 0
+    n = len(text)
     while i < n:
-        if command[i] == "\\" and i + 1 < n:
-            i += 2
-            continue
-        if command[i] == "`":
-            return command[start:i], i + 1
-        i += 1
-    return command[start:i], i
-
-
-def _skip_redirect_target(command: str, start: int) -> int:
-    n = len(command)
-    i = start
-    while i < n and command[i] in (" ", "\t"):
-        i += 1
-    while i < n and command[i] not in (" ", "\t", ";", "|", "&", "\n", "<", ">"):
-        if command[i] in ("'", '"'):
-            quote = command[i]
-            i += 1
-            while i < n and command[i] != quote:
-                i += 2 if (quote == '"' and command[i] == "\\" and i + 1 < n) else 1
-            i += 1 if i < n else 0
-        elif command[i] == "\\" and i + 1 < n:
+        ch = text[i]
+        if ch == "\\" and i + 1 < n:
+            nxt = text[i + 1]
+            if nxt != "\n":
+                out.append(nxt)
             i += 2
         else:
+            out.append(ch)
             i += 1
-    return i
+    return "".join(out)
+
+
+def _unescape_double_quoted(text: str) -> str:
+    out: list[str] = []
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if ch == "\\" and i + 1 < n and text[i + 1] in ('"', "\\", "$", "`", "\n"):
+            if text[i + 1] != "\n":
+                out.append(text[i + 1])
+            i += 2
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
+def _strip_quoted(txt: str, prefix: str, suffix: str) -> str:
+    min_len = len(prefix) + len(suffix)
+    if len(txt) >= min_len and txt.startswith(prefix) and txt.endswith(suffix):
+        return txt[len(prefix) : -len(suffix)]
+    return txt
+
+
+def _unquote_node(node: Node) -> str:
+    kind = node.type
+    if kind in ("command_name", "concatenation"):
+        return "".join(_unquote_node(c) for c in node.children)
+    if kind == "word":
+        return _unescape_word(_node_text(node))
+    if kind == "string":
+        parts = [
+            _unescape_double_quoted(_node_text(c)) if c.type == "string_content" else _node_text(c)
+            for c in node.children
+            if c.is_named
+        ]
+        return "".join(parts)
+    quotes = {
+        "raw_string": ("'", "'"),
+        "ansi_c_string": ("$'", "'"),
+        "translated_string": ('$"', '"'),
+    }
+    if kind in quotes:
+        prefix, suffix = quotes[kind]
+        return _strip_quoted(_node_text(node), prefix, suffix)
+    return _node_text(node)
+
+
+def _is_safe_file_redirect(node: Node) -> bool:
+    if any(c.type == "ERROR" or c.is_missing for c in node.children):
+        return False
+    ops = [c.type for c in node.children if not c.is_named]
+    dest = node.child_by_field_name("destination")
+    if ops == ["<"]:
+        return True
+    if ops in ([">&"], ["<&"]):
+        if dest is None:
+            return "&-" in _node_text(node)
+        return dest.type == "number" or _node_text(dest) == "-"
+    return False
+
+
+def _body_calls_function(node: Node, func_name: str) -> bool:
+    if node.type == "command":
+        name_node = node.child_by_field_name("name")
+        if name_node is not None and _unquote_node(name_node) == func_name:
+            return True
+    return any(_body_calls_function(child, func_name) for child in node.children)
+
+
+def _extract_command_words(node: Node) -> list[str]:
+    words: list[str] = []
+    for child in node.children:
+        if not child.is_named or child.type in _SKIP_COMMAND_CHILDREN:
+            continue
+        words.append(_unquote_node(child))
+    return words
+
+
+def _is_mutating_state_node(node: Node, *, inside_command: bool) -> bool:
+    kind = node.type
+    if kind in ("declaration_command", "unset_command"):
+        return True
+    if kind == "variable_assignment" and not inside_command:
+        return True
+    return kind == "expansion" and any(
+        not c.is_named and c.type in _EXPANSION_MUTATE_OPS for c in node.children
+    )
+
+
+def _record_function_def(node: Node, analysis: _AstAnalysis) -> None:
+    analysis.has_function_def = True
+    name_node = node.child_by_field_name("name")
+    body_node = node.child_by_field_name("body")
+    if name_node is None or body_node is None:
+        return
+    func_name = _unquote_node(name_node)
+    if func_name and _body_calls_function(body_node, func_name):
+        analysis.has_fork_bomb = True
+
+
+def _record_named_node(node: Node, analysis: _AstAnalysis, *, inside_command: bool) -> None:
+    kind = node.type
+    if kind == "command":
+        if words := _extract_command_words(node):
+            analysis.segments.append(words)
+        return
+    if kind in _SUBSHELL_NODE_TYPES:
+        analysis.has_subshell = True
+        return
+    if kind == "file_redirect":
+        if not _is_safe_file_redirect(node):
+            analysis.has_output_redirect = True
+        return
+    if kind == "function_definition":
+        _record_function_def(node, analysis)
+        return
+    if kind in _CONTROL_NODE_TYPES:
+        analysis.has_compound_control = True
+    elif _is_mutating_state_node(node, inside_command=inside_command):
+        analysis.has_assignment_or_decl = True
+
+
+def _inspect_ast_node(node: Node, analysis: _AstAnalysis, *, inside_command: bool) -> None:
+    kind = node.type
+    if kind == "ERROR" or node.is_missing:
+        analysis.has_syntax_error = True
+    elif not node.is_named:
+        if kind == "&":
+            analysis.has_background = True
+        return
+    _record_named_node(node, analysis, inside_command=inside_command)
+    next_inside_cmd = inside_command or kind == "command"
+    for child in node.children:
+        _inspect_ast_node(
+            child,
+            analysis,
+            inside_command=next_inside_cmd and child.type == "variable_assignment",
+        )
+
+
+def _analyze_ast(command: str) -> _AstAnalysis:
+    parser = Parser(_bash_language())
+    tree = parser.parse(command.encode("utf-8"))
+    analysis = _AstAnalysis(has_syntax_error=tree.root_node.has_error)
+    _inspect_ast_node(tree.root_node, analysis, inside_command=False)
+    return analysis
 
 
 def _strip_leading_env_and_wrappers(tokens: Sequence[str]) -> list[str]:
@@ -666,36 +614,43 @@ def _is_read_only_git_branch(args: Sequence[str]) -> tuple[bool, str]:
     return True, ""
 
 
-def _lex_mutating_reason(lexed: _LexResult, *, has_commands: bool) -> str | None:
-    if lexed.unclosed_quote:
-        return "Command has an unclosed quote and cannot be verified as read-only."
-    if lexed.has_subshell:
-        return "Command uses a subshell or command substitution."
-    if lexed.has_output_redirect:
-        return "Command uses output redirection."
-    if lexed.has_background:
-        return "Command uses background operator `&`."
-    if not has_commands:
-        return "Command contains only environment assignments without a read-only command."
+def _ast_mutating_reason(analysis: _AstAnalysis, *, has_commands: bool) -> str | None:
+    checks: tuple[tuple[bool, str], ...] = (
+        (
+            analysis.has_syntax_error,
+            "Command has a syntax error or unclosed quote and cannot be verified as read-only.",
+        ),
+        (analysis.has_subshell, "Command uses a subshell, command, or process substitution."),
+        (analysis.has_output_redirect, "Command uses output redirection."),
+        (analysis.has_background, "Command uses background operator `&`."),
+        (analysis.has_function_def, "Command defines a shell function."),
+        (
+            analysis.has_assignment_or_decl,
+            "Command mutates shell variables or environment state.",
+        ),
+        (
+            analysis.has_compound_control,
+            "Command uses a shell control-flow statement.",
+        ),
+        (
+            not has_commands,
+            "Command contains only environment assignments without a read-only command.",
+        ),
+    )
+    for flag, message in checks:
+        if flag:
+            return message
     return None
 
 
-def _find_forbidden(
-    cleaned_segments: Sequence[Sequence[str]],
-    subshells: Sequence[str],
-    commands: tuple[str, ...],
-) -> ShellClassification | None:
+def _first_forbidden_reason(
+    analysis: _AstAnalysis, cleaned_segments: Sequence[list[str]]
+) -> str | None:
+    if analysis.has_fork_bomb:
+        return "Shell fork bomb pattern is forbidden."
     for seg in cleaned_segments:
         if reason := _check_forbidden_segment(seg):
-            return ShellClassification(safety="forbidden", reason=reason, commands=commands)
-    for inner in subshells:
-        inner_cls = classify_shell_command(inner)
-        if inner_cls.safety == "forbidden":
-            return ShellClassification(
-                safety="forbidden",
-                reason=f"Forbidden command inside subshell: {inner_cls.reason}",
-                commands=(*commands, *inner_cls.commands),
-            )
+            return reason
     return None
 
 
@@ -709,15 +664,15 @@ def classify_shell_command(command: str) -> ShellClassification:
             safety="forbidden", reason="Shell fork bomb pattern is forbidden.", commands=()
         )
 
-    lexed = _lex_posix(stripped)
+    analysis = _analyze_ast(stripped)
     cleaned_segments = [
-        eff for raw in lexed.segments if (eff := _strip_leading_env_and_wrappers(raw))
+        eff for raw in analysis.segments if (eff := _strip_leading_env_and_wrappers(raw))
     ]
     commands = tuple(_command_name(seg[0]) for seg in cleaned_segments)
 
-    if forbidden := _find_forbidden(cleaned_segments, lexed.subshells, commands):
-        return forbidden
-    if mutating_reason := _lex_mutating_reason(lexed, has_commands=bool(cleaned_segments)):
+    if forbidden := _first_forbidden_reason(analysis, cleaned_segments):
+        return ShellClassification(safety="forbidden", reason=forbidden, commands=commands)
+    if mutating_reason := _ast_mutating_reason(analysis, has_commands=bool(cleaned_segments)):
         return ShellClassification(safety="mutating", reason=mutating_reason, commands=commands)
 
     for seg in cleaned_segments:

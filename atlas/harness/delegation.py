@@ -15,7 +15,13 @@ from atlas import config, files_computer
 from atlas.audio_models import listens_to_audio
 from atlas.browsing_place import has_browser
 from atlas.connector_tiles import mac_app_tile
-from atlas.harness import assignment, deck_stops, proactive_research, session_fork
+from atlas.harness import (
+    assignment,
+    code_worktree_delegation,
+    deck_stops,
+    proactive_research,
+    session_fork,
+)
 from atlas.harness.control import Correction, CorrectionRefused, HandedOver
 from atlas.harness.prompt import Trigger
 from atlas.harness.task_context import child_blocker, worked_for
@@ -276,28 +282,34 @@ class Delegations:
         if queued >= policy.queued_tasks:
             return tool_error("The profile task queue is full; wait for existing work to finish.")
         session_id = resumed.session_id if resumed else uuid.uuid4().hex
-        model_text = (
-            session_fork.prepare_clone(
-                self.database,
-                session_fork.CloneOptions(
-                    parent=parent,
-                    child_session_id=session_id,
-                    prompt=prompt,
-                    readonly=readonly,
-                    resumed=resumed is not None,
-                    now=self.now(),
-                    exclude_call_id=context.run_state.tool_call_id,
-                ),
-            )
-            if subagent_type == "clone"
-            else None
+        raw_isolated = args.get("isolated_worktree", False)
+        if raw_isolated is not None and not isinstance(raw_isolated, bool):
+            return tool_error("isolated_worktree must be true or false.")
+        setup = await self._prepare_child_session(
+            code_worktree_delegation.CodeChildRequest(
+                parent,
+                session_id,
+                subagent_type,
+                description,
+                readonly,
+                bool(raw_isolated),
+                resumed,
+                permitted,
+                assignment.instructions(self.database, parent, prompt),
+                self.now(),
+            ),
+            prompt=prompt,
+            call_id=context.run_state.tool_call_id,
         )
+        if isinstance(setup, str):
+            return tool_error(setup)
+        instructions, model_text = setup
         self.start(
             session_id,
             prompt,
             trigger="job",
             toolset="child",
-            instructions=assignment.instructions(self.database, parent, prompt),
+            instructions=instructions,
             model_text=model_text,
             parent_id=parent.id,
             delegation_key=key,
@@ -309,18 +321,46 @@ class Delegations:
         )
         child = tasks.current(self.database, session_id)
         assert child is not None
-        logger.info(
-            "Subagent %s %s for parent %s %s",
-            subagent_type,
-            child.id,
-            parent.id,
-            "resumed" if resumed else "started",
-        )
         subagent_reports.queue_subagent(self.database, child.id, batch=parent.epoch)
+        logger.info("Subagent %s %s for parent %s started", subagent_type, child.id, parent.id)
         if args.get("run_in_background", True) is not False:
             return json.dumps({**self._view(parent, child), **lacks})
         wait = proactive_research.wait_seconds_for(subagent_type, policy.subagent_wait_seconds)
         return await self._await_child(parent, child, lacks, wait)
+
+    async def _prepare_child_session(
+        self,
+        request: code_worktree_delegation.CodeChildRequest,
+        *,
+        prompt: str,
+        call_id: str,
+    ) -> tuple[str, str | None] | str:
+        prepared = await code_worktree_delegation.prepare_code_child(self.database, request)
+        if prepared.error is not None:
+            return prepared.error
+        instructions = request.instructions
+        if prepared.instruction_note:
+            instructions = f"{instructions}\n\n{prepared.instruction_note}".strip()
+        model_text = (
+            session_fork.prepare_clone(
+                self.database,
+                session_fork.CloneOptions(
+                    parent=request.parent,
+                    child_session_id=request.child_session_id,
+                    prompt=prompt,
+                    readonly=request.readonly,
+                    resumed=request.resumed is not None,
+                    now=request.now,
+                    exclude_call_id=call_id,
+                ),
+            )
+            if request.subagent_type == "clone"
+            else None
+        )
+        if model_text is not None and prepared.instruction_note:
+            model_text = f"{model_text}\n\n{prepared.instruction_note}"
+        code_worktree_delegation.bind_child_session(self.database, prepared.pending_binding)
+        return instructions, model_text
 
     async def _await_child(
         self,
@@ -445,8 +485,10 @@ class Delegations:
             if steps
             else {}
         )
+        wt = code_worktree_delegation.worktree_view(self.database, parent, child)
         return {
             **recent,
+            **wt,
             "subagent_id": child.id,
             "subagent_type": child.subagent_type or "executor",
             "readonly": bool(child.readonly),
@@ -479,7 +521,12 @@ def subagent_tools(
 ) -> frozenset[str]:
     """The tools a Subagent of `subagent_type` gets (`registry.subagent_tools`), given what
     `parent` was `offered` and whether a command can run (`_runs_commands`)."""
-    del parent
+    if (
+        code_tools := code_worktree_delegation.code_subagent_tools(
+            database, parent, subagent_type=subagent_type, readonly=readonly, offered=offered
+        )
+    ) is not None:
+        return code_tools
     facts = ToolFacts(
         parent_offered=offered,
         runs_commands=_runs_commands(database),

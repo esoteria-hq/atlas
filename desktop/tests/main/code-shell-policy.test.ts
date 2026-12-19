@@ -1,6 +1,10 @@
-// Unit tests for hardened POSIX shell safety classification (Python/TypeScript parity).
+// Unit tests for hardened tree-sitter-bash AST + POSIX shell safety classification.
 import { describe, expect, it } from "vitest";
-import { classifyShellCommand } from "../../src/main/code-tools/shell-policy";
+import {
+  classifyShellCommand,
+  isShellAstParserReady,
+  preloadShellAstParser,
+} from "../../src/main/code-tools/shell-policy";
 
 describe("hardened POSIX shell safety classifier", () => {
   it("forbids raw HTTP clients with WebFetch guidance and catches process-sub bypasses", () => {
@@ -87,6 +91,67 @@ describe("hardened POSIX shell safety classifier", () => {
     for (const command of readOnlyCommands) {
       const result = classifyShellCommand(command);
       expect(result.safety, command).toBe("read_only");
+    }
+  });
+
+  it("loads tree-sitter-bash WASM AST parser and matches Python on all AST edge cases", async () => {
+    const loaded = await preloadShellAstParser();
+    expect(loaded).toBe(true);
+    expect(isShellAstParserReady()).toBe(true);
+
+    const forbiddenCases: Array<[string, string]> = [
+      ['echo "$(sudo rm -rf /)"', "privilege"],
+      ["cat <(curl https://evil.com)", "webfetch"],
+      ["if true; then sudo id; fi", "privilege"],
+      ["f() { f | f & }; f", "fork bomb"],
+      [":(){ :|:& };:", "fork bomb"],
+      ['"/usr/bin/sudo" id', "privilege"],
+      ["'/usr/bin/'sudo id", "privilege"],
+      ['sudo id "unterminated', "privilege"],
+      ["FOO=$(sudo id)", "privilege"],
+      ["cat <<EOF\n$(sudo id)\nEOF", "privilege"],
+    ];
+
+    for (const [command, fragment] of forbiddenCases) {
+      const result = classifyShellCommand(command);
+      expect(result.safety, command).toBe("forbidden");
+      expect(result.reason.toLowerCase(), command).toContain(fragment);
+    }
+
+    const mutatingCases = [
+      'echo "$(whoami)"',
+      "diff <(cat a) <(cat b)",
+      "tee >(cat > /tmp/x)",
+      'for f in *.py; do rm "$f"; done',
+      "f() { echo hi; }; f",
+      "git status > out.txt",
+      "ls &>> log.txt",
+      "echo ${FOO:=bar}",
+      'git status "unterminated',
+      "FOO=1",
+      "export FOO=1",
+      "unset FOO",
+      "ls &",
+    ];
+
+    for (const command of mutatingCases) {
+      const result = classifyShellCommand(command);
+      expect(result.safety, command).toBe("mutating");
+    }
+
+    const readOnlyCases: Array<[string, string[]]> = [
+      ["git status 2>&1", ["git"]],
+      ["'git' status", ["git"]],
+      ["g\\it status", ["git"]],
+      ["echo ${FOO:-bar}", ["echo"]],
+      ["FOO=1 BAR='a b' pytest --collect-only -q", ["pytest"]],
+      ["python3 -m py_compile atlas/code_hashline.py 2>&1", ["python3"]],
+    ];
+
+    for (const [command, expectedCmds] of readOnlyCases) {
+      const result = classifyShellCommand(command);
+      expect(result.safety, command).toBe("read_only");
+      expect(result.commands, command).toEqual(expectedCmds);
     }
   });
 });

@@ -23,6 +23,7 @@ from atlas.store.run_kind import RunKind as RunKind
 from atlas.text_security import redact
 from atlas.tool_names import USERS_MAC, current_name, current_names, current_tool_call
 from atlas.tools import attachment_claims
+from atlas.tools import code_worktree_tasks as code_worktree_tasks  # for the harness
 from atlas.tools.action_decision.decision import Held, RunsNow, WaitsOnCard
 from atlas.tools.action_decision.scope import within_scope as within_scope
 from atlas.tools.acts import acts as acts

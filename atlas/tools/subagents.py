@@ -621,6 +621,12 @@ def _start_params(types: Mapping[SubagentType, str]) -> type[BaseModel]:
             + ".",
             json_schema_extra={"enum": enum_values},
         )
+        isolated_worktree: bool | None = Field(
+            default=None,
+            description="Optional, for Atlas Code sessions: true gives this Subagent its own "
+            "isolated git worktree and branch so parallel coding Subagents never overwrite each "
+            "other's edits; omit for non-coding or readonly tasks.",
+        )
         verification_criteria: str | None = Field(
             default=None,
             description="Optional concrete checks the executor should run and prove before "
