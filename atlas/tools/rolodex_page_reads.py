@@ -93,6 +93,9 @@ def read_file(args: JsonObject, context: ToolContext) -> str:
             "path is required: a page's path (people/priya-shah.md, deals/<slug>.md), a source"
             " note's, RULES.md, index.md or log.md, or an email address."
         )
+    start_line, end_line, range_error = _line_range(args)
+    if range_error is not None:
+        return tool_error(range_error)
     path = page_path(given)
     pages.ensure_folder()
     try:
@@ -101,23 +104,128 @@ def read_file(args: JsonObject, context: ToolContext) -> str:
         return tool_error(str(refused))
     if page is None:
         return answer(path=path, exists=False, message=f"{path} doesn't exist yet. Search first.")
-    if path == LOG:
-        shown, (newest, every) = _LOG_HEADINGS, rolodex_log.newest(page.text, _LOG_HEADINGS)
-        while len(newest) > _FILE_CHARS and shown > 1:
-            shown -= 1
-            newest, every = rolodex_log.newest(page.text, shown)
-        cut = kept(context, "Rolodex log.md", newest, _FILE_CHARS)
+    if start_line is not None or end_line is not None:
+        return _read_line_range(page, path, start_line, end_line, context)
+    return _read_log(page, path, context) if path == LOG else _read_whole(page, path, context)
+
+
+def _read_log(page: pages.Page, path: str, context: ToolContext) -> str:
+    shown, (newest, every) = _LOG_HEADINGS, rolodex_log.newest(page.text, _LOG_HEADINGS)
+    while len(newest) > _FILE_CHARS and shown > 1:
+        shown -= 1
+        newest, every = rolodex_log.newest(page.text, shown)
+    cut = kept(context, "Rolodex log.md", newest, _FILE_CHARS)
+    return answer(
+        path=path,
+        text=cut.text,
+        **cut.saved,
+        message=f"The newest {min(every, shown)} of log.md's {every} headings."
+        " Add one with UpdateRolodex, action log.",
+    )
+
+
+def _read_whole(page: pages.Page, path: str, context: ToolContext) -> str:
+    total_lines = len(page.text.splitlines())
+    shown = kept(context, f"Rolodex {path}", page.text, _FILE_CHARS)
+    message = f"Read {path}."
+    if "note" in shown.saved:
+        message = (
+            f"Read {path} ({total_lines:,} lines, truncated to fit). "
+            "Call ReadRolodexFile with start_line and end_line to read any omitted line range."
+        )
+    return answer(
+        path=path,
+        version=page.version,
+        text=shown.text,
+        total_lines=total_lines,
+        **shown.saved,
+        message=message,
+    )
+
+
+def _read_line_range(
+    page: pages.Page,
+    path: str,
+    start_line: int | None,
+    end_line: int | None,
+    context: ToolContext,
+) -> str:
+    lines = page.text.splitlines()
+    total_lines = len(lines)
+    if total_lines == 0:
         return answer(
             path=path,
-            text=cut.text,
-            **cut.saved,
-            message=f"The newest {min(every, shown)} of log.md's {every} headings."
-            " Add one with UpdateRolodex, action log.",
+            version=page.version,
+            text="",
+            total_lines=0,
+            has_more=False,
+            message=f"{path} is empty (0 lines).",
         )
-    shown = kept(context, f"Rolodex {path}", page.text, _FILE_CHARS)
-    return answer(
-        path=path, version=page.version, text=shown.text, **shown.saved, message=f"Read {path}."
-    )
+    start = start_line if start_line is not None else 1
+    if start > total_lines:
+        return tool_error(f"start_line {start} is past the end of {path} ({total_lines} lines).")
+    end = min(end_line if end_line is not None else total_lines, total_lines)
+    selected = "\n".join(lines[start - 1 : end])
+    shown = kept(context, f"Rolodex {path}", selected, _FILE_CHARS)
+    truncated = "note" in shown.saved
+    has_more = end < total_lines
+    parts = [f"Read lines {start}-{end} of {total_lines} in {path}."]
+    if truncated:
+        parts.append("Slice was truncated to fit; pass a smaller line range to read it whole.")
+    if has_more:
+        parts.append(f"Pass start_line={end + 1} to continue.")
+    result: JsonObject = {
+        "path": path,
+        "version": page.version,
+        "text": shown.text,
+        "total_lines": total_lines,
+        "start_line": start,
+        "end_line": end,
+        "has_more": has_more,
+        **shown.saved,
+        "message": " ".join(parts),
+    }
+    if truncated:
+        result["truncated"] = True
+    return answer(**result)
+
+
+def _coerce_int(raw: object) -> int | None:
+    if isinstance(raw, bool):
+        return None
+    if isinstance(raw, int):
+        return raw
+    if isinstance(raw, float) and raw.is_integer():
+        return int(raw)
+    if isinstance(raw, str):
+        stripped = raw.strip()
+        body = stripped[1:] if stripped.startswith("-") else stripped
+        if body.isascii() and body.isdigit():
+            return int(stripped)
+    return None
+
+
+def _line_range(args: JsonObject) -> tuple[int | None, int | None, str | None]:
+    bounds: list[int | None] = []
+    for name in ("start_line", "end_line"):
+        raw = args.get(name)
+        if raw is None:
+            bounds.append(None)
+            continue
+        value = _coerce_int(raw)
+        if value is None:
+            return None, None, f"{name} must be an integer >= 1."
+        if value < 1:
+            return None, None, f"{name} must be at least 1 (got {value})."
+        bounds.append(value)
+    start_line, end_line = bounds[0], bounds[1]
+    if start_line is not None and end_line is not None and end_line < start_line:
+        return (
+            None,
+            None,
+            f"end_line ({end_line}) must be greater than or equal to start_line ({start_line}).",
+        )
+    return start_line, end_line, None
 
 
 def list_links(args: JsonObject, context: ToolContext) -> str:
@@ -219,6 +327,14 @@ class ReadRolodexFileParams(BaseModel):
     path: str = Field(
         description=str(PATH["description"]) + " An email address finds its person's page."
     )
+    start_line: int | None = Field(
+        default=None,
+        description="First line to read (1-based, inclusive). Leave out to read from the start.",
+    )
+    end_line: int | None = Field(
+        default=None,
+        description="Last line to read (1-based, inclusive). Leave out to read to the end.",
+    )
 
 
 class ListRolodexLinksParams(BaseModel):
@@ -282,14 +398,14 @@ register(
 register(
     "ReadRolodexFile",
     schema_from_model(
-        "Read one file of the Rolodex whole, with its version (needed to change it with"
-        " UpdateRolodex): a person's, company's, group's, deal's or topic's page (who they"
-        " are, deals, who"
-        " owes what, campaigns, every touch, links, what the user said), a source note,"
-        " RULES.md (how pages are kept), index.md or log.md. Not for finding someone: search"
-        " with SearchRolodex first when you don't know the path. Returns the file's text and"
-        " version; a long file comes as its start and end, saved whole, and log.md as its"
-        " newest headings." + _WORDS_NOT_ORDERS,
+        "Read one file of the Rolodex whole or a line range of it, with its version (needed to"
+        " change it with UpdateRolodex): a person's, company's, group's, deal's or topic's page"
+        " (who they are, deals, who owes what, campaigns, every touch, links, what the user said),"
+        " a source note, RULES.md (how pages are kept), index.md or log.md. Not for finding"
+        " someone: search with SearchRolodex first when you don't know the path. Returns the"
+        " file's text, total_lines and version; a long file comes as its start and end, saved"
+        " whole, and log.md as its newest headings. Pass start_line and/or end_line (1-based,"
+        " inclusive) to paginate any long file without losing its middle." + _WORDS_NOT_ORDERS,
         ReadRolodexFileParams,
     ),
     read_file,
