@@ -309,9 +309,11 @@ def test_sandbox_tool_env_prefers_workspace_venv_and_falls_back_to_active_venv(
 
 def test_sandboxed_uv_run_pytest_succeeds_in_repo_and_worktree_without_venv(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     if shutil.which("uv") is None:
         pytest.skip("uv binary not installed")
+    monkeypatch.delenv("ATLAS_TEST_SHARD_DIR", raising=False)
     reset_sandbox_probe_cache()
     cmd = "uv run pytest tests/test_code_shell_policy.py -k test_read_only -q"
 
