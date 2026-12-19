@@ -8,14 +8,16 @@ import hashlib
 import json
 import os
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from typing import Literal, cast
 
 from atlas import paths
 from atlas.coding_agent_kinds import (
     AGENT_NAMES,
     ATLAS,
     MAX_ACP_HARNESSES,
+    OPEN_SOURCE_ACP_PRESETS,
     PI,
     USERS,
     AcpHarness,
@@ -231,3 +233,115 @@ def coding_harnesses_fingerprint() -> str:
         separators=(",", ":"),
     )
     return "acp:" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:12]
+
+
+type CodeHarnessKind = Literal["atlas", "claude_code", "codex", "pi", "acp"]
+
+_EXTRA_BIN_DIRS: tuple[str, ...] = (
+    "~/.local/bin",
+    "~/.bun/bin",
+    "~/.cargo/bin",
+    "~/.npm-global/bin",
+    "/opt/homebrew/bin",
+    "/usr/local/bin",
+)
+
+
+@dataclass(frozen=True)
+class CodeHarnessDescriptor:
+    """One harness selectable in an Atlas Code session."""
+
+    id: str
+    name: str
+    kind: CodeHarnessKind
+    command: str = ""
+    args: tuple[str, ...] = ()
+    description: str = ""
+    default_model: str | None = None
+
+
+_BUILT_IN_CODE_HARNESSES: tuple[CodeHarnessDescriptor, ...] = (
+    CodeHarnessDescriptor(
+        id=ATLAS,
+        name="Atlas Code",
+        kind="atlas",
+        description="First-party Atlas coding harness with sandboxed tools and Code Mode",
+    ),
+    CodeHarnessDescriptor(
+        id="claude_code",
+        name="Claude Code",
+        kind="claude_code",
+        command="claude",
+        description="Anthropic Claude Code CLI in this workspace",
+    ),
+    CodeHarnessDescriptor(
+        id="codex",
+        name="Codex",
+        kind="codex",
+        command="codex",
+        description="OpenAI Codex CLI in this workspace",
+    ),
+    CodeHarnessDescriptor(
+        id=PI,
+        name="Pi",
+        kind="pi",
+        command="pi",
+        description="Pi coding agent CLI in this workspace",
+    ),
+)
+
+
+def find_code_harness_binary(command: str) -> Path | None:
+    """Resolve an external coding harness executable on PATH or standard user bin directories."""
+    cleaned = command.strip()
+    if not cleaned:
+        return None
+    if "/" in cleaned or "\\" in cleaned:
+        candidate = paths.expand_user_path(cleaned)
+        return candidate if candidate.is_file() and os.access(candidate, os.X_OK) else None
+    places = tuple(f"{folder}/{cleaned}" for folder in _EXTRA_BIN_DIRS)
+    return paths.users_program(cleaned, places)
+
+
+def code_harness_catalog() -> tuple[CodeHarnessDescriptor, ...]:
+    """Ordered catalog of Atlas Code, built-in external CLIs, configured ACP harnesses, and
+    open-source ACP presets (user-configured ACP entries override presets with the same slug)."""
+    entries: list[CodeHarnessDescriptor] = list(_BUILT_IN_CODE_HARNESSES)
+    seen: set[str] = {each.id for each in entries}
+    for custom in configured_acp_harnesses():
+        if custom.agent_id in seen:
+            continue
+        seen.add(custom.agent_id)
+        entries.append(
+            CodeHarnessDescriptor(
+                id=custom.agent_id,
+                name=custom.name,
+                kind="acp",
+                command=custom.command,
+                args=custom.args,
+                description=f"ACP harness ({custom.command})",
+                default_model=custom.model,
+            )
+        )
+    for preset in OPEN_SOURCE_ACP_PRESETS:
+        if preset.agent_id in seen:
+            continue
+        seen.add(preset.agent_id)
+        entries.append(
+            CodeHarnessDescriptor(
+                id=preset.agent_id,
+                name=preset.name,
+                kind="acp",
+                command=preset.command,
+                args=preset.args,
+                description=f"Open-source ACP harness ({preset.command})",
+                default_model=preset.model,
+            )
+        )
+    return tuple(entries)
+
+
+def resolve_code_harness(harness_id: str) -> CodeHarnessDescriptor | None:
+    """Look up a `CodeHarnessDescriptor` by id (`atlas`, `claude_code`, `codex`, `pi`, `acp:*`)."""
+    cleaned = harness_id.strip()
+    return next((each for each in code_harness_catalog() if each.id == cleaned), None)

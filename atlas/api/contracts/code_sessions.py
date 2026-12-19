@@ -17,6 +17,7 @@ from atlas.api.contracts.request_keys import Keyed
 
 type CodeEffort = Literal["low", "medium", "high"]
 type CodeGrantScope = Literal["tool", "shell_prefix", "unsandboxed_denied"]
+type CodeHarnessKind = Literal["atlas", "claude_code", "codex", "pi", "acp"]
 
 
 class CodeSessionView(BaseModel):
@@ -37,6 +38,8 @@ class CodeSessionView(BaseModel):
     updated_at: float = 0.0
     title: str = ""
     last_activity_at: float | None = None
+    harness: str = "atlas"
+    external_session_id: str | None = None
 
 
 class CodeSessionCreateParams(Keyed):
@@ -51,6 +54,7 @@ class CodeSessionCreateParams(Keyed):
     advisor_model: str | None = Field(default=None, min_length=1, max_length=120)
     model_override: str | None = Field(default=None, min_length=1, max_length=120)
     step_budget: Annotated[int, Field(ge=1, le=500)] = 90
+    harness: Annotated[str, Field(min_length=1, max_length=64)] = "atlas"
 
 
 class CodeSessionCreateResult(BaseModel):
@@ -109,6 +113,7 @@ class CodeSessionUpdateParams(Keyed):
     clear_effort_override: bool = False
     step_budget: Annotated[int, Field(ge=1, le=500)] | None = None
     workspace_root: str | None = Field(default=None, min_length=1)
+    harness: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class CodeSessionUpdateResult(BaseModel):
@@ -371,6 +376,35 @@ class CodeSessionGrantResult(BaseModel):
     pattern: str
 
 
+class CodeHarnessChoice(BaseModel):
+    """One selectable coding harness in an Atlas Code session."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    name: str
+    kind: CodeHarnessKind
+    command: str = ""
+    installed: bool = False
+    description: str = ""
+
+
+class CodeSessionHarnessesParams(BaseModel):
+    """List selectable coding harnesses and their local installation status."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str | None = Field(default=None, min_length=1)
+
+
+class CodeSessionHarnessesResult(BaseModel):
+    """Available built-in and pluggable external coding harnesses."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    harnesses: list[CodeHarnessChoice] = Field(default_factory=list[CodeHarnessChoice])
+
+
 __all__ = [
     "CodeEffort",
     "CodeGitActionResult",
@@ -381,6 +415,8 @@ __all__ = [
     "CodeGitStatusResult",
     "CodeGitWorktreesResult",
     "CodeGrantScope",
+    "CodeHarnessChoice",
+    "CodeHarnessKind",
     "CodeSessionCheckpointsParams",
     "CodeSessionCheckpointsResult",
     "CodeSessionCreateParams",
@@ -397,6 +433,8 @@ __all__ = [
     "CodeSessionGitWorktreesParams",
     "CodeSessionGrantParams",
     "CodeSessionGrantResult",
+    "CodeSessionHarnessesParams",
+    "CodeSessionHarnessesResult",
     "CodeSessionListParams",
     "CodeSessionListResult",
     "CodeSessionRestoreCheckpointParams",

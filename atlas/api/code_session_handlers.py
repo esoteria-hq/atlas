@@ -11,13 +11,14 @@ import dataclasses
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from atlas import config
+from atlas import config, config_coding_agents
 from atlas.api.code_git_handlers import ask_device, remote_device, run_locally
 from atlas.api.code_git_ops import WorkspaceIdentity, workspace_identity
 from atlas.api.contracts.code_sessions import (
     CodeGrantScope as ApiCodeGrantScope,
 )
 from atlas.api.contracts.code_sessions import (
+    CodeHarnessChoice,
     CodeSessionCheckpointsParams,
     CodeSessionCheckpointsResult,
     CodeSessionCreateParams,
@@ -28,6 +29,8 @@ from atlas.api.contracts.code_sessions import (
     CodeSessionGetResult,
     CodeSessionGrantParams,
     CodeSessionGrantResult,
+    CodeSessionHarnessesParams,
+    CodeSessionHarnessesResult,
     CodeSessionListParams,
     CodeSessionListResult,
     CodeSessionRestoreCheckpointParams,
@@ -109,6 +112,8 @@ def _view(connection: RpcConnection, bound: CodeSession) -> CodeSessionView:
         updated_at=bound.updated_at,
         title=(found.title or "") if found else "",
         last_activity_at=found.last_activity_at if found else None,
+        harness=bound.harness,
+        external_session_id=bound.external_session_id,
     )
 
 
@@ -142,10 +147,20 @@ def _live(connection: RpcConnection, session_id: str | None, model: str | None) 
     return live
 
 
+def _validated_harness(raw: str) -> str:
+    cleaned = raw.strip()
+    if not code_sessions.is_valid_harness(cleaned) or (
+        config_coding_agents.resolve_code_harness(cleaned) is None
+    ):
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, f"Unsupported coding harness: {raw!r}.")
+    return cleaned
+
+
 async def create(
     connection: RpcConnection, params: CodeSessionCreateParams
 ) -> CodeSessionCreateResult:
     """Start a new chat session bound to a workspace, or bind an existing `session_id`."""
+    harness = _validated_harness(params.harness)
     workspace = await _probe_workspace(connection, params.workspace_root, params.device_id)
     live = _live(connection, params.session_id, params.model_override)
     bound = code_sessions.upsert(
@@ -161,6 +176,7 @@ async def create(
             model_override=params.model_override,
             step_budget=params.step_budget,
             updated_at=connection.now(),
+            harness=harness,
         ),
     )
     connection.attach(live)
@@ -190,8 +206,12 @@ def _picked(current: str | None, given: str | None, *, clear: bool) -> str | Non
 async def update(
     connection: RpcConnection, params: CodeSessionUpdateParams
 ) -> CodeSessionUpdateResult:
-    """Change a bound session's approval mode, models, effort, step budget or workspace."""
+    """Change a bound session's approval mode, models, effort, step budget, harness or workspace."""
     current = _bound(connection, params.session_id)
+    next_harness = (
+        _validated_harness(params.harness) if params.harness is not None else current.harness
+    )
+    reset_external = next_harness != current.harness
     changed = dataclasses.replace(
         current,
         approval_mode=params.approval_mode or current.approval_mode,
@@ -205,12 +225,20 @@ async def update(
         if params.clear_effort_override
         else params.effort_override or current.effort_override,
         step_budget=params.step_budget or current.step_budget,
+        harness=next_harness,
+        external_session_id=None if reset_external else current.external_session_id,
         updated_at=connection.now(),
     )
     if params.workspace_root is not None:
         workspace = await _probe_workspace(connection, params.workspace_root, current.device_id)
         changed = dataclasses.replace(
-            changed, workspace_root=workspace.root, branch=workspace.branch, repo=workspace.repo
+            changed,
+            workspace_root=workspace.root,
+            branch=workspace.branch,
+            repo=workspace.repo,
+            external_session_id=None
+            if workspace.root != current.workspace_root
+            else changed.external_session_id,
         )
     bound = code_sessions.upsert(connection.database, changed)
     return CodeSessionUpdateResult(session=_view(connection, bound))
@@ -405,6 +433,35 @@ async def grant(
     )
 
 
+async def harnesses(
+    connection: RpcConnection, params: CodeSessionHarnessesParams
+) -> CodeSessionHarnessesResult:
+    """List built-in and pluggable external coding harnesses with local binary status."""
+    del connection, params
+
+    def _probe() -> list[CodeHarnessChoice]:
+        choices: list[CodeHarnessChoice] = []
+        for entry in config_coding_agents.code_harness_catalog():
+            installed = (
+                True
+                if entry.kind == "atlas"
+                else config_coding_agents.find_code_harness_binary(entry.command) is not None
+            )
+            choices.append(
+                CodeHarnessChoice(
+                    id=entry.id,
+                    name=entry.name,
+                    kind=entry.kind,
+                    command=entry.command,
+                    installed=installed,
+                    description=entry.description,
+                )
+            )
+        return choices
+
+    return CodeSessionHarnessesResult(harnesses=await run_locally(_probe))
+
+
 CODE_SESSION_ANSWERS = (
     rpc(
         "code_session.create",
@@ -470,5 +527,10 @@ CODE_SESSION_ANSWERS = (
             "Record a session-scoped approval allow rule (`Allow for session`) for an Atlas Code"
             " session."
         ),
+    ),
+    rpc(
+        "code_session.harnesses",
+        harnesses,
+        "List Atlas Code and pluggable external coding harnesses with local installation status.",
     ),
 )
