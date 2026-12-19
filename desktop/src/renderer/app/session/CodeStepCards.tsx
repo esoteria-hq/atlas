@@ -2,10 +2,15 @@
 // searches grouped on one line, its edits as inline diffs, its shell steps with their live output,
 // the reviewer's read-only check, and any other step as one quiet line.
 import type { CodeDiagnostic, ReasoningThoughtPayload } from "../../../contract/generated";
+import { useCodeSessionCreate } from "../../api/code-sessions";
 import { Icon } from "../../components/icon";
 import { Markdown } from "../../components/markdown";
+import { toast } from "../../components/toast";
+import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import type { ToolStep } from "../../store/chat";
+import { useNavigator } from "../../store/nav";
+import { useChatStores } from "./chat-context";
 
 /** Steps that only look at the workspace, drawn together on one line when they come in a row. */
 export const READ_TOOLS: ReadonlySet<string> = new Set([
@@ -18,6 +23,7 @@ export const EDIT_TOOLS: ReadonlySet<string> = new Set(["CodeEdit", "CodeWrite"]
 export const SHELL_TOOLS: ReadonlySet<string> = new Set(["CodeShell", "CodeTerminateJob"]);
 export const SCRIPT_TOOL = "CodeScript";
 export const ADVISOR_TOOL = "CodeAdvisor";
+export const TASK_TOOL = "Task";
 
 /** The most diff lines one card draws; the rest are counted, not drawn. */
 const MAX_DIFF_LINES = 400;
@@ -40,8 +46,16 @@ const searchOf = (step: ToolStep) => (step.detail?.kind === "search" ? step.deta
 const shellOf = (step: ToolStep) => (step.detail?.kind === "shell" ? step.detail : null);
 const scriptOf = (step: ToolStep) => (step.detail?.kind === "script" ? step.detail : null);
 const advisorOf = (step: ToolStep) => (step.detail?.kind === "advisor" ? step.detail : null);
+const taskOf = (step: ToolStep) => (step.detail?.kind === "task" ? step.detail : null);
 const changeOf = (step: ToolStep) =>
   step.detail?.kind === "edit" || step.detail?.kind === "write" ? step.detail : null;
+
+export function isWorktreeTaskStep(step: ToolStep): boolean {
+  return (
+    step.name === TASK_TOOL &&
+    (step.detail?.kind === "task" || step.arguments["isolated_worktree"] === true)
+  );
+}
 
 const wordsOf = (step: ToolStep) => (step.state === "running" ? step.doing : step.did) || step.name;
 
@@ -531,6 +545,92 @@ export function CodeAdvisorCard({ step }: { step: ToolStep }) {
           {step.state === "running" ? "Reviewing the work…" : "The reviewer had nothing to add."}
         </p>
       )}
+    </section>
+  );
+}
+
+function worktreeTaskStatus(step: ToolStep): string {
+  if (step.state === "running") return "running";
+  if (step.state === "failed") return "failed";
+  const detail = taskOf(step);
+  if (detail?.worktree_cleaned === true) return "cleaned up";
+  if (detail?.worktree_changed === true) return "modified";
+  if (detail?.worktree_changed === false) return "unchanged";
+  return "done";
+}
+
+/** An isolated-worktree subagent task: description, worktree branch, status, summary, and Open. */
+export function CodeWorktreeTaskCard({ step }: { step: ToolStep }) {
+  const detail = taskOf(step);
+  const { sessions } = useChatStores();
+  const navigator = useNavigator();
+  const create = useCodeSessionCreate();
+  const description =
+    detail?.description?.trim() || argText(step, "description").trim() || "Isolated subagent";
+  const branch = detail?.worktree_branch?.trim() ?? "";
+  const worktreePath = detail?.worktree_path?.trim() ?? "";
+  const canOpen = Boolean(worktreePath) && !detail?.worktree_cleaned;
+  const status = worktreeTaskStatus(step);
+  const opening = create.isPending;
+  const body =
+    detail?.worktree_summary?.trim() ||
+    (step.state === "running" ? "Working in isolated git worktree…" : step.summary.trim());
+
+  const openWorktree = async () => {
+    if (!worktreePath) return;
+    try {
+      const made = await create.mutateAsync({ workspace_root: worktreePath });
+      sessions.refresh();
+      if ("session" in made) navigator.go("session", { id: made.session.session_id });
+    } catch (error) {
+      toast(
+        error instanceof Error && error.message
+          ? error.message
+          : "Atlas couldn't open that worktree.",
+      );
+    }
+  };
+
+  return (
+    <section data-code-worktree-task="" aria-label="Isolated worktree task" className={CARD}>
+      <header className="flex min-w-0 flex-wrap items-center gap-2 px-3 py-2 text-meta text-ink-2">
+        <StateMark state={step.state} />
+        <span className="min-w-0 truncate font-medium text-ink">{description}</span>
+        {branch && (
+          <span className={cn(BADGE, "flex max-w-[36ch] items-center gap-1 font-mono")}>
+            <Icon name="layers" size="xs" className="text-ink-3" />
+            <span className="min-w-0 truncate">{branch}</span>
+          </span>
+        )}
+        <span
+          role="status"
+          className={cn(
+            BADGE,
+            "ml-auto",
+            status === "running" && "flex items-center gap-1 text-ink",
+          )}
+        >
+          {status === "running" && (
+            <span
+              aria-hidden="true"
+              className="size-1.5 rounded-full bg-ink-2 animate-[working-dot_1.2s_ease-in-out_infinite] motion-reduce:animate-none"
+            />
+          )}
+          {status}
+        </span>
+        {canOpen && (
+          <Button
+            type="button"
+            variant="quiet"
+            size="sm"
+            disabled={opening}
+            onClick={() => void openWorktree()}
+          >
+            Open worktree
+          </Button>
+        )}
+      </header>
+      {body && <p className="m-0 border-t border-hair-2 px-3 py-2 text-faint text-ink-3">{body}</p>}
     </section>
   );
 }

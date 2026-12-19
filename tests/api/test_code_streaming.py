@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 
 from atlas.api.contracts.code_tools import CODE_SHELL_MAX_SECONDS
+from atlas.api.contracts.events import CodeTaskDetail
 from atlas.api.contracts.stored_sessions import HistoryToolStep
 from atlas.api.history import history_messages
 from atlas.api.inflight_reply import STEP_OUTPUT_CHARS, THOUGHTS_KEPT, InflightReply
@@ -155,6 +156,46 @@ def test_errors_other_tools_and_unparseable_results_have_no_detail() -> None:
     assert extract_code_detail("CodeGrep", json.dumps({"matches": []})) is None
     edited = extract_code_detail("CodeEdit", json.dumps({"path": "a.py", "created": True}))
     assert edited == {"kind": "edit", "path": "a.py"}
+
+
+def test_isolated_worktree_task_detail_validates_and_plain_task_has_no_detail() -> None:
+    task = {
+        "description": "Audit API retries",
+        "worktree_path": "/tmp/atlas-wt-1",
+        "worktree_branch": "atlas/subagent-retries",
+        "worktree_changed": True,
+        "worktree_cleaned": False,
+        "worktree_summary": "Updated retry backoff in client.py",
+        "extra_ignored": "ignored",
+    }
+    extracted = extract_code_detail("Task", json.dumps(task))
+    assert extracted == {
+        "kind": "task",
+        "description": "Audit API retries",
+        "worktree_path": "/tmp/atlas-wt-1",
+        "worktree_branch": "atlas/subagent-retries",
+        "worktree_changed": True,
+        "worktree_cleaned": False,
+        "worktree_summary": "Updated retry backoff in client.py",
+    }
+    validated = CodeTaskDetail.model_validate(extracted)
+    assert validated.kind == "task"
+    assert validated.description == "Audit API retries"
+    assert validated.worktree_path == "/tmp/atlas-wt-1"
+    assert validated.worktree_branch == "atlas/subagent-retries"
+    assert validated.worktree_changed is True
+    assert validated.worktree_cleaned is False
+    assert validated.worktree_summary == "Updated retry backoff in client.py"
+
+    complete = payload(ToolComplete("call-wt", "Task", True, "Done.", detail=extracted))
+    assert complete.model_dump()["detail"] == validated.model_dump()
+
+    assert (
+        extract_code_detail("Task", json.dumps({"description": "Plain task", "output": "ok"}))
+        is None
+    )
+    assert extract_code_detail("Task", json.dumps({"worktree_path": ""})) is None
+    assert extract_code_detail("Task", json.dumps({"error": "failed"})) is None
 
 
 def test_a_long_command_output_keeps_its_end() -> None:

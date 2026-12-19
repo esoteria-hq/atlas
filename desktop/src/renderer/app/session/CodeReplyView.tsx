@@ -38,7 +38,9 @@ import {
   CodeScriptCard,
   CodeShellCard,
   CodeThinkingBlock,
+  CodeWorktreeTaskCard,
   EDIT_TOOLS,
+  isWorktreeTaskStep,
   READ_TOOLS,
   SCRIPT_TOOL,
   SHELL_TOOLS,
@@ -231,6 +233,7 @@ function CodeStep({ step }: { step: ToolStep }) {
     return <CodeScriptCard step={step} />;
   }
   if (step.name === ADVISOR_TOOL) return <CodeAdvisorCard step={step} />;
+  if (isWorktreeTaskStep(step)) return <CodeWorktreeTaskCard step={step} />;
   return <CodeGenericStep step={step} />;
 }
 
