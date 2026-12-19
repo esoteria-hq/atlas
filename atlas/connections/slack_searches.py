@@ -67,18 +67,35 @@ async def search(reach: Reach, wanted: Wanted, *, limit: int) -> Found:
 
 
 async def _author(reach: Reach, slack: Slack, person: str | None) -> str | None:
-    if person is None:
+    if person is None or not (trimmed := person.strip()):
         return ""
-    if is_member_id(person):
-        return f"from:<@{person}>"
-    if "@" not in person.removeprefix("@"):
-        return f"from:@{person.removeprefix('@')}"
+    if is_member_id(trimmed):
+        return f"from:<@{trimmed}>"
+    clean = trimmed.removeprefix("@")
+    if "@" in clean:
+        return await _author_by_email(reach, slack, trimmed.lower())
+    has_space = any(ch.isspace() for ch in clean)
+    if trimmed.startswith("@") and not has_space:
+        return f"from:@{clean}"
+    return await _author_by_name(reach, clean, has_space=has_space)
+
+
+async def _author_by_email(reach: Reach, slack: Slack, email: str) -> str | None:
     try:
-        found = await slack.person_by_email(reach, person.lower())
+        found = await slack.person_by_email(reach, email)
     except ProviderError as error:
         if error.kind == "not_found":
             return None
         raise
+    return f"from:<@{found.member_id}>"
+
+
+async def _author_by_name(reach: Reach, clean: str, *, has_space: bool) -> str | None:
+    found = await slack_finds.the_person(reach, clean)
+    if found is None:
+        return None if has_space else f"from:@{clean}"
+    if not has_space and found.handle == clean:
+        return f"from:@{clean}"
     return f"from:<@{found.member_id}>"
 
 

@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 from atlas.harness.rep_time import on_rep_clock_at
 from atlas.memory import now_focus
+from atlas.store.glances import normalize_app
 from atlas.store.sessions import REPS_CHAT
 
 WINDOW_SECONDS = 86_400.0
@@ -60,18 +61,22 @@ def for_prompt(
     return body[: max_chars - 1].rstrip() + "…"
 
 
-def _recent_glances(
-    database: sqlite3.Connection, *, since: float, zone: ZoneInfo | None
+def glances_since(
+    database: sqlite3.Connection,
+    *,
+    since: float,
+    zone: ZoneInfo | None,
+    limit: int = _MAX_GLANCES,
 ) -> list[str]:
     rows = database.execute(
         "SELECT taken_at, app, title, substr(text, 1, ?) FROM glances "
-        "WHERE taken_at >= ? ORDER BY taken_at DESC LIMIT 40",
-        (_GLANCE_SNIPPET_CHARS * 2, since),
+        "WHERE taken_at >= ? ORDER BY taken_at DESC LIMIT ?",
+        (_GLANCE_SNIPPET_CHARS * 2, since, max(limit * 5, 40)),
     ).fetchall()
     lines: list[str] = []
     seen_windows: set[tuple[str, str]] = set()
     for taken_at, app, title, text in rows:
-        app_s = str(app or "").strip()
+        app_s = normalize_app(str(app or ""))
         title_s = str(title or "").strip()
         key = (app_s.casefold(), title_s.casefold())
         if key in seen_windows:
@@ -84,9 +89,15 @@ def _recent_glances(
         label = f"{app_s} — {title_s}" if title_s else app_s or "Window"
         entry = f"- [{when}] {label}: {snippet}" if snippet else f"- [{when}] {label}"
         lines.append(entry)
-        if len(lines) >= _MAX_GLANCES:
+        if len(lines) >= limit:
             break
     return lines
+
+
+def _recent_glances(
+    database: sqlite3.Connection, *, since: float, zone: ZoneInfo | None
+) -> list[str]:
+    return glances_since(database, since=since, zone=zone, limit=_MAX_GLANCES)
 
 
 def _recent_chats(

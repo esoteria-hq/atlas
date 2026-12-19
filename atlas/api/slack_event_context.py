@@ -10,7 +10,7 @@ from atlas.connections.reach import Using
 from atlas.devices.devices import Devices
 from atlas.integrations.slack_events import Binding, load
 from atlas.integrations.slack_web import SlackMessage
-from atlas.store import observations, source_echoes, source_positions, tasks
+from atlas.store import connections, observations, source_echoes, source_positions, tasks
 from atlas.store.db import transaction
 
 CHANGED = "the Slack connection, its permissions or the routine changed"
@@ -18,6 +18,8 @@ CHANGED = "the Slack connection, its permissions or the routine changed"
 
 def binding(database: sqlite3.Connection, observation: observations.Observation) -> Binding | None:
     admission = observations.admission_of(observation)
+    if admission.route == slack_startup.UNTOLD_ROUTE:
+        return _untold_binding(database, observation, admission.binding_revision)
     bound = load(admission.route) if admission.route is not None else None
     if (
         bound
@@ -27,6 +29,34 @@ def binding(database: sqlite3.Connection, observation: observations.Observation)
     ):
         return bound
     return None
+
+
+def _untold_binding(
+    database: sqlite3.Connection,
+    observation: observations.Observation,
+    binding_revision: int | str | None,
+) -> Binding | None:
+    if type(binding_revision) is not int or binding_revision != 1:
+        return None
+    channel_id = observation.resource.split(":", 1)[0]
+    if not channel_id:
+        return None
+    account = connections.find_connection(database, observation.connection_id)
+    if (
+        account is None
+        or account.provider != "slack"
+        or account.state != "connected"
+        or account.workspace is None
+    ):
+        return None
+    return Binding(
+        connection_id=account.id,
+        workspace_id=account.workspace.id,
+        channel_ids=(channel_id,),
+        revision=1,
+        secret="",
+        user_id=account.member_id,
+    )
 
 
 def bound(database: sqlite3.Connection, observation: observations.Observation) -> bool:
@@ -73,7 +103,8 @@ async def read(
     authorize()
     with transaction(using.database):
         route = str(observations.admission_of(observation).route)
-        slack_startup.remember(reach, route, channel, read_messages)
+        if route != slack_startup.UNTOLD_ROUTE:
+            slack_startup.remember(reach, route, channel, read_messages)
         source_positions.save(
             using.database,
             observation.connection_id,

@@ -222,3 +222,24 @@ def test_the_chat_is_told_glances_exist_are_searched_and_are_data(
     ):
         assert said in line, said
     assert {"SearchGlances", "ReadGlance"} <= catalog_tools(instructions)
+
+
+def test_glances_with_invisible_unicode_marks_in_app_name_are_normalized_on_ingest(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    marked_whatsapp = {
+        **WHATSAPP,
+        "id": "g-lrm",
+        "app": "\u200eWhatsApp",
+    }
+    with mac_on_the_line(client, "mac_glances"):
+        assert send(rpc, marked_whatsapp) == {"kept": 1}
+
+    with closing(connect()) as database:
+        kept = glances.read(database, "g-lrm")
+    assert kept is not None and kept.app == "WhatsApp"
+
+    found = asked(fake_openai, rpc, "SearchGlances", {"query": "Globex", "app": "\u200eWhatsApp"})
+    [match] = found["glances"]
+    assert match["id"] == "g-lrm"
+    assert match["app"] == "WhatsApp"

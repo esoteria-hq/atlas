@@ -1,13 +1,15 @@
 """On-demand Obsidian tools over the device line; writes are pinned to the device and vault read."""
 
 import json
+from datetime import UTC
 
 from pydantic import BaseModel, Field
 
+from atlas import config
 from atlas.devices.devices import NotAnswered, Refused
 from atlas.store import device_receipts
 from atlas.tools.action_cards import ActionCard, AppCards, Line
-from atlas.tools.arguments import count, exact_text, text
+from atlas.tools.arguments import BadMoment, count, exact_text, moment, text
 from atlas.tools.on_the_mac import without_the_mac
 from atlas.tools.registry import (
     Effects,
@@ -22,29 +24,45 @@ from atlas.tools.registry import (
 from atlas.tools.saved import kept
 
 
+def _search_parameters(args: JsonObject, vault_id: str | None) -> JsonObject | str:
+    zone = config.rep_timezone() or UTC
+    try:
+        after = moment(args, "after", zone)
+    except BadMoment as error:
+        return tool_error(str(error))
+    params: JsonObject = {
+        "query": text(args, "query") or "",
+        "limit": count(args, "limit", 20, at_most=50),
+        "cursor": text(args, "cursor"),
+        "vault_id": vault_id,
+    }
+    if after is not None:
+        params["modified_after"] = after.astimezone(UTC).isoformat()
+    return params
+
+
+def _request(
+    operation: str, args: JsonObject, vault_id: str | None
+) -> tuple[str, JsonObject] | str:
+    if operation == "search":
+        prepared = _search_parameters(args, vault_id)
+        return prepared if isinstance(prepared, str) else ("obsidian.search", prepared)
+    if operation == "read":
+        return ("obsidian.read", {"path": text(args, "path") or "", "vault_id": vault_id})
+    prepared = write_parameters(args, operation)
+    return prepared if isinstance(prepared, str) else ("obsidian.write", prepared)
+
+
 async def operate(args: JsonObject, context: ToolContext, operation: str) -> str:
     devices = context.services.devices
     if devices is None:
         return tool_error("Atlas can't reach the user's computers right now.")
     device_id, vault_id = text(args, "machineId"), text(args, "vault_id")
     writing = operation in ("create", "append", "edit")
-    if operation == "search":
-        method = "obsidian.search"
-        params: JsonObject = {
-            "query": text(args, "query") or "",
-            "limit": count(args, "limit", 20, at_most=50),
-            "cursor": text(args, "cursor"),
-            "vault_id": vault_id,
-        }
-    elif operation == "read":
-        method = "obsidian.read"
-        params = {"path": text(args, "path") or "", "vault_id": vault_id}
-    else:
-        method = "obsidian.write"
-        prepared = write_parameters(args, operation)
-        if isinstance(prepared, str):
-            return prepared
-        params = prepared
+    built = _request(operation, args, vault_id)
+    if isinstance(built, str):
+        return built
+    method, params = built
     try:
         if context.decision.authority_guard:
             context.decision.authority_guard()
@@ -139,6 +157,11 @@ class SearchObsidianParams(BaseModel):
     machineId: str | None = Field(default=None, description=_ARGUMENTS["machineId"])
     vault_id: str | None = Field(default=None, description=_ARGUMENTS["vault_id"])
     query: str | None = Field(default=None, description=_ARGUMENTS["query"])
+    after: str | None = Field(
+        default=None,
+        description="YYYY-MM-DD[THH:MM], the user's time. Returns only notes modified since"
+        " then, newest first.",
+    )
     cursor: str | None = Field(default=None, description=_ARGUMENTS["cursor"])
     limit: int | None = Field(
         default=None,
@@ -220,8 +243,9 @@ _register(
     "SearchObsidian",
     "search",
     (
-        "Search names and contents of Markdown notes in the selected vault, or "
-        "list with an empty query. Follow next_cursor with the same machineId and "
+        "Search names and contents of Markdown notes in the selected vault, list with an empty"
+        " query, or pass after (YYYY-MM-DD[THH:MM]) to list notes modified since then, newest"
+        " first. Follow next_cursor with the same machineId and "
         "vault_id when more is true. Returns each note's path, when it changed and the "
         "words around the match, with the machineId and vault_id to use in later calls. Not "
         "for Apple Notes (MacReadNotes) or other files on the Mac (SearchComputerFiles)."

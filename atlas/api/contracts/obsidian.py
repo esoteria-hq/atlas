@@ -28,6 +28,7 @@ class ObsidianSearchParams(BaseModel):
     limit: Annotated[int, Field(ge=1, le=50)]
     cursor: str | None
     vault_id: str | None = None
+    modified_after: str | None = None
 
 
 class ObsidianFound(BaseModel):

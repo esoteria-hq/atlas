@@ -44,6 +44,25 @@ def test_notes_search_asks_the_mac_and_gives_the_model_its_notes(
     assert events[-1]["payload"]["status"] == "complete"
 
 
+@pytest.mark.parametrize(
+    "arguments",
+    [{"action": "search"}, {"action": "search", "query": ""}],
+)
+def test_notes_search_without_query_lists_recent_notes(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, arguments: dict[str, Any]
+) -> None:
+    with mac_on_the_line(client, "apple_notes") as mac:
+        start_run(fake_openai, rpc, "MacReadNotes", arguments)
+        ask = mac.next_ask()
+        mac.answer(ask, {"notes": [ACME_NOTE], "more": False})
+        rpc.events_until_complete()
+
+    assert (ask["method"], ask["params"]) == ("notes.search", {"query": "", "limit": 20})
+    found = tool_output(fake_openai)
+    assert found["notes"] == [ACME_NOTE]
+    assert found["message"] == "Found 1 recent notes."
+
+
 def test_notes_read_gives_the_model_a_whole_note_cut_to_a_fixed_size(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:

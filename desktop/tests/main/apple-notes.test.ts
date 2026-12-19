@@ -24,6 +24,7 @@ interface InNotes {
   id: string;
   name: string;
   plaintext: string;
+  modified?: string;
 }
 
 type Whose = { _and: Whose[] } | { _or: Whose[] } | Record<string, { _contains: string }>;
@@ -46,14 +47,18 @@ function searchInNotes(inNotes: InNotes[], args: string[]): unknown {
     container: () => ({ ...folder, container: () => account }),
     shared: () => false,
     passwordProtected: () => false,
-    modificationDate: () => new Date("2026-10-08T12:00:00Z"),
+    modificationDate: () => new Date(note.modified ?? "2026-10-08T12:00:00Z"),
   });
   const notes = {
+    id: () => inNotes.map((note) => note.id),
+    modificationDate: () =>
+      inNotes.map((note) => new Date(note.modified ?? "2026-10-08T12:00:00Z")),
     whose: (whose: Whose) => {
       const found = inNotes.filter((note) => holds(note, whose));
       return {
         id: () => found.map((note) => note.id),
-        modificationDate: () => found.map(() => new Date("2026-10-08T12:00:00Z")),
+        modificationDate: () =>
+          found.map((note) => new Date(note.modified ?? "2026-10-08T12:00:00Z")),
       };
     },
     byId: (id: string) => asNote(inNotes.find((note) => note.id === id) as InNotes),
@@ -118,13 +123,20 @@ describe("searching Apple Notes", () => {
     );
   });
 
-  it("an empty query is refused before Notes is asked", async () => {
-    const { run, runs } = osascript(() => ok({ notes: [], more: false }));
+  it("an empty query lists the newest modified notes", async () => {
+    const inNotes: InNotes[] = [
+      { id: "n-old", name: "Older", plaintext: "Old body", modified: "2026-10-07T09:00:00Z" },
+      { id: "n-new", name: "Newer", plaintext: "Fresh body", modified: "2026-10-09T14:00:00Z" },
+    ];
+    const { run, runs } = osascript((args) => ok(searchInNotes(inNotes, args)));
 
-    await expect(appleNotes(run)["notes.search"]({ query: "  ", limit: 20 })).rejects.toEqual(
-      new DeviceRefused("bad_request", "Say what to look for in Notes."),
-    );
-    expect(runs).toEqual([]);
+    const found = await appleNotes(run)["notes.search"]({ query: "  ", limit: 20 });
+
+    expect(found.notes.map((note) => [note.id, note.snippet])).toEqual([
+      ["n-new", "Fresh body"],
+      ["n-old", "Old body"],
+    ]);
+    expect(runs[0]?.[5]).toBe("[]");
   });
 });
 

@@ -257,7 +257,8 @@ TABLE_RETENTION: dict[str, RetentionKind] = _build_table_retention(
         expired_routine_runs expired_sessions feedback file_shares financial_changes
         financial_dependencies financial_timing first_discovery forgotten_connections
         gaps github_event_receipts github_event_routes github_repositories
-        github_routine_ends github_work google_calendar_wakes google_callback_receipts
+        github_routine_ends github_work glance_bridge_cursor
+        google_calendar_wakes google_callback_receipts
         graph_calendar_wakes guest_asks guest_week home_move_ins job_runs jobs
         last_looked left_out_people linear_event_receipts mac_app_grants mac_execution
         mac_pull_request_reads made_campaigns made_files meeting_promises meetings

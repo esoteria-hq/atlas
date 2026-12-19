@@ -39,13 +39,15 @@ def capture(
     """Retain active and paused matches; a later definition cannot silently inherit an earlier
     event, and a stopped, completed or expired one owns nothing new."""
     matches: list[dict[str, object]] = []
-    if source == "custom.webhook":
+    matched_ids: set[str] = set()
+    if source in {"custom.webhook", "pagerduty.incident"}:
         owner = context.get("routine_id")
         routine = routines.find(database, owner) if isinstance(owner, str) else None
         if routine and (routine.enabled or paused(database, routine.id)):
             matches.append({"routine_id": routine.id, "revision": routine.revision, "goal": None})
+            matched_ids.add(routine.id)
     for routine in routines.list_routines(database):
-        if not routine.enabled and not paused(database, routine.id):
+        if routine.id in matched_ids or (not routine.enabled and not paused(database, routine.id)):
             continue
         trigger = json.loads(routine.trigger_json)
         if trigger.get("kind") == "event" and matches_selector(

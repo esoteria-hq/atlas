@@ -129,10 +129,19 @@ def round_products(database: sqlite3.Connection, account: Connection) -> tuple[s
     any product of a push-capable app that has neither an active push binding/route nor untold
     cursor polling here."""
     provider = account.provider
-    if provider in FINANCE_SWITCHES or provider == "custom_mcp":
+    if provider in FINANCE_SWITCHES:
+        return ()
+    if provider == "custom_mcp":
+        if account.settings.get("round_reads") == "true":
+            return (account.name or PROVIDER_NAMES.get(provider, provider),)
         return ()
     if provider not in TELLS_OF_CHANGES:
         return looked_over(provider)
+    return _push_round_products(database, account)
+
+
+def _push_round_products(database: sqlite3.Connection, account: Connection) -> tuple[str, ...]:
+    provider = account.provider
     if provider == "google":
         granted = set(granted_products(provider, account.scopes, account.settings))
         told = {
@@ -185,6 +194,7 @@ _READ_PRODUCT = {
     "device.imessage": "iMessage",
     "device.note": "Notes",
     "device.obsidian": "Obsidian",
+    "github.event": "Repositories",
     "google.calendar": "Calendar",
     "google.drive": "Drive",
     "graph.calendar": "Calendar",

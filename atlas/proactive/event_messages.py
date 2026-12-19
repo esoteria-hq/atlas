@@ -84,11 +84,57 @@ def heading_of(observation: Observation, app: str) -> str:
     """`holding_heading` for a change in `app` (the connection's app, "" for none)."""
     if observation.source == "linear.issue" and (named := _linear_heading(observation)):
         return named
+    if observation.source == "github.event" and (named := _github_heading(observation)):
+        return named
+    if observation.source == "device.glances" and (named := _glances_heading(observation)):
+        return named
     if observation.source == "google.calendar" and observation.version.startswith("approaching:"):
         return "A meeting starts soon"
     if observation.source == "atlas.check" and (words := observation.context.get("item_text")):
         return check_name(str(words))
     return HOLDING[observation.source].format(app=app or "an app")
+
+
+def _github_heading(observation: Observation) -> str | None:
+    repo = observation.context.get("repo")
+    clean_repo = " ".join(repo.split()) if isinstance(repo, str) else ""
+    number = observation.context.get("number")
+    clean_number = (
+        str(number).lstrip("#").strip()
+        if isinstance(number, int) and not isinstance(number, bool)
+        else number.lstrip("#").strip()
+        if isinstance(number, str)
+        else ""
+    )
+    title = observation.context.get("title")
+    clean_title = " ".join(title.split()) if isinstance(title, str) else ""
+    if clean_repo and clean_number:
+        base = f"GitHub: {clean_repo}#{clean_number}"
+    elif clean_repo:
+        base = f"Activity in {clean_repo}"
+    elif clean_title:
+        base = "Activity in GitHub"
+    else:
+        return None
+    said = f"{base}: {clean_title}" if clean_title else base
+    if len(said) <= _MOST_NAME_CHARS:
+        return said
+    return said[: _MOST_NAME_CHARS - 1].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
+
+
+def _glances_heading(observation: Observation) -> str | None:
+    app_name = observation.context.get("app")
+    if not isinstance(app_name, str) or not app_name.strip():
+        return None
+    clean_app = " ".join(app_name.split())
+    title = observation.context.get("title")
+    clean_title = " ".join(title.split()) if isinstance(title, str) else ""
+    if clean_title and clean_title.casefold() != clean_app.casefold():
+        said = f"Activity in {clean_app}: {clean_title}"
+        if len(said) <= _MOST_NAME_CHARS:
+            return said
+        return said[: _MOST_NAME_CHARS - 1].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
+    return f"Activity in {clean_app}"
 
 
 def _linear_heading(observation: Observation) -> str | None:

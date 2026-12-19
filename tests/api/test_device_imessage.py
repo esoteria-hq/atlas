@@ -60,20 +60,50 @@ def test_imessage_search_asks_the_mac_and_puts_times_on_the_reps_clock(
     assert found["message"] == "Found 1 text, searching from 2026-10-01 00:00 on."
 
 
-def test_imessage_search_needs_words_or_a_person(
+def test_imessage_search_needs_words_person_or_after(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     with mac_on_the_line(client, "imessage"):
-        start_run(fake_openai, rpc, "SearchIMessages", {"after": "2026-10-01"})
+        start_run(fake_openai, rpc, "SearchIMessages", {})
         rpc.events_until_complete()
 
     assert tool_output(fake_openai) == {
         "error": (
-            "Give query (words in the texts) or person (a phone number or email), or both. "
-            "To list recent conversations without a keyword, use ListIMessageConversations "
-            "or ReadIMessageActivity."
+            "Give query (words in the texts), person (a phone number or email), or after "
+            "(YYYY-MM-DD[THH:MM] to list recent texts). To list recent conversations without "
+            "reading texts, use ListIMessageConversations or ReadIMessageActivity."
         )
     }
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [{"after": "2026-10-01"}, {"query": "", "after": "2026-10-01"}],
+)
+def test_imessage_search_accepts_after_window_without_query_or_person(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, arguments: dict[str, Any]
+) -> None:
+    config.save_rep_timezone("Asia/Kolkata")
+    with mac_on_the_line(client, "imessage") as mac:
+        start_run(fake_openai, rpc, "SearchIMessages", arguments)
+        ask = mac.next_ask()
+        assert ask["method"] == "imessage.search"
+        assert ask["params"]["query"] is None
+        assert ask["params"]["person"] is None
+        assert ask["params"]["after"] == "2026-09-30T18:30:00+00:00"
+        mac.answer(
+            ask,
+            {
+                "messages": [CONFIRMED],
+                "more": False,
+                "searched_from": "2026-09-30T18:30:00Z",
+            },
+        )
+        rpc.events_until_complete()
+
+    found = tool_output(fake_openai)
+    assert found["mac"] == "Rowan's MacBook Pro"
+    assert found["messages"] == [{**CONFIRMED, "sent": "2026-10-09T14:30:00+05:30"}]
 
 
 def test_a_time_that_isnt_one_is_refused_before_the_mac_is_asked(

@@ -35,9 +35,7 @@ _WORDS_NOT_ORDERS = (
 
 
 async def notes_search(args: JsonObject, context: ToolContext) -> str:
-    query = text(args, "query")
-    if query is None:
-        return tool_error("query is required: the words to look for in the user's notes.")
+    query = text(args, "query") or ""
     limit = count(args, "max_results", 20, at_most=50)
     answered = await ask_mac(
         context,
@@ -50,9 +48,15 @@ async def notes_search(args: JsonObject, context: ToolContext) -> str:
     if isinstance(answered, str):
         return answered
     notes: list[JsonObject] = answered.result["notes"]
-    message = f"Found {len(notes)} notes for {query!r}."
+    message = (
+        f"Found {len(notes)} notes for {query!r}." if query else f"Found {len(notes)} recent notes."
+    )
     if answered.result["more"]:
-        message += " More notes matched: add words to narrow the search."
+        message += (
+            " More notes matched: add words to narrow the search."
+            if query
+            else " There are older notes: pass query to search by words."
+        )
     result: dict[str, Any] = {"mac": answered.device_name, "notes": notes, "message": message}
     return json.dumps(result, ensure_ascii=False)
 
@@ -174,7 +178,8 @@ class MacReadNotesParams(BaseModel):
     )
     query: str | None = Field(
         default=None,
-        description="Required for search: words that must all appear.",
+        description="For search: words that must all appear; empty or omitted lists the newest"
+        " modified notes.",
     )
     max_results: int | None = Field(
         default=None,
@@ -206,7 +211,8 @@ class MacWriteNotesParams(BaseModel):
 
 _READ_NOTES: JsonObject = schema_from_model(
     "Search or read the user's Apple Notes on their Mac. action search returns the notes"
-    " whose title or words hold every word of the query, newest first, in every account and"
+    " whose title or words hold every word of the query (or the newest modified notes when"
+    " query is empty or omitted), newest first, in every account and"
     " folder, each with its id, words around the match, whether it is shared and whether it"
     " is locked. action read returns one note in full by its id from a search: its title,"
     " folder, account,"
