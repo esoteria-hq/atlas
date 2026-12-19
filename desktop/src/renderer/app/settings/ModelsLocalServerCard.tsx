@@ -9,6 +9,7 @@ import {
   MODEL_KEY,
   type ModelsAsked,
   modelListQuery,
+  profileCostsQuery,
 } from "../../api/model-key";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
@@ -277,10 +278,7 @@ function LocalServerForm({
 
 export function UsageSummary() {
   const engine = useEngine();
-  const data = useQuery({
-    queryKey: ["profile-costs"],
-    queryFn: () => engine.request("cost.read", {}),
-  }).data;
+  const data = useQuery(profileCostsQuery(engine)).data;
   if (!data) return null;
   const input = data.input_tokens ?? 0;
   const output = data.output_tokens ?? 0;

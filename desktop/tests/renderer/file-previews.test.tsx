@@ -5,7 +5,7 @@ import type { ArtifactView } from "../../src/contract/generated";
 import { colourLines } from "../../src/renderer/app/files/code-colours";
 import { FakeEngine } from "./fake-engine";
 import type { FakeRun } from "./fake-run";
-import { engineDoes, openSessionPage, sessionLog } from "./open-session";
+import { engineDoes, openTeammateSession, sessionLog } from "./open-session";
 import {
   NOTES,
   PIPELINE,
@@ -251,7 +251,7 @@ describe("opening by itself", () => {
 
   it("when an answer finishes, its newest file opens into the empty pane", async () => {
     const engine = new FakeEngine();
-    const { user, messageBox } = await openSessionPage(engine);
+    const { user, messageBox } = await openTeammateSession(engine);
     await user.type(messageBox(), "Make the Acme proposal{Enter}");
 
     await answerWithFile(engine, await engine.nextRun(), PROPOSAL);
@@ -261,7 +261,7 @@ describe("opening by itself", () => {
 
   it("a picture an answer made shows small in it, and never opens the pane by itself", async () => {
     const engine = new FakeEngine();
-    const { user, messageBox } = await openSessionPage(engine);
+    const { user, messageBox } = await openTeammateSession(engine);
     await user.type(messageBox(), "Make me an icon of a rocket{Enter}");
 
     await answerWithFile(engine, await engine.nextRun(), ROCKET);
@@ -273,7 +273,7 @@ describe("opening by itself", () => {
 
   it("an answer that made a picture and a document offers the pane the document", async () => {
     const engine = new FakeEngine();
-    const { user, messageBox } = await openSessionPage(engine);
+    const { user, messageBox } = await openTeammateSession(engine);
     await user.type(messageBox(), "Make the proposal and its cover picture{Enter}");
     const run = await engine.nextRun();
     for (const file of [PROPOSAL, ROCKET]) {
@@ -290,7 +290,7 @@ describe("opening by itself", () => {
 
   it("a file a live answer made without naming it gets a card at its end, and opens", async () => {
     const engine = new FakeEngine();
-    const { user, messageBox } = await openSessionPage(engine);
+    const { user, messageBox } = await openTeammateSession(engine);
     await user.type(messageBox(), "Write up the notes{Enter}");
     const run = await engine.nextRun();
     engine.publishedFiles.set(NOTES.id, { ...NOTES, session_id: run.sessionId, reply_id: 7 });
@@ -305,7 +305,7 @@ describe("opening by itself", () => {
 
   it("each live answer keeps the cards of the files it made without naming them", async () => {
     const engine = new FakeEngine();
-    const { user, messageBox } = await openSessionPage(engine);
+    const { user, messageBox } = await openTeammateSession(engine);
     const made = (id: string, name: string, sessionId: string, replyId: number) => {
       engine.publishedFiles.set(id, {
         ...NOTES,
@@ -341,7 +341,7 @@ describe("opening by itself", () => {
 
   it("once the user closed the pane in a session, a finished answer leaves it closed", async () => {
     const engine = new FakeEngine();
-    const { user, messageBox } = await openSessionPage(engine);
+    const { user, messageBox } = await openTeammateSession(engine);
     await user.type(messageBox(), "Make the Acme proposal{Enter}");
     await answerWithFile(engine, await engine.nextRun(), PROPOSAL);
     await waitFor(() => expect(pane()).toBeInTheDocument());
@@ -356,7 +356,7 @@ describe("opening by itself", () => {
 
   it("a file the user is reading isn't replaced by a newer answer's", async () => {
     const engine = new FakeEngine();
-    const { user, messageBox } = await openSessionPage(engine);
+    const { user, messageBox } = await openTeammateSession(engine);
     await user.type(messageBox(), "Make the Acme proposal{Enter}");
     await answerWithFile(engine, await engine.nextRun(), PROPOSAL);
     await waitFor(() => expect(pane()).toBeInTheDocument());

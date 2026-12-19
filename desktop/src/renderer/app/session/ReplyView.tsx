@@ -151,14 +151,14 @@ export function ReplyView({
   );
 }
 
-const ratable = (reply: Reply) => {
+export const ratable = (reply: Reply) => {
   if (reply.status === "interrupted" && !wordsOf(reply).trim()) return false;
   return reply.parts.some(
     (part) => part.kind === "text" || part.kind === "tool" || part.kind === "message",
   );
 };
 
-function ReplyEnding({
+export function ReplyEnding({
   reply,
   words,
   askAgain,
@@ -286,7 +286,7 @@ function ReplyParts({
   });
 }
 
-function wordsOf(reply: Reply): string {
+export function wordsOf(reply: Reply): string {
   return reply.parts
     .flatMap((part) =>
       part.kind === "text" ? [part.text] : part.kind === "message" ? [part.content] : [],
@@ -295,7 +295,7 @@ function wordsOf(reply: Reply): string {
     .join("\n\n");
 }
 
-function sentPaths(reply: Reply): string[] {
+export function sentPaths(reply: Reply): string[] {
   return reply.parts.flatMap((part) =>
     part.kind === "message"
       ? [...part.images, ...(part.attachment ? [part.attachment] : [])].map((file) =>
@@ -397,7 +397,7 @@ function CorrectionView({ correction }: { correction: Correction }) {
   );
 }
 
-function ChatCard({ part }: { part: CardPart }) {
+export function ChatCard({ part }: { part: CardPart }) {
   return (
     <>
       <SeenInChat cards={[{ card_id: part.card.id, card: "approval" }]}>
@@ -408,7 +408,13 @@ function ChatCard({ part }: { part: CardPart }) {
   );
 }
 
-function SeenInChat({ cards, children }: { cards: readonly SeenCard[]; children: ReactNode }) {
+export function SeenInChat({
+  cards,
+  children,
+}: {
+  cards: readonly SeenCard[];
+  children: ReactNode;
+}) {
   const at = useRef<HTMLDivElement>(null);
   useCardSeen(at, cards);
   return <div ref={at}>{children}</div>;
@@ -418,7 +424,7 @@ const storedReplyId = (replyId: string) => (/^s\d+$/.test(replyId) ? replyId : n
 
 const answerNumber = (replyId: string) => Number(replyId.slice(1));
 
-function useCardsAnswer(replyId: string, going: boolean): CardsAnswer {
+export function useCardsAnswer(replyId: string, going: boolean): CardsAnswer {
   const claims = useStore(useChatStores().madeFiles.$claims);
   const stored = storedReplyId(replyId);
   if (stored === null) {
@@ -432,7 +438,7 @@ function useCardsAnswer(replyId: string, going: boolean): CardsAnswer {
   };
 }
 
-function UnnamedFiles({
+export function UnnamedFiles({
   answer,
   words,
   sent,
@@ -462,7 +468,7 @@ function newestOfEachName(files: SessionFile[]): SessionFile[] {
   return files.filter((file) => !seen.has(file.name) && Boolean(seen.add(file.name)));
 }
 
-function useNewestFileOnceDone(
+export function useNewestFileOnceDone(
   streaming: boolean,
   words: string,
   sent: string,

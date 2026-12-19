@@ -74,6 +74,10 @@ const reply = (parts: ReplyPart[], more: Partial<Reply> = {}): Reply => ({
   error: null,
   note: null,
   thought: null,
+  thoughts: [],
+  thoughtSeconds: null,
+  thoughtStartedAt: null,
+  handoff: null,
   changedAt: Date.now(),
   rating: null,
   callIds: [],
@@ -174,7 +178,7 @@ describe("an Atlas Code thread", () => {
       [
         prompt("Why does it fail?"),
         reply([{ kind: "text", text: "Found it." }], {
-          thoughts: [
+          thoughtDetails: [
             { text: "Reading the test", detail: "The test **waits** on a timer." },
             { text: "Checking the fixture" },
           ],
@@ -228,10 +232,10 @@ describe("an Atlas Code thread", () => {
       yes_word: "Run",
       state_revision: 1,
     };
-    const thoughts = [{ text: "Inspecting the repo" }, { text: "Preparing the test run" }];
+    const thoughtDetails = [{ text: "Inspecting the repo" }, { text: "Preparing the test run" }];
 
     const { redraw } = renderThread(
-      [prompt("Run tests"), reply([], { status: "streaming", thoughts })],
+      [prompt("Run tests"), reply([], { status: "streaming", thoughtDetails })],
       CODE_SESSION,
       { working: true },
     );
@@ -246,7 +250,7 @@ describe("an Atlas Code thread", () => {
         prompt("Run tests"),
         reply([{ kind: "approval", card: pendingCard, deciding: false, problem: null }], {
           status: "streaming",
-          thoughts,
+          thoughtDetails,
         }),
       ],
       { working: true },
@@ -262,10 +266,14 @@ describe("an Atlas Code thread", () => {
     expect(thinking.open).toBe(true);
 
     // Turn also collapses when working becomes false while reply.status stays "streaming".
-    redraw([prompt("Run tests"), reply([], { status: "streaming", thoughts })], { working: true });
+    redraw([prompt("Run tests"), reply([], { status: "streaming", thoughtDetails })], {
+      working: true,
+    });
     expect(one<HTMLDetailsElement>("[data-code-thinking]").open).toBe(true);
 
-    redraw([prompt("Run tests"), reply([], { status: "streaming", thoughts })], { working: false });
+    redraw([prompt("Run tests"), reply([], { status: "streaming", thoughtDetails })], {
+      working: false,
+    });
     thinking = one<HTMLDetailsElement>("[data-code-thinking]");
     expect(thinking.open).toBe(false);
     expect(within(thinking).getByText(/Thought/)).toHaveTextContent("Thought · 2 steps");

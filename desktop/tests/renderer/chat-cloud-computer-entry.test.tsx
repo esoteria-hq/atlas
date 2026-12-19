@@ -9,7 +9,7 @@ import { HOLD_MS } from "../../src/shared/status-line";
 import { FakeEngine } from "./fake-engine";
 import type { FakeRun } from "./fake-run";
 import { openMainWindow } from "./open-main-window";
-import { engineDoes, openFromRail, openSessionPage, sessionLog, wait } from "./open-session";
+import { engineDoes, openFromRail, openTeammateSession, sessionLog, wait } from "./open-session";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -57,7 +57,7 @@ const told = (engine: FakeEngine, run: FakeRun, lifecycle: ComputerLifecycle) =>
   );
 
 async function handedOff(engine: FakeEngine) {
-  const page = await openSessionPage(engine);
+  const page = await openTeammateSession(engine);
   await page.user.type(page.messageBox(), "Open Acme's pricing{Enter}");
   const run = await engine.nextRun();
   await engineDoes(() => run.toolStart("hand", "Task", HAND_OFF));
@@ -109,7 +109,7 @@ it("after a reload the entry is still there and opens the Screen without waking 
 
 it("is lit exactly while the engine says a step on the cloud computer runs, and 2.5 s after, from a chat's first message, whatever words Atlas set", async () => {
   const engine = new FakeEngine();
-  const { user, messageBox } = await openSessionPage(engine);
+  const { user, messageBox } = await openTeammateSession(engine);
   await user.type(messageBox(), "Open Acme's pricing{Enter}");
   const run = await engine.nextRun();
   vi.useFakeTimers();
@@ -133,7 +133,7 @@ it("is lit exactly while the engine says a step on the cloud computer runs, and 
 
 it("the Status line's phrase alone, with no word that a step is on the computer, lights nothing", async () => {
   const engine = new FakeEngine();
-  const { user, messageBox } = await openSessionPage(engine);
+  const { user, messageBox } = await openTeammateSession(engine);
   await user.type(messageBox(), "Open Acme's pricing{Enter}");
   const run = await engine.nextRun();
 
@@ -237,7 +237,7 @@ it("can't be used: its description and tooltip say why, in the engine's words", 
 
 it("Atlas's own browsing brings the entry and lights it, with no card in the reply", async () => {
   const engine = new FakeEngine();
-  const page = await openSessionPage(engine);
+  const page = await openTeammateSession(engine);
   await page.user.type(page.messageBox(), "Open Acme's pricing{Enter}");
   const run = await engine.nextRun();
   expect(noEntry()).toBeNull();
@@ -273,7 +273,7 @@ it("says whether the cloud computer is sleeping, waking up or awake, as the engi
 
 it("a chat that never used the cloud computer has no entry", async () => {
   const engine = new FakeEngine();
-  const { user, messageBox } = await openSessionPage(engine);
+  const { user, messageBox } = await openTeammateSession(engine);
   await user.type(messageBox(), "What's on my calendar today?{Enter}");
   const run = await engine.nextRun();
   await engineDoes(() => run.toolStart("cal", "ListCalendarEvents", {}));
@@ -286,7 +286,7 @@ it("a chat that never used the cloud computer has no entry", async () => {
 
 it("work on the cloud computer with nothing to watch brings no entry", async () => {
   const engine = new FakeEngine();
-  const { user, messageBox } = await openSessionPage(engine);
+  const { user, messageBox } = await openTeammateSession(engine);
   await user.type(messageBox(), "Make the proposal as a PDF{Enter}");
   const run = await engine.nextRun();
   await engineDoes(() => run.toolStart("term", "Shell", { command: "soffice --convert-to pdf" }));

@@ -10,10 +10,12 @@ import { PICTURE_KEY } from "../api/finance-picture";
 import { useFollowPages } from "../api/followed-pages";
 import { useReadPagesOnChange } from "../api/page-changes";
 import { useReadPeopleOnChange } from "../api/people";
+import { useReadTeammatesOnChange } from "../api/teammates";
 import { mainReach } from "../api/sign-in";
 import { CrashBoundary } from "../components/crash";
 import { useGuardKeys } from "../components/fresh-press-guard";
 import { HEALTH_KEY, type HealthAlert } from "../api/health";
+import { MODEL_KEY, PROFILE_COSTS } from "../api/model-key";
 import { useCheckOnWake } from "../api/wake-checks";
 import type { EngineClient } from "../../shared/engine-client";
 import type { EngineUpdate } from "../../shared/self-hosting";
@@ -146,6 +148,7 @@ export function MainWindow({
   useCheckOnWake(engine);
   useReadPeopleOnChange(engine, queries);
   useReadPagesOnChange(engine, queries);
+  useReadTeammatesOnChange(engine, queries, chatStores.sessions.refresh);
   useFollowPages(engine, queries);
   usePrefetchThisDevice(queries);
   useOnePasswordDeviceSync(engine, queries);
@@ -391,12 +394,15 @@ function newChatStores(engine: EngineClient, queries: QueryClient): ChatStores {
   });
   const unsent = createUnsent(window.atlas.drafts);
   const chat = createChat(engine, {
+    sessions,
     onActivity: (ended) => {
       sessions.refresh();
       healthAfterRun(queries, ended);
       const open = chat.$chat.get().sessionId;
-      if (open && ended !== undefined) {
-        void queries.invalidateQueries({ queryKey: sessionFilesKey(open) });
+      if (ended !== undefined) {
+        if (open) void queries.invalidateQueries({ queryKey: sessionFilesKey(open) });
+        void queries.invalidateQueries({ queryKey: PROFILE_COSTS });
+        void queries.invalidateQueries({ queryKey: MODEL_KEY });
       }
     },
     onCardLinked: () => void queries.invalidateQueries({ queryKey: EXECUTIONS }),

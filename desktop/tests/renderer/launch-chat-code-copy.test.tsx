@@ -12,7 +12,7 @@ describe("Launch-4 chat and markdown fixes", () => {
     const engine = new FakeEngine();
     const { user } = await openMainWindow({ engine });
     const input = await screen.findByLabelText("Files to attach");
-    expect(screen.queryByRole("button", { name: "Start" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
 
     await user.upload(input, sampleFile("brief.txt"));
     const start = await screen.findByRole("button", { name: "Start" });

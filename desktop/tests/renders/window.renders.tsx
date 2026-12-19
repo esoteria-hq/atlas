@@ -96,7 +96,7 @@ it("moving between pages", async () => {
   await quietWindow();
 
   await count("moving between pages", async () => {
-    for (const page of ["Needs you", "Routines", "People", "Home"]) {
+    for (const page of ["Needs you", "People", "Home"]) {
       await press(rail().getByRole("button", { name: page }));
       await quiet();
     }

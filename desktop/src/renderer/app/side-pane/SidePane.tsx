@@ -2,9 +2,11 @@
 import { useStore } from "@nanostores/react";
 import { atom } from "nanostores";
 import { type CSSProperties, use, useEffect, useRef, useState } from "react";
+import type { ChatMode, TeammateView } from "../../../contract/generated";
 import { useFile } from "../../api/files";
 import { useEngine } from "../../api/engine-context";
 import { useFilesApi } from "../../api/published-files";
+import { useSessionFiles } from "../../api/session-files";
 import { Icon, type IconName } from "../../components/icon";
 import { Skeleton } from "../../components/page";
 import { toast } from "../../components/toast";
@@ -19,7 +21,15 @@ import { cn } from "../../lib/utils";
 import { showInFolderWord } from "../../lib/platform";
 import type { Reply } from "../../store/chat";
 import { ScreenContext, type ScreenState, useScreenStore } from "../../store/screen";
-import { type PaneFile, type PaneItem, sameItem, useSidePane } from "../../store/side-pane";
+import {
+  CHAT_FILES_ITEM,
+  type PaneFile,
+  type PaneItem,
+  SCREEN_ITEM,
+  TEAMMATE_DETAILS_ITEM,
+  sameItem,
+  useSidePane,
+} from "../../store/side-pane";
 import { ViewPane } from "../views/ViewPane";
 import { viewLabel } from "../views/view-words";
 import { CodingJobView } from "../cards/CodingJobView";
@@ -36,6 +46,7 @@ import { SharePanel } from "../files/SharePanel";
 import { $sharingNext } from "../../store/sharing";
 import { PaneDivider } from "./PaneDivider";
 import {
+  BrowserStatusDot,
   BrowserStatusPill,
   browserStatus,
   cloudComputerUse,
@@ -45,6 +56,8 @@ import {
   ScreenTeaching,
   waitsForRep,
 } from "../screen";
+import { ChatFilesView } from "./ChatFilesView";
+import { TeammateDetailsView } from "./TeammateDetailsView";
 import { useChatStores } from "../session/chat-context";
 import { CodeWorkspacePane } from "../session/CodeWorkspacePane";
 import { useTasks } from "../session/use-tasks";
@@ -58,10 +71,14 @@ export function SidePane({
   sessionId,
   light = null,
   browsingNow = false,
+  chatMode,
+  teammate = null,
 }: {
   sessionId: string | null;
   light?: "rest" | "working" | null;
   browsingNow?: boolean;
+  chatMode?: ChatMode | undefined;
+  teammate?: TeammateView | null | undefined;
 }) {
   const pane = useSidePane();
   const state = useStore(pane.$pane);
@@ -72,8 +89,49 @@ export function SidePane({
   const nameOf = useItemName();
   const showing = here.showing;
   if (!showing) return null;
+  const isDirect = chatMode === "direct";
+  const isTeammate = teammate !== null;
   const onScreen = showing.kind === "screen";
   const onView = showing.kind === "view";
+  const onChatFiles = showing.kind === "chat_files";
+  const onTeammateDetails = showing.kind === "teammate_details";
+  const onCodeWorkspace = showing.kind === "code_workspace";
+  const hasTabs = (isDirect || isTeammate) && !onCodeWorkspace;
+  const editorialSurface = hasTabs || onCodeWorkspace;
+  const backKey = (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      className="flex-none min-[901px]:hidden"
+      aria-label="Back to chat"
+      title="Back to chat"
+      onClick={() => pane.close(sessionId)}
+    >
+      <Icon name="left" size="s" />
+    </Button>
+  );
+  const windowKeys = (
+    <>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={here.expanded ? "Show the chat" : "Expand"}
+        title={here.expanded ? "Show the chat" : "Expand"}
+        onClick={() => pane.toggleExpanded(sessionId)}
+      >
+        <Icon name={here.expanded ? "collapse" : "expand"} size="s" />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label="Close"
+        title="Close"
+        onClick={() => pane.close(sessionId)}
+      >
+        <Icon name="x" size="s" />
+      </Button>
+    </>
+  );
   return (
     <aside
       ref={aside}
@@ -88,7 +146,8 @@ export function SidePane({
       tabIndex={-1}
       style={width && !here.expanded ? paneWidth(width) : undefined}
       className={cn(
-        "flex min-h-0 min-w-0 flex-col border-l border-hair bg-paper-2 outline-none",
+        "flex min-h-0 min-w-0 flex-col border-l border-hair outline-none",
+        editorialSurface ? "bg-paper" : "bg-paper-2",
         here.expanded
           ? "relative w-full flex-1 border-b border-l-0 border-hair"
           : "relative w-[var(--pane-width,50%)] min-w-[360px] flex-none",
@@ -98,82 +157,110 @@ export function SidePane({
       )}
     >
       {!here.expanded && <PaneDivider pane={aside} />}
-      <header
-        className={cn(
-          "flex flex-none items-center gap-1.5 border-b border-hair-2 bg-paper-2 pr-2.5 pl-3",
-          onScreen && here.expanded ? "py-1.5" : "py-2.5",
-        )}
-      >
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="flex-none min-[901px]:hidden"
-          aria-label="Back to chat"
-          title="Back to chat"
-          onClick={() => pane.close(sessionId)}
-        >
-          <Icon name="left" size="s" />
-        </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              aria-label={`Showing ${nameOf(showing)}`}
-              variant="picker"
-              className="min-w-0"
-            >
-              <Icon name={PANE_ICON[showing.kind]} size="s" />
-              <span className="truncate">{nameOf(showing)}</span>
-              <Icon name="down" size="xs" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-[min(300px,80vw)]">
-            {here.opened.map((item) => (
-              <DropdownMenuItem key={item.id} onSelect={() => pane.open(sessionId, item)}>
-                <Icon name={PANE_ICON[item.kind]} size="s" />
-                <span className="min-w-0 flex-1 truncate">{nameOf(item)}</span>
-                {sameItem(showing, item) && <Icon name="check" size="xs" />}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        {onScreen && <ScreenHeaderStatus browsingNow={browsingNow} />}
-        <div className="ml-auto flex flex-none items-center gap-1">
-          <div ref={setTools} className="flex items-center empty:hidden" />
-          {onScreen ? <ScreenKeys /> : showing.kind === "file" && <FileKeys file={showing} />}
-          {!onView && <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-hair" />}
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={here.expanded ? "Show the chat" : "Expand"}
-            title={here.expanded ? "Show the chat" : "Expand"}
-            onClick={() => pane.toggleExpanded(sessionId)}
-          >
-            <Icon name={here.expanded ? "collapse" : "expand"} size="s" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Close"
-            title="Close"
-            onClick={() => pane.close(sessionId)}
-          >
-            <Icon name="x" size="s" />
-          </Button>
-        </div>
-      </header>
-      {showing.kind === "screen" ? (
-        <OnScreen expanded={here.expanded} browsingNow={browsingNow} />
-      ) : onView ? (
-        <ViewPane sessionId={sessionId} item={showing} />
-      ) : showing.kind === "coding_job" ? (
-        <CodingJobView jobId={showing.jobId} />
-      ) : showing.kind === "code_workspace" ? (
-        <CodeWorkspacePane sessionId={showing.sessionId} initialTab={showing.tab} />
+      {onCodeWorkspace ? (
+        <>
+          <header className="flex flex-none items-center gap-1.5 border-b border-hair-2 bg-paper-2 py-2.5 pr-2.5 pl-3">
+            {backKey}
+            <span className="min-w-0 flex-1 truncate text-meta font-medium text-ink">
+              {nameOf(showing)}
+            </span>
+            <div className="ml-auto flex flex-none items-center gap-1">{windowKeys}</div>
+          </header>
+          <CodeWorkspacePane sessionId={showing.sessionId} initialTab={showing.tab} />
+        </>
       ) : (
-        <PaneTools value={tools}>
-          <FilePreview id={showing.id} />
-        </PaneTools>
+        <>
+          <header
+            className={cn(
+              "flex flex-none items-center gap-1.5 border-b",
+              hasTabs
+                ? "h-12 border-hair bg-paper py-0 pr-2.5 pl-4"
+                : cn(
+                    "border-hair-2 bg-paper-2 pr-2.5 pl-3",
+                    onScreen && here.expanded ? "py-1.5" : "py-2.5",
+                  ),
+            )}
+          >
+            {backKey}
+            {hasTabs ? (
+              <SegmentedPaneTabs
+                sessionId={sessionId}
+                showing={showing}
+                opened={here.opened}
+                browsingNow={browsingNow}
+                showDetails={isTeammate}
+                nameOf={nameOf}
+              />
+            ) : (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    aria-label={`Showing ${nameOf(showing)}`}
+                    variant="picker"
+                    className="min-w-0"
+                  >
+                    <Icon name={PANE_ICON[showing.kind]} size="s" />
+                    <span className="truncate">{nameOf(showing)}</span>
+                    <Icon name="down" size="xs" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-[min(300px,80vw)]">
+                  {here.opened.map((item) => (
+                    <DropdownMenuItem key={item.id} onSelect={() => pane.open(sessionId, item)}>
+                      <Icon name={PANE_ICON[item.kind]} size="s" />
+                      <span className="min-w-0 flex-1 truncate">{nameOf(item)}</span>
+                      {sameItem(showing, item) && <Icon name="check" size="xs" />}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            {onScreen && <ScreenHeaderStatus browsingNow={browsingNow} />}
+            <div className="ml-auto flex flex-none items-center gap-1">
+              <div ref={setTools} className="flex items-center empty:hidden" />
+              {onScreen ? <ScreenKeys /> : showing.kind === "file" && <FileKeys file={showing} />}
+              {!onView && !onChatFiles && !onTeammateDetails && (
+                <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-hair" />
+              )}
+              {windowKeys}
+            </div>
+          </header>
+          {showing.kind === "screen" ? (
+            <OnScreen expanded={here.expanded} browsingNow={browsingNow} />
+          ) : onView ? (
+            <ViewPane sessionId={sessionId} item={showing} />
+          ) : showing.kind === "coding_job" ? (
+            <CodingJobView jobId={showing.jobId} />
+          ) : onChatFiles ? (
+            <ChatFilesView sessionId={sessionId} />
+          ) : onTeammateDetails && teammate ? (
+            <TeammateDetailsView teammate={teammate} />
+          ) : showing.kind === "file" ? (
+            <PaneTools value={tools}>
+              {hasTabs && (
+                <div
+                  data-file-back-bar=""
+                  className="flex flex-none items-center gap-2 border-b border-hair bg-paper px-4 py-2"
+                >
+                  <button
+                    type="button"
+                    data-raw="chip"
+                    onClick={() => pane.open(sessionId, CHAT_FILES_ITEM)}
+                    className="inline-flex flex-none items-center gap-1 rounded-[6px] px-1.5 py-0.5 text-faint font-medium text-ink-2 transition-colors outline-none hover:bg-paper-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-grow-line"
+                  >
+                    <Icon name="left" size="xs" />
+                    <span>All files</span>
+                  </button>
+                  <span className="min-w-0 flex-1 truncate text-faint text-ink-3">
+                    {showing.name}
+                  </span>
+                </div>
+              )}
+              <FilePreview id={showing.id} />
+            </PaneTools>
+          ) : null}
+        </>
       )}
     </aside>
   );
@@ -183,6 +270,8 @@ const PANE_LABEL: Record<Exclude<PaneItem["kind"], "view" | "screen">, string> =
   file: "Preview",
   coding_job: "Coding job",
   code_workspace: "Code workspace",
+  chat_files: "Files",
+  teammate_details: "Details",
 };
 const PANE_ICON: Record<PaneItem["kind"], IconName> = {
   file: "doc",
@@ -190,7 +279,138 @@ const PANE_ICON: Record<PaneItem["kind"], IconName> = {
   coding_job: "eng",
   code_workspace: "eng",
   view: "plug",
+  chat_files: "folder",
+  teammate_details: "people",
 };
+
+function SegmentedPaneTabs({
+  sessionId,
+  showing,
+  opened,
+  browsingNow: sessionBrowsing,
+  showDetails,
+  nameOf,
+}: {
+  sessionId: string | null;
+  showing: PaneItem;
+  opened: readonly PaneItem[];
+  browsingNow: boolean;
+  showDetails: boolean;
+  nameOf: (item: PaneItem) => string;
+}) {
+  const pane = useSidePane();
+  const screen = use(ScreenContext);
+  const screenState = useStore(screen?.$screen ?? NO_SCREEN_STATUS);
+  const liveBrowsingNow = useBrowsingNow(screenState.sessionId, sessionBrowsing);
+  const status = browserStatus(screenState, liveBrowsingNow);
+  const sessionFiles = (useSessionFiles(sessionId).data ?? []).filter((file) => !file.plan);
+  const showBrowser =
+    showDetails ||
+    (screenState.browser !== null && screenState.browser !== "none") ||
+    showing.kind === "screen";
+  const browserDot = liveBrowsingNow
+    ? ("browsing" as const)
+    : status && status.kind !== "sleeping"
+      ? status.kind
+      : null;
+
+  const extraItems: PaneItem[] = opened.filter(
+    (item) => item.kind === "view" || item.kind === "coding_job" || item.kind === "code_workspace",
+  );
+  if (
+    (showing.kind === "view" || showing.kind === "coding_job") &&
+    !extraItems.some((item) => sameItem(item, showing))
+  ) {
+    extraItems.push(showing);
+  }
+
+  const detailsActive = showing.kind === "teammate_details";
+  const filesActive = showing.kind === "chat_files" || showing.kind === "file";
+  const browserActive = showing.kind === "screen";
+  const tabClass = (active: boolean) =>
+    cn(
+      "relative inline-flex min-w-0 items-center gap-1.5 px-0.5 text-meta font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-grow-line",
+      active ? "text-ink" : "text-ink-3 hover:text-ink",
+    );
+  const activeBar = (
+    <span
+      aria-hidden="true"
+      className="absolute inset-x-0 bottom-0 h-[2px] rounded-t-full bg-ink"
+    />
+  );
+
+  return (
+    <div
+      role="tablist"
+      aria-label={showDetails ? "Teammate panel" : "Chat panel"}
+      className="inline-flex h-full min-w-0 items-stretch gap-4"
+    >
+      {showDetails && (
+        <button
+          type="button"
+          role="tab"
+          data-raw="chip"
+          aria-selected={detailsActive}
+          onClick={() => pane.open(sessionId, TEAMMATE_DETAILS_ITEM)}
+          className={tabClass(detailsActive)}
+        >
+          <span>Details</span>
+          {detailsActive && activeBar}
+        </button>
+      )}
+      <button
+        type="button"
+        role="tab"
+        data-raw="chip"
+        aria-selected={filesActive}
+        onClick={() => pane.open(sessionId, CHAT_FILES_ITEM)}
+        className={tabClass(filesActive)}
+      >
+        <span>Files</span>
+        {sessionFiles.length > 0 && (
+          <span
+            data-tab-count=""
+            className="rounded-full bg-paper-2 px-1.5 py-0.5 text-[10px] leading-none text-ink-3 tabular-nums"
+          >
+            {sessionFiles.length}
+          </span>
+        )}
+        {filesActive && activeBar}
+      </button>
+      {showBrowser && (
+        <button
+          type="button"
+          role="tab"
+          data-raw="chip"
+          aria-selected={browserActive}
+          onClick={() => pane.open(sessionId, SCREEN_ITEM)}
+          className={tabClass(browserActive)}
+        >
+          <span>Browser</span>
+          {browserDot && <BrowserStatusDot kind={browserDot} />}
+          {browserActive && activeBar}
+        </button>
+      )}
+      {extraItems.map((item) => {
+        const active = sameItem(showing, item);
+        return (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            data-raw="chip"
+            aria-selected={active}
+            onClick={() => pane.open(sessionId, item)}
+            className={tabClass(active)}
+          >
+            <span className="max-w-[120px] truncate">{nameOf(item)}</span>
+            {active && activeBar}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 function FilePreview({ id }: { id: string }) {
   const file = useFile(id);
@@ -336,7 +556,14 @@ const NO_SCREEN_STATUS = atom<
 function useItemName(): (item: PaneItem) => string {
   const screen = use(ScreenContext);
   const browser = useStore(screen?.$screen ?? NO_SCREEN).browser;
-  return (item) => (item.kind === "screen" ? placeWords(browser).name : item.name);
+  return (item) =>
+    item.kind === "screen"
+      ? placeWords(browser).name
+      : item.kind === "chat_files"
+        ? "Files"
+        : item.kind === "teammate_details"
+          ? "Details"
+          : item.name;
 }
 
 function ScreenKeys() {
@@ -412,10 +639,20 @@ function OnScreen({
   return (
     <>
       {pictureOf(state) !== "page" && (state.pageTitle || state.pageUrl) && (
-        <p className="m-0 flex min-w-0 flex-none gap-2 border-b border-hair-2 px-3.5 py-1.5 text-faint text-ink-3">
-          {state.pageTitle && <span className="truncate">{state.pageTitle}</span>}
-          {state.pageUrl && <span className="truncate">{state.pageUrl}</span>}
-        </p>
+        <div className="flex min-w-0 flex-none items-center gap-2 border-b border-hair bg-paper px-3 py-2">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 rounded-[6px] border border-hair bg-paper-2 px-2.5 py-1 text-faint text-ink-2">
+            <Icon name="globe" size="xs" className="flex-none text-ink-3" />
+            {state.pageTitle && (
+              <span className="truncate font-medium text-ink">{state.pageTitle}</span>
+            )}
+            {state.pageTitle && state.pageUrl && (
+              <span aria-hidden="true" className="flex-none text-ink-3">
+                ·
+              </span>
+            )}
+            {state.pageUrl && <span className="min-w-0 truncate text-ink-3">{state.pageUrl}</span>}
+          </div>
+        </div>
       )}
       <ScreenBody
         engine={engine}

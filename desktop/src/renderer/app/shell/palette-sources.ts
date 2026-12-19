@@ -35,6 +35,7 @@ import type { PaletteRow } from "./palette-rows";
 /** The other words a page is found by: its heading, its old name, what it holds. */
 const ALSO: Partial<Record<string, string>> = {
   work: "areas business",
+  rolodex: "Rolodex contacts directory",
   memory: "Memory remembers",
   trail: "What Atlas did Trail history log",
 };

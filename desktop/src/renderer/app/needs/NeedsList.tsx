@@ -41,6 +41,7 @@ import { OpenLayer } from "../../components/open-layer";
 import { SectionLabel } from "../../components/page";
 import type { ApprovalCard } from "../../../contract/generated";
 import { useApprovals } from "../../store/approvals";
+import { useTeammateAttention } from "../../api/teammates";
 import {
   $inView,
   $target,
@@ -645,8 +646,38 @@ function frameOf(need: Need): string | null {
   return liveTasks(work).find((task) => waitsOnRep(task, work))?.id ?? null;
 }
 
+function TeammatePill({ name }: { name: string }) {
+  return (
+    <span
+      data-teammate-pill=""
+      className="inline-flex items-center rounded-full border border-hair-2 bg-paper px-2 py-0.5 text-[11px] font-medium text-ink-3"
+    >
+      {name}
+    </span>
+  );
+}
+
 function NeedTag({ need, fromOf }: { need: Need; fromOf: FromOf }) {
-  if (need.from === "work") return <WorkCategoryTag work={need.work} figureOnly />;
+  const attention = useTeammateAttention().data ?? [];
+  if (need.from === "work") {
+    const match = attention.find(
+      (item) =>
+        (item.kind === "stuck_routine" &&
+          (item.routine_id === need.work.origin.id || item.task_id === need.work.task.id)) ||
+        (item.kind === "question" && item.task_id === need.work.task.id) ||
+        (item.kind === "login" &&
+          (item.routine_id === need.work.origin.id || item.task_id === need.work.task.id)) ||
+        (item.kind === "connect" && item.task_id === need.work.task.id),
+    );
+    const tag = <WorkCategoryTag work={need.work} figureOnly />;
+    if (!match) return tag;
+    return (
+      <span className="inline-flex items-center gap-1.5">
+        <TeammatePill name={match.teammate_name} />
+        {tag}
+      </span>
+    );
+  }
   const card = need.part.card;
   const money: CategoryOf = need.group
     ? { worth: needWorth(need), category: card.category }
@@ -661,8 +692,14 @@ function NeedTag({ need, fromOf }: { need: Need; fromOf: FromOf }) {
 
 function ApprovalTag({ card, money }: { card: ApprovalCard; money: CategoryOf }) {
   const state = useCardState(card);
-  if (state) return <CardStatePill state={state} />;
-  return <CategoryTag figureOnly {...money} />;
+  const tag = state ? <CardStatePill state={state} /> : <CategoryTag figureOnly {...money} />;
+  if (!card.teammate) return tag;
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <TeammatePill name={card.teammate.name} />
+      {tag}
+    </span>
+  );
 }
 
 function fromWords(need: Need, fromOf: FromOf): string {

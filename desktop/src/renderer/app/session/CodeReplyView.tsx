@@ -113,6 +113,11 @@ export function CodeReplyView({
   const articleRef = useRef<HTMLElement | null>(null);
   const keysShow = !streaming && (!working || reply.status !== "complete");
   const quote = normalizeQuotedText(withoutMedia(words));
+  const thoughtEntries = reply.thoughtDetails?.length
+    ? reply.thoughtDetails
+    : reply.thoughts.length > 0
+      ? reply.thoughts.map((text) => ({ text }))
+      : undefined;
   return (
     <article
       ref={articleRef}
@@ -123,7 +128,7 @@ export function CodeReplyView({
       className="group/answer flex min-w-0 flex-col gap-2.5 self-stretch text-body leading-[1.55] text-ink"
     >
       <CodeThinkingBlock
-        thoughts={reply.thoughts}
+        thoughts={thoughtEntries}
         thought={reply.thought}
         streaming={thinkingStreaming}
       />

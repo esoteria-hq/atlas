@@ -1,33 +1,39 @@
-// Home's ask box: the user's words start a new session, and the Session page opens on it.
+// Home's ask box: Design 1 two-row rounded composer whose words start a new direct chat.
 import { type FormEvent, useRef, useState } from "react";
-import { AskFrame, AskSend } from "../../components/ask-frame";
-import { DictateKey } from "../../components/voice-keys";
-import { PromptField } from "../../components/ui/prompt-field";
+import type { Effort } from "../../../contract/generated";
 import { useChatExtras } from "../../api/chat-extras";
+import { useModelOff } from "../../api/health";
+import { Icon } from "../../components/icon";
+import { Button } from "../../components/ui/button";
+import { PromptField } from "../../components/ui/prompt-field";
+import { DictateKey } from "../../components/voice-keys";
 import { appendMarkupPrompt } from "../../lib/image-markup";
 import { useNavigator } from "../../store/nav";
+import { MODEL_OFF_ANSWER, useKeptAsk } from "../page-ask/use-page-ask";
 import {
   AttachKey,
+  ChatModelPicker,
+  ComposerUsageRing,
   FileChips,
   FileDrop,
+  matchOnePasswordMention,
+  OnePasswordMention,
   startSession,
   startSessionWithFiles,
   useChatStores,
-  matchOnePasswordMention,
-  OnePasswordMention,
   useMessageFiles,
 } from "../session";
-import { useModelOff } from "../../api/health";
-import { MODEL_OFF_ANSWER, useKeptAsk } from "../page-ask/use-page-ask";
 
 const KEPT_AS = "home";
 
-export function AskBox({ rest = true }: { rest?: boolean } = {}) {
+export function AskBox() {
   const { chat, unsent } = useChatStores();
   const navigator = useNavigator();
   const field = useRef<HTMLTextAreaElement | null>(null);
   const [text, setText] = useKeptAsk(KEPT_AS);
   const [caret, setCaret] = useState<number | null>(null);
+  const [modelOverride, setModelOverride] = useState<string | null>(null);
+  const [effortOverride, setEffortOverride] = useState<Effort | null>(null);
   const takesFiles = useChatExtras().messageFiles;
   const files = useMessageFiles(unsent, KEPT_AS);
   const [busy, setBusy] = useState(false);
@@ -44,12 +50,13 @@ export function AskBox({ rest = true }: { rest?: boolean } = {}) {
     }
     setHeld(false);
     const going = takesFiles ? files.files : [];
+    const overrides = { modelOverride, effortOverride };
     if (going.length === 0) {
-      if (startSession(chat, navigator, text)) setText("");
+      if (startSession(chat, navigator, text, overrides)) setText("");
       return;
     }
     setBusy(true);
-    const went = await startSessionWithFiles(chat, navigator, text, going);
+    const went = await startSessionWithFiles(chat, navigator, text, going, overrides);
     setBusy(false);
     if (went.kind === "kept") {
       if (went.why) files.keep(went.why);
@@ -61,53 +68,80 @@ export function AskBox({ rest = true }: { rest?: boolean } = {}) {
 
   return (
     <>
-      <AskFrame
+      <form
+        data-composer-layout="two-row"
         onSubmit={(event) => void start(event)}
-        above={
-          <>
-            {takesFiles && (
-              <FileChips
-                files={files}
-                onAppendText={(prompt) => {
-                  setText((current) => appendMarkupPrompt(current, prompt));
-                  setCaret(null);
-                }}
-              />
-            )}
-            {matchOnePasswordMention(text, caret ?? text.length) && (
-              <OnePasswordMention
-                text={text}
-                caret={caret}
-                onInsert={(nextText, nextCaret) => {
-                  setText(nextText);
-                  setCaret(nextCaret);
-                }}
-              />
-            )}
-          </>
-        }
-        attach={takesFiles && <AttachKey onFiles={files.add} disabled={busy} />}
+        autoComplete="off"
+        className="group/ask flex w-full flex-col rounded-[18px] bg-paper-2 shadow-(--shadow-ask) transition-shadow duration-200 field-raise"
       >
+        {takesFiles && (
+          <FileChips
+            files={files}
+            onAppendText={(prompt) => {
+              setText((current) => appendMarkupPrompt(current, prompt));
+              setCaret(null);
+            }}
+          />
+        )}
+        {matchOnePasswordMention(text, caret ?? text.length) && (
+          <OnePasswordMention
+            text={text}
+            caret={caret}
+            onInsert={(nextText, nextCaret) => {
+              setText(nextText);
+              setCaret(nextCaret);
+            }}
+          />
+        )}
         {takesFiles && <FileDrop onFiles={files.add} onDropped={() => field.current?.focus()} />}
-        <PromptField
-          ref={field}
-          aria-label="Ask Atlas"
-          data-ui-anchor="ask"
-          data-search-field=""
-          placeholder="Talk to Atlas, or type"
-          dir="auto"
-          value={text}
-          onChange={(event) => {
-            setText(event.target.value);
-            setCaret(event.target.selectionStart);
-          }}
-          onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
-          onPaste={takesFiles ? files.onPaste : undefined}
-          className="flex-1 self-center py-2 text-base leading-6"
-        />
-        <DictateKey onWords={(words) => setText(text ? `${text.trimEnd()} ${words}` : words)} />
-        <AskSend ready={ready} label="Start" rest={rest} busy={busy} />
-      </AskFrame>
+        <div className="px-3.5 pt-3 pb-1.5">
+          <PromptField
+            ref={field}
+            aria-label="Ask Atlas"
+            data-ui-anchor="ask"
+            data-search-field=""
+            placeholder="Talk to Atlas, or type"
+            dir="auto"
+            value={text}
+            onChange={(event) => {
+              setText(event.target.value);
+              setCaret(event.target.selectionStart);
+            }}
+            onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
+            onPaste={takesFiles ? files.onPaste : undefined}
+            className="w-full text-base leading-6"
+          />
+        </div>
+        <div data-composer-toolbar="" className="flex items-center gap-1.5 px-2.5 pt-1 pb-2">
+          {takesFiles && <AttachKey onFiles={files.add} disabled={busy} subtle />}
+          <div className="ml-auto flex items-center gap-1.5">
+            <ChatModelPicker
+              modelOverride={modelOverride}
+              effortOverride={effortOverride}
+              disabled={busy}
+              onChange={(model, effort) => {
+                setModelOverride(model);
+                setEffortOverride(effort);
+              }}
+            />
+            <ComposerUsageRing />
+            <DictateKey
+              disabled={busy}
+              onWords={(words) => setText(text ? `${text.trimEnd()} ${words}` : words)}
+            />
+            <Button
+              type="submit"
+              variant={ready && !busy ? "primary" : "ghost"}
+              size="icon"
+              aria-label="Start"
+              title="Start"
+              disabled={!ready || busy}
+            >
+              <Icon name="up" size="s" />
+            </Button>
+          </div>
+        </div>
+      </form>
       {held && modelOff && (
         <p role="status" className="m-0 -mt-5 text-meta text-ink-2">
           {MODEL_OFF_ANSWER}

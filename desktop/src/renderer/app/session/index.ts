@@ -28,5 +28,7 @@ export {
   useTasks,
 } from "./use-tasks";
 export { PickedChip } from "./Composer";
+export { ChatModelPicker } from "./ChatModelPicker";
+export { ComposerUsageRing } from "./ComposerUsageRing";
 export { matchOnePasswordMention, OnePasswordMention } from "./OnePasswordMention";
 export { lasted } from "./StepLine";

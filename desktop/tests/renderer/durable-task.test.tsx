@@ -160,7 +160,10 @@ it.each([false, true])(
     expect(within(task).getByText("Working")).toBeInTheDocument();
     expect(within(task).queryByText(/\$0.80/)).toBeNull();
     expect(within(task).queryByText("Spending details")).toBeNull();
-    expect(engine.calls).not.toContain("cost.read");
+    const taskCostReads = engine.requests.filter(
+      (req) => req.method === "cost.read" && "task_id" in (req.params as Record<string, unknown>),
+    );
+    expect(taskCostReads).toEqual([]);
   },
 );
 

@@ -488,6 +488,17 @@ export class EngineClient {
     };
   }
 
+  /** Where inline dictation opens: the engine's /voice/dictate, the user's token riding as a
+   * subprotocol; null when the desktop isn't set up. */
+  async dictateSocket(): Promise<{ url: string; protocols: string[] } | null> {
+    const address = await this.address().catch(() => null);
+    if (!address) return null;
+    return {
+      url: address.url.replace(/\/ws$/, "/voice/dictate"),
+      protocols: clientProtocols(address.token),
+    };
+  }
+
   /** A followed session whose missed events can't be replayed: whoever shows it reloads it. */
   onStale(listener: (sessionId: string) => void): () => void {
     this.staleListeners.add(listener);

@@ -13,7 +13,12 @@ import type { CanvasSelection, CodeSessionView } from "../../../contract/generat
 import { type CanvasHost, CanvasHostContext } from "../files/canvas-host";
 import { toast } from "../../components/toast";
 import { useScreenStore } from "../../store/screen";
-import { codeWorkspaceItem, type CodeWorkspaceTab, useSidePane } from "../../store/side-pane";
+import {
+  codeWorkspaceItem,
+  type CodeWorkspaceTab,
+  TEAMMATE_DETAILS_ITEM,
+  useSidePane,
+} from "../../store/side-pane";
 import { reason } from "../../api";
 import {
   useCodeSession,
@@ -29,7 +34,15 @@ import { useChatStores } from "./chat-context";
 import { isStreaming, type TranscriptMessage } from "../../store/chat-transcript";
 import { atWork, fallbackTurn, turnOf } from "../../store/turns";
 import { cloudComputerUse } from "../screen";
+import { ChatInspectorToggle } from "./ChatInspectorToggle";
 import { CloudComputerEntry } from "./CloudComputerEntry";
+import { TeammateInspectorToggle } from "./TeammateInspectorToggle";
+import { TeammateAvatar } from "../teammates/TeammateAvatar";
+import {
+  useKickstartPrimaryOnOpen,
+  useTeammateBySession,
+  useUpdateTeammate,
+} from "../../api/teammates";
 import { AttachRepoButton } from "./CodeComposerControls";
 import { CodeWorktreeBar, repoShortName } from "./CodeWorktreeBar";
 import { Composer } from "./Composer";
@@ -55,6 +68,7 @@ import { useChatViews } from "../views/use-chat-views";
 import { ViewKeeperContext } from "../views/view-keeper";
 import { CartDrawer } from "./CartDrawer";
 import { CartHeaderButton } from "./CartHeaderButton";
+import { CodeHomeHero, CodeStarters, DirectNewChatFrame } from "./new-chat-invite";
 
 export function SessionPage() {
   const { chat, sessions, unsent } = useChatStores();
@@ -74,13 +88,19 @@ export function SessionPage() {
   }, [named, sessionId, navigator]);
   const list = useStore(sessions.$sessions);
   const known = [...list.sessions, ...(list.found ?? [])];
-  const title = known.find((s) => s.id === sessionId)?.title ?? nav.view?.title ?? "";
   const codeSession = useCodeSession(sessionId).data ?? null;
   const isCodeSession = Boolean(codeSession && sessionId);
+  const rawTeammate = useTeammateBySession(state.sessionId);
+  const teammate = isCodeSession ? null : rawTeammate;
+  const updateTeammate = useUpdateTeammate();
+  const sessionTitle = known.find((s) => s.id === sessionId)?.title ?? nav.view?.title ?? "";
+  const title = teammate?.name ?? sessionTitle;
   useScreenMeta(
     codeSession && sessionId
-      ? { crumbs: [["Code"], [title || repoShortName(codeSession)]], hideBar: true }
-      : { crumbs: [["Chats"], [title || NEW_CHAT]] },
+      ? { crumbs: [["Code"], [sessionTitle || repoShortName(codeSession)]], hideBar: true }
+      : teammate
+        ? { crumbs: [["Team"], [teammate.name]] }
+        : { crumbs: [["Chats"], [title || NEW_CHAT]] },
   );
   const started = state.messages.some((message) => message.role === "rep");
   const shownReach = useShownReach();
@@ -171,6 +191,14 @@ export function SessionPage() {
     offer: (card, text) => boxHandles.put(text, fromView(card.server)),
   });
   const working = atWork(turn);
+  useKickstartPrimaryOnOpen(
+    teammate,
+    !state.opening &&
+      state.connection === "open" &&
+      state.messages.length === 0 &&
+      !streaming &&
+      !working,
+  );
   const { now: onComputerNow, used: usedComputer } = cloudComputerUse(
     state.messages,
     job.helpers,
@@ -245,6 +273,16 @@ export function SessionPage() {
       : [],
   );
 
+  const centeredNewChat =
+    !isCodeSession &&
+    !teammate &&
+    (!named || state.sessionId === named) &&
+    state.chatMode === "direct" &&
+    !started &&
+    state.messages.length === 0 &&
+    !state.opening &&
+    !state.attachedCard &&
+    !chatHidden;
   const emptyCodeHome =
     isCodeSession && !state.opening && state.messages.length === 0 && !chatHidden;
   const browserLive = onComputerNow || hasLocalServerUrl(state.messages);
@@ -276,11 +314,25 @@ export function SessionPage() {
       onClearQuote={() => setQuotedIn(null)}
       onJumpToQuote={jumpToQuote}
       quiet={chatHidden && waiting > 0}
-      placeholder={holdsWork ? SAY_WHAT_TO_CHANGE : undefined}
+      placeholder={
+        holdsWork ? SAY_WHAT_TO_CHANGE : teammate ? `Message ${teammate.name}…` : undefined
+      }
       codeSession={codeSession}
       usagePercent={usagePercent}
       onDetachRepo={handleDetachRepo}
-      centered={emptyCodeHome}
+      centered={emptyCodeHome || centeredNewChat}
+      modelOverride={state.modelOverride ?? teammate?.model_override ?? null}
+      effortOverride={state.effortOverride ?? teammate?.effort_override ?? null}
+      onModelChange={(model, effort) => {
+        void chat.setModel(model, effort);
+        if (teammate) {
+          updateTeammate.mutate({
+            id: teammate.id,
+            model_override: model,
+            effort_override: effort,
+          });
+        }
+      }}
     />
   );
   return (
@@ -290,7 +342,7 @@ export function SessionPage() {
           {codeSession && state.sessionId && (
             <CodeWorktreeBar
               sessionId={state.sessionId}
-              title={title}
+              title={sessionTitle}
               lined={state.messages.length > 0 || paneShowing}
               paneTab={paneCodeTab}
               browserLive={browserLive}
@@ -312,10 +364,45 @@ export function SessionPage() {
               )}
             >
               {!isCodeSession && (
-                <header className={cn(READ_COLUMN, "flex flex-col gap-0.5 pt-2 pb-5")}>
+                <header
+                  className={
+                    centeredNewChat ? "sr-only" : cn(READ_COLUMN, "flex flex-col gap-0.5 pt-2 pb-5")
+                  }
+                >
                   <div className="flex min-w-0 items-start gap-3">
-                    <ChatHeading key={sessionId ?? ""} title={title} />
-                    <AttachRepoButton onAttach={handleAttachRepo} compact />
+                    {teammate ? (
+                      <button
+                        type="button"
+                        data-raw="row"
+                        data-teammate-header=""
+                        onClick={() => sidePane.open(state.sessionId, TEAMMATE_DETAILS_ITEM)}
+                        className="flex min-w-0 flex-1 items-center gap-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-grow-line"
+                      >
+                        <TeammateAvatar
+                          name={teammate.name}
+                          color={teammate.avatar_color}
+                          shape={teammate.avatar_shape}
+                          size="md"
+                          working={Boolean(teammate.working) || working}
+                        />
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <h1
+                            tabIndex={-1}
+                            className="m-0 min-h-[1.2em] min-w-0 truncate font-display text-[22px] leading-[1.2] text-ink outline-none max-[900px]:text-[20px]"
+                          >
+                            {teammate.name}
+                          </h1>
+                          {teammate.description.trim() && (
+                            <span className="truncate text-meta text-ink-3">
+                              {teammate.description.trim()}
+                            </span>
+                          )}
+                        </span>
+                      </button>
+                    ) : (
+                      <ChatHeading key={sessionId ?? ""} title={title} />
+                    )}
+                    {!teammate && <AttachRepoButton onAttach={handleAttachRepo} compact />}
                     <CartHeaderButton
                       totalCount={cartCount}
                       open={cartOpen}
@@ -323,12 +410,18 @@ export function SessionPage() {
                         setCartOpenFor((was) => (was === sessionId ? null : sessionId))
                       }
                     />
-                    <CloudComputerEntry
-                      key={`computer-${sessionId ?? ""}`}
-                      sessionId={sessionId}
-                      now={onComputerNow}
-                      used={usedComputer}
-                    />
+                    {teammate ? (
+                      <TeammateInspectorToggle sessionId={sessionId} browsingNow={onComputerNow} />
+                    ) : state.chatMode === "direct" ? (
+                      <ChatInspectorToggle sessionId={sessionId} browsingNow={onComputerNow} />
+                    ) : (
+                      <CloudComputerEntry
+                        key={`computer-${sessionId ?? ""}`}
+                        sessionId={sessionId}
+                        now={onComputerNow}
+                        used={usedComputer}
+                      />
+                    )}
                   </div>
                   {started && <span className="sr-only">You asked Atlas</span>}
                 </header>
@@ -343,82 +436,86 @@ export function SessionPage() {
                   data-code-home=""
                   className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 pb-16"
                 >
-                  <div className="flex w-full max-w-[620px] flex-col items-center gap-5">
-                    <h2 className="m-0 text-center font-display text-[26px] leading-8 text-ink">
-                      {repoShortName(codeSession)}
-                    </h2>
+                  <div className="flex w-full max-w-[680px] flex-col items-center gap-5">
+                    <CodeHomeHero />
                     <div className="w-full">{composer}</div>
+                    <CodeStarters />
                   </div>
                 </div>
               ) : (
-                <>
-                  <SessionMessages
-                    sessionId={state.sessionId}
-                    codeSession={codeSession}
-                    messages={state.messages}
-                    opening={state.opening}
-                    hasOlder={state.older !== null}
-                    onShowOlder={() => void chat.showOlder()}
-                    canAct={canAct}
-                    onEdit={chat.edit}
-                    onAskAgain={chat.regenerate}
-                    onRate={(request) => void chat.rate(request)}
-                    onQuote={quoteMessage}
-                    onResend={chat.resendMessage}
-                    onDelete={chat.deleteUnsentMessage}
-                    working={working}
-                    stopping={turn.state === "stopping"}
-                    statusLine={statusLine}
-                    statusNote={statusNote}
-                    hasAttachedCard={state.attachedCard !== null}
-                    plan={
-                      <ChatTaskPlan
-                        job={job}
-                        newest={newest}
-                        connected={state.connection === "open" && !state.refreshWhenBack}
-                      />
-                    }
-                    settledIn={(replyId) => (
-                      <>
-                        <SettledAsks
-                          sessionId={state.sessionId}
-                          replyId={replyId}
-                          home={askingReply}
-                          replies={replies}
+                <DirectNewChatFrame
+                  centered={centeredNewChat}
+                  messages={
+                    <SessionMessages
+                      sessionId={state.sessionId}
+                      chatMode={state.chatMode}
+                      codeSession={codeSession}
+                      teammate={teammate}
+                      messages={state.messages}
+                      opening={state.opening || Boolean(named && state.sessionId !== named)}
+                      hasOlder={state.older !== null}
+                      onShowOlder={() => void chat.showOlder()}
+                      canAct={canAct}
+                      onEdit={chat.edit}
+                      onAskAgain={chat.regenerate}
+                      onRate={(request) => void chat.rate(request)}
+                      onQuote={quoteMessage}
+                      onResend={chat.resendMessage}
+                      onDelete={chat.deleteUnsentMessage}
+                      working={working}
+                      stopping={turn.state === "stopping"}
+                      statusLine={statusLine}
+                      statusNote={statusNote}
+                      hasAttachedCard={state.attachedCard !== null}
+                      plan={
+                        <ChatTaskPlan
+                          job={job}
+                          newest={newest}
+                          connected={state.connection === "open" && !state.refreshWhenBack}
                         />
-                        {handOvers.length > 0 && (
-                          <HandOverCards
-                            handOvers={handOvers}
+                      }
+                      settledIn={(replyId) => (
+                        <>
+                          <SettledAsks
+                            sessionId={state.sessionId}
                             replyId={replyId}
                             home={askingReply}
                             replies={replies}
                           />
-                        )}
-                      </>
-                    )}
-                    asks={
-                      <>
-                        <ChatTaskCards job={job} />
-                        <AtlasAsks
-                          sessionId={state.sessionId}
-                          running={streaming}
-                          canSend={canSend}
-                          under={askingReply}
-                        />
-                      </>
-                    }
-                  >
-                    <AtlasAsks
-                      optional
-                      sessionId={state.sessionId}
-                      running={streaming}
-                      canSend={canSend}
-                      under={askingReply}
-                    />
-                  </SessionMessages>
-                  <Announcer messages={state.messages} />
-                  {!chatHidden && composer}
-                </>
+                          {handOvers.length > 0 && (
+                            <HandOverCards
+                              handOvers={handOvers}
+                              replyId={replyId}
+                              home={askingReply}
+                              replies={replies}
+                            />
+                          )}
+                        </>
+                      )}
+                      asks={
+                        <>
+                          <ChatTaskCards job={job} />
+                          <AtlasAsks
+                            sessionId={state.sessionId}
+                            running={streaming}
+                            canSend={canSend}
+                            under={askingReply}
+                          />
+                        </>
+                      }
+                    >
+                      <AtlasAsks
+                        optional
+                        sessionId={state.sessionId}
+                        running={streaming}
+                        canSend={canSend}
+                        under={askingReply}
+                      />
+                    </SessionMessages>
+                  }
+                  announcer={<Announcer messages={state.messages} />}
+                  composer={!chatHidden && composer}
+                />
               )}
               <CartDrawer
                 sessionId={state.sessionId}
@@ -437,6 +534,8 @@ export function SessionPage() {
                 sessionId={state.sessionId}
                 light={paneLight({ chatHidden, waiting, working, holdsWork, somethingLit })}
                 browsingNow={onComputerNow}
+                chatMode={isCodeSession ? undefined : state.chatMode}
+                teammate={teammate}
               />
             </CanvasHostContext>
             {chatHidden && (
@@ -504,9 +603,13 @@ function messageChars(message: TranscriptMessage): number {
     return message.text.length + message.files.reduce((sum, file) => sum + file.name.length, 0);
   }
   let chars = 0;
-  if (message.thoughts && message.thoughts.length > 0) {
-    for (const entry of message.thoughts) {
+  if (message.thoughtDetails && message.thoughtDetails.length > 0) {
+    for (const entry of message.thoughtDetails) {
       chars += entry.detail ? entry.detail.length : entry.text.length;
+    }
+  } else if (message.thoughts.length > 0) {
+    for (const entry of message.thoughts) {
+      chars += entry.length;
     }
   } else if (message.thought) {
     chars += message.thought.length;

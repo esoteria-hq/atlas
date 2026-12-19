@@ -8,7 +8,7 @@ import { FakeEngine } from "./fake-engine";
 import { reviewingCard } from "./fake-execution-reviews";
 import { FakeComputer } from "./fake-grants";
 import { openMainWindow, railTo, shownCard } from "./open-main-window";
-import { engineDoes, openFromRail, openSessionPage, sessionLog } from "./open-session";
+import { engineDoes, openFromRail, openTeammateSession, sessionLog } from "./open-session";
 
 const HAND_OFF = {
   subagent_type: "computerUse",
@@ -35,7 +35,7 @@ const PLACES = [
 async function browsingThroughAHelper(browser: BrowserPlace) {
   const engine = new FakeEngine();
   engine.cloud.browser = browser;
-  const { user, messageBox } = await openSessionPage(engine);
+  const { user, messageBox } = await openTeammateSession(engine);
   await user.type(messageBox(), "Open Acme's pricing{Enter}");
   const run = await engine.nextRun();
   await engineDoes(() => run.toolStart("hand", "Task", HAND_OFF));
@@ -198,7 +198,7 @@ describe("before the engine says where Atlas browses", () => {
     const engine = new FakeEngine();
     engine.cloud.browser = "atlas_chrome";
     const held = holdReads(engine);
-    const { user, messageBox } = await openSessionPage(engine);
+    const { user, messageBox } = await openTeammateSession(engine);
     await user.type(messageBox(), "Open Acme{Enter}");
     const run = await engine.nextRun();
     await engineDoes(() =>
@@ -311,7 +311,7 @@ describe("before the engine says where Atlas browses", () => {
       staleHealth.push(() => answer(snapshot));
     };
 
-    const { user, messageBox } = await openSessionPage(engine);
+    const { user, messageBox } = await openTeammateSession(engine);
     await waitFor(() => expect(staleHealth.length).toBeGreaterThan(0));
 
     engine.cloud.browser = "atlas_chrome";

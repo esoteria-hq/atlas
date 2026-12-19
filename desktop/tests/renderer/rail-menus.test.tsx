@@ -42,12 +42,12 @@ function stoppedInSales(engine: FakeEngine) {
 }
 
 describe("the Work row", () => {
-  it("stands between Needs you and Calendar and opens its menu to the right without inline area rows", async () => {
+  it("stands between Needs you and People and opens its menu to the right without inline area rows", async () => {
     const { user } = await openMainWindow({ engine: new FakeEngine() });
     const rows = [...rail().querySelectorAll("[data-rail-pages] button")].map(
       (row) => row.getAttribute("aria-label") ?? row.textContent,
     );
-    expect(rows).toEqual(["Home", "Needs you", "Work", "Calendar", "People", "Routines"]);
+    expect(rows).toEqual(["Home", "Needs you", "Work", "People"]);
     expect(workRow()).toHaveAttribute("aria-haspopup", "menu");
     expect(workRow().querySelector("[data-icon='chev']")).not.toBeNull();
     for (const area of FIVE)

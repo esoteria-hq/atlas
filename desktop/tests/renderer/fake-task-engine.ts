@@ -221,17 +221,19 @@ export class FakeTaskEngine {
           return routine ? [{ ...routine, ended: endOf(routine) }] : [];
         }),
       }),
-    "routine.list": ({ run_results, run_words }, { answer }) =>
+    "routine.list": ({ run_results, run_words, teammate_id }, { answer }) =>
       answer({
-        routines: [...this.routines.values()].map((r) =>
-          listedRuns(
-            { ...r, ended: endOf(r) },
-            {
-              ...(run_results !== undefined ? { run_results } : {}),
-              ...(run_words !== undefined ? { run_words } : {}),
-            },
+        routines: [...this.routines.values()]
+          .filter((r) => teammate_id == null || r.teammate_id === teammate_id)
+          .map((r) =>
+            listedRuns(
+              { ...r, ended: endOf(r) },
+              {
+                ...(run_results !== undefined ? { run_results } : {}),
+                ...(run_words !== undefined ? { run_words } : {}),
+              },
+            ),
           ),
-        ),
         worth: this.routinesWorth,
       }),
     "routine.run_words": ({ routine_id, task_id }, { answer, refuse }) => {
@@ -243,9 +245,11 @@ export class FakeTaskEngine {
     "routine.read": (_params, { refuse }) =>
       refuse({ code: RPC_ERROR_CODES.UNAVAILABLE, message: "No routine reading scripted." }),
     "routine.save": (params, { answer }) => {
+      const existing = params.id ? this.routines.get(params.id) : undefined;
       const routine = {
         id: params.id ?? `routine-${this.routines.size}`,
         name: params.name,
+        teammate_id: params.teammate_id ?? existing?.teammate_id ?? null,
         instruction: params.instruction,
         trigger: params.trigger,
         ends_at: params.ends_at ?? null,

@@ -147,13 +147,33 @@ export function CardKeys({
       </Button>
     );
   };
+  const teammate = card.teammate;
+  const teammateLink =
+    teammate && card.place !== "chat" ? (
+      <button
+        type="button"
+        data-raw="row"
+        data-open-teammate=""
+        onClick={() => navigator.go("session", { id: teammate.session_id })}
+        className="text-faint font-medium text-ink-3 underline decoration-hair-2 underline-offset-[3px] transition-colors hover:text-ink"
+      >
+        Open {teammate.name} →
+      </button>
+    ) : null;
+  const footMenu =
+    menu || teammateLink ? (
+      <span className="inline-flex items-center gap-2">
+        {menu}
+        {teammateLink}
+      </span>
+    ) : undefined;
   return (
     <>
       {card.ends && <p className="m-0 text-meta text-ink-2">{endsWords(card.ends, now, zone)}</p>}
       <CardFoot
         lit={lit}
         card={card.id}
-        menu={menu}
+        menu={footMenu}
         say={
           asking
             ? [{ words: "yes", run: onYes }]

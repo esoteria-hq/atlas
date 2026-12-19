@@ -16,7 +16,7 @@ it("reads the day and the records as groups, with the Work row between them", as
   );
   expect(groups.map((buttons) => [...buttons].map((b) => b.textContent))).toEqual([
     ["Home", "Needs you"],
-    ["Calendar", "People", "Routines"],
+    ["People"],
   ]);
   const work = within(rail()).getByRole("button", { name: "Work" });
   expect(within(rail()).getByRole("group", { name: "Today" }).compareDocumentPosition(work)).toBe(
@@ -53,7 +53,7 @@ it("folded, pins the head and the foot and scrolls only the middle without a fad
   await user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
   const middle = rail().querySelector<HTMLElement>("[data-rail-middle]");
   if (!middle) throw new Error("no middle");
-  for (const name of ["Home", "Needs you", "Work", "Routines"])
+  for (const name of ["Home", "Needs you", "Work", "People"])
     expect(within(middle).getByRole("button", { name })).toBeTruthy();
   expect(within(middle).getByRole("button", { name: /^Chats/ })).toBeTruthy();
   expect(within(middle).queryByRole("button", { name: "Search or ask" })).toBeNull();
@@ -141,10 +141,10 @@ describe("the fold (10.21 G1 to G6)", () => {
         .getByRole("button", { name })
         .className.split(" ")
         .filter((c) => /^(\[@media\(max-height:760px\)\]:)?h-/.test(c));
-    const open = ["Home", "Routines", "Work", "Search or ask"].map(sizes);
+    const open = ["Home", "People", "Work", "Search or ask"].map(sizes);
     expect(open[0]).toEqual(["h-[31px]", "[@media(max-height:760px)]:h-[29px]"]);
     await user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
-    expect(["Home", "Routines", "Work", "Search or ask"].map(sizes)).toEqual(open);
+    expect(["Home", "People", "Work", "Search or ask"].map(sizes)).toEqual(open);
     const chats = within(rail()).getByRole("button", { name: /^Chats/ });
     expect(chats).toHaveClass("h-[31px]", "[@media(max-height:760px)]:h-[29px]");
     for (const name of ["Today", "Records"])
@@ -201,7 +201,7 @@ describe("the fold (10.21 G1 to G6)", () => {
 
   it("a second press where the key was drawn presses nothing: the rail stays folded, the page and focus stay", async () => {
     const { user } = await openMainWindow({ engine: new FakeEngine() });
-    await user.click(within(rail()).getByRole("button", { name: "Routines" }));
+    await user.click(within(rail()).getByRole("button", { name: "People" }));
     const key = within(rail()).getByRole("button", { name: "Collapse sidebar" });
     vi.spyOn(key, "getBoundingClientRect").mockReturnValue(rect(12, 40));
     await user.click(key);
@@ -215,7 +215,7 @@ describe("the fold (10.21 G1 to G6)", () => {
     ]);
 
     expect(foldKey()).toHaveAccessibleName("Expand sidebar");
-    expect(within(rail()).getByRole("button", { name: "Routines" })).toHaveAttribute(
+    expect(within(rail()).getByRole("button", { name: "People" })).toHaveAttribute(
       "aria-current",
       "page",
     );

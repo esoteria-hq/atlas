@@ -37,6 +37,15 @@ export const WORK: readonly Destination[] = [
 ].map(areaPlace);
 
 export const RECORDS: readonly Destination[] = [
+  { section: "rolodex", label: "People", icon: "people" },
+];
+
+const HOME_DRILLINS: readonly Destination[] = [
+  { section: "calendar", label: "Calendar", icon: "cal" },
+  { section: "routines", label: "Routines", icon: "repeat" },
+];
+
+const GO_RECORDS: readonly Destination[] = [
   { section: "calendar", label: "Calendar", icon: "cal" },
   { section: "rolodex", label: "People", icon: "people" },
   { section: "routines", label: "Routines", icon: "repeat" },
@@ -54,13 +63,13 @@ export const PAGES: readonly Destination[] = [...DAY, WORK_PAGE, ...WORK, ...REC
 export const GO_KEYS: readonly { section: Section; key: string; drawn: boolean }[] = [
   ...DAY.map((page) => ({ section: page.section, drawn: true })),
   ...AREAS.map((area) => ({ section: area.id, drawn: area.rail })),
-  ...RECORDS.map((page) => ({ section: page.section, drawn: true })),
+  ...GO_RECORDS.map((page) => ({ section: page.section, drawn: true })),
 ]
   .slice(0, 10)
   .map((place, i) => ({ ...place, key: String((i + 1) % 10) }));
 
 export const GO_MENU: readonly GoItem[] = GO_KEYS.flatMap((place) => {
-  const page = PAGES.find((each) => each.section === place.section);
+  const page = [...PAGES, ...HOME_DRILLINS].find((each) => each.section === place.section);
   const { section } = place;
   return place.drawn && page && isGoPage(section)
     ? [{ page: section, label: page.label, key: place.key }]
@@ -74,6 +83,7 @@ export const ACCOUNT_MENU: readonly Destination[] = [
 ];
 
 export const ELSEWHERE: readonly Destination[] = [
+  ...HOME_DRILLINS,
   { section: "documents", label: "Documents", icon: "doc" },
   { section: "memory", label: "What Atlas knows", icon: "book" },
 ];
@@ -102,8 +112,10 @@ export const KEEPS_ITS_PLACE: readonly Section[] = ["trail", "settings", "make"]
 
 export const RAIL_PARENT: Partial<Record<Section, Section>> = {
   documents: "home",
+  calendar: "home",
+  routines: "home",
   memory: "settings",
-  meeting: "calendar",
+  meeting: "home",
   person: "rolodex",
   company: "rolodex",
   deal: "rolodex",

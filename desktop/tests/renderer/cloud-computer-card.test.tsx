@@ -7,7 +7,7 @@ import { FakeEngine } from "./fake-engine";
 import type { FakeRun } from "./fake-run";
 import { drawn } from "./fake-screen-view";
 import { openMainWindow } from "./open-main-window";
-import { engineDoes, openFromRail, openSessionPage, sessionLog } from "./open-session";
+import { engineDoes, openFromRail, openTeammateSession, sessionLog } from "./open-session";
 
 const compactCards = () => within(sessionLog()).queryAllByRole("group", { name: "Cloud computer" });
 const signInCard = () =>
@@ -17,7 +17,7 @@ const openScreen = () => screen.getByRole("complementary", { name: "Cloud comput
 
 async function asking(prompt: string) {
   const engine = new FakeEngine();
-  const page = await openSessionPage(engine);
+  const page = await openTeammateSession(engine);
   await page.user.type(page.messageBox(), `${prompt}{Enter}`);
   return { ...page, engine, run: await engine.nextRun() };
 }

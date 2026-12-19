@@ -651,7 +651,10 @@ describe("chat pieces that wait for the engine", () => {
     expect(await screen.findByRole("button", { name: "Stop" })).toBeInTheDocument();
     expect(within(progress).queryByText(/Usage and estimates/)).toBeNull();
     expect(within(progress).queryByText("Spending details")).toBeNull();
-    expect(engine.calls).not.toContain("cost.read");
+    const taskCostReads = engine.requests.filter(
+      (req) => req.method === "cost.read" && "task_id" in (req.params as Record<string, unknown>),
+    );
+    expect(taskCostReads).toEqual([]);
   });
 
   it("a message with files sent while Atlas works joins the turn at once, files and all", async () => {

@@ -1,6 +1,6 @@
 // Starting a session from outside the Session page: Home's ask box, ⌘K and background asks.
 import { useDayAsk } from "../../api/starters";
-import type { OnScreen } from "../../../contract/generated";
+import type { Effort, OnScreen } from "../../../contract/generated";
 import { ASKED_AGAIN_MS, type EngineClient, reason } from "../../api";
 import { useEngine } from "../../api/engine-context";
 import { submitOnce } from "../../store/sent-once";
@@ -19,13 +19,27 @@ export function startSession(
   chat: Chat,
   navigator: Navigator,
   text: string,
-  { onScreen, from }: { onScreen?: OnScreen; from?: StartedFrom } = {},
+  {
+    onScreen,
+    from,
+    modelOverride,
+    effortOverride,
+  }: {
+    onScreen?: OnScreen;
+    from?: StartedFrom;
+    modelOverride?: string | null;
+    effortOverride?: Effort | null;
+  } = {},
 ): boolean {
   if (chat.$chat.get().connection !== "open") {
     toast("Atlas hasn't answered yet, so it can't answer yet. Ask again when it's back.");
     return false;
   }
-  chat.startNew(from);
+  chat.startNew(from, null, {
+    chatMode: "direct",
+    ...(modelOverride !== undefined ? { modelOverride } : {}),
+    ...(effortOverride !== undefined ? { effortOverride } : {}),
+  });
   if (!chat.send(text, onScreen !== undefined ? { onScreen } : {})) return false;
   navigator.go("session");
   return true;
@@ -44,12 +58,23 @@ export async function startSessionWithFiles(
   navigator: Navigator,
   text: string,
   files: readonly File[],
+  {
+    modelOverride,
+    effortOverride,
+  }: {
+    modelOverride?: string | null;
+    effortOverride?: Effort | null;
+  } = {},
 ): Promise<StartedWithFiles> {
   if (chat.$chat.get().connection !== "open") {
     toast("Atlas hasn't answered yet, so it can't answer yet. Ask again when it's back.");
     return { kind: "kept", why: null };
   }
-  chat.startNew();
+  chat.startNew(null, null, {
+    chatMode: "direct",
+    ...(modelOverride !== undefined ? { modelOverride } : {}),
+    ...(effortOverride !== undefined ? { effortOverride } : {}),
+  });
   const sent = await attempt(chat.sendFiles(files));
   if (!sent.ok)
     return { kind: "kept", why: `Atlas couldn't take those files: ${reason(sent.error)}` };

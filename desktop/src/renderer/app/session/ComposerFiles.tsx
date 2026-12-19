@@ -83,9 +83,11 @@ export function useMessageFiles(unsent: Unsent, sessionId: string | null): Messa
 export function AttachKey({
   onFiles,
   disabled,
+  subtle = false,
 }: {
   onFiles: (files: File[]) => void;
   disabled: boolean;
+  subtle?: boolean | undefined;
 }) {
   const pick = useRef<HTMLInputElement>(null);
   return (
@@ -104,7 +106,7 @@ export function AttachKey({
       />
       <Button
         type="button"
-        variant="faint"
+        variant={subtle ? "ghost" : "faint"}
         size="icon"
         aria-label="Attach a file"
         title={`Attach a file. ${WHAT_ATLAS_TAKES}`}

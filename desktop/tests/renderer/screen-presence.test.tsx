@@ -2,7 +2,7 @@
 import { screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
-import { engineDoes, openFromRail, openSessionPage } from "./open-session";
+import { engineDoes, openFromRail, openSessionPage, openTeammateSession } from "./open-session";
 
 const PRICING = "https://acme.com/pricing";
 
@@ -12,7 +12,7 @@ const presence = (engine: FakeEngine) =>
     .map((request) => request.params);
 
 async function browsing(engine: FakeEngine) {
-  const { user, messageBox } = await openSessionPage(engine);
+  const { user, messageBox } = await openTeammateSession(engine);
   await user.type(messageBox(), "Open Acme's pricing{Enter}");
   const run = await engine.nextRun();
   await engineDoes(() =>

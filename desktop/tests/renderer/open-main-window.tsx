@@ -258,11 +258,32 @@ export async function railTo(user: ReturnType<typeof userEvent.setup>, page: str
         : page;
     return user.click(within(open).getByRole("menuitem", { name: item }));
   }
-  const row = rail.queryByRole("button", { name: page });
+  const target =
+    page === "Rolodex"
+      ? "People"
+      : page instanceof RegExp && page.test("Rolodex")
+        ? "People"
+        : page;
+  const row = rail.queryByRole("button", { name: target });
   if (row) return user.click(row);
+  const offRail =
+    target === "Calendar" ||
+    target === "Routines" ||
+    (target instanceof RegExp && (target.test("Calendar") || target.test("Routines")));
+  if (offRail) {
+    const query =
+      typeof target === "string" ? target : target.test("Calendar") ? "Calendar" : "Routines";
+    await user.click(rail.getByRole("button", { name: /^Search or ask/ }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByRole("combobox"), query);
+    const option = await within(dialog).findByRole("option", {
+      name: new RegExp(`^${query}(\\s*↵)?$`),
+    });
+    return user.click(option);
+  }
   await user.click(rail.getByRole("button", { name: /account and settings/ }));
   const open = await screen.findByRole("menu", { name: "Account and settings" });
-  await user.click(within(open).getByRole("menuitem", { name: page }));
+  await user.click(within(open).getByRole("menuitem", { name: target }));
 }
 
 export async function openAccountMenu(user: ReturnType<typeof userEvent.setup>) {

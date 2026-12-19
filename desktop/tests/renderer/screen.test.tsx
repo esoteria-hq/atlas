@@ -7,7 +7,13 @@ import { FakeEngine } from "./fake-engine";
 import { PRICING_DRAFT } from "./fake-execution-reviews";
 import { type Drawn, drawn } from "./fake-screen-view";
 import { openMainWindow } from "./open-main-window";
-import { engineDoes, openFromRail, openSessionPage, sessionLog } from "./open-session";
+import {
+  engineDoes,
+  openFromRail,
+  openSessionPage,
+  openTeammateSession,
+  sessionLog,
+} from "./open-session";
 
 function view(n: number): Drawn {
   const found = drawn[n];
@@ -18,7 +24,7 @@ function view(n: number): Drawn {
 const PRICING = "https://acme.com/pricing";
 
 async function browsing(engine: FakeEngine) {
-  const { user, messageBox } = await openSessionPage(engine);
+  const { user, messageBox } = await openTeammateSession(engine);
   await user.type(messageBox(), "Open Acme's pricing{Enter}");
   const run = await engine.nextRun();
   await engineDoes(() =>
@@ -127,7 +133,7 @@ describe("the Screen", () => {
 
   it("while the Screen is hidden, the chat's Cloud computer entry alone says it is starting, or why it can't", async () => {
     const engine = new FakeEngine();
-    const { user, messageBox } = await openSessionPage(engine);
+    const { user, messageBox } = await openTeammateSession(engine);
     await user.type(messageBox(), "Open Acme's pricing{Enter}");
     const run = await engine.nextRun();
     const entry = () => screen.getByRole("button", { name: "Cloud computer" });
@@ -166,7 +172,7 @@ describe("the Screen", () => {
 
   it("another chat's turn on the cloud computer is said on the entry, not as a note", async () => {
     const engine = new FakeEngine();
-    const { user, messageBox } = await openSessionPage(engine);
+    const { user, messageBox } = await openTeammateSession(engine);
     await user.type(messageBox(), "Open Acme's pricing{Enter}");
     const run = await engine.nextRun();
     const turn = "Waiting for the cloud computer…";
@@ -428,7 +434,7 @@ describe("the Screen", () => {
 
   it("when Atlas asks for the rep, the cloud computer card opens the Screen to take over, and handing back carries the task on", async () => {
     const engine = new FakeEngine();
-    const { user, messageBox } = await openSessionPage(engine);
+    const { user, messageBox } = await openTeammateSession(engine);
     await user.type(messageBox(), "Find Priya on Sales Navigator{Enter}");
     const run = await engine.nextRun();
     await engineDoes(() =>

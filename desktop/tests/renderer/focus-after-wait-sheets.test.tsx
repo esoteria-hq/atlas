@@ -75,7 +75,7 @@ it("a card a notice opened leaves focus on the rail key the user moved to while 
   act(() =>
     open?.({ session_id: "job-second-job", execution_id: "second-job", card_id: "second-job" }),
   );
-  const calendar = railKey("Calendar");
+  const calendar = railKey("People");
   act(() => calendar.focus());
   await screen.findByRole("region", { name: "Atlas can't keep up: second-job" });
   await wait(OPENED_LOOK_MS);
@@ -91,7 +91,7 @@ it("a card on Needs you closed by Escape leaves focus on the rail key moved to b
   const card = await openCard(user, EMAIL.summary);
   act(() => within(card).getAllByRole("button")[0]?.focus());
   await user.keyboard("{Escape}");
-  const calendar = railKey("Calendar");
+  const calendar = railKey("People");
   act(() => calendar.focus());
   await screen.findByRole("button", { name: new RegExp(EMAIL.summary) });
   await wait(CLOSE_MS + FOCUS_WAIT_MS);
@@ -105,7 +105,7 @@ it("Escape pressed from the rail closes a card on Needs you and puts focus on it
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Needs you/);
   await openCard(user, EMAIL.summary);
-  const calendar = railKey("Calendar");
+  const calendar = railKey("People");
   act(() => calendar.focus());
   fireEvent.keyDown(calendar, { key: "Escape", code: "Escape" });
   const row = await screen.findByRole("button", { name: new RegExp(EMAIL.summary) });
@@ -147,7 +147,7 @@ it("Edit rule's rule, drawn when the settings' read lands late, leaves focus on 
   const box = within(card).getByRole("region", { name: cardOf("Paused by your Ask first rule") });
   await user.click(within(box).getByRole("button", { name: "Edit rule" }));
   await screen.findByRole("region", { name: cardOf("Auto-review") });
-  const calendar = railKey("Calendar");
+  const calendar = railKey("People");
   act(() => calendar.focus());
   act(() => {
     for (const answer of answers.splice(0)) answer();

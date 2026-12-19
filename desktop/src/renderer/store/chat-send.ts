@@ -9,8 +9,9 @@ import type {
   ReviewComment,
   SessionCreateParams,
 } from "../../contract/generated";
-import { answerOf, type EngineClient, EngineError, NotSentError, reason } from "../api";
+import { answerOf, type EngineClient, EngineError, NotSentError } from "../api";
 import { sleep } from "../lib/timers";
+import { clipped, correct, failedWith } from "./chat-correction";
 import { type MessageFile, type SentFiles, sendFiles } from "./chat-files";
 import { isGone, type OpenSession } from "./chat-session";
 import { createOfflineQueue, type OfflineQueue, type QueuedMessage } from "./offline-queue";
@@ -18,8 +19,6 @@ import { NotSent, openedChat, submitOnce, Unconfirmed } from "./sent-once";
 import type { Turns } from "./turns";
 import {
   type ChatState,
-  type Correction,
-  ERRORS,
   aReplyStreams,
   type RepMessage,
   type Transcript,
@@ -83,10 +82,19 @@ interface DeliveryOptions extends About {
   giveBack?: (() => void) | undefined;
 }
 
-const createdWith = ({ startedFrom }: ChatState): SessionCreateParams =>
-  startedFrom
+const createdWith = ({
+  startedFrom,
+  chatMode,
+  modelOverride,
+  effortOverride,
+}: ChatState): SessionCreateParams => ({
+  ...(startedFrom
     ? { area: startedFrom.area, ...(startedFrom.starter && { starter: startedFrom.starter }) }
-    : {};
+    : {}),
+  chat_mode: chatMode,
+  ...(modelOverride !== null ? { model_override: modelOverride } : {}),
+  ...(effortOverride !== null ? { effort_override: effortOverride } : {}),
+});
 
 const canSend = ({ opening, connection, messages }: ChatState) =>
   !aReplyStreams(messages) && !opening && connection === "open";
@@ -486,7 +494,20 @@ function promptParams(
   sessionId: string,
   message: RepMessage,
   files: MessageFile[],
-  { replacement, onScreen, selection, reviewComments }: About & { replacement?: Replacement },
+  {
+    replacement,
+    onScreen,
+    selection,
+    reviewComments,
+    modelOverride,
+    effortOverride,
+    includeOverrides,
+  }: About & {
+    replacement?: Replacement;
+    modelOverride?: string | null;
+    effortOverride?: ChatState["effortOverride"];
+    includeOverrides?: boolean;
+  },
 ) {
   const truncate = replacement && {
     truncate_before_message_id: replacement.messageId,
@@ -501,6 +522,12 @@ function promptParams(
     ...(selection && { canvas_selection: selection }),
     ...(reviewComments && reviewComments.length > 0 && { review_comments: reviewComments }),
     ...(message.card && { execution_id: message.card.execution_id }),
+    ...(includeOverrides || (modelOverride !== undefined && modelOverride !== null)
+      ? { model_override: modelOverride ?? null }
+      : {}),
+    ...(includeOverrides || (effortOverride !== undefined && effortOverride !== null)
+      ? { effort_override: effortOverride ?? null }
+      : {}),
   };
 }
 
@@ -570,11 +597,15 @@ async function submit(
       const resolved = await resolveSessionAndFiles(context, message, rawFiles, current);
       current = resolved.current;
       targetSessionId = resolved.sessionId;
+      const stateNow = transcript.$chat.get();
       const sent = promptParams(resolved.sessionId, message, resolved.files, {
         ...(replacement ? { replacement } : {}),
         onScreen,
         selection,
         reviewComments,
+        modelOverride: stateNow.modelOverride,
+        effortOverride: stateNow.effortOverride,
+        includeOverrides: session.isModelPending(),
       });
       const messageId =
         attempt === 0 && fixedRetryKey === undefined
@@ -699,69 +730,6 @@ async function openedSession({ transcript, newChat }: Sending): Promise<string> 
   if (open) return open;
   return newChat.forFiles();
 }
-
-async function correct(
-  { engine, transcript, session, onUnread }: SendContext,
-  sessionId: string,
-  text: string,
-  files: MessageFile[],
-  { onScreen, selection, reviewComments }: About,
-) {
-  const correction = transcript.newCorrection(text, files);
-  transcript.updateReply((reply) => ({ parts: [...reply.parts, correction], note: null }));
-  const current = session.watch();
-  const unsure = (error: unknown) =>
-    transcript.updateCorrection(correction.id, {
-      problem: { kind: "uncertain", message: ERRORS.uncertain(reason(error)) },
-    });
-  const sent = {
-    session_id: sessionId,
-    text,
-    ...(files.length > 0 && { file_ids: files.flatMap((file) => (file.id ? [file.id] : [])) }),
-    ...(onScreen && { on_screen: onScreen }),
-    ...(selection && { canvas_selection: selection }),
-    ...(reviewComments && reviewComments.length > 0 && { review_comments: reviewComments }),
-  };
-  try {
-    const message_id = answerOf(
-      await engine.command("correct a run", sent, (key) => {
-        transcript.removeUnsentCorrection(key.value);
-        return submitOnce(engine, sent, { current, unsure, waitForRun: true, id: key.value });
-      }),
-    );
-    if (current())
-      transcript.updateCorrection(correction.id, { messageId: message_id, problem: null });
-  } catch (error) {
-    const problem = problemOf(error);
-    if (problem.kind !== "uncertain") onUnread?.(sessionId, text);
-    if (!current()) return;
-    transcript.updateCorrection(correction.id, { problem });
-  }
-}
-
-function problemOf(error: unknown): NonNullable<Correction["problem"]> {
-  if (error instanceof NotSent)
-    return { kind: "unsent", message: ERRORS.notSent, retryKey: error.clientId };
-  if (error instanceof NotSentError) return { kind: "unsent", message: ERRORS.notSent };
-  if (error instanceof EngineError && error.code !== null)
-    return { kind: "refused", message: failedWith(error) };
-  return { kind: "uncertain", message: failedWith(error) };
-}
-
-const QUOTED = 80;
-
-const clipped = (text: string) => (text.length > QUOTED ? `${text.slice(0, QUOTED - 1)}…` : text);
-
-const failedWith = (error: unknown) =>
-  error instanceof NotSent || error instanceof NotSentError
-    ? ERRORS.notSent
-    : error instanceof Unconfirmed
-      ? ERRORS.unconfirmed(reason(error.cause))
-      : isGone(error)
-        ? ERRORS.gone
-        : error instanceof EngineError && error.code !== null
-          ? ERRORS.refused(reason(error))
-          : ERRORS.uncertain(reason(error));
 
 function replace(context: Sending, at: number, text: string): boolean {
   const { transcript } = context;

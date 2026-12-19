@@ -1,6 +1,8 @@
 // The chat store's open session: following its events, opening a stored one, starting a fresh one.
 import {
   type AttachedCard,
+  type ChatMode,
+  type Effort,
   RPC_ERROR_CODES,
   type SessionEvent,
   type SessionHistoryResult,
@@ -8,6 +10,7 @@ import {
 import { type EngineClient, EngineError, reason } from "../api";
 import { type ChatCopies, NEWEST_TURNS, OLDER_TURNS } from "../api/chat-pages";
 import { fromHistory, withHistory, withInflight, withNextLooks } from "./chat-history";
+import type { SessionList } from "./sessions";
 import {
   aReplyStreams,
   type ChatState,
@@ -32,11 +35,20 @@ const KEPT_CHATS = 20;
  * stale, when a load failed for want of a connection, or when a run this window isn't showing
  * starts.
  */
+export interface NewChatOptions {
+  chatMode?: ChatMode;
+  modelOverride?: string | null;
+  effortOverride?: Effort | null;
+}
+
+export type SessionListRef = Pick<SessionList, "$sessions" | "refresh">;
+
 export function createOpenSession(
   engine: EngineClient,
   transcript: Transcript,
   onEvent: (event: SessionEvent) => void,
   copies: ChatCopies | null = null,
+  sessions: SessionListRef | null = null,
 ) {
   const { $chat, update } = transcript;
   let generation = 0;
@@ -47,6 +59,8 @@ export function createOpenSession(
   let readThisVisit = false;
   let soughtThisVisit = new Map<string, number>();
   const missedCards = new Map<string, Set<string>>();
+  let modelMutationId = 0;
+  let pendingModelSession: string | null = null;
 
   const watch = () => {
     const mine = generation;
@@ -129,7 +143,17 @@ export function createOpenSession(
         return;
       }
       keep();
-      switchTo(sessionId, kept.get(sessionId) ?? keptPage(copies?.read(sessionId)));
+      const keptEntry = kept.get(sessionId);
+      const meta =
+        sessionMetaOf(sessions, sessionId) ??
+        (keptEntry
+          ? {
+              chatMode: keptEntry.chatMode,
+              modelOverride: keptEntry.modelOverride,
+              effortOverride: keptEntry.effortOverride,
+            }
+          : { chatMode: "teammate" as ChatMode, modelOverride: null, effortOverride: null });
+      switchTo(sessionId, { ...(keptEntry ?? keptPage(copies?.read(sessionId))), ...meta });
       void load(sessionId);
     },
     showOlder: showOlderOnce,
@@ -149,15 +173,58 @@ export function createOpenSession(
       for (const card of seeking) soughtThisVisit.set(card, (soughtThisVisit.get(card) ?? 0) + 1);
       await showOlderOnce();
     },
-    startNew(from: StartedFrom | null = null, card: AttachedCard | null = null) {
+    startNew(
+      from: StartedFrom | null = null,
+      card: AttachedCard | null = null,
+      options: NewChatOptions = {},
+    ) {
       keep();
+      pendingModelSession = null;
       switchTo(null, {
         messages: [],
         opening: false,
         older: null,
         startedFrom: from,
         attachedCard: card,
+        chatMode: options.chatMode ?? "direct",
+        modelOverride: options.modelOverride ?? null,
+        effortOverride: options.effortOverride ?? null,
       });
+    },
+    async setModel(modelOverride: string | null, effortOverride: Effort | null): Promise<void> {
+      const nextModel = modelOverride?.trim() || null;
+      const sessionId = $chat.get().sessionId;
+      update(() => ({ modelOverride: nextModel, effortOverride }));
+      if (!sessionId) return;
+      const myMutation = ++modelMutationId;
+      pendingModelSession = sessionId;
+      try {
+        const saved = await engine.once(
+          "session.set_model",
+          {
+            session_id: sessionId,
+            model_override: nextModel,
+            effort_override: effortOverride,
+          },
+          { fresh: true },
+        );
+        if (myMutation === modelMutationId) {
+          pendingModelSession = null;
+          if ($chat.get().sessionId === sessionId) {
+            update(() => ({
+              modelOverride: saved.model_override,
+              effortOverride: saved.effort_override,
+            }));
+          }
+        }
+        sessions?.refresh();
+      } catch {
+        if (myMutation === modelMutationId) pendingModelSession = null;
+      }
+    },
+    isModelPending(): boolean {
+      const { sessionId } = $chat.get();
+      return sessionId !== null && pendingModelSession === sessionId;
     },
     detachCard() {
       update(() => ({ attachedCard: null }));
@@ -175,27 +242,71 @@ export function createOpenSession(
       const stopStale = engine.onStale((stale) => {
         if (stale === $chat.get().sessionId) void load(stale);
       });
+      const stopSessions =
+        sessions?.$sessions.listen(() => {
+          const current = $chat.get();
+          if (!current.sessionId || pendingModelSession === current.sessionId) return;
+          const meta = sessionMetaOf(sessions, current.sessionId);
+          if (!meta) return;
+          if (
+            meta.chatMode !== current.chatMode ||
+            meta.modelOverride !== current.modelOverride ||
+            meta.effortOverride !== current.effortOverride
+          ) {
+            update(() => meta);
+          }
+        }) ?? (() => undefined);
       return () => {
         stopState();
         stopStale();
+        stopSessions();
         stopSessionEvents?.();
       };
     },
   };
 }
 
-type KeptChat = Pick<ChatState, "messages" | "older">;
+type KeptChat = Pick<
+  ChatState,
+  "messages" | "older" | "chatMode" | "modelOverride" | "effortOverride"
+>;
 
-const keptPage = (page: SessionHistoryResult | undefined): KeptChat => ({
+type SessionMeta = Pick<ChatState, "chatMode" | "modelOverride" | "effortOverride">;
+
+function sessionMetaOf(sessions: SessionListRef | null, sessionId: string): SessionMeta | null {
+  if (!sessions) return null;
+  const state = sessions.$sessions.get();
+  const entry = state.sessions.find((item) => item.id === sessionId);
+  if (entry) {
+    return {
+      chatMode: entry.chat_mode ?? "teammate",
+      modelOverride: entry.model_override ?? null,
+      effortOverride: entry.effort_override ?? null,
+    };
+  }
+  const hit = state.found?.find((item) => item.id === sessionId);
+  if (hit) {
+    return {
+      chatMode: hit.chat_mode ?? "teammate",
+      modelOverride: null,
+      effortOverride: null,
+    };
+  }
+  return null;
+}
+
+const keptPage = (
+  page: SessionHistoryResult | undefined,
+): Pick<ChatState, "messages" | "older"> => ({
   messages: page?.messages.map(fromHistory) ?? [],
   older: page?.older ?? null,
 });
 
 function keepChat(kept: Map<string, KeptChat>, chat: ChatState) {
-  const { sessionId, opening, messages, older } = chat;
+  const { sessionId, opening, messages, older, chatMode, modelOverride, effortOverride } = chat;
   if (!sessionId || opening) return;
   kept.delete(sessionId);
-  kept.set(sessionId, { messages, older });
+  kept.set(sessionId, { messages, older, chatMode, modelOverride, effortOverride });
   const oldest = kept.keys().next();
   if (kept.size > KEPT_CHATS && !oldest.done) kept.delete(oldest.value);
 }
