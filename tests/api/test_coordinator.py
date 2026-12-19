@@ -670,9 +670,7 @@ def test_the_coordinators_request_carries_its_standing_job_and_v2s_sections_and_
     assert instructions.index("## Deciding") < instructions.index("## Your standing job")
     assert "Keep the user's work and personal life moving. In every report," in instructions
     assert "One issue gets at most one card" in instructions
-    assert "found money, a promise or deadline at risk, a decision only the user can make" in (
-        instructions
-    )
+    assert "when it clears the bar for their bringing level" in instructions
     assert "Paused is not dismissed" in instructions
     assert "These show the judgment to use, not a shape to copy." in instructions
     assert "## You may not have the full picture" in instructions

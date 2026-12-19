@@ -119,8 +119,9 @@ def open_item_check(names: Collection[str]) -> str:
             ("ReadTranscript", _WORK_SO_FAR),
             (
                 "",
-                f"{_STAY_QUIET} When nothing changed that's worth the user's attention, update the "
-                "item and its next check, and end.",
+                "Skip filler acknowledgements and progress narration. Follow the user's bringing "
+                "level (Quiet, Balanced, or Eager): when nothing changed that clears that bar, "
+                "update the item and its next check, and end quietly.",
             ),
             (
                 "PublishResultCard",
@@ -219,8 +220,9 @@ def wake_up(names: Collection[str]) -> str:
             ("ReadTranscript", _WORK_SO_FAR),
             (
                 "",
-                "Stay quiet by default: no acknowledgements, progress narration or unsolicited "
-                "offers.",
+                "Skip filler acknowledgements and progress narration. Follow the user's bringing "
+                "level (Quiet, Balanced, or Eager) in your Task note to decide whether a finding, "
+                "draft, or standalone heads-up card is worth bringing.",
             ),
             ("Task", _PROACTIVE_RESEARCHER_GUIDE),
             _ENVIRONMENT_PROBLEM,

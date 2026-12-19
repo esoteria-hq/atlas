@@ -36,14 +36,18 @@ READING = (
     "card whose call didn't set it rings as usual."
 )
 _CLEARLY_NEEDS = (
-    "a buyer or a deal, money, an Open item with a deadline, something they asked Atlas to watch, "
-    "or a decision only they can make that can't wait until they next open Atlas"
+    "a direct urgent ask, an outage or broken build blocking work, money or a deal at stake, "
+    "an Open item with an imminent deadline, something they asked Atlas to watch, or a decision "
+    "only they can make that can't wait until they next open Atlas"
 )
 _EAGER = (
-    "The user set Atlas to Eager: bring them anything plausibly useful. On rounds, start a "
-    "Wake-up for actionable Open items, unanswered near-term invites, or overdue follow-ups even "
-    "without a fresh inbound message; on Wake-ups, prepare concrete drafts, invitation answers, "
-    "questions, or useful findings rather than defaulting to quiet bookkeeping."
+    "The user set Atlas to Eager: bring them anything plausibly useful across work, engineering, "
+    "and personal life, overriding any default habit to stay quiet on borderline items (still "
+    "skip obvious promos, bulk noise, and already-handled work). On rounds, start a Wake-up for "
+    "actionable Open items, unanswered near-term invites, direct asks, failing PRs or builds, or "
+    "overdue follow-ups even without a fresh inbound message. On Wake-ups, prepare concrete "
+    "drafts, invitation answers, questions, or standalone helpful FYI and heads-up cards without "
+    "needing to invent a tracked Open item for a one-off update."
 )
 BAR: dict[Bringing, str] = {
     "quiet": (

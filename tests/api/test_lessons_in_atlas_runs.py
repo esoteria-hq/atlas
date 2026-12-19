@@ -176,8 +176,9 @@ def test_a_wake_up_is_told_the_quiet_bar_even_with_no_lesson(
     assert BAR["quiet"] in note
     assert READING in note, "quiet is offered, so the run is told where its reasons rank"
     assert (
-        "a buyer or a deal, money, an Open item with a deadline, something they asked Atlas to "
-        "watch, or a decision only they can make that can't wait until they next open Atlas" in note
+        "money or a deal at stake, an Open item with an imminent deadline, something they asked "
+        "Atlas to watch, or a decision only they can make that can't wait until they next open "
+        "Atlas" in note
     )
     assert "invitations, pitches and notifications included" in note
 
