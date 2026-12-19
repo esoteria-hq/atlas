@@ -27,7 +27,7 @@ RINGS = [
     Row("a-question-rings", (Card("a"), Claim(("a",)))),
     Row("a-stuck-card-rings", (Card("a", "stuck"), Claim(("a",)))),
     Row("a-held-draft-rings", (Card("a", "draft"), Claim(("a",)))),
-    Row("a-result-never-rings", (Card("a", "result"), Claim())),
+    Row("a-result-rings", (Card("a", "result"), Claim(("a",)))),
     Row("a-quiet-end-rings-nothing", (Card("a", "quiet"), Claim())),
     Row("the-users-own-chat-draft-rings", (Card("a", "chat"), Claim(("a",)))),
     Row("a-shown-notice-rings-once", (Card("a"), Claim(("a",)), At(M), Claim())),
@@ -38,7 +38,7 @@ RINGS = [
             Card("b", "stuck"),
             Card("c", "result"),
             Card("d", "draft"),
-            Claim(("a", "b", "d")),
+            Claim(("a", "b", "c", "d")),
         ),
     ),
 ]

@@ -52,8 +52,9 @@ def ends(card: Card, after: timedelta, **row: Any) -> Row:
 ENDS = [
     *(
         ends(Card("a", kind), DAY_END, id=f"a-{kind}-ends-at-the-days-end")
-        for kind in ("question", "stuck", "draft")
+        for kind in ("question", "stuck")
     ),
+    ends(Card("a", "draft"), 72 * H, id="a-draft-ends-after-three-days"),
     ends(Card("a", useful_until="2026-10-09T13:00"), 2 * H, id="a-question-ends-at-its-moment"),
     ends(
         Card("a", "stuck", useful_until="2026-10-09T14:00"),

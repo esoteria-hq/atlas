@@ -265,3 +265,70 @@ def test_repeat_google_revocation_stuck_card_includes_security_checkup_link(
     [card] = until(lambda: stuck(rpc))
     assert GOOGLE_SECURITY_CHECKUP_URL in card["stuck"]["reason"]
     assert "signed atlas out more than once recently" in card["stuck"]["reason"].lower()
+
+
+def test_ensure_card_opens_atomically_and_never_creates_a_duplicate_for_the_same_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from atlas.api import stuck_connections
+    from atlas.store import sessions, tasks, watched_stuck_cards
+
+    with closing(db.connect()) as database:
+
+        class FakeAgent:
+            def run(self, session_id: str, title: str, **_kwargs: Any) -> None:
+                sessions.create_session(database, session_id, source="event", model="", now=now)
+                message_id = sessions.add_message(
+                    database, session_id, sessions.Message("user", title), now=now
+                )
+                tasks.begin(
+                    database,
+                    session_id=session_id,
+                    message_id=message_id,
+                    instruction=title,
+                    trigger="event",
+                    toolset="proactive",
+                    owner="atlas",
+                    now=now,
+                )
+
+        seen_in_transaction: list[bool] = []
+        original_open_task = watched_stuck_cards.open_task
+
+        def check_inside_tx(conn: Any, key: str) -> str | None:
+            seen_in_transaction.append(conn.in_transaction)
+            return original_open_task(conn, key)
+
+        monkeypatch.setattr(watched_stuck_cards, "open_task", check_inside_tx)
+        agent: Any = FakeAgent()
+        now = 1_797_600_000.0
+        stuck_connections.ensure_card(
+            agent,
+            database,
+            "calendar",
+            title="Meeting briefs need your calendar",
+            text="Connect your calendar.",
+            origin_id="calendar",
+            fix="connect",
+            connector="google",
+            now=now,
+        )
+        assert seen_in_transaction and seen_in_transaction[0] is True
+
+        database.execute("DELETE FROM watched_stuck_cards WHERE key='calendar'")
+        stuck_connections.ensure_card(
+            agent,
+            database,
+            "calendar",
+            title="Meeting briefs need your calendar",
+            text="Connect your calendar again.",
+            origin_id="calendar",
+            fix="connect",
+            connector="google",
+            now=now + 1.0,
+        )
+        rows = database.execute(
+            "SELECT task_id FROM execution_cards WHERE origin_kind='connection' AND origin_id=?",
+            ("calendar",),
+        ).fetchall()
+        assert len(rows) == 1

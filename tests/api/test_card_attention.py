@@ -211,11 +211,11 @@ def test_a_card_whose_work_its_dismiss_stopped_isnt_brought_back_and_says_why(
     )
 
 
-def test_an_untouched_result_with_no_time_zone_leaves_home_a_day_later(
+def test_an_untouched_result_with_no_time_zone_leaves_home_after_unseen_ceiling(
     rpc: Rpc, clock: MovableClock
 ) -> None:
     card = result_card(clock.now)
-    clock.now += timedelta(days=1) - timedelta(minutes=1)
+    clock.now += timedelta(days=2) - timedelta(minutes=1)
     assert _listed(rpc) == [card]
     clock.now += timedelta(minutes=1)
     assert _listed(rpc) == []
@@ -231,7 +231,7 @@ def test_results_that_faded_never_push_a_card_that_needs_the_rep_off_home(
 ) -> None:
     for each in range(200):
         result_card(clock.now + timedelta(seconds=each), f"Result {each}")
-    clock.now += timedelta(days=1, hours=1)
+    clock.now += timedelta(days=2, hours=1)
     stuck = result_card(clock.now, "Acme's questionnaire is behind a sign-in")
     with closing(connect()) as database:
         stuck_cards.stuck(database, stuck, "The portal needs a sign-in.", now=clock.now.timestamp())

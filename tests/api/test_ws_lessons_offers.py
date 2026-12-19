@@ -289,7 +289,7 @@ def test_still_want_these_takes_out_the_users_standing_check_on_its_yes(
     fake_openai: FakeOpenAI, clock: MovableClock, request: pytest.FixtureRequest
 ) -> None:
     the_users_lines(checks=(WATCH,))
-    left_alone(clock, [f"charge-{n}" for n in range(10)], [float(n + 1) for n in range(10)])
+    left_alone(clock, [f"charge-{n}" for n in range(10)], [float(n + 2) for n in range(10)])
     offering(fake_openai, "still_want", [f"c{n}" for n in range(1, 11)], line=WATCH)
 
     rpc = reviewed(request)
@@ -309,7 +309,7 @@ def test_no_on_still_want_keeps_the_users_preference_and_it_is_never_offered_aga
 ) -> None:
     wanted = "Tell me about every new lead from the website."
     the_users_lines(preferences=(wanted,))
-    left_alone(clock, [f"lead-{n}" for n in range(10)], [float(n + 1) for n in range(10)])
+    left_alone(clock, [f"lead-{n}" for n in range(10)], [float(n + 2) for n in range(10)])
     cited = [f"c{n}" for n in range(1, 11)]
     offering(fake_openai, "still_want", cited, line=wanted)
     rpc = reviewed(request)

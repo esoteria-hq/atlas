@@ -11,6 +11,7 @@ from atlas.api import tidy_up
 from atlas.store import (
     card_dismissals,
     card_moments,
+    card_seen,
     execution_attention,
     execution_cards,
     missed_runs,
@@ -107,6 +108,7 @@ def test_a_finding_set_aside_past_its_day_still_holds_its_items_one_card() -> No
 def test_a_finding_that_faded_off_home_isnt_told_to_atlas_as_in_front_of_the_user() -> None:
     card, item = a_card("completed")
     with closing(connect()) as database:
+        card_seen.mark(database, [(card, "atlas")], now=AT + 60)
         assert card in open_item_cards.line(database, item, now=AT + HOUR)
         live = open_items_file.render(database, now=AT + HOUR).open_text
         assert f"- Live card: {card}" in live
@@ -115,6 +117,36 @@ def test_a_finding_that_faded_off_home_isnt_told_to_atlas_as_in_front_of_the_use
         assert open_item_cards.live(database, item, now=END + HOUR) == []
         faded = open_items_file.render(database, now=END + HOUR).open_text
         assert "- Live card: none" in faded
+
+
+def test_an_unseen_finding_stays_live_past_end_of_day_until_48h_ceiling() -> None:
+    card, item = a_card("completed")
+    with closing(connect()) as database:
+        assert [each.task_id for each in tidy_up.on_home(database, END + HOUR)] == [card]
+        assert open_item_cards.live(database, item, now=END + HOUR) != []
+        assert [each.task_id for each in tidy_up.on_home(database, AT + 48 * HOUR - 60)] == [card]
+
+        assert tidy_up.on_home(database, AT + 48 * HOUR) == []
+        assert open_item_cards.live(database, item, now=AT + 48 * HOUR) == []
+
+
+def test_a_finding_first_seen_the_next_day_fades_at_that_days_end() -> None:
+    card, _ = a_card("completed")
+    next_end = END + 24 * HOUR
+    with closing(connect()) as database:
+        assert [each.task_id for each in tidy_up.on_home(database, MORNING)] == [card]
+        card_seen.mark(database, [(card, "atlas")], now=MORNING)
+        assert [each.task_id for each in tidy_up.on_home(database, next_end - 60)] == [card]
+        assert tidy_up.on_home(database, next_end) == []
+
+
+def test_a_finding_seen_late_in_the_day_stays_live_until_the_next_days_end() -> None:
+    card, _ = a_card("completed")
+    next_end = END + 24 * HOUR
+    with closing(connect()) as database:
+        card_seen.mark(database, [(card, "atlas")], now=END - 30 * 60)
+        assert [each.task_id for each in tidy_up.on_home(database, END + HOUR)] == [card]
+        assert tidy_up.on_home(database, next_end) == []
 
 
 def test_a_finding_that_fades_between_atlass_read_and_its_write_leaves_the_write_standing() -> None:

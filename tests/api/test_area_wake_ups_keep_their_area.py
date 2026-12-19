@@ -94,7 +94,7 @@ def test_a_tune_checks_question_shows_on_its_areas_page(
     assert placed(card["id"]) == ("marketing", "atlas")
 
 
-def test_a_round_naming_an_area_with_no_tune_check_is_refused(
+def test_a_round_naming_an_area_with_no_tune_check_starts_without_an_area(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
     config.save_rep_timezone("UTC")
@@ -102,13 +102,13 @@ def test_a_round_naming_an_area_with_no_tune_check_is_refused(
     item = an_open_item("fieldline-pricing", "Fieldline's pricing page changed.")
     for call in tune_round(item, area="sales"):
         fake_openai.reply(call, when=is_round)
+    fake_openai.reply(asks(item), when=is_wake_up)
 
     clock.now = at(9)
 
-    [said] = until(
-        lambda: [_said(body) for body in fake_openai.requests if is_round(body) and _said(body)]
-    )
-    assert "Sales has no Tune check" in said
+    [card] = asked(rpc)
+    assert card["area"] is None
+    assert placed(card["id"]) == (None, None)
 
 
 def test_a_round_naming_no_work_area_is_refused(
@@ -132,7 +132,7 @@ def test_a_round_naming_no_work_area_is_refused(
     assert "'legal' is not a work area" in said
 
 
-def test_a_round_must_say_which_areas_check_found_its_work_or_none(
+def test_a_round_omitting_area_defaults_to_none_and_starts_wake_up(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
     config.save_rep_timezone("UTC")
@@ -143,22 +143,19 @@ def test_a_round_must_say_which_areas_check_found_its_work_or_none(
         ToolCall("StartWakeUp", {"open_item": item, "why": why, "sources": []}), when=is_round
     )
     fake_openai.reply(ToolCall("WriteRoundNote", {"note": "Started Fieldline's."}), when=is_round)
+    fake_openai.reply(asks(item), when=is_wake_up)
 
     clock.now = at(9)
 
-    [said, *_] = until(
-        lambda: [
-            _said(body, "") for body in fake_openai.requests if is_round(body) and _said(body, "")
-        ]
-    )
-    assert "Name the area" in said and "none" in said
-    assert not any(is_wake_up(body) for body in fake_openai.requests)
+    [card] = asked(rpc)
+    assert card["area"] is None
+    assert placed(card["id"]) == (None, None)
     [schema] = [
         tool["parameters"]
         for tool in next(body for body in fake_openai.requests if is_round(body))["tools"]
         if tool.get("name") == "StartWakeUp"
     ]
-    assert "area" in schema["required"]
+    assert "area" not in schema.get("required", [])
     assert schema["properties"]["area"]["enum"][-1] == "none"
 
 

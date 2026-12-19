@@ -236,6 +236,7 @@ def test_expired_mail_marker_recovers_older_pages_after_restart_without_losing_n
         wait_calls(rpc, fake_openai, 4)
         cards = rpc.call("execution.list")["cards"]
         assert {finished(rpc, card["id"])["title"] for card in cards} == {
+            "Recent missed mail",
             "Older missed mail",
             "Post-cutoff mail",
         }

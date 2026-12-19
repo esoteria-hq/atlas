@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.tools.registry import (
+    InARun,
     JsonObject,
     ToolContext,
     register,
@@ -48,11 +49,12 @@ class StartWakeUpParams(BaseModel):
         ),
     )
     area: Literal["make", "sales", "marketing", "finance", "operations", "none"] = Field(
+        default=NO_AREA,
         description=(
-            "Required. The work area whose check found this (a standing check your first "
+            "The work area whose check found this (a standing check your first "
             'message lists as "their Marketing area\'s check" is "marketing"), so what '
             "the Wake-up brings shows on that area's page; none for any other finding."
-        )
+        ),
     )
 
 
@@ -85,4 +87,5 @@ register(
     start_wake_up,
     namespace="atlas",
     step=("start", "looking into something you have going on"),
+    in_a_run=InARun(progress=True),
 )

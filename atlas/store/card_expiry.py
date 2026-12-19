@@ -1,6 +1,6 @@
-"""Every card Atlas brings on its own ends on time: a question, a ready-to-approve card and a stuck
-card end at the earliest of the card's own moment, their Open item's deadline and the end of the
-user's working day."""
+"""Every card Atlas brings on its own ends on time: a question or stuck card ends at the earliest
+of the card's own moment, its Open item's deadline and the end of the user's working day; a
+ready-to-approve card keeps a 72-hour window unless an explicit deadline or moment comes sooner."""
 
 import sqlite3
 from dataclasses import dataclass, field
@@ -46,6 +46,8 @@ def unanswered_kind(reason: str | None) -> str | None:
 
 DEADLINE = "its Open item's deadline"
 DAY_END = "the end of the user's working day"
+APPROVAL_WINDOW = "three days without an answer"
+APPROVAL_WINDOW_SECONDS = 72 * 3600.0
 
 
 @dataclass(frozen=True)
@@ -97,7 +99,11 @@ def _end(
     deadline: float | None,
     moment: card_moments.Moment | None,
 ) -> Expiry:
-    ends = [(day.end_after(began), DAY_END)]
+    ends = (
+        [(began + APPROVAL_WINDOW_SECONDS, APPROVAL_WINDOW)]
+        if kind == "ready to approve"
+        else [(day.end_after(began), DAY_END)]
+    )
     if deadline is not None and deadline > began:
         ends.append((deadline, DEADLINE))
     if moment is not None and moment.at > since:

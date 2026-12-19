@@ -71,6 +71,13 @@ class Listed:
 
 
 @dataclass(frozen=True)
+class Seen:
+    """The desktop reports this Atlas card came on screen."""
+
+    label: str
+
+
+@dataclass(frozen=True)
 class Ended:
     """The card left Home as gone unanswered, its work stopped, its item still open."""
 
@@ -130,6 +137,7 @@ type Step = (
     | At
     | Claim
     | Listed
+    | Seen
     | Ended
     | Urgency
     | Stop
@@ -444,6 +452,10 @@ def drive(world: World) -> None:
             _claim(world, step)
         elif isinstance(step, Listed):
             _listed(world, step)
+        elif isinstance(step, Seen):
+            world.rpc.call(
+                "card.seen", {"cards": [{"card_id": world.cards[step.label], "card": "atlas"}]}
+            )
         elif isinstance(step, Ended):
             _ended(world, step.label)
         elif isinstance(step, Urgency):

@@ -61,8 +61,8 @@ SETTLES = [
         settle=120,
     ),
     Row(
-        "a-result-never-rings-after-the-settle",
-        (Card("a", "result"), At(3 * M), Claim()),
+        "a-result-rings-under-the-settle",
+        (Card("a", "result"), At(3 * M), Claim(("a",))),
         settle=120,
     ),
     Row(

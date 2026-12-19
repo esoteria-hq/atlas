@@ -72,9 +72,11 @@ def test_show_report_refuses_words_that_break_the_cards_parts_and_keeps_good_one
         {"report": 1, "text": "The executor Subagent found no reply."},
         {"report": 1, "text": "Acme's $90,000 renewal has had no reply."},
         {"report": 1, "your_move": "Call Dana.\nThen email Priya."},
+        {"report": 1, "title": "Atlas checked Acme's renewal"},
     ]
     reworded = {
         "report": 1,
+        "title": "Atlas PR #474 merged; #472 is still open",
         "text": "Acme hasn't replied about the renewal since Tuesday's call.",
         "your_move": "Call Dana today so the renewal doesn't slip past month end.",
     }
@@ -83,14 +85,16 @@ def test_show_report_refuses_words_that_break_the_cards_parts_and_keeps_good_one
     fake_openai.reply("Shown.", when=is_coordinator_call)
     task_id = rpc.call("routine.run", {"routine_id": _routine(rpc)})["task_id"]
 
-    _until(lambda: len(_answers(fake_openai)) == 5)
+    _until(lambda: len(_answers(fake_openai)) == 6)
     answers = _answers(fake_openai)
     assert "headings or list marks" in answers[0]
     assert "machinery" in answers[1]
     assert "$90,000" in answers[2]
     assert "one sentence on one line" in answers[3]
-    assert "shown" in answers[4]
+    assert "never Atlas as its subject" in answers[4]
+    assert "shown" in answers[5]
     card = rpc.call("execution.get", {"task_id": task_id})["card"]
+    assert card["title"] == reworded["title"]
     assert card["communication"] == reworded["text"]
     assert card["your_move"] == reworded["your_move"]
 

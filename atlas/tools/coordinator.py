@@ -162,8 +162,8 @@ def coordinator_show(args: JsonObject, context: ToolContext) -> str:
         if checked is None:
             return tool_error(
                 f"The heading can't go on the card: at most {card_headings.MOST_CHARS} "
-                "characters in the user's terms, with no address, link or id, not starting with "
-                "Atlas, and only figures the report writes. Leave title out to keep the drafted "
+                "characters in the user's terms, with no address, link or id, never Atlas as its "
+                "subject, and only figures the report writes. Leave title out to keep the drafted "
                 "one."
             )
         title = checked
