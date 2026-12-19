@@ -3347,6 +3347,8 @@ export type CodeEffort = "low" | "medium" | "high";
 
 export type CodeGrantScope = "tool" | "shell_prefix" | "unsandboxed_denied";
 
+export type CodeHarnessKind = "atlas" | "claude_code" | "codex" | "pi" | "acp";
+
 /** One Atlas Code session bound to a local or device workspace. */
 export interface CodeSessionView {
   session_id: string;
@@ -3362,6 +3364,8 @@ export interface CodeSessionView {
   updated_at?: number;
   title?: string;
   last_activity_at?: number | null;
+  harness?: string;
+  external_session_id?: string | null;
 }
 
 /** Create a new Atlas Code session or attach an existing `session_id` to a workspace. */
@@ -3374,6 +3378,7 @@ export interface CodeSessionCreateParams {
   advisor_model?: string | null;
   model_override?: string | null;
   step_budget?: number;
+  harness?: string;
 }
 
 /** The created or attached Atlas Code session and its live event epoch. */
@@ -3415,6 +3420,7 @@ export interface CodeSessionUpdateParams {
   clear_effort_override?: boolean;
   step_budget?: number | null;
   workspace_root?: string | null;
+  harness?: string | null;
 }
 
 /** The updated Atlas Code session. */
@@ -3605,6 +3611,26 @@ export interface CodeSessionGrantResult {
   session_id: string;
   scope: CodeGrantScope;
   pattern: string;
+}
+
+/** One selectable coding harness in an Atlas Code session. */
+export interface CodeHarnessChoice {
+  id: string;
+  name: string;
+  kind: CodeHarnessKind;
+  command?: string;
+  installed?: boolean;
+  description?: string;
+}
+
+/** List selectable coding harnesses and their local installation status. */
+export interface CodeSessionHarnessesParams {
+  session_id?: string | null;
+}
+
+/** Available built-in and pluggable external coding harnesses. */
+export interface CodeSessionHarnessesResult {
+  harnesses?: CodeHarnessChoice[];
 }
 
 // atlas.api.contracts.code_tools: Atlas Code workspace tool wire contracts over the device line (WS
@@ -17657,6 +17683,11 @@ export interface RpcMethods {
    * Record a session-scoped approval allow rule (`Allow for session`) for an Atlas Code session.
    */
   "code_session.grant": { params: CodeSessionGrantParams; result: CodeSessionGrantResult };
+  /** List Atlas Code and pluggable external coding harnesses with local installation status. */
+  "code_session.harnesses": {
+    params: CodeSessionHarnessesParams;
+    result: CodeSessionHarnessesResult;
+  };
   /** List Atlas Code sessions, most recently updated first, with their chat titles. */
   "code_session.list": { params: CodeSessionListParams; result: CodeSessionListResult };
   /** Restore a local Atlas Code workspace back to a previously snapshotted turn checkpoint. */

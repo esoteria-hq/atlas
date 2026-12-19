@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal, cast
 
+from atlas.coding_agent_kinds import ATLAS, PI, USERS, is_acp_agent
 from atlas.store.db import transaction
 
 type CodeApprovalMode = Literal["plan", "ask", "auto"]
@@ -13,9 +14,16 @@ type CodeEffort = Literal["low", "medium", "high"]
 type CodeGrantScope = Literal["tool", "shell_cmd", "deny_unsandboxed"]
 
 DEFAULT_CODE_STEP_BUDGET = 90
+DEFAULT_CODE_HARNESS = ATLAS
+_BUILT_IN_HARNESSES: frozenset[str] = frozenset({ATLAS, PI, *USERS})
 _VALID_MODES: frozenset[str] = frozenset({"plan", "ask", "auto"})
 _VALID_EFFORTS: frozenset[str] = frozenset({"low", "medium", "high"})
 _VALID_GRANT_SCOPES: frozenset[str] = frozenset({"tool", "shell_cmd", "deny_unsandboxed"})
+
+
+def is_valid_harness(harness: str) -> bool:
+    """Whether `harness` names Atlas Code, a built-in external CLI, or an `acp:<slug>` harness."""
+    return harness in _BUILT_IN_HARNESSES or is_acp_agent(harness)
 
 
 @dataclass(frozen=True)
@@ -33,6 +41,8 @@ class CodeSession:
     step_budget: int = DEFAULT_CODE_STEP_BUDGET
     updated_at: float = 0.0
     effort_override: CodeEffort | None = None
+    harness: str = DEFAULT_CODE_HARNESS
+    external_session_id: str | None = None
 
 
 def _row_to_session(row: tuple[object, ...]) -> CodeSession:
@@ -48,10 +58,14 @@ def _row_to_session(row: tuple[object, ...]) -> CodeSession:
         step_budget,
         updated_at,
         raw_effort,
+        raw_harness,
+        external_session_id,
     ) = row
     raw_mode = str(raw_mode_val)
     mode: CodeApprovalMode = cast(CodeApprovalMode, raw_mode if raw_mode in _VALID_MODES else "ask")
     effort = cast(CodeEffort, raw_effort) if raw_effort in _VALID_EFFORTS else None
+    harness_val = str(raw_harness) if raw_harness is not None else DEFAULT_CODE_HARNESS
+    harness = harness_val if is_valid_harness(harness_val) else DEFAULT_CODE_HARNESS
     return CodeSession(
         session_id=str(session_id),
         workspace_root=str(workspace_root),
@@ -64,12 +78,15 @@ def _row_to_session(row: tuple[object, ...]) -> CodeSession:
         step_budget=int(cast(int, step_budget)),
         updated_at=float(cast(float, updated_at)),
         effort_override=effort,
+        harness=harness,
+        external_session_id=str(external_session_id) if external_session_id is not None else None,
     )
 
 
 _COLUMNS = """
     session_id, workspace_root, device_id, branch, repo, approval_mode,
-    advisor_model, model_override, step_budget, updated_at, effort_override
+    advisor_model, model_override, step_budget, updated_at, effort_override,
+    harness, external_session_id
 """
 
 
@@ -119,14 +136,16 @@ def upsert(connection: sqlite3.Connection, session: CodeSession) -> CodeSession:
         raise ValueError(f"step_budget must be >= 1, got {session.step_budget}")
     if session.effort_override is not None and session.effort_override not in _VALID_EFFORTS:
         raise ValueError(f"Unsupported effort_override: {session.effort_override!r}")
+    if not is_valid_harness(session.harness):
+        raise ValueError(f"Unsupported harness: {session.harness!r}")
     with transaction(connection):
         connection.execute(
             """
             INSERT INTO code_sessions (
                 session_id, workspace_root, device_id, branch, repo,
                 approval_mode, advisor_model, model_override, step_budget, updated_at,
-                effort_override
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                effort_override, harness, external_session_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(session_id) DO UPDATE SET
                 workspace_root = excluded.workspace_root,
                 device_id = excluded.device_id,
@@ -137,7 +156,9 @@ def upsert(connection: sqlite3.Connection, session: CodeSession) -> CodeSession:
                 model_override = excluded.model_override,
                 step_budget = excluded.step_budget,
                 updated_at = excluded.updated_at,
-                effort_override = excluded.effort_override
+                effort_override = excluded.effort_override,
+                harness = excluded.harness,
+                external_session_id = excluded.external_session_id
             """,
             (
                 session.session_id,
@@ -151,9 +172,28 @@ def upsert(connection: sqlite3.Connection, session: CodeSession) -> CodeSession:
                 session.step_budget,
                 session.updated_at,
                 session.effort_override,
+                session.harness,
+                session.external_session_id,
             ),
         )
     return session
+
+
+def set_external_session_id(
+    connection: sqlite3.Connection,
+    session_id: str,
+    external_session_id: str | None,
+    *,
+    now: float,
+) -> bool:
+    """Persist or clear the external CLI resume handle for `session_id`."""
+    cleaned = external_session_id.strip() if isinstance(external_session_id, str) else None
+    with transaction(connection):
+        cur = connection.execute(
+            "UPDATE code_sessions SET external_session_id = ?, updated_at = ? WHERE session_id = ?",
+            (cleaned or None, now, session_id),
+        )
+    return cur.rowcount > 0
 
 
 def set_model_override(

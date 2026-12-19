@@ -5,6 +5,7 @@ import { type KeyboardEvent, memo, type ReactNode, useState } from "react";
 import type {
   CodeApprovalMode,
   CodeEffort,
+  CodeHarnessChoice,
   CodeSessionUpdateParams,
   CodeSessionView,
 } from "../../../contract/generated";
@@ -13,6 +14,7 @@ import {
   useCodeGitAction,
   useCodeGitRepos,
   useCodeGitWorktrees,
+  useCodeHarnesses,
   useCodeSessionUpdate,
 } from "../../api/code-sessions";
 import { useEngine } from "../../api/engine-context";
@@ -48,6 +50,28 @@ const EFFORTS: readonly { effort: CodeEffort; label: string }[] = [
 ];
 
 const DEFAULT_VALUE = "__default__";
+
+const HARNESS_NAMES: Record<string, string> = {
+  atlas: "Atlas Code",
+  claude_code: "Claude Code",
+  codex: "Codex",
+  pi: "Pi",
+  "acp:opencode": "OpenCode",
+};
+
+const harnessLabel = (harnessId: string, choices: readonly CodeHarnessChoice[]): string => {
+  const found = choices.find((item) => item.id === harnessId);
+  if (found) return found.name;
+  const known = HARNESS_NAMES[harnessId];
+  if (known) return known;
+  return harnessId.startsWith("acp:") ? harnessId.slice(4) : harnessId;
+};
+
+const installHint = (entry: CodeHarnessChoice): string | undefined => {
+  if (entry.installed !== false) return undefined;
+  const cmd = entry.command?.trim() || entry.id;
+  return `Install \`${cmd}\` to use ${entry.name}`;
+};
 
 const baseName = (path: string): string => path.replace(/\/+$/, "").split("/").pop() || path;
 
@@ -95,24 +119,30 @@ function MenuShell({
   trigger,
   align = "start",
   className,
+  onOpenChange,
   children,
 }: {
   label: string;
   trigger: ReactNode;
   align?: "start" | "end";
   className?: string;
+  onOpenChange?: (open: boolean) => void;
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const toggle = (next: boolean) => {
+    setOpen(next);
+    onOpenChange?.(next);
+  };
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
+    <DropdownMenu open={open} onOpenChange={toggle}>
       <DropdownMenuTrigger asChild>
         <Button type="button" variant="picker" aria-label={label} className={className}>
           {trigger}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent aria-label={label} align={align} className="min-w-[240px] max-w-[320px]">
-        {children(() => setOpen(false))}
+        {children(() => toggle(false))}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -409,6 +439,7 @@ export function CodeComposerInnerControls({
   leading?: ReactNode;
   trailing?: ReactNode;
 }): ReactNode {
+  const isAtlasHarness = (codeSession.harness || "atlas") === "atlas";
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-1 px-1.5 pb-1.5 text-ink-3">
       <div className="flex min-w-0 flex-wrap items-center gap-1">
@@ -417,7 +448,7 @@ export function CodeComposerInnerControls({
         <ApprovalMenu codeSession={codeSession} onUpdate={onUpdate} />
       </div>
       <div className="ml-auto flex flex-none items-center gap-1">
-        <ReviewerPicker codeSession={codeSession} onUpdate={onUpdate} />
+        {isAtlasHarness && <ReviewerPicker codeSession={codeSession} onUpdate={onUpdate} />}
         <UsageRing percent={usagePercent} />
         {trailing}
       </div>
@@ -426,7 +457,7 @@ export function CodeComposerInnerControls({
 }
 
 /** Quiet borderless line directly beneath the code composer: branch and repo pickers on the left,
- * muted Atlas Code label on the right. */
+ * coding harness picker on the right. */
 export function CodeUnderComposerLine({
   codeSession,
   sessionId,
@@ -454,8 +485,91 @@ export function CodeUnderComposerLine({
         />
         <RepoMenu codeSession={codeSession} onUpdate={onUpdate} onDetach={onDetach} />
       </div>
-      <span className="shrink-0 text-faint text-ink-3">Atlas Code</span>
+      <HarnessMenu codeSession={codeSession} sessionId={sessionId} onUpdate={onUpdate} />
     </div>
+  );
+}
+
+function HarnessStatus({ ready }: { ready: boolean }) {
+  return (
+    <span className="flex shrink-0 items-center gap-1 text-faint text-ink-3">
+      <span
+        aria-hidden="true"
+        className={cn("h-1.5 w-1.5 rounded-full", ready ? "bg-done" : "bg-ink-4")}
+      />
+      {ready ? "Ready" : "Not installed"}
+    </span>
+  );
+}
+
+function HarnessMenu({
+  codeSession,
+  sessionId,
+  onUpdate,
+}: {
+  codeSession: CodeSessionView;
+  sessionId: string;
+  onUpdate: (patch: CodeSessionPatch) => void;
+}): ReactNode {
+  const [open, setOpen] = useState(false);
+  const choices = useCodeHarnesses(sessionId, open).data ?? [];
+  const active = codeSession.harness || "atlas";
+  const label = harnessLabel(active, choices);
+  const external = choices.filter((entry) => entry.id !== "atlas");
+  const select = (harnessId: string, close: () => void) => {
+    if (harnessId !== active) onUpdate({ harness: harnessId });
+    close();
+  };
+
+  return (
+    <MenuShell
+      label="Harness"
+      align="end"
+      onOpenChange={setOpen}
+      className="max-w-[180px] shrink-0"
+      trigger={
+        <>
+          <Icon name="term" size="xs" />
+          <span className="truncate">{label}</span>
+          <Icon name="down" size="xs" />
+        </>
+      }
+    >
+      {(close) => (
+        <>
+          <DropdownMenuItem onSelect={() => select("atlas", close)}>
+            <Check on={active === "atlas"} />
+            <span className="min-w-0 flex-1 truncate">Atlas Code</span>
+            <HarnessStatus ready />
+          </DropdownMenuItem>
+          {external.length > 0 && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="quiet" disabled>
+                External harnesses
+              </DropdownMenuItem>
+              {external.map((entry) => {
+                const ready = entry.installed !== false;
+                return (
+                  <DropdownMenuItem
+                    key={entry.id}
+                    disabled={!ready}
+                    title={installHint(entry)}
+                    onSelect={() => {
+                      if (ready) select(entry.id, close);
+                    }}
+                  >
+                    <Check on={active === entry.id} />
+                    <span className="min-w-0 flex-1 truncate">{entry.name}</span>
+                    <HarnessStatus ready={ready} />
+                  </DropdownMenuItem>
+                );
+              })}
+            </>
+          )}
+        </>
+      )}
+    </MenuShell>
   );
 }
 

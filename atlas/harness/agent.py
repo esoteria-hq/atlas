@@ -33,6 +33,7 @@ from atlas.harness import (
 )
 from atlas.harness.auto_review_runs import RunReviews
 from atlas.harness.code_advisor import AdvisorRuntime
+from atlas.harness.code_external_harness import maybe_stream_turn
 from atlas.harness.compression import Compressor
 from atlas.harness.control import Correction, CorrectionRefused, HandedOver, RunControl
 from atlas.harness.delegation import Delegations
@@ -514,6 +515,8 @@ class Agent:
         tools, run = frozen_prompt.on_the_line(tools, catalog, self._tool_context(task, control))
         message_id, sent = pictures
         sent_pictures.remember(task.session_id, message_id, sent)
+        if ext := maybe_stream_turn(self._connection, task, control, clock=self._clock):
+            return ext
         fallback = self._routing.effort_for(task, model=model)
         effort = code_run.effort_override_for(
             self._connection, task.session_id, task.subagent_type, fallback
