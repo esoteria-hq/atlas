@@ -19,7 +19,7 @@ const OPENING = "Opening Atlas's browser…";
 const HELD = "You have Atlas's browser. Atlas waits until you press Hand back.";
 const HELD_IN_WINDOW =
   "You have Atlas's browser, in its own window. Atlas waits until you press Hand back.";
-const WATCHED = "Click the page to take over";
+const WATCHED = "Press Take over to click inside the page.";
 const SHOW = "Open in a window";
 const TAKE_OVER = "Take over";
 const CLOSED = "Atlas's browser is closed. It opens again when Atlas browses.";
@@ -344,20 +344,21 @@ describe("the Screen beside the chat, with Atlas's Chrome", () => {
 describe("Atlas's browser as a plain browser", () => {
   const bar = () => within(within(sidePane()).getByRole("toolbar", { name: "Browser" }));
 
-  it("while Atlas holds it, shows the tab's address with its path dimmed and the moves dimmed", async () => {
+  it("while Atlas is browsing, shows the tab's address read-only and keeps moves and New tab disabled", async () => {
     const engine = new FakeEngine();
-    await paneOpened(engine);
+    await paneOpened(engine, { running: true });
     await waitFor(() => expect(drawn).toHaveLength(1));
     expect(bar().getByRole("textbox", { name: "Address" })).toHaveValue(PRICING);
 
-    await engineDoes(() =>
+    await engineDoes(() => {
+      drawn[0]?.tabs([{ id: "t1", title: "Download Atlas", url: PRICING, active: true }]);
       drawn[0]?.page({
         url: "https://httpbin.org/forms/post",
         title: "Pizza order",
         back: true,
         forward: false,
-      }),
-    );
+      });
+    });
 
     const address = bar().getByRole("textbox", { name: "Address" });
     expect(address).toHaveValue("https://httpbin.org/forms/post");
@@ -366,6 +367,7 @@ describe("Atlas's browser as a plain browser", () => {
     expect(bar().getByText("/forms/post")).toBeVisible();
     for (const name of ["Back", "Forward", "Reload"])
       expect(bar().getByRole("button", { name })).toBeDisabled();
+    expect(within(sidePane()).getByRole("button", { name: "New tab" })).toBeDisabled();
     expect(within(sidePane()).getByText(WATCHED)).toBeVisible();
   });
 
@@ -443,9 +445,12 @@ describe("Atlas's browser as a plain browser", () => {
     expect(bar().getByRole("button", { name: "Forward" })).toBeEnabled();
 
     await user.click(within(sidePane()).getByRole("button", { name: "Hand back" }));
-    await waitFor(() => expect(bar().getByRole("button", { name: "Reload" })).toBeDisabled());
-    expect(bar().getByRole("button", { name: "Back" })).toBeDisabled();
-    expect(bar().getByRole("button", { name: "Forward" })).toBeDisabled();
+    await waitFor(() =>
+      expect(within(sidePane()).getByRole("button", { name: "Take over" })).toBeVisible(),
+    );
+    expect(bar().getByRole("button", { name: "Reload" })).toBeEnabled();
+    expect(bar().getByRole("button", { name: "Back" })).toBeEnabled();
+    expect(bar().getByRole("button", { name: "Forward" })).toBeEnabled();
   });
 
   it("says it can't open an address it won't send, keeps what was typed, and sends nothing", async () => {
@@ -573,16 +578,17 @@ describe("a Hand back that failed as the user closed Atlas's browser's window", 
 });
 
 describe("a press on Atlas's browser's page while Atlas holds it", () => {
-  it("takes over when Atlas isn't browsing, and never reaches the page", async () => {
+  it("never silently takes over or unlocks the page when Atlas is idle", async () => {
     const engine = new FakeEngine();
-    const { user, run } = await paneOpened(engine);
+    const { user } = await paneOpened(engine);
     await waitFor(() => expect(drawn).toHaveLength(1));
 
     await user.click(within(sidePane()).getByLabelText(PAGE));
 
-    expect(engine.screenControl).toEqual([{ asked: "take_over", session: run.sessionId }]);
-    await waitFor(() => expect(within(sidePane()).getByText(HELD)).toBeVisible());
-    expect(within(sidePane()).queryByText(BROWSING)).toBeNull();
+    expect(engine.screenControl).toEqual([]);
+    expect(drawn[0]?.viewOnly).toBe(true);
+    expect(within(sidePane()).getByText(WATCHED)).toBeVisible();
+    expect(within(sidePane()).queryByText(HELD)).toBeNull();
   });
 
   it("says to press Take over while Atlas is browsing, and takes nothing", async () => {

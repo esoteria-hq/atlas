@@ -24,20 +24,20 @@ export interface GoRefusal {
 /** Open browser tabs above the address toolbar. */
 export function TabStrip({
   tabs,
-  held,
+  canUse,
   onTabAction,
 }: {
   tabs: TabItem[];
-  held: boolean;
+  canUse: boolean;
   onTabAction: (action: TabOp, tabId?: string, url?: string) => void;
 }) {
   if (tabs.length === 0) return null;
-  const canClose = held && tabs.length > 1;
+  const canClose = canUse && tabs.length > 1;
   return (
     <div
       role="tablist"
       aria-label="Tabs"
-      className="flex flex-none items-center gap-1 overflow-x-auto border-b border-hair-2 bg-paper-2 px-2 py-1"
+      className="flex flex-none items-center gap-1 overflow-x-auto border-b border-hair bg-paper px-2.5 py-1.5"
     >
       {tabs.map((tab) => {
         const label = tabLabel(tab);
@@ -45,22 +45,23 @@ export function TabStrip({
           <div
             key={tab.id}
             className={cn(
-              "group flex max-w-44 min-w-0 items-center gap-1 rounded-md px-2 py-1 text-faint",
+              "group flex max-w-44 min-w-0 items-center gap-1 rounded-[6px] px-2 py-1 text-faint transition-colors",
               tab.active
-                ? "bg-paper text-ink shadow-xs"
-                : "text-ink-3 hover:bg-paper/60 hover:text-ink",
+                ? "border border-hair bg-paper-2 font-medium text-ink"
+                : "border border-transparent text-ink-3 hover:bg-paper-2 hover:text-ink",
             )}
           >
             <button
               type="button"
               role="tab"
+              data-raw="chip"
               aria-selected={tab.active}
               title={tab.title || tab.url}
-              disabled={!held}
+              disabled={!canUse}
               onClick={() => onTabAction("switch", tab.id)}
               className={cn(
                 "min-w-0 flex-1 truncate text-left outline-none",
-                held ? "cursor-pointer" : "cursor-default",
+                canUse ? "cursor-pointer" : "cursor-default",
               )}
             >
               {label}
@@ -80,18 +81,17 @@ export function TabStrip({
           </div>
         );
       })}
-      {held && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label="New tab"
-          title="New tab"
-          onClick={() => onTabAction("new")}
-        >
-          <Icon name="plus" size="xs" />
-        </Button>
-      )}
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label="New tab"
+        title={canUse ? "New tab" : "Press Take over to open a new tab"}
+        disabled={!canUse}
+        onClick={() => onTabAction("new")}
+      >
+        <Icon name="plus" size="xs" />
+      </Button>
     </div>
   );
 }
@@ -99,6 +99,7 @@ export function TabStrip({
 export function BrowserBar({
   url,
   held,
+  canUse = held,
   canGoBack,
   canGoForward,
   refusal,
@@ -111,6 +112,7 @@ export function BrowserBar({
 }: {
   url: string | null;
   held: boolean;
+  canUse?: boolean;
   canGoBack: boolean;
   canGoForward: boolean;
   refusal: GoRefusal | null;
@@ -146,13 +148,15 @@ export function BrowserBar({
       setSent(null);
     }
   }
-  if (!held && (typed !== null || cant || finding)) {
+  if (!canUse && (typed !== null || cant)) {
     setTyped(null);
     setCant(false);
+  }
+  if (!held && finding) {
     setFinding(false);
     setFindQuery("");
   }
-  const editing = held && typed !== null;
+  const editing = canUse && typed !== null;
   const { host, path, secure } = addressParts(url ?? "");
   const copied = copiedUrl !== null && copiedUrl === url;
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -200,18 +204,14 @@ export function BrowserBar({
     onFind?.("", true);
   };
   const moveDisabled: Record<Exclude<NavAction, "go">, boolean> = {
-    back: !held || !canGoBack,
-    forward: !held || !canGoForward,
-    reload: !held,
+    back: !canUse || !canGoBack,
+    forward: !canUse || !canGoForward,
+    reload: !canUse,
   };
   const zoomPercent = Math.round((ZOOM_STEPS[zoomIndex] ?? 1) * 100);
   return (
-    <div className="flex-none border-b border-hair-2 bg-paper-2">
-      <div
-        role="toolbar"
-        aria-label="Browser"
-        className="flex items-center gap-0.5 px-2.5 pt-1 pb-2"
-      >
+    <div className="flex-none border-b border-hair bg-paper">
+      <div role="toolbar" aria-label="Browser" className="flex items-center gap-0.5 px-2.5 py-1.5">
         {MOVES.map(([action, label, icon]) => (
           <Button
             key={action}
@@ -232,7 +232,7 @@ export function BrowserBar({
             aria-invalid={cant || undefined}
             aria-describedby={cant ? noteId : undefined}
             value={editing ? typed : (url ?? "")}
-            readOnly={!held}
+            readOnly={!canUse}
             maxLength={MAX_URL}
             spellCheck={false}
             autoComplete="off"
@@ -241,7 +241,7 @@ export function BrowserBar({
               setCant(false);
             }}
             onFocus={(event) => {
-              if (!held) return;
+              if (!canUse) return;
               justFocused.current = true;
               setTyped((now) => now ?? url ?? "");
               event.target.select();
@@ -261,9 +261,9 @@ export function BrowserBar({
               event.currentTarget.blur();
             }}
             className={cn(
-              "w-full rounded-full bg-paper-3 py-1.5 pr-3 pl-8 text-meta text-ink outline-none focus-visible:ring-2 focus-visible:ring-grow-line",
+              "w-full rounded-full border border-hair bg-paper-2 py-1.5 pr-3 pl-8 text-meta text-ink outline-none focus-visible:ring-2 focus-visible:ring-grow-line",
               !editing && "text-transparent",
-              !held && "cursor-default",
+              !canUse && "cursor-default",
             )}
           />
           <Icon

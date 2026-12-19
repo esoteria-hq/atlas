@@ -17,7 +17,7 @@ import { useTasks } from "../session/use-tasks";
 import { TeachingButton } from "../teaching/TeachingPanel";
 import { BrowserBar, type GoRefusal, TabStrip } from "./BrowserBar";
 import { MAX_FILE_BYTES } from "./page-frames";
-import { DownloadsStrip, FileChooserModal } from "./PageFilesBar";
+import { DownloadsStrip, FileChooserModal, type MenuPoint, PageContextMenu } from "./PageFilesBar";
 import { useScreenStream } from "./screen-stream";
 import type {
   DownloadItem,
@@ -81,6 +81,7 @@ interface Drawing {
   trouble: string | null;
   note: string | null;
   press: ((event: MouseEvent) => void) | undefined;
+  canUseBar: boolean;
   page: ShownPage | null;
   tabs: TabItem[];
   dialog: ShownDialog | null;
@@ -158,6 +159,26 @@ function useScreenDrawing(
   if (trouble && clipNote) setClipNote(null);
 
   useEffect(() => view.current?.setViewOnly(state.holder !== "user"), [view, state.holder]);
+  const canUseBar =
+    state.holder === "user" ||
+    (picture === "page" &&
+      !busy &&
+      !closed &&
+      !state.watching &&
+      !state.opening &&
+      state.pending === null);
+  const withControl = (run: () => void) => {
+    if (screen.$screen.get().holder === "user") {
+      run();
+      return;
+    }
+    if (!canUseBar) return;
+    void screen.takeOver(asked).then(() => {
+      if (screen.$screen.get().holder !== "user") return;
+      view.current?.setViewOnly(false);
+      run();
+    });
+  };
   const press =
     picture === "page" &&
     state.holder !== "user" &&
@@ -166,9 +187,7 @@ function useScreenDrawing(
     !state.opening &&
     state.pending === null
       ? (event: MouseEvent) => {
-          if (event.button !== 0) return;
-          if (busy) setPressedWhileBusy(true);
-          else void screen.takeOver(asked);
+          if (event.button === 0 && busy) setPressedWhileBusy(true);
         }
       : undefined;
   const busyNote = pressedWhileBusy && busy ? words.pressWhileBusy : null;
@@ -178,14 +197,16 @@ function useScreenDrawing(
     trouble,
     note: trouble ? null : (clipNote ?? busyNote ?? closedNote),
     press,
+    canUseBar,
     page,
     tabs,
     dialog,
     fileChooser,
     downloads,
     media,
-    nav: (action, url) => view.current?.nav(action, url),
-    tabAction: (action, tabId, url) => view.current?.tabAction(action, tabId, url),
+    nav: (action, url) => withControl(() => view.current?.nav(action, url)),
+    tabAction: (action, tabId, url) =>
+      withControl(() => view.current?.tabAction(action, tabId, url)),
     answerDialog: (accept, text) => {
       setDialog(null);
       view.current?.answerDialog(accept, text);
@@ -287,88 +308,6 @@ function PageDialogModal({
   );
 }
 
-interface MenuPoint {
-  x: number;
-  y: number;
-}
-
-function PageContextMenu({
-  point,
-  canGoBack,
-  canGoForward,
-  url,
-  onNav,
-  onClose,
-}: {
-  point: MenuPoint;
-  canGoBack: boolean;
-  canGoForward: boolean;
-  url: string | null;
-  onNav: (action: NavAction, url?: string) => void;
-  onClose: () => void;
-}) {
-  const copy = () => {
-    if (!url) return;
-    const clip = window.atlas?.clipboard;
-    if (clip) clip.writeText(url);
-    else if (navigator.clipboard) void navigator.clipboard.writeText(url).catch(() => undefined);
-    onClose();
-  };
-  return (
-    <div
-      className="absolute inset-0 z-10"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-      onContextMenu={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-    >
-      <div
-        role="menu"
-        aria-label="Page actions"
-        style={{ left: point.x, top: point.y }}
-        className="absolute min-w-36 rounded-md border border-hair-2 bg-paper py-1 shadow-lg"
-      >
-        {(
-          [
-            ["Back", !canGoBack, () => onNav("back")],
-            ["Forward", !canGoForward, () => onNav("forward")],
-            ["Reload", false, () => onNav("reload")],
-          ] as const
-        ).map(([label, disabled, run]) => (
-          <button
-            key={label}
-            type="button"
-            role="menuitem"
-            data-raw="row"
-            disabled={disabled}
-            onClick={() => {
-              run();
-              onClose();
-            }}
-            className="block w-full px-3 py-1.5 text-left text-meta text-ink hover:bg-paper-3 disabled:cursor-default disabled:text-ink-3"
-          >
-            {label}
-          </button>
-        ))}
-        {url && (
-          <button
-            type="button"
-            role="menuitem"
-            data-raw="row"
-            onClick={copy}
-            className="block w-full border-t border-hair-2 px-3 py-1.5 text-left text-meta text-ink hover:bg-paper-3"
-          >
-            Copy address
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
 function PageBody({
   engine,
   screen,
@@ -392,6 +331,7 @@ function PageBody({
     trouble,
     note,
     press,
+    canUseBar,
     page,
     tabs,
     dialog,
@@ -441,10 +381,11 @@ function PageBody({
   };
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <TabStrip tabs={tabs} held={held} onTabAction={tabAction} />
+      <TabStrip tabs={tabs} canUse={canUseBar} onTabAction={tabAction} />
       <BrowserBar
         url={currentUrl}
         held={held}
+        canUse={canUseBar}
         canGoBack={page?.back ?? false}
         canGoForward={page?.forward ?? false}
         refusal={refusal}
@@ -658,6 +599,7 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
     trouble,
     note,
     press,
+    canUseBar,
     page,
     tabs,
     dialog,
@@ -737,10 +679,11 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
       </header>
       {picture === "page" && (
         <>
-          <TabStrip tabs={tabs} held={held} onTabAction={tabAction} />
+          <TabStrip tabs={tabs} canUse={canUseBar} onTabAction={tabAction} />
           <BrowserBar
             url={page?.url ?? state.pageUrl}
             held={held}
+            canUse={canUseBar}
             canGoBack={page?.back ?? false}
             canGoForward={page?.forward ?? false}
             refusal={refusal}

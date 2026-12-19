@@ -59,4 +59,43 @@ describe("click-to-take-over guards on Atlas's browser", () => {
     expect(within(sidePane()).getByText(WATCHING)).toBeVisible();
     expect(drawn[0]?.viewOnly).toBe(true);
   });
+
+  it("while Atlas is idle, New tab stays enabled and acquires control cleanly", async () => {
+    const engine = new FakeEngine();
+    const { user, run } = await openBrowserPane(engine);
+    await engineDoes(() => {
+      drawn[0]?.tabs([{ id: "t1", title: "Download Atlas", url: PRICING, active: true }]);
+      drawn[0]?.page({ url: PRICING, title: "Download Atlas", back: false, forward: false });
+    });
+
+    const newTab = within(sidePane()).getByRole("button", { name: "New tab" });
+    expect(newTab).toBeEnabled();
+    await user.click(newTab);
+
+    await waitFor(() =>
+      expect(engine.screenControl).toEqual([{ asked: "take_over", session: run.sessionId }]),
+    );
+    await waitFor(() =>
+      expect(drawn.at(-1)?.tabActions).toEqual([{ action: "new", tabId: "", url: "" }]),
+    );
+    expect(drawn.at(-1)?.viewOnly).toBe(false);
+  });
+
+  it("typing an address while Atlas is idle acquires control and navigates immediately", async () => {
+    const engine = new FakeEngine();
+    const { user, run } = await openBrowserPane(engine);
+    const bar = within(within(sidePane()).getByRole("toolbar", { name: "Browser" }));
+    const address = bar.getByRole("textbox", { name: "Address" });
+    expect(address).not.toHaveAttribute("readonly");
+
+    await user.clear(address);
+    await user.type(address, "example.com/docs{Enter}");
+
+    await waitFor(() =>
+      expect(engine.screenControl).toEqual([{ asked: "take_over", session: run.sessionId }]),
+    );
+    await waitFor(() =>
+      expect(drawn.at(-1)?.navs).toEqual([{ action: "go", url: "https://example.com/docs" }]),
+    );
+  });
 });
