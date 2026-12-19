@@ -81,7 +81,7 @@ def test_candidate_messages_uses_created_at_index_without_temp_sort(
     plan = _plan(database_in_memory, statements[0])
     joined = "\n".join(plan)
 
-    assert "messages_created_at" in joined
+    assert "messages_searchable_created_at" in joined
     assert "USE TEMP B-TREE FOR ORDER BY" not in joined
 
 
