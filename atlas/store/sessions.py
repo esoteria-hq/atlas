@@ -773,9 +773,6 @@ def delete_session(connection: sqlite3.Connection, session_id: str, *, now: floa
             " WHERE discussion_session_id = ?",
             (session_id,),
         )
-        connection.execute(
-            "DELETE FROM teammates WHERE session_id = ? AND deleted = 1", (session_id,)
-        )
         connection.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
         frozen_prompts.drop_unused(connection, *frozen)
         traces.drop_unused_texts(connection, named)

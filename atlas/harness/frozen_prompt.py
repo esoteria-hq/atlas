@@ -386,16 +386,6 @@ def rebuilt(
     )
 
 
-def refresh_if_frozen(database: sqlite3.Connection, session_id: str) -> None:
-    """Rebuild and re-freeze `session_id`'s prompt when it already has one (for example after a
-    Teammate's description, name, or primary status is updated)."""
-    session = find_session(database, session_id)
-    if session is None or frozen_system_prompt(database, session_id) is None:
-        return
-    prompt = rebuilt(database, session_id, model=session.model)
-    freeze_system_prompt(database, session_id, prompt)
-
-
 def rebuild_every(database: sqlite3.Connection) -> None:
     """Every stored session's frozen prompt built again (`rebuilt`) for the model it was frozen
     for, from the memory and the Rolodex as they are now: after Forget everything no session
