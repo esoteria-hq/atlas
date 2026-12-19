@@ -30,6 +30,9 @@ READS_A_HOME = {
         "strips ATLAS_HOME from child stdio MCP process environments"
     ),
     "atlas/prompt_command.py": "points ATLAS_HOME at a throwaway sample user while a prompt builds",
+    "atlas/tools/code_local_sandbox.py": (
+        "strips host ATLAS_HOME from sandboxed shell environments"
+    ),
     "atlas/tools/code_skills.py": (
         "scans <workspace>/.atlas/skills inside the user's repository workspace"
     ),
