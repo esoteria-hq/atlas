@@ -10,8 +10,12 @@ from typing import Any
 
 import pytest
 
+from atlas import config_coding_agents
 from atlas.api.contracts.rpc import RpcErrorCode
+from atlas.coding_agent_kinds import AcpHarness
 from atlas.harness.agent import Agent
+from atlas.store import code_sessions
+from atlas.store.db import connect
 from tests.api.rpc import Rpc, RpcError
 from tests.fakes.fake_openai import FakeOpenAI
 
@@ -254,3 +258,108 @@ def test_skills_rpc_lists_categories_and_filters_by_category(rpc: Rpc, repo: Pat
     with pytest.raises(RpcError) as missing:
         rpc.call("code_session.skills", {"session_id": "no-such-session"})
     assert missing.value.code == RpcErrorCode.SESSION_NOT_FOUND
+
+
+def test_create_defaults_harness_accepts_explicit_and_rejects_unknown(rpc: Rpc, repo: Path) -> None:
+    defaulted = rpc.call("code_session.create", {"workspace_root": str(repo)})["session"]
+    assert defaulted["harness"] == "atlas"
+    assert defaulted["external_session_id"] is None
+
+    for harness in ("claude_code", "codex", "acp:opencode"):
+        created = rpc.call(
+            "code_session.create",
+            {"workspace_root": str(repo), "harness": harness},
+        )["session"]
+        assert created["harness"] == harness
+        fetched = rpc.call("code_session.get", {"session_id": created["session_id"]})["session"]
+        assert fetched["harness"] == harness
+
+    before = len(rpc.call("code_session.list")["sessions"])
+    for bad in ("unknown_harness", "acp:not-registered"):
+        with pytest.raises(RpcError) as rejected:
+            rpc.call("code_session.create", {"workspace_root": str(repo), "harness": bad})
+        assert rejected.value.code == RpcErrorCode.INVALID_PARAMS
+    assert len(rpc.call("code_session.list")["sessions"]) == before
+
+
+def test_update_harness_and_workspace_reset_external_session_id(
+    rpc: Rpc, repo: Path, tmp_path: Path
+) -> None:
+    session_id = rpc.call(
+        "code_session.create",
+        {"workspace_root": str(repo), "harness": "claude_code"},
+    )["session"]["session_id"]
+
+    with connect() as db:
+        assert code_sessions.set_external_session_id(db, session_id, "ext-thread-1", now=10.0)
+
+    kept = rpc.call(
+        "code_session.update",
+        {"session_id": session_id, "approval_mode": "auto"},
+    )["session"]
+    assert kept["harness"] == "claude_code"
+    assert kept["approval_mode"] == "auto"
+    assert kept["external_session_id"] == "ext-thread-1"
+
+    same_harness = rpc.call(
+        "code_session.update",
+        {"session_id": session_id, "harness": "claude_code"},
+    )["session"]
+    assert same_harness["external_session_id"] == "ext-thread-1"
+
+    switched = rpc.call(
+        "code_session.update",
+        {"session_id": session_id, "harness": "codex"},
+    )["session"]
+    assert switched["harness"] == "codex"
+    assert switched["external_session_id"] is None
+
+    with connect() as db:
+        assert code_sessions.set_external_session_id(db, session_id, "ext-thread-2", now=20.0)
+
+    other = _repo(tmp_path / "second-repo", branch="dev")
+    moved = rpc.call(
+        "code_session.update",
+        {"session_id": session_id, "workspace_root": str(other)},
+    )["session"]
+    assert moved["workspace_root"] == str(other)
+    assert moved["harness"] == "codex"
+    assert moved["external_session_id"] is None
+
+    with pytest.raises(RpcError) as invalid:
+        rpc.call("code_session.update", {"session_id": session_id, "harness": "not-a-harness"})
+    assert invalid.value.code == RpcErrorCode.INVALID_PARAMS
+
+
+def test_harnesses_rpc_reports_installed_status_for_builtins_and_acp(
+    rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config_coding_agents.save_acp_harness(
+        AcpHarness(
+            id="my-custom-acp",
+            name="My Custom ACP",
+            command="custom-acp-bin",
+            args=("acp",),
+        )
+    )
+    installed_bins = {"claude", "opencode", "custom-acp-bin"}
+
+    def fake_find(command: str) -> Path | None:
+        return Path(f"/usr/local/bin/{command}") if command in installed_bins else None
+
+    monkeypatch.setattr(config_coding_agents, "find_code_harness_binary", fake_find)
+
+    result = rpc.call("code_session.harnesses")
+    by_id = {entry["id"]: entry for entry in result["harnesses"]}
+
+    assert result["harnesses"][0]["id"] == "atlas"
+    assert by_id["atlas"]["installed"] is True
+    assert by_id["atlas"]["kind"] == "atlas"
+    assert by_id["claude_code"]["installed"] is True
+    assert by_id["codex"]["installed"] is False
+    assert by_id["pi"]["installed"] is False
+    assert by_id["acp:opencode"]["installed"] is True
+    assert by_id["acp:opencode"]["kind"] == "acp"
+    assert by_id["acp:my-custom-acp"]["name"] == "My Custom ACP"
+    assert by_id["acp:my-custom-acp"]["installed"] is True
+    assert by_id["acp:my-custom-acp"]["command"] == "custom-acp-bin"

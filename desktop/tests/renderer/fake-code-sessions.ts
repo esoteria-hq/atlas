@@ -13,6 +13,7 @@ export type CodeSessionMethods =
   | "code_session.checkpoints"
   | "code_session.restore_checkpoint"
   | "code_session.grant"
+  | "code_session.harnesses"
   | "code_git.status"
   | "code_git.diff"
   | "code_git.worktrees"
@@ -62,6 +63,10 @@ export const codeSessionHandlers: { [M in CodeSessionMethods]: Handler<M> } = {
       session_id: params.session_id,
       scope: params.scope,
       pattern: params.pattern,
+    }),
+  "code_session.harnesses": (_params, { answer }) =>
+    answer({
+      harnesses: [{ id: "atlas", name: "Atlas Code", kind: "atlas", installed: true }],
     }),
   "code_git.status": (params, { answer }) => answer({ root: params.workspace_root ?? "" }),
   "code_git.diff": (params, { answer }) => answer({ root: params.workspace_root ?? "", diff: "" }),

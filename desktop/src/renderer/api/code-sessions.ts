@@ -176,6 +176,8 @@ const CODE_SESSION_SKILLS_KEY = (sessionId: string | null) =>
   ["code_session.skills", sessionId ?? ""] as const;
 const CODE_SESSION_CHECKPOINTS_KEY = (sessionId: string | null) =>
   ["code_session.checkpoints", sessionId ?? ""] as const;
+const CODE_SESSION_HARNESSES_KEY = (sessionId: string | null) =>
+  ["code_session.harnesses", sessionId ?? ""] as const;
 
 /** The workspace's tracked and untracked file paths, for `@file` autocomplete in the box. */
 export function useCodeWorkspaceFiles(sessionId: string | null, enabled = true) {
@@ -247,5 +249,21 @@ export function useCodeSessionGrant() {
   return useMutation({
     mutationFn: (params: Omit<CodeSessionGrantParams, "request_key">) =>
       engine.once("code_session.grant", params),
+  });
+}
+
+/** Built-in Atlas Code and pluggable external coding harnesses with local installation status. */
+export function useCodeHarnesses(sessionId: string | null, enabled = true) {
+  const engine = useEngine();
+  return useQuery({
+    queryKey: CODE_SESSION_HARNESSES_KEY(sessionId),
+    queryFn: async () => {
+      const result = await engine.request("code_session.harnesses", {
+        ...(sessionId ? { session_id: sessionId } : {}),
+      });
+      return result.harnesses ?? [];
+    },
+    enabled,
+    staleTime: 30_000,
   });
 }

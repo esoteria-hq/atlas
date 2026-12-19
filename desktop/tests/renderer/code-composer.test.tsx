@@ -30,6 +30,26 @@ const SESSION: CodeSessionView = {
 
 const REPO = { name: "orca", path: "/work/orca", branch: "dev" };
 
+const HARNESSES = [
+  { id: "atlas", name: "Atlas Code", kind: "atlas", installed: true },
+  {
+    id: "claude_code",
+    name: "Claude Code",
+    kind: "claude_code",
+    command: "claude",
+    installed: true,
+  },
+  { id: "codex", name: "Codex", kind: "codex", command: "codex", installed: false },
+  { id: "pi", name: "Pi", kind: "pi", command: "pi", installed: true },
+  {
+    id: "acp:opencode",
+    name: "OpenCode",
+    kind: "acp",
+    command: "opencode",
+    installed: false,
+  },
+] as const;
+
 function startEngine() {
   window.atlas = fakeBridge({
     computer: new FakeComputer(),
@@ -57,6 +77,7 @@ function startEngine() {
         files: [{ path: "a.ts", status: "M", added: 4, removed: 1 }],
       });
     if (method === "code_session.skills") return Promise.resolve({ skills: [] });
+    if (method === "code_session.harnesses") return Promise.resolve({ harnesses: [...HARNESSES] });
     return Promise.reject(new Error(`unmocked ${method}`));
   }) as never);
   vi.spyOn(client, "once").mockImplementation(((
@@ -192,8 +213,75 @@ describe("Atlas Code composer controls", () => {
   it("shows the quiet Atlas Code under-line and context ring with its percentage", () => {
     const { wrapper } = startEngine();
     render(<Wired />, { wrapper });
-    expect(screen.getByText("Atlas Code")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Harness" })).toHaveTextContent("Atlas Code");
     expect(screen.getByTitle("Estimated context window usage")).toHaveTextContent("34%");
+  });
+
+  it("lazily lists harnesses, switches installed ones, and disables uninstalled ones", async () => {
+    const { wrapper, reads, writes } = startEngine();
+    const user = userEvent.setup();
+    render(<Wired />, { wrapper });
+
+    expect(reads.some((call) => call.method === "code_session.harnesses")).toBe(false);
+    expect(screen.getByRole("button", { name: "Harness" })).toHaveTextContent("Atlas Code");
+
+    await user.click(screen.getByRole("button", { name: "Harness" }));
+    await waitFor(() =>
+      expect(reads.some((call) => call.method === "code_session.harnesses")).toBe(true),
+    );
+    expect(await screen.findByRole("menuitem", { name: "External harnesses" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+
+    const claudeItem = await screen.findByRole("menuitem", { name: /Claude Code/ });
+    expect(claudeItem).toHaveTextContent("Ready");
+    expect(claudeItem).not.toHaveAttribute("aria-disabled", "true");
+
+    const codexItem = screen.getByRole("menuitem", { name: /Codex/ });
+    expect(codexItem).toHaveTextContent("Not installed");
+    expect(codexItem).toHaveAttribute("aria-disabled", "true");
+    expect(codexItem).toHaveAttribute("title", "Install `codex` to use Codex");
+
+    const opencodeItem = screen.getByRole("menuitem", { name: /OpenCode/ });
+    expect(opencodeItem).toHaveTextContent("Not installed");
+    expect(opencodeItem).toHaveAttribute("aria-disabled", "true");
+    expect(opencodeItem).toHaveAttribute("title", "Install `opencode` to use OpenCode");
+
+    await user.click(codexItem);
+    expect(writes).toHaveLength(0);
+
+    await user.click(claudeItem);
+    await waitFor(() =>
+      expect(writes.at(-1)).toEqual({
+        method: "code_session.update",
+        params: { session_id: "s1", harness: "claude_code" },
+      }),
+    );
+  });
+
+  it("hides the reviewer picker and renders fallback labels for external harnesses", () => {
+    const { wrapper } = startEngine();
+    const { rerender } = render(<Wired session={{ ...SESSION, harness: "claude_code" }} />, {
+      wrapper,
+    });
+    expect(screen.queryByRole("button", { name: "Reviewer" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Model and effort" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Approval" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Branch" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Workspace" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Harness" })).toHaveTextContent("Claude Code");
+
+    rerender(<Wired session={{ ...SESSION, harness: "acp:opencode" }} />);
+    expect(screen.getByRole("button", { name: "Harness" })).toHaveTextContent("OpenCode");
+    expect(screen.queryByRole("button", { name: "Reviewer" })).toBeNull();
+
+    rerender(<Wired session={{ ...SESSION, harness: "acp:goose" }} />);
+    expect(screen.getByRole("button", { name: "Harness" })).toHaveTextContent("goose");
+
+    rerender(<Wired session={{ ...SESSION, harness: "atlas" }} />);
+    expect(screen.getByRole("button", { name: "Reviewer" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Harness" })).toHaveTextContent("Atlas Code");
   });
 
   it("checks out and creates branches through code_git.action with short branch label", async () => {
