@@ -2,8 +2,7 @@
 over-budget list's descriptions cut by `description_cut`, and a line under it saying so), the
 capability line, and the skills a run may load."""
 
-import json
-from collections.abc import Awaitable, Callable, Collection
+from collections.abc import Awaitable, Collection
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, NamedTuple, Protocol
 
@@ -207,12 +206,12 @@ def _compact_agent_skills(
     with_rules: bool,
     include_core: bool = True,
 ) -> str:
-    from atlas.skills.catalog import catalog, metadata
+    from atlas.skills.catalog import catalog, metadata_entries
     from atlas.tools.skill_guides import connector_guides, core_skills, listed
 
     avail: list[dict[str, Any]] = [
         skill
-        for skill in json.loads(metadata(listed(catalog(frozenset(tool_names)), connected)))
+        for skill in metadata_entries(listed(catalog(frozenset(tool_names)), connected))
         if not skill.get("subagent_only")
     ]
     if not avail:
@@ -267,12 +266,12 @@ def _listed_skills(
 ) -> tuple[list[dict[str, Any]], list[str]] | None:
     from atlas import audio_models, video_models
     from atlas.config import model_input_budget
-    from atlas.skills.catalog import catalog, metadata
+    from atlas.skills.catalog import catalog, metadata_entries
     from atlas.tools.skill_guides import cut_first, listed
 
     skills = [
         skill
-        for skill in json.loads(metadata(listed(catalog(frozenset(tool_names)), connected)))
+        for skill in metadata_entries(listed(catalog(frozenset(tool_names)), connected))
         if subagent or not skill.get("subagent_only")
     ]
     budget = (
@@ -323,18 +322,21 @@ def skill_list(
         return whole
     if lines := _fitted(listed, room - len(SHORTENED) - 1):
         return [*lines, SHORTENED]
+    if not kept:
+        return [*(entry.head for entry in listed), SHORTENED]
 
-    def heads(listed: list[dict[str, Any]]) -> int:
-        return sum(len(_entry(skill, shared).head) + 1 for skill in listed)
-
-    if kept:
+    built_in_heads = sum(len(_entry(skill, shared).head) + 1 for skill in built_in)
+    kept_heads = [len(_entry(skill, shared).head) + 1 for skill in kept]
+    kept_total = sum(kept_heads)
+    kept.pop()
+    kept_total -= kept_heads.pop()
+    head_limit = room - len(OMITTED) - 1 - built_in_heads
+    while kept and kept_total > head_limit:
         kept.pop()
-    while kept and heads(kept) > room - len(OMITTED) - 1 - heads(built_in):
-        kept.pop()
-    note = OMITTED if len(kept) < len(others) else SHORTENED
+        kept_total -= kept_heads.pop()
     listed = entries()
-    fitted = _fitted(listed, room - len(note) - 1)
-    return [*(fitted or [entry.head for entry in listed]), note]
+    fitted = _fitted(listed, room - len(OMITTED) - 1)
+    return [*(fitted or [entry.head for entry in listed]), OMITTED]
 
 
 class _Entry(NamedTuple):
@@ -371,40 +373,51 @@ _NAMES_ONLY = 0
 
 
 def _fitted(entries: list[_Entry], room: int) -> list[str] | None:
+    heads_size = sum(len(entry.head) + 1 for entry in entries)
+    if heads_size > room:
+        return None
 
     def lines(first: int | None, rest: int | None) -> list[str]:
         return [_line(entry, first if entry.cut_first else rest) for entry in entries]
 
-    def cut_first_only(longest: int | None) -> list[str]:
-        return lines(longest, None)
-
-    def the_rest_too(longest: int | None) -> list[str]:
-        return lines(_NAMES_ONLY, longest)
-
-    def fits(listed: list[str]) -> bool:
-        return sum(len(line) + 1 for line in listed) <= room
-
-    if fits(whole := lines(None, None)):
+    whole = lines(None, None)
+    if sum(len(line) + 1 for line in whole) <= room:
         return whole
     longest = max((len(entry.description) for entry in entries), default=0)
-    for shape in (cut_first_only, the_rest_too):
-        if fits(at_most := shape(None)):
-            return at_most
-        if best := _longest_fitting(shape, fits, longest):
-            return best
-    heads = lines(_NAMES_ONLY, _NAMES_ONLY)
-    return heads if fits(heads) else None
+    rest_whole_size = sum(
+        len(entry.head) + 1 if entry.cut_first else len(line) + 1
+        for entry, line in zip(entries, whole, strict=True)
+    )
+    if rest_whole_size <= room:
+        cut_descriptions = [e.description for e in entries if e.cut_first and e.description]
+        if cut_descriptions:
+            best = _longest_fitting(cut_descriptions, room, longest, fixed_size=rest_whole_size)
+            if best is not None:
+                return lines(best, None)
+        return lines(_NAMES_ONLY, None)
+    rest_descriptions = [e.description for e in entries if not e.cut_first and e.description]
+    if rest_descriptions:
+        best = _longest_fitting(rest_descriptions, room, longest, fixed_size=heads_size)
+        if best is not None:
+            return lines(_NAMES_ONLY, best)
+    return lines(_NAMES_ONLY, _NAMES_ONLY)
 
 
 def _longest_fitting(
-    shape: Callable[[int | None], list[str]], fits: Callable[[list[str]], bool], longest: int
-) -> list[str] | None:
+    descriptions: list[str], room: int, longest: int, *, fixed_size: int
+) -> int | None:
     low, high = _SHORTEST, longest - 1
-    best: list[str] | None = None
+    best: int | None = None
+    budget = room - fixed_size
     while low <= high:
         middle = (low + high) // 2
-        if fits(shaped := shape(middle)):
-            best, low = shaped, middle + 1
+        extra = 0
+        for description in descriptions:
+            extra += 2 + len(cut(description, middle))
+            if extra > budget:
+                break
+        if extra <= budget:
+            best, low = middle, middle + 1
         else:
             high = middle - 1
     return best

@@ -5,6 +5,7 @@ import re
 import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
+from functools import lru_cache
 
 _COMMON = {"the", "my", "for", "and", "with", "from", "show", "on", "to", "in", "of", "is", "it"}
 _CJK_CLASS = (
@@ -13,6 +14,8 @@ _CJK_CLASS = (
 )
 _CJK_RE = re.compile(f"[{_CJK_CLASS}]+")
 _NON_CJK_WORD_RE = re.compile(rf"[^\W_{_CJK_CLASS}]+")
+_ASCII_WORD_RE = re.compile(r"[a-z0-9]+")
+_CAMEL_RE = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
 _DOUBLED_CONSONANTS = frozenset("bdgmnprt")
 
 
@@ -41,33 +44,36 @@ def ranked[T](
     """The `limit` best entries for `query`, best first, ties by `later` then name; an entry
     sharing no word with the query is never returned."""
     words = _words(query)
-    asked = unicodedata.normalize("NFKC", query).strip()
-    asked_lower = asked.casefold()
+    asked = query.strip() if query.isascii() else unicodedata.normalize("NFKC", query).strip()
+    asked_lower = asked.lower() if asked.isascii() else asked.casefold()
     scored: list[tuple[int, bool, str, T]] = []
     for entry in entries:
         named = _name_words(entry.named, include_cjk_unigrams=True)
         described = _words(entry.described, include_cjk_unigrams=True)
         score = 1_000 if asked == entry.name or asked_lower in entry.also else 0
-        score += sum(
-            5
-            if word in named
-            else described_weight
-            if word in described
-            or (
+        for word in words:
+            if word in named:
+                score += 5
+            elif word in described or (
                 compound
                 and any(
                     (len(n) >= 3 and n in word) or (len(word) >= 4 and word in n) for n in named
                 )
-            )
-            else 0
-            for word in words
-        )
+            ):
+                score += described_weight
         if score:
             scored.append((-score, entry.later, entry.name, entry.item))
     return [item for *_, item in sorted(scored, key=lambda scored: scored[:3])[:limit]]
 
 
-def _words(text: str, *, include_cjk_unigrams: bool = False) -> set[str]:
+@lru_cache(maxsize=8192)
+def _words(text: str, *, include_cjk_unigrams: bool = False) -> frozenset[str]:
+    if text.isascii():
+        return frozenset(
+            _stem(word)
+            for word in _ASCII_WORD_RE.findall(text.lower())
+            if len(word) > 1 and word not in _COMMON
+        )
     normalized = unicodedata.normalize("NFKC", text).casefold()
     tokens: set[str] = set()
     for word in _NON_CJK_WORD_RE.findall(normalized):
@@ -81,16 +87,18 @@ def _words(text: str, *, include_cjk_unigrams: bool = False) -> set[str]:
             tokens.update(run[i : i + 2] for i in range(len(run) - 1))
             if include_cjk_unigrams:
                 tokens.update(run)
-    return tokens
+    return frozenset(tokens)
 
 
-def _name_words(named: str, *, include_cjk_unigrams: bool = False) -> set[str]:
+@lru_cache(maxsize=8192)
+def _name_words(named: str, *, include_cjk_unigrams: bool = False) -> frozenset[str]:
     return _words(
-        re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", named),
+        _CAMEL_RE.sub(" ", named),
         include_cjk_unigrams=include_cjk_unigrams,
     )
 
 
+@lru_cache(maxsize=16_384)
 def _stem(word: str) -> str:
     for _ in range(2):
         for suffix in ("ing", "ies", "ied", "es", "ed", "s", "e"):

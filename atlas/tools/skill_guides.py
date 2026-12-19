@@ -3,12 +3,14 @@ the connectors whose guides and connector skills the prompt lists for what the u
 connected."""
 
 import json
+import os
 import sqlite3
 from collections import Counter
 from collections.abc import Collection, Iterable, Mapping
-from functools import cache
+from functools import cache, lru_cache
+from pathlib import Path
 from types import MappingProxyType
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
 from atlas import hosted_mcp_catalog as hosted
 from atlas import paths
@@ -373,19 +375,59 @@ def connector_skills() -> Mapping[str, str]:
     )
 
 
+def _read_source_record(path: Path) -> dict[str, Any] | None:
+    try:
+        raw: Any = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    return cast(dict[str, Any], raw) if isinstance(raw, dict) else None
+
+
+@lru_cache(maxsize=4)
+def _bundled_source_index(root: Path) -> tuple[frozenset[str], Mapping[str, tuple[Path, ...]]]:
+    templates: set[str] = set()
+    replaces: dict[str, list[Path]] = {}
+    if not root.is_dir():
+        return frozenset(), MappingProxyType({})
+    with os.scandir(root) as it:
+        folders = sorted((Path(e.path) for e in it if e.is_dir(follow_symlinks=False)), key=str)
+    for folder in folders:
+        record_path = folder / "SOURCE.json"
+        if not record_path.is_file():
+            continue
+        record = _read_source_record(record_path)
+        if record is None:
+            continue
+        sources: Any = record.get("sources", [])
+        if isinstance(sources, list) and any(
+            isinstance(s, dict)
+            and cast(dict[str, Any], s).get("origin") == "template"
+            and not cast(dict[str, Any], s).get("merged")
+            for s in cast(list[Any], sources)
+        ):
+            templates.add(folder.name)
+        replaced: Any = record.get("replaces", [])
+        if isinstance(replaced, list):
+            for old in cast(list[Any], replaced):
+                if isinstance(old, str):
+                    replaces.setdefault(old, []).append(folder)
+    return (
+        frozenset(templates),
+        MappingProxyType({old: tuple(dirs) for old, dirs in replaces.items()}),
+    )
+
+
+def replaced_by_index(root: Path) -> Mapping[str, tuple[Path, ...]]:
+    """Cached map from retired skill name to the bundled skill folders whose SOURCE.json replaces
+    it."""
+    return _bundled_source_index(root)[1]
+
+
 @cache
 def template_skills() -> frozenset[str]:
     """The bundled Template skills: each package whose SOURCE.json names a marketplace template as a
     source of its own."""
-    found: set[str] = set()
-    for folder in paths.bundled_skills_dir().iterdir():
-        record = folder / "SOURCE.json"
-        if not record.is_file():
-            continue
-        sources: list[dict[str, object]] = json.loads(record.read_text()).get("sources", [])
-        if any(s.get("origin") == "template" and not s.get("merged") for s in sources):
-            found.add(folder.name)
-    return frozenset(found)
+    return _bundled_source_index(paths.bundled_skills_dir())[0]
 
 
 # Built-in core skills retained on Turn 1 even in compact semantic mode: every Grok Bot built-in
@@ -455,10 +497,16 @@ def core_skills() -> frozenset[str]:
     return GROK_CORE_SKILLS | ATLAS_CORE_SKILLS | frozenset(site_playbooks)
 
 
+@cache
 def cut_first() -> frozenset[str]:
     """The skills whose descriptions an over-budget list cuts before any other's: Template skills
     and connector skills."""
     return template_skills() | frozenset(connector_skills())
+
+
+@cache
+def _connector_belongs() -> Mapping[str, str]:
+    return MappingProxyType({**connector_guides(), **connector_skills()})
 
 
 def listed(
@@ -472,7 +520,7 @@ def listed(
     and bundled role-template skills (`template_skills`) omitted by default so Turn 1 stays lean
     while every skill still loads by name, is found by `Skill(query=...)`, and is searched by
     per-turn semantic retrieval (`include_templates=True`)."""
-    belongs = {**connector_guides(), **connector_skills()}
+    belongs = _connector_belongs()
     templates: frozenset[str] = frozenset() if include_templates else template_skills()
     return [
         s

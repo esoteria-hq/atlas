@@ -153,8 +153,8 @@ async def prompt(context: ToolContext, *, snapshot: SkillSnapshot | None = None)
         return ""
     skills = catalog.catalog(context.catalog.offered, extra_roots=context.catalog.skill_roots)
     connected = connected_connectors(context.database)
-    all_entries: list[dict[str, Any]] = json.loads(
-        catalog.metadata(listed(skills, connected, include_templates=True))
+    all_entries: list[dict[str, Any]] = catalog.metadata_entries(
+        listed(skills, connected, include_templates=True)
     )
     if snapshot is not None:
         snapshot.skills = all_entries
