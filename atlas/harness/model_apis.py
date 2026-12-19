@@ -127,3 +127,13 @@ def api_of(model: str) -> ModelApi:
     if api is None:
         raise ValueError(f"Model {model!r} names API {name!r}, not one of {sorted(MODEL_APIS)}.")
     return api
+
+
+def api_or_default(model: str, *, allow_fallback: bool) -> ModelApi:
+    """`api_of(model)`, falling back to `OPENAI` for custom override models when allowed."""
+    if not allow_fallback:
+        return api_of(model)
+    try:
+        return api_of(model)
+    except ValueError:
+        return OPENAI

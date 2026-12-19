@@ -14636,6 +14636,9 @@ export interface SessionCreateParams {
   request_key?: string | null;
   area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   starter?: string | null;
+  chat_mode?: ChatMode | null;
+  model_override?: string | null;
+  effort_override?: Effort | null;
 }
 
 /**
@@ -14690,6 +14693,8 @@ export interface InflightRun {
   comeback?: InflightComeback | null;
   /** Reasoning summaries streamed so far in the current in-flight run. */
   thoughts?: ReasoningThoughtPayload[];
+  /** Elapsed reasoning duration in seconds so far; null when none. */
+  thought_seconds?: number | null;
 }
 
 /**
@@ -14780,6 +14785,10 @@ export interface PromptSubmitParams {
    * reach the model and the card links to this chat.
    */
   execution_id?: string | null;
+  /** Optional model override to save on this session before starting the turn. */
+  model_override?: string | null;
+  /** Optional reasoning effort override to save on this session before starting the turn. */
+  effort_override?: Effort | null;
 }
 
 export type SubmitStatus = "streaming" | "redirected" | "steered";
@@ -15314,6 +15323,10 @@ export interface StartersTodayResult {
 // atlas.api.contracts.stored_sessions: Stored sessions on the WebSocket: list, history, ratings,
 // search, rename, delete; titles.
 
+export type ChatMode = "direct" | "teammate";
+
+export type Effort = "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | "ultra";
+
 export interface SessionListParams {
   limit?: number;
 }
@@ -15326,6 +15339,10 @@ export interface CodeSessionBadge {
 
 /** One chat session in the user's list; its title is empty until it is named ("New chat"). */
 export interface SessionListEntry {
+  /** Per-session model override; null to use the profile default. */
+  model_override?: string | null;
+  /** Per-session reasoning effort override; null to use the default. */
+  effort_override?: Effort | null;
   id: string;
   title: string;
   /** The first message on one line, shortened. */
@@ -15338,6 +15355,10 @@ export interface SessionListEntry {
    * the rail mark a chat new.
    */
   last_reply_at: number | null;
+  /**
+   * Whether this chat streams replies directly (`direct`) or talks through SendToUser (`teammate`).
+   */
+  chat_mode: ChatMode;
   /** The work area it was started from; null for none. */
   area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   /** The starter it was started with (its id); null for none. */
@@ -15526,6 +15547,10 @@ export interface HistoryMessage {
    * other message.
    */
   card?: AttachedCard | null;
+  /** Persisted reasoning summary lines for a direct chat reply; empty for other messages. */
+  thoughts?: string[];
+  /** Elapsed reasoning duration in seconds for a direct chat reply; null when none. */
+  thought_seconds?: number | null;
 }
 
 /**
@@ -15577,6 +15602,21 @@ export interface SessionSetAreaResult {
   area: "make" | "sales" | "marketing" | "finance" | "operations" | null;
 }
 
+export interface SessionSetModelParams {
+  request_key?: string | null;
+  session_id: string;
+  /** Model override for this chat, or null to use the profile default. */
+  model_override?: string | null;
+  /** Reasoning effort override for this chat, or null to use the default. */
+  effort_override?: Effort | null;
+}
+
+/** The chat's model and reasoning effort overrides as stored. */
+export interface SessionSetModelResult {
+  model_override: string | null;
+  effort_override: Effort | null;
+}
+
 /**
  * The user's thumbs on the reply to one of their messages; null takes them off.
  *
@@ -15616,11 +15656,20 @@ export interface SnippetPart {
 export interface SessionSearchHit {
   id: string;
   title: string;
+  /** The first message on one line, shortened. */
   preview: string;
   /** Unix seconds. */
   last_activity_at: number;
-  /** As the list says it: when Atlas last said something in it. */
+  /**
+   * When Atlas last said something in it, unix seconds: a message it sent, or words it ended on;
+   * null before its first. A step still calling another tool is work under way, so it never makes
+   * the rail mark a chat new.
+   */
   last_reply_at: number | null;
+  /**
+   * Whether this chat streams replies directly (`direct`) or talks through SendToUser (`teammate`).
+   */
+  chat_mode: ChatMode;
   snippet: SnippetPart[];
 }
 
@@ -18772,6 +18821,11 @@ export interface RpcMethods {
   "session.search": { params: SessionSearchParams; result: SessionSearchResult };
   /** Move a stored chat session to a work area chosen by the user, or clear its area (null). */
   "session.set_area": { params: SessionSetAreaParams; result: SessionSetAreaResult };
+  /**
+   * Set or clear the per-session model and/or reasoning effort override for a chat session, before
+   * its first message or mid-chat.
+   */
+  "session.set_model": { params: SessionSetModelParams; result: SessionSetModelResult };
   /** Share a file or Canvas with named people, or as a link that ends; its address. */
   "share.create": { params: ShareCreateParams; result: ShareCreateResult };
   /** The shares of a file or Canvas open now, the newest first. */

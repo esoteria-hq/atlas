@@ -32,7 +32,7 @@ from atlas.store.frozen_prompts import (
     set_session_model,
 )
 from atlas.store.run_kind import RunKind, kind_of, pinned_for_the_user
-from atlas.store.sessions import JsonObject, create_session, find_session
+from atlas.store.sessions import ChatOptions, JsonObject, create_session, find_session
 from atlas.tool_names import OLD_TOOL_NAMES, current_names
 from atlas.tools.registry import (
     CALL_DYNAMIC_TOOL,
@@ -182,6 +182,7 @@ def frozen(
     subagent: tuple[str | None, bool] = (None, False),
     from_atlas: bool = False,
     devices: object | None = None,
+    chat_options: ChatOptions | None = None,
 ) -> tuple[str, list[JsonObject]]:
     """The session's frozen prompt and pinned tools, made on its first run (a session stored before
     any ran, such as a chat Atlas started to say something in, is made so too)."""
@@ -194,6 +195,8 @@ def frozen(
         parent_id=parent_id,
         from_atlas=from_atlas,
     )
+    kind = kind_of(toolset, subagent[0], subagent=parent_id is not None)
+    size = prompt_size(database, kind, users_own=users_own, model=model)
     if session is None or frozen_system_prompt(database, session_id) is None:
         if session is None:
             create_session(
@@ -204,9 +207,8 @@ def frozen(
                 now=now.timestamp(),
                 instructions=instructions,
                 surface=surface,
+                chat_options=chat_options,
             )
-        kind = kind_of(toolset, subagent[0], subagent=parent_id is not None)
-        size = prompt_size(database, kind, users_own=users_own, model=model)
         unserved = unserved_sent(database, toolset)
         tools, catalog = kind_tools(
             kind,
@@ -241,12 +243,6 @@ def frozen(
         prompt = frozen_system_prompt(database, session_id)
         assert prompt is not None, "a forked clone session holds its parent's frozen prompt"
         return prompt, frozen_tools(database, session_id)
-    size = prompt_size(
-        database,
-        kind_of(toolset, subagent[0], subagent=parent_id is not None),
-        users_own=users_own,
-        model=model,
-    )
     idle = (
         session.source == "chat"
         and now.timestamp() - session.last_activity_at >= IDLE_PREFIX_REFRESH_SECONDS
@@ -320,11 +316,23 @@ def _refreshed(
     set_prompt_version(database, session_id, prompt_version(size))
 
 
+def session_model(
+    database: sqlite3.Connection, session_id: str, model: str | None = None
+) -> str | None:
+    """Explicit `model`, else the session's `model_override`, else its stored `model`."""
+    if model:
+        return model
+    session = find_session(database, session_id)
+    if session is None:
+        return None
+    return session.model_override or session.model or None
+
+
 def rebuilt(
     database: sqlite3.Connection,
     session_id: str,
     *,
-    model: str,
+    model: str | None = None,
     parent_id: str | None = None,
     toolset: str | None = None,
     subagent: tuple[str | None, bool] = (None, False),
@@ -334,14 +342,20 @@ def rebuilt(
     connector guides of what the user has connected now."""
     session = find_session(database, session_id)
     assert session is not None, "only a stored session is rebuilt"
+    resolved_model = model or session.model_override or session.model or ""
     tools = frozen_tools(database, session_id)
     task = tasks.current(database, session_id)
     if task is not None and task.subagent_type == "clone" and task.parent_id is not None:
         root = tasks.root(database, task)
         kind = kind_of(root.toolset, root.subagent_type, subagent=root.parent_id is not None)
     else:
+        default_toolset = (
+            "direct_chat"
+            if session.chat_mode == "direct"
+            else ("chat" if session.source == "chat" else "")
+        )
         kind = kind_of(
-            toolset or (task.toolset if task else ""),
+            toolset or (task.toolset if task else default_toolset),
             subagent[0] or (task.subagent_type if task else None),
             subagent=bool(parent_id or (task and task.parent_id)),
         )
@@ -357,7 +371,7 @@ def rebuilt(
     return build_system_prompt(
         kind=kind,
         trigger=session.source,
-        model=model,
+        model=resolved_model,
         started_at=moment,
         zone=rep_timezone(),
         tool_names=capability_names(tools, frozen_tool_catalog(database, session_id)),
@@ -370,6 +384,16 @@ def rebuilt(
         code_session=code_sessions.get(database, session_id),
         **_home(database, session_id, moment),
     )
+
+
+def refresh_if_frozen(database: sqlite3.Connection, session_id: str) -> None:
+    """Rebuild and re-freeze `session_id`'s prompt when it already has one (for example after a
+    Teammate's description, name, or primary status is updated)."""
+    session = find_session(database, session_id)
+    if session is None or frozen_system_prompt(database, session_id) is None:
+        return
+    prompt = rebuilt(database, session_id, model=session.model)
+    freeze_system_prompt(database, session_id, prompt)
 
 
 def rebuild_every(database: sqlite3.Connection) -> None:

@@ -51,6 +51,7 @@ describe("P2-1 Chat UX", () => {
             preview: "Check the stripe webhook retry handler",
             last_activity_at: 1000,
             last_reply_at: 1000,
+            chat_mode: "teammate",
             snippet: [{ text: "account webhook retry", match: true }],
           },
         ],

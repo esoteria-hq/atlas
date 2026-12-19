@@ -2,7 +2,8 @@
 
 import sqlite3
 import uuid
-from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Mapping, Sequence
+from collections import abc
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
@@ -27,6 +28,7 @@ from atlas.harness import (
     run_record,
     sent_pictures,
     session_fork,
+    status_lines,
     task_authority,
     task_endings,
     warm_chat_sessions,
@@ -55,12 +57,6 @@ from atlas.harness.prompt import Surface, Trigger
 from atlas.harness.run_messages import RunMessages
 from atlas.harness.side_calls import Asking
 from atlas.harness.side_workers import SideCallPool
-from atlas.harness.status_lines import (
-    StatusLineDirector,
-    StatusLineRuntime,
-    StatusListener,
-    no_status_listener,
-)
 from atlas.harness.subagent_routing import TurnRouter
 from atlas.harness.subscription_web_search import SubscriptionSearcher
 from atlas.harness.titles import TitleListener, Titler
@@ -70,37 +66,15 @@ from atlas.memory.context import MEMORY_CHANGED, RECALLED_MEMORY
 from atlas.memory.store import MemoryStore
 from atlas.one_off_tasks import OneOffTasks
 from atlas.pictures import Picture
-from atlas.store import review_sources, run_kind, runs, task_directions, tasks
+from atlas.store import review_sources, run_kind, runs, sessions, task_directions, tasks
 from atlas.store.allowances import ExecutionAllowance, execution_allowance
 from atlas.store.approvals import take_outcomes, tell_again_from, told_in
 from atlas.store.db import subscribe, transaction
 from atlas.store.frozen_prompts import frozen_tool_catalog
-from atlas.store.sessions import (
-    JsonObject,
-    deactivate_from,
-    drop_notes_holding,
-    model_task_context,
-)
-from atlas.tools.registry import (
-    SEND_TO_USER,
-    ActionInspector,
-    ActionReviewer,
-    CardDesk,
-    CloudComputerAccess,
-    DecisionContext,
-    Delegator,
-    DeviceLine,
-    ProviderAccess,
-    ServiceContext,
-    ToolContext,
-    Transcriber,
-    WebSearch,
-    capability_names,
-    within_scope,
-)
-from atlas.tools.registry import RunContext as ToolRunContext
+from atlas.store.sessions import ChatOptions, JsonObject, model_task_context
+from atlas.tools import registry as tools_reg
 
-type Clock = Callable[[], datetime]
+type Clock = abc.Callable[[], datetime]
 
 
 @dataclass(frozen=True)
@@ -123,7 +97,7 @@ _DELTA_EVENTS = (MessageDelta, MessageSentDelta, Thinking)
 
 def _execution_watch(
     connection: sqlite3.Connection, task: tasks.Task
-) -> tuple[Callable[[RunEvent], bool], Callable[[], None]]:
+) -> tuple[abc.Callable[[RunEvent], bool], abc.Callable[[], None]]:
     writes: set[int] = {1}
     last_changes, same = -1, True
 
@@ -155,18 +129,18 @@ class Agent:
         profile: str,
         clock: Clock = utc_now,
         on_title: TitleListener = _no_listener,
-        on_status: StatusListener = no_status_listener,
-        providers: ProviderAccess | None = None,
-        devices: DeviceLine | None = None,
-        cloud_computer: CloudComputerAccess | None = None,
-        web: WebSearch | None = None,
-        transcriber: Transcriber | None = None,
-        after_run: Callable[[str], Awaitable[None]] | None = None,
-        turn_ended: Callable[[str], None] | None = None,
-        card_desk: CardDesk | None = None,
-        prepare_review: ActionReviewer | None = None,
-        inspect_action: ActionInspector | None = None,
-        routine_control: Delegator | None = None,
+        on_status: status_lines.StatusListener = status_lines.no_status_listener,
+        providers: tools_reg.ProviderAccess | None = None,
+        devices: tools_reg.DeviceLine | None = None,
+        cloud_computer: tools_reg.CloudComputerAccess | None = None,
+        web: tools_reg.WebSearch | None = None,
+        transcriber: tools_reg.Transcriber | None = None,
+        after_run: abc.Callable[[str], abc.Awaitable[None]] | None = None,
+        turn_ended: abc.Callable[[str], None] | None = None,
+        card_desk: tools_reg.CardDesk | None = None,
+        prepare_review: tools_reg.ActionReviewer | None = None,
+        inspect_action: tools_reg.ActionInspector | None = None,
+        routine_control: tools_reg.Delegator | None = None,
         tool_answers: ToolAnswers | None = None,
         reviewer_openai: AsyncOpenAI | None = None,
         one_offs: OneOffTasks | None = None,
@@ -203,55 +177,58 @@ class Agent:
         )
         self.atlas_key = self._transport.atlas_key
         self._openai, self._profile = openai, profile
-        self._first_pictures: dict[str, tuple[int, Sequence[Picture]]] = {}
+        self._first_pictures: dict[str, tuple[int, abc.Sequence[Picture]]] = {}
         self._hydrated_remote_code: set[str] = set()
-        self._transports = {model: self._transport}
+        self._transports: dict[tuple[str, str | None], OpenAITransport] = {
+            (model, None): self._transport
+        }
         side = self._side_pool.transport(openai, model=model, profile=profile, database=connection)
+        eff = language_model.effort
         self._titler = Titler(
             connection,
             side,
-            effort=language_model.effort.title,
+            effort=eff.title,
             clock=clock,
             on_title=on_title,
             one_offs=self.one_offs,
             transport_for=self._transport_for,
         )
-        status_runtime = StatusLineRuntime(
-            language_model.effort.status_line, clock, self.one_offs, on_status
-        )
-        self.status_lines = StatusLineDirector(connection, side, status_runtime)
-        self._looker = Looker(
-            connection, self._transport, effort=language_model.effort.vision, clock=clock
-        )
+        status_rt = status_lines.StatusLineRuntime(eff.status_line, clock, self.one_offs, on_status)
+        self.status_lines = status_lines.StatusLineDirector(connection, side, status_rt)
+        self._looker = Looker(connection, self._transport, effort=eff.vision, clock=clock)
         self._subscription_web = SubscriptionSearcher(connection, clock)
         self._compressor = Compressor(
             connection,
             self._transport,
             threshold_tokens=language_model.compress_at_tokens,
-            effort=language_model.effort.compression_summary,
+            effort=eff.compression_summary,
             clock=clock,
             rebuild_prompt=self._rebuilt_prompt,
         )
 
-    async def _inspect(self, name: str, args: JsonObject, context: ToolContext) -> JsonObject:
+    async def _inspect(
+        self, name: str, args: JsonObject, context: tools_reg.ToolContext
+    ) -> JsonObject:
         if name == "custom_mcp":
             return await mcp_effects.inspect(self._asking(), args)
         if self._inspect_action:
             return await self._inspect_action(name, args, context)
         raise ValueError("This action cannot be inspected here.")
 
-    def inspect_mcp_effect(self, args: JsonObject) -> Awaitable[JsonObject]:
+    def inspect_mcp_effect(self, args: JsonObject) -> abc.Awaitable[JsonObject]:
         return mcp_effects.inspect(self._asking(), args)
 
     def read_routine(
         self, sentence: str, skill: str = "", *, editing: JsonObject | None = None
-    ) -> Awaitable[JsonObject]:
+    ) -> abc.Awaitable[JsonObject]:
         return routine_reading.read(self._asking(), sentence, skill, editing=editing)
 
     async def request_guard(
         self, task: tasks.Task, name: str, arguments: JsonObject
-    ) -> Callable[[], None] | str:
-        checked = await within_scope(name, arguments, self._tool_context(task, RunControl()))
+    ) -> abc.Callable[[], None] | str:
+        checked = await tools_reg.within_scope(
+            name, arguments, self._tool_context(task, RunControl())
+        )
         if isinstance(checked, str):
             return checked
         assert checked.decision.authority_guard is not None
@@ -259,12 +236,12 @@ class Agent:
 
     def read_app_act(
         self, words: str, shown: app_act_reading.Shown = app_act_reading.A_LIT_CARD
-    ) -> Awaitable[app_act_reading.AppAct]:
+    ) -> abc.Awaitable[app_act_reading.AppAct]:
         return app_act_reading.read(self._asking(), words, shown)
 
     def revise_draft(
-        self, draft: str, fields: Mapping[str, draft_revising.FieldValue], words: str
-    ) -> Awaitable[draft_revising.Revision | None]:
+        self, draft: str, fields: abc.Mapping[str, draft_revising.FieldValue], words: str
+    ) -> abc.Awaitable[draft_revising.Revision | None]:
         today = self._clock().astimezone(rep_timezone() or UTC).strftime("%A %Y-%m-%d")
         return draft_revising.rewrite(
             self._asking(), draft=draft, fields=fields, words=words, today=today
@@ -305,8 +282,8 @@ class Agent:
     def rebuild_prompts(self) -> None:
         """Rebuild frozen prompts and drop cached memory and recall notes on Forget everything."""
         frozen_prompt.rebuild_every(self._connection)
-        drop_notes_holding(self._connection, MEMORY_CHANGED)
-        drop_notes_holding(self._connection, RECALLED_MEMORY)
+        sessions.drop_notes_holding(self._connection, MEMORY_CHANGED)
+        sessions.drop_notes_holding(self._connection, RECALLED_MEMORY)
         self._hydrated_remote_code.clear()
         self.warm_chats.evict_all()
 
@@ -367,8 +344,17 @@ class Agent:
         """Store a run Atlas starts itself (a change it noticed, `from_atlas` in `run`) and its new
         task, which task pickup runs later; nothing runs here."""
         now, zone = self._clock(), rep_timezone()
+        opts = model_transports.resolve_chat_options(
+            self._connection, session_id, is_top_level=True, chat_options=None
+        )
+        model = (opts and opts.model_override) or self._language_model.model
         with transaction(self._connection):
-            self._frozen(session_id, trigger, toolset, None, now, zone, surface, from_atlas=True)
+            self._frozen(
+                (session_id, trigger, toolset, None, now, zone, surface),
+                model=model,
+                from_atlas=True,
+                chat_options=opts,
+            )
             settled = take_outcomes(self._connection, session_id, now=now.timestamp())
             sent = self._messages.content(model_text or text, settled, now, zone)
             lead = (session_id, text, sent, settled, trigger, toolset, now, None)
@@ -387,8 +373,8 @@ class Agent:
         truncate_before: int | None = None,
         instructions: str | None = None,
         model_text: str | None = None,
-        pictures: Sequence[Picture] = (),
-        answer_filter: Callable[[str], str] | None = None,
+        pictures: abc.Sequence[Picture] = (),
+        answer_filter: abc.Callable[[str], str] | None = None,
         resume_task: tasks.Task | None = None,
         parent_id: str | None = None,
         delegation_key: str | None = None,
@@ -401,30 +387,33 @@ class Agent:
         from_atlas: bool = False,
         surface: Surface | None = None,
         input_kind: task_directions.InputKind = "typed",
+        chat_options: ChatOptions | None = None,
     ) -> Run:
         """Store authenticated instructions and admit durable work; resumption preserves steps and
         narrowed children share root scope and cost tracking. `input_kind`: typed or spoken, kept so
         speech never makes a typed yes (`typed_yes`)."""
         now, zone, control = self._clock(), rep_timezone(), RunControl()
         kind = subagent_type or (resume_task.subagent_type if resume_task else None)
-        default_model = code_run.model_override_for(
-            self._connection, session_id, kind, self._model_of(kind), parent_id=parent_id
-        )
-        model = session_fork.model_for_run(self._connection, session_id, kind, default_model)
+        resolved, model = self._resolve_model(session_id, kind, parent_id, chat_options)
         with transaction(self._connection):
             if truncate_before is not None:
                 self._truncate(session_id, truncate_before)
+            sub_spec = (kind, readonly or bool(resume_task and resume_task.readonly))
             prompt, tools, refreshed = self._frozen(
-                *(session_id, trigger, toolset, instructions, now, zone, surface),
+                (session_id, trigger, toolset, instructions, now, zone, surface),
                 parent_id=parent_id,
-                subagent=(kind, readonly or bool(resume_task and resume_task.readonly)),
+                subagent=sub_spec,
                 model=model,
                 from_atlas=from_atlas,
+                chat_options=resolved,
             )
             catalog = frozen_tool_catalog(self._connection, session_id)
-            settled = []
-            if resume_task is None or answer_text is not None:
-                settled = take_outcomes(self._connection, session_id, now=now.timestamp())
+            need_settled = resume_task is None or answer_text is not None
+            settled = (
+                take_outcomes(self._connection, session_id, now=now.timestamp())
+                if need_settled
+                else []
+            )
             sent = self._messages.content(model_text or text, settled, now, zone)
             if allowed_tools is not None and kind != "clone":
                 prompt, tools, catalog = frozen_prompt.narrowed(
@@ -459,46 +448,50 @@ class Agent:
             return self._not_started(task, why, message_id, control)
         if parent_id is None:
             self._first_pictures.pop(task.id, None)
-
-        events = self._turns(
-            task,
-            control,
-            (prompt, tools, catalog, refreshed),
-            zone,
-            (message_id, pictures),
-            answer_filter,
-            model,
+        pinned = (prompt, tools, catalog, refreshed)
+        stream: AsyncIterator[RunEvent] = self._turns(
+            task, control, pinned, zone, (message_id, pictures), answer_filter, model, resolved
         )
         if not run_kind.kind_of(toolset).sealed:
-            events = self._follow_run(session_id, events, trigger, resume_task is None)
+            stream = self._follow_run(session_id, stream, trigger, resume_task is None)
+        offered = tools_reg.capability_names(tools, catalog)
         return self._wrap_run(
-            task,
-            events,
-            control,
-            (capability_names(tools, catalog), model, message_id, answer_filter is None),
+            task, stream, control, (offered, model, message_id, answer_filter is None)
         )
+
+    def _resolve_model(
+        self, sid: str, kind: str | None, parent_id: str | None, opts: ChatOptions | None
+    ) -> tuple[ChatOptions | None, str]:
+        resolved = model_transports.resolve_chat_options(
+            self._connection,
+            sid,
+            is_top_level=parent_id is None and kind is None,
+            chat_options=opts,
+        )
+        base = (resolved and resolved.model_override) or code_run.model_override_for(
+            self._connection, sid, kind, self._model_of(kind), parent_id=parent_id
+        )
+        return resolved, session_fork.model_for_run(self._connection, sid, kind, base)
 
     def _wrap_run(
         self,
         task: tasks.Task,
-        events: AsyncIterator[RunEvent],
+        stream_in: AsyncIterator[RunEvent],
         control: RunControl,
         meta: tuple[frozenset[str], str, int, bool],
     ) -> Run:
         offered, model, message_id, raw_compose = meta
-        speaks = SEND_TO_USER in offered and task.parent_id is None
+        speaks = tools_reg.SEND_TO_USER in offered and task.parent_id is None
         quiet = speaks or task.trigger == "compose"
         track = quiet or task.parent_id is not None
-        visible = self._task_events(
-            task,
-            self.status_lines.observe_stream(task, events) if track else events,
-            control,
-            model,
-            names_files=self._tool_answers is None
+        names_files = (
+            self._tool_answers is None
             and task.trigger == "chat"
             and not speaks
-            and "PublishFile" in offered,
+            and "PublishFile" in offered
         )
+        observed = self.status_lines.observe_stream(task, stream_in) if track else stream_in
+        visible = self._task_events(task, observed, control, model, names_files=names_files)
         stream = self.status_lines.settle_stream(task, visible) if track else visible
         out = agent_streams.then_after_run(self._connection, task, stream, self._after_run)
         return Run(message_id, out, control, quiet, task.trigger == "compose" and raw_compose)
@@ -509,10 +502,11 @@ class Agent:
         control: RunControl,
         pinned: tuple[str, list[JsonObject], list[JsonObject], bool],
         zone: ZoneInfo | None,
-        pictures: tuple[int, Sequence[Picture]],
-        answer_filter: Callable[[str], str] | None,
+        pictures: tuple[int, abc.Sequence[Picture]],
+        answer_filter: abc.Callable[[str], str] | None,
         model: str,
-    ) -> AsyncGenerator[RunEvent]:
+        chat_options: ChatOptions | None,
+    ) -> abc.AsyncGenerator[RunEvent]:
         task_authority.assert_replay_answers(self._connection, task.id, self._tool_answers)
         prompt, tools, catalog, prefix_refreshed = pinned
         tools, run = frozen_prompt.on_the_line(tools, catalog, self._tool_context(task, control))
@@ -520,60 +514,72 @@ class Agent:
         sent_pictures.remember(task.session_id, message_id, sent)
         if ext := maybe_stream_turn(self._connection, task, control, clock=self._clock):
             return ext
-        fallback = self._routing.effort_for(task, model=model)
-        effort = code_run.effort_override_for(
-            self._connection, task.session_id, task.subagent_type, fallback
+        model_override, effort = model_transports.resolve_turn_effort(
+            task,
+            chat_options,
+            lambda: code_run.effort_override_for(
+                self._connection,
+                task.session_id,
+                task.subagent_type,
+                self._routing.effort_for(task, model=model),
+            ),
         )
         transport = model_transports.resolve_turn_transport(
             task.subagent_type,
-            lambda: self._routing.route(task, model=model, transport_for=self._transport_for)[1],
+            lambda: self._routing.route(
+                task,
+                model=model,
+                transport_for=lambda m: self._transport_for(
+                    m, model_override=model_override if m == model_override else None
+                ),
+            )[1],
             context=TransportContext(self._profile, self._connection, self._clock),
             transcriber=self._transcriber,
         )
-        summary, max_iterations = code_run.turn_settings(
-            self._connection, task, self._language_model.reasoning_summary
+        default_summary = model_transports.reasoning_summary_for(
+            task, effort, self._language_model.reasoning_summary
         )
+        summary, max_iterations = code_run.turn_settings(self._connection, task, default_summary)
         ctx = RunContext(
             self._connection,
             transport,
             task.session_id,
-            instructions=prompt,
-            tools=tools,
-            effort=effort,
-            reasoning_summary=summary,
-            max_iterations=max_iterations,
-            clock=self._clock,
-            zone=zone,
-            tool_context=run,
-            control=control,
-            compressor=self._compressor,
+            prompt,
+            tools,
+            effort,
+            self._clock,
+            zone,
+            run,
+            control,
+            self._compressor,
             pictures=sent_pictures.of(task.session_id),
             answer_filter=answer_filter,
             tool_answers=self._tool_answers,
             cache_scope=session_fork.cache_scope(self._connection, task),
             warm_chats=self.warm_chats,
+            reasoning_summary=summary,
+            model_override=model_override,
+            max_iterations=max_iterations,
             prefix_refreshed=prefix_refreshed,
         )
+        offered = tools_reg.capability_names(tools, catalog)
         hydration = code_remote_prompt.RemoteHydration(
-            self._devices, self._hydrated_remote_code, task, capability_names(tools, catalog), model
+            self._devices, self._hydrated_remote_code, task, offered, model
         )
         return code_remote_prompt.stream_hydrated_turns(run_turns, ctx, hydration)
 
     def _follow_run(
-        self,
-        session_id: str,
-        events: AsyncIterator[RunEvent],
-        trigger: Trigger,
-        new_task: bool,
+        self, sid: str, stream: AsyncIterator[RunEvent], trigger: Trigger, new_task: bool
     ) -> AsyncIterator[RunEvent]:
         if new_task and trigger != "compose":
-            events = agent_streams.titling_first(self._titler, session_id, events)
-        elif trigger != "compose":
-            self._titler.chat_goes_on(session_id)
-        return events
+            return agent_streams.titling_first(self._titler, sid, stream)
+        if trigger != "compose":
+            self._titler.chat_goes_on(sid)
+        return stream
 
-    def _tool_context(self, task: tasks.Task, control: RunControl) -> ToolContext:
-        return ToolContext(
+    def _tool_context(self, task: tasks.Task, control: RunControl) -> tools_reg.ToolContext:
+        mem_writes = "full" if run_kind.started_by_the_user(self._connection, task) else "heard"
+        return tools_reg.ToolContext(
             task.session_id,
             MemoryStore(
                 session_id=task.session_id,
@@ -581,11 +587,9 @@ class Agent:
                 clock=self._clock,
             ),
             self._connection,
-            memory_writes="full"
-            if run_kind.started_by_the_user(self._connection, task)
-            else "heard",
+            memory_writes=mem_writes,
             clock=self._clock,
-            services=ServiceContext(
+            services=tools_reg.ServiceContext(
                 providers=self._providers,
                 cloud_computer=self._cloud_computer,
                 web=self._web,
@@ -596,8 +600,10 @@ class Agent:
                 coding_wire=self._transport.coding_wire,
                 ask_advisor=code_run.advisor_for_task(self._advisor, task),
             ),
-            run_state=ToolRunContext(trigger=task.trigger, stopped=control.stopped, task=task),
-            decision=DecisionContext(
+            run_state=tools_reg.RunContext(
+                trigger=task.trigger, stopped=control.stopped, task=task
+            ),
+            decision=tools_reg.DecisionContext(
                 delegate=self._delegations.invoke,
                 authorize=request_scope.check,
                 card_desk=self._card_desk,
@@ -623,17 +629,13 @@ class Agent:
         return task.message_id
 
     def _keep_pictures(
-        self,
-        task: tasks.Task,
-        resumed: tasks.Task | None,
-        message_id: int,
-        pictures: Sequence[Picture],
-    ) -> tuple[int, Sequence[Picture]]:
+        self, task: tasks.Task, resumed: tasks.Task | None, mid: int, pics: abc.Sequence[Picture]
+    ) -> tuple[int, abc.Sequence[Picture]]:
         if resumed is not None and resumed.id in self._first_pictures:
-            message_id, pictures = self._first_pictures.pop(resumed.id)
-        if pictures:
-            self._first_pictures[task.id] = (message_id, pictures)
-        return message_id, pictures
+            mid, pics = self._first_pictures.pop(resumed.id)
+        if pics:
+            self._first_pictures[task.id] = (mid, pics)
+        return mid, pics
 
     async def _task_events(
         self,
@@ -731,19 +733,15 @@ class Agent:
 
     def _frozen(
         self,
-        session_id: str,
-        trigger: Trigger,
-        toolset: str,
-        instructions: str | None,
-        now: datetime,
-        zone: ZoneInfo | None,
-        surface: Surface | None = None,
+        base: tuple[str, Trigger, str, str | None, datetime, ZoneInfo | None, Surface | None],
         *,
         parent_id: str | None = None,
         subagent: tuple[str | None, bool] = (None, False),
         model: str | None = None,
         from_atlas: bool = False,
+        chat_options: ChatOptions | None = None,
     ) -> tuple[str, list[JsonObject], bool]:
+        session_id, trigger, toolset, instructions, now, zone, surface = base
         idle = frozen_prompt.idle_stale(self._connection, session_id, now)
         before = frozen_prompt.frozen_system_prompt(self._connection, session_id) if idle else None
         prompt, tools = frozen_prompt.frozen(
@@ -760,38 +758,39 @@ class Agent:
             subagent=subagent,
             from_atlas=from_atlas,
             devices=self._devices,
+            chat_options=chat_options,
         )
         rebuilt = subagent[0] != "clone" and idle and before is not None and prompt != before
         return prompt, tools, rebuilt
 
     def _rebuilt_prompt(
         self,
-        session_id: str,
+        sid: str,
         *,
         parent_id: str | None = None,
         subagent: tuple[str | None, bool] = (None, False),
         model: str | None = None,
     ) -> str:
-        model = model or self._language_model.model
+        resolved = (
+            frozen_prompt.session_model(self._connection, sid, model) or self._language_model.model
+        )
         return frozen_prompt.rebuilt(
-            self._connection, session_id, model=model, parent_id=parent_id, subagent=subagent
+            self._connection, sid, model=resolved, parent_id=parent_id, subagent=subagent
         )
 
     def _truncate(self, session_id: str, truncate_before: int) -> None:
-        deactivate_from(self._connection, session_id, truncate_before)
+        sessions.deactivate_from(self._connection, session_id, truncate_before)
         tell_again_from(self._connection, session_id, truncate_before)
         self.warm_chats.evict(session_id)
 
     def _model_of(self, subagent_type: str | None) -> str:
         return model_transports.model_of(self._language_model.model, subagent_type)
 
-    def _transport_for(self, model: str) -> OpenAITransport:
-        if model not in self._transports:
-            self._transports[model] = model_transports.build_transport(
-                model,
-                openai=self._openai,
-                profile=self._profile,
-                database=self._connection,
-                clock=self._clock,
+    def _transport_for(self, model: str, *, model_override: str | None = None) -> OpenAITransport:
+        key = (model, model_override)
+        if key not in self._transports:
+            context = TransportContext(self._profile, self._connection, self._clock, model_override)
+            self._transports[key] = model_transports.build_transport(
+                model, openai=self._openai, context=context
             )
-        return self._transports[model]
+        return self._transports[key]

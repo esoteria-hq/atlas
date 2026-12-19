@@ -34,7 +34,7 @@ from atlas.harness.async_compaction import AsyncCompactor
 from atlas.harness.async_compaction import compress as _compress
 from atlas.harness.async_compaction import compress_due as compress_due
 from atlas.harness.budget import Closing
-from atlas.harness.call_so_far import SoFar
+from atlas.harness.call_so_far import SoFar, ThoughtTracker
 from atlas.harness.checkpoint_call import stream as checkpoint_stream
 from atlas.harness.compose_instructions import ComposeStreamBuffer, declared_kind
 from atlas.harness.compression import Compressor
@@ -141,6 +141,7 @@ class RunContext:
     relevant_skills: str = ""
     recorded_tool_outputs: dict[str, str] = field(default_factory=dict[str, str])
     reasoning_summary: ReasoningSummary = "none"
+    model_override: str | None = None
     max_iterations: int | None = None
 
     checkpoint_revision: str | None = None
@@ -227,7 +228,7 @@ def on_subscription(run: RunContext) -> SubscriptionName | None:
     model of its own (the video types' on Gemini), which only that model can do; None on a key."""
     if (
         run.tool_answers is not None
-        or run.transport.model != config.language_model().model
+        or run.transport.model not in {config.language_model().model, run.model_override}
         or run.transport.uses_background_model()
         or run.transport.uses_subagent_model()
     ):
@@ -488,9 +489,11 @@ async def _reply_events(
     held_back = run.answer_filter is not None
     compose_buffer = ComposeStreamBuffer() if in_compose and not held_back and shown else None
     saw_tool_call = False
+    thinking = ThoughtTracker()
     try:
         async for part in _model_call(run, grace=grace):
             call.add(part)
+            thinking.note(part, run.now())
             match part:
                 case TextDelta(text=text) if shown:
                     if compose_buffer is not None:
@@ -516,7 +519,9 @@ async def _reply_events(
                 case Compacting() | Compacted() | CorrectionTaken():
                     yield part
                 case ReasoningThought(text=text) if shown:
-                    yield Thinking(text, at=run.now())
+                    now = run.now()
+                    thinking.record(text, now)
+                    yield Thinking(text, at=now)
                 case _:
                     pass
     except ModelError as error:
@@ -563,7 +568,7 @@ async def _reply_events(
         to_type, words = declared_kind(reply.text)
         if words.strip():
             run.to_type = to_type
-    yield reply
+    yield thinking.attach(reply, speaks=run.speaks, now=run.now())
 
 
 def deliver_reply(run: RunContext, words: str) -> tuple[str, bool | None]:

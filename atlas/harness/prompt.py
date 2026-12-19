@@ -418,6 +418,8 @@ def _compose(request: _Request) -> str:
 
 
 def _chat(request: _Request) -> str:
+    if request.kind.name == "direct_chat":
+        return _on_the_chats_prompt(request)
     if not request.kind.talks_through_send_to_user:
         return _main(request)
     if request.size == "slim" and request.kind.users_chat:
@@ -449,6 +451,8 @@ def _on_the_chats_prompt(request: _Request, run: Sequence[str] = ()) -> str:
             facts=request.chat_facts,
             instructions=request.instructions,
             run=[section for section in run if section],
+            direct=request.kind.name == "direct_chat",
+            toolset=request.kind.toolset,
         )
     return chat_instructions.build(
         names,

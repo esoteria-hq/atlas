@@ -3,7 +3,7 @@
 import json
 import sqlite3
 from dataclasses import asdict, dataclass, replace
-from typing import Literal
+from typing import Literal, cast
 
 from atlas.store.db import transaction
 
@@ -25,6 +25,8 @@ class DisplayMetadata:
     sent: bool = False
     reaction: str | None = None
     execution_id: str | None = None
+    thoughts: tuple[str, ...] = ()
+    thought_seconds: float | None = None
 
 
 def display_json(metadata: DisplayMetadata) -> str | None:
@@ -37,7 +39,9 @@ def chat_display_json(metadata: DisplayMetadata) -> str | None:
     return _display_json(metadata, chat=True)
 
 
-_CHAT_FIELDS = frozenset({"private", "sent", "reaction", "execution_id"})
+_CHAT_FIELDS = frozenset(
+    {"private", "sent", "reaction", "execution_id", "thoughts", "thought_seconds"}
+)
 
 
 def _display_json(metadata: DisplayMetadata, *, chat: bool) -> str | None:
@@ -53,7 +57,10 @@ def display_of(stored: str | None, chat_stored: str | None = None) -> DisplayMet
     """The metadata stored beside a message; the defaults when nothing is."""
     if not stored and not chat_stored:
         return _NOTHING_SHOWN
-    return DisplayMetadata(**{**json.loads(stored or "{}"), **json.loads(chat_stored or "{}")})
+    merged = {**json.loads(stored or "{}"), **json.loads(chat_stored or "{}")}
+    if isinstance(thoughts := merged.get("thoughts"), list):
+        merged["thoughts"] = tuple(str(item) for item in cast(list[object], thoughts))
+    return DisplayMetadata(**merged)
 
 
 _NOTHING_SHOWN = DisplayMetadata()

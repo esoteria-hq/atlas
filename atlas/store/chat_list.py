@@ -5,26 +5,34 @@ import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from atlas.model_settings import Effort
 from atlas.store import next_checks
 from atlas.store.approvals import proposed_by
 from atlas.store.question_steps import SEND_TO_USER
 from atlas.store.search import SnippetPart, snippet_parts
-from atlas.store.sessions import NOT_HIDDEN, REPS_CHAT, SHOWN, preview
+from atlas.store.sessions import NOT_HIDDEN, REPS_CHAT, SHOWN, ChatMode, preview
 from atlas.work_areas import WorkArea
 
 
 @dataclass(frozen=True)
-class SessionListEntry:
+class _SessionSummary:
     id: str
     # Empty until the session has a title.
     title: str
     preview: str
     last_activity_at: float
     last_reply_at: float | None
+    chat_mode: ChatMode = "teammate"
+
+
+@dataclass(frozen=True)
+class SessionListEntry(_SessionSummary):
     # The work area it was started from; None for none.
     area: WorkArea | None = None
     # The starter it was started with (its id); None for none.
     starter: str | None = None
+    model_override: str | None = None
+    effort_override: Effort | None = None
 
 
 # A SendToUser send counts as said (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
@@ -77,7 +85,9 @@ def _columns(active: str) -> str:
     return (
         "sessions.id, COALESCE(title, ''), COALESCE((SELECT content FROM messages"
         f" WHERE session_id = sessions.id AND role = 'user' AND {SHOWN} AND {NOT_HIDDEN}"
-        f" ORDER BY id LIMIT 1), ''), {active}, {_REPLIED}, sessions.area, sessions.starter"
+        f" ORDER BY id LIMIT 1), ''), {active}, {_REPLIED}, sessions.area, sessions.starter,"
+        " COALESCE(sessions.chat_mode, 'teammate'), sessions.model_override,"
+        " sessions.effort_override"
     )
 
 
@@ -98,22 +108,48 @@ def list_chat_sessions(connection: sqlite3.Connection, *, limit: int) -> list[Se
 
 
 def _listed(
-    row: tuple[str, str, str, float, float | None, WorkArea | None, str | None],
+    row: tuple[
+        str,
+        str,
+        str,
+        float,
+        float | None,
+        WorkArea | None,
+        str | None,
+        ChatMode,
+        str | None,
+        Effort | None,
+    ],
 ) -> SessionListEntry:
-    session_id, title, first, last_activity_at, last_reply_at, area, starter = row
+    (
+        session_id,
+        title,
+        first,
+        last_activity_at,
+        last_reply_at,
+        area,
+        starter,
+        chat_mode,
+        model_override,
+        effort_override,
+    ) = row
     return SessionListEntry(
-        session_id, title, preview(first), last_activity_at, last_reply_at, area, starter
+        id=session_id,
+        title=title,
+        preview=preview(first),
+        last_activity_at=last_activity_at,
+        last_reply_at=last_reply_at,
+        chat_mode=chat_mode,
+        area=area,
+        starter=starter,
+        model_override=model_override,
+        effort_override=effort_override,
     )
 
 
 @dataclass(frozen=True)
-class SessionSearchHit:
-    id: str
-    title: str
-    preview: str
-    last_activity_at: float
-    last_reply_at: float | None
-    snippet: Sequence[SnippetPart]
+class SessionSearchHit(_SessionSummary):
+    snippet: Sequence[SnippetPart] = ()
 
 
 def search_chat_sessions(
@@ -132,12 +168,13 @@ def search_chat_sessions(
     entries = {entry.id: entry for entry in map(_listed, rows)}
     return [
         SessionSearchHit(
-            session_id,
-            entries[session_id].title,
-            entries[session_id].preview,
-            entries[session_id].last_activity_at,
-            entries[session_id].last_reply_at,
-            snippet_parts(snippet),
+            id=session_id,
+            title=entries[session_id].title,
+            preview=entries[session_id].preview,
+            last_activity_at=entries[session_id].last_activity_at,
+            last_reply_at=entries[session_id].last_reply_at,
+            chat_mode=entries[session_id].chat_mode,
+            snippet=snippet_parts(snippet),
         )
         for session_id, snippet in snippets.items()
     ]

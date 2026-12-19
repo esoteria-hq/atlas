@@ -10,9 +10,15 @@ from typing import Any, Literal
 
 from atlas import config
 from atlas.credential_values import redact_json, redact_values
+from atlas.model_settings import Effort
 from atlas.pictures import Picture
 from atlas.source_refs import SourceRef, read_sources, sources_json
 from atlas.store import frozen_prompts, saved_results, session_cache, trace_outbox, traces
+from atlas.store.chat_options import UNSET as UNSET
+from atlas.store.chat_options import ChatMode as ChatMode
+from atlas.store.chat_options import ChatOptions as ChatOptions
+from atlas.store.chat_options import option_columns
+from atlas.store.chat_options import set_model_override as set_model_override
 from atlas.store.db import change_stamp, transaction
 from atlas.store.display_metadata import DisplayMetadata as DisplayMetadata
 from atlas.store.display_metadata import Rating as Rating
@@ -62,6 +68,19 @@ class Session:
     instructions: str | None = None
     prompt_version: str | None = None
     surface: str | None = None
+    chat_options: ChatOptions = ChatOptions()
+
+    @property
+    def chat_mode(self) -> ChatMode:
+        return self.chat_options.chat_mode
+
+    @property
+    def model_override(self) -> str | None:
+        return self.chat_options.model_override
+
+    @property
+    def effort_override(self) -> Effort | None:
+        return self.chat_options.effort_override
 
 
 @dataclass(frozen=True)
@@ -133,14 +152,20 @@ class DisplayMessage:
     compacted: bool = False
 
 
+def _session_from_row(row: tuple[Any, ...]) -> Session:
+    return Session(*row[:11], chat_options=ChatOptions(row[11], row[12], row[13]))
+
+
 def find_session(connection: sqlite3.Connection, session_id: str) -> Session | None:
     """The stored session, or None when no message has been sent to it yet."""
     row = connection.execute(
         "SELECT id, source, model, started_at, last_activity_at, message_count, title,"
-        " title_source, instructions, prompt_version, surface FROM sessions WHERE id = ?",
+        " title_source, instructions, prompt_version, surface,"
+        " COALESCE(chat_mode, 'teammate'), model_override, effort_override"
+        " FROM sessions WHERE id = ?",
         (session_id,),
     ).fetchone()
-    return Session(*row) if row else None
+    return _session_from_row(row) if row else None
 
 
 LISTED_SOURCES = frozenset({"chat", "compose"})
@@ -151,12 +176,13 @@ def the_reps_sessions(connection: sqlite3.Connection) -> list[Session]:
     never Atlas's own work."""
     rows = connection.execute(
         "SELECT id, source, model, started_at, last_activity_at, message_count, title,"
-        " title_source, instructions, prompt_version FROM sessions"
+        " title_source, instructions, prompt_version, surface,"
+        " COALESCE(chat_mode, 'teammate'), model_override, effort_override FROM sessions"
         " WHERE source IN ('chat', 'compose')"
         f" AND {_NOT_A_PAGE_ASK} AND {_NOT_A_BRIEF}"
         " ORDER BY last_activity_at DESC, rowid DESC"
     ).fetchall()
-    return [Session(*row) for row in rows]
+    return [_session_from_row(row) for row in rows]
 
 
 def sources(connection: sqlite3.Connection, session_ids: Sequence[str]) -> dict[str, Source]:
@@ -215,12 +241,13 @@ def create_session(
     now: float,
     instructions: str | None = None,
     surface: str | None = None,
+    chat_options: ChatOptions | None = None,
 ) -> None:
     with transaction(connection):
         connection.execute(
-            "INSERT INTO sessions (id, source, model, started_at, last_activity_at, instructions)"
-            " VALUES (?, ?, ?, ?, ?, ?)",
-            (session_id, source, model, now, now, instructions),
+            "INSERT INTO sessions (id, source, model, started_at, last_activity_at, instructions,"
+            " chat_mode, model_override, effort_override) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (session_id, source, model, now, now, instructions, *option_columns(chat_options)),
         )
         if surface is not None:
             connection.execute(
@@ -258,29 +285,30 @@ def add_message(
         else None
     )
     display = display_json(message.display_metadata)
+    params = (
+        session_id,
+        message.role,
+        message.content,
+        message.api_content,
+        reasoning,
+        message.reasoning_model if reasoning else None,
+        calls,
+        message.tool_call_id,
+        message.tool_name,
+        display,
+        message.summary,
+        now,
+        task_id,
+        sources_json(message.source_refs) if message.source_refs else None,
+        chat_display_json(message.display_metadata),
+    )
     with transaction(connection):
         cursor = connection.execute(
             "INSERT INTO messages (session_id, role, content, api_content, reasoning_items,"
             " reasoning_model, tool_calls, tool_call_id, tool_name, display_metadata, summary,"
             " created_at, task_id, source_refs, chat_display_metadata) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                session_id,
-                message.role,
-                message.content,
-                message.api_content,
-                reasoning,
-                message.reasoning_model if reasoning else None,
-                calls,
-                message.tool_call_id,
-                message.tool_name,
-                display,
-                message.summary,
-                now,
-                task_id,
-                sources_json(message.source_refs) if message.source_refs else None,
-                chat_display_json(message.display_metadata),
-            ),
+            params,
         )
         connection.execute(
             "UPDATE sessions SET message_count = message_count + 1,"
@@ -336,8 +364,7 @@ def _model_text(content: str, api_content: str | None) -> str | None:
 
 
 def set_model_text(connection: sqlite3.Connection, message_id: int, text: str) -> None:
-    """Message `message_id`'s model text becomes `text`, stored as NULL when it equals the
-    content, whether or not the message is still active."""
+    """Set `message_id`'s model text (`api_content`), stored as NULL when it equals `content`."""
     with transaction(connection):
         connection.execute(
             "UPDATE messages SET api_content = NULLIF(?, content) WHERE id = ?", (text, message_id)
@@ -347,8 +374,7 @@ def set_model_text(connection: sqlite3.Connection, message_id: int, text: str) -
 def set_model_texts(
     connection: sqlite3.Connection, session_id: str, texts: Sequence[tuple[int, str]]
 ) -> None:
-    """In one transaction, each active message named gets the text the model reads in place of
-    its content (`api_content`), stored as NULL when it equals the content."""
+    """Set `api_content` for each active message named in one transaction."""
     with transaction(connection):
         connection.executemany(
             "UPDATE messages SET api_content = NULLIF(?, content)"
@@ -415,10 +441,13 @@ def rate_reply(
             f" WHERE session_id = ? AND id >= ? AND {SHOWN} ORDER BY id",
             (session_id, message_id),
         ).fetchall()
-        if not rows or rows[0][0] != message_id or rows[0][1] != "user":
-            return False
-        if display_of(rows[0][2]).out_of_band:
-            return False
+    if (
+        not rows
+        or rows[0][0] != message_id
+        or rows[0][1] != "user"
+        or display_of(rows[0][2]).out_of_band
+    ):
+        return False
         for row_id, role, display in rows[1:]:
             shown = display_of(display)
             if role == "user" and not shown.out_of_band:
@@ -494,13 +523,11 @@ def active_history(connection: sqlite3.Connection, session_id: str) -> list[Stor
         (session_id, summary_id, summary_id, *task_args),
     ).fetchall()
     notes = _notes(connection, [row[0] for row in rows])
-    result = tuple(
-        StoredMessage(
-            row[0],
-            replace(_message(*row[1:]), notes=tuple(notes[row[0]]) if row[0] in notes else ()),
-        )
-        for row in rows
-    )
+
+    def _s(row: tuple[Any, ...]) -> StoredMessage:
+        return StoredMessage(row[0], replace(_message(row[1:]), notes=tuple(notes.get(row[0], ()))))
+
+    result = tuple(_s(row) for row in rows)
     session_cache.put(connection, key, stamp, result)
     return list(result)
 
@@ -554,42 +581,25 @@ def _notes(
     return notes
 
 
-def _message(
-    role: Role,
-    content: str,
-    api_content: str | None,
-    reasoning: str | None,
-    calls: str | None,
-    tool_call_id: str | None,
-    tool_name: str | None,
-    display: str | None,
-    summary: int,
-    reasoning_model: str | None,
-    source_refs: str | None,
-    chat_display: str | None,
-) -> Message:
+def _message(r: tuple[Any, ...]) -> Message:
     return Message(
-        role,
-        content,
-        api_content,
-        json.loads(reasoning) if reasoning else (),
-        _tool_calls(calls),
-        tool_call_id,
-        tool_name,
-        display_of(display, chat_display),
-        summary=bool(summary),
-        reasoning_model=reasoning_model,
-        source_refs=read_sources(source_refs) if role == "tool" or source_refs else (),
+        r[0],
+        r[1],
+        r[2],
+        json.loads(r[3]) if r[3] else (),
+        _tool_calls(r[4]),
+        r[5],
+        r[6],
+        display_of(r[7], r[11]),
+        summary=bool(r[8]),
+        reasoning_model=r[9],
+        source_refs=read_sources(r[10]) if r[0] == "tool" or r[10] else (),
     )
 
 
 def is_page_session(connection: sqlite3.Connection, session_id: str) -> bool:
-    return (
-        connection.execute(
-            f"SELECT 1 FROM sessions WHERE id=? AND NOT ({_NOT_A_PAGE_ASK})", (session_id,)
-        ).fetchone()
-        is not None
-    )
+    sql = f"SELECT 1 FROM sessions WHERE id=? AND NOT ({_NOT_A_PAGE_ASK})"
+    return connection.execute(sql, (session_id,)).fetchone() is not None
 
 
 def drop_notes_holding(connection: sqlite3.Connection, words: str) -> None:
@@ -600,16 +610,14 @@ def drop_notes_holding(connection: sqlite3.Connection, words: str) -> None:
 def rewrite_notes_holding(
     connection: sqlite3.Connection, words: str, rewrite: Callable[[StoredNote], StoredNote | None]
 ) -> None:
-    """Every message note whose text holds `words`, in any session, as `rewrite` gives it:
-    deleted when it gives None, left alone when it gives the note back."""
+    """Rewrite or delete every message note whose text holds `words`, in any session."""
     with transaction(connection):
-        held = connection.execute(
+        rows = connection.execute(
             "SELECT id, note FROM message_notes WHERE instr(note, ?) > 0", (words,)
         ).fetchall()
-        for note_id, text in held:
+        for note_id, text in rows:
             note = StoredNote.read(text)
-            rewritten = rewrite(note)
-            if rewritten is None:
+            if (rewritten := rewrite(note)) is None:
                 connection.execute("DELETE FROM message_notes WHERE id = ?", (note_id,))
             elif rewritten != note:
                 connection.execute(
@@ -620,8 +628,8 @@ def rewrite_notes_holding(
 def tool_result(connection: sqlite3.Connection, session_id: str, call_id: str) -> str | None:
     """What the session's active call `call_id` returned, as stored; None before it has."""
     row = connection.execute(
-        "SELECT content FROM messages WHERE session_id=? AND role='tool' AND tool_call_id=?"
-        " AND active=1 ORDER BY id DESC LIMIT 1",
+        "SELECT content FROM messages WHERE session_id=? AND role='tool'"
+        " AND tool_call_id=? AND active=1 ORDER BY id DESC LIMIT 1",
         (session_id, call_id),
     ).fetchone()
     return str(row[0]) if row else None
@@ -630,8 +638,8 @@ def tool_result(connection: sqlite3.Connection, session_id: str, call_id: str) -
 def first_message(connection: sqlite3.Connection, session_id: str) -> str:
     """The session's first user message as the user sees it; "" before there is one."""
     row = connection.execute(
-        f"SELECT content FROM messages WHERE session_id = ? AND role = 'user' AND {SHOWN}"
-        f" AND {NOT_HIDDEN} ORDER BY id LIMIT 1",
+        f"SELECT content FROM messages WHERE session_id=? AND role='user'"
+        f" AND {SHOWN} AND {NOT_HIDDEN} ORDER BY id LIMIT 1",
         (session_id,),
     ).fetchone()
     return str(row[0]) if row else ""
@@ -655,32 +663,22 @@ def display_history(
     messages from `from_id` on and before `before`, when given."""
     rows = connection.execute(
         "SELECT id, role, content, created_at, tool_calls, tool_call_id, display_metadata,"
-        f" compacted, chat_display_metadata FROM messages WHERE session_id = ? AND {SHOWN}"
-        " AND id >= ? AND id < ? ORDER BY id",
+        " compacted, chat_display_metadata FROM messages"
+        f" WHERE session_id = ? AND {SHOWN} AND id >= ? AND id < ? ORDER BY id",
         (session_id, from_id or 0, before if before is not None else _NO_END),
     ).fetchall()
     return [
         DisplayMessage(
-            message_id,
-            role,
-            content,
-            created_at,
-            _tool_calls(calls),
-            tool_call_id,
-            display_of(display, chat_display),
-            compacted=bool(compacted),
+            r[0],
+            r[1],
+            r[2],
+            r[3],
+            _tool_calls(r[4]),
+            r[5],
+            display_of(r[6], r[8]),
+            compacted=bool(r[7]),
         )
-        for (
-            message_id,
-            role,
-            content,
-            created_at,
-            calls,
-            tool_call_id,
-            display,
-            compacted,
-            chat_display,
-        ) in rows
+        for r in rows
     ]
 
 
@@ -695,15 +693,12 @@ _TURN_START = (
 def display_turn(
     connection: sqlite3.Connection, session_id: str, start: int
 ) -> list[DisplayMessage]:
-    """The turn that starts at message `start` as a page of one turn holds it (`display_history`
-    up to the next turn's start, `page_start`'s), so it groups into replies as the history does."""
+    """The turn starting at `start`, up to the next turn's start (`page_start`'s)."""
     row = connection.execute(
         f"SELECT id FROM messages WHERE {_TURN_START} AND id > ? ORDER BY id LIMIT 1",
         (session_id, start),
     ).fetchone()
-    return display_history(
-        connection, session_id, from_id=start, before=row[0] if row is not None else None
-    )
+    return display_history(connection, session_id, from_id=start, before=row[0] if row else None)
 
 
 def current_reply_id(connection: sqlite3.Connection, session_id: str) -> int | None:
@@ -722,12 +717,9 @@ def current_reply_id(connection: sqlite3.Connection, session_id: str) -> int | N
     for message_id, role, display, chat_display in rows:
         meta = display_of(display, chat_display)
         if role == "user":
-            if meta.hidden:
+            if meta.hidden or (meta.out_of_band and reply_id is None):
                 reply_id = int(message_id)
-            elif meta.out_of_band:
-                if reply_id is None:
-                    reply_id = int(message_id)
-            else:
+            elif not meta.out_of_band:
                 reply_id = None
         elif role == "assistant" and (meta.posted or reply_id is None):
             reply_id = int(message_id)
@@ -769,19 +761,20 @@ def delete_session(connection: sqlite3.Connection, session_id: str, *, now: floa
         if frozen is None:
             return False
         ran = [
-            run_id
-            for (run_id,) in connection.execute(
-                "SELECT id FROM runs WHERE session_id = ?", (session_id,)
-            )
+            r[0]
+            for r in connection.execute("SELECT id FROM runs WHERE session_id = ?", (session_id,))
         ]
         trace_outbox.queue_deletion(connection, ran, now=now)
         traces.forget_coding_jobs_of(connection, session_id, profile=config.profile_name(), now=now)
         named = traces.texts_of_runs(connection, ran)
         connection.execute("DELETE FROM desktop_beats WHERE session_id = ?", (session_id,))
         connection.execute(
-            "UPDATE execution_cards SET discussion_session_id = NULL "
-            "WHERE discussion_session_id = ?",
+            "UPDATE execution_cards SET discussion_session_id = NULL"
+            " WHERE discussion_session_id = ?",
             (session_id,),
+        )
+        connection.execute(
+            "DELETE FROM teammates WHERE session_id = ? AND deleted = 1", (session_id,)
         )
         connection.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
         frozen_prompts.drop_unused(connection, *frozen)
@@ -793,7 +786,7 @@ def delete_session(connection: sqlite3.Connection, session_id: str, *, now: floa
 FORGETTING = (
     Sessions(
         "the user's chats and Compose",
-        lambda database: [session.id for session in the_reps_sessions(database)],
+        lambda db: [s.id for s in the_reps_sessions(db)],
         the_users=True,
     ),
 )

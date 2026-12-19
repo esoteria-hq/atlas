@@ -66,12 +66,27 @@ class InflightReply:
     call_ids: list[str] = field(default_factory=list[str])
     # What the model thought about so far, as the wire carries it: the latest THOUGHTS_KEPT.
     thoughts: list[ReasoningThoughtPayload] = field(default_factory=list[ReasoningThoughtPayload])
+    thought_seconds: float | None = None
+    _thought_accumulated: float = 0.0
+    _thought_block_start: float | None = None
+    _thought_block_last: float | None = None
+
+    def _close_thought_block(self, at: float | None = None) -> None:
+        if self._thought_block_start is None:
+            return
+        end = at if at is not None else self._thought_block_last
+        if end is not None:
+            self._thought_accumulated += max(0.0, end - self._thought_block_start)
+            self.thought_seconds = round(self._thought_accumulated, 2)
+        self._thought_block_start = None
+        self._thought_block_last = None
 
     def add(self, event: RunEvent) -> None:
         match event:
             case MessageDelta() | MessageRetract() if self.quiet and not self.streams_reply:
                 pass
             case MessageDelta(text=text):
+                self._close_thought_block()
                 self.text += text
                 last = self.parts[-1] if self.parts else None
                 if isinstance(last, HistoryText):
@@ -124,6 +139,7 @@ class InflightReply:
                 if name != SEND_TO_USER:
                     self.call_ids.append(call_id)
             case ToolStart(call_id=call_id, name=name, arguments=arguments, at=at):
+                self._close_thought_block(at)
                 self.parts.append(tool_step(call_id, name, arguments, at=at))
             case ToolWaiting(wait=wait):
                 self.waiting = run_payloads.waiting_payload(event) if wait else None
@@ -134,6 +150,8 @@ class InflightReply:
                 finish_tool_step(self.parts, call_id, outcome)
             case Thinking() if not self.quiet:
                 self._thought(event)
+            case Thinking():
+                pass
             case CorrectionTaken(message_id=message_id, text=text):
                 correction = HistoryCorrection(kind="correction", message_id=message_id, text=text)
                 self.parts.append(correction)
@@ -141,9 +159,7 @@ class InflightReply:
                 for part in self.parts:
                     if isinstance(part, HistoryCorrection) and part.message_id == message_id:
                         part.reaction = emoji
-            case (
-                Compacting() | Compacted() | Thinking() | MessageComplete() | SubscriptionFallback()
-            ):
+            case Compacting() | Compacted() | MessageComplete() | SubscriptionFallback():
                 pass
 
     def _printed(self, event: ToolOutputDelta) -> None:
@@ -156,6 +172,13 @@ class InflightReply:
         if thought_line(event.text):
             self.thoughts.append(run_payloads.thought_payload(event))
             del self.thoughts[:-THOUGHTS_KEPT]
+            if event.at is not None:
+                if self._thought_block_start is None:
+                    self._thought_block_start = event.at
+                self._thought_block_last = event.at
+                self.thought_seconds = round(
+                    self._thought_accumulated + max(0.0, event.at - self._thought_block_start), 2
+                )
 
     def add_card(self, card: ApprovalCard) -> None:
         self.parts.append(HistoryApproval(kind="approval", card=card))

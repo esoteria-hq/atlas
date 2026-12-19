@@ -143,6 +143,7 @@ class OwnModel:
         self._clock = clock
         self._atlas_key = atlas_key
         self._slot = slot
+        self.model_override: str | None = None
         self._made: tuple[tuple[_Slot, str, str, float], OwnTransport] | None
         self._made = None
         self._fast_made: tuple[tuple[str, str, float], OwnTransport] | None = None
@@ -201,13 +202,16 @@ class OwnModel:
                 raise YourKeyNeeded(refused_words(chosen), cause="the profile's own key is refused")
             case "own-key":
                 assert own is not None
-        made = ("primary", own.provider, own.model, own.saved_at)
+        target_model = self.model_override or own.model
+        made = ("primary", own.provider, target_model, own.saved_at)
         if self._made is None or self._made[0] != made:
             opened = model_keys.opened(self._database)
             if opened is None:
                 if plan != "own-key":
                     return None
                 raise YourKeyNeeded(WONT_OPEN, cause="the profile's own model key won't open")
+            if self.model_override:
+                opened = replace(opened, own=replace(opened.own, model=target_model))
             self._made = (made, _transport(opened, self._profile, self._database, self._clock))
         return self._made[1]
 
@@ -325,7 +329,12 @@ class OwnModel:
         slot: _Slot,
         saved: model_keys.OwnKey | model_keys.SubagentProvider | None,
     ) -> tuple[tuple[str, str, float], "OwnTransport"] | None:
-        if slot != "primary" or saved is None or not is_fast_side_call(request):
+        if (
+            self.model_override is not None
+            or slot != "primary"
+            or saved is None
+            or not is_fast_side_call(request)
+        ):
             return None
         chosen = provider(saved.provider)
         if chosen is None or not chosen.fast_model or chosen.fast_model == saved.model:
@@ -364,6 +373,7 @@ class TransportContext:
     profile: str
     database: sqlite3.Connection | None = None
     clock: Callable[[], datetime] = utc_now
+    model_override: str | None = None
 
 
 def transport_for(

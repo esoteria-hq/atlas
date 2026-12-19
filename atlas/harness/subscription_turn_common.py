@@ -36,6 +36,12 @@ if TYPE_CHECKING:
 
 
 def chosen_subscription_model(run: RunContext, subscription: SubscriptionName) -> str | None:
+    if not run.tool_context.run.subagent:
+        if run.model_override:
+            return run.model_override
+        session = stored.find_session(run.connection, run.session_id)
+        if session is not None and session.model_override:
+            return session.model_override
     sub = model_keys.saved_subagent(run.connection) if run.tool_context.run.subagent else None
     if sub is not None and sub.mode == "subscription" and sub.subscription == subscription:
         return sub.model

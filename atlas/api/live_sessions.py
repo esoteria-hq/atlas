@@ -39,6 +39,8 @@ from atlas.api.contracts.rpc import (
 from atlas.api.contracts.secure_forms import SecureForm, SecureFormPayload
 from atlas.api.contracts.sessions import InflightRun
 from atlas.api.contracts.stored_sessions import (
+    ChatMode,
+    Effort,
     HistoryInfoCards,
     HistoryScreenRequest,
     SessionTitlePayload,
@@ -196,6 +198,9 @@ class LiveSession:
         # the chat with them (`ws._start_run`): before that the chat is this object alone.
         self.area: WorkArea | None = None
         self.starter: str | None = None
+        self.chat_mode: ChatMode | None = None
+        self.model_override: str | None = None
+        self.effort_override: Effort | None = None
         self._turn = TurnTeller(
             session_id,
             turn_facts,
@@ -241,9 +246,10 @@ class LiveSession:
             parts=[part.model_copy() for part in inflight.parts],
             waiting=inflight.waiting,
             call_ids=list(inflight.call_ids),
-            thoughts=list(inflight.thoughts),
             status_line=self._status_line,
             on_cloud_computer=self._on_cloud_computer,
+            thoughts=list(inflight.thoughts),
+            thought_seconds=inflight.thought_seconds,
         )
 
     def seed_status_line(self, update: StatusUpdate | None) -> None:
@@ -778,11 +784,10 @@ class LiveSessions:
     def _drop_idle(self, *, keep: LiveSession) -> None:
         total_bytes = sum(session.buffered_bytes for session in self._sessions.values())
         for session in list(self._sessions.values()):
-            over = (
-                len(self._sessions) > self.buffers.replay_sessions
-                or total_bytes > self.buffers.replay_total_bytes
-            )
-            if not over:
+            if (
+                len(self._sessions) <= self.buffers.replay_sessions
+                and total_bytes <= self.buffers.replay_total_bytes
+            ):
                 return
             if session is not keep and session.idle:
                 del self._sessions[session.id]

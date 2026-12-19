@@ -114,7 +114,7 @@ def lessons_note(
     notes = [note for message in history for note in message.notes]
     level = bringing.level()
     if not _reads_lessons(database, task, run):
-        if run.kind.users_chat:
+        if run.kind.talks_through_send_to_user:
             return _bar_delta(notes, level, CHAT_BAR, CHAT_BALANCED, _CHAT_BARS), ""
         return "", ""
     reading, bars = (READING, BAR) if run.atlas_own else WITHOUT_QUIET
@@ -159,7 +159,7 @@ def chat_report_bar(database: sqlite3.Connection, task: tasks.Task | None, run: 
         task is None
         or run.subagent
         or _reads_lessons(database, task, run)
-        or not run.kind.users_chat
+        or not run.kind.talks_through_send_to_user
     ):
         return ""
     return CHAT_BAR[bringing.level()]

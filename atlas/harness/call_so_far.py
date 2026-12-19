@@ -2,7 +2,7 @@
 with checklist credentials redacted from every call before any history, step or event sink."""
 
 import json
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 from typing import cast
 
 from atlas.harness.openai_transport import (
@@ -12,11 +12,12 @@ from atlas.harness.openai_transport import (
     ReasoningStarted,
     TextDelta,
     ToolCallDone,
+    ToolCallStart,
 )
 from atlas.store.sessions import DisplayMetadata, JsonObject, Message, ToolCall
 from atlas.text_security import redact
 from atlas.tool_names import current_name
-from atlas.tools.registry import CALL_DYNAMIC_TOOL, concrete_call, parse_arguments
+from atlas.tools.registry import CALL_DYNAMIC_TOOL, concrete_call, parse_arguments, thought_line
 
 
 def safe_call(call: ToolCall) -> ToolCall:
@@ -100,3 +101,40 @@ class SoFar:
             display_metadata=DisplayMetadata(interrupted=True),
             reasoning_model=self.model,
         )
+
+
+@dataclass
+class ThoughtTracker:
+    """Accumulates user-visible reasoning summary lines and elapsed seconds during one call."""
+
+    thoughts: list[str] = field(default_factory=list[str])
+    started_at: float | None = None
+    ended_at: float | None = None
+
+    def note(self, part: object, now: float) -> None:
+        match part:
+            case ReasoningStarted():
+                if self.started_at is None:
+                    self.started_at = now
+            case ReasoningDone():
+                if self.started_at is not None:
+                    self.ended_at = now
+            case TextDelta() | ToolCallStart():
+                if self.started_at is not None and self.ended_at is None:
+                    self.ended_at = now
+            case _:
+                pass
+
+    def record(self, text: str, now: float) -> None:
+        if self.started_at is None:
+            self.started_at = now
+        self.ended_at = now
+        if line := thought_line(text):
+            self.thoughts.append(line)
+
+    def attach(self, reply: ModelReply, *, speaks: bool, now: float) -> ModelReply:
+        if speaks or not self.thoughts:
+            return reply
+        end = self.ended_at if self.ended_at is not None else now
+        seconds = round(max(0.0, end - self.started_at), 2) if self.started_at is not None else None
+        return replace(reply, thoughts=tuple(self.thoughts), thought_seconds=seconds)

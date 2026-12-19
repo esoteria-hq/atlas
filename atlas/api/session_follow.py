@@ -12,11 +12,13 @@ from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.sessions import (
     InflightComeback,
     InflightRun,
+    PromptSubmitParams,
     SessionCreateParams,
     SessionCreateResult,
     SessionResumeParams,
     SessionResumeResult,
 )
+from atlas.api.contracts.stored_sessions import SessionSetModelParams, SessionSetModelResult
 from atlas.api.history import chat_grouping, history_comeback, history_comebacks
 from atlas.api.live_sessions import LiveSession
 from atlas.api.method_answers import rpc
@@ -40,6 +42,9 @@ async def _session_create(
     else:
         session = connection.sessions.open(request_keys.chat_named_by(params.request_key))
     session.area, session.starter = params.area, params.starter
+    session.chat_mode = params.chat_mode
+    session.model_override = params.model_override
+    session.effort_override = params.effort_override
     connection.attach(session)
     return SessionCreateResult(session_id=session.id, epoch=session.epoch)
 
@@ -125,6 +130,74 @@ def _not_found(session_id: str) -> RpcError:
     return RpcError(RpcErrorCode.SESSION_NOT_FOUND, f"No session {session_id!r}.")
 
 
+def prepare_submit_options(
+    connection: RpcConnection, session: LiveSession, params: PromptSubmitParams
+) -> tuple[str, stored.ChatOptions]:
+    """Apply any per-turn model/effort overrides and return `(toolset, chat_options)`."""
+    update_model = "model_override" in params.model_fields_set
+    update_effort = "effort_override" in params.model_fields_set
+    if update_model:
+        session.model_override = params.model_override
+    if update_effort:
+        session.effort_override = params.effort_override
+    existing = stored.find_session(connection.database, session.id)
+    if existing is not None and (update_model or update_effort):
+        stored.set_model_override(
+            connection.database,
+            session.id,
+            model_override=params.model_override if update_model else stored.UNSET,
+            effort_override=params.effort_override if update_effort else stored.UNSET,
+        )
+        if update_model:
+            connection.agent.warm_chats.evict(session.id)
+        existing = stored.find_session(connection.database, session.id)
+    chat_mode = existing.chat_mode if existing is not None else (session.chat_mode or "teammate")
+    options = stored.ChatOptions(
+        chat_mode=chat_mode,
+        model_override=existing.model_override if existing is not None else session.model_override,
+        effort_override=existing.effort_override
+        if existing is not None
+        else session.effort_override,
+    )
+    return ("direct_chat" if chat_mode == "direct" else "chat"), options
+
+
+async def _session_set_model(
+    connection: RpcConnection, params: SessionSetModelParams
+) -> SessionSetModelResult:
+    found = stored.find_session(connection.database, params.session_id)
+    live = connection.sessions.get(params.session_id)
+    if found is not None and found.source != "chat":
+        raise _not_found(params.session_id)
+    if found is None and live is None:
+        raise _not_found(params.session_id)
+    update_model = "model_override" in params.model_fields_set
+    update_effort = "effort_override" in params.model_fields_set
+    if live is not None:
+        if update_model:
+            live.model_override = params.model_override
+        if update_effort:
+            live.effort_override = params.effort_override
+    if found is not None and (update_model or update_effort):
+        stored.set_model_override(
+            connection.database,
+            found.id,
+            model_override=params.model_override if update_model else stored.UNSET,
+            effort_override=params.effort_override if update_effort else stored.UNSET,
+        )
+        if update_model:
+            connection.agent.warm_chats.evict(found.id)
+        found = stored.find_session(connection.database, found.id)
+    if found is not None:
+        return SessionSetModelResult(
+            model_override=found.model_override, effort_override=found.effort_override
+        )
+    assert live is not None
+    return SessionSetModelResult(
+        model_override=live.model_override, effort_override=live.effort_override
+    )
+
+
 FOLLOW_ANSWERS = (
     rpc(
         "session.create",
@@ -133,6 +206,14 @@ FOLLOW_ANSWERS = (
             "Start a session and attach this client to it. Nothing is stored until its first"
             " message. Under a request key, the chat that key names: the same chat each time,"
             " after a restart too."
+        ),
+    ),
+    rpc(
+        "session.set_model",
+        _session_set_model,
+        (
+            "Set or clear the per-session model and/or reasoning effort override for a chat "
+            "session, before its first message or mid-chat."
         ),
     ),
     rpc(

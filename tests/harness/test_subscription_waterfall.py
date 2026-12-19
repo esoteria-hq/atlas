@@ -267,3 +267,76 @@ def test_side_calls_fail_over_between_subscriptions_automatically() -> None:
         assert _side_call(db, now=now) == "CodexTitle"
         assert waterfall_store.active_cooldown(db, "claude", now=now[0]) is not None
         assert len(codex.calls) == 1
+
+
+def test_model_override_routes_to_backup_subscription_or_saved_api_key() -> None:
+    now = [NOW]
+    fake_api = FakeOpenAI()
+    own_model.use_http(fake_api)
+    try:
+        with closing(connect()) as db, _fakes() as (claude, codex):
+            model_keys.choose_subscription(db, "claude", now=NOW)
+            waterfall_store.save_backup(
+                db, SubscriptionSpec("chatgpt", version="0.172.0"), now=NOW + 1
+            )
+            model_keys.save(
+                db,
+                "deepseek",
+                "deepseek-flash",
+                SecretStr("sk-deepseek-test-key-1234567890"),
+                now=NOW + 2,
+                keep_subscription=True,
+            )
+
+            def clock() -> datetime:
+                return datetime.fromtimestamp(now[0], tz=UTC)
+
+            agent = Agent(
+                db,
+                None,
+                language_model=config.language_model(),
+                profile="dana",
+                clock=clock,
+            )
+
+            codex.turn(fake_codex.Step("Answered on backup ChatGPT."))
+            sessions.create_session(
+                db,
+                "s-backup",
+                source="chat",
+                model=config.language_model().model,
+                now=now[0],
+                chat_options=sessions.ChatOptions(chat_mode="direct", model_override="gpt-5.4"),
+            )
+
+            async def run_direct(session_id: str, prompt: str) -> list[RunEvent]:
+                run = agent.run(session_id, prompt, trigger="chat", toolset="direct_chat")
+                return [event async for event in run.events]
+
+            backup_events = asyncio.run(run_direct("s-backup", "Use GPT"))
+            complete_backup = [e for e in backup_events if isinstance(e, MessageComplete)][-1]
+            assert complete_backup.status == "complete"
+            assert not any(isinstance(e, SubscriptionFallback) for e in backup_events)
+            assert len(claude.sessions) == 0
+            assert len(codex.runs) == 1
+
+            fake_api.reply("Answered via saved API key.")
+            sessions.create_session(
+                db,
+                "s-api",
+                source="chat",
+                model=config.language_model().model,
+                now=now[0] + 1,
+                chat_options=sessions.ChatOptions(
+                    chat_mode="direct", model_override="deepseek-v4-pro"
+                ),
+            )
+            api_events = asyncio.run(run_direct("s-api", "Use DeepSeek"))
+            complete_api = [e for e in api_events if isinstance(e, MessageComplete)][-1]
+            assert complete_api.status == "complete"
+            assert len(claude.sessions) == 0
+            assert len(codex.runs) == 1
+            assert len(fake_api.requests) == 1
+            assert fake_api.requests[0]["model"] == "deepseek-v4-pro"
+    finally:
+        own_model.use_http(None)

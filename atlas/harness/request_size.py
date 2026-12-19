@@ -59,6 +59,24 @@ def _without_ciphertext(item: JsonObject) -> JsonObject:
     return {key: value for key, value in item.items() if key != "encrypted_content"}
 
 
+_OVERRIDE_FALLBACK_BUDGET = 200_000
+
+
+def override_budget(model: str, *, allow_fallback: bool) -> int | None:
+    """Fallback input budget for an unlisted per-chat `model_override`; None when configured."""
+    if not allow_fallback:
+        return None
+    try:
+        _ = (
+            video_models.input_budget(model)
+            or audio_models.input_budget(model)
+            or model_input_budget(model)
+        )
+    except ValueError:
+        return _OVERRIDE_FALLBACK_BUDGET
+    return None
+
+
 def usable_tokens(
     model: str, answer_tokens: int, reasoning_tokens: int, *, budget: int | None = None
 ) -> int:
