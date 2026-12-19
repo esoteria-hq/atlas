@@ -59,7 +59,7 @@ import { ChangedInRevision, revisedLabels } from "./card-parts";
 import { OpenIn, settledOutcome, useCardState } from "./CardActionState";
 import { setAside } from "../../../shared/card-outcome";
 import { bookOf, CategoryTag, type CategoryOf, pillWorth } from "./CategoryTag";
-import { FigureSource } from "./FigureSource";
+import { FigureGoal, FigureSource } from "./FigureSource";
 import {
   CardDraftContext,
   EarlierUnsentDraft,
@@ -183,6 +183,7 @@ export function ApprovalCardView({
       )}
       {waiting && (!editing || inPlace) && <ChangedInRevision changed={card.changed_in_revision} />}
       {card.place !== "chat" && <FigureSource of={shown.money} />}
+      {waiting && card.place !== "chat" && <FigureGoal of={shown.money} />}
       <CardBody
         card={card}
         face={shown.face}
