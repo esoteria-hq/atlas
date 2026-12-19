@@ -444,15 +444,13 @@ def test_compose_neither_offers_nor_runs_what_spends_credits(
 def test_in_a_chat_a_cost_card_holds_the_turn_and_its_outcome_wakes_atlas(
     fake_openai: FakeOpenAI, rpc: Rpc, hunter: FakeMcpVendor
 ) -> None:
-    fake_openai.reply(
-        ToolCall("RunAppAction", FIND_PRIYA, call_id="call-1"),
-        ToolCall("RunAppAction", FIND_PRIYA, call_id="call-2"),
-    )
+    fake_openai.reply(ToolCall("RunAppAction", FIND_PRIYA, call_id="call-1"))
+    fake_openai.reply(ToolCall("RunAppAction", FIND_PRIYA, call_id="call-2"))
+    fake_openai.reply("It's waiting for your approval.")
     session_id = rpc.call("session.create")["session_id"]
     card = card_of(rpc.submit(session_id, "Find Priya Shah's email at acme.com with Hunter"))
-    assert "Waiting for the user's approval card" in output_of(fake_openai, "call-2")
+    assert "nothing new may start yet" in json.loads(output_of(fake_openai, "call-2"))["error"]
     asked = len(fake_openai.requests)
-    assert asked == 1
     fake_openai.reply("Found it: priya@acme.com, for 1 credit.")
 
     decide(rpc, card, "approve")

@@ -192,12 +192,14 @@ def test_credit_workflow_continues_after_each_expected_review_and_user_followup(
             },
         )
     )
+    fake_openai.reply("The finder is awaiting approval.")
     fake_openai.reply(
         ToolCall(
             "RunAppAction",
             {"app": "hunter", "action": "Email-Verifier", "arguments": {"email": "priya@acme.com"}},
         )
     )
+    fake_openai.reply("The verifier is awaiting approval.")
     fake_openai.reply("Hunter found priya@acme.com. Its verification status is unknown.")
 
     result = run_case(

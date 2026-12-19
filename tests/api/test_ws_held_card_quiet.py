@@ -43,6 +43,8 @@ def test_words_after_a_launch_held_on_its_card_are_not_sent(
     retry = {**LAUNCH, "request_approval": True, "block_reason": "Nobody asked for it."}
     fake_openai.reply(ToolCall("SendToUser", {"content": ON_IT}), coding_agent(LAUNCH), when=_chat)
     fake_openai.reply(coding_agent(retry, "retry"), when=_chat)
+    fake_openai.reply(NOTE_TO_ITSELF, when=_chat)
+    fake_openai.reply("", when=_chat)
     session = rpc.call("session.create")["session_id"]
 
     events = rpc.submit(session, "Fix the login loop in our site's repo")
@@ -51,7 +53,7 @@ def test_words_after_a_launch_held_on_its_card_are_not_sent(
     assert _sent(events) == [ON_IT]
     calls = [body for body in fake_openai.requests if _chat(body)]
     told = [UNDELIVERED_REPLY in json.dumps(body["input"], ensure_ascii=False) for body in calls]
-    assert told == [False, False]
+    assert told == [False, False, False]
 
 
 @pytest.mark.parametrize(

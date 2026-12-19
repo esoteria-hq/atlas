@@ -21,7 +21,7 @@ def test_payment_check_names_each_check_and_the_three_outcomes(
     loaded = run_tool(fake_openai, rpc, "Skill", {"name": "payment-check"}).result
 
     told = loaded["content"]
-    assert "Read this before recommending any payment" in loaded["description"]
+    assert "Read this before recommending any vendor bill payment" in loaded["description"]
     for check in (
         "same vendor",
         "same amount",
@@ -34,4 +34,4 @@ def test_payment_check_names_each_check_and_the_three_outcomes(
     for outcome in ("**Pay**", "**Hold and reconcile**", "**Hold for possible fraud**"):
         assert outcome in told, outcome
     assert "Checks:" in told
-    assert "A search that failed" in told
+    assert "A connected search that failed" in told

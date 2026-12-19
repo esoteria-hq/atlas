@@ -16,7 +16,6 @@ from tests.api.cloud_computers import name_cloud_computer
 from tests.api.corrections_while_held import Handed, correct_while_held
 from tests.api.google_accounts import connect_google
 from tests.api.rpc import Rpc, RpcError
-from tests.api.tool_results import result_item
 from tests.crm_week.hubspot import MAYAS_RECORDS
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
@@ -57,9 +56,11 @@ def _carded(fake_openai: FakeOpenAI, rpc: Rpc, *more: ToolCall) -> tuple[str, Js
             "EditCrmRecord",
             {**TO_CONTRACT, "request_approval": True, "block_reason": REASON},
             call_id="call-2",
-        ),
-        *more,
+        )
     )
+    for call in more:
+        fake_openai.reply(call)
+    fake_openai.reply("It waits for your Allow.")
     session = rpc.call("session.create")["session_id"]
     events = rpc.submit(session, "Move the Acme pilot to Contract sent")
     [card] = [e["payload"]["card"] for e in events if e["type"] == "approval.request"]
@@ -104,8 +105,7 @@ def test_nothing_new_starts_in_the_chat_while_its_approval_card_waits(
 ) -> None:
     _carded(fake_openai, rpc, ToolCall("EditCrmRecord", AMOUNT, call_id="call-3"))
 
-    output = str(result_item(fake_openai, "call-3")["output"])
-    assert "Waiting for the user's approval card" in output
+    assert LOCKED in _output(fake_openai, "call-3")
     assert fake_hubspot.writes == []
 
 
@@ -269,6 +269,7 @@ def test_allow_on_a_card_with_no_always_allow_names_the_key_the_card_showed(
             call_id="call-2",
         )
     )
+    fake_openai.reply("It waits for your Allow.")
     session = rpc.call("session.create")["session_id"]
     events = rpc.submit(session, "Move the Acme pilot to Contract sent")
     [card] = [e["payload"]["card"] for e in events if e["type"] == "approval.request"]
@@ -338,6 +339,15 @@ def test_a_message_sent_while_the_turn_still_runs_cancels_the_waiting_approval_c
     fake_openai: FakeOpenAI, rpc: Rpc, fake_hubspot: FakeHubSpot, handed: Handed
 ) -> None:
     hold = Hold()
+    review(fake_openai, blocked(REASON, RULE))
+    fake_openai.reply(ToolCall("crm_change", TO_CONTRACT, call_id="call-1"))
+    fake_openai.reply(
+        ToolCall(
+            "crm_change",
+            {**TO_CONTRACT, "request_approval": True, "block_reason": REASON},
+            call_id="call-2",
+        )
+    )
     fake_openai.reply("It waits ", hold, "for your Allow.")
     fake_openai.reply("Holding off on the pilot.")
     session = rpc.call("session.create")["session_id"]
@@ -345,26 +355,6 @@ def test_a_message_sent_while_the_turn_still_runs_cancels_the_waiting_approval_c
         "prompt.submit", {"session_id": session, "text": "Move the Acme pilot to Contract sent"}
     )
     hold.wait_reached()
-    with closing(db.connect()) as database:
-        turn = tasks.current(database, session)
-        assert turn is not None
-        created = approvals.create_card(
-            database,
-            session_id=session,
-            tool_call_id="call-2",
-            connection_id=None,
-            account="Atlas",
-            kind="auto_review.action",
-            payload={
-                "tool": "EditCrmRecord",
-                "arguments": TO_CONTRACT,
-                "reason": REASON,
-                "rule": RULE,
-            },
-            summary="Move the Acme pilot to Contract sent",
-            now=time.time(),
-        )
-        action_reviews.bind(database, created.id, turn)
     [card] = [c for c in rpc.call("approval.list")["cards"] if c["kind"] == "auto_review.action"]
 
     corrected = correct_while_held(rpc, session, "Hold off on that.", hold, handed)
@@ -571,6 +561,7 @@ def _held_crm_card(fake_openai: FakeOpenAI, rpc: Rpc, hubspot: str) -> tuple[str
         {"connection_id": hubspot, "action": "EditCrmRecord", "level": "needs_approval"},
     )
     fake_openai.reply(ToolCall("EditCrmRecord", AMOUNT, call_id="call-1"))
+    fake_openai.reply("It waits for your Allow.")
     session = rpc.call("session.create")["session_id"]
     events = rpc.submit(session, "Set the Acme pilot to $25k")
     [card] = [e["payload"]["card"] for e in events if e["type"] == "approval.request"]
