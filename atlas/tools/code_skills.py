@@ -243,24 +243,37 @@ def _list_sibling_markdown_files(root: Path, skill_dir: Path) -> list[str]:
     return sorted(set(siblings))
 
 
+def _find_exact_skill(skills: Sequence[CodeSkillInfo], name_key: str) -> CodeSkillInfo | None:
+    for skill in skills:
+        if skill.name.lower() == name_key:
+            return skill
+    return None
+
+
 def _find_skill(skills: Sequence[CodeSkillInfo], raw_name: str) -> CodeSkillInfo | None:
     cleaned = raw_name.strip().strip("/")
     if not cleaned:
         return None
+
     if "/" in cleaned:
         cat_part, skill_part = cleaned.split("/", 1)
         cat_key = cat_part.strip().lower()
+        bare = skill_part.strip().lower()
+        if not bare:
+            return None
         for skill in skills:
-            if skill.name == skill_part and skill.category == cat_key:
+            if skill.category.lower() == cat_key and skill.name.lower() == bare:
                 return skill
-        for skill in skills:
-            if skill.name == skill_part:
-                return skill
-        return None
-    for skill in skills:
-        if skill.name == cleaned:
-            return skill
-    return None
+    else:
+        bare = cleaned.lower()
+
+    exact = _find_exact_skill(skills, bare) or _find_exact_skill(skills, f"principle-{bare}")
+    if exact is not None:
+        return exact
+
+    suffix = f"-{bare}"
+    suffix_matches = [skill for skill in skills if skill.name.lower().endswith(suffix)]
+    return suffix_matches[0] if len(suffix_matches) == 1 else None
 
 
 def read_code_skill(

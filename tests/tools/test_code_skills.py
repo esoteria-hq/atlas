@@ -343,6 +343,8 @@ def test_build_code_prompt_injects_code_mode_and_collapsed_skill_index(tmp_path:
     assert "`formal/` (6 skills):" in with_tools
     assert "CodeSkill(action='list', category=...)" in with_tools
     assert "Verify financial ledger invariants." not in with_tools
+    assert "offline" in with_tools
+    assert "read-only `$HOME`" in with_tools
 
     without_tools = build_code_prompt(
         CodePromptInput(
@@ -379,3 +381,82 @@ def test_real_repo_skills_stay_compact_in_prompt() -> None:
     index = format_skill_index(REPO_ROOT)
     assert index
     assert len(index) < MAX_INDEX_CHARS
+
+
+def test_read_code_skill_case_insensitive_category_principle_and_unique_suffix_lookup(
+    tmp_path: Path,
+) -> None:
+    workspace = tmp_path / "repo"
+    workspace.mkdir()
+    _write_skill(
+        workspace,
+        ".claude/skills",
+        "implement",
+        description="Implement a change.",
+        body="# Implement\n",
+    )
+    principle_dir = _write_skill(
+        workspace,
+        ".claude/skills",
+        "principle-test-behavior-not-implementation",
+        description="Test observable behavior.",
+        body="# Test Behavior\n",
+    )
+    _write_skill(
+        workspace,
+        ".claude/skills",
+        "formal-action-floor",
+        description="Verify action floor.",
+        body="# Action Floor\n",
+    )
+    _write_skill(
+        workspace,
+        ".claude/skills",
+        "create-verification-skill",
+        description="Create a verification skill.",
+        body="# Create Verification\n",
+    )
+    _write_skill(
+        workspace,
+        ".claude/skills",
+        "maintain-verification-skill",
+        description="Maintain a verification skill.",
+        body="# Maintain Verification\n",
+    )
+    secret = workspace / "SECRET.md"
+    secret.write_text("secret", encoding="utf-8")
+    (principle_dir / "escape.md").symlink_to(secret)
+
+    assert read_code_skill(workspace, "engineering/implement")["name"] == "implement"
+    assert read_code_skill(workspace, "ENGINEERING/IMPLEMENT")["name"] == "implement"
+    assert read_code_skill(workspace, "general/implement")["name"] == "implement"
+    assert read_code_skill(workspace, "IMPLEMENT")["name"] == "implement"
+
+    by_principle = read_code_skill(workspace, "test-behavior-not-implementation")
+    assert by_principle["name"] == "principle-test-behavior-not-implementation"
+    assert "# Test Behavior" in by_principle["content"]
+
+    by_qualified_principle = read_code_skill(workspace, "general/Test-Behavior-Not-Implementation")
+    assert by_qualified_principle["name"] == "principle-test-behavior-not-implementation"
+
+    by_unique_suffix = read_code_skill(workspace, "action-floor")
+    assert by_unique_suffix["name"] == "formal-action-floor"
+
+    with pytest.raises(FileNotFoundError):
+        read_code_skill(workspace, "verification-skill")
+    with pytest.raises(FileNotFoundError):
+        read_code_skill(workspace, "loor")
+    with pytest.raises(FileNotFoundError):
+        read_code_skill(workspace, "engineering/")
+
+    with pytest.raises(WorkspaceBoundaryError):
+        read_code_skill(workspace, "test-behavior-not-implementation", file="../SECRET.md")
+    with pytest.raises(WorkspaceBoundaryError):
+        read_code_skill(workspace, "test-behavior-not-implementation", file="escape.md")
+
+
+def test_real_repo_skill_lookup_resolves_principle_and_qualified_names() -> None:
+    loaded = read_code_skill(REPO_ROOT, "test-behavior-not-implementation")
+    assert loaded["name"] == "principle-test-behavior-not-implementation"
+    assert read_code_skill(REPO_ROOT, "engineering/implement")["name"] == "implement"
+    assert read_code_skill(REPO_ROOT, "implement")["name"] == "implement"

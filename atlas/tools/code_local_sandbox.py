@@ -22,6 +22,8 @@ SandboxBackend = Literal["bwrap", "seatbelt", "none"]
 
 _PROBE_TIMEOUT_SECONDS = 5.0
 _SEATBELT_BIN = "/usr/bin/sandbox-exec"
+_SANDBOX_UV_CACHE_DIR = "/tmp/atlas-uv-cache"
+_SANDBOX_XDG_CACHE_HOME = "/tmp/atlas-cache"
 _SECRET_EXACT_KEYS: frozenset[str] = frozenset(
     {
         "API_KEY",
@@ -73,6 +75,36 @@ def scrub_sandbox_env(source: Mapping[str, str] | None = None) -> dict[str, str]
     """Return a copy of `source` (default `os.environ`) with secret variables stripped."""
     env_in = os.environ if source is None else source
     return {key: value for key, value in env_in.items() if not _is_secret_env_key(key)}
+
+
+def _prepend_path(env: dict[str, str], bin_dir: str) -> None:
+    existing = env.get("PATH", "")
+    parts = [part for part in existing.split(os.pathsep) if part]
+    if parts and parts[0] == bin_dir:
+        return
+    env["PATH"] = f"{bin_dir}{os.pathsep}{existing}" if existing else bin_dir
+
+
+def _sandbox_tool_env(scrubbed_env: dict[str, str], root: Path) -> dict[str, str]:
+    """Configure writable caches, offline `uv`, and active venv paths for sandboxed runs."""
+    env = dict(scrubbed_env)
+    env["UV_CACHE_DIR"] = _SANDBOX_UV_CACHE_DIR
+    env["XDG_CACHE_HOME"] = _SANDBOX_XDG_CACHE_HOME
+    env["UV_OFFLINE"] = "1"
+    env["UV_NO_SYNC"] = "1"
+
+    local_venv = root / ".venv"
+    if local_venv.is_dir():
+        venv_str = str(local_venv)
+        env["VIRTUAL_ENV"] = venv_str
+        env["UV_PROJECT_ENVIRONMENT"] = venv_str
+        _prepend_path(env, str(local_venv / "bin"))
+    elif sys.prefix != sys.base_prefix and Path(sys.prefix).is_dir():
+        env["VIRTUAL_ENV"] = sys.prefix
+        env["UV_PROJECT_ENVIRONMENT"] = sys.prefix
+        _prepend_path(env, str(Path(sys.prefix) / "bin"))
+
+    return env
 
 
 def _probe_bwrap(bwrap_bin: str) -> bool:
@@ -185,7 +217,7 @@ def build_shell_invocation(
         if bwrap_bin is not None and _probe_bwrap(bwrap_bin):
             return SandboxPlan(
                 argv=_build_bwrap_argv(bwrap_bin, root, work_dir, command),
-                env=scrubbed_env,
+                env=_sandbox_tool_env(scrubbed_env, root),
                 sandboxed=True,
                 backend="bwrap",
             )
@@ -196,7 +228,7 @@ def build_shell_invocation(
             profile = _build_seatbelt_profile(root)
             return SandboxPlan(
                 argv=(seatbelt_bin, "-p", profile, "/bin/sh", "-c", command),
-                env=scrubbed_env,
+                env=_sandbox_tool_env(scrubbed_env, root),
                 sandboxed=True,
                 backend="seatbelt",
             )
