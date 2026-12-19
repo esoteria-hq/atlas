@@ -122,7 +122,11 @@ def _freeze_code_executor_session(
     parent_session = find_session(database, request.parent.session_id)
     if parent_session is None:
         return
-    child_model = model_transports.model_of(parent_session.model, request.subagent_type)
+    child_model = (
+        child_code.model_override.strip()
+        if child_code.model_override and child_code.model_override.strip()
+        else model_transports.model_of(parent_session.model, request.subagent_type)
+    )
     full_instructions = (
         f"{request.instructions}\n\n{note}".strip() if note else request.instructions
     )
