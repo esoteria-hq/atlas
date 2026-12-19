@@ -102,6 +102,10 @@ export function CodeReplyView({
   asks?: ReactNode;
 }) {
   const streaming = reply.status === "streaming";
+  const hasPendingApproval = reply.parts.some(
+    (part) => part.kind === "approval" && part.card.status === "pending",
+  );
+  const thinkingStreaming = streaming && working && !hasPendingApproval;
   const words = wordsOf(reply);
   const sessionId = useSessionId();
   const { callIds, infoCards, permission } = underReply(reply);
@@ -118,7 +122,11 @@ export function CodeReplyView({
       {...place}
       className="group/answer flex min-w-0 flex-col gap-2.5 self-stretch text-body leading-[1.55] text-ink"
     >
-      <CodeThinkingBlock thoughts={reply.thoughts} thought={reply.thought} streaming={streaming} />
+      <CodeThinkingBlock
+        thoughts={reply.thoughts}
+        thought={reply.thought}
+        streaming={thinkingStreaming}
+      />
       <CodeParts parts={reply.parts} streaming={streaming} litGroup={litGroup} onGroup={onGroup} />
       {permission && <MacPermissionCard wait={permission} />}
       {newest && working && <StatusLine line={statusLine} note={statusNote} stopping={stopping} />}

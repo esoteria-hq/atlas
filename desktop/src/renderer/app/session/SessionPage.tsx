@@ -1,6 +1,7 @@
 // The Session page: its title, its messages in one column, the composer, and the side pane beside.
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/SessionFrame.tsx.
 import { useStore } from "@nanostores/react";
+import { useQuery } from "@tanstack/react-query";
 import { cn } from "../../lib/utils";
 import { prefersReducedMotion } from "../../lib/reduced-motion";
 import { nextFrame } from "../../lib/timers";
@@ -8,7 +9,7 @@ import { READ_COLUMN } from "../../components/page";
 import { OutOfDateNote } from "../../components/out-of-date";
 import { useShownReach } from "../../store/reach";
 import { useEffect, useRef, useState } from "react";
-import type { CanvasSelection } from "../../../contract/generated";
+import type { CanvasSelection, CodeSessionView } from "../../../contract/generated";
 import { type CanvasHost, CanvasHostContext } from "../files/canvas-host";
 import { toast } from "../../components/toast";
 import { useScreenStore } from "../../store/screen";
@@ -48,6 +49,7 @@ import { fromView, SAY_WHAT_TO_CHANGE } from "../views/view-words";
 import { BoxHandlesContext, createBoxHandles } from "./box-handle";
 import { useSomethingLit } from "../../store/lit-card";
 import { useEngine } from "../../api/engine-context";
+import { modelKeyQuery } from "../../api/model-key";
 import { useSessionCart } from "../../store/cart";
 import { useChatViews } from "../views/use-chat-views";
 import { ViewKeeperContext } from "../views/view-keeper";
@@ -105,7 +107,15 @@ export function SessionPage() {
           underReply(message).callIds.filter((call) => asking.has(call)).length,
     0,
   );
-  const usagePercent = contextUsedPercent(state.messages);
+  const engine = useEngine();
+  const defaultModel =
+    useQuery({ ...modelKeyQuery(engine), enabled: isCodeSession }).data?.model ?? null;
+  const usagePercent = contextUsedPercent(
+    state.messages,
+    codeSession,
+    defaultModel,
+    state.lastInputTokens,
+  );
   const attachRepo = useCodeSessionCreate();
   const attachRepoMutate = attachRepo.mutate;
   const detachRepo = useCodeSessionDetach();
@@ -156,7 +166,7 @@ export function SessionPage() {
   const handOvers = useHandOvers({ sessionId: state.sessionId, working: job.working });
   const [boxHandles] = useState(createBoxHandles);
   const views = useChatViews(state.sessionId, {
-    engine: useEngine(),
+    engine,
     pane: sidePane,
     offer: (card, text) => boxHandles.put(text, fromView(card.server)),
   });
@@ -467,17 +477,122 @@ function hasLocalServerUrl(messages: readonly TranscriptMessage[]): boolean {
   return false;
 }
 
-/** A rough share of the model's context the chat fills: its words at four characters a token
- * against a 200k window, never shown as full. */
-function contextUsedPercent(messages: readonly TranscriptMessage[]): number {
-  const chars = messages.reduce((sum, message) => {
-    if (message.role === "rep") return sum + message.text.length;
-    if (message.role !== "atlas") return sum;
-    return (
-      sum + message.parts.reduce((n, part) => (part.kind === "text" ? n + part.text.length : n), 0)
+const FALLBACK_SYSTEM_PROMPT_TOKENS = 8_000;
+
+/** Model context window budget in tokens for estimating context-ring fill. */
+export function contextBudgetForModel(model?: string | null): number {
+  const lower = (model ?? "").trim().toLowerCase();
+  if (!lower) return 200_000;
+  if (lower.includes("luna")) return 512_000;
+  if (lower.includes("deepseek") || lower.includes("kimi")) return 1_000_000;
+  if (lower.includes("gemini-2") || lower.includes("gemini-3") || lower.includes("gemini-1.5"))
+    return 1_000_000;
+  if (lower.includes("gpt-5") || lower.includes("gpt-4.1")) return 400_000;
+  return 200_000;
+}
+
+function jsonCharCount(value: unknown): number {
+  try {
+    return JSON.stringify(value).length;
+  } catch {
+    return 0;
+  }
+}
+
+function messageChars(message: TranscriptMessage): number {
+  if (message.role === "rep") {
+    return message.text.length + message.files.reduce((sum, file) => sum + file.name.length, 0);
+  }
+  let chars = 0;
+  if (message.thoughts && message.thoughts.length > 0) {
+    for (const entry of message.thoughts) {
+      chars += entry.detail ? entry.detail.length : entry.text.length;
+    }
+  } else if (message.thought) {
+    chars += message.thought.length;
+  }
+  for (const part of message.parts) {
+    switch (part.kind) {
+      case "text":
+        chars += part.text.length;
+        break;
+      case "message":
+        chars += part.content.length;
+        break;
+      case "correction":
+        chars += part.text.length;
+        break;
+      case "approval":
+        chars += part.card.summary.length;
+        break;
+      case "tool": {
+        chars += part.name.length + part.summary.length + jsonCharCount(part.arguments);
+        const detail = part.detail;
+        if (detail?.kind === "edit" || detail?.kind === "write") {
+          chars += detail.path.length + (detail.diff?.length ?? 0);
+        } else if (detail?.kind === "shell" || detail?.kind === "script") {
+          chars += Math.max(part.output?.length ?? 0, detail.output?.length ?? 0);
+        } else if (detail?.kind === "advisor") {
+          chars += detail.output?.length ?? 0;
+        } else if (detail?.kind === "read") {
+          chars += detail.path.length;
+        } else if (detail?.kind === "task") {
+          chars += (detail.description?.length ?? 0) + (detail.worktree_summary?.length ?? 0);
+        } else if (part.output) {
+          chars += part.output.length;
+        }
+        break;
+      }
+      case "info_cards":
+      case "screen_request":
+        break;
+    }
+  }
+  return chars;
+}
+
+/** Share of the model's context the chat fills (0..99), preferring the latest engine-reported
+ * input token count and falling back to an estimate across all transcript parts. */
+export function contextUsedPercent(
+  messages: readonly TranscriptMessage[],
+  codeSession?: CodeSessionView | null,
+  fallbackModel?: string | null,
+  lastInputTokens: number | null = null,
+): number {
+  if (messages.length === 0) return 0;
+  const budget = contextBudgetForModel(codeSession?.model_override || fallbackModel);
+
+  const hasMeasured = (lastInputTokens ?? 0) > 0;
+  let tokens: number;
+  if (hasMeasured) {
+    let trailingChars = 0;
+    const last = messages.at(-1);
+    if (last?.role === "atlas" && last.status === "streaming") {
+      trailingChars += messageChars(last);
+      const prev = messages.at(-2);
+      if (prev?.role === "rep") trailingChars += messageChars(prev);
+    } else if (last?.role === "rep") {
+      trailingChars += messageChars(last);
+    }
+    tokens = (lastInputTokens ?? 0) + trailingChars / 4;
+  } else {
+    let totalChars = 0;
+    for (const message of messages) totalChars += messageChars(message);
+    tokens = FALLBACK_SYSTEM_PROMPT_TOKENS + totalChars / 4;
+  }
+
+  const hasActivity =
+    hasMeasured ||
+    messages.some(
+      (message) =>
+        (message.role === "rep" && message.text.trim().length > 0) ||
+        (message.role === "atlas" &&
+          (message.parts.length > 0 ||
+            Boolean(message.thought) ||
+            Boolean(message.thoughts?.length))),
     );
-  }, 0);
-  return Math.max(0, Math.min(99, Math.round((chars / 4 / 200_000) * 100)));
+  if (!hasActivity) return 0;
+  return Math.min(99, Math.max(1, Math.round((tokens / budget) * 100)));
 }
 
 function paneLight({

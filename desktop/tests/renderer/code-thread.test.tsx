@@ -5,8 +5,9 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CodeSessionView } from "../../src/contract/generated";
+import type { ApprovalCard, CodeSessionView } from "../../src/contract/generated";
 import { EngineContext } from "../../src/renderer/api/engine-context";
+import { ApprovalsContext, createApprovals } from "../../src/renderer/store/approvals";
 import { ChatContext } from "../../src/renderer/app/session/chat-context";
 import { TASK_TOOL } from "../../src/renderer/app/session/CodeStepCards";
 import { SessionMessages } from "../../src/renderer/app/session/SessionMessages";
@@ -99,18 +100,21 @@ function renderThread(
     unsent: createUnsent(),
     madeFiles: createMadeFiles(),
   };
+  const approvals = createApprovals(engine);
   const wrap = (children: ReactNode) => (
     <QueryClientProvider client={queries}>
       <EngineContext value={engine}>
-        <NavigatorContext value={navigator}>
-          <SidePaneContext value={createSidePane()}>
-            <ChatContext value={stores}>{children}</ChatContext>
-          </SidePaneContext>
-        </NavigatorContext>
+        <ApprovalsContext value={approvals}>
+          <NavigatorContext value={navigator}>
+            <SidePaneContext value={createSidePane()}>
+              <ChatContext value={stores}>{children}</ChatContext>
+            </SidePaneContext>
+          </NavigatorContext>
+        </ApprovalsContext>
       </EngineContext>
     </QueryClientProvider>
   );
-  const draw = (shown: TranscriptMessage[]) =>
+  const draw = (shown: TranscriptMessage[], opts: { working?: boolean } = extra) =>
     wrap(
       <SessionMessages
         sessionId="s1"
@@ -120,7 +124,7 @@ function renderThread(
         onEdit={() => true}
         onAskAgain={() => undefined}
         onRate={() => undefined}
-        working={extra.working ?? false}
+        working={opts.working ?? false}
         codeSession={codeSession}
       />,
     );
@@ -129,7 +133,8 @@ function renderThread(
     ...view,
     engine,
     navigator,
-    redraw: (shown: TranscriptMessage[]) => view.rerender(draw(shown)),
+    redraw: (shown: TranscriptMessage[], opts?: { working?: boolean }) =>
+      view.rerender(draw(shown, opts ?? extra)),
   };
 }
 
@@ -185,16 +190,85 @@ describe("an Atlas Code thread", () => {
     expect(within(thinking).getByText("Checking the fixture")).toBeInTheDocument();
   });
 
-  it("keeps thinking open while the reply streams", () => {
+  it("keeps thinking open while the reply actively streams", () => {
     renderThread(
       [prompt("Go"), reply([], { status: "streaming", thought: "Planning the fix" })],
       CODE_SESSION,
+      { working: true },
     );
 
     const thinking = one<HTMLDetailsElement>("[data-code-thinking]");
     expect(thinking.open).toBe(true);
     expect(thinking).toHaveTextContent("Thinking…");
     expect(thinking).toHaveTextContent("Planning the fix");
+  });
+
+  it("collapses thinking to Thought when a streaming turn pauses on an approval card or stops working", async () => {
+    const user = userEvent.setup();
+    const pendingCard: ApprovalCard = {
+      id: "card-1",
+      session_id: "s1",
+      place: "chat",
+      kind: "tool.action",
+      account: "the user's computer",
+      summary: "Run pytest",
+      status: "pending",
+      lifecycle: { status: "pending" },
+      edited: false,
+      body: {
+        kind: "tool.action",
+        tool_action: {
+          app: "Atlas Code",
+          lines: [{ label: "Command", value: "pytest" }],
+        },
+      },
+      category: "answer",
+      proposed_at: 1_700_000_000,
+      click_only: false,
+      yes_word: "Run",
+      state_revision: 1,
+    };
+    const thoughts = [{ text: "Inspecting the repo" }, { text: "Preparing the test run" }];
+
+    const { redraw } = renderThread(
+      [prompt("Run tests"), reply([], { status: "streaming", thoughts })],
+      CODE_SESSION,
+      { working: true },
+    );
+
+    let thinking = one<HTMLDetailsElement>("[data-code-thinking]");
+    expect(thinking.open).toBe(true);
+    expect(thinking).toHaveTextContent("Thinking…");
+
+    // Turn yields on a pending approval card while reply.status is still "streaming".
+    redraw(
+      [
+        prompt("Run tests"),
+        reply([{ kind: "approval", card: pendingCard, deciding: false, problem: null }], {
+          status: "streaming",
+          thoughts,
+        }),
+      ],
+      { working: true },
+    );
+
+    thinking = one<HTMLDetailsElement>("[data-code-thinking]");
+    expect(thinking.open).toBe(false);
+    expect(thinking).not.toHaveTextContent("Thinking…");
+    expect(within(thinking).getByText(/Thought/)).toHaveTextContent("Thought · 2 steps");
+
+    // User can still expand collapsed thoughts manually.
+    await user.click(thinking.querySelector("summary") as HTMLElement);
+    expect(thinking.open).toBe(true);
+
+    // Turn also collapses when working becomes false while reply.status stays "streaming".
+    redraw([prompt("Run tests"), reply([], { status: "streaming", thoughts })], { working: true });
+    expect(one<HTMLDetailsElement>("[data-code-thinking]").open).toBe(true);
+
+    redraw([prompt("Run tests"), reply([], { status: "streaming", thoughts })], { working: false });
+    thinking = one<HTMLDetailsElement>("[data-code-thinking]");
+    expect(thinking.open).toBe(false);
+    expect(within(thinking).getByText(/Thought/)).toHaveTextContent("Thought · 2 steps");
   });
 
   it("groups reads and searches in a row on one line, then the edit as an inline diff", () => {

@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 from atlas.harness import sent_pictures
-from atlas.store import reactions, tasks
+from atlas.store import code_sessions, reactions, tasks
 from atlas.store.db import transaction
 from atlas.store.frozen_prompts import frozen_tool_catalog, frozen_tools
 from atlas.store.sessions import (
@@ -192,11 +192,19 @@ def fork_session(
             tools_hash,
             tool_catalog_hash,
         ) = row
+        parent_code = code_sessions.get(database, parent.session_id)
+        pinned_model = (
+            parent_code.model_override.strip()
+            if parent_code is not None
+            and parent_code.model_override
+            and parent_code.model_override.strip()
+            else model
+        )
         create_session(
             database,
             child_session_id,
             source="job",
-            model=model,
+            model=pinned_model,
             now=now,
             instructions=instructions,
             surface=surface,

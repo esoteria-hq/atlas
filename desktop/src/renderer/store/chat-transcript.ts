@@ -236,6 +236,9 @@ export interface ChatState {
   statusLine: string | null;
   /** Whether a step on the cloud computer runs now in this session (including background work). */
   onCloudComputer: boolean;
+  /** Input tokens last reported by `message.complete` for the open session; null before any
+   * measured turn. */
+  lastInputTokens: number | null;
 }
 
 /** An area page, and the start that began the chat there (its skill's id), or null. */
@@ -347,6 +350,7 @@ export function createTranscript(connection: SocketConnectionState) {
     attachedCard: null,
     statusLine: null,
     onCloudComputer: false,
+    lastInputTokens: null,
   });
   const update = updater($chat);
   let ids = 0;
@@ -520,6 +524,7 @@ export function createTranscript(connection: SocketConnectionState) {
       update(({ messages }) => ({ messages: messages.map(withCardChanged(id, change)) })),
     setStatusLine: (statusLine: string | null, onCloudComputer: boolean) =>
       update(() => ({ statusLine, onCloudComputer: statusLine !== null && onCloudComputer })),
+    setLastInputTokens: (lastInputTokens: number | null) => update(() => ({ lastInputTokens })),
   };
 }
 

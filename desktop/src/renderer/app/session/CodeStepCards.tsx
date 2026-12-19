@@ -1,6 +1,7 @@
 // An Atlas Code reply's trace, drawn in the thread without bubbles: its thinking, its reads and
 // searches grouped on one line, its edits as inline diffs, its shell steps with their live output,
 // the reviewer's read-only check, and any other step as one quiet line.
+import { useState } from "react";
 import type { CodeDiagnostic, ReasoningThoughtPayload } from "../../../contract/generated";
 import { useCodeSessionCreate } from "../../api/code-sessions";
 import { Icon } from "../../components/icon";
@@ -99,12 +100,23 @@ export function CodeThinkingBlock({
   thought?: string | null | undefined;
   streaming: boolean;
 }) {
+  const [open, setOpen] = useState(streaming);
+  const [wasStreaming, setWasStreaming] = useState(streaming);
+  if (streaming !== wasStreaming) {
+    setWasStreaming(streaming);
+    setOpen(streaming);
+  }
   const entries: readonly ReasoningThoughtPayload[] =
     thoughts && thoughts.length > 0 ? thoughts : thought ? [{ text: thought }] : [];
   if (entries.length === 0) return null;
   const count = `${entries.length} ${entries.length === 1 ? "step" : "steps"}`;
   return (
-    <details data-code-thinking="" open={streaming} className="group/card min-w-0">
+    <details
+      data-code-thinking=""
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+      className="group/card min-w-0"
+    >
       <summary className={cn(SUMMARY, "w-fit px-0 py-0.5 text-ink-3 hover:text-ink-2")}>
         <Icon name="spark" size="xs" />
         {streaming ? (

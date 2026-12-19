@@ -20,7 +20,7 @@ from atlas.harness.openai_transport import (
     OpenAITransport,
 )
 from atlas.one_off_tasks import OneOffTasks
-from atlas.store import session_titles
+from atlas.store import code_sessions, session_titles
 from atlas.store.db import transaction
 from atlas.store.sessions import Message, TitleSource, count_rep_messages, find_session, set_title
 from atlas.store.usage import record_usage
@@ -92,9 +92,11 @@ class Titler:
         clock: Callable[[], datetime],
         on_title: TitleListener,
         one_offs: OneOffTasks,
+        transport_for: Callable[[str], OpenAITransport] | None = None,
     ) -> None:
         self._connection = connection
         self._transport = transport
+        self._transport_for = transport_for
         self._effort: Effort = effort
         self._clock = clock
         self._on_title = on_title
@@ -170,13 +172,24 @@ class Titler:
         finally:
             self._let_go(session_id, asyncio.current_task())
 
+    def _transport_for_session(self, session_id: str) -> OpenAITransport:
+        if self._transport_for is not None:
+            code_session = code_sessions.get(self._connection, session_id)
+            if code_session is not None and code_session.model_override:
+                override = code_session.model_override.strip()
+                if override:
+                    return self._transport_for(override)
+        return self._transport
+
     async def _ask(self, session_id: str, *, tried: int) -> _Asked:
         session = find_session(self._connection, session_id)
         words = session_titles.users_words(self._connection, session_id, chars=TITLE_INPUT_CHARS)
         if session is None or session.title_source not in _UNNAMED or not words:
             return "done"
         try:
-            reply = await self._transport.reply(title_request(words, self._effort))
+            reply = await self._transport_for_session(session_id).reply(
+                title_request(words, self._effort)
+            )
         except ModelNotSetUp as error:
             logger.info("titling session %s waits for the model: %s", session_id, error)
             self._held.add(session_id)
