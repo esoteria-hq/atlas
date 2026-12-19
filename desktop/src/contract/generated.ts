@@ -11668,6 +11668,7 @@ export interface ObsidianSearchParams {
   limit: number;
   cursor: string | null;
   vault_id?: string | null;
+  modified_after?: string | null;
 }
 
 export interface ObsidianFound {

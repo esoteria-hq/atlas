@@ -77,14 +77,19 @@ function run(argv) {
   var words = JSON.parse(argv[0]);
   var limit = Number(argv[1]);
   var Notes = Application("Notes");
-  var each = words.map(function (spellings) {
-    var any = [];
-    spellings.forEach(function (word) {
-      any.push({ name: { _contains: word } }, { plaintext: { _contains: word } });
+  var found;
+  if (words.length === 0) {
+    found = Notes.notes;
+  } else {
+    var each = words.map(function (spellings) {
+      var any = [];
+      spellings.forEach(function (word) {
+        any.push({ name: { _contains: word } }, { plaintext: { _contains: word } });
+      });
+      return { _or: any };
     });
-    return { _or: any };
-  });
-  var found = Notes.notes.whose(each.length === 1 ? each[0] : { _and: each });
+    found = Notes.notes.whose(each.length === 1 ? each[0] : { _and: each });
+  }
   var ids = found.id();
   var dates = found.modificationDate();
   var order = ids.map(function (_, i) { return i; });
@@ -105,6 +110,9 @@ function run(argv) {
 }
 
 function snippet(text, words) {
+  if (words.length === 0) {
+    return text.slice(0, 240).replace(/\\s+/g, " ").trim();
+  }
   var lower = text.toLowerCase();
   var at = -1;
   for (var w = 0; w < words.length && at < 0; w++) {

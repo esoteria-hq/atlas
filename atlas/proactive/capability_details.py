@@ -115,7 +115,12 @@ _NATIVE = {
 }
 _READS = {
     "apple_notes": ("MacReadNotes",),
-    "imessage": ("SearchIMessages", "ReadIMessageConversation"),
+    "imessage": (
+        "ReadIMessageActivity",
+        "ListIMessageConversations",
+        "SearchIMessages",
+        "ReadIMessageConversation",
+    ),
     "mac_files": ("SearchComputerFiles", "Read"),
     "obsidian": ("SearchObsidian", "ReadObsidianNote"),
 }

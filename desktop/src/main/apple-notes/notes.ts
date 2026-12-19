@@ -37,8 +37,6 @@ export function appleNotes(run: ScriptRun): NotesHandlers {
   return {
     "notes.search": async ({ query, limit }) => {
       const words = query.toLowerCase().split(/\s+/).filter(Boolean).slice(0, MAX_WORDS);
-      if (words.length === 0)
-        throw new DeviceRefused("bad_request", "Say what to look for in Notes.");
       const spelled = JSON.stringify(words.map(quoteSpellings));
       const answer = await script("search", spelled, String(limit));
       const { notes, more } = answer;

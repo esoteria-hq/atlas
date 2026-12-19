@@ -1,6 +1,15 @@
 // Obsidian note operations through the device request boundary, using real temporary vaults.
 import { execFileSync } from "node:child_process";
-import { mkdtemp, mkdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import {
+  mkdtemp,
+  mkdir,
+  readFile,
+  realpath,
+  rm,
+  symlink,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -240,3 +249,31 @@ it.skipIf(process.platform !== "win32")(
   },
   60_000,
 );
+
+it("filters by modified_after and returns recently edited notes newest first", async () => {
+  await mkdir(join(vault, "Projects"));
+  const oldPath = join(vault, "A-Old.md");
+  const midPath = join(vault, "Projects", "Mid.md");
+  const newPath = join(vault, "Z-New.md");
+  await writeFile(oldPath, "old content");
+  await writeFile(midPath, "mid content");
+  await writeFile(newPath, "new content");
+  const tOld = new Date("2026-10-08T08:00:00Z");
+  const tMid = new Date("2026-10-10T10:00:00Z");
+  const tNew = new Date("2026-10-10T11:30:00Z");
+  await utimes(join(vault, "Pilot.md"), tOld, tOld);
+  await utimes(oldPath, tOld, tOld);
+  await utimes(midPath, tMid, tMid);
+  await utimes(newPath, tNew, tNew);
+
+  const found = await notes()["obsidian.search"]({
+    query: "",
+    limit: 10,
+    cursor: null,
+    modified_after: "2026-10-10T09:00:00Z",
+  });
+
+  expect(found.notes.map((note) => note.path)).toEqual(["Z-New.md", "Projects/Mid.md"]);
+  expect(found.more).toBe(false);
+  expect(found.next_cursor).toBeNull();
+});

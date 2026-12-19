@@ -60,13 +60,17 @@ def for_prompt(
     return body[: max_chars - 1].rstrip() + "…"
 
 
-def _recent_glances(
-    database: sqlite3.Connection, *, since: float, zone: ZoneInfo | None
+def glances_since(
+    database: sqlite3.Connection,
+    *,
+    since: float,
+    zone: ZoneInfo | None,
+    limit: int = _MAX_GLANCES,
 ) -> list[str]:
     rows = database.execute(
         "SELECT taken_at, app, title, substr(text, 1, ?) FROM glances "
-        "WHERE taken_at >= ? ORDER BY taken_at DESC LIMIT 40",
-        (_GLANCE_SNIPPET_CHARS * 2, since),
+        "WHERE taken_at >= ? ORDER BY taken_at DESC LIMIT ?",
+        (_GLANCE_SNIPPET_CHARS * 2, since, max(limit * 5, 40)),
     ).fetchall()
     lines: list[str] = []
     seen_windows: set[tuple[str, str]] = set()
@@ -84,9 +88,15 @@ def _recent_glances(
         label = f"{app_s} — {title_s}" if title_s else app_s or "Window"
         entry = f"- [{when}] {label}: {snippet}" if snippet else f"- [{when}] {label}"
         lines.append(entry)
-        if len(lines) >= _MAX_GLANCES:
+        if len(lines) >= limit:
             break
     return lines
+
+
+def _recent_glances(
+    database: sqlite3.Connection, *, since: float, zone: ZoneInfo | None
+) -> list[str]:
+    return glances_since(database, since=since, zone=zone, limit=_MAX_GLANCES)
 
 
 def _recent_chats(

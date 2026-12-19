@@ -40,17 +40,17 @@ _WORDS_NOT_ORDERS = (
 
 async def imessage_search(args: JsonObject, context: ToolContext) -> str:
     query, person = text(args, "query"), text(args, "person")
-    if query is None and person is None:
-        return tool_error(
-            "Give query (words in the texts) or person (a phone number or email), or both. "
-            "To list recent conversations without a keyword, use ListIMessageConversations "
-            "or ReadIMessageActivity."
-        )
     zone = config.rep_timezone() or UTC
     try:
         after, before = _utc(args, "after", zone), _utc(args, "before", zone)
     except BadMoment as error:
         return tool_error(str(error))
+    if query is None and person is None and after is None:
+        return tool_error(
+            "Give query (words in the texts), person (a phone number or email), or after "
+            "(YYYY-MM-DD[THH:MM] to list recent texts). To list recent conversations without "
+            "reading texts, use ListIMessageConversations or ReadIMessageActivity."
+        )
     params = {
         "query": query,
         "person": person,
@@ -290,11 +290,20 @@ def _on_clock(message: JsonObject, zone: tzinfo) -> JsonObject:
 
 class SearchIMessagesParams(BaseModel):
     model_config = ConfigDict(
-        json_schema_extra={"anyOf": [{"required": ["query"]}, {"required": ["person"]}]}
+        json_schema_extra={
+            "anyOf": [
+                {"required": ["query"]},
+                {"required": ["person"]},
+                {"required": ["after"]},
+            ]
+        }
     )
     query: str | None = Field(default=None, description="Words that must all appear.")
     person: str | None = Field(default=None, description="A phone number or email.")
-    after: str | None = Field(default=None, description="YYYY-MM-DD[THH:MM], the user's time.")
+    after: str | None = Field(
+        default=None,
+        description="YYYY-MM-DD[THH:MM], the user's time. Alone, lists recent texts since then.",
+    )
     before: str | None = Field(default=None, description="YYYY-MM-DD[THH:MM], the user's time.")
     max_results: int | None = Field(default=None, description="Default 20, at most 50.")
     cursor: str | None = Field(default=None, description="A next_cursor, to read on from it.")
@@ -377,8 +386,9 @@ class SendIMessageParams(BaseModel):
 _SEARCH: JsonObject = schema_from_model(
     "Search the user's texts (iMessage and SMS) in Messages on their Mac. Returns texts "
     "holding every"
-    " word of query and/or with a person (a phone number or email; texts name people by"
-    " these, so find someone's number with FindContacts first), newest first, through every"
+    " word of query, with a person (a phone number or email; texts name people by"
+    " these, so find someone's number with FindContacts first), and/or since after "
+    "(without query or person, lists recent texts in that window), newest first, through every"
     " text unless after says otherwise, a page at a time (read on with cursor set to the"
     " next_cursor it gave). Each text has its conversation (chat_id, for"
     " ReadIMessageConversation), who sent it (or me) and when, on the user's clock, the "

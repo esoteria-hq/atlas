@@ -2,6 +2,7 @@
 
 from fastapi.testclient import TestClient
 
+from atlas import config
 from tests.api.fake_mac import FakeMac, mac_on_the_line, start_run, tool_output
 from tests.api.rpc import Rpc
 from tests.fakes.fake_openai import FakeOpenAI
@@ -113,3 +114,33 @@ def test_a_windows_device_can_read_its_selected_vault(
         rpc.events_until_complete()
     assert tool_output(fake_openai)["machineId"] == "windows-one"
     assert tool_output(fake_openai)["text"] == "# Pilot"
+
+
+def test_obsidian_search_with_after_sends_modified_after_in_utc(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    config.save_rep_timezone("Asia/Kolkata")
+    with mac_on_the_line(client, "obsidian") as device:
+        start_run(fake_openai, rpc, "SearchObsidian", {"after": "2026-10-11T15:30"})
+        ask = device.next_ask()
+        assert ask["method"] == "obsidian.search"
+        assert ask["params"]["query"] == ""
+        assert ask["params"]["modified_after"] == "2026-10-11T10:00:00+00:00"
+        device.answer(
+            ask,
+            {
+                "vault_id": "vault-one",
+                "vault": "Sales",
+                "notes": [
+                    {
+                        "path": "Projects/Launch.md",
+                        "modified": "2026-10-11T10:30:00Z",
+                        "snippet": "Launch notes",
+                    }
+                ],
+                "more": False,
+                "next_cursor": None,
+            },
+        )
+        rpc.events_until_complete()
+    assert tool_output(fake_openai)["notes"][0]["path"] == "Projects/Launch.md"
