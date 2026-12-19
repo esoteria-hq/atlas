@@ -322,12 +322,12 @@ def definitions(
 def _offered_schema(
     tool: Declaration, toolset: str, *, users_own: bool, size: PromptSize = "full"
 ) -> JsonObject:
-    exposure = tool.exposure
-    if exposure.for_others is not None and not users_own:
-        return exposure.for_others
-    if size == "slim" and exposure.in_slim is not None:
-        return exposure.in_slim(toolset)
-    return exposure.in_toolset(toolset) if exposure.in_toolset else tool.schema
+    ex = tool.exposure
+    if ex.for_others is not None and not users_own:
+        return ex.for_others
+    if size == "slim" and ex.in_slim is not None:
+        return ex.in_slim(toolset)
+    return ex.in_toolset(toolset) if ex.in_toolset else tool.schema
 
 
 async def dispatch(
@@ -760,9 +760,7 @@ def tools_connected(database: sqlite3.Connection, names: Collection[str]) -> fro
 
 def tools_working(database: sqlite3.Connection, names: Collection[str]) -> frozenset[str]:
     """The tools among `names` backed by an active (`connected`) connection or Mac."""
-    if _working_served is not None:
-        return _working_served(database, names)
-    return tools_connected(database, names)
+    return _working_served(database, names) if _working_served else tools_connected(database, names)
 
 
 def narrow_tools(
@@ -774,9 +772,8 @@ def narrow_tools(
 
     if not catalog:
         return [tool for tool in tools if tool["name"] in allowed], []
-    return assemble(
-        [tool for tool in catalog if tool["name"] in allowed], {tool["name"] for tool in tools}
-    )
+    kept = [tool for tool in catalog if tool["name"] in allowed]
+    return assemble(kept, {tool["name"] for tool in tools})
 
 
 async def invoke_reviewed(name: str, arguments: JsonObject, context: ToolContext) -> str:
@@ -784,17 +781,17 @@ async def invoke_reviewed(name: str, arguments: JsonObject, context: ToolContext
     from atlas.store.approvals import find_card
 
     card = find_card(context.database, context.action.reviewed_card_id or "")
-    if (
-        card is None
-        or card.status != "sending"
-        or card.kind not in ("tool.action", AUTO_REVIEW_CARD)
-        or card.payload["tool"] != name
-        or card.payload["arguments"] != arguments
-    ):
+    matches = (
+        card is not None
+        and card.status == "sending"
+        and card.kind in ("tool.action", AUTO_REVIEW_CARD)
+        and card.payload["tool"] == name
+        and card.payload["arguments"] == arguments
+    )
+    if not matches:
         return tool_error("This call does not match an approved action card.")
     now, called = current_tool_call(name, arguments)
-    given = on_the_users_mac(called, context)
-    if isinstance(given, str):
+    if isinstance(given := on_the_users_mac(called, context), str):
         return given
     output = _registered(now).handler(given, context)
     return await output if inspect.isawaitable(output) else output
