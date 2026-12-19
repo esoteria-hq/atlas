@@ -7,6 +7,7 @@ import { createGitOps } from "./git-ops";
 import { createScriptOps } from "./script-ops";
 import { createSearchOps } from "./search-ops";
 import { createShellOps } from "./shell-ops";
+import { preloadShellAstParser } from "./shell-policy";
 import { createSkillsOps } from "./skills-ops";
 import { DEFAULT_MAX_INLINE_CHARS } from "./workspace";
 
@@ -56,6 +57,7 @@ export interface LocalCodeTools {
 /** Creates the 15 sandboxed workspace `code.*` handlers and their background-job lifecycle
  * hooks. */
 export function localCodeTools(ports: CodeToolsPorts): LocalCodeTools {
+  void preloadShellAstParser();
   const maxInlineChars = ports.options?.maxInlineChars ?? DEFAULT_MAX_INLINE_CHARS;
   const fileHandlers = createFileOps({
     env: ports.env,

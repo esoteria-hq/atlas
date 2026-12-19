@@ -1,6 +1,15 @@
-// Deterministic POSIX shell lexer and pipeline safety classifier for Atlas Code.
+// Deterministic tree-sitter-bash AST + POSIX lexer fallback shell safety classifier for Atlas Code.
 import { basename } from "node:path/posix";
 import type { CodeShellSafety } from "../../contract/generated";
+import {
+  analyzeShellAst,
+  astMutatingReason,
+  isShellAstParserReady,
+  preloadShellAstParser,
+  type ShellAstAnalysis,
+} from "./shell-ast";
+
+export { isShellAstParserReady, preloadShellAstParser };
 
 export interface ShellClassification {
   safety: CodeShellSafety;
@@ -64,6 +73,11 @@ export function classifyShellCommand(command: string): ShellClassification {
   }
   if (FORK_BOMB_RE.test(trimmed)) {
     return { safety: "forbidden", reason: "Shell fork bomb pattern is forbidden.", commands: [] };
+  }
+
+  const ast = analyzeShellAst(trimmed);
+  if (ast !== null) {
+    return classifyFromAst(ast);
   }
 
   const lexed = lexShell(trimmed);
@@ -134,6 +148,48 @@ export function classifyShellCommand(command: string): ShellClassification {
 
   if (hasNonReadOnly) {
     return { safety: "mutating", reason: mutatingReason, commands };
+  }
+
+  return {
+    safety: "read_only",
+    reason: `All commands (${commands.join(", ")}) are allowlisted read-only operations.`,
+    commands,
+  };
+}
+
+function classifyFromAst(ast: ShellAstAnalysis): ShellClassification {
+  const cleanedSegments: string[][] = [];
+  for (const raw of ast.segments) {
+    const stripped = stripEnvAndWrappers(raw);
+    if (stripped.length > 0) cleanedSegments.push(stripped);
+  }
+  const commands = cleanedSegments.map((seg) => normalizeCommandName(seg[0] ?? ""));
+
+  if (ast.hasForkBomb) {
+    return { safety: "forbidden", reason: "Shell fork bomb pattern is forbidden.", commands };
+  }
+  for (const seg of cleanedSegments) {
+    const cmd = normalizeCommandName(seg[0] ?? "");
+    const forbidden = checkForbidden(cmd, seg.slice(1));
+    if (forbidden !== null) {
+      return { safety: "forbidden", reason: forbidden, commands };
+    }
+  }
+
+  const mutatingReason = astMutatingReason(ast, cleanedSegments.length > 0);
+  if (mutatingReason !== null) {
+    return { safety: "mutating", reason: mutatingReason, commands };
+  }
+
+  for (const seg of cleanedSegments) {
+    const cmd = normalizeCommandName(seg[0] ?? "");
+    if (!isReadOnlyCommand(cmd, seg.slice(1))) {
+      return {
+        safety: "mutating",
+        reason: `Command "${cmd}" is not in the read-only allowlist.`,
+        commands,
+      };
+    }
   }
 
   return {

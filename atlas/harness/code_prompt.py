@@ -17,6 +17,7 @@ from atlas.tools.registry import format_skill_index
 CODE_ADVISOR_TOOL = "CodeAdvisor"
 CODE_SCRIPT_TOOL = "CodeScript"
 CODE_SKILL_TOOL = "CodeSkill"
+CODE_TASK_TOOL = "Task"
 MAX_INSTRUCTION_FILE_BYTES = 16_384
 REMOTE_CONTEXT_TIMEOUT_S = 5.0
 REMOTE_SKILL_INDEX_MAX_CHARS = 2_000
@@ -42,6 +43,11 @@ _EDITING_DISCIPLINE = (
 _READONLY_NOTICE = (
     "You are currently in read-only planning mode: inspect the codebase and propose a plan "
     "without editing files or running mutating commands."
+)
+
+_PARALLEL_WORKTREE_BULLET = (
+    "- For parallel independent edits, pass `isolated_worktree: true` on `Task` so each "
+    "Subagent edits its own git worktree safely."
 )
 
 _SHELL_AND_VERIFICATION = (
@@ -224,7 +230,12 @@ def build_code_prompt(prompt_input: CodePromptInput) -> str:
     plan_only = prompt_input.readonly or (
         code_session is not None and code_session.approval_mode == "plan"
     )
-    editing = f"{_EDITING_DISCIPLINE}\n- {_READONLY_NOTICE}" if plan_only else _EDITING_DISCIPLINE
+    editing_lines = [_EDITING_DISCIPLINE]
+    if CODE_TASK_TOOL in names:
+        editing_lines.append(_PARALLEL_WORKTREE_BULLET)
+    if plan_only:
+        editing_lines.append(f"- {_READONLY_NOTICE}")
+    editing = "\n".join(editing_lines)
     stable = [
         _IDENTITY,
         editing,
