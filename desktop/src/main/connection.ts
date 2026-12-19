@@ -2,7 +2,15 @@
 // with "self_hosted": true when `atlas setup` made it for the user's own engine (a Self-hosted Atlas),
 // the token this computer's own desktop key (signing in through the browser saves it here), and
 // signing this computer out, which takes the token out of it.
-import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import {
+  type BigIntStats,
+  chmodSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import type { ServerConnection } from "../preload/bridge";
 import { isRecord, readJson } from "../shared/narrow";
@@ -13,9 +21,18 @@ import { answer } from "./answer";
 
 export type Connection = ServerConnection;
 
-/** The user's server, or null when client.json is missing or unreadable (Atlas isn't set up). */
-export function readConnection(path = CLIENT_FILE): Connection | null {
-  const raw = readClientFile(path);
+interface CachedConnection {
+  mtimeNs: bigint;
+  ctimeNs: bigint;
+  size: bigint;
+  ino: bigint;
+  value: Connection | null;
+}
+
+const MAX_CONNECTION_CACHE = 64;
+const connectionCache = new Map<string, CachedConnection>();
+
+function parseConnection(raw: Record<string, unknown> | null): Connection | null {
   if (!raw) return null;
   const serverUrl = typeof raw["server_url"] === "string" ? raw["server_url"].trim() : "";
   const token = typeof raw["token"] === "string" ? raw["token"] : "";
@@ -25,6 +42,37 @@ export function readConnection(path = CLIENT_FILE): Connection | null {
     token,
     ...(raw["self_hosted"] === true && { selfHosted: true }),
   };
+}
+
+/** The user's server, or null when client.json is missing or unreadable (Atlas isn't set up). */
+export function readConnection(path = CLIENT_FILE): Connection | null {
+  let info: BigIntStats;
+  try {
+    info = statSync(path, { bigint: true });
+  } catch {
+    connectionCache.delete(path);
+    return null;
+  }
+  const cached = connectionCache.get(path);
+  if (
+    cached &&
+    cached.mtimeNs === info.mtimeNs &&
+    cached.ctimeNs === info.ctimeNs &&
+    cached.size === info.size &&
+    cached.ino === info.ino
+  ) {
+    return cached.value ? { ...cached.value } : null;
+  }
+  const value = parseConnection(readClientFile(path));
+  if (connectionCache.size >= MAX_CONNECTION_CACHE) connectionCache.clear();
+  connectionCache.set(path, {
+    mtimeNs: info.mtimeNs,
+    ctimeNs: info.ctimeNs,
+    size: info.size,
+    ino: info.ino,
+    value,
+  });
+  return value ? { ...value } : null;
 }
 
 function readClientFile(path: string): Record<string, unknown> | null {
@@ -65,6 +113,8 @@ export function saveConnection(
     renameSync(path, herePath);
   }
   renameSync(path + ".next", path);
+  connectionCache.delete(path);
+  connectionCache.delete(herePath);
 }
 
 /** client-here.json: this computer's own client.json, set aside while the app uses Atlas on
@@ -168,6 +218,8 @@ export function switchConnection(
     renameSync(path, herePath);
   }
   renameSync(path + ".next", path);
+  connectionCache.delete(path);
+  connectionCache.delete(herePath);
 }
 
 /** Puts this computer's own client.json back as the app's, readable by this user alone; false
@@ -176,6 +228,8 @@ export function restoreThisComputer(path = CLIENT_FILE, herePath = CLIENT_HERE_F
   if (!readConnection(herePath)) return false;
   chmodSync(herePath, 0o600);
   renameSync(herePath, path);
+  connectionCache.delete(path);
+  connectionCache.delete(herePath);
   return true;
 }
 
@@ -187,6 +241,7 @@ export function forgetToken(path = CLIENT_FILE): void {
   delete raw["token"];
   writeFileSync(path + ".next", JSON.stringify(raw, null, 2), { mode: 0o600 });
   renameSync(path + ".next", path);
+  connectionCache.delete(path);
 }
 
 export function socketUrl(connection: Connection, path: string): string {

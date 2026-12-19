@@ -68,6 +68,7 @@ class MeetingRuntime {
   private readonly calendar: MeetingCalendar;
   private reading = false;
   private quitting = false;
+  private onboarded = false;
   private readonly detector = new CallDetector(helperPath());
 
   constructor(
@@ -125,7 +126,10 @@ class MeetingRuntime {
     void this.outbox.recover().then(() => this.outbox.replay());
     if (process.platform === "darwin")
       void readDesktopState().then(({ onboarded }) => {
-        if (onboarded) void ensureDiarizerModel();
+        if (onboarded) {
+          this.onboarded = true;
+          void ensureDiarizerModel();
+        }
       });
     this.installIpc();
     this.installLifecycle();
@@ -186,8 +190,11 @@ class MeetingRuntime {
   }
 
   private async capture(meeting: Meeting | null): Promise<MeetingTake> {
-    if (!(await readDesktopState()).onboarded)
-      throw new Error("Finish setting up Atlas before recording.");
+    if (!this.onboarded) {
+      if (!(await readDesktopState()).onboarded)
+        throw new Error("Finish setting up Atlas before recording.");
+      this.onboarded = true;
+    }
     const live: LiveMeeting = {
       recording_id: randomUUID(),
       meeting_id: meeting?.id ?? null,
@@ -237,7 +244,10 @@ class MeetingRuntime {
     if (this.reading || this.quitting) return;
     this.reading = true;
     try {
-      if (!(await readDesktopState()).onboarded) return;
+      if (!this.onboarded) {
+        if (!(await readDesktopState()).onboarded) return;
+        this.onboarded = true;
+      }
       const server = readConnection();
       if (server?.token !== this.dialed?.token || server?.serverUrl !== this.dialed?.serverUrl) {
         this.dialed = server;

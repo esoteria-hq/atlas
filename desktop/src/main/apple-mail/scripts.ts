@@ -4,10 +4,6 @@
 
 /** A message's place as one id: its account, its mailbox and Mail's own id for it. */
 const PLACES = `
-function idOf(account, mailbox, message) {
-  return JSON.stringify([account.name(), mailbox.name(), message.id()]);
-}
-
 function found(id) {
   var place = JSON.parse(id);
   var Mail = Application("Mail");
@@ -20,16 +16,22 @@ function found(id) {
   return matched.length ? { account: account, mailbox: mailbox, message: matched[0] } : null;
 }
 
-function summary(account, mailbox, message, snippetChars) {
+function summary(account, mailbox, message, snippetChars, preloadedContent) {
   var content = "";
-  try { content = message.content() || ""; } catch (e) { content = ""; }
+  if (preloadedContent !== undefined) {
+    content = preloadedContent;
+  } else {
+    try { content = message.content() || ""; } catch (e) { content = ""; }
+  }
+  var accountName = account.name();
+  var mailboxName = mailbox.name();
   return {
-    id: idOf(account, mailbox, message),
+    id: JSON.stringify([accountName, mailboxName, message.id()]),
     subject: message.subject() || "",
     sender: message.sender() || "",
     received: message.dateReceived().toISOString(),
-    mailbox: mailbox.name(),
-    account: account.name(),
+    mailbox: mailboxName,
+    account: accountName,
     read: message.readStatus(),
     snippet: content.replace(/\\s+/g, " ").trim().slice(0, snippetChars),
   };
@@ -85,7 +87,7 @@ function run(argv) {
   if (!at) return JSON.stringify({ refused: "not_found" });
   var limit = Number(argv[1]);
   var body = at.message.content() || "";
-  var said = summary(at.account, at.mailbox, at.message, 200);
+  var said = summary(at.account, at.mailbox, at.message, 200, body);
   said.to = at.message.toRecipients().map(function (r) { return r.address(); });
   said.cc = at.message.ccRecipients().map(function (r) { return r.address(); });
   said.body = body.slice(0, limit);

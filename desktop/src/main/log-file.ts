@@ -1,6 +1,6 @@
 // The desktop's own log ($ATLAS_HOME/logs/desktop.log, rotated by size), emptied at sign-out so it
 // is only ever the signed-in user's; credentials are scrubbed before it is written.
-import { appendFileSync, existsSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { appendFileSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { inspect } from "node:util";
 import type { WebContents } from "electron";
@@ -29,6 +29,7 @@ const DEFAULTS: LogFileOptions = {
 export class LogFile {
   private readonly options: LogFileOptions;
   private readonly errorListeners = new Set<ErrorListener>();
+  private currentSize: number | null = null;
 
   constructor(
     private readonly dir: string,
@@ -51,11 +52,14 @@ export class LogFile {
     text = scrubLog(text, this.options.secrets());
     if (level === "error") for (const listener of this.errorListeners) listener(text, from);
     const line = `${this.options.now().toISOString()} ${level} ${text.replaceAll("\n", "\\n")}\n`;
+    const bytes = Buffer.byteLength(line);
     try {
-      this.rotateFor(Buffer.byteLength(line));
+      this.rotateFor(bytes);
       appendFileSync(this.file(0), line, { mode: 0o600 });
+      this.currentSize = (this.currentSize ?? 0) + bytes;
     } catch {
       // Nothing to tell: this is where it would have been told.
+      this.currentSize = null;
     }
     return text;
   }
@@ -64,15 +68,41 @@ export class LogFile {
    * each line opens the file, appends and closes it, so no handle is held between lines. */
   clear(): void {
     for (let age = 0; age <= this.options.keep; age++) rmSync(this.file(age), { force: true });
+    this.currentSize = 0;
   }
 
   private rotateFor(bytes: number): void {
     const current = this.file(0);
-    if (!existsSync(current) || statSync(current).size + bytes <= this.options.maxBytes) return;
+    if (this.currentSize === null) {
+      try {
+        this.currentSize = statSync(current).size;
+      } catch {
+        this.currentSize = 0;
+        return;
+      }
+    }
+    if (this.currentSize + bytes <= this.options.maxBytes) return;
+    // Re-check disk size before rotating in case the file was externally deleted or truncated.
+    let diskSize: number;
+    try {
+      diskSize = statSync(current).size;
+    } catch {
+      this.currentSize = 0;
+      return;
+    }
+    if (diskSize + bytes <= this.options.maxBytes) {
+      this.currentSize = diskSize;
+      return;
+    }
     rmSync(this.file(this.options.keep), { force: true });
     for (let older = this.options.keep - 1; older >= 0; older--) {
-      if (existsSync(this.file(older))) renameSync(this.file(older), this.file(older + 1));
+      try {
+        renameSync(this.file(older), this.file(older + 1));
+      } catch {
+        // Older rotated file may not exist yet.
+      }
     }
+    this.currentSize = 0;
   }
 
   private file(age: number): string {

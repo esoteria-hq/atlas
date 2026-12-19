@@ -77,9 +77,8 @@ const FIRST = `SELECT MIN(CASE WHEN date > 1000000000000 THEN date / 1000000 ELS
 const read = (whole: WholeQuery | null) => `${texts(whole, whole !== null)}
   AND cmj.chat_id = ? AND (m.date < ? OR (m.date = ? AND m.ROWID < ?))
   ORDER BY m.date DESC, m.ROWID DESC LIMIT ?`;
-// In seconds: Messages' nanoseconds don't fit a JavaScript number.
-const LATEST =
-  "SELECT MAX(message_date) / 1000000000 AS latest FROM chat_message_join WHERE chat_id = ?";
+// SQLite bind limit is well above 900; chunking avoids hitting older 999-param ceilings.
+const LATEST_CHUNK = 900;
 
 interface Row {
   whole: Whole | null;
@@ -353,8 +352,38 @@ function oneToOneWith(
   const theirs = [...chats.values()].filter(
     (chat) => !chat.group && chat.people.some((handle) => sameHandle(handle, person)),
   );
-  const latest = (chat: Chat) => Number(db.prepare(LATEST).get(Number(chat.chatId))?.latest ?? 0);
-  return theirs.sort((a, b) => latest(b) - latest(a))[0];
+  if (theirs.length <= 1) return theirs[0];
+  const ids = theirs.map((chat) => Number(chat.chatId));
+  const latest = new Map<number, number>();
+  for (let start = 0; start < ids.length; start += LATEST_CHUNK) {
+    const chunk = ids.slice(start, start + LATEST_CHUNK);
+    const placeholders = chunk.map(() => "?").join(", ");
+    // In seconds: Messages' nanoseconds don't fit a JavaScript number.
+    const rows = db
+      .prepare(
+        `SELECT chat_id, MAX(message_date) / 1000000000 AS latest
+         FROM chat_message_join
+         WHERE chat_id IN (${placeholders})
+         GROUP BY chat_id`,
+      )
+      .all(...chunk);
+    for (const row of rows) {
+      latest.set(Number(row.chat_id), Number(row.latest ?? 0));
+    }
+  }
+  let best = theirs[0];
+  if (!best) return undefined;
+  let bestLatest = latest.get(Number(best.chatId)) ?? 0;
+  for (let i = 1; i < theirs.length; i++) {
+    const candidate = theirs[i];
+    if (!candidate) continue;
+    const candidateLatest = latest.get(Number(candidate.chatId)) ?? 0;
+    if (candidateLatest > bestLatest) {
+      best = candidate;
+      bestLatest = candidateLatest;
+    }
+  }
+  return best;
 }
 
 interface Scan {
