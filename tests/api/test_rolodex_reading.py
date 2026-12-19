@@ -428,7 +428,7 @@ def test_imessage_is_read_while_the_mac_is_there(
     # The API refuses a choice of required arguments at the top of a tool's parameters.
     [search] = [tool for tool in request["tools"] if tool["name"] == "SearchIMessages"]
     assert not {"anyOf", "oneOf", "allOf"} & search["parameters"].keys()
-    assert search["description"].endswith(" Needs query or person.")
+    assert search["description"].endswith(" Needs query or person or after.")
 
 
 def test_a_reading_has_only_the_tools_and_words_of_the_sources_there(

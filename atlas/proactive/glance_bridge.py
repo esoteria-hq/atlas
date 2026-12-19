@@ -24,53 +24,54 @@ MAX_SNIPPET_CHARS = 400
 _SELF_BUNDLE_IDS = frozenset({"com.esoteria.atlas", "com.esoteria.atlas.dev"})
 
 _HIGH_SIGNAL_APPS = frozenset(
-    {
-        "whatsapp",
-        "messages",
-        "slack",
-        "discord",
-        "telegram",
-        "signal",
-        "teams",
-        "microsoft teams",
-        "mail",
-        "superhuman",
-        "spark",
-        "outlook",
-        "microsoft outlook",
-        "mimestream",
-        "gmail",
-        "orca",
-        "linear",
-        "github",
-        "github desktop",
-        "cursor",
-        "visual studio code",
-        "code",
-        "zed",
-        "xcode",
-        "terminal",
-        "iterm",
-        "iterm2",
-        "warp",
-        "ghostty",
-        "wezterm",
-        "kitty",
-        "alacritty",
-        "safari",
-        "google chrome",
-        "chrome",
-        "arc",
-        "dia",
-        "firefox",
-        "brave",
-        "brave browser",
-        "microsoft edge",
-        "edge",
-        "notion",
-        "figma",
-        "jira",
-    }
+    name.casefold()
+    for name in (
+        "WhatsApp",
+        "Messages",
+        "Slack",
+        "Discord",
+        "Telegram",
+        "Signal",
+        "Teams",
+        "Microsoft Teams",
+        "Mail",
+        "Superhuman",
+        "Spark",
+        "Outlook",
+        "Microsoft Outlook",
+        "Mimestream",
+        "Gmail",
+        "Orca",
+        "Linear",
+        "GitHub",
+        "GitHub Desktop",
+        "Cursor",
+        "Visual Studio Code",
+        "Code",
+        "Zed",
+        "Xcode",
+        "Terminal",
+        "iTerm",
+        "iTerm2",
+        "Warp",
+        "Ghostty",
+        "WezTerm",
+        "Kitty",
+        "Alacritty",
+        "Safari",
+        "Google Chrome",
+        "Chrome",
+        "Arc",
+        "Dia",
+        "Firefox",
+        "Brave",
+        "Brave Browser",
+        "Microsoft Edge",
+        "Edge",
+        "Notion",
+        "Figma",
+        "Jira",
+    )
 )
 
 _HIGH_SIGNAL_BUNDLE_PREFIXES = (
@@ -122,7 +123,7 @@ _FAILURE_CUE = re.compile(
 )
 
 
-def window_resource(app: str, title: str) -> str:
+def _window_resource(app: str, title: str) -> str:
     """Compact canonical resource identifier for a `(app, title)` window."""
     raw = f"{app}: {title}" if title else app
     if len(raw) <= MAX_RESOURCE_CHARS:
@@ -130,7 +131,7 @@ def window_resource(app: str, title: str) -> str:
     return raw[: MAX_RESOURCE_CHARS - 1].rstrip() + "…"
 
 
-def is_self_app(app: str, bundle_id: str) -> bool:
+def _is_self_app(app: str, bundle_id: str) -> bool:
     """Whether a Glance came from Atlas itself."""
     return (
         glances.normalize_app(app).casefold() == "atlas"
@@ -138,7 +139,7 @@ def is_self_app(app: str, bundle_id: str) -> bool:
     )
 
 
-def is_high_signal_app(app: str, bundle_id: str) -> bool:
+def _is_high_signal_app(app: str, bundle_id: str) -> bool:
     """Whether the Glance comes from a communication, coding, work, or browser app."""
     clean_app = glances.normalize_app(app).casefold()
     if clean_app in _HIGH_SIGNAL_APPS:
@@ -147,14 +148,14 @@ def is_high_signal_app(app: str, bundle_id: str) -> bool:
     return any(bundle.startswith(prefix) for prefix in _HIGH_SIGNAL_BUNDLE_PREFIXES)
 
 
-def has_actionable_cue(text: str) -> bool:
+def _has_actionable_cue(text: str) -> bool:
     """Whether window text carries a clear direct ask, urgency, or failure/alert signal."""
     if "?" in text and _QUESTION_ASK.search(text):
         return True
     return bool(_EXPLICIT_ASK.search(text) or _FAILURE_CUE.search(text))
 
 
-def select_observations(
+def _select_observations(
     items: Sequence[glances.SequencedGlance],
 ) -> list[observations.Observation]:
     """Group new Glances by normalized `(app, title)` window and return high-signal
@@ -190,7 +191,7 @@ def run_pass(
     if not config.proactivity_settings().enabled:
         glances.save_bridge_cursor(database, seen.read_to, now=now)
         return 0
-    candidates = select_observations(seen.items)
+    candidates = _select_observations(seen.items)
     emitted = 0
     with transaction(database):
         for observation in candidates:
@@ -217,9 +218,9 @@ def _group_eligible(
     for item in items:
         glance = item.glance
         app = glances.normalize_app(glance.app)
-        if not app or is_self_app(app, glance.bundle_id):
+        if not app or _is_self_app(app, glance.bundle_id):
             continue
-        if not is_high_signal_app(app, glance.bundle_id):
+        if not _is_high_signal_app(app, glance.bundle_id):
             continue
         if len(_collapse(glance.text)) < MIN_TEXT_CHARS:
             continue
@@ -236,7 +237,7 @@ def _build_group_observation(
     app = glances.normalize_app(newest.glance.app)
     title = _collapse(newest.glance.title)
     combined = "\n".join([title, *(_collapse(item.glance.text) for item in group)])
-    if not has_actionable_cue(combined):
+    if not _has_actionable_cue(combined):
         return None
     snippets = _bounded_snippets(group)
     max_seq = max(item.seq for item in group)
@@ -244,7 +245,7 @@ def _build_group_observation(
     return observations.Observation(
         source=SOURCE,
         connection_id=CONNECTION_ID,
-        resource=window_resource(app, title),
+        resource=_window_resource(app, title),
         version=f"seq:{max_seq}",
         occurred_at=latest_kept,
         context={
