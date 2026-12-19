@@ -83,30 +83,9 @@ def new_messages(
     return messages
 
 
-def new_messages_batch(
-    database: sqlite3.Connection, discussions: Collection[str], *, budget: int, reply_chars: int
+def _collect_messages(
+    rows: sqlite3.Cursor, *, budget: int, reply_chars: int
 ) -> tuple[list[NewMessage], bool]:
-    """Oldest first, each of Atlas's replies cut to `reply_chars`. Returns `(messages, more)`
-    where `more` is True when additional unread messages remain past `budget`."""
-    marks = ",".join("?" * len(discussions))
-    rows = database.execute(
-        "WITH own AS ("
-        " SELECT s.id, s.source, EXISTS (SELECT 1 FROM tasks t WHERE t.session_id = s.id"
-        f"  AND t.parent_id IS NULL AND t.toolset IN ({marks})) AS discussion"
-        " FROM sessions s WHERE EXISTS (SELECT 1 FROM tasks t WHERE t.session_id = s.id"
-        "  AND t.parent_id IS NULL"
-        f"  AND (t.trigger IN ('chat', 'compose') OR t.toolset IN ({marks}))))"
-        " SELECT m.id, m.session_id, m.role,"
-        f" CASE WHEN m.role = 'tool' THEN {_SENT_WORDS} ELSE m.content END,"
-        " m.created_at, own.source, own.discussion"
-        " FROM messages m JOIN own ON own.id = m.session_id"
-        " LEFT JOIN memory_upkeep_read r ON r.session_id = m.session_id"
-        f" WHERE m.id > COALESCE(r.read_to, 0) AND {_SHOWN} AND ("
-        "  (m.role = 'user' AND COALESCE(json_extract(m.display_metadata, '$.from_atlas'), 0) = 0)"
-        f"  OR {_SAID_BY_ATLAS})"
-        " ORDER BY m.id",
-        (*discussions, *discussions),
-    )
     found: list[NewMessage] = []
     used = 0
     more = False
@@ -125,6 +104,64 @@ def new_messages_batch(
             )
             found.append(NewMessage(int(id_), str(session_id), by, words, float(at), where))
     return found, more
+
+
+def new_messages_batch(
+    database: sqlite3.Connection, discussions: Collection[str], *, budget: int, reply_chars: int
+) -> tuple[list[NewMessage], bool]:
+    """Oldest first, each of Atlas's replies cut to `reply_chars`. Returns `(messages, more)`
+    where `more` is True when additional unread messages remain past `budget`."""
+    marks = ",".join("?" * len(discussions))
+    rows = database.execute(
+        "WITH own AS MATERIALIZED ("
+        " SELECT s.id, s.source,"
+        f"  MAX(CASE WHEN t.toolset IN ({marks}) THEN 1 ELSE 0 END) AS discussion"
+        " FROM tasks t JOIN sessions s ON s.id = t.session_id"
+        " WHERE t.parent_id IS NULL"
+        f"  AND (t.trigger IN ('chat', 'compose') OR t.toolset IN ({marks}))"
+        " GROUP BY s.id, s.source)"
+        " SELECT m.id, m.session_id, m.role,"
+        f" CASE WHEN m.role = 'tool' THEN {_SENT_WORDS} ELSE m.content END,"
+        " m.created_at, own.source, own.discussion"
+        " FROM own"
+        " LEFT JOIN memory_upkeep_read r ON r.session_id = own.id"
+        " CROSS JOIN messages m"
+        "  ON m.session_id = own.id AND m.active IN (0, 1) AND m.id > COALESCE(r.read_to, 0)"
+        f" WHERE {_SHOWN} AND ("
+        "  (m.role = 'user' AND COALESCE(json_extract(m.display_metadata, '$.from_atlas'), 0) = 0)"
+        f"  OR {_SAID_BY_ATLAS})"
+        " ORDER BY m.id",
+        (*discussions, *discussions),
+    )
+    return _collect_messages(rows, budget=budget, reply_chars=reply_chars)
+
+
+def new_session_user_messages(
+    database: sqlite3.Connection, session_id: str, discussions: Collection[str], *, budget: int
+) -> list[NewMessage]:
+    """Unread user messages in `session_id`, oldest first, stopping once words pass `budget`
+    characters after a whole message."""
+    marks = ",".join("?" * len(discussions))
+    rows = database.execute(
+        "SELECT m.id, m.session_id, m.role, m.content, m.created_at, s.source,"
+        " EXISTS (SELECT 1 FROM tasks t WHERE t.session_id = s.id"
+        f"  AND t.parent_id IS NULL AND t.toolset IN ({marks})) AS discussion"
+        " FROM sessions s"
+        " LEFT JOIN memory_upkeep_read r ON r.session_id = s.id"
+        " CROSS JOIN messages m"
+        "  ON m.session_id = s.id AND m.active IN (0, 1) AND m.id > COALESCE(r.read_to, 0)"
+        " WHERE s.id = ?"
+        "  AND EXISTS (SELECT 1 FROM tasks t WHERE t.session_id = s.id"
+        "   AND t.parent_id IS NULL"
+        f"   AND (t.trigger IN ('chat', 'compose') OR t.toolset IN ({marks})))"
+        f"  AND {_SHOWN}"
+        "  AND m.role = 'user'"
+        "  AND COALESCE(json_extract(m.display_metadata, '$.from_atlas'), 0) = 0"
+        " ORDER BY m.id",
+        (*discussions, session_id, *discussions),
+    )
+    found, _ = _collect_messages(rows, budget=budget, reply_chars=0)
+    return found
 
 
 def exists(database: sqlite3.Connection, message_id: int) -> bool:
