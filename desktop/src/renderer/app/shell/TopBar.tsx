@@ -47,6 +47,7 @@ export function TopBar({
       className={cn(
         "@container/bar flex h-12 flex-none items-center gap-3 px-4",
         lights && folded && "pl-7",
+        meta?.hideBar && "min-[761px]:hidden",
       )}
     >
       <Button

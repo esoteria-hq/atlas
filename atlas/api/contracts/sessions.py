@@ -5,7 +5,7 @@ from typing import Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from atlas.api.contracts.compose import OnScreen
-from atlas.api.contracts.events import ToolWaitingPayload
+from atlas.api.contracts.events import ReasoningThoughtPayload, ToolWaitingPayload
 from atlas.api.contracts.request_keys import Keyed
 from atlas.api.contracts.stored_sessions import HistoryComeback, HistoryPart
 from atlas.work_areas import WorkArea
@@ -82,6 +82,10 @@ class InflightRun(BaseModel):
     )
     comeback: InflightComeback | None = Field(
         default=None, description="The run is a Comeback's; null for any other run."
+    )
+    thoughts: list[ReasoningThoughtPayload] = Field(
+        default_factory=list[ReasoningThoughtPayload],
+        description="Reasoning summaries streamed so far in the current in-flight run.",
     )
 
 

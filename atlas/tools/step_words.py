@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, cast
 
@@ -143,11 +144,61 @@ def step_words(name: str, arguments: JsonObject) -> StepWords:
 
 def _words(name: str, arguments: JsonObject) -> Words:
     name, arguments = current_tool_call(name, arguments)
+    if (code := _CODE_WORDS.get(name)) is not None:
+        return code(arguments)
     declared = declarations.declaration(name)
     if declared is None:
         return _ANY_STEP
     step = declared.presentation.step
     return (step.about and step.about(arguments)) or step.words
+
+
+def _code_path(verb: Verb) -> Callable[[JsonObject], Words]:
+    def about(arguments: JsonObject) -> Words:
+        path = text(arguments, "path")
+        return (verb, _cut_path(path) if path else "a workspace file")
+
+    return about
+
+
+def _cut_path(path: str) -> str:
+    return path if len(path) <= _QUOTE_CHARS else "…" + path[-(_QUOTE_CHARS - 1) :]
+
+
+def _code_quoted(arguments: JsonObject, key: str) -> str:
+    words = " ".join((text(arguments, key) or "").split())
+    return words if len(words) <= _QUOTE_CHARS else words[: _QUOTE_CHARS - 1].rstrip() + "…"
+
+
+def _code_search(arguments: JsonObject) -> Words:
+    pattern = _code_quoted(arguments, "pattern")
+    return ("search", f"the workspace for “{pattern}”" if pattern else "the workspace")
+
+
+def _code_glob(arguments: JsonObject) -> Words:
+    pattern = _code_quoted(arguments, "pattern")
+    return ("find", f"files matching {pattern}" if pattern else "workspace files")
+
+
+def _code_shell(arguments: JsonObject) -> Words:
+    command = _code_quoted(arguments, "command")
+    if command:
+        return ("run", f"`{command}`")
+    return ("check", "a running command") if text(arguments, "job_id") else ("run", "a command")
+
+
+# Atlas Code's steps, in a developer's words: the file, the search, the command itself.
+_CODE_WORDS: dict[str, Callable[[JsonObject], Words]] = {
+    "CodeRead": _code_path("read"),
+    "CodeEdit": _code_path("edit"),
+    "CodeWrite": _code_path("write"),
+    "CodeGrep": _code_search,
+    "CodeGlob": _code_glob,
+    "CodeShell": _code_shell,
+    "CodeTerminateJob": lambda _arguments: ("stop", "a running command"),
+    "CodeAdvisor": lambda _arguments: ("ask", "the reviewer for advice"),
+    "CodeScript": lambda _arguments: ("run", "a workspace script"),
+}
 
 
 def _to_whom(arguments: JsonObject, key: str = "to") -> str:

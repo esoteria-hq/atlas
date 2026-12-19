@@ -33,7 +33,16 @@ export interface PaneCodingJob {
   name: string;
   jobId: string;
 }
-export type PaneItem = PaneFile | PaneScreen | PaneView | PaneCodingJob;
+export type CodeWorkspaceTab = "changes" | "terminal" | "browser";
+
+interface PaneCodeWorkspace {
+  kind: "code_workspace";
+  id: string;
+  name: string;
+  sessionId: string;
+  tab: CodeWorkspaceTab;
+}
+export type PaneItem = PaneFile | PaneScreen | PaneView | PaneCodingJob | PaneCodeWorkspace;
 export interface PaneView {
   kind: "view";
   id: string;
@@ -57,6 +66,23 @@ export const codingJobItem = (job: { id: string; title: string }): PaneCodingJob
   id: `coding-job:${job.id}`,
   name: job.title,
   jobId: job.id,
+});
+
+const CODE_TAB_NAME: Record<CodeWorkspaceTab, string> = {
+  changes: "Changes",
+  terminal: "Terminal",
+  browser: "Browser",
+};
+
+export const codeWorkspaceItem = (
+  sessionId: string,
+  tab: CodeWorkspaceTab = "changes",
+): PaneCodeWorkspace => ({
+  kind: "code_workspace",
+  id: `code-workspace:${sessionId}`,
+  name: CODE_TAB_NAME[tab],
+  sessionId,
+  tab,
 });
 
 export const SCREEN_ITEM: PaneScreen = { kind: "screen", id: "screen" };
@@ -122,7 +148,7 @@ export function createSidePane(): SidePane {
       ...pane,
       showing: item,
       opened: pane.opened.some((each) => sameItem(each, item))
-        ? pane.opened
+        ? pane.opened.map((each) => (sameItem(each, item) ? item : each))
         : [...pane.opened, item],
       closed: false,
     }));

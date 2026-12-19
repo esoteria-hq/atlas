@@ -149,6 +149,11 @@ def users_program(name: str, places: tuple[str, ...]) -> Path | None:
     return next((at for at in expanded if at.is_file() and os.access(at, os.X_OK)), None)
 
 
+def expand_user_path(path: str | Path) -> Path:
+    """Resolve a user-chosen path (such as an Atlas Code workspace), expanding a leading `~`."""
+    return Path(path).expanduser()
+
+
 def checkout() -> Path:
     """The checkout this code runs from, which holds `cloud_computer/` and `infra/` beside it."""
     return Path(__file__).resolve().parent.parent

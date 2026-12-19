@@ -55,6 +55,9 @@ export interface JobBoxPlaces {
   stateDirs?: readonly string[] | undefined;
   /** True when Pi runs through Atlas's Model Relay (isolated from `~/.pi` and user env keys). */
   relayed?: boolean | undefined;
+  /** True when `folder` itself is writable (Atlas Code) rather than `folder/repo` and
+   * `folder/state`. */
+  wholeFolder?: boolean | undefined;
 }
 
 /** A Mac's box for coding jobs: sandbox-exec with the job's profile (`jobBoxProfile`), or the
@@ -64,7 +67,7 @@ export function macJobBox(
   sandboxed: () => boolean = hasSandboxExec,
 ): JobBox {
   return {
-    around: ({ folder, agent, temp, project, stateDirs, relayed }) =>
+    around: ({ folder, agent, temp, project, stateDirs, relayed, wholeFolder }) =>
       sandboxed()
         ? {
             program: SANDBOX_EXEC,
@@ -79,6 +82,7 @@ export function macJobBox(
                 project,
                 stateDirs,
                 relayed,
+                wholeFolder,
               }),
             ],
           }
@@ -157,9 +161,11 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
   const { folder, home, temp, agent } = places;
   const agentState = places.relayed && agent === "pi" ? [] : AGENTS_STATE[agent];
   const acpStateDirs = agent === "acp" ? safeHarnessStateDirs(places.stateDirs) : [];
+  const ownFolders = places.wholeFolder
+    ? [folder]
+    : [join(folder, REPOSITORY), join(folder, STATE)];
   const writable = [
-    join(folder, REPOSITORY),
-    join(folder, STATE),
+    ...ownFolders,
     dirname(temp),
     "/private/tmp",
     "/private/var/tmp",
@@ -174,7 +180,7 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
     ...places.programs,
     ...(places.project ? [places.project.common] : []),
   ].map((place) => `(subpath ${quotedPath(place)})`);
-  const own = [join(folder, REPOSITORY), join(folder, STATE), places.ownTemp];
+  const own = [...ownFolders, places.ownTemp];
   const inOwn = `(require-any ${own.map((place) => `(subpath ${quotedPath(place)})`).join(" ")})`;
   const sharedTemps = [...SHARED_TEMPS, dirname(temp)]
     .map((place) => `(subpath ${quotedPath(place)})`)

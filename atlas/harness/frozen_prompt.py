@@ -19,7 +19,7 @@ from atlas.harness.prompt import (
     size_built,
 )
 from atlas.model_providers import PromptSize
-from atlas.store import model_keys, task_folders, tasks
+from atlas.store import code_sessions, model_keys, task_folders, tasks
 from atlas.store.frozen_prompts import (
     freeze_system_prompt,
     freeze_tool_catalog,
@@ -227,6 +227,7 @@ def frozen(
             connected=connected_connectors(database),
             chat_facts=chat_facts(database),
             size=size,
+            code_session=code_sessions.get(database, session_id),
             **_home(database, session_id, now),
         )
         freeze_system_prompt(database, session_id, prompt)
@@ -357,6 +358,7 @@ def rebuilt(
         connected=connected_connectors(database),
         chat_facts=chat_facts(database),
         size=prompt_size(database, kind, users_own=users_own, model=model),
+        code_session=code_sessions.get(database, session_id),
         **_home(database, session_id, moment),
     )
 

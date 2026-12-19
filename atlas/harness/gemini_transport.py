@@ -266,7 +266,13 @@ class GeminiTransport(OpenAITransport):
             text = said
             yield TextDelta(text)
             ending = "answered"
-            yield ModelReply(self.model, text, usage=usage, call_id=traced.id if traced else None)
+            yield ModelReply(
+                self.model,
+                text,
+                usage=usage,
+                call_id=traced.id if traced else None,
+                truncated=_is_truncated(answer),
+            )
         finally:
             allowances.settle(reservation, actual)
             traces.ended(
@@ -485,6 +491,13 @@ def _text(answer: dict[str, Any]) -> str | None:
     content = cast(dict[str, Any], candidates[0].get("content") or {})
     parts = cast(list[dict[str, Any]], content.get("parts") or [])
     return "".join(str(part.get("text", "")) for part in parts if not part.get("thought"))
+
+
+def _is_truncated(answer: dict[str, Any]) -> bool:
+    raw: object = answer.get("candidates")
+    if isinstance(raw, list) and raw and isinstance(raw[0], dict):
+        return cast(dict[str, Any], raw[0]).get("finishReason") == "MAX_TOKENS"
+    return False
 
 
 def _feedback(answer: dict[str, Any]) -> str:

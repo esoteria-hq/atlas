@@ -7,10 +7,12 @@ import type {
   ApprovalDecision,
   ApprovalEdits,
   AttachedCard,
+  CodeStepDetail,
   HumanControlPurpose,
   InfoCard,
   JsonValue,
   ProviderWait,
+  ReasoningThoughtPayload,
   ReplyRating,
   RunStatus,
   ScreenHandoffOffer,
@@ -74,6 +76,11 @@ export interface ToolStep {
   at: number | null;
   /** What a `show_info_cards` step that worked showed under the reply; empty for any other. */
   infoCards: InfoCard[];
+  /** What an Atlas Code shell step printed as it ran, its latest 16,000 characters; absent for
+   * a step that printed nothing. */
+  output?: string;
+  /** Structured Atlas Code outcome (diff, shell output/exit code, advisor review, search count). */
+  detail?: CodeStepDetail | null;
 }
 
 /**
@@ -173,6 +180,8 @@ export interface Reply {
   /** What Atlas is thinking about before its next step (`reasoning.thought`); gone once it acts,
    * writes or ends. */
   thought: string | null;
+  /** Full reasoning summary entries streamed during this run (for Atlas Code's Thinking block). */
+  thoughts?: ReasoningThoughtPayload[];
   /** When the run last wrote, took a step or took in the user's words, in milliseconds on this
    * computer's clock: what Atlas has been thinking since. */
   changedAt: number;

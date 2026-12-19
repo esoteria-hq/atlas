@@ -47,12 +47,21 @@ SEARCHED_REQUEST = (
     "sources, what you couldn't confirm, and what is left."
 )
 
-type Closing = Literal["checkpoint", "check-in", "limit", "searched"]
+CODE_LIMIT_REQUEST = (
+    "You have reached the step budget for this run. Without calling tools, provide a concise "
+    "final answer summarizing what you changed, what you verified, any remaining work or "
+    "blockers, and concrete next steps."
+)
+
+CODE_WARNING_THRESHOLD = 10
+
+type Closing = Literal["checkpoint", "check-in", "limit", "searched", "code_limit"]
 CLOSING_REQUESTS: dict[Closing, str] = {
     "checkpoint": GRACE_REQUEST,
     "check-in": CHECK_IN_REQUEST,
     "limit": SUBAGENT_LIMIT_REQUEST,
     "searched": SEARCHED_REQUEST,
+    "code_limit": CODE_LIMIT_REQUEST,
 }
 
 
@@ -66,6 +75,21 @@ class Budget:
 
     def spend(self) -> None:
         self.spent += 1
+
+    @property
+    def remaining(self) -> int:
+        """Model calls remaining before the closing grace call."""
+        return max(0, self.max_iterations - self.spent)
+
+    def code_warning(self) -> str | None:
+        """Concise step-budget countdown notice once entering the final 10 steps."""
+        left = self.remaining
+        if 0 < left <= CODE_WARNING_THRESHOLD:
+            return (
+                f"Step budget: {self.spent} of {self.max_iterations} steps used "
+                f"({left} remaining). Finish verification and prepare your final answer."
+            )
+        return None
 
     @property
     def grace(self) -> bool:

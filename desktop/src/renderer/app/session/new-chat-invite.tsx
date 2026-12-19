@@ -1,6 +1,6 @@
 // An empty new chat's invitation; a press puts its words in the chat's box, unsent.
 import { useId } from "react";
-import type { StartersTodayResult } from "../../../contract/generated";
+import type { CodeSessionView, StartersTodayResult } from "../../../contract/generated";
 import { useNeeds, needWords } from "../../api/needs";
 import { useModelOff } from "../../api/health";
 import {
@@ -19,6 +19,7 @@ import { useNow } from "../../lib/use-now";
 import { useShortWindow } from "../../lib/use-window-height";
 import { useToday } from "../home";
 import { useBoxHandles } from "./box-handle";
+import { repoShortName } from "./CodeWorktreeBar";
 
 export interface Invite {
   icon: IconName;
@@ -102,7 +103,29 @@ export function chatStarters(
   };
 }
 
-export function NewChatInvite() {
+/** A code session's invitation asks what to build, with starters about the attached repo; a
+ * plain chat gets the day's invitation. */
+export function NewChatInvite({
+  codeSession = null,
+}: { codeSession?: CodeSessionView | null } = {}) {
+  return codeSession ? <CodeInvite codeSession={codeSession} /> : <ChatInvite />;
+}
+
+function CodeInvite({ codeSession }: { codeSession: CodeSessionView }) {
+  const headingId = useId();
+  return (
+    <section
+      aria-labelledby={headingId}
+      className="mx-auto flex w-full max-w-[620px] flex-col items-center justify-center px-6 py-10 text-center"
+    >
+      <h2 id={headingId} className="m-0 text-center font-display text-[26px] leading-8 text-ink">
+        {repoShortName(codeSession)}
+      </h2>
+    </section>
+  );
+}
+
+function ChatInvite() {
   const box = useBoxHandles();
   const short = useShortWindow();
   const today = useToday();

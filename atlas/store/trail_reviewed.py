@@ -56,6 +56,10 @@ _DID: dict[str, tuple[str, str]] = {
     "EditVaultEntry": ("Updated an entry in your Vault", "vault"),
     "UpdateStandingChecks": ("Added a standing check", "standing_check"),
     "ManagePlaybook": ("Updated a playbook", "routine_saved"),
+    "CodeEdit": ("Edited a workspace file", "coding"),
+    "CodeWrite": ("Wrote a workspace file", "coding"),
+    "CodeShell": ("Ran a command in your workspace", "coding"),
+    "CodeScript": ("Ran a workspace script", "coding"),
 }
 _ANY_CALL = ("Worked on your ask", "reviewed")
 

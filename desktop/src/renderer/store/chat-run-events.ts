@@ -35,6 +35,7 @@ export function runEventListener(
       case "tool.start":
       case "reasoning.thought":
       case "tool.waiting":
+      case "tool.output_delta":
       case "screen.requested":
       case "info_cards.shown":
       case "tool.complete":

@@ -63,6 +63,7 @@ from atlas.harness.events import (
     RunEvent,
     Thinking,
     ToolComplete,
+    ToolOutputDelta,
     ToolStart,
     ToolWaiting,
 )
@@ -240,6 +241,7 @@ class LiveSession:
             parts=[part.model_copy() for part in inflight.parts],
             waiting=inflight.waiting,
             call_ids=list(inflight.call_ids),
+            thoughts=list(inflight.thoughts),
             status_line=self._status_line,
             on_cloud_computer=self._on_cloud_computer,
         )
@@ -493,7 +495,7 @@ class LiveSession:
             case ToolWaiting(call_id=call_id, wait=None) if call_id in self._permission_waits:
                 self._permission_waits.discard(call_id)
                 return True
-            case ToolStart() | ToolComplete() | Thinking() | ToolWaiting():
+            case ToolStart() | ToolComplete() | Thinking() | ToolWaiting() | ToolOutputDelta():
                 return False
             case _:
                 return True

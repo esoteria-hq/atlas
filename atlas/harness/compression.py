@@ -9,12 +9,13 @@ import json
 import logging
 import sqlite3
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import assert_never
 
 from atlas.config import Effort, execution_policy, rep_timezone
+from atlas.harness import code_run
 from atlas.harness.browser_history import enabled as browser_history_enabled
 from atlas.harness.compression_text import (
     CURRENT_TASK,
@@ -29,7 +30,14 @@ from atlas.harness.compression_text import (
     SUMMARY_TARGET,
     UPDATED_SUMMARY_REQUEST,
 )
-from atlas.harness.openai_transport import ModelError, ModelReply, ModelRequest, OpenAITransport
+from atlas.harness.openai_transport import (
+    ContextOverflow,
+    InputTooLarge,
+    ModelError,
+    ModelReply,
+    ModelRequest,
+    OpenAITransport,
+)
 from atlas.harness.prune import pruned, saves_chars
 from atlas.harness.request_size import input_tokens
 from atlas.harness.skill_loads import skill_loads
@@ -67,6 +75,22 @@ SUMMARY_RATIO = 0.20
 SUMMARY_MIN_TOKENS = 2_000
 SUMMARY_MAX_TOKENS = 10_000
 SUMMARY_ANSWER_TOKENS = 16_000
+ASYNC_COMPACTION_RATIO = 0.70
+
+# The last message of a compaction that reuses the run's own request as its start: everything above
+# it is the conversation to checkpoint, and the rules the summarizer's own system prompt would carry
+# come with it.
+PREFIX_SUMMARY_REQUEST = """\
+Pause the work. Do not call tools or continue any task. Everything above this message, up to \
+and including message {last}, is the conversation to checkpoint, and an earlier checkpoint may \
+open it. Reply with the checkpoint only.
+
+{rules}
+
+{current}Atlas attaches the source message ids after your checkpoint as `[source message_id=N]` \
+lines: never invent an id, and say "earlier in this chat" when pointing at something older.
+
+{target}"""
 
 type PromptBuilder = Callable[[str], str]
 
@@ -105,6 +129,17 @@ class Compaction:
     compacted_through: int
 
 
+@dataclass(frozen=True)
+class PreparedCompaction:
+    """A summary written ahead of its use: the plan it covers and the model's reply, held until
+    `Compressor.apply_prepared` rewrites the session."""
+
+    plan: CompressionPlan
+    reply: ModelReply
+    boundary: str
+    started: float
+
+
 class Compressor:
     """Compresses one profile's sessions in place when their requests grow too large."""
 
@@ -134,12 +169,7 @@ class Compressor:
         before the recent tail is left to summarize."""
         history = active_history(self._connection, session_id)
         estimated = self._next_request_tokens(session_id, history, request)
-        capacity = (
-            self._transport.usable_tokens(request.answer_tokens, 16_000)
-            if request
-            else self._threshold
-        )
-        limit = min(self._threshold, capacity)
+        limit = self._limit(request)
         if not overflowed and estimated < limit:
             return None
         plan = _plan(history)
@@ -154,6 +184,35 @@ class Compressor:
             if plan
             else None
         )
+
+    def plan_early(
+        self, session_id: str, *, request: ModelRequest | None = None
+    ) -> CompressionPlan | None:
+        """What to summarize ahead of time: the plan, once the next request's estimated input is
+        past `ASYNC_COMPACTION_RATIO` of the limit but short of it, where `plan` takes over."""
+        history = active_history(self._connection, session_id)
+        estimated = self._next_request_tokens(session_id, history, request)
+        limit = self._limit(request)
+        if estimated < int(limit * ASYNC_COMPACTION_RATIO) or estimated >= limit:
+            return None
+        plan = _plan(history)
+        if plan is None:
+            return None
+        return replace(
+            plan,
+            revision=self._revision(session_id),
+            trigger="early",
+            input_tokens=estimated,
+            limit=limit,
+        )
+
+    def _limit(self, request: ModelRequest | None) -> int:
+        capacity = (
+            self._transport.usable_tokens(request.answer_tokens, 16_000)
+            if request
+            else self._threshold
+        )
+        return min(self._threshold, capacity)
 
     def try_prune(self, session_id: str, plan: CompressionPlan) -> bool:
         """Trim old tool outputs in place when that alone brings the session well below `plan.limit`
@@ -170,47 +229,89 @@ class Compressor:
         plan's messages and any earlier summary become compacted, the new summary is stored ahead of
         the messages still active, and the rebuilt system prompt is frozen."""
         started = time.monotonic()  # real clock: measures how long the compression took
-        boundary = self._boundary(session_id, plan)
         if self._pruned_instead(session_id, plan):
-            self._diagnostic(boundary, "pruned", started)
+            self._diagnostic(self._boundary(session_id, plan), "pruned", started)
+            return None
+        prepared = await self.prepare(session_id, plan, reuse_prefix=plan.trigger == "early")
+        return self.apply_prepared(session_id, prepared) if prepared else None
+
+    async def prepare(
+        self, session_id: str, plan: CompressionPlan, *, reuse_prefix: bool = True
+    ) -> PreparedCompaction | None:
+        """The model's summary of the plan, written without touching the session's messages, so it
+        can be made while the run goes on. Raises ModelError when the call fails; None when the
+        session is gone."""
+        started = time.monotonic()  # real clock: measures how long the compression took
+        boundary = self._boundary(session_id, plan)
+        if not self._connection.execute(
+            "SELECT 1 FROM sessions WHERE id=?", (session_id,)
+        ).fetchone():
             return None
         try:
-            reply = await self._attempt_summary(session_id, plan)
-            if not self._connection.execute(
-                "SELECT 1 FROM sessions WHERE id=?", (session_id,)
-            ).fetchone():
-                return None
-            now = self._clock().timestamp()
-            record_usage(
-                self._connection,
-                session_id,
-                task="compression_summary",
-                model=reply.model,
-                usage=reply.usage,
-                call_id=reply.call_id,
-                now=now,
-            )
-            compacted_ids = {stored.id for stored in plan.compacted}
-            tail = [
-                stored
-                for stored in active_history(self._connection, session_id)
-                if stored.id not in compacted_ids and not stored.message.summary
-            ]
+            reply = await self._attempt_summary(session_id, plan, reuse_prefix=reuse_prefix)
+        except ModelError:
+            self._diagnostic(boundary, "rejected", started)
+            raise
+        return PreparedCompaction(plan, reply, boundary, started)
+
+    def apply_prepared(self, session_id: str, prepared: PreparedCompaction) -> Compaction | None:
+        """Rewrite the session with a prepared summary: in one transaction the plan's messages and
+        any earlier summary become compacted, the summary is stored ahead of the messages still
+        active (those added since the plan was made stay, word for word), and the rebuilt system
+        prompt is frozen. None, leaving the session as it was, when it is gone or the plan went
+        stale (a correction or a change of the task since); raises ModelError when the summary is
+        unusable."""
+        plan, reply, boundary, started = (
+            prepared.plan,
+            prepared.reply,
+            prepared.boundary,
+            prepared.started,
+        )
+        if not self._connection.execute(
+            "SELECT 1 FROM sessions WHERE id=?", (session_id,)
+        ).fetchone():
+            return None
+        now = self._clock().timestamp()
+        record_usage(
+            self._connection,
+            session_id,
+            task="compression_summary",
+            model=reply.model,
+            usage=reply.usage,
+            call_id=reply.call_id,
+            now=now,
+        )
+        compacted = [*([plan.previous_summary] if plan.previous_summary else []), *plan.compacted]
+        ids = {stored.id for stored in compacted}
+        active = active_history(self._connection, session_id)
+        if not ids <= {stored.id for stored in active} or (
+            plan.revision and plan.revision != self._revision(session_id)
+        ):
+            self._diagnostic(boundary, "stale", started)
+            return None
+        tail = [stored for stored in active if stored.id not in ids and not stored.message.summary]
+        try:
+            if reply.truncated:
+                raise ModelError("Compression summary was truncated. Original history retained.")
             body, sent = summary_body(
                 session_id, plan, reply, tail=tail, available=available_skill_names()
             )
         except ModelError:
             self._diagnostic(boundary, "rejected", started)
             raise
+        if archived := code_run.archive_compacted_segment(
+            self._connection, session_id, plan.compacted
+        ):
+            body += (
+                f"\nFull pre-compaction transcript archived at {archived} "
+                "(inspect with CodeRead if exact earlier output is needed)."
+            )
+            sent = f"{SUMMARY_PREFIX}\n{body}\n\n{SUMMARY_END_MARKER}"
         instructions = self._rebuild_prompt(session_id)
         with transaction(self._connection):
             if plan.revision and plan.revision != self._revision(session_id):
                 self._diagnostic(boundary, "stale", started)
                 return None
-            compacted = [
-                *([plan.previous_summary] if plan.previous_summary else []),
-                *plan.compacted,
-            ]
             compact(
                 self._connection,
                 session_id,
@@ -300,7 +401,9 @@ class Compressor:
             after,
         )
 
-    async def _attempt_summary(self, session_id: str, plan: CompressionPlan) -> ModelReply:
+    async def _attempt_summary(
+        self, session_id: str, plan: CompressionPlan, *, reuse_prefix: bool = False
+    ) -> ModelReply:
         scope = tasks.find(self._connection, model_task_context.get() or "")
         boundary = self._boundary(session_id, plan)
         policy = execution_policy()
@@ -333,7 +436,11 @@ class Compressor:
                     ),
                 )
             try:
-                reply = await self._summarize(plan)
+                reply = await (
+                    self._summarize_reusing_prefix(session_id, plan)
+                    if reuse_prefix
+                    else self._summarize(plan)
+                )
             except ModelError as error:
                 with transaction(self._connection):
                     self._connection.execute(
@@ -405,6 +512,46 @@ class Compressor:
             added = max(added, input_tokens(request) - estimate[0])
         return sent + added
 
+    def _summary_target(self, plan: CompressionPlan) -> str:
+        size = int(_tokens(stored.message for stored in plan.compacted) * SUMMARY_RATIO)
+        target = max(SUMMARY_MIN_TOKENS, min(size, SUMMARY_MAX_TOKENS))
+        today = f"{self._clock().astimezone(rep_timezone() or UTC):%A, %B %d, %Y}"
+        return SUMMARY_TARGET.format(tokens=f"{target:,}", today=today)
+
+    async def _summarize_reusing_prefix(self, session_id: str, plan: CompressionPlan) -> ModelReply:
+        """Summarize with the session's own system prompt, tools and messages as the request's
+        start, so the provider's cache of what the run last sent serves it, and the instruction
+        to write the checkpoint comes last. Falls back to `_summarize` when the session has no
+        frozen prompt or the request is too large."""
+        prompt = frozen_system_prompt(self._connection, session_id)
+        if not prompt:
+            return await self._summarize(plan)
+        current = _current_task(plan.revision, 8_000)
+        asked = PREFIX_SUMMARY_REQUEST.format(
+            rules=SUMMARIZER_INSTRUCTIONS,
+            current=current,
+            target=self._summary_target(plan),
+            last=plan.compacted[-1].id,
+        )
+        request = ModelRequest(
+            prompt,
+            [
+                *([plan.previous_summary.message] if plan.previous_summary else []),
+                *(stored.message for stored in plan.compacted),
+                Message("user", asked),
+            ],
+            self._effort,
+            SUMMARY_ANSWER_TOKENS,
+            frozen_tools(self._connection, session_id),
+            cache_scope=session_id,
+            runs_own=False,
+            calls_allowed=False,
+        )
+        try:
+            return await self._transport.reply(request)
+        except (ContextOverflow, InputTooLarge):
+            return await self._summarize(plan)
+
     async def _summarize(self, plan: CompressionPlan) -> ModelReply:
         capacity = self._transport.usable_tokens(SUMMARY_ANSWER_TOKENS, 16_000)
         room = min(
@@ -426,10 +573,7 @@ class Compressor:
             asked = FIRST_SUMMARY_REQUEST.format(current=current, turns=turns)
         else:
             asked = UPDATED_SUMMARY_REQUEST.format(current=current, previous=previous, turns=turns)
-        size = int(_tokens(stored.message for stored in plan.compacted) * SUMMARY_RATIO)
-        target = max(SUMMARY_MIN_TOKENS, min(size, SUMMARY_MAX_TOKENS))
-        today = f"{self._clock().astimezone(rep_timezone() or UTC):%A, %B %d, %Y}"
-        asked += "\n\n" + SUMMARY_TARGET.format(tokens=f"{target:,}", today=today)
+        asked += "\n\n" + self._summary_target(plan)
         request = ModelRequest(
             SUMMARIZER_INSTRUCTIONS,
             [Message("user", asked)],
@@ -453,6 +597,45 @@ def _plan(history: Sequence[StoredMessage]) -> CompressionPlan | None:
     return CompressionPlan(previous, messages[:start]) if start > 0 else None
 
 
+def _tool_call_owners(messages: Sequence[Message]) -> dict[str, int]:
+    return {
+        call.call_id: index
+        for index, message in enumerate(messages)
+        if message.role == "assistant"
+        for call in message.tool_calls
+        if call.call_id
+    }
+
+
+def _earliest_split_owner(
+    tail: Sequence[Message], start: int, owners: Mapping[str, int]
+) -> int | None:
+    split = [
+        owner
+        for message in tail
+        if message.role == "tool" and message.tool_call_id
+        if (owner := owners.get(message.tool_call_id)) is not None and owner < start
+    ]
+    return min(split) if split else None
+
+
+def _atomic_boundary(messages: Sequence[Message], start: int) -> int:
+    """Keep every assistant `tool_calls` message grouped with all of its matching `tool` results
+    so compaction never splits a tool-call turn across `compacted` and `tail`."""
+    if start <= 0 or start >= len(messages):
+        return max(0, min(start, len(messages)))
+    owners = _tool_call_owners(messages)
+    while start > 0:
+        if messages[start].role == "tool":
+            start -= 1
+            continue
+        split_owner = _earliest_split_owner(messages[start:], start, owners)
+        if split_owner is None:
+            break
+        start = split_owner
+    return start
+
+
 def _tail_start(messages: Sequence[Message]) -> int:
     sizes = [_tokens([message]) for message in messages]
     start, kept = len(messages), 0
@@ -462,14 +645,13 @@ def _tail_start(messages: Sequence[Message]) -> int:
     latest_rep = max((i for i, m in enumerate(messages) if m.role == "user"), default=None)
     if start == 0 and latest_rep is not None:
         start = latest_rep
-    while 0 < start < len(messages) and messages[start].role == "tool":
-        start -= 1
+    start = _atomic_boundary(messages, start)
     if (
         latest_rep is not None
         and latest_rep < start
         and sum(sizes[latest_rep:]) <= TAIL_CEILING_TOKENS
     ):
-        start = latest_rep
+        start = _atomic_boundary(messages, latest_rep)
     return start
 
 
@@ -538,6 +720,8 @@ def summary_body(
     tail: Sequence[StoredMessage] = (),
     available: frozenset[str] | None = None,
 ) -> tuple[str, str]:
+    if reply.truncated:
+        raise ModelError("Compression summary was truncated. Original history retained.")
     body = "\n".join(
         line
         for line in redact(reply.text.strip()).splitlines()

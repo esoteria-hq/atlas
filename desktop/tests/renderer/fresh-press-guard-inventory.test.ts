@@ -53,6 +53,7 @@ describe("one fresh-press guard per page", () => {
       "renderer/app/approvals/email-thread.tsx", // an email's HTML, sandboxed with no scripts
       "renderer/app/files/SealedPage.tsx", // a Canvas: canvas/runtime.tsx mounts with the guard
       "renderer/app/files/kept-canvas-frames.tsx", // the same Canvas frames, drawn ahead
+      "renderer/app/session/CodeBrowserTab.tsx", // local dev-server preview, sandboxed
       // An app's own page (MCP Apps): its keys are the view's; main keeps a second Escape and Cmd+K
       // only.
       "renderer/app/views/view-keeper.ts",

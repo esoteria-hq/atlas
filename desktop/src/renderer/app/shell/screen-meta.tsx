@@ -11,6 +11,8 @@ export interface ScreenMeta {
   crumbs: readonly Crumb[];
   title?: string;
   back?: () => void;
+  /** Hide the shell TopBar on desktop when a page draws its own full-bleed header bar. */
+  hideBar?: boolean;
 }
 
 const PublishMeta = createContext<(meta: ScreenMeta | null) => void>(() => undefined);

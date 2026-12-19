@@ -33,6 +33,7 @@ import { openDeviceLine } from "./line";
 import { openDeflatedLineSocket } from "../ws-socket";
 import { watchOnline } from "./online";
 import { boxShellOf, macShell, shellOf, stopTree } from "../mac-commands/shell";
+import { localCodeTools } from "../code-tools";
 import { macJobBox } from "../coding-jobs/box";
 import { linuxJobBox } from "../coding-jobs/linux-box";
 import { CODING_JOBS_FOLDER, localCodingJobs } from "../coding-jobs/jobs";
@@ -142,6 +143,27 @@ export async function startDeviceLine({
     atlasFolders: [userData, realOrAsIs(atlasHome())],
     programs: [realOrAsIs(openCodeFolder), realOrAsIs(piFolder)],
   };
+  const sharedJobBox =
+    process.platform === "linux"
+      ? linuxJobBox({
+          ...jobBoxPlaces,
+          // Linux's box binds back no folder that is or holds every job's folder.
+          atlasFolders: [...jobBoxPlaces.atlasFolders, realOrAsIs(join(home, CODING_JOBS_FOLDER))],
+          filter: join(app.getPath("userData"), "coding-job-filter"),
+          arch: process.arch,
+        })
+      : process.platform === "darwin"
+        ? macJobBox({ ...jobBoxPlaces, temp: realpathSync(tmpdir()) })
+        : undefined;
+  const codeTools = localCodeTools({
+    home,
+    env: process.env,
+    shell: shellOf(process.platform),
+    boxShell: boxShellOf(process.platform),
+    ...(sharedJobBox !== undefined && { box: sharedJobBox }),
+    offLimits: offLimitsToJobs,
+    stop: stopTree(process.platform),
+  });
   const codingJobs =
     process.platform === "darwin" || process.platform === "linux"
       ? localCodingJobs({
@@ -161,19 +183,7 @@ export async function startDeviceLine({
               folder: piFolder,
               install: (into) => installPiPackages(shellOf(process.platform), into),
             }),
-          box:
-            process.platform === "linux"
-              ? linuxJobBox({
-                  ...jobBoxPlaces,
-                  // Linux's box binds back no folder that is or holds every job's folder.
-                  atlasFolders: [
-                    ...jobBoxPlaces.atlasFolders,
-                    realOrAsIs(join(home, CODING_JOBS_FOLDER)),
-                  ],
-                  filter: join(app.getPath("userData"), "coding-job-filter"),
-                  arch: process.arch,
-                })
-              : macJobBox({ ...jobBoxPlaces, temp: realpathSync(tmpdir()) }),
+          ...(sharedJobBox !== undefined && { box: sharedJobBox }),
           paths: {
             skills: codingSkillsFolder({
               packaged: app.isPackaged,
@@ -263,6 +273,7 @@ export async function startDeviceLine({
           open: openOnScreen,
         }
       : undefined,
+    codeTools.handlers,
   );
   const answerAsk = answerer(() => device.connectors, handlers);
   const connectors = localConnectors(
@@ -366,14 +377,17 @@ export async function startDeviceLine({
       line.stop();
       route?.stop();
       commandsShell.stopAll();
+      codeTools.stopAll();
       clearInterval(clearing);
       codingJobs?.stopAll();
     },
     stopWork: () => {
       commandsShell.stopAll();
+      codeTools.stopAll();
       codingJobs?.stopAll();
     },
-    busy: () => pendingAsks > 0 || commandsShell.busy() || (codingJobs?.busy() ?? false),
+    busy: () =>
+      pendingAsks > 0 || commandsShell.busy() || codeTools.busy() || (codingJobs?.busy() ?? false),
     screenAborted: (leaseId, reason) => line.screenAborted(leaseId, reason),
   };
 }

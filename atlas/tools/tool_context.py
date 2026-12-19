@@ -188,6 +188,12 @@ class CodingWireLookup(Protocol):
     def __call__(self, *, messages: bool) -> ModelWire | NoModel: ...
 
 
+class CodeAdvisorPort(Protocol):
+    """Consults a read-only reviewer model on the current Atlas Code session."""
+
+    def __call__(self, question: str, *, context_note: str = "") -> Awaitable[str]: ...
+
+
 @dataclass(frozen=True)
 class ServiceContext:
     """External service ports a tool call may reach (providers, cloud computer, web, devices)."""
@@ -202,6 +208,8 @@ class ServiceContext:
     # The API a new coding job's calls go through the model relay on; None where nothing asks before
     # a launch.
     coding_wire: CodingWireLookup | None = None
+    # Read-only reviewer consultation for Atlas Code runs (`CodeAdvisor`).
+    ask_advisor: CodeAdvisorPort | None = None
 
 
 @dataclass(frozen=True)
@@ -215,6 +223,9 @@ class RunContext:
     stopped: asyncio.Event | None = None
     waiting: StepWaiting | None = None
     evidence_sources: tuple[SourceRef, ...] = ()
+    # Streams the next piece of what the call prints to its step, live (a CodeShell command's
+    # output); called on the run's event loop. None where nothing shows it.
+    emit_output: Callable[[str], None] | None = None
 
 
 @dataclass(frozen=True)

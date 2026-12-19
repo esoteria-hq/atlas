@@ -101,6 +101,7 @@ def test_a_client_joining_an_edits_run_sees_the_edited_text_and_the_reply_so_far
         "status_line": None,
         "on_cloud_computer": False,
         "comeback": None,
+        "thoughts": [],
     }
 
 
