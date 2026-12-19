@@ -606,6 +606,19 @@ describe("an Atlas Code thread", () => {
       "Ran subagent· Found 2 warnings",
     );
   });
+
+  it("keeps Copy, Reply, and Ask it again on Code replies and omits thumbs up/down buttons", () => {
+    renderThread(
+      [prompt("Fix the test"), reply([{ kind: "text", text: "Fixed the flaky timer." }])],
+      CODE_SESSION,
+    );
+
+    const article = one<HTMLElement>("[data-code-reply]");
+    expect(within(article).getByRole("button", { name: "Copy" })).toBeInTheDocument();
+    expect(within(article).getByRole("button", { name: "Ask it again" })).toBeInTheDocument();
+    expect(within(article).queryByRole("button", { name: "Good answer" })).toBeNull();
+    expect(within(article).queryByRole("button", { name: "Bad answer" })).toBeNull();
+  });
 });
 
 describe("a chat that is not Atlas Code", () => {

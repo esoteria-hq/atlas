@@ -40,7 +40,13 @@ const RAIL_SESSIONS = 15;
 
 const CHAT_TITLE = "min-w-0 flex-1 truncate";
 
-export function RailSessions({ folded }: { folded: boolean }) {
+export function RailSessions({
+  folded,
+  mode = "chat",
+}: {
+  folded: boolean;
+  mode?: "chat" | "code";
+}) {
   const stores = useChatStores();
   const {
     ref: rowsRef,
@@ -109,9 +115,15 @@ export function RailSessions({ folded }: { folded: boolean }) {
         onOpen={(id) => navigator.go("session", { id })}
       />
     );
+  if (mode === "code")
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <CodeRailSection codeSessions={codeRows} here={here} freshOf={freshOf} waitsOf={waitsOf} />
+        {outOfDate && <OutOfDateNote className="px-2.5 pt-1.5" />}
+      </div>
+    );
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <CodeRailSection codeSessions={codeRows} here={here} freshOf={freshOf} waitsOf={waitsOf} />
       <div className="flex flex-none items-center pt-4 pb-1.5 pl-2.5">
         <div id="rail-sessions" className="label">
           Chats

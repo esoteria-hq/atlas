@@ -72,7 +72,7 @@ describe("CodeWorktreeBar", () => {
     expect(repoShortName({ ...WORKTREE_SESSION, repo: "" })).toBe("spurdog");
   });
 
-  it("renders a whisper-quiet 44px bar with title, Changes diff stats, Terminal, and Browser", async () => {
+  it("renders a whisper-quiet 44px bar with title and one diff-stat workspace toggle", async () => {
     const { wrapper } = startEngine();
     const onToggleTab = vi.fn();
 
@@ -95,33 +95,25 @@ describe("CodeWorktreeBar", () => {
 
     expect(screen.queryByRole("button", { name: "Branch" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Commit" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Changes" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Terminal" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Browser" })).toBeNull();
     expect(screen.queryByText("Local")).toBeNull();
 
+    const toggleBtn = screen.getByRole("button", { name: "Toggle workspace panel" });
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Changes" })).toHaveTextContent("+11");
+      expect(toggleBtn).toHaveTextContent("+11");
     });
-    const changesBtn = screen.getByRole("button", { name: "Changes" });
-    expect(changesBtn).toHaveAttribute("aria-pressed", "false");
-    expect(changesBtn).toHaveTextContent("-3");
-
-    const terminalBtn = screen.getByRole("button", { name: "Terminal" });
-    expect(terminalBtn).toHaveAttribute("aria-pressed", "true");
-
-    const browserBtn = screen.getByRole("button", { name: "Browser" });
-    expect(browserBtn).toHaveAttribute("aria-pressed", "false");
-    expect(browserBtn.querySelector(".bg-done")).not.toBeNull();
+    expect(toggleBtn).toHaveAttribute("aria-pressed", "true");
+    expect(toggleBtn).toHaveTextContent("-3");
+    expect(toggleBtn.querySelector(".bg-done")).not.toBeNull();
 
     const user = userEvent.setup();
-    await user.click(changesBtn);
-    await user.click(terminalBtn);
-    await user.click(browserBtn);
-
-    expect(onToggleTab).toHaveBeenNthCalledWith(1, "changes");
-    expect(onToggleTab).toHaveBeenNthCalledWith(2, "terminal");
-    expect(onToggleTab).toHaveBeenNthCalledWith(3, "browser");
+    await user.click(toggleBtn);
+    expect(onToggleTab).toHaveBeenCalledWith("terminal");
   });
 
-  it("shows thread title, border when lined, clean Changes label, and toggles Terminal on Cmd+J", async () => {
+  it("shows thread title, border when lined, clean Workspace fallback, and toggles Terminal on Cmd+J", async () => {
     const { wrapper } = startEngine({ files: [] });
     const onToggleTab = vi.fn();
     render(
@@ -129,7 +121,8 @@ describe("CodeWorktreeBar", () => {
         sessionId={WORKTREE_SESSION.session_id}
         title="Polish top bar"
         lined
-        paneTab="changes"
+        paneTab={null}
+        lastTab="changes"
         onToggleTab={onToggleTab}
       />,
       { wrapper },
@@ -138,18 +131,23 @@ describe("CodeWorktreeBar", () => {
     const bar = document.querySelector<HTMLElement>("[data-code-worktree-bar]");
     expect(bar).toHaveClass("border-b");
     expect(screen.getByRole("heading", { level: 1, name: "Polish top bar" })).toBeVisible();
+    const toggleBtn = screen.getByRole("button", { name: "Toggle workspace panel" });
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Changes" })).toHaveTextContent("Changes");
+      expect(toggleBtn).toHaveTextContent("Workspace");
     });
-    expect(screen.getByRole("button", { name: "Changes" })).toHaveAttribute("aria-pressed", "true");
+    expect(toggleBtn).toHaveAttribute("aria-pressed", "false");
     expect(screen.queryByRole("button", { name: "Commit" })).toBeNull();
 
+    const user = userEvent.setup();
+    await user.click(toggleBtn);
+    expect(onToggleTab).toHaveBeenNthCalledWith(1, "changes");
+
     fireEvent.keyDown(window, { key: "j", metaKey: true });
-    expect(onToggleTab).toHaveBeenCalledWith("terminal");
+    expect(onToggleTab).toHaveBeenNthCalledWith(2, "terminal");
   });
 });
 
-describe("CodeInvite (Serene Code Home)", () => {
+describe("CodeInvite (Atlas Code Home)", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });

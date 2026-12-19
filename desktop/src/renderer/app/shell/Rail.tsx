@@ -40,6 +40,8 @@ const SHORT_FOLDED_ROWS_GAP = "[@media(max-height:674px)]:gap-0.5!";
 export const SHORT_OPEN_ROWS = "[@media(max-height:760px)]:gap-0";
 
 const LIT_ROW = '[aria-current="page"], [data-rail-here]';
+type RailMode = "chat" | "code";
+
 export function Rail({
   navRef,
   peek,
@@ -87,6 +89,10 @@ export function Rail({
     const here = middleRef.current?.querySelector<HTMLElement>(LIT_ROW);
     here?.scrollIntoView?.({ block: "nearest" });
   }, [lit, shownFolded]);
+  const [railMode, setRailMode] = useState<RailMode>("chat");
+  const chooseRailMode = (mode: RailMode) => {
+    setRailMode(mode);
+  };
   const [foldPressShield, setFoldPressShield] = useState<DOMRect | null>(null);
   const [foldSeen, setFoldSeen] = useState({ folded: fold.folded, held: false });
   if (foldSeen.folded !== fold.folded)
@@ -173,6 +179,8 @@ export function Rail({
         lights={lights}
         peeking={peeking}
         menuOpen={menuOpen}
+        mode={railMode}
+        onModeChange={chooseRailMode}
         onCloseMenu={onCloseMenu}
         foldKey={foldKey}
       />
@@ -215,7 +223,7 @@ export function Rail({
             {pages}
             <RailTeam folded={false} />
             <div data-rail-chats-room="" className="flex min-h-24 flex-[1_1_0px] flex-col">
-              <RailSessions folded={false} />
+              <RailSessions folded={false} mode={railMode} />
             </div>
           </div>
         </div>
@@ -293,6 +301,8 @@ function RailHead({
   lights,
   peeking,
   menuOpen,
+  mode,
+  onModeChange,
   onCloseMenu,
   foldKey,
 }: {
@@ -301,6 +311,8 @@ function RailHead({
   lights: boolean;
   peeking: boolean;
   menuOpen: boolean;
+  mode: RailMode;
+  onModeChange: (mode: RailMode) => void;
   onCloseMenu: () => void;
   foldKey: ReactNode;
 }) {
@@ -338,6 +350,36 @@ function RailHead({
           >
             {folded ? <AtlasMark size={20} /> : <Lockup size={RAIL_LOCKUP} />}
           </button>
+          {!folded && (
+            <div
+              aria-label="Workspace mode"
+              data-rail-mode-toggle=""
+              className="no-drag inline-flex items-center rounded-[10px] bg-paper-3 p-0.5"
+            >
+              {(
+                [
+                  { id: "chat", label: "Chat" },
+                  { id: "code", label: "Code" },
+                ] as const
+              ).map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  data-raw="chip"
+                  aria-pressed={mode === option.id}
+                  onClick={() => onModeChange(option.id)}
+                  className={cn(
+                    "rounded-[6px] px-2 py-0.5 text-[11px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-grow-line",
+                    mode === option.id
+                      ? "bg-paper-2 text-ink shadow-xs"
+                      : "text-ink-3 hover:text-ink",
+                  )}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          )}
           {menu ? (
             <Button
               variant="ghost"

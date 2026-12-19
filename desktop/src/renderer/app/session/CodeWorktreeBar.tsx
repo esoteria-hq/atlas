@@ -1,13 +1,17 @@
 // The whisper-quiet 44px top bar for an Atlas Code thread: thread title on the left, window drag
-// and health notice in the middle, and Changes, Terminal, and Browser toggles on the right.
+// and health notice in the middle, and one quiet workspace diff-stat toggle on the right.
+import { useStore } from "@nanostores/react";
+import { atom } from "nanostores";
+import { use } from "react";
 import type { CodeSessionView } from "../../../contract/generated";
 import { useCodeGitStatus } from "../../api/code-sessions";
 import { Icon } from "../../components/icon";
-import { Button } from "../../components/ui/button";
 import { useModKey } from "../../lib/use-window-key";
 import { cn } from "../../lib/utils";
-import type { CodeWorkspaceTab } from "../../store/side-pane";
+import { type CodeWorkspaceTab, SidePaneContext, type SidePaneState } from "../../store/side-pane";
 import { BarLine } from "../shell/TopBar";
+
+const NO_PANE = atom<SidePaneState>({ bySession: {} });
 
 const baseName = (path: string): string => path.replace(/\/+$/, "").split("/").pop() || path;
 
@@ -23,6 +27,7 @@ export function CodeWorktreeBar({
   title,
   lined,
   paneTab,
+  lastTab,
   browserLive = false,
   onToggleTab,
 }: {
@@ -30,15 +35,21 @@ export function CodeWorktreeBar({
   title: string;
   lined: boolean;
   paneTab: CodeWorkspaceTab | null;
+  lastTab?: CodeWorkspaceTab | undefined;
   browserLive?: boolean;
   onToggleTab: (tab: CodeWorkspaceTab) => void;
 }) {
   useModKey("j", () => onToggleTab("terminal"));
+  const sidePane = use(SidePaneContext);
+  const paneState = useStore(sidePane?.$pane ?? NO_PANE);
+  const rememberedTab =
+    lastTab ?? (sidePane ? sidePane.of(paneState, sessionId).lastCodeTab : undefined) ?? "changes";
   const files = useCodeGitStatus(sessionId).data?.files ?? [];
   const added = files.reduce((sum, file) => sum + (file.added ?? 0), 0);
   const removed = files.reduce((sum, file) => sum + (file.removed ?? 0), 0);
   const hasTitle = title.trim().length > 0;
   const heading = hasTitle ? title.trim() : "New thread";
+  const open = paneTab !== null;
 
   return (
     <header
@@ -60,48 +71,31 @@ export function CodeWorktreeBar({
       </h1>
       <div aria-hidden="true" className="drag mx-2 min-w-[16px] flex-1 self-stretch" />
       <BarLine />
-      <div className="flex flex-none items-center gap-1">
-        <Button
-          type="button"
-          variant={paneTab === "changes" ? "quiet" : "faint"}
-          size="sm"
-          aria-label="Changes"
-          aria-pressed={paneTab === "changes"}
-          onClick={() => onToggleTab("changes")}
-        >
-          <Icon name="layers" size="xs" />
-          {added > 0 || removed > 0 ? (
-            <span className="flex items-center gap-1 font-mono text-faint tabular-nums">
-              <span className="text-done">+{added}</span>
-              <span className="text-ink-3">-{removed}</span>
-            </span>
-          ) : (
-            <span>Changes</span>
-          )}
-        </Button>
-        <Button
-          type="button"
-          variant={paneTab === "terminal" ? "quiet" : "faint"}
-          size="sm"
-          aria-label="Terminal"
-          aria-pressed={paneTab === "terminal"}
-          onClick={() => onToggleTab("terminal")}
-        >
-          <Icon name="term" size="xs" />
-        </Button>
-        <Button
-          type="button"
-          variant={paneTab === "browser" ? "quiet" : "faint"}
-          size="sm"
-          aria-label="Browser"
-          aria-pressed={paneTab === "browser"}
-          onClick={() => onToggleTab("browser")}
-        >
-          {browserLive && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-done" />}
-          <Icon name="eye" size="xs" />
-          <span>Browser</span>
-        </Button>
-      </div>
+      <button
+        type="button"
+        data-raw="tile"
+        data-code-workspace-toggle=""
+        aria-label="Toggle workspace panel"
+        aria-pressed={open}
+        title={open ? "Hide workspace panel" : "Show workspace panel"}
+        onClick={() => onToggleTab(paneTab ?? rememberedTab)}
+        className={cn(
+          "inline-flex flex-none items-center gap-1.5 rounded-[6px] px-2 py-1 text-meta transition-colors outline-none hover:bg-paper-3 hover:text-ink focus-visible:ring-2 focus-visible:ring-grow-line",
+          open || browserLive ? "text-ink" : "text-ink-3",
+          open && "bg-paper-2",
+        )}
+      >
+        <Icon name="panel" size="s" />
+        {added > 0 || removed > 0 ? (
+          <span className="flex items-center gap-1 font-mono text-faint tabular-nums">
+            <span className="text-done">+{added}</span>
+            <span className="text-ink-3">-{removed}</span>
+          </span>
+        ) : (
+          <span>Workspace</span>
+        )}
+        {browserLive && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-done" />}
+      </button>
     </header>
   );
 }

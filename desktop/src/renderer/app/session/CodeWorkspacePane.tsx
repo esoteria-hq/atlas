@@ -42,12 +42,18 @@ function detectDevServerUrl(steps: readonly ToolStep[], runs: readonly ManualRun
 export function CodeWorkspacePane({
   sessionId,
   initialTab = "changes",
+  onTabChange,
   onComment,
+  headerStart,
+  headerEnd,
 }: {
   sessionId: string;
   initialTab?: CodeWorkspaceTab;
+  onTabChange?: (tab: CodeWorkspaceTab) => void;
   /** Takes a review note the user wrote on the diff; else it goes into the chat's box. */
   onComment?: (text: string) => void;
+  headerStart?: ReactNode;
+  headerEnd?: ReactNode;
 }) {
   const [tab, setTab] = useState<CodeWorkspaceTab>(initialTab);
   const [asked, setAsked] = useState(initialTab);
@@ -71,30 +77,46 @@ export function CodeWorkspacePane({
   const detectedUrl = detectDevServerUrl(steps, runs);
   const previewUrl = activeUrl ?? detectedUrl;
 
+  const selectTab = (next: CodeWorkspaceTab) => {
+    setTab(next);
+    onTabChange?.(next);
+  };
+
   const openBrowser = (url: string) => {
     setActiveUrl(url);
-    setTab("browser");
+    selectTab("browser");
   };
 
   return (
-    <div data-code-workspace="" className="flex min-h-0 flex-1 flex-col bg-paper-2">
-      <div
-        role="tablist"
-        aria-label="Code workspace"
-        className="flex flex-none items-center gap-1 border-b border-hair-2 px-3 py-1.5"
-      >
-        <PaneTab selected={tab === "changes"} onSelect={() => setTab("changes")}>
-          Changes
-          {changed > 0 && <span className="tabular-nums text-ink-3">{changed}</span>}
-        </PaneTab>
-        <PaneTab selected={tab === "terminal"} onSelect={() => setTab("terminal")}>
-          Terminal
-        </PaneTab>
-        <PaneTab selected={tab === "browser"} onSelect={() => setTab("browser")}>
-          Browser
-          {previewUrl && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-done" />}
-        </PaneTab>
-      </div>
+    <div data-code-workspace="" className="flex min-h-0 flex-1 flex-col bg-paper">
+      <header className="flex h-12 flex-none items-center gap-1.5 border-b border-hair bg-paper pr-2.5 pl-4">
+        {headerStart}
+        <div
+          role="tablist"
+          aria-label="Code workspace"
+          className="inline-flex h-full min-w-0 items-stretch gap-4"
+        >
+          <PaneTab selected={tab === "changes"} onSelect={() => selectTab("changes")}>
+            <span>Changes</span>
+            {changed > 0 && (
+              <span
+                data-tab-count=""
+                className="rounded-full bg-paper-2 px-1.5 py-0.5 text-[10px] leading-none text-ink-3 tabular-nums"
+              >
+                {changed}
+              </span>
+            )}
+          </PaneTab>
+          <PaneTab selected={tab === "terminal"} onSelect={() => selectTab("terminal")}>
+            <span>Terminal</span>
+          </PaneTab>
+          <PaneTab selected={tab === "browser"} onSelect={() => selectTab("browser")}>
+            <span>Browser</span>
+            {previewUrl && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-done" />}
+          </PaneTab>
+        </div>
+        {headerEnd && <div className="ml-auto flex flex-none items-center gap-1">{headerEnd}</div>}
+      </header>
       {tab === "changes" ? (
         <ChangesTab sessionId={sessionId} onComment={onComment} />
       ) : tab === "terminal" ? (
@@ -135,11 +157,17 @@ function PaneTab({
       aria-selected={selected}
       onClick={onSelect}
       className={cn(
-        "flex h-[28px] items-center gap-1.5 rounded-lg px-2.5 text-meta text-ink-2 hover:bg-paper-3 hover:text-ink",
-        selected && "bg-paper text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] hover:bg-paper",
+        "relative inline-flex min-w-0 items-center gap-1.5 px-0.5 text-meta font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-grow-line",
+        selected ? "text-ink" : "text-ink-3 hover:text-ink",
       )}
     >
       {children}
+      {selected && (
+        <span
+          aria-hidden="true"
+          className="absolute inset-x-0 bottom-0 h-[2px] rounded-t-full bg-ink"
+        />
+      )}
     </button>
   );
 }
@@ -299,7 +327,7 @@ function ChangesTab({
         ) : (
           <ul
             aria-label="Changed files"
-            className="m-0 flex list-none flex-col gap-0.5 rounded-lg border border-hair p-1.5"
+            className="m-0 flex list-none flex-col gap-0.5 rounded-[10px] border border-hair p-1.5"
           >
             <li>
               <button
@@ -406,7 +434,7 @@ function ChangesTab({
       </div>
       <form
         aria-label="Commit"
-        className="flex flex-none items-center gap-1.5 border-t border-hair-2 bg-paper-2 px-3 py-2"
+        className="flex flex-none items-center gap-1.5 border-t border-hair bg-paper px-3 py-2"
         onSubmit={(event) => {
           event.preventDefault();
           void commit();
@@ -656,7 +684,7 @@ function TerminalTab({
       )}
       <form
         aria-label="Run a command"
-        className="flex flex-none items-center gap-1.5 border-t border-hair-2 bg-paper-2 px-3 py-2"
+        className="flex flex-none items-center gap-1.5 border-t border-hair bg-paper px-3 py-2"
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
