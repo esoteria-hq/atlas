@@ -405,8 +405,8 @@ def summary(
 # and session, Atlas's work's task's session.
 _BENEFIT_SESSIONS = (
     "SELECT f.outcome_id, a.area, COALESCE(a.session_id, t.session_id) FROM financial_cards f"
-    " LEFT JOIN approvals a ON f.card_key = 'approval:' || a.id"
-    " LEFT JOIN tasks t ON f.card_key = 'execution:' || t.id"
+    " LEFT JOIN approvals a ON f.kind = 'approval' AND a.id = f.card_id"
+    " LEFT JOIN tasks t ON f.kind = 'execution' AND t.id = f.card_id"
     " WHERE f.outcome_id IS NOT NULL"
 )
 

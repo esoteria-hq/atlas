@@ -76,6 +76,7 @@ def open_index(file: Path) -> sqlite3.Connection:
     connection.execute("PRAGMA busy_timeout = 5000")
     state = _shape_state(connection)
     if state == "ready":
+        connection.execute("PRAGMA synchronous = NORMAL")
         return connection
     if state == "stale":
         connection.close()
@@ -84,6 +85,7 @@ def open_index(file: Path) -> sqlite3.Connection:
         connection = sqlite3.connect(file, check_same_thread=False)
         connection.execute("PRAGMA busy_timeout = 5000")
     connection.execute("PRAGMA journal_mode = WAL")
+    connection.execute("PRAGMA synchronous = NORMAL")
     connection.executescript(_SCHEMA)
     connection.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('shape', ?)", (_SHAPE,))
     connection.commit()

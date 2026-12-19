@@ -249,11 +249,16 @@ _COUNTING = (
     "WHERE c.eligible=1 AND c.suppressed=0 AND c.card_id NOT IN (SELECT card FROM set_aside) "
     "AND (c.kind='approval' OR c.card_id NOT IN (SELECT card FROM drafted)))"
 )
-_WORK = (
-    "SELECT c.outcome,w.work,a.created_at FROM counting c LEFT JOIN approvals a ON a.id=c.card "
+_IN_PLAY = (
+    "SELECT o.id,o.book,o.currency,o.aggregate_cents,"
+    "COALESCE((SELECT SUM(l.amount_cents) FROM financial_ledger l WHERE l.outcome_id=o.id),0),"
+    "w.work,a.created_at "
+    "FROM counting c JOIN financial_outcomes o ON o.id=c.outcome "
+    "LEFT JOIN approvals a ON a.id=c.card "
     "LEFT JOIN (SELECT up.card,COALESCE(e.execution_id,up.id) AS work FROM up JOIN tasks t ON "
     "t.id=up.id AND t.parent_id IS NULL LEFT JOIN execution_followups e ON e.task_id=up.id) w "
-    "ON c.kind='approval' AND w.card=c.card"
+    "ON c.kind='approval' AND w.card=c.card "
+    "WHERE o.aggregate_cents IS NOT NULL AND o.closed=0 AND o.book!='answer'"
 )
 
 
@@ -261,19 +266,17 @@ def in_play(database: sqlite3.Connection) -> dict[str, InPlay]:
     """The money still in play, by benefit id, which every total and card figure reads. A draft
     and the work that prepared it count once
     (docs/adr/2026-10-25-a-draft-and-the-work-that-prepared-it-count-once.md)."""
-    common = f"WITH RECURSIVE {_DRAFTED_WORK}, {_SET_ASIDE}, {_COUNTING} "
     rows = database.execute(
-        f"{common}SELECT o.id,o.book,o.currency,o.aggregate_cents,"
-        "COALESCE((SELECT SUM(l.amount_cents) FROM financial_ledger l WHERE l.outcome_id=o.id),0) "
-        "FROM financial_outcomes o WHERE o.aggregate_cents IS NOT NULL AND o.closed=0 AND "
-        "o.book!='answer' AND o.id IN (SELECT outcome FROM counting)"
+        f"WITH RECURSIVE {_DRAFTED_WORK}, {_SET_ASIDE}, {_COUNTING} {_IN_PLAY}"
     ).fetchall()
     found: dict[str, InPlay] = {}
-    for outcome, book, currency, amount, realized in rows:
+    cards: list[tuple[str, str | None, float | None]] = []
+    for outcome, book, currency, amount, realized, work, created in rows:
         remaining = max(0, amount - realized)
         if remaining:
             found[outcome] = InPlay(book, currency, remaining)
-    return _once_per_work(found, database.execute(f"{common}{_WORK}").fetchall())
+            cards.append((outcome, work, created))
+    return _once_per_work(found, cards)
 
 
 def _once_per_work(

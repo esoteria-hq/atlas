@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from atlas.store.db import connect, migrate, open_database, transaction
+from atlas.store.rolodex_page_index import open_index
 from tests.waits import HANG_GUARD
 
 
@@ -262,6 +263,25 @@ def test_the_copy_tests_take_holds_what_migrating_an_empty_database_builds(
 
         assert _contents(database_in_memory) == _contents(migrated)
     assert database_in_memory.execute("PRAGMA foreign_keys").fetchone() == (1,)
+
+
+@pytest.mark.no_database
+def test_open_database_uses_wal_and_normal_synchronous() -> None:
+    with closing(open_database()) as database:
+        assert database.execute("PRAGMA journal_mode").fetchone() == ("wal",)
+        assert database.execute("PRAGMA synchronous").fetchone() == (1,)
+        assert database.execute("PRAGMA foreign_keys").fetchone() == (1,)
+
+
+@pytest.mark.no_database
+def test_rolodex_index_uses_wal_and_normal_synchronous(tmp_path: Path) -> None:
+    index_file = tmp_path / "rolodex_index.db"
+    with closing(open_index(index_file)) as fresh:
+        assert fresh.execute("PRAGMA journal_mode").fetchone() == ("wal",)
+        assert fresh.execute("PRAGMA synchronous").fetchone() == (1,)
+    with closing(open_index(index_file)) as reopened:
+        assert reopened.execute("PRAGMA journal_mode").fetchone() == ("wal",)
+        assert reopened.execute("PRAGMA synchronous").fetchone() == (1,)
 
 
 def _contents(database: sqlite3.Connection) -> dict[str, object]:
