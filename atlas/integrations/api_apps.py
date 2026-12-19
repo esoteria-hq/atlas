@@ -8,6 +8,7 @@ import functools
 import json
 import logging
 import re
+from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass, field
@@ -84,11 +85,19 @@ class _KeysWithheld(logging.Filter):
 logging.getLogger("httpx").addFilter(_KeysWithheld())
 
 _TYPES = frozenset({"string", "integer", "number", "boolean", "array", "object"})
+_CACHE_LIMIT = 256
+_VALIDATOR_LIMIT = 1024
+_METHODS_CACHE: OrderedDict[tuple[str, str], tuple[App, tuple[Json, ...], dict[str, Method]]] = (
+    OrderedDict()
+)
+_ACTIONS_CACHE: OrderedDict[str, tuple[App, tuple[Json, ...], tuple[AppAction, ...]]] = (
+    OrderedDict()
+)
+_SCHEMA_ACTION_IDS: OrderedDict[str, tuple[tuple[Json, ...], frozenset[str]]] = OrderedDict()
+_VALIDATORS: OrderedDict[tuple[str, str], tuple[Json, Any]] = OrderedDict()
 
 
-def methods(app: App, settings: Mapping[str, str] | None = None) -> dict[str, Method]:
-    """Every method of the app's catalogue, by id, each at the app's API base as its entry has it
-    now. Raises FileNotFoundError for an app with no catalogue."""
+def _base_url(app: App, settings: Mapping[str, str] | None) -> str:
     route = cast(ApiRoute, app.route)
     base = route.base
     if route.region_bases and settings is not None:
@@ -100,7 +109,19 @@ def methods(app: App, settings: Mapping[str, str] | None = None) -> dict[str, Me
         base = route.region_bases[region]
     if route.tenant_setting and settings is not None:
         base = api_tenants.base(route, settings)
-    return {
+    return base
+
+
+def _methods_cached(app: App, base: str) -> dict[str, Method]:
+    entries = _catalogue(app.id)
+    key = (app.id, base)
+    cached = _METHODS_CACHE.get(key)
+    if cached is not None and cached[0] is app and cached[1] is entries:
+        _METHODS_CACHE.move_to_end(key)
+        return cached[2]
+    route = cast(ApiRoute, app.route)
+    bound = frozenset(route.bound_parameters) | frozenset(route.bound_body)
+    built = {
         entry["id"]: Method(
             id=entry["id"],
             http_method=entry["method"],
@@ -117,17 +138,39 @@ def methods(app: App, settings: Mapping[str, str] | None = None) -> dict[str, Me
             content_type=entry.get("content_type", "application/json"),
             sends=entry.get("sends", {}),
             key_in_body=entry.get("key_in_body", False),
-            input_schema=_bound_schema(entry.get("input_schema"), route),
+            input_schema=_bound_schema(entry.get("input_schema"), bound),
             query_defaults=entry.get("query_defaults", {}),
         )
-        for entry in _catalogue(app.id)
+        for entry in entries
     }
+    _METHODS_CACHE[key] = (app, entries, built)
+    if len(_METHODS_CACHE) > _CACHE_LIMIT:
+        _METHODS_CACHE.popitem(last=False)
+    return built
 
 
-def _bound_schema(schema: Json | None, route: ApiRoute) -> Json | None:
+def _validator(app_id: str, action: str, schema: Json) -> Any:
+    key = (app_id, action)
+    cached = _VALIDATORS.get(key)
+    if cached is not None and cached[0] is schema:
+        _VALIDATORS.move_to_end(key)
+        return cached[1]
+    validator = cast(Any, Draft202012Validator)(schema)
+    _VALIDATORS[key] = (schema, validator)
+    if len(_VALIDATORS) > _VALIDATOR_LIMIT:
+        _VALIDATORS.popitem(last=False)
+    return validator
+
+
+def methods(app: App, settings: Mapping[str, str] | None = None) -> dict[str, Method]:
+    """Every method of the app's catalogue, by id, each at the app's API base as its entry has it
+    now. Raises FileNotFoundError for an app with no catalogue."""
+    return dict(_methods_cached(app, _base_url(app, settings)))
+
+
+def _bound_schema(schema: Json | None, bound: frozenset[str]) -> Json | None:
     if schema is None:
         return None
-    bound = set(route.bound_parameters) | set(route.bound_body)
     return {
         **schema,
         "properties": {k: v for k, v in schema["properties"].items() if k not in bound},
@@ -145,16 +188,34 @@ def actions(app: App) -> list[AppAction]:
     """Every method of the app's catalogue as an app action: its id, the vendor's words cut short,
     and one input schema for its path, query and body parameters. Sales-only exclusions are
     also enforced at dispatch."""
-    return [
+    entries = _catalogue(app.id)
+    cached = _ACTIONS_CACHE.get(app.id)
+    if cached is not None and cached[0] is app and cached[1] is entries:
+        _ACTIONS_CACHE.move_to_end(app.id)
+        return list(cached[2])
+    built = tuple(
         AppAction(method.id, cut_short(method.about), _input_schema(method), hints=method.hints)
-        for method in methods(app).values()
+        for method in _methods_cached(app, cast(ApiRoute, app.route).base).values()
         if app.shelf not in SALES_SHELVES or app_runs(app, method.id) != "never"
-    ]
+    )
+    _ACTIONS_CACHE[app.id] = (app, entries, built)
+    if len(_ACTIONS_CACHE) > _CACHE_LIMIT:
+        _ACTIONS_CACHE.popitem(last=False)
+    return list(built)
 
 
 def has_input_schema(app: App, action: str) -> bool:
     """Whether this action declares a complete schema rather than legacy descriptive types."""
-    return any(entry["id"] == action and "input_schema" in entry for entry in _catalogue(app.id))
+    entries = _catalogue(app.id)
+    cached = _SCHEMA_ACTION_IDS.get(app.id)
+    if cached is not None and cached[0] is entries:
+        _SCHEMA_ACTION_IDS.move_to_end(app.id)
+        return action in cached[1]
+    ids = frozenset(entry["id"] for entry in entries if "input_schema" in entry)
+    _SCHEMA_ACTION_IDS[app.id] = (entries, ids)
+    if len(_SCHEMA_ACTION_IDS) > _CACHE_LIMIT:
+        _SCHEMA_ACTION_IDS.popitem(last=False)
+    return action in ids
 
 
 def _input_schema(method: Method) -> Json:
@@ -268,11 +329,11 @@ async def send(
     says. Raises ProviderError with nothing sent, as `run` does; httpx errors when the app doesn't
     answer."""
     route = cast(ApiRoute, app.route)
-    method = methods(app, settings).get(action)
+    method = _methods_cached(app, _base_url(app, settings)).get(action)
     if method is None:
         raise ProviderError("not_found", f"{app.name} has no action {action}.")
     if method.input_schema is not None:
-        validator = cast(Any, Draft202012Validator)(method.input_schema)
+        validator = _validator(app.id, action, method.input_schema)
         error = next(validator.iter_errors(arguments), None)
         if error is not None:
             raise ProviderError("failed", f"{app.name}'s {action} wasn't sent: {error.message}")

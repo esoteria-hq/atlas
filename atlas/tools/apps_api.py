@@ -2,6 +2,7 @@
 server (docs/adr/2026-10-11-more-apps-share-one-pair-of-tools.md)."""
 
 import json
+from collections import OrderedDict
 from dataclasses import replace
 from typing import Any, cast
 
@@ -172,7 +173,8 @@ async def _actions(reaches: list[Reach]) -> tuple[dict[str, list[AppAction]], li
             )
             continue
         known = actions.setdefault(app.id, [])
-        known += [action for action in read if action.id not in {a.id for a in known}]
+        known_ids = {a.id for a in known}
+        known += [action for action in read if action.id not in known_ids]
     return actions, problems
 
 
@@ -491,6 +493,25 @@ def _wrapped_parameters(
     return {**top_level, "parameters": wrapped}
 
 
+_VALIDATORS: OrderedDict[int, tuple[JsonObject, Any]] = OrderedDict()
+_MAX_VALIDATORS = 1024
+
+
+def _schema_validator(schema: JsonObject) -> Any:
+    key = id(schema)
+    cached = _VALIDATORS.get(key)
+    if cached is not None and cached[0] is schema:
+        _VALIDATORS.move_to_end(key)
+        return cached[1]
+    from jsonschema import Draft202012Validator
+
+    validator = cast(Any, Draft202012Validator)(schema)
+    _VALIDATORS[key] = (schema, validator)
+    if len(_VALIDATORS) > _MAX_VALIDATORS:
+        _VALIDATORS.popitem(last=False)
+    return validator
+
+
 def _validated_arguments(
     app: App, action_id: str, arguments: JsonObject, accepts: JsonObject, schema: JsonObject
 ) -> JsonObject:
@@ -510,9 +531,7 @@ def _validated_arguments(
     if native_app(app.id) or (
         isinstance(app.route, ApiRoute) and api_apps.has_input_schema(app, action_id)
     ):
-        from jsonschema import Draft202012Validator
-
-        validator = cast(Any, Draft202012Validator)(schema)
+        validator = _schema_validator(schema)
         if error := next(validator.iter_errors(arguments), None):
             raise AppRefused(f"{app.name}'s {action_id} wasn't sent: {error.message}")
     return arguments

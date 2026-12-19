@@ -2,6 +2,7 @@
 user's words (`words`, which the apps' search matches by too), and a call's URL from its
 parameters."""
 
+import functools
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
@@ -9,6 +10,10 @@ from typing import Any
 from urllib.parse import quote
 
 type Json = dict[str, Any]
+
+_CAMEL = re.compile(r"([a-z])([A-Z])")
+_WORD = re.compile(r"[a-z0-9]+")
+_PATH_PARAM = re.compile(r"\{(\+?)([A-Za-z0-9_.-]+)\}")
 
 EMAIL_SEND_REFUSAL = (
     "Use DraftExternalMessage (platform email) to prepare the email Send card with its final "
@@ -92,16 +97,31 @@ class BadCall(ValueError):
     """The parameters don't fit the method; says how, for the model."""
 
 
+@functools.lru_cache(maxsize=4096)
+def _method_terms(
+    method_id: str, family: str, about: str, hints: str
+) -> tuple[frozenset[str], frozenset[str]]:
+    named = frozenset(_tokens(method_id)) | frozenset(_tokens(family))
+    described_words = frozenset(_tokens(about)) | frozenset(_tokens(hints))
+    return named, described_words
+
+
 def search(methods: Iterable[Method], query: str, *, limit: int) -> list[Method]:
     """The methods that best match the user's words, best first; never one Atlas refuses."""
     wanted = words(query)
+    if not wanted:
+        return []
     scored: list[tuple[float, str, Method]] = []
     for method in methods:
         if method.refused is not None:
             continue
-        named = words(method.id) | words(method.family)
-        described = words(method.about) | words(method.hints)
-        score = sum(3.0 if word in named else 1.0 if word in described else 0.0 for word in wanted)
+        named, described_words = _method_terms(method.id, method.family, method.about, method.hints)
+        score = 0.0
+        for word in wanted:
+            if word in named:
+                score += 3.0
+            elif word in described_words:
+                score += 1.0
         if score:
             scored.append((score, method.id, method))
     scored.sort(
@@ -139,7 +159,7 @@ def request(method: Method, parameters: Json) -> tuple[str, Json]:
         reserved, name = match[1] == "+", match[2]
         return quote(str(parameters[name]), safe="/@:" if reserved else "@:")
 
-    url = re.sub(r"\{(\+?)([A-Za-z0-9_.-]+)\}", filled, method.url)
+    url = _PATH_PARAM.sub(filled, method.url)
     query = {
         name: value
         for name, value in parameters.items()
@@ -152,16 +172,21 @@ def _climbs(value: str) -> bool:
     return not value or any(part in ("", ".", "..") for part in value.split("/"))
 
 
+@functools.lru_cache(maxsize=8192)
+def _tokens(text: str) -> tuple[str, ...]:
+    spaced = _CAMEL.sub(r"\1 \2", text)
+    return tuple(_stem(word) for word in _WORD.findall(spaced.lower()) if len(word) > 1)
+
+
 def words(text: str) -> set[str]:
     """The words of `text` as search matches them: camelCase and dashes split, lower case, each
     of two letters or more, a plural or -ing ending taken off."""
-    return set(words_in_order(text))
+    return set(_tokens(text))
 
 
 def words_in_order(text: str) -> list[str]:
     """`words`, in the order `text` has them, repeats kept."""
-    spaced = re.sub(r"([a-z])([A-Z])", r"\1 \2", text)
-    return [_stem(word) for word in re.findall(r"[a-z0-9]+", spaced.lower()) if len(word) > 1]
+    return list(_tokens(text))
 
 
 def _stem(word: str) -> str:

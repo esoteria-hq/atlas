@@ -4,6 +4,7 @@ describe and call the rest by namespace, and the log line that counts their call
 
 import json
 import logging
+from collections import OrderedDict
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from typing import Any, cast
@@ -518,9 +519,26 @@ def catalog_tools(context: ToolContext) -> list[JsonObject]:
     ]
 
 
+_VALIDATORS: OrderedDict[int, tuple[JsonObject, Any]] = OrderedDict()
+_MAX_VALIDATORS = 512
+
+
+def _validator_for(schema: JsonObject) -> Any:
+    key = id(schema)
+    cached = _VALIDATORS.get(key)
+    if cached is not None and cached[0] is schema:
+        _VALIDATORS.move_to_end(key)
+        return cached[1]
+    validator = cast(Any, Draft202012Validator)(schema)
+    _VALIDATORS[key] = (schema, validator)
+    if len(_VALIDATORS) > _MAX_VALIDATORS:
+        _VALIDATORS.popitem(last=False)
+    return validator
+
+
 def schema_problem(schema: JsonObject, value: object) -> str | None:
     """The first concrete argument error, or None for a valid call."""
-    validator = cast(Any, Draft202012Validator)(schema)
+    validator = _validator_for(schema)
     errors = sorted(validator.iter_errors(value), key=lambda error: str(error.path))
     return str(errors[0].message) if errors else None
 
