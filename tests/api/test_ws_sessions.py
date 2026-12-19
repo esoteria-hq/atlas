@@ -58,6 +58,9 @@ def test_the_list_holds_chat_sessions_most_recently_active_first(
                 "area": None,
                 "starter": None,
                 "code": None,
+                "chat_mode": "teammate",
+                "model_override": None,
+                "effort_override": None,
             },
             {
                 "id": globex,
@@ -68,6 +71,9 @@ def test_the_list_holds_chat_sessions_most_recently_active_first(
                 "area": None,
                 "starter": None,
                 "code": None,
+                "chat_mode": "teammate",
+                "model_override": None,
+                "effort_override": None,
             },
         ]
     }
@@ -256,6 +262,7 @@ def test_resume_attaches_this_client_and_returns_the_run_going_as_of_the_latest_
             "on_cloud_computer": False,
             "comeback": None,
             "thoughts": [],
+            "thought_seconds": None,
         },
         "epoch": while_running["epoch"],
         "latest_seq": 1,

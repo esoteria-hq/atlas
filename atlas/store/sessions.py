@@ -441,13 +441,13 @@ def rate_reply(
             f" WHERE session_id = ? AND id >= ? AND {SHOWN} ORDER BY id",
             (session_id, message_id),
         ).fetchall()
-    if (
-        not rows
-        or rows[0][0] != message_id
-        or rows[0][1] != "user"
-        or display_of(rows[0][2]).out_of_band
-    ):
-        return False
+        if (
+            not rows
+            or rows[0][0] != message_id
+            or rows[0][1] != "user"
+            or display_of(rows[0][2]).out_of_band
+        ):
+            return False
         for row_id, role, display in rows[1:]:
             shown = display_of(display)
             if role == "user" and not shown.out_of_band:
