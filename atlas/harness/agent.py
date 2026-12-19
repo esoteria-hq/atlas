@@ -39,7 +39,10 @@ from atlas.harness.delegation import Delegations
 from atlas.harness.events import (
     CorrectionTaken,
     MessageComplete,
+    MessageDelta,
+    MessageSentDelta,
     RunEvent,
+    Thinking,
     ToolComplete,
     ToolStart,
 )
@@ -69,7 +72,7 @@ from atlas.pictures import Picture
 from atlas.store import review_sources, run_kind, runs, task_directions, tasks
 from atlas.store.allowances import ExecutionAllowance, execution_allowance
 from atlas.store.approvals import take_outcomes, tell_again_from, told_in
-from atlas.store.db import transaction
+from atlas.store.db import subscribe, transaction
 from atlas.store.frozen_prompts import frozen_tool_catalog
 from atlas.store.sessions import (
     JsonObject,
@@ -112,6 +115,26 @@ class Run:
     quiet: bool = False
     # A quiet Compose run with no draft filter streams its reply text live.
     streams_reply: bool = False
+
+
+_DELTA_EVENTS = (MessageDelta, MessageSentDelta, Thinking)
+
+
+def _execution_watch(
+    connection: sqlite3.Connection, task: tasks.Task
+) -> tuple[Callable[[RunEvent], bool], Callable[[], None]]:
+    writes: set[int] = {1}
+    last_changes, same = -1, True
+
+    def check(event: RunEvent) -> bool:
+        nonlocal last_changes, same
+        changes = connection.total_changes
+        if writes or changes != last_changes or not isinstance(event, _DELTA_EVENTS):
+            writes.clear()
+            last_changes, same = changes, tasks.same_execution(connection, task)
+        return same
+
+    return check, subscribe(connection, lambda: writes.add(1))
 
 
 def _no_listener(_session_id: str, _title: str) -> None:
@@ -346,19 +369,8 @@ class Agent:
             self._frozen(session_id, trigger, toolset, None, now, zone, surface, from_atlas=True)
             settled = take_outcomes(self._connection, session_id, now=now.timestamp())
             sent = self._messages.content(model_text or text, settled, now, zone)
-            task = self._messages.begin_task(
-                session_id,
-                text,
-                sent,
-                settled,
-                trigger,
-                toolset,
-                now,
-                None,
-                (None, None, "", False),
-                True,
-                hidden=hidden,
-            )
+            lead = (session_id, text, sent, settled, trigger, toolset, now, None)
+            task = self._messages.begin_task(*lead, (None, None, "", False), True, hidden=hidden)
         review_sources.snapshot(self._connection, task.id)
         self._messages.retain_source(task, task.message_id, text, model_text, settled, now, zone)
         return task
@@ -423,19 +435,9 @@ class Agent:
                     ),
                 )
             if resume_task is None:
-                task = self._messages.begin_task(
-                    session_id,
-                    text,
-                    sent,
-                    settled,
-                    trigger,
-                    toolset,
-                    now,
-                    parent_id,
-                    (delegation_key, subagent_type, description, readonly),
-                    from_atlas,
-                    input_kind=input_kind,
-                )
+                lead = (session_id, text, sent, settled, trigger, toolset, now, parent_id)
+                sub = (delegation_key, subagent_type, description, readonly)
+                task = self._messages.begin_task(*lead, sub, from_atlas, input_kind=input_kind)
                 message_id = self._replaced(task, now.timestamp())
             else:
                 task, message_id = resume_task, resume_task.message_id
@@ -650,17 +652,14 @@ class Agent:
         last: MessageComplete | None = None
         started: dict[str, ToolStart] = {}
         superseded, failure = False, None
+        same_execution, unsub_watch = _execution_watch(self._connection, task)
         try:
             running = run_record.begun(
-                self._connection,
-                task,
-                model=model,
-                now=self._clock().timestamp(),
+                self._connection, task, model=model, now=self._clock().timestamp()
             )
             runs.current.set(running)
             async for event in events:
-                accepted_event = tasks.same_execution(self._connection, task)
-                if not accepted_event:
+                if not same_execution(event):
                     if isinstance(event, MessageComplete):
                         superseded = True
                         last = MessageComplete("interrupted", "", usage=event.usage)
@@ -686,16 +685,11 @@ class Agent:
                     yield last
                     continue
                 if isinstance(event, MessageComplete):
-                    if (
-                        names_files
-                        and event.status == "complete"
-                        and tasks.same_execution(self._connection, task)
-                    ):
+                    if names_files and event.status == "complete":
                         named = "\n".join(part for part in (event.held, event.text) if part)
                         await publish_named(self._tool_context(task, control), named)
-                    task_endings.finished(
-                        self._connection, task, event, waiting, now=self._clock().timestamp()
-                    )
+                    now = self._clock().timestamp()
+                    task_endings.finished(self._connection, task, event, waiting, now=now)
                     if self._turn_ended is not None:
                         self._turn_ended(task.session_id)
                     current = tasks.find(self._connection, task.id)
@@ -712,9 +706,11 @@ class Agent:
             failure = error
             raise
         finally:
+            unsub_watch()
             if self._controls.get(task.id) is control:
                 self._controls.pop(task.id, None)
             try:
+                now = self._clock().timestamp()
                 run_record.ended(
                     self._connection,
                     running,
@@ -722,7 +718,7 @@ class Agent:
                     last,
                     superseded=superseded,
                     failure=failure,
-                    now=self._clock().timestamp(),
+                    now=now,
                 )
             finally:
                 runs.current.reset(run_token)

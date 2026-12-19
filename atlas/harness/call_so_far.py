@@ -2,7 +2,7 @@
 with checklist credentials redacted from every call before any history, step or event sink."""
 
 import json
-from dataclasses import dataclass, field, replace
+from dataclasses import replace
 from typing import cast
 
 from atlas.harness.openai_transport import (
@@ -44,26 +44,36 @@ def safe_call(call: ToolCall) -> ToolCall:
     return replace(call, arguments=json.dumps(arguments, ensure_ascii=False))
 
 
-@dataclass
 class SoFar:
     """What a model call has finished so far, which a stop or a correction that cuts it short
     keeps; its reply once the whole of it has arrived, and the traced call it is (None: nothing
     traced it)."""
 
-    model: str
-    call_id: str | None = None
-    text: str = ""
-    reasoning: list[JsonObject] = field(default_factory=list[JsonObject])
-    calls: list[ToolCall] = field(default_factory=list[ToolCall])
-    reasoning_open: bool = False
-    reply: ModelReply | None = None
+    def __init__(self, model: str, *, text: str = "") -> None:
+        self.model = model
+        self.call_id: str | None = None
+        self._text_parts: list[str] = [text] if text else []
+        self.reasoning: list[JsonObject] = []
+        self.calls: list[ToolCall] = []
+        self.reasoning_open = False
+        self.reply: ModelReply | None = None
+
+    @property
+    def text(self) -> str:
+        if len(self._text_parts) > 1:
+            self._text_parts = ["".join(self._text_parts)]
+        return self._text_parts[0] if self._text_parts else ""
+
+    @text.setter
+    def text(self, value: str) -> None:
+        self._text_parts = [value] if value else []
 
     def add(self, part: object) -> None:
         match part:
             case CallTraced(call_id=call_id):
                 self.call_id = call_id
             case TextDelta(text=text):
-                self.text += text
+                self._text_parts.append(text)
             case ReasoningStarted():
                 self.reasoning_open = True
             case ReasoningDone(item=item):

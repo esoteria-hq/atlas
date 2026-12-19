@@ -81,6 +81,8 @@ QUIET_WINDOW_SECONDS: dict[StatusPace, float] = {
 MIN_SIDE_CALL_INTERVAL_SECONDS = 3.0
 SIDE_CALL_TIMEOUT_SECONDS = 4.0
 MAX_SIDE_CALLS_PER_TURN = 12
+_ROOT_CACHE_MAX = 4096
+_OBSERVED_EVENTS = (ToolStart, ToolComplete, CorrectionTaken, Thinking)
 
 type StatusMode = Literal["chat", "compose"]
 type LineOrigin = Literal["authored", "specific", "thinking", "generic"]
@@ -207,6 +209,20 @@ class StatusLineDirector:
         self._one_offs = runtime.one_offs
         self._schedule = runtime.schedule
         self._sessions: dict[str, _SessionState] = {}
+        self._root_cache: dict[str, tuple[str, str] | None] = {}
+
+    def _cache_root(self, task_id: str, ref: tuple[str, str] | None) -> None:
+        if len(self._root_cache) >= _ROOT_CACHE_MAX and task_id not in self._root_cache:
+            self._root_cache.pop(next(iter(self._root_cache)))
+        self._root_cache[task_id] = ref
+
+    def _chat_root_ref(self, task: Task) -> tuple[str, str] | None:
+        if task.id in self._root_cache:
+            return self._root_cache[task.id]
+        root = tasks.chat_root(self._connection, task)
+        ref = (root.id, root.session_id) if root is not None else None
+        self._cache_root(task.id, ref)
+        return ref
 
     def _now(self) -> float:
         return self._clock().timestamp()
@@ -253,6 +269,7 @@ class StatusLineDirector:
                 self._start_root(task, mode=mode)
             return
         root = tasks.chat_root(self._connection, task)
+        self._cache_root(task.id, (root.id, root.session_id) if root is not None else None)
         if root is None:
             return
         state = self._sessions.get(root.session_id)
@@ -260,18 +277,10 @@ class StatusLineDirector:
             if not _can_wait_on_children(self._connection, root):
                 return
             state = self._rehydrate_waiting_children(root)
-        state.children[task.id] = _ChildState(
-            task_id=task.id,
-            description=task.description or task.instruction,
-            subagent_type=task.subagent_type,
-        )
+        desc = task.description or task.instruction
+        state.children[task.id] = _ChildState(task.id, desc, task.subagent_type)
         if state.phase == "waiting_children" and state.published.text is None:
-            active = tasks.active_children(self._connection, root.id)
-            self._emit(
-                state,
-                synthesize_children_fallback(active, _child_steps(state.children)),
-                "specific",
-            )
+            self._emit_children_fallback(state, root.id)
         self._request_side_call(state, urgent=False)
 
     def _start_root(self, task: Task, *, mode: StatusMode) -> None:
@@ -323,16 +332,15 @@ class StatusLineDirector:
             started_at=self._now(),
         )
         for child in tasks.active_children(self._connection, root.id):
-            state.children[child.id] = _ChildState(
-                task_id=child.id,
-                description=child.description or child.instruction,
-                subagent_type=child.subagent_type,
-            )
+            desc = child.description or child.instruction
+            state.children[child.id] = _ChildState(child.id, desc, child.subagent_type)
         self._sessions[root.session_id] = state
         return state
 
     def observe(self, task: Task, event: RunEvent) -> None:
         """Called by `track` for each `RunEvent` before it is yielded."""
+        if not isinstance(event, _OBSERVED_EVENTS):
+            return
         resolved = self._resolve_state(task)
         if resolved is None:
             return
@@ -354,17 +362,11 @@ class StatusLineDirector:
         if task.parent_id is None:
             state = self._sessions.get(task.session_id)
             return (state, None) if state is not None and state.root_task_id == task.id else None
-        root = tasks.chat_root(self._connection, task)
-        if root is None or (state := self._sessions.get(root.session_id)) is None:
+        ref = self._chat_root_ref(task)
+        if ref is None or (state := self._sessions.get(ref[1])) is None:
             return None
-        child = state.children.setdefault(
-            task.id,
-            _ChildState(
-                task_id=task.id,
-                description=task.description or task.instruction,
-                subagent_type=task.subagent_type,
-            ),
-        )
+        desc = task.description or task.instruction
+        child = state.children.setdefault(task.id, _ChildState(task.id, desc, task.subagent_type))
         return state, child
 
     def _on_tool_start(
@@ -401,14 +403,17 @@ class StatusLineDirector:
         state.fallback_kind = cloud_kind
         self._emit(state, self._draw_phrase(state, cloud_kind), "specific")
 
+    def _emit_children_fallback(
+        self, state: _SessionState, root_id: str, active: list[Task] | None = None
+    ) -> None:
+        rows = tasks.active_children(self._connection, root_id) if active is None else active
+        self._emit(
+            state, synthesize_children_fallback(rows, _child_steps(state.children)), "specific"
+        )
+
     def _on_child_tool_start(self, state: _SessionState) -> None:
         if state.phase == "waiting_children" and state.published.text is None:
-            active = tasks.active_children(self._connection, state.root_task_id)
-            self._emit(
-                state,
-                synthesize_children_fallback(active, _child_steps(state.children)),
-                "specific",
-            )
+            self._emit_children_fallback(state, state.root_task_id)
 
     def _on_parent_tool_start(self, state: _SessionState, kind: StatusKind) -> None:
         if state.mode == "compose" or pace_of(kind) == "immediate":
@@ -477,18 +482,12 @@ class StatusLineDirector:
                 if child_id not in active_ids:
                     del state.children[child_id]
             for child in active:
+                desc = child.description or child.instruction
                 state.children.setdefault(
-                    child.id,
-                    _ChildState(
-                        child.id, child.description or child.instruction, child.subagent_type
-                    ),
+                    child.id, _ChildState(child.id, desc, child.subagent_type)
                 )
             if state.published.text is None:
-                self._emit(
-                    state,
-                    synthesize_children_fallback(active, _child_steps(state.children)),
-                    "specific",
-                )
+                self._emit_children_fallback(state, current.id, active)
             else:
                 self._sync_cloud_flag(state)
             self._request_side_call(state, urgent=True)
@@ -496,8 +495,8 @@ class StatusLineDirector:
         self.clear(task.session_id)
 
     def _finish_child(self, task: Task, *, yielded: bool) -> None:
-        root = tasks.chat_root(self._connection, task)
-        if root is None or (state := self._sessions.get(root.session_id)) is None:
+        ref = self._chat_root_ref(task)
+        if ref is None or (state := self._sessions.get(ref[1])) is None:
             return
         if yielded:
             if (child := state.children.get(task.id)) is not None:
@@ -506,7 +505,7 @@ class StatusLineDirector:
             return
         self._record_child_done(state, task.id)
         if state.phase == "waiting_children":
-            self._refresh_waiting_root(state, root.id)
+            self._refresh_waiting_root(state, ref[0])
 
     def _record_child_done(self, state: _SessionState, task_id: str) -> None:
         if (finished := state.children.pop(task_id, None)) is not None and finished.description:
@@ -532,13 +531,13 @@ class StatusLineDirector:
             if state is not None and state.root_task_id == task.id:
                 self.clear(task.session_id)
             return
-        root = tasks.chat_root(self._connection, task)
-        if root is None or (state := self._sessions.get(root.session_id)) is None:
+        ref = self._chat_root_ref(task)
+        if ref is None or (state := self._sessions.get(ref[1])) is None:
             return
         state.children.pop(task.id, None)
         self._sync_cloud_flag(state)
         if state.phase == "waiting_children":
-            fresh_root = tasks.find(self._connection, root.id)
+            fresh_root = tasks.find(self._connection, ref[0])
             if (
                 fresh_root is None
                 or fresh_root.stop_requested
@@ -548,7 +547,7 @@ class StatusLineDirector:
                     and not _can_wait_on_children(self._connection, fresh_root)
                 )
             ):
-                self.clear(root.session_id)
+                self.clear(ref[1])
 
     def clear(self, session_id: str) -> None:
         """Idempotently cancels timers and in-flight side calls, drops session state, and emits
@@ -591,8 +590,7 @@ class StatusLineDirector:
                     steps_by_task[child.id] = step_words(step["name"], args).doing
                     break
         return StatusUpdate(
-            text=synthesize_children_fallback(active, steps_by_task),
-            on_cloud_computer=on_cc,
+            text=synthesize_children_fallback(active, steps_by_task), on_cloud_computer=on_cc
         )
 
     def close(self) -> None:
@@ -601,6 +599,7 @@ class StatusLineDirector:
             state.generation += 1
             self._cancel_timers_and_call(state)
         self._sessions.clear()
+        self._root_cache.clear()
 
     def _sync_cloud_flag(self, state: _SessionState) -> None:
         if state.published.on_cloud_computer and not state.on_cloud_computer:

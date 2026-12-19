@@ -114,21 +114,31 @@ type StreamPart = (
 )
 
 
-@dataclass
 class StreamAccumulator:
     """Accumulates one Responses API stream into a `ModelReply` and emitted `StreamPart`s."""
 
-    reply: ModelReply
-    api_name: str
-    streamed: str = ""
-    thoughts: list[str] = field(default_factory=list[str])
-    open_calls: dict[str, str] = field(default_factory=dict[str, str])
-    failure: tuple[int | None, str | None, str] | None = None
+    def __init__(self, reply: ModelReply, api_name: str) -> None:
+        self.reply = reply
+        self.api_name = api_name
+        self._streamed_parts: list[str] = []
+        self.thoughts: list[str] = []
+        self.open_calls: dict[str, str] = {}
+        self.failure: tuple[int | None, str | None, str] | None = None
+
+    @property
+    def streamed(self) -> str:
+        if len(self._streamed_parts) > 1:
+            self._streamed_parts = ["".join(self._streamed_parts)]
+        return self._streamed_parts[0] if self._streamed_parts else ""
+
+    @streamed.setter
+    def streamed(self, value: str) -> None:
+        self._streamed_parts = [value] if value else []
 
     def step(self, event: object) -> StreamPart | None:
         match event:
             case ResponseTextDeltaEvent(delta=delta):
-                self.streamed += delta
+                self._streamed_parts.append(delta)
                 return TextDelta(delta)
             case ResponseOutputItemAddedEvent(item=ResponseReasoningItem()):
                 return ReasoningStarted()
