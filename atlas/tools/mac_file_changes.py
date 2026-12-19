@@ -3,6 +3,7 @@
 
 import hashlib
 import json
+from functools import lru_cache
 from pathlib import PurePosixPath
 from typing import Any, Literal, cast
 
@@ -502,8 +503,10 @@ class CopyToCloudComputerParams(BaseModel):
     )
 
 
-def _open_schema() -> JsonObject:
-    computer = files_computer.word()
+@lru_cache(maxsize=32)
+def _cached_open_schema(
+    *, _on_a_mac: bool, computer: str, _both: bool, _engine_word: str
+) -> JsonObject:
     desc = (
         "Open a file or folder on the user's Mac, on their screen, when they ask: in its own"
         " app (a deck in Keynote or PowerPoint, a folder in Finder), or with in=finder shown"
@@ -522,8 +525,17 @@ def _open_schema() -> JsonObject:
     return schema
 
 
-def _change_schema() -> JsonObject:
-    computer = files_computer.word()
+def _open_schema() -> JsonObject:
+    return _cached_open_schema(
+        _on_a_mac=files_computer.on_a_mac(),
+        computer=files_computer.word(),
+        _both=files_computer.both(),
+        _engine_word=files_computer.engine_word(),
+    )
+
+
+@lru_cache(maxsize=32)
+def _cached_change_schema(*, computer: str, _both: bool, _engine_word: str) -> JsonObject:
     schema = schema_from_model(
         f"Perform requested ordinary changes to files or folders on the user's {computer}:"
         " rename (path and the new name), move or copy (paths into the folder to, optionally as"
@@ -538,6 +550,14 @@ def _change_schema() -> JsonObject:
     )
     schema["parameters"]["properties"]["machineId"] = machine_id()
     return schema
+
+
+def _change_schema() -> JsonObject:
+    return _cached_change_schema(
+        computer=files_computer.word(),
+        _both=files_computer.both(),
+        _engine_word=files_computer.engine_word(),
+    )
 
 
 _FROM_CLOUD_COMPUTER: JsonObject = schema_from_model(

@@ -4,6 +4,7 @@
 import json
 import mimetypes
 from datetime import UTC, datetime, tzinfo
+from functools import lru_cache
 from pathlib import PurePosixPath
 from typing import Any, Literal
 
@@ -336,7 +337,10 @@ class ListComputerFolderParams(BaseModel):
     machineId: str | None = Field(default=None)
 
 
-def _search() -> JsonObject:
+@lru_cache(maxsize=32)
+def _cached_search(
+    *, _on_a_mac: bool, _word: str, _both: bool, _engine_word: str, _whole_disk: bool
+) -> JsonObject:
     found = (
         (
             "Find files anywhere on the user's Mac with its Spotlight: by words inside them (and"
@@ -374,7 +378,20 @@ def _search() -> JsonObject:
     return schema
 
 
-def _list() -> JsonObject:
+def _search() -> JsonObject:
+    return _cached_search(
+        _on_a_mac=files_computer.on_a_mac(),
+        _word=files_computer.word(),
+        _both=files_computer.both(),
+        _engine_word=files_computer.engine_word(),
+        _whole_disk=local_folders.whole_disk_enabled(),
+    )
+
+
+@lru_cache(maxsize=32)
+def _cached_list(
+    *, _on_a_mac: bool, _word: str, _both: bool, _engine_word: str, _whole_disk: bool
+) -> JsonObject:
     where, example = (
         (
             "anywhere on the user's Mac",
@@ -399,6 +416,16 @@ def _list() -> JsonObject:
     props["path"]["description"] = f"The folder: {example}."
     props["machineId"] = machine_id()
     return schema
+
+
+def _list() -> JsonObject:
+    return _cached_list(
+        _on_a_mac=files_computer.on_a_mac(),
+        _word=files_computer.word(),
+        _both=files_computer.both(),
+        _engine_word=files_computer.engine_word(),
+        _whole_disk=local_folders.whole_disk_enabled(),
+    )
 
 
 def on_your_computer(verb: Verb, rest: str) -> Step:

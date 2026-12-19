@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Awaitable, Callable
+from functools import lru_cache
 from typing import Any, cast
 
 from pydantic import BaseModel, ValidationError
@@ -67,11 +68,24 @@ class EmptyParams(BaseModel):
     """Parameter model for tools that accept no arguments."""
 
 
-def parameters_from_model(params: type[BaseModel]) -> JsonObject:
-    """Render a Pydantic `BaseModel` into a flat JSON Schema `parameters` object."""
+def _clone(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {key: _clone(val) for key, val in cast("dict[str, Any]", value).items()}
+    if isinstance(value, list):
+        return [_clone(item) for item in cast("list[Any]", value)]
+    return value
+
+
+@lru_cache(maxsize=1024)
+def _cached_parameters_from_model(params: type[BaseModel]) -> JsonObject:
     raw = params.model_json_schema()
     defs = cast("dict[str, dict[str, Any]]", raw.pop("$defs", {}))
     return cast("JsonObject", _resolve_node(raw, defs))
+
+
+def parameters_from_model(params: type[BaseModel]) -> JsonObject:
+    """Render a Pydantic `BaseModel` into a flat JSON Schema `parameters` object."""
+    return cast("JsonObject", _clone(_cached_parameters_from_model(params)))
 
 
 def schema_from_model(description: str, params: type[BaseModel]) -> JsonObject:

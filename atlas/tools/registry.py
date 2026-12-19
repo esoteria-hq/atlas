@@ -301,6 +301,17 @@ def definitions(
 ) -> list[JsonObject]:
     """The toolset's available tools as Responses API function tools, in the toolset's order,
     as work the user's own words started (`users_own`) is offered them, or other work is."""
+    checked: dict[CheckFn, bool] = {}
+
+    def available(check: CheckFn | None) -> bool:
+        if check is None:
+            return True
+        if (cached := checked.get(check)) is not None:
+            return cached
+        result = check()
+        checked[check] = result
+        return result
+
     return [
         {
             "type": "function",
@@ -311,7 +322,7 @@ def definitions(
             "strict": False,
         }
         for name in tools_in(toolset)
-        if (tool := declared_now(name)) and (tool.check_fn is None or tool.check_fn())
+        if (tool := declared_now(name)) and available(tool.check_fn)
         for schema in [_offered_schema(tool, toolset, users_own=users_own, size=size)]
     ]
 

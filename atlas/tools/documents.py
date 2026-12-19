@@ -10,8 +10,6 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, cast
 
-import docx
-from docx.parts.image import ImagePart
 from pydantic import BaseModel, Field, ValidationError
 
 from atlas.connections import file_sources
@@ -372,6 +370,9 @@ class _Words:
 
 
 def _words(content: bytes) -> _Words:
+    import docx
+    from docx.parts.image import ImagePart
+
     document = docx.Document(io.BytesIO(content))
     body = cast(Any, document.element).body
     package = document.part.package

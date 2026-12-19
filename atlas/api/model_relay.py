@@ -7,17 +7,9 @@ import logging
 import sqlite3
 from collections.abc import AsyncIterator, Callable, Mapping
 from datetime import UTC, datetime
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
-import anthropic
 import openai
-from anthropic.types import (
-    RawContentBlockDeltaEvent,
-    RawMessageDeltaEvent,
-    RawMessageStartEvent,
-    RawMessageStreamEvent,
-    TextDelta,
-)
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from openai.types.responses import (
@@ -31,7 +23,6 @@ from openai.types.responses import (
 from atlas import config
 from atlas.bearer import presented_token
 from atlas.config import Effort
-from atlas.harness.messages_transport import MessagesRelay
 from atlas.harness.model_call_limits import close_stream
 from atlas.harness.model_errors import ALLOWANCE_USED_UP
 from atlas.harness.openai_transport import (
@@ -45,6 +36,12 @@ from atlas.model_relay_route import MESSAGES_SUFFIX, PREFIX, SUFFIX
 from atlas.store import allowances, coding_job_tokens, traces
 from atlas.store.coding_job_tokens import Holder
 from atlas.store.usage import Usage, record_usage
+
+if TYPE_CHECKING:
+    import anthropic
+    from anthropic.types import RawMessageStreamEvent
+
+    from atlas.harness.messages_transport import MessagesRelay
 
 logger = logging.getLogger(__name__)
 
@@ -174,6 +171,8 @@ class _Relay:
         reservation = self._reserved(held, 0.0)
         if isinstance(reservation, Response):
             return reservation
+        import anthropic
+
         traced = self._begun(body, route.model, held)
         betas = request.headers.get("anthropic-beta")
         try:
@@ -362,7 +361,7 @@ class _MessagesCall:
     def __init__(
         self,
         relay: _Relay,
-        route: MessagesRelay,
+        route: "MessagesRelay",
         reservation: tuple[allowances.ExecutionAllowance, str] | None,
         traced: traces.Begun | None,
     ) -> None:
@@ -372,8 +371,16 @@ class _MessagesCall:
         self._traced = traced
 
     async def streamed(
-        self, events: anthropic.AsyncStream[RawMessageStreamEvent]
+        self, events: "anthropic.AsyncStream[RawMessageStreamEvent]"
     ) -> AsyncIterator[bytes]:
+        import anthropic
+        from anthropic.types import (
+            RawContentBlockDeltaEvent,
+            RawMessageDeltaEvent,
+            RawMessageStartEvent,
+            TextDelta,
+        )
+
         started: anthropic.types.Usage | None = None
         output, text, usage, actual = 0, "", Usage(), None
         status: traces.CallStatus = "cut"

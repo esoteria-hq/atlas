@@ -8,22 +8,16 @@ or the key file holds Esoteria's desktop app (`ClientSource`).
 """
 
 import asyncio
+import os
+import ssl
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from functools import partial
+from functools import cache, partial
 from typing import Literal
 
 import httpx
 
 from atlas import apps, config
-from atlas.apps import (
-    address_asked,
-    app_named,
-    connects_with_key,
-    signs_in,
-    signs_in_through_api,
-    signs_in_through_mcp,
-)
 from atlas.integrations import (
     api_keys,
     apollo,
@@ -308,14 +302,14 @@ def _definition(provider: str, at: str | None = None) -> Definition | None:
             account=dataverse_oauth.account,
             revoke=None,
         )
-    app = app_named(provider)
+    app = apps.app_named(provider)
     if provider == "zoho_books" and app is not None:
         from atlas.integrations import zoho_books
 
         return replace(api_sign_in(app, at), app=zoho_books.books_app, account=zoho_books.account)
-    if app is not None and signs_in_through_api(app):
+    if app is not None and apps.signs_in_through_api(app):
         return api_sign_in(app, at)
-    return mcp_sign_in(app, at) if app is not None and signs_in_through_mcp(app) else None
+    return mcp_sign_in(app, at) if app is not None and apps.signs_in_through_mcp(app) else None
 
 
 def _signing_in(provider: str, at: str | None = None) -> Definition:
@@ -530,7 +524,7 @@ class Providers:
             *(
                 (app.id, app.shelf)
                 for app in apps.APPS
-                if signs_in(app) and app.switched_off is None
+                if apps.signs_in(app) and app.switched_off is None
             ),
         ]
         return [
@@ -590,7 +584,7 @@ class Providers:
         and a run's tools ask what they can reach many times without reaching anything."""
         if self._public_http is None:
             self._public_http = httpx.AsyncClient(
-                timeout=15, follow_redirects=False, trust_env=False
+                timeout=15, follow_redirects=False, trust_env=False, verify=_ssl_context(None, None)
             )
         return self._public_http
 
@@ -632,7 +626,8 @@ class _CustomMcpTransport(httpx.AsyncBaseTransport):
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         if config.capabilities().allow_loopback_endpoints:
             if self._local is None:
-                self._local = LocalOrPublic()
+                ctx = _ssl_context(os.environ.get("SSL_CERT_FILE"), os.environ.get("SSL_CERT_DIR"))
+                self._local = LocalOrPublic(httpx.AsyncHTTPTransport(verify=ctx))
             return await self._local.handle_async_request(request)
         if self._public is None:
             self._public = PublicOnly()
@@ -663,11 +658,11 @@ def providers_from_config() -> Providers:
         if all(values):
             set_up.append(Provider(definition.app(*values), _http()))
     for app in apps.APPS:
-        if connects_with_key(app):
+        if apps.connects_with_key(app):
             set_up.append(Provider(api_keys.key_app(app), _http()))
-        elif signs_in_through_mcp(app) or signs_in_through_api(app):
-            definition = mcp_sign_in(app) if signs_in_through_mcp(app) else api_sign_in(app)
-            at_own_address = address_asked(app) is not None
+        elif apps.signs_in_through_mcp(app) or apps.signs_in_through_api(app):
+            definition = mcp_sign_in(app) if apps.signs_in_through_mcp(app) else api_sign_in(app)
+            at_own_address = apps.address_asked(app) is not None
             if definition.secrets is None:
                 set_up.append(Provider(definition.app("", ""), _http(public_only=at_own_address)))
                 continue
@@ -696,10 +691,16 @@ def _key(provider: Provider, connection_id: str, *, refused: str | None) -> str:
     return key
 
 
+@cache
+def _ssl_context(cert_file: str | None, cert_dir: str | None) -> ssl.SSLContext:
+    return httpx.create_ssl_context(verify=True, trust_env=bool(cert_file or cert_dir))
+
+
 def _http(*, public_only: bool = False) -> httpx.AsyncClient:
     if public_only:
         return httpx.AsyncClient(timeout=_TIMEOUT, transport=_CustomMcpTransport())
-    return httpx.AsyncClient(timeout=_TIMEOUT)
+    ctx = _ssl_context(os.environ.get("SSL_CERT_FILE"), os.environ.get("SSL_CERT_DIR"))
+    return httpx.AsyncClient(timeout=_TIMEOUT, verify=ctx)
 
 
 async def consent_url(

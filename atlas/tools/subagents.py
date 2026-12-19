@@ -7,6 +7,7 @@ import json
 import mimetypes
 from collections.abc import Mapping
 from dataclasses import replace
+from functools import lru_cache
 from pathlib import PurePosixPath
 from typing import cast
 
@@ -650,7 +651,11 @@ def _start_params(types: Mapping[SubagentType, str]) -> type[BaseModel]:
     return TaskParams
 
 
-def _start_schema(types: Mapping[SubagentType, str], *, listed: bool = True) -> JsonObject:
+@lru_cache(maxsize=64)
+def _cached_start_schema(
+    entries: tuple[tuple[SubagentType, str], ...], *, listed: bool
+) -> JsonObject:
+    types = dict(entries)
     return schema_from_model(
         "Start a Subagent: a separate agent that works on one task and reports back to you.\n"
         "- It cannot see this conversation or the user. Its prompt must be self-contained: the "
@@ -672,6 +677,10 @@ def _start_schema(types: Mapping[SubagentType, str], *, listed: bool = True) -> 
         "your turn instead. Don't mention this to the user.",
         _start_params(types),
     )
+
+
+def _start_schema(types: Mapping[SubagentType, str], *, listed: bool = True) -> JsonObject:
+    return _cached_start_schema(tuple(types.items()), listed=listed)
 
 
 async def _start(args: JsonObject, context: ToolContext) -> str:
