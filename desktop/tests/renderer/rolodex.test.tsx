@@ -111,13 +111,12 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("the Rolodex on its pages", () => {
-  it("files every page under the tab its top block gives it, counting each", async () => {
+  it("files every page under the tab its top block gives it, promoting You owe and Going cold", async () => {
     const engine = engineWith(PRIYA, RAJ, LEO, SAM, NORTHWIND);
     const { user } = await openRolodex(engine);
 
-    expect(await screen.findByRole("tablist", { name: "Who to show" })).toHaveTextContent(
-      "Everyone 3Clients 1Prospects 1",
-    );
+    const tabs = await screen.findByRole("tablist", { name: "Who to show" });
+    expect(tabs).toHaveTextContent("Everyone 3You owe, needs your follow-up 1Going cold 1");
     const pick = async (name: string) => {
       await user.click(screen.getByRole("button", { name: /^More relationships/ }));
       await user.click(
@@ -129,7 +128,7 @@ describe("the Rolodex on its pages", () => {
       within(await screen.findByRole("menu"))
         .getAllByRole("menuitemradio")
         .map((item) => item.textContent),
-    ).toEqual(["You owe 1", "Going cold 1", "No reply yet 1", "Pitches 1"]);
+    ).toEqual(["Clients 1", "Prospects 1", "No reply yet 1", "Pitches 1"]);
     await user.keyboard("{Escape}");
     expect(rowNames()).toEqual(["Priya Shah", "Leo Park", "Raj Mehta"]);
 
@@ -140,23 +139,52 @@ describe("the Rolodex on its pages", () => {
       ),
     );
     expect(rowNames()).toEqual(["Northwind"]);
-    await pick("You owe 1");
+    expect(within(panel()).getByRole("button", { name: /Northwind/ })).toHaveTextContent(
+      /^NNorthwindClient$/,
+    );
+
+    await user.click(within(tabs).getByRole("tab", { name: /You owe/ }));
     expect(rowNames()).toEqual(["Priya Shah"]);
-    await pick("Going cold 1");
+    await user.click(within(tabs).getByRole("tab", { name: /Going cold/ }));
     expect(rowNames()).toEqual(["Raj Mehta"]);
+    await pick("Clients 1");
+    expect(rowNames()).toEqual(["Priya Shah"]);
   });
 
-  it("shows each person's name and company only, and opens their page from the row", async () => {
-    const engine = engineWith(PRIYA, RAJ);
+  it("shows rich scannable rows with deal pill in ink, You owe, Waiting on you, and Quiet days", async () => {
+    const priyaWithDeal = entryOf({
+      ...PRIYA,
+      waiting_on_user: true,
+      open_deal: {
+        name: "Northwind pilot",
+        amount: 48000,
+        currency: "USD",
+        stage: "negotiating",
+        close: "2026-10-30",
+        last_touch: null,
+      },
+    });
+    const engine = engineWith(priyaWithDeal, RAJ, LEO);
     const { user } = await openRolodex(engine);
 
-    const row = await within(panel()).findByRole("button", { name: /Priya Shah/ });
-    expect(row).toHaveTextContent(/^PSPriya ShahNorthwind$/);
-    expect(within(panel()).getByRole("button", { name: /Raj Mehta/ })).toHaveTextContent(
-      /^RMRaj Mehta$/,
-    );
+    const priyaRow = await within(panel()).findByRole("button", { name: /Priya Shah/ });
+    expect(priyaRow).toHaveTextContent(/^PSPriya ShahVP Sales, Northwind\$48,000You owe 1$/);
+    expect(priyaRow).not.toHaveTextContent("Waiting on you");
+    const dealPill = within(priyaRow).getByText("$48,000");
+    expect(dealPill.className).toContain("text-ink");
+    expect(dealPill.className).toContain("tabular-nums");
+    expect(dealPill.className).toContain("bg-grow-soft");
+    expect(dealPill.className).not.toMatch(/text-grow|text-green|text-amber|text-yellow/);
+    expect(dealPill.querySelector(".bg-grow")).not.toBeNull();
+
+    const leoRow = within(panel()).getByRole("button", { name: /Leo Park/ });
+    expect(leoRow).toHaveTextContent(/^LPLeo ParkWaiting on you$/);
+
+    const rajRow = within(panel()).getByRole("button", { name: /Raj Mehta/ });
+    expect(rajRow).toHaveTextContent(/^RMRaj MehtaQuiet 24d$/);
     expect(screen.queryByText(/has been quiet since/)).toBeNull();
-    await user.click(row);
+
+    await user.click(priyaRow);
     expect(await screen.findByRole("heading", { level: 1, name: "Priya Shah" })).toBeVisible();
     expect(engine.rolodexPages.opened).toEqual(["people/priya-shah.md"]);
   });
@@ -166,7 +194,7 @@ describe("the Rolodex on its pages", () => {
     const { user } = await openRolodex(engine);
 
     expect(await screen.findByRole("tablist", { name: "Who to show" })).toHaveTextContent(
-      "Everyone 2Clients 1Prospects 1",
+      "Everyone 2You owe, needs your follow-up 1Going cold 1",
     );
     const pagesTabs = screen.getByRole("tablist", { name: "Companies, deals and topics" });
     expect(pagesTabs).toHaveTextContent("Companies 1Deals 1Topics 1");
@@ -272,6 +300,7 @@ describe("the Rolodex on its pages", () => {
     const { user } = await openRolodex(engine);
 
     const reach = await screen.findByRole("region", { name: "Within reach" });
+    expect(screen.queryByRole("button", { name: /Within reach/ })).toBeNull();
     expect(reach).toHaveTextContent("Nina Ross");
     expect(reach).toHaveTextContent(/through\s*Priya Shah/);
     expect(

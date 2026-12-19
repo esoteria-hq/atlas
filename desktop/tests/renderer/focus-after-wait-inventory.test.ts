@@ -138,6 +138,7 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
     PRESS,
   ],
   ["app/person/PersonPage.tsx", "const fix = () => askField.current?.focus();", PRESS],
+  ["app/rolodex/RolodexPage.tsx", "target.focus({ preventScroll: true });", PRESS],
   ["app/routines/SuggestedRows.tsx", "else addKey.current?.focus();", PRESS],
   ["app/screen/page-view.ts", "field.focus({ preventScroll: true });", PRESS],
   ["app/screen/page-view.ts", "field.focus({ preventScroll: true });", PRESS],
@@ -292,7 +293,7 @@ const listed = FOCUS_CALLS.map(([file, call]) => `${file}: ${call}`).sort();
 it("every .focus( in the renderer is behind the one rule or named and counted here", () => {
   const found = calls(/\.focus\(/);
   expect(found).toEqual(listed);
-  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(83);
+  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(84);
   expect(found.filter((call) => call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(7);
 });
 

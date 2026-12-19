@@ -116,15 +116,19 @@ function whoIsIn(names: readonly string[]): string | null {
 
 export function rowLine(entry: RolodexPageEntry): string | null {
   if (entry.kind === "topic") return whoIsIn(entry.people.map(linkName));
-  if (entry.kind !== "deal" || !entry.deal) return entry.company_name;
-  const { stage, amount, currency } = entry.deal;
-  return [
-    entry.company_name,
-    stageWord(stage),
-    amount !== null ? fmtAmount(amount, currency) : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  if (entry.kind === "company") return kindWord(entry);
+  if (entry.kind === "deal") {
+    if (!entry.deal) return entry.company_name;
+    const { stage, amount, currency } = entry.deal;
+    return [
+      entry.company_name,
+      stageWord(stage),
+      amount !== null ? fmtAmount(amount, currency) : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  return [entry.title, entry.company_name].filter(Boolean).join(", ") || null;
 }
 
 export function linkName(link: PageLink): string {
