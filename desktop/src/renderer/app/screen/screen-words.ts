@@ -199,7 +199,7 @@ const PLACES: Record<BrowserPlace, PlaceWords> = {
       "Atlas needs you to sign in. Press Take over, sign in beside the chat, then press Hand back so Atlas goes on.",
     signInHint: "Press Take over to sign in beside the chat, then press Hand back.",
     showWindow: { why: "For dropdowns, autofill or file pickers", key: "Open in a window" },
-    footWatching: "Click the page to take over",
+    footWatching: "Press Take over to click inside the page.",
     open: "Open Atlas's browser",
     closed: "Atlas's browser is closed. It opens again when Atlas browses.",
     picture: "Atlas's browser's page",
