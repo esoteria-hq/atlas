@@ -460,6 +460,9 @@ _TOOLSETS: dict[str, tuple[str, ...]] = {
         RULE_PROPOSE,
         CODING_AGENT,
         READS_CODING_TOOL_SETUP,
+        "CreateTeammate",
+        "UpdateTeammateProfile",
+        "SendToTeammate",
     ),
     # Compose hands no work to a Subagent
     # (docs/adr/2026-10-30-atlas-coordinates-and-delegates-past-two-rounds.md,
@@ -542,6 +545,9 @@ _TOOLSETS["routine"] = (
             WRITING_FIRST,
             *ROLODEX_CHANGES,
             READS_CODING_TOOL_SETUP,
+            "CreateTeammate",
+            "UpdateTeammateProfile",
+            "SendToTeammate",
         }
     ),
     "UpdateRoutineProgress",

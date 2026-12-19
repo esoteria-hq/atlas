@@ -1,5 +1,5 @@
 {
-  "sync": "8400468c9f8b5d161661d64c78d113e719602288",
+  "sync": "1407499bf38b399b9c7b47c0f51e4de609bae6a5",
   "skill": "formal-wake-ups",
   "covers": {
     "atlas/proactive/next_check_wakes.py": {
@@ -8,8 +8,8 @@
       "_started": "21dd4e2822e119fa"
     },
     "atlas/store/comebacks.py": {
-      "destination": "9357bd361d27f9e6",
-      "opened_in": "94205fc210658ffd",
+      "destination": "4ed64b1b52802df0",
+      "opened_in": "11f665b59d4877e5",
       "item_of": "20de0c300d5f113f",
       "behind_the_user": "e66b507426ece06b",
       "cut_away": "6473d4da834367a6",

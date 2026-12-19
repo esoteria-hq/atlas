@@ -3,6 +3,7 @@ name: a new control is a row in `CONTROLS`; a name with no row is a routine's ow
 
 import json
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 
 from atlas.api import (
     brief_chat,
@@ -13,14 +14,50 @@ from atlas.api import (
     round_wake_ups,
     routine_chat,
     source_handlers,
+    teammate_tools,
 )
+from atlas.api.contracts.teammates import TeammateChangedPayload
+from atlas.api.live_sessions import LiveSessions
 from atlas.api.ws import Accounts
 from atlas.harness.agent import Agent
 from atlas.store import connector_instructions
 from atlas.tool_names import MANAGE_PLAYBOOK
 from atlas.tools.registry import JsonObject, ToolContext
+from atlas.tools.teammates import TEAMMATE_TOOLS
 
 Control = Callable[[Agent, Accounts, str, JsonObject, ToolContext], Awaitable[str]]
+
+
+@dataclass(frozen=True)
+class ControlRuntime:
+    """Engine services handed into tool controls (`agent`, `accounts`, live `sessions`)."""
+
+    agent: Agent
+    accounts: Accounts
+    sessions: LiveSessions | None = None
+
+
+async def run(runtime: ControlRuntime, tool: str, args: JsonObject, context: ToolContext) -> str:
+    """Run `tool`'s control with engine `runtime` (including live session broadcasts)."""
+    if tool == "teammate_memory_changed":
+        teammate_id = args.get("teammate_id")
+        if runtime.sessions is not None and isinstance(teammate_id, str):
+            runtime.sessions.tell_every_client(TeammateChangedPayload(teammate_id=teammate_id))
+        return "{}"
+    if tool in TEAMMATE_TOOLS:
+        return await teammate_tools.invoke(
+            runtime.agent, tool, args, context, live_sessions=runtime.sessions
+        )
+    if tool not in CONTROLS:
+        connection = routine_chat.ToolConnection(
+            context.database,
+            runtime.agent,
+            runtime.accounts,
+            context.services.devices,
+            runtime.sessions,
+        )
+        return await routine_chat.invoke_with_connection(connection, tool, args, context)
+    return await invoke(runtime.agent, runtime.accounts, tool, args, context)
 
 
 async def invoke(
@@ -28,6 +65,10 @@ async def invoke(
 ) -> str:
     """Run `tool`'s control; a tool with no row goes to `routine_chat`, which refuses names it
     doesn't know."""
+    if tool == "teammate_memory_changed":
+        return "{}"
+    if tool in TEAMMATE_TOOLS:
+        return await teammate_tools.invoke(agent, tool, args, context)
     return await CONTROLS.get(tool, routine_chat.invoke)(agent, accounts, tool, args, context)
 
 

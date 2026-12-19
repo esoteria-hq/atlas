@@ -36,7 +36,7 @@ Each line names the recipe that drives it in the real app
 | Area | What Atlas does there | Recipe |
 |---|---|---|
 | Home | Greets the user with a line on the day and the month's money, the ask box, and today's output | `home` |
-| Chat | Answers and does work from Home or a chat, saying what it is doing on the Status line | `chat` |
+| Chat | Normal Chats (`direct_chat`) stream bubble-free replies with saved thinking traces, collapsible tool steps, and a two-row composer (+ attach, model and effort picker, usage ring, inline mic) from Home or a chat; legacy teammate chats stay readable | `chat` |
 | Comebacks | Returns to a chat when something left unfinished there comes due | `comebacks` |
 | Needs you and cards | Lists everything waiting on the user: drafts, approvals, questions, stuck work, each a card of one kind | `approvals`, `cards` |
 | Proactive work | Checks a change it noticed, prepares the work privately, and brings a card, a document or a result | `proactivity`, `first-discovery`, `first-look` |

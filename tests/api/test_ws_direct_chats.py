@@ -55,9 +55,21 @@ def test_direct_chat_run_kind_toolset_and_prompt() -> None:
 
         prompt, _ = prompt_of(connection, "direct_chat", trigger="chat", toolset="direct_chat")
     assert "Answer the user directly in clear Markdown prose." in prompt
-    assert "## Proactivity" not in prompt
+    assert "## Proactivity" in prompt
+    assert "- **Closed turns stop cleanly (no extra reads, no offers).**" in prompt
+    assert "- **Open turns follow two beats:**" in prompt
+    assert "Pull the obvious next fact privately before replying." in prompt
+    assert "Close with 1-2 concrete, user-grounded next steps" in prompt
+    assert "UpdateOpenItems" in prompt
+    assert "Primary teammate and Needs you rather than waking this chat later" in prompt
+    assert "UpdateRoutine" in prompt
+    assert "Primary teammate now owns it" in prompt
     assert "## Routines and briefs" not in prompt
     assert "SendToUser" not in prompt
+    assert "<teammate_identity>" not in prompt
+    assert "UpdateLessons" not in prompt
+    assert "SetWritingFirst" not in prompt
+    assert "that check brings you back to this chat" not in prompt
 
     slim = build_system_prompt(
         kind=kind,
@@ -69,7 +81,11 @@ def test_direct_chat_run_kind_toolset_and_prompt() -> None:
         size="slim",
     )
     assert "Reply directly in clear Markdown prose." in slim
+    assert "UpdateOpenItems" in slim
+    assert "UpdateRoutine" in slim
+    assert "Primary teammate" in slim
     assert "SendToUser" not in slim
+    assert "<teammate_identity>" not in slim
 
 
 def test_display_metadata_round_trips_thoughts_in_chat_display_column() -> None:

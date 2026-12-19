@@ -37,7 +37,7 @@ def test_the_model_is_offered_update_memory_and_recall_memory_in_their_shape(
         "drops one line by its text, or a part of it no other line holds (quotes and dashes may "
         "differ; find it with RecallMemory). Save without asking and mention it in passing."
     ) in update["description"]
-    assert update["parameters"]["required"] == ["action", "fact", "section"]
+    assert update["parameters"]["required"] == ["action", "fact"]
     assert update["parameters"]["properties"]["action"]["enum"] == ["write", "replace", "forget"]
     assert update["parameters"]["properties"]["section"]["enum"] == [
         "Name",

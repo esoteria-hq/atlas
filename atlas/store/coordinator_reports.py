@@ -127,6 +127,8 @@ def holds(database: sqlite3.Connection, task_id: str) -> bool:
             "SELECT 1 FROM tasks t JOIN execution_cards c ON c.task_id=t.id WHERE t.id=? "
             "AND (t.subagent_type IN ('routineRun','openItemCheck') "
             "OR (t.subagent_type='brief' AND t.trigger='event')) "
+            "AND NOT EXISTS (SELECT 1 FROM routines rm "
+            "WHERE rm.id=c.routine_id AND rm.teammate_id IS NOT NULL AND rm.id NOT LIKE 'brief:%') "
             "AND NOT EXISTS (SELECT 1 FROM stuck_cards s WHERE s.task_id=t.id)",
             (task_id,),
         ).fetchone()

@@ -1561,6 +1561,14 @@ export type DecisionBy = "pressed" | "spoken";
 
 export type LitBy = "arrival" | "opened" | "drafted";
 
+/** The Teammate whose persistent chat or routine owns this card. */
+export interface CardTeammate {
+  id: string;
+  name: string;
+  label: string;
+  session_id: string;
+}
+
 /** The card's about line: where it came from, outside a chat. */
 export interface CardAbout {
   /** The user's routine the work ran for, by its name: "From your Weekly prospects routine". */
@@ -1717,6 +1725,8 @@ export interface ApprovalCard {
    * user's message is the context.
    */
   about?: CardAbout | null;
+  /** The Teammate whose persistent chat or routine owns this card; null outside Teammate work. */
+  teammate?: CardTeammate | null;
   /** When Atlas proposed it, in seconds since the epoch. */
   proposed_at: number;
   /**
@@ -1736,7 +1746,7 @@ export interface ApprovalCard {
    * for click-only and floor-protected cards (money, mass sends, attachments, deletes, access
    * changes, rules).
    */
-  typed_yes_ok?: boolean | null;
+  typed_yes_ok?: boolean;
   /**
    * Set while a spoken yes on this card asks first: it is not click-only and its kind has fewer
    * than three confirmed spoken yeses. The engine still decides on the yes itself.
@@ -7000,6 +7010,8 @@ export type StatusKind = "compacting" | "compacted" | "fallback";
 
 export type JsonValue =
   string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+
+export type Effort = "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | "ultra";
 
 export interface MessageDeltaPayload {
   text: string;
@@ -13807,6 +13819,7 @@ export interface RoutineSaveParams {
    * sources did not change.
    */
   preserve_memory?: boolean;
+  teammate_id?: string | null;
 }
 
 export interface SkippedOccurrence {
@@ -13868,6 +13881,7 @@ export interface RoutineScheduleParams {
    * sources did not change.
    */
   preserve_memory?: boolean;
+  teammate_id?: string | null;
   subject: string;
   reason: string;
   explicit_timing?: boolean;
@@ -13929,6 +13943,8 @@ export interface RoutineView {
   cadence?: string | null;
   id: string;
   name: string;
+  /** The Teammate owning this routine; null when unassigned. */
+  teammate_id?: string | null;
   /**
    * The work area its runs take: the suggestion's it was added from, the chat's it was made in, or
    * the task's it finishes; null for none.
@@ -13993,6 +14009,7 @@ export interface RoutineListParams {
   run_results?: boolean;
   /** A desktop that doesn't ask reads each run's words whole. */
   run_words?: RoutineRunWordsShown;
+  teammate_id?: string | null;
 }
 
 /** One run of a routine, whose words its row reads whole when it opens. */
@@ -15325,8 +15342,6 @@ export interface StartersTodayResult {
 
 export type ChatMode = "direct" | "teammate";
 
-export type Effort = "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | "ultra";
-
 export interface SessionListParams {
   limit?: number;
 }
@@ -15359,6 +15374,8 @@ export interface SessionListEntry {
    * Whether this chat streams replies directly (`direct`) or talks through SendToUser (`teammate`).
    */
   chat_mode: ChatMode;
+  /** The Teammate owning this persistent session; null for non-teammate chats. */
+  teammate_id?: string | null;
   /** The work area it was started from; null for none. */
   area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   /** The starter it was started with (its id); null for none. */
@@ -15551,6 +15568,8 @@ export interface HistoryMessage {
   thoughts?: string[];
   /** Elapsed reasoning duration in seconds for a direct chat reply; null when none. */
   thought_seconds?: number | null;
+  /** Structured bot-to-bot handoff metadata for a Teammate handoff message; null otherwise. */
+  handoff?: MessageHandoffView | null;
 }
 
 /**
@@ -15670,6 +15689,8 @@ export interface SessionSearchHit {
    * Whether this chat streams replies directly (`direct`) or talks through SendToUser (`teammate`).
    */
   chat_mode: ChatMode;
+  /** The Teammate owning this persistent session; null for non-teammate chats. */
+  teammate_id?: string | null;
   snippet: SnippetPart[];
 }
 
@@ -15982,6 +16003,278 @@ export interface TeachingListParams {
 
 export interface TeachingListResult {
   demonstrations: TeachingView[];
+}
+
+// atlas.api.contracts.teammates: Persistent Teammates over the WebSocket: roster, profiles, private
+// memories, and handoffs.
+
+export type TeammateMemoryKind = "profile" | "journal";
+
+export type HandoffDirection = "incoming" | "outgoing";
+
+/** Structured bot-to-bot handoff metadata attached to a teammate message. */
+export interface MessageHandoffView {
+  direction: HandoffDirection;
+  from_teammate_id: string;
+  from_teammate_name: string;
+  to_teammate_id: string;
+  to_teammate_name: string;
+  title: string;
+  hop_count?: number;
+}
+
+/** One persistent Teammate as the desktop roster and settings show it. */
+export interface TeammateView {
+  id: string;
+  name: string;
+  label: string;
+  description: string;
+  avatar_color: string;
+  avatar_shape: string;
+  is_primary: boolean;
+  hidden: boolean;
+  pinned: boolean;
+  session_id: string;
+  model_override?: string | null;
+  effort_override?: Effort | null;
+  created_by_teammate_id?: string | null;
+  created_at: number;
+  updated_at: number;
+  memory_count?: number;
+  routine_count?: number;
+  working?: boolean;
+  waiting_count?: number;
+  last_activity_at?: number | null;
+}
+
+/** One entry in a Teammate's private profile or dated journal. */
+export interface TeammateMemoryView {
+  id: string;
+  teammate_id: string;
+  kind: TeammateMemoryKind;
+  fact: string;
+  learned_at: number;
+  source_session_id?: string | null;
+}
+
+export interface TeammateListParams {
+  include_hidden?: boolean;
+}
+
+export interface TeammateListResult {
+  teammates: TeammateView[];
+}
+
+export interface TeammateGetParams {
+  id: string;
+}
+
+export interface TeammateGetResult {
+  teammate: TeammateView;
+}
+
+export interface TeammateCreateParams {
+  request_key?: string | null;
+  name: string;
+  label?: string;
+  description?: string;
+  avatar_color?: string;
+  avatar_shape?: string;
+  is_primary?: boolean;
+  model_override?: string | null;
+  effort_override?: Effort | null;
+  created_by_teammate_id?: string | null;
+  kickstart?: boolean;
+}
+
+export interface TeammateCreateResult {
+  teammate: TeammateView;
+}
+
+export interface TeammateUpdateParams {
+  request_key?: string | null;
+  id: string;
+  name?: string | null;
+  label?: string | null;
+  description?: string | null;
+  avatar_color?: string | null;
+  avatar_shape?: string | null;
+  hidden?: boolean | null;
+  pinned?: boolean | null;
+  model_override?: string | null;
+  effort_override?: Effort | null;
+}
+
+export interface TeammateUpdateResult {
+  teammate: TeammateView;
+}
+
+export interface TeammateSetPrimaryParams {
+  request_key?: string | null;
+  id: string;
+}
+
+export interface TeammateSetPrimaryResult {
+  teammate: TeammateView;
+}
+
+export interface TeammateResetParams {
+  request_key?: string | null;
+  id: string;
+}
+
+export interface TeammateResetResult {
+  teammate: TeammateView;
+}
+
+export interface TeammateDeleteParams {
+  request_key?: string | null;
+  id: string;
+}
+
+export interface TeammateDeleteResult {
+  deleted_id: string;
+}
+
+export interface TeammateKickstartParams {
+  request_key?: string | null;
+  id: string;
+}
+
+export interface TeammateKickstartResult {
+  started: boolean;
+  task_id?: string | null;
+}
+
+export interface TeammateMemoriesParams {
+  id: string;
+  kind?: TeammateMemoryKind | null;
+  limit?: number;
+}
+
+export interface TeammateMemoriesResult {
+  memories: TeammateMemoryView[];
+}
+
+export interface TeammateMemoryWriteParams {
+  request_key?: string | null;
+  teammate_id: string;
+  memory_id?: string | null;
+  fact: string;
+  kind?: TeammateMemoryKind;
+}
+
+export interface TeammateMemoryWriteResult {
+  memory: TeammateMemoryView;
+}
+
+export interface TeammateMemoryDeleteParams {
+  request_key?: string | null;
+  teammate_id: string;
+  memory_id: string;
+}
+
+export interface TeammateMemoryDeleteResult {
+  deleted: boolean;
+}
+
+/** A pending approval card waiting on the user for a Teammate. */
+export interface TeammateApprovalAttention {
+  kind: "approval";
+  teammate_id: string;
+  teammate_name: string;
+  teammate_label: string;
+  teammate_session_id: string;
+  card_id: string;
+  card_kind: ApprovalKind;
+  title: string;
+  summary: string;
+  created_at: number;
+}
+
+/** A pending blocking question waiting on the user for a Teammate. */
+export interface TeammateQuestionAttention {
+  kind: "question";
+  teammate_id: string;
+  teammate_name: string;
+  teammate_label: string;
+  teammate_session_id: string;
+  question_id: string;
+  task_id: string;
+  title: string;
+  summary: string;
+  created_at: number;
+}
+
+/** A Teammate-owned routine currently recorded in `routine_stuck`. */
+export interface TeammateStuckRoutineAttention {
+  kind: "stuck_routine";
+  teammate_id: string;
+  teammate_name: string;
+  teammate_label: string;
+  teammate_session_id: string;
+  routine_id: string;
+  task_id?: string | null;
+  title: string;
+  summary: string;
+  fix: RoutineStuckFix;
+  connector?: string | null;
+  question?: string | null;
+  created_at: number;
+}
+
+/** A pending site sign-in card waiting on the user for a Teammate's routine. */
+export interface TeammateLoginAttention {
+  kind: "login";
+  teammate_id: string;
+  teammate_name: string;
+  teammate_label: string;
+  teammate_session_id: string;
+  task_id: string;
+  routine_id: string;
+  origin: string;
+  address: string;
+  title: string;
+  summary: string;
+  created_at: number;
+}
+
+/** A pending app connection card waiting on the user for a Teammate or its routine. */
+export interface TeammateConnectAttention {
+  kind: "connect";
+  teammate_id: string;
+  teammate_name: string;
+  teammate_label: string;
+  teammate_session_id: string;
+  card_id: string;
+  session_id: string;
+  task_id?: string | null;
+  connector: string;
+  title: string;
+  summary: string;
+  created_at: number;
+}
+
+export type TeammateAttentionItem =
+  | TeammateApprovalAttention
+  | TeammateQuestionAttention
+  | TeammateStuckRoutineAttention
+  | TeammateLoginAttention
+  | TeammateConnectAttention;
+
+export interface TeammateAttentionParams {
+  teammate_id?: string | null;
+  include_hidden?: boolean;
+}
+
+/** Every item currently waiting on the user across active Teammates, newest first. */
+export interface TeammateAttentionResult {
+  items: TeammateAttentionItem[];
+}
+
+/** A Teammate was created, updated, promoted, reset, or deleted; clients refresh the roster. */
+export interface TeammateChangedPayload {
+  teammate_id?: string | null;
 }
 
 // atlas.api.contracts.text_sends: Settings › Auto-review › Texts: which texts from the user's Mac
@@ -18966,6 +19259,33 @@ export interface RpcMethods {
   "teaching.list": { params: TeachingListParams; result: TeachingListResult };
   /** Start an explicit cloud demonstration. */
   "teaching.start": { params: TeachingStartParams; result: TeachingView };
+  /** List pending approvals, blocking questions, and stuck routines across active Teammates. */
+  "teammate.attention": { params: TeammateAttentionParams; result: TeammateAttentionResult };
+  /** Create a new persistent Teammate with its own dedicated conversation session. */
+  "teammate.create": { params: TeammateCreateParams; result: TeammateCreateResult };
+  /** Soft-delete a Teammate, its private memories and routines, and authored shared facts. */
+  "teammate.delete": { params: TeammateDeleteParams; result: TeammateDeleteResult };
+  /** Fetch one active Teammate by id. */
+  "teammate.get": { params: TeammateGetParams; result: TeammateGetResult };
+  /** Admit an idempotent onboarding greeting turn on an empty Teammate session. */
+  "teammate.kickstart": { params: TeammateKickstartParams; result: TeammateKickstartResult };
+  /** List active persistent Teammates (ensuring the Primary Atlas teammate exists). */
+  "teammate.list": { params: TeammateListParams; result: TeammateListResult };
+  /** List a Teammate's private profile and dated journal memories. */
+  "teammate.memories": { params: TeammateMemoriesParams; result: TeammateMemoriesResult };
+  /** Soft-delete one entry from a Teammate's private memory by id. */
+  "teammate.memory_delete": {
+    params: TeammateMemoryDeleteParams;
+    result: TeammateMemoryDeleteResult;
+  };
+  /** Add or edit one entry in a Teammate's private profile or journal memory. */
+  "teammate.memory_write": { params: TeammateMemoryWriteParams; result: TeammateMemoryWriteResult };
+  /** Start a fresh conversation session for a Teammate while preserving its memory and routines. */
+  "teammate.reset": { params: TeammateResetParams; result: TeammateResetResult };
+  /** Promote a Teammate to Primary, demoting the previous Primary atomically. */
+  "teammate.set_primary": { params: TeammateSetPrimaryParams; result: TeammateSetPrimaryResult };
+  /** Update a Teammate's profile, instructions, pin/hide flags, or model/effort overrides. */
+  "teammate.update": { params: TeammateUpdateParams; result: TeammateUpdateResult };
   /**
    * Whether Text anyone without asking is on, and the allowed recipients by name: Atlas texts each
    * without a card once Auto Review checks it.
@@ -19323,6 +19643,11 @@ export interface ProfileEventPayloads {
    * its local state live.
    */
   "sync.changed": SyncChangedPayload;
+  /**
+   * A Teammate was created, updated, promoted to primary, reset, or deleted; clients refresh the
+   * Teammate roster.
+   */
+  "teammate.changed": TeammateChangedPayload;
   /**
    * One chat's turn state: what its newest turn is doing now (idle and how it ended, working,
    * stopping, held, or waiting on the user and for what), built from its task, its run and its

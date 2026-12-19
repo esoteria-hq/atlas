@@ -66,6 +66,10 @@ export class FakeRun {
   onCloudComputer = false;
   /** The run is a Comeback's, as `session.resume` says it; its stored reply carries it. */
   comeback: InflightComeback | null = null;
+  /** Reasoning summary lines streamed so far for direct chat runs. */
+  readonly thoughts: string[] = [];
+  /** Elapsed reasoning duration in seconds for direct chat runs. */
+  thoughtSeconds: number | null = null;
   private answer = "";
   private readonly quietSteps: string[] = [];
 
@@ -88,6 +92,8 @@ export class FakeRun {
       status_line: this.statusLine,
       on_cloud_computer: this.onCloudComputer,
       comeback: this.comeback,
+      thoughts: this.thoughts.map((text) => ({ text })),
+      thought_seconds: this.thoughtSeconds,
     };
   }
 
@@ -211,8 +217,11 @@ export class FakeRun {
     this.engine.publish(this.sessionId, "tool.waiting", { tool_call_id: toolCallId, wait });
   }
 
-  /** What Atlas is thinking about before its next step (`reasoning.thought`); live only. */
-  thought(text: string): void {
+  /** What Atlas is thinking about before its next step (`reasoning.thought`). */
+  thought(text: string, seconds: number | null = null): void {
+    const trimmed = text.trim();
+    if (trimmed && this.thoughts.at(-1) !== trimmed) this.thoughts.push(trimmed);
+    if (seconds !== null) this.thoughtSeconds = seconds;
     this.engine.publish(this.sessionId, "reasoning.thought", { text, at: null });
   }
 

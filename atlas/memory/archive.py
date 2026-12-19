@@ -250,6 +250,25 @@ def holding(forgotten: Callable[[str], bool]) -> bool:
     return found is None or any(forgotten(each.line.text) for each in found)
 
 
+def forget_by_teammate(teammate_id: str) -> set[str]:
+    """Remove archived lines authored by `teammate_id`, returning their learning ids."""
+    found = _read()
+    if found is None:
+        return set()
+    gone_ids: set[str] = set()
+    kept: list[Archived] = []
+    for each in found:
+        evidence = parse_evidence(each.line.evidence)
+        if evidence is not None and evidence.author.id == teammate_id:
+            gone_ids.add(evidence.learning)
+            gone_ids.update(evidence.earlier)
+        else:
+            kept.append(each)
+    if len(kept) != len(found):
+        _write(kept)
+    return gone_ids
+
+
 type _StatKey = tuple[int, int, int, int, int]
 
 _CACHE_LOCK = threading.RLock()

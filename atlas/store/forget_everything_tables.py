@@ -529,6 +529,8 @@ TABLES: dict[str, Fate] = {
     "message_embeddings": Forgotten("search embeddings"),
     "rolodex_embeddings": Forgotten("search embeddings"),
     "user_references": Forgotten("references"),
+    "teammates": Forgotten("teammates"),
+    "teammate_memories": GoesWith("teammates"),
     **_all(
         Forgotten("self-improvement history"),
         "draft_revisions",

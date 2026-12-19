@@ -91,6 +91,17 @@ type DecisionBy = Literal["pressed", "spoken"]
 type LitBy = Literal["arrival", "opened", "drafted"]
 
 
+class CardTeammate(BaseModel):
+    """The Teammate whose persistent chat or routine owns this card."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    name: str
+    label: str
+    session_id: str
+
+
 class CardAbout(BaseModel):
     """The card's about line: where it came from, outside a chat."""
 
@@ -319,6 +330,13 @@ class ApprovalCard(BaseModel):
             "made in a chat, where the user's message is the context."
         ),
     )
+    teammate: CardTeammate | None = Field(
+        default=None,
+        description=(
+            "The Teammate whose persistent chat or routine owns this card; null outside Teammate "
+            "work."
+        ),
+    )
     proposed_at: float = Field(description="When Atlas proposed it, in seconds since the epoch.")
     changed_in_revision: list[str] = Field(
         default_factory=list[str],
@@ -336,8 +354,8 @@ class ApprovalCard(BaseModel):
             "Review rule. The engine decides; the app only reads it."
         )
     )
-    typed_yes_ok: bool | None = Field(
-        default=None,
+    typed_yes_ok: bool = Field(
+        default=False,
         description=(
             "Whether typing a plain affirmative in chat can approve this card without a button "
             "press: false for click-only and floor-protected cards (money, mass sends, "

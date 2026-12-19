@@ -56,6 +56,20 @@ _BY_WORDS = {"you": "you said", "heard": "heard"}
 
 
 @dataclass(frozen=True)
+class TeammateAuthor:
+    """The teammate that authored a shared memory line; empty for non-teammate saves."""
+
+    id: str = ""
+    name: str = ""
+
+    def __bool__(self) -> bool:
+        return bool(self.id)
+
+
+NO_AUTHOR = TeammateAuthor()
+
+
+@dataclass(frozen=True)
 class Evidence:
     on: date
     where: Where
@@ -67,6 +81,7 @@ class Evidence:
     inferred: bool = False
     # When it was said, aware; its date is `on`.
     at: datetime | None = None
+    author: TeammateAuthor = NO_AUTHOR
 
     def text(self) -> str:
         """The evidence as the line's comment holds it, between `<!--` and `-->`."""
@@ -87,11 +102,17 @@ class Evidence:
         if self.at is not None:
             # The datetime's own form keeps a zone's offset, which its bare time drops.
             fields.append(f"at={self.at.isoformat(timespec='seconds').partition('T')[2]}")
+        if self.author:
+            fields.append(f"via={quote(self.author.id, safe='')}")
+            if self.author.name:
+                fields.append(f"teammate={quote(self.author.name, safe='')}")
         return " " + " ".join(fields) + " "
 
     def words(self) -> str:
         """The day, the place and who said it, as the prompt shows them."""
-        said = said_words(self.by, self.where, self.heard_from, inferred=self.inferred)
+        said = said_words(
+            self.by, self.where, self.heard_from, inferred=self.inferred, author=self.author
+        )
         return f"{said}, {self.on:%b} {self.on.day}, {self.on.year}"
 
 
@@ -111,7 +132,12 @@ def sender(heard_from: str | None) -> str | None:
 
 
 def said_words(
-    by: str, where: Where, heard_from: str | None = None, *, inferred: bool = False
+    by: str,
+    where: Where,
+    heard_from: str | None = None,
+    *,
+    inferred: bool = False,
+    author: TeammateAuthor = NO_AUTHOR,
 ) -> str:
     """Who said it and where, in words: "you said in chat", "heard from Dana in an email",
     "inferred from what you said in chat"; whoever said it as `sender` names them."""
@@ -121,10 +147,13 @@ def said_words(
     elif by == "you" and inferred:
         who = "inferred from what you said"
     if where == "mac_files":
-        return f"{who} in your files on {files_computer.said('this {computer}', 'your computers')}"
-    if where == "glance":
-        return f"{who} on your {files_computer.apps_word()}"
-    return f"{who} {_WHERE_WORDS[where]}"
+        base = f"{who} in your files on {files_computer.said('this {computer}', 'your computers')}"
+    elif where == "glance":
+        base = f"{who} on your {files_computer.apps_word()}"
+    else:
+        base = f"{who} {_WHERE_WORDS[where]}"
+    via = sender(author.name) if author else None
+    return f"{base} via {via}" if via else base
 
 
 def day_words(on: date) -> str:
@@ -150,6 +179,10 @@ def parse(comment: str) -> Evidence | None:
     message = unquote(fields["message"]) if "message" in fields else None
     earlier = tuple(unquote(id_) for id_ in fields.get("earlier", "").split(",") if id_)
     heard_from = unquote(fields["from"]) if "from" in fields else None
+    author = TeammateAuthor(
+        unquote(fields["via"]) if "via" in fields else "",
+        unquote(fields["teammate"]) if "teammate" in fields else "",
+    )
     return Evidence(
         on,
         where,
@@ -160,6 +193,7 @@ def parse(comment: str) -> Evidence | None:
         heard_from,
         fields.get("how") == "inferred",
         _said_at(on, fields.get("at")),
+        author,
     )
 
 

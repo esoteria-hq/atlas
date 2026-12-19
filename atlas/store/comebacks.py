@@ -7,7 +7,7 @@ import sqlite3
 from dataclasses import dataclass
 from typing import cast
 
-from atlas.store import next_check_authority, next_checks, open_items, tasks
+from atlas.store import next_check_authority, next_checks, open_items, sessions, tasks
 from atlas.store.approvals import proposed_by
 from atlas.store.lifecycles import OPEN_ITEM_MONITORING, OPEN_ITEMS, TASKS
 from atlas.store.question_steps import SEND_TO_USER
@@ -33,26 +33,41 @@ type Destination = WakeUp | Comeback | Hold
 
 def destination(database: sqlite3.Connection, item: open_items.Item) -> Destination:
     """Where the item's due Next check goes: a Comeback when a task the user asked for in one of
-    their chats wrote the item first and that chat's newest turn has finished, or it has none; a
-    Hold while that turn is ready, running or waiting; a Wake-up for any other item."""
+    their chats wrote the item first and that chat's newest turn has finished, or it has none;
+    otherwise a Comeback in the active Primary teammate's persistent chat when one exists; a Hold
+    while the target chat's turn is ready, running or waiting; a Wake-up when no Primary teammate
+    exists."""
     chat = opened_in(database, item.id)
     if chat is None:
-        return WakeUp()
+        primary_session = _primary_teammate_session(database)
+        if primary_session is None or not a_users_chat(database, primary_session):
+            return WakeUp()
+        chat = primary_session
     newest = tasks.latest_top_level(database, chat)
     if newest is not None and not tasks.terminal(newest):
         return Hold(f"its chat's turn {newest.id} is {newest.status}")
     return Comeback(chat)
 
 
+def _primary_teammate_session(database: sqlite3.Connection) -> str | None:
+    row = database.execute(
+        "SELECT session_id FROM teammates WHERE deleted = 0 AND is_primary = 1 LIMIT 1"
+    ).fetchone()
+    return str(row[0]) if row else None
+
+
 def opened_in(database: sqlite3.Connection, item_id: str) -> str | None:
     """The user's chat that opened the item, by session id: the chat of the task the user asked
-    for that wrote it first, when it is one of their chats as the chat list shows them; None for
-    any other item."""
+    for that wrote it first, when it is one of their non-direct chats as the chat list shows them;
+    None for direct chats and any other item."""
     kept = next_check_authority.of(database, item_id)
     if kept is None or kept.origin != "task_continuation" or not kept.continues_task_id:
         return None
     continued = tasks.find(database, kept.continues_task_id)
     if continued is None or not a_users_chat(database, continued.session_id):
+        return None
+    session = sessions.find_session(database, continued.session_id)
+    if session is None or session.chat_mode == "direct":
         return None
     return continued.session_id
 

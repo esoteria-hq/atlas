@@ -10,7 +10,13 @@ from enum import StrEnum
 from typing import Any, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from atlas.api import one_watch, reminder_items, routine_actions, routine_scheduling
+from atlas.api import (
+    one_watch,
+    reminder_items,
+    routine_actions,
+    routine_scheduling,
+    teammate_routines,
+)
 from atlas.api import routines as rpc_routines
 from atlas.api.contracts.routines import (
     RoutineActionParams,
@@ -183,10 +189,17 @@ async def invoke(connection: RunConnection, args: JsonObject, context: ToolConte
         return tool_error(str(error))
     counting = await _counting_on(connection, ending, action)
     with transaction(context.database):
-        if action is RoutineAction.CREATE and not written.get("goal"):
-            routines.ask_in(context.database, view.id, context.session_id)
+        if action is RoutineAction.CREATE:
+            teammate_routines.bind_from_tool(
+                context.database, view.id, context.session_id, has_goal=bool(written.get("goal"))
+            )
+            view = _view(connection, view.id)
         routine_cards.shown(
             context.database, context.session_id, view.id, context.clock().timestamp()
+        )
+    if action is RoutineAction.CREATE and view.teammate_id is not None:
+        teammate_routines.notify_routine_changed(
+            connection, context.database, view.id, teammate_ids=(view.teammate_id,)
         )
     done = (
         _MORNING_BRIEF_DELETED
@@ -667,6 +680,7 @@ def _described(connection: RunConnection, view: RoutineView, *, runs: bool = Fal
     described: JsonObject = {
         "id": view.id,
         "name": view.name,
+        **({"teammate_id": view.teammate_id} if view.teammate_id is not None else {}),
         "description": view.description,
         "prompt": view.instruction,
         "schedule": routine.schedule,

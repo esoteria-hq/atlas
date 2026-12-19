@@ -231,6 +231,43 @@ def _same(a: str, b: str) -> bool:
     return a.casefold().strip().rstrip(". ") == b.casefold().strip().rstrip(". ")
 
 
+def forget_by_teammate(teammate_id: str, *, now: float) -> int:
+    """Remove shared memory lines authored by `teammate_id` across USER.md, MEMORY.md,
+    Archived memory, and daily files. Returns how many active lines were removed."""
+    removed = 0
+    with file_lock(snapshot_lock()):
+        convert_unlocked()
+        with file_lock(path_of("user")), file_lock(path_of("memory")):
+            learning_ids: set[str] = set()
+            for target in _TARGETS:
+                path = path_of(target)
+                raw = read_raw(path)
+                if raw is None or _outside(target, raw):
+                    continue
+                lines = lines_of(target, raw)
+                with suppress(RuntimeError):
+                    archive.reconcile(target, lines)
+                gone = [
+                    line
+                    for line in lines
+                    if (ev := parse_evidence(line.evidence)) is not None
+                    and ev.author.id == teammate_id
+                ]
+                if not gone:
+                    continue
+                removed += len(gone)
+                kept = [line for line in lines if line not in gone]
+                write_file(path, layout.render(target, kept))
+                log.append(
+                    target, [("remove", line.text, None) for line in gone], at=now, session_id=None
+                )
+                for line in gone:
+                    learning_ids.update(_learnings_of(line))
+            learning_ids |= archive.forget_by_teammate(teammate_id)
+            daily.forget_by_teammate(teammate_id, learning_ids)
+    return removed
+
+
 def forget_all() -> bool:
     """Empty USER.md and MEMORY.md to their layout and delete every other memory store: the
     user's Forget everything. True when any held a line. Raises RuntimeError, having emptied

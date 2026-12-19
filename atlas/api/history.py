@@ -28,6 +28,7 @@ from atlas.api.contracts.stored_sessions import (
     HistoryToolStep,
     MessageRole,
 )
+from atlas.api.contracts.teammates import MessageHandoffView
 from atlas.api.task_views import take_over_details
 from atlas.harness.code_step_detail import extract_code_detail
 from atlas.store import asked_calls, closing_word_jobs, info_card_ids
@@ -190,7 +191,8 @@ def history_messages(
             case "assistant":
                 _add_turn(_reply_for(shown, message), message)
             case "tool":
-                if shown and shown[-1].role == "atlas":
+                target = _tool_reply_for(shown)
+                if target is not None:
                     result = message.display_metadata
                     call_id = message.tool_call_id or ""
                     send = sends.pop(call_id, None)
@@ -200,17 +202,17 @@ def history_messages(
                         message_sent = as_sent(message_sent, result_said)
                         if message_sent.cards:
                             message_sent = with_cards(message_sent, shown_cards.get(call_id, []))
-                        shown[-1].parts.append(sent_part(call_id, message_sent))
+                        target.parts.append(sent_part(call_id, message_sent))
                         if part := message_cards(call_id, message_sent, message.created_at):
-                            shown[-1].parts.append(part)
-                        shown[-1].text = message_sent.content
+                            target.parts.append(part)
+                        target.text = message_sent.content
                     elif isinstance(message_sent, Question):
-                        shown[-1].call_ids.append(call_id)
+                        target.call_ids.append(call_id)
                     private_card = private_cards.pop(call_id, None)
                     if private_card and result.ok:
-                        _add_private_card(shown[-1], call_id, private_card, message.created_at)
+                        _add_private_card(target, call_id, private_card, message.created_at)
                     finish_tool_step(
-                        shown[-1].parts,
+                        target.parts,
                         call_id,
                         StepOutcome(
                             bool(result.ok),
@@ -219,7 +221,7 @@ def history_messages(
                             _stored_detail(shown[-1].parts, call_id, message.content),
                         ),
                     )
-                    _add_cards(shown[-1].parts, call_id, cards.get(call_id, []))
+                    _add_cards(target.parts, call_id, cards.get(call_id, []))
     return [entry for entry in shown if entry.id not in woken or _shows_something(entry, asked)]
 
 
@@ -316,11 +318,30 @@ def _add_cards(parts: list[HistoryPart], call_id: str, cards: Sequence[ApprovalC
 
 def _reply_for(shown: list[HistoryMessage], message: DisplayMessage) -> HistoryMessage:
     last = shown[-1] if shown else None
-    if last and last.role == "atlas":
+    if last and last.role == "atlas" and last.handoff is None:
         return last
     reply = _entry(message, "atlas", text="")
     shown.append(reply)
     return reply
+
+
+def _tool_reply_for(shown: list[HistoryMessage]) -> HistoryMessage | None:
+    for entry in reversed(shown):
+        if entry.handoff is not None:
+            continue
+        if entry.role != "atlas":
+            return None
+        return entry
+    return None
+
+
+def _handoff(raw: str | None) -> MessageHandoffView | None:
+    if not raw:
+        return None
+    try:
+        return MessageHandoffView.model_validate_json(raw)
+    except ValidationError:
+        return None
 
 
 def _entry(message: DisplayMessage, role: MessageRole, *, text: str) -> HistoryMessage:
@@ -332,6 +353,7 @@ def _entry(message: DisplayMessage, role: MessageRole, *, text: str) -> HistoryM
         parts=[],
         interrupted=False,
         compacted=message.compacted,
+        handoff=_handoff(message.handoff_json),
     )
 
 

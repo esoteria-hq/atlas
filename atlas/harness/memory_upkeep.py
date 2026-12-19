@@ -51,7 +51,8 @@ INSTRUCTIONS = "\n\n".join(
         " said since the last one: answer with learnings, and code keeps them. The input holds:\n"
         "- messages: what the user wrote to Atlas, their assistant, since the last pass (in"
         " chat, in Compose, or discussing one of Atlas's cards), each with its id, where and when"
-        " it was said, and Atlas's replies beside them for context.\n"
+        " it was said, and Atlas's replies beside them for context. Messages from a specialist"
+        " Teammate chat carry `specialist_teammate: true` and `teammate` (their name and role).\n"
         "- from_the_users_own_messages: the user's own words in email they sent and Slack"
         " messages they wrote that the Rolodex reading found hold a lasting fact about them or"
         " their business, each with its id, where (email or slack) and when they wrote it and"
@@ -89,6 +90,12 @@ INSTRUCTIONS = "\n\n".join(
         "- When newer words are about an Archived memory line, update it (change: update,"
         " replaces: its words) instead of adding it again: the update brings it back into"
         " memory.\n"
+        "- When a message carries `specialist_teammate: true`, it came from a specialist Teammate"
+        " chat rather than Primary Atlas or Normal Chat. Still extract durable general facts about"
+        " the user, their company, or other people (`about_user`, `fact`, `about_someone_else`,"
+        " `heard`) into shared USER.md/MEMORY.md/Rolodex, but never emit `preference` learnings"
+        " (section `preferences`) from specialist Teammate messages: role-specific preferences"
+        " belong in that specialist's private memory, not shared MEMORY.md.\n"
         "- Give no learning on any topic in Don't relearn, whatever the messages say.",
         "## The user's own words\n"
         "Only the user's own words change memory. Only their own messages are sources: what they"
@@ -406,6 +413,16 @@ class MemoryUpkeep:
         message = sources.said.get(named) if isinstance(named, int) else None
         if (
             message is not None
+            and message.specialist_teammate
+            and (learning.kind == "preference" or upkeep.section_of(learning) == "preferences")
+        ):
+            logger.info(
+                "memory upkeep: skipping specialist teammate preference from %s",
+                message.teammate,
+            )
+            return None
+        if (
+            message is not None
             and upkeep.section_of(learning) in stated_name.NAMED
             and not stated_name.states(line, message.words)
         ):
@@ -461,13 +478,18 @@ class MemoryUpkeep:
         return lambda text: bool(named(text))
 
     def _shown(self, message: NewMessage) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "id": message.id,
             "by": "the user" if message.by == "user" else "Atlas",
             "where": message.where,
             "at": f"{self._local(message.at):%A %Y-%m-%dT%H:%M}",
             "words": message.words,
         }
+        if message.specialist_teammate:
+            payload["specialist_teammate"] = True
+            if message.teammate is not None:
+                payload["teammate"] = message.teammate
+        return payload
 
     def _glance_shown(self, glance: KeptGlance) -> dict[str, Any]:
         return {

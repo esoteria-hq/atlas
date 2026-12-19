@@ -8,6 +8,8 @@ import uuid
 from datetime import UTC, datetime
 
 from atlas import config
+from atlas.api.contracts.teammates import TeammateChangedPayload
+from atlas.api.live_sessions import LiveSessions
 from atlas.harness.agent import Agent
 from atlas.proactive import scheduler
 from atlas.store import (
@@ -43,8 +45,13 @@ _PAUSED = "The Coordinator paused, and nobody sees its runs to carry one on."
 
 
 class Coordinator:
-    def __init__(self, agent: Agent, database: sqlite3.Connection):
-        self._agent, self._database = agent, database
+    def __init__(
+        self,
+        agent: Agent,
+        database: sqlite3.Connection,
+        sessions: LiveSessions | None = None,
+    ):
+        self._agent, self._database, self._sessions = agent, database, sessions
 
     def _has_work(self) -> bool:
         database = self._database
@@ -60,6 +67,7 @@ class Coordinator:
         database = self._database
         if emergency_stop.is_active(database) or not self._has_work():
             return
+        cleared_teammates: set[str] = set()
         with transaction(database):
             for coordinator_id in coordinator_reports.paused(database):
                 tasks.fail(database, coordinator_id, _PAUSED, now=now)
@@ -77,34 +85,46 @@ class Coordinator:
                         run_outcomes.redecided(database, task_id, now=now)
                 else:
                     coordinator_reports.give_back(database, coordinator_id)
-            self._run_fixed(now)
-            if coordinator_reports.working(database):
-                return
-            reports = coordinator_reports.waiting_reports(database)
-            if (
-                not reports
-                or coordinator_reports.failed_lately(database, now)
-                or tasks.queued_count(database) >= config.execution_policy().queued_tasks
-            ):
-                return
-            task = self._agent.admit(
-                uuid.uuid4().hex,
-                "Background work to decide",
-                trigger="job",
-                toolset="coordinator",
-                model_text=opening(database, reports, now=now),
-                surface="coordinator",
-            )
-            coordinator_reports.claim(database, task.id, reports)
-            task_states.release_to_ready(database, task.id)
+            cleared_teammates = self._run_fixed(now)
+            self._admit_waiting_reports(now)
+        if cleared_teammates and self._sessions is not None:
+            self._sessions.invalidate_pages("routines")
+            for teammate_id in sorted(cleared_teammates):
+                self._sessions.tell_every_client(TeammateChangedPayload(teammate_id=teammate_id))
 
-    def _run_fixed(self, now: float) -> None:
+    def _admit_waiting_reports(self, now: float) -> None:
         database = self._database
+        if coordinator_reports.working(database):
+            return
+        reports = coordinator_reports.waiting_reports(database)
+        if (
+            not reports
+            or coordinator_reports.failed_lately(database, now)
+            or tasks.queued_count(database) >= config.execution_policy().queued_tasks
+        ):
+            return
+        task = self._agent.admit(
+            uuid.uuid4().hex,
+            "Background work to decide",
+            trigger="job",
+            toolset="coordinator",
+            model_text=opening(database, reports, now=now),
+            surface="coordinator",
+        )
+        coordinator_reports.claim(database, task.id, reports)
+        task_states.release_to_ready(database, task.id)
+
+    def _run_fixed(self, now: float) -> set[str]:
+        database = self._database
+        cleared_teammates: set[str] = set()
         for routine_id, connector, since in routine_stuck.waiting_on_a_connection(database):
             if connect_cards.connected_since(
                 database, connector, since
             ) or connections.all_connected(database, connector):
                 routine_stuck.fixed(database, routine_id, now)
+                routine = routines.find(database, routine_id)
+                if routine is not None and routine.teammate_id is not None:
+                    cleared_teammates.add(routine.teammate_id)
         for routine_id in routine_stuck.to_run(database):
             routine = routines.find(database, routine_id)
             admitted = (
@@ -116,6 +136,7 @@ class Coordinator:
             )
             if admitted is None or admitted.status != "saturated":
                 routine_stuck.ran(database, routine_id)
+        return cleared_teammates
 
 
 def opening(

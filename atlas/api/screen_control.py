@@ -25,6 +25,7 @@ from atlas.api.contracts.computer import (
     ScreenTakeOverParams,
 )
 from atlas.api.contracts.rpc import RpcErrorCode
+from atlas.api.contracts.teammates import TeammateChangedPayload
 from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.api.task_views import TAKE_OVER_NAMES
@@ -37,11 +38,14 @@ from atlas.integrations.cloud_computer_config import (
 )
 from atlas.store import (
     approvals,
+    routine_stuck,
+    routines,
     screen_endings,
     screen_hand_overs,
     stuck_fixes,
     task_directions,
     tasks,
+    teammates,
 )
 from atlas.store.db import transaction
 
@@ -53,13 +57,59 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+def _routine_of_task(database: sqlite3.Connection, task: tasks.Task) -> routines.Routine | None:
+    root = tasks.root(database, task)
+    routine = routines.of_task(database, root.id)
+    if routine is None:
+        login = database.execute(
+            "SELECT routine FROM login_cards WHERE task_id = ?", (root.id,)
+        ).fetchone()
+        if login is not None:
+            routine = routines.find(database, str(login[0]))
+    if routine is None or routine.deleted:
+        return None
+    return routine
+
+
+def teammate_owner_session(
+    database: sqlite3.Connection, session_id: str, task_id: str | None = None
+) -> tuple[str, str] | None:
+    """Owning Teammate's chat session and task id for a routine or login-card browser session."""
+    task = tasks.find(database, task_id) if task_id else tasks.current(database, session_id)
+    if task is None:
+        return None
+    routine = _routine_of_task(database, task)
+    if routine is None or not routine.teammate_id:
+        return None
+    owner = teammates.get_teammate(database, routine.teammate_id)
+    return (owner.session_id, task.id) if owner is not None else None
+
+
+def _belongs_to_session(database: sqlite3.Connection, session_id: str, task: tasks.Task) -> bool:
+    if task.session_id == session_id:
+        return True
+    owner = teammates.find_by_session(database, session_id)
+    if owner is None:
+        return False
+    routine = _routine_of_task(database, task)
+    if routine is None:
+        return False
+    if routine.teammate_id is not None:
+        return routine.teammate_id == owner.id
+    return routines.asked_in(database, routine.id) == session_id
+
+
 def selected_task(
     connection: RpcConnection, session_id: str | None, task_id: str | None
 ) -> tasks.Task | None:
-    """Reject foreign/deleted selections before changing control; legacy clients select current."""
+    """Reject foreign/deleted selections before changing control; omitted task selects current."""
     if task_id is not None:
         task = tasks.find(connection.database, task_id)
-        if task is None or session_id is None or task.session_id != session_id:
+        if (
+            task is None
+            or session_id is None
+            or not _belongs_to_session(connection.database, session_id, task)
+        ):
             raise RpcError(
                 RpcErrorCode.SESSION_NOT_FOUND,
                 "This Screen task no longer belongs to the selected session.",
@@ -459,17 +509,26 @@ async def presence(
 
 async def state(connection: RpcConnection, params: ScreenStateParams) -> ScreenStateResult:
     session_id = params.session_id
+    shown = _shown_task(connection, params)
+    state_session = _heard_in(connection, session_id, shown) or session_id
     computer = resolve_cloud_computer(connection.accounts.cloud_computer)
-    told = computer.updates.told(session_id) if computer else None
+    told = computer.updates.told(state_session) if computer else None
     handed = (
-        screen_hand_overs.of_session(connection.database, session_id)
+        screen_hand_overs.of_session(connection.database, state_session)
         or screen_hand_overs.HandOver()
     )
     place = where_atlas_browses()
     held = (
-        await computer.holder(_screen_of(connection, _shown_task(connection, params)))
+        await computer.holder(_screen_of(connection, shown))
         if computer and place == "atlas_chrome"
         else None
+    )
+    card_waiting = bool(
+        approvals.waiting_in(connection.database, ["browser.send"], session_id=state_session)
+        or (
+            state_session != session_id
+            and approvals.waiting_in(connection.database, ["browser.send"], session_id=session_id)
+        )
     )
     return ScreenStateResult(
         browser=place,
@@ -477,37 +536,86 @@ async def state(connection: RpcConnection, params: ScreenStateParams) -> ScreenS
         holder="rep" if handed.holding else "atlas",
         task_id=handed.task_id if handed.holding else None,
         shown=held is not None and held.shown,
-        card_waiting=bool(
-            approvals.waiting_in(connection.database, ["browser.send"], session_id=session_id)
-        ),
+        card_waiting=card_waiting,
         ask=handed.ask,
     )
 
 
 def _shown_task(connection: RpcConnection, params: ScreenStateParams) -> tasks.Task | None:
-    named = tasks.find(connection.database, params.task_id) if params.task_id else None
-    if named is not None and named.session_id == params.session_id:
-        return named
+    if params.task_id:
+        named = tasks.find(connection.database, params.task_id)
+        if named is not None:
+            if not _belongs_to_session(connection.database, params.session_id, named):
+                raise RpcError(
+                    RpcErrorCode.SESSION_NOT_FOUND,
+                    "This Screen task no longer belongs to the selected session.",
+                )
+            return named
     return tasks.current(connection.database, params.session_id)
+
+
+def _mirror_routine_ending(
+    connection: RpcConnection, params: ScreenHandBackParams, task: tasks.Task | None
+) -> None:
+    if params.ask is None or params.session_id is None or task is None:
+        return
+    root_session = tasks.root(connection.database, task).session_id
+    if params.session_id != root_session and not _sent_yourself(connection.database, params.ask):
+        screen_endings.keep(
+            connection.database,
+            params.session_id,
+            params.ask,
+            params.ending,
+            now=connection.now(),
+        )
+
+
+def _clear_stuck_take_over(
+    connection: RpcConnection, params: ScreenHandBackParams, task: tasks.Task | None
+) -> None:
+    if task is None or params.ending != "done":
+        return
+    database = connection.database
+    routine = _routine_of_task(database, task)
+    if routine is None:
+        return
+    stuck = routine_stuck.find(database, routine.id)
+    if stuck is None or stuck.fix != "take_over":
+        return
+    with transaction(database):
+        routine_stuck.fixed(database, routine.id, connection.now())
+    connection.sessions.invalidate_pages("routines")
+    if routine.teammate_id is not None:
+        connection.sessions.tell_every_client(
+            TeammateChangedPayload(teammate_id=routine.teammate_id)
+        )
 
 
 async def _hand_back_rpc(
     connection: RpcConnection, params: ScreenHandBackParams
 ) -> ScreenControlResult:
     """RPC entry point for `screen.hand_back`: forwards `active_tab_id` to the cloud computer
-    while delegating hand-over state transitions to the formally verified `hand_back`."""
-    if params.active_tab_id:
-        task = selected_task(connection, params.session_id, params.task_id)
+    and routes owned cross-session routine hand-backs while delegating state transitions to the
+    formally verified `hand_back`."""
+    task = selected_task(connection, params.session_id, params.task_id)
+    routed = (
+        params.model_copy(update={"session_id": task.session_id})
+        if task is not None
+        and params.session_id is not None
+        and task.session_id != params.session_id
+        else params
+    )
+    if routed.active_tab_id:
         computer = _computer(connection)
-        heard_in = _heard_in(connection, params.session_id, task)
+        heard_in = _heard_in(connection, routed.session_id, task)
         screen = _screen_of(connection, task)
         if _user_holds(connection, computer, heard_in, screen):
             try:
                 await computer.hand_back(
                     heard_in,
                     screen,
-                    declined=params.ending == "skipped",
-                    active_tab_id=params.active_tab_id,
+                    declined=routed.ending == "skipped",
+                    active_tab_id=routed.active_tab_id,
                 )
             except FilledFields as error:
                 raise RpcError(RpcErrorCode.UNAVAILABLE, error.for_the_user) from error
@@ -515,16 +623,20 @@ async def _hand_back_rpc(
                 raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
             result = _handed_back(
                 HandBackUsing(connection.database, connection.accounts.desk, connection.agent),
-                params,
+                routed,
                 task,
                 heard_in,
                 took_it=True,
                 now=connection.now(),
             )
-            return result.model_copy(update={"active_tab_id": params.active_tab_id})
-    result = await hand_back(connection, params)
-    if params.active_tab_id:
-        return result.model_copy(update={"active_tab_id": params.active_tab_id})
+            _mirror_routine_ending(connection, params, task)
+            _clear_stuck_take_over(connection, params, task)
+            return result.model_copy(update={"active_tab_id": routed.active_tab_id})
+    result = await hand_back(connection, routed)
+    _mirror_routine_ending(connection, params, task)
+    _clear_stuck_take_over(connection, params, task)
+    if routed.active_tab_id:
+        return result.model_copy(update={"active_tab_id": routed.active_tab_id})
     return result
 
 

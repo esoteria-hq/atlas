@@ -3,7 +3,7 @@
 import sqlite3
 from collections.abc import Collection
 
-from atlas.api import routines
+from atlas.api import routines, teammate_routines
 from atlas.api.contracts.routines import (
     RoutineActionParams,
     RoutineActionResult,
@@ -62,6 +62,7 @@ async def set_routine(
             )
         elif params.enabled is True:
             store_routines.set_stop_reason(connection.database, params.routine_id, None, None, now)
+        teammate_routines.notify_routine_changed(connection, connection.database, params.routine_id)
     return result
 
 
@@ -75,4 +76,7 @@ async def mute_routine(connection: routines.Connection, params: RoutineActionPar
     )
     if updated is None:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "That routine no longer exists.")
+    teammate_routines.notify_routine_changed(
+        connection, connection.database, updated.id, teammate_ids=(updated.teammate_id,)
+    )
     return routines.shown(connection.database, updated, now=now)

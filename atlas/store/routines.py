@@ -38,6 +38,7 @@ class Routine:
     muted: bool = False
     stop_reason: str | None = None
     stop_note: str | None = None
+    teammate_id: str | None = None
 
     @property
     def saved_timing(self) -> "Timing":
@@ -235,11 +236,38 @@ def list_routines(database: sqlite3.Connection) -> list[Routine]:
             f"SELECT {_COLUMNS} FROM routines WHERE deleted=0 ORDER BY created_at DESC"
         ).fetchall()
     except sqlite3.OperationalError:
-        base_columns = ",".join(col.strip() for col in _COLUMNS.split(",")[:-3])
+        base_columns = ",".join(col.strip() for col in _COLUMNS.split(",")[:-4])
         rows = database.execute(
             f"SELECT {base_columns} FROM routines WHERE deleted=0 ORDER BY created_at DESC"
         ).fetchall()
     return [Routine(*row) for row in rows]
+
+
+def of_teammate(database: sqlite3.Connection, teammate_id: str) -> list[Routine]:
+    """Active routines owned by `teammate_id`, newest first."""
+    rows = database.execute(
+        f"SELECT {_COLUMNS} FROM routines WHERE deleted=0 AND teammate_id=?"
+        " ORDER BY created_at DESC",
+        (teammate_id,),
+    ).fetchall()
+    return [Routine(*row) for row in rows]
+
+
+def set_teammate(database: sqlite3.Connection, routine_id: str, teammate_id: str | None) -> None:
+    """Attach a routine to `teammate_id` (or clear it when None)."""
+    with transaction(database):
+        database.execute("UPDATE routines SET teammate_id=? WHERE id=?", (teammate_id, routine_id))
+
+
+def bind_teammate(
+    database: sqlite3.Connection, routine_id: str, teammate_id: str, chat_session_id: str
+) -> None:
+    """Attach a routine to `teammate_id` and its persistent `chat_session_id`."""
+    with transaction(database):
+        database.execute(
+            "UPDATE routines SET teammate_id=?, chat_session_id=? WHERE id=?",
+            (teammate_id, chat_session_id, routine_id),
+        )
 
 
 def save(

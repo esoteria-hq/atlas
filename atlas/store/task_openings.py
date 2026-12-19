@@ -1,4 +1,5 @@
-"""A hidden wake's message keeps its place as the newest of its chat until its task runs."""
+"""A hidden wake's or queued incoming handoff's message keeps its place as the newest of its chat
+until its task runs."""
 
 import sqlite3
 from dataclasses import replace
@@ -26,12 +27,12 @@ POINTING = frozenset(
 
 
 def moved_after_overtaking(database: sqlite3.Connection, task: Task) -> Task:
-    """`task` with its hidden opening message stored again as its chat's newest, when another
-    task's messages were stored after it while it waited and it has none of its own yet; any
-    other task as it is."""
+    """`task` with its hidden wake or queued handoff opening stored again as its chat's newest,
+    when another task's messages were stored after it while it waited and it has none of its own
+    yet; any other task as it is."""
     with transaction(database):
         row = database.execute(
-            "SELECT display_metadata,chat_display_metadata FROM messages WHERE id=?",
+            "SELECT display_metadata,chat_display_metadata,handoff_json FROM messages WHERE id=?",
             (task.message_id,),
         ).fetchone()
         overtaken = database.execute(
@@ -42,7 +43,8 @@ def moved_after_overtaking(database: sqlite3.Connection, task: Task) -> Task:
         began = database.execute(
             "SELECT 1 FROM messages WHERE task_id=? AND id<>? LIMIT 1", (task.id, task.message_id)
         ).fetchone()
-        if row is None or not display_of(*row).hidden or overtaken is None or began is not None:
+        movable = row is not None and (display_of(row[0], row[1]).hidden or row[2] is not None)
+        if not movable or overtaken is None or began is not None:
             return task
         columns = ",".join(
             name for _, name, *_ in database.execute("PRAGMA table_info(messages)") if name != "id"

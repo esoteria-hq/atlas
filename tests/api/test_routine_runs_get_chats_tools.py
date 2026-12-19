@@ -48,6 +48,9 @@ CHATS_OWN = {
     "UpdateReference",
     "UpdateSkill",
     "SetWritingFirst",
+    "CreateTeammate",
+    "UpdateTeammateProfile",
+    "SendToTeammate",
     # Chat only (docs/adr/2026-11-12-atlas-reads-the-users-coding-tool-setup-after-its-card.md).
     "FetchConnectedActivity",
 }

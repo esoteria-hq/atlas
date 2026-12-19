@@ -249,6 +249,16 @@ def pinned_for_the_user(
     """Whether `session_id` is pinned the tools of the user's own work, as `started_by_the_user`
     says of the work that first ran in it, or else of the run beginning now. Tools stay pinned per
     session for the prompt cache."""
+    if (
+        parent_id is None
+        and toolset in {"chat", "direct_chat"}
+        and database.execute(
+            "SELECT 1 FROM teammates WHERE session_id=? AND deleted=0 LIMIT 1",
+            (session_id,),
+        ).fetchone()
+        is not None
+    ):
+        return True
     first = tasks.first(database, session_id)
     if first is not None:
         return started_by_the_user(database, first)

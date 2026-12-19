@@ -65,6 +65,7 @@ def attach(
             earlier=tuple(id_ for id_ in dict.fromkeys(earlier) if id_ != record.id)[:EARLIER_KEPT],
             inferred=said.inferred,
             at=said.at,
+            author=said.author,
         )
         lines[at] = replace(lines[at], evidence=evidence.text())
         learned.append(record)
@@ -95,7 +96,11 @@ def evidence_of(line: Line) -> dict[str, Any]:
             {
                 "on": day_words(evidence.on),
                 "where": said_words(
-                    evidence.by, evidence.where, evidence.heard_from, inferred=evidence.inferred
+                    evidence.by,
+                    evidence.where,
+                    evidence.heard_from,
+                    inferred=evidence.inferred,
+                    author=evidence.author,
                 ),
                 "words": None,
                 "message_id": evidence.message,
@@ -489,7 +494,11 @@ def _learned_fact(learned: Learned, *, archived: bool, removed: bool = False) ->
         "file": path_of(learned.target).name,
         "section": RULES[learned.section].title,
         "learned": said_words(
-            by_of(said.status), said.where, said.heard_from, inferred=said.inferred
+            by_of(said.status),
+            said.where,
+            said.heard_from,
+            inferred=said.inferred,
+            author=said.author,
         ),
         "words": said.words,
         "message_id": said.message_id,
@@ -518,7 +527,11 @@ def _archived_fact(
         "learned": None
         if evidence is None
         else said_words(
-            evidence.by, evidence.where, evidence.heard_from, inferred=evidence.inferred
+            evidence.by,
+            evidence.where,
+            evidence.heard_from,
+            inferred=evidence.inferred,
+            author=evidence.author,
         ),
         **({"message_id": message_id} if message_id is not None else {}),
         **({"session_id": session_id} if session_id is not None else {}),
@@ -575,7 +588,11 @@ def _shown(learned: Learned) -> dict[str, Any]:
         "on": day_words(said.at.date()),
         "at": f"{said.at:%H:%M}",
         "where": said_words(
-            by_of(said.status), said.where, said.heard_from, inferred=said.inferred
+            by_of(said.status),
+            said.where,
+            said.heard_from,
+            inferred=said.inferred,
+            author=said.author,
         ),
         "words": said.words,
         "message_id": said.message_id,

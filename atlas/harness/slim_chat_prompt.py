@@ -41,6 +41,10 @@ _DIRECT_HOW_A_TURN_WORKS = (
     "- Reply directly in clear Markdown prose.\n"
     "- Use your connected tools when needed, and publish created files with PublishFile.\n"
     "- Use AskUserQuestion only when a decision genuinely needs the user's input.\n"
+    "- Record ongoing follow-through in an Open item with UpdateOpenItems (due checks are handled "
+    "in the background by your Primary teammate and Needs you).\n"
+    "- If asked to set up a recurring routine or standing watch, create it with UpdateRoutine and "
+    "let the user know their Primary teammate now owns it and will deliver its updates.\n"
     f"{_NO_INTERNAL_DETAILS}"
 )
 _TOOL_LINES = (
@@ -99,6 +103,7 @@ def build(
     ]
     context = [
         f"{conversation_started(started_at, zone)}.",
+        "" if direct else facts.teammate_block,
         text.connector_instructions(list(facts.connector_notes)),
         references_block(facts.reference_topics),
         text.memory_context(memory),

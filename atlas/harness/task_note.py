@@ -15,6 +15,7 @@ from atlas.harness.prompt_text import BATCH_REPORT_NOTE, TASK_NOTE_TERMS, TODO_R
 from atlas.harness.rolodex_index import PAGES_ADDED, pages_added
 from atlas.harness.skill_loads import skill_loads
 from atlas.harness.task_context import instructions as task_instructions
+from atlas.harness.teammate_prompt import teammate_context_now
 from atlas.memory import continual_harness
 from atlas.memory.context import (
     MEMORY_CHANGED,
@@ -135,6 +136,7 @@ def task_note(
                 connector_notes_now(database, frozen_prompt, history),
                 _connector_hints(database, task, history, context) if is_chat else "",
                 references_now(database, frozen_prompt, history),
+                _teammate_ctx(database, task, frozen_prompt, history),
                 routines_now(
                     database,
                     frozen_prompt,
@@ -152,9 +154,18 @@ def task_note(
         parts.append(closing_request)
     elif reminding:
         parts.append(TODO_REMINDER)
-    return ContextNote(
-        "\n\n".join(part.strip() for part in parts if part.strip()), evidence, reference
-    )
+    return ContextNote("\n\n".join(p.strip() for p in parts if p.strip()), evidence, reference)
+
+
+def _teammate_ctx(
+    database: sqlite3.Connection,
+    task: tasks.Task | None,
+    frozen_prompt: str,
+    history: Sequence[Message],
+) -> str:
+    if task is None or task.subagent_type is not None or task.toolset in {"direct_chat", "code"}:
+        return ""
+    return teammate_context_now(database, task.session_id, frozen_prompt, history)
 
 
 def skill_changes(skill_note: str, frozen_prompt: str, history: Sequence[Message] = ()) -> str:

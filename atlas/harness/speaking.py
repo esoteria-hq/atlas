@@ -312,7 +312,7 @@ def _carries_on(connection: sqlite3.Connection) -> bool:
 def _woken_for_news(connection: sqlite3.Connection, session_id: str) -> bool:
     history = active_history(connection, session_id)
     opening = next((each.message for each in reversed(history) if _opens(each.message)), None)
-    return opening is not None and for_news(opening)
+    return opening is not None and (for_news(opening) or opening.handoff_json is not None)
 
 
 def _opens(message: Message) -> bool:

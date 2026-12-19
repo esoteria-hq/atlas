@@ -1,0 +1,158 @@
+"""Teammate Identity & Roster prompt block and per-turn freshness check."""
+
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Sequence
+
+from atlas.source_evidence import context_of
+from atlas.store import routines, sessions, teammate_memories, teammates
+from atlas.store.sessions import Message
+
+_OPEN = "<teammate_identity>"
+_CLOSE = "</teammate_identity>"
+_UPDATED_HEADER = (
+    "[Teammate profile, memory, or roster changed since this chat began; "
+    "this replaces the earlier <teammate_identity> block.]"
+)
+_TWO_TIER_GUIDANCE = (
+    "## Two-tier memory\n"
+    "- Use UpdateMemory with scope='teammate' (memory_kind='profile' for standing job rules and "
+    "workflow preferences, or memory_kind='journal' for dated work notes) for facts private to "
+    "your role.\n"
+    "- Use UpdateMemory with scope='shared' and a shared section (Notes, Context, Facts, "
+    "Preferences, etc.) for general facts about the user or their company that every Teammate "
+    "and Normal Chat should share.\n"
+    "- RecallMemory searches both your private memory ([Own memory]) and shared memory "
+    "([Shared memory])."
+)
+_TEAMMATE_TOOLS_GUIDANCE = (
+    "## Teammate tools\n"
+    "- Use CreateTeammate to spin up a new persistent specialist Teammate with optional starter "
+    "memories and paused starter routines, then announce it to the user.\n"
+    "- Use UpdateTeammateProfile to update your own name, label, standing description, or avatar. "
+    "If the user asks to rename you or give you a new name in chat, call UpdateTeammateProfile "
+    "with the new name right away.\n"
+    "- Use SendToTeammate to hand off work asynchronously to another Teammate on the Team roster. "
+    "When replying to an inbound Teammate handoff, reply back via SendToTeammate and stay silent "
+    "to the user (no SendToUser) unless user approval or input is needed."
+)
+_PRIMARY_TEAMMATE_TOOLS_GUIDANCE = (
+    "- As the Primary teammate, you can also pass target_name or teammate_id (and hidden) to "
+    "UpdateTeammateProfile to rename, update standing instructions, or hide/show another Teammate "
+    "on the roster."
+)
+
+
+def _one_line(text: str, *, limit: int = 120) -> str:
+    collapsed = " ".join(text.split())
+    if len(collapsed) <= limit:
+        return collapsed
+    return collapsed[: limit - 1].rstrip() + "…"
+
+
+def _routine_summary(routine: routines.Routine) -> str:
+    state = "enabled" if routine.enabled else "paused"
+    trigger = routines.trigger(routine)
+    if trigger is None:
+        when = "built-in brief"
+    elif trigger.get("kind") == "schedule":
+        when = f"schedule {trigger.get('cron')}"
+    elif trigger.get("kind") == "once":
+        when = "one-off"
+    elif trigger.get("kind") == "github":
+        when = f"GitHub {trigger.get('repo')}"
+    else:
+        when = str(trigger.get("source") or trigger.get("kind"))
+    return f"- {routine.name} [{state}]: {when}"
+
+
+def _roster_line(member: teammates.Teammate, current_id: str) -> str:
+    tags: list[str] = []
+    if member.is_primary:
+        tags.append("primary")
+    if member.id == current_id:
+        tags.append("you")
+    label = f" — {member.label}" if member.label else ""
+    tag_text = f" ({', '.join(tags)})" if tags else ""
+    summary = f": {_one_line(member.description)}" if member.description else ""
+    return f"- {member.name} [{member.id}]{label}{tag_text}{summary}"
+
+
+def teammate_block(database: sqlite3.Connection, session_id: str) -> str:
+    """Render `<teammate_identity>` for a Teammate's persistent session; `""` for `direct_chat`
+    or non-teammate sessions."""
+    session = sessions.find_session(database, session_id)
+    if session is not None and session.chat_mode == "direct":
+        return ""
+    member = teammates.find_by_session(database, session_id)
+    if member is None:
+        return ""
+
+    role_bits = [member.name]
+    if member.label:
+        role_bits.append(f"({member.label})")
+    if member.is_primary:
+        role_bits.append("[Primary teammate]")
+    sections: list[str] = [f"You are {' '.join(role_bits)} (id: {member.id})."]
+
+    if member.description:
+        sections.append(f"## Standing instructions\n{member.description}")
+
+    own_memory = teammate_memories.prompt_block(database, member.id)
+    if own_memory:
+        sections.append(own_memory)
+
+    own_routines = routines.of_teammate(database, member.id)
+    if own_routines:
+        routine_lines = [_routine_summary(each) for each in own_routines]
+        sections.append("## Your routines\n" + "\n".join(routine_lines))
+
+    roster = teammates.list_teammates(database, include_hidden=False)
+    if roster:
+        roster_lines = [_roster_line(each, member.id) for each in roster]
+        sections.append("## Team roster\n" + "\n".join(roster_lines))
+
+    sections.append(_TWO_TIER_GUIDANCE)
+    tools_guidance = (
+        f"{_TEAMMATE_TOOLS_GUIDANCE}\n{_PRIMARY_TEAMMATE_TOOLS_GUIDANCE}"
+        if member.is_primary
+        else _TEAMMATE_TOOLS_GUIDANCE
+    )
+    sections.append(tools_guidance)
+    return "\n".join([_OPEN, "\n\n".join(sections), _CLOSE])
+
+
+def _extract_block(text: str) -> str | None:
+    start = text.rfind(_OPEN)
+    if start == -1:
+        return None
+    end = text.find(_CLOSE, start)
+    if end == -1:
+        return None
+    return text[start : end + len(_CLOSE)]
+
+
+def _last_seen_block(frozen_prompt: str, history: Sequence[Message]) -> str | None:
+    for message in reversed(history):
+        for note in reversed(message.notes):
+            found = _extract_block(context_of(note.evidence))
+            if found is not None:
+                return found
+    return _extract_block(frozen_prompt)
+
+
+def teammate_context_now(
+    database: sqlite3.Connection,
+    session_id: str,
+    frozen_prompt: str,
+    history: Sequence[Message] = (),
+) -> str:
+    """Return an updated `<teammate_identity>` note when a Teammate's description, memory,
+    routines, or Team Roster changed since the frozen prompt or last update note; `""` otherwise."""
+    current = teammate_block(database, session_id)
+    if not current:
+        return ""
+    if _last_seen_block(frozen_prompt, history) == current:
+        return ""
+    return f"{_UPDATED_HEADER}\n{current}"

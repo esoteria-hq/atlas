@@ -115,6 +115,7 @@ from atlas.store import (
     run_marks,
     sent_messages,
     tasks,
+    teammates,
 )
 from atlas.store import sessions as stored
 from atlas.store.db import transaction
@@ -491,6 +492,11 @@ async def _session_delete(
     connection: RpcConnection, params: SessionDeleteParams
 ) -> SessionDeleteResult:
     session_id = _stored_chat_session(connection, params.session_id)
+    if teammates.find_by_session(connection.database, session_id) is not None:
+        raise RpcError(
+            RpcErrorCode.INVALID_PARAMS,
+            "Use teammate.reset or teammate.delete for a Teammate's session.",
+        )
     await forget_session(
         connection.database,
         connection.agent,

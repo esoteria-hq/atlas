@@ -153,6 +153,7 @@ from atlas.api.contracts.stored_sessions import (
     SessionTitlePayload,
 )
 from atlas.api.contracts.sync import NotificationDismissedPayload, SyncChangedPayload
+from atlas.api.contracts.teammates import TeammateChangedPayload
 from atlas.api.contracts.turns import TurnStatePayload
 
 EVENTS: dict[str, EventContract] = {
@@ -725,6 +726,11 @@ PROFILE_EVENTS: dict[str, EventContract] = {
         NotificationDismissedPayload,
         "Pending notifications were read or settled on one device so other devices immediately"
         " close matching OS banners.",
+    ),
+    "teammate.changed": EventContract(
+        TeammateChangedPayload,
+        "A Teammate was created, updated, promoted to primary, reset, or deleted; clients refresh"
+        " the Teammate roster.",
     ),
 }
 

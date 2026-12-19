@@ -83,6 +83,7 @@ def keep(learning_id: str, *, now: float, kept_out: KeptOut) -> None:
             message=said.message_id,
             heard_from=sender(said.heard_from),
             at=said.at,
+            author=said.author,
         )
         line = Line(heard.section, heard.learning, evidence.text())
         if any(held.text == line.text for held in lines):

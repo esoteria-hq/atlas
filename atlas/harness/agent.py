@@ -340,6 +340,7 @@ class Agent:
         model_text: str | None = None,
         surface: Surface | None = None,
         hidden: bool = False,
+        handoff_json: str | None = None,
     ) -> tasks.Task:
         """Store a run Atlas starts itself (a change it noticed, `from_atlas` in `run`) and its new
         task, which task pickup runs later; nothing runs here."""
@@ -358,7 +359,9 @@ class Agent:
             settled = take_outcomes(self._connection, session_id, now=now.timestamp())
             sent = self._messages.content(model_text or text, settled, now, zone)
             lead = (session_id, text, sent, settled, trigger, toolset, now, None)
-            task = self._messages.begin_task(*lead, (None, None, "", False), True, hidden=hidden)
+            task = self._messages.begin_task(
+                *lead, (None, None, "", False), True, hidden=hidden, handoff_json=handoff_json
+            )
         review_sources.snapshot(self._connection, task.id)
         self._messages.retain_source(task, task.message_id, text, model_text, settled, now, zone)
         return task
