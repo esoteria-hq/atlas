@@ -52,7 +52,7 @@ _QUERIES: dict[str, str] = {
     # Shared core tables
     "connections": "SELECT * FROM connections",
     "custom_mcp": "SELECT * FROM custom_mcp",
-    "github_repositories": "SELECT connection_id, repository_id FROM github_repositories",
+    "gh_repositories": "SELECT connection_id, repository_id FROM github_repositories",
     "routines": "SELECT * FROM routines",
     "open_item_checks": "SELECT routine_id FROM open_item_checks",
     "routine_stuck": "SELECT * FROM routine_stuck",
@@ -186,7 +186,7 @@ _QUERIES: dict[str, str] = {
     # Routines
     "routine_automation": "SELECT * FROM routine_automation",
     "routine_memory": "SELECT * FROM routine_memory",
-    "routine_progress": "SELECT task_id, quiet FROM routine_progress",
+    "routine_progress_rows": "SELECT task_id, quiet FROM routine_progress",
     "routine_suggestions": "SELECT id, routine_id FROM routine_suggestions",
     "campaigns": "SELECT id, revision, session_id, status, updated_at FROM campaigns",
     "campaign_tasks": "SELECT campaign_id, task_id FROM campaign_tasks",
@@ -383,7 +383,7 @@ _PAGE_KEYS: dict[ChangedPage, tuple[str, ...]] = {
         "brief_meetings",
         "pre_briefs_tasks",
     ),
-    "connections": ("connections", "custom_mcp", "github_repositories", "glances_has_any"),
+    "connections": ("connections", "custom_mcp", "gh_repositories", "glances_has_any"),
     "rolodex": (
         "connections",
         "custom_mcp",
@@ -429,7 +429,7 @@ _PAGE_KEYS: dict[ChangedPage, tuple[str, ...]] = {
         "routine_stuck",
         "routine_automation",
         "routine_memory",
-        "routine_progress",
+        "routine_progress_rows",
         "routine_runs",
         "expired_routine_runs",
         "routine_suggestions",

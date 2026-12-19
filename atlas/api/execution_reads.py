@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import Any, cast
 
 from atlas import config
-from atlas.api import task_views
+from atlas.api import card_ends, task_views
 from atlas.api.contracts.approval_actions import AppItem
 from atlas.api.contracts.approvals import CardAbout, CardEnd
 from atlas.api.contracts.executions import ExecutionListParams
@@ -64,6 +64,7 @@ class Reads:
     reviews_by_task: dict[str, list[tuple[float, int, str, str]]]
     approval_aside: set[str]
     moments: dict[str, float]
+    seen_at: dict[str, float]
     answers: list[tuple[Any, ...]]
     files: list[published_files.PublishedFile]
     holds: dict[str, tuple[str | None, ...]]
@@ -155,6 +156,10 @@ def load_reads(database: sqlite3.Connection) -> Reads:
         str(r[0]): float(r[1])
         for r in database.execute("SELECT task_id, useful_until FROM card_useful_until")
     }
+    seen_at = {
+        str(r[0]): float(r[1])
+        for r in database.execute("SELECT card_id, seen_at FROM card_seen WHERE card='atlas'")
+    }
     conns = connections.list_connections(database)
     return Reads(
         tasks_by_id,
@@ -166,6 +171,7 @@ def load_reads(database: sqlite3.Connection) -> Reads:
         execution_cards.reviews_by_task(database),
         approval_aside,
         moments,
+        seen_at,
         database.execute("SELECT * FROM execution_answers ORDER BY answered_at").fetchall(),
         published_files.list_files(database),
         holds_by_connection(database) if stuck else {},
@@ -215,7 +221,7 @@ def _chunks(values: Sequence[str], size: int = 500) -> list[tuple[list[str], str
     ]
 
 
-def batch_app_items(database: sqlite3.Connection, task_ids: Sequence[str]) -> dict[str, AppItem]:
+def _batch_app_items(database: sqlite3.Connection, task_ids: Sequence[str]) -> dict[str, AppItem]:
     """Batch version of `app_items.of_card` for execution card `task_ids`."""
     found: dict[str, AppItem] = {}
     for chunk, marks in _chunks(task_ids):
@@ -255,7 +261,7 @@ def batch_abouts(
     by_card = (
         app_items_by_card
         if app_items_by_card is not None
-        else batch_app_items(database, [c.task_id for c in cards])
+        else _batch_app_items(database, [c.task_id for c in cards])
     )
     routine_names: dict[str, str] = {}
     for chunk, marks in _chunks(
@@ -389,20 +395,22 @@ def _end_one(card: execution_cards.Card, info: _EndInput) -> CardEnd | None:
     own = [(info.moment.at, info.moment.why)] if info.moment is not None else []
     if not began:
         at, why = min([(info.day.end_after(came), card_expiry.DAY_END), *own], key=lambda e: e[0])
-    else:
-        candidates: list[tuple[float, str]] = []
-        for since, _kind in began:
-            started = max(since, came)
-            ends = [(info.day.end_after(started), card_expiry.DAY_END)]
-            if info.deadline is not None and info.deadline > started:
-                ends.append((info.deadline, card_expiry.DEADLINE))
-            if info.moment is not None and info.moment.at > since:
-                ends += own
-            candidates.append(min(ends, key=lambda e: e[0]))
-        at, why = min(candidates, key=lambda e: e[0])
-    if why == card_expiry.DAY_END:
-        return None
-    return CardEnd(at=at, why=why, by="deadline" if why == card_expiry.DEADLINE else "own")
+        return card_ends.from_expiry(card_expiry.Expiry("result", at, why))
+    candidates: list[card_expiry.Expiry] = []
+    for since, kind in began:
+        started = max(since, came)
+        ends = (
+            [(started + card_expiry.APPROVAL_WINDOW_SECONDS, card_expiry.APPROVAL_WINDOW)]
+            if kind == "ready to approve"
+            else [(info.day.end_after(started), card_expiry.DAY_END)]
+        )
+        if info.deadline is not None and info.deadline > started:
+            ends.append((info.deadline, card_expiry.DEADLINE))
+        if info.moment is not None and info.moment.at > since:
+            ends += own
+        at, why = min(ends, key=lambda e: e[0])
+        candidates.append(card_expiry.Expiry(kind, at, why))
+    return card_ends.from_expiry(min(candidates, key=lambda expiry: expiry.at))
 
 
 def batch_urgencies(
@@ -560,7 +568,7 @@ def load_view_batch(
                 forms_by_task.setdefault(form.task_id, []).append((order, form))
     all_review_ids = [rid for _, work in shown for rid in work.review_ids]
     review_worths = card_worth.worth_of_cards(database, all_review_ids) if all_review_ids else {}
-    app_items_by_card = batch_app_items(database, task_ids)
+    app_items_by_card = _batch_app_items(database, task_ids)
     abouts = batch_abouts(
         database, cards, reads.connections_by_id, app_items_by_card=app_items_by_card
     )

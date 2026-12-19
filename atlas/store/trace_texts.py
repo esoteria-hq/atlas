@@ -107,7 +107,7 @@ def text_entry(text: str, *, scrub: bool = True, prepare: Callable[[], str] | No
     return Entry(text, scrub, prepare)
 
 
-def item_entry(item: Json) -> Entry:
+def _item_entry(item: Json) -> Entry:
     """One input item: a reasoning item exactly (its encrypted content goes back to the model
     as it came), any other scrubbed, its pictures and videos as their fingerprints."""
     written = _encode_json(item)
@@ -133,7 +133,7 @@ class Keeper:
     def item(self, item: Json) -> Json:
         """One input item: a reasoning item exactly (its encrypted content goes back to the model
         as it came), any other scrubbed, its pictures and videos as their fingerprints."""
-        return self.keep_all([item_entry(item)])[0]
+        return self.keep_all([_item_entry(item)])[0]
 
     def text(
         self, text: str, *, scrub: bool = True, prepare: Callable[[], str] | None = None
@@ -283,7 +283,7 @@ def keep_body(database: sqlite3.Connection, body: Json) -> tuple[Json, set[str]]
     for key in ("input", "messages", "contents"):
         if isinstance(body.get(key), list):
             start = len(entries)
-            entries.extend(item_entry(item) for item in body[key])
+            entries.extend(_item_entry(item) for item in body[key])
             list_ranges.append((key, start, len(entries)))
     tools_at: int | None = None
     if body.get("tools"):

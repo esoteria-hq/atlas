@@ -53,6 +53,7 @@ from atlas.store import (
     campaigns,
     card_dismissals,
     card_estimates,
+    card_liveness,
     card_urgency,
     card_worth,
     chat_areas,
@@ -434,7 +435,12 @@ def _is_faded(
     if work.needs_you or work.task.status != "completed" or card.discussion_session_id is not None:
         return False
     came = card.shown_at if card.shown_at is not None else card.scheduled_at
-    ends = day.end_after(came)
+    seen_at = reads.seen_at.get(card.task_id)
+    ends = (
+        came + card_liveness.UNSEEN_CEILING
+        if seen_at is None
+        else day.end_after(max(came, seen_at))
+    )
     if (moment := reads.moments.get(card.task_id)) is not None:
         ends = min(ends, moment)
     return now >= ends

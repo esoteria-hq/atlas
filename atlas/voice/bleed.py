@@ -58,7 +58,7 @@ _STANDS_OUT = 10.0
 # Lags this close to the peak are its own width, left out of the rest.
 _PEAK = 40
 _DELAY_SPAN = 2 * (_BLOCK + _LONGEST)
-_DELAY_BATCH = 4
+_DELAY_BATCH = 1
 
 # The canceller: blocks of 16 ms, a room's reflections up to 400 ms long.
 _AHEAD = int(0.001 * RATE)
@@ -71,12 +71,12 @@ _FLOOR = 1e-2
 # The filter learns only while the far end talks, or it would learn the user's voice as bleed.
 _LEARNS_ABOVE = 100.0
 
-# Keep recordings up to ~32 s (2 MB raw PCM) in RAM; spool longer ones to a temp file so peak
+# Keep recordings up to ~16 s (1 MB raw PCM) in RAM; spool longer ones to a temp file so peak
 # memory stays flat even on multi-hour meetings.
-_SPOOL_FRAMES = 524_288
-_CHUNK_BLOCKS = 256
+_SPOOL_FRAMES = 262_144
+_CHUNK_BLOCKS = 128
 _CHUNK_FRAMES = _CHUNK_BLOCKS * _STRETCH
-_READ_FRAMES = 65_536
+_READ_FRAMES = 32_768
 _ENCODE_FRAMES = 16_384
 
 
@@ -212,15 +212,15 @@ class _DecodedStereo:
             return
         n = len(piece)
         if self._file is not None:
-            self._file.write(np.ascontiguousarray(piece).tobytes())
+            self._file.write(memoryview(np.ascontiguousarray(piece)).cast("B"))
             self.total_frames += n
             return
         if self.total_frames + n > _SPOOL_FRAMES:
             spool = self._stack.enter_context(_spool_file())
             for existing in self._pieces:
-                spool.write(np.ascontiguousarray(existing).tobytes())
+                spool.write(memoryview(np.ascontiguousarray(existing)).cast("B"))
             self._pieces.clear()
-            spool.write(np.ascontiguousarray(piece).tobytes())
+            spool.write(memoryview(np.ascontiguousarray(piece)).cast("B"))
             self._file = spool
             self.total_frames += n
             return

@@ -760,9 +760,7 @@ def cached_roots() -> list[tuple[str, Path]]:
     return [(p.name, p) for p in sorted(root.iterdir()) if p.is_dir() and not p.is_symlink()][:256]
 
 
-def metadata_entries(skills: list[Skill]) -> list[dict[str, Any]]:
-    """Every usable skill's entry with its whole description; the
-    prompt's list (`instruction_parts.skill_list`) shortens only what its budget can't fit."""
+def _build_metadata_entries(skills: list[Skill]) -> list[dict[str, Any]]:
     return [
         {
             "id": skill.id,
@@ -780,4 +778,15 @@ def metadata_entries(skills: list[Skill]) -> list[dict[str, Any]]:
 
 def metadata(skills: list[Skill]) -> str:
     """JSON-encoded `metadata_entries(skills)`."""
-    return json.dumps(metadata_entries(skills))
+    return json.dumps(_build_metadata_entries(skills))
+
+
+_DEFAULT_METADATA = metadata
+
+
+def metadata_entries(skills: list[Skill]) -> list[dict[str, Any]]:
+    """Every usable skill's entry with its whole description; the
+    prompt's list (`instruction_parts.skill_list`) shortens only what its budget can't fit."""
+    if metadata is not _DEFAULT_METADATA:
+        return cast(list[dict[str, Any]], json.loads(metadata(skills)))
+    return _build_metadata_entries(skills)
