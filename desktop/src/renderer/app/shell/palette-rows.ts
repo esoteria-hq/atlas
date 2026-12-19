@@ -1,11 +1,37 @@
-// What ⌘K can find: each row's words, its group and where it goes.
-// Ported from old Atlas apps/desktop/src/renderer/paper/shell/Palette.tsx.
+// What ⌘K can find: each row's words, its scope, its group and where it goes.
 import type { SnippetPart } from "../../../contract/generated";
 import type { IconName } from "../../components/icon";
-import type { Section } from "./nav";
 import type { NavOpts } from "../../lib/nav-stack";
+import type { Section } from "./nav";
+
+export type PaletteScope =
+  "all" | "needs" | "sessions" | "meetings" | "people" | "made" | "routines";
+
+interface PaletteScopeDef {
+  id: PaletteScope;
+  label: string;
+  dot?: true;
+}
+
+export const PALETTE_SCOPES: readonly PaletteScopeDef[] = [
+  { id: "all", label: "All" },
+  { id: "needs", label: "Needs you", dot: true },
+  { id: "sessions", label: "Chats" },
+  { id: "meetings", label: "Meetings" },
+  { id: "people", label: "People" },
+  { id: "made", label: "Made" },
+  { id: "routines", label: "Routines" },
+];
+
+export type PaletteFilter = "today" | "waiting";
+
+export const PALETTE_FILTERS: readonly { id: PaletteFilter; label: string }[] = [
+  { id: "today", label: "Today" },
+  { id: "waiting", label: "Waiting for you" },
+];
 
 export type PaletteGroup =
+  | "Needs you"
   | "Go to"
   | "Atlas does"
   | "Made"
@@ -14,8 +40,15 @@ export type PaletteGroup =
   | "Deals"
   | "Topics"
   | "Meetings"
+  | "Routines"
   | "Memory"
-  | "Settings";
+  | "Settings"
+  | "Actions";
+
+interface PaletteMeta {
+  label: string;
+  today?: true;
+}
 
 export interface PaletteRow {
   key: string;
@@ -25,6 +58,7 @@ export interface PaletteRow {
   to: { section: Section; opts?: NavOpts };
   sub?: string;
   also?: string;
+  meta?: PaletteMeta;
   snippet?: SnippetPart[];
   run?: () => void;
 }
@@ -33,20 +67,72 @@ export const MOST_STARTERS = 5;
 
 export const MAX_HITS = 9;
 
+export const MAX_SCOPE_HITS = 14;
+
+function rowMatchesScope(row: PaletteRow, scope: PaletteScope): boolean {
+  switch (scope) {
+    case "all":
+      return true;
+    case "needs":
+      return row.group === "Needs you";
+    case "sessions":
+      return row.group === "Sessions";
+    case "meetings":
+      return row.group === "Meetings";
+    case "people":
+      return row.group === "People" || row.group === "Deals" || row.group === "Topics";
+    case "made":
+      return row.group === "Made";
+    case "routines":
+      return row.group === "Routines";
+  }
+}
+
+export function rowMatchesFilter(row: PaletteRow, filter: PaletteFilter | null): boolean {
+  if (!filter) return true;
+  if (filter === "waiting") return row.group === "Needs you";
+  return row.meta?.today === true;
+}
+
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-export function rankRows(rows: readonly PaletteRow[], typed: string): PaletteRow[] {
+export function rankRows(
+  rows: readonly PaletteRow[],
+  typed: string,
+  options?: { scope?: PaletteScope; filter?: PaletteFilter | null },
+): PaletteRow[] {
+  const scope = options?.scope ?? "all";
+  const filter = options?.filter ?? null;
+  const scoped = rows.filter((row) => rowMatchesScope(row, scope) && rowMatchesFilter(row, filter));
   const query = typed.toLowerCase().trim();
+  const limit = scope === "all" ? MAX_HITS : MAX_SCOPE_HITS;
+
   if (!query) {
-    const next = [
-      ...rows.filter((row) => row.group === "Sessions").slice(0, 3),
-      ...rows.filter((row) => row.group === "People").slice(0, 3),
-      ...rows.filter((row) => row.group === "Meetings").slice(0, 2),
+    if (scope !== "all" || filter !== null) {
+      return scoped.slice(0, limit);
+    }
+    const actions = scoped.filter((row) => row.group === "Actions").slice(0, 2);
+    const curated = [
+      ...scoped.filter((row) => row.group === "Needs you").slice(0, 2),
+      ...scoped.filter((row) => row.group === "Sessions").slice(0, 4),
+      ...scoped.filter((row) => row.group === "Meetings").slice(0, 2),
+      ...scoped.filter((row) => row.group === "People").slice(0, 2),
     ];
-    return next.length
-      ? next.slice(0, MAX_HITS)
-      : rows.filter((r) => r.group === "Go to").slice(0, 8);
+    const maxMain = Math.max(0, limit - actions.length);
+    if (curated.length) {
+      const filler =
+        curated.length < 5
+          ? [
+              ...scoped.filter((row) => row.group === "Routines").slice(0, 2),
+              ...scoped.filter((row) => row.group === "Go to").slice(0, 4),
+            ]
+          : [];
+      return [...curated, ...filler].slice(0, maxMain).concat(actions);
+    }
+    const pages = scoped.filter((r) => r.group === "Go to").slice(0, maxMain);
+    return [...pages, ...actions];
   }
+
   const wordStart = new RegExp(`(^|[^\\p{L}\\p{N}])${escape(query)}`, "u");
   const wholeWord = new RegExp(`(^|[^\\p{L}\\p{N}])${escape(query)}($|[^\\p{L}\\p{N}])`, "u");
   const score = (row: PaletteRow): number | null => {
@@ -56,7 +142,7 @@ export function rankRows(rows: readonly PaletteRow[], typed: string): PaletteRow
     const beside = `${row.sub ?? ""} ${row.also ?? ""} ${row.group}`.toLowerCase();
     return wholeWord.test(beside) ? 2 : null;
   };
-  const ranked = rows
+  const ranked = scoped
     .map((row) => [score(row), row] as const)
     .filter((scored): scored is readonly [number, PaletteRow] => scored[0] !== null)
     .sort((a, b) => a[0] - b[0])
@@ -64,5 +150,5 @@ export function rankRows(rows: readonly PaletteRow[], typed: string): PaletteRow
   const starters = ranked.filter((row) => row.group === "Atlas does").slice(0, MOST_STARTERS);
   return ranked
     .filter((row) => row.group !== "Atlas does" || starters.includes(row))
-    .slice(0, MAX_HITS);
+    .slice(0, limit);
 }

@@ -23,11 +23,14 @@ async function openPaletteWithWhatWaits() {
   return user;
 }
 
+const INVITE_TITLE = INVITE.row_title || INVITE.heading || INVITE.summary;
+
 describe("⌘K's selection", () => {
   it("says one option is selected, and it is the one Return takes", async () => {
     const user = await openPaletteWithWhatWaits();
 
-    expect(selectedWords()).toEqual(["Needs you · 1↵"]);
+    expect(selected()).toHaveLength(1);
+    expect(selectedWords()[0]).toContain(INVITE_TITLE);
     expect(saidSelected()).toEqual([field().getAttribute("aria-activedescendant")]);
 
     await user.type(field(), "updates");
@@ -42,12 +45,12 @@ describe("⌘K's selection", () => {
   it("keeps the row saying what waits raised only while it is the active one", async () => {
     const user = await openPaletteWithWhatWaits();
 
-    const needs = within(results()).getByRole("option", { name: /^Needs you/ });
+    const needs = within(results()).getByRole("option", { name: new RegExp(INVITE_TITLE) });
     expect(needs).toHaveAttribute("aria-selected", "true");
     expect(raised(needs)).toBe(true);
 
     await user.keyboard("{ArrowDown}");
-    const after = within(results()).getByRole("option", { name: /^Needs you/ });
+    const after = within(results()).getByRole("option", { name: new RegExp(INVITE_TITLE) });
     expect(after).toHaveAttribute("aria-selected", "false");
     expect(raised(after)).toBe(false);
   });
@@ -59,6 +62,6 @@ describe("⌘K's selection", () => {
     expect(ids).toEqual([...new Set(ids)]);
     const active = field().getAttribute("aria-activedescendant");
     expect(options().filter((row) => row.id === active)).toHaveLength(1);
-    expect(options().filter((row) => row.textContent?.startsWith("Needs you"))).toHaveLength(1);
+    expect(options().filter((row) => row.textContent?.includes(INVITE_TITLE))).toHaveLength(1);
   });
 });

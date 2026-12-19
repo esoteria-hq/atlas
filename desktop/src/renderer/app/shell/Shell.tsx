@@ -125,11 +125,7 @@ export function Shell({ children }: { children: ReactNode }) {
           onSearch={() => setSearching(true)}
         />
       </div>
-      <Palette
-        open={searching}
-        onClose={() => setSearching(false)}
-        railWidth={fold.menu ? 0 : railWidth}
-      />
+      <Palette open={searching} onClose={() => setSearching(false)} />
       <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <SendFeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
       {menuOpen && (

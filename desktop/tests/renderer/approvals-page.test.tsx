@@ -613,11 +613,17 @@ describe("⌘K with drafts waiting", () => {
     const { user } = await openMainWindow({ engine });
     await screen.findByRole("button", { name: /^Needs you/ });
     await user.keyboard("{Meta>}k{/Meta}");
-    const results = within(screen.getByRole("dialog", { name: "Search" })).getByRole("listbox", {
+    const dialog = screen.getByRole("dialog", { name: "Search" });
+    expect(
+      within(within(dialog).getByRole("tablist", { name: "Search scope" })).getByRole("tab", {
+        name: /Needs you.*2/,
+      }),
+    ).toBeInTheDocument();
+    const results = within(dialog).getByRole("listbox", {
       name: "Results",
     });
     const [first] = await within(results).findAllByRole("option");
-    expect(first).toHaveTextContent("Needs you · 2");
+    expect(first).toHaveAttribute("data-group", "Needs you");
     await user.keyboard("{Enter}");
     expect(await screen.findByRole("heading", { level: 1, name: "Needs you" })).toBeInTheDocument();
   });

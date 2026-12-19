@@ -1,21 +1,25 @@
 // Where ⌘K's rows come from: one hook per kind of thing it finds.
-import { useBacks } from "../../api/backs";
 import { useStore } from "@nanostores/react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useBacks } from "../../api/backs";
+import { useConnectors } from "../../api/connectors";
+import { useEngine } from "../../api/engine-context";
 import { useMeetings } from "../../api/meetings";
+import { KIND_WORDS, needWords, useNeeds } from "../../api/needs";
+import { allPublishedQuery } from "../../api/published-files";
 import { useRolodexFind } from "../../api/rolodex-pages";
-import { dayWindow, meetingName } from "../calendar/calendar-words";
-import { SECTIONS } from "../memory/memory-words";
+import { useRoutines } from "../../api/routines";
 import { useSelfHosted } from "../../api/self-hosted";
-import { shownTabs } from "../settings/settings-parts";
+import { useSkills } from "../../api/skills";
+import { dayKeyOf, shortWhenOf } from "../../lib/time";
+import { useMinute, useToday } from "../../lib/use-now";
+import { useNavigator } from "../../store/nav";
+import { dayWindow, meetingName, timeOf } from "../calendar/calendar-words";
+import { MADE_GROUP, openPiece, piecesForPalette } from "../make";
+import { SECTIONS } from "../memory/memory-words";
 import { nameOf } from "../rolodex/people-words";
 import { sessionName, useChatStores } from "../session";
-import { useConnectors } from "../../api/connectors";
-import { useSkills } from "../../api/skills";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEngine } from "../../api/engine-context";
-import { allPublishedQuery } from "../../api/published-files";
-import { useNavigator } from "../../store/nav";
-import { MADE_GROUP, openPiece, piecesForPalette } from "../make";
+import { shownTabs } from "../settings/settings-parts";
 import {
   BUSINESS,
   DRAWN,
@@ -25,7 +29,6 @@ import {
   useEveryAreaStarts,
   useStartStarter,
 } from "../work";
-import { useMinute } from "../../lib/use-now";
 import { EVERY_PAGE } from "./nav";
 import type { PaletteRow } from "./palette-rows";
 
@@ -35,6 +38,31 @@ const ALSO: Partial<Record<string, string>> = {
   memory: "Memory remembers",
   trail: "What Atlas did Trail history log",
 };
+
+function useNeedRows(): PaletteRow[] {
+  const { items } = useNeeds();
+  return items
+    .filter((need) => !need.heldBy && !need.leaving)
+    .map((need): PaletteRow => {
+      const words = needWords(need);
+      const sub = words.line || KIND_WORDS[need.kind];
+      return {
+        key: `need:${need.key}`,
+        group: "Needs you",
+        label: words.title,
+        sub,
+        meta: {
+          label: need.when === "now" ? "Now" : "Waiting",
+          ...(need.when === "now" || need.when === "today" ? { today: true as const } : {}),
+        },
+        icon: "alert",
+        to:
+          need.from === "approval"
+            ? { section: "approvals", opts: { tab: need.part.card.id } }
+            : { section: "approvals", opts: { id: need.work.id } },
+      };
+    });
+}
 
 function usePageRows(): PaletteRow[] {
   const backs = useBacks();
@@ -96,14 +124,25 @@ function useStarterRows(): PaletteRow[] {
 
 function useSessionRows(): PaletteRow[] {
   const list = useStore(useChatStores().sessions.$sessions);
-  return list.sessions.map((session) => ({
-    key: `session:${session.id}`,
-    group: "Sessions",
-    label: sessionName(session),
-    icon: "chat",
-    to: { section: "session", opts: { id: session.id } },
-    ...(!session.title && session.preview !== undefined ? { also: session.preview } : {}),
-  }));
+  const today = useToday();
+  const todayKey = dayKeyOf(today);
+  return list.sessions.map((session): PaletteRow => {
+    const atMs = session.last_activity_at > 0 ? session.last_activity_at * 1000 : null;
+    const isToday = atMs !== null && dayKeyOf(atMs) === todayKey;
+    return {
+      key: `session:${session.id}`,
+      group: "Sessions",
+      label: sessionName(session),
+      icon: "chat",
+      to: { section: "session", opts: { id: session.id } },
+      ...(atMs !== null
+        ? {
+            meta: { label: shortWhenOf(atMs, today), ...(isToday ? { today: true as const } : {}) },
+          }
+        : {}),
+      ...(!session.title && session.preview !== undefined ? { also: session.preview } : {}),
+    };
+  });
 }
 
 function usePeopleRows(typed: string): PaletteRow[] {
@@ -116,6 +155,7 @@ function usePeopleRows(typed: string): PaletteRow[] {
             group: page.kind === "deal" ? "Deals" : "Topics",
             label: page.name,
             ...(page.company_name ? { sub: page.company_name } : {}),
+            meta: { label: page.kind === "deal" ? "Deal" : "Topic" },
             icon: page.kind === "deal" ? "sales" : "hash",
             to: { section: page.kind, opts: { id: page.path } },
           },
@@ -130,6 +170,7 @@ function usePeopleRows(typed: string): PaletteRow[] {
       label: nameOf({ name: page.name, email: page.emails[0] ?? "" }),
       ...(page.company_name ? { sub: page.company_name } : {}),
       ...(page.emails[0] !== undefined ? { also: page.emails[0] } : {}),
+      meta: { label: "Person" },
       icon: "people",
       to: { section: "person", opts: { id: page.emails[0] || page.path } },
     }));
@@ -145,9 +186,23 @@ function useMeetingRows(): PaletteRow[] {
     key: `meeting:${m.id}`,
     group: "Meetings",
     label: meetingName(m),
-    sub: "Today",
+    sub: `Today · ${timeOf(m)}`,
+    meta: { label: "Today", today: true },
     icon: "cal",
     to: { section: "meeting", opts: { id: m.id } },
+  }));
+}
+
+function useRoutineRows(): PaletteRow[] {
+  const routines = useRoutines().data?.routines ?? [];
+  return routines.map((routine): PaletteRow => ({
+    key: `routine:${routine.id}`,
+    group: "Routines",
+    label: routine.name,
+    ...(routine.cadence || routine.does ? { sub: routine.cadence || routine.does } : {}),
+    meta: { label: routine.on ? "Active" : "Paused" },
+    icon: "repeat",
+    to: { section: "routines", opts: { id: routine.id } },
   }));
 }
 
@@ -196,6 +251,7 @@ export function useMadeRows(typed: string): PaletteRow[] {
     key: `made:${piece.id}`,
     group: MADE_GROUP,
     label: piece.name,
+    meta: { label: "Made" },
     icon: "pen",
     to: { section: "make" },
     run: () => openPiece(navigator, piece.id),
@@ -204,12 +260,14 @@ export function useMadeRows(typed: string): PaletteRow[] {
 
 export function usePaletteRows(typed: string): PaletteRow[] {
   return [
+    ...useNeedRows(),
     ...usePageRows(),
     ...useStarterRows(),
     ...useSessionRows(),
+    ...useMeetingRows(),
+    ...usePeopleRows(typed),
+    ...useRoutineRows(),
     ...MEMORY_ROWS,
     ...useSettingsRows(),
-    ...usePeopleRows(typed),
-    ...useMeetingRows(),
   ];
 }
