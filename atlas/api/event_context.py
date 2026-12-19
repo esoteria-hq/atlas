@@ -239,11 +239,17 @@ _BUSINESS = _Family(
 )
 _UNREAD = _Family()
 
+
+def _glances_current(_database: sqlite3.Connection, _observation: observations.Observation) -> bool:
+    return True
+
+
 _BY_SOURCE: dict[str, _Family] = {
     **{source: _DEVICE for source in device_event_context.SOURCES.values()},
     "custom.webhook": _Family(
         current=custom_webhook_events.current, check=custom_webhook_context.prepare
     ),
+    "device.glances": _Family(current=_glances_current),
     "device.ready": _Family(current=device_bootstrap.current),
     "atlas.meeting": _PROMISE,
     "atlas.commitment": _PROMISE,

@@ -47,6 +47,7 @@ OUTSIDE_MESSAGES = frozenset(
         "slack.thread",
         "graph.teams",
         "google.chat",
+        "device.glances",
         "device.imessage",
         "custom.webhook",
         "linear.issue",
@@ -69,6 +70,7 @@ type ObservationSource = Literal[
     "pagerduty.incident",
     "declared.changed",
     "device.file",
+    "device.glances",
     "device.imessage",
     "device.note",
     "device.obsidian",
@@ -223,6 +225,24 @@ def last_kept(
     )
 
 
+def recently_received(
+    database: sqlite3.Connection,
+    source: ObservationSource,
+    connection_id: str,
+    resource: str,
+    *,
+    since: float,
+) -> bool:
+    """Whether an observation for `(source, connection_id, resource)` was recorded at or after
+    `since`."""
+    row = database.execute(
+        "SELECT 1 FROM proactive_observations"
+        " WHERE source=? AND connection_id=? AND resource=? AND received_at>=? LIMIT 1",
+        (source, connection_id, resource, since),
+    ).fetchone()
+    return row is not None
+
+
 def pending(database: sqlite3.Connection, connection_ids: list[str]) -> list[Observation]:
     """Oldest unadmitted observations, fairly per connection; held ones and the Wake-ups of a round
     (`atlas.round`) or a Next check (`atlas.check`) are left out."""
@@ -240,7 +260,7 @@ def pending(database: sqlite3.Connection, connection_ids: list[str]) -> list[Obs
             "WHERE r.revision IS NOT json_extract(h.value,'$.revision'))) "
             f"AND (connection_id IN ({marks}) OR source IN "
             "('atlas.meeting','atlas.commitment','device.ready','custom.webhook',"
-            "'device.file','device.imessage','device.note','device.obsidian'))) "
+            "'device.file','device.glances','device.imessage','device.note','device.obsidian'))) "
             "SELECT source,connection_id,resource,version,occurred_at,context_json,origin_kind "
             "FROM eligible ORDER BY position,received_at,id LIMIT 20",
             connection_ids,

@@ -42,7 +42,7 @@ async def keep(connection: "RpcConnection", params: DesktopGlancesParams) -> Des
             device_id=params.device_id,
             taken_at=glance.taken_at,
             day=datetime.fromtimestamp(glance.taken_at, zone).date().isoformat(),
-            app=glance.app,
+            app=glances.normalize_app(glance.app),
             bundle_id=glance.bundle_id,
             title=redact_screen(glance.title),
             url=None if glance.url is None else redact(glance.url),

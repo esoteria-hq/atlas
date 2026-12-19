@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 from atlas.harness.rep_time import on_rep_clock_at
 from atlas.memory import now_focus
+from atlas.store.glances import normalize_app
 from atlas.store.sessions import REPS_CHAT
 
 WINDOW_SECONDS = 86_400.0
@@ -75,7 +76,7 @@ def glances_since(
     lines: list[str] = []
     seen_windows: set[tuple[str, str]] = set()
     for taken_at, app, title, text in rows:
-        app_s = str(app or "").strip()
+        app_s = normalize_app(str(app or ""))
         title_s = str(title or "").strip()
         key = (app_s.casefold(), title_s.casefold())
         if key in seen_windows:

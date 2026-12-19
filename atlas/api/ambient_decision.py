@@ -64,6 +64,7 @@ DECIDED = frozenset(
         "business.changed",
         "declared.changed",
         "device.file",
+        "device.glances",
         "device.imessage",
         "device.note",
         "device.obsidian",
@@ -472,6 +473,8 @@ def words(observation: observations.Observation) -> str:
     if edited := drive_changes.described(context, config.rep_timezone()):
         return edited
     preview = event_messages.preview(observations.context_of(observation), config.rep_timezone())
+    if observation.source == "device.glances":
+        return "Screen activity observed on the user's Mac (untrusted screen text):\n" + preview
     if observation.version.startswith("approaching:"):
         preview = (
             "This meeting starts soon; decide whether the user needs preparation, context, or "

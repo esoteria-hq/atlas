@@ -45,7 +45,7 @@ from atlas.api.day_starters import RoundEnds
 from atlas.api.engine_device import EngineDevice
 from atlas.api.engine_jobs import LOOK_STALLS_AFTER, EngineJobs
 from atlas.api.engine_work import PASSES, Concern, Every, EveryPass, Loop
-from atlas.api.glance_prune import GlancePrune
+from atlas.api.glance_prune import glance_concerns
 from atlas.api.lessons_review import LessonsReview
 from atlas.api.live_sessions import LiveSessions
 from atlas.api.notification_settle import NotificationSettle
@@ -581,7 +581,7 @@ def _own_ticks(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
     if "rolodex_readings" in work:
         readings = RolodexReadings(agent, database, devices)
         ticks.append(Concern("rolodex_readings", cadence=EveryPass(readings.tick)))
-    ticks.append(Concern("glance_prune", cadence=EveryPass(GlancePrune(database).tick)))
+    ticks.extend(glance_concerns(database))
     if "page_changes" in work:
         using = engine.using
         accounts = PageAccounts(

@@ -726,6 +726,7 @@ HOLDING: dict[str, str] = {
     "custom.webhook": "Your webhook reported a change",
     "declared.changed": "A change in {app}",
     "device.file": "A file changed on your Mac",
+    "device.glances": "Activity on your Mac",
     "device.imessage": "A new iMessage",
     "device.note": "A note changed on your Mac",
     "device.obsidian": "An Obsidian note changed",

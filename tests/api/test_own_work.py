@@ -71,6 +71,7 @@ EVERY_PASS = [
     "tidy_up",
     "rolodex_readings",
     "glance_prune",
+    "glance_bridge",
     "command_wakes",
     "reviews",
     "ready_work",

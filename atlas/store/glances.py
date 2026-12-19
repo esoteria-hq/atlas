@@ -3,8 +3,9 @@
 
 import datetime
 import sqlite3
+import unicodedata
 from collections.abc import Callable, Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from atlas.app_sites import APP_SITES
 from atlas.store.db import transaction
@@ -13,6 +14,19 @@ from atlas.store.forgetting import Phase, Step
 KEEP_DAYS = 90
 
 _COLUMNS = "g.id, g.taken_at, g.day, g.app, g.bundle_id, g.title, g.url"
+# Strip common invisible Unicode format chars (U+200E LRM, U+200F RLM, U+200B ZWSP, U+FEFF BOM)
+# from stored app names when filtering in SQLite.
+_APP_CLEAN_SQL = (
+    "replace(replace(replace(replace(g.app, char(8206), ''), char(8207), ''),"
+    " char(8203), ''), char(65279), '')"
+)
+
+
+def normalize_app(app: str) -> str:
+    """Strip invisible Unicode format characters (such as macOS bidi marks like U+200E)
+    and normalize surrounding and inner whitespace."""
+    cleaned = "".join(ch for ch in app if unicodedata.category(ch) != "Cf")
+    return " ".join(cleaned.split())
 
 
 @dataclass(frozen=True)
@@ -68,7 +82,7 @@ def keep(database: sqlite3.Connection, glances: Sequence[NewGlance], *, now: flo
                     glance.device_id,
                     glance.taken_at,
                     glance.day,
-                    glance.app,
+                    normalize_app(glance.app),
                     glance.bundle_id,
                     glance.title,
                     glance.url,
@@ -108,7 +122,7 @@ def search(
             " ORDER BY g.taken_at DESC LIMIT ?",
             (snippet_chars, *args, limit),
         ).fetchall()
-    return [GlanceMatch(*row) for row in rows]
+    return [_clean_match(GlanceMatch(*row)) for row in rows]
 
 
 def app_days(database: sqlite3.Connection, *, since: float) -> dict[str, int]:
@@ -144,7 +158,7 @@ def read(database: sqlite3.Connection, glance_id: str) -> KeptGlance | None:
     row = database.execute(
         f"SELECT {_COLUMNS}, g.text FROM glances g WHERE g.id = ?", (glance_id,)
     ).fetchone()
-    return KeptGlance(*row) if row else None
+    return _clean_kept(KeptGlance(*row)) if row else None
 
 
 def platform_of(database: sqlite3.Connection, glance_id: str) -> str | None:
@@ -165,7 +179,7 @@ def by_day(database: sqlite3.Connection) -> list[tuple[str, list[KeptGlance]]]:
         f"SELECT {_COLUMNS}, g.text FROM glances g ORDER BY g.day DESC, g.taken_at, g.seq"
     )
     for row in rows:
-        glance = KeptGlance(*row)
+        glance = _clean_kept(KeptGlance(*row))
         days.setdefault(glance.day, []).append(glance)
     return list(days.items())
 
@@ -179,24 +193,72 @@ class NewSince:
     more: bool
 
 
+@dataclass(frozen=True)
+class SequencedGlance:
+    """A kept Glance paired with its monotonic `seq` and server-side `kept_at` timestamp."""
+
+    seq: int
+    kept_at: float
+    glance: KeptGlance
+
+
+@dataclass(frozen=True)
+class SequencedSince:
+    """Glances kept after a read-to mark with sequence metadata, oldest first."""
+
+    items: list[SequencedGlance]
+    read_to: int
+    more: bool
+
+
 def since(database: sqlite3.Connection, read_to: int, *, chars: int) -> NewSince:
     """The Glances kept after `read_to` (a `seq`, 0 for none), oldest first, until their text
     reaches `chars`, at least one when any is new
     (docs/adr/2026-11-05-both-hourly-jobs-read-glances.md)."""
+    seen = since_sequenced(database, read_to, chars=chars)
+    return NewSince(
+        glances=[item.glance for item in seen.items],
+        read_to=seen.read_to,
+        more=seen.more,
+    )
+
+
+def since_sequenced(database: sqlite3.Connection, read_to: int, *, chars: int) -> SequencedSince:
+    """The Glances kept after `read_to` with `seq` and `kept_at`, oldest first, bounded by
+    `chars` (always returning at least one when any is new)."""
     rows = database.execute(
-        f"SELECT g.seq, {_COLUMNS}, g.text FROM glances g WHERE g.seq > ? ORDER BY g.seq",
+        f"SELECT g.seq, g.kept_at, {_COLUMNS}, g.text FROM glances g WHERE g.seq > ?"
+        " ORDER BY g.seq",
         (read_to,),
     )
-    taken: list[KeptGlance] = []
+    taken: list[SequencedGlance] = []
     used, mark, more = 0, read_to, False
-    for seq, *fields in rows:
-        glance = KeptGlance(*fields)
+    for seq, kept_at, *fields in rows:
+        glance = _clean_kept(KeptGlance(*fields))
         if taken and used + len(glance.text) > chars:
             more = True
             break
-        taken.append(glance)
-        used, mark = used + len(glance.text), seq
-    return NewSince(glances=taken, read_to=mark, more=more)
+        taken.append(SequencedGlance(int(seq), float(kept_at), glance))
+        used, mark = used + len(glance.text), int(seq)
+    return SequencedSince(items=taken, read_to=mark, more=more)
+
+
+def bridge_cursor(database: sqlite3.Connection) -> int | None:
+    """The last Glance `seq` processed by the proactive bridge, or None before initialization."""
+    row = database.execute("SELECT read_to FROM glance_bridge_cursor WHERE one = 1").fetchone()
+    return int(row[0]) if row is not None else None
+
+
+def save_bridge_cursor(database: sqlite3.Connection, read_to: int, *, now: float) -> None:
+    """Initialize or monotonically advance the proactive Glances bridge cursor."""
+    with transaction(database):
+        database.execute(
+            "INSERT INTO glance_bridge_cursor (one, read_to, updated_at) VALUES (1, ?, ?)"
+            " ON CONFLICT (one) DO UPDATE SET"
+            " read_to = max(read_to, excluded.read_to),"
+            " updated_at = excluded.updated_at",
+            (read_to, now),
+        )
 
 
 def kept_after(database: sqlite3.Connection, read_to: int, *, by: float) -> bool:
@@ -291,6 +353,14 @@ def _says(forgotten: Callable[[str], bool], texts: Sequence[str | None]) -> bool
     return any(forgotten(text) for text in texts if text)
 
 
+def _clean_match(match: GlanceMatch) -> GlanceMatch:
+    return replace(match, app=normalize_app(match.app))
+
+
+def _clean_kept(glance: KeptGlance) -> KeptGlance:
+    return replace(glance, app=normalize_app(glance.app))
+
+
 def _filters(from_day: str | None, to_day: str | None, app: str | None) -> tuple[str, list[object]]:
     where, args = "", list[object]()
     if from_day:
@@ -298,8 +368,11 @@ def _filters(from_day: str | None, to_day: str | None, app: str | None) -> tuple
     if to_day:
         where, args = where + " AND g.day <= ?", [*args, to_day]
     if app:
-        where += " AND (instr(lower(g.app), lower(?)) > 0 OR lower(g.bundle_id) = lower(?))"
-        args = [*args, app, app]
+        target = normalize_app(app) or app
+        where += (
+            f" AND (instr(lower({_APP_CLEAN_SQL}), lower(?)) > 0 OR lower(g.bundle_id) = lower(?))"
+        )
+        args = [*args, target, target]
     return where, args
 
 
