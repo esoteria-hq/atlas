@@ -98,6 +98,18 @@ Phone numbers are put in international form (E.164) with the `phonenumbers` depe
 port of Google's libphonenumber that carries libphonenumber's numbering metadata for every region;
 it reads its packaged metadata locally (`atlas/phone_numbers.py`).
 
+## tree-sitter and tree-sitter-bash
+
+Atlas Code's shell command safety classifier (`atlas/code_shell_policy.py` and
+`desktop/src/main/code-tools/shell-policy.ts`) parses POSIX/Bash command ASTs locally using
+`tree-sitter`, `web-tree-sitter`, and `tree-sitter-bash` (including its packaged WebAssembly
+grammar `tree-sitter-bash.wasm`).
+
+- [tree-sitter / web-tree-sitter](https://github.com/tree-sitter/tree-sitter), copyright Max
+  Brunsfeld and contributors, MIT License.
+- [tree-sitter-bash](https://github.com/tree-sitter/tree-sitter-bash), copyright Max Brunsfeld and
+  contributors, MIT License.
+
 - Library: [daviddrysdale/python-phonenumbers](https://github.com/daviddrysdale/python-phonenumbers),
   copyright David Drysdale and contributors, Apache License 2.0.
 - Metadata: [google/libphonenumber](https://github.com/google/libphonenumber), copyright Google
