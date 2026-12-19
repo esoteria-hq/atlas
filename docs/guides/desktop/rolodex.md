@@ -44,18 +44,19 @@ The Rolodex and a person's, a company's, a deal's or a topic's page. Moved from 
 
 - A person's, a company's, a deal's or a topic's page (`app/person/PersonPage.tsx`, all four
   screens): the page whole
-  (`rolodex.page`), under the Rolodex in the rail, in one column the page's width. Under the head
+  (`rolodex.page`), under People in the rail, in one column the page's width. Under the head
   (name, role/company, plain inline click-to-copy contact handles via `InlineHandles` in
-  `PageFacts.tsx`, and header quiet pill actions for Merge, History and Remind me), quiet underline
-  tabs separate Overview, History & touches, and Details & notes. Overview leads with At a glance
+  `PageFacts.tsx`, and the header quiet pill action for Page history), quiet underline
+  tabs separate Overview and Touches. Overview leads with At a glance
   (`AtGlance` in `PageGlance.tsx`;
   `docs/adr/2026-11-07-a-rolodex-page-leads-with-a-short-overview.md`: who they are, Your move /
   Waiting on them callouts, Where it stands, and Next), `Owes` (Who owes what, soonest three then
-  Show N more), and the non-history `sections` rendered open via `OpenSections`. History & touches
-  shows the history/touches `sections` open (a Touches section shows its newest three then Show all
-  touches). Details & notes shows `PageDetails` (`PageFacts.tsx`: Contact, labels, Left out and who
+  Show N more), the non-history `sections` rendered open via `OpenSections`, and the rail
+  (`PageRail.tsx`: plain-language connections, Contact, labels, Left out and who
   asked, the page's last change, deals with stage, the CRM's stage when it differs, amount, close
-  and everyone on them, and Tied to: the pages it links to and from). A page with no overview yet
+  and everyone on them, and Tied to: the pages it links to and from). Touches
+  shows the history/touches `sections` open (a Touches section shows its newest three then Show all
+  touches). A page with no overview yet
   (the engine writes one soon after the
   page changes, `docs/adr/2026-11-17-atlas-writes-a-pages-overview-ahead.md`, else on open, and
   says rolodex.changed) shows every section open. Each section's markdown, as the engine shows it to the
