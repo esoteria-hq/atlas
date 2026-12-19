@@ -1,10 +1,13 @@
-"""One durable Slack history and thread pass per engine start, never a repeating check."""
+"""Slack history catch-up for bound routes and incremental untold polling when no route is bound."""
 
 import json
 import logging
+import re
 import secrets
 import sqlite3
+import time
 from dataclasses import asdict
+from datetime import UTC, datetime
 from typing import Any
 
 from atlas.api import slack_current, source_authority
@@ -23,6 +26,28 @@ TRANSPORT = "startup_catchup"
 # Why a Slack event's change starts no Wake-up of its own (`covered`), for `atlas trace why`.
 COVERED = "the startup catch-up's Wake-up already read this conversation after the message"
 
+UNTOLD_ROUTE = "untold:slack"
+UNTOLD_KEY = "slack:untold"
+READ_UNTOLD_SLACK_EVERY = 180.0
+_UNTOLD_TRANSPORT = "untold_poll"
+_UNTOLD_MAX_DMS = 20
+_UNTOLD_MAX_CHANNELS = 20
+_UNTOLD_HISTORY_LIMIT = 10
+_UNTOLD_MAX_EMISSIONS = 15
+_UNTOLD_BUDGET_S = 18.0
+_UNTOLD_PREVIEW_CHARS = 2000
+_BROADCAST_MARKERS = (
+    "<!here>",
+    "<!here|",
+    "<!channel>",
+    "<!channel|",
+    "<!everyone>",
+    "<!everyone|",
+)
+_SYSTEM_MEMBERSHIP_NOTICE = re.compile(
+    r"<@[UW][A-Z0-9]+(?:\|[^>]*)?>\s+has (?:joined|left) the (?:channel|group)"
+)
+
 
 def key(route: str, channel: str) -> str:
     return "startup:slack:" + route + ":" + channel
@@ -31,7 +56,11 @@ def key(route: str, channel: str) -> str:
 async def collect(original: Reach) -> None:
     if original.connection.provider != "slack":
         return
-    for route, bound in slack_events.for_connection(original.connection.id):
+    routes = slack_events.for_connection(original.connection.id)
+    if not routes:
+        await _collect_untold(original)
+        return
+    for route, bound in routes:
         for channel in bound.channel_ids:
             product = key(route, channel)
             position = source_positions.find(original.using.database, bound.connection_id, product)
@@ -322,3 +351,235 @@ def _first_read(reach: Reach, bound: slack_events.Binding, channel: str, *, base
         channel,
         now=reach.now(),
     )
+
+
+async def _collect_untold(original: Reach) -> None:
+    account = original.connection
+    if account.provider != "slack" or account.state != "connected" or account.workspace is None:
+        return
+    database, now = original.using.database, original.now()
+    position = source_positions.find(database, account.id, UNTOLD_KEY)
+    if (
+        position
+        and position.next_at > now
+        and not source_wakes.due(database, account.id, UNTOLD_KEY)
+    ):
+        return
+    generation = source_wakes.read(database, account.id, UNTOLD_KEY)
+    if position is None:
+        _record_untold_first_read(database, account.id, generation, now)
+        return
+
+    def still(connection_id: str = account.id) -> bool:
+        return not slack_events.for_connection(connection_id)
+
+    reach, authorize = source_authority.guarded(
+        original.using,
+        account.id,
+        observations.grants_of(account),
+        still,
+        "The Slack coverage changed.",
+    )
+    if reach is None:
+        return
+    try:
+        await _untold_poll(reach, position, generation)
+        authorize()
+    except ProviderError as error:
+        source_positions.problem(database, account.id, UNTOLD_KEY, str(error), now)
+
+
+def _record_untold_first_read(
+    database: sqlite3.Connection, connection_id: str, generation: int, now: float
+) -> None:
+    with transaction(database):
+        passed_over.first_read(database, connection_id, "slack", "slack", UNTOLD_ROUTE, now=now)
+        source_positions.save(
+            database,
+            connection_id,
+            UNTOLD_KEY,
+            str(now),
+            None,
+            now,
+            again_at=now + READ_UNTOLD_SLACK_EVERY,
+        )
+        source_wakes.finish(database, connection_id, UNTOLD_KEY, generation, now)
+
+
+async def _untold_poll(reach: Reach, position: source_positions.Position, generation: int) -> None:
+    database, account, now = reach.using.database, reach.connection, reach.now()
+    since_ts = _parse_ts(position.marker, now - READ_UNTOLD_SLACK_EVERY)
+    since_dt = datetime.fromtimestamp(since_ts, UTC)
+    # real clock: bounded per-pass time budget inside STEP_WITHIN
+    deadline = time.monotonic() + _UNTOLD_BUDGET_S
+    conversations = await _untold_conversations(reach)
+    if not source_authority.permits(reach):
+        return
+    newest_ts = since_ts
+    emitted = 0
+    for channel in conversations:
+        # real clock: bounded per-pass time budget inside STEP_WITHIN
+        if emitted >= _UNTOLD_MAX_EMISSIONS or time.monotonic() >= deadline:
+            break
+        if not source_authority.permits(reach):
+            return
+        messages = await _untold_history(reach, channel.channel_id, since_dt)
+        if not source_authority.permits(reach):
+            return
+        channel_newest, added = _poll_channel_messages(
+            reach, channel, messages, since_ts, _UNTOLD_MAX_EMISSIONS - emitted
+        )
+        newest_ts = max(newest_ts, channel_newest)
+        emitted += added
+    if not source_authority.permits(reach):
+        return
+    with transaction(database):
+        source_positions.save(
+            database,
+            account.id,
+            UNTOLD_KEY,
+            str(max(since_ts, newest_ts)),
+            None,
+            now,
+            again_at=now + READ_UNTOLD_SLACK_EVERY,
+        )
+        source_wakes.finish(database, account.id, UNTOLD_KEY, generation, now)
+
+
+def _poll_channel_messages(
+    reach: Reach,
+    channel: slack_web.SlackChannel,
+    messages: list[slack_web.SlackMessage],
+    since_ts: float,
+    remaining: int,
+) -> tuple[float, int]:
+    newest_ts = since_ts
+    emitted = 0
+    member_id = reach.connection.member_id
+    for message in messages[:_UNTOLD_HISTORY_LIMIT]:
+        msg_ts = _parse_ts(message.ts, 0.0)
+        if msg_ts <= since_ts:
+            continue
+        newest_ts = max(newest_ts, msg_ts)
+        if _should_emit_untold(channel, message, member_id):
+            _receive_untold(reach, channel, message, msg_ts)
+            emitted += 1
+            if emitted >= remaining:
+                break
+    return newest_ts, emitted
+
+
+async def _untold_conversations(reach: Reach) -> list[slack_web.SlackChannel]:
+    client = reach.slack()
+    first_error: ProviderError | None = None
+    ims: list[slack_web.SlackChannel] = []
+    mpims: list[slack_web.SlackChannel] = []
+    channels: list[slack_web.SlackChannel] = []
+    succeeded = 0
+    for target, fetch in (
+        (ims, lambda: client.direct_messages(reach, cursor="", group=False)),
+        (mpims, lambda: client.direct_messages(reach, cursor="", group=True)),
+        (channels, lambda: client.channels(reach, cursor="", archived=False)),
+    ):
+        try:
+            items, _cursor = await fetch()
+            target.extend(items)
+            succeeded += 1
+        except ProviderError as error:
+            if error.kind != "not_allowed":
+                raise
+            first_error = first_error or error
+    if succeeded == 0 and first_error is not None:
+        raise first_error
+    dms = _cap_dms(ims, mpims)
+    member_channels = [ch for ch in channels if ch.member is not False and not ch.archived][
+        :_UNTOLD_MAX_CHANNELS
+    ]
+    return [*dms, *member_channels]
+
+
+def _cap_dms(
+    ims: list[slack_web.SlackChannel], mpims: list[slack_web.SlackChannel]
+) -> list[slack_web.SlackChannel]:
+    if len(ims) + len(mpims) <= _UNTOLD_MAX_DMS:
+        return [*ims, *mpims]
+    group_limit = min(len(mpims), _UNTOLD_MAX_DMS // 4)
+    return [*ims[: _UNTOLD_MAX_DMS - group_limit], *mpims[:group_limit]]
+
+
+async def _untold_history(
+    reach: Reach, channel_id: str, since_dt: datetime
+) -> list[slack_web.SlackMessage]:
+    try:
+        page = await reach.slack().history(
+            reach, channel_id, cursor="", after=since_dt, before=None
+        )
+    except ProviderError as error:
+        if error.kind in {"not_found", "not_allowed"}:
+            return []
+        raise
+    else:
+        return page.messages
+
+
+def _should_emit_untold(
+    channel: slack_web.SlackChannel, message: slack_web.SlackMessage, member_id: str
+) -> bool:
+    if not message.ts or (member_id and message.author_id == member_id):
+        return False
+    stripped = message.text.strip()
+    if not stripped or _SYSTEM_MEMBERSHIP_NOTICE.fullmatch(stripped):
+        return False
+    if channel.kind in {"im", "mpim"}:
+        return True
+    if member_id and (f"<@{member_id}>" in stripped or f"<@{member_id}|" in stripped):
+        return True
+    return "?" in stripped or any(marker in stripped for marker in _BROADCAST_MARKERS)
+
+
+def _receive_untold(
+    reach: Reach,
+    channel: slack_web.SlackChannel,
+    message: slack_web.SlackMessage,
+    occurred_at: float,
+) -> None:
+    account = reach.connection
+    root_ts = message.thread_ts or message.ts
+    snippet = message.text[:_UNTOLD_PREVIEW_CHARS]
+    observations.receive(
+        reach.using.database,
+        observations.Observation(
+            source="slack.thread",
+            connection_id=account.id,
+            resource=f"{channel.channel_id}:{root_ts}",
+            version=message.ts,
+            occurred_at=occurred_at,
+            context={
+                "route": UNTOLD_ROUTE,
+                "binding_revision": 1,
+                "account_grants": observations.grants_of(account),
+                "channel_id": channel.channel_id,
+                "channel": channel.name,
+                "kind": channel.kind,
+                "author_id": message.author_id,
+                "text": snippet,
+                "preview": snippet,
+                "ts": message.ts,
+                "message_ts": message.ts,
+                "thread_ts": message.thread_ts,
+                "from_user": False,
+                "complete_history": False,
+                "transport": _UNTOLD_TRANSPORT,
+            },
+        ),
+        reach.now(),
+    )
+
+
+def _parse_ts(raw: str | None, fallback: float) -> float:
+    if not raw:
+        return fallback
+    try:
+        return float(raw)
+    except ValueError:
+        return fallback
