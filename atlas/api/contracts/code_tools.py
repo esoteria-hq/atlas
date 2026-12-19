@@ -12,6 +12,21 @@ type CodeApprovalMode = Literal["plan", "ask", "auto"]
 type CodeEditOp = Literal["replace", "insert_after", "delete"]
 type CodeEditStrategy = Literal["hashline", "exact"]
 type CodeShellSafety = Literal["read_only", "mutating", "forbidden"]
+type CodeDiagnosticSeverity = Literal["error", "warning"]
+
+
+class CodeDiagnostic(BaseModel):
+    """One fast post-edit syntax, lint, or type diagnostic reported after a file write or edit."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    file: str
+    line: int = 1
+    column: int = 1
+    severity: CodeDiagnosticSeverity = "error"
+    message: str
+    source: str = ""
+
 
 # Maximum foreground or poll seconds for an Atlas Code shell command. Kept at 240s (4 minutes)
 # so long-running builds/tests return before Anthropic's 5-minute prompt cache TTL expires,
@@ -81,6 +96,7 @@ class CodeEditResult(BaseModel):
     added: int
     removed: int
     strategy: CodeEditStrategy
+    diagnostics: list[CodeDiagnostic] = Field(default_factory=list[CodeDiagnostic])
 
 
 class CodeWriteParams(BaseModel):
@@ -103,6 +119,7 @@ class CodeWriteResult(BaseModel):
     added: int
     removed: int
     created: bool
+    diagnostics: list[CodeDiagnostic] = Field(default_factory=list[CodeDiagnostic])
 
 
 class CodeGrepParams(BaseModel):
@@ -241,7 +258,16 @@ class CodeGitContextResult(BaseModel):
 
 
 type CodeGitActionKind = Literal[
-    "stage", "unstage", "revert", "commit", "create_branch", "checkout"
+    "stage",
+    "unstage",
+    "revert",
+    "commit",
+    "create_branch",
+    "checkout",
+    "worktree_create",
+    "worktree_remove",
+    "push",
+    "create_pr",
 ]
 type CodeGitFileStatus = Literal["M", "A", "D", "R", "C", "U", "T", "??"]
 
@@ -344,6 +370,11 @@ class CodeGitActionParams(BaseModel):
     paths: list[str] = Field(default_factory=list[str])
     message: str | None = None
     branch: str | None = None
+    worktree_path: str | None = None
+    base_branch: str | None = None
+    title: str | None = None
+    body: str | None = None
+    draft: bool = False
 
 
 class CodeGitActionResult(BaseModel):
@@ -356,6 +387,8 @@ class CodeGitActionResult(BaseModel):
     summary: str
     commit_sha: str | None = None
     branch: str | None = None
+    worktree_path: str | None = None
+    pr_url: str | None = None
 
 
 class CodeScriptParams(BaseModel):
