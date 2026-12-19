@@ -16,6 +16,13 @@
       "what": "The rail's fold on a narrow window (761 to 1000px), as the user pressed it: \"1\" or \"0\"."
     },
     {
+      "key": "atlas.rail.width",
+      "in": "localStorage",
+      "owner": "src/renderer/store/rail-fold.ts",
+      "signOut": "keep",
+      "what": "The open rail's width in pixels, as the user dragged or stepped it."
+    },
+    {
       "key": "atlas.sidePane.width",
       "in": "localStorage",
       "owner": "src/renderer/store/side-pane.ts",

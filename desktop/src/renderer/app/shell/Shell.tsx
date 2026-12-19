@@ -20,8 +20,9 @@ import { ToastHost } from "../../components/toast";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { KEEPS_ITS_PLACE, TAKEOVERS } from "./nav";
-import { RAIL_FOLDED_WIDTH, RAIL_WIDTH, useRailFold } from "../../store/rail-fold";
+import { RAIL_FOLDED_WIDTH, useRailFold } from "../../store/rail-fold";
 import { Rail } from "./Rail";
+import { RailDivider } from "./RailDivider";
 import { createSwipeTracker } from "./swipe";
 import { TopBar } from "./TopBar";
 import { UpdateNote } from "./Updates";
@@ -53,7 +54,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const nav = useStore(navigator.$nav);
   const takeover = TAKEOVERS.includes(nav.section);
   const fold = useRailFold();
-  const railWidth = fold.folded ? RAIL_FOLDED_WIDTH : RAIL_WIDTH;
+  const railWidth = fold.folded ? RAIL_FOLDED_WIDTH : fold.expandedWidth;
   const lights = useTrafficLights();
   const [menuVisit, setMenuVisit] = useState<number | null>(null);
   const menuOpen = menuVisit === nav.visit;
@@ -124,6 +125,14 @@ export function Shell({ children }: { children: ReactNode }) {
           onCloseMenu={closeMenu}
           onSearch={() => setSearching(true)}
         />
+        {!fold.folded && !fold.menu && (
+          <RailDivider
+            width={fold.expandedWidth}
+            maxWidth={fold.maxWidth}
+            onResize={fold.setWidth}
+            onReset={fold.resetWidth}
+          />
+        )}
       </div>
       <Palette open={searching} onClose={() => setSearching(false)} />
       <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
