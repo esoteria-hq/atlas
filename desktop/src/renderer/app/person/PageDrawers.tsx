@@ -27,7 +27,7 @@ export function SourceNote({ path, onClose }: { path: string; onClose: () => voi
         </p>
       ) : note.data === null ? (
         <p role="status" className="m-0 text-meta text-ink-2">
-          This source note isn't in your Rolodex any more.
+          This source note isn't in People any more.
         </p>
       ) : (
         <Markdown text={note.data ?? ""} variant="document" />
@@ -62,7 +62,7 @@ export function PageHistory({
     });
   };
   return (
-    <Drawer title="History" onClose={onClose}>
+    <Drawer title="Page history" onClose={onClose}>
       {refused && (
         <p role="alert" className="m-0 rounded-inset bg-paper-3 px-3 py-2 text-meta text-ink">
           Atlas couldn't undo that change. {refused}

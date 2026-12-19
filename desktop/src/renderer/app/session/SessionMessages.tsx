@@ -10,10 +10,13 @@ import {
 } from "react";
 import { chatWaiting, type LightMoves, lightOwner } from "../../api/card-groups";
 import { useStore } from "@nanostores/react";
+import type { CodeSessionView } from "../../../contract/generated";
 import { $aims, $target, unlight } from "../../store/voice";
 import { useNavigator } from "../../store/nav";
 import { useChatArrivesLit } from "../shell/lit-in-view";
 import { AttachedCardInvite } from "./AttachedCardView";
+import { CodePromptView } from "./CodePromptView";
+import { CodeReplyView } from "./CodeReplyView";
 import { NewChatInvite } from "./new-chat-invite";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
@@ -30,8 +33,11 @@ import type { ReplyText, TranscriptMessage } from "../../store/chat";
 import { jobCardsUnderLatest } from "../../store/chat-transcript";
 import type { Rating } from "./AnswerKeys";
 import { LongChat, type ReadingPlace, showsEnd } from "./LongChat";
+import { MessageErrorBoundary } from "./MessageErrorBoundary";
+import type { QuotedReply } from "./quote-reply";
 import { RepMessageView } from "./RepMessageView";
 import { ReplyView } from "./ReplyView";
+import { SelectionQuoteBar } from "./SelectionQuoteBar";
 
 export function SessionMessages({
   sessionId = null,
@@ -43,6 +49,9 @@ export function SessionMessages({
   onEdit,
   onAskAgain,
   onRate,
+  onQuote,
+  onResend,
+  onDelete,
   plan,
   asks,
   settledIn,
@@ -51,6 +60,7 @@ export function SessionMessages({
   statusLine = null,
   statusNote = null,
   hasAttachedCard = false,
+  codeSession = null,
   children,
 }: {
   sessionId?: string | null;
@@ -62,6 +72,9 @@ export function SessionMessages({
   onEdit: (id: string, text: string) => boolean;
   onAskAgain: () => void;
   onRate: (request: RateRequest) => void;
+  onQuote?: ((quote: QuotedReply) => void) | undefined;
+  onResend?: ((id: string) => boolean) | undefined;
+  onDelete?: ((id: string) => boolean) | undefined;
   plan?: ReactNode;
   asks?: ReactNode;
   settledIn?: (replyId: string | null) => ReactNode;
@@ -70,6 +83,8 @@ export function SessionMessages({
   statusLine?: string | null;
   statusNote?: string | null;
   hasAttachedCard?: boolean;
+  /** An Atlas Code session: its prompts and replies are drawn full width, without bubbles. */
+  codeSession?: CodeSessionView | null;
   children?: ReactNode;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
@@ -132,19 +147,21 @@ export function SessionMessages({
     .join(" ");
   useEffect(() => unlight(unlitKey ? unlitKey.split(" ") : []), [unlitKey]);
 
-  const drawMessage = (message: TranscriptMessage, index: number) =>
+  const drawCodeMessage = (message: TranscriptMessage, index: number) =>
     message.role === "rep" ? (
-      <RepMessageView
-        key={message.id}
+      <CodePromptView
         message={message}
+        codeSession={codeSession}
         canAct={canAct}
         editing={editing === message.id}
         onEditing={(on) => setEditing(on ? message.id : null)}
         onEdit={(text) => onEdit(message.id, text)}
+        onQuote={onQuote}
+        onResend={onResend ? () => void onResend(message.id) : undefined}
+        onDelete={onDelete ? () => void onDelete(message.id) : undefined}
       />
     ) : (
-      <ReplyView
-        key={message.id}
+      <CodeReplyView
         reply={message}
         newest={message === last}
         litGroup={litGroup}
@@ -155,6 +172,7 @@ export function SessionMessages({
         statusNote={statusNote}
         rating={ratingOf(messages, index, onRate)}
         askAgain={message === last && canAskAgain ? { run: onAskAgain, disabled: !canAct } : null}
+        onQuote={onQuote}
         plan={message === last ? plan : undefined}
         asks={
           <>
@@ -164,6 +182,45 @@ export function SessionMessages({
         }
       />
     );
+  const drawMessage = (message: TranscriptMessage, index: number) => (
+    <MessageErrorBoundary key={message.id} rawContent={rawTextOf(message)}>
+      {codeSession ? (
+        drawCodeMessage(message, index)
+      ) : message.role === "rep" ? (
+        <RepMessageView
+          message={message}
+          canAct={canAct}
+          editing={editing === message.id}
+          onEditing={(on) => setEditing(on ? message.id : null)}
+          onEdit={(text) => onEdit(message.id, text)}
+          onQuote={onQuote}
+          onResend={onResend ? () => void onResend(message.id) : undefined}
+          onDelete={onDelete ? () => void onDelete(message.id) : undefined}
+        />
+      ) : (
+        <ReplyView
+          reply={message}
+          newest={message === last}
+          litGroup={litGroup}
+          onGroup={onGroup}
+          working={message === last && working}
+          stopping={message === last && stopping}
+          statusLine={statusLine}
+          statusNote={statusNote}
+          rating={ratingOf(messages, index, onRate)}
+          askAgain={message === last && canAskAgain ? { run: onAskAgain, disabled: !canAct } : null}
+          onQuote={onQuote}
+          plan={message === last ? plan : undefined}
+          asks={
+            <>
+              {settledIn?.(message.id)}
+              {message === last && asks}
+            </>
+          }
+        />
+      )}
+    </MessageErrorBoundary>
+  );
   const above = (
     <>
       {hasOlder && (
@@ -238,13 +295,14 @@ export function SessionMessages({
               ) : hasAttachedCard ? (
                 <AttachedCardInvite />
               ) : (
-                <NewChatInvite />
+                <NewChatInvite codeSession={codeSession} />
               ))}
             {messages.map(drawMessage)}
             {after}
           </div>
         )}
       </section>
+      {onQuote && <SelectionQuoteBar containerRef={scroller} onQuote={onQuote} />}
       {away && (
         <div className="pointer-events-none absolute inset-x-0 bottom-2 z-10 flex justify-center max-[900px]:sticky max-[900px]:bottom-[84px] max-[900px]:h-0 max-[900px]:items-end max-[900px]:overflow-visible">
           <button
@@ -342,6 +400,18 @@ function AskedWhen({ at }: { at: number }) {
 
 function Opening() {
   return <p className="m-0 self-center text-faint text-ink-3">Opening the session</p>;
+}
+
+function rawTextOf(message: TranscriptMessage): string {
+  if (message.role === "rep") return message.text;
+  const texts = message.parts.flatMap((part) => {
+    if (part.kind === "text") return [part.text];
+    if (part.kind === "message") return [part.content];
+    if (part.kind === "correction") return [part.text];
+    return [];
+  });
+  const joined = texts.join("\n\n").trim();
+  return joined || JSON.stringify(message, null, 2);
 }
 
 /** Says each finished answer's words to a screen reader, once. */

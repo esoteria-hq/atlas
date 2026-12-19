@@ -89,6 +89,13 @@ class AutoReviewBlock(BaseModel):
             "the cloud computer; the engine always names it."
         ),
     )
+    site: str | None = Field(
+        default=None,
+        description=(
+            "The website domain the blocked action targets (e.g. stripe.com) when known; "
+            "null otherwise."
+        ),
+    )
     lines: list[ActionLine] = Field(description="Each argument of the call, labelled in words.")
 
 

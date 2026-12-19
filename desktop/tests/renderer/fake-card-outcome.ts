@@ -26,6 +26,7 @@ export interface Kept {
   ending:
     | { kind: "expired"; waited: number | null }
     | { kind: "new_message" }
+    | { kind: "superseded"; by_card_id: string }
     | { kind: "sent_yourself"; stage: keyof typeof SENT_YOURSELF }
     | null;
 }
@@ -90,7 +91,11 @@ function stored(card: OutcomeCard, kept: Kept): CardOutcomeState {
     if (kept.drafts) return "saved";
     if (kept.ending?.kind === "sent_yourself") return SENT_YOURSELF[kept.ending.stage][0];
     if (lifecycle.decided_by) return HELD.has(card.kind) ? "denied" : "dismissed";
-    if (kept.ending) return kept.ending.kind === "expired" ? "expired" : "cancelled";
+    if (kept.ending) {
+      if (kept.ending.kind === "expired") return "expired";
+      if (kept.ending.kind === "superseded") return "superseded";
+      return "cancelled";
+    }
     return "withdrawn";
   }
   const BY_STATUS = {
@@ -210,6 +215,8 @@ function closedLine(card: OutcomeCard, dismissed: DismissedLifecycle, kept: Kept
     }
     case "cancelled":
       return at("cancelled", "Cancelled by your new message", null, card.summary);
+    case "superseded":
+      return at("superseded", "Superseded", null, dismissed.problem || card.summary);
     case "saved":
       return at("saved", "Saved", null, `In your ${kept.drafts?.mailbox ?? "Gmail"} Drafts.`);
     case "denied":

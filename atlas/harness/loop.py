@@ -16,32 +16,29 @@ from atlas.config import Effort, ReasoningSummary, execution_policy
 from atlas.harness import (
     after_step,
     card_answer,
-    claude_subscription,
     closing_words,
-    codex_subscription,
+    code_run,
     conversation_notes,
     disk_pressure,
     early_wake,
     frozen_prompt,
-    guide_reminders,
     plan_limit,
     proactive_research,
-    silence_reminders,
     stopped_calls,
     subscription_choice,
+    subscription_waterfall,
     task_endings,
     undelivered_reply,
 )
-from atlas.harness.budget import Budget, Closing
+from atlas.harness.async_compaction import AsyncCompactor
+from atlas.harness.async_compaction import compress as _compress
+from atlas.harness.async_compaction import compress_due as compress_due
+from atlas.harness.budget import Closing
 from atlas.harness.call_so_far import SoFar
-from atlas.harness.checkpoint_call import closing_kind
 from atlas.harness.checkpoint_call import stream as checkpoint_stream
 from atlas.harness.compose_instructions import ComposeStreamBuffer, declared_kind
-from atlas.harness.compression import CompressionPlan, Compressor
-from atlas.harness.control import (
-    CallCancelled,
-    RunControl,
-)
+from atlas.harness.compression import Compressor
+from atlas.harness.control import CallCancelled, RunControl
 from atlas.harness.corrections import sync_instruction_revision, take_corrections
 from atlas.harness.events import (
     Compacted,
@@ -56,8 +53,10 @@ from atlas.harness.events import (
     Thinking,
     ToolComplete,
 )
+from atlas.harness.helper_clocks import HelperClocks
 from atlas.harness.loop_guards import LoopGuard
-from atlas.harness.loop_history import model_history
+from atlas.harness.loop_history import RUN_ANSWER_TOKENS as RUN_ANSWER_TOKENS
+from atlas.harness.loop_history import model_request
 from atlas.harness.model_errors import AllowanceUsedUp, UsedUpUntil, YourKeyNeeded
 from atlas.harness.openai_transport import (
     ContextOverflow,
@@ -65,7 +64,6 @@ from atlas.harness.openai_transport import (
     ModelError,
     ModelNotSetUp,
     ModelReply,
-    ModelRequest,
     OpenAITransport,
     OutputLimitReached,
     ReasoningThought,
@@ -78,6 +76,7 @@ from atlas.harness.request_size import input_tokens
 from atlas.harness.send_stream import SendStreamParser
 from atlas.harness.speaking import spoken
 from atlas.harness.tool_round import run_tool_round as _tool_round
+from atlas.harness.warm_chat_sessions import WarmChatPool
 from atlas.pictures import Picture
 from atlas.store import (
     checkpoints,
@@ -104,8 +103,11 @@ from atlas.tools.registry import (
 
 logger = logging.getLogger(__name__)
 
-# Output is billed as produced, so the cap costs nothing.
-RUN_ANSWER_TOKENS = 16_000
+_CONTEXT_LIMIT_ERROR = (
+    "This conversation reached the model's context limit, so Atlas stopped cleanly. "
+    "Start a new chat, or ask about a smaller part of it."
+)
+_KNOWN_CONTEXT_PREFIXES = ("This conversation is too long", "This input is too large")
 
 type ToolAnswers = Callable[[str, str], ToolOutcome]
 
@@ -127,15 +129,18 @@ class RunContext:
     tool_context: ToolContext
     control: RunControl
     compressor: Compressor
+    async_compactor: AsyncCompactor = field(default_factory=AsyncCompactor)
     pictures: Mapping[int, Sequence[Picture]] = field(default_factory=dict[int, Sequence[Picture]])
 
     answer_filter: Callable[[str], str] | None = None
     tool_answers: ToolAnswers | None = None
     cache_scope: str | None = None
+    warm_chats: WarmChatPool | None = None
     skill_note: str = ""
     relevant_skills: str = ""
     recorded_tool_outputs: dict[str, str] = field(default_factory=dict[str, str])
     reasoning_summary: ReasoningSummary = "none"
+    max_iterations: int | None = None
 
     checkpoint_revision: str | None = None
     reminding: bool = False
@@ -149,7 +154,9 @@ class RunContext:
     disk_pressure_reminder: disk_pressure.DiskPressureReminder | None = None
     prefix_refreshed: bool = False
     owes_send: str = ""
+    empty_retry: str = ""
     guard: LoopGuard = field(init=False)
+    clocks: HelperClocks = field(init=False)
     closing: Closing = "checkpoint"
     turn_chars: int = 0
     noted: bool = False
@@ -164,6 +171,7 @@ class RunContext:
         self.guard = LoopGuard(
             self.connection, self.tool_context.run_state.task, execution_policy()
         )
+        self.clocks = HelperClocks.for_run(self)
 
     def now(self) -> float:
         return self.clock().timestamp()
@@ -177,13 +185,20 @@ async def run_turns(run: RunContext) -> AsyncGenerator[RunEvent]:
         run.disk_pressure_reminder = await disk_pressure.check(run)
     if run.speaks and (stored := active_history(run.connection, run.session_id)):
         run.began_after = stored[-1].id
-    match on_subscription(run):
-        case "claude":
-            turns = claude_subscription.turns(run, offered, lambda: _request(run, False))
-        case "chatgpt":
-            turns = codex_subscription.turns(run, offered, lambda: _request(run, False))
-        case None:
-            turns = _turns(run, offered)
+    if (
+        on_subscription(run) is not None
+        and (
+            sub_turns := subscription_waterfall.turns(
+                run, offered, lambda: model_request(run, grace=False)
+            )
+        )
+        is not None
+    ):
+        turns = sub_turns
+    else:
+        if run.warm_chats is not None:
+            run.warm_chats.evict(run.session_id)
+        turns = _turns(run, offered)
     if run.speaks:
         turns = spoken(
             turns,
@@ -200,6 +215,7 @@ async def run_turns(run: RunContext) -> AsyncGenerator[RunEvent]:
                 yield event
     finally:
         run.control.end()
+        await run.async_compactor.aclose()
 
 
 def on_subscription(run: RunContext) -> SubscriptionName | None:
@@ -221,7 +237,7 @@ async def wrap_up(run: RunContext, total: Usage) -> AsyncGenerator[RunEvent]:
     """The quantum's closing call once its steps are spent, as the loop makes it: a private
     checkpoint the task carries on from, a Check-in with the user, or a Subagent's report at its
     limit (`closing_kind`)."""
-    run.closing = closing_kind(run.connection, run.tool_context.run_state.task)
+    run.closing = code_run.closing_for_grace(run, budget_grace=True, timed_out=False)
     reply = None
     async for event in _reply_events(run, True, total):
         if isinstance(event, ModelReply):
@@ -235,29 +251,13 @@ async def wrap_up(run: RunContext, total: Usage) -> AsyncGenerator[RunEvent]:
             yield event
 
 
-async def compress_due(
-    run: RunContext, *, grace: bool = False
-) -> AsyncIterator[Compacting | Compacted]:
-    """Compress the history first when the run's next call would reach the threshold; a failed
-    compression is logged and the call goes as it is."""
-    plan = run.compressor.plan(run.session_id, request=_request(run, grace))
-    if plan is None:
-        return
-    try:
-        async for event in _compress(run, plan):
-            yield event
-    except ModelError as error:
-        logger.warning("compression failed session=%s status=%s", run.session_id, error.status)
-
-
 async def _turns(run: RunContext, offered: frozenset[str]) -> AsyncGenerator[RunEvent]:
     task = run.tool_context.run_state.task
-    max_calls = proactive_research.budget_iterations_for(task, execution_policy().iterations)
-    budget = Budget(max_iterations=max_calls, spent=task.iterations if task else 0)
+    budget = code_run.budget_for_run(run)
     if run.tool_answers is None:
         early_wake.begin(run.connection, run.tool_context, offered)
     total = Usage()
-    reminded = False
+    reminded = budget_warned = empty_nudged = truncated_nudged = advisor_escalated = False
     held = ""
     owed: tuple[str, undelivered_reply.Due] | None = None
     while True:
@@ -273,8 +273,8 @@ async def _turns(run: RunContext, offered: frozenset[str]) -> AsyncGenerator[Run
         timed_out = proactive_research.time_budget_expired(task, run.now())
         grace = budget.grace or timed_out or run.guard.searched_out
         if grace:
-            run.closing = (
-                closing_kind(run.connection, task) if (budget.grace or timed_out) else "searched"
+            run.closing = code_run.closing_for_grace(
+                run, budget_grace=budget.grace, timed_out=timed_out
             )
         reply = None
         async for event in _reply_events(run, grace, total):
@@ -301,7 +301,7 @@ async def _turns(run: RunContext, offered: frozenset[str]) -> AsyncGenerator[Run
             tasks.advance_iteration(run.connection, task)
         _save_reply(run, reply)
         run.reminding = run.output_limited = False
-        run.delegate_note = run.reminder = run.owes_send = ""
+        run.delegate_note = run.reminder = run.owes_send = run.empty_retry = ""
         ends_run, run.answering = run.answering, False
         ended_by: set[str] = set()
         started = False
@@ -317,11 +317,12 @@ async def _turns(run: RunContext, offered: frozenset[str]) -> AsyncGenerator[Run
             if isinstance(event, ToolComplete) and event.name == "Task" and event.ok:
                 started = True
         after_step.nudge(run, [call.name for call in reply.tool_calls], started=started)
-        run.guide_reminders = guide_reminders.after_step(run.connection, run.tool_context, offered)
-        if run.speaks:
-            run.reminder = silence_reminders.after_step(
-                run.connection, run.session_id, delegates="Task" in offered
-            )
+        budget_warned = code_run.apply_step_reminders(
+            run, budget, offered, warned=budget_warned, had_tool_calls=bool(reply.tool_calls)
+        )
+        advisor_escalated = await code_run.maybe_escalate_round(
+            run, reply, already_escalated=advisor_escalated
+        )
         interrupted = (
             run.control.stop_requested
             or run.control.has_corrections
@@ -331,6 +332,13 @@ async def _turns(run: RunContext, offered: frozenset[str]) -> AsyncGenerator[Run
             run.answering = True
             continue
         if (not reply.tool_calls or ends_run) and not run.control.has_corrections:
+            skip_retry = ends_run or budget.grace or interrupted
+            if code_run.retry_truncated_response(run, reply, skip=skip_retry or truncated_nudged):
+                truncated_nudged = True
+                continue
+            if code_run.retry_empty_response(run, reply, skip=skip_retry or empty_nudged):
+                empty_nudged = True
+                continue
             if after_step.needs_reminder(run, ends_run, reminded, budget.grace):
                 reminded = run.reminding = True
                 held = reply.text
@@ -428,39 +436,37 @@ def _send_stream_events(
 
 
 def _reply_error_events(
-    run: RunContext,
-    error: ModelError,
-    grace: bool,
-    total: Usage,
-    call: SoFar,
-    said: str,
+    run: RunContext, error: ModelError, grace: bool, total: Usage, call: SoFar, said: str
 ) -> list[RunEvent]:
     task = run.tool_context.run_state.task
+    retract: list[RunEvent] = [MessageRetract(said)] if said else []
     if isinstance(error, OutputLimitReached) and not grace and not run.output_limited:
         run.output_limited = True
-        return [MessageRetract(said)] if said else []
+        return retract
     # A Compose press never waits
     # (docs/adr/2026-10-25-a-model-nobody-can-call-holds-the-work.md).
     pressed = run.tool_context.run.in_compose
+    context_limit = isinstance(error, InputTooLarge | ContextOverflow)
+    retryable = not (grace or pressed or context_limit) and error.retryable
     if isinstance(error, UsedUpUntil):
         if waiting := _plan_limit_hit(run, error, total, grace=grace):
-            return [*([] if not said else [MessageRetract(said)]), waiting]
-    elif task and not grace and not pressed and error.retryable and _tried_later(run, task, error):
-        return [
-            *([] if not said else [MessageRetract(said)]),
-            MessageComplete("yielded", "", usage=total, retry_after=run.now()),
-        ]
+            return [*retract, waiting]
+    elif task and retryable and _tried_later(run, task, error):
+        return [*retract, MessageComplete("yielded", "", usage=total, retry_after=run.now())]
     model_held = False
     if task and isinstance(error, ModelNotSetUp):
         model_held = _model_off(run, task, error, pressed=pressed)
-    elif task and (grace or isinstance(error, InputTooLarge | ContextOverflow)):
+    elif task and (grace or context_limit):
         tasks.pause(run.connection, task, "checkpoint" if grace else "context")
     text, _ = deliver_reply(run, call.text)
+    raw = str(error).strip()
+    if context_limit and not raw.startswith(_KNOWN_CONTEXT_PREFIXES):
+        raw = _CONTEXT_LIMIT_ERROR
     return [
         MessageComplete(
             "error",
             "" if grace else text,
-            str(error),
+            raw,
             usage=total,
             reason=error.failure,
             model_held=model_held,
@@ -475,7 +481,7 @@ async def _reply_events(
     deltas: list[str] = []
     said = ""
     send_streams: dict[str, SendStreamParser] = {}
-    shown = not grace or run.closing in {"check-in", "searched"}
+    shown = not grace or run.closing in {"check-in", "searched", "code_limit"}
     in_compose = run.tool_context.run.in_compose
     held_back = run.answer_filter is not None
     compose_buffer = ComposeStreamBuffer() if in_compose and not held_back and shown else None
@@ -596,7 +602,7 @@ def _checkpoint_events(run: RunContext, reply: ModelReply, total: Usage) -> list
         return [MessageComplete("complete", f"{note}\n\n{reply.text}", usage=total)]
     if run.closing == "check-in":
         return [MessageComplete("complete", reply.text, usage=total, checked_in=True)]
-    if run.closing == "searched":
+    if run.closing in {"searched", "code_limit"}:
         return [MessageComplete("complete", reply.text, usage=total)]
     return [
         MessageComplete(
@@ -641,32 +647,24 @@ async def _model_call(
         async for part in _call(run, grace=grace):
             yield part
         return
-    except (ContextOverflow, InputTooLarge):
-        plan = run.compressor.plan(run.session_id, overflowed=True, request=_request(run, grace))
+    except (ContextOverflow, InputTooLarge) as overflow:
+        plan = run.compressor.plan(
+            run.session_id, overflowed=True, request=model_request(run, grace=grace)
+        )
         if plan is None:
             raise
-    try:
-        async for event in _compress(run, plan):
-            yield event
-    except ModelError as error:
-        raise ContextOverflow(
-            "Compression failed after provider overflow; original history retained."
-        ) from error
+        compacting = compacted = False
+        try:
+            async for event in _compress(run, plan):
+                compacting = compacting or isinstance(event, Compacting)
+                compacted = compacted or isinstance(event, Compacted)
+                yield event
+        except ModelError as error:
+            raise ContextOverflow(_CONTEXT_LIMIT_ERROR) from error
+        if compacting and not compacted:
+            raise overflow
     async for part in _call(run, grace=grace):
         yield part
-
-
-async def _compress(
-    run: RunContext, plan: CompressionPlan
-) -> AsyncIterator[Compacting | Compacted]:
-    if run.compressor.try_prune(run.session_id, plan):
-        return
-    yield Compacting()
-    compaction = await run.compressor.compress(run.session_id, plan)
-    if compaction is not None:
-        run.instructions = compaction.instructions
-        conversation_notes.after_summary(run)
-        yield Compacted(compaction.compacted_through)
 
 
 async def _relevant_skills(
@@ -687,7 +685,6 @@ async def _relevant_skills(
         newest.message.role != "user"
         or newest.message.summary
         or shown.hidden
-        or shown.from_atlas
         or (run.noted and run.note_on == newest.id)
     ):
         return ""
@@ -696,14 +693,33 @@ async def _relevant_skills(
         if offered is not None
         else capability_names(run.tools, run.tool_context.catalog.tool_catalog)
     )
+    context = replace(run.tool_context, catalog=replace(run.tool_context.catalog, offered=names))
     return await relevant_skills_note(
-        replace(
-            run.tool_context,
-            catalog=replace(run.tool_context.catalog, offered=names),
-        ),
-        newest.message.content,
-        tool_names=names,
-        skills=skills,
+        context, newest.message.content, tool_names=names, skills=skills
+    )
+
+
+async def refresh_turn_skills(
+    run: RunContext, *, offered: frozenset[str], grace: bool = False
+) -> None:
+    """Populate `run.skill_note` and `run.relevant_skills` for the next
+    `conversation_notes.write`."""
+    if run.tool_context.run.kind.name == "code":
+        run.skill_note = ""
+        run.relevant_skills = ""
+        return
+    snapshot: SkillSnapshot | None = None
+    if conversation_notes.will_write_note(run, grace=grace):
+        if frozen_prompt.frozen_size(run.connection, run.session_id) == "slim":
+            run.skill_note = ""
+        else:
+            snapshot = SkillSnapshot()
+            context = replace(
+                run.tool_context, catalog=replace(run.tool_context.catalog, offered=offered)
+            )
+            run.skill_note = await skill_context_prompt(context, snapshot=snapshot)
+    run.relevant_skills = await _relevant_skills(
+        run, grace=grace, offered=offered, skills=snapshot.skills if snapshot is not None else None
     )
 
 
@@ -711,31 +727,14 @@ async def _call(run: RunContext, *, grace: bool) -> AsyncIterator[StreamPart | C
     for taken in await take_corrections(run, cut=None):
         yield taken
     offered = capability_names(run.tools, run.tool_context.catalog.tool_catalog)
-    snapshot: SkillSnapshot | None = None
-    if conversation_notes.will_write_note(run, grace=grace):
-        if frozen_prompt.frozen_size(run.connection, run.session_id) == "slim":
-            run.skill_note = ""
-        else:
-            snapshot = SkillSnapshot()
-            run.skill_note = await skill_context_prompt(
-                replace(
-                    run.tool_context,
-                    catalog=replace(run.tool_context.catalog, offered=offered),
-                ),
-                snapshot=snapshot,
-            )
-    run.relevant_skills = await _relevant_skills(
-        run,
-        grace=grace,
-        offered=offered,
-        skills=snapshot.skills if snapshot is not None else None,
-    )
+    await refresh_turn_skills(run, offered=offered, grace=grace)
+    run.clocks.before_model_call(run, grace=grace)
     conversation_notes.write(run, grace)
     task = run.tool_context.run_state.task
     if grace and task:
         run.checkpoint_revision = checkpoints.revision(run.connection, task)
     sync_instruction_revision(run)
-    request = _request(run, grace)
+    request = model_request(run, grace=grace)
     run.turn_chars = 0
     stream = (
         checkpoint_stream(run, request)
@@ -750,31 +749,14 @@ async def _call(run: RunContext, *, grace: bool) -> AsyncIterator[StreamPart | C
             yield part
 
 
-def _request(run: RunContext, grace: bool) -> ModelRequest:
-    """Each call is the one before plus what happened since
-    (docs/adr/2026-10-22-the-conversation-is-written-once.md)."""
-    return ModelRequest(
-        run.instructions,
-        model_history(run),
-        run.effort,
-        RUN_ANSWER_TOKENS,
-        run.tools,
-        cache_scope=run.cache_scope or run.session_id,
-        runs_own=True,
-        calls_allowed=not grace and not run.answering,
-        recorded_tool_outputs=run.recorded_tool_outputs,
-        reasoning_summary=run.reasoning_summary,
-        note=conversation_notes.private_request(run, grace),
-    )
-
-
 def _save_reply(run: RunContext, reply: ModelReply) -> None:
     now = run.now()
+    run.clocks.after_reply(run, now=now, tool_calls=reply.tool_calls)
     task = run.tool_context.run_state.task
     with transaction(run.connection):
         if task and not tasks.same_execution(run.connection, task):
             return
-        estimate = input_tokens(_request(run, False))
+        estimate = input_tokens(model_request(run, grace=False))
         message_id = add_message(
             run.connection,
             run.session_id,

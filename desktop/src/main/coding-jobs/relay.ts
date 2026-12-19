@@ -107,7 +107,13 @@ async function forward(
     }
     headers.set("authorization", `Bearer ${relay.token}`);
     const method = request.method ?? "GET";
-    const answer = await mainFetch(relay.base_url.replace(/\/$/, "") + (request.url ?? ""), {
+    const base = relay.base_url.replace(/\/$/, "");
+    const rawPath = request.url ?? "";
+    // Anthropic-SDK clients (Pi `anthropic-messages`, ACP harnesses) append `/v1/messages` to a
+    // loopback forwarder URL that has no `/v1` suffix, while the engine relay URL already ends
+    // in `/v1`; deduplicate `/v1` so forwarded requests reach `/model-relay/<profile>/v1/messages`.
+    const path = base.endsWith("/v1") && rawPath.startsWith("/v1/") ? rawPath.slice(3) : rawPath;
+    const answer = await mainFetch(base + path, {
       method,
       headers,
       ...(method === "GET" || method === "HEAD" ? {} : { body }),

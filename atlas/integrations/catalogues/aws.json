@@ -1,0 +1,488 @@
+{
+  "source": "https://docs.aws.amazon.com/",
+  "operations": [
+    {
+      "id": "get_caller_identity",
+      "method": "POST",
+      "path": "/sts/get_caller_identity",
+      "about": "Verify the connected AWS account ID, IAM user or role ID, and caller ARN via STS.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_s3_buckets",
+      "method": "POST",
+      "path": "/s3/list_buckets",
+      "about": "List S3 bucket names and creation dates owned by the connected AWS account.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "describe_ec2_instances",
+      "method": "POST",
+      "path": "/ec2/describe_instances",
+      "about": "List EC2 instances with states, instance types, private and public IPs, launch times, and tags.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "instance_ids": {
+            "type": "array",
+            "description": "Specific EC2 instance IDs to inspect.",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "minItems": 1,
+            "maxItems": 50
+          },
+          "state": {
+            "type": "string",
+            "description": "Filter by EC2 instance state.",
+            "enum": [
+              "pending",
+              "running",
+              "shutting-down",
+              "terminated",
+              "stopping",
+              "stopped"
+            ]
+          },
+          "max_results": {
+            "type": "integer",
+            "description": "Maximum instances to return (5 to 100).",
+            "minimum": 5,
+            "maximum": 100
+          },
+          "region": {
+            "type": "string",
+            "description": "Optional commercial AWS region override.",
+            "enum": [
+              "us-east-1",
+              "us-east-2",
+              "us-west-1",
+              "us-west-2",
+              "eu-west-1",
+              "eu-west-2",
+              "eu-central-1",
+              "ap-southeast-1",
+              "ap-southeast-2",
+              "ap-northeast-1"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_ecs_clusters",
+      "method": "POST",
+      "path": "/ecs/list_clusters",
+      "about": "List ECS cluster ARNs and status summaries including running tasks and active services.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "max_results": {
+            "type": "integer",
+            "description": "Maximum ECS clusters to return (1 to 100).",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "region": {
+            "type": "string",
+            "description": "Optional commercial AWS region override.",
+            "enum": [
+              "us-east-1",
+              "us-east-2",
+              "us-west-1",
+              "us-west-2",
+              "eu-west-1",
+              "eu-west-2",
+              "eu-central-1",
+              "ap-southeast-1",
+              "ap-southeast-2",
+              "ap-northeast-1"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_lambda_functions",
+      "method": "POST",
+      "path": "/lambda/list_functions",
+      "about": "List AWS Lambda functions with runtimes, memory settings, timeouts, and last modified timestamps.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "max_items": {
+            "type": "integer",
+            "description": "Maximum Lambda functions to return (1 to 100).",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "region": {
+            "type": "string",
+            "description": "Optional commercial AWS region override.",
+            "enum": [
+              "us-east-1",
+              "us-east-2",
+              "us-west-1",
+              "us-west-2",
+              "eu-west-1",
+              "eu-west-2",
+              "eu-central-1",
+              "ap-southeast-1",
+              "ap-southeast-2",
+              "ap-northeast-1"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "describe_rds_instances",
+      "method": "POST",
+      "path": "/rds/describe_db_instances",
+      "about": "List RDS database instances with identifiers, engines, statuses, instance classes, and endpoints.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "db_instance_identifier": {
+            "type": "string",
+            "description": "Specific RDS DB instance identifier to inspect.",
+            "minLength": 1,
+            "maxLength": 63
+          },
+          "max_records": {
+            "type": "integer",
+            "description": "Maximum RDS DB instances to return (20 to 100).",
+            "minimum": 20,
+            "maximum": 100
+          },
+          "region": {
+            "type": "string",
+            "description": "Optional commercial AWS region override.",
+            "enum": [
+              "us-east-1",
+              "us-east-2",
+              "us-west-1",
+              "us-west-2",
+              "eu-west-1",
+              "eu-west-2",
+              "eu-central-1",
+              "ap-southeast-1",
+              "ap-southeast-2",
+              "ap-northeast-1"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "describe_log_groups",
+      "method": "POST",
+      "path": "/logs/describe_log_groups",
+      "about": "List CloudWatch Logs log groups, optionally filtered by name prefix.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "prefix": {
+            "type": "string",
+            "description": "Log group name prefix, for example /aws/lambda/.",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum log groups to return (1 to 50).",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "region": {
+            "type": "string",
+            "description": "Optional commercial AWS region override.",
+            "enum": [
+              "us-east-1",
+              "us-east-2",
+              "us-west-1",
+              "us-west-2",
+              "eu-west-1",
+              "eu-west-2",
+              "eu-central-1",
+              "ap-southeast-1",
+              "ap-southeast-2",
+              "ap-northeast-1"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "filter_log_events",
+      "method": "POST",
+      "path": "/logs/filter_log_events",
+      "about": "Search CloudWatch Logs events in a log group using an optional filter pattern and time window.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "log_group_name": {
+            "type": "string",
+            "description": "Exact CloudWatch Logs log group name.",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "filter_pattern": {
+            "type": "string",
+            "description": "CloudWatch Logs filter pattern, for example ERROR.",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "start_time_ms": {
+            "type": "integer",
+            "description": "Start of time range in milliseconds since Unix epoch.",
+            "minimum": 0
+          },
+          "end_time_ms": {
+            "type": "integer",
+            "description": "End of time range in milliseconds since Unix epoch.",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum log events to return (1 to 1000, default 100).",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "region": {
+            "type": "string",
+            "description": "Optional commercial AWS region override.",
+            "enum": [
+              "us-east-1",
+              "us-east-2",
+              "us-west-1",
+              "us-west-2",
+              "eu-west-1",
+              "eu-west-2",
+              "eu-central-1",
+              "ap-southeast-1",
+              "ap-southeast-2",
+              "ap-northeast-1"
+            ]
+          }
+        },
+        "required": [
+          "log_group_name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_metric_statistics",
+      "method": "POST",
+      "path": "/cloudwatch/get_metric_statistics",
+      "about": "Query CloudWatch metric statistics for a namespace, metric name, time window, period, and statistics.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "description": "CloudWatch metric namespace, for example AWS/EC2 or AWS/Lambda.",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "metric_name": {
+            "type": "string",
+            "description": "CloudWatch metric name, for example CPUUtilization or Errors.",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "start_time": {
+            "type": "string",
+            "description": "Start timestamp in ISO-8601 format, for example 2026-01-15T00:00:00Z.",
+            "minLength": 10,
+            "maxLength": 64
+          },
+          "end_time": {
+            "type": "string",
+            "description": "End timestamp in ISO-8601 format, for example 2026-01-15T01:00:00Z.",
+            "minLength": 10,
+            "maxLength": 64
+          },
+          "period": {
+            "type": "integer",
+            "description": "Granularity in seconds (multiple of 60, minimum 60).",
+            "minimum": 60,
+            "maximum": 86400,
+            "multipleOf": 60
+          },
+          "statistics": {
+            "type": "array",
+            "description": "Metric statistics to compute.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "SampleCount",
+                "Average",
+                "Sum",
+                "Minimum",
+                "Maximum"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 5,
+            "uniqueItems": true
+          },
+          "dimensions": {
+            "type": "array",
+            "description": "Optional CloudWatch metric dimensions.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                },
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1024
+                }
+              },
+              "required": [
+                "name",
+                "value"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 10
+          },
+          "region": {
+            "type": "string",
+            "description": "Optional commercial AWS region override.",
+            "enum": [
+              "us-east-1",
+              "us-east-2",
+              "us-west-1",
+              "us-west-2",
+              "eu-west-1",
+              "eu-west-2",
+              "eu-central-1",
+              "ap-southeast-1",
+              "ap-southeast-2",
+              "ap-northeast-1"
+            ]
+          }
+        },
+        "required": [
+          "namespace",
+          "metric_name",
+          "start_time",
+          "end_time",
+          "period",
+          "statistics"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_cost_and_usage",
+      "method": "POST",
+      "path": "/ce/get_cost_and_usage",
+      "about": "Query AWS Cost Explorer spend between start_date and end_date (YYYY-MM-DD) with DAILY or MONTHLY granularity.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "description": "Inclusive start date in YYYY-MM-DD format.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "Exclusive end date in YYYY-MM-DD format.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "granularity": {
+            "type": "string",
+            "description": "Cost aggregation granularity.",
+            "enum": [
+              "DAILY",
+              "MONTHLY"
+            ]
+          },
+          "group_by": {
+            "type": "string",
+            "description": "Optional Cost Explorer dimension to group spend by, for example SERVICE.",
+            "enum": [
+              "SERVICE",
+              "LINKED_ACCOUNT",
+              "REGION",
+              "USAGE_TYPE",
+              "INSTANCE_TYPE",
+              "OPERATION",
+              "RECORD_TYPE",
+              "AZ",
+              "PURCHASE_TYPE"
+            ]
+          },
+          "metrics": {
+            "type": "array",
+            "description": "Optional Cost Explorer metrics (defaults to UnblendedCost).",
+            "items": {
+              "type": "string",
+              "enum": [
+                "UnblendedCost",
+                "BlendedCost",
+                "AmortizedCost",
+                "NetUnblendedCost",
+                "NetAmortizedCost",
+                "UsageQuantity"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 6,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "start_date",
+          "end_date",
+          "granularity"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

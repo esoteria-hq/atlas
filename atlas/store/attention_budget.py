@@ -19,8 +19,14 @@ from datetime import UTC, datetime, time, timedelta
 from typing import Literal, Required, TypedDict, Unpack
 from zoneinfo import ZoneInfo
 
-from atlas import config
-from atlas.config_proactivity import CooldownScope, Hours, ProactivitySettings, WritingFirst
+from atlas import bringing, config
+from atlas.config_proactivity import (
+    Bringing,
+    CooldownScope,
+    Hours,
+    ProactivitySettings,
+    WritingFirst,
+)
 from atlas.store.attention_categories import (
     category_for_card as category_for_card,
 )
@@ -123,22 +129,30 @@ def policy_from_settings(
     writing_first: WritingFirst,
     *,
     strict_override: bool | None = None,
+    bringing_level: Bringing = "balanced",
 ) -> AttentionPolicy:
     """Build an `AttentionPolicy` from validated `config.yaml` settings."""
     settings = proactivity.attention
     strict = settings.strict if strict_override is None else strict_override
     ceiling_set = "max_unsolicited_per_24h" in settings.model_fields_set
     scope_set = "cooldown_scope" in settings.model_fields_set
+    unanswered_set = "unanswered_cooldown_days" in settings.model_fields_set
+    declined_set = "declined_cooldown_days" in settings.model_fields_set
     max_24h = settings.max_unsolicited_per_24h if (strict or ceiling_set) else None
     scope: CooldownScope = (
         settings.cooldown_scope if scope_set else ("global" if strict else "category")
     )
+    eager = bringing_level == "eager" and not strict
     return AttentionPolicy(
         enabled=settings.enabled,
         cooldown_scope=scope,
         max_unsolicited_per_24h=max_24h,
-        unanswered_cooldown_days=settings.unanswered_cooldown_days,
-        declined_cooldown_days=settings.declined_cooldown_days,
+        unanswered_cooldown_days=(
+            0 if eager and not unanswered_set else settings.unanswered_cooldown_days
+        ),
+        declined_cooldown_days=(
+            0 if eager and not declined_set else settings.declined_cooldown_days
+        ),
         unanswered_after_hours=settings.unanswered_after_hours,
         respect_working_hours=settings.respect_working_hours if strict else False,
         working_hours=writing_first.hours,
@@ -153,6 +167,7 @@ def policy_from_config(*, strict_override: bool | None = None) -> AttentionPolic
         config.proactivity_settings(),
         config.writing_first(),
         strict_override=strict_override,
+        bringing_level=bringing.level(),
     )
 
 
@@ -323,6 +338,7 @@ def mark_acted(database: sqlite3.Connection, task_id: str, *, now: float) -> boo
 class _MarkDeclinedOptions(TypedDict, total=False):
     now: Required[float]
     suppress_topic: bool
+    start_cooldown: bool
     topic_key: str | None
     topic_label: str | None
     category: str | None
@@ -337,6 +353,8 @@ def mark_declined(
     """Mark an unsolicited offer declined and optionally suppress its topic until reopened."""
     now = options["now"]
     suppress_topic = options.get("suppress_topic", True)
+    start_cooldown = options.get("start_cooldown", True)
+    cooldown_cleared_at = None if start_cooldown else now
     topic_key = options.get("topic_key")
     topic_label = options.get("topic_label")
     category = normalize_category(options.get("category"))
@@ -359,8 +377,8 @@ def mark_declined(
             database.execute(
                 "UPDATE attention_offers "
                 "SET outcome='declined', resolved_at=?, reason=?, category=?, "
-                "cooldown_cleared_at=NULL WHERE task_id=?",
-                (now, reason, resolved_category, task_id),
+                "cooldown_cleared_at=? WHERE task_id=?",
+                (now, reason, resolved_category, cooldown_cleared_at, task_id),
             )
         else:
             if topic_key and topic_label is not None:
@@ -374,7 +392,8 @@ def mark_declined(
             database.execute(
                 "INSERT INTO attention_offers"
                 "(id, task_id, topic_key, topic_label, category, offered_at, outcome, "
-                "resolved_at, reason) VALUES(?, ?, ?, ?, ?, ?, 'declined', ?, ?)",
+                "resolved_at, reason, cooldown_cleared_at) VALUES(?, ?, ?, ?, ?, ?, 'declined', "
+                "?, ?, ?)",
                 (
                     uuid.uuid4().hex,
                     task_id,
@@ -384,6 +403,7 @@ def mark_declined(
                     now,
                     now,
                     reason,
+                    cooldown_cleared_at,
                 ),
             )
         if suppress_topic and resolved_key:
@@ -402,12 +422,30 @@ def mark_declined(
 
 
 def recall_offer(database: sqlite3.Connection, task_id: str, *, now: float) -> None:
-    """Undo a decline on `task_id` when the user brings it back or a stuck card is recalled."""
+    """Undo a decline on `task_id` without reopening the card as pending (for example, when the
+    user marks a dismissed card as already handled or wrong time)."""
     with transaction(database):
         database.execute(
             "UPDATE attention_offers SET outcome='acted', resolved_at=?, cooldown_cleared_at=? "
             "WHERE task_id=? AND outcome='declined'",
             (now, now, task_id),
+        )
+        database.execute(
+            "UPDATE attention_suppressed_topics SET reopened_at=? "
+            "WHERE source_task_id=? AND reopened_at IS NULL",
+            (now, task_id),
+        )
+
+
+def reopen_offer(database: sqlite3.Connection, task_id: str, *, now: float) -> None:
+    """Return a declined offer to pending (`unanswered`) when its card is brought back or recalled,
+    lifting its decline cooldown and topic suppression without falsely marking it acted."""
+    with transaction(database):
+        database.execute(
+            "UPDATE attention_offers "
+            "SET outcome='unanswered', resolved_at=NULL, reason='', cooldown_cleared_at=NULL "
+            "WHERE task_id=? AND outcome='declined'",
+            (task_id,),
         )
         database.execute(
             "UPDATE attention_suppressed_topics SET reopened_at=? "
@@ -438,7 +476,7 @@ def record_approval_outcome(
     elif outcome == "declined":
         mark_declined(database, owner.task_id, now=now, suppress_topic=True, reason=reason)
     else:
-        recall_offer(database, owner.task_id, now=now)
+        reopen_offer(database, owner.task_id, now=now)
 
 
 def drop_unrung_offer(database: sqlite3.Connection, task_id: str) -> None:
@@ -652,6 +690,15 @@ def _working_hours_window(
     return False, tomorrow_start.timestamp()
 
 
+_SEEN_OFFER_SQL = (
+    "(EXISTS (SELECT 1 FROM card_seen cs "
+    "WHERE cs.card_id = attention_offers.task_id AND cs.card = 'atlas') "
+    "OR EXISTS (SELECT 1 FROM action_reviews ar "
+    "JOIN card_seen cs ON cs.card_id = ar.card_id AND cs.card = 'approval' "
+    "WHERE ar.task_id = attention_offers.task_id))"
+)
+
+
 def _active_category_cooldowns(
     database: sqlite3.Connection, *, now: float, policy: AttentionPolicy
 ) -> tuple[ThrottledCategory, ...]:
@@ -662,7 +709,7 @@ def _active_category_cooldowns(
         rows = database.execute(
             "SELECT category, MAX(offered_at) FROM attention_offers "
             "WHERE category<>'' AND outcome='unanswered' AND cooldown_cleared_at IS NULL "
-            "AND offered_at<=? AND offered_at>? GROUP BY category",
+            f"AND offered_at<=? AND offered_at>? AND {_SEEN_OFFER_SQL} GROUP BY category",
             (unanswered_before, cooldown_window_start),
         ).fetchall()
         for raw_cat, offered_at in rows:
@@ -710,7 +757,7 @@ def _active_cooldown(
         row = database.execute(
             "SELECT MAX(offered_at) FROM attention_offers "
             "WHERE outcome='unanswered' AND cooldown_cleared_at IS NULL "
-            "AND offered_at<=? AND offered_at>?",
+            f"AND offered_at<=? AND offered_at>? AND {_SEEN_OFFER_SQL}",
             (unanswered_before, cooldown_window_start),
         ).fetchone()
         if row is not None and row[0] is not None:

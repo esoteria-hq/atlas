@@ -18,7 +18,6 @@ Activate when the user:
 - Discusses re-engagement, welcome series, or nurture campaigns
 - Asks "what should I send?" or "how do I set up a campaign?"
 
-Atlas can't do this step yet: connectors switched off in this build
 ## Available tools
 
 You have access to these ActiveCampaign tools via the `activecampaign` MCP server:

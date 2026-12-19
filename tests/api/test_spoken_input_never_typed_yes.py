@@ -199,7 +199,7 @@ def test_restored_snapshot_directions_only_mint_a_typed_yes_with_explicit_typed_
     hold = Hold()
     fake_openai.reply(hold, ToolCall("SendEmail", {"account": ACCOUNT, **TO_SAM}))
     fake_openai.reply("Done.")
-    rpc.call("prompt.submit", {"session_id": session, "text": "send it"})
+    rpc.call("prompt.submit", {"session_id": session, "text": "Please send Sam the follow-up"})
     hold.wait_reached()
     try:
         with closing(connect()) as database:

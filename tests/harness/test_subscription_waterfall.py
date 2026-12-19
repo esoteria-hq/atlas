@@ -1,0 +1,269 @@
+"""Subscription fallback waterfall: automatic $0 subscription-to-subscription failover with
+auto-return at `resets_at`, and explicit-consent gate before using a saved paid API key."""
+
+import asyncio
+import base64
+import sqlite3
+from collections.abc import Generator, Iterator
+from contextlib import closing, contextmanager
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+from pydantic import SecretStr
+
+from atlas import config
+from atlas.harness import (
+    claude_subscription,
+    claude_turns,
+    codex_app_server,
+    codex_subscription,
+    own_model,
+    subscription_waterfall,
+)
+from atlas.harness.agent import Agent
+from atlas.harness.events import MessageComplete, RunEvent, SubscriptionFallback
+from atlas.harness.openai_transport import ModelError, ModelRequest, OpenAITransport
+from atlas.store import model_holds, model_keys, sessions
+from atlas.store import subscription_waterfall as waterfall_store
+from atlas.store.db import connect
+from atlas.store.sessions import Message
+from atlas.store.subscription_waterfall import SubscriptionSpec
+from tests.fakes import fake_claude, fake_codex
+from tests.fakes.fake_claude import FakeClaude
+from tests.fakes.fake_codex import FakeCodex
+from tests.fakes.fake_openai import FakeOpenAI
+
+KEY = base64.urlsafe_b64encode(bytes(range(32))).decode()
+NOW = 1_800_000_000.0
+
+
+@pytest.fixture(autouse=True)
+def isolated_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[None]:
+    monkeypatch.setenv("ATLAS_VAULT_KEY", KEY)
+    monkeypatch.setenv("ATLAS_HOME", str(tmp_path / "home"))
+    claude_bin = fake_claude.claude_program(tmp_path)
+    codex_bin = fake_codex.codex_program(tmp_path)
+    monkeypatch.setattr(claude_subscription, "users_claude", lambda: claude_bin)
+    monkeypatch.setattr(codex_subscription, "users_codex", lambda: codex_bin)
+    yield
+
+
+@contextmanager
+def _fakes() -> Generator[tuple[FakeClaude, FakeCodex]]:
+    claude = FakeClaude()
+    codex = FakeCodex()
+    claude_turns.use_client(claude.connect)
+    codex_app_server.use_server(codex.start)
+    try:
+        yield claude, codex
+    finally:
+        claude_turns.use_client(None)
+        codex_app_server.use_server(None)
+
+
+def _run_chat(
+    database: sqlite3.Connection,
+    *,
+    now: list[float],
+    prompt: str = "Hi",
+) -> list[RunEvent]:
+    def clock() -> datetime:
+        return datetime.fromtimestamp(now[0], tz=UTC)
+
+    agent = Agent(
+        database,
+        None,
+        language_model=config.language_model(),
+        profile="dana",
+        clock=clock,
+    )
+    session_id = f"s-{int(now[0])}"
+    sessions.create_session(
+        database,
+        session_id,
+        source="chat",
+        model=config.language_model().model,
+        now=now[0],
+    )
+
+    async def collect() -> list[RunEvent]:
+        events: list[RunEvent] = []
+        run = agent.run(session_id, prompt, trigger="chat", toolset="chat")
+        async for event in run.events:
+            events.append(event)
+        return events
+
+    return asyncio.run(collect())
+
+
+def _side_call(database: sqlite3.Connection, *, now: list[float]) -> str:
+    def clock() -> datetime:
+        return datetime.fromtimestamp(now[0], tz=UTC)
+
+    transport = OpenAITransport(
+        None,
+        model=config.language_model().model,
+        profile="dana",
+        database=database,
+        clock=clock,
+    )
+    request = ModelRequest(
+        instructions="Answer with one word.",
+        history=[Message("user", "Say ready")],
+        effort="low",
+        answer_tokens=64,
+        cache_scope="title",
+        runs_own=False,
+        calls_allowed=False,
+    )
+    return asyncio.run(transport.reply(request)).text
+
+
+def test_claude_limit_automatically_fails_over_to_chatgpt_and_returns_at_reset() -> None:
+    now = [NOW]
+    reset = NOW + 600.0
+    with closing(connect()) as db, _fakes() as (claude, codex):
+        model_keys.choose_subscription(db, "claude", now=NOW)
+        waterfall_store.save_backup(db, SubscriptionSpec("chatgpt", version="0.172.0"), now=NOW + 1)
+
+        claude.at_its_limit(reset)
+        codex.turn(
+            fake_codex.Step(
+                fake_codex.Call("SendToUser", {"content": "Answered on ChatGPT.", "end_turn": True})
+            )
+        )
+
+        events = _run_chat(db, now=now, prompt="First turn")
+        complete = [e for e in events if isinstance(e, MessageComplete)][-1]
+        assert complete.status == "complete"
+        assert any(
+            isinstance(e, SubscriptionFallback)
+            and e.primary == "claude"
+            and e.active == "chatgpt"
+            and e.resets_at == reset
+            for e in events
+        )
+        assert model_holds.raised(db, now=now[0]) is None
+        assert len(claude.sessions) == 1
+        assert len(codex.runs) == 1
+
+        now[0] = NOW + 100.0
+        codex.turn(
+            fake_codex.Step(
+                fake_codex.Call("SendToUser", {"content": "Still ChatGPT.", "end_turn": True})
+            )
+        )
+        events2 = _run_chat(db, now=now, prompt="Second turn")
+        assert [e for e in events2 if isinstance(e, MessageComplete)][-1].status == "complete"
+        assert len(claude.sessions) == 1
+        assert len(codex.runs) == 2
+
+        now[0] = reset + 1.0
+        claude.plan_resets()
+        claude.turn(
+            fake_claude.Step(
+                fake_claude.Use(
+                    "mcp__atlas__SendToUser",
+                    {"content": "Back on Claude.", "end_turn": True},
+                )
+            )
+        )
+        events3 = _run_chat(db, now=now, prompt="Third turn")
+        assert [e for e in events3 if isinstance(e, MessageComplete)][-1].status == "complete"
+        assert len(claude.sessions) == 2
+        assert len(codex.runs) == 2
+
+
+def test_chatgpt_limit_automatically_fails_over_to_claude_backup() -> None:
+    now = [NOW]
+    reset = NOW + 600.0
+    with closing(connect()) as db, _fakes() as (claude, codex):
+        model_keys.choose_subscription(db, "chatgpt", version="0.172.0", now=NOW)
+        waterfall_store.save_backup(db, SubscriptionSpec("claude"), now=NOW + 1)
+
+        codex.at_its_limit(reset)
+        claude.turn(
+            fake_claude.Step(
+                fake_claude.Use(
+                    "mcp__atlas__SendToUser",
+                    {"content": "Answered on Claude backup.", "end_turn": True},
+                )
+            )
+        )
+
+        events = _run_chat(db, now=now, prompt="Hello")
+        complete = [e for e in events if isinstance(e, MessageComplete)][-1]
+        assert complete.status == "complete"
+        assert any(
+            isinstance(e, SubscriptionFallback) and e.primary == "chatgpt" and e.active == "claude"
+            for e in events
+        )
+        assert model_holds.raised(db, now=now[0]) is None
+        assert len(codex.runs) == 1
+        assert len(claude.sessions) == 1
+
+
+def test_exhausted_subscriptions_never_silently_use_paid_api_key_until_approved() -> None:
+    now = [NOW]
+    reset = NOW + 600.0
+    fake_api = FakeOpenAI()
+    own_model.use_http(fake_api)
+    try:
+        with closing(connect()) as db, _fakes() as (claude, codex):
+            model_keys.choose_subscription(db, "claude", now=NOW)
+            waterfall_store.save_backup(
+                db, SubscriptionSpec("chatgpt", version="0.172.0"), now=NOW + 1
+            )
+            model_keys.save(
+                db,
+                "openai",
+                "gpt-6-luna",
+                SecretStr("sk-proj-reallylongopenaikey12345"),
+                now=NOW + 2,
+                keep_subscription=True,
+            )
+
+            claude.at_its_limit(reset)
+            codex.at_its_limit(reset + 300.0)
+
+            events = _run_chat(db, now=now, prompt="Needs an answer")
+            complete = [e for e in events if isinstance(e, MessageComplete)][-1]
+            assert complete.status == "error"
+            assert complete.reason == "model_busy"
+            assert len(fake_api.requests) == 0
+
+            with pytest.raises(ModelError):
+                _side_call(db, now=now)
+            assert len(fake_api.requests) == 0
+
+            until = subscription_waterfall.earliest_reset(db, now=now[0])
+            assert until == reset and until is not None
+            waterfall_store.approve_paid_fallback(db, now=now[0], until_at=until)
+
+            fake_api.reply("Paid key answer.")
+            assert _side_call(db, now=now) == "Paid key answer."
+            assert len(fake_api.requests) == 1
+
+            now[0] = reset + 1.0
+            claude.plan_resets()
+            claude.answer("Free again")
+            assert _side_call(db, now=now) == "Free again"
+            assert len(fake_api.requests) == 1
+    finally:
+        own_model.use_http(None)
+
+
+def test_side_calls_fail_over_between_subscriptions_automatically() -> None:
+    now = [NOW]
+    reset = NOW + 600.0
+    with closing(connect()) as db, _fakes() as (claude, codex):
+        model_keys.choose_subscription(db, "claude", now=NOW)
+        waterfall_store.save_backup(db, SubscriptionSpec("chatgpt", version="0.172.0"), now=NOW + 1)
+
+        claude.at_its_limit(reset)
+        codex.answer("CodexTitle")
+
+        assert _side_call(db, now=now) == "CodexTitle"
+        assert waterfall_store.active_cooldown(db, "claude", now=now[0]) is not None
+        assert len(codex.calls) == 1

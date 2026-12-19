@@ -122,6 +122,25 @@ class UsedUpUntil(ModelError):
         self.resets_at = resets_at
 
 
+class PlanLimitHit(ModelError):
+    """A Claude or ChatGPT subscription side call hit its rolling usage limit."""
+
+    def __init__(self, message: str, *, resets_at: float | None = None) -> None:
+        super().__init__(message, status=429, retryable=True)
+        self.resets_at = resets_at
+
+
+class PlanLimitFailover(Exception):
+    """Internal signal from a subscription turn that hit its usage limit while a backup $0
+    subscription is available to continue the turn."""
+
+    def __init__(self, name: str, resets_at: float | None, usage: object) -> None:
+        super().__init__(f"{name} plan limit")
+        self.name = name
+        self.resets_at = resets_at
+        self.usage = usage
+
+
 class InputTooLarge(ModelError):
     """The complete request exceeds the route budget; input must be reduced explicitly."""
 

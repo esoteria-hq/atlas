@@ -87,7 +87,7 @@ async function open(page: ReturnType<typeof priya>) {
 
 async function openIn(engine: FakeEngine) {
   const window = await openMainWindow({ engine });
-  await railTo(window.user, "Rolodex");
+  await railTo(window.user, "People");
   await window.user.click(
     await within(await screen.findByRole("tabpanel")).findByRole("button", { name: /Priya Shah/ }),
   );
@@ -118,22 +118,83 @@ it("leads with At a glance: bold headings, Your move callout, Where it stands, a
     OVERVIEW.standing[2]?.text ?? "",
   );
   expect(overview).toHaveTextContent(`Next: ${OVERVIEW.next}`);
-  expect(screen.getByRole("button", { name: "Merge" })).toHaveAttribute("data-variant", "quiet");
-  expect(screen.getByRole("button", { name: "History" })).toHaveAttribute("data-variant", "quiet");
+  expect(screen.queryByRole("button", { name: "Merge" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Draft a check-in" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Page history" })).toHaveAttribute(
+    "data-variant",
+    "quiet",
+  );
   expect(screen.queryByRole("button", { name: /^On this page/ })).toBeNull();
 });
 
-it("organizes profile sections cleanly into History & touches and Details & notes tabs without dropdowns", async () => {
-  const { user } = await open(priya());
+it("organizes profile sections cleanly into Overview and Touches tabs with details on Overview", async () => {
+  await open(priya());
 
-  await user.click(screen.getByRole("tab", { name: "Details & notes" }));
-  const details = await screen.findByRole("tabpanel", { name: "Details & notes" });
-  expect(within(details).getByRole("heading", { level: 2, name: "About them" })).toBeVisible();
-  expect(within(details).getByRole("heading", { level: 2, name: "Deals" })).toBeVisible();
+  const overview = await screen.findByRole("tabpanel", { name: "Overview" });
+  expect(screen.getByRole("tab", { name: "Overview" })).toBeVisible();
+  expect(screen.getByRole("tab", { name: "Touches" })).toBeVisible();
+  expect(screen.queryByRole("tab", { name: "Details & notes" })).toBeNull();
+  expect(within(overview).getByRole("heading", { level: 2, name: "Deals" })).toBeVisible();
   expect(
-    within(details).getByText("The pilot: negotiating, $30,000, closing in November."),
+    within(overview).getByText("The pilot: negotiating, $30,000, closing in November."),
   ).toBeVisible();
   expect(screen.queryByRole("button", { name: "Show the full page" })).toBeNull();
+});
+
+it("highlights mutual, multi-hop, and intro connections in plain language on Overview", async () => {
+  const engine = new FakeEngine();
+  engine.rolodexPages.add(
+    priya({
+      entry: entryOf({
+        path: "people/priya-shah.md",
+        name: "Priya Shah",
+        title: "VP Sales",
+        company: "companies/northwind.md",
+        company_name: "Northwind",
+        last_touch: "2026-10-20",
+        tab: "clients",
+        emails: ["priya@northwind.com"],
+      }),
+      connections: [
+        {
+          kind: "mutual",
+          via: [{ path: "people/raj-mehta.md", name: "Raj Mehta" }],
+          reason: "Raj advised Northwind on enterprise pilots.",
+        },
+        {
+          kind: "path",
+          via: [
+            { path: "people/marcus-lee.md", name: "Marcus Lee" },
+            { path: "people/sam-cole.md", name: "Sam Cole" },
+          ],
+          reason: "Sam co-spoke with Priya at OpsConf.",
+        },
+        {
+          kind: "intro",
+          via: [{ path: "people/nadia-chen.md", name: "Nadia Chen" }],
+          reason: "Nadia leads seed investing at Signal Fund.",
+        },
+      ],
+    }),
+  );
+  const { user } = await openIn(engine);
+
+  const rail = await screen.findByRole("complementary", { name: "Connections and details" });
+  expect(within(rail).getByRole("region", { name: "How you're connected" })).toHaveTextContent(
+    "You both know Raj Mehta",
+  );
+  expect(within(rail).getByRole("region", { name: "How you're connected" })).toHaveTextContent(
+    "Connected via Marcus Lee→Sam Cole",
+  );
+  expect(
+    within(rail).getByRole("region", { name: "Who Priya can connect you to" }),
+  ).toHaveTextContent("Nadia Chen");
+  expect(rail.textContent).not.toMatch(/2nd degree|3rd degree/i);
+
+  await user.click(within(rail).getByRole("button", { name: "Ask Priya for an intro" }));
+  expect((await engine.nextRun()).prompt).toContain(
+    "Ask Priya Shah to introduce me to Nadia Chen.",
+  );
 });
 
 it("draws no ask cue and no repetitive top line when nothing urgent waits", async () => {
@@ -144,10 +205,10 @@ it("draws no ask cue and no repetitive top line when nothing urgent waits", asyn
   expect(document.querySelectorAll("[data-ask-cue]")).toHaveLength(0);
 });
 
-it("shows the newest three touches open on History & touches, and all on Show all touches", async () => {
+it("shows the newest three touches open on Touches, and all on Show all touches", async () => {
   const { user } = await open(priya());
 
-  await user.click(screen.getByRole("tab", { name: "History & touches" }));
+  await user.click(screen.getByRole("tab", { name: "Touches" }));
   expect(screen.queryByText(/The Northwind kickoff\./)).toBeNull();
   expect(screen.getByText(/She shared the pilot's goals\./)).toBeVisible();
 
@@ -169,13 +230,13 @@ it("a touch's account, the user's own mailbox, is words, never a link to write t
     }),
   );
 
-  await user.click(screen.getByRole("tab", { name: "History & touches" }));
+  await user.click(screen.getByRole("tab", { name: "Touches" }));
   expect(screen.getByText(/last from Priya Shah · dana@verification\.example/)).toBeVisible();
   expect(screen.queryByRole("link", { name: "dana@verification.example" })).toBeNull();
 });
 
-it("shows contact handles inline in the header and full facts open on Details & notes", async () => {
-  const { user } = await open(
+it("shows contact handles inline in the 3-line header and details in the Overview rail", async () => {
+  await open(
     priya({
       entry: entryOf({
         path: "people/priya-shah.md",
@@ -194,21 +255,19 @@ it("shows contact handles inline in the header and full facts open on Details & 
   expect(screen.getByRole("button", { name: "priya@northwind.com" })).toBeVisible();
   expect(screen.queryByRole("button", { name: /^On this page/ })).toBeNull();
 
-  await user.click(screen.getByRole("tab", { name: "Details & notes" }));
-  const details = screen.getByRole("tabpanel", { name: "Details & notes" });
-  expect(within(details).getByRole("region", { name: "Contact" })).toHaveTextContent(
-    "Reached atpriya@northwind.com",
+  const rail = screen.getByRole("complementary", { name: "Connections and details" });
+  expect(within(rail).getByRole("region", { name: "Details" })).toHaveTextContent(
+    "WaitingThey wrote last and wait on you.",
   );
-  expect(within(details).getByRole("region", { name: "Who owes what" })).toBeVisible();
-  expect(within(details).getByRole("region", { name: "Tied to" })).toHaveTextContent(
+  expect(within(rail).getByRole("region", { name: "Who owes what" })).toBeVisible();
+  expect(within(rail).getByRole("region", { name: "Tied to" })).toHaveTextContent(
     "Raj Mehta, Dana Kim",
   );
 });
 
-it("Who owes what shows the soonest three on Details & notes and the rest on Show 1 more", async () => {
+it("Who owes what shows the soonest three on Overview and the rest on Show 1 more", async () => {
   const { user } = await open(priya());
 
-  await user.click(screen.getByRole("tab", { name: "Details & notes" }));
   const owes = await screen.findByRole("region", { name: "Who owes what" });
   expect(owes).toHaveTextContent("a reference call");
   expect(owes).not.toHaveTextContent("the order form");
@@ -221,7 +280,6 @@ it("Who owes what's Show 1 more is a stop of the arrows, and its press keeps the
   const { user } = await open(
     priya({ links_to: [{ path: "people/raj-mehta.md", name: "Raj Mehta" }] }),
   );
-  await user.click(screen.getByRole("tab", { name: "Details & notes" }));
   const more = within(screen.getByRole("region", { name: "Who owes what" })).getByRole("button", {
     name: "Show 1 more",
   });
@@ -245,34 +303,33 @@ it("a page with no overview yet shows open sections and commitments directly on 
   ).toBeVisible();
 });
 
-it("with no last touch in its top block, the head says the newest touch the page lists, never Never in touch", async () => {
+it("keeps the top header to 3 lines and shows the newest touch in the Overview rail, never Never in touch", async () => {
   await open(priya());
   const head = screen.getByRole("heading", { level: 1, name: "Priya Shah" }).parentElement;
   expect(document.querySelector("main")?.textContent).not.toContain("Never in touch");
-  expect(head?.parentElement?.textContent ?? "").toMatch(/Last in touch Oct 22/);
-  expect(head?.parentElement?.textContent ?? "").not.toMatch(/\d{4}-\d{2}-\d{2}/);
+  expect(head?.textContent ?? "").not.toMatch(/Last in touch/);
+  const details = screen.getByRole("region", { name: "Details" });
+  expect(details).toHaveTextContent("Last touchOct 22");
+  expect(details.textContent ?? "").not.toMatch(/\d{4}-\d{2}-\d{2}/);
 });
 
 it("the active tab stays selected when the page is written again", async () => {
   const engine = new FakeEngine();
   engine.rolodexPages.add(priya());
   const { user } = await openIn(engine);
-  await user.click(screen.getByRole("tab", { name: "Details & notes" }));
+  await user.click(screen.getByRole("tab", { name: "Touches" }));
 
   engine.rolodexPages.add(priya({ version: "v2" }));
   act(() => engine.rolodexChanged());
 
   await waitFor(() => expect(engine.rolodexPages.opened).toHaveLength(2));
-  expect(screen.getByRole("tab", { name: "Details & notes" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-  expect(screen.getByText(/The pilot: negotiating, \$30,000/)).toBeVisible();
+  expect(screen.getByRole("tab", { name: "Touches" })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByText(/She shared the pilot's goals\./)).toBeVisible();
 });
 
 it("two sections with one heading render cleanly with unique keys", async () => {
   const errors = vi.spyOn(console, "error");
-  const { user } = await open(
+  await open(
     priya({
       sections: [
         { heading: "Notes", preview: "first", markdown: "First notes." },
@@ -281,7 +338,6 @@ it("two sections with one heading render cleanly with unique keys", async () => 
     }),
   );
 
-  await user.click(screen.getByRole("tab", { name: "Details & notes" }));
   expect(screen.getByText("First notes.")).toBeVisible();
   expect(screen.getByText("Second notes.")).toBeVisible();
   expect(errors.mock.calls.filter((call) => String(call[0]).includes("same key"))).toEqual([]);

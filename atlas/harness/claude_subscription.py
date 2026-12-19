@@ -30,7 +30,7 @@ from atlas.harness import model_lists, subscription_choice
 from atlas.harness.events import MessageComplete, RunEvent
 from atlas.harness.model_errors import YourKeyNeeded
 from atlas.harness.subscription_choice import Found, NotSignedOut, PlanAccount
-from atlas.store import model_keys
+from atlas.store import subscription_waterfall as waterfall_store
 from atlas.store.model_keys import SignInFolder
 from atlas.store.vault import VaultUnavailable
 
@@ -257,16 +257,16 @@ def chosen(database: sqlite3.Connection | None) -> bool:
 
 
 def signed_in_with(database: sqlite3.Connection) -> ClaudeSignIn:
-    """How Claude Code signs in for the Claude subscription chosen in Settings › Language: the token
-    the user pasted (Claude Code's own sign-in when the Vault can't open it), Atlas's own folder,
-    or Claude Code's own sign-in, as with config.yaml's line and no choice made."""
-    chosen = model_keys.subscription(database)
-    if chosen is None or chosen.name != "claude":
+    """How Claude Code signs in for the Claude subscription (primary or backup): the token the user
+    pasted (Claude Code's own sign-in when the Vault can't open it), Atlas's own folder, or Claude
+    Code's own sign-in, as with config.yaml's line and no choice made."""
+    chosen = waterfall_store.subscription_for(database, "claude")
+    if chosen is None:
         return "program"
     match chosen.sign_in:
         case "token":
             try:
-                return model_keys.subscription_token(database) or "program"
+                return waterfall_store.token_for(database, "claude") or "program"
             except VaultUnavailable as error:
                 logger.warning("the Claude sign-in token can't be opened: %s", error.cause)
                 return "program"
@@ -292,7 +292,11 @@ async def check(sign_in: ClaudeSignIn) -> SignIn:
 
 
 async def turns(
-    run: "RunContext", offered: frozenset[str], request: Callable[[], "ModelRequest"]
+    run: "RunContext",
+    offered: frozenset[str],
+    request: Callable[[], "ModelRequest"],
+    *,
+    allow_failover: bool = False,
 ) -> AsyncGenerator[RunEvent]:
     """The chat run's turn on the user's Claude subscription (`claude_turns`), or one
     MessageComplete saying what keeps it from starting: the Agent SDK not installed with the
@@ -308,7 +312,9 @@ async def turns(
     # Imported only here: the Agent SDK is an optional extra the server never installs.
     from atlas.harness.claude_turns import claude_turns
 
-    async with aclosing(claude_turns(run, offered, request, claude)) as events:
+    async with aclosing(
+        claude_turns(run, offered, request, claude, allow_failover=allow_failover)
+    ) as events:
         async for event in events:
             yield event
 
@@ -343,8 +349,10 @@ async def once(
     if subscription_choice.atlas_folder_gone("claude", sign_in):
         words = SIGN_IN_WORDS["atlas-signed-out"]
         raise YourKeyNeeded(words, cause="Atlas's own Claude Code folder is gone")
-    chosen_sub = model_keys.subscription(database) if database is not None else None
-    chosen_model = chosen_sub.model if chosen_sub and chosen_sub.name == "claude" else None
+    chosen_sub = (
+        waterfall_store.subscription_for(database, "claude") if database is not None else None
+    )
+    chosen_model = chosen_sub.model if chosen_sub else None
     model = claude_side_model(request, chosen_model)
     return await claude_once.reply_to(
         request,
@@ -386,7 +394,7 @@ async def program(sign_in: ClaudeSignIn) -> Found:
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
-            env=_own_environment(sign_in),
+            env=own_environment(sign_in),
             cwd=Path.home(),
         )
     except OSError:
@@ -417,7 +425,7 @@ async def sign_out_for_atlas() -> NotSignedOut | None:
     when it did: on a Mac it deletes the Keychain entry it named for that folder too. The login
     the user's terminal uses stays."""
     return await subscription_choice.sign_out(
-        users_claude(), ["auth", "logout"], _own_environment("atlas")
+        users_claude(), ["auth", "logout"], own_environment("atlas")
     )
 
 
@@ -463,7 +471,7 @@ def _signed(sign_in: ClaudeSignIn) -> dict[str, str]:
             return {}
 
 
-def _own_environment(sign_in: ClaudeSignIn) -> dict[str, str]:
+def own_environment(sign_in: ClaudeSignIn) -> dict[str, str]:
     """The whole environment Claude Code starts with when the engine starts it itself, not through
     the Agent SDK: what `_CLAUDE_SEES` names of the engine's, and on a PC Windows's own folders,
     with no Anthropic key; signed in as `sign_in` says."""

@@ -39,6 +39,7 @@ type Rule = Literal[
     "too_few_threads",
     "too_few_days",
     "acted_on",
+    "handled_elsewhere",
     "removed_by_user",
     "too_many_adds",
     "changed_twice",
@@ -209,7 +210,7 @@ def _edit(
     if any(card not in material.cards for card in each.cards):
         return "unknown_card"
     cited = [material.cards[card] for card in dict.fromkeys(each.cards)]
-    if (barred := _barred(material, cited)) is not None:
+    if section == "bring_less" and (barred := _barred(material, cited)) is not None:
         return _NEVER[barred]
     counted = [line for line in cited if line.seen_at is not None and line.fate not in _UNCOUNTED]
     if failed := _short_of(BARS[section], cited, counted, material.zone):
@@ -235,8 +236,11 @@ def _barred(material: Material, cited: Sequence[Line]) -> Never | None:
 def _short_of(
     bar: Bar, cited: Sequence[Line], counted: Sequence[Line], zone: tzinfo
 ) -> Rule | None:
-    if any(line.fate in bar.forbids for line in cited):
-        return "acted_on"
+    for line in cited:
+        if line.fate in bar.forbids:
+            if line.fate in _HANDLED and not (bar.forbids & ACTED_ON):
+                return "handled_elsewhere"
+            return "acted_on"
     base = [line for line in counted if bar.counts == "seen" or line.fate in ACTED_ON]
     if len(base) < bar.fewest:
         return "too_few_cards"

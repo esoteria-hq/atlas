@@ -57,7 +57,7 @@ def test_an_email_names_who_it_is_to() -> None:
 
 def test_a_lookup_says_who_and_a_search_says_what() -> None:
     assert step_words("SearchRolodex", {"words": "Priya Shah"}).did == (
-        "Looked up Priya Shah in your Rolodex"
+        "Looked up Priya Shah in People"
     )
     assert step_words("WebSearch", {"query": "Acme pricing"}).doing == (
         "Searching the web for “Acme pricing”"
@@ -85,7 +85,7 @@ def test_memory_says_what_atlas_remembers() -> None:
 
 def test_a_result_shows_the_rep_only_its_sentences_written_for_them() -> None:
     assert shown_summary("Load exact parameters with read_file.") == ""
-    assert shown_summary("Found 2 people in the Rolodex.") == "Found 2 people in the Rolodex."
+    assert shown_summary("Found 2 people in People.") == "Found 2 people in People."
     assert shown_summary("Wrote to priya_shah@acme.com.") == "Wrote to priya_shah@acme.com."
     assert shown_summary("Saved q3_plan.pdf for you.") == "Saved q3_plan.pdf for you."
     assert shown_summary("The LLM wiki has no pages yet: it fills as Atlas reads.") == ""

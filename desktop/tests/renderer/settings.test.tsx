@@ -45,7 +45,7 @@ const drawn = () =>
   TABS.map(([, label]) => label).filter((label) => screen.queryByRole("region", { name: label }));
 
 describe("Settings", () => {
-  it("lists Account, Auto-review, What Atlas brings, Voice & keys, Billing, Invite, Models, Coding, Skills, Safety & spend, Vault, Privacy, This Mac and Where Atlas runs, then Updates and Tell us behind a line", async () => {
+  it("lists Account, Auto-review, What Atlas brings, Voice & keys, Billing, Invite, Models, Coding, Safety & spend, Vault, Privacy, This Mac and Where Atlas runs, then Updates and Tell us behind a line", async () => {
     await openSettings();
     expect(listed()).toEqual([
       "Account",
@@ -56,7 +56,6 @@ describe("Settings", () => {
       "Invite",
       "Models",
       "Coding",
-      "Skills",
       "Safety & spend",
       "Vault",
       "Privacy",
@@ -90,7 +89,6 @@ describe("Settings", () => {
       "Invite",
       "Models",
       "Coding",
-      "Skills",
       "Safety & spend",
       "Vault",
       "Privacy",
@@ -204,7 +202,7 @@ describe("Settings", () => {
     drawer = screen.getByRole("dialog", { name: "Forget everything?" });
     expect(
       within(drawer).getByText(
-        "Atlas deletes every chat you've had with it, what it knows about you and your Rolodex, now. This can't be undone.",
+        "Atlas deletes every chat you've had with it, what it knows about you and your People pages, now. This can't be undone.",
       ),
     ).toBeInTheDocument();
     expect(

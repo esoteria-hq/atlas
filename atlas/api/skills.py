@@ -53,7 +53,11 @@ async def enable(_: Connection, params: SkillEnableParams) -> SkillChangeResult:
 async def import_package(_: Connection, params: SkillImportParams) -> SkillChangeResult:
     try:
         return SkillChangeResult(
-            id=management.install(params.files, expected_version=params.expected_version)
+            id=management.install(
+                params.files,
+                expected_version=params.expected_version,
+                allow_quarantined=True,
+            )
         )
     except (ValueError, OSError, UnicodeError) as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error

@@ -5,8 +5,9 @@ import { act, screen, within } from "@testing-library/react";
 import { focusManager } from "@tanstack/react-query";
 import { routineRun } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, actOf } from "./open-main-window";
+import { openMainWindow, actOf, statuses } from "./open-main-window";
 import type { TrailEntry } from "../../src/renderer/api/trail";
+import { clearUndo, runUndo } from "../../src/renderer/store/undo";
 import { WAITING } from "../../preview/world-cards";
 import { resultTopLine } from "../../src/renderer/app/home/result-words";
 import {
@@ -30,7 +31,10 @@ describe("a Result opened on Home", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 4, 12));
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    clearUndo();
+  });
 
   it("shows what went under its row, saying nothing the row says, no time, and marks it seen", async () => {
     const engine = new FakeEngine();
@@ -52,7 +56,8 @@ describe("a Result opened on Home", () => {
     expect(card).toHaveTextContent("Hi Priya, here are the notes from Tuesday's security review.");
     await eventually(() => expect(engine.trail.read).toContain("card:priya"));
 
-    await user.click(within(card).getByRole("button", { name: "Open the record" }));
+    expect(within(card).queryByRole("button", { name: "Open the record" })).toBeNull();
+    await user.click(within(await output()).getByRole("button", { name: "All" }));
     await screen.findByRole("heading", { level: 1, name: "Activity" });
     vi.setSystemTime(new Date(2026, 10, 4, 12, 1));
     await user.click(screen.getByRole("button", { name: "Home" }));
@@ -109,7 +114,7 @@ describe("a Result opened on Home", () => {
       },
     };
     await act(async () => engine.publish(stuck.session_id, "approval.request", { card: stuck }));
-    await screen.findByRole("region", { name: "Stopping Atlas" });
+    await screen.findByRole("region", { name: "Needs you" });
 
     const row = within(await output()).getByRole("button", { name: actOf(PRIYA_TEXT) });
     expect(await openedUnder(row)).toHaveTextContent("Subject Acme pilot: security review notes");
@@ -118,7 +123,7 @@ describe("a Result opened on Home", () => {
 
   it.each([
     [{ kind: "rule", name: RULE }, "Edit rule", true],
-    [{ kind: "auto_review", name: null }, "Auto Review", true],
+    [{ kind: "auto_review", name: null }, null, true],
     [
       { kind: "always_allow", name: "rowan@example.com" },
       "Always allow on rowan@example.com",
@@ -136,7 +141,9 @@ describe("a Result opened on Home", () => {
       const box = within(card).getByRole("region", {
         name: by.kind === "rule" ? "Went without asking, by your rule." : "Went without asking",
       });
-      expect(box).toHaveTextContent(said);
+      if (said) expect(box).toHaveTextContent(said);
+      else expect(box).toHaveTextContent(/^Went without asking$/);
+      expect(box).not.toHaveTextContent(/Auto Review/i);
       expect(within(box).queryByRole("button", { name: "Edit rule" }) !== null).toBe(
         by.kind === "rule",
       );
@@ -162,15 +169,17 @@ describe("a Result opened on Home", () => {
     expect(row.textContent?.split(RULE).length).toBe(2);
   });
 
-  it("says the user asked for it, with nothing about going without asking", async () => {
+  it("says the user asked for it, with nothing about going without asking and no footer buttons without a link", async () => {
     const engine = new FakeEngine();
-    engine.trail.records = [{ ...priya(), by: { kind: "asked", name: null } }];
+    engine.trail.records = [{ ...priya(), by: { kind: "asked", name: null }, opens: null }];
     const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
 
     const card = await openResult(user, PRIYA_TEXT);
     expect(within(card).getByRole("region", { name: "You asked for this" })).toBeVisible();
     expect(card).not.toHaveTextContent(/without asking/i);
     expect(within(card).queryByRole("button", { name: "Ask me first next time" })).toBeNull();
+    expect(within(card).queryByRole("button", { name: "Open the record" })).toBeNull();
+    expect(within(card).queryByRole("button", { name: /^Open in/ })).toBeNull();
   });
 
   it("offers no Edit rule when Settings has no rule in those words", async () => {
@@ -218,7 +227,7 @@ describe("a Result opened on Home", () => {
     expect(rule).toHaveFocus();
   });
 
-  it("keys Ask me first next time at the left, Open the record, and Open in its app last", async () => {
+  it("keys Ask me first next time at the left and Open in its app last, with no Open the record", async () => {
     const engine = new FakeEngine();
     engine.trail.records = [priya()];
     const opened: string[] = [];
@@ -233,29 +242,25 @@ describe("a Result opened on Home", () => {
       within(card)
         .getAllByRole("button")
         .map((key) => key.textContent)
-        .slice(-3),
-    ).toEqual(["Ask me first next time", "Open the record", "Open in Gmail"]);
+        .slice(-2),
+    ).toEqual(["Ask me first next time", "Open in Gmail"]);
+    expect(within(card).queryByRole("button", { name: "Open the record" })).toBeNull();
     await user.click(within(card).getByRole("button", { name: "Open in Gmail" }));
     expect(opened).toEqual(["https://mail.google.com/mail/u/0/#sent/abc"]);
-
-    await user.click(within(card).getByRole("button", { name: "Open the record" }));
-    await screen.findByRole("heading", { level: 1, name: "Activity" });
-    expect(
-      await screen.findByRole("button", { name: new RegExp(`^${PRIYA_TEXT}`), current: true }),
-    ).toBeVisible();
   });
 
-  it("with no link in its app, has no Open in key", async () => {
+  it("with no link in its app, has no Open in or Open the record key", async () => {
     const engine = new FakeEngine();
     engine.trail.records = [{ ...priya(), opens: null }];
     const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
 
     const card = await openResult(user, PRIYA_TEXT);
     expect(within(card).queryByRole("button", { name: /^Open in/ })).toBeNull();
-    expect(within(card).getByRole("button", { name: "Open the record" })).toBeVisible();
+    expect(within(card).queryByRole("button", { name: "Open the record" })).toBeNull();
+    expect(within(card).getByRole("button", { name: "Ask me first next time" })).toBeVisible();
   });
 
-  it("Ask me first next time saves an Ask first rule naming the action and recipient, with Undo", async () => {
+  it("Ask me first next time saves an Ask first rule naming the action and recipient, with silent ⌘Z Undo", async () => {
     const engine = new FakeEngine();
     engine.trail.records = [{ ...priya(), by: { kind: "auto_review", name: null } }];
     const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
@@ -267,10 +272,11 @@ describe("a Result opened on Home", () => {
         { text: "Ask me before emailing Priya Shah <priya@acme.com>.", kind: "ask_first" },
       ]),
     );
-    await user.click(
-      await screen.findByRole("button", { name: "Undo: Atlas will ask you first next time" }),
-    );
+    await eventually(() => expect(statuses()).toContain("Atlas will ask you first next time."));
+    expect(screen.queryByRole("button", { name: /^Undo/ })).toBeNull();
+    await act(() => runUndo());
     await eventually(() => expect(engine.autoReview.rules).toEqual([]));
+    expect(within(card).getByRole("button", { name: "Ask me first next time" })).toBeEnabled();
   });
 
   it("is one open at a time with a Finding", async () => {

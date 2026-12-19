@@ -14,9 +14,12 @@ from atlas.api.contracts.apple_mail import (
     MailSearchResult,
 )
 from atlas.api.contracts.approvals import ApprovalRequestPayload, ApprovalUpdatePayload
+from atlas.api.contracts.canvases import CANVAS_DEVICE_METHODS
 from atlas.api.contracts.cloud_secrets import SecretRequestPayload
+from atlas.api.contracts.code_tools import CODE_DEVICE_METHODS
 from atlas.api.contracts.coding_jobs import CodingJobCardPayload
 from atlas.api.contracts.coding_tool_setup import CodingToolsReadParams, CodingToolsReadResult
+from atlas.api.contracts.commerce import CartChangedPayload, CommerceChangedPayload
 from atlas.api.contracts.compose import QuestionsAskedPayload
 from atlas.api.contracts.computer import ComputerUpdatePayload, ScreenRequestedPayload
 from atlas.api.contracts.connect_cards import ConnectCardPayload
@@ -68,6 +71,7 @@ from atlas.api.contracts.events import (
     StatusLineSetPayload,
     StatusUpdatePayload,
     ToolCompletePayload,
+    ToolOutputDeltaPayload,
     ToolStartPayload,
     ToolWaitingPayload,
 )
@@ -131,6 +135,10 @@ from atlas.api.contracts.obsidian import (
     ObsidianWriteParams,
     ObsidianWriteResult,
 )
+from atlas.api.contracts.onepassword import (
+    OnePasswordLoginRequestPayload,
+    OnePasswordStatusPayload,
+)
 from atlas.api.contracts.page_changes import PagesChangedPayload
 from atlas.api.contracts.project_folders import CodingProjectsParams, CodingProjectsResult
 from atlas.api.contracts.registry_types import EventContract as EventContract
@@ -144,6 +152,7 @@ from atlas.api.contracts.secure_forms import SecureFormPayload
 from atlas.api.contracts.stored_sessions import (
     SessionTitlePayload,
 )
+from atlas.api.contracts.sync import NotificationDismissedPayload, SyncChangedPayload
 from atlas.api.contracts.turns import TurnStatePayload
 
 EVENTS: dict[str, EventContract] = {
@@ -201,6 +210,10 @@ EVENTS: dict[str, EventContract] = {
         "A tool step is waiting on a busy provider before trying it again (the provider, why and"
         " about how long), or no longer is (wait null). Every wait ends before its step's"
         " tool.complete; waits are live only, never in session.history.",
+    ),
+    "tool.output_delta": EventContract(
+        ToolOutputDeltaPayload,
+        "A live stdout or stderr chunk streamed while an Atlas Code shell step is running.",
     ),
     "tool.complete": EventContract(
         ToolCompletePayload, "A tool call finished: whether it worked and what happened."
@@ -286,6 +299,12 @@ EVENTS: dict[str, EventContract] = {
         "Atlas asked the user for a secret for the cloud computer's commands (right after its"
         " request_secret step's tool.complete; the run ends next), or that card settled: saved,"
         " declined, or its work ended. Never a value.",
+    ),
+    "onepassword.login_request": EventContract(
+        OnePasswordLoginRequestPayload,
+        "Atlas asked the user for 1Password brokered login approval (right after"
+        " RequestOnePasswordLogins's step tool.complete), or that card moved on: approved,"
+        " filling, filled, failed, declined, expired or ended. Never contains credentials.",
     ),
     "screen.requested": EventContract(
         ScreenRequestedPayload,
@@ -638,12 +657,22 @@ DEVICE_METHODS = by_name(
     ),
     *APPS_DEVICE_METHODS,
     *SCREEN_DEVICE_METHODS,
+    *CANVAS_DEVICE_METHODS,
+    *CODE_DEVICE_METHODS,
 )
 
 
 # Events about the user's profile as a whole, not a session, never numbered or replayed:
 # each is sent to the clients it concerns (ProfileEventFrame).
 PROFILE_EVENTS: dict[str, EventContract] = {
+    "cart.changed": EventContract(
+        CartChangedPayload,
+        "A chat session's 14-day persistent shopping cart changed; clients follow updates live.",
+    ),
+    "commerce.changed": EventContract(
+        CommerceChangedPayload,
+        "Live commerce deliveries, watches, or monthly savings changed.",
+    ),
     "connections.changed": EventContract(
         ConnectionsChangedPayload,
         "The user's connections changed, whoever changed them (a sign-in finished in the browser,"
@@ -681,6 +710,21 @@ PROFILE_EVENTS: dict[str, EventContract] = {
         " its cards. Sent to the clients following the chat whenever it changes, again while the"
         " turn is at work, and afresh after each session.resume and session.events.since answer;"
         " a snapshot, never numbered or replayed.",
+    ),
+    "onepassword.status": EventContract(
+        OnePasswordStatusPayload,
+        "The user's 1Password connection status, device detection, or active 10-minute"
+        " memory-lease count changed.",
+    ),
+    "sync.changed": EventContract(
+        SyncChangedPayload,
+        "Cross-device read cursors, pins, or reconnect alert routing changed; every client"
+        " reconciles its local state live.",
+    ),
+    "notification.dismissed": EventContract(
+        NotificationDismissedPayload,
+        "Pending notifications were read or settled on one device so other devices immediately"
+        " close matching OS banners.",
     ),
 }
 

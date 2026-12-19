@@ -99,6 +99,7 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["app/calendar/CalendarPage.tsx", "createKey.current?.focus();", PRESS],
   ["app/calendar/CalendarPage.tsx", "rail.current?.focus({ preventScroll: true });", FRAME],
   ["app/connectors/ConnectedList.tsx", "card.focus({ preventScroll: true });", PRESS],
+  ["app/files/SheetGrid.tsx", "gridRef.current?.focus({ preventScroll: true });", PRESS],
   [
     "app/home/AskBox.tsx",
     "{takesFiles && <FileDrop onFiles={files.add} onDropped={() => field.current?.focus()} />}",
@@ -137,11 +138,20 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
     PRESS,
   ],
   ["app/person/PersonPage.tsx", "const fix = () => askField.current?.focus();", PRESS],
+  ["app/rolodex/RolodexPage.tsx", "target.focus({ preventScroll: true });", PRESS],
   ["app/routines/SuggestedRows.tsx", "else addKey.current?.focus();", PRESS],
   ["app/screen/page-view.ts", "field.focus({ preventScroll: true });", PRESS],
   ["app/screen/page-view.ts", "field.focus({ preventScroll: true });", PRESS],
   ["app/screen/page-view.ts", "if (!viewOnly) field.focus({ preventScroll: true });", PRESS],
+  ["app/session/CodeBrowserTab.tsx", 'if (box?.put(text, "Browser preview")) box.focus();', PRESS],
+  [
+    "app/session/CodeWorkspacePane.tsx",
+    'else if (box?.put(text, path ? `Note on ${path}` : "Review note")) box.focus();',
+    PRESS,
+  ],
   ["app/session/Composer.tsx", "focus: () => field.current?.focus(),", PRESS],
+  ["app/session/Composer.tsx", "target.focus();", FRAME],
+  ["app/session/Composer.tsx", "target.focus();", FRAME],
   ["app/session/Composer.tsx", "field.current?.focus();", PRESS],
   ["app/session/Composer.tsx", "box.focus({ preventScroll: true });", RULE],
   ["app/session/Composer.tsx", "field.current?.focus();", PRESS],
@@ -156,6 +166,7 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
     "if (document.activeElement !== field) field.focus({ preventScroll: true });",
     RULE,
   ],
+  ["app/session/SessionPage.tsx", "boxHandles.focus();", PRESS],
   [
     "app/session/SessionPage.tsx",
     'nextFrame(() => document.querySelector<HTMLElement>("aside[data-pane]")?.focus());',
@@ -169,6 +180,11 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["app/shell/Rail.tsx", "key.focus({ preventScroll: true });", FOLD_KEY],
   ["app/shell/RailMenus.tsx", "this.key?.focus({ preventScroll: true });", PRESS],
   ["app/shell/Shell.tsx", "if (main) main.focus({ preventScroll: true });", PRESS],
+  [
+    "app/shell/ShortcutsModal.tsx",
+    "if (opener instanceof HTMLElement && opener.isConnected) opener.focus();",
+    PRESS,
+  ],
   ["app/shell/Updates.tsx", "box.current?.focus();", TAKEOVER],
   ["app/shell/keep-place.ts", 'if (focusFree(target.closest("main"), note)) target.focus();', RULE],
   [
@@ -222,6 +238,7 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
     "if (lost && opener instanceof HTMLElement && opener.isConnected) opener.focus();",
     PRESS,
   ],
+  ["components/drawer.tsx", "target.focus();", PRESS],
   [
     "components/fold-row.tsx",
     "if (before) nextFrame(() => nextFrame(() => revealed(scope, before)?.focus()));",
@@ -230,6 +247,7 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["components/long-list.tsx", "row?.focus();", LONG_LIST],
   ["components/open-layer.tsx", "back.current?.focus();", PRESS],
   ["components/page.tsx", "if (picked instanceof HTMLElement) picked.focus();", FRAME],
+  ["components/ui/dialog.tsx", "cancel.focus();", PRESS],
   ["components/ui/search-field.tsx", "row.focus();", PRESS],
   ["components/use-roving-list.ts", "to.focus();", PRESS],
   ["components/use-roving-list.ts", "row.focus({ preventScroll: true });", PRESS],
@@ -253,6 +271,7 @@ const AUTO_FOCUS: readonly (readonly [string, string])[] = [
     "Ask Atlas about this selection, when Point-and-Chat opens after picking a screen region",
   ],
   ["app/calendar/MeetingGuests.tsx", "Find someone, as the invited drawer opens"],
+  ["app/files/ReviewCommentsTray.tsx", "Comment note, when the user clicks to add a comment"],
   ["app/rolodex/AddPageSheet.tsx", "Name field, as Add person or company opens"],
   ["app/screen/BrowserBar.tsx", "Find in page field, on the user's Find press"],
   ["app/screen/ScreenPane.tsx", "Page prompt input, when a JS prompt modal opens"],
@@ -274,7 +293,7 @@ const listed = FOCUS_CALLS.map(([file, call]) => `${file}: ${call}`).sort();
 it("every .focus( in the renderer is behind the one rule or named and counted here", () => {
   const found = calls(/\.focus\(/);
   expect(found).toEqual(listed);
-  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(74);
+  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(84);
   expect(found.filter((call) => call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(7);
 });
 
@@ -351,5 +370,5 @@ it("every autoFocus prop in the renderer is named and counted here", () => {
     lines.flatMap((line) => (/\bautoFocus\b/.test(line) ? [name] : [])),
   ).sort();
   expect(found).toEqual(AUTO_FOCUS.map(([file]) => file).sort());
-  expect(found).toHaveLength(14);
+  expect(found).toHaveLength(15);
 });

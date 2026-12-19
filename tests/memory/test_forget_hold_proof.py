@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from atlas.memory import archive, daily, forget, layout, lessons, log
+from atlas.memory import archive, daily, forget, layout, lessons, log, now_focus
 from atlas.memory.files import path_of, write_file
 
 _TABLE = Path(__file__).resolve().parents[2] / "formal" / "forget_hold" / "table.json"
@@ -31,6 +31,7 @@ def _clear_other_stores(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(daily, "holding", _no)
     monkeypatch.setattr(log, "holding", _no)
     monkeypatch.setattr(lessons, "holding", _no)
+    monkeypatch.setattr(now_focus, "holding", _no)
 
 
 def test_forgetting_holds_matches_lean_table() -> None:
@@ -166,6 +167,10 @@ def test_still_holding_reports_any_held_store(monkeypatch: pytest.MonkeyPatch) -
 
     monkeypatch.setattr(lessons, "holding", _yes)
     assert forget.still_holding(forgetting) == ["LESSONS.md"]
+
+    monkeypatch.setattr(lessons, "holding", _no)
+    monkeypatch.setattr(now_focus, "holding", _yes)
+    assert forget.still_holding(forgetting) == ["NOW.md"]
 
 
 def test_forget_all_matches_lean_table(monkeypatch: pytest.MonkeyPatch) -> None:

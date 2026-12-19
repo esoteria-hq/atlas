@@ -12,6 +12,7 @@ APP_SITES: dict[str, tuple[str, ...]] = {
     "asana": ("app.asana.com",),
     "atlassian": ("atlassian.net",),
     "attio": ("app.attio.com",),
+    "box": ("app.box.com", "box.com"),
     "brex": ("dashboard.brex.com",),
     "canva": ("canva.com",),
     "clickup": ("app.clickup.com",),
@@ -22,6 +23,15 @@ APP_SITES: dict[str, tuple[str, ...]] = {
     "figma": ("figma.com",),
     "fireflies": ("app.fireflies.ai",),
     "folk": ("app.folk.app",),
+    "aws": ("console.aws.amazon.com",),
+    "bigquery": ("console.cloud.google.com",),
+    "datadog": (
+        "app.datadoghq.com",
+        "us3.datadoghq.com",
+        "us5.datadoghq.com",
+        "app.datadoghq.eu",
+        "ap1.datadoghq.com",
+    ),
     "github": ("github.com",),
     "google": (
         "mail.google.com",
@@ -30,6 +40,8 @@ APP_SITES: dict[str, tuple[str, ...]] = {
         "docs.google.com",
         "meet.google.com",
     ),
+    "google_ads": ("ads.google.com",),
+    "google_analytics": ("analytics.google.com",),
     # HubSpot's app at each of its data-hosting locations: na1 (app.hubspot.com), eu1, na2, na3
     # and ap1.
     "hubspot": (
@@ -40,10 +52,12 @@ APP_SITES: dict[str, tuple[str, ...]] = {
         "app-ap1.hubspot.com",
     ),
     "instantly": ("app.instantly.ai",),
+    "instagram": ("instagram.com",),
     "intercom": ("app.intercom.com",),
     "linear": ("linear.app",),
     "link": ("login.link.com",),
     "mercury": ("app.mercury.com",),
+    "meta_ads": ("adsmanager.facebook.com", "business.facebook.com"),
     "microsoft": (
         "outlook.office.com",
         "outlook.office365.com",
@@ -54,22 +68,57 @@ APP_SITES: dict[str, tuple[str, ...]] = {
         "sharepoint.com",
     ),
     "miro": ("miro.com",),
+    "mixpanel": ("mixpanel.com", "eu.mixpanel.com", "in.mixpanel.com"),
     "monday": ("monday.com",),
     "navan": ("app.navan.com", "login.navan.com"),
     "notion": ("notion.so",),
     "nutshell": ("app.nutshell.com",),
+    "pagerduty": ("app.pagerduty.com", "app.eu.pagerduty.com"),
     "pipedrive": ("pipedrive.com",),
+    "plaid": ("dashboard.plaid.com",),
     "quickbooks": ("app.qbo.intuit.com", "qbo.intuit.com"),
     "ramp": ("app.ramp.com",),
     "salesforce": ("salesforce.com", "force.com"),
+    "shopify": ("admin.shopify.com",),
     "slack": ("slack.com",),
     "smartlead": ("app.smartlead.ai",),
+    "snowflake": ("app.snowflake.com",),
+    "square": ("squareup.com", "app.squareup.com"),
     "stripe": ("dashboard.stripe.com",),
     "todoist": ("app.todoist.com",),
+    "workday": ("workday.com", "myworkday.com"),
     "xero": ("go.xero.com", "login.xero.com"),
-    "zoho_books": ("books.zoho.com",),
-    "zoho_crm": ("crm.zoho.com",),
-    "zoho_desk": ("desk.zoho.com",),
+    "zoom": ("zoom.us", "app.zoom.us"),
+    "zoho_books": (
+        "books.zoho.com",
+        "books.zoho.eu",
+        "books.zoho.in",
+        "books.zoho.com.au",
+        "books.zoho.jp",
+        "books.zohocloud.ca",
+        "books.zoho.com.cn",
+    ),
+    "zoho_crm": (
+        "crm.zoho.com",
+        "crm.zoho.eu",
+        "crm.zoho.in",
+        "crm.zoho.com.au",
+        "crm.zoho.jp",
+        "crm.zohocloud.ca",
+        "crm.zoho.com.cn",
+    ),
+    "zoho_desk": (
+        "desk.zoho.com",
+        "desk.zoho.eu",
+        "desk.zoho.in",
+        "desk.zoho.com.au",
+        "desk.zoho.jp",
+        "desk.zohocloud.ca",
+        "desk.zoho.com.cn",
+        "desk.zoho.sa",
+        "desk.zoho.sg",
+        "desk.zoho.ae",
+    ),
 }
 
 
@@ -83,6 +132,12 @@ _DROPPED = str.maketrans("", "", "\t\n\r")
 _TRIMMED = "".join(chr(code) for code in range(0x21))
 # A host name as Atlas matches one: letters, digits, dots and hyphens, once a browser decoded it.
 _HOST = re.compile(r"[a-z0-9.-]+")
+# Web URLs or bare hostnames mentioned in prose or instructions (never email local@host).
+_URL_OR_HOST = re.compile(
+    r"(?:https?://[^\s<>\"'`)\]}]+|(?<![@\w./-])(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:/[^\s<>\"'`)\]}]*)?)",
+    re.IGNORECASE,
+)
+_TRAILING_PUNCTUATION = ".,;:!?)'\"]}`>"
 
 
 def as_browsed(url: str) -> SplitResult | None:
@@ -122,3 +177,19 @@ def app_of(url: str | None) -> str | None:
         if any(host == site or host.endswith(f".{site}") for site in hosts):
             return app
     return None
+
+
+def apps_in_text(text: str) -> tuple[str, ...]:
+    """Deduplicated provider ids for web URLs or hosts mentioned in `text`, in order of
+    appearance."""
+    if not text:
+        return ()
+    found: list[str] = []
+    for match in _URL_OR_HOST.finditer(text):
+        token = match.group(0).rstrip(_TRAILING_PUNCTUATION)
+        if not token:
+            continue
+        app = app_of(token)
+        if app is not None and app not in found:
+            found.append(app)
+    return tuple(found)

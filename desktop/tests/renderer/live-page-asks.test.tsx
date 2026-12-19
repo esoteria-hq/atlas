@@ -46,7 +46,7 @@ async function openDana(engine: FakeEngine) {
 }
 
 async function openDanaAgain(user: Awaited<ReturnType<typeof openMainWindow>>["user"]) {
-  await railTo(user, "Rolodex");
+  await railTo(user, "People");
   await user.click(await screen.findByRole("tab", { name: /^Everyone/ }));
   await user.click(within(screen.getByRole("tabpanel")).getByRole("button", { name: /Dana Kim/ }));
   await screen.findByRole("heading", { level: 1, name: "Dana Kim" });
@@ -168,7 +168,7 @@ it("a routine Atlas saves answering a typed question is confirmed in its answer,
 it("keeps the asks on list pages hidden while nothing answers about them", async () => {
   const engine = engineWithDana();
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
-  await railTo(user, "Rolodex");
+  await railTo(user, "People");
   await screen.findByRole("tab", { name: /^Everyone/ });
   expect(screen.queryByRole("button", { name: /Find someone$/ })).toBeNull();
   expect(screen.queryByRole("textbox", { name: /ask about your people/ })).toBeNull();

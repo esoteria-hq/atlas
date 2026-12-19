@@ -13,7 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Literal
 
@@ -103,6 +103,7 @@ class Extraction(BaseModel):
     text: str = ""
     pages: tuple[str, ...] = ()
     scanned: tuple[int, ...] = ()
+    outline: str = ""
     sheets: tuple[tuple[str, tuple[tuple[str, ...], ...]], ...] = ()
     problem: str | None = None
     failure_kind: Literal["retryable", "unsupported"] | None = None
@@ -118,6 +119,12 @@ class Rendered(BaseModel):
 
     picture: str | None = None
     problem: str | None = None
+
+
+class OcrPages(BaseModel):
+    """Per-page offline CPU OCR results (`page_num -> (text, mean_confidence)`)."""
+
+    pages: dict[int, tuple[str, float]] = {}
 
 
 # Seconds the page renderer may take beyond pdftoppm's own limit.
@@ -356,6 +363,45 @@ def page_picture(content: bytes, page: int) -> bytes:
 def pdf_pages(content: bytes) -> list[str]:
     """A PDF's text layer page by page, including empty pages; failure yields no pages."""
     return list(extract(content, PDF).pages)
+
+
+def ocr_pdf_pages(
+    content: bytes, pages: Sequence[int], *, tessdata_dir: Path
+) -> dict[int, tuple[str, float]]:
+    """Run offline local CPU OCR on the named 1-based PDF pages inside the disposable parser
+    subprocess. Returns `{page: (text, mean_confidence)}`, or `{}` on error/timeout so callers
+    can fall back to vision reading."""
+    if not pages or not (tessdata_dir / "eng.traineddata").is_file():
+        return {}
+    from atlas import config
+
+    settings = config.file_reading_settings()
+    if len(content) > settings.input_mb * 1024 * 1024:
+        return {}
+    unique_pages = sorted({p for p in pages if p >= 1})
+    if not unique_pages:
+        return {}
+    request = json.dumps(
+        {
+            "content": base64.b64encode(content).decode(),
+            "ocr_pages": unique_pages,
+            "tessdata_dir": str(tessdata_dir),
+            "settings": vars(settings),
+        }
+    )
+    timeout = max(settings.timeout_seconds, len(unique_pages) * 2.0)
+    try:
+        result = process_families.run(
+            [sys.executable, "-m", "atlas.integrations.file_parse"],
+            given=request.encode(),
+            timeout=timeout,
+            memory_mb=settings.memory_mb,
+        )
+        if result.returncode != 0:
+            return {}
+        return OcrPages.model_validate_json(result.stdout).pages
+    except (subprocess.TimeoutExpired, OSError, ValidationError):
+        return {}
 
 
 def workbook_sheets(content: bytes) -> list[tuple[str, list[tuple[object, ...]]]]:

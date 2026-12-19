@@ -16,7 +16,7 @@ it("reads the day and the records as groups, with the Work row between them", as
   );
   expect(groups.map((buttons) => [...buttons].map((b) => b.textContent))).toEqual([
     ["Home", "Needs you"],
-    ["Calendar", "Rolodex", "Routines"],
+    ["Calendar", "People", "Routines"],
   ]);
   const work = within(rail()).getByRole("button", { name: "Work" });
   expect(within(rail()).getByRole("group", { name: "Today" }).compareDocumentPosition(work)).toBe(

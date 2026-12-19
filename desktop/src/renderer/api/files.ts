@@ -3,12 +3,16 @@
 // Drive (ported from old Atlas apps/desktop/src/renderer/lib/files.ts).
 import {
   type ArtifactVerification,
+  type CanvasDiffResult,
   type CanvasFeedbackRating,
   type CanvasFeedbackResult,
   type CanvasImageResult,
   type CanvasRefreshResult,
+  type CanvasVersionsResult,
   type CanvasView,
+  type DocDiffResult,
   type DocSaveResult,
+  type DocVersionsResult,
   type DocView,
   type DriveFileView,
   type DriveState,
@@ -137,8 +141,13 @@ export interface FilesApi {
   fileSheets(id: string): Promise<SheetsRead>;
   /** The file itself, to show or play. */
   fileBytes(id: string): Promise<Uint8Array>;
-  /** The Canvas a Canvas's file card names, at its newest version; null when it isn't kept. */
-  canvas(fileId: string): Promise<CanvasView | null>;
+  /** The Canvas a Canvas's file card names, at its newest or a requested version; null when it
+   * isn't kept. */
+  canvas(fileId: string, version?: number): Promise<CanvasView | null>;
+  /** Saved compiled versions of a Canvas, oldest first. */
+  canvasVersions(fileId: string): Promise<CanvasVersionsResult>;
+  /** Unified diff between two compiled versions of a Canvas. */
+  canvasDiff(fileId: string, fromVersion: number, toVersion: number): Promise<CanvasDiffResult>;
   /** Reads the Canvas's connector sources with the user's connections (at most every 2 s; the
    * engine answers the kept values sooner) and answers every source's value. */
   refreshCanvas(fileId: string): Promise<CanvasRefreshResult>;
@@ -151,8 +160,13 @@ export interface FilesApi {
   ): Promise<CanvasFeedbackResult>;
   /** One picture a Canvas holds, as base64; null fields when it holds none of that name. */
   canvasImage(canvasId: string, name: string): Promise<CanvasImageResult>;
-  /** The Doc a Doc's file card names, at its newest version; null when it isn't kept. */
-  doc(fileId: string): Promise<DocView | null>;
+  /** The Doc a Doc's file card names, at its newest or a requested version; null when it isn't
+   * kept. */
+  doc(fileId: string, version?: number): Promise<DocView | null>;
+  /** Saved versions of a Doc, oldest first. */
+  docVersions(fileId: string): Promise<DocVersionsResult>;
+  /** Unified diff between two saved versions of a Doc. */
+  docDiff(fileId: string, fromVersion: number, toVersion: number): Promise<DocDiffResult>;
   /** Saves the user's edit as the Doc's next version, made from `version`; refused (with the
    * Doc as it is) when it changed since. */
   saveDoc(fileId: string, body: string, version: number): Promise<DocSaveResult>;

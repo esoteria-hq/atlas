@@ -2,7 +2,8 @@
 // alone, as a column's or a fact's value, it keeps its capital.
 import { screen, waitFor } from "@testing-library/react";
 import { expect, it } from "vitest";
-import { InlineHandles, PageDetails } from "../../src/renderer/app/person/PageFacts";
+import { InlineHandles } from "../../src/renderer/app/person/PageFacts";
+import { PageRail } from "../../src/renderer/app/person/PageRail";
 import { draw, fakeSources, NOW, page } from "./board-fixtures";
 import { pageOf } from "./fake-rolodex-pages";
 
@@ -25,9 +26,17 @@ it("says when a step is due on the user's own calendar, not this computer's", as
   const zoned = Object.assign(Object.create(sources), {
     timeZone: async () => ({ name: "Pacific/Auckland", from: null }),
   });
-  draw(<PageDetails page={pageOf(entry, { owes })} now={NOW} onOpen={() => {}} />, {
-    sources: zoned,
-  });
+  draw(
+    <PageRail
+      page={pageOf(entry, { owes })}
+      short="Maya"
+      now={NOW}
+      showOwes
+      onOpen={() => {}}
+      onIntro={() => {}}
+    />,
+    { sources: zoned },
+  );
   await waitFor(() =>
     expect(screen.getByRole("region", { name: "Who owes what" })).toHaveTextContent(
       "You: Send the pilot plan, due today",

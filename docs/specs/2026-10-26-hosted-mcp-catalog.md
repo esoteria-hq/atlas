@@ -47,7 +47,7 @@ saved alongside each independent account and returned by `mcp.list`. Reconnect p
 service identity and unchanged selections. An older custom slot can adopt matching catalog
 identity on reconnect without changing its connection ID or accepted routine sources.
 
-Sign-in/callback never connects an account alone. Inspect current tools, select them, then Connect.
+Catalog presets complete setup automatically once sign-in or tool inspection succeeds, saving the server's default enabled tools so users do not face a raw tool checklist during enrollment; individual tools can be toggled or leveled in Manage › What Atlas can do. Custom non-catalog MCP endpoints keep the explicit tool review step before Connect.
 OAuth metadata and consent URLs are validated as public addresses separately from MCP endpoint
 availability. Credentials remain in trusted transport; OAuth refresh, reconnect and revocation
 reuse existing code. Labels are user-provided, not independently verified account identity.

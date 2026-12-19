@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.harness.draft_revising import INSTRUCTIONS
-from atlas.store import approvals, db
+from atlas.store import approvals, attribution, db, draft_revisions
 from tests.api.google_accounts import connect_google
 from tests.api.rpc import Rpc, RpcError
 from tests.fakes.fake_google import FakeGoogle
@@ -585,3 +585,64 @@ def test_a_keyed_undo_of_a_change_in_words_is_answered_before_its_update(
 
     assert "approval.update" not in rpc.before_answer(asked)
     assert next_update(rpc)["body"]["email"]["body"] == TO_PRIYA["body"]
+
+
+def test_successful_revision_records_draft_revision_and_attribution(
+    rpc: Rpc, place: tuple[str, str], fake_openai: FakeOpenAI
+) -> None:
+    session, _ = place
+    email = a_card(place, "email.send", TO_PRIYA)
+    shorter = "Hi Priya,\n\nThursday at 2 works.\n\nRowan"
+    fake_openai.reply(revised_draft({"subject": "Contract", "body": shorter}), when=_routed)
+
+    rpc.call("approval.revise", {"approval_id": email, "words": "make it shorter"})
+
+    with closing(db.connect()) as database:
+        revisions = draft_revisions.unconsumed(database)
+        events = attribution.for_card(database, email)
+
+    assert len(revisions) == 1
+    assert revisions[0].card_id == email
+    assert revisions[0].card_kind == "email.send"
+    assert revisions[0].words == "make it shorter"
+    assert revisions[0].before_payload == {"subject": "Contract", "body": TO_PRIYA["body"]}
+    assert revisions[0].after_payload == {"subject": "Contract", "body": shorter}
+    assert revisions[0].consumed_at is None
+    assert len(events) == 1
+    assert events[0].surface == "approval.revise"
+    assert events[0].outcome == "revised"
+    assert events[0].card_id == email
+    assert events[0].card_kind == "email.send"
+    assert events[0].session_id == session
+    assert events[0].created_at == revisions[0].created_at
+
+
+def test_undo_and_failed_revisions_do_not_record_revisions_or_attribution(
+    rpc: Rpc, place: tuple[str, str], fake_openai: FakeOpenAI
+) -> None:
+    email = a_card(place, "email.send", TO_PRIYA)
+    unchanged = {"subject": "Contract", "body": TO_PRIYA["body"]}
+    fake_openai.reply(
+        {"outcome": "cannot", "reason": "Cannot attach files.", "fields": unchanged},
+        when=_routed,
+    )
+
+    refused(rpc, email, "attach the deck")
+
+    with closing(db.connect()) as database:
+        assert draft_revisions.unconsumed(database) == []
+        assert attribution.for_card(database, email) == []
+
+    fake_openai.reply(
+        revised_draft({"subject": "Contract", "body": "Thursday at 2 works."}),
+        when=_routed,
+    )
+    rpc.call("approval.revise", {"approval_id": email, "words": "make it shorter"})
+    rpc.call(
+        "approval.revise_undo",
+        {"approval_id": email, "expected_revision": stored(email).content_revision},
+    )
+
+    with closing(db.connect()) as database:
+        assert len(draft_revisions.unconsumed(database)) == 1
+        assert len(attribution.for_card(database, email)) == 1

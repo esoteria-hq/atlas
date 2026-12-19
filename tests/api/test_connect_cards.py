@@ -286,3 +286,162 @@ def test_a_fresh_connect_card_is_raised_after_the_previous_one_was_stopped_or_mo
     assert len(raised) == 1
     assert raised[0]["id"] != first["id"]
     assert raised[0]["tool_call_id"] == "ask-2"
+
+
+def _assert_lost_render_reconnects(
+    rpc: Rpc, fake_openai: FakeOpenAI, session: str, saved_id: str
+) -> None:
+    from contextlib import closing
+
+    from atlas.store import connections, custom_mcp, db
+
+    with closing(db.connect()) as database:
+        row = custom_mcp.get(database, saved_id)
+        conn = connections.find_connection(database, row.id)
+        assert conn is not None
+        connections.mark_needs_reconnect(database, conn, "Render token expired", now=5)
+
+    fake_openai.reply(
+        ToolCall(
+            "AskToConnect",
+            {"connector": "render", "why": "to inspect Render again"},
+            call_id="ask-render-2",
+        )
+    )
+    fake_openai.reply("Sign in again to Render.")
+    fake_openai.reply("Render services look good.")
+    events2 = rpc.submit(session, "Check Render again")
+    [asked2] = [e["payload"]["card"] for e in events2 if e["type"] == "connect.card"]
+    assert (asked2["name"], asked2["connection_id"], asked2["reconnect"]) == (
+        "Render",
+        saved_id,
+        True,
+    )
+
+    restarted = rpc.call(
+        "mcp.start",
+        {
+            "name": "Render",
+            "url": "https://mcp.render.com/mcp",
+            "auth": "bearer",
+            "token": "rnd-token-2",
+            "connection_id": saved_id,
+        },
+    )
+    rpc.call(
+        "mcp.connect",
+        {"attempt_id": restarted["attempt_id"], "selected_tools": ["find_contact"]},
+    )
+    [card2] = [
+        c
+        for c in rpc.call("connect_card.list", {"session_id": session})["cards"]
+        if c["id"] == asked2["id"]
+    ]
+    assert card2["state"] == "connected"
+    rpc.events_until_complete(session_id=session)
+    assert _said(rpc, session)[-1] == "I connected Render: carry on."
+    tasks = _tasks(rpc, session)
+    assert len(tasks) == 2
+    assert all(t["status"] == "completed" for t in tasks)
+
+
+def test_mcp_connect_immediately_resumes_a_parked_hosted_preset_connect_card(
+    monkeypatch: pytest.MonkeyPatch,
+    fake_openai: FakeOpenAI,
+    clock: MovableClock,
+) -> None:
+    import httpx
+
+    from atlas import paths
+    from tests.api.test_ws_custom_mcp import Server
+
+    paths.config_file().write_text("hosted_mcp:\n  enabled: [render]\n")
+    server = Server()
+    monkeypatch.setattr(engine_work, "PASS_EVERY", 60.0)
+    fake_openai.reply(
+        ToolCall(
+            "AskToConnect",
+            {"connector": "render", "why": "to inspect Render services"},
+            call_id="ask-render",
+        )
+    )
+    fake_openai.reply("Connect Render and I'll check your services.")
+    fake_openai.reply("Checked Render services.")
+    app = create_app(
+        openai=fake_openai.client(),
+        clock=clock,
+        providers=Providers(
+            custom_http=httpx.AsyncClient(transport=httpx.MockTransport(server.answer))
+        ),
+        learn_your_voice=False,
+        run_briefs=False,
+        restart_within=0,
+    )
+    with rep_client(app) as client, client.websocket_connect("/ws") as socket:
+        rpc = Rpc(socket)
+        session = rpc.call("session.create")["session_id"]
+        events = rpc.submit(session, "Inspect my Render services")
+        [asked] = [e["payload"]["card"] for e in events if e["type"] == "connect.card"]
+        assert (asked["connector"], asked["name"], asked["server_url"], asked["reconnect"]) == (
+            "custom_mcp",
+            "Render",
+            "https://mcp.render.com/mcp",
+            False,
+        )
+
+        started = rpc.call(
+            "mcp.start",
+            {
+                "name": "Render",
+                "url": "https://mcp.render.com/mcp",
+                "auth": "bearer",
+                "token": "rnd-token-1",
+            },
+        )
+        saved = rpc.call(
+            "mcp.connect",
+            {"attempt_id": started["attempt_id"], "selected_tools": ["find_contact"]},
+        )["connection"]
+
+        [card] = rpc.call("connect_card.list", {"session_id": session})["cards"]
+        assert card["state"] == "connected"
+        rpc.events_until_complete(session_id=session)
+        assert _said(rpc, session)[-1] == "I connected Render: carry on."
+
+        _assert_lost_render_reconnects(rpc, fake_openai, session, saved["id"])
+
+
+def test_settled_connected_card_includes_available_companions_and_waiting_or_not_now_do_not(
+    rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, fake_hubspot: FakeHubSpot
+) -> None:
+    session, asked = _asked(rpc, fake_openai)
+    assert asked["companions"] == []
+
+    fake_openai.reply("The Acme deal is in Proposal sent.")
+    connect_hubspot(rpc, browser, fake_hubspot, MAYA)
+    settled = _card_until(rpc, session, lambda card: card["state"] == "connected")
+    rpc.events_until_complete(session_id=session)
+    companion_ids = [c["id"] for c in settled["companions"]]
+    assert companion_ids
+    assert set(companion_ids) <= {"google", "slack", "apollo"}
+    assert all(c["name"] and c["about"] for c in settled["companions"])
+
+    fake_openai.reply(
+        ToolCall(
+            "AskToConnect",
+            {"connector": "slack", "why": "to read Acme channel messages"},
+            call_id="ask-slack",
+        )
+    )
+    fake_openai.reply("Connect Slack when you're ready.")
+    slack_session = rpc.call("session.create")["session_id"]
+    slack_events = rpc.submit(slack_session, "Check Slack for Acme updates")
+    [slack_card] = [
+        e["payload"]["card"]
+        for e in slack_events
+        if e["type"] == "connect.card" and e["session_id"] == slack_session
+    ]
+    assert slack_card["companions"] == []
+    fake_openai.reply("Okay, carrying on without Slack.")
+    not_now_card = rpc.call("connect_card.not_now", {"card_id": slack_card["id"]})["card"]
+    assert not_now_card["companions"] == []

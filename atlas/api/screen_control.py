@@ -491,6 +491,43 @@ def _shown_task(connection: RpcConnection, params: ScreenStateParams) -> tasks.T
     return tasks.current(connection.database, params.session_id)
 
 
+async def _hand_back_rpc(
+    connection: RpcConnection, params: ScreenHandBackParams
+) -> ScreenControlResult:
+    """RPC entry point for `screen.hand_back`: forwards `active_tab_id` to the cloud computer
+    while delegating hand-over state transitions to the formally verified `hand_back`."""
+    if params.active_tab_id:
+        task = selected_task(connection, params.session_id, params.task_id)
+        computer = _computer(connection)
+        heard_in = _heard_in(connection, params.session_id, task)
+        screen = _screen_of(connection, task)
+        if _user_holds(connection, computer, heard_in, screen):
+            try:
+                await computer.hand_back(
+                    heard_in,
+                    screen,
+                    declined=params.ending == "skipped",
+                    active_tab_id=params.active_tab_id,
+                )
+            except FilledFields as error:
+                raise RpcError(RpcErrorCode.UNAVAILABLE, error.for_the_user) from error
+            except CloudComputerError as error:
+                raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
+            result = _handed_back(
+                HandBackUsing(connection.database, connection.accounts.desk, connection.agent),
+                params,
+                task,
+                heard_in,
+                took_it=True,
+                now=connection.now(),
+            )
+            return result.model_copy(update={"active_tab_id": params.active_tab_id})
+    result = await hand_back(connection, params)
+    if params.active_tab_id:
+        return result.model_copy(update={"active_tab_id": params.active_tab_id})
+    return result
+
+
 SCREEN_ANSWERS = (
     rpc(
         "screen.open",
@@ -523,13 +560,13 @@ SCREEN_ANSWERS = (
     ),
     rpc(
         "screen.hand_back",
-        hand_back,
+        _hand_back_rpc,
         (
             "The user gives the cloud computer back to Atlas; continue_session resumes the same"
             " waiting task after a safe Hand back, without adding a synthetic user message."
-            " With ask, that step's ending is kept for screen.endings. It ends the chat's"
-            " hand-over: each card the user chose to send themselves keeps the ending, and"
-            " Atlas checks their pages."
+            " With ask, that step's ending is kept for screen.endings, and active_tab_id focuses"
+            " the tab the user left open. It ends the chat's hand-over: each card the user chose"
+            " to send themselves keeps the ending, and Atlas checks their pages."
         ),
     ),
     rpc(

@@ -1,5 +1,6 @@
 // The user's message (old Atlas `.you`): their words in an ink bubble, and their files.
 import { type ReactNode, useState } from "react";
+import { useChatExtras } from "../../api/chat-extras";
 import { useEngine } from "../../api/engine-context";
 import { shownOf } from "../../api/engine-reads";
 import { readMessageFile } from "../../api/message-file-bytes";
@@ -20,6 +21,8 @@ import { SentCard } from "./AttachedCardView";
 import { Bubble, ReactionPill } from "./bubble";
 import { drawsPicture, sizeOf } from "../../lib/extras-words";
 import { MessageEditor } from "./MessageEditor";
+import { useBoxHandles } from "./box-handle";
+import { normalizeQuotedText, type QuotedReply, splitLeadingQuote } from "./quote-reply";
 import { usePaneToggle, useSessionId } from "../side-pane/pane-toggle";
 import { usePaneShowing } from "../../store/side-pane";
 
@@ -29,12 +32,18 @@ export function RepMessageView({
   editing,
   onEditing,
   onEdit,
+  onQuote,
+  onResend,
+  onDelete,
 }: {
   message: RepMessage;
   canAct: boolean;
   editing: boolean;
   onEditing: (editing: boolean) => void;
   onEdit: (text: string) => boolean;
+  onQuote?: ((quote: QuotedReply) => void) | undefined;
+  onResend?: (() => void) | undefined;
+  onDelete?: (() => void) | undefined;
 }) {
   const paneShowing = usePaneShowing(useSessionId());
   const { ref: barRef, onKeyDown: barKeys, onFocus: barFocus } = useToolbar<HTMLDivElement>();
@@ -93,6 +102,21 @@ export function RepMessageView({
               <Icon name="pen" size="xs" />
             </Button>
             <CopyKey text={message.text} />
+            {Boolean(onQuote && message.text.trim()) && (
+              <Button
+                variant="faint"
+                size="icon-sm"
+                aria-label="Reply"
+                title="Reply"
+                onClick={() => {
+                  const { body } = splitLeadingQuote(message.text);
+                  const text = normalizeQuotedText(body || message.text);
+                  if (text) onQuote?.({ messageId: message.id, role: "rep", text });
+                }}
+              >
+                <Icon name="chat" size="xs" />
+              </Button>
+            )}
             <Button
               variant="faint"
               size="icon-sm"
@@ -108,18 +132,96 @@ export function RepMessageView({
           </div>
           {message.text.trim() && <Bubble>{message.text}</Bubble>}
         </div>
+        {message.delivery && (
+          <DeliveryStatus delivery={message.delivery} onResend={onResend} onDelete={onDelete} />
+        )}
         {message.reaction && <ReactionPill emoji={message.reaction} />}
       </div>
     </article>
   );
 }
 
+function DeliveryStatus({
+  delivery,
+  onResend,
+  onDelete,
+}: {
+  delivery: NonNullable<RepMessage["delivery"]>;
+  onResend?: (() => void) | undefined;
+  onDelete?: (() => void) | undefined;
+}) {
+  switch (delivery.state) {
+    case "queued":
+      return (
+        <div className="flex flex-wrap items-center justify-end gap-2 text-faint text-ink-3">
+          <span role="status">Sent while offline · Will send when back online</span>
+          {onDelete && (
+            <Button type="button" variant="link" size="sm" onClick={onDelete}>
+              Cancel
+            </Button>
+          )}
+        </div>
+      );
+    case "retrying":
+      return (
+        <div className="flex items-center justify-end gap-1.5 text-faint text-ink-3">
+          <span role="status">Retrying send…</span>
+        </div>
+      );
+    case "failed": {
+      const detail = delivery.error.trim();
+      return (
+        <div className="flex flex-wrap items-center justify-end gap-2 text-faint">
+          <span role="alert" className="text-ink-2">
+            <span>Failed to send</span>
+            {detail && (
+              <>
+                {" · "}
+                <span>{detail}</span>
+              </>
+            )}
+          </span>
+          {onResend && (
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              aria-label="Resend message"
+              onClick={onResend}
+            >
+              Resend
+            </Button>
+          )}
+          {onDelete && (
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              aria-label="Delete message"
+              onClick={onDelete}
+            >
+              Delete
+            </Button>
+          )}
+        </div>
+      );
+    }
+    default: {
+      const _exhaustive: never = delivery;
+      return _exhaustive;
+    }
+  }
+}
+
 export function SentFiles({ files }: { files: MessageFile[] }) {
   const pictures = useSentPictures(files);
-  const [viewing, setViewing] = useState<number | null>(null);
-  const view = (file: MessageFile) => {
+  const boxHandles = useBoxHandles();
+  const takesFiles = useChatExtras().messageFiles;
+  const canMarkup = boxHandles !== null && takesFiles;
+  const [viewing, setViewing] = useState<{ at: number; mode: "view" | "markup" } | null>(null);
+  const view = (file: MessageFile, mode: "view" | "markup" = "view") => {
     const at = pictures.findIndex((each) => each.file === file);
-    return at < 0 ? null : () => setViewing(at);
+    return at < 0 ? null : () => setViewing({ at, mode });
   };
   const drawn = pictures.filter(({ file }) => isSentPicture(file));
   const others = files.filter((file) => !isSentPicture(file));
@@ -132,7 +234,11 @@ export function SentFiles({ files }: { files: MessageFile[] }) {
         >
           {drawn.map(({ file, picture }) => (
             <li key={picture.key}>
-              <Thumbnail picture={picture} onOpen={() => view(file)?.()} />
+              <Thumbnail
+                picture={picture}
+                onOpen={() => view(file, "view")?.()}
+                onMarkup={canMarkup ? () => view(file, "markup")?.() : undefined}
+              />
             </li>
           ))}
         </ul>
@@ -144,7 +250,7 @@ export function SentFiles({ files }: { files: MessageFile[] }) {
         >
           {others.map((file, index) => (
             <li key={file.id ?? index}>
-              <SentFileChip file={file} onView={view(file)} />
+              <SentFileChip file={file} onView={view(file, "view")} />
             </li>
           ))}
         </ul>
@@ -152,7 +258,8 @@ export function SentFiles({ files }: { files: MessageFile[] }) {
       {viewing !== null && (
         <PictureViewer
           pictures={pictures.map(({ picture }) => picture)}
-          at={viewing}
+          at={viewing.at}
+          initialMode={viewing.mode}
           onClose={() => setViewing(null)}
         />
       )}
@@ -186,26 +293,50 @@ function useSentPictures(files: MessageFile[]): { file: MessageFile; picture: Vi
   });
 }
 
-function Thumbnail({ picture, onOpen }: { picture: ViewedPicture; onOpen: () => void }) {
+function Thumbnail({
+  picture,
+  onOpen,
+  onMarkup,
+}: {
+  picture: ViewedPicture;
+  onOpen: () => void;
+  onMarkup?: (() => void) | undefined;
+}) {
   const { attach, bytes } = usePicture(picture);
   return (
-    <button
-      data-raw="tile"
-      type="button"
-      aria-label={`Open ${picture.name}`}
-      onClick={onOpen}
-      className="block overflow-hidden rounded-paper bg-well shadow-[inset_0_0_0_1px_var(--color-hair)]"
-    >
-      {bytes ? (
-        <img
-          ref={attach}
-          alt={picture.name}
-          className="block max-h-[180px] max-w-[260px] object-contain"
-        />
-      ) : (
-        <span className="block h-[120px] w-[160px]" />
+    <div className="group relative">
+      <button
+        data-raw="tile"
+        type="button"
+        aria-label={`Open ${picture.name}`}
+        onClick={onOpen}
+        className="block overflow-hidden rounded-paper bg-well shadow-[inset_0_0_0_1px_var(--color-hair)]"
+      >
+        {bytes ? (
+          <img
+            ref={attach}
+            alt={picture.name}
+            className="block max-h-[180px] max-w-[260px] object-contain"
+          />
+        ) : (
+          <span className="block h-[120px] w-[160px]" />
+        )}
+      </button>
+      {onMarkup && (
+        <div className="absolute top-1.5 right-1.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+          <Button
+            type="button"
+            variant="quiet"
+            size="icon-sm"
+            aria-label={`Mark up ${picture.name}`}
+            title={`Mark up ${picture.name}`}
+            onClick={onMarkup}
+          >
+            <Icon name="pen" size="xs" />
+          </Button>
+        </div>
       )}
-    </button>
+    </div>
   );
 }
 

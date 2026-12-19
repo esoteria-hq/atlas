@@ -31,7 +31,7 @@ SendToUser's rules.
 | Internal details | who it is, and nothing reaching the user names its internals | the same | `YOU_ARE_ATLAS`, `INTERNALS` |
 | The user's line, Time | today's, with the cloud computer's clock only for a profile with one | today's | `subagent_prompt_text.user_line`, `time_section` |
 | Memory | what it is and its two files, with no Open items line: it has no Open items tool since app changes stopped waiting for it (docs/adr/2026-11-05-jevs-wake-starts-a-wake-up-directly.md); "You cannot change memory", weighed against Preferences | what it is, its two files, RecallMemory, whose words change it, not on the cloud computer, the Rolodex | `MEMORY_IS`, `RECALL_MEMORY`, `ONLY_THE_USERS_WORDS`, `NOT_ON_THE_CLOUD_COMPUTER`, `OTHERS_TO_THE_ROLODEX` |
-| People and companies | its own, with SearchRolodex and ReadRolodexFile: read the page before judging a report about someone when the decision turns on who they are (left the company, away, left_out); a page's day. It changes no page and leaves no note | v2's without UpdateRolodex: look first, a page's day, a page pointed to by its linked name, left_out, others leave a LeaveRolodexNote | `coordinator_prompt._people`; the round's `THE_ROLODEX`, `NEVER_TO_LEFT_OUT`, `ONLY_THE_USERS_RUNS_CHANGE_PAGES` |
+| People and companies | its own, with SearchRolodex and ReadRolodexFile (naming the feature People rather than Rolodex): read the page before judging a report about someone when the decision turns on who they are (left the company, away, left_out); a page's day. It changes no page and leaves no note | v2's without UpdateRolodex: look first, a page's day, a page pointed to by its linked name, left_out, others leave a LeaveRolodexNote | `coordinator_prompt._people`; the round's `THE_ROLODEX`, `NEVER_TO_LEFT_OUT`, `ONLY_THE_USERS_RUNS_CHANGE_PAGES` |
 | Where things go | none: it keeps nothing but an item's check time | "Keep what you find in its place": the Rolodex by LeaveRolodexNote, follow-through to an Open item with today's "Will it be over one day?", procedures to skills | `PEOPLE_GO_TO_THE_ROLODEX`, `FOLLOW_THROUGH`, `PROCEDURES_TO_SKILLS`, `prompt_text.MEMORY_OR_OPEN_ITEMS` |
 | Finding tools, Bigger jobs and later checks, Delegating, Skills | none: its tools are all sent, none to find | today's, word for word, under "##" | `prompt.py` |
 | Your cloud computer | none: it has no cloud computer | the chat's, naming where Shell starts (the top of the home folder), with Shell | `chat_sections.your_cloud_computer` |
@@ -110,3 +110,11 @@ chat's: the round keeps today's Delegating and Skills, and the standing job repl
   showed that combining 24h cross-medium context, per-category attention budgets, two-sided taste,
   and one-card-per-issue restraint significantly improved net value and recall on both model
   families while lowering quiet-day false positives.
+
+## 2026-12-15: Scheduled morning briefs and post-meeting write-ups are never dropped
+
+- **Deciding (`PROMPT`)**: stated explicitly that scheduled morning briefs and post-meeting
+  write-ups always reach the user via `ShowReport`, and only a repeat pre-meeting brief with
+  nothing new may be dropped (matching `tools/briefs.py` and enforced in `tools/coordinator.py`).
+- **Why**: live traces on 2026-12-13 through 2026-12-15 showed the Coordinator dropping scheduled
+  `brief:morning` reports three days in a row when no new decision was flagged.

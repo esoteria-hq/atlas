@@ -88,7 +88,7 @@ def test_the_months_money_opens_the_rolodex_once_however_many_figures_cite_it(
     with closing(connect()) as database:
         one = financial.breakdown(database, month)
     assert [entry["explanation"]["sources"] for entry in one] == [
-        ["Priya Shah's page in your Rolodex: " + ("order-0 pays 800 USD; direct costs 50 USD.")]
+        ["Priya Shah's page in People: " + ("order-0 pays 800 USD; direct costs 50 USD.")]
     ]
     once, read_once = opened[0], pages_read[0]
     for number in range(1, 6):

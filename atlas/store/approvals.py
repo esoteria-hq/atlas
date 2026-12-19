@@ -276,10 +276,24 @@ def settled_cards(database: sqlite3.Connection, connection_id: str, kind: CardKi
     return [_card(row) for row in rows]
 
 
-_PROPOSED_UNLESS_BACK = (
-    "CASE WHEN COALESCE(proposed_payload, payload) = ? THEN NULL"
-    " ELSE COALESCE(proposed_payload, payload) END"
-)
+def _same_payload(left: str | None, right: str | None) -> bool:
+    if left is None or right is None:
+        return left is right
+    if left == right:
+        return True
+    return json.dumps(json.loads(left), sort_keys=True) == json.dumps(
+        json.loads(right), sort_keys=True
+    )
+
+
+def _proposed_unless_back(database: sqlite3.Connection, card_id: str, shown: str) -> str | None:
+    row = database.execute(
+        "SELECT proposed_payload, payload FROM approvals WHERE id = ?", (card_id,)
+    ).fetchone()
+    if row is None:
+        return None
+    baseline = row[0] if row[0] is not None else row[1]
+    return None if _same_payload(baseline, shown) else baseline
 
 
 def start_sending(
@@ -295,30 +309,32 @@ def start_sending(
     account: str | None = None,
 ) -> Card | None:
     """None, changing nothing, when the card isn't pending."""
-    return _swap(
-        database,
-        card_id,
-        "UPDATE approvals SET status = 'sending', decided_at = ?, decided_by = ?, payload = ?,"
-        " decided_lit = CASE WHEN ? = 'spoken' THEN decided_lit ELSE NULL END,"
-        f" proposed_payload = {_PROPOSED_UNLESS_BACK}, revised_from = NULL, outcome = NULL,"
-        " summary = COALESCE(?, summary), connection_id = COALESCE(?, connection_id),"
-        " account = COALESCE(?, account)"
-        " WHERE id = ? AND status = 'pending'"
-        " AND (? IS NULL OR content_revision = ?)",
-        (
-            now,
-            by,
-            json.dumps(payload),
-            by,
-            json.dumps(payload),
-            summary,
-            connection_id,
-            account,
-            card_id,
-            expected_revision,
-            expected_revision,
-        ),
-    )
+    shown = json.dumps(payload)
+    with transaction(database):
+        proposed = _proposed_unless_back(database, card_id, shown)
+        changed = database.execute(
+            "UPDATE approvals SET status = 'sending', decided_at = ?, decided_by = ?, payload = ?,"
+            " decided_lit = CASE WHEN ? = 'spoken' THEN decided_lit ELSE NULL END,"
+            " proposed_payload = ?, revised_from = NULL, outcome = NULL,"
+            " summary = COALESCE(?, summary), connection_id = COALESCE(?, connection_id),"
+            " account = COALESCE(?, account)"
+            " WHERE id = ? AND status = 'pending'"
+            " AND (? IS NULL OR content_revision = ?)",
+            (
+                now,
+                by,
+                shown,
+                by,
+                proposed,
+                summary,
+                connection_id,
+                account,
+                card_id,
+                expected_revision,
+                expected_revision,
+            ),
+        ).rowcount
+    return find_card(database, card_id) if changed else None
 
 
 def revise(
@@ -334,14 +350,15 @@ def revise(
     rewrite started from unsent edits). None, changing nothing, when the card isn't pending."""
     shown = json.dumps(payload)
     started = json.dumps(before) if before is not None else None
-    return _swap(
-        database,
-        card_id,
-        f"UPDATE approvals SET revised_from = COALESCE(?, payload), payload = ?,"
-        f" proposed_payload = {_PROPOSED_UNLESS_BACK}, summary = COALESCE(?, summary)"
-        " WHERE id = ? AND status = 'pending' AND (? IS NULL OR content_revision = ?)",
-        (started, shown, shown, summary, card_id, expected_revision, expected_revision),
-    )
+    with transaction(database):
+        proposed = _proposed_unless_back(database, card_id, shown)
+        changed = database.execute(
+            "UPDATE approvals SET revised_from = COALESCE(?, payload), payload = ?,"
+            " proposed_payload = ?, summary = COALESCE(?, summary)"
+            " WHERE id = ? AND status = 'pending' AND (? IS NULL OR content_revision = ?)",
+            (started, shown, proposed, summary, card_id, expected_revision, expected_revision),
+        ).rowcount
+    return find_card(database, card_id) if changed else None
 
 
 def change_waiting(
@@ -355,14 +372,15 @@ def change_waiting(
     """Keeps what Atlas proposed; the card stays pending. None, changing nothing, when the card
     isn't pending."""
     shown = json.dumps(payload)
-    return _swap(
-        database,
-        card_id,
-        f"UPDATE approvals SET payload = ?, proposed_payload = {_PROPOSED_UNLESS_BACK},"
-        " summary = COALESCE(?, summary)"
-        " WHERE id = ? AND status = 'pending' AND (? IS NULL OR content_revision = ?)",
-        (shown, shown, summary, card_id, expected_revision, expected_revision),
-    )
+    with transaction(database):
+        proposed = _proposed_unless_back(database, card_id, shown)
+        changed = database.execute(
+            "UPDATE approvals SET payload = ?, proposed_payload = ?,"
+            " summary = COALESCE(?, summary)"
+            " WHERE id = ? AND status = 'pending' AND (? IS NULL OR content_revision = ?)",
+            (shown, proposed, summary, card_id, expected_revision, expected_revision),
+        ).rowcount
+    return find_card(database, card_id) if changed else None
 
 
 def undo_revise(
@@ -373,16 +391,23 @@ def undo_revise(
     summary: str | None = None,
 ) -> Card | None:
     """None, changing nothing, when the card isn't pending or has no change to undo."""
-    return _swap(
-        database,
-        card_id,
-        "UPDATE approvals SET payload = revised_from, revised_from = NULL,"
-        " proposed_payload = CASE WHEN proposed_payload = revised_from THEN NULL"
-        " ELSE proposed_payload END, summary = COALESCE(?, summary)"
-        " WHERE id = ? AND status = 'pending' AND revised_from IS NOT NULL"
-        " AND (? IS NULL OR content_revision = ?)",
-        (summary, card_id, expected_revision, expected_revision),
-    )
+    with transaction(database):
+        row = database.execute(
+            "SELECT proposed_payload, revised_from FROM approvals WHERE id = ?", (card_id,)
+        ).fetchone()
+        if row is None or row[1] is None:
+            return None
+        restored = row[1]
+        proposed = row[0]
+        next_proposed = None if _same_payload(proposed, restored) else proposed
+        changed = database.execute(
+            "UPDATE approvals SET payload = ?, revised_from = NULL,"
+            " proposed_payload = ?, summary = COALESCE(?, summary)"
+            " WHERE id = ? AND status = 'pending' AND revised_from IS NOT NULL"
+            " AND (? IS NULL OR content_revision = ?)",
+            (restored, next_proposed, summary, card_id, expected_revision, expected_revision),
+        ).rowcount
+    return find_card(database, card_id) if changed else None
 
 
 def dismiss(

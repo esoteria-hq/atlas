@@ -13,13 +13,16 @@ import type {
   PlanAccountView,
   SignInFolder,
   SubscriptionName,
+  SubscriptionProgramView,
 } from "../../../contract/generated";
 import { useEngine } from "../../api/engine-context";
 import { programsQuery } from "../../api/model-key";
 import { useEngineHere } from "../../api/self-hosted";
 import { selfHosting } from "../../api/self-hosting";
+import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
+import { useTimer } from "../../lib/timers";
 import { useOffline } from "../../store/reach";
 import { Row } from "./settings-parts";
 
@@ -60,6 +63,103 @@ export function chosenAccount(
 export function useForAtlas(): boolean {
   const here = useEngineHere();
   return here === true && Boolean(window.atlas.selfHosting);
+}
+
+export function UpdatePlanRow({
+  name,
+  programData,
+  busy,
+  onUpdated,
+}: {
+  name: SubscriptionName;
+  programData: SubscriptionProgramView | undefined;
+  busy: boolean;
+  onUpdated: () => Promise<void>;
+}) {
+  const canUpdateHere = useForAtlas();
+  const offline = useOffline();
+  const [updating, setUpdating] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const copyTimer = useTimer();
+  const latest = programData?.latest_version;
+  const command = programData?.update;
+  if (!latest || !command) return null;
+  const { program } = PLAN_PROGRAM[name];
+  const installed = programData?.version;
+  const showCopy = !canUpdateHere || failed;
+
+  const copyCommand = async () => {
+    const done = await attempt(navigator.clipboard.writeText(command));
+    if (!done.ok) {
+      toast("Couldn't copy to clipboard.");
+      return;
+    }
+    setCopied(true);
+    toast(`Copied ${program} update command.`);
+    copyTimer.start(1800, () => setCopied(false));
+  };
+
+  const runUpdate = async () => {
+    setUpdating(true);
+    setFailed(false);
+    const done = await attempt(selfHosting().updatePlan(name));
+    if (!done.ok || done.value !== "done") {
+      setUpdating(false);
+      setFailed(true);
+      toast(`Couldn't update ${program} automatically. Copy the command below instead.`);
+      return;
+    }
+    await onUpdated();
+    setUpdating(false);
+    toast(`Updated ${program} to ${latest}.`);
+  };
+
+  return (
+    <Row
+      title={`${program} ${latest} is available`}
+      sub={
+        updating ? (
+          `Updating ${program} and refreshing models…`
+        ) : showCopy ? (
+          <span className="flex flex-col gap-1.5">
+            <span>
+              {failed
+                ? `Automatic update didn't finish. Run this command in your terminal, then click Refresh.`
+                : `${installed ? `Installed: ${installed}. ` : ""}Run on your Atlas computer to unlock newer models, then click Refresh.`}
+            </span>
+            <code className="inline-block max-w-full overflow-x-auto whitespace-nowrap rounded-md border border-hair bg-paper px-2 py-0.5 font-mono text-[11px] text-ink-2">
+              {command}
+            </code>
+          </span>
+        ) : (
+          `${installed ? `Installed: ${installed}. ` : ""}Newer models may require updating ${program}.`
+        )
+      }
+    >
+      {showCopy ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="quiet"
+          disabled={busy}
+          onClick={() => void copyCommand()}
+        >
+          {copied ? "Copied" : "Copy command"}
+        </Button>
+      ) : (
+        <Button
+          type="button"
+          size="sm"
+          variant="quiet"
+          disabled={busy || updating || offline}
+          onClick={() => void runUpdate()}
+        >
+          {updating ? "Updating…" : `Update ${program}`}
+        </Button>
+      )}
+    </Row>
+  );
 }
 
 /** An account for Atlas alone: the one it is, Use it when the chats run elsewhere, and Use a

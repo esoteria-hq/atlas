@@ -4,7 +4,7 @@ import { useStore } from "@nanostores/react";
 import { useEffect, useState } from "react";
 import type { DrivePlace, DriveRefusal, OpenFile } from "../../api/files";
 import { sessionFilesKey } from "../../api/session-files";
-import { useFilesApi } from "../../api/published-files";
+import { openFileVersionOf, useFilesApi } from "../../api/published-files";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
@@ -15,6 +15,7 @@ import { $sharingNext } from "../../store/sharing";
 import { downloadFile, downloadWords, isCanvas } from "./download";
 import { DRIVE, DriveFileKey } from "./DriveFileKey";
 import { SharePanel } from "./SharePanel";
+import { canvasPieceId, openPiece } from "../make";
 
 const MAKER = { google: "Google", microsoft: "Microsoft" } as const;
 
@@ -121,6 +122,21 @@ export function FileKeys({
           >
             <Icon name="upload" size="xs" />
             {placing ? "Saving to Drive…" : "Save to Drive"}
+          </Button>
+        )}
+        {canvas && (
+          <Button
+            variant="quiet"
+            size="sm"
+            onClick={() =>
+              openPiece(
+                navigator,
+                canvasPieceId({ id: file.id, version_of: openFileVersionOf(file) }),
+              )
+            }
+          >
+            <Icon name="dashboard" size="xs" />
+            Open in Make
           </Button>
         )}
         {file.meta.retained && (

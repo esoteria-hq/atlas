@@ -15,6 +15,7 @@ from atlas.store.card_outcomes import (
     Ending,
     SavingToDrafts,
     SentYourself,
+    Superseded,
     card_outcome,
     endings,
 )
@@ -70,26 +71,40 @@ def _became(card: Card, provider: str | None, ending: Ending | None) -> str:
         case "saved":
             return "saved to the mailbox's Drafts. Nothing was sent."
         case "went":
-            done = _done(card, provider)
-            edited = card.edited_fields()
-            if edited:
-                changes = "; ".join(_edit(card, name) for name in edited)
-                return f"approved after the user's edits ({changes}), and {done}"
-            return f"approved, and {done}"
+            return _went_words(card, provider)
         case "denied" | "dismissed":
-            if card.problem:
-                return f"closed after the user's decision: {card.problem}"
-            return "dismissed by the user" + REFUSED
+            return (
+                f"closed after the user's decision: {card.problem}"
+                if card.problem
+                else "dismissed by the user" + REFUSED
+            )
         case "expired":
             return "expired before the user answered it" + _why(card)
         case "cancelled":
             return "cancelled by the user's new message before they answered it" + _why(card)
         case "withdrawn":
             return "withdrawn by Atlas" + _why(card)
+        case "superseded":
+            return _superseded_words(card, decided.reason)
         case "cant_tell":
             return f"approved, outcome unknown: {card.problem}{MAY_HAVE_GONE}"
         case "waiting" | "working" | "failed":
             return f"approved, but it failed: {card.problem}"
+
+
+def _went_words(card: Card, provider: str | None) -> str:
+    done = _done(card, provider)
+    edited = card.edited_fields()
+    if edited:
+        changes = "; ".join(_edit(card, name) for name in edited)
+        return f"approved after the user's edits ({changes}), and {done}"
+    return f"approved, and {done}"
+
+
+def _superseded_words(card: Card, reason: object) -> str:
+    if isinstance(reason, Superseded):
+        return f"superseded by card {reason.by_card_id} (withdrawn; only the newer draft waits)"
+    return "superseded by a newer draft (withdrawn; only the newer draft waits)" + _why(card)
 
 
 def _why(card: Card) -> str:

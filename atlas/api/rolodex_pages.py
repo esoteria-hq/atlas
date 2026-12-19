@@ -27,6 +27,7 @@ from atlas.api.contracts.rolodex_pages import (
     LeftOutBy,
     ListTab,
     OpenDeal,
+    PageConnection,
     PageDeal,
     PageKind,
     PageLink,
@@ -65,7 +66,7 @@ from atlas.api.rolodex_undone import close_undone, figures_off
 from atlas.api.rpc_errors import RpcError
 from atlas.approvals import card_worth
 from atlas.memory.addressing import as_you
-from atlas.store import rolodex_history, rolodex_people, rolodex_uploads
+from atlas.store import rolodex_connections, rolodex_history, rolodex_people, rolodex_uploads
 from atlas.store import rolodex_pages as pages
 from atlas.store.connections import list_connections
 from atlas.store.rolodex_deal_pages import entry_named
@@ -100,8 +101,7 @@ _WORK_TABS: dict[str, RolodexTab] = {
 _STALE_AFTER = 90 * 86400
 _UNDO_WORDS = "Undo, from History"
 _UNDO_REFUSED = (
-    "Your Rolodex as it is now can't take that change back. Ask Atlas in chat to change the page"
-    " instead."
+    "People as it is now can't take that change back. Ask Atlas in chat to change the page instead."
 )
 # Every list, in the order a page's `shown_on` and the counts name them.
 LIST_TABS: tuple[ListTab, ...] = get_args(ListTab.__value__)
@@ -381,10 +381,12 @@ async def _page(connection: RpcConnection, params: RolodexPageParams) -> Rolodex
         indexed = pages.indexed(path)
         if page is None or indexed is None or indexed.kind not in SHOWN_KINDS:
             return RolodexPageResult(page=None)
-        names = {entry.path: entry.name for entry in pages.listed()}
+        every = pages.listed()
+        names = {entry.path: entry.name for entry in every}
         links_out, links_in = pages.links(path)
         out = [p for p in links_out if kind_of_path(p) in SHOWN_KINDS]
         into = [p for p in links_in if kind_of_path(p) in SHOWN_KINDS]
+        found_connections = rolodex_connections.connections_for(path, every)
         top = indexed.top
         _, body = split_page(page.text)
         shown = as_you(body, on_a_page=True)
@@ -417,6 +419,14 @@ async def _page(connection: RpcConnection, params: RolodexPageParams) -> Rolodex
             shown_body=shown,
             links_to=[PageLink(path=p, name=names.get(p)) for p in out],
             linked_from=[PageLink(path=p, name=names.get(p)) for p in into],
+            connections=[
+                PageConnection(
+                    kind=conn.kind,
+                    via=[PageLink(path=p, name=names.get(p)) for p in conn.via],
+                    reason=as_you(conn.reason, on_a_page=True) if conn.reason else None,
+                )
+                for conn in found_connections
+            ],
             overview=_overview(overview, next_lapsed=next_lapsed),
             sections=[
                 PageSection(

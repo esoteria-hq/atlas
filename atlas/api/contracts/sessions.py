@@ -5,7 +5,7 @@ from typing import Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from atlas.api.contracts.compose import OnScreen
-from atlas.api.contracts.events import ToolWaitingPayload
+from atlas.api.contracts.events import ReasoningThoughtPayload, ToolWaitingPayload
 from atlas.api.contracts.request_keys import Keyed
 from atlas.api.contracts.stored_sessions import HistoryComeback, HistoryPart
 from atlas.work_areas import WorkArea
@@ -83,6 +83,10 @@ class InflightRun(BaseModel):
     comeback: InflightComeback | None = Field(
         default=None, description="The run is a Comeback's; null for any other run."
     )
+    thoughts: list[ReasoningThoughtPayload] = Field(
+        default_factory=list[ReasoningThoughtPayload],
+        description="Reasoning summaries streamed so far in the current in-flight run.",
+    )
 
 
 class SessionResumeResult(BaseModel):
@@ -123,6 +127,35 @@ class CanvasSelection(BaseModel):
     block: str = Field(min_length=1, max_length=60)
     row: int | None = Field(default=None, ge=0)
     text: str = Field(default="", max_length=500)
+
+
+class DocReviewComment(BaseModel):
+    """One pinned user comment on an open Doc, submitted as part of a batch revision."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["doc"] = "doc"
+    file_id: str = Field(min_length=1, max_length=100)
+    quote: str = Field(min_length=1, max_length=500)
+    note: str = Field(min_length=1, max_length=1000)
+    version: int | None = Field(default=None, ge=1)
+
+
+class CanvasReviewComment(BaseModel):
+    """One pinned user comment on a block or row of an open Canvas, for a batch revision."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["canvas"] = "canvas"
+    file_id: str = Field(min_length=1, max_length=100)
+    at: str = Field(pattern=r"^\d{1,6}:\d{1,6}$")
+    block: str = Field(min_length=1, max_length=60)
+    row: int | None = Field(default=None, ge=0)
+    text: str = Field(default="", max_length=500)
+    note: str = Field(min_length=1, max_length=1000)
+
+
+type ReviewComment = DocReviewComment | CanvasReviewComment
 
 
 class PromptSubmitParams(BaseModel):
@@ -178,6 +211,11 @@ class PromptSubmitParams(BaseModel):
             "The part of a Canvas the user clicked before typing, which the message is about."
         ),
     )
+    review_comments: list[ReviewComment] = Field(
+        default_factory=list[ReviewComment],
+        max_length=25,
+        description="Pinned comments on an open Doc or Canvas to apply in one pass.",
+    )
     execution_id: str | None = Field(
         default=None,
         min_length=1,
@@ -190,7 +228,7 @@ class PromptSubmitParams(BaseModel):
 
     @model_validator(mode="after")
     def _truncation_is_confirmed(self) -> Self:
-        if not self.text.strip() and not self.file_ids:
+        if not self.text.strip() and not self.file_ids and not self.review_comments:
             raise ValueError("Enter a message or attach a file.")
         if self.truncate_before_message_id is not None and not self.confirm_truncate:
             raise ValueError("truncate_before_message_id needs confirm_truncate: true")

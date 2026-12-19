@@ -20,6 +20,7 @@ from atlas.store import (
     research_charges,
     stuck_cards,
     task_states,
+    task_suspension,
     tasks,
     youtube_quota,
 )
@@ -175,3 +176,62 @@ def test_a_routine_found_unready_after_the_user_stopped_it_shows_no_stuck_card()
         )
         assert _now(database, task.id).status == "stopped"
         assert stuck_cards.find(database, task.id) is None
+
+
+def test_task_states_release_yield_complete_and_stop_going() -> None:
+    with closing(connect()) as database:
+        staged = card_work(database, card=False)
+        task_states.release_to_ready(database, staged.id)
+        ready = _now(database, staged.id)
+        assert (ready.status, ready.owner, ready.lease_until) == ("ready", None, 0)
+
+        yielding = card_work(database, card=False)
+        task_states.yield_to_waiting(database, yielding.id, yielding.owner, yielding.epoch)
+        waited = _now(database, yielding.id)
+        assert (waited.status, waited.owner, waited.lease_until) == ("waiting", None, 0)
+
+        answering = card_work(database, card=False)
+        task_states.wait_on_the_rep(database, answering.id, "answer", now=2)
+        assert task_states.complete_answered(database, answering.id, now=3)
+        assert not task_states.complete_answered(database, answering.id, now=4)
+        done_ans = _now(database, answering.id)
+        assert (done_ans.status, done_ans.wait_reason) == ("completed", None)
+
+        resolved = card_work(database, card=False)
+        task_states.wait_on_the_rep(database, resolved.id, "resolved", now=2)
+        task_states.complete_resolved(database, resolved.id, now=3)
+        done_res = _now(database, resolved.id)
+        assert (done_res.status, done_res.wait_reason) == ("completed", "resolved")
+
+        task_states.stop_going(database)
+        assert _now(database, staged.id).status == "stopped"
+        assert _now(database, done_res.id).status == "completed"
+
+
+def test_resume_family_readies_routine_paused_tasks_only() -> None:
+    with closing(connect()) as database:
+        parent = card_work(database, card=False)
+        child = tasks.begin(
+            database,
+            session_id=parent.session_id,
+            message_id=parent.message_id,
+            instruction="helper",
+            trigger="job",
+            toolset="chat",
+            owner="engine",
+            now=1,
+            parent_id=parent.id,
+        )
+        task_suspension.suspend_family(database, parent.id, "routine-pause", now=2)
+        assert _now(database, parent.id).wait_reason == "routine-pause"
+        assert _now(database, child.id).wait_reason == "routine-pause"
+
+        task_suspension.resume_family(database, parent.id, "routine-pause", now=3)
+        assert (_now(database, parent.id).status, _now(database, parent.id).wait_reason) == (
+            "ready",
+            None,
+        )
+        assert (_now(database, child.id).status, _now(database, child.id).wait_reason) == (
+            "ready",
+            None,
+        )

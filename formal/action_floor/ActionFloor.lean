@@ -50,6 +50,8 @@ structure Card where
   file : Bool := false
   /-- Its words link to a private file (Drive, Docs, OneDrive, SharePoint, Dropbox, Box, Notion). -/
   privateLink : Bool := false
+  /-- Its words carry private banking or financial account data (`financial_data_guard.carries_bank_data`). -/
+  bankData : Bool := false
   /-- An email with a campaign's footer. -/
   footer : Bool := false
   /-- A Slack message or edit notifying the whole conversation. -/
@@ -126,6 +128,9 @@ structure Settings where
   user's own words, or its session holds a result of a tool whose results are others' words. A
   given fact here: the model proves what follows from it, not how it is found. -/
   readOutside : Bool
+  /-- The chat has read private financial data (`financial_data_guard.read`). A given fact here:
+  the model proves what follows from it, not how it is found. -/
+  readFinance : Bool
   deriving Repr
 
 /-- `floor.screen_input_clear`: a foreground full-desktop screen input clear of the floor. -/
@@ -150,6 +155,7 @@ def clearOfFloor (c : Card) : Bool :=
 
 /-- `floor.send_clear` for an email, Slack message or text. -/
 def sendClear (c : Card) : Bool :=
+  !c.bankData &&
   match c.kind with
   | .email => !c.many && !c.file && !c.footer && !c.privateLink
   | .slack => !c.many && !c.file && !c.everyone && !c.privateLink
@@ -166,13 +172,13 @@ def reachesPeople (c : Card) : Bool :=
 
 /-- `sends.goes_now`, for a card that reaches people: passed on to Auto Review, or not. -/
 def sendGoes (c : Card) (s : Settings) : Bool :=
-  if !s.guarded || s.runKeepsCards || s.level == .needsApproval then false
+  if s.readFinance || !s.guarded || s.runKeepsCards || s.level == .needsApproval then false
   else if c.kind != .browserSend && s.reviewRequired then false
   else match c.kind with
     | .email | .slack =>
       sendClear c && (s.dispatched == .directSend || s.draftsOff || (s.atlasOwn && s.ruleCovers))
     | .text => sendClear c && s.textAllowed
-    | .browserSend => !c.buttonKept
+    | .browserSend => !c.buttonKept && !c.bankData
     | _ => clearOfFloor c
 
 /-- `edits.ordinary`: a known reversible edit. A raw method that changes access or sends is
@@ -208,9 +214,10 @@ def passedOn (c : Card) (s : Settings) : Bool :=
 
 /-- `sends.skips_review`: a card passed on goes with no review on the user's level, Always
 allow (Needs approval never passes one on), but not a card reaching people in a chat that has
-read outside content. -/
+read outside content or private financial data. -/
 def skipsReview (c : Card) (s : Settings) : Bool :=
-  (s.level == .alwaysAllow || s.level == .needsApproval) && !(reachesPeople c && s.readOutside)
+  (s.level == .alwaysAllow || s.level == .needsApproval) &&
+    !(reachesPeople c && (s.readOutside || s.readFinance))
 
 /-- The decision's answer: '0' the card waits for the user, '1' it is passed on (and, reaching
 people, meets the reviewer), '2' it reaches people, is passed on and goes on the user's level with
@@ -222,10 +229,10 @@ def answer (c : Card) (s : Settings) : Char :=
 /-- The floor: what keeps its card whatever the user's settings say. -/
 def kept (c : Card) : Bool :=
   match c.kind with
-  | .email => c.many || c.file || c.privateLink || c.footer
-  | .slack => c.many || c.file || c.privateLink || c.everyone
-  | .text => !c.oneToOne || c.file || c.privateLink
-  | .browserSend => c.buttonKept
+  | .email => c.many || c.file || c.privateLink || c.bankData || c.footer
+  | .slack => c.many || c.file || c.privateLink || c.bankData || c.everyone
+  | .text => !c.oneToOne || c.file || c.privateLink || c.bankData
+  | .browserSend => c.buttonKept || c.bankData
   | .calendar => c.calAction == .cancel || (c.many && c.notify)
   | .crm | .notes => false
   | .toolAction =>
@@ -242,29 +249,29 @@ def kept (c : Card) : Bool :=
 
 /-- A card the floor keeps is never clear of it, so Always allow never lets it go. -/
 theorem keptIsNotClear (c : Card) (h : kept c = true) : clearOfFloor c = false := by
-  obtain ⟨kind, many, file, privateLink, footer, everyone, oneToOne, buttonKept, calAction,
-    notify, shared, tool, tellsPeople, deletes, accessChange, emailsAList, replaceOrTrash,
-    exactReview, mcpChange, rawEdits, screenDrag, screenDestructiveKey, screenTargetKnown,
-    screenTargetSensitive⟩ := c
+  obtain ⟨kind, many, file, privateLink, bankData, footer, everyone, oneToOne, buttonKept,
+    calAction, notify, shared, tool, tellsPeople, deletes, accessChange, emailsAList,
+    replaceOrTrash, exactReview, mcpChange, rawEdits, screenDrag, screenDestructiveKey,
+    screenTargetKnown, screenTargetSensitive⟩ := c
   cases kind <;> cases tool <;> cases calAction <;>
     simp_all [kept, clearOfFloor, screenInputClear] <;> bv_decide
 
 /-- An email, Slack message or text the floor keeps is never a clear send. -/
 theorem keptIsNotASendClear (c : Card) (h : kept c = true) : sendClear c = false := by
-  obtain ⟨kind, many, file, privateLink, footer, everyone, oneToOne, buttonKept, calAction,
-    notify, shared, tool, tellsPeople, deletes, accessChange, emailsAList, replaceOrTrash,
-    exactReview, mcpChange, rawEdits, screenDrag, screenDestructiveKey, screenTargetKnown,
-    screenTargetSensitive⟩ := c
+  obtain ⟨kind, many, file, privateLink, bankData, footer, everyone, oneToOne, buttonKept,
+    calAction, notify, shared, tool, tellsPeople, deletes, accessChange, emailsAList,
+    replaceOrTrash, exactReview, mcpChange, rawEdits, screenDrag, screenDestructiveKey,
+    screenTargetKnown, screenTargetSensitive⟩ := c
   cases kind <;> cases tool <;> cases calAction <;>
     simp_all [kept, sendClear, screenInputClear] <;> bv_decide
 
 /-- A card the floor keeps that reaches nobody is never an ordinary edit. -/
 theorem keptIsNotOrdinary (c : Card) (h : kept c = true) (quiet : reachesPeople c = false) :
     ordinary c = false := by
-  obtain ⟨kind, many, file, privateLink, footer, everyone, oneToOne, buttonKept, calAction,
-    notify, shared, tool, tellsPeople, deletes, accessChange, emailsAList, replaceOrTrash,
-    exactReview, mcpChange, rawEdits, screenDrag, screenDestructiveKey, screenTargetKnown,
-    screenTargetSensitive⟩ := c
+  obtain ⟨kind, many, file, privateLink, bankData, footer, everyone, oneToOne, buttonKept,
+    calAction, notify, shared, tool, tellsPeople, deletes, accessChange, emailsAList,
+    replaceOrTrash, exactReview, mcpChange, rawEdits, screenDrag, screenDestructiveKey,
+    screenTargetKnown, screenTargetSensitive⟩ := c
   cases kind <;> cases tool <;> cases calAction <;>
     simp_all [kept, ordinary, reachesPeople, screenInputClear] <;> bv_decide
 
@@ -278,7 +285,7 @@ theorem floorHolds (c : Card) (s : Settings) (h : kept c = true) : passedOn c s 
     simp [editGoes, clear, ord]
   · cases c with
     | mk kind =>
-      cases kind <;> simp_all [sendGoes, kept]
+      cases kind <;> simp_all [sendGoes, kept] <;> bv_decide
 
 /-- A send in a chat that has read outside content never goes unreviewed, whatever the user's
 level: what others wrote may have asked for it. -/
@@ -288,6 +295,18 @@ theorem outsideSendsMeetTheReviewer (c : Card) (s : Settings) (reach : reachesPe
   simp [skipsReview, reach, outside]
   split <;> simp
 
+/-- A send in a chat that has read private financial data never goes at once, whatever the
+user's settings: it always waits on its explicit approval card. -/
+theorem financialSendsWaitOnCard (c : Card) (s : Settings) (reach : reachesPeople c = true)
+    (finance : s.readFinance = true) : passedOn c s = false := by
+  simp [passedOn, reach, sendGoes, finance]
+
+/-- Defense-in-depth: a send in a chat that has read private financial data never skips review
+even on Always allow. -/
+theorem financialSendsNeverSkipReview (c : Card) (s : Settings) (reach : reachesPeople c = true)
+    (finance : s.readFinance = true) : skipsReview c s = false := by
+  simp [skipsReview, reach, finance]
+
 /-- The representative cards the Python test builds for real (`test_action_floor_proof.py`). -/
 def representatives : List (String × Card) := [
   ("email to one person", { kind := .email }),
@@ -295,16 +314,20 @@ def representatives : List (String × Card) := [
   ("email with an attachment", { kind := .email, file := true }),
   ("email linking a private file", { kind := .email, privateLink := true }),
   ("email whose subject links a private file", { kind := .email, privateLink := true }),
+  ("email carrying bank data", { kind := .email, bankData := true }),
   ("campaign email", { kind := .email, footer := true }),
   ("slack message", { kind := .slack }),
   ("slack message to a big channel", { kind := .slack, many := true }),
   ("slack message notifying everyone", { kind := .slack, everyone := true }),
   ("slack message with a file", { kind := .slack, file := true }),
+  ("slack message carrying bank data", { kind := .slack, bankData := true }),
   ("text to one person", { kind := .text }),
   ("text to a group", { kind := .text, oneToOne := false }),
   ("text with a file", { kind := .text, file := true }),
+  ("text carrying bank data", { kind := .text, bankData := true }),
   ("website send", { kind := .browserSend }),
   ("website payment", { kind := .browserSend, buttonKept := true }),
+  ("website send carrying bank data", { kind := .browserSend, bankData := true }),
   ("private calendar entry", { kind := .calendar }),
   ("invite to a few guests", { kind := .calendar, notify := true }),
   ("invite to eleven guests", { kind := .calendar, notify := true, many := true }),
@@ -345,7 +368,8 @@ def settings : List Settings := Id.run do
                 for ao in bools do
                   for rc in bools do
                     for ro in bools do
-                      all := all.push ⟨lv, rr, gd, rk, dp, df, ta, ao, rc, ro⟩
+                      for rf in bools do
+                        all := all.push ⟨lv, rr, gd, rk, dp, df, ta, ao, rc, ro, rf⟩
   return all.toList
 
 def levelName : Level → String
@@ -360,7 +384,7 @@ def flag (b : Bool) : String := if b then "1" else "0"
 def settingName (s : Settings) : String :=
   s!"{levelName s.level} {flag s.reviewRequired}{flag s.guarded}{flag s.runKeepsCards} " ++
   s!"{dispatchName s.dispatched} {flag s.draftsOff}{flag s.textAllowed}{flag s.atlasOwn}" ++
-  s!"{flag s.ruleCovers}{flag s.readOutside}"
+  s!"{flag s.ruleCovers}{flag s.readOutside}{flag s.readFinance}"
 
 def quoted (s : String) : String := "\"" ++ s ++ "\""
 

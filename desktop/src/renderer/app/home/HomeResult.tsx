@@ -16,7 +16,7 @@ import {
   CardRuleBox,
   CardStatePill,
 } from "../../components/card-frame";
-import { toast, toastWithUndo, UNDO_MS } from "../../components/toast";
+import { toast, toastWithSilentUndo } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 import { useNavigator } from "../../store/nav";
@@ -67,16 +67,15 @@ export function HomeResult({ record, bare = false }: { record: TrailEntry; bare?
           {byRule ? undefined : ownWordsMarked(letGo.words)}
         </CardRuleBox>
       )}
-      <CardFoot menu={offersAskFirst(by) ? <AskFirst record={record} /> : undefined}>
-        <Button size="sm" variant="ghost" onClick={() => navigator.go("trail", { id: record.id })}>
-          Open the record
-        </Button>
-        {opens && (
-          <CardMainKey onClick={() => window.atlas.links.open(opens.url)}>
-            Open in {opens.app}
-          </CardMainKey>
-        )}
-      </CardFoot>
+      {(offersAskFirst(by) || opens) && (
+        <CardFoot menu={offersAskFirst(by) ? <AskFirst record={record} /> : undefined}>
+          {opens && (
+            <CardMainKey onClick={() => window.atlas.links.open(opens.url)}>
+              Open in {opens.app}
+            </CardMainKey>
+          )}
+        </CardFoot>
+      )}
     </>
   );
   if (bare)
@@ -181,18 +180,14 @@ function AskFirst({ record }: { record: TrailEntry }) {
       setBusy(false);
       return;
     }
-    toastWithUndo(
-      "Atlas will ask you first next time.",
-      {
-        label: "Ask me first next time",
-        run: () =>
-          void change("auto_review.remove_rule", { rule_id: added.id }).then(
-            () => setSaved(false),
-            () => toast("Atlas couldn't take that rule back. Remove it in Settings."),
-          ),
-      },
-      { ms: UNDO_MS },
-    );
+    toastWithSilentUndo("Atlas will ask you first next time.", {
+      label: "Ask me first next time",
+      run: () =>
+        void change("auto_review.remove_rule", { rule_id: added.id }).then(
+          () => setSaved(false),
+          () => toast("Atlas couldn't take that rule back. Remove it in Settings."),
+        ),
+    });
     setBusy(false);
   };
   return (

@@ -48,7 +48,7 @@ describe("reading pages before they open", () => {
     expect(asked(engine, "rolodex.pages")).toBe(1);
     expect(engine.rolodexPages.asked).toEqual([{ tab: "all", skip: 0, limit: 50, reach: 4 }]);
     engine.answering = false;
-    await railTo(user, "Rolodex");
+    await railTo(user, "People");
 
     expect(screen.getByRole("button", { name: /Priya Shah/ })).toBeInTheDocument();
   });
@@ -62,8 +62,8 @@ describe("reading pages before they open", () => {
     const { user } = await openMainWindow({ engine });
     await waitFor(() => expect(engine.calls).toContain("memory.overview"));
 
-    await user.hover(rail().getByRole("button", { name: "Rolodex" }));
-    await railTo(user, "Rolodex");
+    await user.hover(rail().getByRole("button", { name: "People" }));
+    await railTo(user, "People");
     await user.hover(await screen.findByRole("button", { name: /Priya Shah/ }));
     await engineDoes(() => undefined);
 
@@ -95,10 +95,10 @@ describe("reading pages before they open", () => {
     const { user } = await openMainWindow({ engine });
     expect(asked(engine, "rolodex.pages")).toBe(0);
 
-    await user.hover(rail().getByRole("button", { name: "Rolodex" }));
+    await user.hover(rail().getByRole("button", { name: "People" }));
     await waitFor(() => expect(asked(engine, "rolodex.pages")).toBe(1));
     engine.answering = false;
-    await railTo(user, "Rolodex");
+    await railTo(user, "People");
 
     expect(screen.getByRole("button", { name: /Priya Shah/ })).toBeInTheDocument();
   });
@@ -154,7 +154,7 @@ describe("reading pages before they open", () => {
     await openMainWindow({ engine });
     expect(asked(engine, "rolodex.pages")).toBe(0);
 
-    act(() => rail().getByRole("button", { name: "Rolodex" }).focus());
+    act(() => rail().getByRole("button", { name: "People" }).focus());
 
     await waitFor(() => expect(asked(engine, "rolodex.pages")).toBe(1));
   });
@@ -182,7 +182,7 @@ describe("the page copy in the window", () => {
       return all();
     };
     const { user } = await openMainWindow({ engine: engineWithPriya(), pageCopy: shelf });
-    const navigating = railTo(user, "Rolodex");
+    const navigating = railTo(user, "People");
     release();
     await navigating;
     expect(await screen.findByRole("button", { name: /Priya Shah/ })).toBeInTheDocument();
@@ -191,7 +191,7 @@ describe("the page copy in the window", () => {
   it("opens the next window's Rolodex with what it last showed, before Atlas answers", async () => {
     const shelf = memoryShelf();
     const first = await openMainWindow({ engine: engineWithPriya(), pageCopy: shelf });
-    await railTo(first.user, "Rolodex");
+    await railTo(first.user, "People");
     await screen.findByRole("button", { name: /Priya Shah/ });
     await written();
     await waitFor(() => expect(holdsRolodex(shelf)).toBe(true));
@@ -200,7 +200,7 @@ describe("the page copy in the window", () => {
     const silent = engineWithPriya();
     const next = await openMainWindow({ engine: silent, pageCopy: shelf });
     silent.answering = false;
-    await railTo(next.user, "Rolodex");
+    await railTo(next.user, "People");
 
     expect(screen.getByRole("button", { name: /Priya Shah/ })).toBeInTheDocument();
   });
@@ -385,7 +385,7 @@ describe("the page copy in the window", () => {
       },
     ];
     const openPriya = async (window: Awaited<ReturnType<typeof openMainWindow>>) => {
-      await railTo(window.user, "Rolodex");
+      await railTo(window.user, "People");
       await window.user.click(
         await within(await screen.findByRole("tabpanel")).findByRole("button", {
           name: /Priya Shah/,
@@ -638,7 +638,7 @@ describe("the page copy in the window", () => {
     const shelf = memoryShelf();
     const { user } = await openMainWindow({ engine: engineWithPriya(), pageCopy: shelf });
     const reopen = vi.spyOn(window.atlas.signIn, "reopen");
-    await railTo(user, "Rolodex");
+    await railTo(user, "People");
     await screen.findByRole("button", { name: /Priya Shah/ });
     await written();
     await waitFor(() => expect(holdsRolodex(shelf)).toBe(true));
@@ -656,7 +656,7 @@ describe("the page copy in the window", () => {
     const shelf = memoryShelf();
     const engine = engineWithPriya();
     const { user } = await openMainWindow({ engine, pageCopy: shelf });
-    await railTo(user, "Rolodex");
+    await railTo(user, "People");
     await screen.findByRole("button", { name: /Priya Shah/ });
     await written();
     await waitFor(() => expect(holdsRolodex(shelf)).toBe(true));

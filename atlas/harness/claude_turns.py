@@ -5,22 +5,19 @@ routine's run, the Coordinator, a Subagent
 import asyncio
 import json
 import logging
-import tempfile
 import uuid
 from collections import defaultdict, deque
 from collections.abc import (
     AsyncGenerator,
     AsyncIterable,
     AsyncIterator,
-    Awaitable,
     Callable,
-    Sequence,
 )
 from contextlib import aclosing, suppress
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 from types import TracebackType
-from typing import TYPE_CHECKING, Any, Literal, Protocol, Self, cast
+from typing import TYPE_CHECKING, Any, Protocol, Self, cast
 
 from claude_agent_sdk import (
     AssistantMessage,
@@ -38,46 +35,56 @@ from claude_agent_sdk import (
     ToolUseBlock,
     create_sdk_mcp_server,
 )
-from claude_agent_sdk.types import (
-    HookContext,
-    HookInput,
-    HookJSONOutput,
-    PermissionResult,
-    PermissionResultAllow,
-    PermissionResultDeny,
-    ToolPermissionContext,
-)
+from claude_agent_sdk.types import HookContext, HookInput, HookJSONOutput
 
 from atlas import paths
-from atlas.config import Effort, execution_policy
 from atlas.harness import (
     after_step,
+    claude_history,
     claude_subscription,
     conversation_notes,
     early_wake,
     plan_limit,
     stopped_calls,
     subscription_choice,
-    task_endings,
+    warm_chat_sessions,
 )
 from atlas.harness.after_step import hands_over
-from atlas.harness.call_so_far import SoFar, safe_call
-from atlas.harness.claude_history import ATLAS_TOOLS, first_message, follow_up
+from atlas.harness.call_so_far import SoFar
+from atlas.harness.claude_history import (
+    ATLAS_TOOLS,
+    PromptPart,
+    argument_key,
+    function_tools,
+    tool_schema,
+)
+from atlas.harness.claude_history import claude_effort as claude_effort
+from atlas.harness.claude_history import usage_of as usage_of
 from atlas.harness.control import CallCancelled
 from atlas.harness.corrections import sync_instruction_revision, take_corrections
 from atlas.harness.events import MessageComplete, RunEvent, RunFailure, ToolComplete
-from atlas.harness.loop import compress_due, deliver_reply, wrap_up
+from atlas.harness.loop import compress_due, deliver_reply, refresh_turn_skills, wrap_up
+from atlas.harness.model_errors import PlanLimitFailover
 from atlas.harness.openai_transport import ModelRequest
+from atlas.harness.subscription_turn_common import (
+    ParkState,
+    can_park_warm,
+    chosen_subscription_model,
+    pre_step_abort,
+    prepare_redirect,
+    record_run_usage,
+    save_assistant_message,
+    steps_left,
+    stored_tool_result,
+)
 from atlas.harness.tool_call import tool_start
 from atlas.harness.tool_step import run_tool
-from atlas.source_evidence import tool_result
-from atlas.store import model_holds, model_keys, runs, task_progress, tasks, waits
+from atlas.harness.warm_chat_sessions import ClaudeSessionBridge, ClaudeWarmKey, WarmClaudeSession
+from atlas.store import model_holds, runs, tasks
 from atlas.store import sessions as stored
-from atlas.store.db import transaction
-from atlas.store.sessions import JsonObject, ToolCall, active_history, add_message
-from atlas.store.usage import Usage, record_usage
-from atlas.text_security import redact
-from atlas.tools.registry import from_others, skill_context_prompt
+from atlas.store import subscription_waterfall as waterfall_store
+from atlas.store.sessions import JsonObject, ToolCall
+from atlas.store.usage import Usage
 
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
@@ -151,7 +158,12 @@ def open_session(options: ClaudeAgentOptions) -> ClaudeClient:
 
 
 async def claude_turns(
-    run: "RunContext", offered: frozenset[str], request: Callable[[], ModelRequest], claude: Path
+    run: "RunContext",
+    offered: frozenset[str],
+    request: Callable[[], ModelRequest],
+    claude: Path,
+    *,
+    allow_failover: bool = False,
 ) -> AsyncGenerator[RunEvent]:
     """The chat run's turn on Claude, the user's own `claude` program, ending with one
     MessageComplete: its answer, a call that ended or held the turn, a Stop, or what kept Claude
@@ -161,16 +173,16 @@ async def claude_turns(
     while True:
         async for compacted in compress_due(run):
             yield compacted
-        run.skill_note = await skill_context_prompt(
-            replace(run.tool_context, catalog=replace(run.tool_context.catalog, offered=offered))
-        )
         for taken in await take_corrections(run, cut=None):
             yield taken
+        await refresh_turn_skills(run, offered=offered)
         conversation_notes.write(run, grace=False)
+        run.relevant_skills = ""
         sync_instruction_revision(run)
-        spent = (left := _steps_left(run)) <= 0
+        spent = (left := steps_left(run)) <= 0
         if not spent:
-            turn = _Turn(run, offered, total, claude, left)
+            spec = _TurnSpec(offered, total, claude, left, allow_failover=allow_failover)
+            turn = _Turn(run, spec)
             async with aclosing(turn.events(request)) as events:
                 async for event in events:
                     yield event
@@ -182,12 +194,6 @@ async def claude_turns(
                 async for event in closing:
                     yield event
             return
-
-
-def _steps_left(run: "RunContext") -> int:
-    task = run.tool_context.run_state.task
-    spent = tasks.find(run.connection, task.id) if task else None
-    return execution_policy().iterations - (spent.iterations if spent else 0)
 
 
 @dataclass(frozen=True)
@@ -206,19 +212,28 @@ class _Over:
     error: ClaudeSDKError | None = None
 
 
+@dataclass(frozen=True)
+class _TurnSpec:
+    offered: frozenset[str]
+    total: Usage
+    claude: Path
+    steps: int
+    allow_failover: bool = False
+
+
 class _Turn:
     """One Claude session of a chat run, from its first message to its end."""
 
-    def __init__(
-        self, run: "RunContext", offered: frozenset[str], total: Usage, claude: Path, steps: int
-    ) -> None:
+    def __init__(self, run: "RunContext", spec: _TurnSpec) -> None:
         self._run = run
-        self._claude = claude
-        self._offered = offered
-        self._step_cap = steps
-        self.total = total
+        self._claude = spec.claude
+        self._offered = spec.offered
+        self._step_cap = spec.steps
+        self._allow_failover = spec.allow_failover
+        self._cleared_cooldown = False
+        self.total = spec.total
         self.spent = False
-        self._names = {str(tool["name"]) for tool in _function_tools(run.tools)}
+        self._names = {str(tool["name"]) for tool in function_tools(run.tools)}
         self._queue: asyncio.Queue[Message | _Asked | _Over] = asyncio.Queue()
         self._ids: defaultdict[tuple[str, str], deque[str]] = defaultdict(deque)
         self._seen: set[str] = set()
@@ -235,19 +250,18 @@ class _Turn:
         self._sign_in: claude_subscription.ClaudeSignIn = claude_subscription.signed_in_with(
             run.connection
         )
-        sub = model_keys.saved_subagent(run.connection) if run.tool_context.run.subagent else None
-        if sub is not None and sub.mode == "subscription" and sub.subscription == "claude":
-            self._chosen_model: str | None = sub.model
-        else:
-            chosen_sub = model_keys.subscription(run.connection)
-            self._chosen_model = (
-                chosen_sub.model if chosen_sub and chosen_sub.name == "claude" else None
-            )
+        self._chosen_model = chosen_subscription_model(run, "claude")
         self._resets_at: float | None = None
+        self._can_take_warm = warm_chat_sessions.can_take(run)
+        self._reused_warm = False
         self._ended = False
         self._redirected = False
         self._response_done = False
         self._draining = False
+        self._saw_activity = False
+        self._broke = False
+        self._handed_over = False
+        self._settle_asked: _Asked | None = None
 
     async def events(self, request: Callable[[], ModelRequest]) -> AsyncGenerator[RunEvent]:
         """The session's events, ending with the run's MessageComplete, or with none when the run
@@ -265,65 +279,53 @@ class _Turn:
             yield self._failed(words, "your_key")
             return
         body = self._run.transport.responses_body(request())
+        items = cast(list[JsonObject], body["input"])
         # Closing a generator inside the SDK's client would tear its task group down from the wrong
         # frame.
         ending: MessageComplete | None = None
-        # On the command line the instructions would pass Linux's longest argument (128 KiB).
-        folder = tempfile.TemporaryDirectory(prefix="atlas-claude-")
-        instructions = Path(folder.name) / "instructions.md"
-        instructions.write_text(str(body["instructions"]), encoding="utf-8")
+        handle: WarmClaudeSession | None = None
+        reused = False
+        parked = False
         try:
-            async with open_session(self._options(instructions)) as client:
-                await client.query(first_message(cast(list[JsonObject], body["input"])))
-                while True:
-                    reader = asyncio.ensure_future(self._read(client))
-                    try:
-                        async for event in self._steps():
-                            if isinstance(event, MessageComplete):
-                                ending = event
-                            else:
-                                yield event
-                        if not self._redirected or ending is not None:
-                            break
-                        if not await self._drain_for_redirect(client, reader):
-                            break
-                    finally:
-                        if not reader.done():
-                            reader.cancel()
-                            with suppress(asyncio.CancelledError):
-                                await reader
-                        for asked in self._asked:
-                            if not asked.answer.done():
-                                asked.answer.set_result(_NOT_ANSWERED)
-                    if self._run.control.stop_requested:
-                        for event in stopped_calls.stop(self._run, self._so_far(), self.total):
-                            if isinstance(event, MessageComplete):
-                                ending = event
-                            else:
-                                yield event
+            handle, prompt, reused = await self._acquire(body, items)
+            handle, reused = await self._send_initial(handle, prompt, body, reused=reused)
+            self._reused_warm = reused
+            while True:
+                reader = asyncio.ensure_future(self._read(handle.client))
+                try:
+                    async for event in self._steps():
+                        if isinstance(event, MessageComplete):
+                            ending = event
+                        else:
+                            yield event
+                    if ending is not None:
+                        parked = await self._maybe_park(handle, reader, ending, request)
                         break
-                    compacted_any = False
-                    async for compacted in compress_due(self._run):
-                        compacted_any = True
-                        yield compacted
-                    if compacted_any:
+                    if not self._redirected or not await self._drain(handle.client, reader):
                         break
-                    if _steps_left(self._run) <= 0:
-                        self.spent = True
-                        break
-                    self._run.skill_note = await skill_context_prompt(
-                        replace(
-                            self._run.tool_context,
-                            catalog=replace(self._run.tool_context.catalog, offered=self._offered),
-                        )
-                    )
-                    taken, prompt = await self._next_follow_up(request)
-                    for event in taken:
-                        yield event
-                    if prompt is None:
-                        break
-                    self._reset_for_follow_up()
-                    await client.query(prompt)
+                finally:
+                    if not reader.done():
+                        reader.cancel()
+                        with suppress(asyncio.CancelledError):
+                            await reader
+                    for asked in self._asked:
+                        if not asked.answer.done():
+                            asked.answer.set_result(_NOT_ANSWERED)
+                redirect = await prepare_redirect(
+                    self._run, self._offered, self._so_far(), self.total, request
+                )
+                for event in redirect.events:
+                    yield event
+                if redirect.ending is not None:
+                    ending = redirect.ending
+                    break
+                if redirect.spent:
+                    self.spent = True
+                    break
+                if redirect.follow_up is None:
+                    break
+                self._reset_for_follow_up()
+                await handle.client.query(claude_history.claude_prompt(redirect.follow_up))
         except CLINotFoundError:
             said = claude_subscription.not_installed(self._sign_in)
             model_holds.noted(
@@ -340,32 +342,126 @@ class _Turn:
             ending = self._failed(NOT_FINISHED, "other")
         except ClaudeSDKError as error:
             logger.warning("the Claude session failed: %s", type(error).__name__)
-            ending = self._failed(NOT_FINISHED, "other")
+            ending = (
+                None if reused and not self._saw_activity else self._failed(NOT_FINISHED, "other")
+            )
         finally:
-            folder.cleanup()
+            if handle is not None:
+                handle.bridge.unbind()
+                if not parked:
+                    await warm_chat_sessions.close_warm_claude(handle)
+        if reused and not self._saw_activity and self._broke:
+            return
         if ending is not None:
             yield ending
 
-    async def _next_follow_up(
-        self, request: Callable[[], ModelRequest]
-    ) -> tuple[Sequence[RunEvent], str | None]:
-        before = len(cast(list[JsonObject], self._run.transport.responses_body(request())["input"]))
-        taken = await take_corrections(self._run, cut=None)
-        if not taken:
-            return [], None
-        conversation_notes.write(self._run, grace=False)
-        sync_instruction_revision(self._run)
-        after = cast(list[JsonObject], self._run.transport.responses_body(request())["input"])
-        return taken, follow_up(after[before:])
+    def _warm_key(self, body: dict[str, object]) -> ClaudeWarmKey:
+        return ClaudeWarmKey(
+            claude=self._claude,
+            sign_in_key=warm_chat_sessions.sign_in_digest(self._sign_in),
+            model=self._chosen_model,
+            effort=claude_effort(self._run.effort),
+            instructions_sha256=warm_chat_sessions.text_digest(str(body["instructions"])),
+            tools_sha256=warm_chat_sessions.json_digest(function_tools(self._run.tools)),
+            cwd=paths.atlas_home(),
+        )
 
-    async def _drain_for_redirect(self, client: ClaudeClient, reader: asyncio.Task[None]) -> bool:
+    async def _acquire(
+        self, body: dict[str, object], items: list[JsonObject]
+    ) -> tuple[WarmClaudeSession, tuple[PromptPart, ...], bool]:
+        key = self._warm_key(body)
+        if (
+            self._can_take_warm
+            and self._run.warm_chats is not None
+            and (taken := self._run.warm_chats.take_claude(self._run.session_id, key, items))
+            is not None
+        ):
+            handle, delta = taken
+            handle.bridge.bind(self)
+            if handle.model:
+                self._model = handle.model
+                runs.ran_on(self._model)
+            return handle, claude_history.follow_up(delta), True
+        return await self._open_cold(body, key), claude_history.first_message(items), False
+
+    async def _open_cold(self, body: dict[str, object], key: ClaudeWarmKey) -> WarmClaudeSession:
+        bridge = ClaudeSessionBridge(
+            frozenset(self._names), not_atlas=NOT_ATLAS, not_answered=_NOT_ANSWERED
+        )
+        bridge.bind(self)
+        return await warm_chat_sessions.open_cold_claude(
+            key,
+            str(body["instructions"]),
+            bridge,
+            lambda instructions, br: open_session(self._options(instructions, br)),
+        )
+
+    async def _send_initial(
+        self,
+        handle: WarmClaudeSession,
+        prompt: tuple[PromptPart, ...],
+        body: dict[str, object],
+        *,
+        reused: bool,
+    ) -> tuple[WarmClaudeSession, bool]:
+        try:
+            await handle.client.query(claude_history.claude_prompt(prompt))
+        except (ClaudeSDKError, OSError):
+            if not reused:
+                raise
+            await warm_chat_sessions.close_warm_claude(handle)
+            fresh = await self._open_cold(body, handle.key)
+            items = cast(list[JsonObject], body["input"])
+            await fresh.client.query(
+                claude_history.claude_prompt(claude_history.first_message(items))
+            )
+            return fresh, False
+        return handle, reused
+
+    async def _maybe_park(
+        self,
+        handle: WarmClaudeSession,
+        reader: asyncio.Task[None],
+        ending: MessageComplete,
+        request: Callable[[], ModelRequest],
+    ) -> bool:
+        state = ParkState(self.spent, self._error is not None, self._handed_over)
+        if not can_park_warm(self._run, ending, state):
+            return False
+        settled = (
+            await self._drain(
+                handle.client,
+                reader,
+                answer_asked=(self._settle_asked, self._result(self._settle_asked.call)),
+            )
+            if self._settle_asked is not None
+            else self._response_done
+        )
+        if not settled:
+            return False
+        handle.model = self._model
+        after = cast(list[JsonObject], self._run.transport.responses_body(request())["input"])
+        return warm_chat_sessions.park_warm_session(self._run, handle, after)
+
+    async def _drain(
+        self,
+        client: ClaudeClient,
+        reader: asyncio.Task[None],
+        *,
+        answer_asked: tuple[_Asked, str] | None = None,
+    ) -> bool:
         self._draining = True
         try:
-            for asked in self._asked:
-                if not asked.answer.done():
-                    asked.answer.set_result(stopped_calls.CANCELLED_FOR_CORRECTION)
             if not self._response_done and not reader.done():
                 await client.interrupt()
+            if answer_asked is None:
+                for asked in self._asked:
+                    if not asked.answer.done():
+                        asked.answer.set_result(stopped_calls.CANCELLED_FOR_CORRECTION)
+            else:
+                asked, answer = answer_asked
+                if not asked.answer.done():
+                    asked.answer.set_result(answer)
             await asyncio.wait_for(asyncio.shield(reader), timeout=_DRAIN_SECONDS)
         except (TimeoutError, ClaudeSDKError):
             return False
@@ -471,6 +567,7 @@ class _Turn:
                     yield event
             case _Over(error=error):
                 if error is not None:
+                    self._broke = True
                     logger.warning("the Claude session broke: %s", type(error).__name__)
                     yield self._failed(NOT_FINISHED, "other")
                 elif not self._ended:
@@ -480,11 +577,15 @@ class _Turn:
                 pass
 
     def _said(self, message: AssistantMessage) -> None:
+        self._saw_activity = True
         if message.error is not None:
             self._error = message.error
             return
         # The plan answered: held work goes on, as after a call on a key (`model_holds.works`).
         model_holds.works(self._run.connection, now=self._run.now())
+        if not self._cleared_cooldown:
+            waterfall_store.clear_cooldown(self._run.connection, "claude")
+            self._cleared_cooldown = True
         self._model = message.model or self._model
         self._message_id = message.message_id
         if message.message_id and message.usage:
@@ -497,36 +598,19 @@ class _Turn:
 
     async def _step(self, asked: _Asked) -> AsyncGenerator[RunEvent]:
         run, call = self._run, asked.call
-        task = run.tool_context.run_state.task
+        if steps_left(run) <= 0:
+            self.spent = self._ended = True
+            return
+        self._saw_activity = True
         before, to_type = deliver_reply(run, self._words)
         if not self._save(stored.Message("assistant", before, tool_calls=[call])):
             yield self._end(MessageComplete("interrupted", "", usage=self.total))
             return
         self._words = ""
-        lost = task is not None and task_endings.lost(
-            run.connection, task, run.control, now=run.now()
-        )
-        if lost or run.control.stop_requested:
+        if aborted := pre_step_abort(run, call, self._so_far(), self.total):
             self._ended = True
-            for event in stopped_calls.not_run(run, [call], stopped_calls.CANCELLED):
+            for event in aborted:
                 yield event
-            for event in stopped_calls.stop(run, self._so_far(), self.total):
-                yield event
-            return
-        if run.control.restart_requested:
-            for event in stopped_calls.not_run(
-                run, [call], stopped_calls.RESTARTED, summary=stopped_calls.NOT_RUN_RESTARTED
-            ):
-                yield event
-            yield self._end(MessageComplete("yielded", "", usage=self.total, restarting=True))
-            return
-        current = tasks.find(run.connection, task.id) if task else None
-        if current and current.wait_reason in waits.STOPS_A_RUNS_CALLS:
-            for event in stopped_calls.not_run(
-                run, [call], "Paused to reconcile an unknown outcome."
-            ):
-                yield event
-            yield self._end(MessageComplete("interrupted", "", usage=self.total))
             return
         done: ToolComplete | None = None
         yield tool_start(call, at=run.now())
@@ -560,6 +644,10 @@ class _Turn:
         if done is not None and done.ends_run:
             if done.ok and hands_over(run, asked.call):
                 run.control.hand_over()
+            if warm_chat_sessions.waits_for_user(asked.call):
+                self._handed_over = True
+            elif warm_chat_sessions.should_park(run):
+                self._settle_asked = asked
             ended = MessageComplete(
                 "complete",
                 before,
@@ -571,24 +659,37 @@ class _Turn:
         started = done is not None and done.ok and done.name == "Task"
         if started or self._message_id is None or self._message_id != self._nudged_message_id:
             run.delegate_note = ""
-            after_step.nudge(run, [asked.call.name], started=started)
-            self._nudged_message_id = self._message_id
+            if after_step.nudge(run, [asked.call.name], started=started):
+                self._nudged_message_id = self._message_id
         conversation_notes.write(run, grace=False)
         run.delegate_note = ""
         asked.answer.set_result(self._result(asked.call))
         return []
 
     def _finished(self, result: ResultMessage | None) -> list[RunEvent]:
+        if result is not None:
+            self._response_done = True
         words, to_type = deliver_reply(self._run, self._words)
         self._words = ""
         if words.strip() and not self._save(stored.Message("assistant", words)):
             return [self._end(MessageComplete("interrupted", "", usage=self.total))]
         self._record_left()
         if result is not None and result.subtype == "error_max_turns":
-            self.spent = self._ended = True
+            self._ended = True
+            self.spent = not (self._reused_warm and steps_left(self._run) > 0)
             return []
         failed = result is not None and result.is_error
         if self._error in ("rate_limit", "billing_error"):
+            waterfall_store.record_cooldown(
+                self._run.connection,
+                "claude",
+                now=self._run.now(),
+                resets_at=self._resets_at,
+                reason=self._error,
+            )
+            if self._allow_failover:
+                self._ended = True
+                raise PlanLimitFailover("claude", self._resets_at, self.total)
             model_holds.noted(
                 self._run.connection,
                 AT_ITS_LIMIT,
@@ -627,60 +728,15 @@ class _Turn:
         return [self._end(answered)]
 
     def _save(self, message: stored.Message) -> bool:
-        run, task = self._run, self._run.tool_context.run_state.task
-        message = replace(
-            stopped_calls.kept(run, message),
-            tool_calls=[safe_call(call) for call in message.tool_calls],
-            reasoning_model=self._model,
-        )
-        now = run.now()
-        with transaction(run.connection):
-            if task and not tasks.same_execution(run.connection, task):
-                return False
-            message_id = add_message(
-                run.connection, run.session_id, message, now=now, task_id=task.id if task else None
-            )
-            run.last_reply_id = message_id
-            for key in [key for key in self._usage if key not in self._recorded]:
-                self._record(self._usage[key], message_id)
-                self._recorded.add(key)
-        if task:
-            task_progress.reset_retry(run.connection, task.id)
-            tasks.advance_iteration(run.connection, task)
-        return True
+        return save_assistant_message(self._run, message, self._model, self._record_left)
 
-    def _record_left(self) -> None:
+    def _record_left(self, message_id: int | None = None) -> None:
         for key in [key for key in self._usage if key not in self._recorded]:
-            self._record(self._usage[key], None)
+            self.total += record_run_usage(self._run, self._model, self._usage[key], message_id)
             self._recorded.add(key)
 
-    def _record(self, usage: Usage, message_id: int | None) -> None:
-        record_usage(
-            self._run.connection,
-            self._run.session_id,
-            task="run",
-            model=self._model,
-            usage=usage,
-            now=self._run.now(),
-            message_id=message_id,
-            call_id=None,
-        )
-        self.total += usage
-
     def _result(self, call: ToolCall) -> str:
-        for kept in reversed(active_history(self._run.connection, self._run.session_id)):
-            message = kept.message
-            if message.role == "tool" and message.tool_call_id == call.call_id:
-                sent = message.content if message.api_content is None else message.api_content
-                return tool_result(
-                    redact(sent),
-                    tool=message.tool_name,
-                    from_others=from_others(message.tool_name),
-                    call_id=message.tool_call_id,
-                    references=message.source_refs,
-                    news=tuple(note.news for note in message.notes if note.news),
-                )
-        return _NOT_ANSWERED
+        return stored_tool_result(self._run, call, _NOT_ANSWERED)
 
     def _end(self, ending: MessageComplete) -> MessageComplete:
         self._ended = True
@@ -693,15 +749,15 @@ class _Turn:
         words, _ = deliver_reply(self._run, self._words)
         return SoFar(self._model, text=words)
 
-    def _options(self, instructions: Path) -> ClaudeAgentOptions:
+    def _options(self, instructions: Path, bridge: ClaudeSessionBridge) -> ClaudeAgentOptions:
         tools = [
             SdkMcpTool(
                 name=str(tool["name"]),
                 description=str(tool.get("description") or ""),
-                input_schema=_schema(tool.get("parameters")),
-                handler=self._handler(str(tool["name"])),
+                input_schema=tool_schema(tool.get("parameters")),
+                handler=bridge.handler(str(tool["name"])),
             )
-            for tool in _function_tools(self._run.tools)
+            for tool in function_tools(self._run.tools)
         ]
         return ClaudeAgentOptions(
             model=self._chosen_model,
@@ -711,89 +767,33 @@ class _Turn:
             tools=[],
             strict_mcp_config=True,
             setting_sources=[],
-            can_use_tool=self._may_use,
-            hooks={"PreToolUse": [HookMatcher(hooks=[self._pre_tool_use])]},
-            max_turns=self._step_cap,
+            can_use_tool=bridge.may_use,
+            hooks={"PreToolUse": [HookMatcher(hooks=[bridge.pre_tool_use])]},
+            max_turns=None if self._run.tool_context.run.kind.own_conversation else self._step_cap,
             env=claude_subscription.environment(self._sign_in),
             extra_args={"no-session-persistence": None},
             cwd=paths.atlas_home(),
             cli_path=self._claude,
         )
 
-    def _handler(self, name: str) -> Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]:
-        async def handle(arguments: dict[str, Any]) -> dict[str, Any]:
-            if self._draining:
-                return {
-                    "content": [{"type": "text", "text": stopped_calls.CANCELLED_FOR_CORRECTION}]
-                }
-            ids = self._ids.get((ATLAS_TOOLS + name, _key(arguments)))
-            hooked = bool(ids)
-            call_id = ids.popleft() if ids else f"claude_{uuid.uuid4().hex}"
-            text = json.dumps(arguments, ensure_ascii=False)
-            asked = _Asked(
-                ToolCall(call_id, name, text), asyncio.get_running_loop().create_future(), hooked
-            )
-            self._asked.append(asked)
-            self._queue.put_nowait(asked)
-            return {"content": [{"type": "text", "text": await asked.answer}]}
+    async def handle_tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        if self._draining:
+            return {"content": [{"type": "text", "text": stopped_calls.CANCELLED_FOR_CORRECTION}]}
+        ids = self._ids.get((ATLAS_TOOLS + name, argument_key(arguments)))
+        hooked = bool(ids)
+        call_id = ids.popleft() if ids else f"claude_{uuid.uuid4().hex}"
+        text = json.dumps(arguments, ensure_ascii=False)
+        asked = _Asked(
+            ToolCall(call_id, name, text), asyncio.get_running_loop().create_future(), hooked
+        )
+        self._asked.append(asked)
+        self._queue.put_nowait(asked)
+        return {"content": [{"type": "text", "text": await asked.answer}]}
 
-        return handle
-
-    async def _pre_tool_use(
-        self, data: HookInput, tool_use_id: str | None, _context: HookContext
+    async def pre_tool_use(
+        self, data: HookInput, tool_use_id: str | None, context: HookContext
     ) -> HookJSONOutput:
+        del context
         if tool_use_id and data["hook_event_name"] == "PreToolUse":
-            self._ids[(data["tool_name"], _key(data["tool_input"]))].append(tool_use_id)
+            self._ids[(data["tool_name"], argument_key(data["tool_input"]))].append(tool_use_id)
         return {}
-
-    async def _may_use(
-        self, name: str, _arguments: dict[str, Any], _context: ToolPermissionContext
-    ) -> PermissionResult:
-        if name.startswith(ATLAS_TOOLS) and name.removeprefix(ATLAS_TOOLS) in self._names:
-            return PermissionResultAllow()
-        logger.warning("refused Claude a tool that isn't Atlas's: %s", name)
-        return PermissionResultDeny(message=NOT_ATLAS)
-
-
-def claude_effort(effort: Effort) -> Literal["low", "medium", "high", "xhigh", "max"]:
-    if effort in ("none", "minimal", "low"):
-        return "low"
-    if effort == "medium":
-        return "medium"
-    if effort == "xhigh":
-        return "xhigh"
-    if effort == "max":
-        return "max"
-    return "high"
-
-
-def _function_tools(tools: object) -> list[JsonObject]:
-    return [
-        tool
-        for tool in cast(list[JsonObject], tools)
-        if tool.get("type") == "function" and isinstance(tool.get("name"), str)
-    ]
-
-
-def _schema(parameters: object) -> dict[str, Any]:
-    schema = cast(dict[str, Any], parameters) if isinstance(parameters, dict) else {}
-    return {"type": "object", **schema, "properties": schema.get("properties", {})}
-
-
-def _key(arguments: object) -> str:
-    return json.dumps(arguments, sort_keys=True, ensure_ascii=False)
-
-
-def usage_of(reported: dict[str, Any]) -> Usage:
-    """Claude's usage report as Atlas counts it, at no cost: the user's plan pays for it."""
-
-    def tokens(name: str) -> int:
-        value = reported.get(name)
-        return value if isinstance(value, int) else 0
-
-    return Usage(
-        input_tokens=tokens("input_tokens"),
-        cached_tokens=tokens("cache_read_input_tokens"),
-        cache_write_tokens=tokens("cache_creation_input_tokens"),
-        output_tokens=tokens("output_tokens"),
-    )

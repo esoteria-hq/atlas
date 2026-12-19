@@ -1,8 +1,8 @@
 """Payloads of the events a session pushes to its clients while a run works."""
 
-from typing import Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, model_serializer
 
 from atlas.api.contracts.info_cards import InfoCard
 
@@ -10,8 +10,8 @@ type RunStatus = Literal["complete", "interrupted", "error", "yielded"]
 type RunFailure = Literal[
     "model_off", "allowance_used", "your_key", "model_busy", "too_slow", "other"
 ]
-# What a status line is about: compression starting, and compression done.
-type StatusKind = Literal["compacting", "compacted"]
+# What a status line is about: compression starting/done, or automatic subscription failover.
+type StatusKind = Literal["compacting", "compacted", "fallback"]
 type JsonValue = str | int | float | bool | None | list[JsonValue] | dict[str, JsonValue]
 
 
@@ -153,10 +153,119 @@ class ToolStartPayload(BaseModel):
     at: float | None = Field(default=None, description="When, in Unix seconds.")
 
 
+class CodeEditDetail(BaseModel):
+    """Structured outcome of a `CodeEdit` step."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["edit"] = "edit"
+    path: str
+    diff: str = ""
+    added: int = 0
+    removed: int = 0
+
+
+class CodeWriteDetail(BaseModel):
+    """Structured outcome of a `CodeWrite` step."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["write"] = "write"
+    path: str
+    diff: str = ""
+    added: int = 0
+    removed: int = 0
+    created: bool = False
+
+
+class CodeShellDetail(BaseModel):
+    """Structured outcome of a `CodeShell` or `CodeTerminateJob` step."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["shell"] = "shell"
+    output: str = ""
+    exit_code: int | None = None
+    running: bool = False
+    job_id: str | None = None
+    sandboxed: bool = True
+    timed_out: bool = False
+    spilled_path: str | None = None
+
+
+class CodeAdvisorDetail(BaseModel):
+    """Structured outcome of a `CodeAdvisor` review step."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["advisor"] = "advisor"
+    output: str = ""
+    advisor_model: str = ""
+
+
+class CodeReadDetail(BaseModel):
+    """Structured outcome of a `CodeRead` step."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["read"] = "read"
+    path: str
+    spilled_path: str | None = None
+
+
+class CodeSearchDetail(BaseModel):
+    """Structured outcome of a `CodeGrep` or `CodeGlob` step."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["search"] = "search"
+    match_count: int = 0
+    spilled_path: str | None = None
+
+
+class CodeScriptDetail(BaseModel):
+    """Structured outcome of a `CodeScript` (Code Mode) step."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["script"] = "script"
+    output: str = ""
+    tool_calls: int = 0
+    mutated: bool = False
+    timed_out: bool = False
+    spilled_path: str | None = None
+
+
+type CodeStepDetail = Annotated[
+    CodeEditDetail
+    | CodeWriteDetail
+    | CodeShellDetail
+    | CodeAdvisorDetail
+    | CodeReadDetail
+    | CodeSearchDetail
+    | CodeScriptDetail,
+    Field(discriminator="kind"),
+]
+
+
+type ToolOutputStream = Literal["stdout", "stderr"]
+
+
+class ToolOutputDeltaPayload(BaseModel):
+    """A live stdout or stderr chunk streamed while a tool call (such as `CodeShell`) runs."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tool_call_id: str
+    chunk: str
+    stream: ToolOutputStream = "stdout"
+    at: float | None = Field(default=None, description="When, in Unix seconds.")
+
+
 class ToolCompletePayload(BaseModel):
     """A tool call finished: whether it worked, and one short line saying what happened.
     `info_cards`: what a `ShowInfoCards` step that worked showed under the reply; empty for any
-    other step."""
+    other step. `detail`: structured Atlas Code metadata (diff, exit code, output, advisor)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -166,6 +275,14 @@ class ToolCompletePayload(BaseModel):
     summary: str
     at: float | None = Field(default=None, description="When, in Unix seconds.")
     info_cards: list[InfoCard] = Field(default_factory=list[InfoCard])
+    detail: CodeStepDetail | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_unset_detail(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data = dict(handler(self))
+        if self.detail is None:
+            data.pop("detail", None)
+        return data
 
 
 type MacPermissionConnector = Literal[
@@ -238,13 +355,15 @@ class ReasoningThoughtPayload(BaseModel):
     """What Atlas is thinking about before its next step, in the user's words.
 
     `text` is a heading of the reasoning summary OpenAI streams ("Checking when Acme renews").
-    Live only, never in session.history; the next tool.start, message.delta or message.complete
-    moves past it."""
+    `detail` carries the full reasoning summary markdown when available (used by Atlas Code's
+    expandable Thinking block). Live only, never in session.history; the next tool.start,
+    message.delta or message.complete moves past it."""
 
     model_config = ConfigDict(extra="forbid")
 
     text: str
     at: float | None = Field(default=None, description="When, in Unix seconds.")
+    detail: str | None = None
 
 
 class MessageCorrectionPayload(BaseModel):

@@ -216,9 +216,9 @@ def test_every_place_the_delete_shows_says_it_deletes_and_what(
     decide(rpc, card, "approve")
     settled = updates_until_settled(rpc)[-1]
 
-    said = "Delete from your Rolodex: Priya Shah, Northwind, Raj Mehta"
+    said = "Delete from People: Priya Shah, Northwind, Raj Mehta"
     assert card["summary"] == said
-    assert card["heading"] == "Allow Atlas to delete 3 Rolodex pages for good?"
+    assert card["heading"] == "Allow Atlas to delete 3 pages from People for good?"
     assert (settled["outcome"]["word"], settled["outcome"]["detail"]) == ("Allowed", said)
 
 
@@ -231,7 +231,7 @@ def test_a_done_delete_reads_done_for_the_user_with_no_worth(
     updates_until_settled(rpc)
 
     [record] = [r for r in rpc.call("trail.list")["records"] if r["id"] == f"card:{card['id']}"]
-    assert record["text"] == "Deleted from your Rolodex: Priya Shah, Northwind, Raj Mehta"
+    assert record["text"] == "Deleted from People: Priya Shah, Northwind, Raj Mehta"
     assert (record["out"], record["answer"], record["value"], record["financial"]) == (
         False,
         False,
@@ -341,8 +341,8 @@ def test_a_write_deleting_a_page_waits_on_its_card_too(fake_openai: FakeOpenAI, 
     )
 
     [card] = _cards(events)
-    assert card["summary"] == "Delete from your Rolodex: Raj Mehta"
-    assert card["heading"] == "Allow Atlas to delete 1 Rolodex page?"
+    assert card["summary"] == "Delete from People: Raj Mehta"
+    assert card["heading"] == "Allow Atlas to delete 1 page from People?"
     assert _kept() == list(PAGES)
 
 
@@ -463,7 +463,7 @@ def test_an_undo_that_deletes_a_page_waits_on_its_card(fake_openai: FakeOpenAI, 
     events, _output = _undo(fake_openai, rpc, made.id[:12])
 
     [card] = _cards(events)
-    assert card["summary"] == "Delete from your Rolodex: Sam Cole"
+    assert card["summary"] == "Delete from People: Sam Cole"
     assert read("people/sam-cole.md") is not None
     fake_openai.reply("Sam is gone.")
     decide(rpc, card, "approve")
@@ -610,6 +610,6 @@ def test_a_done_delete_opens_its_receipt_naming_the_pages_its_ties_changed(
     updates_until_settled(rpc)
 
     [record] = [r for r in rpc.call("trail.list")["records"] if r["id"] == f"card:{card['id']}"]
-    assert record["text"] == "Deleted from your Rolodex: Northwind"
+    assert record["text"] == "Deleted from People: Northwind"
     assert record["by"] == {"kind": "yes", "name": None}
     assert (record["done_for_you"], record["changed"]) == (True, ["Priya Shah"])

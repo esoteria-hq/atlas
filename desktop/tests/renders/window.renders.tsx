@@ -96,7 +96,7 @@ it("moving between pages", async () => {
   await quietWindow();
 
   await count("moving between pages", async () => {
-    for (const page of ["Needs you", "Routines", "Rolodex", "Home"]) {
+    for (const page of ["Needs you", "Routines", "People", "Home"]) {
       await press(rail().getByRole("button", { name: page }));
       await quiet();
     }
@@ -133,7 +133,7 @@ it("a minute passing on a person's page", async () => {
   const engine = new FakeEngine();
   engine.rolodexPages.add(pageOf(entryOf({ path: "people/ana-lima.md", name: "Ana Lima" })));
   await quietWindow(engine);
-  await press(rail().getByRole("button", { name: "Rolodex" }));
+  await press(rail().getByRole("button", { name: "People" }));
   await quiet();
   await press(screen.getByRole("button", { name: /Ana Lima/ }));
   await quiet();

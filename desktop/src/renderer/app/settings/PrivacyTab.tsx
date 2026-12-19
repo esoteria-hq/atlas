@@ -100,8 +100,8 @@ function DataDoors() {
           onGo={() => void forgetAll()}
         >
           <p className="m-0 text-body">
-            Atlas deletes every chat you've had with it, what it knows about you and your Rolodex,
-            now. This can't be undone.
+            Atlas deletes every chat you've had with it, what it knows about you and your People
+            pages, now. This can't be undone.
           </p>
           <p className="m-0 text-faint text-ink-3">
             People who asked not to be written to, or you left out, stay Left out by their address

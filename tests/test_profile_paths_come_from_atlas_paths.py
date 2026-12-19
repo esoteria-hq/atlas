@@ -16,6 +16,9 @@ THE_FIX = (
 
 # Each file that reads a home folder itself, and why that isn't the profile's own path.
 READS_A_HOME = {
+    "atlas/api/code_git_ops.py": (
+        "scans the user's home code folders to discover local git repositories"
+    ),
     "atlas/cloud_computer_docker.py": "hands `docker` the user's HOME, where it finds its contexts",
     "atlas/debug_report.py": "writes the user's home folder `~` in a report that goes public",
     "atlas/devices/local_folders.py": (
@@ -27,6 +30,9 @@ READS_A_HOME = {
         "strips ATLAS_HOME from child stdio MCP process environments"
     ),
     "atlas/prompt_command.py": "points ATLAS_HOME at a throwaway sample user while a prompt builds",
+    "atlas/tools/code_skills.py": (
+        "scans <workspace>/.atlas/skills inside the user's repository workspace"
+    ),
 }
 
 

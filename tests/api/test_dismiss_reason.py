@@ -299,3 +299,27 @@ def test_a_stuck_card_atlas_own_work_proposed_takes_a_reason_after_its_dismiss(
     assert _give(rpc, "approval", draft["id"], "wrong_time") == {"accepted": True}
     assert _reason_of(draft["id"]) == "wrong_time"
     assert draft["id"] not in [each["id"] for each in rpc.call("trail.dismissed")["cards"]]
+
+
+def test_dismiss_reason_on_atlas_card_propagates_to_child_approval_cards_dismissed_with_it(
+    rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, clock: MovableClock
+) -> None:
+    hold_what_reaches_people(fake_openai)
+    ambient(rpc, browser)
+    account = rpc.call("connection.list")["connections"][-1]["id"]
+    fake_openai.reply(comment(account, "Confirming Friday for the pilot."))
+    fake_openai.reply("The pilot comment waits for your review.")
+    assert post(browser, body(when=clock.now.timestamp())).status_code == 200
+    work, draft = reviewing(rpc)
+
+    rpc.call("execution.attention", {"task_id": work["id"], "action": "dismiss"})
+    assert _reason_of(work["id"]) is None
+    assert _reason_of(draft["id"]) is None
+
+    assert _give(rpc, "atlas", work["id"], "not_useful") == {"accepted": True}
+    assert _reason_of(work["id"]) == "not_useful"
+    assert _reason_of(draft["id"]) == "not_useful"
+
+    assert _give(rpc, "atlas", work["id"], "wrong_time") == {"accepted": True}
+    assert _reason_of(work["id"]) == "wrong_time"
+    assert _reason_of(draft["id"]) == "wrong_time"

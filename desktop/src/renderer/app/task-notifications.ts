@@ -1,6 +1,7 @@
 // Delivers notifications without repeating them after a reconnect or on another device.
 import type { NotificationTarget } from "../../contract/generated";
 import type { EngineClient } from "../api";
+import { onNotificationDismissed } from "../api/sync";
 import type { Navigator } from "../store/nav";
 import { toast } from "../components/toast";
 import { displayedExecutions } from "../store/displayed-executions";
@@ -31,6 +32,19 @@ export function taskNotifications(engine: EngineClient, navigator: Navigator): (
             ? navigator.go("person", { id: target.person_id })
             : openChat(target);
   const unsubscribe = window.atlas.alerts.onOpen(open);
+  const offDismissed = onNotificationDismissed(engine, (payload) => {
+    window.atlas.alerts.dismiss?.({
+      ids: payload.notification_ids,
+      sessionIds: payload.session_ids,
+      cardIds: payload.card_ids,
+      executionIds: payload.execution_ids,
+    });
+  });
+  const offApprovalUpdate = engine.on("approval.update", ({ payload: { card } }) => {
+    if (card.status !== "pending") {
+      window.atlas.alerts.dismiss?.({ cardIds: [card.id] });
+    }
+  });
   let stopped = false;
   const timer = oneTimer();
   const seen = new Set<string>();
@@ -76,6 +90,8 @@ export function taskNotifications(engine: EngineClient, navigator: Navigator): (
   timer.start(FIRST_CLAIM_MS, () => void poll());
   return () => {
     unsubscribe();
+    offDismissed();
+    offApprovalUpdate();
     stopped = true;
     timer.cancel();
   };

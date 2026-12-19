@@ -1,11 +1,13 @@
 """Authenticated hosted MCP JSON-RPC handlers in the existing engine transport."""
 
+import contextlib
 from typing import Any
 
 import httpx
 from jsonschema.exceptions import SchemaError
 
 from atlas import work_areas
+from atlas.api import connect_cards
 from atlas.api.contracts.custom_mcp import (
     McpAttemptChangeParams,
     McpAttemptParams,
@@ -28,7 +30,7 @@ from atlas.connections import custom_mcp as live
 from atlas.hosted_mcp_catalog import presets, problem
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.oauth import OAuthError
-from atlas.store import custom_mcp
+from atlas.store import custom_mcp, lost_access
 
 
 def _service(connection: Any) -> HostedMcp:
@@ -63,7 +65,10 @@ def oauth_error_message(error: OAuthError) -> str:
 async def start(connection: Any, params: McpStartParams) -> McpStartResult:
     try:
         return await _service(connection).start(
-            params, connection.accounts.clock().timestamp(), connection.public_url
+            params,
+            connection.accounts.clock().timestamp(),
+            connection.public_url,
+            client=connection.client,
         )
     except (ValueError, SchemaError) as error:
         raise RpcError(
@@ -94,12 +99,30 @@ async def status(connection: Any, params: McpAttemptParams) -> McpStartResult:
 
 
 async def connect(connection: Any, params: McpConnectParams) -> McpConnectionResult:
+    now = connection.accounts.clock().timestamp()
     try:
-        return McpConnectionResult(
-            connection=_service(connection).connect(params, connection.accounts.clock().timestamp())
-        )
+        saved = _service(connection).connect(params, now)
     except ValueError as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
+    _after_connect(connection, now)
+    return McpConnectionResult(connection=saved)
+
+
+def _after_connect(connection: Any, now: float) -> None:
+    database = getattr(connection, "database", None)
+    if database is None:
+        return
+    sessions = getattr(connection, "sessions", None)
+    agent = getattr(connection, "agent", None)
+    if sessions is not None:
+        approvals = None
+        with contextlib.suppress(RuntimeError, AttributeError):
+            approvals = getattr(sessions, "approvals", None)
+        if approvals is not None:
+            approvals.refresh()
+    if agent is not None and sessions is not None:
+        connect_cards.carry_on_connected(agent, sessions, database, now)
+    lost_access.resume(database, now)
 
 
 async def cancel(connection: Any, params: McpAttemptParams) -> McpEmpty:

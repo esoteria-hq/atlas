@@ -13,6 +13,7 @@ import {
 } from "react";
 import { Banners, useReachChanges } from "./Banners";
 import { Palette } from "./Palette";
+import { ShortcutsModal } from "./ShortcutsModal";
 import { SendFeedbackDialog } from "../settings/SendFeedbackDialog";
 import { CrashBoundary } from "../../components/crash";
 import { ToastHost } from "../../components/toast";
@@ -41,6 +42,7 @@ import {
 } from "./keep-place";
 import { useKeepOpenedInView } from "./open-in-view";
 import { useStartingScroll } from "../../lib/starting-scroll";
+import { useHoverPeek } from "../../lib/use-hover-peek";
 
 const railStyle = (px: number): CSSProperties & { "--rail-width": string } => ({
   "--rail-width": `${px}px`,
@@ -56,7 +58,10 @@ export function Shell({ children }: { children: ReactNode }) {
   const [menuVisit, setMenuVisit] = useState<number | null>(null);
   const menuOpen = menuVisit === nav.visit;
   const closeMenu = () => setMenuVisit(null);
+  const railRef = useRef<HTMLElement>(null);
+  const peek = useHoverPeek(railRef, !takeover && fold.folded && !fold.menu);
   const [searching, setSearching] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const meta = useShellMeta();
   useBackGestures(!takeover, meta?.crumbs);
@@ -65,7 +70,7 @@ export function Shell({ children }: { children: ReactNode }) {
   usePageAct(mainRef);
   useReadingArrows(mainRef);
   useKeepOpenedInView();
-  useSearchKey(!takeover, setSearching);
+  useShellKeys(!takeover, setSearching, setShortcutsOpen);
   useTrailKey(!takeover);
   useReachChanges();
   useHeard(takeover);
@@ -111,6 +116,8 @@ export function Shell({ children }: { children: ReactNode }) {
     >
       <div className="relative min-h-0 min-w-0 max-[760px]:contents">
         <Rail
+          navRef={railRef}
+          peek={peek}
           fold={fold}
           lights={lights}
           menuOpen={menuOpen}
@@ -123,6 +130,7 @@ export function Shell({ children }: { children: ReactNode }) {
         onClose={() => setSearching(false)}
         railWidth={fold.menu ? 0 : railWidth}
       />
+      <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <SendFeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
       {menuOpen && (
         <div
@@ -133,9 +141,11 @@ export function Shell({ children }: { children: ReactNode }) {
       )}
       <div className="m-2 ml-0 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-sheet bg-paper-2 shadow-sheet max-[760px]:m-0 max-[760px]:rounded-none">
         <Banners />
+        {/* TopBar sits later in DOM order than Rail, so its drag region overrides Rail's no-drag overlays in Chromium. */}
         <TopBar
           folded={fold.folded}
           lights={lights}
+          draggable={!peek.peeking && !menuOpen}
           onMenu={() => setMenuVisit(menuOpen ? null : nav.visit)}
         />
         {/* Relative, so a page's absolutely placed screen-reader words can't hang below it as empty scroll. */}
@@ -225,7 +235,7 @@ function toPage(from: HTMLElement | null): void {
 function inBrowserPage(event: KeyboardEvent): boolean {
   if (event.defaultPrevented) return true;
   const el = event.target instanceof Element ? event.target : null;
-  return el?.closest("[data-holder='user']") !== null;
+  return Boolean(el?.closest("[data-holder='user']"));
 }
 
 function useTrailKey(enabled: boolean) {
@@ -244,17 +254,25 @@ function useTrailKey(enabled: boolean) {
   }, [enabled, navigator]);
 }
 
-function useSearchKey(enabled: boolean, setOpen: (open: (was: boolean) => boolean) => void) {
+function useShellKeys(
+  enabled: boolean,
+  setSearchOpen: (open: (was: boolean) => boolean) => void,
+  setShortcutsOpen: (open: (was: boolean) => boolean) => void,
+) {
   useEffect(() => {
     if (!enabled) return;
     const onKey = (event: KeyboardEvent) => {
       if (inBrowserPage(event)) return;
-      if (event.isComposing || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k")
-        return;
-      event.preventDefault();
-      setOpen((was) => !was);
+      if (event.isComposing || !(event.metaKey || event.ctrlKey) || event.altKey) return;
+      if (event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen((was) => !was);
+      } else if (event.key === "/" || event.code === "Slash") {
+        event.preventDefault();
+        setShortcutsOpen((was) => !was);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [enabled, setOpen]);
+  }, [enabled, setSearchOpen, setShortcutsOpen]);
 }

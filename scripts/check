@@ -80,6 +80,8 @@ python_static() {
     uv run python scripts/check_clock_reads.py
   static_check "engine: every module under atlas/ is imported" \
     uv run python scripts/check_dead_code.py
+  static_check "store: every SQLite table and memories/* artifact has Forget and retention declared" \
+    uv run python scripts/check_profile_data_registry.py
   static_check "extra scripts: root JS/MJS, cloud_computer JS and .claude/ Python" \
     uv run python scripts/check_extra_scripts.py
   static_check "ast-grep: declarative structural rules across Python and TypeScript" \

@@ -3,7 +3,13 @@
 // only after Touch ID names what the engine's challenge pays, read here from the challenge itself.
 import { execFile } from "node:child_process";
 import { join } from "node:path";
-import type { PasskeyFailure, PasskeyMade, PasskeySigned } from "../preload/bridge";
+import type {
+  PasskeyFailure,
+  PasskeyMade,
+  PasskeySigned,
+  SecurityKeyAccount,
+  SecurityKeySelection,
+} from "../preload/bridge";
 import { isRecord, readJson } from "../shared/narrow";
 import { atlasHome } from "./atlas-home";
 import { passkeyEdge } from "../preload/edges/passkey";
@@ -27,6 +33,7 @@ interface PurchaseChallenge {
 }
 
 const TOUCH_ID_WAIT_MS = 120_000;
+const WEBAUTHN_KEY_WAIT_MS = 20_000;
 
 const FAILURES: Record<string, PasskeyFailure> = {
   passkey_cancelled: "cancelled",
@@ -118,9 +125,75 @@ async function answered(running: Promise<string | null>): Promise<Answered> {
   return { ok: false, why: FAILURES[error] ?? "failed" };
 }
 
+/** Discover/select a WebAuthn security-key credential with a hard bounded wait so sign-in
+ * never hangs indefinitely when no hardware key is plugged in. */
+export async function selectSecurityKey(
+  place: PasskeyPlace,
+  rpId: unknown,
+  timeoutMs: unknown = WEBAUTHN_KEY_WAIT_MS,
+): Promise<SecurityKeySelection> {
+  if (place.platform !== "darwin") return { ok: false, status: "unavailable" };
+  if (typeof rpId !== "string" || !rpId.trim() || rpId.length > 253) {
+    return { ok: false, status: "failed" };
+  }
+  const waitMs =
+    typeof timeoutMs === "number" && Number.isFinite(timeoutMs) && timeoutMs > 0
+      ? Math.min(Math.round(timeoutMs), TOUCH_ID_WAIT_MS)
+      : WEBAUTHN_KEY_WAIT_MS;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const timed = new Promise<"timeout">((resolve) => {
+    timer = setTimeout(() => resolve("timeout"), waitMs);
+  });
+  const outcome = await Promise.race([
+    place.run(["passkey-webauthn-select", rpId.trim(), String(waitMs)]),
+    timed,
+  ]);
+  if (timer) clearTimeout(timer);
+  if (outcome === "timeout") return { ok: false, status: "no_key_timeout" };
+  if (outcome === null) return { ok: false, status: "unavailable" };
+  let reply: unknown;
+  try {
+    reply = readJson(outcome.trim().split("\n").pop() ?? "");
+  } catch {
+    return { ok: false, status: "failed" };
+  }
+  if (!isRecord(reply)) return { ok: false, status: "failed" };
+  if (reply.ok === true && typeof reply.credential_id === "string") {
+    const rawAccounts = Array.isArray(reply.accounts) ? reply.accounts : [];
+    const accounts: SecurityKeyAccount[] = [];
+    for (const item of rawAccounts) {
+      if (!isRecord(item)) continue;
+      const { credential_id, rp_id, user_name, display_name, authenticator_label } = item;
+      if (
+        typeof credential_id !== "string" ||
+        typeof rp_id !== "string" ||
+        typeof user_name !== "string"
+      )
+        continue;
+      accounts.push({
+        credentialId: credential_id,
+        rpId: rp_id,
+        userName: user_name,
+        ...(typeof display_name === "string" ? { displayName: display_name } : {}),
+        ...(typeof authenticator_label === "string"
+          ? { authenticatorLabel: authenticator_label }
+          : {}),
+      });
+    }
+    return { ok: true, status: "selected", credentialId: reply.credential_id, accounts };
+  }
+  const error = typeof reply.error === "string" ? reply.error : "";
+  if (error === "no_key_timeout") return { ok: false, status: "no_key_timeout" };
+  if (error === "passkey_cancelled") return { ok: false, status: "cancelled" };
+  if (error === "passkey_unavailable") return { ok: false, status: "unavailable" };
+  return { ok: false, status: "failed" };
+}
+
 export function answerPasskey(place: () => PasskeyPlace): void {
   answer(passkeyEdge, {
     create: () => createPasskey(place()),
     sign: (_event, challenge: unknown) => signChallenge(place(), challenge),
+    selectSecurityKey: (_event, rpId: unknown, timeoutMs?: unknown) =>
+      selectSecurityKey(place(), rpId, timeoutMs),
   });
 }

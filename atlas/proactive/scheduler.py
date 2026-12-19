@@ -28,6 +28,7 @@ from atlas.store import (
     sessions,
     task_folders,
     task_sources,
+    task_states,
     tasks,
     work_area_rules,
 )
@@ -327,9 +328,7 @@ def _record_run(
         ),
     )
     round_started.admitted(database, task_id)
-    database.execute(
-        "UPDATE tasks SET status='ready',owner=NULL,lease_until=0 WHERE id=?", (task_id,)
-    )
+    task_states.release_to_ready(database, task_id)
     routine_memory.stage(database, task_id, {})
     database.execute(
         "UPDATE routine_progress SET quiet=? WHERE task_id=?",

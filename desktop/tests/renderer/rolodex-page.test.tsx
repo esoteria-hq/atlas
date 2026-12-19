@@ -2,11 +2,12 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApprovalCard, PageDeal } from "../../src/contract/generated";
+import { clearUndo, runUndo } from "../../src/renderer/store/undo";
 import type { TestServed as Served } from "./open-main-window";
 import { FakeEngine } from "./fake-engine";
 import { FakePeople } from "./fake-people";
 import { entryOf, pageOf } from "./fake-rolodex-pages";
-import { openMainWindow, railTo } from "./open-main-window";
+import { openMainWindow, railTo, statuses } from "./open-main-window";
 import { NOW } from "./people-fixtures";
 
 const PRIYA = pageOf(
@@ -74,7 +75,7 @@ function engineWithPages(): FakeEngine {
 
 async function openPriya(engine: FakeEngine, options: { served?: Served } = {}) {
   const page = await openMainWindow({ engine, ...options });
-  await railTo(page.user, "Rolodex");
+  await railTo(page.user, "People");
   await page.user.click(
     await within(await screen.findByRole("tabpanel")).findByRole("button", { name: /Priya Shah/ }),
   );
@@ -86,7 +87,10 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  clearUndo();
+});
 
 it("renders the page's markdown with its facts, and a [[link]] opens the linked page in place", async () => {
   const engine = engineWithPages();
@@ -98,17 +102,15 @@ it("renders the page's markdown with its facts, and a [[link]] opens the linked 
   expect(screen.getByRole("button", { name: "priya@northwind.com" })).toBeVisible();
   expect(screen.getByRole("link", { name: "their CEO" })).toBeVisible();
 
-  await user.click(screen.getByRole("tab", { name: "Details & notes" }));
-  const details = screen.getByRole("tabpanel", { name: "Details & notes" });
-  expect(details).toHaveTextContent("priya@northwind.com");
-  expect(details).not.toHaveTextContent("Who they are");
-  expect(details).not.toHaveTextContent("Last in touch");
-  expect(details).toHaveTextContent("Left out of every draft: they asked not to be written to.");
-  expect(details).toHaveTextContent("VIP");
-  expect(within(details).getByRole("region", { name: "Who owes what" })).toHaveTextContent(
+  const overview = screen.getByRole("tabpanel", { name: "Overview" });
+  expect(overview).not.toHaveTextContent("Who they are");
+  expect(overview).not.toHaveTextContent("Last in touch");
+  expect(overview).toHaveTextContent("Left out of every draft: they asked not to be written to.");
+  expect(overview).toHaveTextContent("VIP");
+  expect(within(overview).getByRole("region", { name: "Who owes what" })).toHaveTextContent(
     "You: send pricing, due Oct 12",
   );
-  expect(within(details).getByRole("region", { name: "Tied to" })).toHaveTextContent(
+  expect(within(overview).getByRole("region", { name: "Tied to" })).toHaveTextContent(
     /^Tied toRaj Mehta, Dana Kim$/,
   );
 
@@ -155,14 +157,11 @@ it("a company's page shows its deals, and its company link opens from a person",
   if (!inHead) throw new Error("no company under her name");
   await user.click(inHead);
   expect(await screen.findByRole("heading", { level: 1, name: "Northwind" })).toBeVisible();
-  await user.click(screen.getByRole("tab", { name: "Details & notes" }));
   const deal = await screen.findByRole("region", { name: "Deal" });
   expect(deal).toHaveTextContent("Northwind pilot");
   expect(deal).toHaveTextContent("Negotiating (your CRM: Contract sent) · $48,000 · closes Oct 30");
   expect(deal.textContent).toContain("Contract sent)\u00a0· $48,000\u00a0· closes Oct 30");
-  expect(screen.getByRole("tabpanel", { name: "Details & notes" })).not.toHaveTextContent(
-    "Who they are",
-  );
+  expect(screen.getByRole("tabpanel", { name: "Overview" })).not.toHaveTextContent("Who they are");
   await user.click(within(deal).getByRole("button", { name: "Priya Shah" }));
   expect(await screen.findByRole("heading", { level: 1, name: "Priya Shah" })).toBeVisible();
 });
@@ -234,7 +233,6 @@ it("a deal on its company's page opens the deal's page: its company, stage, amou
   if (!inHead) throw new Error("no company under her name");
   await user.click(inHead);
   await screen.findByRole("heading", { level: 1, name: "Northwind" });
-  await user.click(screen.getByRole("tab", { name: "Details & notes" }));
   expect(screen.queryByRole("region", { name: "Tied to" })).toBeNull();
 
   await user.click(
@@ -245,10 +243,8 @@ it("a deal on its company's page opens the deal's page: its company, stage, amou
 
   expect(await screen.findByRole("heading", { level: 1, name: "Northwind pilot" })).toBeVisible();
   expect(engine.rolodexPages.opened.at(-1)).toBe(PILOT_PATH);
-  expect(screen.getByRole("button", { name: "Northwind" })).toBeVisible();
   expect(screen.getByText("Deal", { exact: true })).toBeVisible();
   expect(screen.getByText("Negotiating · $48,000 · closes Oct 30")).toBeVisible();
-  await user.click(screen.getByRole("tab", { name: "Details & notes" }));
   const deal = screen.getByRole("region", { name: "Deal" });
   expect(deal).toHaveTextContent("CompanyNorthwind");
   expect(deal).toHaveTextContent("StageNegotiating (your CRM: Contract sent)");
@@ -278,7 +274,6 @@ it("a [[topics/…]] link opens the topic's page, with its people and companies,
     await screen.findByRole("heading", { level: 1, name: "Series A fundraise" }),
   ).toBeVisible();
   expect(screen.getByText("Topic", { exact: true })).toBeVisible();
-  await user.click(screen.getByRole("tab", { name: "Details & notes" }));
   const topic = screen.getByRole("region", { name: "Topic" });
   expect(topic).toHaveTextContent("PeoplePriya Shah · VP Sales · priya@northwind.com");
   expect(within(topic).getByRole("button", { name: "Raj Mehta" })).toBeVisible();
@@ -318,14 +313,13 @@ it("a company's Contact says how to reach it and who works there, and Tied to ho
   await screen.findByRole("heading", { level: 1, name: "Northwind" });
 
   expect(screen.getByRole("button", { name: "northwind.example" })).toBeVisible();
-  await user.click(screen.getByRole("tab", { name: "Details & notes" }));
-  const contact = screen.getByRole("region", { name: "Contact" });
-  expect(contact).toHaveTextContent("Websitenorthwind.example");
-  expect(contact).toHaveTextContent("Email atnorthwind-logistics.example");
-  expect(contact).toHaveTextContent("PeoplePriya Shah · VP Sales · priya@northwind.comOla Berg");
-  expect(contact).toHaveTextContent("Page updated");
+  const details = screen.getByRole("region", { name: "Details" });
+  expect(details).toHaveTextContent("Websitenorthwind.example");
+  expect(details).toHaveTextContent("Email atnorthwind-logistics.example");
+  expect(details).toHaveTextContent("PeoplePriya Shah · VP Sales · priya@northwind.comOla Berg");
+  expect(details).toHaveTextContent("Page updated");
   expect(screen.getByRole("region", { name: "Tied to" })).toHaveTextContent(/^Tied toRaj Mehta$/);
-  await user.click(within(contact).getByRole("button", { name: "Priya Shah" }));
+  await user.click(within(details).getByRole("button", { name: "Priya Shah" }));
   expect(await screen.findByRole("heading", { level: 1, name: "Priya Shah" })).toBeVisible();
 });
 
@@ -348,16 +342,15 @@ it("the arrows walk a company's people through Show 2 more, and its press goes t
   if (!inHead) throw new Error("no company under her name");
   await user.click(inHead);
   await screen.findByRole("heading", { level: 1, name: "Northwind" });
-  await user.click(screen.getByRole("tab", { name: "Details & notes" }));
-  const contact = screen.getByRole("region", { name: "Contact" });
+  const details = screen.getByRole("region", { name: "Details" });
 
-  within(contact).getByRole("button", { name: "Eve Lane" }).focus();
+  within(details).getByRole("button", { name: "Eve Lane" }).focus();
   await user.keyboard("{ArrowDown}");
-  expect(document.activeElement).toBe(within(contact).getByRole("button", { name: "Show 2 more" }));
+  expect(document.activeElement).toBe(within(details).getByRole("button", { name: "Show 2 more" }));
   await user.keyboard("{Enter}");
-  expect(document.activeElement).toBe(within(contact).getByRole("button", { name: "Fay Lane" }));
+  expect(document.activeElement).toBe(within(details).getByRole("button", { name: "Fay Lane" }));
   await user.keyboard("{ArrowDown}");
-  expect(document.activeElement).toBe(within(contact).getByRole("button", { name: "Gus Lane" }));
+  expect(document.activeElement).toBe(within(details).getByRole("button", { name: "Gus Lane" }));
 });
 
 it("lists the page's History, and Undo asks the engine to undo that change", async () => {
@@ -381,8 +374,8 @@ it("lists the page's History, and Undo asks the engine to undo that change", asy
   engine.rolodexPages.touchedSince.add("c1");
   const { user } = await openPriya(engine);
 
-  await user.click(screen.getByRole("button", { name: "History" }));
-  const history = await screen.findByRole("dialog", { name: "History" });
+  await user.click(screen.getByRole("button", { name: "Page history" }));
+  const history = await screen.findByRole("dialog", { name: "Page history" });
   const changes = await within(history).findByRole("list", { name: "Changes" });
   expect(
     within(changes)
@@ -416,8 +409,8 @@ it("History shows the page's older changes past its newest fifty when asked", as
   }));
   const { user } = await openPriya(engine);
 
-  await user.click(screen.getByRole("button", { name: "History" }));
-  const history = await screen.findByRole("dialog", { name: "History" });
+  await user.click(screen.getByRole("button", { name: "Page history" }));
+  const history = await screen.findByRole("dialog", { name: "Page history" });
   const changes = await within(history).findByRole("list", { name: "Changes" });
   expect(within(changes).getAllByRole("listitem")).toHaveLength(50);
 
@@ -438,7 +431,7 @@ it("the page's line prints no cue and omits repetitive top status: the box at th
   expect(document.querySelectorAll("[data-ask-cue]")).toHaveLength(0);
 });
 
-it("a step lapsed after weeks of quiet is never pushed: header and Say row offer Draft a check-in without a redundant orb block", async () => {
+it("a step lapsed after weeks of quiet is never pushed: Say row offers Draft a check-in without header clutter or a redundant orb block", async () => {
   const engine = engineWithPages();
   engine.rolodexPages.add(
     pageOf(
@@ -460,22 +453,20 @@ it("a step lapsed after weeks of quiet is never pushed: header and Say row offer
     ),
   );
   const { user } = await openMainWindow({ engine });
-  await railTo(user, "Rolodex");
+  await railTo(user, "People");
   await user.click(
     await within(await screen.findByRole("tabpanel")).findByRole("button", {
       name: /Jai Wadhwani/,
     }),
   );
 
-  expect(await screen.findByRole("button", { name: "Draft a check-in" })).toHaveAttribute(
-    "data-variant",
-    "quiet",
-  );
   expect(
-    within(screen.getByRole("group", { name: "Things to say" })).getByRole("button", {
+    await within(await screen.findByRole("group", { name: "Things to say" })).findByRole("button", {
       name: "“Draft a check-in”",
     }),
   ).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Draft a check-in" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Merge" })).toBeNull();
   expect(screen.queryByText(/Still open from then:/)).toBeNull();
   expect(screen.queryByText(/^Next:/)).toBeNull();
   expect(screen.queryByRole("button", { name: "Do it" })).toBeNull();
@@ -529,11 +520,11 @@ it("reads the page again when the engine says the Rolodex changed", async () => 
   expect(await screen.findByRole("heading", { level: 2, name: "Since the kickoff" })).toBeVisible();
 });
 
-it("Remind me sets a reminder by the page's address", async () => {
+it("Remind me sets a reminder by the page's address without an Undo button, while ⌘Z cancels it", async () => {
   const engine = engineWithPages();
   const people = new FakePeople([]);
   const page = await openMainWindow({ engine, sources: people.reminderSources });
-  await railTo(page.user, "Rolodex");
+  await railTo(page.user, "People");
   await page.user.click(
     await within(await screen.findByRole("tabpanel")).findByRole("button", { name: /Priya Shah/ }),
   );
@@ -546,6 +537,13 @@ it("Remind me sets a reminder by the page's address", async () => {
       expect.stringMatching(/^remind priya@northwind.com .* Call Priya$/),
     ]),
   );
+  await waitFor(() =>
+    expect(statuses().some((said) => said?.startsWith("Reminder set for "))).toBe(true),
+  );
+  expect(screen.queryByRole("button", { name: /^Undo/ })).toBeNull();
+
+  await act(() => runUndo());
+  await waitFor(() => expect(people.calls.at(-1)).toBe("cancel reminder r1"));
 });
 
 it("⌘K opens someone it knows by address on the page that holds the address", async () => {

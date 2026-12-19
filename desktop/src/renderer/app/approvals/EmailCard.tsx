@@ -9,7 +9,7 @@ import type {
 } from "../../../contract/generated";
 import { cn } from "../../lib/utils";
 import { ReplyingTo } from "./email-thread";
-import { EmailWords, SignedOff } from "./email-words";
+import { EmailWords, safeHttpUrl, SignedOff } from "./email-words";
 import { CardFiles, type FilesOff } from "./card-files";
 import { Changed, Lines, revisedLabels } from "./card-parts";
 import {
@@ -116,6 +116,31 @@ function Forwarding({ forwarding }: { forwarding: EmailForwarding }) {
   );
 }
 
+function ReplyLinkRow({
+  replyLink,
+  mailbox,
+}: {
+  replyLink: string;
+  mailbox?: string | null | undefined;
+}) {
+  return (
+    <section
+      aria-label="In reply to"
+      className="flex flex-wrap items-baseline gap-x-2 rounded-inset bg-paper px-3 py-2 text-meta text-ink-3"
+    >
+      <span>In reply to</span>
+      <a
+        href={replyLink}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="rounded-[4px] text-ink-2 underline decoration-hair underline-offset-[3px] hover:text-ink hover:decoration-ink focus-visible:bg-paper-3 focus-visible:outline-none"
+      >
+        {mailbox ? `Open in ${mailbox}` : "Open original"}
+      </a>
+    </section>
+  );
+}
+
 export function EmailShown({
   card,
   email,
@@ -126,15 +151,30 @@ export function EmailShown({
   off: FilesOff;
 }) {
   const marked = card.status === "pending" ? revisedLabels(card.changed_in_revision) : [];
+  const replyLink = safeHttpUrl(email.reply_link);
   const words = (
     <div data-field="Body">
-      <EmailWords body={email.body} signature={email.signature ?? ""} footer={email.footer ?? ""} />
+      <EmailWords
+        body={email.body}
+        signature={email.signature ?? ""}
+        signatureRemoved={email.signature_removed ?? false}
+        footer={email.footer ?? ""}
+      />
     </div>
   );
   return (
     <div className="flex flex-col gap-2.5">
       <EmailMeta card={card} email={email} marked={marked} />
-      {email.replying_to && <ReplyingTo cardId={card.id} answered={email.replying_to} />}
+      {email.replying_to ? (
+        <ReplyingTo
+          cardId={card.id}
+          answered={email.replying_to}
+          replyLink={replyLink}
+          mailbox={email.mailbox}
+        />
+      ) : (
+        replyLink && <ReplyLinkRow replyLink={replyLink} mailbox={email.mailbox} />
+      )}
       {marked.includes("Body") ? <Changed block>{words}</Changed> : words}
       {email.forwarding && <Forwarding forwarding={email.forwarding} />}
       <CardFiles card={card} files={email.attached ?? []} label="Attached" off={off} />
@@ -196,11 +236,31 @@ export function EmailInPlace({
   const [writing, setWriting] = useState(false);
   const leave = useLeaveAfterPress(() => setWriting(false));
   const initialFrom = email.from_address ?? email.from_options?.[0]?.address ?? "";
-  const [draft, setDraft] = useDraftFields({ body: email.body, from_address: initialFrom });
+  const initialRemoveSignature = email.signature_removed ?? false;
+  const initialRemoveFlag = initialRemoveSignature ? "1" : "";
+  const replyLink = safeHttpUrl(email.reply_link);
+  const [draft, setDraft] = useDraftFields({
+    body: email.body,
+    from_address: initialFrom,
+    remove_signature: initialRemoveFlag,
+  });
+  const removeSignature = draft.remove_signature === "1";
   const edits: EmailEdits = {};
   if (draft.body !== email.body) edits.body = draft.body;
   if (draft.from_address !== initialFrom) edits.from_address = draft.from_address;
+  if (removeSignature !== initialRemoveSignature) {
+    edits.remove_signature = removeSignature;
+  }
   useReport({ edits, ready: true }, report);
+  const hasSignature = Boolean(email.signature?.trim());
+  const hasSignOff = hasSignature || Boolean(email.footer?.trim());
+  const toggleSignature = hasSignature
+    ? () =>
+        setDraft((prev) => ({
+          ...prev,
+          remove_signature: prev.remove_signature === "1" ? "" : "1",
+        }))
+    : undefined;
   return (
     <div className="flex flex-col gap-2.5" onKeyDown={sendsOnModEnter(onSend)}>
       <EmailMeta
@@ -210,20 +270,26 @@ export function EmailInPlace({
         fromValue={draft.from_address}
         onFromChange={(from_address) => setDraft((prev) => ({ ...prev, from_address }))}
       />
-      {email.replying_to && <ReplyingTo cardId={card.id} answered={email.replying_to} />}
+      {email.replying_to ? (
+        <ReplyingTo
+          cardId={card.id}
+          answered={email.replying_to}
+          replyLink={replyLink}
+          mailbox={email.mailbox}
+        />
+      ) : (
+        replyLink && <ReplyLinkRow replyLink={replyLink} mailbox={email.mailbox} />
+      )}
       {writing ? (
-        <>
-          <InPlaceWords
-            label="Body"
-            rows={8}
-            value={draft.body}
-            changed={marked.includes("Body")}
-            focused
-            onChange={(body) => setDraft((prev) => ({ ...prev, body }))}
-            onBlur={leave}
-          />
-          <SignedOff signature={email.signature ?? ""} footer={email.footer ?? ""} />
-        </>
+        <InPlaceWords
+          label="Body"
+          rows={8}
+          value={draft.body}
+          changed={marked.includes("Body")}
+          focused
+          onChange={(body) => setDraft((prev) => ({ ...prev, body }))}
+          onBlur={leave}
+        />
       ) : (
         <div className="group relative">
           <span
@@ -237,16 +303,25 @@ export function EmailInPlace({
             changed={marked.includes("Body")}
             onEdit={() => setWriting(true)}
           >
-            <EmailWords
-              body={draft.body}
-              signature={email.signature ?? ""}
-              footer={email.footer ?? ""}
-            />
+            <EmailWords body={draft.body} />
           </InPlacePreview>
+        </div>
+      )}
+      {hasSignOff && (
+        <div className="flex flex-col gap-2 pl-3.5">
+          <SignedOff
+            signature={email.signature ?? ""}
+            signatureRemoved={removeSignature}
+            onToggleSignature={toggleSignature}
+            footer={email.footer ?? ""}
+          />
         </div>
       )}
       {email.forwarding && <Forwarding forwarding={email.forwarding} />}
       <CardFiles card={card} files={email.attached ?? []} label="Attached" off={off} />
+      <p data-draft-voice="" className="m-0 text-faint text-ink-3 select-none">
+        Drafted in Your voice
+      </p>
     </div>
   );
 }

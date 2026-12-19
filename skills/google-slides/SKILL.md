@@ -52,6 +52,10 @@ by name, never dropped.
 
 ## Editing an existing deck: place, inspect, fix, look
 
+For targeted edits to 1 or 2 slides on a named deck, skip the outline and edit those slides in
+place: duplicate a layout-matched slide when adding a variant, scope `replaceAllText` by
+`pageObjectIds` (or clear and insert text on targeted element ids), and pass `requiredRevisionId`.
+
 For decks that already have content, or elements the tree does not model:
 
 1. `insert_grid` for any row, column, or grid of cards/text/images (one
@@ -84,7 +88,9 @@ read and `issues` in the compose reply predict this; long titles go to
 Pick a palette FIRST and reuse it on every slide (as `compose_slide`'s
 `theme.palette`): background, one card/surface color, one accent, and a
 secondary text color; on-colors derive automatically. When the user names a
-template or brand, take its colors; otherwise these pairs pass WCAG AA as-is:
+template, brand, or reference (HTML, image, PDF, or Google Slides deck),
+extract its background, primary, accent, text colors, and heading/body fonts
+so every slide inherits that style; otherwise these pairs pass WCAG AA as-is:
 
 - Dark: background #0B2A4A, cards #1E4976, accent #4FC3F7, titles/text
   #FFFFFF, secondary #B8CCE0.

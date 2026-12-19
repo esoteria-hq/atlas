@@ -14,6 +14,7 @@ import httpx
 from jsonschema.exceptions import SchemaError
 
 from atlas import config, paths, sign_in_return
+from atlas.api import sign_in_pages
 from atlas.api.contracts.custom_mcp import (
     McpConnectionView,
     McpConnectParams,
@@ -64,6 +65,7 @@ class Attempt:
     command: str = ""
     args: tuple[str, ...] = ()
     env: dict[str, str] = field(default_factory=dict[str, str], repr=False)
+    client: sign_in_return.SignInClient = "desktop"
 
 
 class HostedMcp:
@@ -127,7 +129,14 @@ class HostedMcp:
         ]
         attempt.ready = True
 
-    async def start(self, params: McpStartParams, now: float, public_url: str) -> McpStartResult:
+    async def start(
+        self,
+        params: McpStartParams,
+        now: float,
+        public_url: str,
+        *,
+        client: sign_in_return.SignInClient = "desktop",
+    ) -> McpStartResult:
         """Create temporary inspected setup; only Connect persists credentials and access."""
         self._prune(now)
         if len(self.attempts) >= 10:
@@ -137,9 +146,9 @@ class HostedMcp:
             raise ValueError("Name this connection first.")
         old = custom_mcp.get(self.database, params.connection_id) if params.connection_id else None
         if params.transport == "stdio":
-            attempt = self._stdio_attempt(params, name, now, old)
+            attempt = self._stdio_attempt(params, name, now, old, client=client)
         else:
-            attempt = self._http_attempt(params, name, now, old)
+            attempt = self._http_attempt(params, name, now, old, client=client)
         attempt_id = uuid.uuid4().hex
         self.attempts[attempt_id] = attempt
         try:
@@ -154,7 +163,13 @@ class HostedMcp:
         return self.status(attempt_id, self._clock().timestamp())
 
     def _stdio_attempt(
-        self, params: McpStartParams, name: str, now: float, old: SavedMcp | None
+        self,
+        params: McpStartParams,
+        name: str,
+        now: float,
+        old: SavedMcp | None,
+        *,
+        client: sign_in_return.SignInClient = "desktop",
     ) -> Attempt:
         if params.preset_id is not None:
             raise ValueError("Catalog entries cannot use local stdio commands.")
@@ -181,10 +196,17 @@ class HostedMcp:
             command=command,
             args=args,
             env=env,
+            client=client,
         )
 
     def _http_attempt(
-        self, params: McpStartParams, name: str, now: float, old: SavedMcp | None
+        self,
+        params: McpStartParams,
+        name: str,
+        now: float,
+        old: SavedMcp | None,
+        *,
+        client: sign_in_return.SignInClient = "desktop",
     ) -> Attempt:
         url = endpoint(params.url)
         preset = require_url(url, params.preset_id)
@@ -210,6 +232,7 @@ class HostedMcp:
             revision=old.revision if old else 0,
             secret=secret,
             preset_id=preset.id if preset else None,
+            client=client,
         )
 
     async def _authorize(
@@ -279,7 +302,16 @@ class HostedMcp:
                 found.problem = "Sign-in could not be completed. Start again from Connectors."
             return sign_in_return.EXPIRED
         return sign_in_return.Page(
-            200, "Signed in", "Return to Atlas to choose tools and press Connect."
+            200,
+            f"{attempt.name} is ready" if attempt.name else "Signed in",
+            "You can close this tab and return to Atlas."
+            if attempt.preset_id
+            else "Return to Atlas to choose tools and press Connect.",
+            kind="connected",
+            eyebrow="Signed in",
+            provider_name=attempt.name,
+            return_href=sign_in_pages.return_href_for(attempt.client),
+            hint="" if attempt.preset_id else "You can close this tab.",
         )
 
     def status(self, attempt_id: str, now: float) -> McpStartResult:

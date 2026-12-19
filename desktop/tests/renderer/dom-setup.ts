@@ -6,6 +6,7 @@ import { cleanup, configure } from "@testing-library/react";
 import { afterEach, beforeAll, vi } from "vitest";
 import { forgetFoundToday } from "../../src/renderer/store/found-today";
 import { forgetGreetingDraw } from "../../src/renderer/store/home-greeted";
+import { resetSyncState } from "../../src/renderer/store/sync-state";
 import { forgetVoice } from "../../src/renderer/store/voice";
 import { loadPages } from "../../src/renderer/app/lazy-page";
 import { drawn } from "./fake-screen-view";
@@ -54,6 +55,7 @@ function clearPage() {
   sessionStorage.clear();
   forgetFoundToday();
   forgetGreetingDraw();
+  resetSyncState();
   forgetVoice();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();

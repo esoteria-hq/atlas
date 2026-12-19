@@ -21,7 +21,7 @@ describe("workspace page width and heading alignment", () => {
       ["Operations", "Operations"],
       ["Make", "Make"],
       ["Calendar", /Calendar/],
-      ["Rolodex", "Rolodex"],
+      ["People", "People"],
       ["Activity", "Activity"],
       ["Connectors", "Connectors"],
       ["Settings", "Settings"],

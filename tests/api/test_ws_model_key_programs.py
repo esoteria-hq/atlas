@@ -154,6 +154,9 @@ def test_neither_installed_on_linux_says_missing_with_the_pinned_installs_there(
             {"name": "claude-haiku-5-5", "shown": None, "recommended": False, "efforts": None},
         ],
         "models_listed": False,
+        "version": None,
+        "latest_version": None,
+        "update": None,
     }
     assert found["chatgpt"] == {
         "state": "missing",
@@ -171,6 +174,9 @@ def test_neither_installed_on_linux_says_missing_with_the_pinned_installs_there(
             {"name": "gpt-5.6-luna", "shown": None, "recommended": False, "efforts": None},
         ],
         "models_listed": False,
+        "version": None,
+        "latest_version": None,
+        "update": None,
     }
     assert fake_codex.started == []
 

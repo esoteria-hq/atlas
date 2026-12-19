@@ -224,7 +224,7 @@ export function MacPermissions() {
         >
           <p className="m-0 text-body">
             Atlas deletes every Glance it saved and empties any waiting on this computer. Your
-            chats, memory and Rolodex stay untouched.
+            chats, memory and People stay untouched.
           </p>
           {offline && <OffNote waits="Clearing Glances waits" />}
         </Confirm>

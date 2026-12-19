@@ -5,6 +5,7 @@ import contextlib
 import json
 import sqlite3
 from dataclasses import dataclass, field
+from typing import Literal
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, ValidationError
@@ -18,12 +19,14 @@ from atlas.api import (
     executions,
     mac_shell_stops,
     message_files,
+    onepassword_broker,
     request_keys,
     saved_logins,
     secret_requests,
     secure_forms,
     sent_once,
     session_corrections,
+    typed_approval,
 )
 from atlas.api.admin_links import AdminLinks
 from atlas.api.approval_cards import ApprovalDesk
@@ -48,6 +51,7 @@ from atlas.api.contracts.sessions import (
     SessionInterruptResult,
 )
 from atlas.api.contracts.stored_sessions import (
+    CodeSessionBadge,
     NextLook,
     ReplyRateParams,
     ReplyRateResult,
@@ -75,6 +79,7 @@ from atlas.api.live_sessions import LiveSession, LiveSessions
 from atlas.api.method_answers import answered_by_name, answering, rpc
 from atlas.api.on_screen import as_heard
 from atlas.api.recordings import RecordingProcessor
+from atlas.api.review_comments import as_commented
 from atlas.api.rolodex_changes import RolodexFollowers
 from atlas.api.rpc_errors import RpcError, invalid_params_message
 from atlas.api.session_follow import FOLLOW_ANSWERS, observable_session
@@ -82,24 +87,29 @@ from atlas.api.sign_ins import SignIns
 from atlas.api.task_admission import refuse_if_paused, take_in_message
 from atlas.api.task_cleanup import forget_session, revoke_stopped
 from atlas.api.teaching_processor import TeachingProcessor
-from atlas.bearer import named_device
+from atlas.bearer import authenticated_by_cookie, named_device
 from atlas.compose.compose import Composer
 from atlas.connections.instant_sources import InstantSources
 from atlas.connections.reach import Using
 from atlas.devices.devices import Devices
+from atlas.harness import onepassword_hint
 from atlas.harness.agent import Agent, Clock
 from atlas.harness.control import CorrectionRefused
 from atlas.integrations.cloud_computer import CloudComputer
+from atlas.integrations.coding_agents import CodingWireLookup
 from atlas.integrations.providers import Providers
 from atlas.integrations.relay_broker import RelayBroker
 from atlas.integrations.webhook_config import WebhookSettings
 from atlas.local_embeddings import LocalEmbeddingDownloads
 from atlas.local_models import LocalModels
+from atlas.local_tts import LocalTtsDownloads
 from atlas.side_model import SideModel
+from atlas.sign_in_return import SignInClient
 from atlas.store import (
     action_reviews,
     chat_areas,
     chat_list,
+    code_sessions,
     comebacks,
     mac_shell_jobs,
     run_marks,
@@ -110,6 +120,11 @@ from atlas.store import sessions as stored
 from atlas.store.db import transaction
 from atlas.store.lifecycles import TASKS
 from atlas.your_voice.learn import YourVoice
+
+
+def _default_coding_wire(*, messages: bool) -> Literal["responses"]:
+    del messages
+    return "responses"
 
 
 @dataclass(frozen=True)
@@ -136,6 +151,10 @@ class Accounts:
     speech_downloads: LocalModels = field(default_factory=LocalModels)
     # This engine's local embedding model downloads, for Settings › Models › Embeddings.
     embedding_downloads: LocalEmbeddingDownloads = field(default_factory=LocalEmbeddingDownloads)
+    # This engine's built-in local TTS downloads, for voice memos and Settings › Models › Audio.
+    tts_downloads: LocalTtsDownloads = field(default_factory=LocalTtsDownloads)
+    # Resolves the API wire (`"messages"` or `"responses"`) for coding job model relay calls.
+    coding_wire: CodingWireLookup = _default_coding_wire
 
 
 @dataclass
@@ -159,6 +178,8 @@ class RpcConnection:
     views: Views = field(default_factory=Views)
     # The website Device this socket came from, as only the gateway names it; None elsewhere.
     website: str | None = None
+    # Which Atlas client opened this socket, so OAuth callbacks return the user there.
+    client: SignInClient = "desktop"
     # Where people other than the user reach this engine, which a share's link starts with: the
     # server's public address the gateway was reached at; None when the app reached its engine
     # directly (a self-hosted Atlas, a developer's), at an address nobody else can open.
@@ -194,7 +215,15 @@ def _model_words(
 ) -> str | None:
     heard = as_heard(connection.database, params.text, params.on_screen)
     selected = as_selected(connection.database, heard or params.text, params.canvas_selection)
-    return executions.with_card(selected or heard, params.text, card_context)
+    commented = as_commented(
+        connection.database, selected or heard or params.text, params.review_comments
+    )
+    combined = executions.with_card(commented or selected or heard, params.text, card_context)
+    if not onepassword_hint.mentions_onepassword(params.text):
+        return combined
+    hint = onepassword_hint.onepassword_turn_hint(onepassword_broker.status_view(connection.now()))
+    prior = combined if combined is not None else params.text
+    return f"{prior}\n\n{hint}"
 
 
 async def _submit(connection: RpcConnection, params: PromptSubmitParams) -> PromptSubmitResult:
@@ -206,7 +235,9 @@ async def _submit(connection: RpcConnection, params: PromptSubmitParams) -> Prom
         files = await message_files.carried(connection, session.id, params.file_ids)
         card_context = await executions.chat_context(connection, params.execution_id)
         if not session.running:
-            return _start_run(connection, session, params, files, card_context)
+            return typed_approval.try_handle(connection, session, params) or _start_run(
+                connection, session, params, files, card_context
+            )
         if params.truncate_before_message_id is not None:
             raise RpcError(RpcErrorCode.SESSION_BUSY, "Atlas is still answering in this session.")
         try:
@@ -253,13 +284,15 @@ def _start_run(
         )
         instead, answer_task = intake.instead, intake.carries_on
     told = _model_words(connection, params, card_context)
+    coding = code_sessions.get(connection.database, session.id) is not None
     try:
         with transaction(connection.database):
             run = connection.agent.run(
                 session.id,
                 params.text,
                 trigger="chat",
-                toolset="chat",
+                toolset="code" if coding else "chat",
+                surface="code" if coding else None,
                 truncate_before=params.truncate_before_message_id,
                 model_text=(
                     f"{instead}\n{files.model_text(told, params.text) or params.text}"
@@ -313,6 +346,7 @@ def _prepare_truncate(connection: RpcConnection, session_id: str, truncate_befor
 def _close_waiting_cards(connection: RpcConnection, session_id: str) -> str | None:
     secret_requests.end_waiting(connection, session_id)
     saved_logins.end_waiting(connection, session_id)
+    onepassword_broker.end_waiting(connection, session_id)
     return secure_forms.end_waiting(connection, session_id)
 
 
@@ -344,6 +378,7 @@ async def _session_interrupt(
         if stopped:
             secret_requests.end_waiting(connection, params.session_id, task_ids=stopped)
             saved_logins.end_waiting(connection, params.session_id, task_ids=stopped)
+            onepassword_broker.end_waiting(connection, params.session_id, task_ids=stopped)
             secure_forms.end_waiting(connection, params.session_id, task_ids=stopped)
         connection.agent.stop_descendants(task.id)
         if computer := connection.accounts.cloud_computer:
@@ -367,8 +402,16 @@ async def _session_interrupt(
 
 async def _session_list(connection: RpcConnection, params: SessionListParams) -> SessionListResult:
     entries = chat_list.list_chat_sessions(connection.database, limit=params.limit)
+    bound = code_sessions.list_by_ids(connection.database, [entry.id for entry in entries])
     return SessionListResult(
-        sessions=[SessionListEntry.model_validate(entry, from_attributes=True) for entry in entries]
+        sessions=[
+            SessionListEntry.model_validate(entry, from_attributes=True).model_copy(
+                update={"code": CodeSessionBadge(workspace=code.workspace_root, branch=code.branch)}
+                if (code := bound.get(entry.id))
+                else {}
+            )
+            for entry in entries
+        ]
     )
 
 
@@ -455,6 +498,7 @@ async def _session_delete(
         connection.accounts.clock().timestamp(),
         using=Using(connection.database, connection.accounts.providers, connection.accounts.clock),
     )
+    connection.agent.warm_chats.evict(session_id)
     return SessionDeleteResult()
 
 
@@ -585,6 +629,14 @@ def websocket_router(
     async def websocket(socket: WebSocket) -> None:
         await accept_with_bearer(socket)
         public_address = sign_in_return.public_url(socket.headers)
+        website = named_device(socket.headers, "website")
+        client: SignInClient = (
+            "website"
+            if website is not None
+            else "web"
+            if authenticated_by_cookie(socket.scope)
+            else "desktop"
+        )
         connection = RpcConnection(
             agent,
             composer,
@@ -597,7 +649,8 @@ def websocket_router(
             loops,
             public_address or socket_address(socket.url),
             Outbox(sessions.buffers),
-            website=named_device(socket.headers, "website"),
+            website=website,
+            client=client,
             public_address=public_address,
         )
         sessions.connect(connection.outbox)

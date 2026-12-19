@@ -70,7 +70,7 @@ register(
     ),
     read_upload,
     namespace="atlas",
-    step=("read", "a file you handed in for your Rolodex"),
+    step=("read", "a file you handed in for People"),
     status="people",
     from_others=True,
 )

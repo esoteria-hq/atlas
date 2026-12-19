@@ -48,21 +48,14 @@ def start(agent: Agent, args: JsonObject, context: ToolContext) -> str:
     if refused or item is None:
         return tool_error(refused or "")
     area = args.get("area")
-    if area is None:
-        return tool_error(
-            "Name the area whose Tune check found this, or none for any other finding."
-        )
-    if area == round_wake_up.NO_AREA:
+    if area is None or area == round_wake_up.NO_AREA:
         area = None
     elif not (isinstance(area, str) and area in heartbeat_file.NAMES):
         return tool_error(
             f"{area!r} is not a work area: name one of {', '.join(heartbeat_file.NAMES)}, or none."
         )
     if area is not None and area not in {check.area for check in heartbeat_file.kept()}:
-        return tool_error(
-            f"{heartbeat_file.NAMES[area]} has no Tune check: name an area only "
-            "for what its Tune check found."
-        )
+        area = None
     found = round_wake_ups.observation(
         item,
         str(args.get("why", "")).strip(),

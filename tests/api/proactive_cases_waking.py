@@ -100,7 +100,7 @@ LIFTS = {
     "users_rule": {},
     "automated": {"asked_to_watch": 0.3, "ends_item": 0.3, "buyer": 0.7, "money": 0.7},
     "nothing_to_act_on": {"open_item": 0.3, "ends_item": 0.3, "buyer": 0.7, "asked_to_watch": 0.5},
-    "nothing_new": {"ends_item": 0.3},
+    "nothing_new": {"ends_item": 0.3, "problem": 0.7},
     "scam": {"asked_to_watch": 0.3},
     "automatic_reply": {"problem": 0.7, "asked_to_watch": 0.3},
 }

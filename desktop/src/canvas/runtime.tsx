@@ -5,7 +5,13 @@ import * as jsxRuntime from "react/jsx-runtime";
 import { createRoot } from "react-dom/client";
 import { guardKeys } from "../renderer/components/fresh-press-guard";
 import * as kit from "./kit";
-import { connectHost, type HostMessage, PICKED_MOST, type Picked } from "./kit/host";
+import {
+  connectHost,
+  type HostMessage,
+  PICKED_MOST,
+  type Picked,
+  setSharedCanvas,
+} from "./kit/host";
 import { type FedSource, feedPictures, feedSources } from "./kit/live-store";
 import type { SourceJson } from "./kit/sources";
 import { stylesheet } from "./kit/styles";
@@ -24,6 +30,8 @@ export interface MountOptions {
   pictures?: unknown;
   /** The nonce the page's policy runs its scripts and styles by, where it names one. */
   nonce?: string;
+  shared?: boolean;
+  initialScrollY?: number;
 }
 
 function picturesIn(given: unknown): Record<string, string> {
@@ -126,7 +134,15 @@ function externalLinkOf(href: string): string | null {
   }
 }
 
+const SCROLL_THROTTLE_MS = 80;
 let listening = false;
+let scrollTimer: ReturnType<typeof setTimeout> | undefined;
+let lastScrollSentAt = 0;
+
+function reportScroll(): void {
+  lastScrollSentAt = Date.now();
+  tell({ kind: "scroll", y: window.scrollY });
+}
 
 function listen(): void {
   if (listening) return;
@@ -138,7 +154,34 @@ function listen(): void {
     if (isRecord(asked) && asked["kind"] === "sources") feedSources(sourcesIn(asked["sources"]));
     if (isRecord(asked) && asked["kind"] === "pictures")
       feedPictures(picturesIn(asked["pictures"]));
+    if (
+      isRecord(asked) &&
+      asked["kind"] === "scroll_to" &&
+      typeof asked["y"] === "number" &&
+      Number.isFinite(asked["y"])
+    ) {
+      window.scrollTo(0, Math.max(0, asked["y"]));
+    }
   });
+  window.addEventListener(
+    "scroll",
+    () => {
+      const remaining = SCROLL_THROTTLE_MS - (Date.now() - lastScrollSentAt);
+      if (remaining <= 0) {
+        if (scrollTimer !== undefined) {
+          clearTimeout(scrollTimer);
+          scrollTimer = undefined;
+        }
+        reportScroll();
+      } else if (scrollTimer === undefined) {
+        scrollTimer = setTimeout(() => {
+          scrollTimer = undefined;
+          reportScroll();
+        }, remaining);
+      }
+    },
+    { passive: true },
+  );
   // Capturing, so a picked control doesn't act and external links always go through the host guard.
   document.addEventListener(
     "click",
@@ -180,6 +223,7 @@ export function mount(module: CanvasModule, options: MountOptions): void {
   style.textContent = stylesheet(theme);
   document.head.append(style);
   connectHost(tell);
+  setSharedCanvas(options.shared === true);
   feedSources(sourcesIn(options.sources));
   feedPictures(picturesIn(options.pictures));
   listen();
@@ -197,6 +241,12 @@ export function mount(module: CanvasModule, options: MountOptions): void {
       </Drawn>
     </ThemeContext.Provider>,
   );
+  const initialY = options.initialScrollY;
+  if (typeof initialY === "number" && Number.isFinite(initialY)) {
+    window.requestAnimationFrame(() => {
+      window.scrollTo(0, Math.max(0, initialY));
+    });
+  }
 }
 
 declare global {

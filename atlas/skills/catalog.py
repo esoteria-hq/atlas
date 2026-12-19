@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import sys
 import time
 from collections.abc import Generator
@@ -25,6 +26,9 @@ MAX_FILES = 256
 MAX_ROOT_PACKAGES = 256
 _SCANS_KEPT = 1024
 SUPPORT = {"references", "scripts", "templates", "assets"}
+OVERLAYS_DIR = "_overlays"
+MAX_OVERLAY_BYTES = 16 * 1024
+_OVERLAY_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,99}")
 
 
 _PLAYBOOK_KEYS = frozenset(
@@ -415,7 +419,10 @@ def _listed(origin: str, root: Path) -> list[Skill]:
         folders[:] = sorted(
             f
             for f in folders
-            if f not in SUPPORT and not f.startswith(".") and not (Path(directory) / f).is_symlink()
+            if f not in SUPPORT
+            and f != OVERLAYS_DIR
+            and not f.startswith(".")
+            and not (Path(directory) / f).is_symlink()
         )
         if "SKILL.md" not in names:
             continue
@@ -565,6 +572,54 @@ def resolve(
     return skill
 
 
+def overlay_path(skill_name: str) -> Path:
+    """Return the per-profile overlay file path for `skill_name`, rejecting unsafe names."""
+    if not _OVERLAY_NAME.fullmatch(skill_name):
+        raise ValueError(
+            "Choose a valid skill name containing letters, numbers, hyphens, or underscores."
+        )
+    return paths.skills_dir() / OVERLAYS_DIR / f"{skill_name}.md"
+
+
+def overlay_problem(raw: bytes) -> str | None:
+    """Return a refusal message when raw overlay bytes exceed bounds or fail security scanning."""
+    if len(raw) > MAX_OVERLAY_BYTES:
+        return "Skill overlay exceeds the size limit."
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeError:
+        return "Security scan incomplete: unsupported overlay encoding."
+    if refused := instruction_problem(text):
+        return refused
+    if refused := security.problem({"SKILL.md": raw}, origin="personal"):
+        return refused
+    return None
+
+
+def load_overlay(skill_name: str) -> str | None:
+    """Read and security-scan the per-profile overlay for `skill_name`, returning None if absent
+    or unsafe."""
+    import stat
+
+    path = overlay_path(skill_name)
+    root = paths.skills_dir()
+    if root.is_symlink() or path.parent.is_symlink() or path.is_symlink():
+        return None
+    if not path.is_file():
+        return None
+    try:
+        with os.fdopen(no_follow.open_within(root, f"{OVERLAYS_DIR}/{path.name}"), "rb") as stream:
+            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                return None
+            raw = stream.read(MAX_OVERLAY_BYTES + 1)
+    except OSError:
+        return None
+    if overlay_problem(raw):
+        return None
+    text = raw.decode("utf-8").strip()
+    return text or None
+
+
 def load(
     name: str,
     file_path: str = "SKILL.md",
@@ -578,10 +633,17 @@ def load(
     files = snapshot(skill, inspection=inspection)
     if file_path not in files:
         raise ValueError("Choose a member inside this skill package.")
-    content = files[file_path]
+    content = files[file_path].decode("utf-8")
+    if (
+        file_path == "SKILL.md"
+        and not inspection
+        and _OVERLAY_NAME.fullmatch(skill.name)
+        and (overlay := load_overlay(skill.name))
+    ):
+        content = f"{content}\n\n## Learned User Overlay\n\n{overlay}\n"
     return {
         **skill.view(),
-        "content": content.decode("utf-8"),
+        "content": content,
         "files": list(files),
     }
 

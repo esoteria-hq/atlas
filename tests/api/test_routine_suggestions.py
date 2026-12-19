@@ -105,7 +105,7 @@ def test_add_saves_the_suggestion_as_the_reps_routine_and_it_is_no_longer_offere
     )
     assert routine["id"] in {r["id"] for r in rpc.call("routine.list")["routines"]}
     assert "deals-gone-cold" not in offered(rpc)
-    assert "Order them by the deal's amount in the Rolodex" in routine["instruction"]
+    assert "Order them by the deal's amount in People" in routine["instruction"]
     assert "potential Grow" in routine["instruction"]
     assert "starting with the biggest" in routine["instruction"]
 

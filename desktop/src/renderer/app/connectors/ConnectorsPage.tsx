@@ -26,7 +26,6 @@ import {
 } from "../../api/connectors";
 import { AtlasLine, Page, ReadFailed, Skeleton, type Stat } from "../../components/page";
 import { useSaid } from "../../components/say";
-import { useConnectorsStore } from "../../store/connectors";
 import { useNavigator } from "../../store/nav";
 import { useOffline } from "../../store/reach";
 import { useScreenMeta } from "../shell/screen-meta";
@@ -40,6 +39,8 @@ import {
   countsLine,
   matches,
   reads,
+  type SetupFocus,
+  setupIds,
   toAdd,
 } from "./connector-words";
 import { LocalManage } from "./LocalManage";
@@ -50,7 +51,11 @@ import { onTheWeb } from "../../lib/platform";
 import { DisconnectSheet, ManageSheet } from "./ManageSheet";
 import { OtherWaysIn } from "./OtherWaysIn";
 
-type Sheet = { id: string; mode: "connect" | "manage" | "disconnect" | "add" } | null;
+type Sheet = {
+  id: string;
+  mode: "connect" | "manage" | "disconnect" | "add";
+  focus?: SetupFocus;
+} | null;
 
 export function ConnectorsPage() {
   useScreenMeta({ crumbs: [["Connectors"]] });
@@ -60,7 +65,6 @@ export function ConnectorsPage() {
   const offline = useOffline();
   const custom = useCustomMcp();
   const catalog = useMcpCatalog();
-  const held = useStore(useConnectorsStore().$held);
   const presets = catalog.data?.presets ?? [];
   const [preset, setPreset] = useState<McpPresetView | null>(null);
   const adding = nav.tab === ADD_ACCOUNT;
@@ -128,11 +132,13 @@ export function ConnectorsPage() {
       : [],
   );
   const needCount = lostIds(list, customs).length;
+  const setupCount = setupIds(list, customs).length;
   const headerStats: Stat[] =
     !read.isPending && !read.isError && count > 0
       ? [
           ["plug", count, "connected"],
           ...(needCount > 0 ? [["alert", needCount, "needs you"] as Stat] : []),
+          ...(setupCount > 0 ? [["info", setupCount, "needs setup"] as Stat] : []),
         ]
       : [];
   return (
@@ -170,7 +176,7 @@ export function ConnectorsPage() {
             </NeedsTheApp>
           )}
           <LostBanners
-            lost={need.filter((c) => held[c.id] === undefined)}
+            lost={need}
             custom={lostCustom}
             offline={offline}
             onReconnect={open}
@@ -190,7 +196,9 @@ export function ConnectorsPage() {
                 custom={customs}
                 presets={presets}
                 offline={offline}
-                onManage={(c) => setSheet({ id: c.id, mode: "manage" })}
+                onManage={(c, focus) =>
+                  setSheet({ id: c.id, mode: "manage", ...(focus ? { focus } : {}) })
+                }
                 onManageCustom={(c) => setCustomSheet({ kind: "manage", id: c.id })}
               />
             </section>
@@ -273,6 +281,7 @@ function Sheets({
       <ManageSheet
         c={c}
         adding={sheet.mode === "add"}
+        {...(sheet.focus ? { focus: sheet.focus } : {})}
         onDisconnect={() => onSheet({ id: c.id, mode: "disconnect" })}
         onClose={close}
       />

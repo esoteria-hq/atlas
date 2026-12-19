@@ -71,6 +71,9 @@ NOTES_WINDOW = 7200
 # When, in seconds after a meeting ended, its Meeting-notes app is asked for its notes: often at
 # first, when they come, then sparser; the last a little inside `NOTES_WINDOW`, so a pass lands.
 NOTES_LOOKS = tuple(60 * minutes for minutes in (1, 3, 5, 10, 15, 30, 60, 90, 115))
+# Cooldown before opening another "no calendar connected" card after one was recently settled,
+# so reconnect/disconnect flaps do not spam duplicate cards.
+CALENDAR_REOPEN_COOLDOWN = 3600.0
 _CALENDAR = "calendar"
 _FROM_NOTES = "notes:"
 
@@ -397,12 +400,18 @@ def calendar_stuck(
 ) -> None:
     """Pre-meeting briefs read the calendar: one Atlas lost access to is that connection's Stuck
     card, and none left after one was connected is one Stuck card until a calendar is back."""
+    ts = now.timestamp()
     if needed and selected and selected.connection.state == "needs_reconnect":
-        stuck_connections.lost(agent, database, selected.connection, now.timestamp())
+        watched_stuck_cards.settle(database, _CALENDAR, ts)
+        stuck_connections.lost(agent, database, selected.connection, ts)
         return
     if not needed or selected is not None or not meetings.from_a_calendar(database):
-        watched_stuck_cards.settle(database, _CALENDAR, now.timestamp())
+        watched_stuck_cards.settle(database, _CALENDAR, ts)
         return
+    if watched_stuck_cards.open_task(database, _CALENDAR) is None:
+        last_settled = watched_stuck_cards.last_settled_at(database, _CALENDAR)
+        if last_settled is not None and 0.0 <= ts - last_settled < CALENDAR_REOPEN_COOLDOWN:
+            return
     stuck_connections.ensure_card(
         agent,
         database,
@@ -415,7 +424,7 @@ def calendar_stuck(
         origin_id=_CALENDAR,
         fix="connect",
         connector=calendar_provider(database),
-        now=now.timestamp(),
+        now=ts,
     )
 
 

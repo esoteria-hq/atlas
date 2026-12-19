@@ -43,8 +43,7 @@ description: "When the user asks about their online store, such as adding or edi
 
 ## Available connectors
 
-Atlas can't do this step yet: Shopify admin
-- Shopify (the `using-shopify` skill (missing)) for products, collections, inventory, orders, customers, discounts and store analytics.
+- Shopify (the `using-shopify` skill) for products, collections, inventory, orders, customers, discounts and store analytics.
 
 - Printify (the `using-printify` skill (missing)) for print-on-demand products, print providers, artwork uploads and fulfillment orders.
 

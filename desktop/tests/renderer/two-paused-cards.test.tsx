@@ -91,7 +91,7 @@ async function openEachInTurn(user: UserEvent, place: HTMLElement) {
 describe("two paused cards of different kinds", () => {
   it("open one at a time on Home", async () => {
     const page = await openMainWindow({ engine: bothPaused() });
-    const held = await screen.findByRole("region", { name: cardOf("Stopping Atlas") });
+    const held = await screen.findByRole("region", { name: cardOf("Needs you") });
     await openEachInTurn(page.user, held);
   });
 

@@ -61,7 +61,7 @@ description: "When the user wants to run, write or improve a paid ad, spend on G
 
 ## Available connectors
 
-- Meta Business Manager (the `using-meta-ads` skill (missing)) for Facebook and Instagram campaigns, with account and performance reads, budget estimates, creative preparation, paused creation, policy checks and public Ad Library research.
+- Meta Business Manager (the `using-meta-ads` skill) for Facebook and Instagram campaigns, with account and performance reads, budget estimates, creative preparation, paused creation, policy checks and public Ad Library research.
 
 - When Ryze AI is switched on for this profile and connected (the `using-hosted-mcp-productivity` skill), it reads Google Ads and Meta Ads performance, GA4 and Search Console in one place.
 

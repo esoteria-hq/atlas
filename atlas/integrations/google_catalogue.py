@@ -84,7 +84,10 @@ _DELETES_WITHIN: dict[str, re.Pattern[str]] = {
 # Google's standard parameter for a partial answer, which every method takes.
 _FIELDS = {
     "in": "query",
-    "about": "Only these fields of the answer (a field mask): keeps a big answer small",
+    "about": (
+        "Only these fields of the answer (a field mask; use dots and parentheses, never '/',"
+        " on Docs, Sheets and Slides): keeps a big answer small"
+    ),
 }
 # Who can act for the account or receives its mail: never offered, read or change.
 _ACCESS = (re.compile(r"^gmail\.users\.settings\."), re.compile(r"^calendar\.acl\."))
@@ -112,13 +115,15 @@ NOTES = {
         " Slack, as a draft."
     ),
     "docs": (
-        "Read with docs.documents.get and fields, such as 'revisionId,body.content(startIndex,"
-        "endIndex,paragraph/elements(startIndex,endIndex,textRun/content))'; a tabbed document"
-        " needs includeTabsContent=true and a tabId in each location. Positions are UTF-16"
-        " indexes from that read and move after every insert or delete, so put a step's edits in"
-        " one batchUpdate ordered from the end of the document back to the start. Send"
-        " writeControl.requiredRevisionId from the read. After a change, read again before the"
-        " next edit."
+        "Read with docs.documents.get and fields using dots and parentheses (never '/'), such"
+        " as 'revisionId,body.content(startIndex,endIndex,paragraph.elements(startIndex,"
+        "endIndex,textRun.content))'; a tabbed document needs includeTabsContent=true,"
+        " 'documentId,title,revisionId,tabs(tabProperties,documentTab.body.content(startIndex,"
+        "endIndex,paragraph.elements(startIndex,endIndex,textRun.content)))' in fields, and a"
+        " tabId in each location. Positions are UTF-16 indexes from that read and move after"
+        " every insert or delete, so put a step's edits in one batchUpdate ordered from the"
+        " end of the document back to the start. Send writeControl.requiredRevisionId from the"
+        " read. After a change, read again before the next edit."
     ),
     "sheets": (
         "values.update and values.append with valueInputOption USER_ENTERED read input as the"
@@ -130,11 +135,11 @@ NOTES = {
         " where rows are."
     ),
     "slides": (
-        "presentations.get is very large: use fields, such as 'revisionId,slides(objectId,"
-        "pageElements(objectId,size,transform,shape/text/textElements/textRun/content))'. Sizes"
-        " and positions are in EMU (914400 an inch, 12700 a point), and an element's real size is"
-        " its size times its transform's scale. Text never shrinks to fit. Send"
-        " writeControl.requiredRevisionId from the read."
+        "presentations.get is very large: use fields with dots and parentheses (never '/'),"
+        " such as 'revisionId,slides(objectId,pageElements(objectId,size,transform,"
+        "shape.text.textElements.textRun.content))'. Sizes and positions are in EMU (914400 an"
+        " inch, 12700 a point), and an element's real size is its size times its transform's"
+        " scale. Text never shrinks to fit. Send writeControl.requiredRevisionId from the read."
     ),
 }
 

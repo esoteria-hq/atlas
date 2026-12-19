@@ -15,7 +15,7 @@ from atlas import config
 from atlas.harness.agent import Agent
 from atlas.harness.loop import RUN_ANSWER_TOKENS
 from atlas.harness.openai_transport import least_reserved
-from atlas.store import rolodex_held, rolodex_log, rolodex_readings, tasks
+from atlas.store import rolodex_held, rolodex_log, rolodex_readings, task_states, tasks
 from atlas.store.allowances import set_spend_cap
 from atlas.store.db import transaction
 from atlas.store.rolodex_held import Applied, FileChange
@@ -114,9 +114,7 @@ class RolodexChecks:
             if left is not None:
                 set_spend_cap(self._database, check.id, left)
             rolodex_readings.record_check(self._database, row.id, check.id)
-            self._database.execute(
-                "UPDATE tasks SET status='ready',owner=NULL,lease_until=0 WHERE id=?", (check.id,)
-            )
+            task_states.release_to_ready(self._database, check.id)
 
     def _apply(self, task: str, row: Held, local: datetime, said: str | None) -> None:
         at = local.strftime("%Y-%m-%d %H:%M")

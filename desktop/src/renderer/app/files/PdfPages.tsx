@@ -1,8 +1,9 @@
-// A PDF's pages, each a canvas with its text selectable over it, drawn only near the view.
+// A PDF's pages: canvas, selectable text, and safe clickable links, drawn only near the view.
 import {
   AnnotationMode,
   getDocument,
   GlobalWorkerOptions,
+  type PageViewport,
   type PDFDocumentProxy,
   type RenderTask,
   TextLayer,
@@ -20,6 +21,239 @@ GlobalWorkerOptions.workerSrc = workerUrl;
 const MAX_PAGES = 2000;
 const MAX_WIDTH = 1000;
 const NEAR = "600px";
+
+type PdfPageRef = Parameters<PDFDocumentProxy["getPageIndex"]>[0];
+
+type LinkAnnotation = {
+  subtype?: unknown;
+  rect?: unknown;
+  url?: unknown;
+  dest?: unknown;
+  overlaidText?: unknown;
+};
+
+type LinkBox = {
+  leftPct: number;
+  topPct: number;
+  widthPct: number;
+  heightPct: number;
+};
+
+/** Accepts only http: and https: URLs from PDF annotations; rejects all other schemes. */
+export function safePdfUrl(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    return parsed.href;
+  } catch {
+    return null;
+  }
+}
+
+function isPdfPageRef(value: unknown): value is PdfPageRef {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "num" in value &&
+    "gen" in value &&
+    typeof value.num === "number" &&
+    typeof value.gen === "number"
+  );
+}
+
+function viewportRectOf(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  viewport: PageViewport,
+): [number, number, number, number] {
+  if (typeof viewport.convertToViewportPoint === "function") {
+    const p1 = viewport.convertToViewportPoint(x1, y1);
+    const p2 = viewport.convertToViewportPoint(x2, y2);
+    const vx1 = Number(p1[0]);
+    const vy1 = Number(p1[1]);
+    const vx2 = Number(p2[0]);
+    const vy2 = Number(p2[1]);
+    return [Math.min(vx1, vx2), Math.max(vx1, vx2), Math.min(vy1, vy2), Math.max(vy1, vy2)];
+  }
+  return [
+    Math.min(x1, x2) * viewport.scale,
+    Math.max(x1, x2) * viewport.scale,
+    viewport.height - Math.max(y1, y2) * viewport.scale,
+    viewport.height - Math.min(y1, y2) * viewport.scale,
+  ];
+}
+
+function finiteCoord(coords: readonly unknown[], index: number): number | null {
+  const value = coords[index];
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function annotationBox(rect: unknown, viewport: PageViewport): LinkBox | null {
+  if (!Array.isArray(rect) || rect.length !== 4) return null;
+  const x1 = finiteCoord(rect, 0);
+  const y1 = finiteCoord(rect, 1);
+  const x2 = finiteCoord(rect, 2);
+  const y2 = finiteCoord(rect, 3);
+  if (x1 === null || y1 === null || x2 === null || y2 === null) return null;
+  if (viewport.width <= 0 || viewport.height <= 0) return null;
+  const [left, right, top, bottom] = viewportRectOf(x1, y1, x2, y2, viewport);
+  const widthPct = ((right - left) / viewport.width) * 100;
+  const heightPct = ((bottom - top) / viewport.height) * 100;
+  if (widthPct <= 0 || heightPct <= 0) return null;
+  return {
+    leftPct: (left / viewport.width) * 100,
+    topPct: (top / viewport.height) * 100,
+    widthPct,
+    heightPct,
+  };
+}
+
+/** Resolves a PDF link destination (named string or explicit array) to a 1-based page number. */
+async function resolveDestinationPage(
+  pdf: PDFDocumentProxy,
+  dest: unknown,
+): Promise<number | null> {
+  try {
+    const explicit =
+      typeof dest === "string" ? await pdf.getDestination(dest) : Array.isArray(dest) ? dest : null;
+    if (!Array.isArray(explicit) || explicit.length === 0) return null;
+    const target: unknown = explicit[0];
+    let pageNumber: number | null = null;
+    if (typeof target === "number" && Number.isFinite(target)) {
+      pageNumber = Math.floor(target) + 1;
+    } else if (isPdfPageRef(target)) {
+      pageNumber = (await pdf.getPageIndex(target)) + 1;
+    }
+    return pageNumber !== null && pageNumber >= 1 && pageNumber <= pdf.numPages ? pageNumber : null;
+  } catch {
+    return null;
+  }
+}
+
+function positionLink(anchor: HTMLAnchorElement, box: LinkBox): void {
+  anchor.className = "pdf-link";
+  anchor.style.left = `${box.leftPct}%`;
+  anchor.style.top = `${box.topPct}%`;
+  anchor.style.width = `${box.widthPct}%`;
+  anchor.style.height = `${box.heightPct}%`;
+}
+
+function buildLinkElement(
+  ann: LinkAnnotation,
+  viewport: PageViewport,
+  pdf: PDFDocumentProxy,
+  onJump: (pageNumber: number) => void,
+): HTMLAnchorElement | null {
+  if (ann.subtype !== "Link") return null;
+  const box = annotationBox(ann.rect, viewport);
+  if (!box) return null;
+  const labelText = typeof ann.overlaidText === "string" ? ann.overlaidText.trim() : "";
+
+  if (ann.url !== undefined && ann.url !== null) {
+    const safeUrl = safePdfUrl(ann.url);
+    if (!safeUrl) return null;
+    const anchor = document.createElement("a");
+    positionLink(anchor, box);
+    anchor.href = safeUrl;
+    anchor.target = "_blank";
+    anchor.rel = "noopener noreferrer";
+    anchor.title = safeUrl;
+    anchor.setAttribute("aria-label", labelText || safeUrl);
+    return anchor;
+  }
+
+  if (ann.dest !== undefined && ann.dest !== null) {
+    const anchor = document.createElement("a");
+    positionLink(anchor, box);
+    anchor.href = "#";
+    anchor.setAttribute("aria-label", labelText || "Jump to section");
+    anchor.addEventListener("click", (event) => {
+      event.preventDefault();
+      void resolveDestinationPage(pdf, ann.dest).then((targetPage) => {
+        if (targetPage !== null) onJump(targetPage);
+      });
+    });
+    return anchor;
+  }
+
+  return null;
+}
+
+function renderLinkAnnotations(
+  rawAnnotations: unknown[],
+  linksLayer: HTMLDivElement,
+  viewport: PageViewport,
+  pdf: PDFDocumentProxy,
+  onJump: (pageNumber: number) => void,
+): void {
+  const fragment = document.createDocumentFragment();
+  for (const raw of rawAnnotations) {
+    if (!raw || typeof raw !== "object") continue;
+    const anchor = buildLinkElement(raw, viewport, pdf, onJump);
+    if (anchor) fragment.append(anchor);
+  }
+  linksLayer.replaceChildren(fragment);
+}
+
+function PdfToolbar({
+  current,
+  total,
+  zoom,
+  zoomKeys,
+  onZoom,
+}: {
+  current: number;
+  total: number;
+  zoom: number;
+  zoomKeys: boolean;
+  onZoom: (next: number) => void;
+}) {
+  return (
+    <div className="pdf-toolbar" role="toolbar" aria-label="Pages">
+      <span className="pdf-page-indicator" aria-live="polite">
+        Page {current} of {total}
+      </span>
+      {zoomKeys && (
+        <span className="ml-auto flex items-center gap-0.5">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Zoom out"
+            title="Zoom out"
+            disabled={zoom === zoomOut(zoom)}
+            onClick={() => onZoom(zoomOut(zoom))}
+          >
+            <Icon name="collapse" size="s" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label="Fit to width"
+            title="Fit to width"
+            onClick={() => onZoom(FIT)}
+          >
+            {Math.round(zoom * 100)}%
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Zoom in"
+            title="Zoom in"
+            disabled={zoom === zoomIn(zoom)}
+            onClick={() => onZoom(zoomIn(zoom))}
+          >
+            <Icon name="expand" size="s" />
+          </Button>
+        </span>
+      )}
+    </div>
+  );
+}
 
 export default function PdfPages({
   pdf: bytes,
@@ -76,50 +310,20 @@ export default function PdfPages({
   const drawn = Math.round(width * zoom);
   return (
     <div className="pdf-reader">
-      <div className="pdf-toolbar" role="toolbar" aria-label="Pages">
-        <span className="pdf-page-indicator" aria-live="polite">
-          Page {current} of {pdf.numPages}
-        </span>
-        {zoomKeys && (
-          <span className="ml-auto flex items-center gap-0.5">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Zoom out"
-              title="Zoom out"
-              disabled={zoom === zoomOut(zoom)}
-              onClick={() => setZoom(zoomOut(zoom))}
-            >
-              <Icon name="collapse" size="s" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label="Fit to width"
-              title="Fit to width"
-              onClick={() => setZoom(FIT)}
-            >
-              {Math.round(zoom * 100)}%
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Zoom in"
-              title="Zoom in"
-              disabled={zoom === zoomIn(zoom)}
-              onClick={() => setZoom(zoomIn(zoom))}
-            >
-              <Icon name="expand" size="s" />
-            </Button>
-          </span>
-        )}
-      </div>
+      <PdfToolbar
+        current={current}
+        total={pdf.numPages}
+        zoom={zoom}
+        zoomKeys={zoomKeys}
+        onZoom={setZoom}
+      />
       <div ref={setRoot} className="pdf-pages-scroll" role="region" tabIndex={0} aria-label="Pages">
         {root &&
           width > 0 &&
           Array.from({ length: pdf.numPages }, (_, i) => i + 1).map((number) => (
             <div
               key={number}
+              data-pdf-page={number}
               className="pdf-page-slot"
               style={{ width: drawn, maxWidth: zoom > FIT ? "none" : undefined }}
             >
@@ -136,6 +340,81 @@ export default function PdfPages({
       </div>
     </div>
   );
+}
+
+function paintPdfPage(opts: {
+  pdf: PDFDocumentProxy;
+  number: number;
+  width: number;
+  node: HTMLDivElement;
+  root: HTMLDivElement;
+  onAspect: (ratio: number) => void;
+  onVisible: (page: number) => void;
+  onFailed: () => void;
+}): () => void {
+  const { pdf, number, width, node, root, onAspect, onVisible, onFailed } = opts;
+  let live = true;
+  let render: RenderTask | undefined;
+  let text: TextLayer | undefined;
+  const canvas = document.createElement("canvas");
+  canvas.setAttribute("aria-hidden", "true");
+  const layer = document.createElement("div");
+  layer.className = "pdf-text-layer";
+  const linksLayer = document.createElement("div");
+  linksLayer.className = "pdf-link-layer";
+  node.replaceChildren(canvas, layer, linksLayer);
+  const jumpToPage = (targetPage: number) => {
+    const slot = root.querySelector<HTMLElement>(`[data-pdf-page="${targetPage}"]`);
+    slot?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    onVisible(targetPage);
+  };
+  void (async () => {
+    const page = await pdf.getPage(number);
+    if (!live) return;
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: width / base.width });
+    onAspect(base.width / base.height);
+    const density = Math.min(
+      window.devicePixelRatio || 1,
+      2,
+      Math.sqrt(8_000_000 / (viewport.width * viewport.height)),
+    );
+    canvas.width = Math.max(1, Math.floor(viewport.width * density));
+    canvas.height = Math.max(1, Math.floor(viewport.height * density));
+    node.style.setProperty("--total-scale-factor", String(viewport.scale * page.userUnit));
+    render = page.render({
+      canvas,
+      viewport,
+      transform: [density, 0, 0, density, 0, 0],
+      background: "white",
+      // Form fields stay paint-only; safe link annotations are mounted separately in linksLayer.
+      annotationMode: AnnotationMode.ENABLE,
+    });
+    await render.promise;
+    if (!live) return;
+    text = new TextLayer({
+      textContentSource: await page.getTextContent(),
+      container: layer,
+      viewport,
+    });
+    if (!live) return;
+    await text.render();
+    if (!live) return;
+    const rawAnnotations: unknown[] =
+      typeof page.getAnnotations === "function" ? await page.getAnnotations() : [];
+    if (!live) return;
+    renderLinkAnnotations(rawAnnotations, linksLayer, viewport, pdf, jumpToPage);
+  })().catch(() => {
+    if (live) onFailed();
+  });
+  return () => {
+    live = false;
+    render?.cancel();
+    text?.cancel();
+    node.replaceChildren();
+    canvas.width = 0;
+    canvas.height = 0;
+  };
 }
 
 function Page({
@@ -182,57 +461,17 @@ function Page({
   useEffect(() => {
     const node = host.current;
     if (!node || !near || width < 1) return;
-    let live = true;
-    let render: RenderTask | undefined;
-    let text: TextLayer | undefined;
-    const canvas = document.createElement("canvas");
-    canvas.setAttribute("aria-hidden", "true");
-    const layer = document.createElement("div");
-    layer.className = "pdf-text-layer";
-    node.replaceChildren(canvas, layer);
-    void (async () => {
-      const page = await pdf.getPage(number);
-      if (!live) return;
-      const base = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({ scale: width / base.width });
-      setAspect(base.width / base.height);
-      const density = Math.min(
-        window.devicePixelRatio || 1,
-        2,
-        Math.sqrt(8_000_000 / (viewport.width * viewport.height)),
-      );
-      canvas.width = Math.max(1, Math.floor(viewport.width * density));
-      canvas.height = Math.max(1, Math.floor(viewport.height * density));
-      node.style.setProperty("--total-scale-factor", String(viewport.scale * page.userUnit));
-      render = page.render({
-        canvas,
-        viewport,
-        transform: [density, 0, 0, density, 0, 0],
-        background: "white",
-        // Annotations as paint: no form fields, and no link that acts.
-        annotationMode: AnnotationMode.ENABLE,
-      });
-      await render.promise;
-      if (!live) return;
-      text = new TextLayer({
-        textContentSource: await page.getTextContent(),
-        container: layer,
-        viewport,
-      });
-      if (!live) return;
-      await text.render();
-    })().catch(() => {
-      if (live) setFailed(true);
+    return paintPdfPage({
+      pdf,
+      number,
+      width,
+      node,
+      root,
+      onAspect: setAspect,
+      onVisible,
+      onFailed: () => setFailed(true),
     });
-    return () => {
-      live = false;
-      render?.cancel();
-      text?.cancel();
-      node.replaceChildren();
-      canvas.width = 0;
-      canvas.height = 0;
-    };
-  }, [pdf, number, width, near]);
+  }, [pdf, number, width, near, root, onVisible]);
 
   return (
     <div className="w-full">

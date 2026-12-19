@@ -59,7 +59,6 @@ describe("the done beat's words", () => {
 });
 
 const LONG_DOINGS: readonly (readonly [string, string, string])[] = [
-  ["Going back to your Rolodex", "Going back to your Rolodex", "Going back."],
   ["Telling Atlas “…”", "Telling Atlas “Stop this execution”", "Telling Atlas."],
   [
     "Drafting the offer. It waits in Needs you",

@@ -165,6 +165,7 @@ def test_codex_live_models_come_from_codex_model_list_and_refresh_picks_up_new_r
         ("gpt-6.2-sol", "GPT-6.2-Sol", True),
         ("gpt-6.2-astra", "GPT-6.2-Astra", False),
     ]
+    assert first["model_choices"][0]["efforts"] == ["low", "medium", "high", "xhigh"]
     assert first["model_choices"][1]["efforts"] == ["low", "medium", "high", "max"]
 
     fake_codex.models_list = [
@@ -174,13 +175,27 @@ def test_codex_live_models_come_from_codex_model_list_and_refresh_picks_up_new_r
             "displayName": "GPT-6.3-Astra",
             "hidden": False,
             "isDefault": False,
-            "supportedReasoningEfforts": [{"reasoningEffort": "high"}],
+            "supportedReasoningEfforts": [
+                {"reasoningEffort": "low"},
+                {"reasoningEffort": "medium"},
+                {"reasoningEffort": "high"},
+                {"reasoningEffort": "xhigh"},
+                {"reasoningEffort": "max"},
+                {"reasoningEffort": "ultra"},
+            ],
         },
         *CODEX_LIVE_MODELS,
     ]
     refreshed = rpc.call("model_key.programs", {"refresh": True})["chatgpt"]
     assert "gpt-6.3-astra" in refreshed["models"]
-    assert refreshed["model_choices"][0]["efforts"] == ["high"]
+    assert refreshed["model_choices"][0]["efforts"] == [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max",
+        "ultra",
+    ]
 
 
 def test_codex_write_models_clones_real_catalog_entry_from_models_cache(
@@ -239,7 +254,7 @@ def test_claude_live_models_resolve_aliases_and_surface_through_programs(
     parsed = claude_subscription.parse_sdk_models(CLAUDE_LIVE_MODELS)
     assert [(c.name, c.shown, c.recommended, c.efforts) for c in parsed] == [
         ("claude-opus-5-5", "Opus 5.5", True, ("low", "medium", "high", "max")),
-        ("claude-fable-5-2", "Fable 5.2", False, ("low", "medium", "high", "max")),
+        ("claude-fable-5-2", "Fable 5.2", False, ("low", "medium", "high", "xhigh", "max")),
         ("claude-haiku-4-5-20251001", "Haiku 4.5", False, None),
     ]
 
@@ -293,3 +308,81 @@ def test_openrouter_fetches_public_models_without_key_and_refreshes_on_demand(
     keyed = rpc.call("model_key.models", {"provider": "openrouter", "key": KEYS["openrouter"]})
     assert keyed["listed"] is True
     assert providers.checks[-1] == "openrouter.ai/api/v1/models/user"
+
+
+def test_programs_reports_cli_updates_for_codex_and_claude_when_newer_release_exists(
+    rpc: Rpc, bin_folder: Path, fake_codex: FakeCodex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import httpx2
+
+    from atlas.harness import plan_updates
+
+    # Fake Claude binary answering both `auth status --json` and `--version`.
+    claude_bin = bin_folder / "claude"
+    claude_bin.write_text(
+        "#!/bin/sh\n"
+        'if [ "$1" = "--version" ]; then echo "2.1.332 (Claude Code)"; exit 0; fi\n'
+        f"echo '{json.dumps(ON_MAX)}'\n",
+        encoding="utf-8",
+    )
+    claude_bin.chmod(0o755)
+    # Fake Codex installed via npm layout so update_command picks npm.
+    npm_pkg = bin_folder / "node_modules" / "@openai" / "codex" / "bin"
+    npm_pkg.mkdir(parents=True)
+    real_codex = npm_pkg / "codex"
+    real_codex.write_text("#!/bin/sh\necho 'codex-cli 0.174.0'\n", encoding="utf-8")
+    real_codex.chmod(0o755)
+    (bin_folder / "codex").symlink_to(real_codex)
+
+    fake_codex.version = "0.174.0"
+    fake_codex.models_list = list(CODEX_LIVE_MODELS)
+
+    async def _no_live_claude(
+        _sign_in: claude_subscription.ClaudeSignIn, *, refresh: bool = False
+    ) -> tuple[model_lists.ModelChoice, ...]:
+        return ()
+
+    monkeypatch.setattr(claude_subscription, "models", _no_live_claude)
+
+    latest = {"codex": "0.177.4", "claude": "2.1.341"}
+
+    class _FakeReleases(httpx2.AsyncBaseTransport):
+        async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+            if "registry.npmjs.org" in str(request.url):
+                return httpx2.Response(
+                    200,
+                    json={"version": latest["codex"]},
+                    request=request,
+                )
+            if "downloads.claude.ai" in str(request.url):
+                return httpx2.Response(200, text=f"{latest['claude']}\n", request=request)
+            return httpx2.Response(404, request=request)
+
+    plan_updates.use_http(_FakeReleases())
+
+    programs = rpc.call("model_key.programs", {"refresh": True})
+    assert programs["chatgpt"]["version"] == "0.174.0"
+    assert programs["chatgpt"]["latest_version"] == "0.177.4"
+    assert programs["chatgpt"]["update"] == "npm install -g @openai/codex@latest"
+
+    assert programs["claude"]["version"] == "2.1.332"
+    assert programs["claude"]["latest_version"] == "2.1.341"
+    assert programs["claude"]["update"] == "claude update"
+
+    # Once up to date, latest_version and update clear on refresh.
+    fake_codex.version = "0.177.4"
+    claude_bin.write_text(
+        "#!/bin/sh\n"
+        'if [ "$1" = "--version" ]; then echo "2.1.341 (Claude Code)"; exit 0; fi\n'
+        f"echo '{json.dumps(ON_MAX)}'\n",
+        encoding="utf-8",
+    )
+    claude_bin.chmod(0o755)
+
+    refreshed = rpc.call("model_key.programs", {"refresh": True})
+    assert refreshed["chatgpt"]["version"] == "0.177.4"
+    assert refreshed["chatgpt"]["latest_version"] is None
+    assert refreshed["chatgpt"]["update"] is None
+    assert refreshed["claude"]["version"] == "2.1.341"
+    assert refreshed["claude"]["latest_version"] is None
+    assert refreshed["claude"]["update"] is None

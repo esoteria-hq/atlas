@@ -62,7 +62,7 @@ export function report(
     read = false,
     page = false,
   }: {
-    kind?: "routine" | "document" | "atlas" | "morning";
+    kind?: "routine" | "document" | "atlas" | "morning" | "pre" | "post";
     preview?: string;
     read?: boolean;
     page?: boolean;

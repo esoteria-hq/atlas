@@ -19,6 +19,7 @@ from cloud_computer.claude_code import HOME_FOLDER, Install, outside_the_reposit
 from cloud_computer.coding_agents import CodingSetup
 from cloud_computer.coding_receipts import Receipts
 from cloud_computer.keys import hash_of
+from cloud_computer.terminal import LocalTerminal
 from tests.conftest import KEY
 
 TESTS = Path(__file__).parent
@@ -311,6 +312,42 @@ def test_the_tasks_stop_ends_the_job_stopped_with_its_kept_follow_up_never_told(
     transcript = service.post("/coding/transcript", json=later).json()
     told = [entry["text"] for entry in transcript["entries"] if entry["role"] == "user"]
     assert told == ["SLOW rewrite everything"]
+
+
+def test_tasks_stop_during_progress_check_still_ends_the_job_stopped(
+    service: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    checking_progress = threading.Event()
+    execute = LocalTerminal._execute  # pyright: ignore[reportPrivateUsage] - pauses the progress check mid-run
+
+    async def held_progress(
+        self: LocalTerminal,
+        session_id: str,
+        command: str,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Any:
+        if "git diff --numstat" in command:
+            checking_progress.set()
+            await asyncio.sleep(2.0)
+        return await execute(self, session_id, command, *args, **kwargs)
+
+    monkeypatch.setattr(LocalTerminal, "_execute", held_progress)
+    assert _start(service, "job-22-progress", "SLOW rewrite everything").status_code == 200
+    _working(service, "job-22-progress")
+    assert checking_progress.wait(10)
+
+    task = {"session_id": "chat-1", "trigger": "chat", "task_id": "task-1", "epoch": 1}
+    assert service.post("/tasks/claim", json=task).status_code == 200
+    assert service.post("/tasks/stop", json=task).status_code == 200
+
+    later = {**OWNER, **task, "epoch": 2, "job_id": "job-22-progress"}
+    assert service.post("/tasks/claim", json={**task, "epoch": 2}).status_code == 200
+    deadline = time.monotonic() + 5
+    while (job := service.post("/coding/status", json=later).json())["state"] == "working":
+        assert time.monotonic() < deadline, job
+        time.sleep(0.05)
+    assert job["state"] == "stopped", job
 
 
 def test_a_working_job_says_its_change_counts(service: TestClient) -> None:

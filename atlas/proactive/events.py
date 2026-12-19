@@ -13,10 +13,12 @@ from atlas.store import (
     first_discovery,
     heartbeat_file,
     next_checks,
+    notifications,
     observations,
     open_item_asks,
     open_items,
     round_started,
+    task_states,
     tasks,
     work_area_rules,
 )
@@ -90,9 +92,13 @@ def enqueue(
             "INSERT INTO routine_progress(task_id,progress_json,quiet) VALUES(?,?,1)",
             (task.id, "{}"),
         )
-        database.execute(
-            "UPDATE tasks SET status='ready',owner=NULL,lease_until=0 WHERE id=?", (task.id,)
-        )
+        if (
+            label is None
+            and observation.origin == "event"
+            and (matched := urgent_signals.reason(observations.context_of(observation))) is not None
+        ):
+            notifications.urgent(database, task.id, f"High-severity {matched}.", now)
+        task_states.release_to_ready(database, task.id)
         return task.id
 
 

@@ -19,8 +19,7 @@ from atlas.harness import rerun_state, task_authority
 from atlas.harness.agent import Agent
 from atlas.harness.events import MessageComplete, ToolComplete, ToolStart
 from atlas.harness.prompt import Trigger
-from atlas.store import db, finished_work, runs, tasks, trace_texts, traces
-from atlas.store.lifecycles import TASKS
+from atlas.store import db, finished_work, runs, task_states, tasks, trace_texts, traces
 from atlas.tools.registry import ToolOutcome, parse_arguments
 
 _NOT_RECORDED = '{"error": "This call is not in the Trace being rerun, so it was not run."}'
@@ -210,10 +209,7 @@ def _copy(
     try:
         source.backup(copy)
         copy.execute("UPDATE tasks SET stop_requested = 0")
-        copy.execute(
-            "UPDATE tasks SET status = 'stopped', owner = NULL, lease_until = 0"
-            f" WHERE status IN {TASKS.sql('going')}"
-        )
+        task_states.stop_going(copy)
         copy.commit()
         rerun_state.restore(copy, home, session_id, state)
     finally:

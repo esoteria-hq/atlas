@@ -41,22 +41,32 @@ function unfinishedOf(checks: ArtifactView["verification"]): SessionFile["unfini
 export const chatOf = (file: Pick<ArtifactView, "session_id" | "root_session_id">): string =>
   file.root_session_id ?? file.session_id;
 
-export const openFile = (file: ArtifactView): OpenFile => ({
-  id: file.id,
-  name: file.name,
-  kind: file.kind,
-  at: new Date(file.created_at * 1000).toISOString(),
-  meta: {
-    bytes: file.size,
-    mediaType: file.media_type,
-    retained: true,
-    ...(file.verification !== undefined ? { verification: file.verification } : {}),
-  },
-  madeBy: { askSession: chatOf(file) },
-  drive: file.drive_file
-    ? { file: file.drive_file, removed: file.drive_problem === "removed" }
-    : null,
-});
+const openFileVersions = new WeakMap<OpenFile, string>();
+
+/** Canvas lineage id remembered for an OpenFile returned by openFile(). */
+export const openFileVersionOf = (file: OpenFile): string | null =>
+  openFileVersions.get(file) ?? null;
+
+export const openFile = (file: ArtifactView): OpenFile => {
+  const opened: OpenFile = {
+    id: file.id,
+    name: file.name,
+    kind: file.kind,
+    at: new Date(file.created_at * 1000).toISOString(),
+    meta: {
+      bytes: file.size,
+      mediaType: file.media_type,
+      retained: true,
+      ...(file.verification !== undefined ? { verification: file.verification } : {}),
+    },
+    madeBy: { askSession: chatOf(file) },
+    drive: file.drive_file
+      ? { file: file.drive_file, removed: file.drive_problem === "removed" }
+      : null,
+  };
+  if (file.version_of) openFileVersions.set(opened, file.version_of);
+  return opened;
+};
 
 const decoded = (data: string) => Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
 
@@ -69,11 +79,15 @@ type PublishedFileKeys =
   | "fileSheets"
   | "deleteFile"
   | "canvas"
+  | "canvasVersions"
+  | "canvasDiff"
   | "refreshCanvas"
   | "allowCanvasLive"
   | "setCanvasFeedback"
   | "canvasImage"
   | "doc"
+  | "docVersions"
+  | "docDiff"
   | "saveDoc"
   | "shares"
   | "share"
@@ -118,14 +132,40 @@ export function publishedFileSources(engine: EngineClient): Pick<FilesApi, Publi
       return file ? openFile(file) : null;
     },
     fileBytes: bytes,
-    canvas: async (fileId) => (await engine.request("canvas.get", { file_id: fileId })).canvas,
+    canvas: async (fileId, version) =>
+      (
+        await engine.request("canvas.get", {
+          file_id: fileId,
+          ...(version !== undefined && { version }),
+        })
+      ).canvas,
+    canvasVersions: (fileId) => engine.request("canvas.versions", { file_id: fileId }),
+    canvasDiff: (fileId, fromVersion, toVersion) =>
+      engine.request("canvas.diff", {
+        file_id: fileId,
+        from_version: fromVersion,
+        to_version: toVersion,
+      }),
     refreshCanvas: (fileId) => engine.request("canvas.refresh", { file_id: fileId }),
     allowCanvasLive: (fileId) =>
       engine.once("canvas.allow_live", { file_id: fileId }).then(answerOf),
     setCanvasFeedback: (fileId, rating) =>
       engine.once("canvas.feedback", { file_id: fileId, rating }).then(answerOf),
     canvasImage: (canvasId, name) => engine.request("canvas.image", { canvas_id: canvasId, name }),
-    doc: async (fileId) => (await engine.request("doc.get", { file_id: fileId })).doc,
+    doc: async (fileId, version) =>
+      (
+        await engine.request("doc.get", {
+          file_id: fileId,
+          ...(version !== undefined && { version }),
+        })
+      ).doc,
+    docVersions: (fileId) => engine.request("doc.versions", { file_id: fileId }),
+    docDiff: (fileId, fromVersion, toVersion) =>
+      engine.request("doc.diff", {
+        file_id: fileId,
+        from_version: fromVersion,
+        to_version: toVersion,
+      }),
     saveDoc: (fileId, body, version) =>
       engine.once("doc.save", { file_id: fileId, body, version }).then(answerOf),
     shares: (fileId) => engine.request("share.list", { file_id: fileId }),

@@ -1,5 +1,9 @@
 // A meeting's Write-up tab: the summary, what was decided, and the next steps.
-import { type FormEvent, useState } from "react";
+import { useStore } from "@nanostores/react";
+import { useQuery } from "@tanstack/react-query";
+import { type FormEvent, use, useState } from "react";
+import { useEngine } from "../../api/engine-context";
+import { useExecutionCards } from "../../api/executions";
 import type { Commitment, MeetingRecord } from "../../api/meeting";
 import { useMeetingsApi } from "../../api/live-meetings";
 import type { MeetingsApi } from "../../api/meetings";
@@ -7,13 +11,21 @@ import { Icon } from "../../components/icon";
 import { Markdown } from "../../components/markdown";
 import { toast } from "../../components/toast";
 import { ProposalCard } from "../../components/proposal-card";
+import { ApprovalsContext, waitingParts } from "../../store/approvals";
+import { useNavigator } from "../../store/nav";
 import { press } from "../../store/voice";
 import { Button } from "../../components/ui/button";
 import { Chip } from "../../components/ui/chip";
 import { weekdayDateOf } from "../../lib/time";
 import { attempt } from "../../lib/attempt";
 import { askInBackground, useBackground } from "../session";
-import { captureCaveats, commitmentState, unbackedFold } from "./record-words";
+import {
+  captureCaveats,
+  cardsFromMeeting,
+  cardVerb,
+  commitmentState,
+  unbackedFold,
+} from "./record-words";
 import { timeOfDay } from "../calendar";
 import { firstNameOf } from "../rolodex";
 import { FocusForPress } from "../shell/keep-place";
@@ -28,11 +40,17 @@ const NOTHING_NEEDED = "Go ahead.";
 export function WriteUpTab({
   record,
   meeting,
+  meetingId = "",
+  writeUpId = null,
+  retainedChat = false,
   onChanged,
   onVerdict,
 }: {
   record: MeetingRecord;
   meeting: string;
+  meetingId?: string;
+  writeUpId?: string | null;
+  retainedChat?: boolean;
   onChanged: () => void;
   onVerdict: (verdict: "up" | "down" | null) => void;
 }) {
@@ -85,10 +103,22 @@ export function WriteUpTab({
           <p className="m-0 text-row leading-[1.55]">
             <b>{firstNameOf(c.who)}:</b> {c.task}
           </p>
+          {c.quote && (
+            <span data-content="" className="text-faint text-ink-3">
+              “{c.quote}”
+            </span>
+          )}
           {c.condition && <span className="text-ink-3">{conditionSaid(c.condition)}</span>}
           {c.due && <span className="text-ink-3">{dueSaid(c.due)}</span>}
         </div>
       ))}
+      <ReadyFromCall
+        meetingId={meetingId}
+        title={meeting}
+        recordId={record.id}
+        writeUpId={writeUpId}
+        retainedChat={retainedChat}
+      />
       {unbacked && (
         <>
           <h2 className={LABEL}>Atlas couldn't confirm these</h2>
@@ -173,13 +203,19 @@ function Commitments({
     const state = commitmentState(c, filed.has(c.index));
     const waiting = state === "ask" || state === "needs";
     const id = `promise-${record.id}-${c.index}`;
+    const meta = [
+      c.who ? `To ${firstNameOf(c.who)}` : null,
+      c.due ? dueSaid(c.due) : "from this call",
+    ]
+      .filter(Boolean)
+      .join(" · ");
     return (
       <ProposalCard
         key={`${c.index}:${c.task}`}
         id={id}
         icon={state === "done" ? "check" : "clock"}
         kind="Your promise"
-        meta={c.due ? dueSaid(c.due) : "from this call"}
+        meta={meta}
         why={c.quote ? `“${c.quote}”` : undefined}
         title={c.task}
         waiting={waiting}
@@ -355,6 +391,130 @@ function PutBack({ recordId, onChanged }: { recordId: string; onChanged: () => v
         </Button>
       </div>
     </div>
+  );
+}
+
+function ReadyFromCall({
+  meetingId,
+  title,
+  recordId,
+  writeUpId,
+  retainedChat,
+}: {
+  meetingId: string;
+  title: string;
+  recordId: string;
+  writeUpId: string | null;
+  retainedChat: boolean;
+}) {
+  const approvals = use(ApprovalsContext);
+  if (!approvals) return null;
+  return (
+    <ReadyFromCallList
+      approvals={approvals}
+      meetingId={meetingId}
+      title={title}
+      recordId={recordId}
+      writeUpId={writeUpId}
+      retainedChat={retainedChat}
+    />
+  );
+}
+
+function ReadyFromCallList({
+  approvals,
+  meetingId,
+  title,
+  recordId,
+  writeUpId,
+  retainedChat,
+}: {
+  approvals: NonNullable<React.ContextType<typeof ApprovalsContext>>;
+  meetingId: string;
+  title: string;
+  recordId: string;
+  writeUpId: string | null;
+  retainedChat: boolean;
+}) {
+  const navigator = useNavigator();
+  const engine = useEngine();
+  const state = useStore(approvals.$approvals);
+  const works = useExecutionCards().data?.cards ?? [];
+  const history = useQuery({
+    queryKey: ["meeting-task", meetingId],
+    queryFn: () => engine.request("meeting.history", { meeting_id: meetingId }),
+    enabled: retainedChat && Boolean(meetingId),
+  });
+  const linked = cardsFromMeeting(waitingParts(state), works, {
+    id: meetingId,
+    title,
+    recordId,
+    writeUpId,
+    sessionId: history.data?.session_id ?? null,
+  });
+  if (linked.length === 0) return null;
+  const first = linked[0];
+  return (
+    <section aria-label="Ready from this call" className="flex flex-col gap-2">
+      <h2 className={LABEL}>Ready from this call</h2>
+      <ul className="m-0 flex list-none flex-col divide-y divide-hair-2 rounded-paper bg-paper-2 p-0 shadow-[inset_0_0_0_1px_var(--color-hair-2)]">
+        {linked.map(({ card }) => {
+          const outcome = card.row_title || card.heading || card.summary;
+          const verb = cardVerb(card, outcome);
+          return (
+            <li
+              key={card.id}
+              className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5"
+            >
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <p className="m-0 text-row leading-[1.45]">
+                  <span className="text-ink-3">{verb} </span>
+                  <span data-content="" className="font-medium text-ink">
+                    {outcome}
+                  </span>
+                </p>
+                {card.row_detail && (
+                  <span data-content="" className="text-faint text-ink-3">
+                    {card.row_detail}
+                  </span>
+                )}
+              </div>
+              {linked.length === 1 ? (
+                <Button
+                  variant="quiet"
+                  size="sm"
+                  className="flex-none"
+                  onClick={() => navigator.go("approvals", { tab: card.id })}
+                >
+                  Review in Needs you
+                </Button>
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="flex-none"
+                  aria-label={`Review ${outcome} in Needs you`}
+                  onClick={() => navigator.go("approvals", { tab: card.id })}
+                >
+                  Review
+                </Button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {linked.length > 1 && first && (
+        <div className="flex">
+          <Button
+            variant="quiet"
+            size="sm"
+            onClick={() => navigator.go("approvals", { tab: first.card.id })}
+          >
+            Review all in Needs you
+          </Button>
+        </div>
+      )}
+    </section>
   );
 }
 

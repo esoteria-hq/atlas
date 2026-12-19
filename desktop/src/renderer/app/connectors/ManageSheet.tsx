@@ -38,8 +38,8 @@ import {
   ALWAYS_ASKS,
   blockedProductsLine,
   CONNECTED,
-  HELD_FOR,
   OPENS,
+  type SetupFocus,
   signOutLine,
   statusOf,
 } from "./connector-words";
@@ -55,11 +55,13 @@ const WHEN_BACK = "Atlas hasn't answered yet.";
 export function ManageSheet({
   c,
   adding = false,
+  focus,
   onDisconnect,
   onClose,
 }: {
   c: Connector;
   adding?: boolean;
+  focus?: SetupFocus;
   onDisconnect: () => void;
   onClose: () => void;
 }) {
@@ -96,7 +98,7 @@ export function ManageSheet({
   const facts: Fact[] = [
     ["check", "Status", statusOf(c, offline, now)],
     ...(c.status === "on" && c.issue?.note ? [["info", "Note", c.issue.note] as const] : []),
-    ...(c.access?.found ? [["spark", "Found", c.access.found] as const] : []),
+    ...(c.access?.read?.found ? [["spark", "Found", c.access.read.found] as const] : []),
     ["eye", "Reads", products ?? cap(c.reads)],
     ...(c.identity?.workspace
       ? [["hash", c.shelf === "crm" ? "CRM account" : "Workspace", c.identity.workspace] as const]
@@ -238,7 +240,7 @@ export function ManageSheet({
       <Answers c={c} />
       {c.identity?.connector === "github" && (
         <PanelGroup label="Repositories">
-          <Repositories connectionId={c.id} />
+          <Repositories connectionId={c.id} defaultOpen={focus === "repositories"} />
         </PanelGroup>
       )}
       {savedOwnApp && (
@@ -253,8 +255,20 @@ export function ManageSheet({
   );
 }
 
-function Repositories({ connectionId }: { connectionId: string }) {
-  return <GitHubRepositories engine={useEngine()} connectionId={connectionId} />;
+function Repositories({
+  connectionId,
+  defaultOpen = false,
+}: {
+  connectionId: string;
+  defaultOpen?: boolean;
+}) {
+  return (
+    <GitHubRepositories
+      engine={useEngine()}
+      connectionId={connectionId}
+      defaultOpen={defaultOpen}
+    />
+  );
 }
 
 function Answers({ c }: { c: Connector }) {
@@ -368,17 +382,19 @@ export function DisconnectSheet({
   onAgain: () => void;
 }) {
   const offline = useOffline();
-  const { disconnect } = useDisconnect();
+  const { busy, disconnect } = useDisconnect();
   const [read, setRead] = useState<WhatItRead>("keep");
   const forgets = forgetsWhatItRead(c);
   return (
     <ConfirmDisconnect
       name={c.name}
-      blocked={offline ? { why: `${WHEN_BACK} Disconnect when it's back.` } : null}
+      blocked={offline ? { why: `${WHEN_BACK} Disconnect when it's back.` } : busy ? {} : null}
+      going={busy}
       onKeep={onKeep}
       onDisconnect={() => {
-        disconnect(c, onAgain, read);
-        onGone();
+        void disconnect(c, onAgain, read).then((ok) => {
+          if (ok) onGone();
+        });
       }}
     >
       <p className="m-0 text-body">
@@ -396,8 +412,8 @@ export function DisconnectSheet({
         </p>
       )}
       <p className="m-0 text-faint text-ink-3">
-        Its sign-in or key is deleted from Atlas {HELD_FOR} after you press Disconnect, unless you
-        undo it; after that, connecting it again means signing in or adding the key again.
+        Its sign-in or key is deleted from Atlas at once; connecting it again means signing in or
+        adding the key again.
       </p>
     </ConfirmDisconnect>
   );
@@ -408,7 +424,7 @@ const WHAT_IT_READ: readonly (readonly [value: WhatItRead, name: string, line: s
   [
     "delete",
     "Delete it",
-    "Atlas also deletes what it kept from this account: the changes it noticed in your mail, calendar and files, the passages it quoted, and the meetings it didn't record, with their briefs. Your chats, Rolodex and memory stay; Forget everything in Settings › Privacy deletes those. What the AI and other companies already got stays with them, under their own terms.",
+    "Atlas also deletes what it kept from this account: the changes it noticed in your mail, calendar and files, the passages it quoted, and the meetings it didn't record, with their briefs. Your chats, People and memory stay; Forget everything in Settings › Privacy deletes those. What the AI and other companies already got stays with them, under their own terms.",
   ],
 ];
 

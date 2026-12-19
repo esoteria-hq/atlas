@@ -13,6 +13,7 @@ from atlas.coding_agent_kinds import (
     ATLAS,
     PI,
     AcpHarness,
+    NoModel,
     acp_slug,
     is_acp_agent,
     kind_of,
@@ -27,11 +28,13 @@ from atlas.integrations.cloud_computer_coding import (
     CodingJobReceipt,
     CodingJobs,
     ModelRelay,
+    ModelWire,
     ReplyMode,
     TakenFrom,
 )
 from atlas.integrations.cloud_computer_types import Asker
 from atlas.integrations.route_broker import NotRouted, RouteBroker, route_broker_from_config
+from atlas.model_providers import ModelWire as ProviderModelWire
 
 
 @dataclass(frozen=True)
@@ -232,7 +235,7 @@ _TROUBLE: dict[str, dict[str, str]] = {
 }
 _OFFER = (
     ". Tell the user so plainly, and offer to hand the job to Atlas's coding agent instead"
-    " (launch again without agent)"
+    " (launch again with agent atlas)"
 )
 _PUT_RIGHT: dict[str, str] = {
     "claude_code": ", or to save a working key with RequestSecret (name ANTHROPIC_API_KEY)",
@@ -268,29 +271,43 @@ class UsersCodingAgent(AtlasCodingAgent):
                 "args": list(launch.harness.args),
                 "state_dirs": list(launch.harness.state_dirs),
             }
+        # Relayed Pi/ACP jobs use Atlas's model relay instead of saved provider Vault keys, so
+        # only explicit per-job secrets are forwarded when a relay is attached.
+        sent_secrets = (
+            dict(launch.secrets or {})
+            if launch.relay is not None
+            else {**self._secrets, **(launch.secrets or {})}
+        )
         return await self._jobs.start_own(
             launch.job_id,
             agent=self._wire,
             directory=launch.directory,
             prompt=launch.prompt,
-            secrets={**self._secrets, **(launch.secrets or {})},
+            secrets=sent_secrets,
             asker=asker,
             brief=launch.brief,
             work_branch=launch.work_branch,
             attachments=launch.attachments,
             model=launch.model,
             harness=harness_payload,
+            relay=launch.relay,
         )
 
     async def reply(self, job_id: str, follow_up: FollowUp, asker: Asker) -> CodingJobReceipt:
+        sent_secrets = (
+            dict(follow_up.secrets or {})
+            if follow_up.relay is not None
+            else {**self._secrets, **(follow_up.secrets or {})}
+        )
         return await self._jobs.reply(
             job_id,
             follow_up.text,
             asker,
             mode=follow_up.mode,
+            relay=follow_up.relay,
             attachments=follow_up.attachments,
             taken_from=follow_up.taken_from,
-            secrets={**self._secrets, **(follow_up.secrets or {})},
+            secrets=sent_secrets,
         )
 
     def result(self, receipt: CodingJobReceipt) -> Result:
@@ -315,6 +332,22 @@ def driver(
     if agent == PI or users(agent) is not None or is_acp_agent(agent):
         return UsersCodingAgent(computer.coding_jobs, agent, secrets or {})
     return None
+
+
+class CodingWireLookup(Protocol):
+    def __call__(self, *, messages: bool) -> ProviderModelWire | NoModel: ...
+
+
+def relay_wire_of(coding_wire: CodingWireLookup | None) -> ModelWire | None:
+    """Resolve the relay wire (`"messages"` or `"responses"`), or None when `coding_wire` reports
+    `NoModel` (no usable API key for the relay). Defaults to `"responses"` when `coding_wire` is
+    not provided."""
+    if coding_wire is None:
+        return "responses"
+    wire = coding_wire(messages=True)
+    if isinstance(wire, NoModel):
+        return None
+    return "messages" if wire == "messages" else "responses"
 
 
 async def model_relay_address(broker: RouteBroker | None = None) -> str | None:

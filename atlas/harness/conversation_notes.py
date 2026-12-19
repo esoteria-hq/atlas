@@ -139,7 +139,7 @@ def private_request(run: "RunContext", grace: bool) -> str:
 def _closing(run: "RunContext", grace: bool) -> str | None:
     if grace:
         return None if run.closing == "checkpoint" else CLOSING_REQUESTS[run.closing]
-    return run.owes_send or card_answer.request(run.answering)
+    return run.owes_send or run.empty_retry or card_answer.request(run.answering)
 
 
 def _asks(run: "RunContext", closing: str | None, newest: Message) -> set[str]:
@@ -151,7 +151,7 @@ def _asks(run: "RunContext", closing: str | None, newest: Message) -> set[str]:
     task = run.tool_context.run_state.task
     if (
         task
-        and newest.role in ("assistant", "user")
+        and (not run.noted or newest.role in ("assistant", "user"))
         and subagent_reports.reporting(run.connection, task.id)
     ):
         asks.add(
@@ -173,6 +173,7 @@ def _note(run: "RunContext", closing: str | None) -> ContextNote:
         tools=run.tools,
         as_of=run.clock().astimezone(run.zone or UTC),
         context=run.tool_context,
+        reporting_wake=not run.noted,
     )
 
 
@@ -225,6 +226,13 @@ def _write_note(run: "RunContext", after: StoredMessage, closing: str | None) ->
                 note.context,
             )
             run.prefix_refreshed = False
+        if run.reminder and run.tool_context.run.kind.name == "code":
+            note = ContextNote(
+                f"{note.trusted}\n\n{run.reminder}".strip(),
+                note.task_state,
+                note.context,
+            )
+            run.reminder = ""
         evidence = note.evidence_text() if note.task_state or note.context else ""
         add_note(
             run.connection,

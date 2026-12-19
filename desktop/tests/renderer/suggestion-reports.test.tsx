@@ -59,7 +59,7 @@ async function openDana(engine: FakeEngine, pageCopy?: CopyShelf) {
     ...(pageCopy !== undefined ? { pageCopy } : {}),
     served: { meetings: "engine" },
   });
-  await railTo(opened.user, "Rolodex");
+  await railTo(opened.user, "People");
   await opened.user.click(await screen.findByRole("tab", { name: /^Everyone/ }));
   await opened.user.click(
     within(screen.getByRole("tabpanel")).getByRole("button", { name: /Dana Kim/ }),

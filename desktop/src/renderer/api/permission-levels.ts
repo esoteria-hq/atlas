@@ -26,5 +26,8 @@ export function usePermissionLevelChange() {
     const view = await engine.once("permission_levels.set", params);
     if (view instanceof AlreadyDone) return;
     queries.setQueryData<PermissionLevelsView>(permissionLevelsKey(params.connection_id), view);
+    if (params.scope !== "account") {
+      void queries.invalidateQueries({ queryKey: ["permission-levels"] });
+    }
   };
 }

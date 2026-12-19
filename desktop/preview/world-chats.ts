@@ -130,12 +130,7 @@ function research(engine: FakeEngine, computer: FakeComputer): void {
         "Here's where I'd start: Litware's renewal is closest and has no champion since Tom " +
           "left. I'm still sizing Wingtip.\n\nMEDIA:work/Q4 territory.xlsx\n" +
           "MEDIA:work/Q4 territory notes.md\nMEDIA:~/Work/Clients/Acme deck.pptx",
-        step(
-          "r1",
-          "rolodex_find",
-          "Looked them up in your Rolodex",
-          "Read 4 accounts in your Rolodex",
-        ),
+        step("r1", "rolodex_find", "Looked them up in People", "Read 4 accounts in People"),
         step("r2", "web_search", "Searched the web", "Searched the web for Litware's news"),
         step(
           "r3",
@@ -158,8 +153,8 @@ function research(engine: FakeEngine, computer: FakeComputer): void {
         {
           call_id: "r1",
           name: "rolodex_find",
-          doing: "Looking them up in your Rolodex",
-          did: "Looked them up in your Rolodex",
+          doing: "Looking them up in People",
+          did: "Looked them up in People",
           status: "completed",
           summary: "Read 4 accounts",
         },

@@ -20,6 +20,7 @@ from atlas.api import (
     failed_yes_tries,
     held_actions,
     mac_app_cards,
+    self_improvement_hooks,
     text_always,
 )
 from atlas.api.card_publications import CardPublications
@@ -239,7 +240,7 @@ class ApprovalDesk:
             waiting = approvals.waiting_card(self._using.database, params.approval_id)
             approvals.check_revision(waiting, params.expected_revision)
             final = replace(waiting, payload=approvals.edited(waiting, edits))
-            held_actions.check_always(self._using.database, final)
+            held_actions.check_always(self._using.database, final, now=now)
         card = approvals.approve(
             self._using.database,
             params.approval_id,
@@ -276,7 +277,8 @@ class ApprovalDesk:
         card = approvals.waiting_card(self._using.database, params.approval_id)
         going = replace(card, payload=approvals.edited(card, edits))
         try:
-            return draft_mode.send_rule_to_carry(self._using.database, going)
+            now = self._using.clock().timestamp()
+            return draft_mode.send_rule_to_carry(self._using.database, going, now=now)
         except ValueError as error:
             raise approvals.CardRefused(str(error)) from error
 
@@ -570,7 +572,9 @@ class ApprovalDesk:
     def bring_back(self, card_id: str) -> ApprovalCard:
         """The user's dismissed card waits for them again. Raises approvals.CardRefused."""
         with transaction(self._using.database):
-            card = approvals.bring_back(self._using.database, card_id)
+            card = approvals.bring_back(
+                self._using.database, card_id, now=self._using.clock().timestamp()
+            )
             card_dismissals.forget(self._using.database, card_id)
         return self._changed(card)
 
@@ -776,14 +780,13 @@ class ApprovalDesk:
         await approvals.release(card, self._using)
 
     def published(self, card: Card) -> None:
-        """Every client hears the card as it stands now (approval.update), its proposing run's
-        Trace keeps how its press ended (`card_press_traces`), and a yes that failed on Atlas's
-        own work is kept on its Open item (`failed_yeses`)."""
+        """Publish `approval.update` and record press traces, failed yeses, and settled outcomes."""
         now = self._using.clock().timestamp()
         action_reviews.settle(self._using.database, card.id, now=now)
         self._screen_leases.card_settled(card)
         card_press_traces.record(self._using.database, card.id, now=now)
         failed_yes_tries.kept(self._using.database, card.id, now)
+        self_improvement_hooks.on_card_settled(self._using.database, card, now=now)
         self._publications.update(card.id, retry=self._rate_limited.get(card.id))
 
 
@@ -791,7 +794,7 @@ def _assertion(params: ApprovalDecideParams) -> PasskeyAssertion | None:
     if params.passkey is None:
         return None
     try:
-        signature = spend_approval.decoded(params.passkey.signature)
+        sig = spend_approval.decoded(params.passkey.signature)
     except ValueError as error:
         raise approvals.CardRefused(spend_approval.NOT_SIGNED) from error
-    return PasskeyAssertion(params.passkey.challenge_id, signature)
+    return PasskeyAssertion(params.passkey.challenge_id, sig)

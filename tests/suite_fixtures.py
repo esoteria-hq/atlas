@@ -24,6 +24,7 @@ from atlas import (
     files_computer,
     local_embeddings,
     local_models,
+    ocr_models,
     paths,
 )
 from atlas.api import (
@@ -35,11 +36,13 @@ from atlas.api import (
     source_observers,
     task_recovery,
 )
-from atlas.harness import sent_pictures
+from atlas.approvals import onepassword_leases
+from atlas.harness import plan_updates, sent_pictures
 from atlas.integrations import cloud_embeddings, instantly, search_providers
 from atlas.store import db
 from atlas.store.db import MIGRATIONS, connect
 from atlas.tools import moving_in
+from atlas.tools import onepassword_broker as onepassword_tool
 from tests.fakes import fake_cloud_computer_wire as held
 from tests.fakes import holds, report_turns, runs_due
 from tests.fakes.fake_openai import FakeOpenAI, task_note
@@ -203,6 +206,20 @@ def nothing_asked_for_an_overview(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def offline_plan_update_checks() -> Iterator[None]:
+    """Keep CLI latest-version checks off the real network unless a test installs its own fake."""
+    import httpx2
+
+    class _NoNet(httpx2.AsyncBaseTransport):
+        async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+            return httpx2.Response(404, request=request)
+
+    plan_updates.use_http(_NoNet())
+    yield
+    plan_updates.use_http(None)
+
+
+@pytest.fixture(autouse=True)
 def files_on_a_mac(monkeypatch: pytest.MonkeyPatch) -> None:
     """Each test starts with a Mac's app answering for the files, as an engine does until its own
     Device attaches."""
@@ -229,6 +246,18 @@ def no_speech_model_downloads(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def no_ocr_model_downloads(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test downloads Tesseract language data from GitHub unless it provides its own client."""
+
+    def refused(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("tests download no OCR model", request=request)
+
+    monkeypatch.setattr(
+        ocr_models, "_network", lambda: httpx.Client(transport=httpx.MockTransport(refused))
+    )
+
+
+@pytest.fixture(autouse=True)
 def no_embedding_model_downloads(monkeypatch: pytest.MonkeyPatch) -> None:
     """No test downloads the real local embedding ONNX weights (~110 MB) or calls OpenAI's real
     `/v1/embeddings` API: a call with no `http` of the test's own is refused at once."""
@@ -247,6 +276,16 @@ def no_embedding_model_downloads(monkeypatch: pytest.MonkeyPatch) -> None:
         "_network",
         lambda: httpx.AsyncClient(transport=httpx.MockTransport(refused)),
     )
+
+
+@pytest.fixture(autouse=True)
+def fresh_onepassword_leases() -> Iterator[None]:
+    """Each test starts and ends with no held 1Password brokered credential leases."""
+    onepassword_leases.revoke_all()
+    onepassword_tool.show_requests_with(None)
+    yield
+    onepassword_leases.revoke_all()
+    onepassword_tool.show_requests_with(None)
 
 
 @pytest.fixture(autouse=True)

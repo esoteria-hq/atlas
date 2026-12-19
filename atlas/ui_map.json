@@ -90,8 +90,8 @@
         },
         {
           "anchor": "rolodex",
-          "label": "Rolodex",
-          "path": "Sidebar › Rolodex",
+          "label": "People",
+          "path": "Sidebar › People",
           "about": "The people and companies Atlas keeps pages on.",
           "link": "#atlas/rolodex",
           "source": "shell/nav.ts"
@@ -183,8 +183,8 @@
         },
         {
           "anchor": "holding-up",
-          "label": "Stopping Atlas",
-          "path": "Home › Stopping Atlas",
+          "label": "Needs you",
+          "path": "Home › Needs you",
           "about": "What only the user can unblock right now: a card, a question, a sign-in.",
           "link": "#atlas/home/holding-up",
           "source": "home/HomeNeeds.tsx"
@@ -332,14 +332,14 @@
     },
     {
       "id": "rolodex",
-      "title": "Rolodex",
+      "title": "People",
       "about": "A page for each person and company Atlas knows of, kept from the user's mail, meetings and apps.",
       "link": "#atlas/rolodex",
       "rows": [
         {
           "anchor": "find",
           "label": "Find someone",
-          "path": "Sidebar › Rolodex › Find someone",
+          "path": "Sidebar › People › Find someone",
           "about": "Searches the pages by name.",
           "controls": [
             "Find someone"
@@ -486,7 +486,7 @@
           "anchor": "disconnect",
           "label": "Disconnect",
           "path": "Sidebar › Connectors › Manage (an account) › Disconnect",
-          "about": "Disconnects the account after a confirm; an app's sign-in or key is deleted from Atlas after a while, and a custom MCP connection is removed at once.",
+          "about": "Disconnects the account at once after a confirm, deleting its sign-in or key from Atlas.",
           "controls": [
             "Disconnect",
             "Keep it connected"
@@ -1036,26 +1036,6 @@
           ],
           "link": "#atlas/settings/coding",
           "source": "settings/CodingTab.tsx",
-          "is_the_page": true
-        }
-      ]
-    },
-    {
-      "id": "settings/skills",
-      "title": "Settings › Skills",
-      "about": "Browse, filter, inspect instructions, toggle on or off, import SKILL.md files, and remove personal skills.",
-      "link": "#atlas/settings/skills",
-      "rows": [
-        {
-          "anchor": "skills-list",
-          "label": "Installed",
-          "path": "Settings › Skills",
-          "about": "Lists built-in and personal skills with search, source filters, Markdown instruction previews, enable toggles, and SKILL.md import.",
-          "controls": [
-            "Import skill"
-          ],
-          "link": "#atlas/settings/skills",
-          "source": "settings/SkillsTab.tsx",
           "is_the_page": true
         }
       ]

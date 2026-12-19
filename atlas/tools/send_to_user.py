@@ -463,8 +463,11 @@ def _handed_over(file: published_files.PublishedFile, context: ToolContext) -> s
     if file.session_id == task.session_id:
         return None
     made_by = tasks.find(context.database, file.task_id)
-    family = tasks.root(context.database, task).id
-    if made_by is None or tasks.root(context.database, made_by).id != family:
+    if (
+        made_by is None
+        or tasks.root(context.database, made_by).session_id
+        != tasks.root(context.database, task).session_id
+    ):
         return _NOT_THIS_WORK
     published_files.hand_over(
         context.database, file.id, task_id=task.id, session_id=task.session_id

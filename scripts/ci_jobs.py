@@ -46,6 +46,8 @@ EXAMPLES_READ_BY_DESKTOP = ("tests/", "cloud_computer/tests/")
 READ_BY_DESKTOP = (
     # The OpenCode the Mac installs and the coding skills the app carries.
     "cloud_computer/coding_agent/",
+    # The Pi coding agent lockfile Desktop installs on first use.
+    "cloud_computer/pi/",
     # The OpenCode the desktop's coding job tests run (desktop/tests/main/coding-jobs-mac.ts)
     "cloud_computer/tests/fake_opencode.py",
     # The places off-limits the Mac's Files shares with the engine (mac-files/off-limits.ts)
@@ -59,6 +61,11 @@ READ_BY_DESKTOP = (
     # The engine's words for a refused MCP app change, which the view's foot reads the same way
     # (desktop/tests/renderer/view-foot.test.tsx)
     "atlas/api/mcp_app_cards.py",
+    # The engine's sign-in return page stylesheet, which the desktop sign-in relay pins to its CSP
+    # (desktop/tests/main/sign-in-relay.test.ts)
+    "atlas/sign_in_return.py",
+    # Real speech sample read by the capsule waveform tests (desktop/tests/renderer/wave.test.ts)
+    "atlas/voice/ask-not.wav",
 )
 # In the desktop, but the engine's tests read them.
 READ_BY_ENGINE = (

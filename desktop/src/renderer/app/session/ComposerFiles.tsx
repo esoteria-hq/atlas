@@ -10,6 +10,7 @@ import {
   dragHasFiles,
   drawsPicture,
   filesRefusal,
+  isPictureAttachment,
   pastedFiles,
   sizeOf,
   WHAT_ATLAS_TAKES,
@@ -20,6 +21,7 @@ export interface MessageFiles {
   /** Why the last files weren't taken, or why the files on the box couldn't go. */
   refusal: string | null;
   add: (more: File[]) => void;
+  replace: (at: number, file: File) => void;
   remove: (at: number) => void;
   /** They went with the message. */
   clear: () => void;
@@ -53,6 +55,13 @@ export function useMessageFiles(unsent: Unsent, sessionId: string | null): Messa
     files,
     refusal,
     add,
+    replace: (at, file) => {
+      if (at < 0 || at >= files.length) return;
+      const next = files.map((each, index) => (index === at ? file : each));
+      const why = filesRefusal(next);
+      setRefusal(why);
+      if (!why) set(next);
+    },
     remove: (at) => {
       set(files.filter((_, i) => i !== at));
       setRefusal(null);
@@ -108,8 +117,14 @@ export function AttachKey({
   );
 }
 
-export function FileChips({ files }: { files: MessageFiles }) {
-  const [viewing, setViewing] = useState<number | null>(null);
+export function FileChips({
+  files,
+  onAppendText,
+}: {
+  files: MessageFiles;
+  onAppendText?: ((prompt: string) => void) | undefined;
+}) {
+  const [viewing, setViewing] = useState<{ at: number; mode: "view" | "markup" } | null>(null);
   if (files.files.length === 0 && !files.refusal) return null;
   const pictures = files.files.flatMap((file, at) =>
     drawsPicture(file.type) ? [{ at, picture: localPicture(file, at) }] : [],
@@ -125,12 +140,29 @@ export function FileChips({ files }: { files: MessageFiles }) {
             className="inline-flex max-w-[260px] items-center gap-1.5 rounded-[6px] bg-paper-3 py-1 pr-1 pl-2 text-meta"
           >
             {picture ? (
-              <PictureChip picture={picture.picture} onOpen={() => setViewing(shown)} />
+              <PictureChip
+                picture={picture.picture}
+                onOpen={() => setViewing({ at: shown, mode: "view" })}
+              />
+            ) : isPictureAttachment(f) ? (
+              <HeicChip file={f} at={i} />
             ) : (
               <Icon name="file" size="xs" className="flex-none text-ink-3" />
             )}
             <b className="min-w-0 truncate font-medium">{f.name}</b>
             <small className="flex-none text-ink-3">{sizeOf(f.size)}</small>
+            {picture && (
+              <Button
+                type="button"
+                variant="faint"
+                size="icon-xs"
+                aria-label={`Mark up ${f.name}`}
+                title={`Mark up ${f.name}`}
+                onClick={() => setViewing({ at: shown, mode: "markup" })}
+              >
+                <Icon name="pen" size="xs" />
+              </Button>
+            )}
             <Button
               type="button"
               variant="faint"
@@ -147,7 +179,14 @@ export function FileChips({ files }: { files: MessageFiles }) {
       {viewing !== null && pictures.length > 0 && (
         <PictureViewer
           pictures={pictures.map((each) => each.picture)}
-          at={viewing}
+          at={viewing.at}
+          initialMode={viewing.mode}
+          onMarkup={(output, index) => {
+            const target = pictures[index];
+            if (target) files.replace(target.at, output.file);
+            if (output.prompt) onAppendText?.(output.prompt);
+            setViewing(null);
+          }}
           onClose={() => setViewing(null)}
         />
       )}
@@ -174,6 +213,34 @@ function PictureChip({ picture, onOpen }: { picture: ViewedPicture; onOpen: () =
     >
       {bytes && <img ref={attach} alt={picture.name} className="size-full object-cover" />}
     </button>
+  );
+}
+
+function HeicChip({ file, at }: { file: File; at: number }) {
+  const [unreadable, setUnreadable] = useState(false);
+  const { attach, bytes, failed } = usePicture(unreadable ? null : localPicture(file, at));
+  const showFallback = unreadable || failed || !bytes;
+  return (
+    <span
+      data-heic-preview=""
+      aria-label={`HEIC photo: ${file.name}`}
+      className="relative flex size-8 flex-none flex-col items-center justify-center overflow-hidden rounded-[6px] bg-paper-2 text-ink-2 shadow-(--shadow-line)"
+    >
+      {bytes && !unreadable && (
+        <img
+          ref={attach}
+          alt={file.name}
+          onError={() => setUnreadable(true)}
+          className="size-full object-cover"
+        />
+      )}
+      {showFallback && (
+        <span className="flex flex-col items-center justify-center leading-none">
+          <Icon name="camera" size="xs" className="size-3 text-ink-2" />
+          <span className="text-label font-medium text-ink-3">HEIC</span>
+        </span>
+      )}
+    </span>
   );
 }
 

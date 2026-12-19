@@ -12,8 +12,12 @@ const WHILE_WORKING: Record<string, { why: string; only?: RegExp }> = {
 };
 
 const CLASSES_WHILE_WORKING: Record<string, string> = {
+  "renderer/app/screen/BrowserStatusPill.tsx":
+    "the browser status dot while Atlas's step in its browser runs, and 2.5 s after",
   "renderer/app/session/CloudComputerEntry.tsx":
     "the entry's dot while Atlas's step on the cloud computer runs, and 2.5 s after",
+  "renderer/app/session/CodeStepCards.tsx":
+    "the step spinner while Atlas's code tool step is running",
   "renderer/app/rolodex/RolodexPage.tsx": "the Rolodex's rows while they load",
 };
 

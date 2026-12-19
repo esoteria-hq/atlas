@@ -7,6 +7,7 @@ import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { useOffline } from "../../store/reach";
+import { PrivateNetworkSection } from "./PrivateNetworkSection";
 import { SettingsFrame } from "./SettingsFrame";
 import { FIELD, Group, NOT_ANSWERED, notSaved, Row, ROWS, useOneChange } from "./settings-parts";
 
@@ -81,6 +82,7 @@ export function SafetyTab() {
             state={data}
             offline={offline}
           />
+          <PrivateNetworkSection offline={offline} />
         </>
       )}
     </SettingsFrame>

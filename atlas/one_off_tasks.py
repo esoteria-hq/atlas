@@ -55,6 +55,14 @@ type OneOffKind = Literal[
     # Pre-warming and non-blocking teardown of subscription side-call workers
     # (`harness.side_workers`).
     "side_worker",
+    # Non-blocking teardown of parked warm subscription chat sessions
+    # (`harness.warm_chat_sessions`).
+    "warm_chat",
+    # Fast continual-harness refinement triggered by user draft revisions
+    # (`api.self_improvement_hooks`).
+    "fast_refiner",
+    # Bounded post-turn memory extraction respecting forget markers (`harness.turn_memory`).
+    "turn_memory",
 ]
 
 # The kinds Forget everything leaves going: each carries on what the user decided or asked for, or

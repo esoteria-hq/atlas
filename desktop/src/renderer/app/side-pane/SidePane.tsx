@@ -36,6 +36,8 @@ import { SharePanel } from "../files/SharePanel";
 import { $sharingNext } from "../../store/sharing";
 import { PaneDivider } from "./PaneDivider";
 import {
+  BrowserStatusPill,
+  browserStatus,
   cloudComputerUse,
   pictureOf,
   placeWords,
@@ -44,6 +46,7 @@ import {
   waitsForRep,
 } from "../screen";
 import { useChatStores } from "../session/chat-context";
+import { CodeWorkspacePane } from "../session/CodeWorkspacePane";
 import { useTasks } from "../session/use-tasks";
 import { useChromeCantStart } from "../../api/local-connectors";
 
@@ -134,6 +137,7 @@ export function SidePane({
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
+        {onScreen && <ScreenHeaderStatus browsingNow={browsingNow} />}
         <div className="ml-auto flex flex-none items-center gap-1">
           <div ref={setTools} className="flex items-center empty:hidden" />
           {onScreen ? <ScreenKeys /> : showing.kind === "file" && <FileKeys file={showing} />}
@@ -164,6 +168,8 @@ export function SidePane({
         <ViewPane sessionId={sessionId} item={showing} />
       ) : showing.kind === "coding_job" ? (
         <CodingJobView jobId={showing.jobId} />
+      ) : showing.kind === "code_workspace" ? (
+        <CodeWorkspacePane sessionId={showing.sessionId} initialTab={showing.tab} />
       ) : (
         <PaneTools value={tools}>
           <FilePreview id={showing.id} />
@@ -176,11 +182,13 @@ export function SidePane({
 const PANE_LABEL: Record<Exclude<PaneItem["kind"], "view" | "screen">, string> = {
   file: "Preview",
   coding_job: "Coding job",
+  code_workspace: "Code workspace",
 };
 const PANE_ICON: Record<PaneItem["kind"], IconName> = {
   file: "doc",
   screen: "computer",
   coding_job: "eng",
+  code_workspace: "eng",
   view: "plug",
 };
 
@@ -305,7 +313,25 @@ function useNewestReply(): Reply | null {
   return last?.role === "atlas" ? last : null;
 }
 
+function ScreenHeaderStatus({ browsingNow: sessionBrowsing }: { browsingNow: boolean }) {
+  const screen = use(ScreenContext);
+  const state = useStore(screen?.$screen ?? NO_SCREEN_STATUS);
+  const browsingNow = useBrowsingNow(state.sessionId, sessionBrowsing);
+  const status = browserStatus(state, browsingNow);
+  return status ? <BrowserStatusPill status={status} /> : null;
+}
+
 const NO_SCREEN = atom<Pick<ScreenState, "browser">>({ browser: null });
+const NO_SCREEN_STATUS = atom<
+  Pick<ScreenState, "sessionId" | "browser" | "holder" | "chromeStatus" | "opening" | "showing">
+>({
+  sessionId: null,
+  browser: null,
+  holder: "atlas",
+  chromeStatus: null,
+  opening: false,
+  showing: false,
+});
 
 function useItemName(): (item: PaneItem) => string {
   const screen = use(ScreenContext);

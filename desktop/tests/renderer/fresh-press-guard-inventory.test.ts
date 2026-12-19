@@ -37,6 +37,7 @@ describe("one fresh-press guard per page", () => {
   it("every window main opens loads a guarded page or is named here with why it needs none", () => {
     expect(named(/new BrowserWindow\(/)).toEqual([
       "main/canvas-pdf.ts", // offscreen, printed to PDF, never shown or keyed
+      "main/canvas-render.ts", // offscreen, captured to PNG, never shown or keyed
       "main/capsule.ts", // renderer/index.html#capsule: guarded
       "main/compose/point-picker.ts", // crosshair overlay data: page; only Escape cancels via before-input-event
       "main/compose/ring-window.ts", // a data: page with no keys
@@ -52,6 +53,7 @@ describe("one fresh-press guard per page", () => {
       "renderer/app/approvals/email-thread.tsx", // an email's HTML, sandboxed with no scripts
       "renderer/app/files/SealedPage.tsx", // a Canvas: canvas/runtime.tsx mounts with the guard
       "renderer/app/files/kept-canvas-frames.tsx", // the same Canvas frames, drawn ahead
+      "renderer/app/session/CodeBrowserTab.tsx", // local dev-server preview, sandboxed
       // An app's own page (MCP Apps): its keys are the view's; main keeps a second Escape and Cmd+K
       // only.
       "renderer/app/views/view-keeper.ts",
@@ -99,8 +101,11 @@ describe("one fresh-press guard per page", () => {
         "here as (marked), or list it unmarked with why a held Return can't act",
     ).toEqual([
       "renderer/app/approvals/in-place.tsx (marked)", // the draft's words open the editor on Return
+      "renderer/app/files/ReviewCommentsTray.tsx", // ⌘Return only, refused held everywhere
       "renderer/app/meeting/WriteUpTab.tsx (marked)", // its box sends on Return
       "renderer/app/memory/FileSections.tsx", // ⌘Return only, refused held everywhere
+      // PromptField carries actsOnReturn; picks active @ mention on Enter
+      "renderer/app/session/Composer.tsx",
       "renderer/components/ui/prompt-field.tsx (marked)", // sends its form on Return
     ]);
   });

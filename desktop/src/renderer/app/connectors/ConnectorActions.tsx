@@ -5,6 +5,7 @@ import type {
   PermissionLevelChoice,
   PermissionLevelSetParams,
   PermissionLevelsView,
+  PermissionScope,
 } from "../../../contract/generated";
 import { failureWords } from "../../api";
 import { usePermissionLevelChange, usePermissionLevels } from "../../api/permission-levels";
@@ -40,6 +41,7 @@ export function ConnectorActions({
 }) {
   const read = usePermissionLevels(connectionId);
   const [filter, setFilter] = useState("");
+  const [syncAll, setSyncAll] = useState(true);
   if (!read.data) {
     if (!action) return null;
     return (
@@ -61,8 +63,17 @@ export function ConnectorActions({
   const shown = wanted
     ? view.actions.filter((a) => `${a.label} ${a.about}`.toLowerCase().includes(wanted))
     : view.actions;
+  const siblingCount = view.sibling_accounts ?? 0;
+  const scope: PermissionScope | undefined =
+    siblingCount > 0 ? (syncAll ? "service" : "account") : undefined;
   return (
     <PanelGroup label="What Atlas can do" aside="and when it asks you first" action={action}>
+      {siblingCount > 0 && (
+        <label className="flex items-center gap-2 text-meta text-ink-2">
+          <input type="checkbox" checked={syncAll} onChange={(e) => setSyncAll(e.target.checked)} />
+          {`Apply changes to all ${siblingCount + 1} accounts of this app`}
+        </label>
+      )}
       {view.actions.length > FILTER_FROM && (
         <input
           type="search"
@@ -75,7 +86,7 @@ export function ConnectorActions({
       )}
       <ul aria-label="Actions" className={PANEL_BOX}>
         {shown.map((action) => (
-          <ActionRow key={action.id} view={view} action={action} />
+          <ActionRow key={action.id} view={view} action={action} scope={scope} />
         ))}
       </ul>
       <p className="m-0 text-faint text-ink-3">
@@ -89,14 +100,27 @@ export function ConnectorActions({
   );
 }
 
-function ActionRow({ view, action }: { view: PermissionLevelsView; action: ConnectorActionView }) {
+function ActionRow({
+  view,
+  action,
+  scope,
+}: {
+  view: PermissionLevelsView;
+  action: ConnectorActionView;
+  scope: PermissionScope | undefined;
+}) {
   const change = usePermissionLevelChange();
   const offline = useOffline();
   const [saving, setSaving] = useState(false);
   const save = async (changed: Omit<PermissionLevelSetParams, "connection_id" | "action">) => {
     setSaving(true);
     const saved = await attempt(
-      change({ connection_id: view.connection_id, action: action.id, ...changed }),
+      change({
+        connection_id: view.connection_id,
+        action: action.id,
+        ...(scope !== undefined ? { scope } : {}),
+        ...changed,
+      }),
     );
     if (!saved.ok) toast(failureWords(saved.error, NOT_SAVED));
     setSaving(false);

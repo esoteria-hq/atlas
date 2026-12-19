@@ -34,6 +34,7 @@ from atlas.model_providers import (
     ProviderName,
 )
 from atlas.store import model_keys
+from atlas.store import subscription_waterfall as waterfall_store
 from atlas.voice import speech_keys
 
 EVERYTHING = "Everything Atlas reads, to do the work"
@@ -43,7 +44,7 @@ BACKGROUND = "Background work and quick lookups"
 HELPERS = "The work it hands to helpers"
 VIDEOS = "Videos from your mail and Drive"
 DECISION = "Each new email and calendar or Drive change, to decide whether it needs you"
-EMBEDDINGS = "Past chats and Rolodex pages, to search and match skills"
+EMBEDDINGS = "Past chats and People pages, to search and match skills"
 
 _SUBSCRIPTIONS: dict[SubscriptionName, ProviderName] = {"claude": "anthropic", "chatgpt": "openai"}
 _DECISION_RECIPIENTS: dict[str, tuple[RecipientName, str]] = {
@@ -192,6 +193,15 @@ def recipients(
         add(off_plan(main), PICTURES)
     else:
         add(off_plan(config.reviewer_model().model), REVIEW)
+    if (
+        on is not None
+        and (backup := waterfall_store.backup(database)) is not None
+        and backup.name != on
+    ):
+        add(
+            _SUBSCRIPTIONS[backup.name],
+            "Backup AI when your primary subscription hits its limit",
+        )
     models = config.subagent_models()
     for kind, model in models.items():
         if kind in config.VIDEO_MODELS or (on and model == main):

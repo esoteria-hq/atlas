@@ -4,7 +4,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard, AutoReviewBlock } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
-import { engineDoes, messageBox } from "./open-session";
+import { engineDoes, messageBox, openSettled } from "./open-session";
 import { openMainWindow, cardOf } from "./open-main-window";
 
 const RULE = "Update deal stages in HubSpot when the user asks";
@@ -57,14 +57,15 @@ async function proposed(block: AutoReviewBlock = BLOCK, more: Partial<ApprovalCa
 }
 
 describe("an Auto Review card", () => {
-  it("shows the action itself, with no reason or rule box, and Deny, Always allow and Allow once", async () => {
+  it("shows the action, its Auto Review reason, the Always allow rule preview, and Deny, Always allow and Allow once", async () => {
     await proposed();
 
     expect(within(card()).getByText("Acme pilot")).toBeVisible();
     expect(card()).toHaveTextContent("Where Acme pilot");
     expect(card()).toHaveTextContent("Change stage to Contract sent");
     expect(card()).not.toHaveTextContent("companies/acme.md");
-    expect(card()).not.toHaveTextContent(BLOCK.reason);
+    expect(card()).toHaveTextContent(`Paused because ${BLOCK.reason}`);
+    expect(card()).toHaveTextContent(`Always allow will save “${RULE}”`);
     expect(
       within(card()).queryByRole("region", { name: cardOf("Adding to your Allow rules") }),
     ).toBeNull();
@@ -73,6 +74,19 @@ describe("an Auto Review card", () => {
       .getAllByRole("button")
       .map((key) => key.textContent);
     expect(keys.slice(-3)).toEqual(["Deny", "Always allow", "Allow once"]);
+  });
+
+  it("hides the rule preview once settled and keeps the saved rule box only when Always allow was chosen", async () => {
+    await proposed(BLOCK, {
+      status: "sent",
+      lifecycle: { status: "sent", always_allowed: true },
+    });
+
+    await openSettled(card());
+    expect(card()).not.toHaveTextContent("Always allow will save");
+    expect(
+      within(card()).getByRole("region", { name: cardOf("Added to your Allow rules") }),
+    ).toHaveTextContent(RULE);
   });
 
   it("sends Always allow as its own decision", async () => {
@@ -174,6 +188,8 @@ describe("an Auto Review card", () => {
     );
 
     expect(within(card()).getByText("Auto Review couldn't check this one.")).toBeVisible();
+    expect(card()).not.toHaveTextContent("Paused because");
+    expect(card()).not.toHaveTextContent("Always allow will save");
     expect(within(card()).queryByRole("button", { name: "Always allow" })).toBeNull();
     expect(within(card()).queryByRole("button", { name: "Allow once" })).toBeNull();
     await user.click(within(card()).getByRole("button", { name: "Allow" }));
@@ -189,5 +205,25 @@ describe("an Auto Review card", () => {
     expect(
       within(card()).getByText("Auto Review couldn't check this one. Its model was busy."),
     ).toBeVisible();
+  });
+
+  it("shows website attribution, Needs approval pause label, and U+XXXX pills on non-command fields", async () => {
+    await proposed(
+      {
+        ...BLOCK,
+        site: "stripe.com",
+        lines: [{ label: "Target", value: "Submit\u202epayment" }],
+      },
+      { pause_source: "needs_approval" },
+    );
+
+    expect(card()).toHaveTextContent("Website");
+    expect(card()).toHaveTextContent("stripe.com");
+    expect(within(card()).getByText("Paused by your Needs approval setting")).toBeVisible();
+    expect(within(card()).getByRole("button", { name: "Edit setting" })).toBeVisible();
+    const escapes = [...card().querySelectorAll('[data-local-tool-escape="true"]')].map(
+      (node) => node.textContent,
+    );
+    expect(escapes).toEqual(["U+202E"]);
   });
 });

@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import sqlite3
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from typing import Any, Literal
@@ -12,7 +13,7 @@ from urllib.parse import urlsplit
 import httpx
 from pydantic import BaseModel, Field
 
-from atlas import web_providers
+from atlas import config, paths, web_providers
 from atlas.browsing_place import where_atlas_browses
 from atlas.config_profile import capabilities
 from atlas.integrations import plain_pages, search_providers, web_pictures
@@ -20,13 +21,12 @@ from atlas.integrations.cloud_computer import cloud_computer_configured
 from atlas.integrations.tavily import Page as TavilyPage
 from atlas.integrations.tavily import WebError, web_search_configured
 from atlas.source_refs import record_source
-from atlas.store import published_files
+from atlas.store import model_keys, published_files
+from atlas.store.db import connect
 from atlas.tools import step_words, web_in_the_browser
 from atlas.tools.arguments import addresses, count, flag, text
 from atlas.tools.cloud_computer_asks import computer_client
 from atlas.tools.registry import (
-    AsItRuns,
-    Effects,
     InARun,
     JsonObject,
     Step,
@@ -36,9 +36,13 @@ from atlas.tools.registry import (
     tool_error,
 )
 from atlas.tools.saved import kept
-from atlas.tools.services import FoundPicture, SearchEvidence, WebPage
+from atlas.tools.services import (
+    FoundPicture,
+    SearchEvidence,
+    SubscriptionSearchError,
+    WebPage,
+)
 from atlas.tools.untrusted import FROM_THE_WEB, carries_a_secret, secret_refusal
-from atlas.tools.web_addresses import fetch_could_carry_out, search_could_carry_out
 from atlas.tools.wording import counted
 from atlas.web_providers import WebProvider
 
@@ -58,6 +62,10 @@ _PICTURES_KEPT = (
 )
 _NOT_SET_UP = "Web search isn't set up on this server."
 _NO_PICTURES = "Pictures need the server's web search key, which isn't set here."
+_SECRET_QUERY_REFUSAL = (
+    "Refused: the search query carries what looks like a key or token. Atlas never sends one "
+    "to web search. Search without it."
+)
 
 
 type _ReadPage = WebPage | web_in_the_browser.ReadPage | plain_pages.Read | plain_pages.Missing
@@ -72,6 +80,33 @@ class OwnKey:
 
 
 type Route = Literal["server", "free"] | OwnKey
+type SearchRoute = Route | Literal["subscription"]
+
+
+def search_route(*, subscription_available: bool) -> SearchRoute | None:
+    """Where `WebSearch` goes now: user's paid key, explicit free or subscription choice, server
+    key, connected subscription by default, else free in Atlas's Chrome."""
+    picked = web_providers.picked_choice()
+    if (
+        picked is not None
+        and picked != web_providers.SUBSCRIPTION
+        and capabilities().own_web_search_keys
+        and (key := web_providers.key(web_providers.PROVIDERS[picked])) is not None
+    ):
+        return OwnKey(web_providers.PROVIDERS[picked], key)
+    if picked == web_providers.FREE.id and _has_atlas_chrome():
+        return "free"
+    if (
+        picked == web_providers.SUBSCRIPTION
+        and capabilities().own_web_search_keys
+        and subscription_available
+    ):
+        return "subscription"
+    if web_search_configured():
+        return "server"
+    if picked != web_providers.FREE.id and subscription_available:
+        return "subscription"
+    return "free" if _has_atlas_chrome() else None
 
 
 def route() -> Route | None:
@@ -96,64 +131,128 @@ def _has_atlas_chrome() -> bool:
     return where_atlas_browses() == "atlas_chrome"
 
 
+def _subscription_configured() -> bool:
+    if config.setting("model") in {"claude-subscription", "chatgpt-subscription"}:
+        return True
+    if not paths.database().is_file():
+        return False
+    try:
+        with connect() as database:
+            return model_keys.subscription(database) is not None
+    except (sqlite3.Error, OSError):
+        return False
+
+
 def _offered() -> bool:
     return route() is not None
+
+
+def _search_offered() -> bool:
+    return route() is not None or _subscription_configured()
+
+
+@dataclass(frozen=True)
+class _SearchQuery:
+    query: str
+    time_range: Literal["day", "week", "month", "year"] | None
+    limit: int
+
+
+async def _search_on_subscription(
+    asked: _SearchQuery, args: JsonObject, context: ToolContext
+) -> str:
+    subscription_web = context.services.subscription_web
+    if subscription_web is None:
+        return tool_error(_NOT_SET_UP)
+    try:
+        evidence = await subscription_web.search(
+            asked.query, max_results=asked.limit, time_range=asked.time_range
+        )
+    except SubscriptionSearchError as error:
+        if not _has_atlas_chrome():
+            return tool_error(str(error))
+        logger.warning("subscription web search failed, so the free search answers: %s", error)
+        return await _search_in_the_browser(
+            asked.query,
+            asked.time_range,
+            args,
+            context,
+            instead=f"{error} These results are the free search's.",
+        )
+    return _search_answer(asked.query, evidence, args, context, pictures=False)
+
+
+async def _search_with_own_key(
+    via: OwnKey, asked: _SearchQuery, args: JsonObject, context: ToolContext
+) -> str:
+    wants_pictures = flag(args, "images") and via.provider.id == "tavily"
+    try:
+        evidence = await search_providers.search(
+            via.provider,
+            via.key,
+            asked.query,
+            limit=asked.limit,
+            time_range=asked.time_range,
+            now=context.clock(),
+            news=flag(args, "news"),
+            pictures=wants_pictures,
+            fresh=flag(args, "fresh"),
+        )
+    except WebError as error:
+        if not _has_atlas_chrome():
+            return tool_error(str(error))
+        logger.warning(
+            "%s's search failed, so the free search answers: %s", via.provider.name, error
+        )
+        return await _search_in_the_browser(
+            asked.query,
+            asked.time_range,
+            args,
+            context,
+            instead=f"{error} These results are the free search's.",
+        )
+    return _search_answer(
+        asked.query, evidence, args, context, pictures=via.provider.id == "tavily"
+    )
 
 
 async def web_search(args: JsonObject, context: ToolContext) -> str:
     query = text(args, "search_term")
     if query is None:
         return tool_error("search_term is required: what to look for, in a few words.")
+    if carries_a_secret(query):
+        return tool_error(_SECRET_QUERY_REFUSAL)
     time_range = text(args, "time_range")
     if time_range is not None and time_range not in _TIME_RANGES:
         return tool_error(f"time_range is one of {', '.join(_TIME_RANGES)}.")
-    via = route()
-    limit = count(args, "max_results", _RESULTS, at_most=_MOST_RESULTS)
-    if via == "free":
-        return await _search_in_the_browser(query, time_range, args, context)
+    asked = _SearchQuery(
+        query, time_range, count(args, "max_results", _RESULTS, at_most=_MOST_RESULTS)
+    )
+    subscription_web = context.services.subscription_web
+    via = search_route(
+        subscription_available=subscription_web is not None and subscription_web.available()
+    )
     if isinstance(via, OwnKey):
-        wants_pictures = flag(args, "images") and via.provider.id == "tavily"
-        try:
-            evidence = await search_providers.search(
-                via.provider,
-                via.key,
-                query,
-                limit=limit,
-                time_range=time_range,
-                now=context.clock(),
-                news=flag(args, "news"),
-                pictures=wants_pictures,
-                fresh=flag(args, "fresh"),
-            )
-        except WebError as error:
-            if not _has_atlas_chrome():
-                return tool_error(str(error))
-            logger.warning(
-                "%s's search failed, so the free search answers: %s", via.provider.name, error
-            )
-            return await _search_in_the_browser(
-                query,
-                time_range,
-                args,
-                context,
-                instead=f"{error} These results are the free search's.",
-            )
-        return _search_answer(query, evidence, args, context, pictures=via.provider.id == "tavily")
+        return await _search_with_own_key(via, asked, args, context)
+    if via == "subscription":
+        return await _search_on_subscription(asked, args, context)
+    if via == "free":
+        return await _search_in_the_browser(asked.query, asked.time_range, args, context)
     web = context.services.web
     if via is None or web is None:
         return tool_error(_NOT_SET_UP)
     try:
         evidence = await web.search_evidence(
-            query,
-            limit=limit,
-            time_range=time_range,
+            asked.query,
+            limit=asked.limit,
+            time_range=asked.time_range,
             news=flag(args, "news"),
             fresh=flag(args, "fresh"),
             pictures=flag(args, "images"),
         )
     except WebError as error:
         return tool_error(str(error))
-    return _search_answer(query, evidence, args, context, pictures=True)
+    return _search_answer(asked.query, evidence, args, context, pictures=True)
 
 
 def _search_answer(
@@ -469,18 +568,11 @@ register(
     "WebSearch",
     _SEARCH_SCHEMA,
     web_search,
-    check_fn=_offered,
+    check_fn=_search_offered,
     spends_credits=True,
     namespace="research",
     step=Step(("search", "the web"), about=step_words.searched("the web")),
     status="searching_web",
-    # Words holding a web address the run put together could have the provider open it.
-    effects=Effects(
-        auto_review=AsItRuns(
-            "searches the web for words holding a web address, which the search may open",
-            could_carry_out=search_could_carry_out,
-        )
-    ),
 )
 register(
     "WebFetch",
@@ -492,12 +584,4 @@ register(
     namespace="research",
     step=("read", "a web page"),
     in_a_run=InARun(failure_tolerant=True),
-    # An address no search found and the user didn't write can carry what the run read to its
-    # site.
-    effects=Effects(
-        auto_review=AsItRuns(
-            "reads a web page, sending its whole address to that site",
-            could_carry_out=fetch_could_carry_out,
-        )
-    ),
 )

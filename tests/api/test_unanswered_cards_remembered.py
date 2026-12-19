@@ -116,7 +116,7 @@ def decisions_asked(item: str) -> str:
         (
             "approval",
             '"Reply to Kush: Kush asked for an intro call this week." (09 Oct) (not responded: '
-            "ready-to-approve card, asked 09 Oct 11:00, went unanswered 09 Oct 20:00)",
+            "ready-to-approve card, asked 09 Oct 11:00, went unanswered 12 Oct 11:00)",
         ),
         (
             "blocked",
@@ -135,7 +135,12 @@ def test_a_card_that_went_unanswered_is_remembered_on_its_item(
         else "- Decisions asked: none"
     )
 
-    clock.now = END + timedelta(seconds=EVERY)
+    expires = (
+        clock.now + timedelta(hours=72, seconds=EVERY)
+        if waits_on == "approval"
+        else END + timedelta(seconds=EVERY)
+    )
+    clock.now = expires
     gone(rpc, card)
 
     assert decisions_asked(item) == f"- Decisions asked: {remembered}"

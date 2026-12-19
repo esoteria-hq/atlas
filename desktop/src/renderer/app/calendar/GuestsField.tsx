@@ -102,7 +102,7 @@ export function GuestsField({
         <input
           aria-label="Guests"
           value={typed}
-          placeholder={guests.length ? "Add someone" : "Who? A name from your Rolodex or an email"}
+          placeholder={guests.length ? "Add someone" : "Who? A name from People or an email"}
           onChange={(e) => setTyped(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === "," || e.key === "Tab") {

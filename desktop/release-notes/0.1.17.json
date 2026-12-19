@@ -1,0 +1,32 @@
+{
+  "new": [
+    {
+      "name": "Shopping and price tracking",
+      "sentence": "Compare product cards, keep a chat cart, check out with Vault cards, and track deliveries or price drops."
+    },
+    {
+      "name": "1Password sign-in approvals",
+      "sentence": "Connect 1Password to approve site logins right in chat without storing your passwords in Atlas."
+    },
+    {
+      "name": "Shareable live Canvases",
+      "sentence": "Share Canvases by link or printable PDF, keep them updated from Routines, and view maps and 3D scenes."
+    },
+    {
+      "name": "Chat mentions and quote-reply",
+      "sentence": "Type @ in chat to reference people, apps, files, or skills, and select any text to quote-reply."
+    },
+    {
+      "name": "Hosted apps and reconnect",
+      "sentence": "Browse hosted apps in Connectors and reconnect expired app sign-ins with one click right inside chat."
+    }
+  ],
+  "fixed": [
+    "Point and Chat now sends your cropped screenshots to every supported model and supports instant voice questions.",
+    "Needs you now surfaces urgent findings reliably, stops dismiss cooldown traps, and keeps scheduled briefs from dropping.",
+    "Atlas's browser now recovers cleanly after interrupted launches, and public web lookups finish without false approval prompts.",
+    "Dragging Atlas into macOS System Settings from the permission coach now leaves keyboard focus on the password prompt.",
+    "Edited Documents no longer leave duplicate draft cards, and background Canvases and Documents now appear in your chat."
+  ],
+  "more_fixes": 1
+}

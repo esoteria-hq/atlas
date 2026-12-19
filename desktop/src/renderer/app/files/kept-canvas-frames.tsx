@@ -16,9 +16,9 @@ export const SETTLE_MS = 300;
 
 const FRAME_CLASS = "min-h-[70vh] w-full flex-1 rounded-[6px] bg-paper-2 shadow-lift";
 
-export const canvasQuery = (files: Pick<FilesApi, "canvas">, fileId: string) => ({
-  queryKey: ["canvas", fileId],
-  queryFn: () => files.canvas(fileId),
+export const canvasQuery = (files: Pick<FilesApi, "canvas">, fileId: string, version?: number) => ({
+  queryKey: version === undefined ? ["canvas", fileId] : ["canvas", fileId, version],
+  queryFn: () => files.canvas(fileId, version),
 });
 
 export interface Drawing {
@@ -69,7 +69,7 @@ export class CanvasFrames {
   draw(canvas: CanvasView, theme: CanvasTheme): Promise<Drawing> {
     const kept = this.drawn(canvas, theme);
     if (kept) return Promise.resolve(kept);
-    const key = `${canvas.canvas_id}/${canvas.file_id}/${theme}`;
+    const key = `${canvas.canvas_id}/${canvas.file_id}/${canvas.version}/${theme}`;
     const drawing =
       this.drawing.get(key) ??
       this.serve({ fileId: canvas.file_id, module: canvas.module, theme })
@@ -172,7 +172,12 @@ export class CanvasFrames {
 
   drawn(canvas: CanvasView, theme: CanvasTheme): Drawing | undefined {
     const kept = this.kept.get(canvas.canvas_id);
-    return kept && kept.theme === theme && kept.version >= canvas.version ? kept : undefined;
+    return kept &&
+      kept.theme === theme &&
+      kept.version === canvas.version &&
+      kept.fileId === canvas.file_id
+      ? kept
+      : undefined;
   }
 
   private made(canvas: CanvasView, theme: CanvasTheme, url: string): Drawing {

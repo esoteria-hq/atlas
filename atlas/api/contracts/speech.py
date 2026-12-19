@@ -13,6 +13,8 @@ type SpeechLanguages = Literal["english", "multilingual"]
 # A local model on this computer: on disk, downloading, not there, its last download failed, or
 # this computer can't run it (no pinned runtime, as on Windows).
 type LocalSpeechState = Literal["installed", "downloading", "missing", "failed", "unsupported"]
+type LocalTtsState = Literal["installed", "downloading", "missing", "failed"]
+type TtsBackendId = Literal["kokoro-82m-onnx", "tts-server", "deepgram-aura-2"]
 type SpeechProviderId = Literal[
     "deepgram", "openai", "groq", "elevenlabs", "assemblyai", "mistral", "gemini"
 ]
@@ -75,7 +77,7 @@ class SpeechLanguageOption(BaseModel):
 
 
 class SpeechVoiceOption(BaseModel):
-    """One selectable Deepgram Aura-2 voice for Atlas's voice memos."""
+    """One selectable voice for Atlas's voice memos."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -92,6 +94,56 @@ def _no_voices() -> list[SpeechVoiceOption]:
     return []
 
 
+class LocalTtsModelView(BaseModel):
+    """Built-in local ONNX voice-memo TTS model and its download state."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    name: str
+    summary: str
+    bytes: int
+    state: LocalTtsState
+    received: int | None = None
+    total: int | None = None
+    voices: list[SpeechVoiceOption] = Field(default_factory=_no_voices)
+
+
+class LocalTtsServerView(BaseModel):
+    """Optional OpenAI-compatible local TTS server (such as Voicebox or Qwen3-TTS)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    address: str | None = None
+    model: str | None = None
+    voice: str | None = None
+    models: list[str] = Field(default_factory=list)
+    key_from: ProviderKeyFrom | None = None
+
+
+class CloudTtsView(BaseModel):
+    """Cloud Deepgram Aura-2 TTS backend for voice memos."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    name: str
+    available: bool
+    voices: list[SpeechVoiceOption] = Field(default_factory=_no_voices)
+
+
+class TtsView(BaseModel):
+    """Active voice-memo speaking backend, voice, and available local/server/cloud backends."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    chosen: TtsBackendId
+    voice: str
+    local: LocalTtsModelView
+    server: LocalTtsServerView
+    cloud: CloudTtsView
+
+
 class SpeechView(BaseModel):
     """Every model Atlas can hear the user with, in Settings' order, the one chosen, and the
     user's speech language and voice-memo voice preferences.
@@ -105,9 +157,10 @@ class SpeechView(BaseModel):
     local: list[LocalSpeechModelView]
     cloud: list[CloudSpeechModelView]
     language: str = "auto"
-    voice: str = "aura-2-thalia-en"
+    voice: str = "af_heart"
     languages: list[SpeechLanguageOption] = Field(default_factory=_no_languages)
     voices: list[SpeechVoiceOption] = Field(default_factory=_no_voices)
+    tts: TtsView | None = None
 
 
 class SpeechPreferencesParams(Keyed):
@@ -146,6 +199,35 @@ class SpeechKeyResult(BaseModel):
 
     "Your Groq key works.", or why not.
     """
+
+    model_config = ConfigDict(extra="forbid")
+
+    works: bool
+    said: str
+    speech: SpeechView
+
+
+class TtsModelParams(Keyed):
+    """The TTS backend or local TTS model a choose, download, cancel, or delete call is for."""
+
+    model: Annotated[str, Field(min_length=1, max_length=200)]
+
+
+class TtsSaveServerParams(Keyed):
+    """Address, model, voice, and optional API key for an OpenAI-compatible local TTS server."""
+
+    address: Annotated[str, Field(min_length=1, max_length=512)]
+    model: Annotated[str, Field(min_length=1, max_length=200)]
+    voice: Annotated[str, Field(min_length=1, max_length=100)]
+    key: Annotated[SecretStr, Field(max_length=8192)] | None = None
+
+
+class TtsRemoveServerParams(Keyed):
+    """Disconnect the configured local TTS server."""
+
+
+class TtsServerResult(BaseModel):
+    """Whether the local TTS server answered with audio and the updated SpeechView."""
 
     model_config = ConfigDict(extra="forbid")
 

@@ -1,6 +1,7 @@
 """The CRMs of the apps table (`atlas.apps`), on the Connectors page's CRM shelf, in the order it
 lists them."""
 
+from atlas.apps_devops_connectors import INTERCOM_APP
 from atlas.apps_entry import (
     ApiRoute,
     App,
@@ -392,10 +393,6 @@ CRM_APPS: tuple[App, ...] = (
                 asked="before_sign_in",
             ),
         ),
-        switched_off=(
-            "ActiveCampaign's Terms of Service, 5.1: a third-party app may reach an account only"
-            " with ActiveCampaign's prior written consent (old Atlas's terms review, 2026-09-29)."
-        ),
         # ActiveCampaign deletes nothing through its tools.
         free=(
             "list_contacts",
@@ -587,26 +584,5 @@ CRM_APPS: tuple[App, ...] = (
             *("getListOfInvoices", "getInvoice", "updateStatusOfInvoice", "createInvoiceFromQuote"),
         ),
     ),
-    App(
-        id="intercom",
-        name="Intercom",
-        what="Your customers' conversations and help articles",
-        shelf="crm",
-        # Intercom's US server; a workspace in its EU region answers at mcp.eu.intercom.com.
-        route=McpRoute("https://mcp.intercom.com/mcp", scopes=("mcp", "operator")),
-        connects_by="sign_in",
-        reads="your customers' conversations, contacts and companies, and your help articles",
-        may_change="Internal notes and help articles you ask for",
-        # Intercom's server has no read of who signed in.
-        who_signed_in=None,
-        switched_off=(
-            "Intercom's MCP server takes only the sign-in addresses on its allowlist (2026-10-15),"
-            " until Intercom adds Atlas's."
-        ),
-        free=(
-            *("search", "fetch", "search_conversations", "get_conversation", "search_contacts"),
-            *("get_contact", "list_companies", "get_company", "list_articles", "search_articles"),
-            "get_article",
-        ),
-    ),
+    INTERCOM_APP,
 )

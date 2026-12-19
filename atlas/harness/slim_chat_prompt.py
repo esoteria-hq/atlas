@@ -75,23 +75,23 @@ def build(
         _rules(),
         _UNTRUSTED_CONTENT,
         _memory(names),
-        *[section for section in run if section],
         time_section(
             zone.key if zone else None,
             utc_offset(started_at, zone),
             CURRENT_TIME,
             cloud_computer=cloud_computer,
         ),
+        *[section for section in run if section],
         tool_catalog(names, facts, size="slim"),
         text.CLOSING,
     ]
     context = [
         f"{conversation_started(started_at, zone)}.",
-        text.shell_starts(task_folder) if cloud_computer else "",
         text.connector_instructions(list(facts.connector_notes)),
         references_block(facts.reference_topics),
         text.memory_context(memory),
         rolodex_index,
+        text.shell_starts(task_folder) if cloud_computer else "",
         instructions or "",
     ]
     return session_context.appended("\n\n".join(part for part in sections if part), context)
@@ -129,7 +129,7 @@ def _memory(names: frozenset[str]) -> str:
         lines.append("- RecallMemory searches what you saved before.")
     if "SearchRolodex" in names:
         lines.append(
-            "- People and companies are in the Rolodex: SearchRolodex finds a page, "
-            "ReadRolodexFile reads it."
+            "- People and companies are in People: SearchRolodex finds a page, "
+            'ReadRolodexFile reads it. Call it People to the user, never "Rolodex".'
         )
     return "\n".join(lines) if len(lines) > 1 else ""

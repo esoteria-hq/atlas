@@ -13,6 +13,7 @@ from atlas.store import (
     open_items,
     open_items_cleanup,
     open_items_file,
+    task_states,
     tasks,
     working_day,
 )
@@ -66,9 +67,7 @@ def _look(agent: Agent, database: sqlite3.Connection, now: float) -> None:
             model_text=instruction(database, cards),
             surface="tidy_up",
         )
-        database.execute(
-            "UPDATE tasks SET status='ready',owner=NULL,lease_until=0 WHERE id=?", (task.id,)
-        )
+        task_states.release_to_ready(database, task.id)
 
 
 def _clean_up_once(agent: Agent, database: sqlite3.Connection, now: float) -> None:
@@ -85,9 +84,7 @@ def _clean_up_once(agent: Agent, database: sqlite3.Connection, now: float) -> No
             surface="items_cleanup",
         )
         open_items_cleanup.started(database, task.id, now)
-        database.execute(
-            "UPDATE tasks SET status='ready',owner=NULL,lease_until=0 WHERE id=?", (task.id,)
-        )
+        task_states.release_to_ready(database, task.id)
 
 
 def on_home(database: sqlite3.Connection, now: float) -> list[execution_cards.Card]:

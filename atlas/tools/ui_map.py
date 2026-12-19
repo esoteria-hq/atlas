@@ -88,6 +88,16 @@ def _likeness(item: str, row: JsonObject) -> float:
     )
 
 
+def visible_surfaces() -> dict[str, JsonObject]:
+    """Desktop app surfaces visible to this profile (hosted vs. self-hosted)."""
+    return _surfaces()
+
+
+def visible_rows(surface: JsonObject) -> list[JsonObject]:
+    """Rows of `surface` visible to this profile, with profile-specific labels and paths."""
+    return _rows(surface)
+
+
 def ui_map(args: JsonObject, context: ToolContext) -> str:
     surfaces = _surfaces()
     surface = surfaces.get(text(args, "surface") or "")

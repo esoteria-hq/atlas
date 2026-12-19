@@ -23,6 +23,7 @@ import { usePageAsk } from "../page-ask/use-page-ask";
 import { FoldRow } from "../home";
 import { DontRelearn, FORGETTABLE, ForgetLine } from "./ForgetLine";
 import { LineEditor } from "./MemoryEditors";
+import { MemoryImportDrawer } from "./MemoryImportDrawer";
 import { ReferencesSection } from "./ReferencesSection";
 import { isQuestion, TextKey, useKeptWords } from "./memory-parts";
 import { useMemoryQuestion } from "./use-memory-ask";
@@ -86,6 +87,7 @@ export function MemoryOverview() {
   const changes = useOverviewChanges();
   const [find, setFind] = useState("");
   const [filter, setFilter] = useState<Group | "references" | "all">("all");
+  const [importing, setImporting] = useState(false);
   const points = read.data?.points ?? [];
   const references = refs.data ?? [];
   const spec = memoryAsk({
@@ -118,19 +120,30 @@ export function MemoryOverview() {
       title="What Atlas knows"
       measure="wide"
       right={
-        !nothing ? (
+        <div className="flex items-center gap-1.5">
           <Button
             variant="ghost"
             size="sm"
-            disabled={changes.edit !== null}
-            onClick={() => navigator.go("memory", { tab: "you" })}
+            disabled={offline || changes.edit !== null}
+            onClick={() => setImporting(true)}
           >
-            Everything Atlas knows
-            <Icon name="chev" size="xs" />
+            Import memory
           </Button>
-        ) : undefined
+          {!nothing && (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={changes.edit !== null}
+              onClick={() => navigator.go("memory", { tab: "you" })}
+            >
+              Everything Atlas knows
+              <Icon name="chev" size="xs" />
+            </Button>
+          )}
+        </div>
       }
     >
+      {importing && <MemoryImportDrawer onClose={() => setImporting(false)} />}
       {asking.asks.length > 0 && (
         <Answers
           asks={asking.asks}

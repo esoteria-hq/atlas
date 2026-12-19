@@ -17,6 +17,10 @@ import {
   type CardFrom,
 } from "../../components/card-frame";
 import { SpokenBar } from "../../components/proposal-card";
+import { Icon } from "../../components/icon";
+import { Button } from "../../components/ui/button";
+import { NavigatorContext } from "../../store/nav";
+import { canvasPieceOf, openPiece } from "../make";
 import { displayExecution } from "../../store/displayed-executions";
 import { useLitCard } from "../../store/lit-card";
 import { aim, press, undoFor } from "../../store/voice";
@@ -50,12 +54,12 @@ import { $needsClick } from "../../store/voice";
 import { AskingParts, useAsking } from "./card-asking";
 import { useStore } from "@nanostores/react";
 import { AddPasskeyBar, ChargeShown } from "./card-charge";
-import { AllowNextTime, AutoReviewKeys, PausedByRule } from "./AutoReviewCard";
+import { AllowNextTime, AutoReviewKeys, PausedByRule, PausedBySetting } from "./AutoReviewCard";
 import { ChangedInRevision, revisedLabels } from "./card-parts";
 import { OpenIn, settledOutcome, useCardState } from "./CardActionState";
 import { setAside } from "../../../shared/card-outcome";
 import { bookOf, CategoryTag, type CategoryOf, pillWorth } from "./CategoryTag";
-import { FigureSource } from "./FigureSource";
+import { FigureGoal, FigureSource } from "./FigureSource";
 import {
   CardDraftContext,
   EarlierUnsentDraft,
@@ -109,6 +113,8 @@ export function ApprovalCardView({
   letter = false,
 }: ApprovalCardViewProps) {
   const { deciding, problem } = part;
+  const navigator = useContext(NavigatorContext);
+  const canvasLink = canvasPieceOf(from?.files);
   const shown = useApprovalCard(part, worth, from);
   const { card, voice, waiting, stuck, inLink, inPlace, recipients, decide } = shown;
   const { editing, spoken, own } = voice;
@@ -159,8 +165,25 @@ export function ApprovalCardView({
         letter={letter}
         reminder={reminder}
       />
+      {canvasLink && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-inset bg-paper px-3 py-1.5 text-meta text-ink-2">
+          <span className="min-w-0 truncate">Source Canvas: {canvasLink.file.name}</span>
+          {navigator && (
+            <Button
+              type="button"
+              size="sm"
+              variant="quiet"
+              onClick={() => openPiece(navigator, canvasLink.pieceId)}
+            >
+              <Icon name="dashboard" size="xs" />
+              Open in Make
+            </Button>
+          )}
+        </div>
+      )}
       {waiting && (!editing || inPlace) && <ChangedInRevision changed={card.changed_in_revision} />}
       {card.place !== "chat" && <FigureSource of={shown.money} />}
+      {waiting && card.place !== "chat" && <FigureGoal of={shown.money} />}
       <CardBody
         card={card}
         face={shown.face}
@@ -173,6 +196,9 @@ export function ApprovalCardView({
         onSaveDraft={shown.saveDraft}
       />
       {card.paused_by_rule && <PausedByRule rule={card.paused_by_rule} waiting={waiting} />}
+      {!card.paused_by_rule && card.pause_source === "needs_approval" && (
+        <PausedBySetting waiting={waiting} />
+      )}
       {waiting && !spoken && recipients.carriesRule && recipients.rule && (
         <AddingRecipients rule={recipients.rule} />
       )}
@@ -212,6 +238,24 @@ export function ApprovalCardView({
           onSaveDraft={() => shown.saveDraft(inPlace?.edits())}
         />
       )}
+      {waiting &&
+        !counting &&
+        !deciding &&
+        !inLink &&
+        !letter &&
+        card.place === "chat" &&
+        (card.typed_yes_ok ?? !card.click_only) &&
+        shown.lit &&
+        card.body.kind !== "auto_review.action" &&
+        !card.review_problem &&
+        !card.charge?.refused &&
+        !asking &&
+        voice.settled &&
+        (!voice.editing || !!inPlace) && (
+          <p data-typed-yes-hint="" className="m-0 text-faint text-ink-3">
+            Or type “yes” in chat
+          </p>
+        )}
       <AsideOrStuckKeys card={card} deciding={deciding} decide={decide} />
       <DraftProblems card={card} />
       {stuck && card.review_problem && <CardProblem>{card.review_problem}</CardProblem>}

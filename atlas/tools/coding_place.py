@@ -3,7 +3,7 @@ or starting anything: what the Auto Review gate asks before a launch or a follow
 reaches no integration (`auto_review_gate`, `coding_agent_choice`)."""
 
 from atlas import config
-from atlas.coding_agent_kinds import ATLAS, MAC, place
+from atlas.coding_agent_kinds import ATLAS, DEFAULT_AGENT, MAC, place
 from atlas.config_coding_agents import offered_coding_agents
 from atlas.store import coding_agent_choices, coding_jobs
 from atlas.tools.arguments import text
@@ -18,7 +18,7 @@ def on_the_mac(args: JsonObject, context: ToolContext) -> bool:
         return named == MAC
     choices = coding_agent_choices.read(context.database)
     offered = set(offered_coding_agents())
-    default = choices.default if choices.default in offered else ATLAS
+    default = choices.default if choices.default in offered else DEFAULT_AGENT
     target = text(args, "agent") or default
     if target != ATLAS and target in offered:
         remembered = choices.place(target)

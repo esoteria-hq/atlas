@@ -5,7 +5,7 @@ description: "Use when tracking venue, catering, bar, AV, rentals, print, photog
 
 Inputs: quotes, emails, a pasted list, a spreadsheet, or nothing but the categories this event has to fill.
 
-1. One row per vendor: category, company, contact name, contact email or phone, what they provide, quoted amount, status, deposit due date, balance due date, arrival time on the day, and notes. A vendor contact worth keeping past this event goes on their Rolodex page too (ReadRolodexFile, then UpdateRolodex (action write)).
+1. One row per vendor: category, company, contact name, contact email or phone, what they provide, quoted amount, status, deposit due date, balance due date, arrival time on the day, and notes. A vendor contact worth keeping past this event goes on their page in People too (ReadRolodexFile, then UpdateRolodex (action write)).
 2. Status is one of quoted, held, contracted, deposit paid, confirmed, or cancelled. Never write confirmed unless the user says it is confirmed or you have the confirmation in front of you.
 3. For the venue, also capture load-in access, capacity, what is included, what costs extra, the noise or end-time limit, step-free access and accessible bathrooms, insurance requirements, and the cancellation terms. The last few are what wreck events.
 4. Total the quoted amounts and hold them against the budget in the brief. Say the number, and name the categories with no quote yet.

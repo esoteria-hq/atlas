@@ -66,6 +66,8 @@ const COLOUR_AS_IS = new Map([
   ["renderer/components/orb/atlas-orb.js", 1],
   ["renderer/app/capsule/sheet.css", 1],
   ["renderer/app/files/pdf-preview.css", 1],
+  // Official Atlas dot-globe SVG mark verbatim from atlas/gateway/brand.py (#5A1F22 logo dots).
+  ["main/sign-in-relay-page.ts", 0],
 ]);
 
 // Retired hues are banned everywhere, including Canvas themes.
@@ -108,6 +110,8 @@ const MEANING = {
     // A local model downloading in Settings (Speech, Search): its bar while it moves, as an
     // update's.
     ["renderer/app/settings/provider-card.tsx", 1],
+    // An active shipment out for delivery: plum on the in-motion progress step only.
+    ["renderer/app/cards/ShipmentCard.tsx", 1],
   ]),
   // The warning colour (V-P3, widened by Fable 2026-11-13): only for something Atlas tried that did
   // not go or was refused, each named. A state (paused, stopped, waiting, a count, a label, a hint)

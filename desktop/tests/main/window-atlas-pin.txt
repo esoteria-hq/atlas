@@ -23,6 +23,8 @@ account.startPlan(0 arguments): invoke atlas:account-start-plan [] -> "answer on
 account.startPlan(3 arguments): invoke atlas:account-start-plan [] -> "answer on atlas:account-start-plan"
 alerts.deviceId(0 arguments): invoke atlas:alert-device [] -> "answer on atlas:alert-device"
 alerts.deviceId(3 arguments): invoke atlas:alert-device [] -> "answer on atlas:alert-device"
+alerts.dismiss(0 arguments): send atlas:task-dismiss [null] -> undefined
+alerts.dismiss(3 arguments): send atlas:task-dismiss ["a"] -> undefined
 alerts.onNeedsAct(listener): on atlas:needs-act; main telling it: nothing, heard [["told on atlas:needs-act"]]; unsubscribing: off atlas:needs-act
 alerts.onOpen(listener): on atlas:task-open; main telling it: nothing, heard [["told on atlas:task-open"]]; unsubscribing: off atlas:task-open
 alerts.publishNeeds(0 arguments): send atlas:needs [null] -> undefined
@@ -82,6 +84,8 @@ drafts.setText(0 arguments): invoke atlas:drafts-text [null,null] -> "answer on 
 drafts.setText(3 arguments): invoke atlas:drafts-text ["a","b"] -> "answer on atlas:drafts-text"
 feedback.send(0 arguments): invoke atlas:feedback-send [null] -> "answer on atlas:feedback-send"
 feedback.send(3 arguments): invoke atlas:feedback-send ["a"] -> "answer on atlas:feedback-send"
+files.saveBatchToDownloads(0 arguments): invoke atlas:save-download-batch [null,null] -> "answer on atlas:save-download-batch"
+files.saveBatchToDownloads(3 arguments): invoke atlas:save-download-batch ["a","b"] -> "answer on atlas:save-download-batch"
 files.saveToDownloads(0 arguments): invoke atlas:save-download [null,null] -> "answer on atlas:save-download"
 files.saveToDownloads(3 arguments): invoke atlas:save-download ["a","b"] -> "answer on atlas:save-download"
 files.showDownload(0 arguments): invoke atlas:show-download [null] -> "answer on atlas:show-download"
@@ -171,6 +175,8 @@ mainWindow.onNavigate(listener): on main-window:navigate; main telling it: nothi
 mainWindow.onShown(listener): on main-window:shown; main telling it: nothing, heard [["told on main-window:shown"]]; unsubscribing: off main-window:shown
 mainWindow.openChat(0 arguments): send main-window:open-chat [null] -> undefined
 mainWindow.openChat(3 arguments): send main-window:open-chat ["a"] -> undefined
+mainWindow.openChatWindow(0 arguments): send main-window:open-chat-window [null] -> undefined
+mainWindow.openChatWindow(3 arguments): send main-window:open-chat-window ["a"] -> undefined
 mainWindow.started(0 arguments): send main-window:started [] -> undefined
 mainWindow.started(3 arguments): send main-window:started [] -> undefined
 mainWindow.takeNavigation(0 arguments): invoke main-window:take-navigation [] -> "answer on main-window:take-navigation"
@@ -199,6 +205,8 @@ onboarding.finish(0 arguments): invoke atlas:onboarding-finish [] -> "answer on 
 onboarding.finish(3 arguments): invoke atlas:onboarding-finish [] -> "answer on atlas:onboarding-finish"
 onboarding.isFinished(0 arguments): invoke atlas:onboarding [] -> "answer on atlas:onboarding"
 onboarding.isFinished(3 arguments): invoke atlas:onboarding [] -> "answer on atlas:onboarding"
+onepassword.detect(0 arguments): invoke atlas:onepassword-detect [] -> "answer on atlas:onepassword-detect"
+onepassword.detect(3 arguments): invoke atlas:onepassword-detect [] -> "answer on atlas:onepassword-detect"
 openAtLogin.read(0 arguments): invoke atlas:open-at-login [] -> "answer on atlas:open-at-login"
 openAtLogin.read(3 arguments): invoke atlas:open-at-login [] -> "answer on atlas:open-at-login"
 openAtLogin.set(0 arguments): invoke atlas:open-at-login-set [null] -> "answer on atlas:open-at-login-set"
@@ -213,6 +221,8 @@ pages.serveApp(0 arguments): invoke atlas:app-page-serve [null,null] -> "answer 
 pages.serveApp(3 arguments): invoke atlas:app-page-serve ["a","b"] -> "answer on atlas:app-page-serve"
 passkey.create(0 arguments): invoke atlas:passkey-create [] -> "answer on atlas:passkey-create"
 passkey.create(3 arguments): invoke atlas:passkey-create [] -> "answer on atlas:passkey-create"
+passkey.selectSecurityKey(0 arguments): invoke atlas:passkey-webauthn-select [null,null] -> "answer on atlas:passkey-webauthn-select"
+passkey.selectSecurityKey(3 arguments): invoke atlas:passkey-webauthn-select ["a","b"] -> "answer on atlas:passkey-webauthn-select"
 passkey.sign(0 arguments): invoke atlas:passkey-sign [null] -> "answer on atlas:passkey-sign"
 passkey.sign(3 arguments): invoke atlas:passkey-sign ["a"] -> "answer on atlas:passkey-sign"
 permissionCoach.act(0 arguments): send permission-coach:action [null] -> undefined
@@ -259,6 +269,8 @@ selfHosting.skipEngineUpdate(0 arguments): invoke atlas:self-hosting-skip-engine
 selfHosting.skipEngineUpdate(3 arguments): invoke atlas:self-hosting-skip-engine-update [] -> "answer on atlas:self-hosting-skip-engine-update"
 selfHosting.updateEngineAgain(0 arguments): invoke atlas:self-hosting-update-engine-again [] -> "answer on atlas:self-hosting-update-engine-again"
 selfHosting.updateEngineAgain(3 arguments): invoke atlas:self-hosting-update-engine-again [] -> "answer on atlas:self-hosting-update-engine-again"
+selfHosting.updatePlan(0 arguments): invoke atlas:self-hosting-update-plan [null] -> "answer on atlas:self-hosting-update-plan"
+selfHosting.updatePlan(3 arguments): invoke atlas:self-hosting-update-plan ["a"] -> "answer on atlas:self-hosting-update-plan"
 signIn.cancel(0 arguments): invoke atlas:sign-in-cancel [] -> "answer on atlas:sign-in-cancel"
 signIn.cancel(3 arguments): invoke atlas:sign-in-cancel [] -> "answer on atlas:sign-in-cancel"
 signIn.check(0 arguments): invoke atlas:sign-in [] -> "answer on atlas:sign-in"
@@ -341,6 +353,8 @@ account.startPlan(0 arguments): invoke atlas:account-start-plan [] -> "answer on
 account.startPlan(3 arguments): invoke atlas:account-start-plan [] -> "answer on atlas:account-start-plan"
 alerts.deviceId(0 arguments): invoke atlas:alert-device [] -> "answer on atlas:alert-device"
 alerts.deviceId(3 arguments): invoke atlas:alert-device [] -> "answer on atlas:alert-device"
+alerts.dismiss(0 arguments): send atlas:task-dismiss [null] -> undefined
+alerts.dismiss(3 arguments): send atlas:task-dismiss ["a"] -> undefined
 alerts.onNeedsAct(listener): on atlas:needs-act; main telling it: nothing, heard [["told on atlas:needs-act"]]; unsubscribing: off atlas:needs-act
 alerts.onOpen(listener): on atlas:task-open; main telling it: nothing, heard [["told on atlas:task-open"]]; unsubscribing: off atlas:task-open
 alerts.publishNeeds(0 arguments): send atlas:needs [null] -> undefined
@@ -400,6 +414,8 @@ drafts.setText(0 arguments): invoke atlas:drafts-text [null,null] -> "answer on 
 drafts.setText(3 arguments): invoke atlas:drafts-text ["a","b"] -> "answer on atlas:drafts-text"
 feedback.send(0 arguments): invoke atlas:feedback-send [null] -> "answer on atlas:feedback-send"
 feedback.send(3 arguments): invoke atlas:feedback-send ["a"] -> "answer on atlas:feedback-send"
+files.saveBatchToDownloads(0 arguments): invoke atlas:save-download-batch [null,null] -> "answer on atlas:save-download-batch"
+files.saveBatchToDownloads(3 arguments): invoke atlas:save-download-batch ["a","b"] -> "answer on atlas:save-download-batch"
 files.saveToDownloads(0 arguments): invoke atlas:save-download [null,null] -> "answer on atlas:save-download"
 files.saveToDownloads(3 arguments): invoke atlas:save-download ["a","b"] -> "answer on atlas:save-download"
 files.showDownload(0 arguments): invoke atlas:show-download [null] -> "answer on atlas:show-download"
@@ -489,6 +505,8 @@ mainWindow.onNavigate(listener): on main-window:navigate; main telling it: nothi
 mainWindow.onShown(listener): on main-window:shown; main telling it: nothing, heard [["told on main-window:shown"]]; unsubscribing: off main-window:shown
 mainWindow.openChat(0 arguments): send main-window:open-chat [null] -> undefined
 mainWindow.openChat(3 arguments): send main-window:open-chat ["a"] -> undefined
+mainWindow.openChatWindow(0 arguments): send main-window:open-chat-window [null] -> undefined
+mainWindow.openChatWindow(3 arguments): send main-window:open-chat-window ["a"] -> undefined
 mainWindow.started(0 arguments): send main-window:started [] -> undefined
 mainWindow.started(3 arguments): send main-window:started [] -> undefined
 mainWindow.takeNavigation(0 arguments): invoke main-window:take-navigation [] -> "answer on main-window:take-navigation"
@@ -517,6 +535,8 @@ onboarding.finish(0 arguments): invoke atlas:onboarding-finish [] -> "answer on 
 onboarding.finish(3 arguments): invoke atlas:onboarding-finish [] -> "answer on atlas:onboarding-finish"
 onboarding.isFinished(0 arguments): invoke atlas:onboarding [] -> "answer on atlas:onboarding"
 onboarding.isFinished(3 arguments): invoke atlas:onboarding [] -> "answer on atlas:onboarding"
+onepassword.detect(0 arguments): invoke atlas:onepassword-detect [] -> "answer on atlas:onepassword-detect"
+onepassword.detect(3 arguments): invoke atlas:onepassword-detect [] -> "answer on atlas:onepassword-detect"
 openAtLogin.read(0 arguments): invoke atlas:open-at-login [] -> "answer on atlas:open-at-login"
 openAtLogin.read(3 arguments): invoke atlas:open-at-login [] -> "answer on atlas:open-at-login"
 openAtLogin.set(0 arguments): invoke atlas:open-at-login-set [null] -> "answer on atlas:open-at-login-set"
@@ -531,6 +551,8 @@ pages.serveApp(0 arguments): invoke atlas:app-page-serve [null,null] -> "answer 
 pages.serveApp(3 arguments): invoke atlas:app-page-serve ["a","b"] -> "answer on atlas:app-page-serve"
 passkey.create(0 arguments): invoke atlas:passkey-create [] -> "answer on atlas:passkey-create"
 passkey.create(3 arguments): invoke atlas:passkey-create [] -> "answer on atlas:passkey-create"
+passkey.selectSecurityKey(0 arguments): invoke atlas:passkey-webauthn-select [null,null] -> "answer on atlas:passkey-webauthn-select"
+passkey.selectSecurityKey(3 arguments): invoke atlas:passkey-webauthn-select ["a","b"] -> "answer on atlas:passkey-webauthn-select"
 passkey.sign(0 arguments): invoke atlas:passkey-sign [null] -> "answer on atlas:passkey-sign"
 passkey.sign(3 arguments): invoke atlas:passkey-sign ["a"] -> "answer on atlas:passkey-sign"
 permissionCoach.act(0 arguments): send permission-coach:action [null] -> undefined
@@ -577,6 +599,8 @@ selfHosting.skipEngineUpdate(0 arguments): invoke atlas:self-hosting-skip-engine
 selfHosting.skipEngineUpdate(3 arguments): invoke atlas:self-hosting-skip-engine-update [] -> "answer on atlas:self-hosting-skip-engine-update"
 selfHosting.updateEngineAgain(0 arguments): invoke atlas:self-hosting-update-engine-again [] -> "answer on atlas:self-hosting-update-engine-again"
 selfHosting.updateEngineAgain(3 arguments): invoke atlas:self-hosting-update-engine-again [] -> "answer on atlas:self-hosting-update-engine-again"
+selfHosting.updatePlan(0 arguments): invoke atlas:self-hosting-update-plan [null] -> "answer on atlas:self-hosting-update-plan"
+selfHosting.updatePlan(3 arguments): invoke atlas:self-hosting-update-plan ["a"] -> "answer on atlas:self-hosting-update-plan"
 signIn.cancel(0 arguments): invoke atlas:sign-in-cancel [] -> "answer on atlas:sign-in-cancel"
 signIn.cancel(3 arguments): invoke atlas:sign-in-cancel [] -> "answer on atlas:sign-in-cancel"
 signIn.check(0 arguments): invoke atlas:sign-in [] -> "answer on atlas:sign-in"

@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.api.contracts.approvals import ApprovalCard, CardAbout
 from atlas.api.contracts.computer import ScreenRequestedPayload
-from atlas.api.contracts.events import JsonValue, SentFileView, SentMessageType
+from atlas.api.contracts.events import CodeStepDetail, JsonValue, SentFileView, SentMessageType
 from atlas.api.contracts.info_cards import InfoCard, InfoCardsShownPayload
 from atlas.api.contracts.message_files import MessageFileView
 from atlas.api.contracts.request_keys import Keyed
@@ -17,6 +17,15 @@ class SessionListParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     limit: int = Field(default=100, ge=1, le=500)
+
+
+class CodeSessionBadge(BaseModel):
+    """Compact Atlas Code workspace badge shown on an engineering thread in `session.list`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    workspace: str
+    branch: str = ""
 
 
 class SessionListEntry(BaseModel):
@@ -40,6 +49,10 @@ class SessionListEntry(BaseModel):
     )
     starter: str | None = Field(
         default=None, description="The starter it was started with (its id); null for none."
+    )
+    code: CodeSessionBadge | None = Field(
+        default=None,
+        description="Bound Atlas Code workspace for engineering threads; null for regular chats.",
     )
 
 
@@ -108,6 +121,14 @@ class HistoryToolStep(BaseModel):
             "What a `show_info_cards` step that worked showed under the reply; empty for "
             "any other step."
         ),
+    )
+    output: str = Field(
+        default="",
+        description="Live streamed output collected while an Atlas Code shell step runs.",
+    )
+    detail: CodeStepDetail | None = Field(
+        default=None,
+        description="Structured Atlas Code outcome (diff, exit code, output, advisor review).",
     )
 
 

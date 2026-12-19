@@ -14,13 +14,13 @@ import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { ROVING_ROW, rovingRows } from "../../components/use-roving-list";
 import { type Fact, Facts, PageSection, present, Quiet } from "./record-parts";
-import { dayOf, dueWords, fmtAmount, linkName, stageWord } from "../rolodex";
+import { dayOf, dueWords, fmtAmount, kindWord, linkName, newestTouch, stageWord } from "../rolodex";
 
-function PageKey({ link, onOpen }: { link: PageLink; onOpen: (path: string) => void }) {
+export function PageKey({ link, onOpen }: { link: PageLink; onOpen: (path: string) => void }) {
   return <Quiet onClick={() => onOpen(link.path)}>{linkName(link)}</Quiet>;
 }
 
-function PageKeys({
+export function PageKeys({
   links,
   onOpen,
 }: {
@@ -169,7 +169,8 @@ function ShowMore({ more, onShow }: { more: number; onShow: () => void }) {
       onClick={(event) => {
         const list = event.currentTarget.closest("main") ?? document.body;
         const before = rovingRows(list);
-        const after = before[before.indexOf(event.currentTarget) + 1];
+        const index = before.indexOf(event.currentTarget);
+        const after = before[index + 1] ?? before[index - 1];
         flushSync(onShow);
         (rovingRows(list).find((row) => !before.includes(row)) ?? after)?.focus();
       }}
@@ -206,13 +207,13 @@ function People({
 }
 
 const TOP_FACTS: Record<RolodexPage["entry"]["kind"], string> = {
-  person: "Contact",
-  company: "Contact",
+  person: "Details",
+  company: "Details",
   deal: "Deal",
   topic: "Topic",
 };
 
-function TopFacts({
+export function TopFacts({
   page,
   now,
   zone,
@@ -226,6 +227,11 @@ function TopFacts({
   const { entry } = page;
   const { site, domains } = companyAt(page);
   const deal = entry.kind === "deal" ? entry.deal : null;
+  const relation = entry.kind === "person" ? kindWord(entry) : null;
+  const touchedDay =
+    entry.kind === "person"
+      ? dayOf(entry.last_touch ?? newestTouch(page.sections), now, zone)
+      : null;
   const facts = present([
     entry.kind === "deal" && entry.company
       ? {
@@ -253,19 +259,8 @@ function TopFacts({
           value: <PageKeys links={page.companies} onOpen={onOpen} />,
         }
       : null,
-    page.handles.length > 0
-      ? {
-          term: "Reached at",
-          content: true,
-          value: (
-            <span className="flex flex-col">
-              {page.handles.map((handle) => (
-                <span key={handle}>{handle}</span>
-              ))}
-            </span>
-          ),
-        }
-      : null,
+    relation ? { term: "Relationship", value: relation, content: true } : null,
+    touchedDay ? { term: "Last touch", value: touchedDay, content: true } : null,
     entry.waiting_on_user ? { term: "Waiting", value: "They wrote last and wait on you." } : null,
     entry.labels.length > 0
       ? { term: "Your labels", value: entry.labels.join(", "), content: true }
@@ -277,27 +272,6 @@ function TopFacts({
     <PageSection label={TOP_FACTS[entry.kind]}>
       <Facts facts={facts} />
     </PageSection>
-  );
-}
-
-/** Structured contact, commitment, deal, and link sections inside Details & notes. */
-export function PageDetails({
-  page,
-  now,
-  onOpen,
-}: {
-  page: RolodexPage;
-  now: number;
-  onOpen: (path: string) => void;
-}) {
-  const zone = useRepZone();
-  return (
-    <div className="flex flex-col gap-6">
-      <TopFacts page={page} now={now} zone={zone} onOpen={onOpen} />
-      <Owes owes={page.owes} now={now} zone={zone} />
-      <Deals deals={page.deals} now={now} zone={zone} onOpen={onOpen} />
-      <TiedTo page={page} onOpen={onOpen} />
-    </div>
   );
 }
 
@@ -344,7 +318,7 @@ const stageWords = (deal: PageDeal) => {
     : stage;
 };
 
-function Deals({
+export function Deals({
   deals,
   now,
   zone,
@@ -389,7 +363,7 @@ function Deals({
   );
 }
 
-function tiedOf(page: RolodexPage): PageLink[] {
+export function tiedOf(page: RolodexPage): PageLink[] {
   const seen = new Set<string>([
     ...(page.entry.company ? [page.entry.company] : []),
     ...page.people.map((person) => person.path),
@@ -398,17 +372,5 @@ function tiedOf(page: RolodexPage): PageLink[] {
   ]);
   return [...page.links_to, ...page.linked_from].filter(
     (link) => link.path !== page.entry.path && !seen.has(link.path) && !!seen.add(link.path),
-  );
-}
-
-function TiedTo({ page, onOpen }: { page: RolodexPage; onOpen: (path: string) => void }) {
-  const tied = tiedOf(page);
-  if (tied.length === 0) return null;
-  return (
-    <PageSection label="Tied to">
-      <p className="m-0 text-meta">
-        <PageKeys links={tied} onOpen={onOpen} />
-      </p>
-    </PageSection>
   );
 }

@@ -838,6 +838,17 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+## badlogic/pi-mono (@mariozechner/pi-coding-agent)
+
+Atlas's default coding agent is Pi (`@mariozechner/pi-coding-agent`), installed from npm at the
+version and SHA-512 integrity `cloud_computer/pi/package-lock.json` pins on each cloud computer
+and on a user's computer on its first Pi coding job, and run unchanged as an RPC subprocess
+(`cloud_computer/cloud_computer/pi.py`, `desktop/src/main/coding-jobs/pi-install.ts`). No Pi
+source code is copied into this repository. Source: https://github.com/badlogic/pi-mono.
+
+- License: [MIT License](https://github.com/badlogic/pi-mono/blob/main/LICENSE), copyright Mario
+  Zechner and contributors.
+
 ## Official API schemas and documentation for the nine-connector batch
 
 The runtime catalogs in `atlas/integrations/catalogues/` adapt endpoint,
@@ -963,3 +974,58 @@ Intercom and Typeform alongside the rest of the catalog.
 connectable service's own published site icon so the Connectors page identifies third-party
 services uniformly without network requests. All product names, logos, and brand marks remain the
 property of their respective owners and are included solely for nominative identification.
+
+## LiteParse, PDFium, Tesseract, and Leptonica (local PDF parsing and OCR)
+
+Atlas depends on `liteparse` (`pyproject.toml`) for local spatial PDF extraction and offline CPU
+OCR inside `atlas/integrations/file_parse.py`.
+
+- `liteparse` (`run-llama/liteparse`): Apache License 2.0.
+  Source: https://github.com/run-llama/liteparse.
+- Bundled native libraries inside `liteparse` wheels:
+  - Google PDFium (`libpdfium`): Apache License 2.0 and BSD 3-Clause License.
+  - Tesseract OCR (`tesseract-rs` / `tesseract`): Apache License 2.0.
+  - Leptonica: BSD 2-Clause License.
+- On-demand OCR language data (`eng.traineddata`, downloaded once into `~/.atlas/models/tessdata/`
+  and verified by pinned byte length and SHA-256 in `atlas/ocr_models.py`, not bundled in this
+  repository): Tesseract `tessdata_best`, Apache License 2.0.
+  Source: https://github.com/tesseract-ocr/tessdata_best.
+
+## smolvm microVM runtime (self-hosted cloud computer)
+
+When the user runs `atlas cloud-computer smolvm` without `smolvm` already on `PATH`, Atlas
+downloads the official `smolvm` v1.41.1 release archive on demand into `~/.atlas/smolvm/` and
+checks its exact size and SHA-256 against the pins in `atlas/smolvm_runtime.py`. Nothing from
+`smolvm` is bundled in this repository or in Atlas's Python dependencies.
+
+- Source: [smol-machines/smolvm](https://github.com/smol-machines/smolvm/releases/tag/v1.41.1)
+  (Apache License 2.0).
+- Bundled components carried inside upstream `smolvm` release archives (see upstream
+  `THIRD-PARTY-NOTICES.md` inside each archive for full license texts):
+  - `libkrun` (`smol-machines/libkrun`, Apache License 2.0).
+  - `libkrunfw` (`smol-machines/libkrunfw`, LGPL-2.1-only library + GPL-2.0-only guest Linux kernel).
+  - `virglrenderer` (MIT), `libepoxy` (MIT), and `MoltenVK` on macOS (Apache License 2.0).
+  - `agent-rootfs` (Alpine Linux minirootfs, `crun` GPL-2.0-or-later / `libcrun` LGPL-2.1-or-later /
+    `argp-standalone` LGPL-2.0-or-later, `crane` Apache License 2.0, Mesa Venus guest driver MIT).
+
+## Kokoro-82M ONNX and Misaki lexicons
+
+Atlas downloads Kokoro-82M quantized ONNX weights and voice embeddings on demand into the user's
+local profile (`atlas/tts_models.py`, `atlas/local_tts.py`) to speak voice memos locally, alongside
+the Misaki US/UK English pronunciation lexicons. Nothing is vendored in this repository; each file
+is fetched from upstream and verified by pinned size and SHA-256.
+
+- Kokoro-82M model weights: [hexgrad/Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)
+  (Apache License 2.0); ONNX export assets from
+  [thewh1teagle/kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) (MIT License).
+- Misaki English lexicons (`us_gold.json`, `us_silver.json`, `gb_gold.json`, `gb_silver.json`):
+  [hexgrad/misaki](https://github.com/hexgrad/misaki) (Apache License 2.0).
+
+## can1357/oh-my-pi (hashline anchor editing concept)
+
+Atlas Code's line-hash edit anchoring (`atlas/code_hashline.py` and
+`desktop/src/main/code-tools/hashline.ts`) adopts the hashline `<line>:<hash>` edit anchoring
+pattern pioneered by `oh-my-pi` (OMP), implemented clean-room in Python and TypeScript with no
+upstream source code copied.
+
+- Reference project: [can1357/oh-my-pi](https://github.com/can1357/oh-my-pi), MIT License.

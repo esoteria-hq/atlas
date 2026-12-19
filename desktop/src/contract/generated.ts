@@ -479,6 +479,8 @@ export interface AutoReviewBlock {
    * the engine always names it.
    */
   app: string;
+  /** The website domain the blocked action targets (e.g. stripe.com) when known; null otherwise. */
+  site?: string | null;
   /** Each argument of the call, labelled in words. */
   lines: ActionLine[];
 }
@@ -870,6 +872,10 @@ export interface EmailDraft {
   from_address?: string;
   /** Verified aliases and (for new emails) connected mailboxes the user can pick. */
   from_options?: EmailSenderOption[];
+  /** Web link opening the original email in Gmail or Outlook; null when none. */
+  reply_link?: string | null;
+  /** Whether the user removed their signature from this email draft. */
+  signature_removed?: boolean;
 }
 
 /** The user's changes to an email card; a field left out stays as Atlas wrote it. */
@@ -885,6 +891,8 @@ export interface EmailEdits {
    * Never a new file, a reorder or a file twice; a file is added by asking Atlas again.
    */
   files?: number[] | null;
+  /** True to omit the user's signature on this email; false to keep or restore it. */
+  remove_signature?: boolean | null;
 }
 
 export interface ApprovalThreadParams {
@@ -1124,7 +1132,18 @@ export type SpendUnit = "people" | "companies";
 
 export type CampaignSendAction = "launch" | "add_people";
 
-export type PurchaseProvider = "link" | "ramp";
+export type PurchaseProvider = "link" | "ramp" | "vault_card" | "shop_pay";
+
+/** One selectable funding source shown on a purchase approval card. */
+export interface PurchaseWalletOption {
+  id: string;
+  label: string;
+  provider: PurchaseProvider;
+  brand: string;
+  last4: string;
+  hint?: string;
+  selected?: boolean;
+}
 
 /** One argument an app action runs on, as its cost card shows it. */
 export interface ActionArgument {
@@ -1405,6 +1424,16 @@ export interface FinancePurchase {
    * paid.
    */
   receipt?: PurchaseReceipt | null;
+  wallet_options?: PurchaseWalletOption[];
+  expires_at?: number;
+  expired?: boolean;
+  price_verified_at?: number;
+  ship_to?: string;
+  return_policy?: string;
+  promo_note?: string;
+  savings_display?: string;
+  gift_note?: string;
+  buy_then_ceiling?: string;
 }
 
 /**
@@ -1567,6 +1596,8 @@ export type DraftRuleOutcome = "on_send" | "added" | "not_sent" | "not_saved";
 
 export type AllowedRecipientOutcome = "on_send" | "added" | "not_sent";
 
+export type PauseSource = "ask_first_rule" | "needs_approval" | "safety_floor" | "auto_review";
+
 /** Something Atlas wants to do that waits for the user's yes, or what became of it. */
 export interface ApprovalCard {
   financial?: FinancialView | null;
@@ -1637,6 +1668,11 @@ export interface ApprovalCard {
    */
   paused_by_rule?: string | null;
   /**
+   * Why this action paused for approval: your Ask first rule, your Needs approval setting, Atlas's
+   * safety floor, or Auto Review; null when not applicable.
+   */
+  pause_source?: PauseSource | null;
+  /**
    * The mode on an email or Slack draft card: "draft" while that account's sends wait on their
    * draft card, which offers Send without a draft from now on (`approval.drafts_off`); "send" once
    * the user chose it. Null on every other card, and on one with no account.
@@ -1695,6 +1731,12 @@ export interface ApprovalCard {
    * decides; the app only reads it.
    */
   click_only: boolean;
+  /**
+   * Whether typing a plain affirmative in chat can approve this card without a button press: false
+   * for click-only and floor-protected cards (money, mass sends, attachments, deletes, access
+   * changes, rules).
+   */
+  typed_yes_ok?: boolean | null;
   /**
    * Set while a spoken yes on this card asks first: it is not click-only and its kind has fewer
    * than three confirmed spoken yeses. The engine still decides on the yes itself.
@@ -1843,6 +1885,19 @@ export interface ApprovalPictureParams {
 export interface ApprovalPictureResult {
   /** A JPEG, base64. */
   jpeg: string;
+}
+
+/** Switch the funding card or wallet selected on a pending `finance.buy` card. */
+export interface ApprovalSelectWalletParams {
+  request_key?: string | null;
+  approval_id: string;
+  wallet_id: string;
+  expected_revision?: number;
+}
+
+/** Updated purchase approval card with its bumped `content_revision`. */
+export interface ApprovalSelectWalletResult {
+  card: ApprovalCard;
 }
 
 // atlas.api.contracts.artifacts: Published cloud results, independently retained from sessions and
@@ -2875,6 +2930,8 @@ export type CanvasLiveConsent = "none" | "needed" | "changed" | "allowed";
 
 export type CanvasFeedbackRating = "good" | "bad";
 
+export type CanvasRenderTheme = "light" | "dark";
+
 /**
  * A live source's value as the Canvas draws it: the last read or set, else its snapshot
  * (`as_of` null); `error` says why its last read failed, its value kept.
@@ -2900,6 +2957,36 @@ export interface CanvasParams {
   file_id: string;
 }
 
+export interface CanvasGetParams {
+  /** A Canvas's published file: any of its versions' card names the Canvas. */
+  file_id: string;
+  /** Specific version to read; null returns the newest version. */
+  version?: number | null;
+}
+
+/** One compiled version in a Canvas's history. */
+export interface CanvasVersionEntry {
+  version: number;
+  file_id: string;
+  updated_at: number;
+}
+
+export interface CanvasVersionsResult {
+  canvas_id: string | null;
+  versions: CanvasVersionEntry[];
+}
+
+export interface CanvasDiffParams {
+  /** A Canvas's published file: any of its versions' card names the Canvas. */
+  file_id: string;
+  from_version: number;
+  to_version: number;
+}
+
+export interface CanvasDiffResult {
+  diff: VersionDiffResult | null;
+}
+
 export interface CanvasAllowLiveParams {
   request_key?: string | null;
   /** A Canvas's published file: any of its versions' card names the Canvas. */
@@ -2919,6 +3006,16 @@ export interface CanvasFeedbackResult {
   feedback: CanvasFeedbackRating | null;
 }
 
+/** A routine linked to a Canvas because it wrote a version or filled a routine data slot. */
+export interface CanvasLinkedRoutine {
+  id: string;
+  name: string;
+  enabled: boolean;
+  schedule?: string | null;
+  last_run_at?: number | null;
+  last_updated_at?: number | null;
+}
+
 /**
  * A Canvas's newest version that compiled: its `module`, compiled for the sealed frame (the
  * kit's `require` and React's JSX runtime), and the published file that version is.
@@ -2934,6 +3031,8 @@ export interface CanvasView {
   images?: CanvasImageView[];
   live_consent: CanvasLiveConsent;
   feedback?: CanvasFeedbackRating | null;
+  linked_routines?: CanvasLinkedRoutine[];
+  updated_by_routine?: CanvasLinkedRoutine | null;
 }
 
 export interface CanvasImageParams {
@@ -2961,6 +3060,33 @@ export interface CanvasRefreshResult {
 
 export interface CanvasGetResult {
   canvas: CanvasView | null;
+}
+
+/** One live source value fed into an offscreen Canvas render. */
+export interface CanvasRenderSource {
+  value: JsonValue;
+  asOf?: number | null;
+}
+
+/** Render a compiled Canvas module offscreen on the connected desktop app and return its PNG. */
+export interface CanvasRenderParams {
+  module: string;
+  theme?: CanvasRenderTheme | null;
+  width?: number;
+  height?: number;
+  sources?: { [key: string]: CanvasRenderSource };
+  pictures?: { [key: string]: string };
+}
+
+/** Captured PNG of a Canvas rendered in a hidden, sandboxed desktop window. */
+export interface CanvasRenderResult {
+  media_type: "image/png";
+  data: string;
+  width: number;
+  height: number;
+  content_height: number;
+  theme: CanvasRenderTheme;
+  error?: string | null;
 }
 
 // atlas.api.contracts.card_decisions: Look up an acknowledged or unacknowledged card decision
@@ -3044,6 +3170,7 @@ export type CardOutcomeState =
   | "denied"
   | "dismissed"
   | "withdrawn"
+  | "superseded"
   | "failed"
   | "cant_tell";
 
@@ -3072,6 +3199,13 @@ export interface OutcomeCancelled {
   kind: "new_message";
 }
 
+/** A newer draft in the same chat replaced this card. */
+export interface OutcomeSuperseded {
+  kind: "superseded";
+  /** The newer draft card that superseded this one. */
+  by_card_id: string;
+}
+
 /** A save to the mailbox's Drafts, not a send: under way, or not known to have saved. */
 export interface OutcomeSavingToDrafts {
   kind: "saving_to_drafts";
@@ -3094,6 +3228,7 @@ export interface OutcomeRateLimited {
 export type CardOutcomeReason =
   | OutcomeExpired
   | OutcomeCancelled
+  | OutcomeSuperseded
   | OutcomeSavingToDrafts
   | OutcomeSavedToDrafts
   | OutcomeRateLimited;
@@ -3205,6 +3340,593 @@ export interface SecretRequestResult {
   request: SecretRequest;
 }
 
+// atlas.api.contracts.code_sessions: WebSocket contracts for Atlas Code sessions (`code_session.*`)
+// and git workspace operations (`code_git.*`).
+
+export type CodeEffort = "low" | "medium" | "high";
+
+/** One Atlas Code session bound to a local or device workspace. */
+export interface CodeSessionView {
+  session_id: string;
+  workspace_root: string;
+  device_id?: string | null;
+  branch?: string;
+  repo?: string;
+  approval_mode: CodeApprovalMode;
+  advisor_model?: string | null;
+  model_override?: string | null;
+  effort_override?: CodeEffort | null;
+  step_budget?: number;
+  updated_at?: number;
+  title?: string;
+  last_activity_at?: number | null;
+}
+
+/** Create a new Atlas Code session or attach an existing `session_id` to a workspace. */
+export interface CodeSessionCreateParams {
+  request_key?: string | null;
+  workspace_root: string;
+  session_id?: string | null;
+  device_id?: string | null;
+  approval_mode?: CodeApprovalMode;
+  advisor_model?: string | null;
+  model_override?: string | null;
+  step_budget?: number;
+}
+
+/** The created or attached Atlas Code session and its live event epoch. */
+export interface CodeSessionCreateResult {
+  session: CodeSessionView;
+  epoch: string;
+}
+
+/** Read the Atlas Code workspace binding for `session_id`. */
+export interface CodeSessionGetParams {
+  session_id: string;
+}
+
+/** The bound Atlas Code session, or null when `session_id` is a regular chat. */
+export interface CodeSessionGetResult {
+  session?: CodeSessionView | null;
+}
+
+/** List Atlas Code sessions, most recently updated first. */
+export interface CodeSessionListParams {
+  limit?: number;
+}
+
+/** Atlas Code sessions ordered by most recent update. */
+export interface CodeSessionListResult {
+  sessions: CodeSessionView[];
+}
+
+/** Update mid-session Atlas Code settings (approval mode, model, advisor, budget, workspace). */
+export interface CodeSessionUpdateParams {
+  request_key?: string | null;
+  session_id: string;
+  approval_mode?: CodeApprovalMode | null;
+  advisor_model?: string | null;
+  clear_advisor_model?: boolean;
+  model_override?: string | null;
+  clear_model_override?: boolean;
+  effort_override?: CodeEffort | null;
+  clear_effort_override?: boolean;
+  step_budget?: number | null;
+  workspace_root?: string | null;
+}
+
+/** The updated Atlas Code session. */
+export interface CodeSessionUpdateResult {
+  session: CodeSessionView;
+}
+
+/** Detach the Atlas Code workspace binding from `session_id`. */
+export interface CodeSessionDetachParams {
+  request_key?: string | null;
+  session_id: string;
+}
+
+/** Confirmation that the workspace binding was removed. */
+export interface CodeSessionDetachResult {
+  detached: boolean;
+}
+
+/** Read git status for a bound Atlas Code session or explicit workspace path. */
+export interface CodeSessionGitStatusParams {
+  session_id?: string | null;
+  workspace_root?: string | null;
+  device_id?: string | null;
+}
+
+/** Read unified git diff for a bound Atlas Code session or explicit workspace path. */
+export interface CodeSessionGitDiffParams {
+  session_id?: string | null;
+  workspace_root?: string | null;
+  device_id?: string | null;
+  path?: string | null;
+  staged?: boolean;
+}
+
+/** List git worktrees and branches for a bound Atlas Code session or workspace path. */
+export interface CodeSessionGitWorktreesParams {
+  session_id?: string | null;
+  workspace_root?: string | null;
+  device_id?: string | null;
+}
+
+/** Run an explicit user-triggered git action on a bound Atlas Code session or workspace. */
+export interface CodeSessionGitActionParams {
+  request_key?: string | null;
+  session_id?: string | null;
+  workspace_root?: string | null;
+  device_id?: string | null;
+  action: CodeGitActionKind;
+  paths?: string[];
+  message?: string | null;
+  branch?: string | null;
+}
+
+/** List discoverable local and recent git repositories for the Atlas Code repo picker. */
+export interface CodeGitReposParams {
+  root?: string | null;
+  device_id?: string | null;
+  limit?: number;
+}
+
+/** One local git repository candidate for attaching to an Atlas Code session. */
+export interface CodeGitRepoEntry {
+  name: string;
+  path: string;
+  branch?: string;
+  repo?: string;
+  device_id?: string | null;
+  last_used_at?: number | null;
+}
+
+/** Discoverable local git repositories, most recently used first. */
+export interface CodeGitReposResult {
+  repos: CodeGitRepoEntry[];
+}
+
+/** List workspace files for `@file` autocomplete in an Atlas Code session. */
+export interface CodeSessionFilesParams {
+  session_id: string;
+  pattern?: string | null;
+  limit?: number;
+}
+
+/** Workspace-relative file paths for `@file` autocomplete. */
+export interface CodeSessionFilesResult {
+  files: string[];
+  truncated?: boolean;
+}
+
+/** Run an explicit user-entered shell command inside an Atlas Code session's workspace. */
+export interface CodeSessionRunCommandParams {
+  request_key?: string | null;
+  session_id: string;
+  command: string;
+  seconds?: number;
+  cwd?: string | null;
+}
+
+/** Outcome of a user-entered command run from the Atlas Code Terminal pane. */
+export interface CodeSessionRunCommandResult {
+  command: string;
+  exit_code?: number | null;
+  output: string;
+  timed_out?: boolean;
+  truncated?: boolean;
+  sandboxed?: boolean;
+  spilled_path?: string | null;
+}
+
+/** One repo-local coding skill discovered in an Atlas Code workspace. */
+export interface CodeSkillEntry {
+  name: string;
+  category: string;
+  description?: string;
+  path: string;
+}
+
+/** One collapsed category in the hierarchical coding skill catalog. */
+export interface CodeSkillCategoryView {
+  name: string;
+  count: number;
+  summary?: string;
+}
+
+/** List hierarchical coding skills discovered for an Atlas Code session's workspace. */
+export interface CodeSessionSkillsParams {
+  session_id: string;
+  category?: string | null;
+}
+
+/** Hierarchical categories and matching coding skills for an Atlas Code workspace. */
+export interface CodeSessionSkillsResult {
+  categories?: CodeSkillCategoryView[];
+  skills?: CodeSkillEntry[];
+}
+
+// atlas.api.contracts.code_tools: Atlas Code workspace tool wire contracts over the device line (WS
+// /device): repo-scoped hashline reads and edits, writes, ripgrep search, file listing, sandboxed
+// shell jobs, and git workspace context.
+
+export type CodeApprovalMode = "plan" | "ask" | "auto";
+
+export type CodeEditOp = "replace" | "insert_after" | "delete";
+
+export type CodeEditStrategy = "hashline" | "exact";
+
+export type CodeShellSafety = "read_only" | "mutating" | "forbidden";
+
+/**
+ * Maximum foreground or poll seconds for an Atlas Code shell command. Kept at 240s (4 minutes) so
+ * long-running builds/tests return before Anthropic's 5-minute prompt cache TTL expires, refreshing
+ * the KV prefix cache instead of suffering cold misses.
+ */
+export const CODE_SHELL_MAX_SECONDS = 240;
+
+/** Default lines returned by one code.read call. */
+export const CODE_READ_DEFAULT_LINES = 250;
+
+/** Read a workspace-relative or workspace-bound file with line numbers and hashline anchors. */
+export interface CodeReadParams {
+  workspace: string;
+  path: string;
+  start_line?: number;
+  limit?: number;
+}
+
+/** One bounded slice of a workspace file, each line formatted as `<num>:<hash>|<text>`. */
+export interface CodeReadResult {
+  path: string;
+  content: string;
+  total_lines: number;
+  start_line: number;
+  end_line: number;
+  truncated: boolean;
+  binary?: boolean;
+  spilled_path?: string | null;
+}
+
+/** One anchored edit referencing `<line>:<2-char-hash>` tags emitted by `code.read`. */
+export interface CodeHashlineEdit {
+  op: CodeEditOp;
+  start_ref: string;
+  end_ref?: string | null;
+  content?: string;
+}
+
+/** Apply either hashline-anchored edits or an exact-string replacement inside `workspace`. */
+export interface CodeEditParams {
+  workspace: string;
+  path: string;
+  edits?: CodeHashlineEdit[];
+  old_string?: string | null;
+  new_string?: string | null;
+  replace_all?: boolean;
+}
+
+/** Outcome of an atomic file edit with its unified diff and line counts. */
+export interface CodeEditResult {
+  path: string;
+  diff: string;
+  added: number;
+  removed: number;
+  strategy: CodeEditStrategy;
+}
+
+/** Create or overwrite a file inside `workspace`, creating missing parent directories. */
+export interface CodeWriteParams {
+  workspace: string;
+  path: string;
+  content: string;
+}
+
+/** Outcome of a file write with its unified diff and whether the file was newly created. */
+export interface CodeWriteResult {
+  path: string;
+  diff: string;
+  added: number;
+  removed: number;
+  created: boolean;
+}
+
+/** Search workspace files with ripgrep (`rg`), spilling oversized output to disk. */
+export interface CodeGrepParams {
+  workspace: string;
+  pattern: string;
+  path?: string | null;
+  glob?: string | null;
+  fixed_strings?: boolean;
+  case_sensitive?: boolean;
+  max_matches?: number;
+}
+
+/** One ripgrep match inside the workspace. */
+export interface CodeGrepMatch {
+  path: string;
+  line: number;
+  hash: string;
+  text: string;
+}
+
+/** Matches found in the workspace, with `spilled_path` when full output was written to disk. */
+export interface CodeGrepResult {
+  matches: CodeGrepMatch[];
+  total_matches: number;
+  truncated: boolean;
+  spilled_path?: string | null;
+}
+
+/** List workspace files matching an optional glob via `rg --files`, newest first. */
+export interface CodeGlobParams {
+  workspace: string;
+  pattern?: string | null;
+  path?: string | null;
+  limit?: number;
+}
+
+/** Workspace-relative file paths matching a glob request. */
+export interface CodeGlobResult {
+  files: string[];
+  total_files: number;
+  truncated: boolean;
+}
+
+/** Run a shell command inside `workspace`, sandboxed by default via Seatbelt or bwrap. */
+export interface CodeShellParams {
+  workspace: string;
+  command: string;
+  seconds?: number;
+  background?: boolean;
+  unsandboxed?: boolean;
+  cwd?: string | null;
+}
+
+/** Output and lifecycle state of a workspace shell command or background job. */
+export interface CodeShellResult {
+  job_id?: string | null;
+  running?: boolean;
+  exit_code?: number | null;
+  output: string;
+  timed_out?: boolean;
+  truncated?: boolean;
+  sandboxed?: boolean;
+  spilled_path?: string | null;
+}
+
+/** Poll or wait on a running Atlas Code background shell job. */
+export interface CodeShellCheckParams {
+  job_id: string;
+  seconds?: number;
+  pattern?: string | null;
+}
+
+/** Terminate an Atlas Code background shell job and its process group. */
+export interface CodeShellStopParams {
+  job_id: string;
+}
+
+/** Confirmation that a background shell job was stopped. */
+export interface CodeShellStopResult {
+  job_id: string;
+  stopped: boolean;
+  output?: string;
+  exit_code?: number | null;
+}
+
+/** Inspect workspace git metadata and repo instruction files (`AGENTS.md`, `CLAUDE.md`). */
+export interface CodeGitContextParams {
+  workspace: string;
+}
+
+/** Workspace root, git state, and discovered instruction file contents for Atlas Code. */
+export interface CodeGitContextResult {
+  root: string;
+  branch?: string | null;
+  head?: string | null;
+  dirty?: boolean;
+  status_summary?: string;
+  instruction_files?: { [key: string]: string };
+}
+
+export type CodeGitActionKind =
+  "stage" | "unstage" | "revert" | "commit" | "create_branch" | "checkout";
+
+export type CodeGitFileStatus = "M" | "A" | "D" | "R" | "C" | "U" | "T" | "??";
+
+/** Inspect detailed git status (branch, ahead/behind, changed files) for a workspace. */
+export interface CodeGitStatusParams {
+  workspace: string;
+}
+
+/** One modified, staged, or untracked file in a workspace git repository. */
+export interface CodeGitFileEntry {
+  path: string;
+  status: CodeGitFileStatus;
+  staged?: boolean;
+  unstaged?: boolean;
+  untracked?: boolean;
+  added?: number;
+  removed?: number;
+}
+
+/** Detailed git working-tree status for the Atlas Code Changes inspector. */
+export interface CodeGitStatusResult {
+  root: string;
+  branch?: string | null;
+  head?: string | null;
+  ahead?: number;
+  behind?: number;
+  dirty?: boolean;
+  files?: CodeGitFileEntry[];
+}
+
+/** Read unified git diff for a workspace, optionally scoped to one file or staged changes. */
+export interface CodeGitDiffParams {
+  workspace: string;
+  path?: string | null;
+  staged?: boolean;
+}
+
+/** Bounded unified git diff for the Atlas Code Changes inspector. */
+export interface CodeGitDiffResult {
+  root: string;
+  diff: string;
+  added?: number;
+  removed?: number;
+  truncated?: boolean;
+}
+
+/** List git worktrees and local branches for a workspace repository. */
+export interface CodeGitWorktreesParams {
+  workspace: string;
+}
+
+/** One git worktree attached to a repository. */
+export interface CodeGitWorktreeEntry {
+  path: string;
+  branch?: string | null;
+  head?: string | null;
+  is_main?: boolean;
+  is_bare?: boolean;
+}
+
+/** Repository worktrees and local branch names. */
+export interface CodeGitWorktreesResult {
+  root: string;
+  worktrees?: CodeGitWorktreeEntry[];
+  branches?: string[];
+}
+
+/** Execute one explicit user-triggered git action inside a workspace. */
+export interface CodeGitActionParams {
+  workspace: string;
+  action: CodeGitActionKind;
+  paths?: string[];
+  message?: string | null;
+  branch?: string | null;
+}
+
+/** Outcome of a user-triggered git action. */
+export interface CodeGitActionResult {
+  ok: boolean;
+  action: CodeGitActionKind;
+  summary: string;
+  commit_sha?: string | null;
+  branch?: string | null;
+}
+
+/** Run a sandboxed JavaScript Code Mode script over workspace primitives. */
+export interface CodeScriptParams {
+  workspace: string;
+  code: string;
+  allow_mutations?: boolean;
+  seconds?: number;
+}
+
+/** Outcome of a sandboxed Code Mode script execution. */
+export interface CodeScriptResult {
+  ok: boolean;
+  output: string;
+  tool_calls?: number;
+  mutated?: boolean;
+  timed_out?: boolean;
+  truncated?: boolean;
+  spilled_path?: string | null;
+  error?: string | null;
+}
+
+export type CodeSkillsAction = "list" | "read";
+
+/** Discover or read workspace coding skills (`SKILL.md`) on a connected desktop. */
+export interface CodeSkillsParams {
+  workspace: string;
+  action: CodeSkillsAction;
+  category?: string | null;
+  name?: string | null;
+  file?: string | null;
+}
+
+/** One collapsed top-level skill category discovered on a desktop workspace. */
+export interface CodeSkillsCategory {
+  name: string;
+  count: number;
+  summary: string;
+}
+
+/** One workspace coding skill entry discovered on a desktop workspace. */
+export interface CodeSkillsItem {
+  name: string;
+  category: string;
+  description: string;
+  path: string;
+}
+
+/** Outcome of a `code.skills` list or read request on a connected desktop workspace. */
+export interface CodeSkillsResult {
+  categories?: CodeSkillsCategory[];
+  skills?: CodeSkillsItem[];
+  total_skills?: number;
+  name?: string;
+  path?: string;
+  content?: string;
+  sibling_files?: string[];
+  truncated?: boolean;
+}
+
+export type CodeDeviceMethod =
+  | "code.read"
+  | "code.edit"
+  | "code.write"
+  | "code.grep"
+  | "code.glob"
+  | "code.shell"
+  | "code.shell_check"
+  | "code.shell_stop"
+  | "code.git_context"
+  | "code.git_status"
+  | "code.git_diff"
+  | "code.git_worktrees"
+  | "code.git_action"
+  | "code.script"
+  | "code.skills";
+
+export type CodeDeviceParams =
+  | CodeReadParams
+  | CodeEditParams
+  | CodeWriteParams
+  | CodeGrepParams
+  | CodeGlobParams
+  | CodeShellParams
+  | CodeShellCheckParams
+  | CodeShellStopParams
+  | CodeGitContextParams
+  | CodeGitStatusParams
+  | CodeGitDiffParams
+  | CodeGitWorktreesParams
+  | CodeGitActionParams
+  | CodeScriptParams
+  | CodeSkillsParams;
+
+export type CodeDeviceResult =
+  | CodeReadResult
+  | CodeEditResult
+  | CodeWriteResult
+  | CodeGrepResult
+  | CodeGlobResult
+  | CodeShellResult
+  | CodeShellStopResult
+  | CodeGitContextResult
+  | CodeGitStatusResult
+  | CodeGitDiffResult
+  | CodeGitWorktreesResult
+  | CodeGitActionResult
+  | CodeScriptResult
+  | CodeSkillsResult;
+
 // atlas.api.contracts.coding_harnesses: Coding harness Settings over /ws: inspect available
 // open-source and configured coding harnesses, pick the default harness and run location, and add,
 // edit or remove custom open-source ACP harnesses.
@@ -3227,6 +3949,8 @@ export interface CodingHarnessItem {
   place?: CodingJobPlace | null;
   /** Whether the CLI is installed on the connected computer; null if unchecked. */
   installed?: boolean | null;
+  /** Optional one-line install command shown when the CLI is not found. */
+  install_hint?: string | null;
   builtin: boolean;
   removable: boolean;
 }
@@ -3239,6 +3963,9 @@ export interface CodingHarnessPreset {
   args?: string[];
   state_dirs?: string[];
   description: string;
+  install_hint?: string | null;
+  /** Whether the preset CLI is installed on the connected computer; null if unchecked. */
+  installed?: boolean | null;
 }
 
 /** Read the coding harnesses available in Settings. */
@@ -3503,6 +4230,235 @@ export interface CodingToolsReadResult {
   items: SetupItem[];
 }
 
+// atlas.api.contracts.commerce: Shopping cart, live shipment tracking, and commerce watches over
+// /ws.
+
+export type CartItemStatus = "active" | "checking_out" | "ordered" | "removed";
+
+export type CommerceWatchKind = "price_drop" | "restock" | "buy_then" | "subscription_trial";
+
+export type CommerceWatchStatus =
+  "active" | "paused" | "paused_over_ceiling" | "triggered" | "completed" | "expired";
+
+/** One item kept in a session's 14-day store-grouped shopping cart. */
+export interface CartItem {
+  id: string;
+  session_id: string;
+  store_name: string;
+  store_domain: string;
+  product_name: string;
+  variant_label?: string;
+  product_url: string;
+  unit_price_minor: number;
+  currency?: string;
+  price_display: string;
+  original_price_minor?: number;
+  savings_display?: string;
+  quantity?: number;
+  line_total_display?: string;
+  image_data_url?: string;
+  status: CartItemStatus;
+  created_at?: number;
+  updated_at?: number;
+  expires_at?: number;
+  days_remaining?: number;
+}
+
+/** Items grouped by store for clean single-merchant checkout. */
+export interface CartStoreGroup {
+  store_name: string;
+  store_domain: string;
+  item_count: number;
+  subtotal_minor: number;
+  currency?: string;
+  subtotal_display: string;
+  checking_out?: boolean;
+  items?: CartItem[];
+}
+
+export interface CartListParams {
+  session_id: string;
+}
+
+export interface CartListResult {
+  session_id: string;
+  total_count: number;
+  groups: CartStoreGroup[];
+}
+
+export interface CartAddParams {
+  request_key?: string | null;
+  session_id: string;
+  store_name: string;
+  store_domain: string;
+  product_name: string;
+  variant_label?: string;
+  product_url: string;
+  unit_price_minor: number;
+  currency?: string;
+  quantity?: number;
+  original_price_minor?: number;
+  image_data_url?: string;
+}
+
+export interface CartUpdateParams {
+  request_key?: string | null;
+  item_id: string;
+  quantity: number;
+}
+
+export interface CartRemoveParams {
+  request_key?: string | null;
+  item_id: string;
+}
+
+export interface CartClearParams {
+  request_key?: string | null;
+  session_id: string;
+  store_domain?: string;
+}
+
+export interface CartCheckoutParams {
+  request_key?: string | null;
+  session_id: string;
+  store_domain: string;
+  cancel?: boolean;
+}
+
+export interface CartCheckoutResult {
+  cart: CartListResult;
+  prompt?: string;
+}
+
+/** Broadcast when a session's in-chat cart adds, updates, removes, or clears items. */
+export interface CartChangedPayload {
+  cart: CartListResult;
+}
+
+/** One live shipment shown on Routines with 4-stage state and folded scan history. */
+export interface DeliveryView {
+  id: string;
+  session_id?: string;
+  routine_id?: string;
+  merchant: string;
+  order_number: string;
+  item_summary: string;
+  carrier: string;
+  tracking_url: string;
+  stage: ShipmentStage;
+  status_headline: string;
+  arrival_text?: string;
+  latest_scan?: string;
+  previous_updates?: string[];
+  superseded_count?: number;
+  created_at?: number;
+  updated_at?: number;
+}
+
+/** One active or paused commerce watch (price drop, restock, Buy then, or trial). */
+export interface WatchView {
+  id: string;
+  session_id?: string;
+  routine_id?: string;
+  kind: CommerceWatchKind;
+  title: string;
+  merchant: string;
+  product_url: string;
+  target_price_minor?: number;
+  current_price_minor?: number;
+  ceiling_price_minor?: number;
+  currency?: string;
+  target_display?: string;
+  current_display?: string;
+  ceiling_display?: string;
+  savings_minor?: number;
+  savings_display?: string;
+  seller_lock?: string;
+  payment_card_id?: string;
+  renew_at?: number;
+  status: CommerceWatchStatus;
+  last_checked_at?: number;
+  last_note?: string;
+  expires_at?: number;
+  created_at?: number;
+  updated_at?: number;
+}
+
+export interface CommerceListParams {
+  session_id?: string;
+}
+
+export interface CommerceListResult {
+  deliveries: DeliveryView[];
+  watches: WatchView[];
+  monthly_savings_minor?: number;
+  monthly_savings_display?: string;
+}
+
+export interface WatchCreateParams {
+  request_key?: string | null;
+  kind: CommerceWatchKind;
+  title: string;
+  merchant: string;
+  product_url: string;
+  session_id?: string;
+  routine_id?: string;
+  target_price_minor?: number;
+  current_price_minor?: number;
+  ceiling_price_minor?: number;
+  currency?: string;
+  savings_minor?: number;
+  seller_lock?: string;
+  payment_card_id?: string;
+  renew_at?: number;
+  expires_at?: number;
+  last_note?: string;
+}
+
+export interface WatchToggleParams {
+  request_key?: string | null;
+  watch_id: string;
+  active: boolean;
+}
+
+export interface WatchToggleResult {
+  watch: WatchView;
+}
+
+export interface WatchDeleteParams {
+  request_key?: string | null;
+  watch_id: string;
+}
+
+export interface WatchDeleteResult {
+  deleted: string;
+}
+
+export interface DeliveryUpsertParams {
+  request_key?: string | null;
+  merchant: string;
+  order_number: string;
+  item_summary: string;
+  carrier: string;
+  tracking_url: string;
+  stage: ShipmentStage;
+  status_headline: string;
+  arrival_text?: string;
+  latest_scan?: string;
+  session_id?: string;
+  routine_id?: string;
+}
+
+export interface DeliveryUpsertResult {
+  delivery: DeliveryView;
+  folded_previous?: boolean;
+}
+
+/** Broadcast when deliveries, watches, or monthly savings change. */
+export interface CommerceChangedPayload {
+  state: CommerceListResult;
+}
+
 // atlas.api.contracts.compatibility: Desktop compatibility and release provenance; health stays
 // available during recovery.
 
@@ -3740,13 +4696,55 @@ export type HumanControlPurpose = "sign-in" | "verification" | "manual";
 
 export type ScreenContinuation = "not_requested" | "not_waiting" | "queued" | "refused";
 
+export type QrSignInKind = "qr_link" | "google_phone";
+
+export type WebAuthnSelectStatus = "selected" | "no_key_timeout" | "cancelled";
+
 export type HeldBy = "atlas" | "user";
+
+/** Direct connector option shown alongside browser takeover when the site has an Atlas app. */
+export interface ConnectorHandoff {
+  kind: "connector";
+  connector: string;
+  connector_name: string;
+  site_url?: string | null;
+}
+
+/** Extracted QR-only sign-in link or Google phone verification challenge. */
+export interface QrSignInPrompt {
+  kind: QrSignInKind;
+  url: string;
+  domain: string;
+  label: string;
+}
+
+/** One resident security-key / passkey account selectable during sign-in. */
+export interface WebAuthnAccountOption {
+  credential_id: string;
+  rp_id: string;
+  user_name: string;
+  display_name?: string | null;
+  authenticator_label?: string | null;
+}
+
+/** WebAuthn multi-account picker request with bounded wait timeout. */
+export interface WebAuthnChallenge {
+  kind: "webauthn";
+  challenge_id: string;
+  rp_id: string;
+  rp_name?: string | null;
+  accounts: WebAuthnAccountOption[];
+  timeout_ms?: number;
+}
+
+export type ScreenHandoffOffer = ConnectorHandoff | QrSignInPrompt | WebAuthnChallenge;
 
 /** The step a task asked the user for on the Screen, waited on until Hand back. */
 export interface HumanControlRequest {
   task_id: string;
   purpose: HumanControlPurpose;
   reason: string;
+  offers?: ScreenHandoffOffer[];
 }
 
 /** Atlas asked the user to Take over on the cloud computer. */
@@ -3755,6 +4753,7 @@ export interface ScreenRequestedPayload {
   purpose: HumanControlPurpose;
   reason: string;
   at?: number | null;
+  offers?: ScreenHandoffOffer[];
 }
 
 /**
@@ -3858,6 +4857,8 @@ export interface ScreenHandBackParams {
    * pages.
    */
   ask?: string | null;
+  /** The browser tab the user left open on the Screen so Atlas resumes on it. */
+  active_tab_id?: string | null;
 }
 
 export interface ScreenEndingsParams {
@@ -3927,6 +4928,22 @@ export interface ScreenControlResult {
   message_id?: number | null;
   task_id?: string | null;
   continuation: ScreenContinuation;
+  active_tab_id?: string | null;
+}
+
+/** User selection or timeout fallback for a hardware security-key multi-account prompt. */
+export interface WebAuthnSelectParams {
+  request_key?: string | null;
+  session_id: string;
+  challenge_id: string;
+  credential_id?: string | null;
+  status: WebAuthnSelectStatus;
+}
+
+export interface WebAuthnSelectResult {
+  status: WebAuthnSelectStatus;
+  credential_id?: string | null;
+  message: string;
 }
 
 // atlas.api.contracts.connect_cards: The Connect card on the wire: in a chat, Atlas asks the user
@@ -3935,6 +4952,13 @@ export interface ScreenControlResult {
 // itself, with Save (`connect_card.save_key`).
 
 export type ConnectCardState = "waiting" | "connected" | "not_now";
+
+/** An available, unconnected app that pairs well with a newly connected one. */
+export interface CompanionOffer {
+  id: string;
+  name: string;
+  about: string;
+}
 
 export interface ConnectCard {
   id: string;
@@ -3982,6 +5006,16 @@ export interface ConnectCard {
    * on Connectors; null for any other card.
    */
   connection_id?: string | null;
+  /**
+   * True when the card asks to sign in again to an existing connection that lost access; false for
+   * a first-time connect.
+   */
+  reconnect?: boolean;
+  /**
+   * Once connected, up to three available, unconnected apps that pair with this one; empty while
+   * waiting or after Not now.
+   */
+  companions?: CompanionOffer[];
 }
 
 /**
@@ -4064,7 +5098,6 @@ export type Provider =
   | "affinity"
   | "activecampaign"
   | "copper"
-  | "intercom"
   | "hunter"
   | "prospeo"
   | "rocketreach"
@@ -4137,7 +5170,24 @@ export type KeyProvider =
   | "figma"
   | "pipedrive"
   | "notion"
-  | "okta";
+  | "okta"
+  | "datadog"
+  | "pagerduty"
+  | "aws"
+  | "intercom"
+  | "bigquery"
+  | "snowflake"
+  | "shopify"
+  | "google_analytics"
+  | "google_ads"
+  | "meta_ads"
+  | "square"
+  | "instagram"
+  | "plaid"
+  | "mixpanel"
+  | "box"
+  | "zoom"
+  | "workday";
 
 export type SignInOrKeyProvider = "stripe" | "linear" | "github" | "figma" | "pipedrive" | "notion";
 
@@ -4294,6 +5344,8 @@ export interface ConnectionView {
   sign_out_help_url?: string | null;
   /** Products requested on the last sign-in that were not granted or were blocked. */
   blocked_products?: string[];
+  /** Count of repositories selected for a GitHub connection; omitted for other providers. */
+  selected_repositories?: number | null;
 }
 
 export type ConnectionListParams = Record<string, never>;
@@ -5348,7 +6400,7 @@ export interface FilesFetchResult {
   end: boolean;
 }
 
-export type DeviceMethod =
+export type CoreDeviceMethod =
   | "obsidian.search"
   | "obsidian.read"
   | "obsidian.write"
@@ -5423,7 +6475,10 @@ export type DeviceMethod =
   | "screen.scroll"
   | "screen.key"
   | "screen.type"
-  | "screen.hit_test";
+  | "screen.hit_test"
+  | "canvas.render";
+
+export type DeviceMethod = CoreDeviceMethod | CodeDeviceMethod;
 
 export type DeviceParams =
   | ObsidianSearchParams
@@ -5473,6 +6528,7 @@ export type DeviceParams =
   | CodingCheckParams
   | CodingDiffParams
   | CodingOpenFolderParams
+  | CodeDeviceParams
   | AppsListParams
   | AppsResolveParams
   | AppsPermissionsParams
@@ -5488,7 +6544,8 @@ export type DeviceParams =
   | AppsActionParams
   | AppsFocusParams
   | AppsWaitParams
-  | ScreenDeviceParams;
+  | ScreenDeviceParams
+  | CanvasRenderParams;
 
 export type DeviceResult =
   | ObsidianSearchResult
@@ -5534,6 +6591,7 @@ export type DeviceResult =
   | CodingCheckResult
   | CodingDiffResult
   | CodingOpenFolderResult
+  | CodeDeviceResult
   | AppsListResult
   | AppsResolveResult
   | AppsPermissionsResult
@@ -5542,7 +6600,8 @@ export type DeviceResult =
   | AppActed
   | AppsFocusResult
   | AppsWaitResult
-  | ScreenDeviceResult;
+  | ScreenDeviceResult
+  | CanvasRenderResult;
 
 /**
  * What the Device found or did for the ask with this id; the engine checks `result` against
@@ -5668,7 +6727,14 @@ export interface DocParams {
   file_id: string;
 }
 
-/** A Doc at its newest version, and who saved that version. */
+export interface DocGetParams {
+  /** Any of the Doc's published files: its card in the chat names the Doc. */
+  file_id: string;
+  /** Specific version to read; null returns the newest version. */
+  version?: number | null;
+}
+
+/** A Doc at a version, and who saved that version. */
 export interface DocView {
   doc_id: string;
   title: string;
@@ -5680,6 +6746,29 @@ export interface DocView {
 
 export interface DocGetResult {
   doc: DocView | null;
+}
+
+/** One saved version in a Doc's history. */
+export interface DocVersionEntry {
+  version: number;
+  by: DocBy;
+  updated_at: number;
+}
+
+export interface DocVersionsResult {
+  doc_id: string | null;
+  versions: DocVersionEntry[];
+}
+
+export interface DocDiffParams {
+  /** Any of the Doc's published files: its card in the chat names the Doc. */
+  file_id: string;
+  from_version: number;
+  to_version: number;
+}
+
+export interface DocDiffResult {
+  diff: VersionDiffResult | null;
 }
 
 export interface DocSaveParams {
@@ -5792,7 +6881,7 @@ export type RunStatus = "complete" | "interrupted" | "error" | "yielded";
 export type RunFailure =
   "model_off" | "allowance_used" | "your_key" | "model_busy" | "too_slow" | "other";
 
-export type StatusKind = "compacting" | "compacted";
+export type StatusKind = "compacting" | "compacted" | "fallback";
 
 export type JsonValue =
   string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
@@ -5913,10 +7002,92 @@ export interface ToolStartPayload {
   at?: number | null;
 }
 
+/** Structured outcome of a `CodeEdit` step. */
+export interface CodeEditDetail {
+  kind: "edit";
+  path: string;
+  diff?: string;
+  added?: number;
+  removed?: number;
+}
+
+/** Structured outcome of a `CodeWrite` step. */
+export interface CodeWriteDetail {
+  kind: "write";
+  path: string;
+  diff?: string;
+  added?: number;
+  removed?: number;
+  created?: boolean;
+}
+
+/** Structured outcome of a `CodeShell` or `CodeTerminateJob` step. */
+export interface CodeShellDetail {
+  kind: "shell";
+  output?: string;
+  exit_code?: number | null;
+  running?: boolean;
+  job_id?: string | null;
+  sandboxed?: boolean;
+  timed_out?: boolean;
+  spilled_path?: string | null;
+}
+
+/** Structured outcome of a `CodeAdvisor` review step. */
+export interface CodeAdvisorDetail {
+  kind: "advisor";
+  output?: string;
+  advisor_model?: string;
+}
+
+/** Structured outcome of a `CodeRead` step. */
+export interface CodeReadDetail {
+  kind: "read";
+  path: string;
+  spilled_path?: string | null;
+}
+
+/** Structured outcome of a `CodeGrep` or `CodeGlob` step. */
+export interface CodeSearchDetail {
+  kind: "search";
+  match_count?: number;
+  spilled_path?: string | null;
+}
+
+/** Structured outcome of a `CodeScript` (Code Mode) step. */
+export interface CodeScriptDetail {
+  kind: "script";
+  output?: string;
+  tool_calls?: number;
+  mutated?: boolean;
+  timed_out?: boolean;
+  spilled_path?: string | null;
+}
+
+export type CodeStepDetail =
+  | CodeEditDetail
+  | CodeWriteDetail
+  | CodeShellDetail
+  | CodeAdvisorDetail
+  | CodeReadDetail
+  | CodeSearchDetail
+  | CodeScriptDetail;
+
+export type ToolOutputStream = "stdout" | "stderr";
+
+/** A live stdout or stderr chunk streamed while a tool call (such as `CodeShell`) runs. */
+export interface ToolOutputDeltaPayload {
+  tool_call_id: string;
+  chunk: string;
+  stream: ToolOutputStream;
+  /** When, in Unix seconds. */
+  at?: number | null;
+}
+
 /**
  * A tool call finished: whether it worked, and one short line saying what happened.
  * `info_cards`: what a `ShowInfoCards` step that worked showed under the reply; empty for any
- * other step.
+ * other step. `detail`: structured Atlas Code metadata (diff, exit code, output, advisor).
  */
 export interface ToolCompletePayload {
   tool_call_id: string;
@@ -5926,6 +7097,7 @@ export interface ToolCompletePayload {
   /** When, in Unix seconds. */
   at?: number | null;
   info_cards?: InfoCard[];
+  detail?: CodeStepDetail | null;
 }
 
 export type MacPermissionConnector =
@@ -5981,13 +7153,15 @@ export interface ToolWaitingPayload {
  * What Atlas is thinking about before its next step, in the user's words.
  *
  * `text` is a heading of the reasoning summary OpenAI streams ("Checking when Acme renews").
- * Live only, never in session.history; the next tool.start, message.delta or message.complete
- * moves past it.
+ * `detail` carries the full reasoning summary markdown when available (used by Atlas Code's
+ * expandable Thinking block). Live only, never in session.history; the next tool.start,
+ * message.delta or message.complete moves past it.
  */
 export interface ReasoningThoughtPayload {
   text: string;
   /** When, in Unix seconds. */
   at?: number | null;
+  detail?: string | null;
 }
 
 /**
@@ -7045,8 +8219,139 @@ export interface ImessageActivityResult {
 
 // atlas.api.contracts.info_cards: Info cards on the wire: what Atlas found, shown under its reply
 // in a chat by a message that listed their ids or a `ShowInfoCards` step that worked: a headline it
-// read, a product, place, flight, hotel, or reservation it found, or a shipment whose tracking page
-// it read.
+// read, a product, place, flight, hotel, reservation, or event it found, or a shipment whose
+// tracking page it read.
+
+/** Geographic coordinates in decimal degrees. */
+export interface GeoPoint {
+  /** Latitude in decimal degrees (-90 to 90). */
+  lat: number;
+  /** Longitude in decimal degrees (-180 to 180). */
+  lng: number;
+}
+
+/** Structured map and contact metadata for a place card. */
+export interface PlaceDetail {
+  /** Map pin coordinates; null when unknown. */
+  coordinates?: GeoPoint | null;
+  /** Full street address; null when unknown. */
+  address?: string | null;
+  /** Contact phone number; null when unknown. */
+  phone?: string | null;
+  /** Whether the place is currently open; null when unknown. */
+  open_now?: boolean | null;
+  /** Weekly opening hours lines as shown. */
+  hours?: string[];
+}
+
+/** Fare rules and baggage summary for a flight offer. */
+export interface FlightFare {
+  /** Fare class or cabin summary: "Main Cabin". */
+  summary: string;
+  /** Carry-on baggage allowance ("1 carry-on included"); null if none. */
+  carry_on?: string | null;
+  /** Change fee policy ("Free changes"); null when unknown. */
+  change_fee?: string | null;
+  /** Refund policy ("Credit only"); null when unknown. */
+  refund_policy?: string | null;
+  /** Free void window ("24-hour free void"); null when unknown. */
+  void_window?: string | null;
+}
+
+/** Offer and booking reference metadata for a flight card. */
+export interface FlightBookingRef {
+  /** Provider offer identifier. */
+  offer_id: string;
+  /** Airline booking reference once ticketed; null before booking. */
+  booking_ref?: string | null;
+  /** Whether this fare supports a 24-hour free void. */
+  voidable?: boolean;
+  /** Whether this offer can currently be booked. */
+  bookable?: boolean;
+}
+
+/** One spending category row inside a FinanceSpendCard. */
+export interface FinanceSpendCategory {
+  /** Stable category slug (e.g. 'saas', 'travel'). */
+  id: string;
+  /** Display name (e.g. 'Software & SaaS'). */
+  name: string;
+  /** Total spend in currency minor units (cents). */
+  amount_minor: number;
+  /** Number of transactions in this category. */
+  transaction_count: number;
+  /** Palette index (0-7). */
+  color_index?: number;
+}
+
+/** One transaction line item shown inside a FinanceSpendCard. */
+export interface FinanceTransactionItem {
+  /** Merchant or counterparty name. */
+  merchant: string;
+  /** Matching category id from categories[]. */
+  category_id: string;
+  /** Transaction amount in currency minor units (cents). */
+  amount_minor: number;
+  /** ISO 4217 currency code (e.g. 'USD', 'EUR'). */
+  currency?: string;
+  /** Human-readable date (e.g. 'Dec 14' or '2026-12-14'). */
+  date: string;
+  /** Source account label; null if omitted. */
+  account?: string | null;
+}
+
+/** One asset, cash, or treasury holding inside a PortfolioCard. */
+export interface PortfolioHolding {
+  /** Asset or account name (e.g. 'VOO · S&P 500 ETF'). */
+  name: string;
+  /** Optional ticker or asset code. */
+  symbol?: string | null;
+  /** Institution or connector name (e.g. 'Plaid', 'Mercury'). */
+  source: string;
+  asset_class: "cash" | "equity" | "etf" | "crypto" | "treasury" | "other";
+  /** Current value in currency minor units (cents). */
+  value_minor: number;
+  /** Portfolio share percentage. */
+  allocation_pct: number;
+  /** Period return percentage (e.g. 4.8 or -1.2); null when unknown. */
+  change_pct?: number | null;
+}
+
+/** Structured stay pricing, cancellation terms, and safe photo previews for a hotel card. */
+export interface HotelStay {
+  /** Total stay cost including taxes/fees: "$620 total". */
+  total_price: string;
+  /** Number of nights in the stay. */
+  nights: number;
+  /** Cancellation policy ("Free cancellation until Dec 15"). */
+  cancellation?: string | null;
+  /** Potential price-drop savings ("Save $45 vs booked rate"). */
+  rebook_savings?: string | null;
+  /**
+   * Photo captions or inline data:image/ previews; never raw remote URLs fetched by the renderer.
+   */
+  photos?: string[];
+}
+
+/** Live dining table availability slots for a reservation card. */
+export interface DiningSlots {
+  /** Number of guests in the party. */
+  party_size: number;
+  /** Booking platform ("Resy", "OpenTable"); null when unknown. */
+  platform?: string | null;
+  /** Available seating times: ["6:30 PM", "7:15 PM"]. */
+  slots?: string[];
+}
+
+/** One showtime or performance slot for an event card. */
+export interface EventShowtime {
+  /** Showtime label: "7:15 PM". */
+  time: string;
+  /** Format or seating tier ("IMAX", "3D", "Floor"); null if plain. */
+  format?: string | null;
+  /** Direct ticketing web page for this showtime; null if none. */
+  booking_url?: string | null;
+}
 
 /** News Atlas read: "Acme raises $40M Series C", from TechCrunch. */
 export interface HeadlineCard {
@@ -7061,6 +8366,48 @@ export interface HeadlineCard {
   why: string | null;
 }
 
+/** One selectable option combination (color, size, finish) on a rich product card. */
+export interface ProductVariant {
+  label: string;
+  color_hex?: string;
+  price?: string;
+  in_stock?: boolean;
+  url?: string;
+  image_data_url?: string;
+}
+
+/** One store's price, delivery estimate, and link in a product card's seller comparison. */
+export interface ProductOffer {
+  seller: string;
+  price: string;
+  delivery?: string;
+  url?: string;
+  in_stock?: boolean;
+  note?: string;
+}
+
+/** One label/value hardware or product specification row. */
+export interface ProductSpec {
+  label: string;
+  value: string;
+}
+
+/** Rich discovery details shown on commerce product cards without breaking compact rows. */
+export interface ProductRich {
+  store_domain?: string;
+  original_price?: string;
+  savings_label?: string;
+  badge?: string;
+  rating_count?: number;
+  image_data_url?: string;
+  about?: string;
+  review_summary?: string;
+  in_stock?: boolean;
+  variants?: ProductVariant[];
+  offers?: ProductOffer[];
+  specs?: ProductSpec[];
+}
+
 /** Something Atlas recommends buying, as its page shows it. */
 export interface ProductCard {
   kind: "product";
@@ -7073,6 +8420,21 @@ export interface ProductCard {
   rating: number | null;
   /** "in stock"; null when the page didn't say. */
   availability: string | null;
+  rich?: ProductRich | null;
+}
+
+export type ShipmentStage =
+  "ordered" | "shipped" | "out_for_delivery" | "delivered" | "delayed" | "cancelled";
+
+/** Live 4-stage tracking details and folded scan history for commerce shipments. */
+export interface ShipmentTracking {
+  delivery_id?: string;
+  stage: ShipmentStage;
+  order_number?: string;
+  merchant?: string;
+  latest_scan?: string;
+  previous_updates?: string[];
+  superseded_count?: number;
 }
 
 /** A package, as its tracking page (`url`) says it stands. */
@@ -7085,6 +8447,7 @@ export interface ShipmentCard {
   url: string;
   /** When it arrives, as the tracking page says: "today by 7 PM"; null when it doesn't. */
   arrival: string | null;
+  tracking?: ShipmentTracking | null;
 }
 
 /** A place Atlas recommends, such as a restaurant, cafe, hotel, or venue. */
@@ -7102,6 +8465,8 @@ export interface PlaceCard {
   price_level: string | null;
   /** Short useful detail from what Atlas read; null when none. */
   note: string | null;
+  /** Structured coordinates, address, phone, and hours; omitted when absent. */
+  detail?: PlaceDetail | null;
 }
 
 /** A flight option or itinerary Atlas found. */
@@ -7122,6 +8487,54 @@ export interface FlightCard {
   price: string | null;
   /** Confirmation code if booked; null when none. */
   confirmation: string | null;
+  /** Structured fare rules and baggage summary; omitted when absent. */
+  fare?: FlightFare | null;
+  /** Offer and booking reference metadata; omitted when absent. */
+  booking?: FlightBookingRef | null;
+}
+
+/** An interactive spending breakdown card with up to 5 simultaneous category filters. */
+export interface FinanceSpendCard {
+  kind: "finance_spend";
+  /** Card heading (e.g. 'Monthly Spending Breakdown'). */
+  title: string;
+  /** Date range label (e.g. 'Last 30 days' or 'Dec 2026'). */
+  period: string;
+  /** Primary ISO 4217 currency code. */
+  currency?: string;
+  /** Total spend across all categories in minor units. */
+  total_minor: number;
+  /** Connected finance sources (e.g. Mercury, Brex, Plaid). */
+  sources?: string[];
+  /** Category totals for the multi-filter bar chart. */
+  categories?: FinanceSpendCategory[];
+  /** Recent transactions filterable by up to 5 categories. */
+  transactions?: FinanceTransactionItem[];
+  /** Up to 5 initially selected category ids. */
+  default_selected_categories?: string[];
+  /** Optional link to view in source app. */
+  url?: string | null;
+}
+
+/** An interactive personal or company portfolio snapshot card. */
+export interface PortfolioCard {
+  kind: "portfolio";
+  /** Card heading (e.g. 'Portfolio Snapshot'). */
+  title: string;
+  /** Freshness label (e.g. 'Updated today'). */
+  as_of: string;
+  /** ISO 4217 currency code. */
+  currency?: string;
+  /** Total portfolio value in currency minor units. */
+  total_minor: number;
+  /** Headline change or runway badge (e.g. '+4.8% 30d' or '14.2 mo runway'). */
+  change_label?: string | null;
+  /** Connected institutions (e.g. Plaid, Robinhood, Coinbase, Mercury). */
+  sources?: string[];
+  /** Individual holdings and cash balances. */
+  holdings?: PortfolioHolding[];
+  /** Optional external link. */
+  url?: string | null;
 }
 
 /** A hotel option or stay Atlas found. */
@@ -7139,6 +8552,8 @@ export interface HotelCard {
   rating: number | null;
   /** Confirmation code if booked; null when none. */
   confirmation: string | null;
+  /** Structured stay total, cancellation terms, and previews; omitted when absent. */
+  stay?: HotelStay | null;
 }
 
 /** A dining, rental, or event reservation Atlas found. */
@@ -7156,10 +8571,74 @@ export interface ReservationCard {
   location: string | null;
   /** Confirmation code if booked; null when none. */
   confirmation: string | null;
+  /** Live dining table slots and platform; omitted when absent. */
+  availability?: DiningSlots | null;
+}
+
+/** A movie, concert, or live event Atlas found with optional showtimes. */
+export interface EventCard {
+  kind: "event";
+  title: string;
+  /** Theater, concert hall, or stadium: "AMC Metreon 16". */
+  venue: string;
+  url: string;
+  /** Event date as shown: "Fri Dec 18". */
+  date?: string | null;
+  /** Content or audience rating: "PG-13", "4.8/5". */
+  rating?: string | null;
+  /** Duration as shown: "2h 18m". */
+  runtime?: string | null;
+  /** Director or headliner; null if none. */
+  director?: string | null;
+  /** Short event summary; null if none. */
+  synopsis?: string | null;
+  /** Featured cast or performers; empty when none. */
+  cast?: string[];
+  /** Available showtimes or performance slots. */
+  showtimes?: EventShowtime[];
+}
+
+/** One sender suggested for batch archive and unsubscribe in an inbox cleanup card. */
+export interface InboxCleanupSender {
+  /** Sender email address. */
+  address: string;
+  /** How many emails from this sender would be cleaned. */
+  email_count: number;
+  /** Optional sender display name shown beside the address. */
+  label?: string | null;
+  /** Optional kind such as "Newsletter" or "Promotions". */
+  category?: string | null;
+  /** Whether this sender starts checked in the checklist. */
+  selected?: boolean;
+}
+
+/** Multi-select checklist of noisy senders to archive and unsubscribe from in one batch. */
+export interface InboxCleanupCard {
+  kind: "inbox_cleanup";
+  /** Card heading. */
+  title?: string;
+  /** Mailbox address being cleaned up, when known. */
+  account?: string | null;
+  /** Suggested senders the user can check or uncheck before running cleanup. */
+  senders: InboxCleanupSender[];
+  /** Optional action verb prefix; defaults to "Archive & unsubscribe". */
+  action_label?: string | null;
+  /** Optional prompt sent when the user chooses to run this cleanup monthly. */
+  monthly_prompt?: string | null;
 }
 
 export type InfoCard =
-  HeadlineCard | ProductCard | ShipmentCard | PlaceCard | FlightCard | HotelCard | ReservationCard;
+  | HeadlineCard
+  | ProductCard
+  | ShipmentCard
+  | PlaceCard
+  | FlightCard
+  | HotelCard
+  | ReservationCard
+  | EventCard
+  | InboxCleanupCard
+  | FinanceSpendCard
+  | PortfolioCard;
 
 /**
  * Cards a quiet chat showed, by a ShowInfoCards call or a message listing their ids.
@@ -9006,6 +10485,8 @@ export type ForgetStore =
   | "daily files"
   | "memory log"
   | "LESSONS.md"
+  | "NOW.md"
+  | "HARNESS_STATE.json"
   | "YOUR_VOICE.md"
   | "Rolodex"
   | "Rolodex notes"
@@ -9130,6 +10611,54 @@ export interface MemoryMarkersResult {
 export interface MemoryRemoveMarkerParams {
   request_key?: string | null;
   id: number;
+}
+
+export type MemoryImportSource = "chatgpt" | "claude" | "grok" | "paste";
+
+export type MemoryImportTarget = "about" | "context" | "preferences" | "business" | "rolodex";
+
+export type MemoryImportStatus = "ready" | "scrubbed" | "forgotten" | "duplicate" | "threat";
+
+/** One parsed line from a ChatGPT, Claude, Grok, or pasted memory export. */
+export interface MemoryImportItem {
+  id: string;
+  target: MemoryImportTarget;
+  text: string;
+  status: MemoryImportStatus;
+  note?: string | null;
+  person_name?: string | null;
+  obfuscated_secret?: boolean;
+}
+
+export interface MemoryImportPreviewParams {
+  source: MemoryImportSource;
+  raw_text: string;
+}
+
+export interface MemoryImportPreviewResult {
+  items: MemoryImportItem[];
+  ready_count: number;
+  protected_count: number;
+}
+
+export interface MemoryImportCommitItem {
+  target: MemoryImportTarget;
+  text: string;
+  person_name?: string | null;
+}
+
+export interface MemoryImportCommitParams {
+  request_key?: string | null;
+  source: MemoryImportSource;
+  items: MemoryImportCommitItem[];
+}
+
+export interface MemoryImportCommitResult {
+  imported: number;
+  skipped_forgotten: number;
+  skipped_secret: number;
+  skipped_duplicate: number;
+  rolodex_added: number;
 }
 
 // atlas.api.contracts.message_files: Files the user sends with a chat message, sent over the socket
@@ -9341,7 +10870,7 @@ export type SubscriptionName = "claude" | "chatgpt";
 
 export type SubagentModelMode = "subscription" | "provider";
 
-export type ReasoningEffort = "low" | "medium" | "high" | "max";
+export type ReasoningEffort = "low" | "medium" | "high" | "xhigh" | "max" | "ultra";
 
 export type ModelPlan = "atlas-key" | "own-key";
 
@@ -9350,6 +10879,8 @@ export type ProgramState = "missing" | "signed-out" | "signed-in";
 export type SignInFolder = "program" | "atlas";
 
 export type SignIn = "program" | "atlas" | "token";
+
+export type SubscriptionRole = "primary" | "backup";
 
 /**
  * A provider the user can bring a key to: the models offered, the first the default, where
@@ -9485,6 +11016,34 @@ export interface DataRecipient {
 }
 
 /**
+ * Primary subscription is cooling down at its usage limit while the backup $0 subscription
+ * serves turns automatically.
+ */
+export interface SubscriptionFallbackView {
+  primary: SubscriptionName;
+  active: SubscriptionName;
+  resets_at?: number | null;
+}
+
+/**
+ * Explicit user consent to use the saved paid API key while every connected $0 subscription
+ * is at its usage limit, automatically expiring at `approved_until`.
+ */
+export interface PaidFallbackView {
+  approved_until: number;
+  provider: ModelProviderName;
+  model: string;
+}
+
+/** Backup subscription, active $0 failover notice, and explicit paid API-key fallback state. */
+export interface SubscriptionWaterfallView {
+  backup?: SubscriptionView | null;
+  active_fallback?: SubscriptionFallbackView | null;
+  paid_fallback?: PaidFallbackView | null;
+  limited_until?: number | null;
+}
+
+/**
  * Settings › Language: whose key calls go out on, the Plan the gateway named (None with no
  * gateway), the saved key's provider and model, when it was saved, and when the provider
  * refused it, in the user's words; for the user's own model server, the address its check
@@ -9502,6 +11061,7 @@ export interface ModelKeyView {
   notes: string[];
   providers: ModelProviderView[];
   subscription: SubscriptionView | null;
+  waterfall?: SubscriptionWaterfallView;
   background?: BackgroundModelView | null;
   subagent?: SubagentModelView;
   effort: ReasoningEffort;
@@ -9602,9 +11162,29 @@ export interface ModelKeyUseSubscriptionParams {
   token?: string | null;
   sign_in?: SignInFolder | null;
   model?: string | null;
+  role?: SubscriptionRole;
 }
 
 export interface ModelKeyLeaveSubscriptionParams {
+  request_key?: string | null;
+  name?: SubscriptionName | null;
+}
+
+/** Swap the primary and backup subscriptions so the backup becomes primary. */
+export interface ModelKeySwapSubscriptionsParams {
+  request_key?: string | null;
+}
+
+/**
+ * Explicitly allow Atlas to use the saved paid API key while connected $0 subscriptions are
+ * at their usage limits, automatically expiring once a subscription resets.
+ */
+export interface ModelKeyApprovePaidFallbackParams {
+  request_key?: string | null;
+}
+
+/** Stop using the saved paid API key as a fallback for limited subscriptions. */
+export interface ModelKeyRevokePaidFallbackParams {
   request_key?: string | null;
 }
 
@@ -9647,6 +11227,9 @@ export interface SubscriptionProgramView {
   models?: string[];
   model_choices?: ModelChoiceView[];
   models_listed?: boolean;
+  version?: string | null;
+  latest_version?: string | null;
+  update?: string | null;
 }
 
 /** Claude Code, for the Claude subscription, and Codex, for ChatGPT's. */
@@ -9755,6 +11338,108 @@ export interface ModelSetupCardSaveKeyResult {
   card: ModelSetupCard;
   /** The provider's refusal when the key failed verification; null when saved. */
   refused?: string | null;
+}
+
+// atlas.api.contracts.network_security: Wire contracts for Tailscale enterprise private networks
+// and Trusted Private CAs over `/ws`.
+
+/** One peer device observed on a Tailscale account. */
+export interface TailnetDeviceView {
+  id: string;
+  hostname: string;
+  tailscale_ip: string;
+  tailscale_version?: string;
+  online?: boolean;
+  blocks_post_quantum?: boolean;
+}
+
+/** Configured Tailscale account with DNS rules, connection status, and PQ audit count. */
+export interface TailnetAccountView {
+  id: string;
+  label: string;
+  control_url: string;
+  magic_dns_suffix: string;
+  split_dns_domains: string[];
+  is_default: boolean;
+  status:
+    | "disconnected"
+    | "connecting"
+    | "connected"
+    | "pending_admin_approval"
+    | "auth_failed"
+    | "unreachable";
+  devices: TailnetDeviceView[];
+  pq_blocker_count: number;
+  updated_at: number;
+}
+
+/** Read all configured Tailscale accounts and the current default. */
+export type TailscaleStateParams = Record<string, never>;
+
+/** Current Tailscale accounts list and active default account ID. */
+export interface TailscaleStateResult {
+  accounts: TailnetAccountView[];
+  default_account_id: string | null;
+}
+
+/** Create or update a Tailscale account (official or custom Headscale control server). */
+export interface TailscaleSaveParams {
+  request_key?: string | null;
+  id?: string | null;
+  label: string;
+  control_url?: string;
+  magic_dns_suffix?: string;
+  split_dns_domains?: string[];
+  is_default?: boolean;
+  status?:
+    | "disconnected"
+    | "connecting"
+    | "connected"
+    | "pending_admin_approval"
+    | "auth_failed"
+    | "unreachable";
+  devices?: TailnetDeviceView[];
+}
+
+/** Identify one Tailscale account for default switching or removal. */
+export interface TailscaleIdParams {
+  request_key?: string | null;
+  id: string;
+}
+
+/** Public metadata for one installed Trusted Private CA certificate (no private keys). */
+export interface TrustedCaView {
+  id: string;
+  label: string;
+  subject_cn: string;
+  issuer_cn: string;
+  sha256_fingerprint: string;
+  not_before: string;
+  not_after: string;
+  created_at: number;
+}
+
+/** List installed Trusted Private CA certificates. */
+export type TrustedCaListParams = Record<string, never>;
+
+/** Installed Trusted Private CA certificates, max limit, and active bundle flag. */
+export interface TrustedCaListResult {
+  certs: TrustedCaView[];
+  max_certs: number;
+  bundle_active: boolean;
+}
+
+/** Install one validated public PEM CA certificate (max 2 per profile). */
+export interface TrustedCaAddParams {
+  request_key?: string | null;
+  label?: string;
+  pem: string;
+}
+
+/** Remove an installed Trusted Private CA certificate by ID. */
+export interface TrustedCaRemoveParams {
+  request_key?: string | null;
+  id: string;
 }
 
 // atlas.api.contracts.notifications: Lease and acknowledge notifications: each says what its card
@@ -9896,6 +11581,131 @@ export interface ObsidianWriteResult {
   vault_id: string;
   path: string;
   fingerprint: string;
+}
+
+// atlas.api.contracts.onepassword: Zero-shared-vault @1Password wire contracts: pairing status,
+// 10-minute approval cards, RPC methods (`onepassword.*`), and events (`onepassword.login_request`,
+// `onepassword.status`).
+
+export type OnePasswordMode = "brokered_oauth" | "local_desktop_relay" | "disconnected";
+
+export type OnePasswordConnectMode = "brokered_oauth" | "local_desktop_relay";
+
+export type OnePasswordRequestStatus =
+  "pending" | "approved" | "declined" | "expired" | "ended" | "filling" | "filled" | "failed";
+
+export type OnePasswordLoginPart = "username" | "password" | "totp";
+
+/** Non-secret description of one requested 1Password login for user approval. */
+export interface OnePasswordRequestedLogin {
+  site: string;
+  origin: string;
+  label: string;
+  parts: OnePasswordLoginPart[];
+}
+
+/** Brokered @1Password login card shown in chat (never contains credentials). */
+export interface OnePasswordLoginCardView {
+  id: string;
+  session_id: string;
+  task_id?: string | null;
+  tool_call_id: string;
+  goal: string;
+  reason: string;
+  logins: OnePasswordRequestedLogin[];
+  status: OnePasswordRequestStatus;
+  expires_at: number;
+  error_code?: string | null;
+  error_message?: string | null;
+  created_at: number;
+  updated_at: number;
+}
+
+/** Current 1Password pairing status, desktop detection, and active memory lease count. */
+export interface OnePasswordStatusView {
+  connected: boolean;
+  mode: OnePasswordMode;
+  account_label?: string | null;
+  app_version?: string | null;
+  auto_fill?: boolean;
+  active_leases?: number;
+  detected_on_device?: boolean;
+  detected_platform?: string | null;
+  pairing_error?: string | null;
+}
+
+/** Event payload emitted when a 1Password brokered login card opens or updates. */
+export interface OnePasswordLoginRequestPayload {
+  request: OnePasswordLoginCardView;
+}
+
+/** Profile event payload emitted when 1Password connection status or leases change. */
+export interface OnePasswordStatusPayload {
+  status: OnePasswordStatusView;
+}
+
+export type OnePasswordStatusParams = Record<string, never>;
+
+export interface OnePasswordConnectParams {
+  request_key?: string | null;
+  mode?: OnePasswordConnectMode;
+  account_label?: string | null;
+  app_version?: string | null;
+  pairing_token?: string | null;
+  auto_fill?: boolean | null;
+}
+
+export interface OnePasswordDisconnectParams {
+  request_key?: string | null;
+}
+
+export interface OnePasswordSetPreferenceParams {
+  request_key?: string | null;
+  auto_fill: boolean;
+}
+
+export interface OnePasswordDeviceDetectedParams {
+  request_key?: string | null;
+  detected: boolean;
+  platform?: string | null;
+  app_version?: string | null;
+}
+
+export interface OnePasswordListRequestsParams {
+  session_id?: string | null;
+}
+
+export interface OnePasswordListRequestsResult {
+  requests: OnePasswordLoginCardView[];
+}
+
+/** Approved transient credential values passed from user approval into memory only. */
+export interface OnePasswordApprovedCredential {
+  origin: string;
+  username?: string | null;
+  password?: string | null;
+  totp?: string | null;
+}
+
+export interface OnePasswordApproveLoginParams {
+  request_key?: string | null;
+  request_id: string;
+  credentials: OnePasswordApprovedCredential[];
+}
+
+export interface OnePasswordDeclineLoginParams {
+  request_key?: string | null;
+  request_id: string;
+  fallback_to_form?: boolean;
+}
+
+export interface OnePasswordRetryFillParams {
+  request_key?: string | null;
+  request_id: string;
+}
+
+export interface OnePasswordRequestResult {
+  request: OnePasswordLoginCardView;
 }
 
 // atlas.api.contracts.open_items: Open items on the wire: `open_item.list`, what Operations' `Open`
@@ -10177,6 +11987,8 @@ export interface PasskeyRegisterResult {
 
 export type PermissionLevelChoice = "always_allow" | "auto_review" | "needs_approval";
 
+export type PermissionScope = "service" | "account";
+
 export type ActionEffect = "reads" | "drafts" | "changes" | "sends" | "spends";
 
 export interface ConnectorActionView {
@@ -10209,6 +12021,11 @@ export interface PermissionLevelsView {
    * for any other connection.
    */
   revision?: number | null;
+  /**
+   * Number of other connected accounts of the same app or MCP server that share service-wide policy
+   * changes.
+   */
+  sibling_accounts?: number;
 }
 
 export interface PermissionLevelsReadParams {
@@ -10228,6 +12045,11 @@ export interface PermissionLevelSetParams {
    * changed since is never switched on unseen.
    */
   expected_revision?: number | null;
+  /**
+   * Whether this change applies across every connected account of this service ("service") or only
+   * this connection ("account").
+   */
+  scope?: PermissionScope;
 }
 
 export interface ApprovalDraftsOffParams {
@@ -11245,6 +13067,26 @@ export interface PagePerson {
   handle: string | null;
 }
 
+export type ConnectionKind = "mutual" | "path" | "intro";
+
+/**
+ * A relationship path Atlas found across pages: a mutual contact (`mutual`), a multi-hop
+ * warm path (`path`), or someone this person can introduce the user to (`intro`).
+ */
+export interface PageConnection {
+  kind: ConnectionKind;
+  /**
+   * The people along the path (`mutual` holds one shared contact; `path` holds the intermediate
+   * contacts in order; `intro` holds the person reachable through this page).
+   */
+  via: PageLink[];
+  /**
+   * A plain sentence from the pages explaining how they know each other, said to the user; None
+   * when no readable tie line sits on either page.
+   */
+  reason: string | null;
+}
+
 /** One page whole: its entry, what its top block holds, and the markdown below it. */
 export interface RolodexPage {
   entry: RolodexPageEntry;
@@ -11276,6 +13118,11 @@ export interface RolodexPage {
   shown_body: string;
   links_to: PageLink[];
   linked_from: PageLink[];
+  /**
+   * Warm paths and mutual or introducible contacts computed across pages, in plain relationship
+   * terms.
+   */
+  connections: PageConnection[];
   /**
    * The page's overview, said to the user, shown first under "At a glance"; None while it has none,
    * or its words changed since it was written (Atlas then writes a fresh one, and the app hears
@@ -11379,6 +13226,83 @@ export interface RolodexMergeResult {
   merged: string;
   rewritten: string[];
   change: RolodexChange;
+}
+
+// atlas.api.contracts.routine_resilience: Contracts for routine resilience pre-flight checks,
+// source health, and self-retirement.
+
+export type PreflightBlockerKind =
+  "missing_connector" | "reconnect_required" | "local_device_offline" | "warning";
+
+export type SourceHealthStatus =
+  "healthy" | "backoff" | "isolated" | "paused_recommended" | "needs_reconnect";
+
+/** Input to `routine.preflight` before saving or running a routine. */
+export interface PreflightRequest {
+  instruction: string;
+  declared_sources?: string[];
+  local_mac_connected?: boolean;
+}
+
+/** One missing connector, reconnect requirement, or offline local-device issue. */
+export interface PreflightBlocker {
+  kind: PreflightBlockerKind;
+  connector_id: string;
+  label: string;
+  message: string;
+}
+
+/** Connector readiness report returned by `routine.preflight`. */
+export interface PreflightResult {
+  ready: boolean;
+  missing_connectors: string[];
+  needs_local_device: boolean;
+  blockers: PreflightBlocker[];
+  warnings: string[];
+}
+
+/** Input to `routine.resilience_status` for one saved routine. */
+export interface RoutineResilienceStatusParams {
+  routine_id: string;
+}
+
+/** Per-source backoff, isolation, and reconnect state for a routine. */
+export interface SourceHealthView {
+  source_key: string;
+  status: SourceHealthStatus;
+  consecutive_blocks: number;
+  consecutive_transient: number;
+  backoff_until?: number | null;
+  isolated_reason?: string | null;
+  last_error?: string;
+  updated_at: number;
+}
+
+/** Aggregated source health and pause recommendations for one routine. */
+export interface RoutineResilienceResult {
+  routine_id: string;
+  auto_pause_recommended: boolean;
+  pause_notice?: string;
+  needs_reconnect: boolean;
+  active_sources: string[];
+  isolated_sources: string[];
+  sources: SourceHealthView[];
+}
+
+/** Input to `routine.self_delete` for cleanly retiring an ephemeral routine. */
+export interface RoutineSelfDeleteParams {
+  request_key?: string | null;
+  routine_id: string;
+  reason?: string;
+}
+
+/** Outcome of retiring an ephemeral routine via `routine.self_delete`. */
+export interface RoutineSelfDeleteResult {
+  routine_id: string;
+  deleted: boolean;
+  already_deleted: boolean;
+  reason: string;
+  deleted_at: number;
 }
 
 // atlas.api.contracts.routine_suggestions: The routines Atlas suggests from what it found in the
@@ -11850,6 +13774,14 @@ export interface RoutineRunWords {
   cut?: boolean;
 }
 
+/** A Canvas created, revised, or updated with live data by this routine. */
+export interface RoutineLinkedCanvas {
+  canvas_id: string;
+  file_id: string;
+  title: string;
+  last_updated_at?: number | null;
+}
+
 /**
  * A routine as Routines shows it: its four fields (name, instruction, trigger, end date) and
  * its bookkeeping. A built-in brief has no trigger; its `cadence` says when it runs. The app
@@ -11902,6 +13834,8 @@ export interface RoutineView {
    * figure per book and currency, as worth.tally counts them; empty when none had a deal.
    */
   worth?: MonthFigure[];
+  /** Canvases this routine wrote or populated with live data. */
+  linked_canvases?: RoutineLinkedCanvas[];
 }
 
 /**
@@ -12624,6 +14558,8 @@ export interface InflightRun {
   on_cloud_computer?: boolean;
   /** The run is a Comeback's; null for any other run. */
   comeback?: InflightComeback | null;
+  /** Reasoning summaries streamed so far in the current in-flight run. */
+  thoughts?: ReasoningThoughtPayload[];
 }
 
 /**
@@ -12659,6 +14595,28 @@ export interface CanvasSelection {
   text?: string;
 }
 
+/** One pinned user comment on an open Doc, submitted as part of a batch revision. */
+export interface DocReviewComment {
+  kind: "doc";
+  file_id: string;
+  quote: string;
+  note: string;
+  version?: number | null;
+}
+
+/** One pinned user comment on a block or row of an open Canvas, for a batch revision. */
+export interface CanvasReviewComment {
+  kind: "canvas";
+  file_id: string;
+  at: string;
+  block: string;
+  row?: number | null;
+  text?: string;
+  note: string;
+}
+
+export type ReviewComment = DocReviewComment | CanvasReviewComment;
+
 /** The user's message. Edit and regenerate send it in place of one of the user's messages. */
 export interface PromptSubmitParams {
   session_id: string;
@@ -12685,6 +14643,8 @@ export interface PromptSubmitParams {
   on_screen?: OnScreen | null;
   /** The part of a Canvas the user clicked before typing, which the message is about. */
   canvas_selection?: CanvasSelection | null;
+  /** Pinned comments on an open Doc or Canvas to apply in one pass. */
+  review_comments?: ReviewComment[];
   /**
    * The result card the user attached to this message (Ask Atlas on a card): its evidence and files
    * reach the model and the card links to this chat.
@@ -12991,6 +14951,10 @@ export type SpeechLanguages = "english" | "multilingual";
 
 export type LocalSpeechState = "installed" | "downloading" | "missing" | "failed" | "unsupported";
 
+export type LocalTtsState = "installed" | "downloading" | "missing" | "failed";
+
+export type TtsBackendId = "kokoro-82m-onnx" | "tts-server" | "deepgram-aura-2";
+
 export type SpeechProviderId =
   "deepgram" | "openai" | "groq" | "elevenlabs" | "assemblyai" | "mistral" | "gemini";
 
@@ -13039,11 +15003,49 @@ export interface SpeechLanguageOption {
   name: string;
 }
 
-/** One selectable Deepgram Aura-2 voice for Atlas's voice memos. */
+/** One selectable voice for Atlas's voice memos. */
 export interface SpeechVoiceOption {
   id: string;
   name: string;
   note: string;
+}
+
+/** Built-in local ONNX voice-memo TTS model and its download state. */
+export interface LocalTtsModelView {
+  id: string;
+  name: string;
+  summary: string;
+  bytes: number;
+  state: LocalTtsState;
+  received?: number | null;
+  total?: number | null;
+  voices?: SpeechVoiceOption[];
+}
+
+/** Optional OpenAI-compatible local TTS server (such as Voicebox or Qwen3-TTS). */
+export interface LocalTtsServerView {
+  address?: string | null;
+  model?: string | null;
+  voice?: string | null;
+  models?: string[];
+  key_from?: ProviderKeyFrom | null;
+}
+
+/** Cloud Deepgram Aura-2 TTS backend for voice memos. */
+export interface CloudTtsView {
+  id: string;
+  name: string;
+  available: boolean;
+  voices?: SpeechVoiceOption[];
+}
+
+/** Active voice-memo speaking backend, voice, and available local/server/cloud backends. */
+export interface TtsView {
+  chosen: TtsBackendId;
+  voice: string;
+  local: LocalTtsModelView;
+  server: LocalTtsServerView;
+  cloud: CloudTtsView;
 }
 
 /**
@@ -13060,6 +15062,7 @@ export interface SpeechView {
   voice?: string;
   languages?: SpeechLanguageOption[];
   voices?: SpeechVoiceOption[];
+  tts?: TtsView | null;
 }
 
 /**
@@ -13102,6 +15105,33 @@ export interface SpeechProviderParams {
  * "Your Groq key works.", or why not.
  */
 export interface SpeechKeyResult {
+  works: boolean;
+  said: string;
+  speech: SpeechView;
+}
+
+/** The TTS backend or local TTS model a choose, download, cancel, or delete call is for. */
+export interface TtsModelParams {
+  request_key?: string | null;
+  model: string;
+}
+
+/** Address, model, voice, and optional API key for an OpenAI-compatible local TTS server. */
+export interface TtsSaveServerParams {
+  request_key?: string | null;
+  address: string;
+  model: string;
+  voice: string;
+  key?: string | null;
+}
+
+/** Disconnect the configured local TTS server. */
+export interface TtsRemoveServerParams {
+  request_key?: string | null;
+}
+
+/** Whether the local TTS server answered with audio and the updated SpeechView. */
+export interface TtsServerResult {
   works: boolean;
   said: string;
   speech: SpeechView;
@@ -13158,6 +15188,12 @@ export interface SessionListParams {
   limit?: number;
 }
 
+/** Compact Atlas Code workspace badge shown on an engineering thread in `session.list`. */
+export interface CodeSessionBadge {
+  workspace: string;
+  branch?: string;
+}
+
 /** One chat session in the user's list; its title is empty until it is named ("New chat"). */
 export interface SessionListEntry {
   id: string;
@@ -13176,6 +15212,8 @@ export interface SessionListEntry {
   area?: "make" | "sales" | "marketing" | "finance" | "operations" | null;
   /** The starter it was started with (its id); null for none. */
   starter?: string | null;
+  /** Bound Atlas Code workspace for engineering threads; null for regular chats. */
+  code?: CodeSessionBadge | null;
 }
 
 /** The user's chat sessions, most recently active first. */
@@ -13221,6 +15259,10 @@ export interface HistoryToolStep {
   at?: number | null;
   /** What a `show_info_cards` step that worked showed under the reply; empty for any other step. */
   info_cards?: InfoCard[];
+  /** Live streamed output collected while an Atlas Code shell step runs. */
+  output?: string;
+  /** Structured Atlas Code outcome (diff, exit code, output, advisor review). */
+  detail?: CodeStepDetail | null;
 }
 
 /** A message the user sent while Atlas worked on the reply, where the run took it in. */
@@ -13277,6 +15319,7 @@ export interface HistoryScreenRequest {
   purpose: HumanControlPurpose;
   reason: string;
   at?: number | null;
+  offers?: ScreenHandoffOffer[];
   kind: "screen_request";
 }
 
@@ -13463,6 +15506,65 @@ export interface SessionDeleteParams {
 
 /** The session and its messages are gone. */
 export type SessionDeleteResult = Record<string, never>;
+
+// atlas.api.contracts.sync: Cross-device sync state, read cursors, pins, reconnect alert routing,
+// and notification dismissal broadcasts over /ws.
+
+export type PinKind = "session" | "library";
+
+export type ReconnectAlertChannel = "none" | "slack" | "teams";
+
+export type NotificationDismissalReason = "session_read" | "card_settled" | "claimed_elsewhere";
+
+export type SyncStateParams = Record<string, never>;
+
+export interface SyncStateResult {
+  seen_baseline?: number | null;
+  seen_cursors?: { [key: string]: number };
+  pinned_sessions?: string[];
+  pinned_library?: string[];
+  reconnect_alert_channel: ReconnectAlertChannel;
+  reconnect_alert_target?: string | null;
+}
+
+export interface SyncMarkReadParams {
+  request_key?: string | null;
+  session_id: string;
+  seen_at: number;
+  last_message_id?: string | null;
+  baseline?: number | null;
+  device_id?: string | null;
+}
+
+export interface SyncSetPinParams {
+  request_key?: string | null;
+  kind: PinKind;
+  item_id: string;
+  pinned: boolean;
+  device_id?: string | null;
+}
+
+export interface SyncSetReconnectAlertsParams {
+  request_key?: string | null;
+  channel: ReconnectAlertChannel;
+  target?: string | null;
+  device_id?: string | null;
+}
+
+/** Broadcast when read cursors, pins, or reconnect alert routing change on any device. */
+export interface SyncChangedPayload {
+  state: SyncStateResult;
+  source_device_id?: string | null;
+}
+
+/** Broadcast when notices settle on one device so other devices close matching banners. */
+export interface NotificationDismissedPayload {
+  notification_ids?: string[];
+  session_ids?: string[];
+  card_ids?: string[];
+  execution_ids?: string[];
+  reason: NotificationDismissalReason;
+}
 
 // atlas.api.contracts.tasks: Persistent task inspection and explicit continuation over the engine
 // socket.
@@ -13845,8 +15947,7 @@ export type TrailLive = "writing" | "paused";
  * `opens`: where a card that went shows in its app; null for anything else.
  * `went_without_card`: work that went with no card of its own (a rule, Always allow, Auto
  * Review, an Allow once earlier in the request, or the user's request let it go) and reached
- * outside or saved a routine or a skill: a card Atlas carried out that went out, or a call Auto
- * Review checked as it ran (a run's actions on the cloud computer, a routine or skill saved).
+ * outside, such as a card Atlas carried out that went out or a coding job's pull request.
  * Home's Today's output lists it until the user has seen it.
  * `done_for_you`: a card that went and changed only what the user keeps with Atlas (a Rolodex
  * delete or forget, a skill saved): it reached no one, and its record opens its receipt, headed
@@ -14133,7 +16234,19 @@ export interface TurnStatePayload {
 // of the model's vault tools.
 // See docs/specs/2026-10-29-cloud-computer.md.
 
-export type VaultKind = "contact" | "login";
+export type VaultKind = "contact" | "login" | "payment_card";
+
+export type WalletKind = "card" | "shop_pay";
+
+export type CardBrand =
+  | "Visa"
+  | "Mastercard"
+  | "American Express"
+  | "Discover"
+  | "JCB"
+  | "Diners Club"
+  | "UnionPay"
+  | "Card";
 
 /**
  * A contact entry: its label (Me, Home, Mom), and at least one of a name, an address, a phone
@@ -14263,6 +16376,17 @@ export interface LoginChange {
   signed_in?: true | null;
 }
 
+/** What the model may change in a saved payment card: only its nickname and hint. */
+export interface PaymentCardChange {
+  /** A short name the user gives the entry. */
+  nickname?: string | null;
+  /**
+   * The 'When to use' line: when this entry is the one to use (e.g. 'Gifts and flowers'). Change it
+   * only when the user asks.
+   */
+  hint?: string | null;
+}
+
 /** The `ListVaultEntries` tool's arguments: none. */
 export type VaultListArguments = Record<string, never>;
 
@@ -14272,7 +16396,7 @@ export type VaultListArguments = Record<string, never>;
  */
 export interface VaultSaveArguments {
   /** 'contact', or 'login' for a sign-up where Atlas picks the password. */
-  kind: "contact" | "login";
+  kind: "contact" | "login" | "payment_card";
   /**
    * Required. A contact's label, name, addresses, phones and emails; or a sign-up login's page
    * address, username and password rules.
@@ -14283,17 +16407,17 @@ export interface VaultSaveArguments {
 /** The `EditVaultEntry` tool's arguments: an entry's id and only what changes. */
 export interface VaultUpdateArguments {
   /** The entry's kind, as ListVaultEntries shows it. */
-  kind: "contact" | "login";
+  kind: "contact" | "login" | "payment_card";
   /** The entry's id, from ListVaultEntries. */
   id: string;
   /** Required. Only what changes; blank fields keep the saved values. */
-  details: ContactChange | LoginChange;
+  details: ContactChange | LoginChange | PaymentCardChange;
 }
 
 /** The `DeleteVaultEntry` tool's arguments: an entry's id and its kind. */
 export interface VaultDeleteArguments {
   /** The entry's kind, as ListVaultEntries shows it. */
-  kind: "contact" | "login";
+  kind: "contact" | "login" | "payment_card";
   /** The entry's id, from ListVaultEntries. */
   id: string;
 }
@@ -14345,16 +16469,59 @@ export interface VaultLogin {
   has_totp?: boolean;
 }
 
+/** Write-only payment card saved from Settings › Vault. */
+export interface PaymentCardInput {
+  number: string;
+  cvc: string;
+  expiry_month: number;
+  expiry_year: number;
+  cardholder_name: string;
+  billing_postal_code?: string;
+  billing_country?: string;
+  wallet_kind?: WalletKind;
+  nickname?: string;
+  hint?: string;
+}
+
+/** Payment card edit from Settings › Vault: blank number or CVC keeps the saved secret. */
+export interface PaymentCardEdit {
+  number?: string | null;
+  cvc?: string | null;
+  expiry_month: number;
+  expiry_year: number;
+  cardholder_name: string;
+  billing_postal_code?: string;
+  billing_country?: string;
+  wallet_kind?: WalletKind;
+  nickname?: string;
+  hint?: string;
+}
+
+/** Non-secret summary of a sealed payment card for Settings › Vault and checkout cards. */
+export interface VaultPaymentCard {
+  brand: CardBrand;
+  last4: string;
+  expiry_month: number;
+  expiry_year: number;
+  cardholder_name: string;
+  billing_postal_code: string;
+  billing_country: string;
+  wallet_kind: WalletKind;
+  nickname: string;
+  hint: string;
+}
+
 /**
- * One saved entry as Settings › Vault shows it: `contact` for a contact, `login` for a login;
- * times are Unix seconds. An `unreadable` entry won't open with the Vault's key (spoiled, or
- * copied in from elsewhere) and carries neither: the user can only remove it.
+ * One saved entry as Settings › Vault shows it: `contact` for a contact, `login` for a login,
+ * `payment_card` for a payment card; times are Unix seconds. An `unreadable` entry won't open
+ * with the Vault's key and carries none: the user can only remove it.
  */
 export interface VaultEntry {
   id: string;
   kind: VaultKind;
   contact?: ContactDetails | null;
   login?: VaultLogin | null;
+  payment_card?: VaultPaymentCard | null;
   unreadable?: boolean;
   created_at: number;
   updated_at: number;
@@ -14405,6 +16572,19 @@ export interface VaultUpdateLoginParams {
   login: LoginEdit;
 }
 
+/** A new payment card added by the user in Settings › Vault. */
+export interface VaultSavePaymentCardParams {
+  request_key?: string | null;
+  card: PaymentCardInput;
+}
+
+/** An existing payment card edited by the user in Settings › Vault. */
+export interface VaultUpdatePaymentCardParams {
+  request_key?: string | null;
+  id: string;
+  card: PaymentCardEdit;
+}
+
 export type VaultKeySource =
   "environment" | "key_file" | "keychain" | "secret_service" | "credential_manager" | "missing";
 
@@ -14452,6 +16632,27 @@ export interface VaultImportBackupParams {
 export interface VaultImportBackupResult {
   imported: number;
   skipped: number;
+}
+
+// atlas.api.contracts.version_diff: Shared unified-diff view returned for Doc and Canvas version
+// comparisons.
+
+export type VersionDiffLineKind = "context" | "add" | "remove" | "hunk";
+
+/** One line of a unified diff between two versions of a Doc or Canvas. */
+export interface VersionDiffLine {
+  kind: VersionDiffLineKind;
+  text: string;
+}
+
+/** Unified diff summary and bounded lines between `from_version` and `to_version`. */
+export interface VersionDiffResult {
+  from_version: number;
+  to_version: number;
+  added: number;
+  removed: number;
+  lines: VersionDiffLine[];
+  truncated: boolean;
 }
 
 // atlas.api.contracts.video: Settings › Models › Video on the wire: cloud video providers (native
@@ -14688,6 +16889,8 @@ export interface VoiceMemoAudioResult {
 
 export type WebProviderId = "free" | "tavily" | "perplexity" | "exa" | "brave" | "firecrawl";
 
+export type WebSearchChoice = WebProviderId | "subscription";
+
 export type WebProviderDoes = "search" | "pages";
 
 export type WebKeyFrom = "key_file" | "environment";
@@ -14706,17 +16909,26 @@ export interface WebProviderView {
   key_from: WebKeyFrom | null;
 }
 
+/** Connected Claude or ChatGPT subscription available for isolated web search. */
+export interface SubscriptionSearchView {
+  name: SubscriptionName;
+  label: string;
+  backup?: SubscriptionName | null;
+  limited?: boolean;
+}
+
 /**
  * Every provider, the one the user picked (None: none yet), and the one each search goes to
- * now: the pick when it has its key, else the free one (or, on a server with its own Tavily
- * key, Tavily). `browser` says whether Atlas's Chrome is there for the free search and for the
- * pages only a browser gets.
+ * now: the pick when it has its key, a connected subscription by default, else the free one (or,
+ * on a server with its own Tavily key, Tavily). `browser` says whether Atlas's Chrome is there
+ * for the free search and for the pages only a browser gets.
  */
 export interface WebSearchView {
   providers: WebProviderView[];
-  picked: WebProviderId | null;
-  in_use: WebProviderId | null;
+  picked: WebSearchChoice | null;
+  in_use: WebSearchChoice | null;
   browser: boolean;
+  subscription?: SubscriptionSearchView | null;
 }
 
 /** What a key's Test found, in a sentence for the user, and Settings › Search after it. */
@@ -14730,11 +16942,11 @@ export type WebSearchGetParams = Record<string, never>;
 
 /**
  * Search with `provider` from the next search on. Refused (invalid params) for a cloud
- * provider with no key.
+ * provider with no key, or for `"subscription"` when no subscription is connected.
  */
 export interface WebSearchChooseParams {
   request_key?: string | null;
-  provider: WebProviderId;
+  provider: WebSearchChoice;
 }
 
 /**
@@ -15099,6 +17311,11 @@ export interface RpcMethods {
     params: ApprovalSaveSendRuleParams;
     result: ApprovalSaveSendRuleResult;
   };
+  /** Select the funding card or wallet for a pending purchase card and bump its revision. */
+  "approval.select_wallet": {
+    params: ApprovalSelectWalletParams;
+    result: ApprovalSelectWalletResult;
+  };
   /**
    * Reads the sentence Allow these recipients on an email or Slack draft card would save if the
    * card went with `edits` (the recipients typed on it), worded exactly as a Send carrying it saves
@@ -15278,19 +17495,87 @@ export interface RpcMethods {
   "can.unpin": { params: CanPinParams; result: CanListResult };
   /** Record consent for the Canvas's live connector sources and read them immediately. */
   "canvas.allow_live": { params: CanvasAllowLiveParams; result: CanvasRefreshResult };
+  /** Bounded unified source diff between two versions of a Canvas. */
+  "canvas.diff": { params: CanvasDiffParams; result: CanvasDiffResult };
   /** Record or clear Good/Bad page feedback for the Canvas's current version. */
   "canvas.feedback": { params: CanvasFeedbackParams; result: CanvasFeedbackResult };
-  /** The Canvas a file card names, at its newest version, with its live sources' values. */
-  "canvas.get": { params: CanvasParams; result: CanvasGetResult };
+  /**
+   * The Canvas a file card names, at its newest or requested version, with its live sources'
+   * values.
+   */
+  "canvas.get": { params: CanvasGetParams; result: CanvasGetResult };
   /** One picture the Canvas holds, as base64. */
   "canvas.image": { params: CanvasImageParams; result: CanvasImageResult };
   /** Read the Canvas's connector sources with the user's connections, at most every 2 s. */
   "canvas.refresh": { params: CanvasParams; result: CanvasRefreshResult };
+  /** Every compiled version of the Canvas a file card names. */
+  "canvas.versions": { params: CanvasParams; result: CanvasVersionsResult };
   /**
    * Says which cards were on screen in a focused window on Needs you or Home, or opened from their
    * notice; the engine keeps the first time each was seen, for the Cards log.
    */
   "card.seen": { params: CardSeenParams; result: CardSeenResult };
+  /** Add a product variant to the 14-day persistent chat cart. */
+  "cart.add": { params: CartAddParams; result: CartListResult };
+  /** Start or cancel store checkout from the cart. */
+  "cart.checkout": { params: CartCheckoutParams; result: CartCheckoutResult };
+  /** Clear all cart items or a single store group. */
+  "cart.clear": { params: CartClearParams; result: CartListResult };
+  /** List active items grouped by store for one chat session. */
+  "cart.list": { params: CartListParams; result: CartListResult };
+  /** Remove one item from the chat cart. */
+  "cart.remove": { params: CartRemoveParams; result: CartListResult };
+  /** Update quantity for an existing cart item. */
+  "cart.update": { params: CartUpdateParams; result: CartListResult };
+  /**
+   * Run one explicit git action the user pressed (stage, unstage, revert, commit, create_branch,
+   * checkout) in an Atlas Code workspace.
+   */
+  "code_git.action": { params: CodeSessionGitActionParams; result: CodeGitActionResult };
+  /**
+   * Read the bounded unified git diff of an Atlas Code workspace, whole or one file, unstaged or
+   * staged.
+   */
+  "code_git.diff": { params: CodeSessionGitDiffParams; result: CodeGitDiffResult };
+  /** List an Atlas Code workspace's files, newest first, for `@file` autocomplete. */
+  "code_git.files": { params: CodeSessionFilesParams; result: CodeSessionFilesResult };
+  /**
+   * List git repositories to attach an Atlas Code session to: recently used workspaces first, then
+   * repositories found on this computer or the named desktop.
+   */
+  "code_git.repos": { params: CodeGitReposParams; result: CodeGitReposResult };
+  /** Read git branch, HEAD, ahead/behind and changed files for an Atlas Code workspace. */
+  "code_git.status": { params: CodeSessionGitStatusParams; result: CodeGitStatusResult };
+  /** List the git worktrees and local branches of an Atlas Code workspace's repository. */
+  "code_git.worktrees": { params: CodeSessionGitWorktreesParams; result: CodeGitWorktreesResult };
+  /**
+   * Start an Atlas Code session bound to a local or desktop git workspace (or bind an existing chat
+   * session) and attach this client to it.
+   */
+  "code_session.create": { params: CodeSessionCreateParams; result: CodeSessionCreateResult };
+  /** Remove a session's Atlas Code workspace binding; the chat itself stays. */
+  "code_session.detach": { params: CodeSessionDetachParams; result: CodeSessionDetachResult };
+  /** Read a session's Atlas Code workspace binding; null for a regular chat. */
+  "code_session.get": { params: CodeSessionGetParams; result: CodeSessionGetResult };
+  /** List Atlas Code sessions, most recently updated first, with their chat titles. */
+  "code_session.list": { params: CodeSessionListParams; result: CodeSessionListResult };
+  /**
+   * Run one command the user typed into an Atlas Code session's Terminal pane, in its workspace on
+   * this computer or its desktop; forbidden commands are refused.
+   */
+  "code_session.run_command": {
+    params: CodeSessionRunCommandParams;
+    result: CodeSessionRunCommandResult;
+  };
+  /**
+   * List hierarchical repo-local coding skills discovered for an Atlas Code session's workspace.
+   */
+  "code_session.skills": { params: CodeSessionSkillsParams; result: CodeSessionSkillsResult };
+  /**
+   * Change an Atlas Code session's approval mode, advisor model, model or effort override, step
+   * budget or workspace mid-session.
+   */
+  "code_session.update": { params: CodeSessionUpdateParams; result: CodeSessionUpdateResult };
   /**
    * Read the user's coding harnesses (built-in OpenCode, Pi, any enabled closed-source agents, and
    * configured open-source ACP harnesses), the default harness and run location, and quick-fill ACP
@@ -15298,8 +17583,7 @@ export interface RpcMethods {
    */
   "coding_harness.read": { params: CodingHarnessesReadParams; result: CodingHarnessesView };
   /**
-   * Remove a user-configured ACP coding harness and revert the default to Atlas's coding agent if
-   * it was selected.
+   * Remove a user-configured ACP coding harness and revert the default to Pi if it was selected.
    */
   "coding_harness.remove": { params: CodingHarnessRemoveParams; result: CodingHarnessesView };
   /** Validate and save (create or update) a user-configured open-source ACP coding harness. */
@@ -15344,6 +17628,16 @@ export interface RpcMethods {
    * nothing of the job. Refused (-32602) for a job that doesn't exist or was deleted.
    */
   "coding_job.work": { params: CodingJobWorkParams; result: CodingJobWorkResult };
+  /** Record or fold a delivery tracking update. */
+  "commerce.delivery_upsert": { params: DeliveryUpsertParams; result: DeliveryUpsertResult };
+  /** List live deliveries, watches, and monthly savings. */
+  "commerce.list": { params: CommerceListParams; result: CommerceListResult };
+  /** Create a price, restock, reorder, or trial watch. */
+  "commerce.watch_create": { params: WatchCreateParams; result: WatchView };
+  /** Delete a commerce watch. */
+  "commerce.watch_delete": { params: WatchDeleteParams; result: WatchDeleteResult };
+  /** Pause or resume a commerce watch. */
+  "commerce.watch_toggle": { params: WatchToggleParams; result: WatchToggleResult };
   /**
    * The user's words over Atlas's own window read as what they ask there: phrase (`phrase_ids`,
    * from the say phrases sent: one to run, two or more that fit about equally for the user to
@@ -15490,10 +17784,14 @@ export interface RpcMethods {
   "discovery.seen": { params: DiscoverySeenParams; result: DiscoverySeenResult };
   /** Read initial-discovery coverage and useful findings. */
   "discovery.status": { params: DiscoveryParams; result: DiscoveryStatus };
-  /** The Doc a file card names, at its newest version. */
-  "doc.get": { params: DocParams; result: DocGetResult };
+  /** Bounded unified diff between two saved versions of a Doc. */
+  "doc.diff": { params: DocDiffParams; result: DocDiffResult };
+  /** The Doc a file card names, at its newest or requested version. */
+  "doc.get": { params: DocGetParams; result: DocGetResult };
   /** Save the user's edit as the Doc's next version; refused if it changed since. */
   "doc.save": { params: DocSaveParams; result: DocSaveResult };
+  /** Every saved version of the Doc a file card names. */
+  "doc.versions": { params: DocParams; result: DocVersionsResult };
   /** Read a retained brief. */
   "document.get": { params: DocumentParams; result: DocumentGetResult };
   /** List retained briefs. */
@@ -15683,6 +17981,10 @@ export interface RpcMethods {
    * checked after.
    */
   "memory.forget": { params: MemoryForgetParams; result: MemoryForgetResult };
+  /** Commit user-approved imported memory items with forget and PCI guards. */
+  "memory.import_commit": { params: MemoryImportCommitParams; result: MemoryImportCommitResult };
+  /** Parse and scrub a ChatGPT, Claude, Grok, or pasted memory export for review. */
+  "memory.import_preview": { params: MemoryImportPreviewParams; result: MemoryImportPreviewResult };
   /** Keep a line Atlas heard from someone else: it enters its file, still theirs. */
   "memory.keep_heard": { params: MemoryHeardParams; result: MemoryChangedResult };
   /** The don't-relearn markers Forget kept. */
@@ -15745,6 +18047,14 @@ export interface RpcMethods {
    */
   "model.health": { params: ModelHealthParams; result: ModelHealthResult };
   /**
+   * Explicitly allow Atlas to use the saved paid API key while connected $0 subscriptions are at
+   * their usage limits, until the earliest limit resets.
+   */
+  "model_key.approve_paid_fallback": {
+    params: ModelKeyApprovePaidFallbackParams;
+    result: ModelKeyView;
+  };
+  /**
    * Whose key the profile's model calls go out on, the saved key's provider and model, and the
    * providers a key can be brought to. Never the key.
    */
@@ -15783,6 +18093,11 @@ export interface RpcMethods {
   "model_key.remove_background": { params: ModelKeyRemoveParams; result: ModelKeyView };
   /** Forget the dedicated subagent model so interactive subagents use the primary model again. */
   "model_key.remove_subagent": { params: ModelKeyRemoveParams; result: ModelKeyView };
+  /** Stop using the saved paid API key as a fallback for limited subscriptions. */
+  "model_key.revoke_paid_fallback": {
+    params: ModelKeyRevokePaidFallbackParams;
+    result: ModelKeyView;
+  };
   /**
    * Check the user's key with its provider in one free read and try the model with one small call
    * that offers it a tool, then keep the key, sealed, for every later model call; a null key keeps
@@ -15804,10 +18119,12 @@ export interface RpcMethods {
    */
   "model_key.save_subagent": { params: ModelKeySaveSubagentParams; result: ModelKeyView };
   /**
-   * Set the reasoning effort used for interactive chats (Low, Medium, High, or Max) across
+   * Set the reasoning effort used for chats and background runs (Low, Medium, High, or Max) across
    * subscriptions, API keys, and local servers.
    */
   "model_key.set_effort": { params: ModelKeySetEffortParams; result: ModelKeyView };
+  /** Swap the primary and backup subscriptions so the backup becomes primary. */
+  "model_key.swap_subscriptions": { params: ModelKeySwapSubscriptionsParams; result: ModelKeyView };
   /**
    * Ask the provider about the key typed, or the one saved for it, in the same free read Save
    * makes, and say in a sentence whether it works; for the user's own model server, check it again
@@ -15847,10 +18164,60 @@ export interface RpcMethods {
     params: ModelSetupCardSaveKeyParams;
     result: ModelSetupCardSaveKeyResult;
   };
+  /** Validate and install a public Trusted Private CA PEM certificate (max 2). */
+  "network.ca_add": { params: TrustedCaAddParams; result: TrustedCaListResult };
+  /** List installed Trusted Private CA certificates. */
+  "network.ca_list": { params: TrustedCaListParams; result: TrustedCaListResult };
+  /** Remove an installed Trusted Private CA certificate and refresh the CA bundle. */
+  "network.ca_remove": { params: TrustedCaRemoveParams; result: TrustedCaListResult };
+  /** Remove a configured Tailscale account. */
+  "network.tailscale_remove": { params: TailscaleIdParams; result: TailscaleStateResult };
+  /** Create or update a Tailscale account (official or custom Headscale control plane). */
+  "network.tailscale_save": { params: TailscaleSaveParams; result: TailscaleStateResult };
+  /** Switch the active default Tailscale account for private-network routing. */
+  "network.tailscale_set_default": { params: TailscaleIdParams; result: TailscaleStateResult };
+  /** Read configured Tailscale accounts, DNS settings, and post-quantum audit status. */
+  "network.tailscale_state": { params: TailscaleStateParams; result: TailscaleStateResult };
   /** Acknowledge delivered notices without rerunning their tasks. */
   "notification.ack": { params: NotificationAckParams; result: NotificationAckResult };
   /** Claim useful task notifications once across Devices; suppress the actively viewed chat. */
   "notification.claim": { params: NotificationClaimParams; result: NotificationClaimResult };
+  /** Approve a pending 1Password login card into a 10-minute memory-only lease. */
+  "onepassword.approve_login": {
+    params: OnePasswordApproveLoginParams;
+    result: OnePasswordRequestResult;
+  };
+  /** Pair or reconnect 1Password without migrating Vault. */
+  "onepassword.connect": { params: OnePasswordConnectParams; result: OnePasswordStatusView };
+  /** Decline a pending 1Password login card, optionally requesting a manual form fallback. */
+  "onepassword.decline_login": {
+    params: OnePasswordDeclineLoginParams;
+    result: OnePasswordRequestResult;
+  };
+  /** Record desktop 1Password app/CLI presence detected by the client. */
+  "onepassword.device_detected": {
+    params: OnePasswordDeviceDetectedParams;
+    result: OnePasswordStatusView;
+  };
+  /** Clear 1Password pairing and revoke active leases. */
+  "onepassword.disconnect": { params: OnePasswordDisconnectParams; result: OnePasswordStatusView };
+  /** List zero-shared-vault 1Password brokered login request cards. */
+  "onepassword.list_requests": {
+    params: OnePasswordListRequestsParams;
+    result: OnePasswordListRequestsResult;
+  };
+  /** Clear a transient extension-sleeping failure on an approved 1Password request. */
+  "onepassword.retry_fill": {
+    params: OnePasswordRetryFillParams;
+    result: OnePasswordRequestResult;
+  };
+  /** Toggle 1Password auto-fill preference. */
+  "onepassword.set_preference": {
+    params: OnePasswordSetPreferenceParams;
+    result: OnePasswordStatusView;
+  };
+  /** Read 1Password connection status and active leases. */
+  "onepassword.status": { params: OnePasswordStatusParams; result: OnePasswordStatusView };
   /**
    * The open items, read-only: each one's heading, whose move it is, since when, its deadline, its
    * next check, its people, the work area of the task that started it and the chat that task is
@@ -16055,10 +18422,17 @@ export interface RpcMethods {
   "routine.list": { params: RoutineListParams; result: RoutineListResult };
   /** Mute or unmute a routine's normal delivery without pausing it. */
   "routine.mute": { params: RoutineActionParams; result: RoutineView };
+  /** Check connectors and local Mac readiness before saving or running a routine. */
+  "routine.preflight": { params: PreflightRequest; result: PreflightResult };
   /** Read a routine sentence without scheduling it. */
   "routine.read": { params: RoutineReadParams; result: RoutineReadResult };
   /** Clear a routine's remembered progress and baseline. */
   "routine.reset_memory": { params: RoutineActionParams; result: RoutineActionResult };
+  /** Read per-source health, backoff, isolation, and auto-pause status for a routine. */
+  "routine.resilience_status": {
+    params: RoutineResilienceStatusParams;
+    result: RoutineResilienceResult;
+  };
   /** Restore a routine. */
   "routine.restore": { params: RoutineActionParams; result: RoutineActionResult };
   /** Run now without overlapping work. */
@@ -16067,6 +18441,8 @@ export interface RpcMethods {
   "routine.run_words": { params: RoutineRunWordsParams; result: RoutineRunWordsResult };
   /** Create or edit a routine. */
   "routine.save": { params: RoutineSaveParams; result: RoutineSaveResult };
+  /** Cleanly retire and delete an ephemeral routine once its watch or goal finishes. */
+  "routine.self_delete": { params: RoutineSelfDeleteParams; result: RoutineSelfDeleteResult };
   /** Pause or enable a routine. */
   "routine.set": { params: RoutineActionParams; result: RoutineActionResult };
   /** Stop this goal and its derived future work. */
@@ -16122,8 +18498,9 @@ export interface RpcMethods {
   /**
    * The user gives the cloud computer back to Atlas; continue_session resumes the same waiting task
    * after a safe Hand back, without adding a synthetic user message. With ask, that step's ending
-   * is kept for screen.endings. It ends the chat's hand-over: each card the user chose to send
-   * themselves keeps the ending, and Atlas checks their pages.
+   * is kept for screen.endings, and active_tab_id focuses the tab the user left open. It ends the
+   * chat's hand-over: each card the user chose to send themselves keeps the ending, and Atlas
+   * checks their pages.
    */
   "screen.hand_back": { params: ScreenHandBackParams; result: ScreenControlResult };
   /**
@@ -16151,6 +18528,8 @@ export interface RpcMethods {
    * and Atlas's browser steps say the user has control until they hand back.
    */
   "screen.take_over": { params: ScreenTakeOverParams; result: ScreenControlResult };
+  /** Submit a chosen hardware security-key account or bounded no-key timeout fallback. */
+  "screen.webauthn_select": { params: WebAuthnSelectParams; result: WebAuthnSelectResult };
   /** Delete a secret: no later command gets it. */
   "secret.delete": { params: SecretDeleteParams; result: SecretDeleteResult };
   /** The names of the user's secrets for the cloud computer's commands, never their values. */
@@ -16285,7 +18664,8 @@ export interface RpcMethods {
   "speech.download": { params: SpeechModelParams; result: SpeechView };
   /**
    * Every speech model Atlas can hear the user with, local ones with their downloads and cloud ones
-   * with whether their provider's key is there, and the one chosen. Never a key.
+   * with whether their provider's key is there, and the one chosen, plus the voice-memo speaking
+   * backend and voice. Never a key.
    */
   "speech.get": { params: SpeechGetParams; result: SpeechView };
   /**
@@ -16301,7 +18681,7 @@ export interface RpcMethods {
   "speech.save_key": { params: SpeechSaveKeyParams; result: SpeechKeyResult };
   /**
    * Save the user's speech recognition language (`auto` for multilingual auto-detect) and/or
-   * Deepgram Aura-2 voice-memo voice. Holds from the next take or memo on.
+   * voice-memo voice. Holds from the next take or memo on.
    */
   "speech.set_preferences": { params: SpeechPreferencesParams; result: SpeechView };
   /**
@@ -16309,6 +18689,27 @@ export interface RpcMethods {
    * Keeps nothing.
    */
   "speech.test_key": { params: SpeechProviderParams; result: SpeechKeyResult };
+  /** Stop an in-progress local voice-memo TTS download. */
+  "speech.tts_cancel": { params: TtsModelParams; result: SpeechView };
+  /**
+   * Speak voice memos with the chosen backend (`kokoro-82m-onnx`, `tts-server`, or
+   * `deepgram-aura-2`).
+   */
+  "speech.tts_choose": { params: TtsModelParams; result: SpeechView };
+  /** Delete the downloaded local voice-memo TTS weights from this computer. */
+  "speech.tts_delete": { params: TtsModelParams; result: SpeechView };
+  /**
+   * Start downloading the built-in local voice-memo TTS model in the background; speech.get reports
+   * its progress.
+   */
+  "speech.tts_download": { params: TtsModelParams; result: SpeechView };
+  /** Disconnect the configured local TTS server and remove any saved server API key. */
+  "speech.tts_remove_server": { params: TtsRemoveServerParams; result: SpeechView };
+  /**
+   * Verify a local TTS server (such as Voicebox or Qwen3-TTS) with a short probe and save it as the
+   * active voice-memo engine.
+   */
+  "speech.tts_save_server": { params: TtsSaveServerParams; result: TtsServerResult };
   /**
    * What an empty new chat offers from the user's day and to try, as Atlas wrote them ahead: at
    * once, never waiting on the model; `preparing` while Atlas writes new ones.
@@ -16321,6 +18722,14 @@ export interface RpcMethods {
    * different day within 14 and never picked there is not offered there for 14 days from then.
    */
   "suggestion.shown": { params: SuggestionShownParams; result: SuggestionRecordedResult };
+  /** Advance a session's read cursor monotonically and settle its pending notifications. */
+  "sync.mark_read": { params: SyncMarkReadParams; result: SyncStateResult };
+  /** Pin or unpin a session or library item across all connected devices. */
+  "sync.set_pin": { params: SyncSetPinParams; result: SyncStateResult };
+  /** Configure external Slack or Teams routing for stuck-routine reconnect alerts. */
+  "sync.set_reconnect_alerts": { params: SyncSetReconnectAlertsParams; result: SyncStateResult };
+  /** Read the server-authoritative cross-device sync snapshot. */
+  "sync.state": { params: SyncStateParams; result: SyncStateResult };
   /** Answer an owned task question and queue the same execution to continue. */
   "task.answer": { params: TaskAnswerParams; result: TaskContinueResult };
   /** Read a chat's answered questions: what each asked and the user's answer to each. */
@@ -16416,6 +18825,8 @@ export interface RpcMethods {
   "vault.save": { params: VaultSaveParams; result: VaultEntry };
   /** Add a login the user typed to the Vault. */
   "vault.save_login": { params: VaultSaveLoginParams; result: VaultEntry };
+  /** Add a sealed payment card the user typed to the Vault. */
+  "vault.save_payment_card": { params: VaultSavePaymentCardParams; result: VaultEntry };
   /** Health, source, and non-secret fingerprint of this profile's Vault key. */
   "vault.status": { params: VaultStatusParams; result: VaultStatusResult };
   /** Current one-time 2FA code for a saved login; never reveals the TOTP secret. */
@@ -16424,6 +18835,8 @@ export interface RpcMethods {
   "vault.update": { params: VaultUpdateParams; result: VaultEntry };
   /** Replace a login with the user's edit of it; no password keeps the saved one. */
   "vault.update_login": { params: VaultUpdateLoginParams; result: VaultEntry };
+  /** Update a sealed payment card; blank number or CVC keeps the saved one. */
+  "vault.update_payment_card": { params: VaultUpdatePaymentCardParams; result: VaultEntry };
   /** Select the active video understanding model when its key or local server is ready. */
   "video.choose": { params: VideoModelParams; result: VideoView };
   /** Cloud and local video understanding models, provider key status, and active model. */
@@ -16585,6 +18998,12 @@ export interface EventPayloads {
    */
   "model_setup.card": ModelSetupCardPayload;
   /**
+   * Atlas asked the user for 1Password brokered login approval (right after
+   * RequestOnePasswordLogins's step tool.complete), or that card moved on: approved, filling,
+   * filled, failed, declined, expired or ended. Never contains credentials.
+   */
+  "onepassword.login_request": OnePasswordLoginRequestPayload;
+  /**
    * Atlas asked the user: the questions of its question step (a chat's SendToUser widget, in the
    * widget's shape; AskUserQuestion elsewhere), right after that step's tool.complete; the run ends
    * next and the user's answer is their next message.
@@ -16638,6 +19057,8 @@ export interface EventPayloads {
   "status_line.set": StatusLineSetPayload;
   /** A tool call finished: whether it worked and what happened. */
   "tool.complete": ToolCompletePayload;
+  /** A live stdout or stderr chunk streamed while an Atlas Code shell step is running. */
+  "tool.output_delta": ToolOutputDeltaPayload;
   /**
    * A tool call is about to run, or a stop kept it from running and its tool.complete follows at
    * once.
@@ -16652,6 +19073,10 @@ export interface EventPayloads {
 }
 
 export interface ProfileEventPayloads {
+  /** A chat session's 14-day persistent shopping cart changed; clients follow updates live. */
+  "cart.changed": CartChangedPayload;
+  /** Live commerce deliveries, watches, or monthly savings changed. */
+  "commerce.changed": CommerceChangedPayload;
   /**
    * The user's connections changed, whoever changed them (a sign-in finished in the browser, a
    * reconnect, a removal, Atlas finding one needs reconnecting): sent to every client within
@@ -16660,6 +19085,16 @@ export interface ProfileEventPayloads {
   "connections.changed": ConnectionsChangedPayload;
   /** Canonical financial cards and Home totals changed; reread after commit. */
   "financial.changed": FinancialChangedPayload;
+  /**
+   * Pending notifications were read or settled on one device so other devices immediately close
+   * matching OS banners.
+   */
+  "notification.dismissed": NotificationDismissedPayload;
+  /**
+   * The user's 1Password connection status, device detection, or active 10-minute memory-lease
+   * count changed.
+   */
+  "onepassword.status": OnePasswordStatusPayload;
   /**
    * What the named pages show changed, whoever changed it: sent to every client within about a
    * second, and first on connecting naming every page the engine follows, so a client reads those
@@ -16680,6 +19115,11 @@ export interface ProfileEventPayloads {
    * Routines page reads again.
    */
   "routines.changed": RoutinesChangedPayload;
+  /**
+   * Cross-device read cursors, pins, or reconnect alert routing changed; every client reconciles
+   * its local state live.
+   */
+  "sync.changed": SyncChangedPayload;
   /**
    * One chat's turn state: what its newest turn is doing now (idle and how it ended, working,
    * stopping, held, or waiting on the user and for what), built from its task, its run and its
@@ -16725,6 +19165,43 @@ export interface DeviceMethods {
   "apps.type": { params: AppsTypeParams; result: AppActed };
   /** Pause up to three seconds before the next ask. */
   "apps.wait": { params: AppsWaitParams; result: AppsWaitResult };
+  /** Render a compiled Canvas module offscreen in a hidden sandboxed window and return a PNG. */
+  "canvas.render": { params: CanvasRenderParams; result: CanvasRenderResult };
+  /** Apply hashline-anchored or exact-match edits atomically inside an Atlas Code workspace. */
+  "code.edit": { params: CodeEditParams; result: CodeEditResult };
+  /**
+   * Run an explicit user-triggered git action (stage, unstage, revert, commit, branch, checkout)
+   * inside an Atlas Code workspace.
+   */
+  "code.git_action": { params: CodeGitActionParams; result: CodeGitActionResult };
+  /** Inspect git branch, status, and repo instruction files for an Atlas Code workspace. */
+  "code.git_context": { params: CodeGitContextParams; result: CodeGitContextResult };
+  /** Read bounded unified git diff for an Atlas Code workspace. */
+  "code.git_diff": { params: CodeGitDiffParams; result: CodeGitDiffResult };
+  /**
+   * Read detailed git branch, ahead/behind, and changed file status for an Atlas Code workspace.
+   */
+  "code.git_status": { params: CodeGitStatusParams; result: CodeGitStatusResult };
+  /** List git worktrees and local branches for an Atlas Code workspace. */
+  "code.git_worktrees": { params: CodeGitWorktreesParams; result: CodeGitWorktreesResult };
+  /** List files in an Atlas Code workspace respecting ignore rules. */
+  "code.glob": { params: CodeGlobParams; result: CodeGlobResult };
+  /** Search an Atlas Code workspace with ripgrep, spilling large output to disk. */
+  "code.grep": { params: CodeGrepParams; result: CodeGrepResult };
+  /** Read a file inside an Atlas Code workspace with line numbers and hashline anchors. */
+  "code.read": { params: CodeReadParams; result: CodeReadResult };
+  /** Run a sandboxed JavaScript Code Mode script batching workspace primitives in one step. */
+  "code.script": { params: CodeScriptParams; result: CodeScriptResult };
+  /** Run a command in an Atlas Code workspace, sandboxed by default via Seatbelt or bwrap. */
+  "code.shell": { params: CodeShellParams; result: CodeShellResult };
+  /** Read output or wait on a running Atlas Code background shell job. */
+  "code.shell_check": { params: CodeShellCheckParams; result: CodeShellResult };
+  /** Terminate a running Atlas Code background shell job and its process tree. */
+  "code.shell_stop": { params: CodeShellStopParams; result: CodeShellStopResult };
+  /** Discover or read hierarchical workspace coding skills on a connected desktop. */
+  "code.skills": { params: CodeSkillsParams; result: CodeSkillsResult };
+  /** Create or overwrite a file inside an Atlas Code workspace and return its unified diff. */
+  "code.write": { params: CodeWriteParams; result: CodeWriteResult };
   /**
    * Send up to 1 MiB of a screenshot or recording a coding job on a computer with no Files (Linux)
    * saved in its repository's atlas-artifacts/, as files.read sends a file; anything else, a link
@@ -17032,6 +19509,7 @@ export const APP_SITES = {
   asana: ["app.asana.com"],
   atlassian: ["atlassian.net"],
   attio: ["app.attio.com"],
+  box: ["app.box.com", "box.com"],
   brex: ["dashboard.brex.com"],
   canva: ["canva.com"],
   clickup: ["app.clickup.com"],
@@ -17042,6 +19520,15 @@ export const APP_SITES = {
   figma: ["figma.com"],
   fireflies: ["app.fireflies.ai"],
   folk: ["app.folk.app"],
+  aws: ["console.aws.amazon.com"],
+  bigquery: ["console.cloud.google.com"],
+  datadog: [
+    "app.datadoghq.com",
+    "us3.datadoghq.com",
+    "us5.datadoghq.com",
+    "app.datadoghq.eu",
+    "ap1.datadoghq.com",
+  ],
   github: ["github.com"],
   google: [
     "mail.google.com",
@@ -17050,6 +19537,8 @@ export const APP_SITES = {
     "docs.google.com",
     "meet.google.com",
   ],
+  google_ads: ["ads.google.com"],
+  google_analytics: ["analytics.google.com"],
   hubspot: [
     "app.hubspot.com",
     "app-eu1.hubspot.com",
@@ -17058,10 +19547,12 @@ export const APP_SITES = {
     "app-ap1.hubspot.com",
   ],
   instantly: ["app.instantly.ai"],
+  instagram: ["instagram.com"],
   intercom: ["app.intercom.com"],
   linear: ["linear.app"],
   link: ["login.link.com"],
   mercury: ["app.mercury.com"],
+  meta_ads: ["adsmanager.facebook.com", "business.facebook.com"],
   microsoft: [
     "outlook.office.com",
     "outlook.office365.com",
@@ -17072,22 +19563,57 @@ export const APP_SITES = {
     "sharepoint.com",
   ],
   miro: ["miro.com"],
+  mixpanel: ["mixpanel.com", "eu.mixpanel.com", "in.mixpanel.com"],
   monday: ["monday.com"],
   navan: ["app.navan.com", "login.navan.com"],
   notion: ["notion.so"],
   nutshell: ["app.nutshell.com"],
+  pagerduty: ["app.pagerduty.com", "app.eu.pagerduty.com"],
   pipedrive: ["pipedrive.com"],
+  plaid: ["dashboard.plaid.com"],
   quickbooks: ["app.qbo.intuit.com", "qbo.intuit.com"],
   ramp: ["app.ramp.com"],
   salesforce: ["salesforce.com", "force.com"],
+  shopify: ["admin.shopify.com"],
   slack: ["slack.com"],
   smartlead: ["app.smartlead.ai"],
+  snowflake: ["app.snowflake.com"],
+  square: ["squareup.com", "app.squareup.com"],
   stripe: ["dashboard.stripe.com"],
   todoist: ["app.todoist.com"],
+  workday: ["workday.com", "myworkday.com"],
   xero: ["go.xero.com", "login.xero.com"],
-  zoho_books: ["books.zoho.com"],
-  zoho_crm: ["crm.zoho.com"],
-  zoho_desk: ["desk.zoho.com"],
+  zoom: ["zoom.us", "app.zoom.us"],
+  zoho_books: [
+    "books.zoho.com",
+    "books.zoho.eu",
+    "books.zoho.in",
+    "books.zoho.com.au",
+    "books.zoho.jp",
+    "books.zohocloud.ca",
+    "books.zoho.com.cn",
+  ],
+  zoho_crm: [
+    "crm.zoho.com",
+    "crm.zoho.eu",
+    "crm.zoho.in",
+    "crm.zoho.com.au",
+    "crm.zoho.jp",
+    "crm.zohocloud.ca",
+    "crm.zoho.com.cn",
+  ],
+  zoho_desk: [
+    "desk.zoho.com",
+    "desk.zoho.eu",
+    "desk.zoho.in",
+    "desk.zoho.com.au",
+    "desk.zoho.jp",
+    "desk.zohocloud.ca",
+    "desk.zoho.com.cn",
+    "desk.zoho.sa",
+    "desk.zoho.sg",
+    "desk.zoho.ae",
+  ],
 } as const;
 
 /** How you sell's fields in the order the page asks them, each with the label its USER.md entry starts with (atlas.memory.sections). */

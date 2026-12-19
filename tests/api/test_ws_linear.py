@@ -252,6 +252,7 @@ def client(
             await waits.hold.reach()
 
     http = httpx.AsyncClient(transport=httpx.MockTransport(linear.answer))
+    options: dict[str, Any] = {"run_briefs": False, "restart_within": 0, **linear_options}
     with rep_client(
         create_app(
             openai=fake_openai.client(),
@@ -259,7 +260,7 @@ def client(
             providers=Providers(Provider(app, http), wait=wait),
             learn_your_voice=False,
             clock=linear_clock,
-            **linear_options,
+            **options,
         )
     ) as client:
         yield client

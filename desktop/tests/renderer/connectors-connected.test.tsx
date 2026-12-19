@@ -261,9 +261,7 @@ describe("Connectors: connected apps", () => {
     expect(fake.calls).toEqual(["key gong gk-new"]);
   });
 
-  it("Disconnect asks first, then waits thirty seconds with Undo before anything goes", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    vi.setSystemTime(NOW);
+  it("Disconnect asks first, then disconnects immediately with no 30-second wait", async () => {
     const { user, fake } = await openConnectors();
     const disconnect = async () => {
       await user.click(within(tile("Gong")).getByRole("button", { name: "Manage Gong" }));
@@ -281,30 +279,20 @@ describe("Connectors: connected apps", () => {
         "Atlas stops reading Gong. Nothing it already read is deleted, and you can connect it again any time.",
       ),
     ).toBeInTheDocument();
+    expect(within(confirm).queryByText(/30 seconds/)).toBeNull();
+    expect(
+      within(confirm).getByText(
+        "Its sign-in or key is deleted from Atlas at once; connecting it again means signing in or adding the key again.",
+      ),
+    ).toBeInTheDocument();
     await user.click(within(confirm).getByRole("button", { name: "Keep it connected" }));
     expect(screen.getByRole("dialog", { name: "Gong" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Close" }));
 
     confirm = await disconnect();
     await user.click(within(confirm).getByRole("button", { name: "Disconnect" }));
-    expect(
-      screen.getByRole("button", { name: "Undo: Disconnecting Gong. It goes in 30 seconds" }),
-    ).toBeInTheDocument();
-    expect(within(tile("Gong")).getByText("Disconnecting")).toBeInTheDocument();
-    expect(
-      within(tile("Gong")).getByText(
-        "Atlas stops reading it and deletes its key in 30 seconds, unless you undo it.",
-      ),
-    ).toBeInTheDocument();
-    await user.click(within(tile("Gong")).getByRole("button", { name: "Undo disconnecting Gong" }));
-    expect(statuses()).toContain("Gong stays connected. Nothing was deleted.");
-    await act(() => vi.advanceTimersByTimeAsync(31_000));
-    expect(fake.calls).toEqual([]);
-
-    confirm = await disconnect();
-    await user.click(within(confirm).getByRole("button", { name: "Disconnect" }));
-    await act(() => vi.advanceTimersByTimeAsync(31_000));
-    expect(fake.calls).toEqual(["disconnect gong"]);
+    expect(screen.queryByRole("button", { name: /Undo: Disconnecting/ })).toBeNull();
+    await waitFor(() => expect(fake.calls).toEqual(["disconnect gong"]));
     await waitFor(() =>
       expect(within(connected()).queryByRole("article", { name: "Gong" })).toBeNull(),
     );
@@ -336,19 +324,19 @@ describe("Connectors: connected apps", () => {
       new File([text], "hubspot.csv", { type: "text/csv" }),
     );
     const toRolodex = await screen.findByRole("button", {
-      name: "Open the Rolodex: hubspot.csv: Atlas is reading 9 rows into your Rolodex: they'll show on its pages once read",
+      name: "Open People: hubspot.csv: Atlas is reading 9 rows into People: they'll show on its pages once read",
     });
     expect(
       within(within(ways).getByRole("list", { name: "Files you handed Atlas" })).getByText(
-        "Atlas is reading 9 rows into your Rolodex: they'll show on its pages once read.",
+        "Atlas is reading 9 rows into People: they'll show on its pages once read.",
       ),
     ).toBeInTheDocument();
     expect(within(ways).getByRole("button", { name: "Drop a contacts CSV" })).toHaveTextContent(
-      "Atlas is reading 9 rows into your Rolodex",
+      "Atlas is reading 9 rows into People",
     );
     expect(engine.rolodex.uploads).toEqual([{ name: "hubspot.csv", text }]);
     await user.click(toRolodex);
-    expect(await screen.findByRole("heading", { level: 1, name: "Rolodex" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "People" })).toBeInTheDocument();
   });
 
   it("a CSV Atlas won't read says why in Atlas's words, and one too large never goes", async () => {
@@ -406,27 +394,7 @@ describe("Connectors: connected apps", () => {
 
     await railTo(user, "Home");
     await railTo(user, /^Connectors/);
-    expect(await handed()).toHaveTextContent("Atlas is reading 1 row into your Rolodex");
-  });
-
-  it("a disconnect still waiting when the window closes goes at once", async () => {
-    const { user, fake } = await openConnectors();
-    await user.click(within(tile("Gong")).getByRole("button", { name: "Manage Gong" }));
-    await user.click(
-      within(screen.getByRole("dialog", { name: "Gong" })).getByRole("button", {
-        name: "Disconnect",
-      }),
-    );
-    await user.click(
-      within(screen.getByRole("dialog", { name: "Disconnect Gong?" })).getByRole("button", {
-        name: "Disconnect",
-      }),
-    );
-    expect(fake.calls).toEqual([]);
-    act(() => {
-      window.dispatchEvent(new Event("pagehide"));
-    });
-    expect(fake.calls).toEqual(["disconnect gong"]);
+    expect(await handed()).toHaveTextContent("Atlas is reading 1 row into People");
   });
 
   it("an Atlas that takes no files directly shows no Other ways in", async () => {
@@ -598,7 +566,7 @@ describe("the banners for a lost connection", () => {
     expect(computer.linksOpened).toEqual([checkup, checkup]);
   });
 
-  it("shows blocked products note in Manage when permissions were not granted on sign-in", async () => {
+  it("shows blocked products as needs setup on the card and opens Manage with Grant access", async () => {
     const partialGoogle = connector({
       ...GOOGLE,
       products: ["Gmail"],
@@ -606,10 +574,124 @@ describe("the banners for a lost connection", () => {
     });
     const { user } = await openConnectors(new FakeConnectors([partialGoogle]));
 
-    await user.click(within(tile("Google")).getByRole("button", { name: "Manage Google" }));
+    const card = tile("Google, needs setup");
+    expect(within(card).getByText("Needs Calendar, Drive")).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "At a glance" })).toHaveTextContent("1 needs setup");
+    await user.click(within(card).getByRole("button", { name: "Grant access for Google" }));
     const drawer = screen.getByRole("dialog", { name: "Google" });
     expect(within(drawer).getByRole("status")).toHaveTextContent(
       "Not granted on last sign-in: Calendar, Drive. An admin policy or consent screen may be blocking them. Reconnect to ask again.",
     );
+  });
+
+  it("orders lost cards before setup cards before ready cards and diagnoses each gap", async () => {
+    const expiredSlack = connector({
+      id: "slack-1",
+      connector: "slack",
+      name: "Slack",
+      shelf: "chat",
+      status: "need",
+      signOut: { reason: "expired", helpUrl: null },
+    });
+    const githubEmpty = connector({
+      id: "github-1",
+      connector: "github",
+      name: "GitHub",
+      shelf: "code",
+      status: "on",
+      account: "octocat",
+      selectedRepositories: 0,
+    });
+    const unansweredKey = connector({
+      id: "instantly-1",
+      connector: "instantly",
+      name: "Instantly",
+      shelf: "outreach",
+      status: "on",
+      account: "Acme",
+      connect: {
+        kind: "key",
+        fields: [{ id: "key", label: "API key", secret: true }],
+        asks: [
+          {
+            id: "crm_recording",
+            label: "Record in CRM?",
+            choices: [
+              { value: "yes", label: "Yes" },
+              { value: "no", label: "No" },
+            ],
+          },
+        ],
+      },
+      answers: {},
+    });
+    const engine = new FakeEngine();
+    engine.handlers["mcp.list"] = (_, { answer }) =>
+      answer({
+        connections: [
+          {
+            id: "mcp-vercel",
+            name: "Vercel",
+            url: "https://mcp.vercel.com",
+            auth: "oauth",
+            state: "connected",
+            problem: null,
+            generation: 1,
+            revision: 1,
+            checked_at: 0,
+            tools: [
+              {
+                name: "deploy",
+                description: "Deploy",
+                input_schema: {},
+                digest: "a",
+                enabled: false,
+              },
+            ],
+          },
+        ],
+      });
+
+    await openConnectors(
+      new FakeConnectors([GOOGLE, githubEmpty, unansweredKey, expiredSlack]),
+      {},
+      engine,
+    );
+
+    await waitFor(() =>
+      expect(
+        within(connected())
+          .getAllByRole("article")
+          .map((a) => a.getAttribute("aria-label")),
+      ).toEqual([
+        "Slack, needs you",
+        "GitHub, needs setup",
+        "Instantly, needs setup",
+        "Vercel, needs setup",
+        "Google",
+      ]),
+    );
+
+    expect(within(tile("Slack, needs you")).getByText("Sign-in expired")).toBeInTheDocument();
+    expect(within(tile("GitHub, needs setup")).getByText("No repos selected")).toBeInTheDocument();
+    expect(
+      within(tile("GitHub, needs setup")).getByRole("button", { name: "Add repos for GitHub" }),
+    ).toBeInTheDocument();
+    expect(
+      within(tile("Instantly, needs setup")).getByRole("button", {
+        name: "Finish setup for Instantly",
+      }),
+    ).toBeInTheDocument();
+    expect(within(tile("Vercel, needs setup")).getByText("No tools enabled")).toBeInTheDocument();
+    expect(
+      within(tile("Vercel, needs setup")).getByRole("button", {
+        name: "Enable tools for Vercel",
+      }),
+    ).toBeInTheDocument();
+
+    const glance = screen.getByRole("list", { name: "At a glance" });
+    expect(glance).toHaveTextContent("5 connected");
+    expect(glance).toHaveTextContent("1 needs you");
+    expect(glance).toHaveTextContent("3 needs setup");
   });
 });

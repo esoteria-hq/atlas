@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from atlas.store.model_keys import SubscriptionName
 from atlas.store.usage import Usage
 from atlas.tools.registry import SentMessage
 
@@ -87,6 +88,22 @@ class ToolComplete:
     # When, in Unix seconds on the run's clock.
     at: float | None = None
     parks: bool = False
+    # An Atlas Code step's structured outcome (`code_step_detail.extract_code_detail`): its diff,
+    # exit code, output or review, in the shape of the API's CodeStepDetail; None for any other.
+    detail: dict[str, Any] | None = None
+
+
+@dataclass(frozen=True)
+class ToolOutputDelta:
+    """The next piece of what the running step `call_id` prints (an Atlas Code shell command's
+    output), live only: the step's ToolComplete and its stored result carry the whole outcome.
+    Only between the step's ToolStart and ToolComplete."""
+
+    call_id: str
+    chunk: str
+    stream: Literal["stdout", "stderr"] = "stdout"
+    # When, in Unix seconds on the run's clock.
+    at: float | None = None
 
 
 @dataclass(frozen=True)
@@ -134,6 +151,16 @@ class Compacted:
 
 
 @dataclass(frozen=True)
+class SubscriptionFallback:
+    """The primary subscription is at its usage limit, so Atlas switched to the backup $0
+    subscription automatically."""
+
+    primary: SubscriptionName
+    active: SubscriptionName
+    resets_at: float | None = None
+
+
+@dataclass(frozen=True)
 class CorrectionTaken:
     """The run took a message the user sent while it worked: it is stored under `message_id`
     and the model reads it from the next call on."""
@@ -174,9 +201,11 @@ type RunEvent = (
     | ToolStart
     | ToolComplete
     | ToolWaiting
+    | ToolOutputDelta
     | Thinking
     | Compacting
     | Compacted
+    | SubscriptionFallback
     | CorrectionTaken
     | MessageComplete
 )

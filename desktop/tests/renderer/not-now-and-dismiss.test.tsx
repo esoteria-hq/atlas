@@ -1,8 +1,9 @@
 // Not now and Dismiss on every card.
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import { setAsideWords } from "../../src/shared/card-outcome";
+import { clearUndo, runUndo } from "../../src/renderer/store/undo";
 import { FakeEngine } from "./fake-engine";
 import { atlasWork } from "./fake-atlas-work";
 import { PRICING_DRAFT, reviewingCard } from "./fake-execution-reviews";
@@ -16,7 +17,10 @@ import {
 } from "./open-main-window";
 import { engineDoes, openSessionPage } from "./open-session";
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  clearUndo();
+});
 
 const DRAFT: ApprovalCard = { ...structuredClone(PRICING_DRAFT), session_id: "compose-1" };
 const BACK = /^Set aside\. Back (tomorrow |\w+day )?at 8 am\.$/;
@@ -489,4 +493,19 @@ it("in a chat, the set-aside toast's Undo gives the card its keys back", async (
   expect(await card.findByRole("button", { name: "Send" })).toBeVisible();
   expect(card.queryByText(BACK)).toBeNull();
   expect(engine.decisions.at(-1)).toMatchObject({ approval_id: DRAFT.id, decision: "back_now" });
+});
+
+it("closing a set-aside toast with Close notification hides it immediately while ⌘Z still brings the card back", async () => {
+  const engine = new FakeEngine();
+  engine.waiting(structuredClone(DRAFT));
+  const { user } = await openMainWindow({ engine });
+  await railTo(user, /^Needs you/);
+  await user.click(within(await shownCard(DRAFT.summary)).getByRole("button", { name: "Not now" }));
+  expect(await undoSetAside()).toBeVisible();
+
+  await user.click(screen.getByRole("button", { name: "Close notification" }));
+  expect(screen.queryByRole("button", { name: /^Undo: Set aside/ })).toBeNull();
+
+  await act(() => runUndo());
+  expect(await shownCard(DRAFT.summary)).toBeVisible();
 });

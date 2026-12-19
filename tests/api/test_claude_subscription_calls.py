@@ -182,7 +182,7 @@ def test_a_look_at_a_picture_runs_on_claude_with_the_image_block(fake_claude: Fa
             "message": {
                 "role": "user",
                 "content": [
-                    {"type": "text", "text": "What is this?\n(a picture)"},
+                    {"type": "text", "text": "What is this?"},
                     {
                         "type": "image",
                         "source": {

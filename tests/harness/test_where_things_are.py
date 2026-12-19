@@ -53,7 +53,7 @@ def test_a_chat_in_a_task_folder_is_told_the_map_beside_the_routes() -> None:
     assert after_routes < where < text.index("# People, companies and documents")
     section = text[where : text.index("\n\n#", where)]
     for said in (
-        "Rolodex",
+        "People",
         "Notepad",
         "skills",
         "every chat, routine and Subagent",
@@ -104,7 +104,7 @@ def test_without_a_cloud_computer_only_the_servers_half_is_told() -> None:
     text = prompt(cloud_computer=False, task_folder=None)
     section = text[text.index(HEADING) : text.index("\n\n#", text.index(HEADING))]
 
-    assert "Rolodex" in section
+    assert "People" in section
     assert "~/" not in section
     assert "This task's folder" not in text
 

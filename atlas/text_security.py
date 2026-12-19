@@ -9,6 +9,7 @@ from typing import cast
 
 from atlas.credential_shapes import CREDENTIAL_PATTERN
 from atlas.credential_values import generation, redact_values
+from atlas.pci_scrub import redact_pattern_through_invisible, scrub_pci
 
 # The keys a credential is written under: in a header or a form, and in the config files CLI
 # logins keep (gh's hosts.yml `oauth_token`, npm's .npmrc `_authToken`).
@@ -159,7 +160,8 @@ def _structured(value: object) -> object:
 
 
 def _plain(text: str) -> str:
-    text = CREDENTIAL_PATTERN.sub("[REDACTED]", redact_values(text))
+    text = redact_pattern_through_invisible(redact_values(text), CREDENTIAL_PATTERN, "[REDACTED]")
+    text = scrub_pci(text, "[REDACTED]")
     for pattern in _PATTERNS:
         text = pattern.sub(_masked, text)
     return text

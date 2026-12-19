@@ -32,7 +32,7 @@ This Mac.
   for a step Atlas asks of the user on its cloud computer.
 - `side-pane`: the pane beside a chat: the Screen (Take over, Hand back) and file previews.
 - `calendar`: Calendar.
-- `rolodex`: Rolodex: finding someone.
+- `rolodex`: People: finding someone.
 - `routines`: Routines: the user's routines, templates, suggestions, and the morning brief's switch
   and time on its own row.
 - `connectors`: Connectors: connected accounts, adding apps, each account's Actions (Always allow,
@@ -61,8 +61,6 @@ This Mac.
   Perplexity, Exa, Brave Search or Firecrawl.
 - `settings/coding`: Settings › Coding: default coding harness (Atlas's OpenCode, Pi, or custom
   open-source ACP harnesses), run location (Local or Cloud), and custom harness configuration.
-- `settings/skills`: Settings › Skills: browse, filter, inspect Markdown instructions, toggle on or
-  off, import SKILL.md files, and remove personal skills.
 - `settings/safety`: Settings › Safety & spend: global emergency stop to halt all model calls, tool
   calls, and routines across restarts, plus optional rolling hourly and daily USD spend caps.
 - `settings/vault`: Settings › Vault: saved logins, details (addresses, phones and people), and

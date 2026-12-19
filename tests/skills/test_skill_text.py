@@ -33,7 +33,7 @@ def test_research_and_write_ups_judge_how_much_with_no_fixed_limit() -> None:
 def test_about_atlas_names_the_pages_as_the_app_does_and_where_results_and_files_go() -> None:
     said = _said("about-atlas")
 
-    assert "Home, Needs you, Calendar, Rolodex" in said
+    assert "Home, Needs you, Calendar, People" in said
     assert "Approvals," not in said and "on Approvals" not in said
     assert "never back in the chat it was set up in" in said
     assert "says what it found in that chat" not in said

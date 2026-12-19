@@ -483,6 +483,16 @@ class RoutineRunWords(BaseModel):
     )
 
 
+class RoutineLinkedCanvas(BaseModel):
+    """A Canvas created, revised, or updated with live data by this routine."""
+
+    model_config = ConfigDict(extra="forbid")
+    canvas_id: str
+    file_id: str
+    title: str
+    last_updated_at: float | None = None
+
+
 class RoutineView(BaseModel):
     """A routine as Routines shows it: its four fields (name, instruction, trigger, end date) and
     its bookkeeping. A built-in brief has no trigger; its `cadence` says when it runs. The app
@@ -551,6 +561,10 @@ class RoutineView(BaseModel):
             "are worth: one figure per book and currency, as worth.tally counts them; "
             "empty when none had a deal."
         ),
+    )
+    linked_canvases: list[RoutineLinkedCanvas] = Field(
+        default_factory=list[RoutineLinkedCanvas],
+        description="Canvases this routine wrote or populated with live data.",
     )
 
 

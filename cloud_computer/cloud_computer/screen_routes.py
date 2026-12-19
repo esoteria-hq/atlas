@@ -1,6 +1,7 @@
 """Task-owned Screen tickets and private control; teaching is an explicit observer."""
 
 import asyncio
+import logging
 from collections import defaultdict
 from typing import Protocol
 
@@ -163,9 +164,14 @@ def _add_control_routes(app: FastAPI, service: ScreenService, pages: PageScreens
     @app.post("/screen/hand-back")
     async def hand_back(request: HandBack | None = None) -> ControlState:
         task_id = request.task_id if request else None
+        active_tab_id = request.active_tab_id if request else None
         async with one_move_at_a_time[task_id]:
             control = await _handed_back(
-                service, pages, task_id, checked=not (request and request.declined)
+                service,
+                pages,
+                task_id,
+                checked=not (request and request.declined),
+                active_tab_id=active_tab_id,
             )
             return ControlState(holder=control.holder, epoch=control.epoch)
 
@@ -187,12 +193,36 @@ def _add_control_routes(app: FastAPI, service: ScreenService, pages: PageScreens
     service.browsers.hand_back_on_close = hand_back_on_close
 
 
+logger = logging.getLogger(__name__)
+
+
+async def _focus_active_tab(
+    service: ScreenService, task_id: str | None, active_tab_id: str | None
+) -> None:
+    if not active_tab_id:
+        return
+    try:
+        async with service.browsers.select(task_id, create=False) as owned:
+            browser = getattr(owned, "browser", None)
+            screen = getattr(browser, "screen", None)
+            if screen is not None:
+                await screen.bring_to_front(active_tab_id)
+    except (RuntimeError, ValueError, KeyError, OSError):
+        logger.debug("hand-back active_tab_id %s could not be focused", active_tab_id)
+
+
 async def _handed_back(
-    service: ScreenService, pages: PageScreens, task_id: str | None, *, checked: bool
+    service: ScreenService,
+    pages: PageScreens,
+    task_id: str | None,
+    *,
+    checked: bool,
+    active_tab_id: str | None = None,
 ) -> Control:
     control = service.browsers.control(task_id)
     if session_id := service.browsers.session_id(task_id):
         await service.terminal.stop_apps(session_id)
+    await _focus_active_tab(service, task_id, active_tab_id)
     await pages.sync_active_tab(task_id)
     await _kept_from_the_user(service, task_id, checked=checked)
     await service.browsers.hide(task_id)

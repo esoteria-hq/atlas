@@ -5,7 +5,7 @@ never holds a model key."""
 import json
 import logging
 import sqlite3
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any, cast
 
@@ -79,7 +79,9 @@ _MESSAGES_PASSED = (
 )
 # What a plain tool may say on the Messages API: the coding agent's own, nothing the provider runs
 # (its web search, code execution or MCP servers).
-_PLAIN_TOOL = frozenset({"type", "name", "description", "input_schema", "cache_control"})
+_PLAIN_TOOL = frozenset(
+    {"type", "name", "description", "input_schema", "cache_control", "eager_input_streaming"}
+)
 # A call asking to stream is answered in server-sent events.
 _STREAMED_OR_NOT: dict[int | str, dict[str, object]] = {200: {"content": {"text/event-stream": {}}}}
 
@@ -128,7 +130,7 @@ class _Relay:
     ) -> tuple[Holder, dict[str, Any]] | Response:
         if named != self._profile:
             return _refused(404, "There is no model relay here.")
-        token = presented_token(request.scope)
+        token = presented_token(request.scope) or _anthropic_relay_token(request.scope)
         held = coding_job_tokens.holder(self._database, token, now=self.now()) if token else None
         if held is None:
             return _refused(401, "This coding job's token isn't valid.")
@@ -426,7 +428,12 @@ def _plain_tools(asked: dict[str, object]) -> bool:
         return False
     for tool in cast(list[object], tools):
         fields = cast(dict[str, object], tool) if isinstance(tool, dict) else {}
-        if fields.get("type", "custom") != "custom" or not fields.keys() <= _PLAIN_TOOL:
+        eager = fields.get("eager_input_streaming")
+        if (
+            fields.get("type", "custom") != "custom"
+            or not fields.keys() <= _PLAIN_TOOL
+            or (eager is not None and not isinstance(eager, bool))
+        ):
             return False
     choice = asked.get("tool_choice", {"type": "auto"})
     kind = cast(dict[str, object], choice).get("type") if isinstance(choice, dict) else None
@@ -470,6 +477,18 @@ def _passed_on(status: int | None) -> tuple[int, str]:
     if status is not None and 400 <= status < 500:
         return status, "The model refused the call."
     return 502, "The model didn't answer."
+
+
+_ANTHROPIC_TOKEN_HEADER = b"x-api-key"
+
+
+def _anthropic_relay_token(scope: Mapping[str, Any]) -> str | None:
+    """The Anthropic-wire coding job token header, stripped; None when absent or empty."""
+    for name, value in cast(list[tuple[bytes, bytes]], scope.get("headers") or []):
+        if name.lower() == _ANTHROPIC_TOKEN_HEADER:
+            stripped = value.decode("latin-1").strip()
+            return stripped or None
+    return None
 
 
 def _refused(status: int, message: str) -> JSONResponse:

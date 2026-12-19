@@ -295,7 +295,7 @@ FOUND_AT_THEIR_ASK = (
 # (`chat_sections.PEOPLE_AND_COMPANIES`) and the main instructions'
 # (`prompt_text.ROLODEX_USERS_WORD`).
 THE_USERS_CONTACTS = (
-    'The user\'s contacts are the people in their Rolodex: "my contacts" means these pages, '
+    'The user\'s contacts are the people in People: "my contacts" means these pages, '
     "unless the user names the Mac, its Contacts app or an account's address book. When the "
     "user's words truly fit both, ask which in one question."
 )

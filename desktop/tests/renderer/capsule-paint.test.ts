@@ -65,17 +65,25 @@ describe("the capsule's paint", () => {
     expect(rule(css("sheet.css"), ".sheet-invite")).toContain("font: 400 12px/18px var(--font)");
   });
 
-  it("draws the bar 36px tall with a lit rim, the orb 22px and the wave in a 14px lane", () => {
+  it("draws the bar 36px tall with a lit rim, the orb 22px and the 5-bar Vowen wave in a 16px lane", () => {
     const pill = rule(css("capsule.css"), ".capsule");
     expect(pill).toContain("height: 36px;");
     expect(pill).toContain("border-radius: 18px;");
     expect(pill).toContain("padding: 0 14px 0 7px;");
     expect(pill).toContain("--mark-pad: 13px;");
+    expect(pill).toContain("--bar-count: 5;");
+    expect(pill).toContain("--bar-w: 5px;");
+    expect(pill).toContain("--bar-gap: 3px;");
     expect(pill).toContain("inset 0 0 0 1px rgba(237, 235, 240, 0.46)");
     expect(pill).toContain("inset 0 1px 0 rgba(237, 235, 240, 0.5)");
+    const bar = rule(css("capsule.css"), ".capsule-bar");
+    expect(bar).toContain("border-radius: 999px;");
+    expect(bar).toContain(
+      "linear-gradient(180deg, rgba(237, 235, 240, 0.9), rgba(237, 235, 240, 0.6))",
+    );
     expect(ORB_PX).toBe(22);
-    expect(BAR_COUNT).toBe(14);
-    expect(Math.max(...barHeights(Array.from({ length: BAR_COUNT }, () => 1)))).toBe(14);
+    expect(BAR_COUNT).toBe(5);
+    expect(Math.max(...barHeights(Array.from({ length: BAR_COUNT }, () => 1)))).toBe(16);
     expect(CAPSULE_LEAST_HEIGHT).toBe(36 + 40 + 38);
   });
 
@@ -217,9 +225,7 @@ describe("radii, written down", () => {
     const found = new Set<string>();
     for (const { css: text } of sheets)
       for (const [, value] of text.matchAll(/border-radius:\s*([^;]+);/g)) found.add(`${value}`);
-    expect([...found].sort()).toEqual(
-      ["18px", "1px", "2px", "50%", "5px", "8px", "999px", "9px"].sort(),
-    );
+    expect([...found].sort()).toEqual(["18px", "1px", "50%", "5px", "8px", "999px", "9px"].sort());
     expect(rule(css("sheet-markdown.css"), ".sheet-md code")).toContain("border-radius: 5px;");
     expect(rule(css("meeting.css"), ".time-left")).toContain("border-radius: 1px;");
   });

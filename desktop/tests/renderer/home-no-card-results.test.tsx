@@ -104,7 +104,7 @@ describe("What Atlas did, for work that went with no card", () => {
     expect(row).not.toHaveTextContent(/your yes|you allowed/i);
   });
 
-  it("lists a routine Auto Review let Atlas save, and a run's cloud computer steps as one line", async () => {
+  it("folds a saved routine and cloud computer work into Behind the scenes with clean summaries", async () => {
     const engine = new FakeEngine();
     engine.trail.records = [
       went({
@@ -119,20 +119,55 @@ describe("What Atlas did, for work that went with no card", () => {
         text: "Acted on crm.test on the cloud computer",
         detail: "2 steps",
         origin: "cloud_computer",
+        out: false,
+        went_without_card: false,
         by: { kind: "allowed_once", name: null },
       }),
     ];
     const { user } = await openMainWindow({ engine });
     await railTo(user, "Activity");
 
-    const acted = await within(list()).findByRole("button", {
-      name: /^Acted on crm.test on the cloud computer/,
-    });
-    expect(acted).toHaveTextContent("Allowed by your Allow once earlier in this request");
-    await user.click(within(list()).getByRole("button", { name: /^Behind the scenes · 1/ }));
+    const behind = await within(list()).findByRole("button", { name: /^Behind the scenes · 2/ });
+    expect(
+      within(list()).queryByRole("button", { name: /^Acted on crm.test on the cloud computer/ }),
+    ).toBeNull();
+    expect(behind).toHaveAccessibleDescription(
+      "Saved the routine “Acme pricing watch” · Worked on the cloud computer",
+    );
+    await user.click(behind);
+    expect(
+      within(list()).getByRole("button", { name: /^Acted on crm.test on the cloud computer/ }),
+    ).toHaveTextContent("Allowed by your Allow once earlier in this request");
     expect(
       within(list()).getByRole("button", { name: /^Saved the routine “Acme pricing watch”/ }),
     ).toHaveTextContent("Allowed by Auto Review");
+  });
+
+  it("summarizes multiple folded cloud computer runs with a count", async () => {
+    const engine = new FakeEngine();
+    engine.trail.records = [
+      went({
+        id: "reviewed:clicks-1",
+        text: "Acted on crm.test on the cloud computer",
+        origin: "cloud_computer",
+        out: false,
+        went_without_card: false,
+        by: { kind: "allowed_once", name: null },
+      }),
+      went({
+        id: "reviewed:clicks-2",
+        text: "Acted on app.test on the cloud computer",
+        origin: "cloud_computer",
+        out: false,
+        went_without_card: false,
+        by: { kind: "allowed_once", name: null },
+      }),
+    ];
+    const { user } = await openMainWindow({ engine });
+    await railTo(user, "Activity");
+
+    const behind = await within(list()).findByRole("button", { name: /^Behind the scenes · 2/ });
+    expect(behind).toHaveAccessibleDescription("Worked on the cloud computer 2 times");
   });
 
   it("says the user's yes for what they decided, and leaves out a block card, which waits in Needs you", async () => {

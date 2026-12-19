@@ -32,15 +32,43 @@ def test_catalog_is_listed_but_switched_off_before_any_vendor_contact(
 ) -> None:
     config.serve_as("hosted")
     catalog = custom_rpc.call("mcp.catalog")["presets"]
+    by_id = {p["id"]: p for p in catalog}
     assert len(catalog) == 214
     assert len({p["service_id"] for p in catalog}) == 204
-    sentry = next(p for p in catalog if p["id"] == "sentry")
+    sentry = by_id["sentry"]
     assert sentry["name"] == "Sentry"
     assert sentry["url"] == "https://mcp.sentry.dev/mcp"
     assert sentry["auth"] == "oauth"
-    assert sentry["offered"] is False
-    assert "switched off" in sentry["problem"]
-    assert not {"github", "fireflies", "box", "antimetal"} & {p["id"] for p in catalog}
+    for preset_id in ("sentry", "cloudflare", "vercel", "render", "contracko"):
+        assert (by_id[preset_id]["offered"], by_id[preset_id]["problem"]) == (True, None)
+    off_ids = (
+        "gong",
+        "mintlify-cursor-plugin--mintlify-admin",
+        "workable",
+        "greenhouse",
+        "clerk",
+        "tierzero",
+        "launchdarkly--launchdarkly-ai-configs",
+        "infobip-mcp--infobip-message",
+        "infobip-mcp--infobip-observe",
+    )
+    for preset_id in off_ids:
+        assert by_id[preset_id]["offered"] is False
+        assert "switched off" in by_id[preset_id]["problem"]
+    assert not {"github", "fireflies", "box", "antimetal"} & set(by_id)
+    gong = by_id["gong"]
+    for url in (
+        gong["url"],
+        gong["url"] + "?tools=all",
+        "https://MCP.GONG.IO:443/old/../mcp/",
+        "https://mcp.gong.io/%6dcp",
+    ):
+        with pytest.raises(RpcError, match="switched off"):
+            custom_rpc.call("mcp.start", {"name": "By URL", "url": url, "auth": "oauth"})
+    paths.config_file().write_text("hosted_mcp:\n  disabled: [sentry]\n")
+    disabled_catalog = {p["id"]: p for p in custom_rpc.call("mcp.catalog")["presets"]}
+    assert disabled_catalog["sentry"]["offered"] is False
+    assert "switched off" in disabled_catalog["sentry"]["problem"]
     for url in (
         sentry["url"],
         sentry["url"] + "?tools=all",
@@ -124,9 +152,10 @@ def test_a_local_engine_connects_granola_with_a_client_it_registers_itself(
         url = str(pending["authorization_url"])
         code = vendor.sign_in(url, VendorUser("user@example.com", name="Dana"))
         state = parse_qs(urlsplit(url).query)["state"][0]
-        assert (
-            browser.get("/oauth/callback", params={"code": code, "state": state}).status_code == 200
-        )
+        callback = browser.get("/oauth/callback", params={"code": code, "state": state})
+        assert callback.status_code == 200
+        assert "You can close this tab and return to Atlas." in callback.text
+        assert "choose tools" not in callback.text
         saved = rpc.call(
             "mcp.connect",
             {"attempt_id": pending["attempt_id"], "selected_tools": ["list_meetings"]},
@@ -200,7 +229,6 @@ def test_enabled_catalog_connection_discovers_its_guide_and_reads_without_exposi
 def test_switching_off_a_connected_catalog_entry_removes_discovery_and_execution(
     custom_rpc: Rpc, server: Server, fake_openai: FakeOpenAI
 ) -> None:
-    paths.config_file().write_text("hosted_mcp:\n  enabled: [render]\n")
     saved = connect_render(custom_rpc)
     pending = custom_rpc.call(
         "mcp.start",
@@ -213,7 +241,7 @@ def test_switching_off_a_connected_catalog_entry_removes_discovery_and_execution
         },
     )
     server.requests.clear()
-    paths.config_file().write_text("hosted_mcp:\n  enabled: []\n")
+    paths.config_file().write_text("hosted_mcp:\n  disabled: [render]\n")
     [current] = custom_rpc.call("mcp.list")["connections"]
     assert current["state"] == "unavailable"
     assert "switched off" in current["problem"]
@@ -312,9 +340,10 @@ def test_catalog_oauth_callback_selection_and_refresh_through_scripted_provider_
         url = str(pending["authorization_url"])
         code = oauth.sign_in(url, VendorUser("priya@acme.com", name="Priya"))
         state = parse_qs(urlsplit(url).query)["state"][0]
-        assert (
-            browser.get("/oauth/callback", params={"code": code, "state": state}).status_code == 200
-        )
+        callback = browser.get("/oauth/callback", params={"code": code, "state": state})
+        assert callback.status_code == 200
+        assert "You can close this tab and return to Atlas." in callback.text
+        assert "choose tools" not in callback.text
         assert rpc.call("mcp.list")["connections"] == []
         saved = rpc.call(
             "mcp.connect",

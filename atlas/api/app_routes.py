@@ -17,6 +17,7 @@ from atlas.api import (
     linear_events,
     mac_coding_jobs,
     messaging_callbacks,
+    pagerduty_events,
     slack_events,
 )
 from atlas.api.answer_headers import AnswerHeaders
@@ -60,6 +61,7 @@ def source_routes(app: FastAPI, using: Using, instant: InstantSources | None) ->
     graph_events.add_routes(app, using.database, using.clock)
     custom_webhook_events.add_routes(app, using.database, using.clock)
     messaging_callbacks.add_routes(app, using.database, using.clock)
+    pagerduty_events.add_routes(app, using.database, using.clock)
 
 
 def http_routes(

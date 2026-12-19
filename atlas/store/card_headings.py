@@ -19,7 +19,38 @@ MOST_CHARS = 70
 _MARKS = re.compile(r"[*`]+|^\s*(?:#{1,6}|>)\s+")
 _DASH = re.compile(r"\s*[—–]\s*")
 _ADDRESS = re.compile(r"\S+@\S+\.\w+|https?://|www\.|\b[0-9a-f]{16,}\b", re.IGNORECASE)
-_ATLAS_FIRST = re.compile(r"^\s*atlas\b", re.IGNORECASE)
+_ATLAS_ADVERB = r"(?:just|already|still|also|never|now|recently|automatically)\s+"
+_ATLAS_ACTION = (
+    r"noticed|notices|checked|found|finds|prepared|prepares|drafted|flagged|reviewed"
+    r"|updated|sent|sends|saved|saves|created|creates|recommended|recommends|suggested|suggests"
+    r"|wanted|wants|needed|needs|stopped|spotted|caught|saw|discovered|identified|tracked"
+    r"|scheduled|booked|replied|emailed|messaged|followed|asked|reminded|warned|alerted"
+    r"|reported|summarized|summarised|gathered|pulled|fetched|wrote|completed|finished"
+    r"|paused|resumed|skipped|retried|waited|waiting"
+    r"|couldn't|could|can't|cannot|can|won't|will|wouldn't|would|shouldn't|should"
+    r"|didn't|did|doesn't|does|isn't|is|wasn't|was|hasn't|has|hadn't|had"
+)
+_ATLAS_META = (
+    r"reminders?|alerts?|updates?|summar(?:y|ies)|reports?|checks?|briefs?|briefings?"
+    r"|runs?|tasks?|rounds?|wake[- ]?ups?|notifications?|digests?|recaps?"
+)
+_ATLAS_POSSESSIVE_META = (
+    rf"{_ATLAS_META}|notes?|drafts?|estimates?|recommendations?|suggestions?|findings?"
+    r"|not|been|waiting|checking|looking|working|stuck|blocked"
+    r"|noticed|checked|found|prepared|drafted|flagged|reviewed|updated|sent|saved|created"
+    r"|recommended|suggested|stopped"
+)
+# Refuse Atlas as the agent subject or meta-machinery ("Atlas noticed...", "Atlas check",
+# "Atlas's summary", bare "Atlas"/"Atlas:"), while keeping products or projects named Atlas.
+_ATLAS_SUBJECT = re.compile(
+    r"^\s*atlas(?:"
+    r"\s*(?:$|:)"
+    r"|'(?:ll|d)\b"
+    rf"|\s+(?:(?:{_ATLAS_ADVERB})?(?:{_ATLAS_ACTION})|(?:{_ATLAS_META}))(?![\w-])"
+    rf"|'s?\s+(?:{_ATLAS_POSSESSIVE_META})(?![\w-])"
+    r")",
+    re.IGNORECASE,
+)
 _MACHINE = re.compile(
     r"\b(?:detected|generated|processed|pending|reminder|notification|fyi|approval|approve)\b",
     re.IGNORECASE,
@@ -274,7 +305,7 @@ def _checked(heading: object, source: Source, other_currency: bool) -> str | Non
     line = " ".join(_DASH.sub(", ", _MARKS.sub("", heading)).split())
     line = line.replace("’", "'").replace("“", '"').replace("”", '"')
     line = line.rstrip(".!?;:, ").strip()
-    if not line or _ADDRESS.search(line) or _ATLAS_FIRST.match(line) or _MACHINE.search(line):
+    if not line or _ADDRESS.search(line) or _ATLAS_SUBJECT.match(line) or _MACHINE.search(line):
         return None
     if other_currency and _DOLLARS.search(line):
         return None
@@ -710,6 +741,7 @@ HOLDING: dict[str, str] = {
     "graph.transcripts": "A Teams meeting transcript",
     "linear.issue": "An issue changed in Linear",
     "mail.changed": "New mail in {app}",
+    "pagerduty.incident": "An incident changed in PagerDuty",
     "slack.thread": "A Slack conversation moved",
 }
 

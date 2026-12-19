@@ -129,17 +129,17 @@ SELLING_AND_FINANCE = {
 # opt-out/exclusion field or absent optional status column is not a reason to refuse requested CRM
 # actions.
 PINNED_VERSIONS = {
-    "account-research": "c57435e8c2aee197569e6d64d9c2b1d44a6407f2cda41aea81a0817fb8529f4f",
+    "account-research": "836119d6011e324c9c1e9be0fa7cac067dd929cbc554aa2a58901ae80bf4d62e",
     "campaign": "2d5e997230df7cc9c3d8bb03a232cba44744418c4aebcc33c0bd4c331ae31783",
     "campaign-review": "006a3c4e25adf5f333981aa726cf38a8702b05513caaf0de246679a5aaac14ef",
     "cold-outreach": "37611f18cc24b3acdd6b86982927d5c8b328f52829ac3d8a59ca3d11dac7d9ad",
     "crm-work": "ed5c21de3319e1857623ade33338296db3b166dce067e1168dd6eb8e096cb07f",
     "lead-qualification": "83308f99a8a726963e3a77b5166d12a3b438509923814427634a21bdc96ffa60",
     "proactive-sales": "abacf110b806f3d4785defcdfe45d8652512f41e456ab96b11a135f525a709f7",
-    "prospecting": "99ae3186ea804dbb22df64bb45258f95e90653e5173e470738e40f97bafaa278",
+    "prospecting": "23a0036ed1382e7214a7fe00d38b191e592fb28aea754c06d1316937289addea",
     "reply-handling": "3af2a3de57cf892934ead5d0280f628e268256317aae9195533a79b869d081e0",
     "seller-context": "fcbb3486272a29b82234d6b1246ff91bdb8f22f76da09eb62bf075c19bae9b49",
-    "warm-outreach": "27a3e2d7f76102ef81e317aeb63c89515d28c33e07469dfa654b7d8ddbcc5999",
+    "warm-outreach": "3155077306c24f40860170337564282e13da5a778f0c714b5124951968563a22",
 }
 
 

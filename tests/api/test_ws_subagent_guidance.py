@@ -132,6 +132,29 @@ def test_past_two_rounds_of_its_own_atlas_is_told_once_to_hand_the_rest_off(
     assert json.dumps(calls[-1]["input"]).count(DELEGATE_NOW) == 1
 
 
+def test_send_to_user_acknowledgement_does_not_burn_one_of_the_two_inline_work_rounds(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    fake_openai.reply(
+        ToolCall("SendToUser", {"content": "Checking Gmail."}, call_id="ack"), when=_parent
+    )
+    fake_openai.reply(
+        ToolCall("Skill", {"name": "email-management"}, call_id="skill"), when=_parent
+    )
+    fake_openai.reply(_read("one"), when=_parent)
+    fake_openai.reply(_read("two"), when=_parent)
+    fake_openai.reply(
+        ToolCall("SendToUser", {"content": "Done.", "end_turn": True}, call_id="final"),
+        when=_parent,
+    )
+
+    rpc.submit(rpc.call("session.create")["session_id"], "Check my latest emails")
+
+    calls = [body for body in fake_openai.requests if _parent(body)]
+    assert [_told(body, DELEGATE_NOW) for body in calls] == [False, False, False, False, True]
+    assert json.dumps(calls[-1]["input"]).count(DELEGATE_NOW) == 1
+
+
 def test_once_a_subagent_is_doing_the_work_atlas_is_told_not_to_do_it_too(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:

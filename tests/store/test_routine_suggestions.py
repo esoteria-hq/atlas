@@ -248,7 +248,7 @@ def test_weekly_pipeline_read_needs_a_connected_crm_with_open_deals(
     )
 
     assert shown(database)["weekly-pipeline-read"] == (
-        "HubSpot is connected and your Rolodex holds 1 open deal."
+        "HubSpot is connected and People holds 1 open deal."
     )
 
 

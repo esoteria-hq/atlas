@@ -46,7 +46,7 @@ from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.coding_agent_kinds import MAC
-from atlas.coding_job_results import Artifact
+from atlas.coding_job_results import Artifact, user_error
 from atlas.config_coding_agents import agent_display_name
 from atlas.connections.reach import Using
 from atlas.devices.devices import NotAnswered, Refused
@@ -110,7 +110,7 @@ def view(session_id: str, job: Job, database: sqlite3.Connection) -> CodingJobCa
 def _error_line(job: Job) -> str | None:
     if job.state != "failed" or job.result is None or not job.result.error:
         return None
-    cleaned = " ".join(_from_its_repository(job.result.error, job).split())
+    cleaned = " ".join(_from_its_repository(user_error(job.result.error), job).split())
     if not cleaned:
         return None
     return cleaned if len(cleaned) <= 240 else cleaned[:237] + "..."
@@ -219,7 +219,9 @@ async def work(connection: RpcConnection, params: CodingJobWorkParams) -> Coding
     if job is None or task is None or job.deleted_at is not None:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "There's no such coding job.")
     result = job.result
-    summary = (result.summary or result.error) if result else None
+    summary = (
+        (result.summary or (user_error(result.error) if result.error else None)) if result else None
+    )
     said = CodingJobWorkResult(
         card=view(task.session_id, job, database),
         entries=[],

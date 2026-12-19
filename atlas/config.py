@@ -90,8 +90,11 @@ from atlas.config_supplies import research_rate as research_rate
 from atlas.config_supplies import youtube_quota as youtube_quota
 from atlas.config_text import one_line, replace_file, write_setting
 from atlas.config_voice import SpeechToTextConfig as SpeechToTextConfig
+from atlas.config_voice import configured_tts_model as configured_tts_model
+from atlas.config_voice import configured_tts_server as configured_tts_server
 from atlas.config_voice import configured_tts_voice as configured_tts_voice
 from atlas.config_voice import speech_to_text as speech_to_text
+from atlas.config_voice import tts_choice as tts_choice
 from atlas.config_voice import voice_keyterms as voice_keyterms
 from atlas.file_limits import FileReadingSettings
 from atlas.model_settings import Effort as Effort
@@ -255,7 +258,7 @@ def language_model() -> LanguageModelConfig:
             rolodex=_effort(effort, "rolodex"),
             vision=_effort(effort, "vision"),
             reading=_effort({"reading": "low", **effort}, "reading"),
-            background_run=_effort({"background_run": "low", **effort}, "background_run"),
+            background_run=_effort({"background_run": "high", **effort}, "background_run"),
             compose=_effort({"compose": "low", **effort}, "compose"),
             status_line=_effort({"status_line": "none", **effort}, "status_line"),
         ),
@@ -291,11 +294,19 @@ def subagent_models() -> dict[str, str]:
 
 
 def reviewer_model() -> ReviewerModel:
-    """Auto Review's own model and effort, models.yaml's `llm.reviewer`; a bad effort raises.
-    Without that line (or either half of it) Auto Review runs on `llm.model` at low effort."""
+    """Auto Review's own model and effort, models.yaml's `llm.reviewer`; a bad effort or
+    non-boolean `second_look` raises. Without that line (or either half of it) Auto Review runs on
+    `llm.model` at low effort."""
     llm = _section(_load(paths.models_file()), "llm")
     reviewer = {"model": llm["model"], "effort": "low", **_section(llm, "reviewer")}
-    return ReviewerModel(model=str(reviewer["model"]), effort=_effort(reviewer, "effort"))
+    second_look = reviewer.get("second_look", False)
+    if not isinstance(second_look, bool):
+        raise ValueError(f"models.yaml llm.reviewer.second_look is {second_look!r}, not a boolean")
+    return ReviewerModel(
+        model=str(reviewer["model"]),
+        effort=_effort(reviewer, "effort"),
+        second_look=second_look,
+    )
 
 
 def _compress_at(llm: dict[str, Any]) -> int:
@@ -464,7 +475,7 @@ def save_speech_model(model_id: str) -> None:
 
 def save_voice_preferences(*, language: str | None = None, voice: str | None = None) -> None:
     """Save the user's speech language (`auto` clears to multilingual auto-detect) and/or voice
-    memo Aura-2 voice under `voice:` in config.yaml, preserving all other voice settings."""
+    memo voice under `voice:` in config.yaml, preserving all other voice settings."""
     current = dict(_section(_load(paths.config_file()), "voice"))
     if language is not None:
         cleaned = language.strip().lower()
@@ -476,6 +487,34 @@ def save_voice_preferences(*, language: str | None = None, voice: str | None = N
         cleaned_voice = voice.strip()
         if cleaned_voice:
             current["tts_voice"] = cleaned_voice
+    save_line("voice", json.dumps(current))
+
+
+def save_tts_model(model_id: str) -> None:
+    """Speak voice memos with the TTS backend `model_id` names from now on, under `voice:`."""
+    current = dict(_section(_load(paths.config_file()), "voice"))
+    current["tts_model"] = model_id.strip()
+    save_line("voice", json.dumps(current))
+
+
+def save_tts_server(address: str, *, model: str, voice: str) -> None:
+    """Save and activate an OpenAI-compatible local TTS server under `voice:`."""
+    current = dict(_section(_load(paths.config_file()), "voice"))
+    current["tts_server"] = {
+        "address": address.strip(),
+        "model": model.strip(),
+        "voice": voice.strip(),
+    }
+    current["tts_model"] = "tts-server"
+    save_line("voice", json.dumps(current))
+
+
+def remove_tts_server() -> None:
+    """Disconnect the local TTS server; if it was active, return TTS selection to automatic."""
+    current = dict(_section(_load(paths.config_file()), "voice"))
+    current.pop("tts_server", None)
+    if current.get("tts_model") == "tts-server":
+        current.pop("tts_model", None)
     save_line("voice", json.dumps(current))
 
 
@@ -675,12 +714,8 @@ DEFAULT_SPEECH_VOICE = "aura-2-thalia-en"
 
 
 def speech_voice() -> str:
-    """The Deepgram voice voice memos are spoken in: the user's `voice.tts_voice` in config.yaml,
-    else models.yaml's `tts.voice`, else `DEFAULT_SPEECH_VOICE`."""
-    if chosen := configured_tts_voice():
-        return chosen
-    voice = _section(_load(paths.models_file()), "tts").get("voice")
-    return voice if isinstance(voice, str) and voice else DEFAULT_SPEECH_VOICE
+    """The active voice-memo voice id for the resolved TTS backend."""
+    return tts_choice().voice
 
 
 def watches_videos() -> bool:

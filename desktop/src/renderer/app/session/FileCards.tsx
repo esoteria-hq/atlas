@@ -1,6 +1,7 @@
 // The cards for the files an answer names on MEDIA: lines (Hermes's PreviewAttachment).
 import { createContext, use, useEffect, useRef, useState } from "react";
 import type { CodingJobComputer } from "../../../contract/generated";
+import { useChatExtras } from "../../api/chat-extras";
 import { useCodingJobCards } from "../../api/coding-jobs";
 import {
   type CardsAnswer,
@@ -23,6 +24,7 @@ import { isWebPage } from "../files/SealedPage";
 import { viewedPicture } from "../files/viewed-pictures";
 import { fileWord, sizeOf } from "../files/file-words";
 import { codingJobOf, isMacPath, MacFileCard } from "./MacFileCards";
+import { useBoxHandles } from "./box-handle";
 import { usePaneToggle, useSessionId } from "../side-pane/pane-toggle";
 
 export { useSessionId };
@@ -102,7 +104,10 @@ function Picture({ file }: { file: SessionFile }) {
   const { attach } = useLocalSource(file.id, file.mediaType);
   const files = useFilesApi();
   const sessionFiles = useSessionFiles(useSessionId()).data ?? [];
-  const [viewing, setViewing] = useState<number | null>(null);
+  const boxHandles = useBoxHandles();
+  const takesFiles = useChatExtras().messageFiles;
+  const canMarkup = boxHandles !== null && takesFiles;
+  const [viewing, setViewing] = useState<{ at: number; mode: "view" | "markup" } | null>(null);
   const [saving, setSaving] = useState(false);
   const shown = sessionFiles.some((each) => each.id === file.id) ? sessionFiles : [file];
   const chatPictures = shown.filter((each) => each.kind === "image");
@@ -113,13 +118,14 @@ function Picture({ file }: { file: SessionFile }) {
     await downloadFile(files, file);
     setSaving(false);
   };
-  const open = () =>
-    setViewing(
-      Math.max(
+  const open = (mode: "view" | "markup" = "view") =>
+    setViewing({
+      at: Math.max(
         0,
         chatPictures.findIndex((each) => each.id === file.id),
       ),
-    );
+      mode,
+    });
   return (
     <div
       role="group"
@@ -130,7 +136,7 @@ function Picture({ file }: { file: SessionFile }) {
         data-raw="tile"
         type="button"
         aria-label={`Open ${file.name}`}
-        onClick={open}
+        onClick={() => open("view")}
         className="block w-full overflow-hidden bg-well"
       >
         <img
@@ -140,9 +146,15 @@ function Picture({ file }: { file: SessionFile }) {
         />
       </button>
       <div className="absolute top-2 right-2 flex items-center gap-1.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-        <Button variant="quiet" size="sm" onClick={open}>
+        <Button variant="quiet" size="sm" onClick={() => open("view")}>
           View
         </Button>
+        {canMarkup && (
+          <Button variant="quiet" size="sm" onClick={() => open("markup")}>
+            <Icon name="pen" size="xs" />
+            Mark up
+          </Button>
+        )}
         {file.driveFile && <DriveFileKey driveFile={file.driveFile} removed={file.driveRemoved} />}
         {downloading && (
           <Button
@@ -161,7 +173,12 @@ function Picture({ file }: { file: SessionFile }) {
         <UnfinishedLine unfinished={file.unfinished} className="block bg-paper-2 px-3 py-1.5" />
       )}
       {viewing !== null && (
-        <PictureViewer pictures={pictures} at={viewing} onClose={() => setViewing(null)} />
+        <PictureViewer
+          pictures={pictures}
+          at={viewing.at}
+          initialMode={viewing.mode}
+          onClose={() => setViewing(null)}
+        />
       )}
     </div>
   );

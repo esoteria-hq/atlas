@@ -1,26 +1,41 @@
 ---
 name: using-intercom
-description: "Inspect the prepared Intercom integration, its MCP route and supported task procedure; this provider is currently disabled."
+description: "When the user wants to read or search Intercom conversations, contacts, companies, admins, or Help Center articles, add contact notes, reply to conversations, or create Help Center articles, read this before your first Intercom step."
+requires_tools: [SearchAppActions, RunAppAction]
 ---
 
-# Using Intercom
+# Intercom
 
-This integration is disabled in the current Atlas build. Loading this guide does not enable
-it, add an account or grant operations. Report that state when the user asks to use it.
-Existing provider switches remain authoritative; use a different provider only when the user
-authorizes that choice.
+Use `SearchAppActions` with `app="intercom"` for exact schemas and `RunAppAction` against the user's connected Intercom workspace. Never ask for an Intercom Access Token in chat; the user connects their Access Token and region on the Connectors page.
 
-## Prepared execution route
+## Regional hosting
 
-The integration uses Streamable HTTP MCP through the provider's current tool list, authenticated with provider OAuth handled by Atlas.
-The shared tools are `SearchAppActions` and `RunAppAction`; their names do not imply REST.
-Its stable app identifier is `intercom`. Its display name is Intercom.
+Intercom workspaces are pinned to one data hosting region chosen at connection setup:
 
-If a future supported release enables this provider, discover the currently available account
-and operation schema with `SearchAppActions`, then use the exact returned action and connection
-with `RunAppAction`. Keep account permissions, selected sources, operation effects and runtime
-review intact. Copying a vendor's own skill cannot supply missing capabilities or grants.
+- **US:** `api.intercom.io` (default)
+- **EU:** `api.eu.intercom.io`
+- **AU:** `api.au.intercom.io`
 
-Read `references/workflows.md` for the prepared task procedure and `using-connected-apps` for
-shared account, pagination and outcome rules. Credentials stay in Atlas's authenticated
-transport. Sign-in and key setup use the connection interface, never ordinary chat or scripts.
+Atlas routes every request automatically to the connected region with `Intercom-Version: 2.11`. If an account returns a region mismatch or reconnect prompt, ask the user to reconnect with the workspace's actual region.
+
+## Common workflows
+
+1. **Conversation triage and review:**
+   - Call `list_conversations` (capped at `per_page=50`, paginating via `starting_after`) or `search_conversations` with a structured `query` such as `{"field": "state", "operator": "=", "value": "open"}`.
+   - Call `get_conversation` with `display_as="plaintext"` to read full thread parts cleanly before drafting any reply.
+2. **Contact and company lookup:**
+   - Call `search_contacts` with a `query` on `email`, `name`, or `external_id`, then `get_contact` for the full profile.
+   - Call `list_companies` (capped at `per_page=50`, paginating via `page`) for company records.
+   - Call `create_note` to record internal context on a contact.
+3. **Replying to a conversation:**
+   - Call `get_me` or `list_admins` first to confirm the `admin_id` authoring the reply.
+   - Call `reply_conversation` with `type="admin"` and `message_type="note"` for an internal teammate note, or `message_type="comment"` for a customer-visible reply.
+4. **Help Center articles:**
+   - Call `list_articles` (capped at `per_page=50`) and `get_article` to inspect existing documentation.
+   - Call `create_article` with an integer `author_id` from `get_me` or `list_admins`. Default to `state="draft"` unless the user explicitly asks to publish.
+
+## Boundaries and approval gates
+
+- Read operations (`get_me`, `list_conversations`, `get_conversation`, `search_conversations`, `search_contacts`, `get_contact`, `list_companies`, `list_articles`, `get_article`, `list_admins`) run immediately.
+- Write operations (`reply_conversation`, `create_note`, `create_article`) require review. Customer-facing replies (`reply_conversation`) and Help Center articles (`create_article`) are visible to others and always wait for the user's explicit approval card click before sending or publishing.
+- Destructive operations (deleting contacts, conversations, or articles) and workspace administration are never offered.

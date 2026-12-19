@@ -181,7 +181,7 @@ def test_get_list_and_cancel_answer_the_jobs_this_chat_launched(
 
     got = output(fake_openai, "get")
     assert (got["job_id"], got["state"], got["title"]) == (job_id, "working", "Fix the login")
-    assert got["agent"] == "Atlas's coding agent"
+    assert got["agent"] == "Pi"
     [listed] = output(fake_openai, "list")["jobs"]
     assert (listed["job_id"], listed["state"]) == (job_id, "working")
     assert "No coding job" in output(fake_openai, "unknown")["error"]
@@ -359,7 +359,7 @@ def test_each_coding_job_is_on_the_trail_with_how_it_stands(
     session, job_id = _launched(fake_openai, rpc)
 
     [working] = rpc.call("trail.list", {"kind": "did"})["records"]
-    assert working["text"] == "Handed “Fix the login” to Atlas's coding agent"
+    assert working["text"] == "Handed “Fix the login” to Pi"
     assert working["detail"] == f"Working · acme/private · atlas/{job_id}"
     assert working["link"]["to"] == "session"
 

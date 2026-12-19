@@ -264,7 +264,7 @@ ROUTES = (
 # One home folder (docs/adr/2026-10-31-one-home-folder-on-the-cloud-computer.md).
 WHERE_THINGS_ARE = (
     "# Where things are\n"
-    "Memory, the Rolodex, the Notepad and skills are on Atlas's server: reach them through "
+    "Memory, People, the Notepad and skills are on Atlas's server: reach them through "
     "their tools{not_files}.{home}{published}"
 )
 WHERE_NOT_FILES = ", not as files on the cloud computer"
@@ -315,10 +315,11 @@ FOLLOW_THE_ROUTES = ": follow the route order and what you can do on your own."
 
 PEOPLE_HEADING = "# People, companies and documents"
 ROLODEX_PAGES = (
-    "The Rolodex (ReadRolodexIndex, SearchRolodex, ReadRolodexFile) is Atlas's own page on each "
+    "People (ReadRolodexIndex, SearchRolodex, ReadRolodexFile) is Atlas's own page on each "
     "person and company the user works with: who they are, deals, who owes what, campaigns, "
     "every touch and whom they're tied to, each with its source. Look there first; "
-    "FindRolodexRoutes finds who could introduce the user to someone."
+    "FindRolodexRoutes finds who could introduce the user to someone. Call this feature People "
+    'to the user, never "Rolodex".'
 )
 ROLODEX_CATCH_UP = (
     "A page is as of its updated day: before you rely on one for work (a draft, a brief, a "
@@ -330,7 +331,7 @@ ROLODEX_CATCH_UP = (
 ROLODEX_CATCH_UP_BY_NOTE = (
     "A page is as of its updated day: before you rely on one for work (a draft, a brief, a "
     "meeting, a card), check that person's sources since then. This run changes no page: when "
-    "something changed, leave a Rolodex note with LeaveRolodexNote (whom it is about, the claim, "
+    "something changed, leave a note with LeaveRolodexNote (whom it is about, the claim, "
     "the exact words and where they were), and the next reading checks it against its sources."
 )
 LEFT_OUT = (
@@ -362,18 +363,18 @@ MEMORY = " ".join(
 )
 HEARD_HERE = v2.HEARD_HERE
 PEOPLE_IN_THE_ROLODEX = (
-    "Facts about the people and companies the user deals with belong to the Rolodex, not memory."
+    "Facts about the people and companies the user deals with belong to People, not memory."
 )
 ROLODEX_USERS_WORD = (
     "When the user corrects what Atlas knows of a person or company (they moved, their role, "
     "what they are to the user, that they're a colleague, not to write to them), or asks you to "
     "change a page, change the page now with UpdateRolodex, giving their words as users_word, the "
     "line marked **You said** with the date, and say so in passing once it's saved. "
-    f"{FOUND_AT_THEIR_ASK} Anything else they mention about people, the Rolodex's next "
+    f"{FOUND_AT_THEIR_ASK} Anything else they mention about people, Atlas's next People "
     f"reading files from this chat. {THE_USERS_CONTACTS}"
 )
 ROLODEX_NOTES = (
-    "Something you learn here about a person or company goes in a Rolodex note with "
+    "Something you learn here about a person or company goes in a note with "
     "LeaveRolodexNote, not memory: this run changes no page, and the next reading checks the note "
     "against its sources."
 )

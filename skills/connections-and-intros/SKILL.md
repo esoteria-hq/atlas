@@ -21,7 +21,7 @@ Track identified, drafted, asked, accepted, intro made, meeting held, stalled, d
 Rank warm intro paths to a prospect and draft the ask. **Never auto-send.** Update Warm intro status and Touch owner on confirm.
 
 ## Path types (evidenced only)
-Start from the Rolodex: find the target's page, or their company's, with SearchRolodex, then run FindRolodexRoutes to it. Each route runs through people the user is in touch with, every step with the line that ties the two, so a route is evidence. Read the pages along the best routes (ReadRolodexFile) before you rank them. Then look for the other paths.
+Start from People: find the target's page, or their company's, with SearchRolodex, then run FindRolodexRoutes to it. Each route runs through people the user is in touch with, every step with the line that ties the two, so a route is evidence. Read the pages along the best routes (ReadRolodexFile) before you rank them. Then look for the other paths.
 1. **Common connections** found by FindRolodexRoutes, ones the user confirms, or ones that appear in their graph / exports
 2. **Shared past employers** with the target (from sourced profiles or CRM, not guessed)
 3. **Personal-tone old threads** (Gmail or pasted) with the connector or target
@@ -31,7 +31,7 @@ Drop inventable "mutuals". If none qualify, say honestly: no warm path.
 
 ## Inputs
 - Target name/company (typed, Salesforce/Notion row, or CSV)
-- The user's Rolodex: the target's page and the routes to it (SearchRolodex, FindRolodexRoutes)
+- People: the target's page and the routes to it (SearchRolodex, FindRolodexRoutes)
 - Connection graph / export / pasted mutuals
 - Gmail old threads when connected (or pasted examples)
 - Field map for Warm intro status + Touch owner
@@ -55,7 +55,7 @@ Score each path High / Med / Low with:
 - **Never auto-send**
 
 ## List write-back
-Whatever the CRM holds, record each ask and its outcome (identified, ask drafted, asked, intro made, stalled, declined) on the target's and the connector's Rolodex pages (UpdateRolodex (action write)), and keep an ask the connector hasn't answered as an Open item (open_items), so a stalled request gets followed up.
+Whatever the CRM holds, record each ask and its outcome (identified, ask drafted, asked, intro made, stalled, declined) on the target's and the connector's People pages (UpdateRolodex (action write)), and keep an ask the connector hasn't answered as an Open item (open_items), so a stalled request gets followed up.
 
 On user confirm, set:
 - **Warm intro status** (e.g. identified / ask drafted / asked / intro made / stalled)

@@ -14,7 +14,7 @@ retained campaign's dispatcher or grant missing vendor permissions.
 ## Procedure
 
 1. Identify the exact company/domain and person, research question, depth and allowed source scope. Do not merge same-name entities without evidence.
-2. Read relevant supplied material, Rolodex and available CRM/mail context. No CRM connection is required; a missing source remains a stated coverage gap.
+2. Read relevant supplied material, People and available CRM/mail context. No CRM connection is required; a missing source remains a stated coverage gap.
 3. Research company basics, operating model, recent events and the relevant person's responsibility. Prefer dated primary evidence; trace duplicate news back to the original.
 4. Connect corroborated events to possible priorities explicitly as inference, not established buying intent. Keep source, observation date and uncertainty.
 5. Compare the account against current ICP and hard exclusions. Separate factual fit, unknown fields and disqualifying evidence.

@@ -4,7 +4,7 @@
 // first next time, and the Ask first rule that key saves, naming the action and whom it reached.
 import type { TrailAttribution, TrailEntry } from "../../api/trail";
 import { wentThrough } from "../../../shared/yes-word";
-import { letGoBy } from "../trail";
+import { byWords, letGoBy } from "../trail";
 
 interface WorkKind {
   origin: RegExp;
@@ -46,15 +46,21 @@ export const resultOutcome = (record: TrailEntry): string =>
     record.attribution?.yes ?? kindOf(record)?.yes ?? (record.flags?.out ? "Send" : "Do"),
   );
 
+export function homeByWords(by: TrailAttribution["by"]): string | null {
+  if (by?.kind === "auto_review") return null;
+  return byWords(by);
+}
+
 export function letGoOf(by: TrailAttribution["by"]): { label: string; words?: string } | null {
   if (!by) return null;
   const went = (words: string) => ({ label: "Went without asking", words });
   switch (by.kind) {
     case "asked":
       return { label: "You asked for this" };
+    case "auto_review":
+      return { label: "Went without asking" };
     case "rule":
     case "always_allow":
-    case "auto_review":
     case "allowed_once":
     case "routine":
       return went(letGoBy(by.kind, by.name));

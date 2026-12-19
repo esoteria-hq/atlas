@@ -66,6 +66,7 @@ from atlas.store import (
     financial,
     financial_accounting,
     info_card_ids,
+    notifications,
     open_items,
     published_files,
     review_sources,
@@ -75,6 +76,7 @@ from atlas.store import (
     stuck_cards,
     stuck_needs,
     task_inputs,
+    task_states,
     tasks,
     unread_sources,
     waits,
@@ -283,11 +285,11 @@ def _view(
         if card.open_item_id
         else None,
         own_work=execution_cards.own_work_card(connection.database, card.task_id) is not None,
-        urgency=card_urgency.of(
-            connection.database, card, now=connection.accounts.clock().timestamp()
-        )
-        if work.needs_you
-        else None,
+        urgency=(
+            card_urgency.of(connection.database, card, now=connection.accounts.clock().timestamp())
+            if work.needs_you or notifications.urgent_reason(connection.database, card.task_id)
+            else None
+        ),
         ends=card_ends.of(connection.database, card.task_id) if work.needs_you else None,
         answers=[
             ExecutionAnswer(
@@ -466,9 +468,7 @@ async def ask(connection: Connection, params: ExecutionAskParams) -> ExecutionAs
         connection.database.execute(
             "INSERT INTO execution_followups VALUES(?,?)", (task.id, card.id)
         )
-        connection.database.execute(
-            "UPDATE tasks SET status='ready',owner=NULL,lease_until=0 WHERE id=?", (task.id,)
-        )
+        task_states.release_to_ready(connection.database, task.id)
     return ExecutionAskResult(task_id=task.id, session_id=session_id)
 
 

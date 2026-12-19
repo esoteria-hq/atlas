@@ -7,7 +7,7 @@ import { openMainWindow, railTo } from "./open-main-window";
 import { NOW } from "./people-fixtures";
 
 const STOPPED =
-  "Atlas stopped filling your Rolodex when it lost access to Google. Reconnect Google to bring in the rest.";
+  "Atlas stopped building your People list when it lost access to Google. Reconnect Google to bring in the rest.";
 async function stoppedLine(): Promise<HTMLElement> {
   const box = (await screen.findByText(STOPPED)).parentElement;
   if (!box) throw new Error("the stopped line has no box");
@@ -99,8 +99,8 @@ function engineWith(...entries: ReturnType<typeof entryOf>[]): FakeEngine {
 
 async function openRolodex(engine: FakeEngine) {
   const page = await openMainWindow({ engine });
-  await railTo(page.user, "Rolodex");
-  await screen.findByRole("heading", { level: 1, name: "Rolodex" });
+  await railTo(page.user, "People");
+  await screen.findByRole("heading", { level: 1, name: "People" });
   return page;
 }
 
@@ -111,13 +111,12 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("the Rolodex on its pages", () => {
-  it("files every page under the tab its top block gives it, counting each", async () => {
+  it("files every page under the tab its top block gives it, promoting You owe and Going cold", async () => {
     const engine = engineWith(PRIYA, RAJ, LEO, SAM, NORTHWIND);
     const { user } = await openRolodex(engine);
 
-    expect(await screen.findByRole("tablist", { name: "Who to show" })).toHaveTextContent(
-      "Everyone 3Clients 1Prospects 1",
-    );
+    const tabs = await screen.findByRole("tablist", { name: "Who to show" });
+    expect(tabs).toHaveTextContent("Everyone 3You owe, needs your follow-up 1Going cold 1");
     const pick = async (name: string) => {
       await user.click(screen.getByRole("button", { name: /^More relationships/ }));
       await user.click(
@@ -129,7 +128,7 @@ describe("the Rolodex on its pages", () => {
       within(await screen.findByRole("menu"))
         .getAllByRole("menuitemradio")
         .map((item) => item.textContent),
-    ).toEqual(["You owe 1", "Going cold 1", "No reply yet 1", "Pitches 1"]);
+    ).toEqual(["Clients 1", "Prospects 1", "No reply yet 1", "Pitches 1"]);
     await user.keyboard("{Escape}");
     expect(rowNames()).toEqual(["Priya Shah", "Leo Park", "Raj Mehta"]);
 
@@ -140,23 +139,52 @@ describe("the Rolodex on its pages", () => {
       ),
     );
     expect(rowNames()).toEqual(["Northwind"]);
-    await pick("You owe 1");
+    expect(within(panel()).getByRole("button", { name: /Northwind/ })).toHaveTextContent(
+      /^NNorthwindClient$/,
+    );
+
+    await user.click(within(tabs).getByRole("tab", { name: /You owe/ }));
     expect(rowNames()).toEqual(["Priya Shah"]);
-    await pick("Going cold 1");
+    await user.click(within(tabs).getByRole("tab", { name: /Going cold/ }));
     expect(rowNames()).toEqual(["Raj Mehta"]);
+    await pick("Clients 1");
+    expect(rowNames()).toEqual(["Priya Shah"]);
   });
 
-  it("shows each person's name and company only, and opens their page from the row", async () => {
-    const engine = engineWith(PRIYA, RAJ);
+  it("shows rich scannable rows with deal pill in ink, You owe, Waiting on you, and Quiet days", async () => {
+    const priyaWithDeal = entryOf({
+      ...PRIYA,
+      waiting_on_user: true,
+      open_deal: {
+        name: "Northwind pilot",
+        amount: 48000,
+        currency: "USD",
+        stage: "negotiating",
+        close: "2026-10-30",
+        last_touch: null,
+      },
+    });
+    const engine = engineWith(priyaWithDeal, RAJ, LEO);
     const { user } = await openRolodex(engine);
 
-    const row = await within(panel()).findByRole("button", { name: /Priya Shah/ });
-    expect(row).toHaveTextContent(/^PSPriya ShahNorthwind$/);
-    expect(within(panel()).getByRole("button", { name: /Raj Mehta/ })).toHaveTextContent(
-      /^RMRaj Mehta$/,
-    );
+    const priyaRow = await within(panel()).findByRole("button", { name: /Priya Shah/ });
+    expect(priyaRow).toHaveTextContent(/^PSPriya ShahVP Sales, Northwind\$48,000You owe 1$/);
+    expect(priyaRow).not.toHaveTextContent("Waiting on you");
+    const dealPill = within(priyaRow).getByText("$48,000");
+    expect(dealPill.className).toContain("text-ink");
+    expect(dealPill.className).toContain("tabular-nums");
+    expect(dealPill.className).toContain("bg-grow-soft");
+    expect(dealPill.className).not.toMatch(/text-grow|text-green|text-amber|text-yellow/);
+    expect(dealPill.querySelector(".bg-grow")).not.toBeNull();
+
+    const leoRow = within(panel()).getByRole("button", { name: /Leo Park/ });
+    expect(leoRow).toHaveTextContent(/^LPLeo ParkWaiting on you$/);
+
+    const rajRow = within(panel()).getByRole("button", { name: /Raj Mehta/ });
+    expect(rajRow).toHaveTextContent(/^RMRaj MehtaQuiet 24d$/);
     expect(screen.queryByText(/has been quiet since/)).toBeNull();
-    await user.click(row);
+
+    await user.click(priyaRow);
     expect(await screen.findByRole("heading", { level: 1, name: "Priya Shah" })).toBeVisible();
     expect(engine.rolodexPages.opened).toEqual(["people/priya-shah.md"]);
   });
@@ -166,7 +194,7 @@ describe("the Rolodex on its pages", () => {
     const { user } = await openRolodex(engine);
 
     expect(await screen.findByRole("tablist", { name: "Who to show" })).toHaveTextContent(
-      "Everyone 2Clients 1Prospects 1",
+      "Everyone 2You owe, needs your follow-up 1Going cold 1",
     );
     const pagesTabs = screen.getByRole("tablist", { name: "Companies, deals and topics" });
     expect(pagesTabs).toHaveTextContent("Companies 1Deals 1Topics 1");
@@ -221,9 +249,9 @@ describe("the Rolodex on its pages", () => {
     const { user } = await openRolodex(engine);
 
     await user.click(await screen.findByRole("button", { name: "Add someone" }));
-    const drawer = await screen.findByRole("dialog", { name: "Add to Rolodex" });
+    const drawer = await screen.findByRole("dialog", { name: "Add to People" });
     await user.click(within(drawer).getByRole("button", { name: "Ask Atlas instead" }));
-    expect((await engine.nextRun()).prompt).toBe("Add someone to my Rolodex");
+    expect((await engine.nextRun()).prompt).toBe("Add someone to People");
   });
 
   it("finds pages through the engine once typing settles", async () => {
@@ -272,6 +300,7 @@ describe("the Rolodex on its pages", () => {
     const { user } = await openRolodex(engine);
 
     const reach = await screen.findByRole("region", { name: "Within reach" });
+    expect(screen.queryByRole("button", { name: /Within reach/ })).toBeNull();
     expect(reach).toHaveTextContent("Nina Ross");
     expect(reach).toHaveTextContent(/through\s*Priya Shah/);
     expect(
@@ -369,7 +398,7 @@ describe("the Rolodex on its pages", () => {
     await openRolodex(engine);
     expect(
       await screen.findByText(
-        "Atlas is still filling your Rolodex: it has read back to Aug 1 so far.",
+        "Atlas is still building your People list: it has read back to Aug 1 so far.",
       ),
     ).toBeVisible();
 
@@ -382,7 +411,7 @@ describe("the Rolodex on its pages", () => {
       stopped_by: null,
     };
     act(() => engine.rolodexChanged());
-    await waitFor(() => expect(screen.queryByText(/still filling your Rolodex/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/still building your People list/)).toBeNull());
   });
 
   it("once the mail is read back, says how many people are left to read as they go", async () => {
@@ -397,13 +426,13 @@ describe("the Rolodex on its pages", () => {
     };
     await openRolodex(engine);
     expect(
-      await screen.findByText("Atlas is still filling your Rolodex: 34 people left to read."),
+      await screen.findByText("Atlas is still building your People list: 34 people left to read."),
     ).toBeVisible();
 
     engine.rolodexPages.firstFill = { ...engine.rolodexPages.firstFill, people_left: 8 };
     act(() => engine.rolodexChanged());
     expect(
-      await screen.findByText("Atlas is still filling your Rolodex: 8 people left to read."),
+      await screen.findByText("Atlas is still building your People list: 8 people left to read."),
     ).toBeVisible();
   });
 
@@ -419,7 +448,7 @@ describe("the Rolodex on its pages", () => {
     };
     await openRolodex(engine);
     expect(
-      await screen.findByRole("heading", { name: /^Atlas is still filling your Rolodex/ }),
+      await screen.findByRole("heading", { name: /^Atlas is still building your People list/ }),
     ).toBeVisible();
   });
 
@@ -448,7 +477,7 @@ describe("the Rolodex on its pages", () => {
     act(() => engine.rolodexChanged());
     expect(
       await screen.findByRole("heading", {
-        name: "Atlas is still filling your Rolodex: 2 people left to read.",
+        name: "Atlas is still building your People list: 2 people left to read.",
       }),
     ).toBeVisible();
     expect(screen.queryByText(STOPPED)).toBeNull();
@@ -488,7 +517,7 @@ describe("the Rolodex on its pages", () => {
     await openRolodex(engine);
     const line = await stoppedLine();
     expect(rowNames()).toEqual(["Priya Shah"]);
-    expect(screen.queryByText(/still filling your Rolodex/)).toBeNull();
+    expect(screen.queryByText(/still building your People list/)).toBeNull();
     expect(within(line).getByRole("button", { name: "Reconnect Google" })).toBeVisible();
   });
 
@@ -507,11 +536,13 @@ describe("the Rolodex on its pages", () => {
     };
     await openRolodex(engine);
     const line = await screen.findByText(
-      "Atlas stopped filling your Rolodex when it lost access to Google (dana@northwind.io). Reconnect Google to bring in the rest.",
+      "Atlas stopped building your People list when it lost access to Google (dana@northwind.io). Reconnect Google to bring in the rest.",
     );
     expect(line).toBeVisible();
     expect(
-      screen.getByText("Atlas is still filling your Rolodex: it has read back to Aug 1 so far."),
+      screen.getByText(
+        "Atlas is still building your People list: it has read back to Aug 1 so far.",
+      ),
     ).toBeVisible();
     expect(screen.queryByText("Atlas adds people as you work with them.")).toBeNull();
   });

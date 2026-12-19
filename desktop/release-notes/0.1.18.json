@@ -1,0 +1,32 @@
+{
+  "new": [
+    {
+      "name": "Faster subscription chats and search",
+      "sentence": "Fail over across connected subscriptions, keep sessions warm for quicker replies, and search the web using your subscription."
+    },
+    {
+      "name": "Video, audio, and image markup",
+      "sentence": "Generate videos and audio in Make Studio, and mark up screenshots with freehand drawing, arrows, and numbered comment pins."
+    },
+    {
+      "name": "New data, commerce, and DevOps apps",
+      "sentence": "Connect BigQuery, Snowflake, Shopify, Google Analytics, Google Ads, Meta Ads, Datadog, PagerDuty, Intercom, OneNote, Teams, and finance accounts."
+    },
+    {
+      "name": "Rich chat cards, tables, and sheets",
+      "sentence": "Explore travel, dining, and spending cards in chat, view syntax-highlighted code and math, and copy from 10,000-row spreadsheets."
+    },
+    {
+      "name": "Faster approvals and inbox cleanup",
+      "sentence": "Approve drafts by typing yes, step through multi-draft batches, clean up your inbox in bulk, and import past memories."
+    }
+  ],
+  "fixed": [
+    "Live chats now run ahead of background tasks, and messages you send while offline queue automatically until you reconnect.",
+    "Auto Review interrupts you less on routine work, shows target websites on cards, and automatically retires unused Allow rules.",
+    "Dictate and Compose waveforms now track soft speech evenly and no longer freeze during back-to-back voice takes.",
+    "Background tasks now wrap up with partial findings instead of stalling, and connected apps run before browser fallbacks.",
+    "Undo banners now clear after five seconds with a close button, and connector sign-in pages clearly show connection status."
+  ],
+  "more_fixes": 2
+}

@@ -1,7 +1,6 @@
 """A fact about someone the user said in chat reaches their Rolodex page through a note the next
 reading applies."""
 
-import time
 from contextlib import closing
 from pathlib import Path
 
@@ -12,7 +11,7 @@ from atlas.store import rolodex_forgotten, rolodex_notes, rolodex_readings
 from atlas.store.db import connect
 from atlas.store.rolodex_forgotten import Forgotten
 from atlas.store.rolodex_pages import read
-from tests.api.loop_passes import engine_passes
+from tests.api.loop_passes import Passes, engine_passes
 from tests.api.memory_calls import lines_on_disk
 from tests.api.memory_handover_cases import (
     QUOTED_REPLY,
@@ -30,7 +29,8 @@ from tests.api.memory_handover_cases import (
 )
 from tests.api.memory_handover_cases import app_options as app_options
 from tests.api.memory_handover_cases import clock as clock
-from tests.api.rolodex_readings import ROLE, ended, readings, to_read
+from tests.api.memory_handover_cases import envelopes as envelopes
+from tests.api.rolodex_readings import ROLE, ended, looked, looked_at_least, readings, to_read
 from tests.api.rpc import Rpc
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
@@ -45,10 +45,10 @@ def test_a_fact_about_someone_said_in_chat_reaches_their_page_through_a_note(
     fake_google: FakeGoogle,
     fake_openai: FakeOpenAI,
     clock: MovableClock,
+    envelopes: Passes,
     isolated_home: Path,
 ) -> None:
-    mail_connected(rpc, browser, fake_google)
-    until(lambda: checked_at() == clock.now.timestamp(), "the upkeep's first check")
+    mail_connected(rpc, browser, fake_google, envelopes)
     chat = rpc.call("session.create")["session_id"]
     fake_openai.reply("Congratulations to him.")
     rpc.submit(chat, "Sasha is our new CTO, he started Monday")
@@ -75,7 +75,11 @@ def test_a_fact_about_someone_said_in_chat_reaches_their_page_through_a_note(
 
     clock.now = at(4, 30)
     until(
-        lambda: rolodex_notes.pending(connect()) != [] and daily(isolated_home) != [],
+        lambda: (
+            checked_at() == at(4, 30).timestamp()
+            and rolodex_notes.pending(connect()) != []
+            and daily(isolated_home) != []
+        ),
         "the upkeep's note and the day's line",
     )
     engine_passes(fake_openai)
@@ -135,9 +139,9 @@ def test_each_source_is_read_by_one_job_the_reading_never_the_chats_the_upkeep_n
     fake_google: FakeGoogle,
     fake_openai: FakeOpenAI,
     clock: MovableClock,
+    envelopes: Passes,
 ) -> None:
-    mail_connected(rpc, browser, fake_google)
-    until(lambda: checked_at() == clock.now.timestamp(), "the upkeep's first check")
+    mail_connected(rpc, browser, fake_google, envelopes)
     chat = rpc.call("session.create")["session_id"]
     fake_openai.reply("Good to know.")
     rpc.submit(chat, "Priya at Northwind is my favourite customer")
@@ -146,8 +150,11 @@ def test_each_source_is_read_by_one_job_the_reading_never_the_chats_the_upkeep_n
     fake_openai.reply("Read Priya.")
 
     clock.now = at(10, 16)
-    until(lambda: len(upkeeps(fake_openai)) == 1, "the upkeep's pass")
-    until(lambda: "priya@northwind.com" in [row[0] for row in to_read()], "Priya waiting")
+    until(
+        lambda: len(upkeeps(fake_openai)) == 1 and checked_at() == at(10, 16).timestamp(),
+        "the upkeep's pass",
+    )
+    looked(envelopes, lambda: "priya@northwind.com" in [row[0] for row in to_read()])
     clock.now = at(11)
     until(lambda: ended("nightly") == ["completed"], "the hourly reading")
 
@@ -175,9 +182,8 @@ def test_each_source_is_read_by_one_job_the_reading_never_the_chats_the_upkeep_n
         )
     )
     clock.now = at(11, 31)
-    clock.now = at(12, 30)
-    until(lambda: checked_at() == at(12, 30).timestamp(), "the next check")
-    time.sleep(0.5)
+    looked(envelopes, lambda: looked_at_least(at(11, 31)))
+    until(lambda: checked_at() == at(11, 31).timestamp(), "the next check")
     assert len(upkeeps(fake_openai)) == 1
 
 
@@ -187,8 +193,9 @@ def test_code_not_the_reading_tells_whether_a_chats_note_holds_what_the_user_sai
     fake_google: FakeGoogle,
     fake_openai: FakeOpenAI,
     clock: MovableClock,
+    envelopes: Passes,
 ) -> None:
-    mail_connected(rpc, browser, fake_google)
+    mail_connected(rpc, browser, fake_google, envelopes)
     chat = rpc.call("session.create")["session_id"]
     fake_openai.reply("Noted.")
     rpc.submit(chat, "Sam left Acme, he's at Ramp now")

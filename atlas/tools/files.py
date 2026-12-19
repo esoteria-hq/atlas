@@ -5,13 +5,14 @@ import asyncio
 import hashlib
 import json
 from collections.abc import AsyncIterator
+from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Any, Literal
 
 import httpx
 from pydantic import BaseModel, Field
 
-from atlas.connections import file_sources, slack_files
+from atlas.connections import file_sources, microsoft, slack_files
 from atlas.connections.drive_placing import NotPlaced, place_noted, unplaced
 from atlas.connections.files import (
     FileContent,
@@ -23,13 +24,16 @@ from atlas.connections.files import (
     sheet_titles,
     words_or_bytes,
 )
+from atlas.connections.files import (
+    item as remote_item,
+)
 from atlas.connections.reach import NO_SLACK, NotConnected, Reach, not_allowed
-from atlas.integrations import deepgram, file_text, google, google_drive
+from atlas.integrations import deepgram, file_text, google, google_drive, onedrive
 from atlas.integrations.errors import ProviderError, may_have_done
 from atlas.integrations.file_types import FileItem
 from atlas.integrations.slack_files import FileLink, SlackFile, slack_file
 from atlas.source_refs import record_source
-from atlas.store import message_files, published_files
+from atlas.store import drive_files, message_files, published_files
 from atlas.store.connections import PROVIDER_NAMES
 from atlas.store.published_files import PublishedFile
 from atlas.tools.action_cards import ActionCard, Line
@@ -156,6 +160,8 @@ async def connected_file_read(args: JsonObject, context: ToolContext) -> str:
     }
     if tabs:
         result["sheets"] = tabs
+    if words.outline:
+        result["outline"] = words.outline
     return json.dumps({**where, **result, **shown.saved, "message": message}, ensure_ascii=False)
 
 
@@ -294,6 +300,148 @@ async def _search(
         return reach, f"{PROVIDER_NAMES[reach.connection.provider]} didn't answer."
 
 
+@dataclass(frozen=True)
+class _FileVersionConflict:
+    file_id: str
+    name: str
+    expected: str
+    current: str
+
+
+def _target_file_id(context: ToolContext, args: JsonObject, given: JsonObject) -> str | None:
+    if (explicit := text(args, "file_id")) is not None:
+        return explicit
+    published_id = str(given.get("published_id") or "")
+    published = published_files.find(context.database, published_id) if published_id else None
+    if published is None:
+        return None
+    if (placed := drive_files.find(context.database, published.id)) is not None:
+        return placed.file_id
+    for earlier in published_files.earlier_versions(context.database, published):
+        if (found := drive_files.find(context.database, earlier.id)) is not None:
+            return found.file_id
+    return None
+
+
+async def _check_file_version(
+    reach: Reach, file_id: str, expected: str
+) -> tuple[FileItem, _FileVersionConflict | None]:
+    remote = await remote_item(reach, file_id)
+    candidates = [v for v in (remote.version, remote.server_version, remote.modified) if v]
+    remote_etag = ""
+    if reach.connection.provider == "microsoft" and expected not in candidates:
+        try:
+            remote_etag = await microsoft.etag(reach, file_id)
+        except (ProviderError, httpx.HTTPError):
+            remote_etag = ""
+        if remote_etag:
+            candidates.append(remote_etag)
+    if expected in candidates:
+        return remote, None
+    current = _reported_version(remote, expected, remote_etag)
+    conflict = _FileVersionConflict(
+        file_id=remote.file_id or file_id,
+        name=remote.name or file_id,
+        expected=expected,
+        current=current,
+    )
+    return remote, conflict
+
+
+def _reported_version(remote: FileItem, expected: str, remote_etag: str) -> str:
+    if expected.isdigit() and remote.server_version:
+        return remote.server_version
+    if remote_etag and expected.startswith('"{'):
+        return remote_etag
+    return remote.version or remote.server_version or remote.modified or "unknown"
+
+
+def _version_conflict_error(conflict: _FileVersionConflict) -> str:
+    return tool_error(
+        f"Version conflict on {conflict.name} ({conflict.file_id}): expected file version"
+        f" {conflict.expected!r}, but the remote file is now at {conflict.current!r}. Re-read"
+        " the latest remote file before uploading so teammates' edits are not overwritten.",
+        conflict="file_version_mismatch",
+        file_id=conflict.file_id,
+        expected_file_version=conflict.expected,
+        current_file_version=conflict.current,
+    )
+
+
+async def _guard_file_version(
+    context: ToolContext, reach: Reach, given: JsonObject, args: JsonObject
+) -> tuple[FileItem | None, str | None]:
+    expected = text(args, "expected_file_version")
+    if expected is None:
+        return None, None
+    target_id = _target_file_id(context, args, given)
+    if target_id is None:
+        return (
+            None,
+            tool_error(
+                "expected_file_version requires file_id (or a published file already linked to a"
+                " drive file) to verify the remote version before uploading."
+            ),
+        )
+    remote, conflict = await _check_file_version(reach, target_id, expected)
+    if conflict is not None:
+        return None, _version_conflict_error(conflict)
+    return remote, None
+
+
+async def _replace_onedrive_checked(
+    reach: Reach, remote: FileItem, name: str, content: bytes, expected: str
+) -> str:
+    match_tag = expected if expected != remote.modified else remote.version
+    try:
+        replaced = await microsoft.replace_unchanged(reach, remote.file_id, content, match_tag)
+    except ProviderError as error:
+        if error.status == onedrive.CHANGED:
+            return _version_conflict_error(
+                _FileVersionConflict(remote.file_id, remote.name or name, expected, "changed")
+            )
+        raise
+    result = {
+        "account": reach.account,
+        "name": name,
+        "file_id": replaced.file_id,
+        "file_version": replaced.version,
+        "link": replaced.link,
+        "message": f"Updated {name} in OneDrive ({reach.account}).",
+    }
+    return json.dumps(result, ensure_ascii=False)
+
+
+async def _upload_resolved(
+    context: ToolContext,
+    reach: Reach,
+    args: JsonObject,
+    found: FileContent,
+    matched_remote: FileItem | None,
+) -> str:
+    given = _saved_from(args) or {}
+    name = text(args, "name") or found.name
+    expected = text(args, "expected_file_version")
+    if (
+        matched_remote is not None
+        and expected is not None
+        and reach.connection.provider == "microsoft"
+        and text(args, "file_id") is not None
+    ):
+        return await _replace_onedrive_checked(reach, matched_remote, name, found.content, expected)
+    if (placing := _drive_file_of(context, given, name, reach)) is not None:
+        return await _placed(context, reach, placing, found.content)
+    link = await save(reach, name, _saved_as(name, found), found.content)
+    place = "Google Drive" if reach.connection.provider == "google" else "OneDrive"
+    result = {
+        "account": reach.account,
+        "name": name,
+        "link": link,
+        "message": f"Uploaded {name} to {place} ({reach.account}).",
+    }
+    return json.dumps(result, ensure_ascii=False)
+
+
 async def prepare_save(args: JsonObject, context: ToolContext) -> JsonObject | str:
     """Pin the reachable account, the name and the source's digest for the upload's card."""
     given = _saved_from(args)
@@ -302,10 +450,15 @@ async def prepare_save(args: JsonObject, context: ToolContext) -> JsonObject | s
     try:
         reach = _drives(context, text(args, "account"))[0]
         found = await file_bytes(given, context)
-    except (_Refused, file_sources.Refused) as error:
+        _, conflict_error = await _guard_file_version(context, reach, given, args)
+    except (_Refused, file_sources.Refused, ProviderError) as error:
         return tool_error(str(error))
     except Stopped:
         return tool_error(STOPPED)
+    except httpx.HTTPError:
+        return tool_error("The files service didn't answer. Try again in a moment.")
+    if conflict_error is not None:
+        return conflict_error
     return {
         **args,
         "name": text(args, "name") or found.name,
@@ -327,6 +480,12 @@ async def connected_file_save(args: JsonObject, context: ToolContext) -> str:
         )
     except (_Refused, NotConnected) as refused:
         return tool_error(str(refused))
+    return await _execute_file_save(context, reach, given, args)
+
+
+async def _execute_file_save(
+    context: ToolContext, reach: Reach, given: JsonObject, args: JsonObject
+) -> str:
     uploading = False
     try:
         found = await file_bytes(given, context)
@@ -334,11 +493,11 @@ async def connected_file_save(args: JsonObject, context: ToolContext) -> str:
             found.content
         ).hexdigest() != args.get("source_digest"):
             return tool_error("The file changed after review. Prepare a fresh upload card.")
-        name = text(args, "name") or found.name
+        matched_remote, conflict_error = await _guard_file_version(context, reach, given, args)
+        if conflict_error is not None:
+            return conflict_error
         uploading = True
-        if (placing := _drive_file_of(context, given, name, reach)) is not None:
-            return await _placed(context, reach, placing, found.content)
-        link = await save(reach, name, _saved_as(name, found), found.content)
+        return await _upload_resolved(context, reach, args, found, matched_remote)
     except file_sources.Refused as refused:
         return tool_error(str(refused))
     except Stopped:
@@ -351,14 +510,6 @@ async def connected_file_save(args: JsonObject, context: ToolContext) -> str:
             + (" Check the destination before trying the upload again." if uploading else ""),
             uncertain=uploading,
         )
-    place = "Google Drive" if reach.connection.provider == "google" else "OneDrive"
-    result = {
-        "account": reach.account,
-        "name": name,
-        "link": link,
-        "message": f"Uploaded {name} to {place} ({reach.account}).",
-    }
-    return json.dumps(result, ensure_ascii=False)
 
 
 def _drive_file_of(
@@ -504,6 +655,20 @@ class UploadFileParams(BaseModel):
     source: dict[str, Any] = Field(alias="from", description=f"The file. {file_sources.ONE_FILE}")
     name: str | None = Field(default=None, description="Its name in the drive; default its own.")
     account: str | None = Field(default=None, description="The drive's account.")
+    file_id: str | None = Field(
+        default=None,
+        description=(
+            "Existing Drive or OneDrive file id to check against expected_file_version before"
+            " uploading."
+        ),
+    )
+    expected_file_version: str | None = Field(
+        default=None,
+        description=(
+            "Expected remote file version, eTag/cTag, or revision id of the target file; refuses"
+            " the upload with a version conflict if the remote file changed."
+        ),
+    )
 
 
 _SEARCH_SCHEMA: JsonObject = schema_from_model(
@@ -573,8 +738,9 @@ register(
             Line("File", "path"),
             Line("Named", "name"),
             Line("Drive", "account"),
+            Line("Target file", "file_id"),
         ),
-        ("connection", "source_digest"),
+        ("connection", "source_digest", "expected_file_version"),
     ),
     namespace="apps",
     step=("save", "a file to your drive"),

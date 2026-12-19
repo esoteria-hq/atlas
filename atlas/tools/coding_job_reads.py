@@ -3,7 +3,14 @@
 import json
 
 from atlas import files_computer
-from atlas.coding_agent_kinds import MAC, TAKES_CODING_JOBS, coding_agent, is_acp_agent, kind_of
+from atlas.coding_agent_kinds import (
+    DEFAULT_AGENT,
+    MAC,
+    TAKES_CODING_JOBS,
+    coding_agent,
+    is_acp_agent,
+    kind_of,
+)
 from atlas.config_coding_agents import agent_display_name, harness_spec_for
 from atlas.connections import github
 from atlas.connections.reach import NotConnected, reachable
@@ -89,7 +96,7 @@ def find_by_pr(args: JsonObject, context: ToolContext) -> str:
 
 def models(args: JsonObject, _context: ToolContext) -> str:
     """The models a coding agent may be told to use: only to resolve one the user asked for."""
-    agent = coding_agent(text(args, "agent") or "atlas")
+    agent = coding_agent(text(args, "agent") or DEFAULT_AGENT)
     if agent is None:
         return tool_error(agent_is())
     if (off := switched_off(agent)) is not None:

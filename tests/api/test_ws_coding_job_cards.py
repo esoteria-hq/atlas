@@ -97,7 +97,7 @@ def test_a_message_listing_the_job_shows_its_card_which_follows_the_job_to_its_e
         "id": job_id,
         "session_id": session,
         "title": "Fix the login",
-        "agent": "Atlas's coding agent",
+        "agent": "Pi",
         "where": "cloud_computer",
         "computer": None,
         "project": "acme/private",

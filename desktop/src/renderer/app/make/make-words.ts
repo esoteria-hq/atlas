@@ -40,12 +40,14 @@ export const PIECE_KIND_WORD: Readonly<Record<PieceKind, string>> = {
   sheet: "Sheet",
   canvas: "Canvas",
   video: "Video",
+  audio: "Audio",
   other: "File",
 };
 
 export const MAKE_WORDS = {
-  subtitle: "Decks, documents, sheets, and pictures Atlas makes for you.",
-  subtitleWithTool: "Decks, documents, sheets, pictures, and tools Atlas makes for you.",
+  subtitle: "Decks, documents, sheets, pictures, videos, and audio Atlas makes for you.",
+  subtitleWithTool:
+    "Decks, documents, sheets, pictures, videos, audio, and tools Atlas makes for you.",
   areaFilterLabel: "Filter by work area",
   allAreas: "All areas",
   placeholder: "Say what to make",
@@ -63,6 +65,9 @@ export const MAKE_WORDS = {
   manage: "Manage",
   today: "Today",
   earlier: "Earlier",
+  pinned: "Pinned",
+  pinItem: "Pin item",
+  unpinItem: "Unpin item",
   versions: "Versions",
   details: "Details",
   reviseHint: "Say what to change and Atlas will save a new version.",
@@ -90,8 +95,21 @@ export const MAKE_WORDS = {
   galleryLabel: "What Atlas made",
   kindLabel: "What to make",
   ratioLabel: "Picture shape",
+  videoRatioLabel: "Video shape",
+  videoDurationLabel: "Video length",
+  audioVoiceLabel: "Audio style",
   kindsLabel: "Which pieces to show",
   moreKinds: "More kinds",
+  viewLabel: "Make view",
+  createTab: "Create",
+  libraryTab: "Library",
+  librarySubtitle: "Every app, canvas, document, media item, file, and link in one place.",
+  libraryLabel: "Library",
+  libraryCategoriesLabel: "Library categories",
+  librarySearchPlaceholder: "Find in library",
+  libraryEmpty: "Nothing in the library yet.",
+  libraryEmptyTab: "Nothing in this category yet.",
+  libraryNoSearchMatch: "No library items match that search.",
 } as const;
 
 export const makingLine = (word: string | null): string =>

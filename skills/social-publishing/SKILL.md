@@ -61,7 +61,7 @@ Atlas can't do this step yet: generating video
 
 - Facebook (the `using-facebook` skill (missing)) for personal text posts, comments and replies, and Page drafts, posts and scheduling.
 
-- Instagram (the `using-instagram` skill (missing)) for feed posts, reels, carousels and stories.
+- Instagram (the `using-instagram` skill) for feed posts, reels, carousels and stories.
 
 - Threads (the `using-threads` skill (missing)) for text and media posts, carousels and replies.
 

@@ -7,7 +7,7 @@ from atlas.tools.registry import JsonObject
 from tests.api.rpc import Rpc
 from tests.api.test_ws_shares import path_of
 from tests.api.tool_runs import run_tool
-from tests.fakes.fake_openai import FakeOpenAI
+from tests.fakes.fake_openai import FakeOpenAI, conversation
 
 PLAN = "# Acme account plan\n\nRenewal is 14 March.\n"
 
@@ -114,3 +114,135 @@ def test_a_file_named_like_a_doc_that_doc_write_didn_t_make_stays_markdown(
         )
 
     assert file.kind == "markdown"
+
+
+def test_doc_versions_historical_read_and_diff(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
+    written = _write(fake_openai, rpc, {"title": "Acme account plan", "body": PLAN})
+    file_id = written["file"]["id"]
+    edited = "# Acme account plan\n\nRenewal is 21 March.\nLegal review takes three weeks.\n"
+    rpc.call("doc.save", {"file_id": file_id, "body": edited, "version": 1})
+
+    history = rpc.call("doc.versions", {"file_id": file_id})
+    assert history["doc_id"] == written["doc_id"]
+    assert [(v["version"], v["by"]) for v in history["versions"]] == [(1, "atlas"), (2, "user")]
+
+    v1 = rpc.call("doc.get", {"file_id": file_id, "version": 1})["doc"]
+    v2 = rpc.call("doc.get", {"file_id": file_id})["doc"]
+    assert v1["version"] == 1 and v1["body"] == PLAN
+    assert v2["version"] == 2 and v2["body"] == edited
+    assert rpc.call("doc.get", {"file_id": file_id, "version": 99})["doc"] is None
+
+    compared = rpc.call("doc.diff", {"file_id": file_id, "from_version": 1, "to_version": 2})[
+        "diff"
+    ]
+    assert compared["from_version"] == 1 and compared["to_version"] == 2
+    assert compared["added"] == 2 and compared["removed"] == 1
+    assert any(
+        line == {"kind": "remove", "text": "Renewal is 14 March."} for line in compared["lines"]
+    )
+    assert any(
+        line == {"kind": "add", "text": "Renewal is 21 March."} for line in compared["lines"]
+    )
+    assert (
+        rpc.call("doc.diff", {"file_id": file_id, "from_version": 1, "to_version": 99})["diff"]
+        is None
+    )
+
+
+def test_doc_batch_review_comments_reach_the_model_in_one_turn(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    written = _write(fake_openai, rpc, {"title": "Acme account plan", "body": PLAN})
+    file_id = written["file"]["id"]
+    session_id = written["file"]["session_id"]
+    fake_openai.reply("Updated the renewal date and added legal timeline.")
+
+    rpc.call(
+        "prompt.submit",
+        {
+            "session_id": session_id,
+            "text": "Apply 2 comments to Acme account plan",
+            "review_comments": [
+                {
+                    "kind": "doc",
+                    "file_id": file_id,
+                    "quote": "Renewal is 14 March.",
+                    "note": "Push the renewal date to 21 March.",
+                    "version": 1,
+                },
+                {
+                    "kind": "doc",
+                    "file_id": file_id,
+                    "quote": "# Acme account plan",
+                    "note": "Add a short executive summary right under the title.",
+                    "version": 1,
+                },
+            ],
+        },
+    )
+    rpc.events_until_complete(session_id=session_id)
+
+    [*_, said] = [
+        str(item["content"])
+        for item in conversation(fake_openai.requests[-1])
+        if item.get("type") == "message" and item.get("role") == "user"
+    ]
+    assert said.startswith('Apply 2 comments to Acme account plan\n\n<review_comments count="2">')
+    assert f'target="doc" doc_id="{written["doc_id"]}"' in said
+    assert 'quote: "Renewal is 14 March."' in said
+    assert 'note: "Push the renewal date to 21 March."' in said
+    assert 'note: "Add a short executive summary right under the title."' in said
+
+
+def test_a_doc_written_by_a_knowledge_work_subagent_shows_in_the_parent_chat(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    from contextlib import closing
+
+    from atlas.store import trail
+    from atlas.store.db import connect
+    from tests.api.rpc import Json
+    from tests.fakes.fake_openai import Hold, ToolCall, prompt_sent
+    from tests.fakes.side_calls import is_side_call
+
+    def is_child(body: Json) -> bool:
+        return "Your assignment:" in prompt_sent(body)
+
+    def is_parent(body: Json) -> bool:
+        return not is_child(body) and not is_side_call(body)
+
+    fake_openai.reply(
+        ToolCall(
+            "Task",
+            {
+                "subagent_type": "knowledgeWork",
+                "description": "Write account plan Doc",
+                "prompt": "Write the Acme account plan Doc.",
+            },
+        ),
+        when=is_parent,
+    )
+    fake_openai.reply(
+        ToolCall("SendToUser", {"content": "On it.", "end_turn": True}), when=is_parent
+    )
+    fake_openai.reply(
+        ToolCall("WriteDoc", {"title": "Acme account plan", "body": PLAN}), when=is_child
+    )
+    child_done = Hold()
+    fake_openai.reply(child_done, "Status: done\nWrote Acme account plan.", when=is_child)
+    fake_openai.reply(
+        ToolCall("SendToUser", {"content": "Open Acme account plan.", "end_turn": True}),
+        when=is_parent,
+    )
+    session = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session, "Make an Acme account plan Doc")
+    child_done.release()
+    rpc.events_until_complete(session_id=session)
+
+    cards = rpc.call("artifact.list", {"session_id": session})["files"]
+    assert [card["name"] for card in cards] == ["Acme account plan.doc.md"]
+    assert cards[0]["reply_id"] is not None
+    with closing(connect()) as database:
+        made = [entry.text for entry in trail.files(database)]
+    assert "Acme account plan" in made

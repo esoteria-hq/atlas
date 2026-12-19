@@ -59,7 +59,7 @@ async function onCleosPage(engine = rolodexEngine()) {
   const { user } = await openMainWindow({ engine, bridge: { menu } });
   const queries = clients.mock.contexts.at(-1) as QueryClient;
   clients.mockRestore();
-  await railTo(user, "Rolodex");
+  await railTo(user, "People");
   const row = await screen.findByRole("button", { name: /Cleo Diaz/ });
   act(() => row.focus());
   await user.keyboard("{Enter}");
@@ -71,12 +71,12 @@ async function onCleosPage(engine = rolodexEngine()) {
 async function onCalendarFromRolodex() {
   const { send, menu } = fakeMenu();
   const { user } = await openMainWindow({ engine: rolodexEngine(), bridge: { menu } });
-  await railTo(user, "Rolodex");
+  await railTo(user, "People");
   const row = await screen.findByRole("button", { name: /Cleo Diaz/ });
   act(() => row.focus());
   await railTo(user, "Calendar");
   await waitFor(() =>
-    expect(screen.queryByRole("heading", { level: 1, name: "Rolodex" })).toBeNull(),
+    expect(screen.queryByRole("heading", { level: 1, name: "People" })).toBeNull(),
   );
   return { user, send };
 }
@@ -89,7 +89,7 @@ async function swipeBack() {
 }
 
 async function backOnRolodex() {
-  await screen.findByRole("heading", { level: 1, name: "Rolodex" });
+  await screen.findByRole("heading", { level: 1, name: "People" });
   await screen.findByRole("button", { name: /Cleo Diaz/ });
   await act(() => new Promise<void>((done) => setTimeout(done, 100)));
 }
@@ -133,7 +133,7 @@ describe.each(["keyboard", "pointer"] as const)("a window led by the %s", (by) =
     await backOnRolodex();
     send("back");
     await waitFor(() =>
-      expect(screen.queryByRole("heading", { level: 1, name: "Rolodex" })).toBeNull(),
+      expect(screen.queryByRole("heading", { level: 1, name: "People" })).toBeNull(),
     );
     lead(by);
     send("forward");
@@ -169,7 +169,7 @@ it("the swipe and the menu's Back share one move, and only the menu's counts as 
   act(() => cleo().focus());
   await railTo(user, "Calendar");
   await waitFor(() =>
-    expect(screen.queryByRole("heading", { level: 1, name: "Rolodex" })).toBeNull(),
+    expect(screen.queryByRole("heading", { level: 1, name: "People" })).toBeNull(),
   );
   lead("pointer");
   send("back");
@@ -214,7 +214,7 @@ it("a pointer press between the key and a late row makes it a pointer come-back"
   forget();
   lead("pointer");
   await user.keyboard("{Escape}");
-  await screen.findByRole("heading", { level: 1, name: "Rolodex" });
+  await screen.findByRole("heading", { level: 1, name: "People" });
   fireEvent.pointerDown(document.body);
   held.release();
   await backOnRolodex();
@@ -231,7 +231,7 @@ describe.each(["keyboard", "pointer"] as const)(
       forget();
       lead(by);
       await user.keyboard("{Escape}");
-      await screen.findByRole("heading", { level: 1, name: "Rolodex" });
+      await screen.findByRole("heading", { level: 1, name: "People" });
       await act(() => new Promise<void>((done) => setTimeout(done, 2200)));
       expect(keyboardLed()).toBe(by === "keyboard");
     });
@@ -243,7 +243,7 @@ describe.each(["keyboard", "pointer"] as const)(
       forget();
       lead(by);
       await user.keyboard("{Escape}");
-      await screen.findByRole("heading", { level: 1, name: "Rolodex" });
+      await screen.findByRole("heading", { level: 1, name: "People" });
       const calendar = within(rail()).getByRole("button", { name: "Calendar" });
       act(() => calendar.focus());
       held.release();

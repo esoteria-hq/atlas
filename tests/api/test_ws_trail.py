@@ -451,9 +451,9 @@ def test_what_atlas_learned_comes_from_the_memory_log_and_the_rolodexs_pages(
     )
     assert people == [
         ("Updated 2 more pages", "Person 1, Person 0"),
-        ("Updated Person 2's page", "In your Rolodex"),
-        ("Updated Person 3's page", "In your Rolodex"),
-        ("Updated Person 4's page", "In your Rolodex"),
+        ("Updated Person 2's page", "In People"),
+        ("Updated Person 3's page", "In People"),
+        ("Updated Person 4's page", "In People"),
     ]
     assert memory[0]["origin"] == "memory"
     pages = [r for r in records.values() if r["id"].startswith("rolodex:")]
@@ -551,13 +551,13 @@ def test_the_rolodexs_readings_show_as_a_run_a_day_and_outcome(rpc: Rpc, databas
     assert [(r["id"], r["text"], r["detail"], r["run"]) for r in runs] == [
         (
             "inbox:2026-10-22:failed",
-            "Couldn't read what's new into your Rolodex",
+            "Couldn't read what's new into People",
             "Tried once",
             {"status": "failed", "count": 1},
         ),
         (
             "inbox:2026-10-22:ok",
-            "Read what's new into your Rolodex",
+            "Read what's new into People",
             "Checked 2 times",
             {"status": "success", "count": 2},
         ),

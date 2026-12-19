@@ -13,6 +13,7 @@ import sqlite3
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from atlas.api import onepassword_broker
 from atlas.api.contracts.cloud_secrets import (
     SecretRequest,
     SecretRequestListParams,
@@ -140,6 +141,7 @@ def end_waiting(
             settled = secret_requests.find(connection.database, request.id)
             if settled is not None:
                 connection.sessions.publish(session_id, SecretRequestPayload(request=view(settled)))
+    onepassword_broker.end_waiting(connection, session_id, task_ids=task_ids)
 
 
 def _waiting(

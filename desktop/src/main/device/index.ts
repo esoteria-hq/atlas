@@ -15,8 +15,10 @@ import type {
 import { isMacConnector } from "../../preload/bridge";
 import { atlasHome } from "../atlas-home";
 import { answer } from "../answer";
+import { canvasRenderHandler } from "../canvas-render";
 import { macEdge } from "../../preload/edges/mac";
 import { readConnection } from "../connection";
+import type { SealedPages } from "../sealed-pages";
 import type { AppsHelper } from "../mac-apps/apps";
 import { startMacRoute } from "../mac-route";
 import { foldersOpen } from "../full-disk-access";
@@ -31,12 +33,15 @@ import { openDeviceLine } from "./line";
 import { openDeflatedLineSocket } from "../ws-socket";
 import { watchOnline } from "./online";
 import { boxShellOf, macShell, shellOf, stopTree } from "../mac-commands/shell";
+import { localCodeTools } from "../code-tools";
 import { macJobBox } from "../coding-jobs/box";
 import { linuxJobBox } from "../coding-jobs/linux-box";
 import { CODING_JOBS_FOLDER, localCodingJobs } from "../coding-jobs/jobs";
 import { codingSkillsFolder } from "../coding-jobs/skills";
 import { savedFiles } from "../coding-jobs/saved-files";
 import { installedOpenCode, thisMachine } from "../coding-jobs/opencode-install";
+import { installedPi } from "../coding-jobs/pi-install";
+import { collected } from "../coding-jobs/push";
 import {
   computerName,
   helloOf,
@@ -83,10 +88,12 @@ export async function startDeviceLine({
   helper,
   glancesSwitched,
   screenControl,
+  sealedPages,
 }: {
   helper: AppsHelper;
   glancesSwitched: (on: boolean) => void;
   screenControl?: () => ScreenControlController | undefined;
+  sealedPages?: SealedPages;
 }): Promise<StartedDeviceLine> {
   let device = readThisDevice();
   const name = await computerName();
@@ -126,14 +133,37 @@ export async function startDeviceLine({
   // Coding jobs, on a Mac and on Linux: each one long-running job in an Atlas folder of its own
   // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md), a Project folder's in a
   // side copy of it.
-  const openCodeFolder = join(app.getPath("userData"), "coding-agent");
+  const userData = realOrAsIs(app.getPath("userData"));
+  const openCodeFolder = join(userData, "coding-agent");
+  const piFolder = join(userData, "pi");
   // What a job's box hides and binds back on either system, where each really is.
   const jobBoxPlaces = {
     home,
     accountHome,
-    atlasFolders: [app.getPath("userData"), atlasHome()].map(realOrAsIs),
-    programs: [realOrAsIs(openCodeFolder)],
+    atlasFolders: [userData, realOrAsIs(atlasHome())],
+    programs: [realOrAsIs(openCodeFolder), realOrAsIs(piFolder)],
   };
+  const sharedJobBox =
+    process.platform === "linux"
+      ? linuxJobBox({
+          ...jobBoxPlaces,
+          // Linux's box binds back no folder that is or holds every job's folder.
+          atlasFolders: [...jobBoxPlaces.atlasFolders, realOrAsIs(join(home, CODING_JOBS_FOLDER))],
+          filter: join(app.getPath("userData"), "coding-job-filter"),
+          arch: process.arch,
+        })
+      : process.platform === "darwin"
+        ? macJobBox({ ...jobBoxPlaces, temp: realpathSync(tmpdir()) })
+        : undefined;
+  const codeTools = localCodeTools({
+    home,
+    env: process.env,
+    shell: shellOf(process.platform),
+    boxShell: boxShellOf(process.platform),
+    ...(sharedJobBox !== undefined && { box: sharedJobBox }),
+    offLimits: offLimitsToJobs,
+    stop: stopTree(process.platform),
+  });
   const codingJobs =
     process.platform === "darwin" || process.platform === "linux"
       ? localCodingJobs({
@@ -148,19 +178,12 @@ export async function startDeviceLine({
               fetch: (url) => net.fetch(url),
               untar,
             }),
-          box:
-            process.platform === "linux"
-              ? linuxJobBox({
-                  ...jobBoxPlaces,
-                  // Linux's box binds back no folder that is or holds every job's folder.
-                  atlasFolders: [
-                    ...jobBoxPlaces.atlasFolders,
-                    realOrAsIs(join(home, CODING_JOBS_FOLDER)),
-                  ],
-                  filter: join(app.getPath("userData"), "coding-job-filter"),
-                  arch: process.arch,
-                })
-              : macJobBox({ ...jobBoxPlaces, temp: realpathSync(tmpdir()) }),
+          pi: () =>
+            installedPi({
+              folder: piFolder,
+              install: (into) => installPiPackages(shellOf(process.platform), into),
+            }),
+          ...(sharedJobBox !== undefined && { box: sharedJobBox }),
           paths: {
             skills: codingSkillsFolder({
               packaged: app.isPackaged,
@@ -239,6 +262,7 @@ export async function startDeviceLine({
       ...codingJobs?.handlers,
       ...projects,
       ...(jobsSaved && { "coding.artifact": jobsSaved.chunk }),
+      ...(sealedPages && canvasRenderHandler(sealedPages)),
       ...screenControlHandlers,
     },
     process.platform !== "darwin"
@@ -249,6 +273,7 @@ export async function startDeviceLine({
           open: openOnScreen,
         }
       : undefined,
+    codeTools.handlers,
   );
   const answerAsk = answerer(() => device.connectors, handlers);
   const connectors = localConnectors(
@@ -309,7 +334,7 @@ export async function startDeviceLine({
       } catch (error) {
         if (error instanceof DeviceRefused && WITHHELD.has(error.code)) {
           const connector = CONNECTOR_OF[ask.method];
-          if (isMacConnector(connector)) connectors.refusedBy(connector);
+          if (connector && isMacConnector(connector)) connectors.refusedBy(connector);
         }
         throw error;
       } finally {
@@ -352,14 +377,17 @@ export async function startDeviceLine({
       line.stop();
       route?.stop();
       commandsShell.stopAll();
+      codeTools.stopAll();
       clearInterval(clearing);
       codingJobs?.stopAll();
     },
     stopWork: () => {
       commandsShell.stopAll();
+      codeTools.stopAll();
       codingJobs?.stopAll();
     },
-    busy: () => pendingAsks > 0 || commandsShell.busy() || (codingJobs?.busy() ?? false),
+    busy: () =>
+      pendingAsks > 0 || commandsShell.busy() || codeTools.busy() || (codingJobs?.busy() ?? false),
     screenAborted: (leaseId, reason) => line.screenAborted(leaseId, reason),
   };
 }
@@ -401,4 +429,23 @@ function untar(archive: string, into: string): Promise<void> {
       error ? reject(error) : resolve(),
     );
   });
+}
+
+async function installPiPackages(
+  shell: (command: string) => { program: string; args: string[] },
+  into: string,
+): Promise<void> {
+  const ran = await collected(
+    shell("npm ci --omit=dev --no-audit --no-fund --loglevel=error"),
+    into,
+    process.env,
+  );
+  if (ran.code !== 0) {
+    const detail = ran.output.trim();
+    throw new Error(
+      detail
+        ? `npm ci failed (${ran.code ?? "signal"}): ${detail}`
+        : `npm ci failed (${ran.code ?? "signal"}).`,
+    );
+  }
 }

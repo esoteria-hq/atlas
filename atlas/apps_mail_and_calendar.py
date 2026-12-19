@@ -51,10 +51,6 @@ MAIL_AND_CALENDAR_APPS: tuple[App, ...] = (
         may_change="Meeting titles and channels you ask for",
         # `fireflies_get_user`'s fields through the MCP server aren't published.
         who_signed_in=None,
-        switched_off=(
-            "Fireflies' terms (2026-09-28, §6(a)) forbid software that interacts with Fireflies"
-            " without its prior written consent."
-        ),
         free=(
             *("fireflies_search", "fireflies_get_transcripts", "fireflies_get_transcript"),
             *("fireflies_fetch", "fireflies_get_summary", "fireflies_get_active_meetings"),

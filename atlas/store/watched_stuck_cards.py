@@ -58,6 +58,44 @@ def open_task(database: sqlite3.Connection, key: str) -> str | None:
     return row[0] if row else None
 
 
+def adopt_open(database: sqlite3.Connection, key: str, origin_id: str, now: float) -> str | None:
+    """Re-link an open connection stuck card for `origin_id` to `key` if `watched_stuck_cards`
+    lost track of it, so a second open card is never created alongside it."""
+    row = database.execute(
+        "SELECT c.task_id FROM execution_cards c "
+        "JOIN stuck_cards s ON s.task_id=c.task_id "
+        "JOIN tasks t ON t.id=c.task_id "
+        "WHERE c.origin_kind='connection' AND c.origin_id=? AND c.visible=1 "
+        "AND t.status NOT IN ('completed', 'failed', 'stopped') "
+        "ORDER BY c.scheduled_at DESC, c.rowid DESC LIMIT 1",
+        (origin_id,),
+    ).fetchone()
+    if row is None:
+        return None
+    task_id = str(row[0])
+    with transaction(database):
+        database.execute(
+            "INSERT INTO watched_stuck_cards(key,since,task_id) VALUES(?,?,?) "
+            "ON CONFLICT(key) DO UPDATE SET "
+            "task_id=COALESCE(watched_stuck_cards.task_id, excluded.task_id)",
+            (key, now, task_id),
+        )
+    return open_task(database, key)
+
+
+def last_settled_at(database: sqlite3.Connection, origin_id: str) -> float | None:
+    """When the most recent hidden settled or stopped connection card for `origin_id` ended."""
+    row = database.execute(
+        "SELECT t.updated_at FROM execution_cards c "
+        "JOIN tasks t ON t.id=c.task_id "
+        "WHERE c.origin_kind='connection' AND c.origin_id=? AND c.visible=0 "
+        "AND t.status IN ('completed', 'stopped') "
+        "ORDER BY t.updated_at DESC, c.rowid DESC LIMIT 1",
+        (origin_id,),
+    ).fetchone()
+    return float(row[0]) if row is not None and row[0] is not None else None
+
+
 def holds(database: sqlite3.Connection, task_id: str) -> bool:
     """Whether the task is the engine's own Stuck card, which never runs a model."""
     return (
@@ -93,8 +131,22 @@ def opened(
     connector: str | None,
     now: float,
 ) -> None:
-    """Make `task_id` the card for what `key` names; it tells the user once."""
+    """Make `task_id` the card for what `key` names; it tells the user once. Never overwrites an
+    already-open card for `key`."""
     with transaction(database):
+        existing = open_task(database, key)
+        if existing is not None and existing != task_id:
+            if not stopped(database, existing):
+                reword(
+                    database,
+                    existing,
+                    title=title,
+                    text=text,
+                    fix=fix,
+                    connector=connector,
+                    now=now,
+                )
+            return
         database.execute(
             "INSERT INTO execution_cards(task_id,routine_id,title,scheduled_at,origin_kind,"
             "origin_id) VALUES(?,NULL,?,?,'connection',?)",
@@ -106,7 +158,8 @@ def opened(
         )
         database.execute(
             "INSERT INTO watched_stuck_cards(key,since,task_id) VALUES(?,?,?) "
-            "ON CONFLICT(key) DO UPDATE SET task_id=excluded.task_id",
+            "ON CONFLICT(key) DO UPDATE SET "
+            "task_id=COALESCE(watched_stuck_cards.task_id, excluded.task_id)",
             (key, now, task_id),
         )
         stick(database, task_id, CONNECT, text, now, fix=fix, connector=connector)

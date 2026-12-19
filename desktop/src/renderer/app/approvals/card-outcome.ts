@@ -22,4 +22,5 @@ export const LOOK: Record<
   denied: { pill: "quiet", settled: "quiet" },
   dismissed: { pill: "quiet", settled: "quiet" },
   withdrawn: { pill: "quiet", settled: "quiet" },
+  superseded: { pill: "quiet", settled: "quiet" },
 };

@@ -25,6 +25,8 @@ from atlas.vault_entries import (
     ContactDetails,
     LoginChange,
     LoginDetails,
+    PaymentCardChange,
+    PaymentCardDetails,
     VaultKind,
     holds_saved_detail,
 )
@@ -89,14 +91,21 @@ class NotReplaceable(Exception): ...
 
 @dataclass(frozen=True)
 class VaultEntry:
-    """One saved entry: `details` is a ContactDetails for a contact, a LoginDetails for a login."""
+    """One saved entry: `details` holds contact, login, or payment card details."""
 
     id: str
     kind: VaultKind
-    details: ContactDetails | LoginDetails
+    details: ContactDetails | LoginDetails | PaymentCardDetails
     created_at: float
     updated_at: float
     signing_up_in: str | None = None
+
+
+_ENTRY_MODELS: dict[str, type[ContactDetails | LoginDetails | PaymentCardDetails]] = {
+    "contact": ContactDetails,
+    "login": LoginDetails,
+    "payment_card": PaymentCardDetails,
+}
 
 
 @dataclass(frozen=True)
@@ -180,6 +189,13 @@ def save_login(
     return _saved(database, VaultEntry(entry_id, "login", details, now, now, signing_up_in))
 
 
+def save_payment_card(
+    database: sqlite3.Connection, details: PaymentCardDetails, *, now: float
+) -> VaultEntry:
+    """A new sealed payment card entry. Raises VaultUnavailable."""
+    return _saved(database, VaultEntry(secrets.token_hex(8), "payment_card", details, now, now))
+
+
 def _saved(database: sqlite3.Connection, entry: VaultEntry) -> VaultEntry:
     sealed = _seal(_key(database), entry)
     now = entry.created_at
@@ -230,6 +246,22 @@ def change_login(
             database.execute("DELETE FROM vault_new_passwords WHERE entry_id = ?", (entry_id,))
             return _replaced(database, key, replace(saved, signing_up_in=None), details, now)
         return _replaced(database, key, saved, change.applied_to(login), now)
+
+
+def change_payment_card(
+    database: sqlite3.Connection,
+    entry_id: str,
+    change: PaymentCardChange | PaymentCardDetails,
+    *,
+    now: float,
+) -> VaultEntry:
+    """A PaymentCardChange updates nickname/hint; PaymentCardDetails replaces the sealed card."""
+    key = _key(database)
+    with transaction(database):
+        saved = _entry(database, key, entry_id, "payment_card")
+        current = cast(PaymentCardDetails, saved.details)
+        details = change if isinstance(change, PaymentCardDetails) else change.applied_to(current)
+        return _replaced(database, key, saved, details, now)
 
 
 def add_login_site(
@@ -351,6 +383,19 @@ def login(database: sqlite3.Connection, entry_id: str) -> LoginDetails:
     return cast(LoginDetails, _entry(database, _key(database), entry_id, "login").details)
 
 
+def payment_card(database: sqlite3.Connection, entry_id: str) -> PaymentCardDetails:
+    """The saved payment card `entry_id`, number and CVC included: for checkout execution only.
+    Raises NoSuchEntry (EntryUnreadable for one that won't open) and VaultUnavailable."""
+    return cast(
+        PaymentCardDetails, _entry(database, _key(database), entry_id, "payment_card").details
+    )
+
+
+def payment_cards(database: sqlite3.Connection) -> list[VaultEntry]:
+    """Every readable saved payment card, oldest first. Raises VaultUnavailable."""
+    return [entry for entry in entries(database) if entry.kind == "payment_card"]
+
+
 def kind_of(database: sqlite3.Connection, entry_id: str) -> VaultKind | None:
     """The kind of the entry `entry_id`, or None when there is none; read without the key."""
     row = database.execute("SELECT kind FROM vault_entries WHERE id = ?", (entry_id,)).fetchone()
@@ -368,19 +413,23 @@ def delete(database: sqlite3.Connection, entry_id: str, *, kind: VaultKind | Non
 
 
 def saved_details(database: sqlite3.Connection) -> list[str] | None:
-    """Every detail and password the Vault holds; None when it holds entries it can't open now."""
+    """Every detail, password and card number the Vault holds; None when it can't open now."""
     try:
-        return [
-            detail
-            for entry in entries(database)
-            for detail in (
-                entry.details.details()
-                if isinstance(entry.details, ContactDetails)
-                else [entry.details.password.get_secret_value()]
-            )
-        ]
+        loaded = entries(database)
     except VaultUnavailable:
         return None if holds_sealed(database) else []
+    else:
+        out: list[str] = []
+        for entry in loaded:
+            details = entry.details
+            if isinstance(details, ContactDetails):
+                out.extend(details.details())
+            elif isinstance(details, PaymentCardDetails):
+                out.append(details.number.get_secret_value())
+                out.append(details.cvc.get_secret_value())
+            else:
+                out.append(details.password.get_secret_value())
+        return out
 
 
 def memory_refusal(database: sqlite3.Connection, written: list[str]) -> MemoryRefusal | None:
@@ -407,7 +456,7 @@ def _replaced(
     database: sqlite3.Connection,
     key: bytes,
     saved: VaultEntry,
-    details: ContactDetails | LoginDetails,
+    details: ContactDetails | LoginDetails | PaymentCardDetails,
     now: float,
 ) -> VaultEntry:
     entry = VaultEntry(saved.id, saved.kind, details, saved.created_at, now, saved.signing_up_in)
@@ -477,6 +526,7 @@ _SEALED_IN = (
     ("background_model_key", "1"),
     ("subagent_model", "sealed IS NOT NULL"),
     ("model_subscription", "token IS NOT NULL"),
+    ("subscription_backup", "token IS NOT NULL"),
 )
 
 
@@ -525,11 +575,14 @@ def mask_saved_passwords(database: sqlite3.Connection) -> None:
         entries(database)
 
 
-def _mask(details: LoginDetails | ContactDetails) -> None:
+def _mask(details: LoginDetails | ContactDetails | PaymentCardDetails) -> None:
     if isinstance(details, LoginDetails):
         remember(details.password.get_secret_value())
         if details.totp_secret is not None:
             remember(details.totp_secret.get_secret_value())
+    elif isinstance(details, PaymentCardDetails):
+        remember(details.number.get_secret_value())
+        remember(details.cvc.get_secret_value())
 
 
 def _bound_to(entry_id: str, kind: str) -> bytes:
@@ -544,21 +597,25 @@ def _seal(key: bytes, entry: VaultEntry) -> bytes:
     nonce = secrets.token_bytes(_NONCE)
     details = entry.details
     _mask(details)
-    shape = details.sealed_form() if isinstance(details, LoginDetails) else details.model_dump()
+    shape = (
+        details.sealed_form()
+        if isinstance(details, (LoginDetails, PaymentCardDetails))
+        else details.model_dump()
+    )
     plain = json.dumps(shape, ensure_ascii=False).encode()
     return nonce + AESGCM(key).encrypt(nonce, plain, _bound_to(entry.id, entry.kind))
 
 
 def _opened(key: bytes, row: tuple[object, ...]) -> VaultEntry:
     entry_id, kind, sealed, created_at, updated_at, signing_up_in = row
-    model = LoginDetails if kind == "login" else ContactDetails
     try:
+        model = _ENTRY_MODELS[str(kind)]
         blob = bytes(cast(bytes, sealed))
         plain = AESGCM(key).decrypt(
             blob[:_NONCE], blob[_NONCE:], _bound_to(str(entry_id), str(kind))
         )
         details = model.model_validate_json(plain)
-    except (InvalidTag, ValueError, TypeError):
+    except (KeyError, InvalidTag, ValueError, TypeError):
         raise EntryUnreadable(str(entry_id)) from None
     _mask(details)
     return VaultEntry(

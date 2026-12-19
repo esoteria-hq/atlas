@@ -8,7 +8,17 @@ import { cn } from "../../lib/utils";
 import { whenOf } from "../../lib/time";
 import { useMinute } from "../../lib/use-now";
 
-export function ReplyingTo({ cardId, answered }: { cardId: string; answered: EmailReplyingTo }) {
+export function ReplyingTo({
+  cardId,
+  answered,
+  replyLink,
+  mailbox,
+}: {
+  cardId: string;
+  answered: EmailReplyingTo;
+  replyLink?: string | null | undefined;
+  mailbox?: string | null | undefined;
+}) {
   const [open, setOpen] = useState(false);
   const many = (answered.messages ?? 1) > 1;
   const whose = answered.mine ? "your" : "their";
@@ -52,15 +62,27 @@ export function ReplyingTo({ cardId, answered }: { cardId: string; answered: Ema
           <p className="m-0 line-clamp-2 text-ink-3 [overflow-wrap:anywhere]">{answered.preview}</p>
         )
       )}
-      <TextButton expanded={open} onClick={() => setOpen(!open)} onAhead={readAhead}>
-        {open
-          ? many
-            ? "Hide the thread"
-            : `Hide ${whose} email`
-          : many
-            ? `Show the thread · ${answered.messages ?? 1} emails`
-            : `Show ${whose} email`}
-      </TextButton>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <TextButton expanded={open} onClick={() => setOpen(!open)} onAhead={readAhead}>
+          {open
+            ? many
+              ? "Hide the thread"
+              : `Hide ${whose} email`
+            : many
+              ? `Show the thread · ${answered.messages ?? 1} emails`
+              : `Show ${whose} email`}
+        </TextButton>
+        {replyLink && (
+          <a
+            href={replyLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-[4px] text-ink-2 underline decoration-hair underline-offset-[3px] hover:text-ink hover:decoration-ink focus-visible:bg-paper-3 focus-visible:outline-none"
+          >
+            {mailbox ? `Open in ${mailbox}` : "Open original"}
+          </a>
+        )}
+      </div>
     </section>
   );
 }

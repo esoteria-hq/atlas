@@ -168,7 +168,18 @@ def test_a_heading_the_heading_check_refuses_is_refused_not_replaced(
     card = settled(rpc, routine_run(rpc))
     [refused] = refusals(fake_openai)
     assert "heading" in refused
+    assert "never Atlas as its subject" in refused
     assert card["title"] == RESULT["title"]
+
+
+def test_a_heading_about_a_product_named_atlas_is_kept_on_a_result_card(
+    rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    title = "Atlas 0.1.18 is live ahead of the beta teaser"
+    fake_openai.reply(ToolCall("PublishResultCard", {**RESULT, "title": title}))
+    card = settled(rpc, routine_run(rpc))
+    assert refusals(fake_openai) == []
+    assert card["title"] == title
 
 
 @pytest.mark.parametrize("intent", [{"intent": "result"}, {}], ids=["result", "no intent"])

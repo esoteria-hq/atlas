@@ -40,6 +40,9 @@ STATE_ONLY: dict[str, str] = {
     "atlas.tools.tool_context": "what a tool call is handed",
     "atlas.tools.research_and_lookups": "the research sources and lookups the profile is offered",
     "atlas.tools.skill_guides": "the profile's connectors and their guides",
+    "atlas.tools.code_local_exec": (
+        "workspace path resolution and local file operations, never shapes prompt words"
+    ),
     "atlas.skills": "the skills the profile has when the prompt is frozen",
     "atlas.sales_apps": "the apps the profile can connect",
     "atlas.hosted_mcp_catalog": "the vendor MCP servers the profile can connect",

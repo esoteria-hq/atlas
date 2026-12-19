@@ -65,6 +65,7 @@ _LEVELS: dict[Effort, str] = {
     "high": "high",
     "xhigh": "high",
     "max": "high",
+    "ultra": "high",
 }
 # Gemini signs a reply's first function call (else its words) and needs that signature back.
 SIGNATURE = "thought_signature"
@@ -543,7 +544,11 @@ class _Reading:
 
     def reply(self, model: str) -> ModelReply:
         return ModelReply(
-            model, self.text, reasoning_items=list(self.signatures), tool_calls=list(self.calls)
+            model,
+            self.text,
+            reasoning_items=list(self.signatures),
+            tool_calls=list(self.calls),
+            truncated=self.finish == "MAX_TOKENS",
         )
 
     def _part(self, part: JsonObject) -> list[StreamPart]:

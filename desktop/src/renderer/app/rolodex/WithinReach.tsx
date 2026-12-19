@@ -1,5 +1,5 @@
 // Within reach: people the user has never been in touch with, tied to someone the user has.
-import { useState } from "react";
+import { type Ref, useState } from "react";
 import {
   type PageLink,
   REACH_SHOWN,
@@ -20,38 +20,42 @@ export function WithinReach({
   count,
   onOpen,
   onIntro,
+  sectionRef,
 }: {
   first: readonly ReachEntry[];
   count: number;
   onOpen: (link: PageLink) => void;
   onIntro: (reach: ReachEntry) => void;
+  sectionRef?: Ref<HTMLDivElement> | undefined;
 }) {
   const [all, setAll] = useState(false);
   const whole = useWithinReach(count, all).data;
   if (first.length === 0) return null;
   const shown = all ? (whole ?? first) : first.slice(0, REACH_SHOWN);
   return (
-    <Section
-      label="Within reach"
-      right={
-        count > REACH_SHOWN && (
-          <Button variant="ghost" size="sm" onClick={() => setAll(!all)}>
-            {all ? "Show fewer" : `Show all ${count}`}
-          </Button>
-        )
-      }
-    >
-      <div className="grid grid-cols-2 gap-3.5 max-[760px]:grid-cols-1">
-        {shown.map((reach) => (
-          <Tile
-            key={reach.page.path}
-            reach={reach}
-            onOpen={onOpen}
-            onIntro={() => onIntro(reach)}
-          />
-        ))}
-      </div>
-    </Section>
+    <div ref={sectionRef} tabIndex={-1} className="outline-none">
+      <Section
+        label="Within reach"
+        right={
+          count > REACH_SHOWN && (
+            <Button variant="ghost" size="sm" onClick={() => setAll(!all)}>
+              {all ? "Show fewer" : `Show all ${count}`}
+            </Button>
+          )
+        }
+      >
+        <div className="grid grid-cols-2 gap-3.5 max-[760px]:grid-cols-1">
+          {shown.map((reach) => (
+            <Tile
+              key={reach.page.path}
+              reach={reach}
+              onOpen={onOpen}
+              onIntro={() => onIntro(reach)}
+            />
+          ))}
+        </div>
+      </Section>
+    </div>
   );
 }
 

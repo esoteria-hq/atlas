@@ -193,4 +193,99 @@ describe("A connector's actions", () => {
       true,
     ]);
   });
+
+  it("syncs across sibling accounts by default and lets the user override a single account", async () => {
+    const gmailTwo = connector({
+      id: "conn-gmail-2",
+      connector: "google",
+      name: "Google",
+      shelf: "mail_and_calendar",
+      reads: "Gmail, Calendar, Drive",
+      status: "on",
+      account: "personal@whitfieldfreight.com",
+    });
+    const engine = gmailEngine();
+    engine.permissionLevels.accounts.set("conn-gmail-2", [
+      action("email_search", "Search email", { effect: "reads" }),
+      action("SendEmail", "Send email", { effect: "sends", makes_drafts: true }),
+      action("calendar_change", "Change your calendar"),
+    ]);
+    engine.permissionLevels.siblings.set("conn-gmail", ["conn-gmail-2"]);
+    engine.permissionLevels.siblings.set("conn-gmail-2", ["conn-gmail"]);
+
+    const { user } = await openMainWindow({
+      engine,
+      sources: new FakeConnectors([GMAIL, gmailTwo]).sources,
+    });
+    await railTo(user, /^Connectors/);
+
+    await user.click(
+      await screen.findByRole("button", { name: /Manage Google.*personal@whitfieldfreight\.com/i }),
+    );
+    const secondDrawerInitial = screen.getByRole("dialog", { name: "Google" });
+    const secondListInitial = await within(secondDrawerInitial).findByRole("list", {
+      name: "Actions",
+    });
+    expect(
+      within(row(secondListInitial, "Change your calendar")).getByRole("combobox"),
+    ).toHaveValue("auto_review");
+    await user.keyboard("{Escape}");
+
+    await user.click(
+      await screen.findByRole("button", { name: /Manage Google.*dana@whitfieldfreight\.com/i }),
+    );
+    const firstDrawer = screen.getByRole("dialog", { name: "Google" });
+    const firstList = await within(firstDrawer).findByRole("list", { name: "Actions" });
+
+    const syncBox = within(firstDrawer).getByRole("checkbox", {
+      name: "Apply changes to all 2 accounts of this app",
+    });
+    expect(syncBox).toBeChecked();
+
+    await user.selectOptions(
+      within(row(firstList, "Change your calendar")).getByRole("combobox"),
+      "needs_approval",
+    );
+    expect(
+      engine.permissionLevels.accounts.get("conn-gmail-2")?.find((a) => a.id === "calendar_change")
+        ?.level,
+    ).toBe("needs_approval");
+
+    await user.keyboard("{Escape}");
+    await user.click(
+      await screen.findByRole("button", { name: /Manage Google.*personal@whitfieldfreight\.com/i }),
+    );
+    const secondDrawerAfter = screen.getByRole("dialog", { name: "Google" });
+    const secondListAfter = await within(secondDrawerAfter).findByRole("list", {
+      name: "Actions",
+    });
+    expect(within(row(secondListAfter, "Change your calendar")).getByRole("combobox")).toHaveValue(
+      "needs_approval",
+    );
+    await user.keyboard("{Escape}");
+
+    await user.click(
+      await screen.findByRole("button", { name: /Manage Google.*dana@whitfieldfreight\.com/i }),
+    );
+    const firstDrawerAgain = screen.getByRole("dialog", { name: "Google" });
+    const firstListAgain = await within(firstDrawerAgain).findByRole("list", { name: "Actions" });
+    const syncBoxAgain = within(firstDrawerAgain).getByRole("checkbox", {
+      name: "Apply changes to all 2 accounts of this app",
+    });
+    await user.click(syncBoxAgain);
+    expect(syncBoxAgain).not.toBeChecked();
+
+    await user.selectOptions(
+      within(row(firstListAgain, "Change your calendar")).getByRole("combobox"),
+      "always_allow",
+    );
+    expect(
+      engine.permissionLevels.accounts.get("conn-gmail")?.find((a) => a.id === "calendar_change")
+        ?.level,
+    ).toBe("always_allow");
+    expect(
+      engine.permissionLevels.accounts.get("conn-gmail-2")?.find((a) => a.id === "calendar_change")
+        ?.level,
+    ).toBe("needs_approval");
+  });
 });

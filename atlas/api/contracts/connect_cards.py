@@ -16,6 +16,15 @@ from atlas.api.contracts.worth import ProductivityCategory
 type ConnectCardState = Literal["waiting", "connected", "not_now"]
 
 
+class CompanionOffer(BaseModel):
+    """An available, unconnected app that pairs well with a newly connected one."""
+
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    name: str
+    about: str
+
+
 class ConnectCard(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str
@@ -86,6 +95,20 @@ class ConnectCard(BaseModel):
         description=(
             "For a card asking to reconnect a lost custom connection: that connection, "
             "which Connect opens on Connectors; null for any other card."
+        ),
+    )
+    reconnect: bool = Field(
+        default=False,
+        description=(
+            "True when the card asks to sign in again to an existing connection that lost "
+            "access; false for a first-time connect."
+        ),
+    )
+    companions: list[CompanionOffer] = Field(
+        default_factory=list[CompanionOffer],
+        description=(
+            "Once connected, up to three available, unconnected apps that pair with this one; "
+            "empty while waiting or after Not now."
         ),
     )
 

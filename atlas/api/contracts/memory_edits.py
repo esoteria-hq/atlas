@@ -23,6 +23,8 @@ type ForgetStore = Literal[
     "daily files",
     "memory log",
     "LESSONS.md",
+    "NOW.md",
+    "HARNESS_STATE.json",
     "YOUR_VOICE.md",
     "Rolodex",
     "Rolodex notes",
@@ -167,3 +169,56 @@ class MemoryMarkersResult(BaseModel):
 class MemoryRemoveMarkerParams(Keyed):
     model_config = ConfigDict(extra="forbid")
     id: int
+
+
+type MemoryImportSource = Literal["chatgpt", "claude", "grok", "paste"]
+type MemoryImportTarget = Literal["about", "context", "preferences", "business", "rolodex"]
+type MemoryImportStatus = Literal["ready", "scrubbed", "forgotten", "duplicate", "threat"]
+
+
+class MemoryImportItem(BaseModel):
+    """One parsed line from a ChatGPT, Claude, Grok, or pasted memory export."""
+
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    target: MemoryImportTarget
+    text: str
+    status: MemoryImportStatus
+    note: str | None = None
+    person_name: str | None = None
+    obfuscated_secret: bool = False
+
+
+class MemoryImportPreviewParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source: MemoryImportSource
+    raw_text: str
+
+
+class MemoryImportPreviewResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    items: list[MemoryImportItem]
+    ready_count: int
+    protected_count: int
+
+
+class MemoryImportCommitItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    target: MemoryImportTarget
+    text: str
+    person_name: str | None = None
+
+
+class MemoryImportCommitParams(Keyed):
+    model_config = ConfigDict(extra="forbid")
+    source: MemoryImportSource
+    items: list[MemoryImportCommitItem]
+
+
+class MemoryImportCommitResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    imported: int
+    skipped_forgotten: int
+    skipped_secret: int
+    skipped_duplicate: int
+    rolodex_added: int

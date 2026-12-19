@@ -22,7 +22,7 @@ const GO: GoItem[] = [
   { page: "finance", label: "Finance", key: "6" },
   { page: "operations", label: "Operations", key: "7" },
   { page: "calendar", label: "Calendar", key: "8" },
-  { page: "rolodex", label: "Rolodex", key: "9" },
+  { page: "rolodex", label: "People", key: "9" },
   { page: "routines", label: "Routines", key: "0" },
 ];
 
@@ -115,7 +115,7 @@ describe("the menu bar", () => {
       ["Finance", "CmdOrCtrl+6"],
       ["Operations", "CmdOrCtrl+7"],
       ["Calendar", "CmdOrCtrl+8"],
-      ["Rolodex", "CmdOrCtrl+9"],
+      ["People", "CmdOrCtrl+9"],
       ["Routines", "CmdOrCtrl+0"],
     ]);
     const keys = bar({ go: GO.filter((g) => g.page !== "marketing") })
@@ -133,7 +133,7 @@ describe("the menu bar", () => {
       ["Home", "CmdOrCtrl+1"],
       ["Needs you", "CmdOrCtrl+2"],
       ["Calendar", "CmdOrCtrl+8"],
-      ["Rolodex", "CmdOrCtrl+9"],
+      ["People", "CmdOrCtrl+9"],
       ["Routines", "CmdOrCtrl+0"],
     ]);
     const keys = menu("View").map((each) => each.accelerator);

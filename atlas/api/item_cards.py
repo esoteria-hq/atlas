@@ -23,6 +23,7 @@ from atlas.store import (
     one_card,
     round_started,
     sessions,
+    task_states,
     tasks,
     waits,
 )
@@ -106,10 +107,7 @@ def join(agent: Agent, args: JsonObject, context: ToolContext) -> str:
                 "INSERT INTO execution_followups VALUES(?,?)", (carried.id, card.task_id)
             )
             round_started.admitted(database, carried.id)
-            database.execute(
-                "UPDATE tasks SET status='ready',owner=NULL,lease_until=0 WHERE id=?",
-                (carried.id,),
-            )
+            task_states.release_to_ready(database, carried.id)
         notifications.decide_again(database, card.task_id)
         execution_cards.keep_quiet(database, own)
     return json.dumps(

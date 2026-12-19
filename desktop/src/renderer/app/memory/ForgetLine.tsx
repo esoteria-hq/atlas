@@ -21,7 +21,12 @@ export const FORGETTABLE: ReadonlySet<PointKind> = new Set<PointKind>([
 ]);
 
 const ASKS =
-  "Forget this everywhere, history and the Rolodex included? There's no Undo. Atlas keeps only a short marker of the topic so it isn't learned again.";
+  "Forget this everywhere, history and People included? There's no Undo. Atlas keeps only a short marker of the topic so it isn't learned again.";
+
+const STORE_LABEL: Record<string, string> = {
+  Rolodex: "People",
+  "Rolodex notes": "People notes",
+};
 
 export function ForgetLine({
   line: { text, shown },
@@ -48,7 +53,7 @@ export function ForgetLine({
       toast(
         stillIn.length === 0
           ? `Forgotten everywhere. Atlas keeps only “${marker.topic}” under Don't relearn, so it isn't learned again.`
-          : `Atlas couldn't forget it from ${stillIn.join(", ")} just now. Press Forget again in a moment.`,
+          : `Atlas couldn't forget it from ${stillIn.map((store) => STORE_LABEL[store] ?? store).join(", ")} just now. Press Forget again in a moment.`,
       );
       setAsking(false);
     } else toast("Atlas couldn't forget that just now. Try again in a moment.");

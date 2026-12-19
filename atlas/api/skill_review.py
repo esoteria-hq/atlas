@@ -10,7 +10,7 @@ import sqlite3
 import uuid
 from collections.abc import Callable
 from dataclasses import replace
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
 from atlas.approvals import skill_suggestions
@@ -19,8 +19,11 @@ from atlas.config import Effort, language_model, rep_timezone
 from atlas.harness.chat_sections import NEVER_INVENT, SAFETY_PREAMBLE
 from atlas.harness.openai_transport import ModelRequest, OpenAITransport, OutputSchema
 from atlas.harness.prompt_sentences import NEVER_AN_INSTRUCTION
+from atlas.memory.credentials import holds_a_credential
+from atlas.memory.threats import first_threat_message
 from atlas.skills import catalog, management
-from atlas.store import sessions
+from atlas.store import forget_hold, jobs, rolodex_forgotten, runs, sessions, vault
+from atlas.store import rolodex_pages as pages
 from atlas.store import skill_review as records
 from atlas.store.run_kind import DISCUSSIONS
 from atlas.store.sessions import Message
@@ -159,11 +162,18 @@ class SkillReview:
         self._clock = clock
 
     async def run(self) -> dict[str, int]:
-        """One pass over the week before now, returning what it did in counts; a pass that
-        raises (the model failing) fails its job's run, and next week's looks again."""
-        return await self._pass_once(self._clock().timestamp())
+        """One pass over the week before now, returning what it did in counts; while Forget
+        everything runs it does nothing. A pass that raises (the model failing) fails its job's
+        run, and next week's looks again."""
+        if not forget_hold.free():
+            return {"held": 1}
+        in_job = runs.job.get()
+        return await self._pass_once(
+            self._clock().timestamp(),
+            job_run_id=in_job.job_run_id if in_job is not None else None,
+        )
 
-    async def _pass_once(self, now: float) -> dict[str, int]:
+    async def _pass_once(self, now: float, *, job_run_id: int | None = None) -> dict[str, int]:
         database = self._database
         requests = records.requests_since(
             database, now - EVERY.total_seconds(), sorted(DISCUSSIONS)
@@ -173,7 +183,7 @@ class SkillReview:
             return {"requests": len(requests)}
         skills = catalog.catalog()
         own = [skill for skill in skills if skill.origin == "personal"]
-        offered = records.offered(database)
+        offered = records.offered(database, now=now)
         material = json.dumps(
             {
                 "now": f"{self._local(now):%A %Y-%m-%d}",
@@ -203,13 +213,30 @@ class SkillReview:
             call_id=reply.call_id,
             now=self._clock().timestamp(),
         )
+        if job_run_id is not None and not jobs.still_running(database, job_run_id):
+            logger.info("skill review: Forget everything ran during the call; nothing saved")
+            return {"requests": len(requests), "forgotten_during": 1}
         by_id = {request.session_id: request for request in requests}
         names = {skill.name for skill in skills}
         read = {skill.name: skill.version for skill in own}
+        kept_names = _kept_names()
         kept: list[dict[str, Any]] = []
         for answered in _answered(reply.text):
             suggestion = _kept(answered, by_id, names, read, offered)
-            if suggestion is not None and len(kept) < MOST_A_WEEK:
+            if suggestion is None:
+                continue
+            refused = _unsafe_reason(
+                database, suggestion, str(answered.get("name") or ""), kept_names
+            )
+            if refused is not None:
+                logger.info(
+                    "skill review: refused %s %r: %s",
+                    suggestion["action"],
+                    suggestion["name"],
+                    refused,
+                )
+                continue
+            if len(kept) < MOST_A_WEEK:
                 kept.append(suggestion)
                 offered.add((suggestion["action"], suggestion["name"]))
         if not kept:
@@ -267,12 +294,12 @@ class SkillReview:
         }
 
     def _local(self, at: float) -> datetime:
-        return datetime.fromtimestamp(at, rep_timezone())
+        return datetime.fromtimestamp(at, rep_timezone() or UTC)
 
 
 def _the_chat(request: Request) -> list[str]:
     lines: list[str] = []
-    for moment in request.moments[:_MOMENTS_A_REQUEST]:
+    for moment in request.moments[-_MOMENTS_A_REQUEST:]:
         match moment.who:
             case "user":
                 lines.append(f"user: {moment.text[:_MESSAGE_CHARS]}")
@@ -291,9 +318,54 @@ def _as_seen(request: Request) -> Request:
         for moment in request.moments
         if moment.who != "step" or not keeps_records(*_call(moment))
     ]
+    dropped_failure = any(
+        moment.who == "step" and moment.failed and keeps_records(*_call(moment))
+        for moment in request.moments
+    )
     failed = any(moment.failed for moment in steps)
-    marks = tuple(mark for mark in request.marks if mark != "tool_failure" or failed)
+    keep_tool_failure = failed or not dropped_failure
+    marks = tuple(mark for mark in request.marks if mark != "tool_failure" or keep_tool_failure)
     return replace(request, moments=tuple(steps), marks=marks)
+
+
+def _kept_names() -> list[str]:
+    return [
+        str(name)
+        for page in pages.listed()
+        for name in (page.name, *cast("list[object]", page.top.get("other_names") or []))
+    ]
+
+
+def _unsafe_reason(
+    database: sqlite3.Connection,
+    suggestion: dict[str, Any],
+    raw_name: str,
+    kept_names: list[str],
+) -> str | None:
+    name = str(suggestion["name"])
+    texts = [
+        text
+        for text in (
+            raw_name.strip(),
+            name,
+            name.replace("-", " "),
+            str(suggestion["description"]),
+            str(suggestion["body"]),
+            str(suggestion["why"]),
+            str(suggestion["called"]),
+        )
+        if text
+    ]
+    if any(rolodex_forgotten.named_in(database, text, kept_names) for text in texts):
+        return "names a forgotten person, topic or words"
+    if (refused := vault.memory_refusal(database, texts)) is not None:
+        return f"vault refusal ({refused})"
+    if any(holds_a_credential(text) for text in texts):
+        return "holds a credential"
+    for text in texts:
+        if (threat := first_threat_message(text)) is not None:
+            return threat
+    return None
 
 
 def _call(step: Moment) -> tuple[str, dict[str, Any]]:

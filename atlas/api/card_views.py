@@ -35,7 +35,7 @@ from atlas.api.contracts.approvals import (
 from atlas.api.contracts.financial import FinancialView
 from atlas.api.contracts.worth import ProductivityCategory
 from atlas.api.contracts.worth import Worth as WireWorth
-from atlas.api.draft_mode import draft_fields, paused_by_rule
+from atlas.api.draft_mode import draft_fields, pause_source, paused_by_rule
 from atlas.api.held_policies import computer_of
 from atlas.api.kind_views import CardContext, view_of, yes_key, yes_word
 from atlas.api.outcome_views import outcome_view
@@ -74,6 +74,7 @@ from atlas.store.connections import Connection, list_connections
 from atlas.store.lifecycles import APPROVALS
 from atlas.store.worth import Worth
 from atlas.tool_names import current_name
+from atlas.tools.action_decision import floor
 from atlas.tools.routines import UPDATE_ROUTINE
 from atlas.tools.step_words import shown_summary
 from atlas.work_areas import WorkArea
@@ -138,6 +139,10 @@ def _parts(card: Card, context: CardContext, action: ActionView | None) -> Appro
         value=None if context.value is None else WireWorth(**asdict(context.value)),
         proposed_at=card.created_at,
         click_only=approvals.click_only(card.kind, card.payload),
+        typed_yes_ok=(
+            not approvals.click_only(card.kind, card.payload)
+            and not floor.keeps_its_card(card.kind, card.payload)
+        ),
         charge=card_bodies.charge(card.kind, card.payload),
         yes_word="",
     )
@@ -381,12 +386,14 @@ def _cards_viewed(
                 if execution_id and card.status == "pending"
                 else None,
                 "urgency": _card_urgency(database, owner, card, stuck, now),
-                "place": "chat" if card.session_id in in_chats else "approvals",
+                "place": "approvals"
+                if card.payload.get("place_in_approvals")
+                else ("chat" if card.session_id in in_chats else "approvals"),
                 "area": (resolved_area := card.area or session_areas.get(card.session_id)),
                 "review_problem": review_problem(database, card, now),
                 "category": financial_value["category"]
                 if financial_value and financial_value["category"]
-                else category,
+                else ("save" if card.payload.get("category") == "save" else category),
                 "category_reason": financial_value["assessment"]["reason"]
                 if financial_value and financial_value["assessment"]
                 else reason,
@@ -402,6 +409,7 @@ def _cards_viewed(
                     database, card, area=resolved_area, source=session_sources.get(card.session_id)
                 ),
                 **draft_fields(database, card),
+                "pause_source": pause_source(database, card),
                 **_routine_title(database, card),
             }
         )
@@ -528,8 +536,16 @@ def _mailbox(card: Card, connected: list[Connection]) -> str | None:
 def _body_with_mailbox(view: ApprovalCard, card: Card, connected: list[Connection]) -> CardBody:
     if not isinstance(view.body, EmailCardBody):
         return view.body
+    mailbox = _mailbox(card, connected)
+    reply_link = view.body.email.reply_link or card_bodies.reply_link_of(
+        card.payload, card.account, mailbox=mailbox
+    )
     return view.body.model_copy(
-        update={"email": view.body.email.model_copy(update={"mailbox": _mailbox(card, connected)})}
+        update={
+            "email": view.body.email.model_copy(
+                update={"mailbox": mailbox, "reply_link": reply_link}
+            )
+        }
     )
 
 

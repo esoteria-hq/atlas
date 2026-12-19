@@ -171,7 +171,7 @@ def brief_run(names: Collection[str]) -> str:
             ),
             (
                 "",
-                "Read what the brief needs from their connected apps and the Rolodex, and say "
+                "Read what the brief needs from their connected apps and People, and say "
                 "plainly what you couldn't read.",
             ),
             (

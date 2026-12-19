@@ -86,7 +86,16 @@ class RegistersItself:
 # How a call carries the user's token or key; `api_key` puts it in every request's address, which
 # is never logged as it is.
 type ApiAuth = Literal[
-    "bearer", "authorization", "apikey", "x_api_key", "basic", "api_key", "zoho", "ssws"
+    "bearer",
+    "authorization",
+    "apikey",
+    "x_api_key",
+    "basic",
+    "api_key",
+    "zoho",
+    "ssws",
+    "dd_api_key",
+    "pagerduty",
 ]
 
 
@@ -116,9 +125,11 @@ class ApiRoute:
     response_bytes: int = 0
     tenant_setting: str = ""
     idempotent_actions: tuple[str, ...] = ()
+    idempotency_header: str | None = None
     basic_user: str = ""
     bound_parameters: Mapping[str, str] = field(default_factory=dict[str, str])
     bound_headers: Mapping[str, str] = field(default_factory=dict[str, str])
+    bound_secret_headers: Mapping[str, str] = field(default_factory=dict[str, str])
     bound_body: Mapping[str, str] = field(default_factory=dict[str, str])
 
 

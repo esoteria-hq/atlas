@@ -117,3 +117,42 @@ def test_doctor_checks_typescript_atlas_chrome_client_here_and_darwin_sealed_key
     monkeypatch.setattr(sys, "platform", "darwin")
     checks = {item.name: item for item in doctor_command.collect_checks()}
     assert checks["vault_key"].status == "fail"
+
+
+def test_doctor_probes_configured_cloud_computer_without_leaking_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from atlas import doctor_command
+    from atlas.integrations.cloud_computer_config import save_cloud_computer
+
+    cc_secret = "cc-super-secret-" + "z" * 24
+    save_cloud_computer("http://127.0.0.1:18799", cc_secret)
+
+    class _FakeResp:
+        status = 200
+
+        def __enter__(self) -> "_FakeResp":
+            return self
+
+        def __exit__(self, *_args: object) -> None:
+            return None
+
+    seen_headers: list[str] = []
+
+    def fake_urlopen(req: object, timeout: float = 1.5) -> _FakeResp:
+        del timeout
+        headers = getattr(req, "headers", {})
+        seen_headers.append(str(headers.get("Authorization", "")))
+        return _FakeResp()
+
+    monkeypatch.setattr(doctor_command, "urlopen", fake_urlopen)
+    checks = {item.name: item for item in doctor_command.collect_checks()}
+    assert checks["browser"].status == "ok"
+    assert "18799" in checks["browser"].detail
+    assert cc_secret not in checks["browser"].detail
+    assert seen_headers == [f"Bearer {cc_secret}"]
+
+    paths.cloud_computer_key().unlink()
+    missing_key_checks = {item.name: item for item in doctor_command.collect_checks()}
+    assert missing_key_checks["browser"].status == "warn"
+    assert "key file is missing" in missing_key_checks["browser"].detail

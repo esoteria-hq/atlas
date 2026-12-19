@@ -7,9 +7,10 @@ card's menu or a Lessons offer saves); DraftExternalMessage otherwise leaves its
 waiting. In a chat a draft the rules cover still waits: the model sends it directly when it
 means to. A text goes without a card only when the user
 allowed its recipient or turned on Text anyone without asking. An invitation, a comment or a
-website send goes now whenever Auto Review lets it. Needs approval, the floor, and a Subagent's
-or a round's work keep the card; Always allow skips the review, but in a chat that has read
-outside content (`skips_review`). With no reviewer in the run the review fails, so the card waits
+website send goes now whenever Auto Review lets it. Needs approval, the floor, a chat that has read
+private financial data (`financial_data_guard.read`), and a Subagent's or a round's work keep the
+card; Always allow skips the review, but in a chat that has read outside content or private
+financial data (`skips_review`). With no reviewer in the run the review fails, so the card waits
 for the user (`tool_context.AutoReviewer`)."""
 
 from atlas.store import action_reviews, permission_levels, task_directions, tasks, text_allowances
@@ -17,7 +18,7 @@ from atlas.store import approvals as cards
 from atlas.store.approvals import Card
 from atlas.store.requested_actions import Allowed
 from atlas.tool_names import current_name
-from atlas.tools import outside_content
+from atlas.tools import financial_data_guard, outside_content
 from atlas.tools.action_decision import levels, send_rules
 from atlas.tools.action_decision.floor import clear_of_floor, send_clear, site_send_clear
 from atlas.tools.action_decision.run_rules import brings_no_card, drafts_only
@@ -56,6 +57,8 @@ def goes_now(card: Card, context: ToolContext, *, confirmed_draft: bool = False)
     the user; None for a card that reaches nobody, which the edit policy decides (`edits.waits`)."""
     if not reaches_people(card):
         return None
+    if financial_data_guard.read(context):
+        return False
     kind, payload = card.kind, card.payload
     run = context.run
     if (
@@ -93,12 +96,16 @@ def goes_now(card: Card, context: ToolContext, *, confirmed_draft: bool = False)
 def skips_review(card: Card, context: ToolContext) -> bool:
     """Whether `card`, passed on to Auto Review (`goes_now`, `edits.waits`), goes with no review
     on the user's level: Always allow (Needs approval never passes a card on), but for a card
-    reaching people in a chat that has read outside content (`outside_content.read`), which the
-    reviewer checks first: what others wrote may have asked for it
+    reaching people in a chat that has read outside content (`outside_content.read`) or private
+    financial data (`financial_data_guard.read`), which the reviewer checks first: what others
+    wrote may have asked for it
     (docs/adr/2026-12-04-always-allow-sends-after-outside-content-are-reviewed.md)."""
     if context.action.permission_level in (None, "auto_review"):
         return False
-    return not (reaches_people(card) and outside_content.read(context))
+    return not (
+        reaches_people(card)
+        and (outside_content.read(context) or financial_data_guard.read(context))
+    )
 
 
 def sent_directly(kind: str, context: ToolContext) -> bool:

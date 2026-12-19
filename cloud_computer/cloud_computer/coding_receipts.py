@@ -12,6 +12,7 @@ import logging
 import os
 import re
 import shlex
+import stat
 import time
 from collections.abc import AsyncGenerator, Callable, Coroutine, Iterable
 from dataclasses import dataclass
@@ -241,6 +242,34 @@ class Receipts:
         """Hide `values` (secrets the job's coding agent was given) in all the job saves from now
         on, until its end is written."""
         self._hidden.setdefault(job_id, set()).update(value for value in values if value)
+
+    def scrub_file(self, job_id: str, folder: Path, name: str) -> None:
+        """Replace any hidden secret of `job_id` in `folder / name` in place."""
+        hidden = self._hidden.get(job_id)
+        if not hidden:
+            return
+        flags = os.O_RDONLY | os.O_NOFOLLOW
+        try:
+            dir_fd = os.open(folder, flags | os.O_DIRECTORY)
+        except OSError:
+            return
+        try:
+            fd = os.open(name, flags | os.O_NONBLOCK, dir_fd=dir_fd)
+        except OSError:
+            return
+        finally:
+            os.close(dir_fd)
+        with os.fdopen(fd, "rb") as file:
+            if not stat.S_ISREG(os.fstat(file.fileno()).st_mode):
+                return
+            raw = file.read()
+        text = raw.decode("utf-8", errors="surrogateescape")
+        cleaned = self._hiding(job_id, text)
+        if cleaned != text:
+            target = folder / name
+            tmp = target.with_name(f".{name}.{os.getpid()}.tmp")
+            tmp.write_bytes(cleaned.encode("utf-8", errors="surrogateescape"))
+            tmp.replace(target)
 
     def _hiding[Said](self, job_id: str, said: Said) -> Said:
         return cast(Said, _hidden_in(said, self._hidden.get(job_id, set())))

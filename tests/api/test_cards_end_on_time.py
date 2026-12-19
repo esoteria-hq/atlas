@@ -82,7 +82,7 @@ def gone(rpc: Rpc, card: str) -> None:
         time.sleep(0.05)
 
 
-@pytest.mark.parametrize("waits_on", ["answer", "approval", "blocked"])
+@pytest.mark.parametrize("waits_on", ["answer", "blocked"])
 def test_a_card_waiting_on_the_user_leaves_at_the_end_of_their_day_with_proactivity_off(
     rpc: Rpc, clock: MovableClock, fake_openai: FakeOpenAI, waits_on: str
 ) -> None:
@@ -98,6 +98,36 @@ def test_a_card_waiting_on_the_user_leaves_at_the_end_of_their_day_with_proactiv
     assert after["disposition"]["kind"] == "dismissed"
     assert after["disposition"]["withdrawn_reason"].startswith(
         f"This {KINDS[waits_on]} went unanswered"
+    )
+    assert after["task"]["status"] == "stopped"
+    with closing(connect()) as database:
+        found = open_items.get(database, item)
+    assert found is not None and found.status == "open"
+    assert fake_openai.requests == []
+
+    assert rpc.call("trail.bring_back", {"card": "atlas", "id": card}) == {
+        "accepted": True,
+        "brought": "card",
+    }
+    assert card in listed(rpc)
+
+
+def test_a_ready_to_approve_card_leaves_after_72_hours_with_proactivity_off(
+    rpc: Rpc, clock: MovableClock, fake_openai: FakeOpenAI
+) -> None:
+    began = clock.now
+    card, item = a_card(clock, waits_on="approval")
+    clock.now = END + timedelta(seconds=EVERY)
+    time.sleep(1)
+    assert card in listed(rpc)
+
+    clock.now = began + timedelta(hours=72, seconds=EVERY)
+    gone(rpc, card)
+
+    after = rpc.call("execution.get", {"task_id": card})["card"]
+    assert after["disposition"]["kind"] == "dismissed"
+    assert after["disposition"]["withdrawn_reason"].startswith(
+        "This ready-to-approve card went unanswered"
     )
     assert after["task"]["status"] == "stopped"
     with closing(connect()) as database:
@@ -161,10 +191,11 @@ def test_a_stuck_card_leaves_at_the_end_of_the_day_and_its_block_raises_a_fresh_
     assert rpc.call("execution.get", {"task_id": again})["card"]["stuck"] is not None
 
 
-def test_a_result_fades_at_the_end_of_the_day_and_stays_in_what_atlas_did(
+def test_a_seen_result_fades_at_the_end_of_the_day_and_stays_in_what_atlas_did(
     rpc: Rpc, clock: MovableClock
 ) -> None:
     card, item = a_card(clock, waits_on=None)
+    rpc.call("card.seen", {"cards": [{"card_id": card, "card": "atlas"}]})
     clock.now = END - timedelta(minutes=1)
     assert listed(rpc) == [card]
     clock.now = END
@@ -177,3 +208,14 @@ def test_a_result_fades_at_the_end_of_the_day_and_stays_in_what_atlas_did(
     with closing(connect()) as database:
         found = open_items.get(database, item)
     assert found is not None and found.status == "open"
+
+
+def test_an_unseen_result_stays_on_home_past_end_of_day_until_48_hours(
+    rpc: Rpc, clock: MovableClock
+) -> None:
+    began = clock.now
+    card, _ = a_card(clock, waits_on=None)
+    clock.now = END + timedelta(hours=1)
+    assert listed(rpc) == [card]
+    clock.now = began + timedelta(hours=48)
+    assert listed(rpc) == []

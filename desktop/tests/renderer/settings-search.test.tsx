@@ -136,4 +136,55 @@ describe("Settings › Search", () => {
     expect(await free.findByText("Atlas's browser isn't set up here.")).toBeVisible();
     expect(free.queryByRole("button", { name: "Use DuckDuckGo" })).toBeNull();
   });
+
+  it("shows a connected subscription as in use and lets the user switch to DuckDuckGo and back", async () => {
+    const engine = new FakeEngine();
+    engine.webSearch.subscription = {
+      name: "claude",
+      label: "Claude subscription",
+      backup: "chatgpt",
+      limited: false,
+    };
+    const { user, section } = await openSearch(engine);
+
+    const sub = card(section, "Claude subscription");
+    expect(await sub.findByText("Your plan")).toBeVisible();
+    expect(sub.getByText(/Free with your plan, with ChatGPT backup/)).toBeVisible();
+    expect(sub.getByText("In use")).toBeVisible();
+    expect(section.getByRole("listitem", { name: "Claude subscription" })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    expect(sub.queryByRole("button", { name: /Change|Test|Remove/ })).toBeNull();
+
+    await user.click(card(section, "DuckDuckGo").getByRole("button", { name: "Use DuckDuckGo" }));
+    expect(await card(section, "DuckDuckGo").findByText("In use")).toBeVisible();
+    expect(
+      await card(section, "Claude subscription").findByRole("button", {
+        name: "Use Claude subscription",
+      }),
+    ).toBeVisible();
+
+    await user.click(
+      card(section, "Claude subscription").getByRole("button", { name: "Use Claude subscription" }),
+    );
+    expect(await card(section, "Claude subscription").findByText("In use")).toBeVisible();
+    expect(engine.webSearch.picked).toBe("subscription");
+  });
+
+  it("notes when the subscription is rate-limited and falls back to DuckDuckGo", async () => {
+    const engine = new FakeEngine();
+    engine.webSearch.subscription = {
+      name: "chatgpt",
+      label: "ChatGPT subscription",
+      backup: null,
+      limited: true,
+    };
+    const { section } = await openSearch(engine);
+
+    const sub = card(section, "ChatGPT subscription");
+    expect(await sub.findByText(/At its usage limit for now/)).toBeVisible();
+    expect(sub.queryByRole("button", { name: "Use ChatGPT subscription" })).toBeNull();
+    expect(await card(section, "DuckDuckGo").findByText("In use")).toBeVisible();
+  });
 });

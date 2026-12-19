@@ -79,5 +79,5 @@ def save_for_next_time(database: sqlite3.Connection, card: Card, *, now: float) 
     doesn't offer it or whose rule finds Allow automatically full."""
     if allow_next_time(database, card) is None:
         raise approvals.CardRefused(NOT_OFFERED)
-    auto_review_cards.check_rule_to_save(database, card)
+    auto_review_cards.check_rule_to_save(database, card, now=now)
     auto_review_cards.save_rule(database, card, now=now)

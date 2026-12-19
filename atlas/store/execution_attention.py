@@ -253,7 +253,7 @@ def bring_back(database: sqlite3.Connection, task_id: str, now: float) -> Brough
             "UPDATE execution_cards SET visible=1,shown_at=? WHERE task_id=?", (now, task_id)
         )
         _forget(database, task_id, held)
-        attention_budget.recall_offer(database, task_id, now=now)
+        attention_budget.reopen_offer(database, task_id, now=now)
         execution_cards.came_or_went(database, task_id)
     return Brought("card", tuple(taken))
 
@@ -292,7 +292,7 @@ def recall(database: sqlite3.Connection, task_id: str, *, now: float = 0.0) -> N
             (task_id,),
         ).rowcount:
             card_dismissals.forget(database, task_id)
-            attention_budget.recall_offer(database, task_id, now=now)
+            attention_budget.reopen_offer(database, task_id, now=now)
             database.execute(
                 "UPDATE card_dismissals SET with_card=NULL WHERE with_card=?", (task_id,)
             )

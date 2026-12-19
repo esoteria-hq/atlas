@@ -12,7 +12,7 @@ from atlas.card_kinds import facts
 from atlas.coding_agent_kinds import MAC
 from atlas.harness import card_wakes
 from atlas.harness.agent import Agent
-from atlas.store import approvals, coding_jobs, sessions, tasks
+from atlas.store import approvals, coding_jobs, sessions, task_states, tasks
 from atlas.store.approvals import Card
 from atlas.store.connections import PROVIDER_NAMES, list_connections
 from atlas.store.db import transaction
@@ -221,8 +221,4 @@ def after_did_it_go(
     )
     with transaction(database):
         tasks.requeue(database, started, now=now)
-        database.execute(
-            "UPDATE tasks SET status='completed',updated_at=? WHERE id=? AND status='waiting'"
-            " AND wait_reason='resolved'",
-            (now, task.id),
-        )
+        task_states.complete_resolved(database, task.id, now=now)

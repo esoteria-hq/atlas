@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Literal
 
 import pytest
 
 from atlas.coding_agent_kinds import (
+    ATLAS,
     OPEN_SOURCE_ACP_PRESETS,
+    PI,
     AcpHarness,
+    NoModel,
     acp_slug,
     model_refused,
     validate_acp_harness,
@@ -23,6 +27,7 @@ from atlas.config_coding_agents import (
     remove_acp_harness,
     save_acp_harness,
 )
+from atlas.integrations.coding_agents import relay_wire_of
 from atlas.store import coding_agent_choices
 from atlas.store.db import connect
 
@@ -140,6 +145,18 @@ def test_save_load_update_and_remove_acp_harnesses(
     assert coding_harnesses_fingerprint() == ""
 
 
+def test_coding_agent_choices_defaults_to_pi_and_toggles_atlas(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("ATLAS_HOME", str(tmp_path))
+    with connect() as db:
+        assert coding_agent_choices.read(db).default == "pi"
+        coding_agent_choices.make_default(db, "atlas", now=1.0)
+        assert coding_agent_choices.read(db).default == "atlas"
+        coding_agent_choices.make_default(db, "pi", now=2.0)
+        assert coding_agent_choices.read(db).default == "pi"
+
+
 def test_coding_agent_choices_migration_allows_pi_and_acp_harnesses(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -158,6 +175,52 @@ def test_coding_agent_choices_migration_allows_pi_and_acp_harnesses(
 
         coding_agent_choices.forget(db, "acp:goose")
         after = coding_agent_choices.read(db)
-        assert after.default == "atlas"
+        assert after.default == "pi"
         assert after.place("acp:goose") is None
         assert after.place("pi") == "mac"
+
+        coding_agent_choices.make_default(db, "atlas", now=14.0)
+        assert coding_agent_choices.read(db).default == "atlas"
+        coding_agent_choices.make_default(db, "pi", now=15.0)
+        assert coding_agent_choices.read(db).default == "pi"
+
+
+def test_relay_wire_of_resolves_messages_responses_and_no_model() -> None:
+    def _responses(*, messages: bool) -> Literal["responses"]:
+        del messages
+        return "responses"
+
+    def _messages(*, messages: bool) -> Literal["messages"]:
+        del messages
+        return "messages"
+
+    def _no_model(*, messages: bool) -> NoModel:
+        del messages
+        return NoModel("needs key")
+
+    assert relay_wire_of(None) == "responses"
+    assert relay_wire_of(_responses) == "responses"
+    assert relay_wire_of(_messages) == "messages"
+    assert relay_wire_of(_no_model) is None
+
+
+def test_without_a_model_only_blocks_atlas(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    from atlas.memory.store import MemoryStore
+    from atlas.tools.coding_job_asks import without_a_model
+    from atlas.tools.tool_context import ServiceContext, ToolContext
+
+    def _no_model(*, messages: bool) -> NoModel:
+        del messages
+        return NoModel("Add an API key.")
+
+    monkeypatch.setenv("ATLAS_HOME", str(tmp_path))
+    with connect() as db:
+        context = ToolContext(
+            session_id="s-1",
+            memory=MemoryStore(),
+            database=db,
+            services=ServiceContext(coding_wire=_no_model),
+        )
+        assert without_a_model(ATLAS, context, "Nothing started.") is not None
+        assert without_a_model(PI, context, "Nothing started.") is None
+        assert without_a_model("acp:goose", context, "Nothing started.") is None

@@ -60,10 +60,10 @@ def other_work_since(
     )
 
 
-def cards(database: sqlite3.Connection, since: float, zone: ZoneInfo | None) -> str:
-    """Atlas's cards in front of the user since `since`, set aside now, or dismissed or withdrawn
-    since `since`."""
-    lines = [_card(card, zone) for card in other_work.recent_cards(database, since)]
+def cards(database: sqlite3.Connection, since: float, zone: ZoneInfo | None, *, now: float) -> str:
+    """Atlas's cards in front of the user or faded off Home since `since`, set aside now, or
+    dismissed or withdrawn since `since`."""
+    lines = [_card(card, zone) for card in other_work.recent_cards(database, since, now=now)]
     return _bounded(
         "Atlas's cards in the last few days, newest first:",
         lines,
@@ -139,6 +139,11 @@ def _card(card: other_work.Card, zone: ZoneInfo | None) -> str:
     item = f"Open item {card.item_id}" if card.item_id else "no Open item"
     if card.state == "live":
         stands = f"in front of the user since {on_rep_clock_at(card.at, zone)}"
+    elif card.state == "faded":
+        stands = (
+            f"faded off Home (shown {on_rep_clock_at(card.at, zone)}, no longer in front of the "
+            "user; nothing to withdraw)"
+        )
     elif card.state == "set_aside" and card.until_at is not None:
         stands = f"set aside by the user until {on_rep_clock_at(card.until_at, zone)}"
     elif card.state == "withdrawn":

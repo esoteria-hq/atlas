@@ -40,7 +40,7 @@ export const CONNECTOR_NAMES: Record<DeviceConnector, string> = {
   mac_glances: "Glances",
 };
 
-export const CONNECTOR_OF: Record<DeviceMethod, DeviceConnector> = {
+export const CONNECTOR_OF: Partial<Record<DeviceMethod, DeviceConnector>> = {
   "obsidian.search": "obsidian",
   "obsidian.read": "obsidian",
   "obsidian.write": "obsidian",
@@ -95,6 +95,21 @@ export const CONNECTOR_OF: Record<DeviceMethod, DeviceConnector> = {
   "coding.check": "mac_commands",
   "coding.diff": "mac_commands",
   "coding.open_folder": "mac_commands",
+  "code.read": "mac_commands",
+  "code.edit": "mac_commands",
+  "code.write": "mac_commands",
+  "code.grep": "mac_commands",
+  "code.glob": "mac_commands",
+  "code.shell": "mac_commands",
+  "code.shell_check": "mac_commands",
+  "code.shell_stop": "mac_commands",
+  "code.git_context": "mac_commands",
+  "code.git_status": "mac_commands",
+  "code.git_diff": "mac_commands",
+  "code.git_worktrees": "mac_commands",
+  "code.git_action": "mac_commands",
+  "code.script": "mac_commands",
+  "code.skills": "mac_commands",
   "apps.list": "mac_apps",
   "apps.resolve": "mac_apps",
   "apps.permissions": "mac_apps",
@@ -124,23 +139,36 @@ export const CONNECTOR_OF: Record<DeviceMethod, DeviceConnector> = {
   "screen.hit_test": "mac_screen_control",
 };
 
+const BUILTIN_METHODS: ReadonlySet<string> = new Set<DeviceMethod>(["canvas.render"]);
+
+export const isDeviceMethod = (method: unknown): method is DeviceMethod =>
+  typeof method === "string" &&
+  (Object.hasOwn(CONNECTOR_OF, method) || BUILTIN_METHODS.has(method));
+
 const ALLOWED_WHEN_SWITCHED_OFF = new Set<DeviceMethod>([
   "coding.stop",
   "commands.stop",
+  "code.shell_stop",
   "screen.lease_suspend",
   "screen.lease_end",
 ]);
 
 /** Answers asks with `handlers`, refusing any for an app not in `switchedOn()` at that moment
- * (`ALLOWED_WHEN_SWITCHED_OFF` aside). */
+ * (`BUILTIN_METHODS` and `ALLOWED_WHEN_SWITCHED_OFF` aside). */
 export function answerer(
   switchedOn: () => readonly DeviceConnector[],
   handlers: Partial<DeviceHandlers>,
   platform: NodeJS.Platform = process.platform,
 ): (ask: DeviceAsk, signal?: AbortSignal) => Promise<DeviceResult> {
   return async (ask, signal) => {
+    const handled = handlerFor(handlers, ask.method);
+    if (BUILTIN_METHODS.has(ask.method)) {
+      if (!handled) {
+        throw new DeviceRefused("bad_request", `This computer can't do ${ask.method}.`);
+      }
+      return handled(ask.params, signal);
+    }
     const connector = CONNECTOR_OF[ask.method];
-    const handled = connector ? handlerFor(handlers, ask.method) : undefined;
     if (!connector || !handled) {
       throw new DeviceRefused("bad_request", `This computer can't do ${ask.method}.`);
     }

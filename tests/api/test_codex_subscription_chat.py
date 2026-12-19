@@ -7,6 +7,7 @@ the turn, and the record Atlas keeps is shaped as a key run's
 
 import json
 import os
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,7 @@ from atlas.harness.codex_turns import NOT_ATLAS, NOT_SIGNED_IN, ON_AN_API_KEY, O
 from atlas.store.db import connect
 from tests.api.google_accounts import connect_google
 from tests.api.rpc import Rpc
+from tests.fakes.clock import MovableClock
 from tests.fakes.fake_codex import MODEL as CODEX_MODEL
 from tests.fakes.fake_codex import Ask, Call, FakeCodex, Own, Step
 from tests.fakes.fake_google import FakeGoogle
@@ -113,27 +115,36 @@ def test_a_lookup_then_the_answer_runs_on_codex_through_atlass_tools(
 
 
 @pytest.mark.parametrize(
-    "steps",
-    [(Step(_said(ANSWER)),), (Step(Own("commandExecution")),)],
+    ("steps", "expect_closed"),
+    [(Step(_said(ANSWER)), False), (Step(Own("commandExecution")), True)],
     ids=["answered", "ended on atlas's side"],
 )
 def test_a_turn_is_told_complete_only_once_its_codex_has_ended(
-    rpc: Rpc, fake_codex: FakeCodex, monkeypatch: pytest.MonkeyPatch, steps: tuple[Step, ...]
+    rpc: Rpc,
+    fake_codex: FakeCodex,
+    monkeypatch: pytest.MonkeyPatch,
+    steps: Step,
+    expect_closed: bool,
 ) -> None:
     publish = LiveSession.publish
-    codex_ended: list[bool] = []
+    codex_settled: list[bool] = []
 
     def noting_codex(session: LiveSession, payload: BaseModel) -> None:
         if isinstance(payload, MessageCompletePayload):
-            codex_ended.append(all(each.closed for each in fake_codex.runs))
+            if expect_closed:
+                codex_settled.append(all(each.closed for each in fake_codex.runs))
+            else:
+                codex_settled.append(
+                    all(each.interrupted and not each.closed for each in fake_codex.runs)
+                )
         publish(session, payload)
 
     monkeypatch.setattr(LiveSession, "publish", noting_codex)
-    fake_codex.turn(*steps)
+    fake_codex.turn(steps)
 
     rpc.submit(rpc.call("session.create")["session_id"], "Who is Dana?")
 
-    assert codex_ended == [True]
+    assert codex_settled == [True]
 
 
 def test_the_runs_record_names_the_model_codex_ran_it_on(rpc: Rpc, fake_codex: FakeCodex) -> None:
@@ -235,13 +246,14 @@ def test_a_tool_of_codexs_own_starting_ends_the_turn(rpc: Rpc, fake_codex: FakeC
 
 
 def test_the_second_message_tells_codex_what_the_first_turn_found(
-    rpc: Rpc, fake_codex: FakeCodex
+    rpc: Rpc, fake_codex: FakeCodex, clock: MovableClock
 ) -> None:
     fake_codex.turn(Step(Call("SearchRolodex", LOOKUP, "call_look")), Step(_said(ANSWER)))
     fake_codex.turn(Step(_said("Then add her when you meet her.", "call_again")))
     session = rpc.call("session.create")["session_id"]
     rpc.submit(session, "Who is Dana?")
 
+    clock.now += timedelta(seconds=301)
     rpc.submit(session, "OK, what now?")
 
     later = fake_codex.runs[1].prompt
@@ -339,7 +351,7 @@ def test_a_message_sent_while_codex_thinks_redirects_the_same_warm_thread(
     events = rpc.events_until_complete(session_id=session)
 
     [codex] = fake_codex.runs
-    assert codex.interrupted and codex.closed and codex.played == 0
+    assert codex.interrupted and not codex.closed and codex.played == 0
     assert "call_look" not in codex.answers
     assert len(codex.prompts) == 2
     assert "I mean Dana at Globex." in codex.prompts[1]
@@ -373,7 +385,7 @@ def test_a_message_sent_during_a_codex_tool_call_reuses_the_warm_thread(
     events = rpc.events_until_complete(session_id=session)
 
     [codex] = fake_codex.runs
-    assert codex.interrupted and codex.closed
+    assert codex.interrupted and not codex.closed
     assert "call_look" in codex.answers
     assert len(codex.prompts) == 2
     assert "I mean Dana at Globex." in codex.prompts[1]
@@ -564,23 +576,15 @@ def test_codex_subscription_applies_chosen_reasoning_effort(
 
     assert OPENAI.effort("max") == "xhigh"
     assert rpc.call("model_key.get")["effort"] == "high"
-    assert rpc.call("model_key.set_effort", {"effort": "max"})["effort"] == "max"
-
-    fake_codex.turn(Step(_said(ANSWER)))
-    session = rpc.call("session.create")["session_id"]
-    rpc.submit(session, "Think deeply about Dana")
-    started = fake_codex.runs[-1]
-    assert started.models is not None
-    assert started.models["models"][0]["default_reasoning_level"] == "xhigh"
-    assert 'model_reasoning_effort="xhigh"' in started.argv
-
-    assert rpc.call("model_key.set_effort", {"effort": "medium"})["effort"] == "medium"
-    fake_codex.turn(Step(_said(ANSWER)))
-    rpc.submit(session, "Medium check on Dana")
-    started_medium = fake_codex.runs[-1]
-    assert started_medium.models is not None
-    assert started_medium.models["models"][0]["default_reasoning_level"] == "medium"
-    assert 'model_reasoning_effort="medium"' in started_medium.argv
+    for chosen in ("xhigh", "max", "ultra", "medium"):
+        assert rpc.call("model_key.set_effort", {"effort": chosen})["effort"] == chosen
+        fake_codex.turn(Step(_said(ANSWER)))
+        session = rpc.call("session.create")["session_id"]
+        rpc.submit(session, f"Check on Dana at {chosen}")
+        started = fake_codex.runs[-1]
+        assert started.models is not None
+        assert started.models["models"][0]["default_reasoning_level"] == chosen
+        assert f'model_reasoning_effort="{chosen}"' in started.argv
 
 
 def test_a_codex_turn_that_fails_after_sending_records_the_error_not_the_message(
@@ -607,3 +611,150 @@ def test_a_codex_turn_that_fails_after_sending_records_the_error_not_the_message
             "SELECT ending, detail FROM runs WHERE session_id = ?", (session,)
         ).fetchone()
     assert row == ("failed", OWN_TOOL)
+
+
+def test_codex_turn_attaches_relevant_skills_when_embeddings_active(
+    rpc: Rpc, fake_codex: FakeCodex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import numpy as np
+
+    from atlas import config_embeddings
+    from atlas.embedding_models import OPENAI_PROVIDER, CloudEmbeddingModel
+    from atlas.tools import skill_retrieval
+    from atlas.tools.registry import RETRIEVED_PER_TURN
+
+    model = CloudEmbeddingModel(
+        id="openai:test-3d",
+        name="Test 3D",
+        provider=OPENAI_PROVIDER,
+        model="test-3d",
+        dimensions=3,
+        floor=0.25,
+    )
+    monkeypatch.setattr(config_embeddings, "active_embedding_model", lambda: model)
+
+    async def fake_embed(
+        _model: Any, texts: list[str], *, is_query: bool = False
+    ) -> np.ndarray[Any, Any]:
+        rows = [
+            [1.0, 0.0, 0.0]
+            if "stage-gate" in text.lower() or "stage gate" in text.lower()
+            else [0.0, 1.0, 0.0]
+            for text in texts
+        ]
+        return np.asarray(rows, dtype=np.float32)
+
+    monkeypatch.setattr(skill_retrieval, "_embed", fake_embed)
+    fake_codex.turn(Step(_said("Audited the stage gates.")))
+    session = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session, "Audit the Acme deal stage gates")
+
+    [codex] = fake_codex.runs
+    assert codex.thread is not None
+    assert RETRIEVED_PER_TURN in codex.thread["baseInstructions"]
+    assert "<relevant_skills>" in codex.prompt
+    assert "- stage-gate-audit:" in codex.prompt
+
+
+def test_compose_point_screenshot_reaches_codex_as_image_input_and_survives_follow_up(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    import base64
+    import io
+
+    from PIL import Image
+
+    def make_jpeg(color: tuple[int, int, int]) -> str:
+        buf = io.BytesIO()
+        Image.new("RGB", (64, 48), color).save(buf, "JPEG")
+        return base64.b64encode(buf.getvalue()).decode()
+
+    first_jpeg = make_jpeg((220, 40, 40))
+    second_jpeg = make_jpeg((40, 120, 220))
+    fake_codex.turn(Step("It shows a red card."))
+    fake_codex.turn(Step("Now it shows a blue card."))
+
+    rpc.call(
+        "compose.submit",
+        {
+            "instruction": "what does this say",
+            "screen": {
+                "app": "Orca",
+                "title": "Orca · 751 × 324",
+                "image": {"media_type": "image/jpeg", "data": first_jpeg},
+            },
+        },
+    )
+    rpc.events_until_complete()
+
+    first_run = fake_codex.runs[0]
+    first_images = [item for item in first_run.inputs if item.get("type") == "image"]
+    assert first_images == [{"type": "image", "url": f"data:image/jpeg;base64,{first_jpeg}"}]
+    assert "(a picture)" not in "".join(
+        str(item.get("text", "")) for item in first_run.inputs if item.get("type") == "text"
+    )
+
+    rpc.call(
+        "compose.submit",
+        {
+            "instruction": "and this one?",
+            "screen": {
+                "app": "Orca",
+                "title": "Orca · 400 × 200",
+                "image": {"media_type": "image/jpeg", "data": second_jpeg},
+            },
+        },
+    )
+    rpc.events_until_complete()
+
+    second_run = fake_codex.runs[1]
+    second_images = [item for item in second_run.inputs if item.get("type") == "image"]
+    assert second_images == [
+        {"type": "image", "url": f"data:image/jpeg;base64,{first_jpeg}"},
+        {"type": "image", "url": f"data:image/jpeg;base64,{second_jpeg}"},
+    ]
+
+
+def test_mid_run_correction_with_picture_reaches_codex_and_persists_to_next_turn(
+    rpc: Rpc, fake_codex: FakeCodex, clock: MovableClock
+) -> None:
+    import base64
+    import io
+
+    from PIL import Image
+
+    from tests.api.message_uploads import upload
+
+    buf = io.BytesIO()
+    Image.new("RGB", (32, 32), (10, 180, 90)).save(buf, "PNG")
+    raw_png = buf.getvalue()
+    png = base64.b64encode(raw_png).decode()
+
+    hold = Hold()
+    fake_codex.turn(
+        Step(hold, Call("SearchRolodex", LOOKUP, "call_look")),
+        Step(_said("Initial answer.")),
+    )
+    fake_codex.turn(Step(_said("Saw the green attachment.")))
+    fake_codex.turn(Step(_said("Still remember the green attachment.")))
+
+    session = rpc.call("session.create")["session_id"]
+    file_id = upload(rpc, session, "shot.png", raw_png, "image/png", 1024 * 1024)
+    rpc.call("prompt.submit", {"session_id": session, "text": "Look up Dana"})
+    hold.wait_reached()
+    rpc.call(
+        "prompt.submit",
+        {"session_id": session, "text": "Here is the screenshot", "file_ids": [file_id]},
+    )
+    rpc.events_until_complete(session_id=session)
+
+    codex = fake_codex.runs[0]
+    follow_up_images = [item for item in codex.inputs if item.get("type") == "image"]
+    assert follow_up_images == [{"type": "image", "url": f"data:image/png;base64,{png}"}]
+
+    clock.now += timedelta(seconds=301)
+    rpc.submit(session, "What color was it?")
+    next_run = fake_codex.runs[1]
+    next_images = [item for item in next_run.inputs if item.get("type") == "image"]
+    assert next_images == [{"type": "image", "url": f"data:image/png;base64,{png}"}]

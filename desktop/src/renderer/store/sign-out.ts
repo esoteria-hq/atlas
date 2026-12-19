@@ -9,10 +9,13 @@ import { atom } from "nanostores";
 import { NOT_FORGOTTEN, type NotForgotten } from "../../preload/bridge";
 import { forgetPageCopy } from "../api/page-copy";
 import { forgetCardDrafts } from "./card-drafts";
+import { holdComposerPrefs } from "./composer-prefs";
 import { forgetFoundToday } from "./found-today";
 import { holdMacAppLine } from "./dismissed-lines";
 import { holdGreeted } from "./home-greeted";
+import { forgetOfflineQueue } from "./offline-queue";
 import { clearPinnedChats } from "./pinned-chats";
+import { resetSyncState } from "./sync-state";
 import { holdRailFold } from "./rail-fold";
 import { forgetSetupDrafts } from "./routine-setup-drafts";
 import { holdSidePaneWidth } from "./side-pane";
@@ -28,6 +31,7 @@ export const $signingOut = atom(false);
 const SETTINGS = [
   holdRailFold,
   holdSidePaneWidth,
+  holdComposerPrefs,
   holdUpdateCard,
   holdGreeted,
   holdTaught,
@@ -40,7 +44,9 @@ export async function forgetTyped(): Promise<void> {
   forgetCardDrafts();
   forgetSetupDrafts();
   forgetFoundToday();
+  forgetOfflineQueue();
   clearPinnedChats();
+  resetSyncState();
   await forgetPageCopy();
   await forgetUnsent();
 }

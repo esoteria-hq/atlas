@@ -242,7 +242,7 @@ def _calls(
         tools = cast(list[dict[str, Any]], body.get("tools") or [])
         if tools:
             lines.append(f"  tools: {', '.join(str(tool.get('name')) for tool in tools)}")
-        items: list[Any] = body.get("input", [])
+        items: list[Any] = body.get("input") or body.get("messages") or body.get("contents") or []
         earlier = sum(json.dumps(item, sort_keys=True) in items_seen for item in items)
         if earlier:
             lines.append(f"  input: {earlier} item(s) sent before, then:")
@@ -305,13 +305,13 @@ def _content(content: Any) -> str:
         return content
     parts: list[str] = []
     for part in cast(list[dict[str, Any]], content or []):
-        if part.get("type") == "input_image":
+        if part.get("type") in ("input_image", "image"):
             picture = cast(dict[str, Any], part.get("picture") or {})
             parts.append(
                 f"[picture {picture.get('media_type')}, {picture.get('bytes')} bytes,"
                 f" {picture.get('fingerprint')}; not kept]"
             )
-        elif isinstance(inline := part.get("inline_data"), dict):
+        elif isinstance(inline := part.get("inline_data") or part.get("inlineData"), dict):
             kept = cast(dict[str, Any], inline)
             parts.append(
                 f"[{kept.get('media_type')}, {kept.get('bytes')} bytes,"

@@ -179,7 +179,7 @@ def test_back_now_on_a_set_aside_approval_card_after_the_days_end_keeps_its_card
     assert [each["id"] for each in rpc.call("approval.list")["cards"]] == [draft]
 
 
-def test_a_card_set_aside_at_seven_lasts_the_night_and_ends_at_the_next_days_end(
+def test_a_card_set_aside_at_seven_lasts_the_night_and_keeps_its_72h_window(
     rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
     seven = datetime(2026, 10, 9, 23, 0, tzinfo=UTC)
@@ -187,13 +187,15 @@ def test_a_card_set_aside_at_seven_lasts_the_night_and_ends_at_the_next_days_end
     clock.now = _DAY_END + timedelta(seconds=EVERY)
     assert _after_passes(rpc, card)["disposition"]["kind"] != "dismissed"
 
-    clock.now = datetime.fromtimestamp(_NEXT_MORNING, UTC)
+    morning = datetime.fromtimestamp(_NEXT_MORNING, UTC)
+    clock.now = morning
     assert _after_passes(rpc, card)["needs_you"] is True
     assert [each["id"] for each in rpc.call("approval.list")["cards"]] == [draft]
-    clock.now = _NEXT_DAY_END - timedelta(minutes=1)
+    assert _notices(rpc) == []
+    clock.now = _NEXT_DAY_END + timedelta(seconds=EVERY)
     assert _after_passes(rpc, card)["disposition"]["kind"] != "dismissed"
 
-    clock.now = _NEXT_DAY_END + timedelta(seconds=EVERY)
+    clock.now = morning + timedelta(hours=72, seconds=EVERY)
     deadline = time.monotonic() + HANG_GUARD
     while (after := rpc.call("execution.get", {"task_id": card})["card"])["disposition"][
         "kind"

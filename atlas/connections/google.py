@@ -12,6 +12,7 @@ from weakref import WeakKeyDictionary
 import httpx
 
 from atlas import config, item_links
+from atlas.connection_problems import capture_problems, record_problem
 from atlas.connections.clients import (
     ATLAS_FOLDER,
     Clients,
@@ -75,11 +76,37 @@ class _Gmail:
     async def search(self, line: Line, fields: SearchFields, *, limit: int) -> list[ThreadSummary]:
         """Newest first; each thread's summary is its own request, so each keeps within Gmail's
         quota."""
-        http, query = line.http, gmail.search_query(fields, config.rep_timezone() or UTC)
+        http, zone = line.http, config.rep_timezone() or UTC
+        query = gmail.search_query(fields, zone)
         ids = await _paced(
             line,
             gmail.THREAD_UNITS,
             lambda token: gmail.thread_ids(http, token, query, limit=limit),
+        )
+        if not ids and (fallback := gmail.relaxed_search_query(fields, zone)):
+            ids = await _paced(
+                line,
+                gmail.THREAD_UNITS,
+                lambda token: gmail.thread_ids(http, token, fallback, limit=limit),
+            )
+        return list(
+            await asyncio.gather(
+                *(
+                    _paced(line, gmail.THREAD_UNITS, _summary_of(http, thread_id))
+                    for thread_id in ids
+                )
+            )
+        )
+
+    async def search_spam(
+        self, line: Line, query: str = "", *, limit: int = 20
+    ) -> list[ThreadSummary]:
+        """Spam threads matching `query`, newest first, paced within Gmail's quota."""
+        http = line.http
+        ids = await _paced(
+            line,
+            gmail.THREAD_UNITS,
+            lambda token: gmail.search_spam(http, token, query, limit=limit),
         )
         return list(
             await asyncio.gather(
@@ -88,6 +115,15 @@ class _Gmail:
                     for thread_id in ids
                 )
             )
+        )
+
+    async def unspam_message(self, line: Line, message_id: str) -> None:
+        """Move a Gmail message out of SPAM and back into INBOX."""
+        http = line.http
+        await _paced(
+            line,
+            gmail.MODIFY_UNITS,
+            lambda token: gmail.unspam_message(http, token, message_id),
         )
 
     async def read_thread(self, line: Line, thread_id: str) -> MailThread:
@@ -157,32 +193,35 @@ class _Gmail:
         http = line.http
         labels = self._atlas_labels.setdefault(http, {})
         cached = labels.get(line.account)
-        try:
-            if cached is not None:
-                try:
-                    await _paced(
-                        line,
-                        gmail.MODIFY_UNITS,
-                        lambda token: gmail.add_label(http, token, message_id, cached),
-                    )
-                    return
-                except ProviderError as error:
-                    if error.kind != "not_found" and error.status not in (400, 404):
-                        raise
-                    labels.pop(line.account, None)
-            label_id = await _paced(
-                line,
-                gmail.LABEL_CREATE_UNITS,
-                lambda token: gmail.ensure_label(http, token),
-            )
-            labels[line.account] = label_id
-            await _paced(
-                line,
-                gmail.MODIFY_UNITS,
-                lambda token: gmail.add_label(http, token, message_id, label_id),
-            )
-        except (ProviderError, httpx.HTTPError) as error:
-            logger.warning("Could not apply Atlas label to Gmail draft %s: %s", message_id, error)
+        with capture_problems():
+            try:
+                if cached is not None:
+                    try:
+                        await _paced(
+                            line,
+                            gmail.MODIFY_UNITS,
+                            lambda token: gmail.add_label(http, token, message_id, cached),
+                        )
+                        return
+                    except ProviderError as error:
+                        if error.kind != "not_found" and error.status not in (400, 404):
+                            raise
+                        labels.pop(line.account, None)
+                label_id = await _paced(
+                    line,
+                    gmail.LABEL_CREATE_UNITS,
+                    lambda token: gmail.ensure_label(http, token),
+                )
+                labels[line.account] = label_id
+                await _paced(
+                    line,
+                    gmail.MODIFY_UNITS,
+                    lambda token: gmail.add_label(http, token, message_id, label_id),
+                )
+            except (ProviderError, httpx.HTTPError) as error:
+                logger.warning(
+                    "Could not apply Atlas label to Gmail draft %s: %s", message_id, error
+                )
 
     async def attachment_info(self, line: Line, message_id: str, attachment_id: str) -> Attachment:
         http = line.http
@@ -470,13 +509,19 @@ class _Drive:
         account that granted all of Drive sees every file the user can open there, so a file Drive
         doesn't show it is none of theirs."""
         http, file_id = line.http, google_documents.file_id(file_id)
+        drive_problems: list[dict[str, object]] = []
         try:
-            return await self.item(line, file_id)
+            with capture_problems() as drive_problems:
+                return await self.item(line, file_id)
         except ProviderError as error:
             if error.kind != "not_found" or all_of_drive(line.scopes):
+                for problem in drive_problems:
+                    record_problem(problem)
                 raise
         found = await line.call(lambda token: google_documents.item(http, token, file_id))
         if found is None:
+            for problem in drive_problems:
+                record_problem(problem)
             raise ProviderError("not_found", _CANT_OPEN)
         return found
 
@@ -514,22 +559,26 @@ class _Drive:
         """A Doc or Slides file's words as Drive exports it. Raises ProviderError."""
         http, file_id = line.http, found.file_id
         wanted = "text/markdown" if found.mime_type == google_drive.GOOGLE_DOC else file_text.PPTX
+        export_problems: list[dict[str, object]] = []
         try:
-            content = await line.call(
-                lambda token: google_drive.export(http, token, file_id, wanted)
-            )
-            return await asyncio.to_thread(file_text.text_of, content, wanted)
+            with capture_problems() as export_problems:
+                content = await line.call(
+                    lambda token: google_drive.export(http, token, file_id, wanted)
+                )
+                return await asyncio.to_thread(file_text.text_of, content, wanted)
         except (ProviderError, ValueError) as error:
             if isinstance(error, ProviderError) and error.kind not in ("not_allowed", "failed"):
+                for problem in export_problems:
+                    record_problem(problem)
                 raise
-            content = await line.call(
-                lambda token: google_drive.export(http, token, file_id, "text/plain")
-            )
-            text = await asyncio.to_thread(file_text.text_of, content, "text/plain")
-            return (
-                "[Incomplete file reading: structured Google export failed; "
-                "plain text may omit content.]\n\n" + text
-            )
+        content = await line.call(
+            lambda token: google_drive.export(http, token, file_id, "text/plain")
+        )
+        text = await asyncio.to_thread(file_text.text_of, content, "text/plain")
+        return (
+            "[Incomplete file reading: structured Google export failed; "
+            "plain text may omit content.]\n\n" + text
+        )
 
     async def native_pdf(self, line: Line, found: FileItem) -> bytes | None:
         if not found.native:
@@ -545,11 +594,16 @@ class _Drive:
         counts as seen by others, as any file Drive can't answer for does: the side that keeps a
         card."""
         http = line.http
+        problems: list[dict[str, object]] = []
         try:
-            return not await line.call(
-                lambda token: google_drive.seen_by_others(http, token, file_id)
-            )
-        except (ProviderError, httpx.HTTPError):
+            with capture_problems() as problems:
+                return not await line.call(
+                    lambda token: google_drive.seen_by_others(http, token, file_id)
+                )
+        except (ProviderError, httpx.HTTPError) as error:
+            if isinstance(error, ProviderError) and error.kind == "needs_reconnect":
+                for problem in problems:
+                    record_problem(problem)
             return False
 
     async def save(self, line: Line, name: str, mime_type: str, content: bytes) -> str:
@@ -696,9 +750,21 @@ def _mime(email: Outgoing) -> bytes:
     )
 
 
+async def search_spam(line: Line, query: str = "", *, limit: int = 20) -> list[ThreadSummary]:
+    """Spam threads matching `query` on a Gmail connection, paced within Gmail's quota."""
+    return await _GMAIL.search_spam(line, query, limit=limit)
+
+
+async def unspam_message(line: Line, message_id: str) -> None:
+    """Move a Gmail message out of SPAM and back into INBOX."""
+    await _GMAIL.unspam_message(line, message_id)
+
+
+_GMAIL = _Gmail()
+
 CLIENTS = Clients(
     products={"mail": "Gmail", "calendar": "Calendar", "files": "Drive", "contacts": "Contacts"},
-    mail=_Gmail(),
+    mail=_GMAIL,
     mail_reading=_GmailReading(),
     calendar=_GoogleCalendar(),
     calendar_reading=_GoogleCalendarReading(),

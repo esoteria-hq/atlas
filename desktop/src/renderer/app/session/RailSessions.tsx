@@ -1,9 +1,11 @@
 // The user's sessions in the rail, newest first, at most fifteen, the one open keeping a row.
 // Ported from old Atlas apps/desktop/src/renderer/paper/shell/Shell.tsx `RailSessions`.
 import { useStore } from "@nanostores/react";
-import { useEffect, useId, useRef, useState } from "react";
+import { use, useEffect, useId, useRef, useState } from "react";
 import type { SessionListEntry } from "../../../contract/generated";
 import { MARKS_EVERY_MS, useSessionMarks } from "../../api/chat-extras";
+import { EngineContext } from "../../api/engine-context";
+import { Icon } from "../../components/icon";
 import { OutOfDateNote } from "../../components/out-of-date";
 import { Button } from "../../components/ui/button";
 import {
@@ -16,9 +18,17 @@ import { toast } from "../../components/toast";
 import { ROVING_ROW, useRovingList } from "../../components/use-roving-list";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
-import { togglePinnedChat, usePinnedChats } from "../../store/pinned-chats";
-import { isFresh, loadSeen, saveSeen, seenNow } from "../../store/seen";
+import { usePinnedChats } from "../../store/pinned-chats";
+import { isFresh, loadSeen, saveSeen, type Seen, seenNow } from "../../store/seen";
+import {
+  mergeRemoteSeen,
+  togglePinnedChatSynced,
+  usePublishUnreadConversations,
+  useRemoteSeen,
+  useSyncActiveRead,
+} from "../../store/sync-state";
 import { useChatStores } from "./chat-context";
+import { CodeRailSection } from "./CodeRailSection";
 import { RenameField } from "./RenameField";
 import { SessionMenu } from "./SessionMenu";
 import { NAME_LANDED, sessionName, useNameLanded } from "./session-name";
@@ -38,17 +48,22 @@ export function RailSessions({ folded }: { folded: boolean }) {
     onFocus: onRowFocus,
   } = useRovingList<HTMLDivElement>();
   const navigator = useNavigator();
+  const engine = use(EngineContext);
   const nav = useStore(navigator.$nav);
   const list = useStore(stores.sessions.$sessions);
-  const chat = useStore(stores.chat.$chat);
-  const here = nav.section === "session" ? chat.sessionId : null;
+  const openSessionId = useStore(stores.chat.$sessionId);
+  const remoteSeen = useRemoteSeen();
+  const here = nav.section === "session" ? openSessionId : null;
   const [seen, setSeen] = useState(loadSeen);
   const [showAll, setShowAll] = useState(false);
   const pinned = usePinnedChats();
-  const next = seenNow(seen, list.sessions, here);
-  if (next !== seen) setSeen(next);
+  const merged = mergeRemoteSeen(seen, remoteSeen);
+  const next = seenNow(merged, list.sessions, here);
+  if (!seenEqual(seen, next)) setSeen(next);
   useEffect(() => saveSeen(seen), [seen]);
-  const togglePin = togglePinnedChat;
+  const hereEntry = here ? list.sessions.find((session) => session.id === here) : null;
+  useSyncActiveRead(engine, here, hereEntry ? hereEntry.last_activity_at : null, next.since);
+  const togglePin = togglePinnedChatSynced;
   useEffect(() => {
     if (list.problem) toast(list.problem);
   }, [list.problem]);
@@ -69,19 +84,23 @@ export function RailSessions({ folded }: { folded: boolean }) {
     return every(MARKS_EVERY_MS, refreshList);
   }, [working, refreshList]);
   const ordered = orderWithPins(list.sessions, pinned);
-  const rows = showAll ? ordered : railRows(ordered, here);
-  const hasMore = ordered.length > RAIL_SESSIONS;
+  // Atlas Code threads sit in their own section, by repository; Chats keeps the rest.
+  const codeRows = ordered.filter((s) => s.code !== null && s.code !== undefined);
+  const chatRows = ordered.filter((s) => !s.code);
+  const rows = showAll ? chatRows : railRows(chatRows, here);
+  const hasMore = chatRows.length > RAIL_SESSIONS;
   const startNew = () => {
     stores.chat.startNew();
     navigator.go("session");
   };
   const freshOf = (session: SessionListEntry) =>
-    isFresh(session, seen, here, marks?.[session.id] ?? null);
+    isFresh(session, next, here, marks?.[session.id] ?? null);
+  usePublishUnreadConversations(list.sessions.filter(freshOf).length);
   const waitsOf = (session: SessionListEntry) => marks?.[session.id] === "needsYou";
   if (folded)
     return (
       <FoldedChats
-        rows={rows}
+        rows={showAll ? ordered : railRows(ordered, here)}
         here={here}
         freshOf={freshOf}
         waitsOf={waitsOf}
@@ -91,6 +110,7 @@ export function RailSessions({ folded }: { folded: boolean }) {
     );
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      <CodeRailSection codeSessions={codeRows} here={here} freshOf={freshOf} waitsOf={waitsOf} />
       <div className="flex flex-none items-center pt-4 pb-1.5 pl-2.5">
         <div id="rail-sessions" className="label">
           Chats
@@ -147,7 +167,7 @@ export function RailSessions({ folded }: { folded: boolean }) {
               onClick={() => setShowAll((open) => !open)}
               className="mt-1 flex h-[28px] w-full items-center justify-between rounded-lg px-2.5 text-left text-faint font-medium text-ink-3 hover:bg-paper-3 hover:text-ink"
             >
-              <span>{showAll ? "Show fewer" : `All chats (${ordered.length})`}</span>
+              <span>{showAll ? "Show fewer" : `All chats (${chatRows.length})`}</span>
             </button>
           )}
         </div>
@@ -249,7 +269,7 @@ export function FoldedChats({
                   !session.title && "text-ink-3",
                 )}
               >
-                <RailIcon name="chat" size="s" />
+                {session.code ? <Icon name="eng" size="xs" /> : <RailIcon name="chat" size="s" />}
                 <span className={CHAT_TITLE}>{title}</span>
               </DropdownMenuItem>
             );
@@ -293,6 +313,15 @@ function railRows(listed: readonly SessionListEntry[], here: string | null): Ses
   const rows = listed.slice(0, RAIL_SESSIONS);
   const open = here && !rows.some((s) => s.id === here) && listed.find((s) => s.id === here);
   return open ? [...rows.slice(0, RAIL_SESSIONS - 1), open] : rows;
+}
+
+function seenEqual(a: Seen, b: Seen): boolean {
+  if (a === b) return true;
+  if (a.since !== b.since) return false;
+  const aKeys = Object.keys(a.at);
+  const bKeys = Object.keys(b.at);
+  if (aKeys.length !== bKeys.length) return false;
+  return aKeys.every((key) => a.at[key] === b.at[key]);
 }
 
 function SessionRow({

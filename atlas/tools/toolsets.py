@@ -2,6 +2,7 @@
 
 from collections.abc import MutableMapping
 
+from atlas.tools.code_local_exec import CODE_TOOLSET as _CODE
 from atlas.tools.offered_toolsets import LOOKS_AT_THE_SCREEN as LOOKS_AT_THE_SCREEN
 from atlas.tools.offered_toolsets import OfferedToolsets
 from atlas.tools.offered_toolsets import drives_the_screen as drives_the_screen
@@ -60,6 +61,8 @@ ROLODEX_READING = (
     "ReadBriefTranscript",
     "SearchIMessages",
     "ReadIMessageConversation",
+    "ListIMessageConversations",
+    "ReadIMessageActivity",
     "ListChangedComputerDocuments",
     "ListMachines",
     "Read",
@@ -87,6 +90,7 @@ _CHAT = (
     "WriteCanvas",
     "EditCanvas",
     "ReadCanvas",
+    "PreviewCanvas",
     "ListCanvases",
     "SetCanvasData",
     "SaveCanvasImage",
@@ -94,6 +98,8 @@ _CHAT = (
     "ReadDoc",
     "ListDocs",
     "GenerateImage",
+    "GenerateVideo",
+    "GenerateAudio",
     "ShareFile",
     "WriteDocument",
     "CheckDocument",
@@ -107,6 +113,12 @@ _CHAT = (
     "GetConnectorStatus",
     "SetConnectorInstructions",
     "ListVaultEntries",
+    "AddToCart",
+    "ViewCart",
+    "RemoveFromCart",
+    "UpsertDeliveryTracker",
+    "CreateCommerceWatch",
+    "RecordCommerceSaving",
     "LaunchCampaign",
     "CreateCampaignCrmNote",
     "RecordCampaignInCrm",
@@ -182,12 +194,31 @@ _CHAT = (
     "RunGoogleMethod",
     "SearchMicrosoftMethods",
     "RunMicrosoftMethod",
+    "ListOneNoteNotebooks",
+    "ListOneNoteSectionGroups",
+    "ListOneNoteSections",
+    "ListOneNotePages",
+    "GetOneNotePage",
+    "SearchOneNotePages",
+    "GetOneNotePageHtml",
+    "CreateOneNoteNotebook",
+    "CreateOneNoteSection",
+    "CreateOneNotePage",
+    "AppendOneNotePage",
+    "ListTeams",
+    "ListTeamsChannels",
+    "ListTeamsChats",
+    "ReadTeamsMessages",
+    "SendTeamsMessage",
+    "ReplyTeamsChannelMessage",
     "ListInstantlyCampaigns",
     "ListInstantlyReplies",
     "SearchInstantlyMethods",
     "RunInstantlyMethod",
     "ListFinanceActions",
     "RunFinanceRead",
+    "ReadFinance",
+    "ReadPortfolio",
     "SearchAppActions",
     "RunAppAction",
     "ListHackerNewsStories",
@@ -298,6 +329,7 @@ _CHAT = (
     "PublishFile",
     "GetUserVoice",
     "ReadUiMap",
+    "SearchAtlasDocs",
     "ListGitHubRepositories",
     "CloneGitHubRepository",
     "PublishGitHubBranch",
@@ -418,6 +450,9 @@ _TOOLSETS: dict[str, tuple[str, ...]] = {
         "FillSentValue",
         "EnterSignInCode",
         "UsePasswordManager",
+        "GetOnePasswordStatus",
+        "RequestOnePasswordLogins",
+        "FillOnePasswordLogin",
         "CreateInstantlyCampaign",
         "LaunchInstantlyCampaign",
         "ProposeFinanceChange",
@@ -478,6 +513,9 @@ USERS_SIGN_INS = frozenset(
         "FillSentValue",
         "EnterSignInCode",
         "UsePasswordManager",
+        "GetOnePasswordStatus",
+        "RequestOnePasswordLogins",
+        "FillOnePasswordLogin",
         "SaveVaultEntry",
         "EditVaultEntry",
         "DeleteVaultEntry",
@@ -551,7 +589,14 @@ _TOOLSETS["wake_up"] = tuple(
 )
 # The round isn't offered them (docs/adr/2026-11-18-the-round-never-reads-money-apps.md).
 MONEY_TOOLS = frozenset(
-    {"ListFinanceActions", "RunFinanceRead", "ProposeFinanceChange", "RequestCardPurchase"}
+    {
+        "ListFinanceActions",
+        "RunFinanceRead",
+        "ReadFinance",
+        "ReadPortfolio",
+        "ProposeFinanceChange",
+        "RequestCardPurchase",
+    }
 )
 ROUND_NEVER_HAS = frozenset(
     {
@@ -707,6 +752,8 @@ _TOOLSETS["financial"] = (
     "FindNotionRows",
     "ListFinanceActions",
     "RunFinanceRead",
+    "ReadFinance",
+    "ReadPortfolio",
     "WebSearch",
     "WebFetch",
     "ReadLinkedInProfile",
@@ -731,6 +778,8 @@ _TOOLSETS["coordinator"] = (
     "ReadRolodexFile",
     CODING_AGENT,
 )
+
+_TOOLSETS["code"] = _CODE
 
 
 TOOLSETS: MutableMapping[str, tuple[str, ...]] = OfferedToolsets(_TOOLSETS)

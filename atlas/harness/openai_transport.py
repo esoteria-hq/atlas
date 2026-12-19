@@ -29,12 +29,11 @@ from atlas.coding_agent_kinds import NoModel
 from atlas.config import Effort, ReasoningSummary
 from atlas.credential_values import remember
 from atlas.harness import (
-    claude_subscription,
-    codex_subscription,
     image_fallback,
     responses_errors,
     session_context,
     subscription_choice,
+    subscription_waterfall,
 )
 from atlas.harness.compressed_http import llm_http_client
 from atlas.harness.fast_side_calls import (
@@ -320,15 +319,13 @@ class OpenAITransport:
             or uses_background_for_side_call(request, self._database, self._side_pool)
         ):
             return None
-        if claude_subscription.serves(request, self._database):
-            return await claude_subscription.once(
-                request, self.responses_body(request), self._database, side_pool=self._side_pool
-            )
-        if codex_subscription.serves(request, self._database):
-            return await codex_subscription.once(
-                request, self.responses_body(request), self._database, side_pool=self._side_pool
-            )
-        return None
+        return await subscription_waterfall.side_reply(
+            request,
+            self.responses_body,
+            self._database,
+            now=self._clock().timestamp(),
+            side_pool=self._side_pool,
+        )
 
     async def stream(
         self, request: ModelRequest, *, heard: Heard = None
@@ -411,11 +408,14 @@ class OpenAITransport:
                     if first_token is None and isinstance(event, FIRST_TOKEN):
                         first_token = time.time()  # noqa: TID251 - measures how long a real call took
                     if isinstance(event, ResponseCompletedEvent):
-                        response = event.response
+                        response, d = event.response, event.response.incomplete_details
                         usage = self._usage(response.usage, _taken(response.created_at))
                         actual = usage.cost_usd if response.usage is not None else None
                         allowances.settle(reservation, actual)
-                        state.reply, ending = replace(state.reply, usage=usage), "answered"
+                        cut = response.status == "incomplete"
+                        cut = cut or (d is not None and d.reason == "max_output_tokens")
+                        state.reply = replace(state.reply, usage=usage, truncated=cut)
+                        ending = "answered"
                         yield replace(state.reply, call_id=traced.id if traced else None)
                         return
                     if (part := state.step(event)) is not None:
@@ -747,11 +747,14 @@ def _with_picture(
     if picture is None:
         return items
     *before, last = items
-    words = cast(str, last.get("content"))
-    content: ResponseInputMessageContentListParam = [
-        {"type": "input_text", "text": words},
-        _input_image(picture),
-    ]
+    words = last.get("content")
+    if isinstance(words, list):
+        content: ResponseInputMessageContentListParam = [
+            *cast(ResponseInputMessageContentListParam, words),
+            _input_image(picture),
+        ]
+    else:
+        content = [{"type": "input_text", "text": cast(str, words)}, _input_image(picture)]
     return [*before, {"type": "message", "role": "user", "content": content}]
 
 

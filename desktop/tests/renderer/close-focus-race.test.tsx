@@ -45,7 +45,7 @@ it("puts focus on the opened card, then back on its row after Escape, on a short
     engine.cards.set(card.id, card);
   }
   const { user } = await openMainWindow({ engine });
-  const held = await screen.findByRole("region", { name: "Stopping Atlas" });
+  const held = await screen.findByRole("region", { name: "Needs you" });
   const [row] = await within(held).findAllByRole("button", { name: /^Email to sam0/ });
   frames();
   act(() => row?.focus());
@@ -80,7 +80,7 @@ it("keeps the rows above and below Home's stopping card the same rows as it open
     engine.cards.set(card.id, card);
   }
   const { user } = await openMainWindow({ engine });
-  const held = await screen.findByRole("region", { name: "Stopping Atlas" });
+  const held = await screen.findByRole("region", { name: "Needs you" });
   const rowFor = (i: number) =>
     within(held).getByRole("button", { name: new RegExp(`^Email to sam${i}@`) });
   await waitFor(() => expect(rowFor(2)).toBeInTheDocument());

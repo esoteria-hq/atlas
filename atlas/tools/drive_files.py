@@ -77,7 +77,7 @@ async def place_published(
     if not to_drive and version_of is None:
         return {"drive_message": STAYS}
     if not asked(context, task):
-        return await _save_card(context, task, file, account)
+        return await _save_card(context, task, file, account, version_of)
     if (already := drive_files.find(database, file.id)) is not None:
         return named(already, problem=drive_files.problem(database, file.id))
     try:
@@ -164,6 +164,7 @@ def _connect_card(context: ToolContext, file: PublishedFile, connector: str) -> 
         connector=connector,
         why=f"to put {file.name} in your drive",
         now=context.clock().timestamp(),
+        reconnect=True,
     ).id
 
 
@@ -220,7 +221,11 @@ def asked(context: ToolContext, task: tasks.Task) -> bool:
 
 
 async def _save_card(
-    context: ToolContext, task: tasks.Task, file: PublishedFile, account: str | None
+    context: ToolContext,
+    task: tasks.Task,
+    file: PublishedFile,
+    account: str | None,
+    version_of: DriveFile | None = None,
 ) -> JsonObject:
     if task.parent_id is not None or task.trigger == "round":
         return {
@@ -230,12 +235,14 @@ async def _save_card(
             )
         }
     try:
-        reach, _ = chosen(reachable_from(context, "files"), account, None)
+        reach, _ = chosen(reachable_from(context, "files"), account, version_of)
     except NotPlaced as error:
         return _not_placed(context, file, error)
-    prepared = await prepare_save(
-        {"from": {"published_id": file.id}, "account": reach.account}, context
-    )
+    save_args: JsonObject = {"from": {"published_id": file.id}, "account": reach.account}
+    if version_of is not None and version_of.version:
+        save_args["file_id"] = version_of.file_id
+        save_args["expected_file_version"] = version_of.version
+    prepared = await prepare_save(save_args, context)
     if isinstance(prepared, str):
         return {"drive_message": f"Atlas couldn't ask to put it in the drive: {prepared}"}
     prepared["connection"] = reach.connection.id

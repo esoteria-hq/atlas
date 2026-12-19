@@ -34,7 +34,6 @@ type Provider = Literal[
     "affinity",
     "activecampaign",
     "copper",
-    "intercom",
     "hunter",
     "prospeo",
     "rocketreach",
@@ -110,6 +109,23 @@ type KeyProvider = Literal[
     "pipedrive",
     "notion",
     "okta",
+    "datadog",
+    "pagerduty",
+    "aws",
+    "intercom",
+    "bigquery",
+    "snowflake",
+    "shopify",
+    "google_analytics",
+    "google_ads",
+    "meta_ads",
+    "square",
+    "instagram",
+    "plaid",
+    "mixpanel",
+    "box",
+    "zoom",
+    "workday",
 ]
 # A provider the user signs in to or connects with a key: one both lists name.
 type SignInOrKeyProvider = Literal["stripe", "linear", "github", "figma", "pipedrive", "notion"]
@@ -317,6 +333,13 @@ class ConnectionView(BaseModel):
         default_factory=list[str],
         exclude_if=_empty,
         description="Products requested on the last sign-in that were not granted or were blocked.",
+    )
+    selected_repositories: int | None = Field(
+        default=None,
+        exclude_if=_none,
+        description=(
+            "Count of repositories selected for a GitHub connection; omitted for other providers."
+        ),
     )
 
 

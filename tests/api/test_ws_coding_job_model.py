@@ -50,7 +50,11 @@ def test_a_launch_says_a_coding_job_needs_a_key_and_nothing_starts(
         Step(
             Use(
                 "mcp__atlas__CallDynamicTool",
-                {"namespace": "cloud-computer", "toolName": "CodingAgent", "arguments": LAUNCH},
+                {
+                    "namespace": "cloud-computer",
+                    "toolName": "CodingAgent",
+                    "arguments": {**LAUNCH, "agent": "atlas"},
+                },
                 "toolu_launch",
             )
         ),
@@ -116,3 +120,43 @@ def test_on_the_users_anthropic_key_a_mac_job_speaks_the_messages_api_to_the_rel
     relay = start["params"]["relay"]
     assert relay["wire"] == "messages" and relay["token"]
     assert relay["base_url"] == f"/model-relay/{config.profile_name()}/v1"
+
+
+def test_pi_launches_cleanly_without_relay_on_subscription_only_plan(
+    on_the_claude_plan: None, fake_claude: FakeClaude
+) -> None:
+    from atlas.api.app import create_app
+
+    fake_claude.fallback(json.dumps(allowed().arguments), when=reviewing)
+    fake_claude.turn(
+        Step(
+            Use(
+                "mcp__atlas__CallDynamicTool",
+                {"namespace": "cloud-computer", "toolName": "CodingAgent", "arguments": LAUNCH},
+                "toolu_launch_pi",
+            )
+        ),
+        Step(Use("mcp__atlas__SendToUser", {"content": "Started Pi.", "end_turn": True})),
+    )
+    with (
+        rep_client(create_app()) as engine,
+        mac_on_the_line(engine, "mac_commands") as mac,
+        engine.websocket_connect("/ws") as socket,
+    ):
+        rpc = Rpc(socket)
+        rpc.call("mac_execution.set", {"device_id": "mac-1", "mode": "always"})
+        session = rpc.call("session.create")["session_id"]
+        rpc.call("prompt.submit", {"session_id": session, "text": "Build me a photo renamer"})
+        start = mac.next_ask()
+        job_id = start["params"]["job_id"]
+        mac.answer(
+            start,
+            {"job_id": job_id, "state": "working", "folder": f"~/Atlas/coding-jobs/{job_id}"},
+        )
+        rpc.events_until_complete(session_id=session)
+
+    assert start["method"] == "coding.start"
+    assert start["params"]["agent"] == "pi"
+    assert start["params"]["relay"] is None
+    with closing(connect()) as database:
+        assert database.execute("SELECT count(*) FROM coding_job_tokens").fetchone()[0] == 0

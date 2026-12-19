@@ -68,6 +68,8 @@ def test_the_history_shows_a_reply_with_its_words_and_tool_steps_in_order(
             "summary": "Entry added.",
             "at": OCT_9_3PM,
             "info_cards": [],
+            "output": "",
+            "detail": None,
         },
         {
             "kind": "tool",
@@ -83,6 +85,8 @@ def test_the_history_shows_a_reply_with_its_words_and_tool_steps_in_order(
             ),
             "at": OCT_9_3PM,
             "info_cards": [],
+            "output": "",
+            "detail": None,
         },
         {"kind": "text", "text": "Got it: you cover the Nordics."},
     ]
@@ -187,6 +191,8 @@ def test_a_client_that_joins_mid_run_gets_the_tool_steps_so_far(
                 "summary": "Entry added.",
                 "at": OCT_9_3PM,
                 "info_cards": [],
+                "output": "",
+                "detail": None,
             },
         ],
         "waiting": None,
@@ -194,4 +200,5 @@ def test_a_client_that_joins_mid_run_gets_the_tool_steps_so_far(
         "status_line": None,
         "on_cloud_computer": False,
         "comeback": None,
+        "thoughts": [],
     }

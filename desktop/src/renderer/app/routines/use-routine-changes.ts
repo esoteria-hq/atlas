@@ -18,7 +18,7 @@ import {
   TEMPLATES_KEY,
 } from "../../api/routines";
 import { SETTINGS_KEY } from "../../api/settings";
-import { toast, toastWithUndo } from "../../components/toast";
+import { toast, toastWithSilentUndo, toastWithUndo } from "../../components/toast";
 import { attempt } from "../../lib/attempt";
 import { useOffline } from "../../store/reach";
 import { nextWhen } from "./routine-words";
@@ -316,7 +316,7 @@ export function useAnnounceAdded(
     // eslint-disable-next-line react-you-might-not-need-an-effect/no-derived-state -- the row's flash goes with the toast the arrival raises, both said once as the list changes
     setFresh(added.id);
     const first = added.next ? ` Its first run is ${nextWhen(added.next, new Date(), zone)}.` : "";
-    toastWithUndo(`Added ${added.name}.${first}`, {
+    toastWithSilentUndo(`Added ${added.name}.${first}`, {
       label: `Add ${added.name}`,
       run: () => undo.current(added),
     });

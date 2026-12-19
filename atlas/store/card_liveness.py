@@ -61,6 +61,16 @@ def standing(stored: Stored, *, faded: bool) -> Standing:
     return "live" if stored == "shown" else "not_shown"
 
 
+UNSEEN_CEILING = 48 * 3600.0
+
+
+def _seen_at(database: sqlite3.Connection, task_id: str) -> float | None:
+    row = database.execute(
+        "SELECT seen_at FROM card_seen WHERE card_id=? AND card='atlas'", (task_id,)
+    ).fetchone()
+    return float(row[0]) if row else None
+
+
 def faded(
     database: sqlite3.Connection,
     card: "Card",
@@ -71,16 +81,14 @@ def faded(
     day: working_day.WorkingDay,
 ) -> bool:
     """A Finding the user never touched (`needs_you`, as the caller reads it) whose work
-    completed, once the working `day` it came in front of them in has ended, or its own moment
-    (`card_moments`) came first."""
+    completed, once the working `day` it was seen in has ended, or after `UNSEEN_CEILING` if never
+    seen, or its own moment (`card_moments`) came first."""
+    if needs_you or status != "completed" or card.discussion_session_id is not None:
+        return False
     came = card.shown_at if card.shown_at is not None else card.scheduled_at
-    ends = day.end_after(came)
+    seen_at = _seen_at(database, card.task_id)
+    ends = came + UNSEEN_CEILING if seen_at is None else day.end_after(max(came, seen_at))
     moment = card_moments.until(database, card.task_id)
     if moment is not None:
         ends = min(ends, moment)
-    return (
-        not needs_you
-        and status == "completed"
-        and card.discussion_session_id is None
-        and now >= ends
-    )
+    return now >= ends

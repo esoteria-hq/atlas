@@ -138,6 +138,9 @@ type DraftRuleOutcome = Literal["on_send", "added", "not_sent", "not_saved"]
 type AllowedRecipientOutcome = Literal["on_send", "added", "not_sent"]
 
 
+type PauseSource = Literal["ask_first_rule", "needs_approval", "safety_floor", "auto_review"]
+
+
 class ApprovalCard(BaseModel):
     """Something Atlas wants to do that waits for the user's yes, or what became of it."""
 
@@ -244,6 +247,13 @@ class ApprovalCard(BaseModel):
             "otherwise."
         ),
     )
+    pause_source: PauseSource | None = Field(
+        default=None,
+        description=(
+            "Why this action paused for approval: your Ask first rule, your Needs approval "
+            "setting, Atlas's safety floor, or Auto Review; null when not applicable."
+        ),
+    )
     draft_mode: DraftMode | None = Field(
         default=None,
         description=(
@@ -325,6 +335,14 @@ class ApprovalCard(BaseModel):
             "quote's Pay and start among them), changes a money app, buys, or changes an Auto "
             "Review rule. The engine decides; the app only reads it."
         )
+    )
+    typed_yes_ok: bool | None = Field(
+        default=None,
+        description=(
+            "Whether typing a plain affirmative in chat can approve this card without a button "
+            "press: false for click-only and floor-protected cards (money, mass sends, "
+            "attachments, deletes, access changes, rules)."
+        ),
     )
     spoken_confirm: SpokenConfirm | None = Field(
         default=None,
@@ -552,3 +570,21 @@ class ApprovalPictureResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     jpeg: str = Field(description="A JPEG, base64.")
+
+
+class ApprovalSelectWalletParams(Keyed):
+    """Switch the funding card or wallet selected on a pending `finance.buy` card."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    approval_id: str
+    wallet_id: str
+    expected_revision: int = Field(default=1, ge=1)
+
+
+class ApprovalSelectWalletResult(BaseModel):
+    """Updated purchase approval card with its bumped `content_revision`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    card: ApprovalCard

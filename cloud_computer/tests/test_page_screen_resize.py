@@ -1,71 +1,71 @@
 """Unit tests for glitch-free PageScreen / PageLens resizing when expanding Atlas's browser."""
 
 import asyncio
-from typing import Any, cast
+import contextlib
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 
 import pytest
 
-from cloud_computer.browsers import Browsers
-from cloud_computer.page_screen import (
-    _PageScreen,  # pyright: ignore[reportPrivateUsage] - test exercises _PageScreen directly
-    _Viewer,  # pyright: ignore[reportPrivateUsage] - test inspects viewer frame queue directly
-    pane_fit,
-    picture_box,
-)
-from cloud_computer.page_screen_frames import View
+from cloud_computer import page_screen
+from cloud_computer.page_screen import PageScreens, pane_fit, picture_box
+from cloud_computer.page_screen_frames import CrispFrame, PageFrame, PageShown, View
 from cloud_computer.page_screen_lens import Fit, PageLens, Sight
+from tests.fake_lens import (
+    CrispControl,
+    FakeBrowser,
+    FakeBrowsers,
+    FakeLens,
+    FakeWebSocket,
+    RecordingCDPClient,
+)
 
 
-class _FakeCDP:
-    def __init__(self) -> None:
-        self.calls: list[str] = []
-
-    async def send_raw(
-        self,
-        method: str,
-        params: dict[str, Any] | None = None,
-        session_id: str | None = None,
-    ) -> dict[str, Any]:
-        del params, session_id
-        self.calls.append(method)
-        if method == "Target.attachToTarget":
-            return {"sessionId": "sess-1"}
-        return {}
-
-
-class _FakeTransfers:
-    async def reassert(self) -> None:
-        return None
-
-
-class _FakeChrome:
-    transfers = _FakeTransfers()
-
-
-class _FakeSocket:
-    async def send_bytes(self, data: bytes) -> None:
-        del data
-
-
-class _SlowCrispLens:
-    dialog_open = False
-
-    def __init__(self, started: asyncio.Event, release: asyncio.Event) -> None:
-        self._started = started
-        self._release = release
-
-    async def capture_crisp(self) -> bytes:
-        self._started.set()
-        await self._release.wait()
-        return b"\x89PNG\r\n\x1a\nstale"
+@asynccontextmanager
+async def _serving_slow_crisp(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    started: asyncio.Event,
+    release: asyncio.Event,
+    png: bytes = b"\x89PNG\r\n\x1a\nstale",
+) -> AsyncGenerator[tuple[FakeBrowser, FakeLens, FakeWebSocket]]:
+    created: list[FakeLens] = []
+    opened = asyncio.Event()
+    crisp = CrispControl(png=png, started=started, release=release)
+    tabs = {
+        "tab-1": PageShown("https://one.test", "One"),
+        "tab-2": PageShown("https://two.test", "Two"),
+    }
+    monkeypatch.setattr(page_screen, "_SETTLE_DELAY", 0.01)
+    monkeypatch.setattr(
+        PageLens,
+        "open",
+        FakeLens.open_factory(initial_tabs=tabs, crisp=crisp, created=created, opened=opened),
+    )
+    browser = FakeBrowser(front_tab="tab-1")
+    browsers = FakeBrowsers(browser=browser, task_id="task-1")
+    screens = PageScreens(browsers, hidden=lambda text: text, tick=0.01)
+    viewer = FakeWebSocket()
+    viewer.push_view(View(width=500, height=700, scale=2.0, keys="mac"))
+    serving = asyncio.create_task(screens.serve("task-1", viewer, on_input=lambda: None))
+    try:
+        async with asyncio.timeout(2.0):
+            await opened.wait()
+        await created[0].wait_fit()
+        yield browser, created[0], viewer
+    finally:
+        release.set()
+        viewer.disconnect()
+        with contextlib.suppress(BaseException):
+            await asyncio.wait_for(serving, timeout=2.0)
 
 
 @pytest.mark.anyio
 async def test_aim_stops_screencast_before_clearing_device_metrics_on_resize() -> None:
-    cdp = _FakeCDP()
+    cdp = RecordingCDPClient()
     lens = PageLens(
-        cast(Any, _FakeChrome()),
-        cast(Any, cdp),
+        FakeBrowser(),
+        cdp,
         on_frame=lambda _jpeg, _page: None,
         on_opened=lambda _tid, _opener: None,
         on_closed=lambda _tid, _opener: None,
@@ -83,64 +83,78 @@ async def test_aim_stops_screencast_before_clearing_device_metrics_on_resize() -
         layout=(1280, 800, 1.0),
     )
 
-    stop_at = cdp.calls.index("Page.stopScreencast")
-    clear_at = cdp.calls.index("Emulation.clearDeviceMetricsOverride")
-    set_at = cdp.calls.index("Emulation.setDeviceMetricsOverride")
-    start_at = cdp.calls.index("Page.startScreencast")
-    assert stop_at < clear_at < set_at < start_at, cdp.calls
+    methods = cdp.methods
+    stop_at = methods.index("Page.stopScreencast")
+    clear_at = methods.index("Emulation.clearDeviceMetricsOverride")
+    set_at = methods.index("Emulation.setDeviceMetricsOverride")
+    start_at = methods.index("Page.startScreencast")
+    assert stop_at < clear_at < set_at < start_at, methods
 
 
 @pytest.mark.anyio
-async def test_capture_settled_drops_stale_png_when_view_changes_during_capture() -> None:
-    screen = _PageScreen.__new__(_PageScreen)
-    screen._seq = 1  # pyright: ignore[reportPrivateUsage] - seeds initial frame sequence
-    screen._view = View(width=500, height=700, scale=2.0, keys="mac")  # pyright: ignore[reportPrivateUsage] - seeds initial viewport
-    viewer = _Viewer(cast(Any, _FakeSocket()))
-    screen._viewers = {viewer}  # pyright: ignore[reportPrivateUsage] - attaches fake viewer
+async def test_capture_settled_drops_stale_png_when_view_changes_during_capture(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     started, release = asyncio.Event(), asyncio.Event()
-    screen._lens = cast(Any, _SlowCrispLens(started, release))  # pyright: ignore[reportPrivateUsage] - injects slow crisp capture
-    screen._capturing_crisp = False  # pyright: ignore[reportPrivateUsage] - seeds capture flag
-    screen._last_crisp = None  # pyright: ignore[reportPrivateUsage] - seeds cached crisp frame
-    screen._settle_task = None  # pyright: ignore[reportPrivateUsage] - seeds settle task slot
-    screen._nudged = asyncio.Event()  # pyright: ignore[reportPrivateUsage] - seeds follow nudge event
-    screen._browsers = cast(Browsers, object())  # pyright: ignore[reportPrivateUsage] - satisfies attribute access
+    async with _serving_slow_crisp(monkeypatch, started=started, release=release) as (
+        _,
+        lens,
+        viewer,
+    ):
+        lens.emit_frame(b"\xff\xd8\xffinitial", (500.0, 700.0))
+        await asyncio.wait_for(started.wait(), timeout=2.0)
 
-    capture = asyncio.create_task(screen._capture_settled(1))  # pyright: ignore[reportPrivateUsage] - triggers settled capture directly
-    await asyncio.wait_for(started.wait(), timeout=2.0)
+        aims_before = len(lens.aims)
+        viewer.push_view(View(width=1180, height=620, scale=2.0, keys="mac"))
+        await lens.wait_aims(aims_before + 1)
+        release.set()
+        await asyncio.sleep(0.03)
 
-    screen.viewed(View(width=1180, height=620, scale=2.0, keys="mac"))
-    release.set()
-    await capture
-
-    assert viewer.frame is None
-    assert screen._last_crisp is None  # pyright: ignore[reportPrivateUsage] - asserts stale crisp frame was dropped
+        assert not [f for f in viewer.frames() if isinstance(f, CrispFrame)]
 
 
 @pytest.mark.anyio
-async def test_capture_settled_keeps_crisp_png_when_screenshot_bumps_seq_without_resize() -> None:
-    screen = _PageScreen.__new__(_PageScreen)
-    screen._seq = 1  # pyright: ignore[reportPrivateUsage] - seeds initial frame sequence
-    screen._view = View(width=500, height=700, scale=2.0, keys="mac")  # pyright: ignore[reportPrivateUsage] - seeds initial viewport
-    viewer = _Viewer(cast(Any, _FakeSocket()))
-    screen._viewers = {viewer}  # pyright: ignore[reportPrivateUsage] - attaches fake viewer
+async def test_capture_settled_keeps_crisp_png_when_screenshot_bumps_seq_without_resize(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     started, release = asyncio.Event(), asyncio.Event()
-    screen._lens = cast(Any, _SlowCrispLens(started, release))  # pyright: ignore[reportPrivateUsage] - injects slow crisp capture
-    screen._capturing_crisp = False  # pyright: ignore[reportPrivateUsage] - seeds capture flag
-    screen._last_crisp = None  # pyright: ignore[reportPrivateUsage] - seeds cached crisp frame
-    screen._settle_task = None  # pyright: ignore[reportPrivateUsage] - seeds settle task slot
-    screen._nudged = asyncio.Event()  # pyright: ignore[reportPrivateUsage] - seeds follow nudge event
-    screen._browsers = cast(Browsers, object())  # pyright: ignore[reportPrivateUsage] - satisfies attribute access
+    async with _serving_slow_crisp(
+        monkeypatch, started=started, release=release, png=b"\x89PNG\r\n\x1a\ncurrent"
+    ) as (_, lens, viewer):
+        lens.emit_frame(b"\xff\xd8\xffframe-1", (500.0, 700.0))
+        await asyncio.wait_for(started.wait(), timeout=2.0)
 
-    capture = asyncio.create_task(screen._capture_settled(1))  # pyright: ignore[reportPrivateUsage] - triggers settled capture directly
-    await asyncio.wait_for(started.wait(), timeout=2.0)
+        # Page.captureScreenshot itself emits a screencast frame that bumps seq without switching.
+        lens.emit_frame(b"\xff\xd8\xffframe-2", (500.0, 700.0))
+        await viewer.wait_frames(2)
+        release.set()
 
-    # Page.captureScreenshot itself triggers an in-flight screencast frame that bumps _seq.
-    screen._seq = 2  # pyright: ignore[reportPrivateUsage] - simulates screencast frame emitted by captureScreenshot
-    release.set()
-    await capture
+        frames = await viewer.wait_frames(3)
+        assert isinstance(frames[0], PageFrame)
+        assert isinstance(frames[1], PageFrame)
+        assert isinstance(frames[2], CrispFrame)
+        assert frames[2].png == b"\x89PNG\r\n\x1a\ncurrent"
 
-    assert viewer.frame is not None
-    assert screen._last_crisp == viewer.frame  # pyright: ignore[reportPrivateUsage] - asserts crisp frame delivered for current seq
+
+@pytest.mark.anyio
+async def test_capture_settled_drops_stale_png_when_tab_switches_during_capture(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    started, release = asyncio.Event(), asyncio.Event()
+    async with _serving_slow_crisp(
+        monkeypatch, started=started, release=release, png=b"\x89PNG\r\n\x1a\ntab-1-stale"
+    ) as (browser, lens, viewer):
+        lens.emit_frame(b"\xff\xd8\xfftab-1", (500.0, 700.0))
+        await asyncio.wait_for(started.wait(), timeout=2.0)
+
+        browser.screen.front_tab = "tab-2"
+        await lens.wait_tab("tab-2")
+        lens.crisp.png = b"\x89PNG\r\n\x1a\ntab-2-fresh"
+        release.set()
+        await asyncio.sleep(0.03)
+
+        crisp_frames = [f for f in viewer.frames() if isinstance(f, CrispFrame)]
+        assert all(frame.png != b"\x89PNG\r\n\x1a\ntab-1-stale" for frame in crisp_frames)
 
 
 def test_pane_fit_caps_portrait_height_on_narrow_tall_pane_and_keeps_landscape() -> None:

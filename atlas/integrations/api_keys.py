@@ -31,11 +31,17 @@ def key_app(app: App) -> OAuthApp:
 
 
 async def check_key(
-    app: App, http: httpx.AsyncClient, key: str, settings: Mapping[str, str]
+    app: App,
+    http: httpx.AsyncClient,
+    key: str,
+    settings: Mapping[str, str],
+    secrets: Mapping[str, str] | None = None,
 ) -> KeyAccount:
     """Whose account `key` is in `app`, once the free read its entry names works with it and the
     `settings` given beside it. Raises KeyRefused in the user's words: the app refusing the key,
     busy, not answering, or not saying whose account the key is."""
+    if secret_custom := api_accounts.CUSTOM_SECRET_CHECKS.get(app.id):
+        return await secret_custom(app, http, key, settings, secrets or {})
     if custom := api_accounts.CUSTOM_CHECKS.get(app.id):
         return await custom(app, http, key, settings)
     check = cast(KeyCheck, app.key_check)
@@ -44,7 +50,7 @@ async def check_key(
         login = settings.get(route.login, "").strip()
     try:
         if isinstance(route, ApiRoute):
-            answer = await _read_on_api(app, http, key, check, settings, login)
+            answer = await _read_on_api(app, http, key, check, settings, login, secrets)
         else:
             answer = await mcp_apps.run(app, http, key, check.action, dict(check.arguments))
     except ProviderError as error:
@@ -81,8 +87,11 @@ async def _read_on_api(
     check: KeyCheck,
     settings: Mapping[str, str],
     login: str,
+    secrets: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
-    response = await api_apps.send(app, http, key, check.action, dict(check.arguments), settings)
+    response = await api_apps.send(
+        app, http, key, check.action, dict(check.arguments), settings, secrets
+    )
     if response.is_error:
         raise _refused(app.name, response.status_code, said_in(response), login)
     return api_apps.answered(app, response)

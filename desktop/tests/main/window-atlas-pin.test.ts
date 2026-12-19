@@ -139,7 +139,7 @@ function shown(value: unknown): string {
   return typeof value === "function" ? "a function" : (JSON.stringify(value) ?? "undefined");
 }
 
-const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
+const settled = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 it("window.atlas does, member by member, what its recording says", async () => {
   const now = [

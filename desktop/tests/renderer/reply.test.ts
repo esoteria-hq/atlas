@@ -172,6 +172,7 @@ describe("a stored or snapshot part", () => {
         purpose: "sign-in",
         reason: "Sign in to Acme",
         at: null,
+        offers: [],
       },
     ],
   ];
@@ -291,6 +292,29 @@ describe("a run event", () => {
     expect(over.waiting).toBeNull();
   });
 
+  it("keeps what a running step prints, its end, on that step alone", () => {
+    const printed = withRunEvent(
+      reply([step("c1", "running"), step("c2", "running")]),
+      event("tool.output_delta", {
+        tool_call_id: "c1",
+        chunk: "collected 3 items\n",
+        stream: "stdout",
+      }),
+    );
+    const more = withRunEvent(
+      reply(printed.parts ?? []),
+      event("tool.output_delta", {
+        tool_call_id: "c1",
+        chunk: "x".repeat(16_000),
+        stream: "stdout",
+      }),
+    );
+    const [first, second] = more.parts ?? [];
+    expect(first?.kind === "tool" && first.output).toBe("x".repeat(16_000));
+    expect(second).toEqual(step("c2", "running"));
+    expect(printed.parts?.[0]).toEqual({ ...step("c1", "running"), output: "collected 3 items\n" });
+  });
+
   it("adds a Take over request, info cards and an approval card once, a replay included", () => {
     const asked = [
       event("screen.requested", {
@@ -344,6 +368,7 @@ describe("a run event", () => {
     });
     expect(withRunEvent(reply([]), event("reasoning.thought", { text: "Who is Bob?" }))).toEqual({
       thought: "Who is Bob?",
+      thoughts: [{ text: "Who is Bob?" }],
     });
   });
 

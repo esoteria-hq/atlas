@@ -31,14 +31,34 @@ function DialogContent({
 const AlertDialog = Alert.Root;
 const AlertDialogTitle = Alert.Title;
 const AlertDialogDescription = Alert.Description;
-const AlertDialogCancel = Alert.Cancel;
 
-/** A question asked once before something that can't be undone. */
-function AlertDialogContent({ className, ...props }: React.ComponentProps<typeof Alert.Content>) {
+function AlertDialogCancel(props: React.ComponentProps<typeof Alert.Cancel>) {
+  return <Alert.Cancel data-alert-cancel="" {...props} />;
+}
+
+/** A question asked once before something that can't be undone. Focus starts on the safe Cancel
+ * button unless the caller overrides `onOpenAutoFocus`. */
+function AlertDialogContent({
+  className,
+  onOpenAutoFocus,
+  ...props
+}: React.ComponentProps<typeof Alert.Content>) {
   return (
     <Alert.Portal>
       <Alert.Overlay className={SCRIM} />
       <Alert.Content
+        onOpenAutoFocus={(event) => {
+          if (onOpenAutoFocus) {
+            onOpenAutoFocus(event);
+            return;
+          }
+          const content = event.currentTarget;
+          if (!(content instanceof HTMLElement)) return;
+          const cancel = content.querySelector<HTMLElement>("[data-alert-cancel]");
+          if (!cancel) return;
+          event.preventDefault();
+          cancel.focus();
+        }}
         className={cn(
           "fixed inset-x-0 top-[30vh] z-61 mx-auto flex w-[min(380px,calc(100vw-32px))] flex-col gap-2.5 rounded-sheet bg-paper p-5 shadow-pop outline-none",
           className,

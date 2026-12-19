@@ -167,7 +167,7 @@ def test_memory_is_two_files_and_never_the_people_the_user_deals_with() -> None:
     assert "Archived memory" in memory
     assert "Heard, not yet kept" in memory
     assert "not files on your cloud computer" in memory
-    assert memory.endswith("Facts about other people and companies go to the Rolodex, not memory.")
+    assert memory.endswith("Facts about other people and companies go to People, not memory.")
 
 
 def test_the_rolodex_is_looked_at_first_kept_current_and_changed_only_by_the_users_own_runs() -> (
@@ -196,13 +196,16 @@ def test_a_page_is_pointed_to_by_its_name_linked_to_its_path_never_by_the_files(
 
     assert "a person, company, group, deal or topic, link its page's name to its path" in people
     assert "`[Acme pilot](deals/acme-pilot.md)`: the app opens it; never say where" in people
-    assert "index.md, log.md and source notes are how you keep the Rolodex" in people
+    assert (
+        'Call this feature People to the user, never "Rolodex"; paths, index.md, log.md and source'
+        " notes are internal"
+    ) in people
 
 
 def test_where_things_go_names_each_place_and_its_tool() -> None:
     where = _section(chat(), "Where things go")
 
-    assert "People and companies go to the Rolodex (UpdateRolodex)" in where
+    assert "People and companies go to People (UpdateRolodex)" in where
     assert "Follow-through goes to an Open item with UpdateOpenItems" in where
     assert "Reuse the item this work changes" in where
     assert "and whether a write-up updates the CRM, are switches, not memory" in where
@@ -214,30 +217,69 @@ def test_where_things_go_names_each_place_and_its_tool() -> None:
     assert "A reusable procedure of their own goes to a skill the same way." in where
 
 
-def test_proactivity_notices_goes_the_extra_step_keeps_atlass_records_then_tells_briefly() -> None:
-    proactivity = _section(chat(), "Proactivity")
+def test_proactivity_splits_closed_and_open_turns_and_keeps_background_bar_unchanged() -> None:
+    from atlas.harness.chat_prompt import REPORT as CHAT_REPORT
+    from atlas.harness.proactivity_section import proactivity as build_proactivity
+    from atlas.harness.prompt_text import BATCH_REPORT_NOTE
 
-    assert "keep the user's business moving. Work fully in private; interrupt sparingly." in (
-        proactivity
+    prompt = chat()
+    style = _section(prompt, "User communication style")
+    chat_proactivity = _section(prompt, "Proactivity")
+
+    assert "Most replies are one or two sentences, and two short paragraphs is already long." in (
+        style
     )
-    assert "- **Notice.**" in proactivity and "a reply that never came" in proactivity
-    assert "Look for the additional step that would make the result substantially more useful" in (
-        proactivity
+    assert "Match the user's warmth, formality, and length, not their typos." in style
+    assert "Brief means fewer ideas, not clipped ones." in style
+    assert "is welcome when findings warrant it" not in style
+    assert "not cut by brevity" in style and "generic filler closers" in style
+
+    assert (
+        "making your reply substantially more useful has no interruption cost" in chat_proactivity
     )
-    assert "Not every turn needs it." in proactivity
+    assert "- **Closed turns stop cleanly (no extra reads, no offers).**" in chat_proactivity
+    assert "even under Eager" in chat_proactivity
+    assert "- **Open turns follow two beats:**" in chat_proactivity
+    assert "Pull the obvious next fact privately before replying." in chat_proactivity
+    assert "send one cohesive answer, never a partial summary followed by a repeat." in (
+        chat_proactivity
+    )
+    assert "when the findings warrant it" not in chat_proactivity
+    assert "Quiet, Balanced, or Eager" in chat_proactivity
+    assert (
+        "under Balanced (the default), close open turns with 1-2 concrete next-step offers"
+        in chat_proactivity
+    )
+    assert "including when synthesizing a Subagent's report" in chat_proactivity
+    assert "even when nothing is urgent" in chat_proactivity
     assert "Open or update the Open item the work belongs to and set when to look again" in (
-        proactivity
+        chat_proactivity
     )
-    assert "Never promise a follow-up nothing will deliver." in proactivity
+    assert "Never promise a follow-up nothing will deliver." in chat_proactivity
+    assert "Never invent work to look busy" in chat_proactivity
+    assert "You may not have the full picture" in chat_proactivity
+    assert "Paused is not dismissed" in chat_proactivity
+    assert "save it with UpdateMemory to Preferences" in chat_proactivity
+    assert "Do not turn a one-time dismissal into a permanent opt-out" in chat_proactivity
+
+    assert "## Proactivity" in CHAT_REPORT
+    assert "relaying a dry report as-is" in CHAT_REPORT
+    assert "## Proactivity" not in BATCH_REPORT_NOTE
+    assert "relaying a dry report as-is" not in BATCH_REPORT_NOTE
+
+    background_proactivity = build_proactivity(users_chat=False)
+    assert "keep the user's business moving. Work fully in private; interrupt sparingly." in (
+        background_proactivity
+    )
+    assert "- **Notice.**" in background_proactivity
     assert "found money, a promise or deadline at risk, a decision only they can make" in (
-        proactivity
+        background_proactivity
     )
-    assert "Never invent work to look busy." in proactivity
-    assert "You may not have the full picture" in proactivity
-    assert "Paused is not dismissed" in proactivity
-    assert "her deal's Open item gets a check for Thursday" in proactivity
-    assert "save it with UpdateMemory to Preferences" in proactivity
-    assert "Do not turn a one-time dismissal into a permanent opt-out" in proactivity
+    assert "her deal's Open item gets a check for Thursday" in background_proactivity
+    assert "Closed turns stop cleanly" not in background_proactivity
+    assert "Quiet, Balanced, or Eager" not in background_proactivity
+    assert "that check brings you back to this chat" not in background_proactivity
+    assert "UpdateLessons" not in background_proactivity
 
 
 def test_the_chat_sets_the_check_that_brings_it_back_and_is_told_what_to_do_then() -> None:
@@ -264,7 +306,7 @@ def test_the_chat_sets_the_check_that_brings_it_back_and_is_told_what_to_do_then
     assert "A later decision in the chat gets its own item." in records
     # Turn 1 omits the Comeback turn rules; they travel directly on the hidden Comeback wake
     assert "When you come back to a quiet chat" not in rest
-    assert rest.startswith("**Then tell them, briefly.**")
+    assert rest.startswith("**Decisions and boundaries.**")
 
     from atlas.harness import comeback_news
 

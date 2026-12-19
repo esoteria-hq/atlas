@@ -63,6 +63,7 @@ _EFFORTS: dict[Effort, str] = {
     "high": "high",
     "xhigh": "xhigh",
     "max": "max",
+    "ultra": "max",
 }
 _THINKING = ("thinking", "redacted_thinking")
 _OUTPUT_LIMITS = ("max_tokens", "model_context_window_exceeded")

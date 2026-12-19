@@ -21,11 +21,13 @@ const PLACES = [
   {
     browser: "cloud_computer",
     name: "Cloud computer",
+    entryText: "Cloud computer",
     busy: "Atlas is using its cloud computer right now",
   },
   {
     browser: "atlas_chrome",
     name: "Atlas's browser",
+    entryText: "Browser",
     busy: "Atlas is using its browser right now",
   },
 ] as const;
@@ -41,12 +43,12 @@ async function browsingThroughAHelper(browser: BrowserPlace) {
   return { engine, user, run };
 }
 
-describe.each(PLACES)("with Atlas browsing on $browser", ({ browser, name, busy }) => {
+describe.each(PLACES)("with Atlas browsing on $browser", ({ browser, name, entryText, busy }) => {
   it(`the chat's key is ${name}, lit with its own busy line`, async () => {
     await browsingThroughAHelper(browser);
 
     const key = await screen.findByRole("button", { name });
-    expect(key).toHaveTextContent(name);
+    expect(key).toHaveTextContent(entryText);
     expect(key).toHaveAccessibleDescription(new RegExp(busy));
   });
 

@@ -1,0 +1,8 @@
+{
+  "name": "atlas-pi",
+  "private": true,
+  "description": "Pi coding agent (MIT): installed from this lockfile in the home folder on first use",
+  "dependencies": {
+    "@mariozechner/pi-coding-agent": "0.73.1"
+  }
+}

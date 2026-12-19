@@ -245,7 +245,7 @@ def _weekly_pipeline_read(database: sqlite3.Connection, now: float) -> Found | N
     if not open_deals:
         return None
     held = counted(open_deals, "open deal", "open deals")
-    return Found(f"{crm} is connected and your Rolodex holds {held}.")
+    return Found(f"{crm} is connected and People holds {held}.")
 
 
 def _named_some(companies: list[IndexedPage]) -> str:
@@ -385,9 +385,9 @@ CATALOGUE: tuple[Template, ...] = (
         cadence="every Monday at 9 am",
         schedule="0 9 * * 1",
         instruction=(
-            "Look through my open deals in the Rolodex for people who have gone quiet: twelve"
+            "Look through my open deals in People for people who have gone quiet: twelve"
             " days or more since we last wrote, after we had both written. Order them by the deal's"
-            " amount in the Rolodex and show each amount as potential Grow. For each, read the"
+            " amount in People and show each amount as potential Grow. For each, read the"
             " latest thread and check what's already planned (a meeting, a follow-up already"
             " waiting, a date they said they'd come back by). Where a check-in would help, draft"
             " a short, specific email from me that picks up where we left off, starting with the"
@@ -474,7 +474,7 @@ CATALOGUE: tuple[Template, ...] = (
         cadence="every Friday at 4 pm",
         schedule="0 16 * * 5",
         instruction=(
-            "Read my open deals in my connected CRM and in the Rolodex. Write a short pipeline"
+            "Read my open deals in my connected CRM and in People. Write a short pipeline"
             " read: what moved this week, what stalled, the deals closing soonest, and the one"
             " thing each needs from me next week. Read only; draft nothing.\n"
             "The read comes to me as this routine's result. When no open deal moved, stalled or"
@@ -492,9 +492,9 @@ CATALOGUE: tuple[Template, ...] = (
         schedule="0 3 * * 1-5",
         instruction=(
             "While I sleep, find new people worth reaching out to who look like the customers I"
-            " already sell to: my clients and open deals in the Rolodex, and in my CRM if one is"
+            " already sell to: my clients and open deals in People, and in my CRM if one is"
             " connected."
-            " Skip anyone already in the Rolodex or my CRM, anyone I've left out and anyone I've"
+            " Skip anyone already in People or my CRM, anyone I've left out and anyone I've"
             " written to before. Research each one: their role, their company and one recent,"
             " specific reason to write now, with its source. Draft a short first email from me to"
             " each, built on that reason, so the drafts are ready by morning. Send nothing to"
@@ -551,7 +551,7 @@ CATALOGUE: tuple[Template, ...] = (
         cadence="every Monday at 8 am",
         schedule="0 8 * * 1",
         instruction=(
-            "Rank the companies most worth contacting this week, from the Rolodex and my CRM if"
+            "Rank the companies most worth contacting this week, from People and my CRM if"
             " one is connected: accounts with fresh news or buying signals, deals that need a"
             " push, and good-fit companies we haven't talked to lately. For each, give one line on"
             " why now, with its source, and who to contact there. Read only; draft nothing.\n"
@@ -569,11 +569,11 @@ CATALOGUE: tuple[Template, ...] = (
         cadence="every Monday at 10 am",
         schedule="0 10 * * 1",
         instruction=(
-            "Look through my open renewals and other deals that keep an existing customer, in the"
-            " Rolodex and in my CRM if one is connected, for those closing in the next 60 days."
+            "Look through my open renewals and other deals that keep an existing customer, in"
+            " People and in my CRM if one is connected, for those closing in the next 60 days."
             " For each, read the latest thread and check where it stands: whether the customer"
             " has confirmed, what is still open (pricing, paperwork, a signer, a meeting) and the"
-            " date it closes. Order them by the deal's amount in the Rolodex and show each amount"
+            " date it closes. Order them by the deal's amount in People and show each amount"
             " as potential Save. Where one needs a push, draft a short, specific email from me"
             " that moves it on; where it doesn't, say why in one line. Send nothing to anyone"
             " yourself.\n"
@@ -613,7 +613,7 @@ CATALOGUE: tuple[Template, ...] = (
         cadence="every Monday at 8 am",
         schedule="0 8 * * 1",
         instruction=(
-            "Read the sites of the companies I've called competitors in the Rolodex: their home,"
+            "Read the sites of the companies I've called competitors in People: their home,"
             " pricing and main product pages, and anything they launched or announced since the"
             " last run. Say what changed (prices, plans, offers, launches, messaging), each with"
             " its link and the date you saw it, one competitor at a time, and one or two lines on"

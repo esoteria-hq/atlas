@@ -110,13 +110,18 @@ def test_each_connector_guide_is_listed_with_a_connector_atlas_knows() -> None:
 # API-key connector; using-treg guides Treg's first-class Research MCP connector and supersedes
 # hosted MCP reference; using-microsoft adds Teams Graph admin-consent and separate-grant guidance
 # and removes stray bridge wording; using-okta, using-gusto, using-docusign, using-x, and
-# using-linkedin-publish guide the five launch demo connectors; using-google tells Atlas to open a
-# known Google Doc, Sheet or Slides ID or link directly before asking for a link;
-# using-connected-apps lets ordinary searches, reads, and single-record edits run straight from
-# tool schemas, and checks cross-app policy updates before writes; using-salesforce clarifies that
-# RunAppAction raises exact action review automatically and should still be called for
-# user-requested edits).
-GUIDE_VERSIONS = "cb2dfb355b3854933b1519b83e088fe5e7cfa8faee3c95f337c6e754ce019526"
+# using-linkedin-publish guide the five launch demo connectors; using-datadog, using-pagerduty,
+# using-aws, and updated using-intercom guide the Wave A1 Dev/Ops & Support connectors;
+# using-bigquery, using-snowflake, using-shopify, using-google-analytics, using-google-ads, and
+# using-meta-ads guide the Wave A2 & B Data Warehouse, Commerce, and Growth connectors;
+# using-square, using-instagram, using-plaid, using-mixpanel, using-box, using-zoom,
+# using-workday, and enabled using-fireflies and using-activecampaign guide the remaining #11
+# connectors; using-google tells Atlas to open a known Google Doc, Sheet or Slides ID or link
+# directly before asking for a link; using-connected-apps lets ordinary searches, reads, and
+# single-record edits run straight from tool schemas and checks cross-app policy updates before
+# writes; using-salesforce clarifies that RunAppAction raises exact action review automatically
+# and should still be called for user-requested edits).
+GUIDE_VERSIONS = "35129076f803e95979963ad10f332b6ed87ea0ac45defcbf540adea394b6cb0b"
 
 
 def test_no_connector_guide_package_changed() -> None:

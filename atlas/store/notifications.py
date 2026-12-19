@@ -1,11 +1,12 @@
 """Notifications: durable
-notices, each leased to one of the rep's Devices at a time. An approval, question or stuck card
-notifies, once when it first needs the rep and again only when it needs them afresh (a new
-question, a new stuck reason, a newly prepared approval card); a finished run or a result never
-does, but for a Comeback that showed the user a message, which rings once opening its chat
-(`MESSAGE`). What a notice says is worked out when a Device claims it: what its card
-needs now, the most pressing first, and that card's heading (`open_need`; an approval card's own
-heading is read by `atlas.api.notifications`); a notice whose need closed first is never shown.
+notices, each leased to one of the user's Devices at a time. An approval, question or stuck card
+notifies, once when it first needs the user and again only when it needs them afresh (a new
+question, a new stuck reason, a newly prepared approval card); a completed Brief, an
+Atlas-initiated Finding with real communication, or a Comeback that showed the user a message rings
+once (`MESSAGE`) under `may_ring`. What a notice says is worked out when a Device claims it: what
+its card needs now, the most pressing first, and that card's heading (`open_need`; an approval
+card's own heading is read by `atlas.api.notifications`); a notice whose need closed first is never
+shown.
 A notice for a card Atlas brought unasked settles `SETTLE` before a Device may show it, so a
 second card about the same thing can join it first, and at most the day's limit of such cards
 ring (`may_ring`, the user's `writing_first.notifications_a_day`, else
@@ -34,6 +35,7 @@ from atlas.store import (
     execution_cards,
     question_steps,
     sessions,
+    sync_state,
     waits,
 )
 from atlas.store.db import transaction
@@ -165,13 +167,50 @@ def _finished(database: sqlite3.Connection, task_id: str, status: str, now: floa
     ):
         return
     if execution_cards.is_brief(database, task_id):
-        if status == "completed" and not _brief_for_the_coordinator(database, task_id, now):
-            execution_cards.surface(database, task_id, now)
+        if (
+            status == "completed"
+            and not _brief_for_the_coordinator(database, task_id, now)
+            and execution_cards.surface(database, task_id, now)
+        ):
+            database.execute("UPDATE tasks SET last_notice=? WHERE id=?", (status, task_id))
+            _notify_finished(database, task_id, now)
         return
     if status == "completed" and _for_the_coordinator(database, task_id, now):
         return
     if execution_cards.surface(database, task_id, now, urgent=status != "completed"):
         database.execute("UPDATE tasks SET last_notice=? WHERE id=?", (status, task_id))
+        if status == "completed":
+            _notify_finished(database, task_id, now)
+
+
+def _notify_finished(database: sqlite3.Connection, task_id: str, now: float) -> None:
+    card = execution_cards.find(database, task_id)
+    if card is None:
+        return
+    is_brief = execution_cards.is_brief(database, task_id)
+    if not is_brief and not (
+        execution_cards.atlas_initiated(database, task_id)
+        and bool((card.communication or "").strip())
+    ):
+        return
+    if execution_cards.waits_on_rep(database, task_id) or open_need(database, task_id) is not None:
+        return
+    if database.execute(
+        "SELECT 1 FROM task_notifications WHERE task_id=? AND kind=? LIMIT 1",
+        (task_id, MESSAGE),
+    ).fetchone():
+        return
+    if not may_ring(database, task_id, now):
+        return
+    said = (card.title or card.communication or "").strip()
+    if not said:
+        return
+    database.execute(
+        "INSERT INTO task_notifications(id,task_id,session_id,kind,heading,created_at,unasked,"
+        "writes_first,settlement_checked) SELECT ?,id,session_id,?,?,?,1,1,1 FROM tasks "
+        "WHERE id=?",
+        (uuid.uuid4().hex, MESSAGE, _heading(said), now, task_id),
+    )
 
 
 def _for_the_coordinator(database: sqlite3.Connection, task_id: str, now: float) -> bool:
@@ -496,6 +535,36 @@ def card_posted(
         )
 
 
+def _claim_row(
+    database: sqlite3.Connection,
+    row: tuple[str, str, str | None, str, str, float, str | None],
+    now: float,
+) -> dict[str, object] | None:
+    fields = ("id", "task_id", "session_id", "kind", "heading", "created_at")
+    if row[2] and sync_state.is_session_read_after(database, str(row[2]), row[5]):
+        database.execute("UPDATE task_notifications SET delivered=1 WHERE id=?", (row[0],))
+        return None
+    notice: dict[str, object] = dict(zip(fields, row[:6], strict=True))
+    if row[3] == MESSAGE:
+        return notice | {"waiting": row[1]}
+    if row[6] is not None:
+        if _waits(database, str(row[6])):
+            return notice | {"waiting": row[1], "card_id": row[6]}
+        database.execute("UPDATE task_notifications SET delivered=1 WHERE id=?", (row[0],))
+        return None
+    if (needed := open_need(database, str(row[1]))) is None or (
+        execution_cards.withdraw_if_moved_on(database, str(row[1]), now)
+    ):
+        database.execute("UPDATE task_notifications SET delivered=1 WHERE id=?", (row[0],))
+        return None
+    need, waiting = needed
+    if need != row[3]:
+        notice |= {"kind": need, "heading": heading_of(database, waiting, need)}
+    elif need == "question":
+        notice["heading"] = heading_of(database, waiting, need)
+    return notice | {"waiting": waiting}
+
+
 def claim(
     database: sqlite3.Connection, device_id: str, viewing: str | None, now: float
 ) -> list[dict[str, object]]:
@@ -518,34 +587,12 @@ def claim(
             "ORDER BY created_at,id",
             (now, SETTLE, held),
         ).fetchall()
-        fields = ("id", "task_id", "session_id", "kind", "heading", "created_at")
         claimed: list[dict[str, object]] = []
         for row in rows:
             if len(claimed) == 16:
                 break
-            notice: dict[str, object] = dict(zip(fields, row[:6], strict=True))
-            if row[3] == MESSAGE:
-                claimed.append(notice | {"waiting": row[1]})
-                continue
-            if row[6] is not None:
-                if _waits(database, str(row[6])):
-                    claimed.append(notice | {"waiting": row[1], "card_id": row[6]})
-                else:
-                    database.execute(
-                        "UPDATE task_notifications SET delivered=1 WHERE id=?", (row[0],)
-                    )
-                continue
-            if (needed := open_need(database, str(row[1]))) is None or (
-                execution_cards.withdraw_if_moved_on(database, str(row[1]), now)
-            ):
-                database.execute("UPDATE task_notifications SET delivered=1 WHERE id=?", (row[0],))
-                continue
-            need, waiting = needed
-            if need != row[3]:
-                notice |= {"kind": need, "heading": heading_of(database, waiting, need)}
-            elif need == "question":
-                notice["heading"] = heading_of(database, waiting, need)
-            claimed.append(notice | {"waiting": waiting})
+            if (notice := _claim_row(database, row, now)) is not None:
+                claimed.append(notice)
         database.executemany(
             "UPDATE task_notifications SET device_id=?,lease_until=? WHERE id=?",
             [(device_id, now + 30, notice["id"]) for notice in claimed],

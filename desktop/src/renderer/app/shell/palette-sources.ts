@@ -41,19 +41,29 @@ function usePageRows(): PaletteRow[] {
   const pages = EVERY_PAGE.filter(
     (page) => backs.proactivity || backs.briefs || page.section !== "documents",
   );
-  return pages.map((page) => {
-    const also = isAreaId(page.section)
-      ? DRAWN.find((area) => area.id === page.section)?.also.join(" ")
-      : ALSO[page.section];
-    return {
-      key: `page:${page.section}`,
-      group: "Go to",
-      label: page.label,
-      icon: page.icon,
-      to: { section: page.section },
-      ...(also !== undefined ? { also } : {}),
-    };
-  });
+  return [
+    ...pages.map((page) => {
+      const also = isAreaId(page.section)
+        ? DRAWN.find((area) => area.id === page.section)?.also.join(" ")
+        : ALSO[page.section];
+      return {
+        key: `page:${page.section}`,
+        group: "Go to" as const,
+        label: page.label,
+        icon: page.icon,
+        to: { section: page.section },
+        ...(also !== undefined ? { also } : {}),
+      };
+    }),
+    {
+      key: "page:library",
+      group: "Go to" as const,
+      label: "Library",
+      icon: "doc" as const,
+      to: { section: "make" as const, opts: { tab: "library" } },
+      also: "files links media downloads pinned archive",
+    },
+  ];
 }
 
 function useStarterRows(): PaletteRow[] {

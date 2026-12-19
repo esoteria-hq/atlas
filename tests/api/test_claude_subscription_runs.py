@@ -99,11 +99,11 @@ def test_a_subagent_runs_on_claude_and_its_report_wakes_its_parent(
     assert [e["payload"]["content"] for e in events if e["type"] == "message.sent"] == [
         "Acme renews in March, per the research."
     ]
-    parent, child, woken = fake_claude.sessions
+    parent, child = fake_claude.sessions
     assert _child(child) and "Research Acme" in child.prompt
     assert "SendToUser" in parent.tools and "SendToUser" not in child.tools
     assert "Task" not in child.tools
-    assert REPORT in woken.prompt
+    assert REPORT in parent.prompts[-1]
     [helper] = [task for task in rpc.call("task.list")["tasks"] if task["parent_id"]]
     assert helper["status"] == "completed"
     assert _runs(fake_openai) == []
@@ -162,8 +162,10 @@ def test_a_subagent_on_claude_checkpoints_then_reports_at_its_limit(
     assert first.played == second.played == 3
     assert first.options.max_turns == 3
     assert "Checkpoint: three searches on Acme." in second.prompt
-    woken = fake_claude.sessions[-1]
-    assert "Stopped at its limit of 4 model calls" in woken.prompt and REPORT in woken.prompt
+    woken = fake_claude.sessions[0]
+    assert (
+        "Stopped at its limit of 4 model calls" in woken.prompts[-1] and REPORT in woken.prompts[-1]
+    )
     [helper] = [task for task in rpc.call("task.list")["tasks"] if task["parent_id"]]
     assert (helper["status"], helper["wait_reason"]) == ("completed", None)
 
@@ -254,6 +256,19 @@ def test_claude_chat_receives_delegation_nudges_after_two_rounds_and_on_handoff(
     assert DELEGATE_NOW not in chat.answers["toolu_one"]
     assert DELEGATE_NOW in chat.answers["toolu_two"]
     assert DELEGATE_NOW not in chat.answers["toolu_three"]
+
+    fake_claude.turn(
+        Step(_atlas("SendToUser", {"content": "Checking."}, "toolu_ack")),
+        Step(_atlas("SearchRolodex", {"words": "Acme"}, "toolu_w1")),
+        Step(_atlas("SearchRolodex", {"words": "Globex"}, "toolu_w2")),
+        Step(_said("Checked both.")),
+    )
+    rpc.submit(rpc.call("session.create")["session_id"], "Check Acme and Globex")
+
+    with_ack = fake_claude.sessions[-1]
+    assert DELEGATE_NOW not in with_ack.answers["toolu_ack"]
+    assert DELEGATE_NOW not in with_ack.answers["toolu_w1"]
+    assert DELEGATE_NOW in with_ack.answers["toolu_w2"]
 
     fake_claude.turn(
         Step(_atlas("Task", RESEARCH, "toolu_task")),

@@ -1,6 +1,6 @@
 ---
 name: playbook-account-signals
-description: Track key accounts in the shared Rolodex for relationship, hiring, leadership, and deal signals on a recurring cadence.
+description: Track key accounts in People for relationship, hiring, leadership, and deal signals on a recurring cadence.
 include_tools:
   - SearchRolodex
   - UpdateOpenItems
@@ -14,13 +14,13 @@ playbook:
     - digest_style
   never:
     - Never contact customers or prospects without approval
-    - Never overwrite verified Rolodex facts with unverified guesses
-  getting_started: Run a 60-second value-first scan of existing Rolodex accounts and surface immediate signals before asking to activate the recurring schedule.
+    - Never overwrite verified People facts with unverified guesses
+  getting_started: Run a 60-second value-first scan of existing People accounts and surface immediate signals before asking to activate the recurring schedule.
 ---
 
 # Account Signals Playbook
 
-Keep the user ahead of meaningful changes across their key accounts using Atlas's shared Rolodex and open items.
+Keep the user ahead of meaningful changes across their key accounts using Atlas's People pages and open items.
 
 ## Precedence
 
@@ -30,12 +30,12 @@ Keep the user ahead of meaningful changes across their key accounts using Atlas'
 
 ## Each Run
 
-1. Look up each account in `key_accounts` via `SearchRolodex` (or scan active accounts in the Rolodex when `key_accounts` is empty) to load verified contacts, recent touches, and current context.
+1. Look up each account in `key_accounts` via `SearchRolodex` (or scan active accounts in People when `key_accounts` is empty) to load verified contacts, recent touches, and current context.
 2. Review related commitments and follow-ups via `UpdateOpenItems`.
 3. Identify concrete signals matching `signal_types` (such as leadership changes, unanswered commitments, renewal timing, hiring shifts, or product launches) since the cursor recorded in working `state`.
-4. Distinguish clearly between verified Rolodex facts and unconfirmed leads; never overwrite verified Rolodex records with guesses.
+4. Distinguish clearly between verified People facts and unconfirmed leads; never overwrite verified People records with guesses.
 5. Deliver a structured digest matching `digest_style` with:
    - Account name and the specific new signal.
-   - Relevant Rolodex contacts and open commitments.
+   - Relevant People contacts and open commitments.
    - A suggested next step for the user to approve before any outreach occurs.
 6. Update working `state` with the latest checked timestamp and reported signal keys so subsequent runs stay concise and non-repetitive.

@@ -1,14 +1,14 @@
 // Info cards under Atlas's reply in a chat: what its `show_info_cards` steps showed, in the
-// order Atlas gave them. A headline ("Headlines"), a product ("Product"), a place (its category),
-// a flight ("Flight"), a hotel ("Hotel"), a reservation (its category or "Reservation"), and a
-// shipment ("Shipment"). Only what the engine said: a missing part is left out, and a headline's
-// pipeline worth is in the engine's `why`. Nothing to approve; Open goes to the page the card came
-// from, which main sends to the user's browser (`main/window-guards.ts`). Each tile is an icon:
-// the renderer never loads a picture from the web.
+// order Atlas gave them. Plain cards without interactive sub-models stay compact rows with only
+// an external Open link; cards with structured product, shipment, place, flight, hotel, dining,
+// event, finance spend, or portfolio metadata render interactive controls that dispatch follow-up
+// prompts into chat.
+import { Fragment } from "react";
 import type {
   FlightCard,
   HeadlineCard,
   HotelCard,
+  InfoCard,
   PlaceCard,
   ProductCard,
   ReservationCard,
@@ -20,26 +20,131 @@ import { buttonVariants } from "../../components/ui/button";
 import { agoOf } from "../../lib/time";
 import { useMinute } from "../../lib/use-now";
 import type { ShownInfoCard } from "../../store/reply";
+import { said } from "./card-chat-action";
+import { InboxCleanupCard } from "./InboxCleanupCard";
+import { InteractiveDiningCard } from "./InteractiveDiningCard";
+import { InteractiveEventCard } from "./InteractiveEventCard";
+import { InteractiveFinanceCard } from "./InteractiveFinanceCard";
+import { InteractiveFlightCard } from "./InteractiveFlightCard";
+import { HotelCompareBar, InteractiveHotelCard } from "./InteractiveHotelCard";
+import { InteractivePlaceCard, PlacesMapGroup } from "./InteractivePlaceCard";
+import { InteractivePortfolioCard } from "./InteractivePortfolioCard";
+import { ProductCarousel } from "./ProductCard";
+import { ShipmentCardView } from "./ShipmentCard";
 
-export function InfoCards({ cards }: { cards: readonly ShownInfoCard[] }) {
-  return cards.map(({ card }, index) => {
-    switch (card.kind) {
-      case "headline":
-        return <Headline key={index} card={card} />;
-      case "product":
-        return <Product key={index} card={card} />;
-      case "place":
-        return <Place key={index} card={card} />;
-      case "flight":
-        return <Flight key={index} card={card} />;
-      case "hotel":
-        return <Hotel key={index} card={card} />;
-      case "reservation":
-        return <Reservation key={index} card={card} />;
-      case "shipment":
-        return <Shipment key={index} card={card} />;
+type CardRun =
+  | { kind: "products"; items: ProductCard[]; startIndex: number }
+  | { kind: "places-map"; items: PlaceCard[]; startIndex: number }
+  | { kind: "single"; card: InfoCard; index: number };
+
+const isRichProduct = (card: InfoCard): card is ProductCard =>
+  card.kind === "product" && card.rich != null;
+
+const hasMapCoords = (card: InfoCard): card is PlaceCard =>
+  card.kind === "place" && Boolean(card.detail?.coordinates);
+
+const isRichHotel = (card: InfoCard): card is HotelCard =>
+  card.kind === "hotel" && card.stay != null;
+
+function groupCardRuns(cards: readonly ShownInfoCard[]): CardRun[] {
+  const runs: CardRun[] = [];
+  for (const [index, entry] of cards.entries()) {
+    const card = entry.card;
+    if (isRichProduct(card)) {
+      const prev = runs.at(-1);
+      if (prev?.kind === "products") {
+        prev.items.push(card);
+      } else {
+        runs.push({ kind: "products", items: [card], startIndex: index });
+      }
+      continue;
     }
+    if (hasMapCoords(card)) {
+      const prev = runs.at(-1);
+      if (prev?.kind === "places-map") {
+        prev.items.push(card);
+      } else {
+        runs.push({ kind: "places-map", items: [card], startIndex: index });
+      }
+      continue;
+    }
+    runs.push({ kind: "single", card, index });
+  }
+  return runs;
+}
+
+export function InfoCards({
+  cards,
+  sessionId,
+}: {
+  cards: readonly ShownInfoCard[];
+  sessionId?: string | null | undefined;
+}) {
+  const runs = groupCardRuns(cards);
+  const richHotels = cards.map((entry) => entry.card).filter(isRichHotel);
+  const firstRichHotelIndex =
+    richHotels.length >= 2 ? cards.findIndex((entry) => isRichHotel(entry.card)) : -1;
+
+  return runs.map((run) => {
+    if (run.kind === "products") {
+      return (
+        <ProductCarousel
+          key={`products-${run.startIndex}`}
+          cards={run.items}
+          sessionId={sessionId}
+        />
+      );
+    }
+    if (run.kind === "places-map") {
+      return <PlacesMapGroup key={`map-${run.startIndex}`} places={run.items} />;
+    }
+    const { card, index } = run;
+    const node = renderCard(card);
+    if (index === firstRichHotelIndex) {
+      return (
+        <Fragment key={index}>
+          <HotelCompareBar hotels={richHotels} />
+          {node}
+        </Fragment>
+      );
+    }
+    return <Fragment key={index}>{node}</Fragment>;
   });
+}
+
+function renderCard(card: InfoCard) {
+  switch (card.kind) {
+    case "headline":
+      return <Headline card={card} />;
+    case "product":
+      return <Product card={card} />;
+    case "place":
+      return card.detail != null ? <InteractivePlaceCard card={card} /> : <Place card={card} />;
+    case "flight":
+      return card.fare != null || card.booking != null ? (
+        <InteractiveFlightCard card={card} />
+      ) : (
+        <Flight card={card} />
+      );
+    case "hotel":
+      return card.stay != null ? <InteractiveHotelCard card={card} /> : <Hotel card={card} />;
+    case "reservation":
+      return card.availability != null ? (
+        <InteractiveDiningCard card={card} />
+      ) : (
+        <Reservation card={card} />
+      );
+    case "event":
+      return <InteractiveEventCard card={card} />;
+    case "shipment":
+      return card.tracking ? <ShipmentCardView card={card} /> : <Shipment card={card} />;
+    case "inbox_cleanup":
+      return <InboxCleanupCard card={card} />;
+    case "finance_spend":
+      return <InteractiveFinanceCard card={card} />;
+    case "portfolio":
+      return <InteractivePortfolioCard card={card} />;
+  }
 }
 
 function Headline({ card }: { card: HeadlineCard }) {
@@ -160,12 +265,12 @@ function InfoRow({
       <div className="flex min-w-0 items-center gap-3">
         <span
           aria-hidden="true"
-          className="grid size-10 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-ink-2"
+          className="grid size-10 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-ink-2 select-none"
         >
           <Icon name={icon} size="s" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-faint text-ink-3">{kind}</span>
+          <span className="text-faint text-ink-3 select-none">{kind}</span>
           <CardHeading>{title}</CardHeading>
           {sub && <CardSub>{sub}</CardSub>}
         </div>
@@ -173,7 +278,11 @@ function InfoRow({
           href={url}
           target="_blank"
           rel="noreferrer"
-          className={buttonVariants({ variant: "quiet", size: "sm", className: "flex-none" })}
+          className={buttonVariants({
+            variant: "quiet",
+            size: "sm",
+            className: "flex-none select-none",
+          })}
         >
           {action}
         </a>
@@ -181,5 +290,3 @@ function InfoRow({
     </CardFrame>
   );
 }
-
-const said = (...parts: (string | null)[]) => parts.filter(Boolean).join(" · ");

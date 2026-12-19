@@ -6,10 +6,10 @@ from dataclasses import dataclass
 from zoneinfo import ZoneInfo
 
 from atlas.config import rep_timezone
-from atlas.devices.devices import Devices
+from atlas.devices.devices import ENGINE_DEVICE_ID, Devices
 from atlas.harness.rep_time import on_rep_clock_at
 from atlas.proactive import recent_activity, round_other_work
-from atlas.proactive.capabilities import round_products
+from atlas.proactive.capabilities import DEVICE_PRODUCTS, round_products
 from atlas.store import (
     attention_budget,
     heartbeat_file,
@@ -71,7 +71,7 @@ def opening(
         _items(database, zone, now),
         _in_progress(database),
         round_other_work.other_work_since(database, since, zone, first=last is None),
-        round_other_work.cards(database, slot_at - RECENT, zone),
+        round_other_work.cards(database, slot_at - RECENT, zone, now=now),
         _closing(closes_day),
     ]
     return Opening(heading, "\n\n".join(part for part in parts if part), apps)
@@ -96,13 +96,14 @@ def _said(check: heartbeat_file.Check) -> str:
     return f'{check.words} (their {name} area\'s check: area "{check.area}")'
 
 
-def has_anything(database: sqlite3.Connection) -> bool:
-    """Whether a round has anything to go over: an app it goes over, a standing check, an Open
-    item Atlas follows that no Next check will look at, or an escalated open item. With none, the
-    round makes no model call."""
+def has_anything(database: sqlite3.Connection, devices: Devices | None = None) -> bool:
+    """Whether a round has anything to go over: an app or connected device it goes over, a
+    standing check, an Open item Atlas follows that no Next check will look at, or an escalated
+    open item. With none, the round makes no model call."""
     return (
         bool(heartbeat_file.checks())
         or any(round_products(database, each) for each in list_connections(database))
+        or bool(_device_entries(devices))
         or database.execute(
             "SELECT 1 FROM open_items WHERE status='open' AND monitoring='active' "
             "AND (check_at IS NULL OR id IN ("
@@ -120,6 +121,23 @@ def _last_round(last: rounds.Round | None, zone: ZoneInfo | None) -> str:
     return f"The last round ran at {on_rep_clock_at(last.started_at, zone)}.{said}"
 
 
+def _device_entries(devices: Devices | None) -> list[tuple[str, str, list[str]]]:
+    if devices is None:
+        return []
+    by_device: dict[str, tuple[str, list[str]]] = {}
+    for connector, product in DEVICE_PRODUCTS.items():
+        for device in devices.switched_on(connector):
+            if device.device_id == ENGINE_DEVICE_ID:
+                continue
+            entry = by_device.setdefault(device.device_id, (device.name, []))
+            if product not in entry[1]:
+                entry[1].append(product)
+    return [
+        (f"- {name} (Mac), connection_id device:{device_id}", f"device:{device_id}", products)
+        for device_id, (name, products) in by_device.items()
+    ]
+
+
 def _connections(
     database: sqlite3.Connection, devices: Devices | None, zone: ZoneInfo | None
 ) -> tuple[str, list[App]]:
@@ -128,6 +146,7 @@ def _connections(
         for each in list_connections(database)
         if (products := round_products(database, each))
     ]
+    owners.extend(_device_entries(devices))
     if not owners:
         return "", []
     looks = last_looked.every(database)

@@ -340,3 +340,49 @@ def test_a_custom_mcp_servers_tools_are_its_rows_with_their_selection_as_the_tog
     )
     assert _row(switched, "close_ticket")["enabled"] is True
     assert [t["enabled"] for t in custom_mcp.get(connect(), saved.id).tools] == [True, True]
+
+
+def test_permission_levels_sync_across_same_service_accounts_with_service_scope(
+    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
+) -> None:
+    first = _gmail(rpc, browser, fake_google)
+    single_view = rpc.call("permission_levels.read", {"connection_id": first})
+    assert single_view["sibling_accounts"] == 0
+
+    second = connect_google(rpc, browser, fake_google, "personal@example.com")
+    first_view = rpc.call("permission_levels.read", {"connection_id": first})
+    assert first_view["sibling_accounts"] == 1
+
+    rpc.call(
+        "permission_levels.set",
+        {
+            "connection_id": first,
+            "action": "SendEmail",
+            "level": "needs_approval",
+            "drafts_off": True,
+            "scope": "service",
+        },
+    )
+    second_view = rpc.call("permission_levels.read", {"connection_id": second})
+    assert second_view["sibling_accounts"] == 1
+    assert (
+        _row(second_view, "SendEmail")["level"],
+        _row(second_view, "SendEmail")["drafts_off"],
+    ) == (
+        "needs_approval",
+        True,
+    )
+
+    rpc.call(
+        "permission_levels.set",
+        {
+            "connection_id": first,
+            "action": "SendEmail",
+            "level": "always_allow",
+            "scope": "account",
+        },
+    )
+    first_after = rpc.call("permission_levels.read", {"connection_id": first})
+    second_after = rpc.call("permission_levels.read", {"connection_id": second})
+    assert _row(first_after, "SendEmail")["level"] == "always_allow"
+    assert _row(second_after, "SendEmail")["level"] == "needs_approval"

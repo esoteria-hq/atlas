@@ -37,9 +37,9 @@ from atlas.store.rolodex_top_block import is_page_path, split_page, top_fields
 
 _NO_SUCH_CHANGE = "That change isn't one Atlas can undo."
 _FILES_SAID = {
-    RULES: "Your Rolodex's rules",
-    INDEX: "Your Rolodex's index",
-    LOG: "Your Rolodex's log",
+    RULES: "People's rules",
+    INDEX: "People's index",
+    LOG: "People's log",
 }
 
 

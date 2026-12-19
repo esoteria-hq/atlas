@@ -6,13 +6,13 @@ import sqlite3
 from dataclasses import dataclass, field
 from typing import cast
 
-from atlas.coding_agent_kinds import ATLAS, CodingAgentName, Place
+from atlas.coding_agent_kinds import DEFAULT_AGENT, CodingAgentName, Place
 from atlas.store.db import transaction
 
 
 @dataclass(frozen=True)
 class Choices:
-    default: CodingAgentName = ATLAS
+    default: CodingAgentName = DEFAULT_AGENT
     places: dict[str, Place] = field(default_factory=dict[str, Place])
 
     def place(self, agent: str) -> Place | None:
@@ -23,7 +23,9 @@ def read(database: sqlite3.Connection) -> Choices:
     rows = database.execute(
         "SELECT agent, place, is_default FROM coding_agent_choices ORDER BY agent"
     ).fetchall()
-    default = cast(CodingAgentName, next((agent for agent, _, chosen in rows if chosen), ATLAS))
+    default = cast(
+        CodingAgentName, next((agent for agent, _, chosen in rows if chosen), DEFAULT_AGENT)
+    )
     places: dict[str, Place] = {
         str(agent): cast(Place, place) for agent, place, _ in rows if place is not None
     }
@@ -31,16 +33,14 @@ def read(database: sqlite3.Connection) -> Choices:
 
 
 def make_default(database: sqlite3.Connection, agent: CodingAgentName, *, now: float) -> None:
-    """`agent` does every job that names no coding agent from now on; Atlas's coding agent
-    (`ATLAS`) takes it back."""
+    """`agent` does every job that names no coding agent from now on."""
     with transaction(database):
         database.execute("UPDATE coding_agent_choices SET is_default = 0, chosen_at = ?", (now,))
-        if agent != ATLAS:
-            database.execute(
-                "INSERT INTO coding_agent_choices(agent, is_default, chosen_at) VALUES(?, 1, ?)"
-                " ON CONFLICT(agent) DO UPDATE SET is_default = 1, chosen_at = excluded.chosen_at",
-                (agent, now),
-            )
+        database.execute(
+            "INSERT INTO coding_agent_choices(agent, is_default, chosen_at) VALUES(?, 1, ?)"
+            " ON CONFLICT(agent) DO UPDATE SET is_default = 1, chosen_at = excluded.chosen_at",
+            (agent, now),
+        )
 
 
 def remember_place(database: sqlite3.Connection, agent: str, place: Place, *, now: float) -> None:

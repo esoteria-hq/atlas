@@ -11,14 +11,15 @@ from fastapi.testclient import TestClient
 
 from atlas import paths
 from atlas.integrations.canvas_compiler import Compiled
-from atlas.store import canvases, published_files
+from atlas.store import canvases, published_files, trail
 from atlas.store.db import connect
 from atlas.tools import canvases as canvas_tools
 from tests.api.page_styles import nonce_alone
-from tests.api.rpc import Rpc
+from tests.api.rpc import Json, Rpc
 from tests.api.test_automatic_routines import settled
 from tests.api.tool_runs import run_tool
-from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
+from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation, prompt_sent
+from tests.fakes.side_calls import is_side_call
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Canvases compile with Node")
 
@@ -294,6 +295,72 @@ def test_a_routine_run_rewrites_its_canvas_with_the_week_s_numbers(
     assert shown["version"] == 2 and "$190,000" in shown["module"]
 
 
+def test_canvas_and_routine_track_version_lineage(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
+    made = run_tool(fake_openai, rpc, "WriteCanvas", {"contents": PIPELINE}).result
+    initial = rpc.call("canvas.get", {"file_id": made["file"]["id"]})["canvas"]
+    assert initial["linked_routines"] == []
+    assert initial["updated_by_routine"] is None
+
+    routine = rpc.call(
+        "routine.save",
+        {
+            "name": "Monday pipeline",
+            "instruction": "Refresh my Q4 pipeline Canvas each Monday.",
+            "trigger": {"kind": "schedule", "cron": "0 9 * * 1"},
+        },
+    )["routine"]
+    fake_openai.reply(
+        ToolCall(
+            "WriteCanvas",
+            {
+                "canvas_id": made["canvas_id"],
+                "contents": PIPELINE.replace('"$168,000"', '"$190,000"'),
+            },
+        )
+    )
+    fake_openai.reply("Updated the Canvas.")
+    task = settled(rpc, rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"])
+    assert task["status"] == "completed"
+
+    shown = rpc.call("canvas.get", {"file_id": made["file"]["id"]})["canvas"]
+    assert len(shown["linked_routines"]) == 1
+    linked = shown["linked_routines"][0]
+    assert linked["id"] == routine["id"]
+    assert linked["name"] == "Monday pipeline"
+    assert linked["enabled"] is True
+    assert linked["schedule"] == "0 9 * * 1"
+    assert linked["last_run_at"] is not None
+    assert linked["last_updated_at"] is not None
+    assert shown["updated_by_routine"] == linked
+
+    [listed_routine] = [
+        item for item in rpc.call("routine.list")["routines"] if item["id"] == routine["id"]
+    ]
+    assert listed_routine["linked_canvases"] == [
+        {
+            "canvas_id": made["canvas_id"],
+            "file_id": shown["file_id"],
+            "title": "Q4 pipeline",
+            "last_updated_at": linked["last_updated_at"],
+        }
+    ]
+
+    edited = run_tool(
+        fake_openai,
+        rpc,
+        "EditCanvas",
+        {"canvas_id": made["canvas_id"], "old_string": '"$190,000"', "new_string": '"$205,000"'},
+    ).result
+    after_chat_edit = rpc.call("canvas.get", {"file_id": edited["file"]["id"]})["canvas"]
+    assert [item["id"] for item in after_chat_edit["linked_routines"]] == [routine["id"]]
+    assert after_chat_edit["updated_by_routine"] is None
+
+    [listed_after_edit] = [
+        item for item in rpc.call("routine.list")["routines"] if item["id"] == routine["id"]
+    ]
+    assert listed_after_edit["linked_canvases"][0]["file_id"] == edited["file"]["id"]
+
+
 def test_a_message_about_a_clicked_part_reaches_the_model_naming_its_place(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
@@ -393,3 +460,134 @@ def test_canvas_feedback_records_clears_and_resets_for_new_version(
         },
     )
     assert rpc.call("canvas.get", {"file_id": file_id})["canvas"]["feedback"] is None
+
+
+def test_canvas_versions_historical_read_and_diff(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
+    made = run_tool(fake_openai, rpc, "WriteCanvas", {"contents": PIPELINE}).result
+    file_id = made["file"]["id"]
+    run_tool(
+        fake_openai,
+        rpc,
+        "EditCanvas",
+        {
+            "canvas_id": made["canvas_id"],
+            "edits": [{"old_string": '"$168,000"', "new_string": '"$212,000"'}],
+        },
+    )
+
+    history = rpc.call("canvas.versions", {"file_id": file_id})
+    assert history["canvas_id"] == made["canvas_id"]
+    assert [v["version"] for v in history["versions"]] == [1, 2]
+
+    v1 = rpc.call("canvas.get", {"file_id": file_id, "version": 1})["canvas"]
+    v2 = rpc.call("canvas.get", {"file_id": file_id})["canvas"]
+    assert v1["version"] == 1 and "$168,000" in v1["module"]
+    assert v2["version"] == 2 and "$212,000" in v2["module"]
+    assert v1["file_id"] != v2["file_id"]
+    assert rpc.call("canvas.get", {"file_id": file_id, "version": 99})["canvas"] is None
+
+    compared = rpc.call("canvas.diff", {"file_id": file_id, "from_version": 1, "to_version": 2})[
+        "diff"
+    ]
+    assert compared["from_version"] == 1 and compared["to_version"] == 2
+    assert compared["added"] == 1 and compared["removed"] == 1
+    assert any(
+        line["kind"] == "remove" and "$168,000" in line["text"] for line in compared["lines"]
+    )
+    assert any(line["kind"] == "add" and "$212,000" in line["text"] for line in compared["lines"])
+
+
+def test_canvas_batch_review_comments_reach_the_model_in_one_turn(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    made = run_tool(fake_openai, rpc, "WriteCanvas", {"contents": PIPELINE}).result
+    file_id = made["file"]["id"]
+    session_id = made["file"]["session_id"]
+    fake_openai.reply("Updated both blocks in one pass.")
+
+    rpc.call(
+        "prompt.submit",
+        {
+            "session_id": session_id,
+            "text": "Apply 2 comments to Q4 pipeline",
+            "review_comments": [
+                {
+                    "kind": "canvas",
+                    "file_id": file_id,
+                    "at": "11:7",
+                    "block": "Metrics",
+                    "row": None,
+                    "text": "Open pipeline $168,000",
+                    "note": "Show deal count beside the total.",
+                },
+                {
+                    "kind": "canvas",
+                    "file_id": file_id,
+                    "at": "14:9",
+                    "block": "Bars",
+                    "row": 0,
+                    "text": "Acme $120000",
+                    "note": "Format numbers with commas.",
+                },
+            ],
+        },
+    )
+    rpc.events_until_complete(session_id=session_id)
+
+    [*_, said] = [
+        str(item["content"])
+        for item in conversation(fake_openai.requests[-1])
+        if item.get("type") == "message" and item.get("role") == "user"
+    ]
+    assert said.startswith('Apply 2 comments to Q4 pipeline\n\n<review_comments count="2">')
+    assert f'target="canvas" canvas_id="{made["canvas_id"]}"' in said
+    assert 'source="source.canvas.tsx:11:7" block="Metrics"' in said
+    assert 'source="source.canvas.tsx:14:9" block="Bars" row="0"' in said
+    assert 'note: "Show deal count beside the total."' in said
+    assert 'note: "Format numbers with commas."' in said
+
+
+def test_a_canvas_written_by_a_knowledge_work_subagent_shows_in_the_parent_chat(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    def is_child(body: Json) -> bool:
+        return "Your assignment:" in prompt_sent(body)
+
+    def is_parent(body: Json) -> bool:
+        return not is_child(body) and not is_side_call(body)
+
+    fake_openai.reply(
+        ToolCall(
+            "Task",
+            {
+                "subagent_type": "knowledgeWork",
+                "description": "Build pipeline Canvas",
+                "prompt": "Build the Q4 pipeline Canvas.",
+            },
+        ),
+        when=is_parent,
+    )
+    fake_openai.reply(
+        ToolCall("SendToUser", {"content": "On it.", "end_turn": True}), when=is_parent
+    )
+    fake_openai.reply(ToolCall("WriteCanvas", {"contents": PIPELINE}), when=is_child)
+    child_done = Hold()
+    fake_openai.reply(child_done, "Status: done\nWrote Q4 pipeline.", when=is_child)
+    fake_openai.reply(
+        ToolCall("SendToUser", {"content": "Open Q4 pipeline beside the chat.", "end_turn": True}),
+        when=is_parent,
+    )
+    session = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session, "Make a Q4 pipeline Canvas")
+    child_done.release()
+    rpc.events_until_complete(session_id=session)
+
+    cards = rpc.call("artifact.list", {"session_id": session})["files"]
+    assert [card["name"] for card in cards] == ["Q4 pipeline.canvas.tsx"]
+    assert cards[0]["reply_id"] is not None
+    shown = rpc.call("canvas.get", {"file_id": cards[0]["id"]})["canvas"]
+    assert (shown["title"], shown["version"]) == ("Q4 pipeline", 1)
+    with closing(connect()) as database:
+        made = [entry.text for entry in trail.files(database)]
+    assert "Q4 pipeline" in made

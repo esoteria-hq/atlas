@@ -103,9 +103,11 @@ KNOWN_DYNAMIC: dict[tuple[str, str], str] = {
     ("tests/test_native_connectors.py", "import_module"): BY_STRING,
     ("tests/test_conformance_says_why_it_was_refused.py", "spec_from_file_location"): BY_INFRA,
     ("tests/test_published_results.py", "spec_from_file_location"): BY_INFRA,
+    ("tests/test_smolvm_entrypoint.py", "spec_from_file_location"): BY_INFRA,
     ("tests/test_helper_conformance_survives_a_slow_helper.py", "spec_from_file_location"): (
         BY_DESKTOP
     ),
+    ("tests/test_windows_conformance_helpers.py", "spec_from_file_location"): BY_DESKTOP,
     ("tests/fakes/fake_coding_jobs.py", "spec_from_file_location"): BY_CLOUD_COMPUTER,
     ("tests/api/loop_passes.py", "__import__"): BY_STRING,
     ("tests/store/test_lifecycles.py", "import_module"): BY_STRING,
@@ -114,6 +116,7 @@ KNOWN_DYNAMIC: dict[tuple[str, str], str] = {
     ("tests/api/test_verify_atlas_computer.py", "import_module"): BY_FOLDER,
     ("tests/api/test_verify_atlas_seeded_purchase.py", "run_path"): BY_FOLDER,
     ("tests/api/test_verify_atlas_seeded_purchase.py", "spec_from_file_location"): BY_FOLDER,
+    ("tests/api/test_verify_coding_jobs_fixture.py", "spec_from_file_location"): BY_FOLDER,
     ("tests/api/test_verify_live_drive.py", "import_module"): BY_FOLDER,
     ("tests/api/test_verify_lost_slack.py", "run_path"): BY_FOLDER,
     ("tests/api/test_verify_send_across_restart.py", "spec_from_file_location"): BY_FOLDER,
@@ -169,7 +172,16 @@ WORKING_FOLDER = re.compile(
     r"|\broot(?:path|dir)\b|\binvocation_(?:params|dir)\b"
 )
 # The calls that start a command, which runs in the working folder unless given `cwd=`.
-STARTS = {"run", "Popen", "check_output", "check_call", "call", "create_subprocess_exec"}
+STARTS = {
+    "run",
+    "Popen",
+    "check_output",
+    "check_call",
+    "call",
+    "create_subprocess_exec",
+    "start_sync",
+    "start_async",
+}
 
 
 @dataclass

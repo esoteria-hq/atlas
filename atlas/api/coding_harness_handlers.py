@@ -23,6 +23,7 @@ from atlas.api.rpc_errors import RpcError
 from atlas.coding_agent_kinds import (
     ATLAS,
     CLOUD_COMPUTER,
+    DEFAULT_AGENT,
     KINDS,
     MAC,
     OPEN_SOURCE_ACP_PRESETS,
@@ -48,9 +49,23 @@ _COMMANDS = "mac_commands"
 _CHECK_S = 3.0
 
 _PRESET_DESCRIPTIONS: dict[str, str] = {
-    "goose": "Open-source Rust coding agent by Block speaking native ACP (goose acp).",
-    "cline": "Open-source autonomous coding agent speaking ACP (cline --acp).",
-    "kimi": "Open-source Kimi coding CLI speaking native ACP (kimi acp).",
+    "opencode": "Open-source terminal coding agent speaking native ACP.",
+    "openhands": "OpenHands SDK coding agent speaking native ACP.",
+    "qwen": "Qwen Code open-source coding CLI speaking native ACP.",
+    "hermes": "Nous Research Hermes coding agent speaking native ACP.",
+    "kimi": "Kimi CLI coding agent speaking native ACP.",
+    "goose": "Block's open-source Rust coding agent speaking native ACP.",
+    "cline": "Open-source autonomous coding CLI speaking native ACP.",
+}
+
+_PRESET_INSTALL_HINTS: dict[str, str] = {
+    "opencode": "curl -fsSL https://opencode.ai/install | bash",
+    "openhands": "uv tool install openhands --python 3.12",
+    "qwen": "npm install -g @qwen-code/qwen-code",
+    "hermes": "curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
+    "kimi": "uv tool install kimi-cli",
+    "goose": "brew install block-goose-cli",
+    "cline": "npm install -g cline",
 }
 
 
@@ -96,6 +111,23 @@ def _builtin_items(
 ) -> list[CodingHarnessItem]:
     items: list[CodingHarnessItem] = [
         CodingHarnessItem(
+            id=PI,
+            slug=None,
+            kind="pi",
+            name=KINDS[PI].name,
+            summary=(
+                "Open-source Pi harness, installed automatically and routed through Atlas's model."
+            ),
+            command="pi",
+            args=["--mode", "rpc"],
+            state_dirs=[".pi"],
+            model=None,
+            place=choices.place(PI),
+            installed=True,
+            builtin=True,
+            removable=False,
+        ),
+        CodingHarnessItem(
             id=ATLAS,
             slug=None,
             kind="atlas",
@@ -107,21 +139,6 @@ def _builtin_items(
             model=None,
             place=CLOUD_COMPUTER if has_cloud else MAC,
             installed=True,
-            builtin=True,
-            removable=False,
-        ),
-        CodingHarnessItem(
-            id=PI,
-            slug=None,
-            kind="pi",
-            name=KINDS[PI].name,
-            summary="Open-source Pi coding harness (pi --mode rpc) with isolated ~/.pi state.",
-            command="pi",
-            args=["--mode", "rpc"],
-            state_dirs=[".pi"],
-            model=None,
-            place=choices.place(PI),
-            installed=installed_map.get("pi") if connected else None,
             builtin=True,
             removable=False,
         ),
@@ -161,8 +178,9 @@ def _acp_items(
             slug=harness.id,
             kind="acp",
             name=harness.name,
-            summary=(
-                f"Custom open-source ACP harness ({' '.join([harness.command, *harness.args])})."
+            summary=_PRESET_DESCRIPTIONS.get(
+                harness.id,
+                f"Custom open-source ACP harness ({' '.join([harness.command, *harness.args])}).",
             ),
             command=harness.command,
             args=list(harness.args),
@@ -170,6 +188,7 @@ def _acp_items(
             model=harness.model,
             place=choices.place(harness.agent_id),
             installed=installed_map.get(harness.command) if connected else None,
+            install_hint=_PRESET_INSTALL_HINTS.get(harness.id),
             builtin=False,
             removable=True,
         )
@@ -177,7 +196,7 @@ def _acp_items(
     ]
 
 
-def _presets() -> list[CodingHarnessPreset]:
+def _presets(*, connected: bool, installed_map: dict[str, bool]) -> list[CodingHarnessPreset]:
     return [
         CodingHarnessPreset(
             id=preset.id,
@@ -188,6 +207,8 @@ def _presets() -> list[CodingHarnessPreset]:
             description=_PRESET_DESCRIPTIONS.get(
                 preset.id, f"Open-source ACP harness ({preset.command})."
             ),
+            install_hint=_PRESET_INSTALL_HINTS.get(preset.id),
+            installed=installed_map.get(preset.command) if connected else None,
         )
         for preset in OPEN_SOURCE_ACP_PRESETS
     ]
@@ -199,11 +220,11 @@ async def _view(connection: RpcConnection) -> CodingHarnessesView:
     enabled_closed = users_coding_agents_on()
     acp_list = configured_acp_harnesses()
     offered = set(offered_coding_agents())
-    default_agent = choices.default if choices.default in offered else ATLAS
+    default_agent = choices.default if choices.default in offered else DEFAULT_AGENT
 
     commands_to_check = [
-        PI,
         *(each.command for each in acp_list),
+        *(preset.command for preset in OPEN_SOURCE_ACP_PRESETS),
         *("claude" if closed == "claude_code" else "codex" for closed in enabled_closed),
     ]
     connected, computer_name, installed_map = await _probe_installed(connection, commands_to_check)
@@ -223,7 +244,7 @@ async def _view(connection: RpcConnection) -> CodingHarnessesView:
         computer_connected=connected,
         computer_name=computer_name,
         harnesses=items,
-        presets=_presets(),
+        presets=_presets(connected=connected, installed_map=installed_map),
     )
 
 
@@ -308,8 +329,8 @@ CODING_HARNESS_ANSWERS = (
         "coding_harness.remove",
         remove,
         (
-            "Remove a user-configured ACP coding harness and revert the default to Atlas's"
-            " coding agent if it was selected."
+            "Remove a user-configured ACP coding harness and revert the default to Pi if it was"
+            " selected."
         ),
     ),
 )

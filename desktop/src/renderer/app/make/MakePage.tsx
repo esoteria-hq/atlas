@@ -10,7 +10,7 @@ import { imageQuery } from "../../api/image";
 import { ALL_PUBLISHED_KEY, allPublishedQuery, chatOf, openFile } from "../../api/published-files";
 import { useSkills } from "../../api/skills";
 import { Orb } from "../../components/orb/Orb";
-import { Page } from "../../components/page";
+import { Page, Tabs } from "../../components/page";
 import { useSaid } from "../../components/say";
 import { every, nextFrame } from "../../lib/timers";
 import { useNow } from "../../lib/use-now";
@@ -28,18 +28,27 @@ import {
 import { useScreenMeta } from "../shell/screen-meta";
 import { areaLabel } from "../work";
 import { Gallery, type GalleryRead } from "./Gallery";
+import { buildLibraryItems } from "./library-items";
+import { LibraryView } from "./LibraryView";
 import {
   ANY,
   askOf,
+  type AudioVoice,
+  DEFAULT_AUDIO_VOICE,
   DEFAULT_RATIO,
+  DEFAULT_VIDEO_DURATION,
+  DEFAULT_VIDEO_RATIO,
   kindById,
   kindsFor,
   type MakeKind,
   makingWord,
+  mediaKind,
   type Ratio,
   RATIOS,
   sentenceKind,
   TOOL_SKILL,
+  type VideoDuration,
+  type VideoRatio,
 } from "./kinds";
 import { forgetMade, type MadeHere, useMadeHere } from "./made-here";
 import { MakeBox, referencesOf } from "./MakeBox";
@@ -56,6 +65,13 @@ const CLICK_ONLY = /^(delete|remove|save (it )?to (my )?drive)\b/i;
 
 export const MAKING_EVERY_MS = 3_000;
 
+type MakeMode = "create" | "library";
+
+const MAKE_VIEW_TABS: readonly { key: MakeMode; label: string }[] = [
+  { key: "create", label: MAKE_WORDS.createTab },
+  { key: "library", label: MAKE_WORDS.libraryTab },
+];
+
 export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   const engine = useEngine();
   const queries = useQueryClient();
@@ -69,6 +85,9 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   const kinds = kindsFor(useServedKinds(reads.makeKinds), true, toolOffered);
   const [kind, setKind] = useState<MakeKind>(ANY);
   const [ratio, setRatio] = useState<Ratio>(DEFAULT_RATIO);
+  const [videoRatio, setVideoRatio] = useState<VideoRatio>(DEFAULT_VIDEO_RATIO);
+  const [videoDuration, setVideoDuration] = useState<VideoDuration>(DEFAULT_VIDEO_DURATION);
+  const [audioVoice, setAudioVoice] = useState<AudioVoice>(DEFAULT_AUDIO_VOICE);
   const [words, setWords] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -93,15 +112,39 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     (made) => !made.failed && !ended.has(made.id) && !(made.session && asking.has(made.session)),
   );
   const navigator = useNavigator();
-  const openId = useStore(navigator.$nav).view?.piece || null;
-  const siteId = useStore(navigator.$nav).view?.site || null;
+  const nav = useStore(navigator.$nav);
+  const mode: MakeMode =
+    nav.view?.mode === "library"
+      ? "library"
+      : nav.view?.mode === "create"
+        ? "create"
+        : nav.tab === "library"
+          ? "library"
+          : "create";
+  const openId = nav.view?.piece || null;
+  const siteId = nav.view?.site || null;
   const site = useSite(siteId);
-  const opened = openId ? (pieces.find((piece) => piece.id === openId) ?? null) : null;
+  const libraryPieces =
+    openId &&
+    !pieces.some((piece) => piece.id === openId || piece.versions.some((v) => v.id === openId))
+      ? buildLibraryItems({ files: published, madeHere, siteNames: [] }).flatMap((item) =>
+          item.kind === "piece" ? [item.piece] : [],
+        )
+      : [];
+  const opened = openId
+    ? (pieces.find((piece) => piece.id === openId || piece.versions.some((v) => v.id === openId)) ??
+      libraryPieces.find(
+        (piece) => piece.id === openId || piece.versions.some((v) => v.id === openId),
+      ) ??
+      null)
+    : null;
   const [selected, setSelected] = useState<string | null>(null);
   const shownId =
     opened && selected && opened.versions.some((one) => one.id === selected)
       ? selected
-      : (opened?.versions[0]?.id ?? null);
+      : opened && openId && opened.versions.some((one) => one.id === openId)
+        ? openId
+        : (opened?.versions[0]?.id ?? null);
   const shownFile = opened?.versions.find((one) => one.id === shownId) ?? null;
   const make = areaLabel("make");
   const openFace = opened?.versions[0];
@@ -122,14 +165,14 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   const scrollAt = useRef(0);
   const galleryRead: GalleryRead = read.isError ? "failed" : read.isPending ? "loading" : "ready";
 
-  const reopened = useStore(navigator.$nav).opened;
+  const reopened = nav.opened;
   useEffect(() => {
-    if (opened) return;
+    if (opened || mode === "library") return;
     const active = document.activeElement;
     if (active && active !== document.body && active.tagName !== "MAIN" && active.closest("main"))
       return;
     field.current?.focus({ preventScroll: true });
-  }, [reopened, opened]);
+  }, [reopened, opened, mode]);
 
   const { refetch } = read;
   const reading = making.length > 0 || !!changing;
@@ -186,8 +229,8 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     const made = startPiece(
       { engine, queries, refreshChats: () => sessions.refresh() },
       {
-        kind,
-        ratio,
+        kind: mediaKind(kind, videoRatio, videoDuration, audioVoice),
+        ratio: kind.id === "video" ? videoRatio : ratio,
         words,
         files: kind.id === "picture" ? files : [],
         ...(again ? { after: again } : {}),
@@ -292,6 +335,14 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     if (target) nextFrame(() => field.current?.focus());
   };
 
+  const setMode = (next: MakeMode) => {
+    navigator.replace("make", next === "library" ? { tab: "library" } : undefined);
+  };
+
+  const openApp = (siteName: string) => {
+    navigator.remember({ site: siteName });
+  };
+
   const open = (piece: Piece) => {
     scrollAt.current = document.querySelector("main")?.scrollTop ?? 0;
     setSelected(null);
@@ -299,15 +350,17 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     navigator.remember({ piece: piece.id });
   };
 
-  const close = (focusId: string | null = openId) => {
+  const close = (focusId?: string | null) => {
+    const targetId = focusId === undefined ? (opened?.id ?? openId) : focusId;
     navigator.remember({ piece: "" });
+    setSelected(null);
     setChanging(null);
     setPicked(null);
     setRevising(false);
     nextFrame(() => {
       const main = document.querySelector("main");
-      const tile = focusId
-        ? document.querySelector<HTMLElement>(`[data-piece="${CSS.escape(focusId)}"]`)
+      const tile = targetId
+        ? document.querySelector<HTMLElement>(`[data-piece="${CSS.escape(targetId)}"]`)
         : null;
       tile?.focus({ preventScroll: true });
       const place = () => {
@@ -328,7 +381,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   };
 
   const deleted = () => {
-    const at = pieces.findIndex((piece) => piece.id === openId);
+    const at = pieces.findIndex((piece) => piece.id === (opened?.id ?? openId));
     const next = pieces[at + 1] ?? pieces[at - 1];
     close(next?.id ?? null);
   };
@@ -391,74 +444,134 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     <Page
       measure="wide"
       head={
-        <div className="flex min-w-0 flex-col gap-1">
-          <h1
-            tabIndex={-1}
-            className="m-0 font-display text-page [overflow-wrap:anywhere] outline-none max-[760px]:text-page-narrow"
-          >
-            {make}
-          </h1>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-col gap-1">
+            <h1
+              tabIndex={-1}
+              className="m-0 font-display text-page [overflow-wrap:anywhere] outline-none max-[760px]:text-page-narrow"
+            >
+              {make}
+            </h1>
+            {!siteId && (
+              <p className="m-0 text-body text-ink-3">
+                {mode === "library"
+                  ? MAKE_WORDS.librarySubtitle
+                  : toolOffered
+                    ? MAKE_WORDS.subtitleWithTool
+                    : MAKE_WORDS.subtitle}
+              </p>
+            )}
+          </div>
           {!siteId && (
-            <p className="m-0 text-body text-ink-3">
-              {toolOffered ? MAKE_WORDS.subtitleWithTool : MAKE_WORDS.subtitle}
-            </p>
+            <Tabs
+              tabs={MAKE_VIEW_TABS}
+              current={mode}
+              onPick={setMode}
+              label={MAKE_WORDS.viewLabel}
+            />
           )}
         </div>
       }
       line={newest ? <MakingLine text={makingLine(makingWord(newest.kind))} /> : undefined}
     >
-      <div className="flex flex-col gap-2.5">
-        <MakeBox
-          kinds={kinds}
-          kind={kind}
-          onKind={setKind}
-          ratio={ratio}
-          onRatio={setRatio}
-          words={words}
-          onWords={setWords}
-          references={references}
-          onSubmit={start}
-          disabled={disabled}
-          changing={!!site}
-          holds={site?.name ?? null}
-          fieldRef={field}
-          picked={picked}
-          onUnpick={() => setPicked(null)}
-          {...(needsSetup ? { needsSetup } : {})}
-        />
-        {!siteId && !disabled && kind.id === "picture" && imageUnconfigured && imageRead.data && (
-          <MakeModelStrip image={imageRead.data} />
-        )}
-        {!siteId && !disabled && (
-          <div className="flex flex-wrap items-center gap-1.5" data-make-prompts="">
-            {MAKE_PROMPTS.map((prompt) => (
-              <button
-                key={prompt.label}
-                type="button"
-                data-raw="chip"
-                onClick={() => applyPrompt(prompt)}
-                className="inline-flex h-7 items-center rounded-full bg-paper px-3 text-faint font-medium text-ink-2 transition-colors duration-150 hover:bg-paper-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-              >
-                {prompt.label}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
       {siteId ? (
-        <SiteView site={siteId} onClose={() => closeSite(siteId)} />
-      ) : (
-        <Gallery
+        <>
+          <div className="flex flex-col gap-2.5">
+            <MakeBox
+              kinds={kinds}
+              kind={kind}
+              onKind={setKind}
+              ratio={ratio}
+              onRatio={setRatio}
+              videoRatio={videoRatio}
+              onVideoRatio={setVideoRatio}
+              videoDuration={videoDuration}
+              onVideoDuration={setVideoDuration}
+              audioVoice={audioVoice}
+              onAudioVoice={setAudioVoice}
+              words={words}
+              onWords={setWords}
+              references={references}
+              onSubmit={start}
+              disabled={disabled}
+              changing={!!site}
+              holds={site?.name ?? null}
+              fieldRef={field}
+              picked={picked}
+              onUnpick={() => setPicked(null)}
+              {...(needsSetup ? { needsSetup } : {})}
+            />
+          </div>
+          <SiteView site={siteId} onClose={() => closeSite(siteId)} />
+        </>
+      ) : mode === "library" ? (
+        <LibraryView
           read={galleryRead}
           onRetry={() => void refetch()}
-          pieces={pieces}
-          waiting={waiting}
-          warning={read.data?.warning ?? false}
+          files={published}
+          madeHere={madeHere}
           now={now}
-          onOpen={open}
-          onEnded={onEnded}
-          onTryAgain={tryAgain}
+          onOpenPiece={open}
+          onOpenApp={openApp}
         />
+      ) : (
+        <>
+          <div className="flex flex-col gap-2.5">
+            <MakeBox
+              kinds={kinds}
+              kind={kind}
+              onKind={setKind}
+              ratio={ratio}
+              onRatio={setRatio}
+              videoRatio={videoRatio}
+              onVideoRatio={setVideoRatio}
+              videoDuration={videoDuration}
+              onVideoDuration={setVideoDuration}
+              audioVoice={audioVoice}
+              onAudioVoice={setAudioVoice}
+              words={words}
+              onWords={setWords}
+              references={references}
+              onSubmit={start}
+              disabled={disabled}
+              changing={false}
+              holds={null}
+              fieldRef={field}
+              picked={picked}
+              onUnpick={() => setPicked(null)}
+              {...(needsSetup ? { needsSetup } : {})}
+            />
+            {!disabled && kind.id === "picture" && imageUnconfigured && imageRead.data && (
+              <MakeModelStrip image={imageRead.data} kind={kind.id} />
+            )}
+            {!disabled && (
+              <div className="flex flex-wrap items-center gap-1.5" data-make-prompts="">
+                {MAKE_PROMPTS.map((prompt) => (
+                  <button
+                    key={prompt.label}
+                    type="button"
+                    data-raw="chip"
+                    onClick={() => applyPrompt(prompt)}
+                    className="inline-flex h-7 items-center rounded-full bg-paper px-3 text-faint font-medium text-ink-2 transition-colors duration-150 hover:bg-paper-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                  >
+                    {prompt.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <Gallery
+            read={galleryRead}
+            onRetry={() => void refetch()}
+            pieces={pieces}
+            waiting={waiting}
+            warning={read.data?.warning ?? false}
+            now={now}
+            onOpen={open}
+            onEnded={onEnded}
+            onTryAgain={tryAgain}
+          />
+        </>
       )}
     </Page>
   );

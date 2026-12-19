@@ -10,17 +10,24 @@ from typing import Protocol
 from atlas.api import canvas_live
 from atlas.api.contracts.canvases import (
     CanvasAllowLiveParams,
+    CanvasDiffParams,
+    CanvasDiffResult,
     CanvasFeedbackParams,
     CanvasFeedbackResult,
+    CanvasGetParams,
     CanvasGetResult,
     CanvasImageParams,
     CanvasImageResult,
     CanvasImageView,
+    CanvasLinkedRoutine,
     CanvasParams,
     CanvasRefreshResult,
+    CanvasVersionEntry,
+    CanvasVersionsResult,
     CanvasView,
 )
 from atlas.api.method_answers import rpc
+from atlas.api.version_diff import diff_versions
 from atlas.memory.store import MemoryStore
 from atlas.store import canvas_images, canvases
 from atlas.tools import canvas_sources, registry
@@ -54,28 +61,56 @@ def _shown(database: sqlite3.Connection, file_id: str) -> canvases.Canvas | None
     return found if found is not None and found.current is not None else None
 
 
-def _declared(found: canvases.Canvas) -> list[canvas_sources.Source]:
-    assert found.current is not None
+def _declared_source(source: str) -> list[canvas_sources.Source]:
     try:
-        return canvas_sources.declared(found.current.source)
+        return canvas_sources.declared(source)
     except canvas_sources.Refused:
         return []
 
 
-async def get(connection: Connection, params: CanvasParams) -> CanvasGetResult:
+def _declared(found: canvases.Canvas) -> list[canvas_sources.Source]:
+    assert found.current is not None
+    return _declared_source(found.current.source)
+
+
+def _linked_routine(item: canvases.LinkedRoutine) -> CanvasLinkedRoutine:
+    return CanvasLinkedRoutine(
+        id=item.id,
+        name=item.name,
+        enabled=item.enabled,
+        schedule=item.schedule,
+        last_run_at=item.last_run_at,
+        last_updated_at=item.last_updated_at,
+    )
+
+
+async def get(connection: Connection, params: CanvasGetParams) -> CanvasGetResult:
     found = _shown(connection.database, params.file_id)
     if found is None or found.current is None:
         return CanvasGetResult(canvas=None)
-    newest = found.current
-    declared = _declared(found)
+    target = (
+        found.current
+        if params.version is None
+        else canvases.version(connection.database, found.id, params.version)
+    )
+    if target is None:
+        return CanvasGetResult(canvas=None)
+    declared = _declared_source(target.source)
+    linked, updated_by = canvases.routine_links(
+        connection.database,
+        found.id,
+        version_file_id=target.file_id,
+        version_created_at=target.created_at,
+        latest=params.version is None or target.version == found.current.version,
+    )
     return CanvasGetResult(
         canvas=CanvasView(
             canvas_id=found.id,
             title=found.title,
-            version=newest.version,
-            module=newest.module,
-            file_id=newest.file_id,
-            updated_at=found.updated_at,
+            version=target.version,
+            module=target.module,
+            file_id=target.file_id,
+            updated_at=found.updated_at if params.version is None else target.created_at,
             sources=canvas_live.views(connection.database, found.id, declared),
             images=[
                 CanvasImageView(name=each.name, media_type=each.media_type, digest=each.digest)
@@ -84,9 +119,47 @@ async def get(connection: Connection, params: CanvasParams) -> CanvasGetResult:
             live_consent=canvas_live.consent_state(connection.database, found.id, declared),
             feedback=(
                 found.feedback.rating
-                if found.feedback is not None and found.feedback.version == newest.version
+                if found.feedback is not None and found.feedback.version == target.version
                 else None
             ),
+            linked_routines=[_linked_routine(item) for item in linked],
+            updated_by_routine=_linked_routine(updated_by) if updated_by is not None else None,
+        )
+    )
+
+
+async def versions(connection: Connection, params: CanvasParams) -> CanvasVersionsResult:
+    found = _shown(connection.database, params.file_id)
+    if found is None:
+        return CanvasVersionsResult(canvas_id=None, versions=[])
+    history = canvases.versions(connection.database, found.id)
+    return CanvasVersionsResult(
+        canvas_id=found.id,
+        versions=[
+            CanvasVersionEntry(
+                version=item.version,
+                file_id=item.file_id,
+                updated_at=item.created_at,
+            )
+            for item in history
+        ],
+    )
+
+
+async def diff(connection: Connection, params: CanvasDiffParams) -> CanvasDiffResult:
+    found = _shown(connection.database, params.file_id)
+    if found is None:
+        return CanvasDiffResult(diff=None)
+    before = canvases.version(connection.database, found.id, params.from_version)
+    after = canvases.version(connection.database, found.id, params.to_version)
+    if before is None or after is None:
+        return CanvasDiffResult(diff=None)
+    return CanvasDiffResult(
+        diff=diff_versions(
+            before.source,
+            after.source,
+            from_version=before.version,
+            to_version=after.version,
         )
     )
 
@@ -167,8 +240,13 @@ CANVAS_ANSWERS = (
     rpc(
         "canvas.get",
         get,
-        ("The Canvas a file card names, at its newest version, with its live sources' values."),
+        (
+            "The Canvas a file card names, at its newest or requested version, "
+            "with its live sources' values."
+        ),
     ),
+    rpc("canvas.versions", versions, "Every compiled version of the Canvas a file card names."),
+    rpc("canvas.diff", diff, "Bounded unified source diff between two versions of a Canvas."),
     rpc(
         "canvas.refresh",
         refresh,

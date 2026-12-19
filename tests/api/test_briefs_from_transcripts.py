@@ -3,10 +3,12 @@
 from fastapi.testclient import TestClient
 
 from tests.api.conftest import FakeMeetingTranscriber
+from tests.api.loop_passes import notifications_of
 from tests.api.rpc import Rpc
 from tests.api.test_briefs import app_options as app_options
 from tests.api.test_briefs import wait_documents
 from tests.fakes.fake_openai import FakeOpenAI, conversation
+from tests.waits import until
 
 
 def test_ready_transcript_creates_writeup_once_and_grounds_meeting_chat(
@@ -40,8 +42,9 @@ def test_ready_transcript_creates_writeup_once_and_grounds_meeting_chat(
     assert '"mic_silent": true' in str(conversation(fake_openai.requests[-1]))
     assert client.put(f"/recordings/{recording_id}/audio", content=b"audio").status_code == 200
     assert len(rpc.call("document.list")["documents"]) == 1
+    until(lambda: notifications_of(doc["task_id"]) == 1)
     notices = rpc.call("notification.claim", {"device_id": "brief-device"})["notifications"]
-    assert not any(n["task_id"] == doc["task_id"] for n in notices)
+    assert [n["kind"] for n in notices if n["task_id"] == doc["task_id"]] == ["message"]
     from tests.api.meeting_questions import ask_about_meeting
 
     fake_openai.reply("The retained write-up marks the owner unresolved.")

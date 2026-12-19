@@ -9,6 +9,7 @@ from contextlib import closing
 from dataclasses import dataclass
 from typing import Literal, cast
 
+from atlas.store import jobs, traces
 from atlas.store.approvals import JsonObject
 from atlas.store.comebacks import text_sent, was_sent
 from atlas.store.lifecycles import APPROVALS
@@ -17,10 +18,25 @@ from atlas.store.sessions import shown as _shown
 from atlas.tool_names import current_name
 
 JOB = "skill.review"
+UNDO_COOLDOWN_SECONDS = 14 * 86_400
 
 type Where = Literal["chat", "compose", "card_discussion"]
 
 _SHOWN = _shown("m")
+_TRIVIAL_ACK = frozenset(
+    {
+        "thanks",
+        "thank you",
+        "ok",
+        "okay",
+        "got it",
+        "great",
+        "awesome",
+        "sounds good",
+        "perfect",
+    }
+)
+_ACK_EDGE = " \t\r\n.!?,;:"
 
 
 type Mark = Literal[
@@ -81,14 +97,24 @@ class Request:
     @property
     def fell_short(self) -> bool:
         """A skill was loaded and the work it led to went wrong: a run was marked, or the user
-        wrote again after Atlas answered with the skill loaded."""
+        wrote a substantive follow-up after Atlas answered with the skill loaded."""
         loaded = answered = False
         for moment in self.moments:
             loaded = loaded or moment.who == "skill"
             answered = answered or (loaded and moment.who == "atlas")
-            if answered and moment.who == "user":
+            if answered and moment.who == "user" and not _is_trivial_ack(moment.text):
                 return True
         return loaded and bool(self.marks)
+
+
+def _is_trivial_ack(text: str) -> bool:
+    normalized = " ".join(text.strip(_ACK_EDGE).lower().split())
+    return not normalized or normalized in _TRIVIAL_ACK
+
+
+def cut_off(database: sqlite3.Connection, *, now: float, error: str) -> None:
+    """A run going is cut off, so it saves nothing it read before the forgetting."""
+    jobs.cut_off_run(database, JOB, now=now, error=error)
 
 
 def requests_since(
@@ -105,22 +131,24 @@ def requests_since(
         " FROM sessions s WHERE EXISTS (SELECT 1 FROM tasks t WHERE t.session_id = s.id"
         "  AND t.parent_id IS NULL"
         f"  AND (t.trigger IN ('chat', 'compose') OR t.toolset IN ({marks}))))"
-        " SELECT own.id, own.source, own.started_at, own.discussion, m.role, m.content,"
-        " m.tool_name, m.tool_calls, m.tool_call_id, m.chat_display_metadata,"
+        " SELECT own.id, own.source, own.started_at, own.discussion, m.id, m.created_at,"
+        " m.role, m.content, m.tool_name, m.tool_calls, m.tool_call_id, m.chat_display_metadata,"
         " step.summary, step.ok, step.failed_in_its_result"
         " FROM own JOIN messages m ON m.session_id = own.id"
         " LEFT JOIN trace_tool_calls step ON m.role = 'tool'"
         "  AND step.run_id IN (SELECT r.id FROM runs r WHERE r.session_id = own.id)"
         "  AND step.call_id = m.tool_call_id"
         " WHERE EXISTS (SELECT 1 FROM messages u WHERE u.session_id = own.id"
-        "  AND u.role = 'user' AND u.created_at >= ?)"
+        "  AND u.role = 'user'"
+        "  AND COALESCE(json_extract(u.display_metadata, '$.from_atlas'), 0) = 0"
+        "  AND u.created_at >= ?)"
         f" AND {_SHOWN} AND ("
         "  (m.role = 'user' AND COALESCE(json_extract(m.display_metadata, '$.from_atlas'), 0) = 0)"
         "  OR m.role IN ('assistant', 'tool'))"
         " ORDER BY own.started_at, m.id",
         (*discussions, *discussions, since),
     )
-    found: dict[str, tuple[float, Where, list[Moment]]] = {}
+    found: dict[str, tuple[float, Where, list[tuple[float, int, int, Moment]]]] = {}
     calls: dict[str, tuple[str, str]] = {}
     with closing(rows):
         for (
@@ -128,6 +156,8 @@ def requests_since(
             source,
             started_at,
             discussion,
+            message_id,
+            created_at,
             role,
             content,
             tool_name,
@@ -153,13 +183,150 @@ def requests_since(
                 (summary, ok, failed_inside),
             )
             if moment is not None:
-                moments.append(moment)
-    marked = _marks(database, list(found))
+                moments.append((float(created_at), 0, int(message_id), moment))
+    children = _child_sessions(database, list(found))
+    _append_child_moments(database, children, found)
+    session_to_root = {session_id: session_id for session_id in found} | children
+    _append_card_press_failures(database, session_to_root, found)
+    marked = _marks(database, session_to_root)
     return [
-        Request(session_id, at, where, tuple(moments), marked.get(session_id, ()))
+        Request(
+            session_id,
+            at,
+            where,
+            tuple(moment for _, _, _, moment in sorted(moments, key=lambda entry: entry[:3])),
+            marked.get(session_id, ()),
+        )
         for session_id, (at, where, moments) in found.items()
-        if any(moment.who == "user" for moment in moments)
+        if any(moment.who == "user" for _, _, _, moment in moments)
     ]
+
+
+def _child_sessions(database: sqlite3.Connection, root_sessions: list[str]) -> dict[str, str]:
+    if not root_sessions:
+        return {}
+    places = ",".join("?" * len(root_sessions))
+    rows = database.execute(
+        "WITH RECURSIVE tree(root_session_id, task_id, session_id) AS ("
+        f" SELECT t.session_id, t.id, t.session_id FROM tasks t"
+        f"  WHERE t.session_id IN ({places}) AND t.parent_id IS NULL"
+        " UNION"
+        " SELECT tree.root_session_id, child.id, child.session_id FROM tasks child"
+        "  JOIN tree ON child.parent_id = tree.task_id)"
+        " SELECT DISTINCT root_session_id, session_id FROM tree"
+        " WHERE session_id != root_session_id",
+        root_sessions,
+    ).fetchall()
+    return {str(child_session): str(root_session) for root_session, child_session in rows}
+
+
+def _append_child_moments(
+    database: sqlite3.Connection,
+    children: dict[str, str],
+    found: dict[str, tuple[float, Where, list[tuple[float, int, int, Moment]]]],
+) -> None:
+    if not children:
+        return
+    places = ",".join("?" * len(children))
+    rows = database.execute(
+        "SELECT m.session_id, m.id, m.created_at, m.role, m.content, m.tool_name, m.tool_calls,"
+        " m.tool_call_id, step.summary, step.ok, step.failed_in_its_result"
+        " FROM messages m"
+        " LEFT JOIN trace_tool_calls step ON m.role = 'tool'"
+        "  AND step.run_id IN (SELECT r.id FROM runs r WHERE r.session_id = m.session_id)"
+        "  AND step.call_id = m.tool_call_id"
+        f" WHERE m.session_id IN ({places}) AND {_SHOWN} AND m.role IN ('assistant', 'tool')"
+        " ORDER BY m.id",
+        list(children),
+    )
+    calls: dict[str, tuple[str, str]] = {}
+    with closing(rows):
+        for (
+            child_session,
+            message_id,
+            created_at,
+            role,
+            content,
+            tool_name,
+            tool_calls,
+            call_id,
+            summary,
+            ok,
+            failed_inside,
+        ) in rows:
+            if role == "assistant":
+                for call in json.loads(tool_calls or "[]"):
+                    calls[str(call.get("call_id"))] = (
+                        str(call.get("name") or ""),
+                        str(call.get("arguments") or ""),
+                    )
+                continue
+            tool = current_name(str(tool_name or ""))
+            root_session = children[str(child_session)]
+            _, _, moments = found[root_session]
+            if tool == "Skill":
+                name = _loaded(str(content))
+                if name:
+                    moments.append((float(created_at), 0, int(message_id), Moment("skill", name)))
+                continue
+            if tool == SEND_TO_USER:
+                continue
+            failed = ok == 0 or bool(failed_inside)
+            if not failed:
+                continue
+            called, arguments = calls.get(str(call_id), (tool, ""))
+            said = summary or _error_of(str(content))
+            moments.append(
+                (
+                    float(created_at),
+                    0,
+                    int(message_id),
+                    Moment("step", str(said), failed=True, tool=called, arguments=arguments),
+                )
+            )
+
+
+def _append_card_press_failures(
+    database: sqlite3.Connection,
+    session_to_root: dict[str, str],
+    found: dict[str, tuple[float, Where, list[tuple[float, int, int, Moment]]]],
+) -> None:
+    if not session_to_root:
+        return
+    places = ",".join("?" * len(session_to_root))
+    rows = database.execute(
+        "SELECT r.session_id, tc.name, tc.arguments, tc.output, tc.summary, tc.ended_at, tc.rowid"
+        " FROM trace_tool_calls tc"
+        " JOIN runs r ON r.id = tc.run_id"
+        f" WHERE r.session_id IN ({places})"
+        "  AND (tc.call_id LIKE ? OR tc.call_id LIKE 'card_press:%')"
+        "  AND (tc.ok = 0 OR tc.failed_in_its_result != 0)"
+        "  AND (CASE WHEN json_valid(tc.output)"
+        "   THEN COALESCE(json_extract(tc.output, '$.ran'), 1) ELSE 1 END) != 0"
+        "  AND NOT EXISTS (SELECT 1 FROM messages m"
+        "   WHERE m.session_id = r.session_id AND m.role = 'tool' AND m.tool_call_id = tc.call_id)"
+        " ORDER BY tc.ended_at, tc.rowid",
+        (*session_to_root, f"{traces.CARD_PRESS}%"),
+    )
+    with closing(rows):
+        for session_id, name, arguments, output, summary, ended_at, rowid in rows:
+            root_session = session_to_root[str(session_id)]
+            _, _, moments = found[root_session]
+            said = str(summary or "").strip() or _error_of(str(output or ""))
+            moments.append(
+                (
+                    float(ended_at),
+                    1,
+                    int(rowid),
+                    Moment(
+                        "step",
+                        said,
+                        failed=True,
+                        tool=current_name(str(name or "")),
+                        arguments=str(arguments or ""),
+                    ),
+                )
+            )
 
 
 def _moment(
@@ -201,25 +368,30 @@ def _error_of(result: str) -> str:
     except ValueError:
         return result.strip()
     if isinstance(parsed, dict):
-        error = cast(dict[str, object], parsed).get("error")
-        if isinstance(error, str) and error.strip():
-            return error.strip()
+        data = cast(dict[str, object], parsed)
+        for key in ("error", "problem"):
+            detail = data.get(key)
+            if isinstance(detail, str) and detail.strip():
+                return detail.strip()
     return result.strip()
 
 
-def _marks(database: sqlite3.Connection, session_ids: list[str]) -> dict[str, tuple[Mark, ...]]:
-    if not session_ids:
+def _marks(
+    database: sqlite3.Connection, session_to_root: dict[str, str]
+) -> dict[str, tuple[Mark, ...]]:
+    if not session_to_root:
         return {}
-    places = ",".join("?" * len(session_ids))
+    places = ",".join("?" * len(session_to_root))
     rows = database.execute(
         "SELECT r.session_id, r.ending, k.name, k.value FROM runs r"
         " LEFT JOIN run_marks k ON k.run_id = r.id"
         f" WHERE r.session_id IN ({places})",
-        session_ids,
+        list(session_to_root),
     ).fetchall()
     raised: dict[str, set[str]] = {}
     for session_id, ending, name, value in rows:
-        found = raised.setdefault(str(session_id), set())
+        root_session = session_to_root[str(session_id)]
+        found = raised.setdefault(root_session, set())
         if ending in ("failed", "crashed"):
             found.add("failed")
         if name == "thumbs" and value == 0:
@@ -242,16 +414,32 @@ def _loaded(content: str) -> str | None:
     return None
 
 
-def offered(database: sqlite3.Connection) -> set[tuple[str, str]]:
-    """What the review already saved or offered, as (action, name): a new skill's name whatever
-    became of it, and an update while a card made before waits, after the user dismissed one or
-    after they undid it; an update that stays can come again later."""
-    rows = database.execute(
-        "SELECT json_extract(payload, '$.action'), json_extract(payload, '$.name') FROM approvals"
-        " WHERE kind = 'skill.save' AND (json_extract(payload, '$.action') = 'save'"
-        f"  OR status IN {APPROVALS.sql('in_play_or_dismissed')}"
-        "  OR json_extract(outcome, '$.undone_at') IS NOT NULL)"
-    )
+def offered(database: sqlite3.Connection, *, now: float | None = None) -> set[tuple[str, str]]:
+    """What the review already saved or offered, as (action, name): a new skill's name unless its
+    save failed past the cooldown, and an update while a card made before waits, after the user
+    dismissed one, or while an undo cooldown holds; an update that stays can come again later."""
+    if now is None:
+        rows = database.execute(
+            "SELECT json_extract(payload, '$.action'), json_extract(payload, '$.name')"
+            " FROM approvals"
+            " WHERE kind = 'skill.save' AND ("
+            "  (json_extract(payload, '$.action') = 'save' AND status != 'failed')"
+            f"  OR status IN {APPROVALS.sql('in_play_or_dismissed')}"
+            "  OR json_extract(outcome, '$.undone_at') IS NOT NULL)"
+        )
+    else:
+        cutoff = now - UNDO_COOLDOWN_SECONDS
+        rows = database.execute(
+            "SELECT json_extract(payload, '$.action'), json_extract(payload, '$.name')"
+            " FROM approvals"
+            " WHERE kind = 'skill.save' AND ("
+            "  (json_extract(payload, '$.action') = 'save'"
+            "   AND (status != 'failed' OR COALESCE(decided_at, created_at) > ?))"
+            f"  OR status IN {APPROVALS.sql('in_play_or_dismissed')}"
+            "  OR (json_extract(outcome, '$.undone_at') IS NOT NULL"
+            "   AND CAST(json_extract(outcome, '$.undone_at') AS REAL) > ?))",
+            (cutoff, cutoff),
+        )
     return {(str(action), str(name)) for action, name in rows if name}
 
 

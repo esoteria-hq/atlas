@@ -27,9 +27,10 @@ import { ReasonPlace } from "../cards/DismissReasons";
 import { $whyDismissed, leavingFinding } from "../../store/dismiss-reasons";
 import { HomeMore, HomeRow, HomeRows, HomeSection, newName, ROW_TIME } from "./home-parts";
 import { HomeResult, ownWordsMarked } from "./HomeResult";
+import { homeByWords } from "./result-words";
 import { docIcon, headingOf, kindName, titleLook, topLine, unreadName } from "../documents";
 import { CategoryTag, WorkCategoryTag } from "../approvals";
-import { byWords, iconOf, isNoCardResult } from "../trail";
+import { iconOf, isNoCardResult } from "../trail";
 
 type OutputLine =
   | { kind: "wrote"; at: number; doc: DocSummary }
@@ -237,6 +238,32 @@ function RowTime({ at, shown = false }: { at: string; shown?: boolean }) {
   return <span className={shown ? "tabular-nums opacity-100" : ROW_TIME}>{at}</span>;
 }
 
+function briefKindLabel(doc: Pick<DocSummary, "kind" | "meeting">): string | null {
+  if (doc.kind === "morning") return "Morning brief";
+  if (doc.kind === "pre") return doc.meeting?.notAMeeting ? null : "Pre-meeting brief";
+  if (doc.kind === "post") return "Post-meeting brief";
+  return null;
+}
+
+function docEnd(doc: DocSummary, at: string, pinned = false) {
+  const badge = briefKindLabel(doc);
+  if (!badge) return <RowTime at={at} />;
+  return (
+    <span className="grid items-center justify-items-end">
+      <span
+        className={`col-start-1 row-start-1 rounded-full px-2 py-0.5 text-faint font-medium whitespace-nowrap text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair)] transition-opacity group-hover:opacity-0 group-focus-visible:opacity-0 ${
+          pinned ? "bg-paper" : "bg-paper-2"
+        }`}
+      >
+        {badge}
+      </span>
+      <span className="col-start-1 row-start-1 tabular-nums opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+        {at}
+      </span>
+    </span>
+  );
+}
+
 function Wrote({ doc, onOpen }: { doc: DocSummary; onOpen: () => void }) {
   const read = doc.readAt !== null;
   const at = clockIn(new Date(doc.at), useRepZone());
@@ -245,7 +272,7 @@ function Wrote({ doc, onOpen }: { doc: DocSummary; onOpen: () => void }) {
       icon={docIcon(doc)}
       title={<span className={read ? titleLook(read) : undefined}>{headingOf(doc)}</span>}
       line={doc.line || undefined}
-      end={<RowTime at={at} />}
+      end={docEnd(doc, at)}
       label={unreadName(headingOf(doc), !read)}
       description={["Wrote", doc.line ? kindName(doc) : null, doc.line || topLine(doc), at]
         .filter(Boolean)
@@ -287,7 +314,7 @@ function Did({
           <span className="font-normal text-ink-2">{record.text}</span>
         )
       }
-      line={ownWordsMarked(byWords(record.attribution?.by)) || undefined}
+      line={ownWordsMarked(homeByWords(record.attribution?.by)) || undefined}
       end={
         <>
           {at && <RowTime at={at} shown={open} />}
@@ -302,7 +329,7 @@ function Did({
       }
       label={newName(record.text, !!record.flags?.unseen)}
       expanded={open}
-      description={["Did", byWords(record.attribution?.by), at].filter(Boolean).join(", ")}
+      description={["Did", homeByWords(record.attribution?.by), at].filter(Boolean).join(", ")}
       onOpen={onToggle}
       listKey={rowKey}
       card={rowKey}
@@ -327,8 +354,8 @@ function BriefRow({ brief, onRead }: { brief: DocSummary; onRead: () => void }) 
       icon={docIcon(brief)}
       unread
       title={headingOf(brief)}
-      line={brief.line || kindName(brief)}
-      end={<RowTime at={at} />}
+      line={brief.line || undefined}
+      end={docEnd(brief, at, true)}
       label={unreadName(headingOf(brief), true)}
       description={[kindName(brief), brief.line, at].filter(Boolean).join(", ")}
       onOpen={onRead}

@@ -12,8 +12,9 @@ from atlas.coding_agent_kinds import (
     PI,
     CodingAgentName,
     is_acp_agent,
-    is_relayed,
     model_refused,
+    requires_relay,
+    wants_relay,
 )
 from atlas.coding_job_results import ASK_THE_USER, SHOW_IT_AND_SUM_UP
 from atlas.config_coding_agents import agent_display_name, harness_spec_for
@@ -22,8 +23,8 @@ from atlas.integrations.cloud_computer import (
     NoAnswer,
     cloud_computer_configured,
 )
-from atlas.integrations.cloud_computer_coding import CodingJobReceipt, ModelRelay
-from atlas.integrations.coding_agents import Launch, model_relay_address
+from atlas.integrations.cloud_computer_coding import CodingJobReceipt, ModelRelay, ModelWire
+from atlas.integrations.coding_agents import Launch, model_relay_address, relay_wire_of
 from atlas.store import coding_job_tokens, coding_jobs
 from atlas.store.coding_jobs import Job
 from atlas.tools import coding_attachments, coding_on_the_mac
@@ -120,9 +121,11 @@ async def launch(args: JsonObject, context: ToolContext) -> str:
         return tool_error("A coding job needs a task to belong to.")
     if computer_client(context) is None or not cloud_computer_configured():
         return tool_error(NO_CLOUD_COMPUTER)
-    relayed = is_relayed(agent)
-    relay = await model_relay_address() if relayed else None
-    if relayed and relay is None:
+    relay_wire = (
+        relay_wire_of(context.services.coding_wire) if wants_relay(agent, secrets) else None
+    )
+    relay = await model_relay_address() if relay_wire is not None else None
+    if requires_relay(agent) and relay is None:
         return tool_error(NO_RELAY)
     harness = harness_spec_for(agent)
     if model is None and harness is not None and harness.model is not None:
@@ -152,7 +155,8 @@ async def launch(args: JsonObject, context: ToolContext) -> str:
         return tool_error(str(error))
     except Stopped:
         return tool_error(STOPPED)
-    relayed = _build_relay(relay, job_id, task.id, context, now)
+    relay_target = (relay, relay_wire) if relay is not None and relay_wire is not None else None
+    relayed = _build_relay(relay_target, job_id, task.id, context, now)
     brief = _BRIEF.format(branch=branch) + (_PUSHED if place.repository else _STAYS)
     launched = Launch(
         job_id,
@@ -184,13 +188,15 @@ async def launch(args: JsonObject, context: ToolContext) -> str:
 
 
 def _build_relay(
-    relay: str | None, job_id: str, task_id: str, context: ToolContext, now: float
+    target: tuple[str, ModelWire] | None,
+    job_id: str,
+    task_id: str,
+    context: ToolContext,
+    now: float,
 ) -> ModelRelay | None:
-    if relay is None:
+    if target is None:
         return None
-    coding_wire = context.services.coding_wire
-    wire = coding_wire(True) if coding_wire is not None else "responses"
-    relay_wire = "messages" if wire == "messages" else "responses"
+    relay, relay_wire = target
     token = coding_job_tokens.mint(context.database, job_id=job_id, task_id=task_id, now=now)
     return ModelRelay(relay, token, wire=relay_wire)
 

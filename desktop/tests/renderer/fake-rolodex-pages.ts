@@ -95,6 +95,7 @@ export function pageOf(entry: RolodexPageEntry, fields: Partial<RolodexPage> = {
     shown_body: fields.body ?? "",
     links_to: [],
     linked_from: [],
+    connections: [],
     overview: null,
     sections: [],
     ...fields,
@@ -473,6 +474,7 @@ export class FakeRolodexPages {
         shown_body: params.notes ? `# ${name}\n\n${params.notes}` : `# ${name}`,
         links_to: [],
         linked_from: [],
+        connections: [],
         overview: null,
         sections: [],
       };

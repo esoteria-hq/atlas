@@ -7,12 +7,15 @@ import type {
   ApprovalDecision,
   ApprovalEdits,
   AttachedCard,
+  CodeStepDetail,
   HumanControlPurpose,
   InfoCard,
   JsonValue,
   ProviderWait,
+  ReasoningThoughtPayload,
   ReplyRating,
   RunStatus,
+  ScreenHandoffOffer,
   SentFileView,
   SentMessageType,
   SessionCreateParams,
@@ -23,6 +26,10 @@ import type { MessageFile } from "./chat-files";
 import { updater } from "./updater";
 import { NO_AI } from "../../shared/no-ai";
 
+/** Delivery progress while a user message is queued offline, retrying, or failed to send. */
+export type DeliveryState =
+  { state: "queued" } | { state: "retrying"; attempt: number } | { state: "failed"; error: string };
+
 export interface RepMessage {
   id: string;
   role: "rep";
@@ -31,6 +38,8 @@ export interface RepMessage {
   messageId: number | null;
   /** A send that didn't reach Atlas can still arrive under this key. */
   retryKey?: string;
+  /** Delivery status while queued offline, retrying, or failed; omitted once accepted. */
+  delivery?: DeliveryState | undefined;
   /** Compression summarized it: Atlas no longer reads it and it can't be edited. */
   compacted: boolean;
   /** When the user sent it, in ms since the epoch. */
@@ -67,6 +76,11 @@ export interface ToolStep {
   at: number | null;
   /** What a `show_info_cards` step that worked showed under the reply; empty for any other. */
   infoCards: InfoCard[];
+  /** What an Atlas Code shell step printed as it ran, its latest 16,000 characters; absent for
+   * a step that printed nothing. */
+  output?: string;
+  /** Structured Atlas Code outcome (diff, shell output/exit code, advisor review, search count). */
+  detail?: CodeStepDetail | null;
 }
 
 /**
@@ -131,6 +145,7 @@ export interface ReplyScreenRequest {
   purpose: HumanControlPurpose;
   reason: string;
   at: number | null;
+  offers?: ScreenHandoffOffer[] | undefined;
 }
 
 export type ReplyPart =
@@ -165,6 +180,8 @@ export interface Reply {
   /** What Atlas is thinking about before its next step (`reasoning.thought`); gone once it acts,
    * writes or ends. */
   thought: string | null;
+  /** Full reasoning summary entries streamed during this run (for Atlas Code's Thinking block). */
+  thoughts?: ReasoningThoughtPayload[];
   /** When the run last wrote, took a step or took in the user's words, in milliseconds on this
    * computer's clock: what Atlas has been thinking since. */
   changedAt: number;
@@ -338,15 +355,23 @@ export function createTranscript(connection: SocketConnectionState) {
       text: string,
       files: MessageFile[] = [],
       card: AttachedCard | null = null,
+      meta: {
+        id?: string | undefined;
+        retryKey?: string | undefined;
+        delivery?: DeliveryState | undefined;
+        sentAt?: number | undefined;
+      } = {},
     ): RepMessage => ({
-      id: nextId(),
+      id: meta.id ?? nextId(),
       role: "rep",
       text,
       messageId: null,
       compacted: false,
-      sentAt: Date.now(),
+      sentAt: meta.sentAt ?? Date.now(),
       files,
       card,
+      ...(meta.retryKey !== undefined ? { retryKey: meta.retryKey } : {}),
+      ...(meta.delivery !== undefined ? { delivery: meta.delivery } : {}),
     }),
     newCorrection: (text: string, files: MessageFile[] = []): Correction => ({
       kind: "correction",
@@ -356,12 +381,54 @@ export function createTranscript(connection: SocketConnectionState) {
       messageId: null,
       problem: null,
     }),
-    updateMessage(id: string, change: { messageId: number } | { retryKey: string }) {
+    updateMessage(
+      id: string,
+      change:
+        | { messageId: number }
+        | { retryKey: string; delivery?: DeliveryState | undefined }
+        | { delivery: DeliveryState | undefined },
+    ) {
       update(({ messages }) => ({
-        messages: messages.map((shown) =>
-          shown.role === "rep" && shown.id === id ? { ...shown, ...change } : shown,
-        ),
+        messages: messages.map((shown) => {
+          if (shown.role !== "rep" || shown.id !== id) return shown;
+          if ("messageId" in change) {
+            const next: RepMessage = { ...shown, messageId: change.messageId };
+            delete next.delivery;
+            return next;
+          }
+          const next: RepMessage = { ...shown, ...change };
+          if ("delivery" in change && change.delivery === undefined) delete next.delivery;
+          return next;
+        }),
       }));
+    },
+    removeMessage(id: string): boolean {
+      const { messages } = $chat.get();
+      const at = messages.findIndex(
+        (message) => message.role === "rep" && message.id === id && message.messageId === null,
+      );
+      if (at < 0) return false;
+      const reply = messages[at + 1];
+      const dropReply =
+        reply?.role === "atlas" && reply.status === "error" && reply.parts.length === 0;
+      update(() => ({
+        messages: [...messages.slice(0, at), ...messages.slice(at + (dropReply ? 2 : 1))],
+      }));
+      return true;
+    },
+    removeTrailingErrorReply(id: string) {
+      const { messages } = $chat.get();
+      const at = messages.findIndex((message) => message.role === "rep" && message.id === id);
+      if (at < 0) return;
+      const reply = messages[at + 1];
+      if (reply?.role === "atlas" && reply.status === "error" && reply.parts.length === 0)
+        update(() => ({ messages: [...messages.slice(0, at + 1), ...messages.slice(at + 2)] }));
+    },
+    removeEmptyStreamingReply() {
+      const { messages } = $chat.get();
+      const last = messages.at(-1);
+      if (last?.role === "atlas" && last.status === "streaming" && last.parts.length === 0)
+        update(() => ({ messages: messages.slice(0, -1) }));
     },
     removeUnsentMessage(key: string) {
       const { messages } = $chat.get();
@@ -371,8 +438,11 @@ export function createTranscript(connection: SocketConnectionState) {
       );
       if (at < 0) return;
       const reply = messages[at + 1];
-      if (reply?.role === "atlas" && reply.status === "error" && reply.parts.length === 0)
-        update(() => ({ messages: [...messages.slice(0, at), ...messages.slice(at + 2)] }));
+      const dropReply =
+        reply?.role === "atlas" && reply.status === "error" && reply.parts.length === 0;
+      update(() => ({
+        messages: [...messages.slice(0, at), ...messages.slice(at + (dropReply ? 2 : 1))],
+      }));
     },
     /** End the streaming reply with `status` and `error`; `finish` gives its last parts. */
     endReply(

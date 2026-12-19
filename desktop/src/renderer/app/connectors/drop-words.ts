@@ -52,14 +52,14 @@ export const csvLanded = (r: CsvRead) => r.rows > 0;
 
 export function csvLine(r: CsvRead): string {
   if (r.rows === 0) return "It has no rows under its header.";
-  return `Atlas is reading ${counted(r.rows, "row", "rows")} into your Rolodex: they'll show on its pages once read.`;
+  return `Atlas is reading ${counted(r.rows, "row", "rows")} into People: they'll show on its pages once read.`;
 }
 
 export const linkedInLanded = (r: LinkedInRead) => r.connections > 0;
 
 export function linkedInLine(r: LinkedInRead): string {
   if (r.connections === 0) return "It has no connections in it.";
-  return `Atlas is reading ${counted(r.connections, "connection", "connections")} into your Rolodex: they'll show on its pages once read, and a newer file shows who moved.`;
+  return `Atlas is reading ${counted(r.connections, "connection", "connections")} into People: they'll show on its pages once read, and a newer file shows who moved.`;
 }
 
 export function linkedInStatus(f: LinkedInFile): string {

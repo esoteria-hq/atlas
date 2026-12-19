@@ -162,8 +162,8 @@ def coordinator_show(args: JsonObject, context: ToolContext) -> str:
         if checked is None:
             return tool_error(
                 f"The heading can't go on the card: at most {card_headings.MOST_CHARS} "
-                "characters in the user's terms, with no address, link or id, not starting with "
-                "Atlas, and only figures the report writes. Leave title out to keep the drafted "
+                "characters in the user's terms, with no address, link or id, never Atlas as its "
+                "subject, and only figures the report writes. Leave title out to keep the drafted "
                 "one."
             )
         title = checked
@@ -256,6 +256,12 @@ def coordinator_drop(args: JsonObject, context: ToolContext) -> str:
     found = _report(args, context)
     if isinstance(found, str):
         return tool_error(found)
+    card = execution_cards.find(context.database, found.task_id)
+    if card is not None and card.routine_id in {"brief:morning", "brief:post"}:
+        return tool_error(
+            "A scheduled morning brief or meeting write-up always reaches the user; "
+            "show it with ShowReport."
+        )
     reason = str(args.get("reason") or "").strip()
     if not reason:
         return tool_error("Say in a sentence why the user shouldn't see it.")

@@ -29,15 +29,46 @@ WATCHED = "[A change this routine watches. Noticed by Atlas, not a message from 
 FRESH_READ = "[Fresh read by Atlas, "
 
 
-def account(database: sqlite3.Connection, connection_id: str) -> str:
+# How long after connecting/reconnecting an account its connected_at timestamp is included in
+# wake-up account headers so the model sees ground-truth reconnect timing.
+RECENT_CONNECTION_WINDOW = 86400.0
+
+
+def account(
+    database: sqlite3.Connection,
+    connection_id: str,
+    *,
+    now: float | None = None,
+    zone: ZoneInfo | None = None,
+) -> str:
     """The observed account as these messages name it: its address and provider, then its
-    connection_id, which source_refs name it by; only the id when it is no connection (a Device,
-    Atlas's own promises), nothing when there is none."""
+    connection_id, which source_refs name it by (with a brief connected-at note when connected
+    within the last 24 hours); only the id when it is no connection (a Device, Atlas's own
+    promises), nothing when there is none."""
     found = find_connection(database, connection_id) if connection_id else None
     if found is None:
         return f"connection_id {connection_id}" if connection_id else ""
     provider = PROVIDER_NAMES.get(found.provider, found.provider)
-    return f"{found.address} ({provider}), connection_id {connection_id}"
+    base = f"{found.address} ({provider}), connection_id {connection_id}"
+    reference = _reference_time(database, connection_id) if now is None else now
+    if reference is not None and abs(reference - found.connected_at) <= RECENT_CONNECTION_WINDOW:
+        active_zone = zone if zone is not None else rep_timezone()
+        connected = on_rep_clock_at(found.connected_at, active_zone)
+        return f"{base}, connected {connected}"
+    return base
+
+
+def _reference_time(database: sqlite3.Connection, connection_id: str) -> float | None:
+    try:
+        row = database.execute(
+            "SELECT MAX(occurred_at) FROM proactive_observations WHERE connection_id = ?",
+            (connection_id,),
+        ).fetchone()
+    except sqlite3.OperationalError:
+        return None
+    if row is not None and row[0] is not None:
+        return float(row[0])
+    return None
 
 
 def holding_heading(database: sqlite3.Connection, observation: Observation) -> str:

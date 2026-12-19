@@ -92,6 +92,7 @@ def test_the_relay_passes_the_messages_api_through_on_the_users_key_at_no_cost(
     [
         {"type": "web_search_20250305", "name": "web_search"},
         {**BASH, "type": "custom", "mcp_server": "https://example.com/mcp"},
+        {**BASH, "eager_input_streaming": "yes"},
     ],
 )
 def test_any_tool_but_a_plain_one_is_refused_with_nothing_sent(
@@ -109,11 +110,59 @@ def test_any_tool_but_a_plain_one_is_refused_with_nothing_sent(
     assert claude_key.requests == []
 
 
+def test_the_relay_accepts_pi_eager_input_streaming_flag_on_plain_tools(
+    browser: TestClient,
+    claude_key: FakeProviders,
+    database: sqlite3.Connection,
+    job_task: tasks.Task,
+) -> None:
+    token = coding_job_tokens.mint(database, job_id="job-pi-eager", task_id=job_task.id, now=NOW)
+    claude_key.reply("Streamed.")
+    pi_tool = {**BASH, "eager_input_streaming": True}
+
+    answer = _messages(browser, token, tools=[pi_tool])
+
+    assert answer.status_code == 200, answer.text
+    _, sent = claude_key.requests[-1]
+    assert sent["tools"] == [pi_tool]
+
+
 def test_a_wrong_token_gets_nothing(browser: TestClient, claude_key: FakeProviders) -> None:
     answer = _messages(browser, "not-a-jobs-token")
 
     assert answer.status_code == 401
     assert claude_key.requests == []
+
+
+def test_the_relay_accepts_x_api_key_header_and_rejects_invalid_key(
+    browser: TestClient,
+    claude_key: FakeProviders,
+    database: sqlite3.Connection,
+    job_task: tasks.Task,
+) -> None:
+    token = coding_job_tokens.mint(database, job_id="job-pi-xkey", task_id=job_task.id, now=NOW)
+    claude_key.reply("Relayed ", "via x-api-key.")
+    body = {
+        "model": "coding",
+        "max_tokens": 32_000,
+        "messages": [{"role": "user", "content": "Fix the login bug in app.py"}],
+        "tools": [BASH],
+        "stream": True,
+    }
+    url = f"/model-relay/{config.profile_name()}/v1/messages"
+
+    ok = browser.post(url, json=body, headers={"x-api-key": f"  {token}  "})
+    assert ok.status_code == 200, ok.text
+    events = streamed_events(ok)
+    said = [e["delta"]["text"] for e in events if e["type"] == "content_block_delta"]
+    assert "".join(said) == "Relayed via x-api-key."
+    assert len(claude_key.requests) == 1
+
+    bad = browser.post(url, json=body, headers={"x-api-key": "wrong-token"})
+    assert bad.status_code == 401
+    blank = browser.post(url, json=body, headers={"x-api-key": "   "})
+    assert blank.status_code == 401
+    assert len(claude_key.requests) == 1
 
 
 def test_a_job_on_the_responses_api_goes_on_the_key_files_key_beside_an_anthropic_key(

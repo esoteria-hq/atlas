@@ -2,8 +2,10 @@
 level says. Read as the cards an action on Always allow may carry out with no card: a change nobody
 else is told of, a calendar change telling at most `MANY_PEOPLE` people, a comment, or a change in
 one of the user's apps or MCP servers that sends nothing. Everything else keeps its card: a draft
-(an email, Slack message or text, which goes with no draft card only clear of `send_clear`), a
-website button that pays, buys, deletes or changes access (`site_send_clear`), an input in one of
+(an email, Slack message or text, which goes with no draft card only clear of `send_clear`, never
+carrying private bank or financial account data via `financial_data_guard.carries_bank_data`), a
+website button that pays, buys, deletes, changes access or carries private bank data
+(`site_send_clear`), an input in one of
 the user's own apps that deletes for good or presses a button that sends, pays or deletes
 (`app_input_clear`), money, credits and purchases, deletes and cancellations (taking back a Slack
 message, deleting from the Rolodex or a Vault contact: `Effects.deletes_for_good`), a share of a
@@ -20,7 +22,7 @@ from typing import Any, Literal, cast
 from atlas.store.card_recipients import addresses, one_address, recipients, strings
 from atlas.store.site_buttons import site_pays
 from atlas.tool_names import current_name
-from atlas.tools import command_words, declarations
+from atlas.tools import command_words, declarations, financial_data_guard
 
 type JsonObject = dict[str, Any]
 type KeptEffect = Literal["access_change", "many_people", "campaign_set_up", "permanent"]
@@ -146,27 +148,35 @@ def keeps_its_card(kind: str, payload: JsonObject) -> bool:
     """Whether the floor keeps a card of `kind` showing `payload` whatever the user's settings say:
     it is clear neither of the floor (`clear_of_floor`) nor as a send (`send_clear`,
     `site_send_clear`). Money, credits and purchases, a campaign's launch, a delete, an access
-    change, a send to many or with a file or a private link, and any kind this module can't name
-    are; a draft clear of `send_clear`, a comment or an ordinary edit are not."""
+    change, a send to many or with a file, a private link or private bank data, and any kind this
+    module can't name are; a draft clear of `send_clear`, a comment or an ordinary edit are not."""
     clear_send = send_clear(kind, payload) or (kind == "browser.send" and site_send_clear(payload))
     return not clear_of_floor(kind, payload) and not clear_send
 
 
 def site_send_clear(payload: JsonObject) -> bool:
-    """Whether a website send's card (`browser.send`) may go with no card: its button names itself
-    and doesn't read as paying, buying, deleting, cancelling or changing who has access (the cloud
-    computer parks all of those as sends). A button with no words keeps its card."""
+    """Whether a website send's card (`browser.send`) may go with no card: its button names itself,
+    doesn't read as paying, buying, deleting, cancelling or changing who has access (the cloud
+    computer parks all of those as sends), and carries no private bank data
+    (`financial_data_guard.carries_bank_data`). A button with no words keeps its card."""
     button = str(payload.get("button") or "").strip()
-    return bool(button) and _SITE_FLOOR.search(button) is None and not site_pays(payload)
+    return (
+        bool(button)
+        and _SITE_FLOOR.search(button) is None
+        and not site_pays(payload)
+        and not financial_data_guard.carries_bank_data("browser.send", payload)
+    )
 
 
 def send_clear(kind: str, payload: JsonObject) -> bool:
     """Whether the email (`email.send`), Slack message (`slack.send`) or text (`imessage.send`) a
     card shows may go with no card: it reaches at most `MANY_PEOPLE` people (a text, one person over
-    iMessage), carries no attachment, file or link to a private file in any words it sends (an
-    email's subject, body and signature, a message's or text's text), and isn't a campaign's (an
-    email with its footer). Anything else keeps its card, whatever a rule, a permission level or
-    Auto Review says."""
+    iMessage), carries no attachment, file, link to a private file, or private bank data
+    (`financial_data_guard.carries_bank_data`) in any words it sends (an email's subject, body and
+    signature, a message's or text's text), and isn't a campaign's (an email with its footer).
+    Anything else keeps its card, whatever a rule, a permission level or Auto Review says."""
+    if financial_data_guard.carries_bank_data(kind, payload):
+        return False
     if kind == "email.send":
         return (
             _each_one_address(payload)

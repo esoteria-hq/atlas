@@ -1,4 +1,4 @@
-// On a window under 840 px tall, Home's Stopping Atlas is rows only, each one line.
+// On a window under 840 px tall, Home's Needs you is rows only, each one line.
 import { act, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useShortWindow } from "../../src/renderer/lib/use-window-height";
@@ -70,13 +70,13 @@ describe("useShortWindow", () => {
   });
 });
 
-describe("Home's Stopping Atlas on a short window", () => {
+describe("Home's Needs you on a short window", () => {
   it("is one-line rows, opening in place by a click; nothing open at first", async () => {
     windowOf(800);
     const engine = new FakeEngine();
     stuckCards(engine);
     const { user } = await openMainWindow({ engine });
-    const held = await screen.findByRole("region", { name: "Stopping Atlas" });
+    const held = await screen.findByRole("region", { name: "Needs you" });
     const rows = await within(held).findAllByRole("button", { name: /^Email to sam/ });
     expect(rows).toHaveLength(3);
     expect(held.querySelector("[data-card]")).toBeNull();
@@ -108,7 +108,7 @@ describe("Home's Stopping Atlas on a short window", () => {
     const engine = new FakeEngine();
     stuckCards(engine);
     const { say } = await openMainWindow({ engine });
-    const held = await screen.findByRole("region", { name: "Stopping Atlas" });
+    const held = await screen.findByRole("region", { name: "Needs you" });
     await within(held).findAllByRole("button", { name: /^Email to sam/ });
     expect(phrasesSaid("Show me")).toHaveLength(1);
     const outcome = await say("Show me");
@@ -123,7 +123,7 @@ describe("Home's Stopping Atlas on a short window", () => {
     const engine = new FakeEngine();
     stuckCards(engine);
     await openMainWindow({ engine });
-    const held = await screen.findByRole("region", { name: "Stopping Atlas" });
+    const held = await screen.findByRole("region", { name: "Needs you" });
     expect(await within(held).findAllByRole("region", { name: /^Email to sam/ })).toHaveLength(1);
     expect(phrasesSaid("Show me")).toHaveLength(0);
     expect(held).not.toHaveTextContent("Show me");
@@ -136,7 +136,7 @@ describe("a resize after arrival", () => {
     const engine = new FakeEngine();
     stuckCards(engine);
     await openMainWindow({ engine });
-    const held = await screen.findByRole("region", { name: "Stopping Atlas" });
+    const held = await screen.findByRole("region", { name: "Needs you" });
     await within(held).findAllByRole("button", { name: /^Email to sam/ });
     act(() => window.resize(900));
     expect(within(held).queryAllByRole("region", { name: /^Email to sam/ })).toHaveLength(0);
@@ -153,7 +153,7 @@ describe("a resize after arrival", () => {
     const engine = new FakeEngine();
     stuckCards(engine);
     await openMainWindow({ engine });
-    const held = await screen.findByRole("region", { name: "Stopping Atlas" });
+    const held = await screen.findByRole("region", { name: "Needs you" });
     await within(held).findAllByRole("button", { name: /^Email to sam/ });
     act(() => window.resize(900));
     expect(within(held).getAllByRole("button", { name: /^Email to sam/ })).toHaveLength(3);
@@ -164,7 +164,7 @@ describe("a resize after arrival", () => {
     const engine = new FakeEngine();
     stuckCards(engine, 4);
     await openMainWindow({ engine });
-    const held = await screen.findByRole("region", { name: "Stopping Atlas" });
+    const held = await screen.findByRole("region", { name: "Needs you" });
     expect(await within(held).findAllByRole("region", { name: /^Email to sam/ })).toHaveLength(1);
     expect(within(held).getAllByRole("button", { name: /^Email to sam/ })).toHaveLength(2);
     act(() => window.resize(720));
@@ -176,7 +176,7 @@ describe("a resize after arrival", () => {
     const engine = new FakeEngine();
     stuckCards(engine);
     await openMainWindow({ engine });
-    const held = await screen.findByRole("region", { name: "Stopping Atlas" });
+    const held = await screen.findByRole("region", { name: "Needs you" });
     const [card] = await within(held).findAllByRole("region", { name: /^Email to sam/ });
     const lit = $arrived.get();
     act(() => window.resize(720));
@@ -204,7 +204,7 @@ describe("a resize after arrival", () => {
       proposed_at: Date.now() / 1000 - 600,
     });
     const { user } = await openMainWindow({ engine });
-    const held = await screen.findByRole("region", { name: "Stopping Atlas" });
+    const held = await screen.findByRole("region", { name: "Needs you" });
     const [card] = await within(held).findAllByRole("region", { name: EMAIL.summary });
     const field = card ? within(card).queryAllByRole("textbox").at(-1) : undefined;
     expect(field).toBeDefined();
@@ -233,7 +233,7 @@ describe("Home's one invitation", () => {
     const engine = new FakeEngine();
     stuckCards(engine);
     await openMainWindow({ engine });
-    const held = await screen.findByRole("region", { name: "Stopping Atlas" });
+    const held = await screen.findByRole("region", { name: "Needs you" });
     await within(held).findAllByRole("button", { name: /^Email to sam/ });
     expect(invitation()).toBe("show-me");
     const hint = within(held).getByText("and say").closest("p");
@@ -246,7 +246,7 @@ describe("Home's one invitation", () => {
     const engine = new FakeEngine();
     stuckCards(engine);
     await openMainWindow({ engine });
-    const held = await screen.findByRole("region", { name: "Stopping Atlas" });
+    const held = await screen.findByRole("region", { name: "Needs you" });
     await within(held).findAllByRole("region", { name: /^Email to sam/ });
     expect(invitation()).toBe("card");
   });
@@ -285,7 +285,7 @@ describe("the light after opening a Stopping row", () => {
       { status: "waiting", wait_reason: "connect" },
     );
     const { user } = await openMainWindow({ engine });
-    const held = await screen.findByRole("region", { name: "Stopping Atlas" });
+    const held = await screen.findByRole("region", { name: "Needs you" });
     const row = await within(held).findByRole("button", { name: /Slack stopped letting Atlas in/ });
     act(() => pickRow("finding:wingtip"));
     expect(onRow()).toBe(true);

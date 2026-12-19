@@ -50,7 +50,7 @@ llm:
   effort:
     run: high # chat
     compose: low # Compose over the user's screen or Atlas window
-    background_run: low # rounds, wake-ups, routines, tidy-up, card valuation and Rolodex readings
+    background_run: high # rounds, wake-ups, routines, tidy-up, card valuation and Rolodex readings
     compression_summary: high
     memory_upkeep: low # the hourly memory upkeep, and learning the user's voice
     title: none

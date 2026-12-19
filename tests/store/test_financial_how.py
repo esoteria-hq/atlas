@@ -163,9 +163,9 @@ def test_from_names_each_source_as_the_user_knows_it_never_its_yaml_csv_json_or_
         sources = viewed(database, key)["assessment"]["sources"]
         assert sources == [
             "Your email to Marcus Lee about order-7",
-            "The Acme pilot deal in your Rolodex",
-            "Acme's page in your Rolodex: The pilot is waiting on Priya's security review.",
-            "CRM export in your Rolodex",
+            "The Acme pilot deal in People",
+            "Acme's page in People: The pilot is waiting on Priya's security review.",
+            "CRM export in People",
             "Atlas's earlier money checks: The CRM export carries one deal: the Globex renewal, "
             "22,500 USD, in negotiation with Marcus Lee, who heads procurement there.",
             "Your past chats: marcus@globex.com",
@@ -443,7 +443,7 @@ def test_markdown_research_quoted_reads_as_plain_words() -> None:
     )
 
     assert sources == [
-        "Globex's page in your Rolodex: Globex renewal — in negotiation, for US$22,500, with "
+        "Globex's page in People: Globex renewal — in negotiation, for US$22,500, with "
         "Marcus Lee as the contact.",
         "Your files: Pricing: Plan, Price; Multi-year, $20,000 a year; Signed by Marcus; Send "
         "the letter; See the terms.",

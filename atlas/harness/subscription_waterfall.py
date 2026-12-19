@@ -1,0 +1,258 @@
+"""Subscription fallback waterfall: routes turns and side calls across connected $0 subscriptions
+(primary -> backup) on usage limits, auto-returns to primary at `resets_at`, and gates paid API key
+fallback behind explicit user approval."""
+
+import sqlite3
+from collections.abc import AsyncGenerator, Callable
+from contextlib import aclosing
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
+
+from atlas.harness import (
+    claude_subscription,
+    codex_subscription,
+    plan_limit,
+    subscription_choice,
+)
+from atlas.harness.events import MessageComplete, RunEvent, SubscriptionFallback
+from atlas.harness.model_errors import ModelError, PlanLimitFailover, PlanLimitHit
+from atlas.store import model_holds, model_keys
+from atlas.store import subscription_waterfall as store
+from atlas.store.model_keys import SubscriptionName
+from atlas.store.usage import Usage
+
+if TYPE_CHECKING:
+    from atlas.harness.loop import RunContext
+    from atlas.harness.openai_transport import ModelReply, ModelRequest
+    from atlas.harness.side_workers import SideCallPool
+
+_PLAN_LABEL: dict[SubscriptionName, str] = {"claude": "Claude", "chatgpt": "ChatGPT"}
+
+
+@dataclass(frozen=True)
+class ActiveFallback:
+    """The primary subscription is cooling down and the backup $0 subscription is serving."""
+
+    primary: SubscriptionName
+    active: SubscriptionName
+    resets_at: float | None
+
+
+def connected_subscriptions(database: sqlite3.Connection | None) -> tuple[SubscriptionName, ...]:
+    """Connected $0 subscriptions in priority order: primary first, optional backup second."""
+    primary = subscription_choice.chosen(database)
+    if primary is None:
+        return ()
+    if database is None:
+        return (primary,)
+    backup = store.backup(database)
+    if backup is not None and backup.name != primary:
+        return (primary, backup.name)
+    return (primary,)
+
+
+def ordered_subscriptions(
+    database: sqlite3.Connection | None, *, now: float
+) -> tuple[SubscriptionName, ...]:
+    """Non-cooling-down connected $0 subscriptions in priority order."""
+    connected = connected_subscriptions(database)
+    if not connected or database is None:
+        return connected
+    cooldowns = store.active_cooldowns(database, now=now)
+    return tuple(name for name in connected if name not in cooldowns)
+
+
+def active_fallback(database: sqlite3.Connection | None, *, now: float) -> ActiveFallback | None:
+    """Active $0 failover state when primary is cooling down and backup is ready to serve."""
+    connected = connected_subscriptions(database)
+    if len(connected) < 2 or database is None:
+        return None
+    primary, backup = connected[0], connected[1]
+    cooldowns = store.active_cooldowns(database, now=now)
+    if primary in cooldowns and backup not in cooldowns:
+        return ActiveFallback(primary, backup, cooldowns[primary].resets_at)
+    return None
+
+
+def earliest_reset(database: sqlite3.Connection | None, *, now: float) -> float | None:
+    """Earliest effective reset time among active cooldowns of connected subscriptions."""
+    connected = connected_subscriptions(database)
+    if not connected or database is None:
+        return None
+    cooldowns = store.active_cooldowns(database, now=now)
+    resets = [cooldowns[name].effective_reset() for name in connected if name in cooldowns]
+    return min(resets) if resets else None
+
+
+def all_limited(database: sqlite3.Connection | None, *, now: float) -> bool:
+    """Whether at least one subscription is connected and every connected one is cooling down."""
+    connected = connected_subscriptions(database)
+    if not connected or database is None:
+        return False
+    return not ordered_subscriptions(database, now=now)
+
+
+def _paid_fallback_active(database: sqlite3.Connection | None, *, now: float) -> bool:
+    """Whether all connected $0 subscriptions are limited AND the user explicitly approved using
+    their saved paid API key until reset."""
+    if database is None or not all_limited(database, now=now):
+        return False
+    if store.active_paid_fallback(database, now=now) is None:
+        return False
+    own = model_keys.saved(database)
+    return own is not None and own.refused_at is None
+
+
+def _all_limited_words(database: sqlite3.Connection | None) -> str:
+    """Plain words when every connected $0 subscription is at its usage limit."""
+    connected = connected_subscriptions(database)
+    if len(connected) >= 2:
+        return (
+            "Both your Claude and ChatGPT subscriptions have reached their usage limits for now."
+            " Send this again once one resets, or choose another option in Settings › Language."
+        )
+    if connected == ("chatgpt",):
+        return (
+            "Your ChatGPT plan has reached its Codex usage limit for now."
+            " Send this again once it resets."
+        )
+    return "Your Claude plan has reached its usage limit for now. Send this again once it resets."
+
+
+def turns(
+    run: "RunContext",
+    offered: frozenset[str],
+    request: Callable[[], "ModelRequest"],
+) -> AsyncGenerator[RunEvent] | None:
+    """Run a turn on the subscription waterfall, or return None when the turn should go through
+    the API-key loop (no subscription chosen, or all subscriptions limited with explicit paid-key
+    fallback approval)."""
+    now = run.now()
+    connected = connected_subscriptions(run.connection)
+    if not connected:
+        return None
+    if _paid_fallback_active(run.connection, now=now):
+        return None
+    return _waterfall_turns(run, offered, request, connected)
+
+
+async def _waterfall_turns(
+    run: "RunContext",
+    offered: frozenset[str],
+    request: Callable[[], "ModelRequest"],
+    connected: tuple[SubscriptionName, ...],
+) -> AsyncGenerator[RunEvent]:
+    now = run.now()
+    candidates = ordered_subscriptions(run.connection, now=now)
+    if not candidates:
+        resets_at = earliest_reset(run.connection, now=now)
+        words = _all_limited_words(run.connection)
+        model_holds.noted(
+            run.connection,
+            words,
+            cause="subscription plan limit",
+            now=now,
+            raises=True,
+            kind="plan_limit",
+            resets_at=resets_at,
+        )
+        if waiting := plan_limit.waits(run, Usage(), resets_at):
+            yield waiting
+            return
+        yield MessageComplete("error", "", words, usage=Usage(), reason="model_busy")
+        return
+
+    total = Usage()
+    primary = connected[0]
+    if candidates[0] != primary:
+        cooldown = store.active_cooldown(run.connection, primary, now=now)
+        yield SubscriptionFallback(
+            primary=primary,
+            active=candidates[0],
+            resets_at=cooldown.resets_at if cooldown is not None else None,
+        )
+
+    for index, name in enumerate(candidates):
+        has_next = index + 1 < len(candidates)
+        runner = (
+            claude_subscription.turns(run, offered, request, allow_failover=has_next)
+            if name == "claude"
+            else codex_subscription.turns(run, offered, request, allow_failover=has_next)
+        )
+        try:
+            async with aclosing(runner) as events:
+                async for event in events:
+                    if isinstance(event, MessageComplete) and total != Usage():
+                        yield MessageComplete(
+                            event.status,
+                            event.text,
+                            event.error,
+                            usage=total + event.usage,
+                            instruction_revision=event.instruction_revision,
+                            retry_after=event.retry_after,
+                            restarting=event.restarting,
+                            parked=event.parked,
+                            held=event.held,
+                            checked_in=event.checked_in,
+                            stalled=event.stalled,
+                            before_steps=event.before_steps,
+                            told=event.told,
+                            reason=event.reason,
+                            model_held=event.model_held,
+                            to_type=event.to_type,
+                        )
+                    else:
+                        yield event
+        except PlanLimitFailover as limited:
+            if isinstance(limited.usage, Usage):
+                total += limited.usage
+            next_sub = candidates[index + 1]
+            yield SubscriptionFallback(primary=name, active=next_sub, resets_at=limited.resets_at)
+        else:
+            return
+
+
+async def side_reply(
+    request: "ModelRequest",
+    body_for: Callable[["ModelRequest"], dict[str, Any]],
+    database: sqlite3.Connection | None,
+    *,
+    now: float,
+    side_pool: "SideCallPool | None",
+) -> "ModelReply | None":
+    """Answer a side call across the subscription waterfall. Returns None only when no subscription
+    applies or explicit paid-key fallback is active; never silently falls through to a paid key."""
+    connected = connected_subscriptions(database)
+    if not connected or not subscription_choice.plan_answers(request, allows_picture=True):
+        return None
+    if _paid_fallback_active(database, now=now):
+        return None
+    candidates = ordered_subscriptions(database, now=now)
+    if not candidates:
+        raise ModelError(_all_limited_words(database), status=429)
+    body = body_for(request)
+    last_error: ModelError | None = None
+    for index, name in enumerate(candidates):
+        try:
+            if name == "claude":
+                reply = await claude_subscription.once(request, body, database, side_pool=side_pool)
+            else:
+                reply = await codex_subscription.once(request, body, database, side_pool=side_pool)
+        except PlanLimitHit as limited:
+            if database is not None:
+                store.record_cooldown(
+                    database, name, now=now, resets_at=limited.resets_at, reason="rate_limit"
+                )
+            last_error = limited
+            if index + 1 < len(candidates):
+                continue
+            raise
+        if database is not None:
+            store.clear_cooldown(database, name)
+        return reply
+    assert last_error is not None
+    raise last_error
+
+
+def label(name: SubscriptionName) -> str:
+    return _PLAN_LABEL[name]

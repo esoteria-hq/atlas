@@ -83,7 +83,9 @@ describe("Home's Today's output", () => {
     expect(emailed).toHaveTextContent(`Allowed by your rule “${RULE}”`);
     expect(emailed).not.toHaveTextContent(/Did ·/);
     expect(emailed).toHaveTextContent("Grow $48,000");
-    expect(moved).toHaveTextContent("Allowed by Auto Review");
+    expect(moved).not.toHaveTextContent(/Auto Review/i);
+    expect(moved).not.toHaveAccessibleDescription(/Auto Review/i);
+    expect(moved).toHaveAccessibleDescription(/^Did, /);
     expect(moved).not.toHaveTextContent("Answer");
     expect(within(emailed).queryByRole("img", { name: "Done" })).toBeNull();
     expect(within(moved).queryByRole("img", { name: "Done" })).toBeNull();
@@ -131,6 +133,67 @@ describe("Home's Today's output", () => {
     expect(page).toHaveAccessibleDescription(/^Wrote, Atlas's own work · Dashboard creation/);
     expect(page.querySelector("[data-icon]")).toHaveAttribute("data-icon", "dashboard");
     expect(region).not.toHaveTextContent(/Sources/);
+  });
+
+  it("labels morning, pre-meeting, and post-meeting briefs at the right edge, never routine or atlas docs", async () => {
+    const engine = new FakeEngine();
+    report(engine, "Confirm tester readiness.md", "brief", 10, {
+      kind: "morning",
+      preview: "First move: check Ohio server.",
+    });
+    report(engine, "Daily Catch-Up.md", "pre-brief", 8, {
+      kind: "pre",
+      preview: "You and Akash at 10:30 pm.",
+    });
+    report(engine, "Investor Sync.md", "post-brief", 6, {
+      kind: "post",
+      preview: "Share retention numbers by Thursday.",
+    });
+    report(engine, "IPL dashboard.html", "Dashboard creation", 5, {
+      kind: "atlas",
+      page: true,
+    });
+    report(engine, "Pipeline check.md", "Pipeline check", 4, {
+      preview: "Three deals slipped.",
+    });
+    await openMainWindow({ engine, served: { meetings: "engine" } });
+
+    const region = await output();
+    const morning = await within(region).findByRole("button", {
+      name: "Confirm tester readiness, unread",
+    });
+    const pre = within(region).getByRole("button", { name: "Daily Catch-Up, unread" });
+    const post = within(region).getByRole("button", { name: "Investor Sync, unread" });
+    const atlasDoc = within(region).getByRole("button", { name: "IPL dashboard, unread" });
+    const routine = within(region).getByRole("button", { name: "Pipeline check, unread" });
+
+    expect(morning).toHaveTextContent(
+      /^Confirm tester readinessFirst move: check Ohio server\.Morning brief/,
+    );
+    expect(pre).toHaveTextContent(/^Daily Catch-UpYou and Akash at 10:30 pm\.Pre-meeting brief/);
+    expect(post).toHaveTextContent(
+      /^Investor SyncShare retention numbers by Thursday\.Post-meeting brief/,
+    );
+    expect(atlasDoc).not.toHaveTextContent(/Pre-meeting brief|Morning brief|Post-meeting brief/);
+    expect(routine).not.toHaveTextContent(/Pre-meeting brief|Morning brief|Post-meeting brief/);
+  });
+
+  it("keeps the right-aligned Morning brief pill on a read morning brief", async () => {
+    const engine = new FakeEngine();
+    report(engine, "Confirm tester readiness.md", "brief", 30, {
+      kind: "morning",
+      preview: "First move: check Ohio server.",
+      read: true,
+    });
+    await openMainWindow({ engine, served: { meetings: "engine" } });
+
+    const region = await output();
+    const morning = await within(region).findByRole("button", {
+      name: "Confirm tester readiness",
+    });
+    expect(morning).toHaveTextContent(
+      /^Confirm tester readinessFirst move: check Ohio server\.Morning brief/,
+    );
   });
 
   it("lists nothing a chat made: neither its document nor a result its request let go", async () => {
@@ -277,7 +340,7 @@ describe("Home's Today's output", () => {
     holdUp(engine);
     const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
 
-    expect(await screen.findByRole("region", { name: "Stopping Atlas" })).toBeVisible();
+    expect(await screen.findByRole("region", { name: "Needs you" })).toBeVisible();
     const region = await output();
     await within(region).findByRole("button", { name: actOf("Updated company 0") });
     await eventually(() => expect(rowsOf(region)).toHaveLength(3));
@@ -303,7 +366,7 @@ describe("Home's Today's output", () => {
     );
     holdUp(engine);
     await openMainWindow({ engine, served: { meetings: "engine" } });
-    expect(await screen.findByRole("region", { name: "Stopping Atlas" })).toBeVisible();
+    expect(await screen.findByRole("region", { name: "Needs you" })).toBeVisible();
     const region = await output();
     await within(region).findByRole("button", { name: actOf("Updated company 0") });
     await eventually(() => expect(rowsOf(region)).toHaveLength(1));
@@ -346,7 +409,7 @@ describe("Home's Today's output", () => {
     holdUp(engine);
     await openMainWindow({ engine, served: { meetings: "engine" } });
 
-    expect(await screen.findByRole("region", { name: "Stopping Atlas" })).toBeVisible();
+    expect(await screen.findByRole("region", { name: "Needs you" })).toBeVisible();
     const region = await output();
     const brief = await within(region).findByRole("button", { description: /^Morning brief/ });
     expect(brief).toHaveAccessibleName(/, unread$/);

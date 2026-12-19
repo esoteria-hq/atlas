@@ -15,15 +15,18 @@ export interface Piece {
 
 const DECKS = /\.(pptx?|key|odp)$/i;
 const SHEETS = /\.(xlsx?|xlsm|csv|ods|numbers)$/i;
-const SHOWN = new Set(["image", "office", "canvas", "doc", "pdf", "video"]);
+const AUDIO = /\.(mp3|wav|m4a|ogg|flac|aac)$/i;
+const VIDEOS = /\.(mp4|mov|webm|m4v)$/i;
+const SHOWN = new Set(["image", "office", "canvas", "doc", "pdf", "video", "audio"]);
 const KNOWN = new Set([...SHOWN, "text", "markdown", "other"]);
 
 export function pieceKindOf(file: Pick<ArtifactView, "kind" | "name">): PieceKind | null {
   const kind: string = file.kind;
+  if (kind === "audio" || AUDIO.test(file.name)) return "audio";
+  if (kind === "video" || (kind === "other" && VIDEOS.test(file.name))) return "video";
   if (!KNOWN.has(kind)) return "other";
   if (!SHOWN.has(kind)) return null;
   if (kind === "image") return "picture";
-  if (kind === "video") return "video";
   if (kind === "canvas") return "canvas";
   if (kind === "office") {
     if (DECKS.test(file.name)) return "deck";
@@ -85,7 +88,8 @@ export function waitingMakes(
     .sort((a, b) => b.startedAt - a.startedAt);
 }
 
-export type Filter = "all" | "picture" | "deck" | "document" | "sheet" | "canvas";
+export type Filter =
+  "all" | "picture" | "deck" | "document" | "sheet" | "canvas" | "video" | "audio";
 
 export const FILTERS: readonly { key: Filter; label: string }[] = [
   { key: "all", label: "All" },
@@ -94,6 +98,8 @@ export const FILTERS: readonly { key: Filter; label: string }[] = [
   { key: "document", label: "Documents" },
   { key: "sheet", label: "Sheets" },
   { key: "canvas", label: "Canvases" },
+  { key: "video", label: "Videos" },
+  { key: "audio", label: "Audio" },
 ];
 
 export function filtersFor(pieces: readonly Piece[]): readonly { key: Filter; label: string }[] {

@@ -94,7 +94,7 @@ describe("Obsidian's vault status", () => {
     ["C:\\", "C:\\"],
   ])("shows %s as %s on its card and in Manage, keeping the full path as title", (path, name) => {
     const c = vaultConnector(path);
-    expect(cardStatus(c, { offline: false, held: false })).toEqual({
+    expect(cardStatus(c, { offline: false })).toEqual({
       words: name,
       health: "ok",
       title: path,
@@ -106,9 +106,9 @@ describe("Obsidian's vault status", () => {
     });
   });
 
-  it("says Needs you when the vault cannot be reached and Off when disconnected", () => {
+  it("says Can't reach vault when the vault cannot be reached and Off when disconnected", () => {
     expect(localStatus(vaultConnector("/notes/Sales", { problem: "missing" }), false)).toEqual({
-      words: "Needs you",
+      words: "Can't reach vault",
       health: "lost",
     });
     expect(localStatus(vaultConnector("/notes/Sales", { connected: false }), false)).toEqual({

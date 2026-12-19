@@ -435,8 +435,11 @@ class StatusLineDirector:
     def _on_correction(self, state: _SessionState, text: str) -> None:
         if note := text.strip():
             state.follow_ups.append(note[:240])
+        state.latest_thought = ""
+        state.fallback_kind = state.published_origin = None
         state.generation += 1
         self._cancel_throttle_and_call(state)
+        state.dirty = True
         self._request_side_call(state, urgent=True)
 
     def finish(self, task: Task, *, yielded: bool = False) -> None:

@@ -1,4 +1,4 @@
-// Whenever Atlas is stopped, Home's order under the box is Stopping Atlas, then Today.
+// Whenever Atlas is stopped, Home's order under the box is Needs you, then Today.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
@@ -44,23 +44,23 @@ describe("Home's order under the box", () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it("with a stop, Stopping Atlas precedes Today", async () => {
+  it("with a stop, Needs you precedes Today", async () => {
     const engine = new FakeEngine();
     holdUp(engine);
     sevenToday(engine);
     await openMainWindow({ engine });
     const today = await output();
-    const stopping = await screen.findByRole("region", { name: "Stopping Atlas" });
+    const stopping = await screen.findByRole("region", { name: "Needs you" });
     expect(before(stopping, today)).toBe(true);
   });
 
-  it("with no stop, Today is first and Stopping Atlas is not drawn", async () => {
+  it("with no stop, Today is first and Needs you is not drawn", async () => {
     const engine = new FakeEngine();
     sevenToday(engine);
     await openMainWindow({ engine });
     const today = await output();
     await within(today).findByRole("button", { name: /^Report 0/ });
-    expect(screen.queryByRole("region", { name: "Stopping Atlas" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull();
     const sections = [...screen.getByRole("main").querySelectorAll("section[aria-labelledby]")];
     expect(sections[0]).toBe(today);
   });
@@ -70,7 +70,7 @@ describe("Home's order under the box", () => {
     stuckCards(engine, 5);
     sevenToday(engine);
     await openMainWindow({ engine });
-    const stopping = await screen.findByRole("region", { name: "Stopping Atlas" });
+    const stopping = await screen.findByRole("region", { name: "Needs you" });
     await within(stopping).findAllByRole("button", { name: /^Email to sam/ });
     const drawn = stopping.querySelectorAll("[data-need-row], [data-need]");
     expect(drawn).toHaveLength(3);
@@ -79,7 +79,7 @@ describe("Home's order under the box", () => {
     expect(before(stopping, today)).toBe(true);
   });
 
-  it("first run is unchanged: one sentence, and neither Today nor Stopping Atlas is in view", async () => {
+  it("first run is unchanged: one sentence, and neither Today nor Needs you is in view", async () => {
     const engine = new FakeEngine();
     engine.discovery = {
       state: "waiting",
@@ -94,7 +94,7 @@ describe("Home's order under the box", () => {
     await screen.findByText("Connect your email and Atlas starts looking.");
     const main = screen.getByRole("main");
     await waitFor(() => expect(main.querySelector("[data-first-run]")).not.toBeNull());
-    expect(screen.queryByRole("region", { name: "Stopping Atlas" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Updates" })).toBeNull();
   });
 });

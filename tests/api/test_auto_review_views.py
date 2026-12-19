@@ -329,7 +329,7 @@ def test_a_cloud_write_file_card_shows_path_size_binary_and_bounded_preview() ->
     assert by_label["Preview"].endswith("T" * 500)
 
 
-def test_a_binary_cloud_write_file_card_marks_binary_and_sanitizes_preview() -> None:
+def test_a_binary_cloud_write_file_card_shows_path_mime_size_and_sha_without_raw_bytes() -> None:
     card = _card("WriteFile", {"path": "~/blob.bin", "content": "abc\x00def"})
 
     block = auto_review_block(card)
@@ -337,10 +337,25 @@ def test_a_binary_cloud_write_file_card_marks_binary_and_sanitizes_preview() -> 
     assert block is not None and block.app == "Cloud computer"
     by_label = {line.label: line.value for line in block.lines}
     assert by_label["File"] == "~/blob.bin"
+    assert by_label["Type"] == "application/octet-stream"
     assert by_label["Size"] == "7 bytes"
-    assert by_label["Binary"] == "Yes"
-    assert "\x00" not in by_label["Preview"]
-    assert "\ufffd" in by_label["Preview"]
+    assert len(by_label["SHA-256"]) == 12
+    assert "Preview" not in by_label
+
+
+def test_a_connector_card_summarizes_large_base64_media_blobs() -> None:
+    import base64
+
+    png_bytes = b"\x89PNG\r\n\x1a\n" + (b"\x01\x02\x03\x04" * 200)
+    data_uri = "data:image/png;base64," + base64.b64encode(png_bytes).decode("ascii")
+    card = _card("RunAppAction", {"app": "linear", "image": data_uri})
+
+    block = auto_review_block(card)
+
+    assert block is not None
+    by_label = {line.label: line.value for line in block.lines}
+    assert by_label["Image"].startswith("[base64 omitted: image/png,")
+    assert "iVBOR" not in by_label["Image"]
 
 
 def test_command_cards_preserve_leading_and_trailing_hidden_and_bidi_characters() -> None:
@@ -360,3 +375,40 @@ def test_command_cards_preserve_leading_and_trailing_hidden_and_bidi_characters(
     assert {label: value for label, value, _was in shell_drawn.lines}["Command"] == raw
     assert review_block is not None
     assert {line.label: line.value for line in review_block.lines}["Command"] == raw
+
+
+@pytest.mark.parametrize(
+    ("tool", "arguments", "title"),
+    [
+        (
+            "WebFetch",
+            {"url": "https://www.sec.gov/Archives/edgar/data/2130357/anthropicpbc-sx1.htm"},
+            "Allow Atlas to read a page on sec.gov?",
+        ),
+        ("WebFetch", {"url": ""}, "Allow Atlas to read a web page?"),
+        ("WebSearch", {"search_term": "Anthropic S-1"}, "Allow Atlas to search the web?"),
+    ],
+)
+def test_historical_web_lookup_cards_say_read_not_make_changes(
+    tool: str, arguments: dict[str, Any], title: str
+) -> None:
+    card = _card(tool, arguments, review_failed=True, failure="timed_out")
+
+    block = auto_review_block(card)
+
+    assert auto_review_title(card) == title
+    assert block is not None and block.app == "Web"
+
+
+def test_computer_card_names_the_target_website_in_title_and_block() -> None:
+    card = _card(
+        "Computer",
+        {"action": "click", "target": "Submit payment"},
+        context={"url": "https://dashboard.stripe.com/billing"},
+        account="the cloud computer",
+    )
+
+    block = auto_review_block(card)
+
+    assert block is not None and block.site == "stripe.com"
+    assert auto_review_title(card) == "Allow Atlas to act on stripe.com?"

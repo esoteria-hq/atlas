@@ -127,33 +127,35 @@ def ensure_card(
     reworded after, its fix Connect (opening `connector`) or Try again; True when the user's Try
     again found it still wrong. A card the user stopped stays stopped until the connection is well
     again."""
-    task_id = watched_stuck_cards.open_task(database, key)
-    if task_id is not None and watched_stuck_cards.stopped(database, task_id):
-        return False
-    if task_id is None:
+    with transaction(database):
+        task_id = watched_stuck_cards.open_task(database, key)
+        if task_id is None:
+            task_id = watched_stuck_cards.adopt_open(database, key, origin_id, now)
+        if task_id is not None:
+            if watched_stuck_cards.stopped(database, task_id):
+                return False
+            watched_stuck_cards.reword(
+                database, task_id, title=title, text=text, fix=fix, connector=connector, now=now
+            )
+            return watched_stuck_cards.wait_again(database, task_id, now)
         session_id = uuid.uuid4().hex
-        with transaction(database):
-            agent.run(
-                session_id, title, trigger="event", toolset="proactive", allowed_tools=frozenset()
-            )
-            task = tasks.current(database, session_id)
-            assert task is not None
-            watched_stuck_cards.opened(
-                database,
-                key,
-                task.id,
-                title=title,
-                text=text,
-                origin_id=origin_id,
-                fix=fix,
-                connector=connector,
-                now=now,
-            )
+        agent.run(
+            session_id, title, trigger="event", toolset="proactive", allowed_tools=frozenset()
+        )
+        task = tasks.current(database, session_id)
+        assert task is not None
+        watched_stuck_cards.opened(
+            database,
+            key,
+            task.id,
+            title=title,
+            text=text,
+            origin_id=origin_id,
+            fix=fix,
+            connector=connector,
+            now=now,
+        )
         return False
-    watched_stuck_cards.reword(
-        database, task_id, title=title, text=text, fix=fix, connector=connector, now=now
-    )
-    return watched_stuck_cards.wait_again(database, task_id, now)
 
 
 def _what_is_wrong(

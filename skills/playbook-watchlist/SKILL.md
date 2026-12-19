@@ -31,7 +31,7 @@ Monitor the user's configured competitors, topics, and target accounts, reportin
 ## Each Run
 
 1. Read the user's configured `targets` and `alert_threshold` from preferences, and read prior cursors or seen URLs from working `state`.
-2. Check the Rolodex (`SearchRolodex`) for existing context on named target companies or people so updates connect to active relationships.
+2. Check People (`SearchRolodex`) for existing context on named target companies or people so updates connect to active relationships.
 3. Search for fresh developments since the last cursor using primary sources (official announcements, filings, changelogs, press releases, or direct product pages).
 4. Filter out duplicates already recorded in `state` and low-signal commentary that falls below `alert_threshold`.
 5. For each material finding, include:

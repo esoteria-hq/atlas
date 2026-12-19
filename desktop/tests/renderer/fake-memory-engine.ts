@@ -10,7 +10,7 @@ import type {
 } from "../../src/contract/generated";
 import { RPC_ERROR_CODES, SELLING_LABELS } from "../../src/contract/generated";
 
-type Read = "memory.overview" | "memory.files" | "memory.markers";
+type Read = "memory.overview" | "memory.files" | "memory.markers" | "memory.import_preview";
 type Write =
   | "memory.edit"
   | "memory.remove"
@@ -23,7 +23,8 @@ type Write =
   | "memory.dismiss_heard"
   | "memory.forget"
   | "memory.remove_marker"
-  | "memory.refresh_voice";
+  | "memory.refresh_voice"
+  | "memory.import_commit";
 type Handlers = {
   [M in Read | Write]: (
     params: RpcMethods[M]["params"],
@@ -192,6 +193,16 @@ export class FakeMemoryEngine {
         this.files.selling = value ? [...others, { key, value, shown: value }] : others;
         return {};
       }),
+    "memory.import_preview": (_params, { answer }) =>
+      answer({ items: [], ready_count: 0, protected_count: 0 }),
+    "memory.import_commit": (_params, exchange) =>
+      this.change("memory.import_commit", exchange, () => ({
+        imported: 0,
+        skipped_forgotten: 0,
+        skipped_secret: 0,
+        skipped_duplicate: 0,
+        rolodex_added: 0,
+      })),
   };
 
   private change<M extends Write>(

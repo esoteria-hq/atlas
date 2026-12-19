@@ -64,7 +64,7 @@ const CASTELL_CALL: CalendarMeeting = {
 
 async function openPerson(engine: FakeEngine, name: string, sources = {}) {
   const page = await openMainWindow({ engine, sources });
-  await railTo(page.user, "Rolodex");
+  await railTo(page.user, "People");
   await page.user.click(await screen.findByRole("tab", { name: /^Everyone/ }));
   await page.user.click(
     within(screen.getByRole("tabpanel")).getByRole("button", { name: new RegExp(name) }),
@@ -86,7 +86,7 @@ describe("a phrase said on a person's page", () => {
     engine.cards.set(DRAFT.id, structuredClone(DRAFT));
     engine.reader.reads("Do it", { verb: "approve" });
     const { say } = await openPerson(engine, "Dana Kim");
-    await screen.findByRole("button", { name: "Do it" });
+    await screen.findByRole("button", { name: "“Do it”" });
 
     expect(await say("Do it")).toMatchObject({
       kind: "acted",
@@ -96,7 +96,7 @@ describe("a phrase said on a person's page", () => {
 
     await undoRunsOut();
     expect((await engine.nextRun()).prompt).toBe(
-      "Send the renewal terms (Dana Kim, Rolodex page people/dana-kim.md)",
+      "Send the renewal terms (Dana Kim, People page people/dana-kim.md)",
     );
     expect(engine.reader.asked).toEqual([]);
     expect(engine.decisions).toMatchObject([]);
@@ -106,7 +106,7 @@ describe("a phrase said on a person's page", () => {
     const engine = new FakeEngine();
     engine.rolodexPages.fromRows([DANA]);
     const { user, say } = await openPerson(engine, "Dana Kim");
-    await screen.findByRole("button", { name: "Do it" });
+    await screen.findByRole("button", { name: "“Do it”" });
 
     await say("Do it, please.");
     expect(statuses()).toContain("Heard “Do it, please”. Handing it to Atlas in 5 sUndo");
@@ -114,21 +114,21 @@ describe("a phrase said on a person's page", () => {
     await undoRunsOut();
 
     expect(engine.requests.some((request) => request.method === "prompt.submit")).toBe(false);
-    expect(screen.getByRole("button", { name: "Do it" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "“Do it”" })).toBeInTheDocument();
   });
 
   it("“Draft a check-in” asks Atlas at once, and the rep stays on the page", async () => {
     const engine = new FakeEngine();
     engine.rolodexPages.fromRows([ELENA]);
     const { say } = await openPerson(engine, "Elena Novak");
-    await screen.findByRole("button", { name: "Draft a check-in" });
+    await screen.findByRole("button", { name: "“Draft a check-in”" });
 
     expect(await say("draft a check in")).toMatchObject({
       kind: "acted",
       notice: "Drafting a check-in.",
     });
     expect((await engine.nextRun()).prompt).toBe(
-      "Draft a check-in (Elena Novak, Rolodex page people/elena-novak.md)",
+      "Draft a check-in (Elena Novak, People page people/elena-novak.md)",
     );
     expect(screen.getByRole("heading", { level: 1, name: "Elena Novak" })).toBeInTheDocument();
     expect(statuses()).toContain(
@@ -153,7 +153,7 @@ describe("a phrase said on a person's page", () => {
     ).toBeInTheDocument();
   });
 
-  it("“Back to Rolodex” leaves a record no longer there at once", async () => {
+  it("“Back to People” leaves a record no longer there at once", async () => {
     const trail = new FakeTrail(
       [
         {
@@ -172,21 +172,21 @@ describe("a phrase said on a person's page", () => {
     await searchTo(user, "Activity");
     await unfoldTrail(user);
     await user.click(await screen.findByRole("button", { name: /Sam Lee moved to Harbor Co/ }));
-    await screen.findByRole("heading", { level: 1, name: "Not in your Rolodex" });
+    await screen.findByRole("heading", { level: 1, name: "Not in People" });
 
-    expect(await say("back to rolodex")).toMatchObject({
+    expect(await say("back to people")).toMatchObject({
       kind: "acted",
-      notice: "Going back to your Rolodex.",
-      short: "Going back.",
+      notice: "Going back to People.",
+      short: "Going back to People.",
     });
-    expect(await screen.findByRole("heading", { level: 1, name: "Rolodex" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "People" })).toBeInTheDocument();
   });
 
   it("“Try again” reads a record that didn't load, at once", async () => {
     const engine = new FakeEngine();
     engine.rolodexPages.fromRows([DANA]);
     const { user, say } = await openMainWindow({ engine });
-    await railTo(user, "Rolodex");
+    await railTo(user, "People");
     await screen.findByRole("tab", { name: /^Everyone/ });
     engine.rolodexPages.failing = true;
     await user.click(
@@ -196,14 +196,14 @@ describe("a phrase said on a person's page", () => {
 
     engine.rolodexPages.failing = false;
     expect(await say("Try again!")).toMatchObject({ kind: "acted", notice: "Trying again." });
-    expect(await screen.findByRole("button", { name: "Do it" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "“Do it”" })).toBeInTheDocument();
   });
 });
 
 async function openRolodexOn(engine: FakeEngine) {
   const page = await openMainWindow({ engine });
-  await railTo(page.user, "Rolodex");
-  await screen.findByRole("heading", { level: 1, name: "Rolodex" });
+  await railTo(page.user, "People");
+  await screen.findByRole("heading", { level: 1, name: "People" });
   return page;
 }
 

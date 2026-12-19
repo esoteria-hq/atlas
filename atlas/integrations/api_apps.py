@@ -8,7 +8,8 @@ import functools
 import json
 import logging
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
+from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
@@ -63,6 +64,8 @@ _AUTH: dict[ApiAuth, Callable[[str, str], _Carried]] = {
     "api_key": lambda key, _login: _Carried(query={QUERY_KEY: key}),
     "zoho": lambda token, _login: _Carried({"Authorization": f"Zoho-oauthtoken {token}"}),
     "ssws": lambda key, _login: _Carried({"Authorization": f"SSWS {key}"}),
+    "dd_api_key": lambda key, _login: _Carried({"DD-API-KEY": key}),
+    "pagerduty": lambda key, _login: _Carried({"Authorization": f"Token token={key}"}),
 }
 # A key in a request's address, as httpx logs every request's address at INFO.
 _KEY_IN_ADDRESS = re.compile(rf"([?&]{QUERY_KEY}=)[^&#\s\"']*")
@@ -183,13 +186,25 @@ async def run(
     action: str,
     arguments: Json,
     settings: Mapping[str, str] | None = None,
+    secrets: Mapping[str, str] | None = None,
+    *,
+    idempotency_key: str | None = None,
 ) -> Json:
     """The app's answer to its method `action` with `arguments`, as the user (`access_token` their
     token or key, `settings` the connection's): JSON as JSON, a list as `{"items": …}`, anything
     else as `{"text": …}`, without the fields the entry withholds. Raises ProviderError
     (`not_allowed`, nothing sent, for an excluded action or off-host address; `failed` for
     arguments the method doesn't take), httpx errors when the app doesn't answer."""
-    response = await send(app, http, access_token, action, arguments, settings)
+    response = await send(
+        app,
+        http,
+        access_token,
+        action,
+        arguments,
+        settings,
+        secrets,
+        idempotency_key=idempotency_key,
+    )
     if response.is_error:
         if app.id == "monid":
             from atlas.integrations import monid_api
@@ -245,6 +260,9 @@ async def send(
     action: str,
     arguments: Json,
     settings: Mapping[str, str] | None = None,
+    secrets: Mapping[str, str] | None = None,
+    *,
+    idempotency_key: str | None = None,
 ) -> httpx.Response:
     """The app's response to its method `action` with `arguments`, as `run` sends it, whatever it
     says. Raises ProviderError with nothing sent, as `run` does; httpx errors when the app doesn't
@@ -258,10 +276,11 @@ async def send(
         error = next(validator.iter_errors(arguments), None)
         if error is not None:
             raise ProviderError("failed", f"{app.name}'s {action} wasn't sent: {error.message}")
-    if app.id == "dataverse":
-        from atlas.integrations import dataverse_api
-
-        return await dataverse_api.send(http, access_token, action, arguments, settings or {})
+    custom = await _send_custom_api(
+        _CustomCall(app.id, http, access_token, action, arguments, settings or {}, secrets)
+    )
+    if custom is not None:
+        return custom
     arguments = await _prepared(app, method, http, access_token, action, arguments, settings)
     fields = method.body or {}
     login = (settings or {}).get(route.login, "") if route.login else route.basic_user
@@ -284,15 +303,8 @@ async def send(
             "not_allowed", f"{parts.hostname} isn't {app.name}'s API, so Atlas sent nothing there."
         )
     headers = {**route.headers, **carried.headers}
-    if action in route.idempotent_actions:
-        headers["Idempotency-Key"] = api_request_identity.idempotency_key()
-    for header, setting in route.bound_headers.items():
-        value = (settings or {}).get(setting, "")
-        if not value:
-            raise ProviderError("needs_reconnect", f"Connect {app.name} again to set {setting}.")
-        headers[header] = value
-    if app.id == "monid" and (workspace_id := (settings or {}).get("workspace_id")):
-        headers["x-workspace-id"] = workspace_id
+    _apply_idempotency_header(headers, route, method, action, idempotency_key)
+    _apply_bound_headers(app, route, headers, settings, secrets)
     if content is not None:
         headers["Content-Type"] = content_type
     query = {**method.query_defaults, **query}
@@ -311,6 +323,26 @@ async def send(
     return await http.request(
         method.http_method, url, params=params, content=content, headers=headers
     )
+
+
+def _apply_idempotency_header(
+    headers: dict[str, str],
+    route: ApiRoute,
+    method: Method,
+    action: str,
+    idempotency_key: str | None,
+) -> None:
+    idempotency_header = route.idempotency_header or "Idempotency-Key"
+    if action in route.idempotent_actions:
+        headers[idempotency_header] = idempotency_key or api_request_identity.idempotency_key()
+        return
+    if method.http_method.upper() in {"GET", "HEAD", "OPTIONS"}:
+        return
+    if idempotency_key:
+        headers[idempotency_header] = idempotency_key
+    elif route.idempotency_header:
+        with suppress(ProviderError):
+            headers[route.idempotency_header] = api_request_identity.idempotency_key()
 
 
 async def _prepared(
@@ -366,6 +398,120 @@ async def _prepared(
         await whatsapp_messaging.before_call(http, access_token, action, arguments, settings or {})
     arguments = api_preparations.prepare(app.id, action, arguments, settings or {})
     return arguments
+
+
+@dataclass(frozen=True)
+class _CustomCall:
+    app_id: str
+    http: httpx.AsyncClient
+    access_token: str
+    method_name: str
+    arguments: Json
+    settings: Mapping[str, str]
+    secrets: Mapping[str, str] | None
+
+
+async def _send_custom_api(call: _CustomCall) -> httpx.Response | None:
+    if call.app_id == "dataverse":
+        from atlas.integrations import dataverse_api
+
+        return await dataverse_api.send(
+            call.http, call.access_token, call.method_name, call.arguments, call.settings
+        )
+    if call.app_id == "aws":
+        from atlas.integrations import aws_api
+
+        return await aws_api.send(
+            call.access_token, call.method_name, call.arguments, call.settings, call.secrets
+        )
+    if call.app_id == "google_ads":
+        from atlas.integrations import google_ads_api
+
+        dev_token = (call.secrets or {}).get("developer_token", "")
+        return await google_ads_api.send(
+            call.http,
+            (call.access_token, dev_token),
+            call.method_name,
+            call.arguments,
+            call.settings,
+        )
+    if call.app_id == "plaid":
+        from atlas.integrations import plaid_api
+
+        plaid_secret = (call.secrets or {}).get("plaid_secret", "")
+        return await plaid_api.send(
+            call.http,
+            (call.access_token, plaid_secret),
+            call.method_name,
+            call.arguments,
+            call.settings,
+        )
+    senders = _token_custom_senders()
+    sender = senders.get(call.app_id)
+    if sender is None:
+        return None
+    return await sender(
+        call.http, call.access_token, call.method_name, call.arguments, call.settings
+    )
+
+
+def _token_custom_senders() -> Mapping[
+    str,
+    Callable[
+        [httpx.AsyncClient, str, str, Json, Mapping[str, str]],
+        Awaitable[httpx.Response],
+    ],
+]:
+    from atlas.integrations import (
+        bigquery_api,
+        box_api,
+        google_analytics_api,
+        instagram_api,
+        meta_ads_api,
+        mixpanel_api,
+        shopify_api,
+        snowflake_api,
+        square_api,
+        workday_api,
+        zoom_api,
+    )
+
+    return {
+        "bigquery": bigquery_api.send,
+        "snowflake": snowflake_api.send,
+        "shopify": shopify_api.send,
+        "google_analytics": google_analytics_api.send,
+        "meta_ads": meta_ads_api.send,
+        "square": square_api.send,
+        "instagram": instagram_api.send,
+        "mixpanel": mixpanel_api.send,
+        "box": box_api.send,
+        "zoom": zoom_api.send,
+        "workday": workday_api.send,
+    }
+
+
+def _apply_bound_headers(
+    app: App,
+    route: ApiRoute,
+    headers: dict[str, str],
+    settings: Mapping[str, str] | None,
+    secrets: Mapping[str, str] | None,
+) -> None:
+    for header, setting in route.bound_headers.items():
+        value = (settings or {}).get(setting, "")
+        if not value:
+            raise ProviderError("needs_reconnect", f"Connect {app.name} again to set {setting}.")
+        headers[header] = value
+    for header, secret_name in route.bound_secret_headers.items():
+        value = (secrets or {}).get(secret_name, "")
+        if not value:
+            raise ProviderError(
+                "needs_reconnect", f"Connect {app.name} again to set {secret_name}."
+            )
+        headers[header] = value
+    if app.id == "monid" and (workspace_id := (settings or {}).get("workspace_id")):
+        headers["x-workspace-id"] = workspace_id
 
 
 def _content(method: Method, arguments: Json, key: Mapping[str, str]) -> tuple[bytes | None, str]:

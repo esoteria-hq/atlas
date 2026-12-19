@@ -62,7 +62,7 @@ from atlas.api.teaching_processor import TeachingProcessor
 from atlas.api.tidy_up import TidyUp
 from atlas.api.wake_queue import IDLE_HEARTBEAT_EVERY, WakeQueue
 from atlas.api.write_up_parts import WriteUpReader
-from atlas.approvals import secure_form_fills
+from atlas.approvals import onepassword_leases, secure_form_fills
 from atlas.config_voice import meeting_speech_model, speech_model
 from atlas.connections import campaign_opt_outs
 from atlas.connections.instant_sources import InstantSources
@@ -77,6 +77,7 @@ from atlas.integrations.tavily import Tavily
 from atlas.integrations.typesafe import Decider
 from atlas.local_embeddings import LocalEmbeddingDownloads
 from atlas.local_models import LocalModels
+from atlas.local_tts import LocalTtsDownloads
 from atlas.memory.store import convert_old_files
 from atlas.proactive import guest_asks, next_check_wakes, routine_dispatch, trace_copy
 from atlas.side_model import SideModel
@@ -163,6 +164,7 @@ class Engine:
     sign_ins: SignIns
     speech_downloads: LocalModels = field(default_factory=LocalModels)
     embedding_downloads: LocalEmbeddingDownloads = field(default_factory=LocalEmbeddingDownloads)
+    tts_downloads: LocalTtsDownloads = field(default_factory=LocalTtsDownloads)
     relay_broker: RelayBroker | None = None
     wake: WakeQueue | None = None
 
@@ -216,6 +218,7 @@ def concerns(
         *_beside_recovery(engine, recovery, frozenset(work)),
         Concern(
             "ready_work",
+            start=recovery.release_stuck_reads,
             cadence=EveryPass(_unless_emergency_stopped(database, recovery.take_up_ready)),
             close=recovery.close,
             needs=(RESTART_YIELD,),
@@ -497,6 +500,7 @@ def _recovery_upkeep(engine: Engine, recovery: TaskRecovery) -> list[Concern]:
             _unless_emergency_stopped(database, lambda now: task_progress.wake(database, now=now)),
         ),
         _each_pass("model_holds", lambda now: model_holds.try_again(database, now=now)),
+        _each_pass("warm_chats", lambda _now: agent.warm_chats.sweep_idle()),
         _each_pass(
             "resumes",
             _unless_emergency_stopped(database, lambda now: resumes.resume_due(database, now)),
@@ -506,6 +510,7 @@ def _recovery_upkeep(engine: Engine, recovery: TaskRecovery) -> list[Concern]:
         _each_pass("stuck_fixes", lambda now: stuck_fixes.connected(database, now)),
         _each_pass("login_cards", lambda _now: login_cards.signed_in(database)),
         _each_pass("secure_form_fills", lambda _now: secure_form_fills.drop_ended(database)),
+        _each_pass("onepassword_leases", onepassword_leases.active_count),
         _each_pass("lost_access", lambda now: lost_access.resume(database, now)),
         _each_pass(
             "connected_carry_on",
@@ -647,7 +652,11 @@ def _local_models(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
         heard_here.append(VOICE_DETECTOR)
     local_models.drop_unfinished(*heard_here)
     devices, clock, models = engine.devices, engine.using.clock, engine.speech_downloads
-    database, embeddings = engine.using.database, engine.embedding_downloads
+    database, embeddings, tts = (
+        engine.using.database,
+        engine.embedding_downloads,
+        engine.tts_downloads,
+    )
     warmed: set[tuple[str, bool]] = set()
     warmed_embeddings: set[str] = set()
 
@@ -668,6 +677,10 @@ def _local_models(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
             SPEAKER_LABELS, desktop_on_line=desktop_on_line, now=clock().timestamp()
         )
 
+    async def stop_downloads() -> None:
+        await embeddings.stop()
+        await tts.stop()
+
     return [
         Concern(
             "local_models",
@@ -677,7 +690,7 @@ def _local_models(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
                 failed="keeping the local speech model ready failed; the next look tries again",
                 stalls_after=LOCAL_MODEL_DOWNLOAD_STALLS,
             ),
-            close=embeddings.stop,
+            close=stop_downloads,
         )
     ]
 

@@ -21,12 +21,12 @@ Use for finding suitable companies or people, qualifying a supplied list and gat
 
 1. Read the request and supplied inputs. Use current seller context, Your voice when relevant, selected Project evidence and explicit targeting. Ask only for a choice needed to identify the intended people or authorized work.
 2. Record target roles, company criteria, geography, count, exclusions and what counts as an acceptable result. Distinguish attempts from usable contacts; never imply that checking 200 people guarantees 200 verified emails.
-3. Reuse current acceptable information in authorized prospect lists, Rolodex records and supplied files. Resolve uncertain identities before combining information; preserve each fact's source and date.
+3. Reuse current acceptable information in authorized prospect lists, People records and supplied files. Resolve uncertain identities before combining information; preserve each fact's source and date.
 4. Discover the actual permitted people-search, email-finding, verification and research operations using Atlas tool discovery. Inspect their current schemas and selected connection. Load a provider usage guide when one is available and needed. A provider name alone establishes no capability.
 5. Honor requested providers and source restrictions. Connected-tool work consumes the user's allowances; actions that spend credits go through Atlas's review card before dispatch.
 6. Run the eligible operations for missing results. One operation may cover several needs; validate each returned result and avoid repeating accepted fresh work. Follow current tool execution outcomes; report pending or uncertain effects accurately.
 7. Qualify against the explicit criteria with evidence. A hard exclusion means omit that prospect regardless of fit score. Missing evidence remains unknown. Verify email deliverability for newly sourced cold contacts when the user or the plan asks for it and a verification tool is available; do not block outreach to an existing CRM lead whose address is already on their record.
-8. Save results through available Atlas operations, preserving partial successes, unresolved reasons and provenance. A prospect-list row is not automatically a Rolodex person. If persistence is unavailable, return the findings and state that limit.
+8. Save results through available Atlas operations, preserving partial successes, unresolved reasons and provenance. A prospect-list row is not automatically a person in People. If persistence is unavailable, return the findings and state that limit.
 
 ## Refinements
 

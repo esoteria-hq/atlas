@@ -1,0 +1,612 @@
+{
+  "source": "https://developer.squareup.com/reference/square",
+  "operations": [
+    {
+      "id": "list_locations",
+      "method": "GET",
+      "path": "/locations",
+      "about": "List business locations configured on the connected Square merchant account.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_location",
+      "method": "GET",
+      "path": "/locations/{location_id}",
+      "about": "Read address, currency, timezone, status, and capabilities for one Square location.",
+      "reads": true,
+      "parameters": {
+        "location_id": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "Square location ID."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "location_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": ["location_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_payments",
+      "method": "GET",
+      "path": "/payments",
+      "about": "List Square payments filtered by time window, location, amount, card brand, or last 4 digits.",
+      "reads": true,
+      "parameters": {
+        "begin_time": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Return payments created at or after this RFC 3339 timestamp."
+        },
+        "end_time": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Return payments created before this RFC 3339 timestamp."
+        },
+        "sort_order": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Sort direction: ASC or DESC."
+        },
+        "cursor": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Pagination cursor returned from a previous call."
+        },
+        "location_id": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Restrict payments to a specific Square location ID."
+        },
+        "total": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Exact total payment amount in minor currency units."
+        },
+        "last_4": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Filter by the last 4 digits of the payment card."
+        },
+        "card_brand": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Filter by card brand such as VISA, MASTERCARD, or AMERICAN_EXPRESS."
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum payments to return (1 to 100)."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "begin_time": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 64
+          },
+          "end_time": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 64
+          },
+          "sort_order": {
+            "type": "string",
+            "enum": ["ASC", "DESC"]
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "location_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "last_4": {
+            "type": "string",
+            "pattern": "^\\d{4}$"
+          },
+          "card_brand": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "search_orders",
+      "method": "POST",
+      "path": "/orders/search",
+      "about": "Search Square orders across one or more locations by state, date range, customer, or fulfillment.",
+      "reads": true,
+      "parameters": {},
+      "body": {
+        "location_ids": "array: List of 1 to 10 Square location IDs to search.",
+        "cursor": "string: Optional pagination cursor from a previous call.",
+        "query": "object: Optional Square SearchOrdersQuery with filter and sort.",
+        "limit": "integer: Maximum orders to return (1 to 100).",
+        "return_entries": "boolean: Return compact order entries instead of full order objects."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "location_ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "query": {
+            "type": "object",
+            "properties": {
+              "filter": { "type": "object" },
+              "sort": { "type": "object" }
+            },
+            "additionalProperties": false
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "return_entries": {
+            "type": "boolean"
+          }
+        },
+        "required": ["location_ids"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_catalog_items",
+      "method": "GET",
+      "path": "/catalog/list",
+      "about": "List Square catalog objects such as items, variations, categories, discounts, and taxes.",
+      "reads": true,
+      "parameters": {
+        "cursor": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Pagination cursor returned from a previous call."
+        },
+        "types": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Comma-separated uppercase catalog types such as ITEM,ITEM_VARIATION,CATEGORY."
+        },
+        "catalog_version": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Specific catalog version timestamp in milliseconds."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "types": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "catalog_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_customers",
+      "method": "GET",
+      "path": "/customers",
+      "about": "List customer profiles stored in the Square Customer Directory.",
+      "reads": true,
+      "parameters": {
+        "cursor": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Pagination cursor returned from a previous call."
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum customer profiles to return (1 to 100)."
+        },
+        "sort_field": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Field to sort customers by: DEFAULT or CREATED_AT."
+        },
+        "sort_order": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Sort direction: ASC or DESC."
+        },
+        "count": {
+          "in": "query",
+          "type": "boolean",
+          "required": false,
+          "about": "Include total customer count in the response."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "sort_field": {
+            "type": "string",
+            "enum": ["DEFAULT", "CREATED_AT"]
+          },
+          "sort_order": {
+            "type": "string",
+            "enum": ["ASC", "DESC"]
+          },
+          "count": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_invoices",
+      "method": "GET",
+      "path": "/invoices",
+      "about": "List Square invoices for a specific business location.",
+      "reads": true,
+      "parameters": {
+        "location_id": {
+          "in": "query",
+          "type": "string",
+          "required": true,
+          "about": "Square location ID whose invoices to list."
+        },
+        "cursor": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Pagination cursor returned from a previous call."
+        },
+        "limit": {
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "about": "Maximum invoices to return (1 to 100)."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "location_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": ["location_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "create_invoice",
+      "method": "POST",
+      "path": "/invoices",
+      "about": "Create a draft Square invoice for an order and customer recipient.",
+      "reads": false,
+      "parameters": {},
+      "body": {
+        "invoice": "object: Square Invoice object with location_id, optional order_id, primary_recipient, payment_requests, and delivery_method.",
+        "idempotency_key": "string: Optional idempotency key (auto-generated if omitted)."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "invoice": {
+            "type": "object",
+            "properties": {
+              "location_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+              "order_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+              "primary_recipient": {
+                "type": "object",
+                "properties": {
+                  "customer_id": { "type": "string", "minLength": 1, "maxLength": 128 }
+                },
+                "required": ["customer_id"],
+                "additionalProperties": false
+              },
+              "payment_requests": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 13,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "request_type": {
+                      "type": "string",
+                      "enum": ["BALANCE", "DEPOSIT", "INSTALLMENT"]
+                    },
+                    "due_date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+                    "tipping_enabled": { "type": "boolean" },
+                    "automatic_payment_source": {
+                      "type": "string",
+                      "enum": ["NONE", "CARD_ON_FILE", "BANK_ON_FILE"]
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "delivery_method": {
+                "type": "string",
+                "enum": ["EMAIL", "SHARE_MANUALLY", "SMS"]
+              },
+              "title": { "type": "string", "maxLength": 255 },
+              "description": { "type": "string", "maxLength": 65536 },
+              "invoice_number": { "type": "string", "maxLength": 191 },
+              "scheduled_at": { "type": "string", "minLength": 10, "maxLength": 64 },
+              "accepted_payment_methods": {
+                "type": "object",
+                "properties": {
+                  "card": { "type": "boolean" },
+                  "square_gift_card": { "type": "boolean" },
+                  "bank_account": { "type": "boolean" },
+                  "buy_now_pay_later": { "type": "boolean" },
+                  "cash_app_pay": { "type": "boolean" }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": ["location_id"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["invoice"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "create_payment_link",
+      "method": "POST",
+      "path": "/online-checkout/payment-links",
+      "about": "Create a Square hosted checkout payment link using either quick_pay or an order payload.",
+      "reads": false,
+      "parameters": {},
+      "body": {
+        "quick_pay": "object: Quick pay checkout item with name, price_money, and location_id.",
+        "order": "object: Order payload with location_id and line_items.",
+        "description": "string: Optional internal description for the payment link.",
+        "checkout_options": "object: Optional checkout behavior such as redirect_url or ask_for_shipping_address.",
+        "pre_populated_data": "object: Optional pre-filled buyer email or phone number.",
+        "payment_note": "string: Optional note attached to resulting payments.",
+        "idempotency_key": "string: Optional idempotency key (auto-generated if omitted)."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "payment_note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "quick_pay": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string", "minLength": 1, "maxLength": 255 },
+              "location_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+              "price_money": {
+                "type": "object",
+                "properties": {
+                  "amount": { "type": "integer", "minimum": 1, "maximum": 1000000000 },
+                  "currency": { "type": "string", "minLength": 3, "maxLength": 3 }
+                },
+                "required": ["amount", "currency"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["name", "location_id", "price_money"],
+            "additionalProperties": false
+          },
+          "order": {
+            "type": "object",
+            "properties": {
+              "location_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+              "line_items": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 100,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": { "type": "string", "minLength": 1, "maxLength": 512 },
+                    "quantity": { "type": "string", "minLength": 1, "maxLength": 12 },
+                    "catalog_object_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+                    "base_price_money": {
+                      "type": "object",
+                      "properties": {
+                        "amount": { "type": "integer", "minimum": 0, "maximum": 1000000000 },
+                        "currency": { "type": "string", "minLength": 3, "maxLength": 3 }
+                      },
+                      "required": ["amount", "currency"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["quantity"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["location_id", "line_items"],
+            "additionalProperties": false
+          },
+          "checkout_options": {
+            "type": "object",
+            "properties": {
+              "allow_tipping": { "type": "boolean" },
+              "redirect_url": { "type": "string", "minLength": 8, "maxLength": 2048 },
+              "ask_for_shipping_address": { "type": "boolean" }
+            },
+            "additionalProperties": false
+          },
+          "pre_populated_data": {
+            "type": "object",
+            "properties": {
+              "buyer_email": { "type": "string", "minLength": 3, "maxLength": 256 },
+              "buyer_phone_number": { "type": "string", "minLength": 5, "maxLength": 32 }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "update_catalog_item",
+      "method": "POST",
+      "path": "/catalog/object",
+      "about": "Update an existing Square catalog item's name, description, abbreviation, availability, or variations.",
+      "reads": false,
+      "parameters": {},
+      "body": {
+        "object_id": "string: Existing Square catalog item ID.",
+        "version": "integer: Current catalog object version for optimistic concurrency.",
+        "item_data": "object: Square CatalogItem fields to update.",
+        "present_at_all_locations": "boolean: Optional flag making the item available at all locations.",
+        "idempotency_key": "string: Optional idempotency key (auto-generated if omitted)."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "object_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "present_at_all_locations": {
+            "type": "boolean"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "item_data": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string", "minLength": 1, "maxLength": 512 },
+              "description": { "type": "string", "maxLength": 4096 },
+              "abbreviation": { "type": "string", "maxLength": 24 },
+              "label_color": { "type": "string", "maxLength": 6 },
+              "available_online": { "type": "boolean" },
+              "available_for_pickup": { "type": "boolean" },
+              "variations": {
+                "type": "array",
+                "maxItems": 250,
+                "items": { "type": "object" }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": ["object_id", "version", "item_data"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

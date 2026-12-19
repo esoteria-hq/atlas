@@ -7,7 +7,15 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 from atlas import bringing
-from atlas.harness.lessons_note import BAR, HEADING, READING, lessons_note
+from atlas.harness.lessons_note import (
+    BAR,
+    CHAT_BALANCED,
+    CHAT_BAR,
+    HEADING,
+    READING,
+    chat_report_bar,
+    lessons_note,
+)
 from atlas.memory import lessons
 from atlas.memory.lessons import Add, Evidence, Remove
 from atlas.source_evidence import ContextNote
@@ -37,12 +45,15 @@ def _wake_up() -> str:
         ).id
 
 
-def _note(task_id: str, history: list[Message]) -> tuple[str, str]:
+def _note(task_id: str, history: list[Message], *, reporting: bool = False) -> tuple[str, str]:
     with closing(connect()) as database:
         task = tasks.find(database, task_id)
         assert task is not None
         run = run_kind.of(database, task, decided_card=False)
-        return lessons_note(database, task, run, history, TODAY)
+        trusted, ref = lessons_note(database, task, run, history, TODAY)
+        if not trusted and reporting:
+            trusted = chat_report_bar(database, task, run)
+        return trusted, ref
 
 
 def _told(trusted: str, reference: str) -> Message:
@@ -132,3 +143,88 @@ def test_a_session_never_told_anything_hears_nothing_of_balanced_or_an_empty_fil
     assert trusted == READING
     assert "Keep bringing" in trusted
     assert reference == ""
+
+
+def _chat() -> str:
+    with closing(connect()) as database:
+        session = uuid.uuid4().hex
+        sessions.create_session(database, session, source="chat", model="gpt", now=records.NOW)
+        message = sessions.add_message(database, session, Message("user", "Hi"), now=records.NOW)
+        return tasks.begin(
+            database,
+            session_id=session,
+            message_id=message,
+            instruction="Hi",
+            trigger="chat",
+            toolset="chat",
+            owner="user",
+            now=records.NOW,
+        ).id
+
+
+def test_a_users_chat_receives_the_chat_bar_for_eager_and_quiet_without_lessons() -> None:
+    evidence = Evidence(TODAY - timedelta(days=5), TODAY, 5, 0, 0, ())
+    lessons.edit(
+        [Add("bring_less", LESSON, evidence, "five seen")],
+        by="review",
+        now=datetime.combine(TODAY, datetime.min.time(), UTC),
+        forgotten=lambda _: False,
+    )
+    chat = _chat()
+    assert _note(chat, []) == ("", ""), "balanced chat gets no extra note"
+
+    bringing.save_level("eager")
+    eager, ref = _note(chat, [])
+    assert eager == CHAT_BAR["eager"]
+    assert ref == "" and LESSON not in eager and READING not in eager
+    assert _note(chat, [_told(eager, "")]) == ("", ""), "told once"
+
+    bringing.save_level("quiet")
+    quiet, ref = _note(chat, [_told(eager, "")])
+    assert quiet == CHAT_BAR["quiet"] and ref == ""
+
+    bringing.save_level("balanced")
+    back, ref = _note(chat, [_told(eager, ""), _told(quiet, "")])
+    assert back == CHAT_BALANCED and ref == ""
+    assert _note(chat, [_told(eager, ""), _told(quiet, ""), _told(back, "")]) == ("", "")
+
+
+def test_a_users_chat_resurfaces_non_balanced_chat_bar_on_subagent_report_wake() -> None:
+    assert "Subagent's report" in CHAT_BAR["eager"]
+    assert "even when nothing is urgent" in CHAT_BAR["eager"]
+    assert "zero offers" in CHAT_BAR["eager"]
+
+    chat = _chat()
+    assert _note(chat, [], reporting=True) == ("", ""), "balanced wake stays quiet"
+
+    bringing.save_level("eager")
+    first_eager, _ = _note(chat, [])
+    assert first_eager == CHAT_BAR["eager"]
+    assert _note(chat, [_told(first_eager, "")]) == ("", ""), "ordinary turn does not repeat"
+    assert _note(chat, [_told(first_eager, "")], reporting=True) == (
+        CHAT_BAR["eager"],
+        "",
+    ), "subagent-report wake re-surfaces eager chat bar"
+    assert _note(chat, [_told(first_eager, ""), _told(first_eager, "")]) == ("", "")
+
+    bringing.save_level("quiet")
+    first_quiet, _ = _note(chat, [_told(first_eager, "")])
+    assert first_quiet == CHAT_BAR["quiet"]
+    assert _note(chat, [_told(first_eager, ""), _told(first_quiet, "")]) == ("", "")
+    assert _note(chat, [_told(first_eager, ""), _told(first_quiet, "")], reporting=True) == (
+        CHAT_BAR["quiet"],
+        "",
+    ), "subagent-report wake re-surfaces quiet chat bar"
+
+    bringing.save_level("balanced")
+    back, _ = _note(chat, [_told(first_quiet, "")], reporting=True)
+    assert back == CHAT_BALANCED
+    assert _note(chat, [_told(first_quiet, ""), _told(back, "")], reporting=True) == ("", "")
+
+    bringing.save_level("eager")
+    wake_up = _wake_up()
+    wake_first, _ = _note(wake_up, [])
+    assert BAR["eager"] in wake_first and READING in wake_first
+    assert _note(wake_up, [_told(wake_first, "")], reporting=True) == ("", ""), (
+        "background runs never repeat their bar on reporting wakes"
+    )

@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { BillingCancelReason, BillingCard, BillingInvoice } from "../../../contract/generated";
 import { dayOf, useBilling, usePlan } from "../../api/plan";
-import { toast, toastWithUndo } from "../../components/toast";
+import { toast, toastWithSilentUndo } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import {
   AlertDialog,
@@ -65,7 +65,7 @@ export function BillingTab() {
   const cancel = async (reason: BillingCancelReason | null) => {
     setAsking(false);
     if (!(await change(false, reason))) return;
-    toastWithUndo(
+    toastWithSilentUndo(
       plan?.until
         ? `Plan cancelled. Atlas stays on until ${dayOf(plan.until)}.`
         : "Plan cancelled.",

@@ -245,7 +245,7 @@ describe("a Mac app's Manage panel", () => {
   it("one macOS keeps out says so, with Open settings, then Check again", async () => {
     const computer = aMac("apple_notes", true);
     const { user, panel } = await openMac(computer, "Apple Notes");
-    expect(within(panel()).getByText("Needs you")).toBeInTheDocument();
+    expect(within(panel()).getByText("Needs Notes access")).toBeInTheDocument();
     expect(group(panel(), "What Atlas reads")).toHaveTextContent("StatusWaiting for macOS");
     const access = group(panel(), "macOS access");
     expect(within(access).queryByRole("button", { name: "Reopen Atlas" })).toBeNull();

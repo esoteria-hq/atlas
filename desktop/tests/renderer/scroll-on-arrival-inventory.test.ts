@@ -50,7 +50,22 @@ const NAMED: readonly (readonly [string, string, string])[] = [
   ["app/approvals/ApprovalsPage.tsx", 'found?.scrollIntoView?.({ block: "nearest" });', ARRIVAL],
   ["app/approvals/card-asking.tsx", "return bringOpenedIntoView(() =>", WITHIN],
   ["app/calendar/CalendarPage.tsx", 'rail.current?.scrollIntoView({ block: "start" });', WITHIN],
+  [
+    "app/cards/ProductCard.tsx",
+    'child.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });',
+    WITHIN,
+  ],
   ["app/connectors/ConnectedList.tsx", "bringIntoView(card, { smooth: true });", WITHIN],
+  [
+    "app/files/PdfPages.tsx",
+    'slot?.scrollIntoView?.({ behavior: "smooth", block: "start" });',
+    WITHIN,
+  ],
+  [
+    "app/files/SheetGrid.tsx",
+    'cell?.scrollIntoView?.({ block: "nearest", inline: "nearest" });',
+    WITHIN,
+  ],
   ["app/first-launch/ChooseAi.tsx", "bringIntoView(box, { smooth: true });", WITHIN],
   [
     "app/documents/DocumentReader.tsx",
@@ -71,6 +86,11 @@ const NAMED: readonly (readonly [string, string, string])[] = [
   ["app/needs/NeedsList.tsx", "bringOpenedIntoView(find);", WITHIN],
   ["app/needs/NeedsList.tsx", "if (Math.abs(off) >= 1) pane.scrollTop += off;", WITHIN],
   ["app/page-ask/PageAsk.tsx", 'newest.scrollIntoView({ block: "end" });', ARRIVAL],
+  [
+    "app/rolodex/RolodexPage.tsx",
+    'target.scrollIntoView?.({ behavior: "smooth", block: "start" });',
+    WITHIN,
+  ],
   [
     "app/session/FullBox.tsx",
     "if (card) bringIntoView(card, { smooth: true, foot: cardFoot(card) });",
@@ -99,6 +119,7 @@ const NAMED: readonly (readonly [string, string, string])[] = [
     "void longList.current.scrollToEnd({ animated: !prefersReducedMotion() });",
     WITHIN,
   ],
+  ["app/session/SessionPage.tsx", "target?.scrollIntoView({", WITHIN],
   ["app/settings/AutoReview.tsx", 'words.scrollIntoView?.({ block: "center" });', ARRIVAL],
   [
     "app/settings/SettingsPage.tsx",

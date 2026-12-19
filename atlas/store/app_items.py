@@ -42,6 +42,7 @@ _BY_SOURCE = {
     "graph.transcripts": "teams",
     "slack.thread": "slack",
     "linear.issue": "linear",
+    "pagerduty.incident": "pagerduty",
     "device.imessage": "imessage",
     "device.note": "apple_notes",
     "device.obsidian": "obsidian",

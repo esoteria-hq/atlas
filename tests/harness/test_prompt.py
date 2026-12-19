@@ -254,7 +254,7 @@ def test_the_record_is_read_first_and_the_users_corrections_always_win() -> None
         prompt(without={"UpdateOpenItems"}), "# People, companies and documents"
     )
 
-    assert "The Rolodex and Open items together are the record" in people
+    assert "People and Open items together are the record" in people
     assert "when the answer depends on what they hold, start there" in people
     assert people.index("Look things up when the answer depends on them") < people.index(
         "together are the record"
@@ -698,7 +698,7 @@ def test_the_users_own_run_catches_a_page_up_and_any_other_leaves_a_note() -> No
 
     assert "bring the page up to date with UpdateRolodex" in chat
     assert "LeaveRolodexNote" not in chat
-    assert "goes in a Rolodex note with LeaveRolodexNote" in woken
+    assert "goes in a note with LeaveRolodexNote" in woken
     assert "UpdateRolodex" not in woken
     assert "the next reading brings the page up to date" in woken
 
@@ -708,13 +708,13 @@ def test_what_the_user_says_about_someone_is_written_now_marked_you_said() -> No
 
     assert "change the page now with UpdateRolodex" in where
     assert "marked **You said** with the date" in where
-    assert "the Rolodex's next reading files from this chat" in where
+    assert "Atlas's next People reading files from this chat" in where
 
 
 def test_a_run_that_changes_no_page_keeps_what_it_learns_of_people_in_a_note() -> None:
     where = section(prompt("first_discovery"), WHERE_THINGS_GO)
 
-    assert "goes in a Rolodex note with LeaveRolodexNote" in where
+    assert "goes in a note with LeaveRolodexNote" in where
     assert "UpdateRolodex" not in where
 
 

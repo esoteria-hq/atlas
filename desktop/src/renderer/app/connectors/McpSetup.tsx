@@ -98,11 +98,9 @@ export function McpSetup({ onClose, target }: { onClose: () => void; target: Mcp
               ? transport === "http" && auth === "oauth"
                 ? "Waiting for sign-in…"
                 : "Connecting…"
-              : setup
+              : setup || preset || (transport === "http" && auth === "oauth")
                 ? "Connect"
-                : transport === "http" && auth === "oauth"
-                  ? "Connect"
-                  : "Inspect tools"}
+                : "Inspect tools"}
           </Button>
         </>
       }

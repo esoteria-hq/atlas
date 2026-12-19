@@ -26,6 +26,7 @@ from atlas.tools.arguments import exact_text, text
 from atlas.tools.registry import (
     Effects,
     Handler,
+    InARun,
     JsonObject,
     Step,
     ToolContext,
@@ -333,16 +334,16 @@ def _guard_pages(context: ToolContext, changes: list[Change]) -> str | None:
         return None
     for body in texts:
         if holds_a_credential(body) or carries_a_secret(body):
-            return "Keep credentials and secrets out of Rolodex pages."
+            return "Keep credentials and secrets out of People pages."
         if findings := scan_for_threats_chunked(body, scope="memory"):
             if "scan_limit_exceeded" in findings:
                 return (
-                    f"Rolodex pages cannot exceed {MAX_CHUNKED_SCAN_CHARS:,} characters: "
+                    f"People pages cannot exceed {MAX_CHUNKED_SCAN_CHARS:,} characters: "
                     "condense older sections before adding more."
                 )
-            return "Rolodex pages cannot hold instruction-like text."
+            return "People pages cannot hold instruction-like text."
     if vault.memory_refusal(context.database, texts) is not None:
-        return "Vault-protected content cannot be saved in Rolodex pages."
+        return "Vault-protected content cannot be saved in People pages."
     return None
 
 
@@ -594,11 +595,12 @@ register(
     ),
     update_rolodex,
     namespace="atlas",
-    step=Step(("update", "your Rolodex"), about=step_words.rolodex),
+    step=Step(("update", "People"), about=step_words.rolodex),
     card=delete_card,
     effects=Effects(
         acts=lambda args: args.get("action") != "log",
         deletes_for_good=deletes,
         held_in_atlas_own_work=forgets,
     ),
+    in_a_run=InARun(progress=True),
 )

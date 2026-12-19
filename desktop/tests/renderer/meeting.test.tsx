@@ -647,7 +647,7 @@ describe("a meeting's page", () => {
 
   it("a person's page leads with a meeting with them today, and opens it", async () => {
     const { user } = await openMainWindow({ engine: rolodex(), sources: sources() });
-    await railTo(user, "Rolodex");
+    await railTo(user, "People");
     await user.click(
       await within(screen.getByRole("tabpanel")).findByRole("button", { name: /Marcus Lee/ }),
     );

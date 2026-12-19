@@ -41,14 +41,13 @@ _RESEARCHED = frozenset(
 _VENDOR_MCP = frozenset(
     {
         *("atlassian", "asana", "monday", "clickup", "todoist", "airtable", "calendly"),
-        *("fireflies", "intercom", "dropbox", "gamma", "canva", "miro"),
+        *("fireflies", "dropbox", "gamma", "canva", "miro"),
     }
 )
 _SWITCHED_OFF = frozenset(
     {
-        *("activecampaign", "smartlead", "lusha", "zerobounce", "dropcontact"),
+        *("smartlead", "lusha", "zerobounce", "dropcontact"),
         *("affinity", "dayai", "leadmagic", "explorium", "bouncer", "fullenrich"),
-        *("fireflies", "intercom"),
     }
 )
 
@@ -238,9 +237,26 @@ def test_the_table_holds_researched_mcp_and_api_apps_once_each() -> None:
         "docusign",
         "x",
         "linkedin_publish",
+        "datadog",
+        "pagerduty",
+        "aws",
+        "intercom",
+        "bigquery",
+        "snowflake",
+        "shopify",
+        "google_analytics",
+        "google_ads",
+        "meta_ads",
+        "square",
+        "instagram",
+        "plaid",
+        "mixpanel",
+        "box",
+        "zoom",
+        "workday",
     }
     assert {app.id for app in APPS} == _RESEARCHED | _VENDOR_MCP | api_batch
-    assert len(APPS) == len(_RESEARCHED) + len(_VENDOR_MCP) + len(api_batch) == 63
+    assert len(APPS) == len(_RESEARCHED) + len(_VENDOR_MCP) + len(api_batch) == 79
 
 
 def test_every_app_has_its_shelf_route_and_wire_provider() -> None:

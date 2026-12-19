@@ -31,6 +31,12 @@ import {
   type SubscriptionName,
 } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
+import {
+  approvePaidFallbackView,
+  leaveTargetedView,
+  saveBackupView,
+  swapSubscriptionsView,
+} from "./fake-model-key-waterfall";
 
 type Handlers = FakeEngine["handlers"];
 type Method =
@@ -45,6 +51,9 @@ type Method =
   | "model_key.remove_subagent"
   | "model_key.use_subscription"
   | "model_key.leave_subscription"
+  | "model_key.swap_subscriptions"
+  | "model_key.approve_paid_fallback"
+  | "model_key.revoke_paid_fallback"
   | "model_key.set_effort"
   | "model_key.programs"
   | "model_key.local_servers";
@@ -172,6 +181,13 @@ export class FakeModelKey {
   /** Live model choices returned for Claude and ChatGPT subscriptions. */
   claudeChoices: ModelChoiceView[] | null = null;
   codexChoices: ModelChoiceView[] | null = null;
+  /** Optional CLI version and update metadata returned by `model_key.programs`. */
+  claudeVersion: string | null = null;
+  claudeLatestVersion: string | null = null;
+  claudeUpdate: string | null = null;
+  codexVersion: string | null = null;
+  codexLatestVersion: string | null = null;
+  codexUpdate: string | null = null;
   /** Recorded `refresh` flags from `model_key.programs` and `model_key.models`. */
   readonly programsRefreshes: boolean[] = [];
   readonly modelsRefreshes: { provider: ModelProviderName; refresh: boolean }[] = [];
@@ -552,7 +568,10 @@ export class FakeModelKey {
       this.view = { ...this.atlasKey(), background, subagent, ...(on && this.onSubscription(on)) };
       answer(structuredClone(this.view));
     },
-    "model_key.use_subscription": ({ name, token, sign_in, model }, { answer, refuse }) => {
+    "model_key.use_subscription": (
+      { name, token, sign_in, model, role = "primary" },
+      { answer, refuse },
+    ) => {
       const kept = this.view.subscription?.name === name ? this.signIn : "program";
       const from: SignIn = token ? "token" : (sign_in ?? kept);
       const forAtlas = name === "claude" ? this.claudeForAtlas : this.codexForAtlas;
@@ -565,6 +584,18 @@ export class FakeModelKey {
             ? this.codexRefusal()
             : this.refusal(from === "token" ? (token ?? this.token) : null);
       if (words) return refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: words });
+      if (role === "backup") {
+        const res = saveBackupView(this.view, {
+          name,
+          from,
+          model: model ?? null,
+          codexNote: this.codexNote,
+          now: NOW,
+        });
+        if (!res.ok) return refuse(res.refuse);
+        this.view = res.view;
+        return answer(structuredClone(this.view));
+      }
       this.token = name === "claude" && from === "token" ? (token ?? this.token) : null;
       this.signIn = from;
       const keptSubagent =
@@ -574,7 +605,33 @@ export class FakeModelKey {
       this.view = {
         ...this.view,
         ...this.onSubscription(name, model ?? null),
+        waterfall: {
+          ...this.view.waterfall,
+          backup:
+            this.view.waterfall?.backup?.name === name
+              ? null
+              : (this.view.waterfall?.backup ?? null),
+        },
         subagent: keptSubagent,
+      };
+      answer(structuredClone(this.view));
+    },
+    "model_key.swap_subscriptions": (_params, { answer, refuse }) => {
+      const res = swapSubscriptionsView(this.view, NOW);
+      if (!res.ok) return refuse(res.refuse);
+      this.view = res.view;
+      answer(structuredClone(this.view));
+    },
+    "model_key.approve_paid_fallback": (_params, { answer, refuse }) => {
+      const res = approvePaidFallbackView(this.view, NOW);
+      if (!res.ok) return refuse(res.refuse);
+      this.view = res.view;
+      answer(structuredClone(this.view));
+    },
+    "model_key.revoke_paid_fallback": (_params, { answer }) => {
+      this.view = {
+        ...this.view,
+        waterfall: { ...this.view.waterfall, paid_fallback: null },
       };
       answer(structuredClone(this.view));
     },
@@ -613,6 +670,9 @@ export class FakeModelKey {
           models: claudeChoices.map((choice) => choice.name),
           model_choices: structuredClone(claudeChoices),
           models_listed: this.claudeChoices !== null,
+          version: this.claudeVersion,
+          latest_version: this.claudeLatestVersion,
+          update: this.claudeUpdate,
         },
         chatgpt: {
           state: this.codex === "api-key" ? "signed-out" : this.codex,
@@ -623,6 +683,9 @@ export class FakeModelKey {
           models: codexChoices.map((choice) => choice.name),
           model_choices: structuredClone(codexChoices),
           models_listed: this.codexChoices !== null,
+          version: this.codexVersion,
+          latest_version: this.codexLatestVersion,
+          update: this.codexUpdate,
         },
       });
     },
@@ -633,7 +696,12 @@ export class FakeModelKey {
       this.view = { ...this.view, effort };
       answer(structuredClone(this.view));
     },
-    "model_key.leave_subscription": (_params, { answer }) => {
+    "model_key.leave_subscription": (params, { answer }) => {
+      const targeted = leaveTargetedView(this.view, params?.name ?? null);
+      if (targeted) {
+        this.view = targeted;
+        return answer(structuredClone(this.view));
+      }
       this.token = null;
       this.signIn = "program";
       const background = this.view.background ?? null;
@@ -647,6 +715,7 @@ export class FakeModelKey {
               ...this.view,
               use: "own-key",
               subscription: null,
+              waterfall: {},
               background,
               subagent: keptSubagent,
               recipients: this.view.provider ? recipientsOf(this.view.provider) : [],

@@ -1,0 +1,301 @@
+{
+  "source": "https://developers.google.com/google-ads/api/rest/overview",
+  "operations": [
+    {
+      "id": "list_accessible_customers",
+      "method": "GET",
+      "path": "/v18/customers:listAccessibleCustomers",
+      "about": "List Google Ads customer resource names directly accessible by the connected OAuth credentials.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_customer",
+      "method": "POST",
+      "path": "/v18/customers/{customer_id}/googleAds:search",
+      "about": "Read customer ID, descriptive name, currency code, timezone, and status for the connected Google Ads account.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 16
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "search_campaigns",
+      "method": "POST",
+      "path": "/v18/customers/{customer_id}/googleAds:search",
+      "about": "Search Google Ads campaigns with status, channel type, and budget resource names.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 16
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ENABLED", "PAUSED", "REMOVED"]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_campaign_metrics",
+      "method": "POST",
+      "path": "/v18/customers/{customer_id}/googleAds:search",
+      "about": "Read impressions, clicks, cost_micros, conversions, and conversion value for Google Ads campaigns.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 16
+          },
+          "campaign_id": {
+            "type": ["integer", "string"]
+          },
+          "date_range": {
+            "type": "string",
+            "enum": [
+              "TODAY",
+              "YESTERDAY",
+              "LAST_7_DAYS",
+              "LAST_14_DAYS",
+              "LAST_30_DAYS",
+              "THIS_MONTH",
+              "LAST_MONTH"
+            ]
+          },
+          "start_date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "end_date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "search_ad_groups",
+      "method": "POST",
+      "path": "/v18/customers/{customer_id}/googleAds:search",
+      "about": "Search ad groups with campaign association, status, and CPC bid micros.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 16
+          },
+          "campaign_id": {
+            "type": ["integer", "string"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ENABLED", "PAUSED", "REMOVED"]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "search_keywords",
+      "method": "POST",
+      "path": "/v18/customers/{customer_id}/googleAds:search",
+      "about": "Search keyword criteria, match types, quality scores, and performance metrics.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 16
+          },
+          "campaign_id": {
+            "type": ["integer", "string"]
+          },
+          "ad_group_id": {
+            "type": ["integer", "string"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ENABLED", "PAUSED", "REMOVED"]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "search_gaql",
+      "method": "POST",
+      "path": "/v18/customers/{customer_id}/googleAds:search",
+      "about": "Execute a strictly read-only Google Ads Query Language (GAQL) SELECT query.",
+      "reads": true,
+      "parameters": {},
+      "body": {
+        "query": "string: Read-only GAQL SELECT ... FROM ... query.",
+        "page_size": "integer: Maximum rows per page (1 to 1000).",
+        "page_token": "string: Optional pagination token."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 16
+          },
+          "query": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 8192
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "page_token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "pause_campaign",
+      "method": "POST",
+      "path": "/v18/customers/{customer_id}/campaigns:mutate",
+      "about": "Pause a Google Ads campaign by setting its status to PAUSED.",
+      "reads": false,
+      "parameters": {},
+      "body": {
+        "campaign_id": "string: Numeric Google Ads campaign ID to pause."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 16
+          },
+          "campaign_id": {
+            "type": ["integer", "string"]
+          }
+        },
+        "required": ["campaign_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "enable_campaign",
+      "method": "POST",
+      "path": "/v18/customers/{customer_id}/campaigns:mutate",
+      "about": "Enable a paused Google Ads campaign by setting its status to ENABLED.",
+      "reads": false,
+      "parameters": {},
+      "body": {
+        "campaign_id": "string: Numeric Google Ads campaign ID to enable."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 16
+          },
+          "campaign_id": {
+            "type": ["integer", "string"]
+          }
+        },
+        "required": ["campaign_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "update_campaign_budget",
+      "method": "POST",
+      "path": "/v18/customers/{customer_id}/campaignBudgets:mutate",
+      "about": "Update a Google Ads campaign budget amount in micros (1,000,000 micros = 1 currency unit).",
+      "reads": false,
+      "parameters": {},
+      "body": {
+        "budget_id": "string: Numeric Google Ads campaign budget ID.",
+        "amount_micros": "integer: New daily budget amount in micros."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 16
+          },
+          "budget_id": {
+            "type": ["integer", "string"]
+          },
+          "amount_micros": {
+            "type": "integer",
+            "minimum": 10000,
+            "maximum": 10000000000000
+          }
+        },
+        "required": ["budget_id", "amount_micros"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

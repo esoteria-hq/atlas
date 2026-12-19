@@ -10,7 +10,7 @@ usage() {
 Installs Atlas's engine on this computer and keeps it running.
 
   install.sh [--from <git address or folder>] [--ref <branch, tag or commit>] [--port <n>]
-             [--cloud-computer docker] [--no-browser | --browser] [--listen <address> | --no-listen]
+             [--cloud-computer docker|smolvm] [--no-browser | --browser] [--listen <address> | --no-listen]
              [--keep-keychain-key] [--update] [--no-app] [--web | --no-web] [--machine]
   install.sh --prewarm --ref <40-hex-commit> [--from <git address or folder>]
   install.sh --uninstall [--remove-data] [--machine]
@@ -18,7 +18,7 @@ Installs Atlas's engine on this computer and keeps it running.
   --from            where to get Atlas's code (default: https://github.com/esoteria-hq/atlas)
   --ref             which version of it (default: that source's own)
   --port            the engine's port on 127.0.0.1 (default: 8700)
-  --cloud-computer  docker: also run Atlas's cloud computer in Docker on this computer
+  --cloud-computer  docker or smolvm: also run Atlas's cloud computer on this computer
   --no-browser      don't give Atlas its own Chrome on this computer (remembered; --browser undoes it)
   --listen          let the Atlas app on your other computers reach this engine at <address>, this
                     computer's address on your network or Tailscale (such as 192.168.1.20), and
@@ -44,6 +44,16 @@ EOF
 }
 
 run_cloud_computer() {
+  if [ "$cloud_computer" = smolvm ]; then
+    say_step cloud-computer "Starting Atlas's cloud computer in smolvm"
+    if (cd "$atlas_home" && quietly env ATLAS_HOME="$atlas_home" "$atlas" cloud-computer smolvm); then
+      say_note "Atlas's cloud computer runs in smolvm."
+    else
+      say_note "The smolvm cloud computer didn't start; install.log says why."
+      cloud_failed=yes
+    fi
+    return 0
+  fi
   say_step cloud-computer "Starting Atlas's cloud computer in Docker"
   if ! command -v docker >/dev/null 2>&1 || ! quietly docker info; then
     say_note "Docker isn't running here, so the cloud computer didn't start. Start Docker and run this again."
@@ -213,7 +223,7 @@ install() {
     set_up_profile
     make_vault_key
     keep_esoteria_apps
-    [ "$cloud_computer" = docker ] && run_cloud_computer
+    [ -n "$cloud_computer" ] && run_cloud_computer
     [ "$supervisor" = systemd ] && leave_processes
     [ "$supervisor" = processes ] && leave_systemd_units
     if [ "$browser" = yes ]; then run_atlas_chrome; else stop_atlas_chrome; fi
@@ -291,7 +301,7 @@ update_install() {
   update_rollback_armed=yes
   checkout_code
   sync_packages_update
-  [ "$cloud_computer" = docker ] && run_cloud_computer
+  [ -n "$cloud_computer" ] && run_cloud_computer
   [ "$canvas_changed" = yes ] && get_canvas_compiler
   [ "$playwright_changed" = yes ] && get_browser_script_runtime
   get_web_bundle
@@ -386,6 +396,10 @@ uninstall() {
     leave_processes
   fi
   remove_atlas_chrome
+  if [ -d "$atlas_home/smolvm/state" ] && [ -x "$code/.venv/bin/atlas" ]; then
+    say_step cloud-computer "Removing Atlas's cloud computer from smolvm"
+    quietly env ATLAS_HOME="$atlas_home" "$code/.venv/bin/atlas" cloud-computer smolvm remove || true
+  fi
   if command -v docker >/dev/null 2>&1 && quietly docker container inspect atlas-cloud-computer; then
     say_step cloud-computer "Removing Atlas's cloud computer from Docker"
     quietly docker rm -f atlas-cloud-computer
@@ -495,8 +509,8 @@ main() {
       exit 2
     fi
   fi
-  case "$cloud_computer" in "" | docker) ;;
-    *) printf 'Atlas install: --cloud-computer takes docker.\n' >&2; exit 2 ;;
+  case "$cloud_computer" in "" | docker | smolvm) ;;
+    *) printf 'Atlas install: --cloud-computer takes docker or smolvm.\n' >&2; exit 2 ;;
   esac
   if [ -n "$remove_data" ] && [ "$mode" != uninstall ]; then
     printf 'Atlas install: --remove-data goes with --uninstall.\n' >&2

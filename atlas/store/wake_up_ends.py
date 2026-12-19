@@ -2,7 +2,7 @@
 it started, with no state of its own: still new, waiting (why
 and since when), asleep (the Decision model's why), held behind another run on its Open item or
 thread, working, done (did it, asked, told or nothing), dropped (why) or failed. "Did it" is the
-Results its work produced (`trail_cards`, `trail_reviewed`); a Comeback that sent a message told
+Results its work produced (`trail_cards`); a Comeback that sent a message told
 the user, in its first words; the rest is its stage, its task's status and wait, and its last
 run's Run outcome (`run_outcomes`). Several rows that one task owns (a routine's run they joined)
 end alike."""
@@ -12,7 +12,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from atlas.store import comebacks, open_item_runs, runs, tasks, trail_cards, trail_reviewed, waits
+from atlas.store import comebacks, open_item_runs, runs, tasks, trail_cards, waits
 from atlas.store.proactive_lifecycles import WakeUpStage
 
 type Ending = Literal["new", "waiting", "asleep", "held", "working", "done", "dropped", "failed"]
@@ -172,7 +172,7 @@ def _first(words: str) -> str:
 
 def _results(database: sqlite3.Connection) -> dict[str, list[str]]:
     done: dict[str, list[str]] = {}
-    for entry in (*trail_cards.decided_cards(database), *trail_reviewed.receipts(database)):
+    for entry in trail_cards.decided_cards(database):
         if entry.went_without_card and entry.task_id:
             done.setdefault(_root(database, entry.task_id), []).append(entry.text)
     return done

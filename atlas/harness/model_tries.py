@@ -97,7 +97,7 @@ async def try_model(
     headers = own_model.key_headers(chosen, key.get_secret_value())
     starting = effort or config.language_model().effort.run
     attempts: list[tuple[Effort, bool]] = [(starting, True)]
-    if starting in ("max", "xhigh"):
+    if starting in ("max", "xhigh", "ultra"):
         attempts.append(("high", True))
     attempts.append((starting, False))
 

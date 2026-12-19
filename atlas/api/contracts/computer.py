@@ -1,6 +1,6 @@
 """Payloads about the user's cloud computer: what it is doing for a session."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -38,9 +38,68 @@ def _not_shown(shown: bool) -> bool:
 
 type HumanControlPurpose = Literal["sign-in", "verification", "manual"]
 type ScreenContinuation = Literal["not_requested", "not_waiting", "queued", "refused"]
+type QrSignInKind = Literal["qr_link", "google_phone"]
+type WebAuthnSelectStatus = Literal["selected", "no_key_timeout", "cancelled"]
 # Who holds the cloud computer's mouse and keyboard: Atlas, or the user after Take over until
 # their Hand back (on any device).
 type HeldBy = computer_lifecycle.HeldBy
+
+
+def _is_none(value: object) -> bool:
+    return value is None
+
+
+def _is_empty(value: list[object]) -> bool:
+    return not value
+
+
+class ConnectorHandoff(BaseModel):
+    """Direct connector option shown alongside browser takeover when the site has an Atlas app."""
+
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["connector"] = "connector"
+    connector: str
+    connector_name: str
+    site_url: str | None = None
+
+
+class QrSignInPrompt(BaseModel):
+    """Extracted QR-only sign-in link or Google phone verification challenge."""
+
+    model_config = ConfigDict(extra="forbid")
+    kind: QrSignInKind
+    url: str
+    domain: str
+    label: str
+
+
+class WebAuthnAccountOption(BaseModel):
+    """One resident security-key / passkey account selectable during sign-in."""
+
+    model_config = ConfigDict(extra="forbid")
+    credential_id: str
+    rp_id: str
+    user_name: str
+    display_name: str | None = None
+    authenticator_label: str | None = None
+
+
+class WebAuthnChallenge(BaseModel):
+    """WebAuthn multi-account picker request with bounded wait timeout."""
+
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["webauthn"] = "webauthn"
+    challenge_id: str
+    rp_id: str
+    rp_name: str | None = None
+    accounts: list[WebAuthnAccountOption]
+    timeout_ms: int = 20_000
+
+
+type ScreenHandoffOffer = Annotated[
+    ConnectorHandoff | QrSignInPrompt | WebAuthnChallenge,
+    Field(discriminator="kind"),
+]
 
 
 class HumanControlRequest(BaseModel):
@@ -50,6 +109,9 @@ class HumanControlRequest(BaseModel):
     task_id: str
     purpose: HumanControlPurpose
     reason: str
+    offers: list[ScreenHandoffOffer] = Field(
+        default_factory=list[ScreenHandoffOffer], exclude_if=_is_empty
+    )
 
 
 class ScreenRequestedPayload(BaseModel):
@@ -61,6 +123,9 @@ class ScreenRequestedPayload(BaseModel):
     purpose: HumanControlPurpose
     reason: str
     at: float | None = None
+    offers: list[ScreenHandoffOffer] = Field(
+        default_factory=list[ScreenHandoffOffer], exclude_if=_is_empty
+    )
 
 
 class ComputerUpdatePayload(BaseModel):
@@ -177,6 +242,12 @@ class ScreenHandBackParams(Keyed):
             "hand-over: every card it holds keeps the ending and Atlas checks their pages."
         ),
     )
+    active_tab_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=256,
+        description="The browser tab the user left open on the Screen so Atlas resumes on it.",
+    )
 
 
 class ScreenEndingsParams(BaseModel):
@@ -253,3 +324,21 @@ class ScreenControlResult(BaseModel):
     message_id: int | None = None
     task_id: str | None = None
     continuation: ScreenContinuation = "not_requested"
+    active_tab_id: str | None = Field(default=None, exclude_if=_is_none)
+
+
+class WebAuthnSelectParams(Keyed):
+    """User selection or timeout fallback for a hardware security-key multi-account prompt."""
+
+    model_config = ConfigDict(extra="forbid")
+    session_id: str
+    challenge_id: str
+    credential_id: str | None = None
+    status: WebAuthnSelectStatus
+
+
+class WebAuthnSelectResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: WebAuthnSelectStatus
+    credential_id: str | None = None
+    message: str
