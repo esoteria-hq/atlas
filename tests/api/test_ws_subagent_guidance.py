@@ -54,8 +54,10 @@ def test_atlas_is_told_when_to_use_subagents_and_how_to_hand_work_off(
     assert "four is a soft maximum" not in spawn["description"]
     assert set(spawn["parameters"]["properties"]) >= {
         *("description", "prompt", "subagent_type", "resume", "run_in_background"),
-        *("file_attachments", "readonly"),
+        "file_attachments",
     }
+    assert "readonly" not in spawn["parameters"]["properties"]
+    assert "Pass readonly: true" not in prompt_sent(request)
 
 
 def test_each_subagent_is_told_to_report_rather_than_act_or_ask(

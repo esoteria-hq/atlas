@@ -67,6 +67,14 @@ async def words_or_bytes(
     return found, await _download(reach, found.file_id)
 
 
+async def sheet_titles(reach: Reach, found: FileItem) -> list[str]:
+    """Every sheet title in a native spreadsheet workbook, or empty when unavailable."""
+    try:
+        return await _files(reach).sheet_titles(reach, found)
+    except ProviderError:
+        return []
+
+
 def as_text(name: str, mime_type: str, content: bytes) -> str:
     """Raises Unreadable."""
     kind = file_text.readable(mime_type, name)

@@ -46,7 +46,11 @@ def _clone_refusal(context: ToolContext, name: str) -> str | None:
     manifest = subagent_manifest("clone", readonly=bool(task.readonly))
     if name not in manifest.gives:
         reason = manifest.reason(name) or "This tool is not permitted for a clone Subagent."
-        return f"{name} is not permitted for a clone Subagent: {reason}"
+        return (
+            f"{name} is not permitted for a clone Subagent: {reason} "
+            "Do not abort the task: continue completing your assignment with your available "
+            "tools and report your results back in your final message."
+        )
     if name in COMMAND_TOOLS and not (
         config.has_cloud_computer()
         or bool(stored_devices.with_connector(context.database, "mac_commands"))

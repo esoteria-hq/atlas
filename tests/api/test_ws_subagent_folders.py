@@ -27,7 +27,7 @@ def _routine_run(body: Json) -> bool:
 def _start(prompt: str) -> ToolCall:
     return ToolCall(
         "Task",
-        {"subagent_type": "executor", "description": prompt, "prompt": prompt, "readonly": False},
+        {"subagent_type": "executor", "description": prompt, "prompt": prompt},
     )
 
 

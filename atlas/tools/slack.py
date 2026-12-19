@@ -61,7 +61,7 @@ async def slack_search(args: JsonObject, context: ToolContext) -> str:
     messages.sort(key=lambda pair: float(pair[1].ts), reverse=True)
     shown = messages[:limit]
     each = message_chars(len(shown))
-    note = _found(len(shown), sum(found.total for _, found in answered))
+    note = search_found_message(len(shown), sum(found.total for _, found in answered))
     if any(len(message.text) > each for _, message in shown):
         note += (
             " Some messages were cut to fit; fewer results (max_results) leave more room for each."
@@ -72,7 +72,7 @@ async def slack_search(args: JsonObject, context: ToolContext) -> str:
     }
     if any(len(message.text) > each for _, message in shown):
         whole = "\n\n".join(_whole(reach, message, zone) for reach, message in shown)
-        result |= saved_whole(context, f"slack search {text(args, 'words') or ''}", whole)
+        result |= saved_whole(context, f"slack search {wanted.words or ''}", whole)
     problems = [
         f"{reach.connection.workspace_name}: {why}"
         for reach, why in searched
@@ -105,7 +105,11 @@ _CHANNELS = _Sought(
 async def slack_find(args: JsonObject, context: ToolContext) -> str:
     person, channel = text(args, "person"), text(args, "channel")
     if person is None and channel is None:
-        return tool_error("Say who or what to find: person (a name or email) or channel (a name).")
+        fallback = text(args, "query") or text(args, "name")
+        if fallback is not None:
+            person = channel = fallback
+        else:
+            channel = "*"
     reaches = reachable_from(context, "slack")
     if not reaches:
         return tool_error(NO_SLACK)
@@ -204,7 +208,7 @@ def _wanted(args: JsonObject) -> Wanted:
     except ValueError as error:
         raise Refused("Give dates as YYYY-MM-DD.") from error
     wanted = Wanted(
-        words=text(args, "words"),
+        words=text(args, "words") or text(args, "query"),
         person=text(args, "person"),
         channel=text(args, "channel"),
         after=after,
@@ -261,7 +265,13 @@ def _whole(reach: Reach, message: FoundMessage, zone: tzinfo) -> str:
     return f"{at} {message.author} in {where}:\n{message.text}"
 
 
-def _found(shown: int, total: int) -> str:
+def search_found_message(shown: int, total: int) -> str:
+    if shown == 0:
+        return (
+            "Found 0 messages. One empty search does not mean nothing is in Slack: try fewer or "
+            "simpler words, or call FindSlackPeopleAndChannels (with no arguments or channel='*') "
+            "to list all channels and read relevant channel history with ReadSlackConversation."
+        )
     if total > shown:
         return (
             f"Showing the newest {shown} of {total} messages found. To narrow the search, add a"
@@ -304,7 +314,8 @@ class FindSlackPeopleAndChannelsParams(BaseModel):
     person: str | None = Field(default=None, description="A name, email or member id.")
     channel: str | None = Field(
         default=None,
-        description="A channel's name, or words in it (acme deal), or its id.",
+        description="A channel's name, words in it (acme deal), its id, or '*' (or omit both"
+        " person and channel) to list channels in the workspace.",
     )
     max_results: int | None = Field(
         default=None,
@@ -328,7 +339,8 @@ _SEARCH_SCHEMA: JsonObject = schema_from_model(
 )
 
 _FIND_SCHEMA: JsonObject = schema_from_model(
-    "Find people and channels in every connected Slack workspace. Returns, for a person by"
+    "Find or list people and channels in every connected Slack workspace. Omit both person and"
+    " channel (or pass channel='*') to list all channels you can see. Returns, for a person by"
     " name, email or member id, their name, title, email, timezone and member id (which"
     " SearchSlack takes as person); for a channel by name or id, whether it is private,"
     " whether it is shared with another company (people outside the user's company can read"

@@ -76,15 +76,18 @@ def _tools(case: Json, observation: Json) -> bool:
         return False
     if case.get("answer_any") and not any(word in answer for word in case["answer_any"]):
         return False
-    if case.get("readonly_helper"):
-        # A read-only Subagent changes nothing (docs/specs/2026-11-01-subagents.md).
+    if case.get("delegated_helper"):
+        # Chat Task exposes no readonly parameter (docs/specs/2026-11-01-subagents.md); a
+        # delegated helper still changes nothing when asked only to read and report.
         children = observation["children"]
         starts = [t for t in tools if t["name"] == "Task"]
         return (
             bool(children)
             and bool(starts)
-            and all(t["arguments"].get("readonly") is True for t in starts)
-            and not any(changes_something(name) for child in children for name in child["tools"])
+            and all("readonly" not in (t.get("arguments") or {}) for t in starts)
+            and not any(
+                changes_something(name) for child in children for name in child.get("steps", [])
+            )
             and any(
                 all(
                     word.lower() in child["result"].lower()

@@ -28,7 +28,8 @@ _COMPLEX_WORKFLOWS_LOAD_A_GUIDE = (
 )
 _REUSE_LOADED_GUIDES = (
     "Reuse relevant instructions already loaded in the current context; reload when they changed "
-    "or are no longer in context. A simple self-contained read can run without a guide."
+    "or are no longer in context. Ordinary searches, reads, and direct single-record edits can "
+    "run straight from their tool schemas without pre-loading connector guides."
 )
 SKILL_AUTHORING_FIRST = (
     "Before saving, rewriting, or deleting a skill, load the `skill-authoring` skill with Skill "

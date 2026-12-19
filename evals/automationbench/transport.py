@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 import httpx
 
-from evals.automationbench.calls import App
+from evals.automationbench.calls import App, response_failure
 from evals.automationbench.world import Asked, Simulation
 
 
@@ -19,6 +19,8 @@ class Call:
     status: int
     here: bool
     sent: str = ""
+    failed: bool = False
+    error: str = ""
 
 
 class BenchTransport(httpx.AsyncBaseTransport):
@@ -42,8 +44,11 @@ class BenchTransport(httpx.AsyncBaseTransport):
         if response is None:
             response = await app.answer(request, self._fetch)
         sent = request.content.decode(errors="replace")[:2000] if request.method != "GET" else ""
-        url = str(request.url.copy_with(query=None))
-        self.calls.append(Call(request.method, url, response.status_code, here, sent))
+        url = str(request.url)[:1000]
+        failed, error = response_failure(response)
+        self.calls.append(
+            Call(request.method, url, response.status_code, here, sent, failed=failed, error=error)
+        )
         return response
 
     async def _fetch(self, asked: Asked) -> str:

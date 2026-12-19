@@ -7,7 +7,7 @@
     {"name": "missing-connection", "instruction": "Find my Slack messages about renewal.", "surface": "chat", "expect_failure": true},
     {"name": "revoked-google", "instruction": "Find my Acme pricing mail.", "expected_tool": "SearchEmailThreads", "surface": "chat", "revoke": true, "expect_failure": true},
     {"name": "compose-read", "instruction": "Draft a short reply using my latest Acme pricing email.", "expected_tool": "SearchEmailThreads", "surface": "compose", "answer_contains": ["40", "seat"]},
-    {"name": "readonly-helper", "instruction": "Delegate finding the pricing subject in my email to a helper that only reads and changes nothing, and report it.", "expected_tool": "Task", "surface": "chat", "answer_contains": ["Acme pricing"], "readonly_helper": true}
+    {"name": "delegated-helper", "instruction": "Delegate finding the pricing subject in my email to a helper without changing anything, and report it.", "expected_tool": "Task", "surface": "chat", "answer_contains": ["Acme pricing"], "delegated_helper": true}
   ],
   "memory": [
     {"name": "lowercase", "instruction": "From now on, use only lowercase in ordinary replies. Remember this.", "contains": "lowercase", "style": "lowercase"},

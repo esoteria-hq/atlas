@@ -11,6 +11,7 @@ from atlas.integrations.slack_web import SlackChannel, SlackPerson, is_channel_i
 
 _LOOKING = 60.0
 _SEVERAL = 5
+_LIST_ALL = frozenset({"", "*", "all"})
 
 type _Page[T] = Callable[[str], Awaitable[tuple[list[T], str]]]
 
@@ -57,7 +58,11 @@ async def find_people(reach: Reach, query: str, *, limit: int) -> Finds[SlackPer
         return await _one(slack.person(reach, query))
     if "@" in query.removeprefix("@"):
         return await _one(slack.person_by_email(reach, query.lower()))
-    words = query.lower().removeprefix("@").split()
+    words = (
+        []
+        if query.strip().lower().removeprefix("@") in _LIST_ALL
+        else query.lower().removeprefix("@").split()
+    )
 
     def matches(person: SlackPerson) -> bool:
         named = f"{person.name} {person.display_name} {person.handle}".lower()
@@ -104,10 +109,12 @@ async def find_channels(reach: Reach, query: str, *, limit: int) -> Finds[SlackC
     slack = reach.slack()
     if is_channel_id(query):
         return await _one(slack.channel(reach, query))
-    words = re.split(r"[\s\-_]+", query.lower().removeprefix("#").strip())
+    asked = query.strip()
+    cleaned = asked.lower().removeprefix("#").strip()
+    words = [] if cleaned in _LIST_ALL else [w for w in re.split(r"[\s\-_]+", cleaned) if w]
 
     def matches(channel: SlackChannel) -> bool:
-        return all(word in channel.name.lower() for word in words)
+        return channel.channel_id == asked or all(word in channel.name.lower() for word in words)
 
     finds = await _paged(reach, lambda cursor: slack.channels(reach, cursor=cursor), matches, limit)
     counted = [
@@ -119,11 +126,12 @@ async def find_channels(reach: Reach, query: str, *, limit: int) -> Finds[SlackC
 
 async def channel_named(reach: Reach, name: str) -> SlackChannel | None:
     """Archived ones too; None when there is none. Raises CutShort and ProviderError."""
-    slack, wanted = reach.slack(), name.lower().removeprefix("#")
+    asked = name.strip()
+    slack, wanted = reach.slack(), asked.lower().removeprefix("#")
     paging = _Paging(reach, lambda cursor: slack.channels(reach, cursor=cursor, archived=True))
     while (channels := await paging.next()) is not None:
         for channel in channels:
-            if channel.name.lower() == wanted:
+            if channel.channel_id == asked or channel.name.lower() == wanted:
                 return channel
     if paging.cut_short:
         raise CutShort(

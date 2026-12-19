@@ -105,8 +105,8 @@ CATALOG_HINTS: dict[str, str] = {
         f"Sends now as the user, with no draft card, and can't be recalled. {_SEE_IT_FIRST}"
     ),
     "SaveEmailDraft": (
-        "Saves to the user's own mailbox drafts. Not for a draft for them to review here "
-        "(DraftExternalMessage)."
+        "Saves an email or reply to the user's own mailbox drafts without sending. Use for "
+        "draft-only requests; use DraftExternalMessage for a send-approval card."
     ),
     "EditCrmRecord": "Make a requested reversible change to a record in the user's CRM.",
     "RunAppAction": (

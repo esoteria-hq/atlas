@@ -18,6 +18,7 @@ from atlas.harness import (
     frozen_prompt,
     github_event_news,
     lessons_note,
+    search_reminders,
 )
 from atlas.harness.approval_outcomes import outcome_lines
 from atlas.harness.budget import CLOSING_REQUESTS
@@ -277,6 +278,7 @@ def _tell_news(run: "RunContext", result_id: int) -> None:
             news += github_event_news.take(run.connection, task.id)
         news += [note for note in (_delegate_note(run), run.reminder) if note]
         news += run.guide_reminders
+        news += search_reminders.after_step(run.connection, run.session_id)
         for line in news:
             add_note(run.connection, result_id, StoredNote(news=line), now=run.now())
         told_in(run.connection, settled, result_id)

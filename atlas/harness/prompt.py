@@ -43,6 +43,7 @@ from atlas.harness.prompt_text import (
     CHAT_SURFACE,
     CHAT_WORK,
     CHECK_TIMES,
+    CONNECTED_APPS_NAMESPACE,
     CORRECTIONS_WIN,
     DOING_THE_WORK,
     DRIVE_FILES,
@@ -606,7 +607,8 @@ def _finding_tools(names: frozenset[str], *, routes: bool = False) -> str:
         return ""
     line = capability_line(names)
     finding = f"{FINDING_TOOLS}{FOLLOW_THE_ROUTES if routes else '.'}"
-    return "\n".join([finding, *([line] if line else [])])
+    apps_hint = CONNECTED_APPS_NAMESPACE if {"SearchAppActions", "RunAppAction"} <= names else ""
+    return "\n".join(part for part in (finding, apps_hint, line) if part)
 
 
 def _task_note() -> str:

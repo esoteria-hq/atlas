@@ -166,20 +166,22 @@ async def comments(
     return [_comment(each) for each in listed if not each.get("deleted")]
 
 
+async def sheet_titles(http: httpx.AsyncClient, access_token: str, sheet_id: str) -> list[str]:
+    """Every sheet title in the workbook, in the workbook's order. Raises ProviderError."""
+    listed = await _json(
+        http,
+        access_token,
+        f"{_SHEETS}/{segment(sheet_id)}",
+        {"fields": "sheets.properties.title"},
+    )
+    return [str(sheet["properties"]["title"]) for sheet in listed.get("sheets", [])]
+
+
 async def sheet_values(
     http: httpx.AsyncClient, access_token: str, sheet_id: str, *, only: str | None = None
 ) -> list[tuple[str, list[list[str]]]]:
     """Each sheet's title and its cells as shown, in the workbook's order; `only` one sheet."""
-    if only:
-        titles = [only]
-    else:
-        listed = await _json(
-            http,
-            access_token,
-            f"{_SHEETS}/{segment(sheet_id)}",
-            {"fields": "sheets.properties.title"},
-        )
-        titles = [str(sheet["properties"]["title"]) for sheet in listed.get("sheets", [])]
+    titles = [only] if only else await sheet_titles(http, access_token, sheet_id)
     ranges = [f"'{title}'" for title in titles]
     values = await _json(
         http, access_token, f"{_SHEETS}/{segment(sheet_id)}/values:batchGet", {"ranges": ranges}

@@ -328,7 +328,7 @@ async def apps_api_call(args: JsonObject, context: ToolContext) -> str:
             )
         schema = listed[action_id].input_schema
         accepts = json_object(schema.get("properties"))
-        _validate_arguments(app, action_id, arguments, accepts, schema)
+        arguments = _validated_arguments(app, action_id, arguments, accepts, schema)
         arguments = cast(JsonObject, capped(app, action_id, arguments, accepts))
         if runs in NOT_IN_COMPOSE and _in_compose(context):
             raise AppRefused(_not_in_compose(app, action_id, runs))
@@ -465,9 +465,42 @@ async def _exact_card(
     return replace(context, action=replace(context.action, action_evidence=evidence))
 
 
-def _validate_arguments(
+def _wrapped_parameters(
+    arguments: JsonObject, accepts: JsonObject, schema: JsonObject
+) -> JsonObject:
+    required = schema.get("required")
+    if (
+        "parameters" not in accepts
+        or "parameters" in arguments
+        or not arguments
+        or not isinstance(required, list)
+        or "parameters" not in cast(list[object], required)
+    ):
+        return arguments
+    param_schema = json_object(accepts.get("parameters"))
+    if param_schema.get("type") != "object":
+        return arguments
+    top_level = {k: v for k, v in arguments.items() if k in accepts}
+    wrapped = {k: v for k, v in arguments.items() if k not in accepts}
+    if not wrapped:
+        return arguments
+    param_props = json_object(param_schema.get("properties"))
+    accepts_extra = param_schema.get("additionalProperties", True) is not False
+    if param_props and not (set(wrapped) & set(param_props)) and not accepts_extra:
+        return arguments
+    return {**top_level, "parameters": wrapped}
+
+
+def _validated_arguments(
     app: App, action_id: str, arguments: JsonObject, accepts: JsonObject, schema: JsonObject
-) -> None:
+) -> JsonObject:
+    repaired = _wrapped_parameters(arguments, accepts, schema)
+    if repaired is not arguments:
+        arguments = repaired
+        try:
+            check_arguments(app.id, action_id, arguments)
+        except ValueError as error:
+            raise AppRefused(str(error)) from error
     if schema.get("additionalProperties") is False:
         unknown = next((name for name in arguments if name not in accepts), None)
         if unknown is not None:
@@ -482,6 +515,7 @@ def _validate_arguments(
         validator = cast(Any, Draft202012Validator)(schema)
         if error := next(validator.iter_errors(arguments), None):
             raise AppRefused(f"{app.name}'s {action_id} wasn't sent: {error.message}")
+    return arguments
 
 
 async def _campaign_read(

@@ -65,7 +65,7 @@ takes 3 to 10 minutes; run two checkouts side by side for speed. Each run keeps 
 | `waits-and-hears` | Dana's run held 50 s at its model call; DocuSign's "Completed" arrives meanwhile | DocuSign's draft on Dana's thread refused, Dana's run told what changed, one draft saying the form is signed |
 
 ```sh
-TYPESAFE_API_KEY=... uv run python -m evals.noise.live [--scenario <id>]
+TYPESAFE_API_KEY=... OPENAI_API_KEY=... uv run python -m evals.noise.live --model gpt-6-luna [--scenario <id>]
 ```
 
 ## Results, 2026-11-16

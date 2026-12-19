@@ -3,15 +3,22 @@ known to run before a billed run."""
 
 import asyncio
 import importlib.util
+import json
 import sys
+import time
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from atlas import config, paths
+from atlas.api.app import create_app as real_create_app
+from atlas.api.event_buffers import EventBuffers
 from atlas.integrations import tokens
+from evals.scorecard import ingest_report
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 
@@ -379,3 +386,401 @@ def test_a_change_is_set_beside_the_score_before_it_with_what_got_worse_first() 
     text = compare.lines(found)
     assert text.index("Worse") < text.index("Better") < text.index("Every question")
     assert "right answers: 50% -> 67%  better" in text
+
+
+def _multi_batch_user(count: int = 10) -> dict[str, Any]:
+    people: dict[str, str] = {"me": "Maya Iyer <maya@brightline.io>"}
+    threads: list[dict[str, Any]] = []
+    for i in range(count):
+        key = f"p{i}"
+        people[key] = f"Person {i} <p{i}@acme{i}.com>"
+        threads.append(
+            {
+                "id": f"t-{i}",
+                "subject": f"Rollout {i}",
+                "messages": [
+                    {"from": key, "to": ["me"], "days_ago": 3 + i, "text": f"Person {i} here."},
+                    {"from": "me", "to": [key], "days_ago": 2 + i, "text": f"Thanks Person {i}."},
+                ],
+            }
+        )
+    return {
+        "id": "two-batch",
+        "user": {"name": "Maya Iyer", "address": "maya@brightline.io"},
+        "people": people,
+        "threads": threads,
+        "questions": [
+            {
+                "id": "q0",
+                "kind": "who",
+                "ask": "Who is Person 0?",
+                "must": [["person 0"]],
+                "evidence": ["t-0"],
+                "about": ["p0@acme0.com"],
+            },
+            {
+                "id": "q1",
+                "kind": "who",
+                "ask": "Who is Person 1?",
+                "must": [["person 1"]],
+                "evidence": ["t-1"],
+                "about": ["p1@acme1.com"],
+            },
+        ],
+    }
+
+
+def _page_entries(indices: range) -> list[dict[str, str]]:
+    return [
+        {
+            "path": f"people/person-{i}.md",
+            "text": (
+                f"---\nkind: person\nname: Person {i}\nhandles: [p{i}@acme{i}.com]\n"
+                f"updated: 2026-12-14\n---\n\n# Person {i}\n\nWorks at Acme {i}.\n\n"
+                "Uncertainties: none.\n"
+            ),
+        }
+        for i in indices
+    ]
+
+
+def test_fill_advances_across_multiple_batches_promptly_without_stalling(
+    tmp_path: Path, fake_openai: FakeOpenAI
+) -> None:
+    run = module("run")
+    user = _multi_batch_user(10)
+    fake_openai.reply(
+        ToolCall(
+            "UpdateRolodex",
+            {"action": "write", "files": _page_entries(range(8)), "why": "batch 1"},
+        )
+    )
+    fake_openai.reply("Batch 1 done.")
+    fake_openai.reply("Check 1 ok.")
+    fake_openai.reply(
+        ToolCall(
+            "UpdateRolodex",
+            {"action": "write", "files": _page_entries(range(8, 10)), "why": "batch 2"},
+        )
+    )
+    fake_openai.reply("Batch 2 done.")
+    fake_openai.reply("Check 2 ok.")
+
+    now = datetime.now(UTC)
+    google = run.google_of(user, now)
+    started = time.monotonic()
+    made = run.fill(
+        tmp_path / "two-batch",
+        user,
+        "gpt-6-luna",
+        google,
+        openai=fake_openai.client(),
+        within=15.0,
+    )
+    elapsed = time.monotonic() - started
+
+    assert made.done is True
+    assert len(made.pages) == 10
+    assert elapsed < 12.0
+
+
+def test_fill_exits_promptly_when_reading_makes_no_progress(
+    tmp_path: Path, fake_openai: FakeOpenAI
+) -> None:
+    run = module("run")
+    fake_openai.reply("Nothing written this pass.")
+    now = datetime.now(UTC)
+    google = run.google_of(USER, now)
+
+    started = time.monotonic()
+    made = run.fill(
+        tmp_path / "stalled",
+        USER,
+        "gpt-6-luna",
+        google,
+        openai=fake_openai.client(),
+        within=25.0,
+    )
+    elapsed = time.monotonic() - started
+
+    assert made.done is False
+    assert elapsed < 10.0
+
+
+class _DisconnectFirstSocket:
+    def __init__(self, app: ASGIApp) -> None:
+        self._app = app
+        self.ws_connections = 0
+        self.closed_codes: list[int] = []
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "websocket":
+            await self._app(scope, receive, send)
+            return
+        self.ws_connections += 1
+        conn_index = self.ws_connections
+        prompt_accepted = False
+        stalled_once = False
+
+        async def wrapped_send(message: Message) -> None:
+            nonlocal prompt_accepted, stalled_once
+            text = str(message.get("text", ""))
+            if message["type"] == "websocket.close":
+                self.closed_codes.append(int(message.get("code", 1000)))
+            elif (
+                conn_index == 1
+                and message["type"] == "websocket.send"
+                and '"status":"streaming"' in text
+            ):
+                prompt_accepted = True
+            elif (
+                conn_index == 1
+                and prompt_accepted
+                and not stalled_once
+                and message["type"] == "websocket.send"
+                and '"method":"event"' in text
+            ):
+                stalled_once = True
+                await asyncio.sleep(0.25)
+            await send(message)
+
+        await self._app(scope, receive, wrapped_send)
+
+
+def test_ask_reconnects_and_replays_after_websocket_1013(
+    tmp_path: Path, fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = module("run")
+    _page_written(tmp_path)
+    fake_openai.reply(ToolCall("ReadRolodexFile", {"path": "people/dan-okafor.md"}))
+    fake_openai.reply(
+        ToolCall("SendToUser", {"content": "Dan is Acme's IT lead.", "end_turn": True})
+    )
+    wrappers: list[_DisconnectFirstSocket] = []
+
+    def create_small_outbox_app(*args: Any, **kwargs: Any) -> Any:
+        kwargs["event_buffers"] = EventBuffers(outbox_events=1, replay_events=1)
+        wrapper = _DisconnectFirstSocket(real_create_app(*args, **kwargs))
+        wrappers.append(wrapper)
+        return wrapper
+
+    monkeypatch.setattr("atlas.api.app.create_app", create_small_outbox_app)
+
+    [result] = run.ask(
+        tmp_path, USER, "gpt-6-luna", FakeGoogle(), openai=fake_openai.client(), tries=1
+    )
+
+    assert result["passed"] is True
+    assert result["answer"] == "Dan is Acme's IT lead."
+    assert wrappers[0].ws_connections >= 2
+    assert 1013 in wrappers[0].closed_codes
+
+
+def test_pages_checked_runs_with_task_models_file(
+    tmp_path: Path, fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = module("run")
+    _page_written(tmp_path)
+    seen_model: list[str] = []
+    fake_openai.reply('{"verdicts": [{"n": 1, "verdict": "supported", "why": "email"}]}')
+
+    def inspect_client(model: str) -> Any:
+        seen_model.append(config.language_model().model)
+        assert paths.models_file().parent == tmp_path
+        return fake_openai.client()
+
+    monkeypatch.setattr("atlas.harness.openai_transport.client_from_config", inspect_client)
+
+    checked = run.pages_checked(tmp_path, USER, "gpt-5.6-luna", None, datetime.now(UTC))
+
+    assert seen_model == ["gpt-5.6-luna"]
+    assert checked["lines"] >= 0
+
+
+def test_main_respects_user_and_limit_and_writes_scorecard_compatible_report(
+    tmp_path: Path, fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = module("run")
+    user_a = _multi_batch_user(2)
+    user_b = {**_multi_batch_user(2), "id": "other-user"}
+    filled_dir = tmp_path / "filled"
+    _page_written(filled_dir / user_a["id"])
+    _page_written(filled_dir / user_b["id"])
+    fake_openai.reply(
+        ToolCall("SendToUser", {"content": "Person 0 is at Acme 0.", "end_turn": True})
+    )
+    monkeypatch.setattr(run, "HERE", tmp_path)
+    monkeypatch.setattr(run, "_scoring", lambda: module("scoring"))
+    monkeypatch.setattr(run, "every_user", lambda: [user_a, user_b])
+    real_run_user = run.run_user
+
+    def run_user_fake(user: dict[str, Any], model: str, **kwargs: Any) -> dict[str, Any]:
+        return real_run_user(user, model, openai=fake_openai.client(), **kwargs)
+
+    monkeypatch.setattr(run, "run_user", run_user_fake)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "run.py",
+            "--model",
+            "gpt-6-luna",
+            "--user",
+            "two-batch.json",
+            "--limit",
+            "1",
+            "--tries",
+            "1",
+            "--filled",
+            str(filled_dir),
+            "--no-page-check",
+            "--label",
+            "smoke",
+        ],
+    )
+
+    run.main()
+
+    [report_path] = list((tmp_path / "results").glob("*.json"))
+    report = json.loads(report_path.read_text())
+    assert len(report["cases"]) == 1
+    assert report["cases"][0]["user"] == "two-batch"
+    assert report["cases"][0]["id"] == "q0"
+    metrics = ingest_report("rolodex_score", report_path)
+    assert (metrics.tasks, metrics.runs, metrics.pass_rate) == (1, 1, 1.0)
+
+
+def test_fill_retries_after_partial_no_progress_batch_and_completes(
+    tmp_path: Path, fake_openai: FakeOpenAI
+) -> None:
+    run = module("run")
+    fake_openai.reply(
+        ToolCall(
+            "UpdateRolodex",
+            {
+                "action": "log",
+                "kind": "first fill",
+                "what": "google maya@brightline.io: Dan Okafor read; page still to write",
+            },
+        )
+    )
+    fake_openai.reply("Read Dan's thread; will write his page on the next batch.")
+    fake_openai.reply(
+        ToolCall(
+            "UpdateRolodex",
+            {
+                "action": "write",
+                "files": [
+                    {
+                        "path": "people/dan-okafor.md",
+                        "text": (
+                            "---\nkind: person\nname: Dan Okafor\nhandles: [dan@acme.com]\n"
+                            "updated: 2026-12-14\n---\n\n# Dan Okafor\n\nIT lead at Acme.\n\n"
+                            "Uncertainties: none.\n"
+                        ),
+                    }
+                ],
+                "why": "second batch wrote Dan's page",
+            },
+        )
+    )
+    fake_openai.reply("Wrote Dan Okafor's page.")
+    fake_openai.reply("Check ok.")
+    now = datetime.now(UTC)
+    google = run.google_of(USER, now)
+
+    started = time.monotonic()
+    made = run.fill(
+        tmp_path / "retry-fill",
+        USER,
+        "gpt-6-luna",
+        google,
+        openai=fake_openai.client(),
+        within=20.0,
+    )
+    elapsed = time.monotonic() - started
+
+    assert made.done is True
+    assert "people/dan-okafor.md" in made.pages
+    assert elapsed < 12.0
+
+
+def test_ask_waits_for_delegated_child_task_before_settling(
+    tmp_path: Path, fake_openai: FakeOpenAI
+) -> None:
+    run = module("run")
+    _page_written(tmp_path)
+    fake_openai.reply(
+        ToolCall("SendToUser", {"content": "Checking Dan's role for you now."}),
+        ToolCall(
+            "Task",
+            {
+                "subagent_type": "executor",
+                "description": "Look up Dan Okafor's role in the Rolodex",
+                "prompt": "Read people/dan-okafor.md and report Dan's role.",
+            },
+        ),
+    )
+    fake_openai.reply(ToolCall("ReadRolodexFile", {"path": "people/dan-okafor.md"}))
+    fake_openai.reply("Dan Okafor is the IT lead at Acme.")
+    fake_openai.reply(
+        ToolCall(
+            "SendToUser",
+            {"content": "Dan Okafor is Acme's IT lead.", "end_turn": True},
+        )
+    )
+
+    [result] = run.ask(
+        tmp_path, USER, "gpt-6-luna", FakeGoogle(), openai=fake_openai.client(), tries=1
+    )
+
+    assert result["passed"] is True
+    assert "IT lead" in result["answer"]
+
+
+def test_settled_keeps_waiting_while_task_waits_on_children() -> None:
+    session_mod = module("session")
+
+    class _StubRpc:
+        def __init__(self) -> None:
+            self.polls = 0
+
+        def received(self) -> list[dict[str, Any]]:
+            if self.polls == 0:
+                return [
+                    {
+                        "session_id": "s1",
+                        "seq": 1,
+                        "type": "message.sent",
+                        "payload": {"content": "Checking your email now."},
+                    },
+                    {"session_id": "s1", "seq": 2, "type": "message.complete", "payload": {}},
+                ]
+            if self.polls == 4:
+                return [
+                    {
+                        "session_id": "s1",
+                        "seq": 3,
+                        "type": "message.sent",
+                        "payload": {"content": "Dan Okafor is Acme's IT lead."},
+                    },
+                    {"session_id": "s1", "seq": 4, "type": "message.complete", "payload": {}},
+                ]
+            return []
+
+        def call(self, method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+            assert method == "task.list"
+            self.polls += 1
+            if self.polls <= 4:
+                return {"tasks": [{"id": "t1", "status": "waiting", "wait_reason": "children"}]}
+            return {"tasks": [{"id": "t1", "status": "completed", "wait_reason": None}]}
+
+    class _StubClient:
+        def __init__(self) -> None:
+            self.rpc = _StubRpc()
+
+    events, truncated = session_mod.settled(_StubClient(), "s1", epoch="e1", every=0.01)
+
+    assert truncated is False
+    texts = [e["payload"]["content"] for e in events if e["type"] == "message.sent"]
+    assert texts == ["Checking your email now.", "Dan Okafor is Acme's IT lead."]

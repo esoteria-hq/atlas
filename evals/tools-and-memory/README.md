@@ -26,8 +26,8 @@ tests separately exercise the hourly memory upkeep's conflict rule and full memo
 
 `results/` records execution status, settings, per-case tool identities, failures, replies,
 stored entries, questions, model turns, latency and definition estimates. Fixture answers, a
-readonly helper (started readonly, offered nothing that changes anything) and its result are
-scored, as are lowercase, sentence case and concise recall.
+delegated helper (started via `Task` without `readonly`, making no state-changing calls) and its
+result are scored, as are lowercase, sentence case and concise recall.
 Discovery success records whether the requested concrete capability ran successfully; task
 completion additionally requires the fixture answer. Questions are counts,
 not a human classification of unnecessary questions. Review answer accuracy and recovery

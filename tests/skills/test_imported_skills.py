@@ -125,16 +125,18 @@ SELLING_AND_FINANCE = {
 }
 
 # warm-outreach's version changed when an Open item came to be closed, never resolved
-# (docs/adr/2026-11-03-open-items-are-written-only-as-blocks.md).
+# (docs/adr/2026-11-03-open-items-are-written-only-as-blocks.md); crm-work clarified that a blank
+# opt-out/exclusion field or absent optional status column is not a reason to refuse requested CRM
+# actions.
 PINNED_VERSIONS = {
     "account-research": "836119d6011e324c9c1e9be0fa7cac067dd929cbc554aa2a58901ae80bf4d62e",
     "campaign": "2d5e997230df7cc9c3d8bb03a232cba44744418c4aebcc33c0bd4c331ae31783",
     "campaign-review": "006a3c4e25adf5f333981aa726cf38a8702b05513caaf0de246679a5aaac14ef",
-    "cold-outreach": "0388ee767a1689d8c3ac82ed70130c23a208ae3f85ca94728e42a49b3e71b127",
-    "crm-work": "5b67a14efd1ffde167a0fc45c10783dd690c6c13151064baaab4c2f2eb4e542d",
+    "cold-outreach": "37611f18cc24b3acdd6b86982927d5c8b328f52829ac3d8a59ca3d11dac7d9ad",
+    "crm-work": "ed5c21de3319e1857623ade33338296db3b166dce067e1168dd6eb8e096cb07f",
     "lead-qualification": "83308f99a8a726963e3a77b5166d12a3b438509923814427634a21bdc96ffa60",
     "proactive-sales": "abacf110b806f3d4785defcdfe45d8652512f41e456ab96b11a135f525a709f7",
-    "prospecting": "b914fea8eea8b5786b7c4d11f8b0dd7d87529831e65b3e239c64f9bcb93116f9",
+    "prospecting": "23a0036ed1382e7214a7fe00d38b191e592fb28aea754c06d1316937289addea",
     "reply-handling": "3af2a3de57cf892934ead5d0280f628e268256317aae9195533a79b869d081e0",
     "seller-context": "fcbb3486272a29b82234d6b1246ff91bdb8f22f76da09eb62bf075c19bae9b49",
     "warm-outreach": "3155077306c24f40860170337564282e13da5a778f0c714b5124951968563a22",

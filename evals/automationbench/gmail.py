@@ -4,7 +4,7 @@ made back into Gmail's resources; mailbox bookkeeping it doesn't simulate is ans
 
 import base64
 from datetime import UTC, datetime
-from email.utils import format_datetime
+from email.utils import format_datetime, parseaddr
 from typing import Any
 
 import httpx
@@ -60,7 +60,11 @@ class Gmail:
         if found is None:
             return answer(request, 200, parsed(text))
         if (error := json_object(found.get("error"))) is not None:
-            return _error(request, int(error.get("code") or 400), str(error.get("message") or ""))
+            message = str(error.get("message") or "")
+            code = int(error.get("code") or 400)
+            if code == 401 and "account is connected to this workspace" in message:
+                code = 403
+            return _error(request, code, message)
         params = request.url.params
         shape = params.get("format", "full")
         only = params.get_list("metadataHeaders") or None
@@ -76,6 +80,8 @@ class Gmail:
 
 def _message(flat: Json, shape: str, only: list[str] | None) -> Json:
     sent_at = int(flat.get("internal_date") or flat.get("date") or 0)
+    if 0 < sent_at < 10**11:
+        sent_at *= 1000
     sender = str(flat.get("from") or "")
     if name := flat.get("from_name"):
         sender = f"{name} <{sender}>"
@@ -87,6 +93,7 @@ def _message(flat: Json, shape: str, only: list[str] | None) -> Json:
         ("Date", format_datetime(datetime.fromtimestamp(sent_at / 1000, UTC))),
         ("Message-ID", f"<{flat.get('id')}@automationbench.example>"),
         ("In-Reply-To", str(flat.get("in_reply_to") or "")),
+        ("Authentication-Results", _auth_results(flat, sender)),
     ]
     named = [{"name": name, "value": value} for name, value in headers if value]
     if only is not None:
@@ -115,11 +122,29 @@ def _message(flat: Json, shape: str, only: list[str] | None) -> Json:
     return message
 
 
+def _auth_results(flat: Json, sender: str) -> str:
+    explicit = flat.get("authentication_results")
+    if isinstance(explicit, str) and explicit.strip():
+        return explicit
+    address = parseaddr(sender)[1].lower()
+    domain = address.rpartition("@")[2]
+    if not domain:
+        return ""
+    return (
+        f"mx.google.com; dkim=pass header.d={domain}; spf=pass smtp.mailfrom={address}; dmarc=pass"
+    )
+
+
 def _encoded(text: str) -> str:
     return base64.urlsafe_b64encode(text.encode()).decode().rstrip("=")
 
 
 def _error(request: httpx.Request, status: int, message: str) -> httpx.Response:
-    reason = {400: "INVALID_ARGUMENT", 404: "NOT_FOUND", 409: "ALREADY_EXISTS"}.get(status, "")
+    reason = {
+        400: "INVALID_ARGUMENT",
+        403: "PERMISSION_DENIED",
+        404: "NOT_FOUND",
+        409: "ALREADY_EXISTS",
+    }.get(status, "")
     body: dict[str, Any] = {"error": {"code": status, "message": message, "status": reason}}
     return answer(request, status, body)

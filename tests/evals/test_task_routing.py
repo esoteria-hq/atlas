@@ -1,11 +1,16 @@
 """Routing scorers reject detours and the evaluation drives public chat events."""
 
 import importlib.util
+import json
 import threading
 from pathlib import Path
 from typing import Any
 
+import pytest
+from starlette.websockets import WebSocketDisconnect
+
 from evals.engine import Press
+from evals.scorecard.ingestors import ingest_report
 from tests.api.woken_runs import tell
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation, prompt_sent
 from tests.fakes.side_calls import is_side_call
@@ -277,3 +282,200 @@ def test_the_rolodex_cases_read_the_evals_rolodex(fake_openai: FakeOpenAI) -> No
     assert press.answer == "Negotiating."
     [read] = [i for b in fake_openai.requests for i in conversation(b) if i.get("output")]
     assert "stage: negotiating" in read["output"]
+
+
+def test_routing_eval_stops_cleanly_on_checkpoint_wait_without_hanging(
+    fake_openai: FakeOpenAI,
+) -> None:
+    for index in range(13):
+        fake_openai.reply(ToolCall("SearchEmailThreads", {"query": f"topic-{index}"}))
+    run = module("run")
+    press, state = run.observe_case(
+        "gpt-6-luna",
+        {"instruction": "Check email threads"},
+        openai=fake_openai.client(),
+        limit_seconds=10.0,
+    )
+    assert state["status"] == "waiting"
+    assert state["wait_reason"] == "checkpoint"
+    assert not state["timed_out"]
+    assert press.answer == ""
+    case = {"required": ["SearchEmailThreads"], "forbidden": [], "mentions": []}
+    result = run.score_case(case, press, state)
+    assert not result["passed"]
+    assert any("checkpoint" in problem for problem in result["problems"])
+
+
+def test_routing_eval_settles_on_non_working_wait_states_and_failures() -> None:
+    run = module("run")
+
+    class StubRpc:
+        def __init__(self, root: Json, buffered: list[Json] | None = None) -> None:
+            self._root = root
+            self._buffered = list(buffered or [])
+            self.blocked = False
+
+        def call(self, method: str, params: Json | None = None) -> Json:
+            assert method == "task.list"
+            return {"tasks": [self._root]}
+
+        def received(self) -> list[Json]:
+            out = list(self._buffered)
+            self._buffered.clear()
+            return out
+
+        def events_until_complete(self, *, session_id: str | None = None) -> list[Json]:
+            self.blocked = True
+            raise AssertionError("must not block on settled or non-working wait states")
+
+    class StubClient:
+        def __init__(self, rpc: StubRpc) -> None:
+            self.rpc = rpc
+
+        def reconnect(self, session: str, epoch: str, last_seen: int) -> tuple[list[Json], int]:
+            return [], last_seen
+
+    for status, wait_reason in [
+        ("waiting", "checkpoint"),
+        ("waiting", "model"),
+        ("waiting", "approval"),
+        ("waiting", "answer"),
+        ("failed", None),
+    ]:
+        root: Json = {
+            "id": "t1",
+            "parent_id": None,
+            "status": status,
+            "wait_reason": wait_reason,
+            "result": "Atlas could not save a valid checkpoint.",
+        }
+        rpc = StubRpc(root)
+        events, state = run._follow_until_settled(
+            StubClient(rpc),
+            "s1",
+            epoch="e1",
+            last_seen=1,
+            heard=("", "Atlas could not save a valid checkpoint."),
+            limit_seconds=1.0,
+        )
+        assert not rpc.blocked
+        assert events == []
+        assert state["status"] == status
+        assert state["wait_reason"] == wait_reason
+        assert not state["timed_out"]
+
+
+def test_routing_eval_recovers_from_websocket_disconnect_during_subagent_wait() -> None:
+    run = module("run")
+
+    class DisconnectOnceClient:
+        def __init__(self) -> None:
+            self.calls = 0
+            self.reconnected = False
+            self.rpc = self
+
+        def received(self) -> list[Json]:
+            self.calls += 1
+            if self.calls == 1:
+                raise WebSocketDisconnect(code=1013)
+            return []
+
+        def call(self, method: str, params: Json | None = None) -> Json:
+            assert method == "task.list"
+            return {
+                "tasks": [
+                    {
+                        "id": "t1",
+                        "parent_id": None,
+                        "status": "completed",
+                        "wait_reason": None,
+                        "result": "17 times 19 is 323.",
+                    }
+                ]
+            }
+
+        def reconnect(self, session: str, epoch: str, last_seen: int) -> tuple[list[Json], int]:
+            self.reconnected = True
+            replayed: list[Json] = [
+                {
+                    "session_id": session,
+                    "seq": last_seen + 1,
+                    "type": "message.complete",
+                    "payload": {"status": "complete", "text": "17 times 19 is 323."},
+                }
+            ]
+            return replayed, last_seen + 1
+
+    client = DisconnectOnceClient()
+    events, state = run._follow_until_settled(
+        client,
+        "s1",
+        epoch="e1",
+        last_seen=3,
+        heard=("A subagent is multiplying.", ""),
+        limit_seconds=2.0,
+    )
+    assert client.reconnected
+    assert state["status"] == "completed"
+    assert events[-1]["payload"]["text"] == "17 times 19 is 323."
+
+
+def test_routing_eval_main_supports_limit_and_writes_scorecard_compatible_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = module("run")
+    seen_cases: list[str] = []
+
+    def fake_observe(model: str, case: Json, *, limit_seconds: float = 180.0) -> tuple[Press, Json]:
+        seen_cases.append(case["name"])
+        return (
+            Press(
+                [
+                    {"type": "message.complete", "payload": {"text": "Esoteria builds Atlas."}},
+                ]
+            ),
+            {"status": "completed", "wait_reason": None, "timed_out": False},
+        )
+
+    monkeypatch.setattr(run, "observe_case", fake_observe)
+    monkeypatch.setattr(run, "HERE", tmp_path)
+    (tmp_path / "cases.json").write_text(
+        json.dumps(
+            [
+                {
+                    "name": "case-one",
+                    "instruction": "First",
+                    "required": [],
+                    "forbidden": [],
+                    "mentions": ["Esoteria"],
+                },
+                {
+                    "name": "case-two",
+                    "instruction": "Second",
+                    "required": [],
+                    "forbidden": [],
+                    "mentions": ["Atlas"],
+                },
+                {
+                    "name": "case-three",
+                    "instruction": "Third",
+                    "required": [],
+                    "forbidden": [],
+                    "mentions": ["Atlas"],
+                },
+            ]
+        )
+    )
+    (tmp_path / "scoring.py").write_text(
+        (Path(__file__).parents[2] / "evals" / "task-routing" / "scoring.py").read_text()
+    )
+    run.main(["--model", "gpt-6-luna", "--limit", "2"])
+    assert seen_cases == ["case-one", "case-two"]
+    [report_path] = list((tmp_path / "results").glob("*.json"))
+    metrics = ingest_report("task_routing", report_path)
+    assert metrics.tasks == 2
+    assert metrics.runs == 2
+    assert metrics.pass_rate == 1.0
+    report = json.loads(report_path.read_text())
+    assert report["cases"][0]["status"] == "completed"
+    assert report["cases"][0]["wait_reason"] is None

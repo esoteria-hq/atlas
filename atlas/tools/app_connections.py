@@ -93,7 +93,7 @@ def app_connection(context: ToolContext, app: App, named: str | None) -> Reach:
             f" connection: {listed}."
         )
     by_id = [r for r in reaches if r.connection.id == named]
-    by_account = [r for r in reaches if named_by(r, named, r.connection.name, _listed(r))]
+    by_account = [r for r in reaches if named_by(r, named, *_aliases(r, app))]
     if by_id or len(by_account) == 1:
         return (by_id or by_account)[0]
     if by_account:
@@ -158,3 +158,17 @@ def unasked(context: ToolContext, app: App, action: str) -> str | None:
 
 def _listed(reach: Reach) -> str:
     return f"{app_results.account(reach)} ({reach.connection.id})"
+
+
+def _aliases(reach: Reach, app: App) -> tuple[str, ...]:
+    account = app_results.account(reach)
+    forms = [
+        reach.connection.name,
+        reach.connection.described,
+        _listed(reach),
+        f"{reach.connection.described} ({reach.connection.id})",
+        f"{account} in {app.name}",
+    ]
+    if reach.crm:
+        forms.append(f"{account} in {app.name} ({reach.crm.name})")
+    return tuple(forms)

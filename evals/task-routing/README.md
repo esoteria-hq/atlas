@@ -17,6 +17,7 @@ PYTHONPATH=. uv run python evals/task-routing/run.py --model <production-model> 
 ```
 
 `--case <name>` (repeatable) runs only the named cases, such as the six delegation cases.
+`--limit <n>` runs only the first `n` selected cases and `--timeout <seconds>` bounds each case.
 
 Each fresh profile limits the task family to $1, the profile to $2 and each run to 12 tool
 iterations. These are estimated admission limits, not an invoice guarantee. The twelve-case runner

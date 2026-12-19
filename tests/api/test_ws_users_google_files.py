@@ -141,7 +141,8 @@ def test_a_search_finds_only_what_drive_shows_atlas_and_says_so(
     assert [found["file_id"] for found in result["files"]] == ["made"]
     assert result["message"] == (
         "Found 1 file. In Google Drive, Atlas finds only the files it made; it reads any other"
-        " Google Doc, Sheet or Slides file by the link the user gives."
+        " Google Doc, Sheet or Slides file by its file or spreadsheet ID or link (pass the ID or"
+        " link directly to ReadConnectedFile or RunGoogleMethod)."
     )
 
 

@@ -363,7 +363,7 @@ def test_verification_criteria_schema_and_delegation_wiring(
                         "subagent_type": "executor",
                         "description": "Verify build",
                         "prompt": "Check the build status.",
-                        "verification_criteria": ["not", "a", "string"],
+                        "verification_criteria": [123],
                     },
                     bad_ctx,
                 )

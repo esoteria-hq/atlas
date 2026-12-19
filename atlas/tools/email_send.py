@@ -623,11 +623,13 @@ _SEND_SCHEMA: JsonObject = schema_from_model(
 )
 
 _DRAFT_SCHEMA: JsonObject = schema_from_model(
-    "Save an email to the user's own drafts (new or a reply in a thread), for them to finish"
-    " and send themselves, with any file Atlas can reach attached. It reaches nobody, so it"
-    " needs no approval. Use it only when the user asked to keep a draft in their mailbox"
-    ' ("leave it in my drafts"). Not for an email for them to review and send: that is'
-    " DraftExternalMessage's card. Returns where the draft was saved.",
+    "Save an email draft to the user's own Gmail or Outlook Drafts (new or a reply in a"
+    " thread with thread_id), for them to finish and send themselves, with any file Atlas can"
+    " reach attached. It reaches nobody, so it needs no approval. Use this whenever the user"
+    ' asks to draft or save an email or reply without asking to send it ("draft a reply",'
+    ' "draft an email to ...", "save as a draft", "leave it in my drafts"). Use'
+    " DraftExternalMessage instead when preparing an email to send once the user presses Send."
+    " Returns where the draft was saved.",
     EmailParams,
 )
 

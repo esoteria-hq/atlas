@@ -549,6 +549,12 @@ class _Drive:
             return file_text.sheets_as_csv(sheets)
         return None
 
+    async def sheet_titles(self, line: Line, found: FileItem) -> list[str]:
+        if found.mime_type != google_drive.GOOGLE_SHEET:
+            return []
+        http, file_id = line.http, found.file_id
+        return await line.call(lambda token: google_drive.sheet_titles(http, token, file_id))
+
     async def _exported(self, line: Line, found: FileItem) -> str:
         """A Doc or Slides file's words as Drive exports it. Raises ProviderError."""
         http, file_id = line.http, found.file_id

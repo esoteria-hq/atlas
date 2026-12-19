@@ -142,6 +142,7 @@ def _children(rpc: Rpc) -> list[Json]:
                         or frozen_tools(db, child["session_id"])
                     )
                 ],
+                "steps": [str(step["name"]) for step in child.get("steps", [])],
                 "result": child["result"] or "",
             }
             for child in children

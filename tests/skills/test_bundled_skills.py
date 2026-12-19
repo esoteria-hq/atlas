@@ -116,8 +116,12 @@ def test_each_connector_guide_is_listed_with_a_connector_atlas_knows() -> None:
 # using-meta-ads guide the Wave A2 & B Data Warehouse, Commerce, and Growth connectors;
 # using-square, using-instagram, using-plaid, using-mixpanel, using-box, using-zoom,
 # using-workday, and enabled using-fireflies and using-activecampaign guide the remaining #11
-# connectors).
-GUIDE_VERSIONS = "14e0a82eb0bee414c0ccca0f6bf6d588e191af716711e4b82f4e9dde510702cd"
+# connectors; using-google tells Atlas to open a known Google Doc, Sheet or Slides ID or link
+# directly before asking for a link; using-connected-apps lets ordinary searches, reads, and
+# single-record edits run straight from tool schemas and checks cross-app policy updates before
+# writes; using-salesforce clarifies that RunAppAction raises exact action review automatically
+# and should still be called for user-requested edits).
+GUIDE_VERSIONS = "35129076f803e95979963ad10f332b6ed87ea0ac45defcbf540adea394b6cb0b"
 
 
 def test_no_connector_guide_package_changed() -> None:

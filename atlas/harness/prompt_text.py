@@ -307,6 +307,10 @@ FINDING_TOOLS = (
     "namespace and toolName. A tool named in these instructions can be looked up directly, "
     "without searching. Finding a tool doesn't grant permission to use it"
 )
+CONNECTED_APPS_NAMESPACE = (
+    "Connected third-party apps such as Salesforce and HubSpot live in namespace apps: call "
+    "SearchAppActions(app=..., query=...) to find actions and RunAppAction to run them."
+)
 FOLLOW_THE_ROUTES = ": follow the route order and what you can do on your own."
 
 PEOPLE_HEADING = "# People, companies and documents"

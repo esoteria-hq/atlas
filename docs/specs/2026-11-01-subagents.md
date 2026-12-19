@@ -34,9 +34,9 @@ user.
 
 Atlas has six Subagent types:
 
-- the **executor** Subagent, for general work, which can also be started readonly (write tools
-  withheld; `Shell` and `AwaitShell` stay available for inspection under Auto Review and prompt
-  guidance);
+- the **executor** Subagent, for general work (chat `Task` does not expose a `readonly` flag for
+  `executor` or `clone`, matching Grok Bot; write and send safety is enforced by drafts, scope, and
+  cards, while `proactiveResearcher` stays strictly read-only without shell);
 - the **knowledgeWork** Subagent, for decks, spreadsheets, documents, emails, Slack messages and
   reports, and the only type that loads skills of its own;
 - the **computerUse** Subagent, which drives the cloud computer's browser and desktop for the
@@ -167,10 +167,10 @@ Subagents cannot change routines, memory, skills or the profile; Atlas makes tho
   `userComputerUse`, `watchVideo` or `videoReview`. The type is
   stored on the child task, is part of the task's wire contract, and is fixed for the Subagent's
   life, including when it is resumed.
-- `executor` takes a `readonly` flag. Readonly withholds every declared write/output tool, while
-  keeping `Shell` and `AwaitShell` for read-only inspection (checked by Auto Review on the cloud
-  computer and boxed on the user's Mac). The prompt line "Operate in readonly mode: do not modify
-  anything." is added as well.
+- Chat `Task` (`executor` and `clone`) does not expose a `readonly` parameter, matching Grok Bot;
+  write and send safety is enforced by Atlas's draft, scope, and card action-decision path.
+  `proactiveResearcher` remains strictly read-only without `Shell` or `AwaitShell`, and resuming a
+  legacy stored `readonly=1` task preserves its stored `readonly` setting.
 - Each type has a **manifest**: the tools it gets, and for every tool it lacks, the written reason.
   Every tool, the sales tools (CRM changes, prospects, campaigns, finance, paid Atlas lookups,
   Instantly) included, is placed in the manifests by these principles:
@@ -243,8 +243,9 @@ Subagents cannot change routines, memory, skills or the profile; Atlas makes tho
 - `subagent_start` takes:
   - `description`: a short title, shown in the Task panel;
   - `prompt`: self-contained;
-  - `subagent_type`;
-  - `readonly`: executor only;
+  - `subagent_type` (chat `Task` does not expose `readonly` for `executor` or `clone`, matching
+    Grok Bot; write/send safety is enforced by drafts, scope, and cards, while
+    `proactiveResearcher` stays strictly read-only without shell);
   - `resume`: the id of a finished Subagent of this task, continued in its own session with this
     prompt as a new message. A running one is refused;
   - `attachments`: paths of task files, images or videos, attached to the Subagent's first

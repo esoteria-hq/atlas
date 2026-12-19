@@ -109,6 +109,7 @@ Every call is billed. From the repo root, with `DEEPSEEK_API_KEY` in the environ
 PYTHONPATH=. uv run python evals/rolodex-score/run.py                          # every user
 PYTHONPATH=. uv run python evals/rolodex-score/run.py --user maya-brightline    # one (repeatable)
 PYTHONPATH=. uv run python evals/rolodex-score/run.py --question acme-amount    # some questions
+PYTHONPATH=. uv run python evals/rolodex-score/run.py --user maya-brightline --limit 1
 PYTHONPATH=. uv run python evals/rolodex-score/run.py --label before            # name the report
 PYTHONPATH=. uv run python evals/rolodex-score/run.py --keep /tmp/rolodex-homes # keep the profiles
 ```

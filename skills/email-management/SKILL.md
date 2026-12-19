@@ -43,7 +43,7 @@ description: "When the user asks about their inbox or email, wants a message fou
 
 - Match the tone the user wants and keep the meaning and firmness of anything they dictate. Leave out health, financial and other sensitive details the message does not need unless the user asked to include them.
 
-- When the user wants a draft ("draft an email to …"), it is a DraftExternalMessage card, as the `send-on-behalf` skill says. Save a real draft in their mail app with `SaveEmailDraft` only when they ask to keep it in their mailbox ("leave it in my Gmail drafts"). A reply saved again on the same thread revises the draft Atlas left there, unless the user changed it since.
+- When the user asks to draft or save an email or reply without asking to send it ("draft a reply", "draft an email to …", "leave it in my Gmail drafts"), save a real draft in their mailbox with `SaveEmailDraft` (in the `email` namespace via `GetDynamicTools`) and send nothing. Use `DraftExternalMessage` when the user asks to send an email or reply, or wants an in-chat review card to send straight from Atlas once they press Send, as the `send-on-behalf` skill says. A reply saved again on the same thread revises the draft Atlas left there, unless the user changed it since.
 
 Atlas can't do this step yet: revising a saved draft
 - Revise any other saved draft in place as the user changes it, rather than saving a new one beside it.

@@ -179,7 +179,7 @@ def _returning_objects(clause: str) -> list[str]:
     groups.append(clause[start:].strip())
     objects: list[str] = []
     for group in groups:
-        match = re.fullmatch(r"([A-Za-z][A-Za-z0-9_]*)\s*\(.*\)", group, re.DOTALL)
+        match = re.fullmatch(r"([A-Za-z][A-Za-z0-9_]*)(?:\s*\(.*\))?", group, re.DOTALL)
         if match is None:
             raise ValueError(DENIED)
         objects.append(match[1])

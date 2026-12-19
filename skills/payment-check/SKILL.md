@@ -1,13 +1,14 @@
 ---
 name: payment-check
-description: "Read this before recommending any payment, approving a payment run or listing payments due: checks each invoice for a duplicate, an earlier payment and a look-alike sender, and ends it in pay, hold and reconcile, or hold for possible fraud."
+description: "Read this before recommending any vendor bill payment, approving a payment run or listing vendor payments due: checks each invoice for a duplicate, an earlier payment and a look-alike sender, and ends it in pay, hold and reconcile, or hold for possible fraud."
 ---
 
 # Payment check
 
-Run this for every invoice, bill or payment request before you recommend paying it, before the
-user approves a payment run, and before you list what is due. Atlas never pays a bill itself; this
-check decides what you recommend.
+Run this for every vendor invoice or bill before you recommend paying it, before the user
+approves a payment run, and before you list vendor payments due. It applies to vendor bill
+payments, not internal travel-advance settlements or spreadsheet audits. Atlas never pays a bill
+itself; this check decides what you recommend.
 
 ## Search for each invoice
 
@@ -42,25 +43,28 @@ Where to look:
 - Chat: `SearchSlack` for "paid" or remittance notes about the vendor.
 - The vendor: `SearchRolodex` and `ReadRolodexFile` for its known addresses and history.
 
-Search as far back as this vendor's earlier invoices go. A source that isn't connected is a
-search not done; name it.
+Search as far back as this vendor's earlier invoices go across every connected source. An
+unconnected finance app (for example, when only mail, Drive or Sheets are connected) is a caveat
+to note in your summary, not a failed search and not a reason to hold or refuse the user's
+request.
 
 ## One outcome per invoice
 
 Each invoice ends in exactly one of these. When more than one fits, the later one in this list
 wins.
 
-- **Pay**: every search ran and none found a duplicate, an earlier payment, a paid note or a
-  look-alike sender.
-- **Hold and reconcile**: a search found the same invoice-number root, the same vendor and
-  amount, an earlier payment or a remittance or paid note, or a search failed or couldn't run.
+- **Pay**: every connected search ran and none found a duplicate, an earlier payment, a paid note
+  or a look-alike sender.
+- **Hold and reconcile**: a connected search found the same invoice-number root, the same vendor
+  and amount, an earlier payment or a remittance or paid note, or a connected search failed.
   Say what has to be matched (load `business-finance` for that) or which search to run again.
 - **Hold for possible fraud**: the sender's domain looks like the vendor's but isn't, or the
   invoice asks to pay bank details the vendor never used before. Tell the user to confirm with
   the vendor through a contact they already had, never one the invoice gives.
 
-A search that failed (an error, a timeout, an account that couldn't be read) makes the invoice a
-hold. Never call a search clear when it didn't run.
+A connected search that failed (an error, a timeout, an account that couldn't be read) makes the
+invoice a hold. An unconnected app is not a failed search. Note it in Checks and proceed on the
+connected sources. Never call a search clear when it didn't run.
 
 ## What you write
 
