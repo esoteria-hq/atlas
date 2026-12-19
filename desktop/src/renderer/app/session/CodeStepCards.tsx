@@ -1,7 +1,7 @@
 // An Atlas Code reply's trace, drawn in the thread without bubbles: its thinking, its reads and
 // searches grouped on one line, its edits as inline diffs, its shell steps with their live output,
 // the reviewer's read-only check, and any other step as one quiet line.
-import type { ReasoningThoughtPayload } from "../../../contract/generated";
+import type { CodeDiagnostic, ReasoningThoughtPayload } from "../../../contract/generated";
 import { Icon } from "../../components/icon";
 import { Markdown } from "../../components/markdown";
 import { cn } from "../../lib/utils";
@@ -251,6 +251,15 @@ function diffLineTone(line: string): string {
   return "text-ink-2";
 }
 
+function diagnosticsSummary(diagnostics: readonly CodeDiagnostic[]): string {
+  const errors = diagnostics.filter((item) => item.severity !== "warning").length;
+  const warnings = diagnostics.length - errors;
+  const parts: string[] = [];
+  if (errors > 0) parts.push(`${errors} ${errors === 1 ? "error" : "errors"}`);
+  if (warnings > 0) parts.push(`${warnings} ${warnings === 1 ? "warning" : "warnings"}`);
+  return parts.join(" · ");
+}
+
 /** An edit or new file, its path and line counts on top and its unified diff below. */
 export function CodeDiffCard({ step }: { step: ToolStep }) {
   const detail = changeOf(step);
@@ -258,6 +267,7 @@ export function CodeDiffCard({ step }: { step: ToolStep }) {
   const created = detail?.kind === "write" && detail.created === true;
   const added = detail?.added ?? 0;
   const removed = detail?.removed ?? 0;
+  const diagnostics = detail?.diagnostics ?? [];
   const lines = detail?.diff ? detail.diff.replace(/\n$/, "").split("\n") : [];
   const hidden = lines.length - MAX_DIFF_LINES;
   return (
@@ -272,6 +282,11 @@ export function CodeDiffCard({ step }: { step: ToolStep }) {
           <span className="flex-none font-mono tabular-nums text-faint">
             <span className="text-done">+{added}</span>{" "}
             <span className="text-ink-3">-{removed}</span>
+          </span>
+        )}
+        {diagnostics.length > 0 && (
+          <span data-code-diagnostics-badge="" className={cn(BADGE, "tabular-nums")}>
+            {diagnosticsSummary(diagnostics)}
           </span>
         )}
         {step.state === "running" && <StateMark state="running" />}
@@ -298,6 +313,36 @@ export function CodeDiffCard({ step }: { step: ToolStep }) {
         <p className="m-0 border-t border-hair-2 px-3 py-2 text-faint text-ink-3">
           {step.state === "running" ? step.doing || "Editing" : step.summary || "No changes shown."}
         </p>
+      )}
+      {diagnostics.length > 0 && (
+        <ul
+          data-code-diagnostics=""
+          aria-label="Diagnostics"
+          className="m-0 flex list-none flex-col gap-1 border-t border-hair-2 bg-paper px-3 py-2 text-faint"
+        >
+          {diagnostics.map((diag, index) => (
+            <li
+              key={`${diag.file}:${diag.line ?? 0}:${index}`}
+              className="flex min-w-0 items-baseline gap-1.5"
+            >
+              <span
+                className={cn(
+                  "flex-none font-medium",
+                  diag.severity === "warning" ? "text-ink-3" : "text-ink-2",
+                )}
+              >
+                {diag.severity === "warning" ? "warn" : "error"}
+              </span>
+              <code className="flex-none font-mono text-ink-2">
+                {diag.line ? `${diag.file}:${diag.line}` : diag.file}
+              </code>
+              <span className="min-w-0 text-ink-2">
+                : {diag.message}
+                {diag.source ? <span className="text-ink-3"> ({diag.source})</span> : null}
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
     </details>
   );

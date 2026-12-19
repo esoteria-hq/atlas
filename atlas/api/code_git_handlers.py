@@ -178,9 +178,16 @@ async def _run_action(
             lambda: code_git_ops.git_action(
                 target.workspace,
                 params.action,
-                paths=params.paths,
-                message=params.message,
-                branch=params.branch,
+                code_git_ops.GitActionOptions(
+                    paths=params.paths,
+                    message=params.message,
+                    branch=params.branch,
+                    worktree_path=params.worktree_path,
+                    base_branch=params.base_branch,
+                    title=params.title,
+                    body=params.body,
+                    draft=params.draft,
+                ),
             )
         )
     asked = CodeGitActionParams(
@@ -189,6 +196,11 @@ async def _run_action(
         paths=params.paths,
         message=params.message,
         branch=params.branch,
+        worktree_path=params.worktree_path,
+        base_branch=params.base_branch,
+        title=params.title,
+        body=params.body,
+        draft=params.draft,
     )
     return await ask_device(connection, device, asked, CodeGitActionResult)
 
@@ -302,7 +314,8 @@ CODE_GIT_ANSWERS = (
         action,
         (
             "Run one explicit git action the user pressed (stage, unstage, revert, commit,"
-            " create_branch, checkout) in an Atlas Code workspace."
+            " create_branch, checkout, worktree_create, worktree_remove, push, create_pr)"
+            " in an Atlas Code workspace."
         ),
     ),
     rpc(

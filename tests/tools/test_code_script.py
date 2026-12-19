@@ -317,3 +317,44 @@ def test_code_script_timeout(db: sqlite3.Connection, tmp_path: Path) -> None:
     assert res["ok"] is False
     assert res["timed_out"] is True
     assert "timed out" in (res["error"] or "").lower()
+
+
+def test_code_script_shell_routes_through_build_shell_invocation(
+    db: sqlite3.Connection,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from atlas.tools import code_local_sandbox, code_script_exec
+
+    _bind_session(db, tmp_path, approval_mode="auto")
+    captured: list[tuple[Path, Path, str, bool, bool, str]] = []
+    real_build = code_local_sandbox.build_shell_invocation
+
+    def _spy_build(
+        root: Path, work_dir: Path, command: str, *, unsandboxed: bool
+    ) -> code_local_sandbox.SandboxPlan:
+        plan = real_build(root, work_dir, command, unsandboxed=unsandboxed)
+        captured.append((root, work_dir, command, unsandboxed, plan.sandboxed, plan.backend))
+        return plan
+
+    monkeypatch.setattr(code_script_exec, "build_shell_invocation", _spy_build)
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-secret-must-not-leak")
+
+    script = """
+    const out = await shell("echo hello-sandbox && env");
+    return { exit_code: out.exit_code, sandboxed: out.sandboxed, output: out.output };
+    """
+    res = json.loads(asyncio.run(code_script({"code": script}, _ctx(db))))
+    assert res["ok"] is True
+    body = json.loads(res["output"])
+    assert body["exit_code"] == 0
+    assert "hello-sandbox" in body["output"]
+    assert "sk-secret-must-not-leak" not in body["output"]
+
+    assert len(captured) == 1
+    _root, _work_dir, cmd, unsandboxed, sandboxed, backend = captured[0]
+    assert cmd == "echo hello-sandbox && env"
+    assert unsandboxed is False
+    assert body["sandboxed"] is sandboxed
+    if backend == "bwrap":
+        assert sandboxed is True

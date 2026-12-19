@@ -35,7 +35,7 @@ from atlas.tools.code_local_exec import (
     resolve_workspace_root,
     spill_if_large,
 )
-from atlas.tools.code_local_sandbox import scrub_sandbox_env
+from atlas.tools.code_local_sandbox import build_shell_invocation, scrub_sandbox_env
 
 type JsonObject = dict[str, Any]
 
@@ -451,10 +451,13 @@ async def _run_shell_untruncated(
     if not work_dir.is_dir():
         raise NotADirectoryError(f"cwd is not a directory: {cwd_arg}")
 
+    plan = await asyncio.to_thread(
+        build_shell_invocation, state.root, work_dir, command, unsandboxed=False
+    )
     proc, family = await process_families.start_async(
-        ["/bin/sh", "-c", command],
+        plan.argv,
         cwd=work_dir,
-        env=scrubbed_runner_env(),
+        env=plan.env,
         options=process_families.SpawnOptions(
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT,
@@ -486,7 +489,7 @@ async def _run_shell_untruncated(
         "output": raw_text,
         "timed_out": timed_out,
         "truncated": truncated,
-        "sandboxed": False,
+        "sandboxed": plan.sandboxed,
         "spilled_path": None,
     }
 

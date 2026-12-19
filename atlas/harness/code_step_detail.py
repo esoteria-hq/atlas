@@ -75,6 +75,33 @@ def _tail(text: str | None) -> str | None:
     return "…" + text[-(OUTPUT_CHARS - 1) :]
 
 
+def _diagnostics(parsed: JsonObject) -> list[JsonObject] | None:
+    raw = parsed.get("diagnostics")
+    if not isinstance(raw, list) or not raw:
+        return None
+    items: list[JsonObject] = []
+    for entry in cast(list[object], raw):
+        if not isinstance(entry, dict):
+            continue
+        diag = cast(JsonObject, entry)
+        file_path = _text(diag, "file")
+        message = _text(diag, "message")
+        if file_path is None or message is None:
+            continue
+        severity = _text(diag, "severity")
+        items.append(
+            {
+                "file": file_path,
+                "line": _number(diag, "line") or 1,
+                "column": _number(diag, "column") or 1,
+                "severity": severity if severity in ("error", "warning") else "error",
+                "message": message,
+                "source": _text(diag, "source") or "",
+            }
+        )
+    return items or None
+
+
 def _edit(parsed: JsonObject) -> JsonObject:
     path = _text(parsed, "path")
     if path is None:
@@ -84,6 +111,7 @@ def _edit(parsed: JsonObject) -> JsonObject:
         "diff": _text(parsed, "diff"),
         "added": _number(parsed, "added"),
         "removed": _number(parsed, "removed"),
+        "diagnostics": _diagnostics(parsed),
     }
 
 

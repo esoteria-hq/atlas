@@ -21,9 +21,11 @@ from atlas.harness.code_advisor import (
 from atlas.harness.loop_guards import REFUSED_STEP
 from atlas.harness.openai_transport import ModelReply
 from atlas.model_settings import Effort
-from atlas.store import code_sessions, tasks
+from atlas.store import code_checkpoints, code_sessions, tasks
+from atlas.store.code_checkpoints import CodeTurnCheckpoint, NewCheckpoint
 from atlas.store.sessions import Message, StoredMessage, active_history
 from atlas.text_security import redact
+from atlas.tools.registry import snapshot_workspace
 
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
@@ -66,11 +68,63 @@ def effort_override_for(
     return session.effort_override if session is not None and session.effort_override else fallback
 
 
+def _checkpoint_label(instruction: str) -> str:
+    for line in instruction.splitlines():
+        cleaned = line.strip()
+        if cleaned:
+            return cleaned[:120]
+    return ""
+
+
+def _capture_turn_checkpoint(
+    connection: sqlite3.Connection,
+    session_id: str,
+    *,
+    label: str = "",
+    now: float,
+) -> CodeTurnCheckpoint | None:
+    """Snapshot a local non-plan Atlas Code workspace before a turn and record the tree SHA."""
+    session = code_sessions.get(connection, session_id)
+    if (
+        session is None
+        or session.device_id is not None
+        or session.approval_mode == "plan"
+        or not session.workspace_root
+    ):
+        return None
+    try:
+        tree_sha = snapshot_workspace(session.workspace_root)
+        if tree_sha is None:
+            return None
+        turn_index = code_checkpoints.next_turn_index(connection, session_id)
+        return code_checkpoints.record(
+            connection,
+            session_id,
+            NewCheckpoint(turn_index=turn_index, tree_sha=tree_sha, label=label),
+            now=now,
+        )
+    except Exception:
+        logger.warning("code turn checkpoint failed session=%s", session_id, exc_info=True)
+        return None
+
+
 def turn_settings(
     connection: sqlite3.Connection, task: tasks.Task, default_summary: ReasoningSummary
 ) -> tuple[ReasoningSummary, int | None]:
     """Return `(reasoning_summary, max_iterations)` for `task`."""
     session = code_sessions.get(connection, task.session_id)
+    if (
+        session is not None
+        and task.parent_id is None
+        and task.subagent_type is None
+        and task.iterations == 0
+    ):
+        _capture_turn_checkpoint(
+            connection,
+            task.session_id,
+            label=_checkpoint_label(task.instruction),
+            now=task.updated_at,
+        )
     summary: ReasoningSummary = (
         "auto" if task.toolset == "code" or session is not None else default_summary
     )

@@ -60,7 +60,7 @@ class LineLost(Exception):
         self.reached = reached
 
 
-class Refused(Exception):
+class Refused(RuntimeError):
     """The Device didn't do the ask; `message` says why in the user's words. Raised by
     `Devices.ask`, it names the Device that refused."""
 
@@ -74,7 +74,7 @@ class Refused(Exception):
         self.device_name = device_name
 
 
-class NotAnswered(Exception):
+class NotAnswered(RuntimeError):
     """No Device answered; the message says why in plain words. `asked` is whether the ask reached
     one (it may have done it) or never left the engine; `stopped`, whether the user pressed Stop;
     `away`, whether the Device is set up for it but asleep, gone or silent, rather than not set up

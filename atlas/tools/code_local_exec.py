@@ -29,6 +29,7 @@ from atlas.code_hashline import (
     line_hash,
     unified_diff,
 )
+from atlas.tools.code_diagnostics import collect_file_diagnostics
 
 type JsonObject = dict[str, Any]
 
@@ -271,12 +272,14 @@ def edit_file(workspace: str | Path, path: str, request: EditRequest) -> JsonObj
 
     _atomic_write_text(target, after)
     diff_text, added, removed = unified_diff(rel, before, after)
+    diagnostics = collect_file_diagnostics(root, target)
     return {
         "path": rel,
         "diff": diff_text,
         "added": added,
         "removed": removed,
         "strategy": strategy,
+        "diagnostics": diagnostics,
     }
 
 
@@ -293,12 +296,14 @@ def write_file(workspace: str | Path, path: str, *, content: str) -> JsonObject:
         raise WorkspaceBoundaryError(f"Parent directory escapes workspace root: {path}")
     _atomic_write_text(target, content)
     diff_text, added, removed = unified_diff(rel, before, content)
+    diagnostics = collect_file_diagnostics(root, target)
     return {
         "path": rel,
         "diff": diff_text,
         "added": added,
         "removed": removed,
         "created": created,
+        "diagnostics": diagnostics,
     }
 
 

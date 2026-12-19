@@ -3345,6 +3345,8 @@ export interface SecretRequestResult {
 
 export type CodeEffort = "low" | "medium" | "high";
 
+export type CodeGrantScope = "tool" | "shell_prefix" | "unsandboxed_denied";
+
 /** One Atlas Code session bound to a local or device workspace. */
 export interface CodeSessionView {
   session_id: string;
@@ -3464,6 +3466,11 @@ export interface CodeSessionGitActionParams {
   paths?: string[];
   message?: string | null;
   branch?: string | null;
+  worktree_path?: string | null;
+  base_branch?: string | null;
+  title?: string | null;
+  body?: string | null;
+  draft?: boolean;
 }
 
 /** List discoverable local and recent git repositories for the Atlas Code repo picker. */
@@ -3548,6 +3555,58 @@ export interface CodeSessionSkillsResult {
   skills?: CodeSkillEntry[];
 }
 
+/** One turn-level workspace snapshot taken before an Atlas Code turn. */
+export interface CodeTurnCheckpointView {
+  checkpoint_id: string;
+  session_id: string;
+  turn_index: number;
+  tree_sha: string;
+  label?: string;
+  created_at: number;
+}
+
+/** List turn-level file checkpoints recorded for an Atlas Code session. */
+export interface CodeSessionCheckpointsParams {
+  session_id: string;
+  limit?: number;
+}
+
+/** Turn-level workspace snapshots for an Atlas Code session, newest first. */
+export interface CodeSessionCheckpointsResult {
+  checkpoints?: CodeTurnCheckpointView[];
+}
+
+/** Restore an Atlas Code workspace back to a previously snapshotted turn checkpoint. */
+export interface CodeSessionRestoreCheckpointParams {
+  request_key?: string | null;
+  session_id: string;
+  checkpoint_id: string;
+}
+
+/** Outcome of restoring an Atlas Code workspace to a turn checkpoint. */
+export interface CodeSessionRestoreCheckpointResult {
+  restored: boolean;
+  checkpoint_id: string;
+  tree_sha: string;
+  summary: string;
+}
+
+/** Record a session-scoped approval allow rule (`Allow for session`) for Atlas Code. */
+export interface CodeSessionGrantParams {
+  request_key?: string | null;
+  session_id: string;
+  scope: CodeGrantScope;
+  pattern: string;
+}
+
+/** Confirmation that a session-scoped allow rule was recorded. */
+export interface CodeSessionGrantResult {
+  granted: boolean;
+  session_id: string;
+  scope: CodeGrantScope;
+  pattern: string;
+}
+
 // atlas.api.contracts.code_tools: Atlas Code workspace tool wire contracts over the device line (WS
 // /device): repo-scoped hashline reads and edits, writes, ripgrep search, file listing, sandboxed
 // shell jobs, and git workspace context.
@@ -3559,6 +3618,18 @@ export type CodeEditOp = "replace" | "insert_after" | "delete";
 export type CodeEditStrategy = "hashline" | "exact";
 
 export type CodeShellSafety = "read_only" | "mutating" | "forbidden";
+
+export type CodeDiagnosticSeverity = "error" | "warning";
+
+/** One fast post-edit syntax, lint, or type diagnostic reported after a file write or edit. */
+export interface CodeDiagnostic {
+  file: string;
+  line?: number;
+  column?: number;
+  severity?: CodeDiagnosticSeverity;
+  message: string;
+  source?: string;
+}
 
 /**
  * Maximum foreground or poll seconds for an Atlas Code shell command. Kept at 240s (4 minutes) so
@@ -3615,6 +3686,7 @@ export interface CodeEditResult {
   added: number;
   removed: number;
   strategy: CodeEditStrategy;
+  diagnostics?: CodeDiagnostic[];
 }
 
 /** Create or overwrite a file inside `workspace`, creating missing parent directories. */
@@ -3631,6 +3703,7 @@ export interface CodeWriteResult {
   added: number;
   removed: number;
   created: boolean;
+  diagnostics?: CodeDiagnostic[];
 }
 
 /** Search workspace files with ripgrep (`rg`), spilling oversized output to disk. */
@@ -3733,7 +3806,16 @@ export interface CodeGitContextResult {
 }
 
 export type CodeGitActionKind =
-  "stage" | "unstage" | "revert" | "commit" | "create_branch" | "checkout";
+  | "stage"
+  | "unstage"
+  | "revert"
+  | "commit"
+  | "create_branch"
+  | "checkout"
+  | "worktree_create"
+  | "worktree_remove"
+  | "push"
+  | "create_pr";
 
 export type CodeGitFileStatus = "M" | "A" | "D" | "R" | "C" | "U" | "T" | "??";
 
@@ -3808,6 +3890,11 @@ export interface CodeGitActionParams {
   paths?: string[];
   message?: string | null;
   branch?: string | null;
+  worktree_path?: string | null;
+  base_branch?: string | null;
+  title?: string | null;
+  body?: string | null;
+  draft?: boolean;
 }
 
 /** Outcome of a user-triggered git action. */
@@ -3817,6 +3904,8 @@ export interface CodeGitActionResult {
   summary: string;
   commit_sha?: string | null;
   branch?: string | null;
+  worktree_path?: string | null;
+  pr_url?: string | null;
 }
 
 /** Run a sandboxed JavaScript Code Mode script over workspace primitives. */
@@ -7009,6 +7098,7 @@ export interface CodeEditDetail {
   diff?: string;
   added?: number;
   removed?: number;
+  diagnostics?: CodeDiagnostic[];
 }
 
 /** Structured outcome of a `CodeWrite` step. */
@@ -7019,6 +7109,7 @@ export interface CodeWriteDetail {
   added?: number;
   removed?: number;
   created?: boolean;
+  diagnostics?: CodeDiagnostic[];
 }
 
 /** Structured outcome of a `CodeShell` or `CodeTerminateJob` step. */
@@ -17504,7 +17595,7 @@ export interface RpcMethods {
   "cart.update": { params: CartUpdateParams; result: CartListResult };
   /**
    * Run one explicit git action the user pressed (stage, unstage, revert, commit, create_branch,
-   * checkout) in an Atlas Code workspace.
+   * checkout, worktree_create, worktree_remove, push, create_pr) in an Atlas Code workspace.
    */
   "code_git.action": { params: CodeSessionGitActionParams; result: CodeGitActionResult };
   /**
@@ -17523,6 +17614,11 @@ export interface RpcMethods {
   "code_git.status": { params: CodeSessionGitStatusParams; result: CodeGitStatusResult };
   /** List the git worktrees and local branches of an Atlas Code workspace's repository. */
   "code_git.worktrees": { params: CodeSessionGitWorktreesParams; result: CodeGitWorktreesResult };
+  /** List turn-level workspace checkpoints recorded for an Atlas Code session, newest first. */
+  "code_session.checkpoints": {
+    params: CodeSessionCheckpointsParams;
+    result: CodeSessionCheckpointsResult;
+  };
   /**
    * Start an Atlas Code session bound to a local or desktop git workspace (or bind an existing chat
    * session) and attach this client to it.
@@ -17532,8 +17628,17 @@ export interface RpcMethods {
   "code_session.detach": { params: CodeSessionDetachParams; result: CodeSessionDetachResult };
   /** Read a session's Atlas Code workspace binding; null for a regular chat. */
   "code_session.get": { params: CodeSessionGetParams; result: CodeSessionGetResult };
+  /**
+   * Record a session-scoped approval allow rule (`Allow for session`) for an Atlas Code session.
+   */
+  "code_session.grant": { params: CodeSessionGrantParams; result: CodeSessionGrantResult };
   /** List Atlas Code sessions, most recently updated first, with their chat titles. */
   "code_session.list": { params: CodeSessionListParams; result: CodeSessionListResult };
+  /** Restore a local Atlas Code workspace back to a previously snapshotted turn checkpoint. */
+  "code_session.restore_checkpoint": {
+    params: CodeSessionRestoreCheckpointParams;
+    result: CodeSessionRestoreCheckpointResult;
+  };
   /**
    * Run one command the user typed into an Atlas Code session's Terminal pane, in its workspace on
    * this computer or its desktop; forbidden commands are refused.

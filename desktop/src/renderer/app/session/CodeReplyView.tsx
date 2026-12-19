@@ -1,20 +1,29 @@
 // One of Atlas's replies in an Atlas Code session: full width, no bubbles, every step in the order
 // it happened (its thinking, grouped reads, inline diffs, live shell output, the reviewer's check),
 // with Atlas's words as plain prose between them. Approvals stay Atlas's own cards.
-import { type ReactNode, useRef } from "react";
-import type { SeenCard } from "../../../contract/generated";
+import { type ReactNode, useContext, useRef } from "react";
+import type {
+  ActionLine,
+  ApprovalCard,
+  CodeGrantScope,
+  SeenCard,
+} from "../../../contract/generated";
 import { cardGroups, groupOf } from "../../api/card-groups";
 import { useCardSeen } from "../../api/card-seen";
+import { useCodeSessionGrant } from "../../api/code-sessions";
 import { worthOf } from "../../api/worth";
 import { Icon } from "../../components/icon";
 import { usePlace } from "../../components/long-list";
 import { withoutMedia } from "../../components/media-lines";
+import { toast } from "../../components/toast";
+import { Button } from "../../components/ui/button";
+import { attempt } from "../../lib/attempt";
 import { normalPath } from "../../lib/cloud-path";
 import { cn } from "../../lib/utils";
 import type { CardPart, Correction, Reply, ReplyPart, ToolStep } from "../../store/chat";
 import { useSomethingLit } from "../../store/lit-card";
 import { underReply } from "../../store/reply";
-import { ApprovalCardView, CardGroupView, ReceiptCard } from "../approvals";
+import { ApprovalCardView, CardGroupView, DecideContext, ReceiptCard } from "../approvals";
 import { AskedCardsFor } from "../cards/AskedCards";
 import { CodingJobCards } from "../cards/CodingJobCard";
 import { InfoCards } from "../cards/InfoCards";
@@ -259,12 +268,124 @@ function CodeCorrection({ correction }: { correction: Correction }) {
   );
 }
 
+interface CodeGrantTarget {
+  scope: CodeGrantScope;
+  pattern: string;
+}
+
+function shellCommandToken(command: string): string {
+  for (const raw of command.trim().split(/\s+/)) {
+    if (!raw) continue;
+    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(raw)) continue;
+    const cleaned = raw.replace(/^['"]|['"]$/g, "");
+    return cleaned.split("/").filter(Boolean).at(-1) ?? cleaned;
+  }
+  return "";
+}
+
+function codeCardSource(card: ApprovalCard): { app: string; lines: readonly ActionLine[] } | null {
+  if (card.body.kind === "tool.action") {
+    return { app: card.body.tool_action.app, lines: card.body.tool_action.lines };
+  }
+  if (card.body.kind === "auto_review.action") {
+    return { app: card.body.auto_review.app, lines: card.body.auto_review.lines };
+  }
+  return null;
+}
+
+function codeGrantTargetOf(card: ApprovalCard): CodeGrantTarget | null {
+  if (card.status !== "pending") return null;
+  const source = codeCardSource(card);
+  if (!source || source.app !== "Atlas Code") return null;
+  const { lines } = source;
+  if (
+    lines.some((line) => line.label === "Unsandboxed" && /^(true|yes)$/i.test(line.value.trim()))
+  ) {
+    return null;
+  }
+  const commandLine = lines.find((line) => line.label === "Command" && line.value.trim());
+  if (commandLine) {
+    const token = shellCommandToken(commandLine.value);
+    return token
+      ? { scope: "shell_prefix", pattern: token }
+      : { scope: "tool", pattern: "CodeShell" };
+  }
+  if (card.yes_word === "Edit" || card.summary.startsWith("Edit ")) {
+    return { scope: "tool", pattern: "CodeEdit" };
+  }
+  if (card.yes_word === "Write" || card.summary.startsWith("Write ")) {
+    return { scope: "tool", pattern: "CodeWrite" };
+  }
+  if (
+    lines.some((line) => line.label === "Allow mutations") ||
+    card.summary.toLowerCase().includes("script")
+  ) {
+    return { scope: "tool", pattern: "CodeScript" };
+  }
+  if (card.yes_word === "Run" && card.summary.toLowerCase().includes("command")) {
+    return { scope: "tool", pattern: "CodeShell" };
+  }
+  return null;
+}
+
+function CodeAllowForSession({
+  card,
+  target,
+  deciding,
+}: {
+  card: ApprovalCard;
+  target: CodeGrantTarget;
+  deciding: boolean;
+}) {
+  const sessionId = useSessionId();
+  const onDecide = useContext(DecideContext);
+  const grant = useCodeSessionGrant();
+  const targetSession = sessionId || card.session_id;
+
+  const allow = async () => {
+    const res = await attempt(
+      grant.mutateAsync({
+        session_id: targetSession,
+        scope: target.scope,
+        pattern: target.pattern,
+      }),
+    );
+    if (!res.ok) {
+      toast(
+        res.error instanceof Error && res.error.message
+          ? res.error.message
+          : "Atlas couldn't save that session grant.",
+      );
+      return;
+    }
+    onDecide(card.id, "approve", "pressed", undefined, card.state_revision ?? 1);
+  };
+
+  return (
+    <div data-code-allow-session="" className="mt-1 flex items-center">
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        disabled={deciding || grant.isPending}
+        onClick={() => void allow()}
+      >
+        Allow for session
+      </Button>
+    </div>
+  );
+}
+
 function ChatCard({ part }: { part: CardPart }) {
+  const grantTarget = codeGrantTargetOf(part.card);
   return (
     <>
       <SeenInChat cards={[{ card_id: part.card.id, card: "approval" }]}>
         <ApprovalCardView part={part} worth={worthOf(part.card)} settles />
       </SeenInChat>
+      {grantTarget && (
+        <CodeAllowForSession card={part.card} target={grantTarget} deciding={part.deciding} />
+      )}
       <ReceiptCard card={part.card} />
     </>
   );

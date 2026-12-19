@@ -14,6 +14,7 @@ from atlas.harness import (
     agent_streams,
     app_act_reading,
     auto_review,
+    code_remote_prompt,
     code_run,
     draft_revising,
     frozen_prompt,
@@ -65,13 +66,7 @@ from atlas.memory.context import MEMORY_CHANGED, RECALLED_MEMORY
 from atlas.memory.store import MemoryStore
 from atlas.one_off_tasks import OneOffTasks
 from atlas.pictures import Picture
-from atlas.store import (
-    review_sources,
-    run_kind,
-    runs,
-    task_directions,
-    tasks,
-)
+from atlas.store import review_sources, run_kind, runs, task_directions, tasks
 from atlas.store.allowances import ExecutionAllowance, execution_allowance
 from atlas.store.approvals import take_outcomes, tell_again_from, told_in
 from atlas.store.db import transaction
@@ -185,6 +180,7 @@ class Agent:
         self.atlas_key = self._transport.atlas_key
         self._openai, self._profile = openai, profile
         self._first_pictures: dict[str, tuple[int, Sequence[Picture]]] = {}
+        self._hydrated_remote_code: set[str] = set()
         self._transports = {model: self._transport}
         side = self._side_pool.transport(openai, model=model, profile=profile, database=connection)
         self._titler = Titler(
@@ -286,6 +282,7 @@ class Agent:
         frozen_prompt.rebuild_every(self._connection)
         drop_notes_holding(self._connection, MEMORY_CHANGED)
         drop_notes_holding(self._connection, RECALLED_MEMORY)
+        self._hydrated_remote_code.clear()
         self.warm_chats.evict_all()
 
     def steer(self, task_id: str, text: str) -> Correction | None:
@@ -530,29 +527,31 @@ class Agent:
         summary, max_iterations = code_run.turn_settings(
             self._connection, task, self._language_model.reasoning_summary
         )
-        return run_turns(
-            RunContext(
-                self._connection,
-                transport,
-                task.session_id,
-                instructions=prompt,
-                tools=tools,
-                effort=effort,
-                reasoning_summary=summary,
-                max_iterations=max_iterations,
-                clock=self._clock,
-                zone=zone,
-                tool_context=run,
-                control=control,
-                compressor=self._compressor,
-                pictures=sent_pictures.of(task.session_id),
-                answer_filter=answer_filter,
-                tool_answers=self._tool_answers,
-                cache_scope=session_fork.cache_scope(self._connection, task),
-                warm_chats=self.warm_chats,
-                prefix_refreshed=prefix_refreshed,
-            )
+        ctx = RunContext(
+            self._connection,
+            transport,
+            task.session_id,
+            instructions=prompt,
+            tools=tools,
+            effort=effort,
+            reasoning_summary=summary,
+            max_iterations=max_iterations,
+            clock=self._clock,
+            zone=zone,
+            tool_context=run,
+            control=control,
+            compressor=self._compressor,
+            pictures=sent_pictures.of(task.session_id),
+            answer_filter=answer_filter,
+            tool_answers=self._tool_answers,
+            cache_scope=session_fork.cache_scope(self._connection, task),
+            warm_chats=self.warm_chats,
+            prefix_refreshed=prefix_refreshed,
         )
+        hydration = code_remote_prompt.RemoteHydration(
+            self._devices, self._hydrated_remote_code, task, capability_names(tools, catalog), model
+        )
+        return code_remote_prompt.stream_hydrated_turns(run_turns, ctx, hydration)
 
     def _follow_run(
         self,

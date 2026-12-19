@@ -15,14 +15,23 @@ from atlas import config
 from atlas.api.code_git_handlers import ask_device, remote_device, run_locally
 from atlas.api.code_git_ops import WorkspaceIdentity, workspace_identity
 from atlas.api.contracts.code_sessions import (
+    CodeGrantScope as ApiCodeGrantScope,
+)
+from atlas.api.contracts.code_sessions import (
+    CodeSessionCheckpointsParams,
+    CodeSessionCheckpointsResult,
     CodeSessionCreateParams,
     CodeSessionCreateResult,
     CodeSessionDetachParams,
     CodeSessionDetachResult,
     CodeSessionGetParams,
     CodeSessionGetResult,
+    CodeSessionGrantParams,
+    CodeSessionGrantResult,
     CodeSessionListParams,
     CodeSessionListResult,
+    CodeSessionRestoreCheckpointParams,
+    CodeSessionRestoreCheckpointResult,
     CodeSessionRunCommandParams,
     CodeSessionRunCommandResult,
     CodeSessionSkillsParams,
@@ -32,6 +41,7 @@ from atlas.api.contracts.code_sessions import (
     CodeSessionView,
     CodeSkillCategoryView,
     CodeSkillEntry,
+    CodeTurnCheckpointView,
 )
 from atlas.api.contracts.code_tools import (
     CodeGitContextParams,
@@ -46,12 +56,19 @@ from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.api.session_follow import observable_session
 from atlas.code_shell_policy import classify_shell_command
-from atlas.store import code_sessions
+from atlas.store import code_checkpoints, code_sessions
 from atlas.store import sessions as stored
 from atlas.store.code_sessions import CodeSession
 from atlas.tools import code_local_shell
+from atlas.tools.code_checkpoints import restore_workspace
 from atlas.tools.code_local_shell import ShellRunOptions
 from atlas.tools.code_skills import build_skill_tree, discover_code_skills
+
+_STORE_GRANT_SCOPE: dict[ApiCodeGrantScope, code_sessions.CodeGrantScope] = {
+    "tool": "tool",
+    "shell_prefix": "shell_cmd",
+    "unsandboxed_denied": "deny_unsandboxed",
+}
 
 if TYPE_CHECKING:
     from atlas.api.live_sessions import LiveSession
@@ -314,6 +331,80 @@ async def skills(
     return CodeSessionSkillsResult(categories=categories, skills=entries)
 
 
+async def checkpoints(
+    connection: RpcConnection, params: CodeSessionCheckpointsParams
+) -> CodeSessionCheckpointsResult:
+    """List turn-level workspace checkpoints recorded for a bound Atlas Code session."""
+    _bound(connection, params.session_id)
+    recorded = code_checkpoints.list_for_session(
+        connection.database, params.session_id, limit=params.limit
+    )
+    return CodeSessionCheckpointsResult(
+        checkpoints=[
+            CodeTurnCheckpointView(
+                checkpoint_id=item.checkpoint_id,
+                session_id=item.session_id,
+                turn_index=item.turn_index,
+                tree_sha=item.tree_sha,
+                label=item.label,
+                created_at=item.created_at,
+            )
+            for item in recorded
+        ]
+    )
+
+
+async def restore_checkpoint(
+    connection: RpcConnection, params: CodeSessionRestoreCheckpointParams
+) -> CodeSessionRestoreCheckpointResult:
+    """Restore a local Atlas Code workspace back to a previously snapshotted turn checkpoint."""
+    bound = _bound(connection, params.session_id)
+    if remote_device(bound.device_id) is not None:
+        raise RpcError(
+            RpcErrorCode.INVALID_PARAMS,
+            "Checkpoint restore is only supported for local workspaces.",
+        )
+    found = code_checkpoints.get(connection.database, params.session_id, params.checkpoint_id)
+    if found is None:
+        raise RpcError(
+            RpcErrorCode.INVALID_PARAMS,
+            f"Checkpoint {params.checkpoint_id!r} was not found for session {params.session_id!r}.",
+        )
+    try:
+        summary = await run_locally(lambda: restore_workspace(bound.workspace_root, found.tree_sha))
+    except (ValueError, RuntimeError, OSError) as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
+    return CodeSessionRestoreCheckpointResult(
+        restored=True,
+        checkpoint_id=found.checkpoint_id,
+        tree_sha=found.tree_sha,
+        summary=summary,
+    )
+
+
+async def grant(
+    connection: RpcConnection, params: CodeSessionGrantParams
+) -> CodeSessionGrantResult:
+    """Record a session-scoped allow rule (`Allow for session`) on a bound Atlas Code session."""
+    _bound(connection, params.session_id)
+    cleaned = params.pattern.strip()
+    if not cleaned:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, "Grant pattern must be non-empty.")
+    code_sessions.grant_session_allow(
+        connection.database,
+        params.session_id,
+        _STORE_GRANT_SCOPE[params.scope],
+        cleaned,
+        now=connection.now(),
+    )
+    return CodeSessionGrantResult(
+        granted=True,
+        session_id=params.session_id,
+        scope=params.scope,
+        pattern=cleaned,
+    )
+
+
 CODE_SESSION_ANSWERS = (
     rpc(
         "code_session.create",
@@ -360,6 +451,24 @@ CODE_SESSION_ANSWERS = (
         (
             "List hierarchical repo-local coding skills discovered for an Atlas Code session's"
             " workspace."
+        ),
+    ),
+    rpc(
+        "code_session.checkpoints",
+        checkpoints,
+        "List turn-level workspace checkpoints recorded for an Atlas Code session, newest first.",
+    ),
+    rpc(
+        "code_session.restore_checkpoint",
+        restore_checkpoint,
+        "Restore a local Atlas Code workspace back to a previously snapshotted turn checkpoint.",
+    ),
+    rpc(
+        "code_session.grant",
+        grant,
+        (
+            "Record a session-scoped approval allow rule (`Allow for session`) for an Atlas Code"
+            " session."
         ),
     ),
 )
