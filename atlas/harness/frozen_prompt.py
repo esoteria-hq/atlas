@@ -237,10 +237,7 @@ def frozen(
         freeze_system_prompt(database, session_id, prompt)
         set_prompt_version(database, session_id, prompt_version(size))
         return prompt, tools
-    if subagent[0] == "clone" or (
-        (current := tasks.current(database, session_id)) is not None
-        and current.subagent_type == "clone"
-    ):
+    if _is_clone(database, session_id, subagent[0]):
         prompt = frozen_system_prompt(database, session_id)
         assert prompt is not None, "a forked clone session holds its parent's frozen prompt"
         return prompt, frozen_tools(database, session_id)
@@ -268,6 +265,13 @@ def frozen(
     prompt = frozen_system_prompt(database, session_id)
     assert prompt is not None, "a stored session's prompt is frozen with it"
     return prompt, frozen_tools(database, session_id)
+
+
+def _is_clone(database: sqlite3.Connection, session_id: str, subagent_type: str | None) -> bool:
+    if subagent_type == "clone":
+        return True
+    current = tasks.current(database, session_id)
+    return current is not None and current.subagent_type == "clone"
 
 
 def _refreshed(
