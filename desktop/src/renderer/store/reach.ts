@@ -9,6 +9,7 @@ import type { MainReach, Reach, SignInVerdict } from "../api/sign-in";
 import { SAY_OUT_OF_REACH_MS, windowReach } from "../../shared/reach";
 import { isPlanVerdict } from "../../shared/sign-in-verdict";
 import { oneTimer } from "../lib/timers";
+import { setWindowShown } from "./window-visibility";
 
 export type { Reach };
 
@@ -73,6 +74,7 @@ export function createReach(engine: EngineClient, main: MainReach): ReachStore {
   const shown = (now: boolean) => {
     shownChanged = true;
     onScreen = now;
+    setWindowShown(now);
     if (now && next.armed()) void checkNow();
   };
 
@@ -93,10 +95,15 @@ export function createReach(engine: EngineClient, main: MainReach): ReachStore {
   };
 
   onMount($reach, () => {
+    let mounted = true;
+    shownChanged = false;
     const stopMain = main.onChange(mainSays);
     const stopShown = main.onShown(shown);
     void main.isShown().then((now) => {
-      if (!shownChanged) onScreen = now;
+      if (mounted && !shownChanged) {
+        onScreen = now;
+        setWindowShown(now);
+      }
     });
     void main.now().then((reach) => {
       if (!mainHasSaid) mainSays(reach);
@@ -104,10 +111,13 @@ export function createReach(engine: EngineClient, main: MainReach): ReachStore {
     follow(engine.state);
     const stop = engine.onState(follow);
     return () => {
+      mounted = false;
       stop();
       stopMain();
       stopShown();
       next.cancel();
+      onScreen = true;
+      setWindowShown(true);
     };
   });
 

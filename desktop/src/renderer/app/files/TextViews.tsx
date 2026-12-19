@@ -67,7 +67,7 @@ export function TableView({
   text: string;
   truncated?: boolean;
 }) {
-  const read = parseDelimited(text, /\.tsv$/i.test(name) ? "\t" : ",");
+  const read = parseDelimited(text, /\.tsv$/i.test(name) ? "\t" : ",", MOST_ROWS + 2);
   const rows = truncated && !/[\r\n]$/.test(text) ? read.slice(0, -1) : read;
   const sheet = {
     name,
@@ -168,7 +168,7 @@ function useColours(language: string | undefined, text: string): Coloured[][] | 
 }
 
 /** Rows of a CSV or TSV: quoted fields may hold the separator, quotes ("") and line breaks. */
-export function parseDelimited(text: string, separator: string): string[][] {
+export function parseDelimited(text: string, separator: string, maxRows = Infinity): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = "";
@@ -189,6 +189,7 @@ export function parseDelimited(text: string, separator: string): string[][] {
       if (c === "\r" && text[i + 1] === "\n") i++;
       row.push(field);
       rows.push(row);
+      if (rows.length >= maxRows) return rows;
       row = [];
       field = "";
     } else field += c;
