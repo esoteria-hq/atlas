@@ -28,35 +28,50 @@ _INSERT_AT_ONCE = 250
 _env_cache_lock = threading.Lock()
 _env_snapshot: dict[Any, Any] | None = None
 _env_secrets: tuple[str, ...] = ()
+_env_remembered_gen = -1
 
 
-def secrets() -> list[str]:
-    global _env_snapshot, _env_secrets
+def _env_secrets_tuple(*, remember_all: bool) -> tuple[str, ...]:
+    global _env_snapshot, _env_secrets, _env_remembered_gen
     raw: object = getattr(os.environ, "_data", None)
     if isinstance(raw, dict):
         raw_dict = cast(dict[Any, Any], raw)
         with _env_cache_lock:
-            if _env_snapshot is not None and _env_snapshot == raw_dict:
-                return list(_env_secrets)
-            snapshot = raw_dict.copy()
-            found = tuple(
-                value
-                for name, value in os.environ.items()
-                if len(value) >= 8 and _SECRET_NAMES.search(name)
-            )
-            _env_snapshot = snapshot
-            _env_secrets = found
-            return list(found)
-    return [
+            if _env_snapshot is None or _env_snapshot != raw_dict:
+                _env_snapshot = raw_dict.copy()
+                _env_secrets = tuple(
+                    value
+                    for name, value in os.environ.items()
+                    if len(value) >= 8 and _SECRET_NAMES.search(name)
+                )
+                _env_remembered_gen = -1
+            found = _env_secrets
+            if remember_all and _env_remembered_gen != generation():
+                for secret in found:
+                    remember(secret)
+                _env_remembered_gen = generation()
+            return found
+    found = tuple(
         value
         for name, value in os.environ.items()
         if len(value) >= 8 and _SECRET_NAMES.search(name)
-    ]
+    )
+    if remember_all:
+        for secret in found:
+            remember(secret)
+    return found
+
+
+def secrets() -> list[str]:
+    return list(_env_secrets_tuple(remember_all=False))
 
 
 def scrubbed(text: str, known: Sequence[str] | None = None) -> str:
     """`text` with every secret in it (`known`, by default the key file's) as [REDACTED]."""
-    return _scrubbed(text, secrets() if known is None else known, remember_known=True)
+    if known is None:
+        _env_secrets_tuple(remember_all=True)
+        return redact(text)
+    return _scrubbed(text, known, remember_known=True)
 
 
 def _scrubbed(text: str, known: Sequence[str], *, remember_known: bool) -> str:
@@ -109,9 +124,7 @@ class Keeper:
     def __init__(self, database: sqlite3.Connection) -> None:
         self._database = database
         self.named: set[str] = set()
-        self._secrets = secrets()
-        for secret in self._secrets:
-            remember(secret)
+        self._secrets = list(_env_secrets_tuple(remember_all=True))
 
     @property
     def secrets(self) -> list[str]:
@@ -297,7 +310,7 @@ def keep_body(database: sqlite3.Connection, body: Json) -> tuple[Json, set[str]]
 
 def _scrubbed_schema(value: Any, known: list[str]) -> Any:
     if isinstance(value, str):
-        return scrubbed(value, known)
+        return _scrubbed(value, known, remember_known=False)
     if isinstance(value, dict):
         return {key: _scrubbed_schema(part, known) for key, part in cast(Json, value).items()}
     if isinstance(value, list):

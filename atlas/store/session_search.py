@@ -13,7 +13,9 @@ from atlas.store.search import match_expression
 from atlas.store.sessions import Role, Source, ToolCall, model_task_context, preview, shown
 
 _SHOWN = shown("m")
-_NOT_HIDDEN = "coalesce(json_extract(m.display_metadata, '$.hidden'), 0) = 0"
+_NOT_HIDDEN = (
+    "(m.display_metadata IS NULL OR coalesce(json_extract(m.display_metadata, '$.hidden'), 0) = 0)"
+)
 _MESSAGE = "m.id, m.role, m.content, m.created_at, m.tool_calls, m.tool_name"
 
 _COLUMNS = {"content": 1.0, "tool_name": 1.0, "tool_calls": 1.0, "title": 0.2}
@@ -227,10 +229,11 @@ def candidate_messages(
         filters += " AND s.source = ?"
         params.append(source)
     params.append(limit)
+    # CROSS JOIN keeps SQLite walking `messages` in recency order and probing `sessions` by PK.
     rows = _visible(
         connection,
         "SELECT m.id, m.role, m.content, s.id, s.source, s.title, s.started_at"
-        " FROM messages m JOIN sessions s ON s.id = m.session_id"
+        " FROM messages m CROSS JOIN sessions s ON s.id = m.session_id"
         f" WHERE {_SHOWN} AND {_NOT_HIDDEN} AND m.role IN ({marks})"
         " AND length(trim(m.content)) > 0"
         f" AND (m.session_id != ? OR m.compacted = 1){filters}"

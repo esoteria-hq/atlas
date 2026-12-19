@@ -42,9 +42,9 @@ _RELEVANT_HEADER = (
 _CACHE_LIMIT = 8
 type _VectorMap = dict[str, tuple[str, np.ndarray[Any, Any]]]
 type _PoolKey = tuple[tuple[str, str], ...]
-_db_vectors: OrderedDict[tuple[str, str, int], tuple[int, _VectorMap]] = OrderedDict()
+_db_vectors: OrderedDict[tuple[str, str, int], tuple[int, int, _VectorMap]] = OrderedDict()
 _matrix_cache: OrderedDict[
-    tuple[str, str, int, int, _PoolKey], tuple[list[int], np.ndarray[Any, Any]]
+    tuple[str, str, int, int, int, _PoolKey], tuple[list[int], np.ndarray[Any, Any]]
 ] = OrderedDict()
 
 
@@ -55,7 +55,7 @@ def _skill_digest(name: str, description: str) -> tuple[str, str]:
     return text, hashlib.sha256(text.encode("utf-8")).hexdigest()[:24]
 
 
-def _db_state(connection: sqlite3.Connection) -> tuple[str, int]:
+def _db_state(connection: sqlite3.Connection) -> tuple[str, int, int]:
     row = connection.execute("PRAGMA database_list").fetchone()
     db_path = str(row[2]) if row and row[2] else ""
     if db_path:
@@ -67,7 +67,7 @@ def _db_state(connection: sqlite3.Connection) -> tuple[str, int]:
     else:
         db_key = f":memory:{id(connection)}"
     dv_row = connection.execute("PRAGMA data_version").fetchone()
-    return db_key, int(dv_row[0]) if dv_row else 0
+    return db_key, int(dv_row[0]) if dv_row else 0, connection.total_changes
 
 
 async def _embed(
@@ -105,14 +105,14 @@ async def _skill_matrix(
     model: EmbeddingModel,
     pool: list[dict[str, Any]],
 ) -> tuple[list[int], np.ndarray[Any, Any]]:
-    db_key, data_version = _db_state(connection)
+    db_key, data_version, total_changes = _db_state(connection)
     items = [
         (name, *_skill_digest(name, str(skill.get("description", ""))))
         for skill in pool
         for name in (str(skill.get("name", "")),)
     ]
     pool_key: _PoolKey = tuple((name, digest) for name, _, digest in items)
-    mat_key = (db_key, model.id, model.dimensions, data_version, pool_key)
+    mat_key = (db_key, model.id, model.dimensions, data_version, total_changes, pool_key)
     if mat_key in _matrix_cache:
         _matrix_cache.move_to_end(mat_key)
         return _matrix_cache[mat_key]
@@ -120,13 +120,17 @@ async def _skill_matrix(
     vec_key = (db_key, model.id, model.dimensions)
     cached_entry = _db_vectors.get(vec_key)
     cached_map = (
-        cached_entry[1] if cached_entry is not None and cached_entry[0] == data_version else None
+        cached_entry[2]
+        if cached_entry is not None
+        and cached_entry[0] == data_version
+        and cached_entry[1] == total_changes
+        else None
     )
     if cached_map is None or any(
         (hit := cached_map.get(name)) is None or hit[0] != digest for name, _, digest in items
     ):
         cached_map = _decode_db_vectors(connection, model)
-        _put_lru(_db_vectors, vec_key, (data_version, cached_map))
+        _put_lru(_db_vectors, vec_key, (data_version, total_changes, cached_map))
 
     missing: list[tuple[str, str, str]] = []
     for name, text, digest in items:
@@ -143,6 +147,9 @@ async def _skill_matrix(
                 cached_map[name] = (digest, vec)
             to_save.append((name, digest, vec.tobytes()))
         skill_embeddings.save_vectors(connection, model.id, to_save)
+        _, data_version, total_changes = _db_state(connection)
+        _put_lru(_db_vectors, vec_key, (data_version, total_changes, cached_map))
+        mat_key = (db_key, model.id, model.dimensions, data_version, total_changes, pool_key)
 
     indices: list[int] = []
     rows: list[np.ndarray[Any, Any]] = []
@@ -201,8 +208,11 @@ async def relevant_skills_for_skills(
     if not pool:
         return ""
     try:
-        indices, mat = await _skill_matrix(connection, model, pool)
-        query_vec = (await _embed(model, [cleaned], is_query=True))[0]
+        (indices, mat), query_batch = await asyncio.gather(
+            _skill_matrix(connection, model, pool),
+            _embed(model, [cleaned], is_query=True),
+        )
+        query_vec = query_batch[0]
     except Exception as error:  # noqa: BLE001 - never break a chat turn on embedding failure
         logger.warning("Skill embedding retrieval fell back to empty: %s", error)
         return ""

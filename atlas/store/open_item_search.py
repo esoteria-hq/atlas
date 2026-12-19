@@ -165,9 +165,11 @@ def _embed_texts(fn: Embedder, texts: list[str], *, is_query: bool) -> np.ndarra
 
 def _normalize_vector(vec: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
     arr = vec.astype(np.float32, copy=False).reshape(-1)
-    norm = float(np.linalg.norm(arr))
-    if norm > 1e-12:
-        arr = (arr / norm).astype(np.float32, copy=False)
+    norm_sq = float(np.dot(arr, arr))
+    if abs(norm_sq - 1.0) <= 1e-5:
+        return arr
+    if norm_sq > 1e-24:
+        arr = (arr / math.sqrt(norm_sq)).astype(np.float32, copy=False)
     return arr
 
 
@@ -210,25 +212,34 @@ def sync_embedding(
     return True
 
 
+@dataclass(frozen=True)
+class _CandidatePool:
+    items: Sequence[open_items.Item]
+    embed_texts: Mapping[str, str]
+
+
 def _load_vectors(
     database: sqlite3.Connection,
-    candidates: Sequence[open_items.Item],
+    pool: _CandidatePool,
     *,
-    model_id: str,
-    fn: Embedder,
+    resolved: tuple[str, float, Embedder],
     now: float | None,
 ) -> dict[str, np.ndarray[Any, Any]]:
+    if not pool.items:
+        return {}
+    model_id, _, fn = resolved
     rows = database.execute(
-        "SELECT item_id,text_hash,model,dimensions,vector FROM open_item_embeddings WHERE model=?",
-        (model_id,),
+        "SELECT item_id,text_hash,dimensions,vector FROM open_item_embeddings"
+        " WHERE model=? AND item_id IN (SELECT value FROM json_each(?))",
+        (model_id, json.dumps([item.id for item in pool.items])),
     ).fetchall()
     cached: dict[str, tuple[str, int, bytes]] = {
-        str(r[0]): (str(r[1]), int(r[3]), bytes(r[4])) for r in rows
+        str(r[0]): (str(r[1]), int(r[2]), bytes(r[3])) for r in rows
     }
     vectors: dict[str, np.ndarray[Any, Any]] = {}
     missing: list[tuple[open_items.Item, str, str]] = []
-    for item in candidates:
-        text = _item_embed_text(item)
+    for item in pool.items:
+        text = pool.embed_texts[item.id]
         digest = _text_hash(text)
         hit = cached.get(item.id)
         if hit is not None and hit[0] == digest:
@@ -288,17 +299,17 @@ def _char_ngrams(text: str, n: int = 3) -> Counter[str]:
     return Counter(cleaned[i : i + n] for i in range(len(cleaned) - n + 1))
 
 
-def _ngram_cosine(left: str, right: str) -> float:
-    a, b = _char_ngrams(left), _char_ngrams(right)
-    if not a or not b:
+def _ngram_cosine_with(a: Counter[str], norm_a: float, right: str) -> float:
+    if not a or norm_a <= 0.0:
         return 0.0
-    shared = set(a) & set(b)
-    if not shared:
+    b = _char_ngrams(right)
+    if not b:
         return 0.0
-    dot = sum(a[k] * b[k] for k in shared)
-    norm_a = math.sqrt(sum(v * v for v in a.values()))
+    dot = sum(a[k] * b[k] for k in a if k in b)
+    if not dot:
+        return 0.0
     norm_b = math.sqrt(sum(v * v for v in b.values()))
-    return dot / (norm_a * norm_b) if norm_a > 0 and norm_b > 0 else 0.0
+    return dot / (norm_a * norm_b) if norm_b > 0.0 else 0.0
 
 
 def _conflicting_ids(left: str, right: str) -> bool:
@@ -322,27 +333,35 @@ def _source_keys(refs: Sequence[Mapping[str, Any]]) -> frozenset[tuple[str, str,
 
 
 def _lexical_rank(
-    query: str, candidates: Sequence[open_items.Item]
+    query: str,
+    candidates: Sequence[open_items.Item],
+    *,
+    embed_texts: Mapping[str, str] | None = None,
 ) -> list[tuple[open_items.Item, float]]:
     q_tokens = _canonical_tokens(query)
     q_low = query.lower().strip()
     if not q_low:
         return []
-    doc_tokens = [(item, _canonical_tokens(_item_embed_text(item))) for item in candidates]
+    doc_data = [
+        (item, text, _canonical_tokens(text))
+        for item in candidates
+        for text in (embed_texts[item.id] if embed_texts is not None else _item_embed_text(item),)
+    ]
     doc_freq: Counter[str] = Counter()
-    for _, toks in doc_tokens:
-        for tok in toks:
-            doc_freq[tok] += 1
+    for _, _, toks in doc_data:
+        doc_freq.update(toks)
     total_docs = max(len(candidates), 1)
+    idf_by_token = {t: math.log(1.0 + total_docs / (1.0 + doc_freq.get(t, 0))) for t in q_tokens}
+    idf_all = sum(idf_by_token.values())
+    q_ngrams = _char_ngrams(q_low)
+    q_norm = math.sqrt(sum(v * v for v in q_ngrams.values())) if q_ngrams else 0.0
     scored: list[tuple[open_items.Item, float]] = []
-    for item, toks in doc_tokens:
-        haystack = _item_embed_text(item).lower()
+    for item, embed_text, toks in doc_data:
         overlap = q_tokens & toks
-        idf_hit = sum(math.log(1.0 + total_docs / (1.0 + doc_freq[t])) for t in overlap)
-        idf_all = sum(math.log(1.0 + total_docs / (1.0 + doc_freq.get(t, 0))) for t in q_tokens)
+        idf_hit = sum(idf_by_token[t] for t in overlap)
         token_score = (idf_hit / idf_all) if idf_all > 0 else 0.0
-        exact_bonus = 0.35 if q_low in haystack else 0.0
-        ngram = _ngram_cosine(q_low, item.text) * 0.25
+        exact_bonus = 0.35 if q_low in embed_text.lower() else 0.0
+        ngram = _ngram_cosine_with(q_ngrams, q_norm, item.text) * 0.25
         score = token_score + exact_bonus + ngram
         if overlap or exact_bonus > 0 or ngram >= 0.12:
             scored.append((item, score))
@@ -361,19 +380,19 @@ class _SearchOptions(TypedDict, total=False):
 def _semantic_rank(
     database: sqlite3.Connection,
     cleaned: str,
-    candidates: Sequence[open_items.Item],
+    pool: _CandidatePool,
     resolved: tuple[str, float, Embedder],
     now: float | None,
 ) -> list[tuple[open_items.Item, float]]:
-    model_id, floor, fn = resolved
+    _, floor, fn = resolved
     try:
-        vectors = _load_vectors(database, candidates, model_id=model_id, fn=fn, now=now)
+        vectors = _load_vectors(database, pool, resolved=resolved, now=now)
         q_vec = _normalize_vector(_embed_texts(fn, [cleaned], is_query=True)[0])
     except Exception as error:  # noqa: BLE001 - fall back cleanly to lexical search
         logger.warning("Open item semantic search fell back to lexical: %s", error)
         return []
     semantic: list[tuple[open_items.Item, float]] = []
-    for item in candidates:
+    for item in pool.items:
         vec = vectors.get(item.id)
         if vec is None or vec.shape != q_vec.shape:
             continue
@@ -433,10 +452,12 @@ def search(
     candidates = _candidate_items(database, include_closed=include_closed)
     if not candidates:
         return []
-    lexical = _lexical_rank(cleaned, candidates)
+    embed_texts = {item.id: _item_embed_text(item) for item in candidates}
+    pool = _CandidatePool(candidates, embed_texts)
+    lexical = _lexical_rank(cleaned, candidates, embed_texts=embed_texts)
     resolved = _resolve_embedder(embedder, model_name)
     semantic = (
-        _semantic_rank(database, cleaned, candidates, resolved, now) if resolved is not None else []
+        _semantic_rank(database, cleaned, pool, resolved, now) if resolved is not None else []
     )
     if not semantic:
         return [
@@ -479,6 +500,7 @@ class _DuplicateContext:
     new_title_tokens: set[str]
     new_done_tokens: set[str]
     new_full_tokens: set[str]
+    embed_texts: dict[str, str]
     vectors: dict[str, np.ndarray[Any, Any]]
     q_vec: np.ndarray[Any, Any] | None
     semantic_threshold: float
@@ -487,15 +509,15 @@ class _DuplicateContext:
 
 def _duplicate_vectors(
     database: sqlite3.Connection,
-    candidates: Sequence[open_items.Item],
+    pool: _CandidatePool,
     new_full: str,
     resolved: tuple[str, float, Embedder] | None,
 ) -> tuple[dict[str, np.ndarray[Any, Any]], np.ndarray[Any, Any] | None]:
     if resolved is None:
         return {}, None
-    model_id, _, fn = resolved
+    _, _, fn = resolved
     try:
-        vectors = _load_vectors(database, candidates, model_id=model_id, fn=fn, now=None)
+        vectors = _load_vectors(database, pool, resolved=resolved, now=None)
         q_vec = _normalize_vector(
             _embed_texts(fn, [new_full[:_MAX_EMBED_CHARS]], is_query=False)[0]
         )
@@ -505,11 +527,15 @@ def _duplicate_vectors(
     return vectors, q_vec
 
 
-def _conflicting_subjects(item: open_items.Item, ctx: _DuplicateContext) -> bool:
+def _conflicting_subjects(
+    item: open_items.Item,
+    ctx: _DuplicateContext,
+    *,
+    old_title: set[str],
+    old_full: set[str],
+) -> bool:
     """Two items whose distinguishing title tokens also anchor their own `done_when` (e.g.
     different accounts `acme` vs `globex` in the same PO template) are distinct tracked items."""
-    old_title = _canonical_tokens(item.text)
-    old_full = _canonical_tokens(_item_embed_text(item))
     if ctx.goal_key_tokens and item.goal_key:
         old_key = frozenset(_canonical_tokens(item.goal_key))
         if (
@@ -527,13 +553,24 @@ def _conflicting_subjects(item: open_items.Item, ctx: _DuplicateContext) -> bool
     return bool(old_subject and new_subject)
 
 
-def _score_duplicate(item: open_items.Item, ctx: _DuplicateContext) -> NearDuplicate | None:
-    existing_sources = _source_keys(json.loads(item.sources_json or "[]"))
-    disjoint = bool(
-        ctx.new_sources and existing_sources and ctx.new_sources.isdisjoint(existing_sources)
-    )
-    if _conflicting_ids(ctx.text, item.text) or _conflicting_subjects(item, ctx):
+def _score_duplicate(
+    item: open_items.Item,
+    ctx: _DuplicateContext,
+    *,
+    existing_sources: frozenset[tuple[str, str, str]] | None = None,
+) -> NearDuplicate | None:
+    if _conflicting_ids(ctx.text, item.text):
         return None
+    old_title = _canonical_tokens(item.text)
+    old_full = _canonical_tokens(ctx.embed_texts.get(item.id) or _item_embed_text(item))
+    if _conflicting_subjects(item, ctx, old_title=old_title, old_full=old_full):
+        return None
+    sources = (
+        existing_sources
+        if existing_sources is not None
+        else _source_keys(json.loads(item.sources_json or "[]"))
+    )
+    disjoint = bool(ctx.new_sources and sources and ctx.new_sources.isdisjoint(sources))
     sem_threshold = max(ctx.semantic_threshold, 0.85) if disjoint else ctx.semantic_threshold
     lex_threshold = max(ctx.lexical_threshold, 0.72) if disjoint else ctx.lexical_threshold
     best_sim = 0.0
@@ -547,7 +584,9 @@ def _score_duplicate(item: open_items.Item, ctx: _DuplicateContext) -> NearDupli
         if cos >= sem_threshold:
             best_sim = cos
             reason = "semantic"
-    lex = _lexical_duplicate_score(ctx.new_title_tokens, ctx.new_full_tokens, item)
+    lex = _lexical_duplicate_score(
+        ctx.new_title_tokens, ctx.new_full_tokens, old_title=old_title, old_full=old_full
+    )
     if lex >= lex_threshold and lex > best_sim:
         best_sim = lex
         reason = "lexical"
@@ -561,8 +600,7 @@ def _duplicate_context(
     candidates: Sequence[open_items.Item],
     options: _NearDuplicateOptions,
     *,
-    min_semantic: float = 0.0,
-    min_lexical: float = 0.0,
+    new_sources: frozenset[tuple[str, str, str]] | None = None,
 ) -> _DuplicateContext:
     text = options["text"]
     done_when = options.get("done_when", "")
@@ -571,23 +609,27 @@ def _duplicate_context(
     new_full = " | ".join(
         part for part in (text.strip(), done_when.strip(), ", ".join(people), notes.strip()) if part
     )
+    embed_texts = {item.id: _item_embed_text(item) for item in candidates}
     vectors, q_vec = _duplicate_vectors(
         database,
-        candidates,
+        _CandidatePool(candidates, embed_texts),
         new_full,
         _resolve_embedder(options.get("embedder"), options.get("model_name")),
     )
     return _DuplicateContext(
         text=text,
         goal_key_tokens=frozenset(_canonical_tokens(options.get("goal_key", ""))),
-        new_sources=_source_keys(options.get("source_refs", ())),
+        new_sources=(
+            new_sources if new_sources is not None else _source_keys(options.get("source_refs", ()))
+        ),
         new_title_tokens=_canonical_tokens(text),
         new_done_tokens=_canonical_tokens(done_when),
         new_full_tokens=_canonical_tokens(new_full),
+        embed_texts=embed_texts,
         vectors=vectors,
         q_vec=q_vec,
-        semantic_threshold=max(options.get("semantic_threshold", 0.80), min_semantic),
-        lexical_threshold=max(options.get("lexical_threshold", 0.65), min_lexical),
+        semantic_threshold=options.get("semantic_threshold", 0.80),
+        lexical_threshold=options.get("lexical_threshold", 0.65),
     )
 
 
@@ -620,43 +662,57 @@ def find_recently_closed(
     """Detect items closed within `window_seconds` that share a source with and closely match a
     new item, so late news on an already-closed outcome does not silently recreate it while
     allowing unrelated new work on the same thread or recurring outcomes on new sources."""
-    separate_from = options.get("separate_from", frozenset())
     limit = options.get("limit", 3)
+    if limit <= 0 or not options["text"].strip():
+        return []
+    new_sources = _source_keys(options.get("source_refs", ()))
+    if not new_sources:
+        return []
+    separate_from = options.get("separate_from", frozenset())
     cols = ",".join(open_items.Item.__dataclass_fields__)
     rows = database.execute(
         f"SELECT {cols} FROM open_items WHERE status!='open' AND updated_at>=? "
         "ORDER BY updated_at DESC,id",
         (now - window_seconds,),
     ).fetchall()
-    candidates = [item for row in rows if (item := open_items.Item(*row)).id not in separate_from]
-    if not candidates or not options["text"].strip():
+    candidates: list[open_items.Item] = []
+    sources_by_id: dict[str, frozenset[tuple[str, str, str]]] = {}
+    for row in rows:
+        item = open_items.Item(*row)
+        if item.id in separate_from:
+            continue
+        existing_sources = _source_keys(json.loads(item.sources_json or "[]"))
+        if existing_sources and (new_sources & existing_sources):
+            candidates.append(item)
+            sources_by_id[item.id] = existing_sources
+    if not candidates:
         return []
     tuned: _NearDuplicateOptions = {
         **options,
         "semantic_threshold": options.get("semantic_threshold", 0.80),
         "lexical_threshold": options.get("lexical_threshold", 0.35),
     }
-    ctx = _duplicate_context(database, candidates, tuned)
-    found: list[NearDuplicate] = []
-    for item in candidates:
-        existing_sources = _source_keys(json.loads(item.sources_json or "[]"))
-        if not (ctx.new_sources and existing_sources and (ctx.new_sources & existing_sources)):
-            continue
-        if (dup := _score_duplicate(item, ctx)) is not None:
-            found.append(dup)
+    ctx = _duplicate_context(database, candidates, tuned, new_sources=new_sources)
+    found = [
+        dup
+        for item in candidates
+        if (dup := _score_duplicate(item, ctx, existing_sources=sources_by_id[item.id])) is not None
+    ]
     found.sort(key=lambda dup: (-dup.similarity, -dup.item.updated_at, dup.item.id))
     return found[:limit]
 
 
 def _lexical_duplicate_score(
-    new_title: set[str], new_full: set[str], item: open_items.Item
+    new_title: set[str],
+    new_full: set[str],
+    *,
+    old_title: set[str],
+    old_full: set[str],
 ) -> float:
-    old_title = _canonical_tokens(item.text)
     shared_title = new_title & old_title
     if len(shared_title) < 2:
         return 0.0
     title_jaccard = len(shared_title) / max(len(new_title | old_title), 1)
-    old_full = _canonical_tokens(_item_embed_text(item))
     shared_full = new_full & old_full
     full_jaccard = len(shared_full) / max(len(new_full | old_full), 1)
     return max(title_jaccard, (title_jaccard + full_jaccard) / 2.0)
