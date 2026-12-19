@@ -286,14 +286,12 @@ def _back_on_the_line(
     back = names - off_the_line(names, context.services.devices, asked=context.asked_by_the_user)
     if not back:
         return context, offered
-    tools = [tool for tool in context.catalog.left_out if tool["name"] in back]
-    catalog = [*context.catalog.tool_catalog, *tools]
-    return replace(
-        context,
-        catalog=replace(
-            context.catalog, tool_catalog=catalog, offered=context.catalog.offered | back
-        ),
-    ), offered | back
+    tools = [
+        *context.catalog.tool_catalog,
+        *(t for t in context.catalog.left_out if t["name"] in back),
+    ]
+    catalog = replace(context.catalog, tool_catalog=tools, offered=context.catalog.offered | back)
+    return replace(context, catalog=catalog), offered | back
 
 
 def definitions(
@@ -302,16 +300,6 @@ def definitions(
     """The toolset's available tools as Responses API function tools, in the toolset's order,
     as work the user's own words started (`users_own`) is offered them, or other work is."""
     checked: dict[CheckFn, bool] = {}
-
-    def available(check: CheckFn | None) -> bool:
-        if check is None:
-            return True
-        if (cached := checked.get(check)) is not None:
-            return cached
-        result = check()
-        checked[check] = result
-        return result
-
     return [
         {
             "type": "function",
@@ -322,7 +310,11 @@ def definitions(
             "strict": False,
         }
         for name in tools_in(toolset)
-        if (tool := declared_now(name)) and available(tool.check_fn)
+        if (tool := declared_now(name))
+        and (
+            (c := tool.check_fn) is None
+            or (checked[c] if c in checked else checked.setdefault(c, c()))
+        )
         for schema in [_offered_schema(tool, toolset, users_own=users_own, size=size)]
     ]
 

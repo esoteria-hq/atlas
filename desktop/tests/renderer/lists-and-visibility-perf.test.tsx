@@ -172,8 +172,8 @@ describe("RolodexPage virtualization", () => {
     }
 
     const { user } = await openMainWindow({ engine });
-    await railTo(user, "Rolodex");
-    await screen.findByRole("heading", { level: 1, name: "Rolodex" });
+    await railTo(user, "People");
+    await screen.findByRole("heading", { level: 1, name: "People" });
     await screen.findByRole("button", { name: /Contact 001/ });
 
     await user.click(screen.getByRole("button", { name: "Show more" }));
