@@ -1,12 +1,14 @@
 // Atlas Code threads: full-width prompts and replies without bubbles (thinking, grouped reads,
 // inline diffs, live shell output, reviewer checks); non-code chats keep their bubbles.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CodeSessionView } from "../../src/contract/generated";
 import { EngineContext } from "../../src/renderer/api/engine-context";
 import { ChatContext } from "../../src/renderer/app/session/chat-context";
+import { TASK_TOOL } from "../../src/renderer/app/session/CodeStepCards";
 import { SessionMessages } from "../../src/renderer/app/session/SessionMessages";
 import {
   createChat,
@@ -89,6 +91,7 @@ function renderThread(
     checked: () => "signed-in",
   });
   const engine = new EngineClient({ address: async () => null });
+  const navigator = createNavigator("home");
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const stores = {
     chat: createChat(engine),
@@ -99,7 +102,7 @@ function renderThread(
   const wrap = (children: ReactNode) => (
     <QueryClientProvider client={queries}>
       <EngineContext value={engine}>
-        <NavigatorContext value={createNavigator("home")}>
+        <NavigatorContext value={navigator}>
           <SidePaneContext value={createSidePane()}>
             <ChatContext value={stores}>{children}</ChatContext>
           </SidePaneContext>
@@ -122,7 +125,12 @@ function renderThread(
       />,
     );
   const view = render(draw(messages));
-  return { ...view, redraw: (shown: TranscriptMessage[]) => view.rerender(draw(shown)) };
+  return {
+    ...view,
+    engine,
+    navigator,
+    redraw: (shown: TranscriptMessage[]) => view.rerender(draw(shown)),
+  };
 }
 
 const log = () => screen.getByRole("log", { name: "Messages" });
@@ -393,6 +401,128 @@ describe("an Atlas Code thread", () => {
     expect(within(prose[1] as HTMLElement).getByText("3").tagName).toBe("CODE");
     expect(bubbles()).toHaveLength(0);
     expect(within(article).getByRole("button", { name: "Copy" })).toBeInTheDocument();
+  });
+
+  it("renders an isolated-worktree Task card and opens a new session in that worktree", async () => {
+    const user = userEvent.setup();
+    const { engine, navigator } = renderThread(
+      [
+        prompt("Run a subagent in a worktree"),
+        reply([
+          step(
+            "wt-1",
+            TASK_TOOL,
+            { description: "Fallback desc", isolated_worktree: true },
+            {
+              detail: {
+                kind: "task",
+                description: "Refactor retry loop",
+                worktree_path: "/Users/dev/src/atlas/.worktrees/retry-loop",
+                worktree_branch: "atlas/retry-loop",
+                worktree_changed: true,
+                worktree_cleaned: false,
+                worktree_summary: "Updated backoff helper and added unit tests.",
+              },
+            },
+          ),
+        ]),
+      ],
+      CODE_SESSION,
+    );
+
+    const created: Array<{ method: string; params: Record<string, unknown> }> = [];
+    vi.spyOn(engine, "once").mockImplementation(((
+      method: string,
+      params: Record<string, unknown>,
+    ) => {
+      created.push({ method, params });
+      return Promise.resolve({
+        session: {
+          session_id: "code-wt-opened",
+          workspace_root: params.workspace_root,
+          branch: "atlas/retry-loop",
+          approval_mode: "ask",
+        },
+        epoch: "fake-epoch",
+      });
+    }) as never);
+
+    const card = one<HTMLElement>("[data-code-worktree-task]");
+    expect(card).toHaveAccessibleName("Isolated worktree task");
+    expect(within(card).getByText("Refactor retry loop")).toBeInTheDocument();
+    expect(within(card).getByText("atlas/retry-loop")).toBeInTheDocument();
+    expect(within(card).getByRole("status")).toHaveTextContent("modified");
+    expect(
+      within(card).getByText("Updated backoff helper and added unit tests."),
+    ).toBeInTheDocument();
+
+    const openBtn = within(card).getByRole("button", { name: "Open worktree" });
+    expect(openBtn).toBeEnabled();
+    await user.click(openBtn);
+
+    await waitFor(() => {
+      expect(created).toEqual([
+        {
+          method: "code_session.create",
+          params: { workspace_root: "/Users/dev/src/atlas/.worktrees/retry-loop" },
+        },
+      ]);
+      expect(navigator.$nav.get()).toMatchObject({ section: "session", id: "code-wt-opened" });
+    });
+  });
+
+  it("shows cleaned up and hides Open worktree for a cleaned isolated-worktree Task", () => {
+    renderThread(
+      [
+        prompt("Check formatting in a worktree"),
+        reply([
+          step(
+            "wt-2",
+            TASK_TOOL,
+            { description: "Check formatting", isolated_worktree: true },
+            {
+              detail: {
+                kind: "task",
+                description: "Check formatting",
+                worktree_path: "/Users/dev/src/atlas/.worktrees/check-fmt",
+                worktree_branch: "atlas/check-fmt",
+                worktree_changed: false,
+                worktree_cleaned: true,
+                worktree_summary: "No files changed; worktree removed.",
+              },
+            },
+          ),
+        ]),
+      ],
+      CODE_SESSION,
+    );
+
+    const card = one<HTMLElement>("[data-code-worktree-task]");
+    expect(within(card).getByText("Check formatting")).toBeInTheDocument();
+    expect(within(card).getByRole("status")).toHaveTextContent("cleaned up");
+    expect(within(card).queryByRole("button", { name: "Open worktree" })).toBeNull();
+  });
+
+  it("keeps a regular non-worktree Task as a generic step line", () => {
+    renderThread(
+      [
+        prompt("Inspect the logs"),
+        reply([
+          step(
+            "t-plain",
+            TASK_TOOL,
+            { description: "Inspect logs" },
+            { did: "Ran subagent", summary: "Found 2 warnings" },
+          ),
+        ]),
+      ],
+      CODE_SESSION,
+    );
+
+    expect(log().querySelector("[data-code-worktree-task]")).toBeNull();
+    expect(one<HTMLElement>("[data-code-step]")).toHaveTextContent(
+      "Ran subagent· Found 2 warnings",
+    );
   });
 });
 

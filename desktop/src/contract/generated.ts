@@ -7181,6 +7181,17 @@ export interface CodeScriptDetail {
   spilled_path?: string | null;
 }
 
+/** Structured outcome of an isolated-worktree `Task` subagent step. */
+export interface CodeTaskDetail {
+  kind: "task";
+  description?: string;
+  worktree_path: string;
+  worktree_branch?: string;
+  worktree_changed?: boolean | null;
+  worktree_cleaned?: boolean;
+  worktree_summary?: string;
+}
+
 export type CodeStepDetail =
   | CodeEditDetail
   | CodeWriteDetail
@@ -7188,7 +7199,8 @@ export type CodeStepDetail =
   | CodeAdvisorDetail
   | CodeReadDetail
   | CodeSearchDetail
-  | CodeScriptDetail;
+  | CodeScriptDetail
+  | CodeTaskDetail;
 
 export type ToolOutputStream = "stdout" | "stderr";
 

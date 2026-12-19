@@ -239,6 +239,20 @@ class CodeScriptDetail(BaseModel):
     spilled_path: str | None = None
 
 
+class CodeTaskDetail(BaseModel):
+    """Structured outcome of an isolated-worktree `Task` subagent step."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["task"] = "task"
+    description: str = ""
+    worktree_path: str
+    worktree_branch: str = ""
+    worktree_changed: bool | None = None
+    worktree_cleaned: bool = False
+    worktree_summary: str = ""
+
+
 type CodeStepDetail = Annotated[
     CodeEditDetail
     | CodeWriteDetail
@@ -246,7 +260,8 @@ type CodeStepDetail = Annotated[
     | CodeAdvisorDetail
     | CodeReadDetail
     | CodeSearchDetail
-    | CodeScriptDetail,
+    | CodeScriptDetail
+    | CodeTaskDetail,
     Field(discriminator="kind"),
 ]
 
