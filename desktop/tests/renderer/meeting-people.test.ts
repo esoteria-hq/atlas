@@ -5,6 +5,7 @@ import {
   guestsOf,
   lineOf,
   organizerOf,
+  relationshipOf,
   shownAs,
   whoOf,
 } from "../../src/renderer/app/calendar/meeting-people";
@@ -100,4 +101,15 @@ it("names who organizes it: the user as you, a guest as the Rolodex names them",
   expect(organizerOf("ops@x.org", [priya], DANA)).toBe("ops");
   expect(organizerOf("", [priya], DANA)).toBeNull();
   expect(organizerOf(undefined, [priya], DANA)).toBeNull();
+});
+
+it("labels a person's relationship or band subtly, skipping unplaced bands", () => {
+  expect(relationshipOf(priya)).toBe("Prospect");
+  expect(relationshipOf(marcus)).toBe("Client");
+  expect(relationshipOf({ relationship: null, profile: { band: "investors" } })).toBe("Investor");
+  expect(relationshipOf({ relationship: null, profile: { flags: { colleague: true } } })).toBe(
+    "Colleague",
+  );
+  expect(relationshipOf({ relationship: "not_needed" })).toBeNull();
+  expect(relationshipOf({ relationship: null, profile: { band: "met" } })).toBeNull();
 });

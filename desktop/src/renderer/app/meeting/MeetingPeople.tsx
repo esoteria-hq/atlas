@@ -2,7 +2,15 @@
 import { useState } from "react";
 import { useLinks } from "../shell/links";
 import { firstNameOf, initials } from "../rolodex";
-import { EveryoneInvited, guestsOf, ONE_BY_ONE, shownAs, type Who } from "../calendar";
+import {
+  DealStakePill,
+  EveryoneInvited,
+  guestsOf,
+  ONE_BY_ONE,
+  relationshipOf,
+  shownAs,
+  type Who,
+} from "../calendar";
 import { ROVING_ROW, useRovingList } from "../../components/use-roving-list";
 
 export const PEOPLE_SHOWN = 3;
@@ -44,7 +52,10 @@ export function MeetingPeople({ who, me }: { who: readonly Who[]; me: string | n
             : bare && w.address
               ? w.address
               : shownName.name;
-          const about = w.you || bare ? "" : shownName.about;
+          const role = !w.you && w.person ? relationshipOf(w.person) : null;
+          const about = w.you || bare ? "" : [shownName.about, role].filter(Boolean).join(" · ");
+          const deal = !w.you ? w.person?.profile?.openDeal : undefined;
+          const leftOut = !w.you && !!w.person?.profile?.flags?.doNotContact;
           const face = (
             <span
               aria-hidden="true"
@@ -66,7 +77,11 @@ export function MeetingPeople({ who, me }: { who: readonly Who[]; me: string | n
             </span>
           );
           return (
-            <li key={`${i}:${w.name}`} data-person-row="" className="min-w-0 max-w-full">
+            <li
+              key={`${i}:${w.name}`}
+              data-person-row=""
+              className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1"
+            >
               {link && links.leads(link) ? (
                 <button
                   {...ROVING_ROW}
@@ -84,6 +99,14 @@ export function MeetingPeople({ who, me }: { who: readonly Who[]; me: string | n
                   {face}
                   {words}
                 </div>
+              )}
+              {deal?.amount != null && (
+                <DealStakePill amount={deal.amount} currency={deal.currency} />
+              )}
+              {leftOut && (
+                <span className="inline-flex flex-none items-center rounded-full bg-paper-3 px-2 py-0.5 text-faint text-ink-3 shadow-[inset_0_0_0_1px_var(--color-hair-2)]">
+                  Left out
+                </span>
               )}
             </li>
           );

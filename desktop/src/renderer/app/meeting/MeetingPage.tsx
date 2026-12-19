@@ -16,9 +16,11 @@ import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { Chip } from "../../components/ui/chip";
 import { Icon } from "../../components/icon";
+import { attempt } from "../../lib/attempt";
 import { useNow } from "../../lib/use-now";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
+import { useShownReach } from "../../store/reach";
 import { PageAsk } from "../page-ask/PageAsk";
 import { usePageAsk } from "../page-ask/use-page-ask";
 import { meetingAsk } from "../page-ask/page-asks";
@@ -192,6 +194,9 @@ function Meeting({
 }) {
   const now = useNow(CLOCK_MS);
   const { meeting: m, record } = view;
+  const meetingsApi = useMeetingsApi();
+  const offline = useShownReach() === "offline";
+  const [sendingLink, setSendingLink] = useState(false);
   const people = usePeople(m.attendees).data?.people ?? [];
   const me = useMe();
   const [todayFrom, todayTo] = dayWindow(new Date(now));
@@ -218,10 +223,52 @@ function Meeting({
   const joined = inCall.has(m.id);
   const canJoin =
     webLink(m.joinUrl) && !isOver(m, now) && (joined || joinable(m, now, nextToday(today, now)));
+  const linkRecipients = [
+    ...new Set(
+      who
+        .filter((w) => !w.you && !w.person?.profile?.flags?.doNotContact)
+        .map((w) => w.person?.email || w.address)
+        .filter((addr): addr is string => !!addr),
+    ),
+  ];
+  const canSendLink =
+    Boolean(meetingsApi.sendLink) &&
+    webLink(m.joinUrl) &&
+    !isOver(m, now) &&
+    !isAllDay(m) &&
+    !m.flags?.offCalendar &&
+    linkRecipients.length > 0;
+  const sendJoinLink = async () => {
+    if (!meetingsApi.sendLink || sendingLink || linkRecipients.length === 0) return;
+    setSendingLink(true);
+    const sent = await attempt(meetingsApi.sendLink(m.id, linkRecipients));
+    if (sent.ok) {
+      toast("Atlas drafted the join link email. It waits in Needs you for your yes.");
+    } else {
+      toast(
+        sent.error instanceof Error
+          ? sent.error.message
+          : "Atlas couldn't draft the join link email. Try again.",
+      );
+    }
+    setSendingLink(false);
+  };
   const headRight =
-    recordKey || canJoin ? (
+    recordKey || canJoin || canSendLink ? (
       <div className="flex flex-wrap items-center gap-2">
         {recordKey && <RecordingKeys meetingId={m.id} head />}
+        {canSendLink && (
+          <Button
+            keepWidth
+            variant="quiet"
+            size="sm"
+            disabled={sendingLink || offline}
+            aria-busy={sendingLink || undefined}
+            onClick={() => void sendJoinLink()}
+          >
+            {sendingLink ? "Drafting…" : "Send join link"}
+          </Button>
+        )}
         {canJoin &&
           (joined ? (
             <Chip className="flex-none">
@@ -545,6 +592,11 @@ function Document({
         <WriteUpTab
           record={record}
           meeting={view.meeting.title || "a meeting"}
+          meetingId={view.meeting.id}
+          writeUpId={view.meeting.recording?.writeUp?.documentId ?? null}
+          retainedChat={Boolean(
+            view.meeting.flags?.transcriptOnly || view.meeting.flags?.retainedChat,
+          )}
           onChanged={onChanged}
           onVerdict={onVerdict}
         />

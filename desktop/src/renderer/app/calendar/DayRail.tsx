@@ -18,8 +18,8 @@ import {
   timeOf,
 } from "./calendar-words";
 import { type DocKey, docsOf } from "./meeting-docs";
-import { ManyGuests, useMe } from "./MeetingGuests";
-import { guestsOf, type Me, shownAs, whoOf } from "./meeting-people";
+import { FewGuests, ManyGuests, useMe } from "./MeetingGuests";
+import { type Guests, guestsOf, shownAs, whoOf } from "./meeting-people";
 import { initials } from "../rolodex";
 
 export interface RailMoves {
@@ -82,19 +82,23 @@ export function DayRail({
               <Skeleton />
             </div>
           ) : (
-            meetings.map((m) => (
-              <MeetingRow
-                key={m.id}
-                m={m}
-                now={now}
-                open={m.id === open?.id}
-                canJoin={joinable(m, now, next)}
-                inCall={joined.has(m.id)}
-                moves={moves}
-                faces={facesOf(m, people, me)}
-                people={people}
-              />
-            ))
+            meetings.map((m) => {
+              const guests = guestsOf(whoOf(m.attendees, people, me));
+              return (
+                <MeetingRow
+                  key={m.id}
+                  m={m}
+                  now={now}
+                  open={m.id === open?.id}
+                  canJoin={joinable(m, now, next)}
+                  inCall={joined.has(m.id)}
+                  moves={moves}
+                  faces={facesOf(guests)}
+                  guests={guests}
+                  people={people}
+                />
+              );
+            })
           )}
         </div>
       )}
@@ -102,8 +106,7 @@ export function DayRail({
   );
 }
 
-function facesOf(m: CalendarMeeting, people: readonly Person[], me: Me): string[] {
-  const guests = guestsOf(whoOf(m.attendees, people, me));
+function facesOf(guests: Guests): string[] {
   return [...guests.known, ...guests.others].slice(0, 3).map((w) => initials(shownAs(w).name));
 }
 
@@ -115,6 +118,7 @@ function MeetingRow({
   inCall,
   moves,
   faces,
+  guests,
   people,
 }: {
   m: CalendarMeeting;
@@ -124,6 +128,7 @@ function MeetingRow({
   inCall: boolean;
   moves: RailMoves;
   faces: readonly string[];
+  guests: Guests;
   people: readonly Person[];
 }) {
   return (
@@ -154,7 +159,12 @@ function MeetingRow({
             <p className="m-0 px-3 text-meta text-ink-3">Not on your calendar</p>
           )}
           <div className="px-3 text-meta empty:hidden">
-            <ManyGuests attendees={m.attendees} organizer={m.organizer ?? null} people={people} />
+            <ManyGuests
+              attendees={m.attendees}
+              organizer={m.organizer ?? null}
+              people={people}
+              few={<FewGuests guests={guests} />}
+            />
           </div>
           {docsOf(m, now)
             .filter((doc) => doc.key === "brief" || isOver(m, now) || doc.state !== "later")

@@ -1,6 +1,6 @@
 // Who is on a meeting: each attendee joined to their Rolodex record by name or address.
 import { nameOfAddress } from "../../../shared/address-name";
-import type { Person } from "../../api/people";
+import type { Band, Person, PersonRelationship } from "../../api/people";
 import { nameOf } from "../rolodex";
 
 export interface Me {
@@ -82,4 +82,33 @@ export function organizerOf(
   const [w] = address?.trim() ? whoOf([address], people, me) : [];
   if (!w) return null;
   return w.you ? "you" : shownAs(w).name;
+}
+
+const RELATIONSHIP_WORD: Partial<Record<Exclude<PersonRelationship, null>, string>> = {
+  client: "Client",
+  prospect: "Prospect",
+  partner: "Partner",
+  investor: "Investor",
+  advisor: "Advisor",
+  vendor: "Vendor",
+  personal: "Personal",
+};
+
+const BAND_WORD: Partial<Record<Band, string>> = {
+  clients: "Client",
+  prospects: "Prospect",
+  partners: "Partner",
+  investors: "Investor",
+  advisors: "Advisor",
+  vendors: "Vendor",
+  team: "Colleague",
+  pitches: "Pitch",
+  setaside: "Personal",
+};
+
+export function relationshipOf(person: Pick<Person, "relationship" | "profile">): string | null {
+  if (person.profile?.flags?.colleague) return "Colleague";
+  if (person.relationship) return RELATIONSHIP_WORD[person.relationship] ?? null;
+  const band = person.profile?.band;
+  return band ? (BAND_WORD[band] ?? null) : null;
 }
