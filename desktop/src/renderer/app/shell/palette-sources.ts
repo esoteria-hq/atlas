@@ -186,7 +186,7 @@ function useMeetingRows(): PaletteRow[] {
     key: `meeting:${m.id}`,
     group: "Meetings",
     label: meetingName(m),
-    sub: timeOf(m),
+    sub: `Today · ${timeOf(m)}`,
     meta: { label: "Today", today: true },
     icon: "cal",
     to: { section: "meeting", opts: { id: m.id } },
