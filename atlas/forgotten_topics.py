@@ -7,6 +7,7 @@ import math
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 from itertools import combinations
 
 from atlas.pci_scrub import scrub_pci
@@ -44,6 +45,37 @@ _QUIET = (
 )
 
 
+@lru_cache(maxsize=2048)
+def _topic_stems(label: str) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(stem(word) for word in _WORD.findall(label)))
+
+
+@lru_cache(maxsize=2048)
+def _topic_needed(label: str) -> int:
+    count = len(_topic_stems(label))
+    return count if count <= 2 else math.ceil(count * 2 / 3)
+
+
+@lru_cache(maxsize=2048)
+def _topic_line_pattern(label: str) -> re.Pattern[str]:
+    stems = _topic_stems(label)
+    if not stems:
+        literal = re.escape(label.strip())
+        return re.compile(rf"^[ \t]*{literal}[ \t]*$" if literal else r"(?!)", re.MULTILINE)
+    if len(stems) == 1:
+        # Only the whole word: a run of the stem must not split into many ways of reading it.
+        said = rf"{_forms_of(stems[0])}(?![^\W_]|['’][^\W_])"
+        either = rf"(?:{said}|{_QUIET})"
+        alone = rf"^(?:{_LABEL_TEXT})?{_GAP}(?:{_QUIET}{_GAP})*{said}{_GAP}(?:{either}{_GAP})*$"
+        return re.compile(alone, re.IGNORECASE | re.MULTILINE)
+    needed = _topic_needed(label)
+    each = [
+        "".join(f"(?=.*{_a_word_of(each)})" for each in chosen)
+        for chosen in combinations(stems, needed)
+    ]
+    return re.compile(rf"^(?:{'|'.join(each)}).*$", re.IGNORECASE | re.MULTILINE)
+
+
 @dataclass(frozen=True)
 class Topic:
     """What a marker names: its label, as the user sees it."""
@@ -52,13 +84,12 @@ class Topic:
 
     @property
     def stems(self) -> tuple[str, ...]:
-        return tuple(dict.fromkeys(stem(word) for word in _WORD.findall(self.label)))
+        return _topic_stems(self.label)
 
     @property
     def needed(self) -> int:
         """How many of its words a text must hold to be on the topic."""
-        count = len(self.stems)
-        return count if count <= 2 else math.ceil(count * 2 / 3)
+        return _topic_needed(self.label)
 
     def holds(self, text: str) -> bool:
         """Whether `text` is on the topic."""
@@ -70,38 +101,27 @@ class Topic:
         """Whether a whole text, a window's or page's rather than a line, mentions the topic: it
         holds most of its words (`needed`), a topic of one word that word, anywhere and in any
         case. A window says many things, so a name in it is all it takes."""
-        if not self.stems:
+        stems = self.stems
+        if not stems:
             return False
         words = {word.casefold() for word in _WORD.findall(text)}
-        saying = [
-            {
-                word
-                for word in words
-                if word.startswith(each) and re.fullmatch(_forms_of(each), word)
-            }
-            for each in self.stems
-        ]
-        return _each_its_own(saying) >= self.needed
+        needed = self.needed
+        saying: list[set[str]] = []
+        for each in stems:
+            pat = _forms_pattern(each)
+            matched = {word for word in words if word.startswith(each) and pat.fullmatch(word)}
+            if matched:
+                saying.append(matched)
+        if len(saying) < needed:
+            return False
+        return _each_its_own(saying) >= needed
 
     def line_pattern(self) -> re.Pattern[str]:
         """A pattern found in a text when one of its lines is on the topic, for stores scrubbed
         line by line (the Rolodex's pages and their history); for a topic of one word, a line
         that says that word and no other telling word, after a label if any. A pattern can't
         give each of a topic's words a word of its own, as `mentioned_in` does."""
-        if not self.stems:
-            literal = re.escape(self.label.strip())
-            return re.compile(rf"^[ \t]*{literal}[ \t]*$" if literal else r"(?!)", re.MULTILINE)
-        if len(self.stems) == 1:
-            # Only the whole word: a run of the stem must not split into many ways of reading it.
-            said = rf"{_forms_of(self.stems[0])}(?![^\W_]|['’][^\W_])"
-            either = rf"(?:{said}|{_QUIET})"
-            alone = rf"^(?:{_LABEL_TEXT})?{_GAP}(?:{_QUIET}{_GAP})*{said}{_GAP}(?:{either}{_GAP})*$"
-            return re.compile(alone, re.IGNORECASE | re.MULTILINE)
-        each = [
-            "".join(f"(?=.*{_a_word_of(each)})" for each in chosen)
-            for chosen in combinations(self.stems, self.needed)
-        ]
-        return re.compile(rf"^(?:{'|'.join(each)}).*$", re.IGNORECASE | re.MULTILINE)
+        return _topic_line_pattern(self.label)
 
 
 def topic_of(words: str) -> Topic:
@@ -124,6 +144,7 @@ def _telling(word: str) -> bool:
     return (len(word) > 2 or word.isdigit()) and word.casefold() not in EMPTY_WORDS
 
 
+@lru_cache(maxsize=16384)
 def stem(word: str) -> str:
     """A word with its ending set aside, case aside: "moved" and "moving" are "mov"."""
     folded = word.casefold()
@@ -135,6 +156,11 @@ def stem(word: str) -> str:
 
 def _forms_of(stemmed: str) -> str:
     return rf"{re.escape(stemmed)}{_FORMS}"
+
+
+@lru_cache(maxsize=4096)
+def _forms_pattern(stemmed: str) -> re.Pattern[str]:
+    return re.compile(_forms_of(stemmed))
 
 
 def _a_word_of(stemmed: str) -> str:

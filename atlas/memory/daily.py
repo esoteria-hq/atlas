@@ -7,11 +7,12 @@ import logging
 import os
 import re
 import secrets
+import threading
 from collections import defaultdict
 from collections.abc import Callable, Collection, Iterator, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, replace
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
 
@@ -85,19 +86,95 @@ def learned(learning: str, target: Target, section: Section, said: Said) -> Lear
     return Learned(f"lrn_{secrets.token_hex(6)}", learning, target, section, kept)
 
 
+type _StatKey = tuple[int, int, int, int, int]
+type _RecordKey = tuple[str, Target, Section, Said]
+
+
+@dataclass(frozen=True)
+class _DayEntry:
+    stat: _StatKey | None
+    items: tuple[Learned, ...]
+    by_id: dict[str, Learned]
+    by_record: dict[_RecordKey, Learned]
+
+
+_EMPTY_DAY = _DayEntry(None, (), {}, {})
+_DAY_CACHE_LIMIT = 256
+_DAY_CACHE_LOCK = threading.RLock()
+_DAY_CACHE: dict[str, _DayEntry] = {}
+
+
+def _stat_of(path: Path) -> _StatKey | None:
+    st = path.stat()
+    return (st.st_mtime_ns, st.st_ctime_ns, st.st_size, st.st_ino, st.st_mode)
+
+
+def _build_day_entry(stat_key: _StatKey, items: tuple[Learned, ...]) -> _DayEntry:
+    by_id: dict[str, Learned] = {}
+    by_record: dict[_RecordKey, Learned] = {}
+    for each in items:
+        by_id[each.id] = each
+        by_record[(each.learning, each.target, each.section, each.said)] = each
+    return _DayEntry(stat_key, items, by_id, by_record)
+
+
+def _store_day_entry(key: str, entry: _DayEntry) -> None:
+    with _DAY_CACHE_LOCK:
+        _DAY_CACHE.pop(key, None)
+        _DAY_CACHE[key] = entry
+        while len(_DAY_CACHE) > _DAY_CACHE_LIMIT:
+            _DAY_CACHE.pop(next(iter(_DAY_CACHE)))
+
+
+def _invalidate_day(path: Path) -> None:
+    with _DAY_CACHE_LOCK:
+        _DAY_CACHE.pop(str(path), None)
+
+
+def _day_entry(on: date) -> _DayEntry:
+    path = paths.daily_file(on)
+    key = str(path)
+    try:
+        stat_key = _stat_of(path)
+    except FileNotFoundError:
+        _invalidate_day(path)
+        return _EMPTY_DAY
+    except OSError as error:
+        logger.warning("Daily file %s not read: %s", path.name, error)
+        return _EMPTY_DAY
+    with _DAY_CACHE_LOCK:
+        cached = _DAY_CACHE.get(key)
+        if cached is not None and cached.stat == stat_key:
+            return cached
+    try:
+        with path.open("r", encoding="utf-8") as fh:
+            st = os.fstat(fh.fileno())
+            raw = fh.read()
+    except FileNotFoundError:
+        _invalidate_day(path)
+        return _EMPTY_DAY
+    except (OSError, UnicodeDecodeError) as error:
+        logger.warning("Daily file %s not read: %s", path.name, error)
+        return _EMPTY_DAY
+    actual_stat: _StatKey = (st.st_mtime_ns, st.st_ctime_ns, st.st_size, st.st_ino, st.st_mode)
+    items = tuple(learning for line in records(raw) if (learning := _parsed(line)))
+    entry = _build_day_entry(actual_stat, items)
+    _store_day_entry(key, entry)
+    return entry
+
+
 def recorded(learning: str, target: Target, section: Section, said: Said) -> Learned | None:
     """An existing record of this exact learning and source, including an interrupted save's
     record. The caller holds the memory writer's lock."""
     kept = _kept(said)
-    return next(
-        (
-            each
-            for each in newest_first()
-            if (each.learning, each.target, each.section, each.said)
-            == (learning, target, section, kept)
-        ),
-        None,
-    )
+    target_key: _RecordKey = (learning, target, section, kept)
+    base_day = kept.at.date()
+    # Check target day first; +-2 days covers any timezone offset shift (UTC-12..UTC+14).
+    for offset in (0, 1, -1, 2, -2):
+        hit = _day_entry(base_day + timedelta(days=offset)).by_record.get(target_key)
+        if hit is not None:
+            return hit
+    return None
 
 
 def _kept(said: Said) -> Said:
@@ -119,22 +196,39 @@ def append(learnings: Sequence[Learned]) -> None:
     by_day: dict[date, list[Learned]] = defaultdict(list)
     for learning in learnings:
         by_day[learning.said.at.date()].append(learning)
-    for day, held in by_day.items():
+    for on, held in by_day.items():
+        path = paths.daily_file(on)
+        key = str(path)
+        prev_items: tuple[Learned, ...] | None = None
+        try:
+            st_before: _StatKey | None = _stat_of(path)
+        except FileNotFoundError:
+            st_before = None
+            prev_items = ()
+        except OSError:
+            st_before = None
+        if st_before is not None:
+            with _DAY_CACHE_LOCK:
+                cached = _DAY_CACHE.get(key)
+                if cached is not None and cached.stat == st_before:
+                    prev_items = cached.items
         lines = "".join(json.dumps(_fields(one), ensure_ascii=False) + "\n" for one in held)
-        append_records(paths.daily_file(day), lines, synced=True)
+        append_records(path, lines, synced=True)
+        if prev_items is not None:
+            try:
+                st_after = _stat_of(path)
+            except OSError:
+                _invalidate_day(path)
+            else:
+                assert st_after is not None
+                _store_day_entry(key, _build_day_entry(st_after, prev_items + tuple(held)))
+        else:
+            _invalidate_day(path)
 
 
 def day(on: date) -> list[Learned]:
     """The day's learnings, in the order learned; a torn or unreadable line is skipped."""
-    path = paths.daily_file(on)
-    try:
-        raw = path.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        return []
-    except (OSError, UnicodeDecodeError) as error:
-        logger.warning("Daily file %s not read: %s", path.name, error)
-        return []
-    return [learning for line in records(raw) if (learning := _parsed(line))]
+    return list(_day_entry(on).items)
 
 
 def days() -> list[date]:
@@ -168,31 +262,71 @@ def recent(limit: int, *, statuses: Collection[Status] = STATUSES) -> list[Learn
     return out
 
 
-def find(ids: Collection[str]) -> dict[str, Learned]:
+def _collect_from_days(
+    search_days: Sequence[date], wanted: set[str], found: dict[str, Learned]
+) -> None:
+    for on in search_days:
+        by_id = _day_entry(on).by_id
+        for id_ in wanted - found.keys():
+            if (hit := by_id.get(id_)) is not None:
+                found[id_] = hit
+        if len(found) == len(wanted):
+            return
+
+
+def find(
+    ids: Collection[str],
+    *,
+    hint_days: Collection[date] | None = None,
+    only_hint_days: bool = False,
+) -> dict[str, Learned]:
     """The learnings with these ids, by id; one no daily file holds is left out."""
-    wanted, found = set(ids), dict[str, Learned]()
-    for learning in newest_first():
-        if learning.id in wanted:
-            found[learning.id] = learning
-            if len(found) == len(wanted):
-                break
+    wanted = set(ids)
+    if not wanted:
+        return {}
+    found: dict[str, Learned] = {}
+    checked: set[date] = set()
+    if hint_days:
+        ordered_hints = sorted(set(hint_days), reverse=True)
+        checked.update(ordered_hints)
+        _collect_from_days(ordered_hints, wanted, found)
+        if len(found) == len(wanted) or only_hint_days:
+            return found
+    _collect_from_days([on for on in days() if on not in checked], wanted, found)
     return found
+
+
+def set_statuses(learnings: Sequence[Learned], status: Status) -> None:
+    """Rewrite each learning's line in its day's file with `status`, batching rewrites per day
+    file. Only the memory writer calls it, under its lock. Raises OSError on write failure."""
+    if not learnings:
+        return
+    by_day: dict[date, dict[str, Learned]] = defaultdict(dict)
+    for learning in learnings:
+        by_day[learning.said.at.date()][learning.id] = learning
+    for on, targets in by_day.items():
+        path = paths.daily_file(on)
+        lines = records(path.read_text(encoding="utf-8"))
+        rewritten = [
+            json.dumps(
+                _fields(
+                    replace(targets[held.id], said=replace(targets[held.id].said, status=status))
+                ),
+                ensure_ascii=False,
+            )
+            if (held := _parsed(line)) is not None and held.id in targets
+            else line
+            for line in lines
+        ]
+        _replace(path, rewritten)
+        _invalidate_day(path)
 
 
 def set_status(learning: Learned, status: Status) -> None:
     """Rewrite `learning`'s line in its day's file with `status`, every other line as it was.
     Only the memory writer calls it, under its lock. Raises OSError when the file can't be
     rewritten."""
-    path = paths.daily_file(learning.said.at.date())
-    lines = records(path.read_text(encoding="utf-8"))
-    changed = replace(learning, said=replace(learning.said, status=status))
-    rewritten = [
-        json.dumps(_fields(changed), ensure_ascii=False)
-        if (held := _parsed(line)) is not None and held.id == learning.id
-        else line
-        for line in lines
-    ]
-    _replace(path, rewritten)
+    set_statuses((learning,), status)
 
 
 def forget_holding(forgotten: Callable[[str], bool], learnings: Collection[str]) -> None:
@@ -213,6 +347,7 @@ def forget_holding(forgotten: Callable[[str], bool], learnings: Collection[str])
         kept = [left for line in lines if (left := _forgotten(line, forgotten, learnings))]
         if kept != lines:
             _replace(path, kept)
+            _invalidate_day(path)
 
 
 def holding(forgotten: Callable[[str], bool]) -> bool:
@@ -268,6 +403,8 @@ def _replace(path: Path, lines: Sequence[str]) -> None:
 def forget_all() -> None:
     """Delete every daily file (the user's Forget everything). Called under the writer's lock."""
     delete_folder(paths.daily_dir())
+    with _DAY_CACHE_LOCK:
+        _DAY_CACHE.clear()
 
 
 def _fields(learning: Learned) -> dict[str, Any]:

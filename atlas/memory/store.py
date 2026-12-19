@@ -9,7 +9,8 @@ import threading
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any, Literal, cast
 
 from atlas.config_proactivity import Bringing
@@ -20,7 +21,12 @@ from atlas.memory.evidence import parse as parse_evidence
 from atlas.memory.files import file_lock, path_of, read_raw, snapshot_lock, write_file
 from atlas.memory.layout import CHAR_LIMIT, RULES, Line, Target, ordered, used
 from atlas.memory.matching import find_unique_match, no_match_error, substring_matches
-from atlas.memory.old_files import convert_unlocked, lines_of
+from atlas.memory.old_files import (
+    convert_unlocked,
+    convert_unlocked_reading,
+    invalidate_layout_cache,
+    lines_of,
+)
 from atlas.memory.threats import first_threat_message, scan_for_threats
 
 __all__ = ["file_lock"]
@@ -74,14 +80,53 @@ class MemorySnapshot:
 
 
 UNAVAILABLE = "unavailable"
+type _StatKey = tuple[int, int, int, int, int]
+type _SnapKey = tuple[str, _StatKey, str, _StatKey]
+
+_SNAP_LOCK = threading.RLock()
+_snap_cache: tuple[_SnapKey, MemorySnapshot] | None = None
+
+
+def _stat_of(path: Path) -> _StatKey | None:
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    return (st.st_mtime_ns, st.st_ctime_ns, st.st_size, st.st_ino, st.st_mode)
+
+
+def _snapshot_key() -> _SnapKey | None:
+    u_path, m_path = path_of("user"), path_of("memory")
+    u_st, m_st = _stat_of(u_path), _stat_of(m_path)
+    if u_st is None or m_st is None:
+        return None
+    return (str(u_path), u_st, str(m_path), m_st)
+
+
+def _invalidate_snapshot() -> None:
+    global _snap_cache
+    with _SNAP_LOCK:
+        _snap_cache = None
 
 
 def memory_snapshot() -> MemorySnapshot:
     """Read both stores under the same lock used by writers, without exposing rejected text."""
+    global _snap_cache
     try:
         with file_lock(snapshot_lock()):
-            convert_unlocked()
-            return _snapshot_unlocked()
+            key = _snapshot_key()
+            if key is not None:
+                with _SNAP_LOCK:
+                    if _snap_cache is not None and _snap_cache[0] == key:
+                        return _snap_cache[1]
+            prefetched = convert_unlocked_reading()
+            snap, ok = _snapshot_unlocked(prefetched)
+            if ok and (after_key := _snapshot_key()) is not None:
+                with _SNAP_LOCK:
+                    _snap_cache = (after_key, snap)
+            else:
+                _invalidate_snapshot()
+            return snap
     except OSError:
         logger.warning("Memory snapshot unavailable; existing files were not changed.")
         blocks: dict[Target, str] = {
@@ -96,6 +141,7 @@ def convert_old_files() -> list[str]:
     empty files; what it couldn't do, in words (also logged). Running it again changes nothing."""
     try:
         with file_lock(snapshot_lock()):
+            _invalidate_snapshot()
             changes = convert_unlocked(every_time=True)
             for target in TARGETS:
                 raw = read_raw(path_of(target))
@@ -107,22 +153,30 @@ def convert_old_files() -> list[str]:
         return [f"The memory files couldn't be reached ({error})."]
 
 
-def _snapshot_unlocked() -> MemorySnapshot:
+def _snapshot_unlocked(
+    prefetched: dict[Target, str | None] | None = None,
+) -> tuple[MemorySnapshot, bool]:
     blocks: dict[Target, str] = {}
     revisions: list[str] = []
+    all_ok = True
     for target in TARGETS:
         path = path_of(target)
-        raw = read_raw(path)
+        raw = (
+            prefetched[target]
+            if prefetched is not None and target in prefetched
+            else read_raw(path)
+        )
         lines = lines_of(target, raw or "")
         if (count := used(target, lines)) > (limit := CHAR_LIMITS[target]):
             logger.warning("%s is over its cap on load: %d/%d chars", path.name, count, limit)
         if raw is None:
+            all_ok = False
             blocks[target] = f"{BLOCK_HEADERS[target]}: unavailable; do not assume empty."
         else:
             blocks[target] = _render_block(target, [_sanitized(line, path.name) for line in lines])
         # The words alone (docs/adr/2026-11-04-money-checks-rerun-only-on-a-real-change.md).
         revisions.append(repr(raw))
-    return MemorySnapshot(blocks, hashlib.sha256(repr(revisions).encode()).hexdigest())
+    return MemorySnapshot(blocks, hashlib.sha256(repr(revisions).encode()).hexdigest()), all_ok
 
 
 type Logged = list[tuple[log.Operation, str, str | None]]
@@ -239,6 +293,8 @@ def change_for_rep(
             archive.prepare(target, changed, outcome.logged)
             if changed != lines:
                 write_file(path, layout.render(target, changed))
+                _invalidate_snapshot()
+                invalidate_layout_cache(path)
             ids.update(_ids(learned))
             log.append(
                 target,
@@ -527,6 +583,8 @@ class MemoryStore:
                 archive.keep(moved)
                 archive.prepare(target, lines, outcome.logged)
                 write_file(path, layout.render(target, lines))
+                _invalidate_snapshot()
+                invalidate_layout_cache(path)
                 log.append(
                     target,
                     outcome.logged,
@@ -716,9 +774,20 @@ def _sanitized(line: Line, filename: str) -> Line:
 
 
 def _keep_learnings(learned: list[Learned]) -> None:
+    if not learned:
+        return
     try:
-        existing = daily.find([each.id for each in learned])
-        daily.append([each for each in learned if each.id not in existing])
+        hint_days = {
+            each.said.at.date() + timedelta(days=offset)
+            for each in learned
+            for offset in (0, 1, -1, 2, -2)
+        }
+        existing = daily.find(
+            [each.id for each in learned], hint_days=hint_days, only_hint_days=True
+        )
+        missing = [each for each in learned if each.id not in existing]
+        if missing:
+            daily.append(missing)
     except OSError as error:
         logger.warning("Daily file not written: %s", error)
 

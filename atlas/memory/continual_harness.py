@@ -12,6 +12,7 @@ import secrets
 import sqlite3
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field, replace
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal, Required, TypedDict, Unpack, cast, get_args
 
@@ -269,8 +270,7 @@ def _parse_state(raw: str) -> HarnessState:
 
 def load_state() -> HarnessState:
     """Load `HARNESS_STATE.json`; returns an empty state when missing, raises on corrupt data."""
-    raw = read_raw(state_path())
-    if raw is None:
+    if (raw := read_raw(state_path())) is None:
         raise RuntimeError("HARNESS_STATE.json can't be read.")
     return _parse_state(raw)
 
@@ -278,6 +278,7 @@ def load_state() -> HarnessState:
 def _save_state_unlocked(state: HarnessState) -> None:
     text = json.dumps(state.to_dict(), indent=2, sort_keys=True, ensure_ascii=False) + "\n"
     write_file(state_path(), text)
+    _invalidate_digest_cache()
 
 
 def _instruction_problem(content: str) -> str | None:
@@ -421,9 +422,9 @@ def _apply_one_edit(
 
 
 def _serialize_outcomes(outcomes: Sequence[EditOutcome]) -> str:
-    rows = [{**asdict(o.edit), **asdict(o)} for o in outcomes]
-    for row in rows:
-        row.pop("edit", None)
+    rows = [
+        {k: v for k, v in {**asdict(o.edit), **asdict(o)}.items() if k != "edit"} for o in outcomes
+    ]
     return json.dumps(rows, ensure_ascii=False)
 
 
@@ -460,6 +461,7 @@ def _persist_ledger(
     except sqlite3.Error:
         if applied > 0:
             _save_state_unlocked(before) if had_file else state_path().unlink(missing_ok=True)
+            _invalidate_digest_cache()
         raise
 
 
@@ -470,6 +472,10 @@ def _parse_edits_json(raw: str) -> tuple[dict[str, Any], ...]:
     return tuple(
         cast(dict[str, Any], item) for item in cast(list[object], parsed) if isinstance(item, dict)
     )
+
+
+def _copy_entries(state: HarnessState) -> dict[EntryKind, dict[str, HarnessEntry]]:
+    return {k: dict(state.entries[k]) for k in ENTRY_KINDS}
 
 
 def commit_refinement(
@@ -491,14 +497,13 @@ def commit_refinement(
     )
     with file_lock(state_path()):
         before = load_state()
-        working: dict[EntryKind, dict[str, HarnessEntry]] = {
-            k: dict(before.entries[k]) for k in ENTRY_KINDS
-        }
+        working = _copy_entries(before)
         outcomes = tuple(_apply_one_edit(working, edit, ctx) for edit in edits)
         applied = sum(1 for o in outcomes if o.applied)
         status, scope = _ledger_status_and_scope(outcomes)
         new_state = HarnessState(entries=working) if applied > 0 else before
         summary = kwargs.get("summary", "").strip() or rationale.strip()[:200] or trigger
+        ev_at = None if status == "pending_eval" else now
         values = (
             ref_id,
             trigger,
@@ -511,7 +516,7 @@ def commit_refinement(
             _serialize_outcomes(outcomes),
             None,
             now,
-            None if status == "pending_eval" else now,
+            ev_at,
         )
         _persist_ledger(database, states=(before, new_state), applied=applied, values=values)
         return CommitResult(ref_id, applied, outcomes, status, new_state.fingerprint())
@@ -571,9 +576,7 @@ def rollback_refinement(
         if str(row[1]) == "rolled_back":
             return CommitResult(refinement_id, 0, (), "rolled_back", before.fingerprint())
         applied_items = [item for item in _parse_edits_json(str(row[2])) if item.get("applied")]
-        working: dict[EntryKind, dict[str, HarnessEntry]] = {
-            k: dict(before.entries[k]) for k in ENTRY_KINDS
-        }
+        working = _copy_entries(before)
         outcomes = tuple(
             _restore_entry(working, item, rollback_id=rb_id, now=now)
             for item in reversed(applied_items)
@@ -612,20 +615,9 @@ def _row_to_record(row: tuple[Any, ...]) -> RefinementRecord:
     rb_of = str(row[9]) if row[9] is not None else None
     ev_at = float(row[11]) if row[11] is not None else None
     applied = sum(1 for item in edits if item.get("applied"))
+    s0, s1, s2, s3, s4 = (str(row[i]) for i in range(5))
     return RefinementRecord(
-        str(row[0]),
-        str(row[1]),
-        str(row[2]),
-        str(row[3]),
-        str(row[4]),
-        metric,
-        typed,
-        str(row[7]),
-        edits,
-        rb_of,
-        float(row[10]),
-        ev_at,
-        applied,
+        s0, s1, s2, s3, s4, metric, typed, str(row[7]), edits, rb_of, float(row[10]), ev_at, applied
     )
 
 
@@ -655,6 +647,15 @@ def mark_evaluated(
         database.execute(_UPDATE_STATUS_SQL, (status, now, refinement_id))
 
 
+_EMPTY_FP = HarnessState().fingerprint()
+type _StatKey = tuple[int, int, int, int, int]
+
+
+def _invalidate_digest_cache() -> None:
+    _state_cached.cache_clear()
+    _render_cached.cache_clear()
+
+
 def _tokens(text: str) -> set[str]:
     raw = _TOKEN_RE.findall(text.casefold())
     return {token for token in raw if token not in _STOPWORDS} or set(raw)
@@ -678,43 +679,32 @@ def _rank_entries(
         e, d_toks, t_toks = pair
         t_cf, is_global = e.target.casefold(), int(e.scope == "global")
         boost = (
-            2.0
-            if prefix and t_cf.startswith(prefix)
-            else (0.5 if prefix and t_cf == "global" else 0.0)
+            2.0 if prefix and t_cf.startswith(prefix) else 0.5 * bool(prefix and t_cf == "global")
         )
         ov = sum(_idf(t) for t in q_toks & d_toks) + 0.35 * sum(_idf(t) for t in q_toks & t_toks)
         score = (ov + boost) * (1.15 if is_global else 1.0) if q_toks else boost
         return (score, is_global, e.updated_at, e.id)
 
-    return [
-        e
-        for e, _, _ in sorted(
-            zip(active, doc_toks, title_toks, strict=True), key=_key, reverse=True
-        )
-    ]
+    pairs = zip(active, doc_toks, title_toks, strict=True)
+    return [e for e, _, _ in sorted(pairs, key=_key, reverse=True)]
 
 
-def render_digest(
-    *,
-    query: str = "",
-    target_prefix: str = "",
-    max_entries: int = 8,
-    max_chars: int = 2_400,
-    now: float | None = None,
+@lru_cache(maxsize=4)
+def _state_cached(_path: str, _stat: _StatKey) -> tuple[str, tuple[HarnessEntry, ...]]:
+    st = load_state()
+    return st.fingerprint(), tuple(
+        e for k in ENTRY_KINDS for e in st.entries[k].values() if e.scope != "archived"
+    )
+
+
+@lru_cache(maxsize=64)
+def _render_cached(
+    file_key: tuple[str, _StatKey], query: str, target_prefix: str, max_entries: int, max_chars: int
 ) -> tuple[str, str]:
-    """Render an IDF-ranked, bounded `<learned_harness_notes>` digest and state fingerprint."""
-    _ = now
-    try:
-        state = load_state()
-    except RuntimeError as error:
-        logger.warning("Skipping HARNESS_STATE.json digest: %s", error)
-        return "", HarnessState().fingerprint()
-    fp = state.fingerprint()
-    active = [e for k in ENTRY_KINDS for e in state.entries[k].values() if e.scope != "archived"]
-    used = len(_DIGEST_HEADER) + len(_DIGEST_FOOTER) + 2
+    fp, active = _state_cached(*file_key)
+    used, lines = len(_DIGEST_HEADER) + len(_DIGEST_FOOTER) + 2, list[str]()
     if not active or max_entries <= 0 or max_chars <= used:
         return "", fp
-    lines: list[str] = []
     for entry in _rank_entries(active, query=query, target_prefix=target_prefix):
         if len(lines) >= max_entries:
             break
@@ -729,11 +719,31 @@ def render_digest(
             break
         elif max_chars - used - int(bool(lines)) < 40:
             break
-    return (
-        (f"{_DIGEST_HEADER}\n" + "\n".join(lines) + f"\n{_DIGEST_FOOTER}", fp)
-        if lines
-        else ("", fp)
-    )
+    if not lines:
+        return "", fp
+    return f"{_DIGEST_HEADER}\n" + "\n".join(lines) + f"\n{_DIGEST_FOOTER}", fp
+
+
+def render_digest(
+    *,
+    query: str = "",
+    target_prefix: str = "",
+    max_entries: int = 8,
+    max_chars: int = 2_400,
+    now: float | None = None,
+) -> tuple[str, str]:
+    """Render an IDF-ranked, bounded `<learned_harness_notes>` digest and state fingerprint."""
+    _ = now
+    path = state_path()
+    try:
+        st = path.stat()
+        stat_key: _StatKey = (st.st_mtime_ns, st.st_ctime_ns, st.st_size, st.st_ino, st.st_mode)
+        return _render_cached((str(path), stat_key), query, target_prefix, max_entries, max_chars)
+    except FileNotFoundError:
+        return "", _EMPTY_FP
+    except (OSError, RuntimeError) as error:
+        logger.warning("Skipping HARNESS_STATE.json digest: %s", error)
+        return "", _EMPTY_FP
 
 
 def _entry_matches(entry: HarnessEntry, predicate: Callable[[str], bool]) -> bool:
@@ -749,9 +759,7 @@ def holding(predicate: Callable[[str], bool]) -> bool:
         except RuntimeError:
             return True
         return any(
-            _entry_matches(e, predicate)
-            for kind in ENTRY_KINDS
-            for e in state.entries[kind].values()
+            _entry_matches(e, predicate) for k in ENTRY_KINDS for e in state.entries[k].values()
         )
 
 
@@ -767,9 +775,11 @@ def forget_holding(predicate: Callable[[str], bool], *, now: float) -> int:
         }
         removed = sum(len(state.entries[k]) - len(kept[k]) for k in ENTRY_KINDS)
         if removed:
-            _save_state_unlocked(HarnessState(entries=kept)) if any(kept.values()) else path.unlink(
-                missing_ok=True
-            )
+            if any(kept.values()):
+                _save_state_unlocked(HarnessState(entries=kept))
+            else:
+                path.unlink(missing_ok=True)
+                _invalidate_digest_cache()
         return removed
 
 
@@ -781,10 +791,9 @@ def forget_all() -> bool:
         if raw is None:
             raise RuntimeError("HARNESS_STATE.json can't be read, so it wasn't emptied.")
         try:
-            had = bool(raw.strip()) and any(
-                bool(_parse_state(raw).entries[kind]) for kind in ENTRY_KINDS
-            )
+            had = bool(raw.strip()) and any(_parse_state(raw).entries[k] for k in ENTRY_KINDS)
         except RuntimeError:
             had = True
         path.unlink(missing_ok=True)
+        _invalidate_digest_cache()
         return had

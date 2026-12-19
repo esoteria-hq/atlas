@@ -315,10 +315,11 @@ def recall_memory(args: JsonObject, context: ToolContext) -> str:
     if since is not None and until is not None and since > until:
         return tool_error("'since' comes after 'until'.", success=False)
     kept = _kept_names()
+    named = rolodex_forgotten.naming(context.database, kept)
     facts = learnings.search(
         query,
         limit,
-        forgotten=lambda text: bool(rolodex_forgotten.named_in(context.database, text, kept)),
+        forgotten=lambda text: bool(named(text)),
         since=since,
         until=until,
     )

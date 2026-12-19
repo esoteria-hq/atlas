@@ -8,6 +8,7 @@ import re
 import sqlite3
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Literal, cast
 
 import yaml
@@ -121,6 +122,8 @@ def keep_marker(database: sqlite3.Connection, topics: Sequence[Topic], *, now: f
 
 def topics_in(database: sqlite3.Connection, text: str) -> list[str]:
     """The labels of the marked topics one of whose lines `text` holds, oldest first."""
+    if not text:
+        return []
     return [
         topic
         for each in markers(database)
@@ -143,6 +146,7 @@ def domains(fields: Mapping[str, object]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(str(d).strip().lower() for d in given if str(d).strip()))
 
 
+@lru_cache(maxsize=2048)
 def whole_words(words: str) -> re.Pattern[str]:
     """`words` as whole words, case and spacing aside: "Al" holds in "Al signed." but not in
     "deal", and "Tom Reed" in "Tom  Reed" and across a line break."""
@@ -298,12 +302,20 @@ def naming(
     said: list[tuple[int, list[re.Pattern[str]] | list[Topic]]] = []
     for each in _marks(database):
         if each.kind == "topic":
-            said.append((each.id, [Topic(label) for label in each.names]))
+            topics = [Topic(label) for label in each.names]
+            if topics:
+                said.append((each.id, topics))
             continue
         names = [n for n in _identifying(each) if each.kind == "words" or folded(n) not in kept]
-        said.append((each.id, [whole_words(w) for w in (*names, *each.handles) if w.strip()]))
+        patterns = [whole_words(w) for w in (*names, *each.handles) if w.strip()]
+        if patterns:
+            said.append((each.id, patterns))
+    if not said:
+        return _no_marks
 
     def named(text: str) -> tuple[int, ...]:
+        if not text:
+            return ()
         return tuple(
             mark_id
             for mark_id, found in said
@@ -311,6 +323,10 @@ def naming(
         )
 
     return named
+
+
+def _no_marks(_text: str) -> tuple[int, ...]:
+    return ()
 
 
 def _identifying(each: "_Mark") -> list[str]:

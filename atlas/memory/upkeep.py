@@ -4,9 +4,12 @@ docs/adr/2026-10-31-forget-purges-everywhere-and-keeps-a-marker.md).
 """
 
 import logging
+import threading
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
+from functools import lru_cache
+from pathlib import Path
 from typing import Literal, get_args
 
 from atlas.memory import archive, daily, heard, layout, log, stated_name
@@ -76,6 +79,76 @@ class Learning:
     said: Said
 
 
+type _LearningKey = tuple[str, str | None, str | None, str, Section, str]
+
+
+@dataclass
+class _ApplyState:
+    completed: set[_LearningKey]
+    known: set[_LearningKey]
+    archived_keys: set[_LearningKey]
+    standing: list[log.MemoryChange]
+
+
+def _load_apply_state() -> _ApplyState:
+    with file_lock(snapshot_lock()):
+        held_pairs: list[tuple[Target, Line]] = [
+            (target, line)
+            for target in _TARGETS
+            for line in lines_of(target, read_raw(path_of(target)) or "")
+        ]
+        changes = log.read() or []
+        committed = saved_learnings.committed(held=held_pairs, changes=changes)
+        archived_ids = {
+            evidence.learning
+            for each in archive.held()
+            if (evidence := parse(each.line.evidence)) is not None
+        }
+        completed: set[_LearningKey] = set()
+        known: set[_LearningKey] = set()
+        archived_keys: set[_LearningKey] = set()
+        for each in daily.newest_first():
+            in_committed = each.id in committed
+            in_archived = each.id in archived_ids
+            in_known = each.said.status not in HANDED and (
+                in_committed
+                or each.said.status in ("heard", "kept", "dismissed", "handed_to_rolodex")
+            )
+            if in_committed or in_archived or in_known:
+                key = _key(each)
+                if in_committed:
+                    completed.add(key)
+                if in_known:
+                    known.add(key)
+                if in_archived:
+                    archived_keys.add(key)
+        standing = log.standing_removes()
+    return _ApplyState(completed, known, archived_keys, standing)
+
+
+def _prefilter_outcome(
+    learning: Learning,
+    section: Section,
+    key: _LearningKey,
+    state: _ApplyState,
+    forgotten: Forgotten,
+) -> Outcome | None:
+    archived = key in state.archived_keys and not _replacement_pending(learning, section)
+    if key in state.known or archived:
+        if key in state.completed or archived:
+            _finish_archive(learning, section)
+        return "known"
+    if _forgotten(learning, forgotten):
+        return "forgotten"
+    if _taken_out(learning, standing=state.standing):
+        return "taken_out"
+    if section == "preferences" and (
+        only_how_much(learning.line) or only_how_much(learning.said.words)
+    ):
+        return "the_level"
+    return None
+
+
 def apply(
     learnings: Sequence[Learning],
     *,
@@ -86,51 +159,23 @@ def apply(
     """Apply each learning in turn through the memory writer, each at `clock`'s time, under its
     lock, and say what became of it. One whose line or words are `forgotten`, or whose line the
     user has `taken_out` since, is left out; one `kept_out` refuses is refused."""
-    with file_lock(snapshot_lock()):
-        committed = saved_learnings.committed()
-        completed = {_key(each) for each in daily.newest_first() if each.id in committed}
-        archived_ids = {
-            evidence.learning
-            for each in archive.held()
-            if (evidence := parse(each.line.evidence)) is not None
-        }
-        known = {
-            _key(each)
-            for each in daily.newest_first()
-            if each.said.status not in HANDED
-            and (
-                each.id in committed
-                or each.said.status in ("heard", "kept", "dismissed", "handed_to_rolodex")
-            )
-        }
-        archived_keys = {_key(each) for each in daily.newest_first() if each.id in archived_ids}
+    if not learnings:
+        return []
+    state = _load_apply_state()
     outcomes: list[Outcome] = []
     for learning in learnings:
         section = section_of(learning)
         key = _key(daily.learned(learning.line, RULES[section].target, section, learning.said))
-        archived = key in archived_keys and not _replacement_pending(learning, section)
-        if key in known or archived:
-            if key in completed or archived:
-                _finish_archive(learning, section)
-            outcomes.append("known")
-            continue
-        if _forgotten(learning, forgotten):
-            outcomes.append("forgotten")
-            continue
-        if taken_out(learning):
-            outcomes.append("taken_out")
-            continue
-        if section == "preferences" and (
-            only_how_much(learning.line) or only_how_much(learning.said.words)
-        ):
-            outcomes.append("the_level")
+        if (skipped := _prefilter_outcome(learning, section, key, state, forgotten)) is not None:
+            outcomes.append(skipped)
             continue
         outcome = _apply(learning, section, forgotten, kept_out, clock().timestamp())
         outcomes.append(outcome)
         if outcome not in ("refused", "left", "forgotten", "taken_out"):
-            known.add(key)
+            state.known.add(key)
         if outcome in ("added", "updated"):
-            completed.add(key)
+            state.completed.add(key)
+            state.standing = log.standing_removes()
     return outcomes
 
 
@@ -191,26 +236,68 @@ def may_change(line: Line, said: Said) -> bool:
     return not (said.inferred and not held.inferred)
 
 
-def taken_out(learning: Learning) -> bool:
-    """Whether the user took the learning's line out with Remove after saying its words, and
-    hasn't put it back. The caller holds the writer's lock when a write rests on the answer."""
+type _StatKey = tuple[int, int, int, int, int]
+
+_HELD_CACHE_LOCK = threading.RLock()
+_HELD_CACHE: dict[tuple[Target, str], tuple[_StatKey, frozenset[str]]] = {}
+
+
+@lru_cache(maxsize=512)
+def _forgetting_of(text: str) -> Forgetting:
+    return Forgetting((text,))
+
+
+def _stat_of(path: Path) -> _StatKey | None:
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    return (st.st_mtime_ns, st.st_ctime_ns, st.st_size, st.st_ino, st.st_mode)
+
+
+def _held_texts(target: Target) -> frozenset[str]:
+    path = path_of(target)
+    st = _stat_of(path)
+    cache_key = (target, str(path))
+    if st is None:
+        with _HELD_CACHE_LOCK:
+            _HELD_CACHE.pop(cache_key, None)
+        return frozenset()
+    with _HELD_CACHE_LOCK:
+        cached = _HELD_CACHE.get(cache_key)
+        if cached is not None and cached[0] == st:
+            return cached[1]
+    raw = read_raw(path)
+    if raw is None:
+        return frozenset()
+    texts = frozenset(line.text for line in lines_of(target, raw))
+    if _stat_of(path) == st:
+        with _HELD_CACHE_LOCK:
+            _HELD_CACHE[cache_key] = (st, texts)
+    return texts
+
+
+def _taken_out(learning: Learning, *, standing: Sequence[log.MemoryChange] | None = None) -> bool:
     said_at = learning.said.at.timestamp()
-    removed = [each for each in log.removes_standing(log.read() or []) if said_at < each.at]
+    all_standing = log.standing_removes() if standing is None else standing
+    removed = [each for each in all_standing if said_at < each.at]
     if not removed:
         return False
     section = section_of(learning)
     placed = layout.place(RULES[section].target, learning.line, RULES[section].title)
     said = {learning.line.strip(), learning.line if isinstance(placed, str) else placed.text}
-    held = {
-        (target, line.text)
-        for target in _TARGETS
-        for line in lines_of(target, read_raw(path_of(target)) or "")
-    }
+    held_by_target = {target: _held_texts(target) for target in _TARGETS}
     return any(
-        (each.target, each.text) not in held and Forgetting((each.text,)).holds(line)
+        each.text not in held_by_target[each.target] and _forgetting_of(each.text).holds(line)
         for each in removed
         for line in said
     )
+
+
+def taken_out(learning: Learning) -> bool:
+    """Whether the user took the learning's line out with Remove after saying its words, and
+    hasn't put it back. The caller holds the writer's lock when a write rests on the answer."""
+    return _taken_out(learning)
 
 
 def _forgotten(learning: Learning, forgotten: Forgotten) -> bool:
