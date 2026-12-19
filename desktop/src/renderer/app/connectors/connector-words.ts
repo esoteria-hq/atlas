@@ -311,7 +311,7 @@ export const connectedRows = (list: readonly Connector[]) => [
 ];
 
 export const OPENS: Readonly<Record<string, { label: string; section: Section }>> = {
-  crm: { label: "Open the Rolodex", section: "rolodex" },
+  crm: { label: "Open People", section: "rolodex" },
   mail_and_calendar: { label: "Open the Calendar", section: "calendar" },
   finance: { label: "See what it found", section: "approvals" },
 };

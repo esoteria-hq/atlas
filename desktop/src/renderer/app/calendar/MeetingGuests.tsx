@@ -17,7 +17,7 @@ import {
   type Who,
   whoOf,
 } from "./meeting-people";
-import { initials } from "../rolodex";
+import { fmtAmount, initials } from "../rolodex";
 
 const FACE =
   "grid flex-none place-items-center rounded-full bg-paper-3 text-[max(10px,0.6875rem)] text-ink-2";
@@ -29,6 +29,75 @@ export function useMe(also?: string | null): Me {
     name: rep?.name ?? null,
     addresses: [...(rep?.addresses ?? []), ...(also ? [also] : [])],
   };
+}
+
+export function DealStakePill({ amount, currency }: { amount: number; currency?: string | null }) {
+  return (
+    <span className="inline-flex flex-none items-center gap-1.5 rounded-full bg-grow-soft px-2 py-0.5 text-faint text-ink tabular-nums shadow-[inset_0_0_0_1px_var(--color-grow-line)]">
+      <span aria-hidden="true" className="inline-block size-[7px] flex-none rounded-full bg-grow" />
+      <span className="font-medium text-ink tabular-nums">{fmtAmount(amount, currency)}</span>
+      <span className="font-medium text-ink-2">Grow</span>
+    </span>
+  );
+}
+
+export function FewGuests({ guests }: { guests: Guests }) {
+  const links = useLinks();
+  const list = [...guests.known, ...guests.others];
+  if (list.length === 0) return null;
+  return (
+    <ul aria-label="Guests" className="m-0 flex list-none flex-col gap-1.5 py-1.5 p-0">
+      {list.map((w, i) => {
+        const shown = shownAs(w);
+        const address = w.person?.email;
+        const link = address ? { to: "person" as const, id: address } : null;
+        const deal = w.person?.profile?.openDeal;
+        const leftOut = !!w.person?.profile?.flags?.doNotContact;
+        const label = (
+          <>
+            <span data-content="" className="font-medium text-ink">
+              {shown.name}
+            </span>
+            {shown.about && (
+              <span data-content="" className="text-faint text-ink-3">
+                {shown.about}
+              </span>
+            )}
+          </>
+        );
+        return (
+          <li
+            key={`${i}:${w.name}`}
+            className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-meta"
+          >
+            {link && links.leads(link) ? (
+              <button
+                data-raw="word"
+                type="button"
+                aria-label={shown.about ? `${shown.name}, ${shown.about}` : shown.name}
+                onClick={() => links.follow(link)}
+                className="inline-flex min-w-0 max-w-full flex-wrap items-baseline gap-x-1.5 rounded-[6px] text-left transition-colors hover:underline hover:decoration-hair hover:underline-offset-[3px]"
+              >
+                {label}
+              </button>
+            ) : (
+              <span className="inline-flex min-w-0 max-w-full flex-wrap items-baseline gap-x-1.5">
+                {label}
+              </span>
+            )}
+            {deal?.amount != null && (
+              <DealStakePill amount={deal.amount} currency={deal.currency} />
+            )}
+            {leftOut && (
+              <span className="inline-flex flex-none items-center rounded-full bg-paper-3 px-2 py-0.5 text-faint text-ink-3 shadow-[inset_0_0_0_1px_var(--color-hair-2)]">
+                Left out
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 export function ManyGuests({
@@ -185,7 +254,7 @@ function GuestRow({ w }: { w: Who }) {
       <span className="flex min-w-0 flex-col">
         <b className="text-meta font-medium text-ink">{shown.name}</b>
         <span className="text-[max(10px,0.75rem)] text-ink-3 [overflow-wrap:anywhere]">
-          {shown.about || (w.person ? "In your Rolodex" : "")}
+          {shown.about || (w.person ? "In People" : "")}
         </span>
       </span>
     </>

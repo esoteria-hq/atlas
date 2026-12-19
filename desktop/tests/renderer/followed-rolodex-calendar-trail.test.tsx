@@ -21,7 +21,7 @@ const reads = (engine: FakeEngine, method: string) =>
   engine.requests.filter((request) => request.method === method).length;
 
 const PAGES = [
-  ["rolodex", "Rolodex", "rolodex.pages"],
+  ["rolodex", "People", "rolodex.pages"],
   ["calendar", "Calendar", "calendar.list"],
   ["trail", "Activity", "trail.list"],
 ] as const satisfies readonly (readonly [ChangedPage, string, string])[];

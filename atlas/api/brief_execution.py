@@ -335,7 +335,7 @@ def _deals_told(database: sqlite3.Connection, attendees: list[str]) -> str:
     deals = rolodex_people.open_crm_deals_at(outside)
     if not deals:
         told = (
-            "\n\nThe Rolodex has no open deal with a CRM link at the companies of this meeting's"
+            "\n\nPeople has no open deal with a CRM link at the companies of this meeting's"
             " attendees from outside the user's company: change nothing in their CRM, and say so"
             " under **CRM**."
         )
@@ -351,7 +351,7 @@ def _deals_told(database: sqlite3.Connection, attendees: list[str]) -> str:
             + "; ".join(_deal_said(d) for d in deals)
             + ". Update one of them only when the call itself names it: its title or what was said"
             " names that deal, its product, or an amount or terms only that deal carries. Who was"
-            " on the call, the company's name and what the Rolodex or the CRM says of each deal"
+            " on the call, the company's name and what People or the CRM says of each deal"
             " (its next step, its people) don't name one. When the call names none of them,"
             " change nothing in their CRM"
             " and add no one, and under **CRM** name each of these deals and ask the user which"
@@ -581,9 +581,10 @@ BRIEF_INSTRUCTIONS = (
     " skill below.\n"
     "Name people, companies, deals and meetings by their names, and cite a source the way the"
     " user knows it (an email's sender and subject, a meeting's title and time, a link), never"
-    " by an internal id or a Rolodex page's path (such as people/priya-shah.md), even where a"
-    " tool's result shows one. Describe what you checked in the user's terms (their Rolodex,"
-    " mail, calendar, Slack, CRM), without naming a page's path, a skill or a tool. End the"
+    " by an internal id or a People page's path (such as people/priya-shah.md), even where a"
+    " tool's result shows one. Describe what you checked in the user's terms (People,"
+    " mail, calendar, Slack, CRM), without naming a page's path, a skill or a tool, and never"
+    ' call People "Rolodex". End the'
     " brief with **Couldn't check:** each connected source a read failed on or got only part"
     " of, and why (an error, its connection lost, out of time), or none. Never list a source"
     " you chose not to read; leave out sources the user hasn't connected and how Atlas keeps its"

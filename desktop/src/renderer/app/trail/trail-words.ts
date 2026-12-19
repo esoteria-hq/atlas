@@ -288,10 +288,10 @@ const CHORES: readonly Chore[] = [
       const pages = records
         .filter((r) => from(r) === "rolodex")
         .reduce((sum, r) => sum + (r.display?.covers ?? 1), 0);
-      if (pages) return `Kept ${plural(pages, "Rolodex page", "Rolodex pages")} up to date`;
+      if (pages) return `Kept ${plural(pages, "People page", "People pages")} up to date`;
       return records.some((r) => r.attribution?.inboxRun?.status === "success")
-        ? "Read what's new into your Rolodex"
-        : "Couldn't read what's new into your Rolodex";
+        ? "Read what's new into People"
+        : "Couldn't read what's new into People";
     },
   },
   {

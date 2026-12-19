@@ -3,8 +3,12 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CalendarMeeting } from "../../src/renderer/api/meetings";
+import type { Person } from "../../src/renderer/api/people";
 import { FakeDocuments } from "./fake-documents";
+import { FakeEngine } from "./fake-engine";
 import { FakeMeetings } from "./fake-meetings";
+import { FakePeople } from "./fake-people";
+import { entryOf, pageOf } from "./fake-rolodex-pages";
 import { openMainWindow, railTo, statuses } from "./open-main-window";
 
 /**
@@ -410,5 +414,63 @@ describe("the Calendar", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: /Calendar, October 2026/ }),
     ).toBeInTheDocument();
+  });
+
+  it("for a 1 to 6 guest call in the day rail, shows guest names, role, Grow deal stakes, Left out note, and opens People", async () => {
+    const marcus: Person = {
+      id: "p_marcus",
+      email: "marcus@globex.com",
+      name: "Marcus Lee",
+      company: "Globex",
+      title: "VP Sales",
+      relationship: "client",
+      profile: { openDeal: { amount: 40_000, currency: "USD" } },
+    };
+    const dana: Person = {
+      id: "p_dana",
+      email: "dana@keel.com",
+      name: "Dana Kim",
+      company: "Keel",
+      relationship: "prospect",
+      profile: { flags: { doNotContact: true } },
+    };
+    const engine = new FakeEngine();
+    engine.rolodexPages.add(
+      pageOf(
+        entryOf({
+          path: "people/marcus-lee.md",
+          name: "Marcus Lee",
+          company_name: "Globex",
+          title: "VP Sales",
+          relationship: "client",
+          tab: "clients",
+          emails: ["marcus@globex.com"],
+        }),
+        { handles: ["marcus@globex.com"] },
+      ),
+    );
+    const call: CalendarMeeting = {
+      ...GLOBEX,
+      attendees: ["marcus@globex.com", "dana@keel.com"],
+    };
+    const { user } = await openMainWindow({
+      engine,
+      sources: {
+        ...new FakePeople([marcus, dana]).sources,
+        ...new FakeMeetings([call]).sources,
+      },
+    });
+    await railTo(user, "Calendar");
+    const guests = await within(day()).findByRole("list", { name: "Guests" });
+    expect(guests).toHaveTextContent("Marcus Lee");
+    expect(guests).toHaveTextContent("Globex, VP Sales");
+    const figure = within(guests).getByText("$40,000");
+    expect(figure).toHaveClass("text-ink", "tabular-nums");
+    expect(guests).toHaveTextContent("Grow");
+    expect(guests).toHaveTextContent("Dana Kim");
+    expect(guests).toHaveTextContent("Left out");
+
+    await user.click(within(guests).getByRole("button", { name: /Marcus Lee/ }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Marcus Lee" })).toBeVisible();
   });
 });

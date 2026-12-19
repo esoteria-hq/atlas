@@ -202,7 +202,7 @@ describe("Settings", () => {
     drawer = screen.getByRole("dialog", { name: "Forget everything?" });
     expect(
       within(drawer).getByText(
-        "Atlas deletes every chat you've had with it, what it knows about you and your Rolodex, now. This can't be undone.",
+        "Atlas deletes every chat you've had with it, what it knows about you and your People pages, now. This can't be undone.",
       ),
     ).toBeInTheDocument();
     expect(

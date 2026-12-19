@@ -368,6 +368,29 @@ class PagePerson(BaseModel):
     )
 
 
+type ConnectionKind = Literal["mutual", "path", "intro"]
+
+
+class PageConnection(BaseModel):
+    """A relationship path Atlas found across pages: a mutual contact (`mutual`), a multi-hop
+    warm path (`path`), or someone this person can introduce the user to (`intro`)."""
+
+    model_config = ConfigDict(extra="forbid")
+    kind: ConnectionKind
+    via: list[PageLink] = Field(
+        description=(
+            "The people along the path (`mutual` holds one shared contact; `path` holds the "
+            "intermediate contacts in order; `intro` holds the person reachable through this page)."
+        )
+    )
+    reason: str | None = Field(
+        description=(
+            "A plain sentence from the pages explaining how they know each other, said to the "
+            "user; None when no readable tie line sits on either page."
+        )
+    )
+
+
 class RolodexPage(BaseModel):
     """One page whole: its entry, what its top block holds, and the markdown below it."""
 
@@ -412,6 +435,12 @@ class RolodexPage(BaseModel):
     shown_body: str
     links_to: list[PageLink]
     linked_from: list[PageLink]
+    connections: list[PageConnection] = Field(
+        description=(
+            "Warm paths and mutual or introducible contacts computed across pages, in plain "
+            "relationship terms."
+        ),
+    )
     overview: PageOverview | None = Field(
         description=(
             'The page\'s overview, said to the user, shown first under "At a glance"; None '

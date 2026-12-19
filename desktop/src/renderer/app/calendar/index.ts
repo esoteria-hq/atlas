@@ -1,5 +1,5 @@
 // The Calendar as other pages use it: a meeting's words, its people and its papers, and Join.
-export { EveryoneInvited, GuestLine, ManyGuests, useMe } from "./MeetingGuests";
+export { DealStakePill, EveryoneInvited, GuestLine, ManyGuests, useMe } from "./MeetingGuests";
 export {
   dayName,
   dayWindow,
@@ -21,6 +21,7 @@ export {
   lineOf,
   ONE_BY_ONE,
   organizerOf,
+  relationshipOf,
   shownAs,
   type Me,
   type Who,

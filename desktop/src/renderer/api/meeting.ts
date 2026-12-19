@@ -6,25 +6,31 @@ import { useMeetingsApi } from "./live-meetings";
 import type { CalendarMeeting } from "./meetings";
 import { kept } from "./page-copy";
 
-/** One of the user's commitments from the call. */
-export interface Commitment {
-  /** Its place among the write-up's commitments, which an answer about it names. */
-  index: number;
-  task: string;
+/** Transcript-extracted metadata shared by promises in a write-up. */
+interface PromiseDetail {
+  /** Whom the promise names, when the write-up gives a person. */
+  who?: string | null;
   /** The words it was said in. */
   quote?: string | null;
   /** When it is due, as the write-up says it. */
   due?: string | null;
+  /** A condition or hedge it was said with ("if legal signs off"). */
+  condition?: string | null;
+}
+
+/** One of the user's commitments from the call. */
+export interface Commitment extends PromiseDetail {
+  /** Its place among the write-up's commitments, which an answer about it names. */
+  index: number;
+  task: string;
   /** Atlas can do it when asked; the user does it; or the write-up names no one. */
   doer: "atlas" | "you" | null;
   /** What Atlas needs from the user before it can. */
   needs?: string | null;
-  /** A condition or hedge it was said with ("if legal signs off"). */
-  condition?: string | null;
   /**
    * Asked of Atlas, and where it stands: Atlas on it, waiting on the user, done once something of
-   * it
-   * went out or was made, or failed. */
+   * it went out or was made, or failed.
+   */
   filed?: "pending" | "waiting" | "done" | "failed" | null;
 }
 
@@ -109,14 +115,9 @@ export interface MeetingRecord {
   /** The user's own commitments. */
   yours: Commitment[];
   /** Commitments the write-up couldn't confirm anyone owes. */
-  unconfirmed: {
-    task: string;
-    quote?: string | null;
-    due?: string | null;
-    condition?: string | null;
-  }[];
+  unconfirmed: (PromiseDetail & { task: string })[];
   /** What the other side owes the user. */
-  theirs: { who: string; task: string; due?: string | null; condition?: string | null }[];
+  theirs: (PromiseDetail & { who: string; task: string })[];
   /** Lines Atlas took out because the transcript doesn't back them, by write-up section. */
   unbacked: { section: string; line: string }[];
   turns: MeetingTranscriptTurn[];

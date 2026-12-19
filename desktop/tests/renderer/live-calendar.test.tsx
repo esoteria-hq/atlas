@@ -338,6 +338,8 @@ it("after the call, the write-up shows its parts and this meeting's promises onl
   expect(writeUp.getByText(/Confirm the board date/)).toHaveTextContent(
     "Priya: Confirm the board date",
   );
+  expect(writeUp.getByText("“I'll confirm the board date”")).toBeVisible();
+  expect(writeUp.getAllByText(/To Priya/).length).toBeGreaterThan(0);
   expect(writeUp.getByText("Acme drops the pilot.")).toBeInTheDocument();
   expect(screen.queryByText("Send the pilot scope")).not.toBeInTheDocument();
   expect(screen.queryByText(/Security review/)).not.toBeInTheDocument();
@@ -755,4 +757,22 @@ it("a recording the microphone kept from starting offers the Microphone settings
   expect(await screen.findByText(MIC)).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Open Microphone settings" }));
   expect(computer.opened).toEqual(["mic"]);
+});
+
+it("Send join link on an upcoming meeting drafts a link email card via calendar.send_link", async () => {
+  const engine = engineWithMeeting();
+  const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
+  await railTo(user, "Calendar");
+  await user.click(await screen.findByRole("button", { name: /Open the meeting/ }));
+  await screen.findByRole("heading", { level: 1, name: "Buyer call" });
+  await user.click(await screen.findByRole("button", { name: "Send join link" }));
+  await waitFor(() =>
+    expect(engine.requests.find((r) => r.method === "calendar.send_link")?.params).toEqual({
+      meeting_id: "buyer",
+      people: ["buyer@example.com"],
+    }),
+  );
+  expect(statuses()).toContain(
+    "Atlas drafted the join link email. It waits in Needs you for your yes.",
+  );
 });

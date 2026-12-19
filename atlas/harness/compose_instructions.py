@@ -124,8 +124,8 @@ COMPOSE = (
     "(research across many accounts, a long report, work on files), say plainly that it's one "
     "for the chat, where it can run in the background, and do any quick part of it now.\n"
     "- Keep your own records as you go, without asking: open or update the Open item the work "
-    "belongs to and set when to look again, and put what you learn about someone on their "
-    "Rolodex page. None of it goes into text to type."
+    "belongs to and set when to look again, and put what you learn about someone on their page in "
+    "People. None of it goes into text to type."
 )
 
 _IN_COMPOSE = (

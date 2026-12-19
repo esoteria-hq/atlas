@@ -129,7 +129,7 @@ def _memory(names: frozenset[str]) -> str:
         lines.append("- RecallMemory searches what you saved before.")
     if "SearchRolodex" in names:
         lines.append(
-            "- People and companies are in the Rolodex: SearchRolodex finds a page, "
-            "ReadRolodexFile reads it."
+            "- People and companies are in People: SearchRolodex finds a page, "
+            'ReadRolodexFile reads it. Call it People to the user, never "Rolodex".'
         )
     return "\n".join(lines) if len(lines) > 1 else ""

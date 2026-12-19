@@ -7,7 +7,7 @@ description: "When the user asks you to forget something, delete what you know a
 
 ## Prepare the cleanup
 
-- Distinguish forgetting personal information from cancelling a task. Treat forgetting as cleanup across Atlas rather than an edit to one memory note. In Atlas it can live in memory (USER.md and MEMORY.md), Rolodex pages, Open items, routines, Notepad pages, personal skills, files Atlas made, chats, the writing style learned from sent mail, and active work that can write it back.
+- Distinguish forgetting personal information from cancelling a task. Treat forgetting as cleanup across Atlas rather than an edit to one memory note. In Atlas it can live in memory (USER.md and MEMORY.md), People pages, Open items, routines, Notepad pages, personal skills, files Atlas made, chats, the writing style learned from sent mail, and active work that can write it back.
 
 - Make the plan yourself, read-only first: memory's lines are in your prompt and `RecallMemory` finds the rest; search `SearchRolodex`, `UpdateOpenItems` (search), `UpdateRoutine` with action "get", the user's own skills (`Skill`), `SearchPublishedFiles` and `SearchPastChats` for that information. List each place you would change, what should change there and what Atlas cannot erase, before changing anything.
 
@@ -29,7 +29,7 @@ description: "When the user asks you to forget something, delete what you know a
 
 - Clean each place with the tool that owns it: remove the entry with `UpdateMemory`; `UpdateRolodex` (action forget) with the user's own words quoted as users_word (it can't be undone; forgetting whole pages waits on the user's approval card); resolve the Open item with `UpdateOpenItems`; delete the routine with `UpdateRoutine` with action "delete"; remove a skill the user made with `UpdateSkill` (action delete), or save their skill again without that information with `UpdateSkill` (action write). Edit a record that holds other content instead of removing it whole.
 
-- Forget a memory line only once you have found it, in your prompt or with `RecallMemory`. Call `UpdateMemory` with action "forget", `fact` the line's text copied as it reads (or a part of it no other line holds), never your own retelling of what the user said, and `section` the section the line is in. Information that is only on a Rolodex page is not a memory line: `UpdateRolodex` forgets it.
+- Forget a memory line only once you have found it, in your prompt or with `RecallMemory`. Call `UpdateMemory` with action "forget", `fact` the line's text copied as it reads (or a part of it no other line holds), never your own retelling of what the user said, and `section` the section the line is in. Information that is only on a People page is not a memory line: `UpdateRolodex` forgets it.
 
 - Perform the cleanup directly instead of delegating it to another subagent.
 
@@ -42,7 +42,7 @@ description: "When the user asks you to forget something, delete what you know a
 Atlas can't do this step yet: deleting an Open item
 - Delete an Open item that held that information. Until then, a resolved item keeps its text: name it among what remains.
 
-- Atlas can't delete a chat, its learned writing style or its Traces. The user deletes a chat with its Delete, and Settings, Privacy, Forget everything clears memory, chats, writing style, Traces and the Rolodex together.
+- Atlas can't delete a chat, its learned writing style or its Traces. The user deletes a chat with its Delete, and Settings, Privacy, Forget everything clears memory, chats, writing style, Traces and People together.
 
 - Visible conversation text is not a cleanup target or a completion blocker. Inspect it privately only to find memory, derived material or future activity that used the information.
 

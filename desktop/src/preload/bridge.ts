@@ -223,7 +223,7 @@ export const FIXED_GO: readonly GoItem[] = [
   { page: "home", label: "Home", key: "1" },
   { page: "approvals", label: "Needs you", key: "2" },
   { page: "calendar", label: "Calendar", key: "8" },
-  { page: "rolodex", label: "Rolodex", key: "9" },
+  { page: "rolodex", label: "People", key: "9" },
   { page: "routines", label: "Routines", key: "0" },
 ];
 

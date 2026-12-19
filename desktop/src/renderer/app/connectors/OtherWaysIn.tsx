@@ -49,7 +49,7 @@ export function OtherWaysIn() {
             title="Drop a contacts CSV"
             accept=".csv,text/csv,.tsv,text/tab-separated-values"
             line={lastSaid ?? "From any CRM export, with an email or name column."}
-            said="From any CRM export, with an email or name column. Atlas checks it against your Rolodex and adds who's new, with their companies and deals."
+            said="From any CRM export, with an email or name column. Atlas checks it against People and adds who's new, with their companies and deals."
             {...box("csv")}
           />
         )}
@@ -58,7 +58,7 @@ export function OtherWaysIn() {
             title="Drop your LinkedIn connections"
             accept=".zip,application/zip,.csv,text/csv"
             line={linkedInStatus(linkedIn) || "The file LinkedIn lets you download."}
-            said="The file LinkedIn lets you download. Atlas adds who you know to your Rolodex and, from a fresh one, notices who changed jobs."
+            said="The file LinkedIn lets you download. Atlas adds who you know to People and, from a fresh one, notices who changed jobs."
             after={
               <button
                 type="button"
@@ -119,7 +119,7 @@ function useTake(log: (handed: Handed) => void) {
   const queries = useQueryClient();
   const navigator = useNavigator();
   const offline = useOffline();
-  const toRolodex = { label: "Open the Rolodex", onClick: () => navigator.go("rolodex") };
+  const toRolodex = { label: "Open People", onClick: () => navigator.go("rolodex") };
   return async (kind: DropKind, files: ArrayLike<File> | null): Promise<void> => {
     const f = takeFile(kind, files);
     if (typeof f === "string") {

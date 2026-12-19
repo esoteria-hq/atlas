@@ -52,10 +52,10 @@ def test_a_press_reads_v2s_shared_rules_and_its_own_surface_never_soul(
     assert "<task>" not in prompt and "<agent_skills>" in prompt
     assert "Memory is what is true of the user and their world" in prompt
     assert "Save a lasting fact or preference as soon as you learn it, with UpdateMemory" in prompt
-    assert "The Rolodex is your page on each person, company and group" in prompt
+    assert "People is your page on each person, company and group" in prompt
     assert "change the page now with UpdateRolodex" in prompt
     assert "## Where things go\nKeep what the user tells you or asks you to keep" in prompt
-    assert "People and companies go to the Rolodex (UpdateRolodex), not memory." in prompt
+    assert "People and companies go to People (UpdateRolodex), not memory." in prompt
     assert "Follow-through goes to an Open item with UpdateOpenItems" in prompt
     assert "is an Auto Review rule, not memory. Offer it with ProposeRuleChange" in prompt
     assert "Auto Review checks every send now." in prompt

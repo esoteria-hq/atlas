@@ -1,6 +1,6 @@
 // The Rolodex: the pages Atlas keeps, one per person and company, as rows under their tabs.
 import { useStore } from "@nanostores/react";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import {
   type RolodexFillStopped,
   type RolodexPagesResult,
@@ -33,10 +33,12 @@ import {
 } from "./rolodex-tabs";
 import { firstFillLine, introAsk, stoppedLine } from "./rolodex-words";
 import { WithinReach } from "./WithinReach";
+import { dayStartIn } from "../../lib/time";
 import { after } from "../../lib/timers";
 import { useNow } from "../../lib/use-now";
 
 const FIND_SETTLES_MS = 250;
+const WITHIN_REACH_JUMP_MIN_ROWS = 6;
 
 function usePlace() {
   const navigator = useNavigator();
@@ -73,20 +75,37 @@ function usePlace() {
 type Place = ReturnType<typeof usePlace>;
 
 export function RolodexPage() {
-  useScreenMeta({ crumbs: [["Rolodex"]] });
+  useScreenMeta({ crumbs: [["People"]] });
   const place = usePlace();
   const list = useRolodexList(LIST_OF[place.tab]);
   const now = useNow(60_000);
   const first = list.data?.pages[0];
   const zone = useRepZone();
+  const dayStart = dayStartIn(now, zone);
+  const reachRef = useRef<HTMLDivElement>(null);
   const filling = firstFillLine(first?.first_fill ?? NOT_BEGUN, now, zone);
   const stopped = first?.first_fill.stopped_by ?? null;
+  const withinReachCount = first && first.within_reach.length > 0 ? first.within_reach_count : 0;
+
+  const jumpToWithinReach = () => {
+    const target = reachRef.current;
+    if (!target) return;
+    target.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    target.focus({ preventScroll: true });
+  };
 
   return (
-    <Page title="Rolodex" measure="wide">
+    <Page title="People" measure="wide">
       {first?.counts.some((tab) => tab.count > 0) ? (
         <>
-          <Everyone list={list} place={place} />
+          <Everyone
+            list={list}
+            place={place}
+            dayStart={dayStart}
+            zone={zone}
+            withinReachCount={withinReachCount}
+            onJumpWithinReach={jumpToWithinReach}
+          />
           {filling && <p className="m-0 text-meta text-ink-3">{filling}</p>}
           {stopped && (
             <div className="flex flex-wrap items-center gap-2">
@@ -97,6 +116,7 @@ export function RolodexPage() {
           <WithinReach
             first={first.within_reach}
             count={first.within_reach_count}
+            sectionRef={reachRef}
             onOpen={(link) => place.open(link.path)}
             onIntro={(reach) =>
               place.background(
@@ -118,7 +138,7 @@ export function RolodexPage() {
           }}
           onAskAtlas={() => {
             place.closeAdd();
-            place.ask("Add someone to my Rolodex");
+            place.ask("Add someone to People");
           }}
           onClose={place.closeAdd}
         />
@@ -179,7 +199,21 @@ function NoOne({
   );
 }
 
-function Everyone({ list, place }: { list: ListRead; place: Place }) {
+function Everyone({
+  list,
+  place,
+  dayStart,
+  zone,
+  withinReachCount,
+  onJumpWithinReach,
+}: {
+  list: ListRead;
+  place: Place;
+  dayStart: number;
+  zone: string | undefined;
+  withinReachCount: number;
+  onJumpWithinReach: () => void;
+}) {
   const {
     ref: rowsRef,
     onKeyDown: onRowKey,
@@ -225,7 +259,16 @@ function Everyone({ list, place }: { list: ListRead; place: Place }) {
           Add someone
         </Button>
       </div>
-      <WhoToShow counts={counts} lit={lit} onPick={(key) => place.pick(key, find)} />
+      <WhoToShow
+        counts={counts}
+        lit={lit}
+        onPick={(key) => place.pick(key, find)}
+        withinReach={
+          !words && withinReachCount > 0 && shown.length > WITHIN_REACH_JUMP_MIN_ROWS
+            ? { count: withinReachCount, onJump: onJumpWithinReach }
+            : null
+        }
+      />
       <div
         ref={rowsRef}
         onKeyDown={onRowKey}
@@ -236,7 +279,13 @@ function Everyone({ list, place }: { list: ListRead; place: Place }) {
       >
         {shown.length > 0 ? (
           shown.map((entry) => (
-            <PageRow key={entry.path} entry={entry} onOpen={() => place.open(entry.path)} />
+            <PageRow
+              key={entry.path}
+              entry={entry}
+              now={dayStart}
+              zone={zone}
+              onOpen={() => place.open(entry.path)}
+            />
           ))
         ) : (
           <NoRow words={words} place={place} />
@@ -262,19 +311,23 @@ function Everyone({ list, place }: { list: ListRead; place: Place }) {
   );
 }
 
-const DAILY: readonly RolodexTab[] = ["all", "clients", "prospects"];
+const DAILY: readonly RolodexTab[] = ["all", "owed", "cold", "clients", "prospects"];
 
 function WhoToShow({
   counts,
   lit,
   onPick,
+  withinReach,
 }: {
   counts: RolodexPagesResult["counts"];
   lit: RolodexTab;
   onPick: (key: RolodexTab) => void;
+  withinReach: { count: number; onJump: () => void } | null;
 }) {
   const all = tabsFor(counts, lit);
-  const daily = DAILY.flatMap((key) => all.filter((t) => t.key === key));
+  const daily = DAILY.flatMap((key) => all.filter((t) => t.key === key)).map((t) =>
+    t.key === "owed" && t.count > 0 ? { ...t, flag: "needs your follow-up" } : t,
+  );
   const more = all.filter((t) => !DAILY.includes(t.key) && !PAGE_TABS.includes(t.key));
   const pages = all.filter((t) => PAGE_TABS.includes(t.key));
   return (
@@ -288,6 +341,15 @@ function WhoToShow({
       />
       {pages.length > 0 && (
         <Tabs tabs={pages} current={lit} onPick={onPick} label="Companies, deals and topics" />
+      )}
+      {withinReach && (
+        <Button variant="quiet" size="sm" onClick={withinReach.onJump} className="ml-auto">
+          <span aria-hidden="true" className="size-[7px] flex-none rounded-full bg-grow" />
+          <span>
+            Within reach <span className="text-ink-3">·</span>{" "}
+            <span className="tabular-nums">{withinReach.count}</span>
+          </span>
+        </Button>
       )}
     </div>
   );

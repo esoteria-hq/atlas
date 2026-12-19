@@ -424,7 +424,7 @@ const WHAT_IT_READ: readonly (readonly [value: WhatItRead, name: string, line: s
   [
     "delete",
     "Delete it",
-    "Atlas also deletes what it kept from this account: the changes it noticed in your mail, calendar and files, the passages it quoted, and the meetings it didn't record, with their briefs. Your chats, Rolodex and memory stay; Forget everything in Settings › Privacy deletes those. What the AI and other companies already got stays with them, under their own terms.",
+    "Atlas also deletes what it kept from this account: the changes it noticed in your mail, calendar and files, the passages it quoted, and the meetings it didn't record, with their briefs. Your chats, People and memory stay; Forget everything in Settings › Privacy deletes those. What the AI and other companies already got stays with them, under their own terms.",
   ],
 ];
 

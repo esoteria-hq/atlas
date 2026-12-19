@@ -319,6 +319,9 @@ export function EmailInPlace({
       )}
       {email.forwarding && <Forwarding forwarding={email.forwarding} />}
       <CardFiles card={card} files={email.attached ?? []} label="Attached" off={off} />
+      <p data-draft-voice="" className="m-0 text-faint text-ink-3 select-none">
+        Drafted in Your voice
+      </p>
     </div>
   );
 }

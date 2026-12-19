@@ -119,6 +119,8 @@ export function AutoReviewShown({
   added: boolean;
 }) {
   const ruleBox = !waiting && added ? ADDED_RULE : null;
+  const reason = block.reason.trim();
+  const rule = block.rule?.trim() ?? "";
   const command = COMMAND_APPS.has(block.app)
     ? block.lines.find((line) => line.label === "Command")
     : undefined;
@@ -138,9 +140,31 @@ export function AutoReviewShown({
         {command && <CommandBlock command={command.value} className="mb-1" />}
         <Lines lines={shownLines} />
       </section>
+      {!pausedBy && !block.review_failed && reason && (
+        <p
+          data-auto-review-reason=""
+          className="m-0 text-meta leading-[1.45] text-ink-3 select-text [overflow-wrap:anywhere]"
+        >
+          <span className="text-ink-3">Paused because </span>
+          <span data-content="" className="font-medium text-ink">
+            {reason}
+          </span>
+        </p>
+      )}
       {!pausedBy && block.review_failed && (
         <p className="m-0 text-meta text-ink-3">
           {["Auto Review couldn't check this one.", block.why_failed].filter(Boolean).join(" ")}
+        </p>
+      )}
+      {!pausedBy && waiting && rule && (
+        <p
+          data-auto-review-rule-preview=""
+          className="m-0 rounded-inset bg-paper px-3 py-2 text-faint text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)] select-text [overflow-wrap:anywhere]"
+        >
+          <span className="text-ink-3">Always allow will save </span>
+          <span data-content="" className="font-medium text-ink">
+            “{rule}”
+          </span>
         </p>
       )}
       {!pausedBy && block.rule && ruleBox && (

@@ -13067,6 +13067,26 @@ export interface PagePerson {
   handle: string | null;
 }
 
+export type ConnectionKind = "mutual" | "path" | "intro";
+
+/**
+ * A relationship path Atlas found across pages: a mutual contact (`mutual`), a multi-hop
+ * warm path (`path`), or someone this person can introduce the user to (`intro`).
+ */
+export interface PageConnection {
+  kind: ConnectionKind;
+  /**
+   * The people along the path (`mutual` holds one shared contact; `path` holds the intermediate
+   * contacts in order; `intro` holds the person reachable through this page).
+   */
+  via: PageLink[];
+  /**
+   * A plain sentence from the pages explaining how they know each other, said to the user; None
+   * when no readable tie line sits on either page.
+   */
+  reason: string | null;
+}
+
 /** One page whole: its entry, what its top block holds, and the markdown below it. */
 export interface RolodexPage {
   entry: RolodexPageEntry;
@@ -13098,6 +13118,11 @@ export interface RolodexPage {
   shown_body: string;
   links_to: PageLink[];
   linked_from: PageLink[];
+  /**
+   * Warm paths and mutual or introducible contacts computed across pages, in plain relationship
+   * terms.
+   */
+  connections: PageConnection[];
   /**
    * The page's overview, said to the user, shown first under "At a glance"; None while it has none,
    * or its words changed since it was written (Atlas then writes a fresh one, and the app hears

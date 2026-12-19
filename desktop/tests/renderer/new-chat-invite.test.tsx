@@ -73,7 +73,7 @@ describe("an empty new chat", () => {
         .getAllByRole("button")
         .map((row) => row.textContent),
     ).toEqual([
-      "Who has gone quiet this month?From your mail and the Rolodex",
+      "Who has gone quiet this month?From your mail and People",
       "What moved in my pipeline this week?Deals won, lost and slipping",
     ]);
     const tries = within(invite).getByRole("list", { name: "Or try" });
@@ -121,7 +121,7 @@ describe("an empty new chat", () => {
             .map((row) => row.textContent),
         ).toEqual([
           "Prep me for Kestrel Labs discoveryYour next meeting, at 8:30 pm",
-          "Who has gone quiet this month?From your mail and the Rolodex",
+          "Who has gone quiet this month?From your mail and People",
         ]),
       );
     });

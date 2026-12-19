@@ -30,6 +30,32 @@ export function hasSource(of: CategoryOf): boolean {
   return !!(value.worth.note?.how || value.worth.note?.source);
 }
 
+/** One-line goal (or fallback reason) behind a monetary financial assessment. */
+function financialGoalOf(of: CategoryOf): string | null {
+  const value = shownValue(of);
+  if (!value || !("financial" in value)) return null;
+  const assessment = value.financial.assessment;
+  if (!assessment) return null;
+  return assessment.goal.trim() || assessment.reason.trim() || null;
+}
+
+/** Shows why a monetary financial figure matters directly on the card face. */
+export function FigureGoal({ of }: { of: CategoryOf }) {
+  const goal = financialGoalOf(of);
+  if (!goal) return null;
+  return (
+    <p
+      data-figure-goal=""
+      className="m-0 text-meta leading-[1.45] text-ink-3 select-text [overflow-wrap:anywhere]"
+    >
+      <span className="text-ink-3">Why it matters </span>
+      <span data-content="" className="font-medium text-ink">
+        {goal}
+      </span>
+    </p>
+  );
+}
+
 /** Draws nothing when the tag shows no figure (unless a researched Grow/Save card explains why its
  * amount is unknown) or the engine sent none of its working. */
 export function FigureSource({ of }: { of: CategoryOf }) {

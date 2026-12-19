@@ -51,7 +51,7 @@
       "docs/adr/2026-10-23-atlas-runs-read-only-commands-on-the-mac-inside-a-box.md",
       "docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md"
     ],
-    "Memory, What Atlas knows and the Rolodex": [
+    "Memory, What Atlas knows and People": [
       "GLOSSARY.md (Memory, Heard, not yet kept, Memory log, Your voice, How you sell, Open items, Rolodex, First fill, The user's word)",
       "docs/adr/2026-10-30-who-may-change-memory.md",
       "docs/adr/2026-10-23-the-rolodex-is-an-llm-wiki-of-markdown-pages.md",

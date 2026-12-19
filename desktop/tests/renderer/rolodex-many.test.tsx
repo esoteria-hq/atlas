@@ -31,8 +31,8 @@ function engineWithClients(n: number): FakeEngine {
 
 async function openRolodex(engine: FakeEngine) {
   const page = await openMainWindow({ engine });
-  await railTo(page.user, "Rolodex");
-  await screen.findByRole("heading", { level: 1, name: "Rolodex" });
+  await railTo(page.user, "People");
+  await screen.findByRole("heading", { level: 1, name: "People" });
   return page;
 }
 
@@ -85,6 +85,36 @@ describe("the Rolodex with more people than a screen", () => {
     act(() => engine.rolodexChanged());
 
     await waitFor(() => expect(rows()).toHaveLength(4));
+  });
+
+  it("offers a top Within reach jump cue past six rows, scrolls and focuses it, and hides while searching", async () => {
+    const engine = engineWithClients(10);
+    engine.rolodexPages.withinReach = [
+      {
+        page: { path: "people/nina-ross.md", name: "Nina Ross" },
+        via: [{ path: "people/client-1.md", name: "Client 001" }],
+      },
+      {
+        page: { path: "people/omar-ali.md", name: "Omar Ali" },
+        via: [{ path: "people/client-2.md", name: "Client 002" }],
+      },
+    ];
+    const { user } = await openRolodex(engine);
+
+    const jump = await screen.findByRole("button", { name: "Within reach · 2" });
+    expect(jump.querySelector(".bg-grow")).not.toBeNull();
+    const reachRegion = await screen.findByRole("region", { name: "Within reach" });
+    const reachWrapper = reachRegion.parentElement;
+    if (!reachWrapper) throw new Error("Within reach has no wrapper");
+    const scrolled = vi.fn();
+    reachWrapper.scrollIntoView = scrolled;
+
+    await user.click(jump);
+    expect(scrolled).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+    expect(document.activeElement).toBe(reachWrapper);
+
+    await user.type(screen.getByRole("textbox", { name: "Find someone" }), "client 001");
+    expect(screen.queryByRole("button", { name: /Within reach/ })).toBeNull();
   });
 });
 

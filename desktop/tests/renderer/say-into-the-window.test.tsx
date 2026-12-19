@@ -242,7 +242,7 @@ describe("on a person's page, with a draft to them waiting on Needs you", () => 
       return { text: "He wants the pilot price in writing.", looked: [] };
     };
     const { user, say } = await openMainWindow({ engine, sources: { askAboutPage } });
-    await railTo(user, "Rolodex");
+    await railTo(user, "People");
     await user.click(await screen.findByRole("tab", { name: /^Everyone/ }));
     await user.click(
       within(screen.getByRole("tabpanel")).getByRole("button", { name: /Dan Okafor/ }),
@@ -254,7 +254,7 @@ describe("on a person's page, with a draft to them waiting on Needs you", () => 
 
     await waitFor(() =>
       expect(asked).toEqual([
-        ["rolodex", "what does Dan want from me?", { page: "Dan Okafor · Rolodex", card: null }],
+        ["rolodex", "what does Dan want from me?", { page: "Dan Okafor · People", card: null }],
       ]),
     );
     const answers = await screen.findByRole("region", { name: "Answers on this page" });
@@ -280,7 +280,7 @@ async function danWithARoutine() {
     skipped: [],
   });
   const page = await openMainWindow({ engine, served: { meetings: "engine" } });
-  await railTo(page.user, "Rolodex");
+  await railTo(page.user, "People");
   await page.user.click(await screen.findByRole("tab", { name: /^Everyone/ }));
   await page.user.click(
     within(screen.getByRole("tabpanel")).getByRole("button", { name: /Dan Okafor/ }),
@@ -311,7 +311,7 @@ describe("on a page whose ask is still answering", () => {
       return new Promise(() => undefined);
     };
     const { user, say } = await openMainWindow({ engine, sources: { askAboutPage } });
-    await railTo(user, "Rolodex");
+    await railTo(user, "People");
     await user.click(await screen.findByRole("tab", { name: /^Everyone/ }));
     await user.click(
       within(screen.getByRole("tabpanel")).getByRole("button", { name: /Dan Okafor/ }),
@@ -339,7 +339,7 @@ describe("on a page whose ask is still answering", () => {
       return { text: "He wants the pilot price in writing.", looked: [] };
     };
     const { user, say } = await openMainWindow({ engine, sources: { askAboutPage } });
-    await railTo(user, "Rolodex");
+    await railTo(user, "People");
     await user.click(await screen.findByRole("tab", { name: /^Everyone/ }));
     await user.click(
       within(screen.getByRole("tabpanel")).getByRole("button", { name: /Dan Okafor/ }),

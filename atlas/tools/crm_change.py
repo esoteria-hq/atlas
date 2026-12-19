@@ -119,7 +119,7 @@ def _the_record(named: str) -> tuple[_Subject, str, str]:
         deal = deal_by_key(f"{path}#{deal_name}")
         if deal is None:
             raise Refused(
-                f"No deal in the Rolodex is {named!r}: read the company's page with ReadRolodexFile"
+                f"No deal in People is {named!r}: read the company's page with ReadRolodexFile"
                 " for its deals' names."
             )
         return "deal", deal.key, deal.name
@@ -135,14 +135,13 @@ def _the_record(named: str) -> tuple[_Subject, str, str]:
         called = [p for p in rolodex_pages.listed("person") if folded(named) in _names(p)]
         if len(called) > 1:
             raise Refused(
-                f"{len(called)} people in the Rolodex are called {named}:"
+                f"{len(called)} people in People are called {named}:"
                 f" {', '.join(p.path for p in called)}. Choose one by their page."
             )
         page = called[0] if called else None
     if page is None:
         raise Refused(
-            f"No one in the Rolodex is {named!r}. Find them with SearchRolodex; record is"
-            f" {_RECORD}."
+            f"No one in People is {named!r}. Find them with SearchRolodex; record is {_RECORD}."
         )
     return "person", page.path, page.name
 

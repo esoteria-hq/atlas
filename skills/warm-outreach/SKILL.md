@@ -20,7 +20,7 @@ Read references/evidence-and-execution.md when source coverage, customization or
 
 ## Message shapes
 
-- Read the account's history first: earlier threads, meeting notes, the Rolodex and Open items. A note that ignores what already happened reads worse than no note.
+- Read the account's history first: earlier threads, meeting notes, People and Open items. A note that ignores what already happened reads worse than no note.
 - Anchor every message to one real thing: a dated signal with its source, something the person said, or a thread one side owes. No generic openers and no flattery.
 - Outreach: four sentences at most, one ask, and the ask is a question. Say who the user is only if the reader would not know.
 - Follow-up after a call: what was decided, what each side owes with a date, and the one thing the user needs back. Short.

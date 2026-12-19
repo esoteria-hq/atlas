@@ -5,7 +5,7 @@ description: "Use when the user asks who to talk to at one account, wants the or
 
 Inputs: the company name and site, the names already in the user's notes, and anything they paste such as an email thread, an attendee list, or an org chart.
 
-1. Start from the names the user already has: their notes, and the company's Rolodex page and the pages of its people (SearchRolodex, ReadRolodexFile). Someone in their notes or their Rolodex matters more than anyone you find cold.
+1. Start from the names the user already has: their notes, and the company's page and the pages of its people in People (SearchRolodex, ReadRolodexFile). Someone in their notes or People matters more than anyone you find cold.
 2. For each person, find title, team, tenure, and one public signal such as a talk, a post, a job change, or something they built. Source every one.
 3. Fill gaps by role rather than by guess: who runs the function that would own this purchase, who holds the budget above them, and who does the evaluating.
 4. Tag each person champion, economic buyer, technical evaluator, blocker, or unknown. Use unknown unless the user or a source told you otherwise.

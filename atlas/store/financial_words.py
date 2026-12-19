@@ -212,7 +212,7 @@ _EVENTS = {
         "The {}'s write-up", "title", "A meeting's write-up", "write_up"
     ),
     "quoted_promise.changed": _Event(
-        "A promise on {}'s page", "person", "A promise in your Rolodex", "what"
+        "A promise on {}'s page", "person", "A promise in People", "what"
     ),
 }
 _AN_UPDATE = "An update Atlas read"

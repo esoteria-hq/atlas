@@ -83,6 +83,7 @@ function recordingRow(r: Recording): MeetingRecord {
       .filter((p) => p.whose === "user")
       .map((p) => ({
         index: p.index,
+        who: p.who || null,
         task: p.task,
         quote: p.quote,
         due: p.due,
@@ -93,7 +94,13 @@ function recordingRow(r: Recording): MeetingRecord {
       })),
     theirs: promises
       .filter((p) => p.whose === "theirs")
-      .map((p) => ({ who: p.who, task: p.task, due: p.due, condition: p.condition })),
+      .map((p) => ({
+        who: p.who,
+        task: p.task,
+        quote: p.quote || null,
+        due: p.due,
+        condition: p.condition,
+      })),
     unconfirmed: promises
       .filter((p) => p.whose === "unclear")
       .map((p) => ({ task: p.task, quote: p.quote, due: p.due, condition: p.condition })),

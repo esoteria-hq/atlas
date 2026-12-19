@@ -39,7 +39,7 @@ def test_a_word_about_a_colleague_changes_their_rolodex_page_and_not_memory(
     rpc.submit(chat, COLLEAGUE)
 
     instructions = prompt_sent(fake_openai.requests[0])
-    assert "Facts about other people and companies go to the Rolodex, not memory." in _section(
+    assert "Facts about other people and companies go to People, not memory." in _section(
         instructions, "Memory"
     )
     assert "UpdateRolodex and give their words as users_word" in _section(

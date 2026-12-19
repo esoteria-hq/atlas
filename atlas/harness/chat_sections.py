@@ -526,8 +526,7 @@ _KEEPS: tuple[tuple[str | None, str], ...] = (
     ),
     (
         "SearchRolodex",
-        "- The Rolodex: a page per person, company and group; its index.md follows "
-        "<memory_context>.",
+        "- People: a page per person, company and group; its index.md follows <memory_context>.",
     ),
     (
         "GetUserVoice",
@@ -599,7 +598,7 @@ NOT_ON_THE_CLOUD_COMPUTER = (
     "Your memory is not files on your cloud computer: it is not read from or written to any "
     "file or folder there."
 )
-OTHERS_TO_THE_ROLODEX = "Facts about other people and companies go to the Rolodex, not memory."
+OTHERS_TO_THE_ROLODEX = "Facts about other people and companies go to People, not memory."
 # See docs/adr/2026-11-04-a-lasting-change-is-the-users-own-skill.md.
 HOW_WORK_IS_DONE = (
     "How a kind of work is done (a write-up's layout, how follow-ups read) is the user's own "
@@ -641,9 +640,9 @@ WHAT_A_PAGE_HOLDS = (
 
 THE_ROLODEX = (
     "## People and companies\n"
-    "The Rolodex is your page on each person, company and group the user deals with, each deal "
-    "with a story and each topic they share: who they are, deals, who owes what, campaigns, every "
-    f"touch and whom they're tied to, each claim with its source. {ITS_INDEX_FOLLOWS}\n"
+    "People is your page on each person, company and group the user deals with, each deal with a "
+    "story and each topic they share: who they are, deals, who owes what, campaigns, every touch "
+    f"and whom they're tied to, each claim with its source. {ITS_INDEX_FOLLOWS}\n"
     "- Look there first. Find a page with SearchRolodex and read it with ReadRolodexFile before "
     "you search mail or the web for someone. FindRolodexRoutes finds who could introduce the "
     "user to someone.\n"
@@ -654,14 +653,15 @@ THE_ROLODEX = (
     "a card, check that person's sources since then.\n"
     "- To point the user to a person, company, group, deal or topic, link its page's name to its "
     "path, as `[Acme pilot](deals/acme-pilot.md)`: the app opens it; never say where to find it. "
-    "Paths, index.md, log.md and source notes are how you keep the Rolodex, not words for the user."
+    'Call this feature People to the user, never "Rolodex"; paths, index.md, log.md and source '
+    "notes are internal, not words for the user."
 )
 NEVER_TO_LEFT_OUT = (
     "- Never draft to someone whose page says left_out. Tell the user they're left out instead."
 )
 ONLY_THE_USERS_RUNS_CHANGE_PAGES = (
-    "- Only the user's own runs (their chat, Compose, their discussion of a card) and the "
-    "Rolodex reading change pages. Any other run leaves what it learned with LeaveRolodexNote, "
+    "- Only the user's own runs (their chat, Compose, their discussion of a card) and Atlas's "
+    "People reading change pages. Any other run leaves what it learned with LeaveRolodexNote, "
     "and the next reading applies or rejects it."
 )
 PEOPLE_AND_COMPANIES = (
@@ -674,7 +674,7 @@ PEOPLE_AND_COMPANIES = (
 )
 
 PEOPLE_BY_NOTE = (
-    f"{THE_ROLODEX} When something changed, what you found goes in a Rolodex note with "
+    f"{THE_ROLODEX} When something changed, what you found goes in a note with "
     "LeaveRolodexNote, and the next reading brings the page up to date.\n"
     "- The user's word beats every source and is never overwritten: what they said about a "
     "person or company goes in a note too, with their words.\n"
@@ -695,7 +695,7 @@ def people_and_companies(tools: Collection[str]) -> str:
 WHERE_THINGS_GO_HEADING = "## Where things go"
 KEEP_IN_ITS_PLACE = "Keep what the user tells you or asks you to keep in its place, in this turn:"
 KEEP_WHAT_YOU_LEARN = "Keep what you learn in its place, in this run:"
-PEOPLE_GO_TO_THE_ROLODEX = "- People and companies go to the Rolodex ({tool}), not memory."
+PEOPLE_GO_TO_THE_ROLODEX = "- People and companies go to People ({tool}), not memory."
 FOLLOW_THROUGH = (
     "- Follow-through goes to an Open item with UpdateOpenItems: work the user asks you to see "
     "through, a reply they owe or are waiting on, something to check again later. Reuse the "

@@ -464,7 +464,7 @@ it("Don't relearn lists one marker for every wording a forgotten line had, remov
 
 it("Forget says where the words still are when Atlas's check finds them", async () => {
   const engine = engineThatKnows();
-  engine.whatAtlasKnows.stillIn = ["Rolodex"];
+  engine.whatAtlasKnows.stillIn = ["Rolodex", "Rolodex notes"];
   const { user } = await openKnows(engine);
   const facts = await openSection(user, "Facts");
 
@@ -473,7 +473,7 @@ it("Forget says where the words still are when Atlas's check finds them", async 
 
   await waitFor(() =>
     expect(statuses()).toContain(
-      "Atlas couldn't forget it from Rolodex just now. Press Forget again in a moment.",
+      "Atlas couldn't forget it from People, People notes just now. Press Forget again in a moment.",
     ),
   );
   expect(statuses().some((said) => said.startsWith("Forgotten everywhere"))).toBe(false);

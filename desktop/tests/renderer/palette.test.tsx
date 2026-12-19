@@ -47,7 +47,7 @@ describe("⌘K", () => {
 
   it("never offers what Atlas keeps to itself: its skills and the LLM wiki", async () => {
     const { user } = await openSessionPage(new FakeEngine());
-    expect(screen.getByRole("button", { name: "Rolodex" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "People" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Skills" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "LLM wiki" })).not.toBeInTheDocument();
 

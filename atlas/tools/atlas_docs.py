@@ -95,8 +95,8 @@ _BUILTIN_CAPABILITIES: tuple[BuiltinCapability, ...] = (
         name="Contacts",
         kind="local_capability",
         category="people",
-        description="Find contacts in Mac Contacts, connected address books, and Atlas's Rolodex.",
-        aliases=("mac contacts", "address book", "rolodex"),
+        description="Find contacts in Mac Contacts, connected address books, and Atlas's People.",
+        aliases=("mac contacts", "address book", "people", "rolodex"),
     ),
     BuiltinCapability(
         id="files",

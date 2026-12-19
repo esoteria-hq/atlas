@@ -1,12 +1,31 @@
-// One page in the Rolodex's list: initials, the name and under it their company.
+// One page in the Rolodex's list: initials, name and subtitle, plus quiet deal and follow-up cues.
 import type { RolodexPageEntry } from "../../api/rolodex-pages";
 import { ROVING_ROW } from "../../components/use-roving-list";
 import { cn } from "../../lib/utils";
-import { initials } from "./people-words";
+import { fmtAmount, initials } from "./people-words";
+import { daysGoneQuiet, isCold } from "./rolodex-tabs";
 import { rowLine } from "./rolodex-words";
 
-export function PageRow({ entry, onOpen }: { entry: RolodexPageEntry; onOpen: () => void }) {
+export function PageRow({
+  entry,
+  now,
+  zone,
+  onOpen,
+}: {
+  entry: RolodexPageEntry;
+  now: number;
+  zone: string | undefined;
+  onOpen: () => void;
+}) {
   const line = rowLine(entry);
+  const deal =
+    entry.kind === "person" && entry.open_deal?.amount != null
+      ? fmtAmount(entry.open_deal.amount, entry.open_deal.currency)
+      : null;
+  const quietDays = isCold(entry, now, zone) ? daysGoneQuiet(entry.last_touch, now, zone) : null;
+  const hasMeta =
+    deal !== null || entry.user_owes > 0 || entry.waiting_on_user || quietDays !== null;
+
   return (
     <button
       data-raw="row"
@@ -35,6 +54,29 @@ export function PageRow({ entry, onOpen }: { entry: RolodexPageEntry; onOpen: ()
         </b>
         {line && <span className="truncate text-meta leading-[18px] text-ink-3">{line}</span>}
       </span>
+      {hasMeta && (
+        <span className="flex flex-wrap items-center justify-end gap-2">
+          {deal !== null && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-grow-soft px-2 py-0.5 text-faint font-medium whitespace-nowrap text-ink tabular-nums shadow-[inset_0_0_0_1px_var(--color-grow-line)]">
+              <span aria-hidden="true" className="size-[7px] flex-none rounded-full bg-grow" />
+              {deal}
+            </span>
+          )}
+          {entry.user_owes > 0 ? (
+            <span className="rounded-full bg-paper px-2.5 py-0.5 text-faint whitespace-nowrap text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)]">
+              <span className="text-ink-3">You owe</span>{" "}
+              <span className="font-medium text-ink tabular-nums">{entry.user_owes}</span>
+            </span>
+          ) : entry.waiting_on_user ? (
+            <span className="text-faint whitespace-nowrap text-ink-3">Waiting on you</span>
+          ) : null}
+          {quietDays !== null && (
+            <span className="text-faint whitespace-nowrap text-ink-3">
+              Quiet <span className="font-medium text-ink tabular-nums">{quietDays}d</span>
+            </span>
+          )}
+        </span>
+      )}
     </button>
   );
 }

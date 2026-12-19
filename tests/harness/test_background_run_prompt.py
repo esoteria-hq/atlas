@@ -121,7 +121,7 @@ def test_a_routine_run_keeps_what_only_a_routine_is_told() -> None:
 
     assert "This run manages its own routine with UpdateRoutine" in text
     assert text.count("Never send email or messages unasked") == 1
-    assert text.count("The Rolodex is your page on each person") == 1
+    assert text.count("People is your page on each person") == 1
 
 
 def test_an_open_item_check_keeps_how_a_check_runs() -> None:

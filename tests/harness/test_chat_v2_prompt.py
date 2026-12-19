@@ -167,7 +167,7 @@ def test_memory_is_two_files_and_never_the_people_the_user_deals_with() -> None:
     assert "Archived memory" in memory
     assert "Heard, not yet kept" in memory
     assert "not files on your cloud computer" in memory
-    assert memory.endswith("Facts about other people and companies go to the Rolodex, not memory.")
+    assert memory.endswith("Facts about other people and companies go to People, not memory.")
 
 
 def test_the_rolodex_is_looked_at_first_kept_current_and_changed_only_by_the_users_own_runs() -> (
@@ -196,13 +196,16 @@ def test_a_page_is_pointed_to_by_its_name_linked_to_its_path_never_by_the_files(
 
     assert "a person, company, group, deal or topic, link its page's name to its path" in people
     assert "`[Acme pilot](deals/acme-pilot.md)`: the app opens it; never say where" in people
-    assert "index.md, log.md and source notes are how you keep the Rolodex" in people
+    assert (
+        'Call this feature People to the user, never "Rolodex"; paths, index.md, log.md and source'
+        " notes are internal"
+    ) in people
 
 
 def test_where_things_go_names_each_place_and_its_tool() -> None:
     where = _section(chat(), "Where things go")
 
-    assert "People and companies go to the Rolodex (UpdateRolodex)" in where
+    assert "People and companies go to People (UpdateRolodex)" in where
     assert "Follow-through goes to an Open item with UpdateOpenItems" in where
     assert "Reuse the item this work changes" in where
     assert "and whether a write-up updates the CRM, are switches, not memory" in where

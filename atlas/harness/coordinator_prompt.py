@@ -389,7 +389,7 @@ def _people(tools: frozenset[str]) -> str:
         return ""
     return (
         "## People and companies\n"
-        "The Rolodex is Atlas's page on each person, company and group the user deals with, each "
+        "People is Atlas's page on each person, company and group the user deals with, each "
         "deal with a story and each topic they share: who they are, deals, who owes what and every "
         "touch, each claim with its source. "
         f"{ITS_INDEX_FOLLOWS}\n"

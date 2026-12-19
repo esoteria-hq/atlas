@@ -8,7 +8,7 @@ sources: ["calendar", "email", "slack", "crm", "sales", "wiki"]
 
 Inputs: the user's local day and timezone, the time it was gathered, and the earlier editions when there are any.
 
-Sources: only those its `sources` line names (calendar, mail, Slack, the Rolodex, retained sales outcomes), and only the ones connected. A connected source you can't read, or read only in part, is a gap you name under Couldn't check, never a reason to stop; one that isn't connected or has nothing is left out. Never invent a source or a lookup that didn't run.
+Sources: only those its `sources` line names (calendar, mail, Slack, People, retained sales outcomes), and only the ones connected. A connected source you can't read, or read only in part, is a gap you name under Couldn't check, never a reason to stop; one that isn't connected or has nothing is left out. Never invent a source or a lookup that didn't run.
 
 The routine runs at 06:00 in the user's timezone by default; Atlas schedules it, so never make another schedule for it. In ordinary chat, run this brief with GenerateBrief (kind `morning`) so Atlas keeps it. When the run already hands you the day's source material, follow the steps below and don't start another brief.
 
@@ -22,7 +22,7 @@ The routine runs at 06:00 in the user's timezone by default; Atlas schedules it,
    - Commitments due today or overdue, and deals that moved.
    Open each thread before listing it, to check the user hasn't already answered or the ask hasn't closed.
    - Meetings agreed in mail or Slack that never reached the calendar: a time someone accepted ("Thursday at 2 works") with no event behind it in ListCalendarEvents. Check the calendar around that date before listing it.
-4. Read the people and accounts behind today's meetings and asks in the Rolodex first: SearchRolodex, then ReadRolodexFile. A page is as of its updated day, so check that person's mail, meetings and messages since then before relying on it. When a newer source disagrees with the page, go with the newer source and say so.
+4. Read the people and accounts behind today's meetings and asks in People first: SearchRolodex, then ReadRolodexFile. A page is as of its updated day, so check that person's mail, meetings and messages since then before relying on it. When a newer source disagrees with the page, go with the newer source and say so.
 5. When `sales` is among the sources, read retained campaign outcomes, replies and gaps with SearchCampaignOutcomes for the accounts and people that matter today. Acceptance, sent mail and delivery are separate facts, and a retained read is as old as its dates.
 6. Reconcile. A thread in the mailbox and its copy in the CRM are one development. Separate what the user owes from what others owe them. A meeting on the calendar is not proof it happened.
 7. Rank by urgency, impact and time, then pick one first move and say why.

@@ -1,12 +1,16 @@
 // A meeting's Brief tab: what the invite says, then the brief Atlas wrote and what it read.
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { clockAt } from "../../../shared/clock-words";
 import { type SourceRecord, useDocument, useMarkRead } from "../../api/documents";
+import { useModelOff } from "../../api/health";
 import type { MeetingView } from "../../api/meeting";
 import { TryAgain } from "./TryAgain";
 import { useRecordingActionsApi } from "../../api/live-meetings";
 import { Skeleton } from "../../components/page";
+import { toast } from "../../components/toast";
+import { Button } from "../../components/ui/button";
 import { useNavigator } from "../../store/nav";
+import { useShownReach } from "../../store/reach";
 import { trailIdOfFile } from "../shell/links";
 import { andList, firstNameOf } from "../rolodex";
 import { countOf, type DocRow, guestsOf, lineOf, ONE_BY_ONE, startOf, type Who } from "../calendar";
@@ -79,7 +83,36 @@ export function BriefTab({
     <>
       <OnTheInvite view={view} />
       <p className={row.state === "drafting" ? "m-0 text-work" : "m-0 text-ink-3"}>{said}</p>
+      {(row.why === "beforeCall" || row.why === "notWritten") && (
+        <WriteBriefNow meetingId={view.meeting.id} onChanged={onChanged} />
+      )}
     </>
+  );
+}
+
+function WriteBriefNow({ meetingId, onChanged }: { meetingId: string; onChanged: () => void }) {
+  const { retryBrief } = useRecordingActionsApi();
+  const offline = useShownReach() === "offline";
+  const modelOff = useModelOff();
+  const [busy, setBusy] = useState(false);
+  if (!retryBrief || offline || modelOff) return null;
+  return (
+    <Button
+      keepWidth
+      variant="quiet"
+      size="sm"
+      className="self-start"
+      disabled={busy}
+      aria-busy={busy || undefined}
+      onClick={() => {
+        setBusy(true);
+        void retryBrief(meetingId)
+          .then(onChanged, () => toast("Atlas couldn't start this brief right now."))
+          .finally(() => setBusy(false));
+      }}
+    >
+      {busy ? "Starting brief…" : "Write brief now"}
+    </Button>
   );
 }
 

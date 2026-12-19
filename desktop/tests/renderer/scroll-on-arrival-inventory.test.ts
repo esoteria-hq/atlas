@@ -87,6 +87,11 @@ const NAMED: readonly (readonly [string, string, string])[] = [
   ["app/needs/NeedsList.tsx", "if (Math.abs(off) >= 1) pane.scrollTop += off;", WITHIN],
   ["app/page-ask/PageAsk.tsx", 'newest.scrollIntoView({ block: "end" });', ARRIVAL],
   [
+    "app/rolodex/RolodexPage.tsx",
+    'target.scrollIntoView?.({ behavior: "smooth", block: "start" });',
+    WITHIN,
+  ],
+  [
     "app/session/FullBox.tsx",
     "if (card) bringIntoView(card, { smooth: true, foot: cardFoot(card) });",
     WITHIN,

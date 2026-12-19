@@ -47,7 +47,7 @@ describe("the Work row", () => {
     const rows = [...rail().querySelectorAll("[data-rail-pages] button")].map(
       (row) => row.getAttribute("aria-label") ?? row.textContent,
     );
-    expect(rows).toEqual(["Home", "Needs you", "Work", "Calendar", "Rolodex", "Routines"]);
+    expect(rows).toEqual(["Home", "Needs you", "Work", "Calendar", "People", "Routines"]);
     expect(workRow()).toHaveAttribute("aria-haspopup", "menu");
     expect(workRow().querySelector("[data-icon='chev']")).not.toBeNull();
     for (const area of FIVE)

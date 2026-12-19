@@ -5,7 +5,7 @@
 // oxblood, none without a figure). Words from the design page.
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { ApprovalCard, Worth } from "../../src/contract/generated";
+import type { ApprovalCard, FinancialView, Worth } from "../../src/contract/generated";
 import { atlasWork } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo, shownCard, cardOf } from "./open-main-window";
@@ -369,14 +369,15 @@ describe("an Auto Review card in the layout", () => {
     expect(within(card).queryByText(/Auto Review/)).toBeNull();
   });
 
-  it("shows the action itself, and no rule box while it waits", async () => {
+  it("shows the action, why Auto Review paused it, and the rule preview while it waits", async () => {
     await shown(REVIEWED);
 
     const card = await cardNamed(REVIEWED.summary);
     expect(
       within(card).queryByRole("region", { name: cardOf("Adding to your Allow rules") }),
     ).toBeNull();
-    expect(within(card).queryByText(RULE)).toBeNull();
+    expect(card).toHaveTextContent("Paused because Nobody asked to move this deal.");
+    expect(card).toHaveTextContent(`Always allow will save “${RULE}”`);
     expect(within(card).getByText("Negotiation")).toBeVisible();
     expect(within(card).queryByText("Details")).toBeNull();
   });
@@ -452,5 +453,69 @@ describe("a card's main key", () => {
       "data-variant",
       "save",
     );
+  });
+});
+
+const ASSESSED_EXPLANATION = {
+  reason: "This keeps the Acme pilot on track for signature.",
+  goal: "Close Acme's $40,000 Q4 pilot",
+  success_condition: "Acme signs the pilot agreement.",
+  sources: ["HubSpot deal Acme pilot"],
+  assumptions: [],
+  uncertainty: "Procurement timing may shift.",
+  calculation: "200 seats at $200 = $40,000",
+  relevance: "",
+};
+
+const ASSESSED_GROW: FinancialView = {
+  status: "assessed",
+  revision: 1,
+  assessed_revision: 1,
+  eligible: true,
+  category: "grow",
+  amount_cents: 4_000_000,
+  currency: "USD",
+  cadence: "once",
+  outcome_id: "deal-acme",
+  aggregate_cents: null,
+  remaining_cents: null,
+  error: null,
+  assessment: ASSESSED_EXPLANATION,
+};
+
+describe("inline financial goal and waiting email voice cue", () => {
+  it("surfaces assessment.goal on the card face without opening collapsed Details", async () => {
+    await shown({ ...ATTACHING, financial: ASSESSED_GROW });
+
+    const card = await cardNamed(ATTACHING.summary);
+    expect(card).toHaveTextContent("Why it matters Close Acme's $40,000 Q4 pilot");
+    expect(within(card).getByText("Close Acme's $40,000 Q4 pilot")).toBeVisible();
+    expect(within(card).getByText("200 seats at $200 = $40,000")).not.toBeVisible();
+    expect(within(card).getByText("Drafted in Your voice")).toBeVisible();
+  });
+
+  it("falls back to assessment.reason when assessment.goal is empty", async () => {
+    await shown({
+      ...ATTACHING,
+      financial: {
+        ...ASSESSED_GROW,
+        assessment: { ...ASSESSED_EXPLANATION, goal: "" },
+      },
+    });
+
+    const card = await cardNamed(ATTACHING.summary);
+    expect(card).toHaveTextContent(
+      "Why it matters This keeps the Acme pilot on track for signature.",
+    );
+  });
+
+  it("omits Why it matters when a financial assessment has no monetary figure", async () => {
+    await shown({
+      ...ATTACHING,
+      financial: { ...ASSESSED_GROW, amount_cents: null, currency: null },
+    });
+
+    const card = await cardNamed(ATTACHING.summary);
+    expect(card).not.toHaveTextContent("Why it matters");
   });
 });

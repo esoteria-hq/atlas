@@ -58,7 +58,7 @@ _INSTRUCTIONS = (
 )
 _KIND_LINES: dict[PageKind, str] = {
     "rolodex": (
-        "This is a page of the user's Rolodex, which Atlas keeps. When the user corrects it or"
+        "This is a page in People, which Atlas keeps. When the user corrects it or"
         " asks for a change, make it now with UpdateRolodex (action edit or write), giving their"
         " words as users_word and marking what they said **You said** with the date, and say"
         " what changed. When it rests on something recent, read the source."

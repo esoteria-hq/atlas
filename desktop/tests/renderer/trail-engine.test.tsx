@@ -485,10 +485,10 @@ describe("What Atlas did, from the engine", () => {
     expect(behind).toHaveAttribute("aria-expanded", "false");
     expect(behind).toHaveTextContent(/^Behind the scenes · 10$/);
     expect(behind).toHaveAccessibleDescription(
-      "Kept 142 Rolodex pages up to date · Ran your mail digest routine · Checked 1 open item · " +
+      "Kept 142 People pages up to date · Ran your mail digest routine · Checked 1 open item · " +
         "Looked into 1 thing on its own · Learned 3 things about how you work",
     );
-    expect(behind.title).toMatch(/^Kept 142 Rolodex pages/);
+    expect(behind.title).toMatch(/^Kept 142 People pages/);
     expect(behind).not.toHaveTextContent("Tushar");
     expect(behind).not.toHaveTextContent("Red CI");
     await user.click(behind);

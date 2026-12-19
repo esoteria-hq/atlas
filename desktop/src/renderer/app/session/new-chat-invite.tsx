@@ -37,7 +37,7 @@ const FALLBACKS: readonly Invite[] = [
   {
     icon: "clock",
     words: "Who has gone quiet this month?",
-    line: "From your mail and the Rolodex",
+    line: "From your mail and People",
   },
   {
     icon: "trend",

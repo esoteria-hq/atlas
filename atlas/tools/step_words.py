@@ -282,8 +282,7 @@ def drafted(arguments: JsonObject) -> Words | None:
 
 
 def looked_up(where: str, key: str) -> WordsFor:
-    """Looking up the person or thing the argument `key` names, `where` ("" or " in your
-    Rolodex")."""
+    """Looking up the person or thing the argument `key` names, `where` ("" or " in People")."""
 
     def about(arguments: JsonObject) -> Words | None:
         who = _said(arguments.get(key))
@@ -335,10 +334,10 @@ def skill_change(arguments: JsonObject) -> Words | None:
 
 
 _ROLODEX_ACTIONS: dict[str, Words] = {
-    "edit": ("update", "a page in your Rolodex"),
-    "forget": ("forget", "from your Rolodex"),
-    "log": ("update", "your Rolodex's log"),
-    "undo": ("change", "your Rolodex back"),
+    "edit": ("update", "a page in People"),
+    "forget": ("forget", "from People"),
+    "log": ("update", "People's log"),
+    "undo": ("change", "People back"),
 }
 
 
@@ -346,7 +345,7 @@ def rolodex(arguments: JsonObject) -> Words | None:
     """What the Rolodex write does, by its action; a delete (`rolodex_deletes.deletes`) says it
     deletes, whichever action makes it."""
     if deletes(arguments):
-        return ("delete", "from your Rolodex")
+        return ("delete", "from People")
     return _ROLODEX_ACTIONS.get(str(arguments.get("action")))
 
 

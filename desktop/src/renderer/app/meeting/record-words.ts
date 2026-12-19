@@ -1,5 +1,7 @@
 // A recorded meeting in words: its holes, its turns' times and where each commitment stands.
+import type { ApprovalCard, ExecutionCard } from "../../../contract/generated";
 import type { Commitment, MeetingRecord, MeetingView } from "../../api/meeting";
+import type { CardPart } from "../../store/chat";
 import { type DocRow, timeOfDay } from "../calendar";
 
 export const recordUsable = (record: MeetingRecord | null): record is MeetingRecord =>
@@ -144,3 +146,58 @@ export function transcriptSaid(row: DocRow, record: MeetingRecord | null): strin
 }
 
 export const hostOf = (url: string) => /^https?:\/\/([^/]+)/i.exec(url)?.[1] ?? url;
+
+const norm = (text: string | null | undefined) => text?.trim().toLowerCase() ?? "";
+
+/** Waiting approval cards created from this meeting or its write-up. */
+export function cardsFromMeeting(
+  parts: readonly CardPart[],
+  works: readonly ExecutionCard[],
+  meeting: {
+    id: string;
+    title: string;
+    recordId: string;
+    writeUpId?: string | null;
+    sessionId?: string | null;
+  },
+): CardPart[] {
+  const title = norm(meeting.title);
+  const briefTitle = title ? `post-meeting brief: ${title}` : "";
+  const ids = new Set(
+    [meeting.id, meeting.recordId, meeting.writeUpId].filter((id): id is string => !!id),
+  );
+  const workIds = new Set<string>();
+  const sessions = new Set<string>();
+  if (meeting.sessionId) sessions.add(meeting.sessionId);
+  for (const id of ids) sessions.add(id);
+
+  for (const work of works) {
+    const matchesOrigin = ids.has(work.origin.id);
+    const matchesBrief =
+      work.routine_id === "brief:post" && !!briefTitle && norm(work.title) === briefTitle;
+    const matchesSession = !!meeting.sessionId && work.task.session_id === meeting.sessionId;
+    if (matchesOrigin || matchesBrief || matchesSession) {
+      workIds.add(work.id);
+      if (work.task.session_id) sessions.add(work.task.session_id);
+    }
+  }
+
+  return parts.filter(({ card }) => {
+    if (card.status !== "pending") return false;
+    if (sessions.has(card.session_id)) return true;
+    if (card.execution_id && workIds.has(card.execution_id)) return true;
+    if (title && norm(card.about?.item?.title) === title) return true;
+    if (briefTitle && norm(card.about?.routine) === briefTitle) return true;
+    return false;
+  });
+}
+
+/** Muted verb prefix paired with a card's Ink outcome without repeating its leading verb. */
+export function cardVerb(card: Pick<ApprovalCard, "yes_word">, outcome: string): string {
+  const word = card.yes_word.trim();
+  if (!word) return "Ready";
+  const lowerOutcome = outcome.trim().toLowerCase();
+  const lowerWord = word.toLowerCase();
+  if (lowerOutcome === lowerWord || lowerOutcome.startsWith(`${lowerWord} `)) return "Ready";
+  return word;
+}

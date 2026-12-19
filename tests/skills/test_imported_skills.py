@@ -127,17 +127,17 @@ SELLING_AND_FINANCE = {
 # warm-outreach's version changed when an Open item came to be closed, never resolved
 # (docs/adr/2026-11-03-open-items-are-written-only-as-blocks.md).
 PINNED_VERSIONS = {
-    "account-research": "c57435e8c2aee197569e6d64d9c2b1d44a6407f2cda41aea81a0817fb8529f4f",
+    "account-research": "836119d6011e324c9c1e9be0fa7cac067dd929cbc554aa2a58901ae80bf4d62e",
     "campaign": "2d5e997230df7cc9c3d8bb03a232cba44744418c4aebcc33c0bd4c331ae31783",
     "campaign-review": "006a3c4e25adf5f333981aa726cf38a8702b05513caaf0de246679a5aaac14ef",
     "cold-outreach": "0388ee767a1689d8c3ac82ed70130c23a208ae3f85ca94728e42a49b3e71b127",
     "crm-work": "5b67a14efd1ffde167a0fc45c10783dd690c6c13151064baaab4c2f2eb4e542d",
     "lead-qualification": "83308f99a8a726963e3a77b5166d12a3b438509923814427634a21bdc96ffa60",
     "proactive-sales": "abacf110b806f3d4785defcdfe45d8652512f41e456ab96b11a135f525a709f7",
-    "prospecting": "2abf754dae55a04f63c320b0357aad9bde0aada2e5d3716a8847c5d776167806",
+    "prospecting": "b914fea8eea8b5786b7c4d11f8b0dd7d87529831e65b3e239c64f9bcb93116f9",
     "reply-handling": "3af2a3de57cf892934ead5d0280f628e268256317aae9195533a79b869d081e0",
     "seller-context": "fcbb3486272a29b82234d6b1246ff91bdb8f22f76da09eb62bf075c19bae9b49",
-    "warm-outreach": "27a3e2d7f76102ef81e317aeb63c89515d28c33e07469dfa654b7d8ddbcc5999",
+    "warm-outreach": "3155077306c24f40860170337564282e13da5a778f0c714b5124951968563a22",
 }
 
 

@@ -25,8 +25,8 @@ these facts say what Atlas can do, not what this user has set up.
 Your instructions say when this Atlas is self-hosted. Then these facts hold wherever the rest of
 this skill says otherwise:
 
-- The user runs it on their own computer. Esoteria can't see anything it keeps: memory, the
-  Rolodex, chats and files stay on that computer. Each request still goes to the AI model the
+- The user runs it on their own computer. Esoteria can't see anything it keeps: memory, People,
+  chats and files stay on that computer. Each request still goes to the AI model the
   user chose in Settings › Models, with what that answer needs.
 - There's no Atlas plan, Billing, Invite or website. The model's cost is between the user and
   the provider they chose.
@@ -39,7 +39,7 @@ this skill says otherwise:
 
 ## Where the user works with Atlas
 
-- **The desktop app** (Mac and Windows) has a main window with Home, Needs you, Calendar, Rolodex
+- **The desktop app** (Mac and Windows) has a main window with Home, Needs you, Calendar, People
   and Routines, plus Connectors and Settings. What Atlas did opens beside the page from its row
   above Connectors (⌥⌘I). Documents and What Atlas knows open from the command menu (⌘K), by
   voice or from Settings. Chats are listed beside the pages.
@@ -121,7 +121,7 @@ this skill says otherwise:
 - The **Mac route**, switched on in a Mac's Atlas app, lets the cloud computer's browser reach
   sites through that Mac's internet connection, only while that Mac is awake with Atlas running.
 
-## Memory, What Atlas knows and the Rolodex
+## Memory, What Atlas knows and People
 
 - **Memory** keeps what stays true until contradicted: who the user is and how they like things
   done, and their company and work. The user sees and edits it as **What Atlas knows**, with
@@ -132,7 +132,7 @@ this skill says otherwise:
 - Atlas also learns how the user writes (Your voice) and what they sell (How you sell).
 - **Open items** are Atlas's private record of everything the user has going on until it's over:
   replies owed, deals being worked, trips, deadlines. They have no page of their own.
-- The **Rolodex** is Atlas's own page on each person and company the user deals with, written
+- **People** is Atlas's own page on each person and company the user deals with, written
   from their mail, calendar, CRM, iMessage and Mac documents, each fact with its source. The
   user's word on a page outranks every source. It works whether or not the user has a CRM.
 

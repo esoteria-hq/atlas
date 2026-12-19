@@ -111,14 +111,14 @@ it("C.6: back up the crumb from a person, focus is on the row that was left", as
       pageOf(entryOf({ path, name, tab: "clients", relationship: "client" })),
     );
   const { user } = await openMainWindow({ engine });
-  await railTo(user, "Rolodex");
+  await railTo(user, "People");
   const third = await screen.findByRole("button", { name: /Cleo Diaz/ });
   act(() => third.focus());
   await user.keyboard("{Enter}");
   await screen.findByRole("heading", { level: 1, name: "Cleo Diaz" });
   rest();
   await user.keyboard("{Escape}");
-  await screen.findByRole("heading", { level: 1, name: "Rolodex" });
+  await screen.findByRole("heading", { level: 1, name: "People" });
   await waitFor(() => expect(document.activeElement).toHaveAccessibleName(/Cleo Diaz/));
 });
 

@@ -25,7 +25,7 @@ const heading = () => document.querySelector("main h1")?.textContent;
 it("with nothing open on a rail page, Escape stays on the page, never going back a page", async () => {
   const { user } = await openMainWindow({ engine: cards() });
   await railTo(user, "Calendar");
-  await railTo(user, "Rolodex");
+  await railTo(user, "People");
   const here = heading();
   act(() => (document.activeElement as HTMLElement | null)?.blur());
   await user.keyboard("{Escape}");
@@ -33,7 +33,7 @@ it("with nothing open on a rail page, Escape stays on the page, never going back
   expect(heading()).toBe(here);
   expect(
     document.querySelector('nav[aria-label="Atlas"] [aria-current="page"]'),
-  ).toHaveAccessibleName(/^Rolodex/);
+  ).toHaveAccessibleName(/^People/);
 });
 
 it("one Escape closes an open card with focus on a rail row, and the page stays", async () => {
@@ -73,7 +73,7 @@ it("one layer per press: a menu over an open card closes first, the card on the 
 it("with nothing open on a page with a crumb, Escape follows the crumb", async () => {
   const { user } = await openMainWindow({ engine: cards() });
   await railTo(user, "Settings");
-  await railTo(user, "Rolodex");
+  await railTo(user, "People");
   await settingsTo(user, "Privacy");
   const door = await waitFor(() => {
     const found = document.querySelector<HTMLElement>('[data-ui-anchor="what-atlas-knows"] button');

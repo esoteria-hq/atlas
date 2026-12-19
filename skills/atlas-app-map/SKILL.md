@@ -32,7 +32,7 @@ This Mac.
   for a step Atlas asks of the user on its cloud computer.
 - `side-pane`: the pane beside a chat: the Screen (Take over, Hand back) and file previews.
 - `calendar`: Calendar.
-- `rolodex`: Rolodex: finding someone.
+- `rolodex`: People: finding someone.
 - `routines`: Routines: the user's routines, templates, suggestions, and the morning brief's switch
   and time on its own row.
 - `connectors`: Connectors: connected accounts, adding apps, each account's Actions (Always allow,

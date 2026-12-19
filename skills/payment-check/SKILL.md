@@ -25,7 +25,7 @@ every source the user has connected that could hold it:
 5. **A remittance or "paid" note**: a remittance advice, a receipt, a "paid", "settled" or
    "payment sent" message, from the user, a colleague or the vendor.
 6. **A look-alike sender domain**: compare the sender's domain with the one this vendor used
-   before (earlier threads, its record in the books, its Rolodex page). Swapped or added
+   before (earlier threads, its record in the books, its page in People). Swapped or added
    characters (rn for m, 1 for l, 0 for o), an extra word or hyphen, another ending (.co for
    .com) or a free mail address all count. So does a request to pay new bank details that only
    this message gives.

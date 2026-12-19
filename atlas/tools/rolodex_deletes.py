@@ -5,7 +5,7 @@ pages, which can't be undone, a write deleting a person, company or group page t
 writes takes in (a merge deletes one page into another and deletes no one, `unmerged`), and an
 undo of the change that made a page (`undone`); which forget, of lines too, waits on its
 card in Atlas's own work (`forgets`); how their card reads (`card`), naming each page that goes by
-its name (`names`), its summary "Delete from your Rolodex: …" (`named`); why one can't go while a
+its name (`names`), its summary "Delete from People: …" (`named`); why one can't go while a
 page tied to what it deletes would still name it (`still_tied`); how the user's yes carries it
 out (`as_allowed`); and the page a path the model gives means (`page_path`). Every other check of
 a delete, the store's among them, runs before its card as its run makes it
@@ -29,7 +29,7 @@ from atlas.tools.wording import counted
 
 type JsonObject = dict[str, Any]
 
-_APP = "Rolodex"
+_APP = "People"
 _WORD = re.compile(r"\w+")
 _NAMED = 5
 
@@ -223,9 +223,9 @@ def card(call: Call) -> ActionCard:
     if args.get("action") == "forget":
         listed = _listed(args.get("pages"))
         heading = (
-            f"Delete {counted(len(listed), 'Rolodex page')} for good"
+            f"Delete {counted(len(listed), 'page')} from People for good"
             if listed
-            else "Forget from your Rolodex for good"
+            else "Forget from People for good"
         )
         return ActionCard(
             _APP,
@@ -244,7 +244,7 @@ def card(call: Call) -> ActionCard:
         undoes = list(dict.fromkeys(call.names.values())) or undone(args)
         return ActionCard(
             _APP,
-            f"Delete {counted(len(undoes), 'Rolodex page')}",
+            f"Delete {counted(len(undoes), 'page')} from People",
             "Delete",
             (Line("Deletes", "change", shown=lambda _change: words(undoes)), Line("Why", "why")),
             quiet=("action", "users_word"),
@@ -261,7 +261,7 @@ def card(call: Call) -> ActionCard:
     ]
     return ActionCard(
         _APP,
-        f"Delete {counted(len(gone), 'Rolodex page')}",
+        f"Delete {counted(len(gone), 'page')} from People",
         "Delete",
         (
             Line("Deletes", "files", shown=lambda _files: f"{words(gone) or ''}{also}"),

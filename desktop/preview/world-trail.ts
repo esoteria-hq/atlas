@@ -95,7 +95,7 @@ function answers(): WireRecord[] {
       origin: "chat",
       by: { kind: "asked", name: null },
       answer: true,
-      sent: { to: [], subject: null, body: "Here's what I found in your mail and the Rolodex." },
+      sent: { to: [], subject: null, body: "Here's what I found in your mail and People." },
     }),
   );
 }
@@ -190,7 +190,7 @@ function records(): WireRecord[] {
       kind: "learned",
       at: ago(14),
       text: "Learned Priya Shah's title and phone number",
-      detail: "In your Rolodex",
+      detail: "In People",
       link: { to: "person", id: "p_priya", tab: null },
     }),
     wireRecord({

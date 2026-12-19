@@ -11,7 +11,7 @@ After `account-tiering`, or when the owner asks who to reach at an account.
 
 ## Steps
 
-1. Candidates: contacts already in the CRM for the account, people attached to the signals (a signup, a form fill, a job post's hiring manager), the people on the company's Rolodex page (SearchRolodex), and, if Clay (the using-clay skill) or the public web supports it, the functional leader and executive who own the KPI in the POV.
+1. Candidates: contacts already in the CRM for the account, people attached to the signals (a signup, a form fill, a job post's hiring manager), the people on the company's People page (SearchRolodex), and, if Clay (the using-clay skill) or the public web supports it, the functional leader and executive who own the KPI in the POV.
 2. Rank: the champion or power user at Director level or above first, then the functional leader (VP or Director), then the executive whose strategy the signals point to, then individual users. Individual signups are evidence for the senior message, not the target, unless the owner sells to individuals.
 3. Dedupe against ownership: skip contacts owned by another user or attached to another user's open opportunity, and say so.
 4. Emails: use the CRM address if present. Otherwise ask Hunter to find and verify (the using-hunter skill); if verification fails, mark the contact "no verified email" rather than guessing.

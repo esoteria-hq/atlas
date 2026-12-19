@@ -26,16 +26,16 @@ export function firstFillLine(
   if (!fill.begun || !fill.going_on) return null;
   const left = fill.people_left;
   if (left)
-    return `Atlas is still filling your Rolodex: ${left} ${left === 1 ? "person" : "people"} left to read.`;
+    return `Atlas is still building your People list: ${left} ${left === 1 ? "person" : "people"} left to read.`;
   const back = dayWord(fill.reached_back_to, now, zone);
   return back
-    ? `Atlas is still filling your Rolodex: it has read back to ${back} so far.`
-    : "Atlas is still filling your Rolodex from your mail, calendar and documents.";
+    ? `Atlas is still building your People list: it has read back to ${back} so far.`
+    : "Atlas is still building your People list from your mail, calendar and documents.";
 }
 
 export function stoppedLine(stop: RolodexFillStopped): string {
   const lost = stop.account ? `${stop.app} (${stop.account})` : stop.app;
-  return `Atlas stopped filling your Rolodex when it lost access to ${lost}. Reconnect ${stop.app} to bring in the rest.`;
+  return `Atlas stopped building your People list when it lost access to ${lost}. Reconnect ${stop.app} to bring in the rest.`;
 }
 
 const WORDS: Record<string, string> = {
@@ -116,15 +116,19 @@ function whoIsIn(names: readonly string[]): string | null {
 
 export function rowLine(entry: RolodexPageEntry): string | null {
   if (entry.kind === "topic") return whoIsIn(entry.people.map(linkName));
-  if (entry.kind !== "deal" || !entry.deal) return entry.company_name;
-  const { stage, amount, currency } = entry.deal;
-  return [
-    entry.company_name,
-    stageWord(stage),
-    amount !== null ? fmtAmount(amount, currency) : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  if (entry.kind === "company") return kindWord(entry);
+  if (entry.kind === "deal") {
+    if (!entry.deal) return entry.company_name;
+    const { stage, amount, currency } = entry.deal;
+    return [
+      entry.company_name,
+      stageWord(stage),
+      amount !== null ? fmtAmount(amount, currency) : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  return [entry.title, entry.company_name].filter(Boolean).join(", ") || null;
 }
 
 export function linkName(link: PageLink): string {
@@ -143,5 +147,5 @@ export function introAsk(reach: ReachEntry): string {
   const via = reach.via[0];
   const through = via ? linkName(via) : "whoever knows them";
   const pages = [reach.page.path, ...(via ? [via.path] : [])].join(" and ");
-  return `Ask ${through} to introduce me to ${name}. Draft the note to ${through} only, with a forwardable paragraph; nothing to ${name} directly. Their Rolodex pages: ${pages}.`;
+  return `Ask ${through} to introduce me to ${name}. Draft the note to ${through} only, with a forwardable paragraph; nothing to ${name} directly. Their People pages: ${pages}.`;
 }

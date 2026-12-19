@@ -8,14 +8,14 @@ sources: ["calendar", "email", "slack", "crm", "sales", "wiki", "web"]
 
 Inputs: the meeting's invite (title, time, attendees and their answers, agenda, join link), the user's timezone, the brief the user was given the last time this meeting met when it repeats and the brief is due on its schedule, and the earlier edition when the user asked for a fresh one.
 
-Sources: only those its `sources` line names (calendar, mail, Slack, the Rolodex, retained sales outcomes, the public web), and only the ones connected. A connected source you can't read, or read only in part, is a gap you name under Couldn't check, never a reason to stop; one that isn't connected or has nothing is left out. Never invent a source or a lookup that didn't run.
+Sources: only those its `sources` line names (calendar, mail, Slack, People, retained sales outcomes, the public web), and only the ones connected. A connected source you can't read, or read only in part, is a gap you name under Couldn't check, never a reason to stop; one that isn't connected or has nothing is left out. Never invent a source or a lookup that didn't run.
 
 Atlas writes one brief a meeting: the day before a first meeting with someone outside the user's company, which leaves time to prepare for someone new, and about an hour before any other; a late invite gets it at once, and a moved meeting is re-timed by Atlas. Never schedule another brief yourself. In ordinary chat, run this brief with GenerateBrief (kind `pre` and the exact meeting_id) so Atlas keeps it. When the run already hands you the meeting, follow the steps below and don't start another brief.
 
 ## Steps
 
 1. Pin the meeting. Check its current time in the user's timezone, who is invited and how they answered, and the agenda. When a request in chat could mean several meetings, ask which one. Never brief a cancelled, declined or already started meeting as upcoming.
-2. Read the Rolodex first, for each person and their company: SearchRolodex, then ReadRolodexFile. Do not research from scratch what you already have.
+2. Read People first, for each person and their company: SearchRolodex, then ReadRolodexFile. Do not research from scratch what you already have.
 3. A page is as of its updated day. Read that person's mail (SearchEmailThreads, ReadEmailThread), Slack (SearchSlack, ReadSlackConversation) and meetings (ListCalendarEvents) since then before relying on it. When a newer source disagrees with the page, go with the newer source and say so.
 4. Work out the purpose from the user's words and the invite. Label a guess as a guess. Match each attendee to a person you have verified; never merge two people because their names look alike.
 5. For an outside company, confirm the company and its root domain before you use anything from it. Same-name companies are common and a brief on the wrong one is worse than no brief.
@@ -65,9 +65,9 @@ Keep the brief to one screen. Longer than that and it does not get read before t
 When the user asks in chat to prepare the week rather than one meeting:
 
 1. Collect the external calls in the window they asked for, the rest of this week by default, with ListCalendarEvents. Ignore internal meetings unless they say otherwise.
-2. Match each call to a company in the Rolodex. A call you cannot match gets listed at the end by name so they can tell you who it is.
+2. Match each call to a company in People. A call you cannot match gets listed at the end by name so they can tell you who it is.
 3. Write one block per call, at most six lines: the company and the time, who is on it and their role, one line on what changed since the last touch with a source and a date, the open threads each side owes, and one question worth asking.
-4. A call with nothing in the Rolodex gets three lines of quick public research and a note that a full brief is one ask away. A call with only a company name still gets a block.
+4. A call with nothing in People gets three lines of quick public research and a note that a full brief is one ask away. A call with only a company name still gets a block.
 5. End with the one call that needs the most work before it happens, and offer to build that full brief now with GenerateBrief.
 
 Output: day by day, calls in time order, then the unmatched list, then the one call to prepare properly. No calendar connected means asking them to paste the week or forward the invites.

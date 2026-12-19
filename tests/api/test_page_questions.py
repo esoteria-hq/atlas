@@ -16,7 +16,7 @@ from tests.fakes.fake_openai import FakeOpenAI, conversation, prompt_sent
 
 type Json = dict[str, Any]
 
-PERSON = "This is a page of the user's Rolodex"
+PERSON = "This is a page in People"
 DOCUMENT = "This is a document Atlas wrote for the user."
 MEETING = "where they differ, go by the transcript"
 

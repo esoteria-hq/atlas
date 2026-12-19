@@ -2,7 +2,7 @@
 // (docs/adr/2026-10-23-the-rolodex-is-an-llm-wiki-of-markdown-pages.md,
 // docs/adr/2026-11-26-deals-and-topics-get-rolodex-pages.md).
 import { useStore } from "@nanostores/react";
-import { Fragment, type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useBacks } from "../../api/backs";
 import { useMeetings } from "../../api/meetings";
 import { pageRefOf, type RolodexPage, useRolodexPage } from "../../api/rolodex-pages";
@@ -13,14 +13,13 @@ import { Button } from "../../components/ui/button";
 import { useNavigator } from "../../store/nav";
 import { useReach } from "../../store/reach";
 import { PageAsk } from "../page-ask/PageAsk";
-import type { PageAction } from "../page-ask/PageAnswers";
 import { rolodexPageAsk } from "../page-ask/page-asks";
 import { askInBackground, useBackground } from "../session";
 import { useScreenMeta } from "../shell/screen-meta";
 import { PageHistory, SourceNote } from "./PageDrawers";
-import { MergePageSheet } from "./MergePageSheet";
-import { InlineHandles, Owes, PageDetails } from "./PageFacts";
+import { InlineHandles, Owes } from "./PageFacts";
 import { AtGlance, isHistorySection, OpenSections } from "./PageGlance";
+import { type IntroRequest, PageRail } from "./PageRail";
 import { pageLine } from "./page-line";
 import { placeOfLink } from "./page-links";
 import { useRovingList } from "../../components/use-roving-list";
@@ -29,7 +28,7 @@ import { ReminderSheet, useReminder } from "./Reminder";
 import { isReminderAsk } from "./reminder-words";
 import { dayWindow, endOf } from "../calendar";
 import { useNow } from "../../lib/use-now";
-import { firstNameOf, initials, kindWord, newestTouch, touchParts, useOpenPage } from "../rolodex";
+import { firstNameOf, initials, linkName, useOpenPage } from "../rolodex";
 
 export function PersonPage() {
   const nav = useStore(useNavigator().$nav);
@@ -38,7 +37,7 @@ export function PersonPage() {
   const read = useRolodexPage(ref);
   const missing = !id || read.data === null;
   useScreenMeta({
-    crumbs: [["Rolodex", ["rolodex"]], [missing ? "Not found" : (read.data?.entry.name ?? "")]],
+    crumbs: [["People", ["rolodex"]], [missing ? "Not found" : (read.data?.entry.name ?? "")]],
   });
   if (missing) return <Missing named={!!id} />;
   return <OnePage key={id} read={read} />;
@@ -47,22 +46,22 @@ export function PersonPage() {
 function Missing({ named }: { named: boolean }) {
   const navigator = useNavigator();
   const text = named
-    ? "Atlas has no page for them in your Rolodex yet."
+    ? "Atlas has no page for them in People yet."
     : "No one was named, so there is no page to show.";
   return (
     <Page
-      title="Not in your Rolodex"
+      title="Not in People"
       measure="wide"
       line={
         <AtlasLine
           text={text}
           acts={[
             {
-              label: "Back to Rolodex",
+              label: "Back to People",
               run: () => navigator.go("rolodex"),
               primary: true,
               effect: "goes",
-              doing: "Going back to your Rolodex",
+              doing: "Going back to People",
             },
           ]}
         />
@@ -71,7 +70,7 @@ function Missing({ named }: { named: boolean }) {
   );
 }
 
-type Beside = { source: string } | "history" | "remind" | "merge" | null;
+type Beside = { source: string } | "history" | "remind" | null;
 
 const shortName = (page: RolodexPage) =>
   page.entry.kind === "person" ? firstNameOf(page.entry.name) : page.entry.name;
@@ -90,6 +89,7 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
   const askField = useRef<HTMLTextAreaElement>(null);
   const [beside, setBeside] = useState<Beside>(null);
   const now = useNow(60_000);
+  const dayStart = Math.floor(now / 86_400_000) * 86_400_000;
   const short = page ? shortName(page) : "";
   const email = addressOf(page);
   const reminds = backs.proactivity && !!email;
@@ -109,7 +109,7 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
           doIt: (what) =>
             askInBackground(
               background,
-              `${what} (${page.entry.name}, Rolodex page ${page.entry.path})`,
+              `${what} (${page.entry.name}, People page ${page.entry.path})`,
               "Atlas is on it. A message it drafts waits in Needs you unless one of your rules lets it go.",
             ),
           openMeeting: (m) => navigator.go("meeting", { id: m.id }),
@@ -139,6 +139,19 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
         ask={{ cue: `Fix ${short}'s page`, seen: "ask for a fix", run: fix }}
       />
     ) : undefined;
+  const askIntro = ({ through, target, contextOnly }: IntroRequest) => {
+    const viaName = linkName(through);
+    const targetName = linkName(target);
+    const pages = `${target.path} and ${through.path}`;
+    const prompt = contextOnly
+      ? `Draft a short note to ${viaName} asking for context on ${targetName} and the best warm path in. Write to ${viaName} only; nothing to ${targetName}. Their People pages: ${pages}.`
+      : `Ask ${viaName} to introduce me to ${targetName}. Draft the note to ${viaName} only, with a forwardable paragraph; nothing to ${targetName} directly. Their People pages: ${pages}.`;
+    askInBackground(
+      background,
+      prompt,
+      "Atlas is drafting the note. It waits in Needs you unless one of your rules lets it go.",
+    );
+  };
   return (
     <Page
       docked={!!page}
@@ -147,14 +160,8 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
         <PageHead page={page} now={now} onOpen={open}>
           <HeadKeys
             ready={!!page}
-            action={resolved?.action ?? null}
             onRemind={reminds ? () => setBeside("remind") : null}
             reminded={remind.reminder ? `A reminder is already set for ${short}` : null}
-            onMerge={
-              page && (page.entry.kind === "person" || page.entry.kind === "company")
-                ? () => setBeside("merge")
-                : null
-            }
             onHistory={() => setBeside("history")}
           />
         </PageHead>
@@ -166,7 +173,14 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
           <Skeleton />
         )
       ) : (
-        <Body page={page} now={now} follow={follow} onOpen={open} />
+        <Body
+          page={page}
+          short={short}
+          now={dayStart}
+          follow={follow}
+          onOpen={open}
+          onIntro={askIntro}
+        />
       )}
       {page && (
         <PageAsk
@@ -194,9 +208,6 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
       {beside === "history" && page && (
         <PageHistory path={page.entry.path} offline={offline} onClose={() => setBeside(null)} />
       )}
-      {beside === "merge" && page && (
-        <MergePageSheet page={page} offline={offline} onClose={() => setBeside(null)} />
-      )}
       {beside === "remind" && email && (
         <ReminderSheet
           email={email}
@@ -212,26 +223,17 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
 
 function HeadKeys({
   ready,
-  action,
   onRemind,
   reminded,
-  onMerge,
   onHistory,
 }: {
   ready: boolean;
-  action: PageAction | null;
   onRemind: (() => void) | null;
   reminded: string | null;
-  onMerge: (() => void) | null;
   onHistory: () => void;
 }) {
   return (
     <>
-      {action && (
-        <Button variant="quiet" size="sm" onClick={action.run} disabled={!ready}>
-          {action.label}
-        </Button>
-      )}
       {onRemind && (
         <Button
           variant="quiet"
@@ -244,15 +246,9 @@ function HeadKeys({
           Remind me
         </Button>
       )}
-      {onMerge && (
-        <Button variant="quiet" size="sm" onClick={onMerge} disabled={!ready}>
-          <Icon name="people" size="xs" />
-          Merge
-        </Button>
-      )}
       <Button variant="quiet" size="sm" onClick={onHistory} disabled={!ready}>
         <Icon name="layers" size="xs" />
-        History
+        Page history
       </Button>
     </>
   );
@@ -269,31 +265,7 @@ function PageHead({
   onOpen: (path: string) => void;
   children: ReactNode;
 }) {
-  const zone = useRepZone();
   const entry = page?.entry;
-  const word = entry ? kindWord(entry) : null;
-  const touch =
-    entry?.kind === "person"
-      ? touchParts(entry, now, zone, newestTouch(page?.sections ?? []))
-      : null;
-  const sub = [
-    word ? (
-      <span key="word" data-content="">
-        {word}
-      </span>
-    ) : null,
-    touch ? (
-      <span key="touch">
-        {touch.lead}
-        {touch.day && (
-          <>
-            {" "}
-            <span data-content="">{touch.day}</span>
-          </>
-        )}
-      </span>
-    ) : null,
-  ].filter(Boolean);
   return (
     <div className="flex flex-wrap items-center gap-4">
       <span
@@ -325,16 +297,6 @@ function PageHead({
             )}
           </span>
         )}
-        {sub.length > 0 && (
-          <span className="text-faint text-ink-3">
-            {sub.map((part, i) => (
-              <Fragment key={i}>
-                {i > 0 && " · "}
-                {part}
-              </Fragment>
-            ))}
-          </span>
-        )}
         {page && <InlineHandles page={page} now={now} />}
       </div>
       <div className="flex flex-wrap items-center gap-2">{children}</div>
@@ -356,30 +318,38 @@ function useMeetingWith(page: RolodexPage | null, now: number) {
   );
 }
 
-type ProfileTab = "overview" | "history" | "details";
+type ProfileTab = "overview" | "touches";
 
 const PROFILE_TABS: readonly { key: ProfileTab; label: string }[] = [
   { key: "overview", label: "Overview" },
-  { key: "history", label: "History & touches" },
-  { key: "details", label: "Details & notes" },
+  { key: "touches", label: "Touches" },
 ];
+
+const OVERVIEW_COVERED = new Set(["about them", "where it stands"]);
 
 function Body({
   page,
+  short,
   now,
   follow,
   onOpen,
+  onIntro,
 }: {
   page: RolodexPage;
+  short: string;
   now: number;
   follow: (href: string) => (() => void) | null;
   onOpen: (path: string) => void;
+  onIntro: (req: IntroRequest) => void;
 }) {
   const [tab, setTab] = useState<ProfileTab>("overview");
   const zone = useRepZone();
   const { ref, onKeyDown, onFocus } = useRovingList<HTMLDivElement>({ fromRest: true });
   const historySections = page.sections.filter((section) => isHistorySection(section.heading));
   const detailSections = page.sections.filter((section) => !isHistorySection(section.heading));
+  const extraOverviewSections = detailSections.filter(
+    (section) => !OVERVIEW_COVERED.has(section.heading.trim().toLowerCase()),
+  );
   const overviewFallback = detailSections.length > 0 ? detailSections : historySections;
   return (
     <div
@@ -420,48 +390,50 @@ function Body({
         <div
           role="tabpanel"
           aria-label="Overview"
-          className="flex min-w-0 max-w-[720px] flex-col gap-6"
+          className="grid min-w-0 grid-cols-1 items-start gap-8 min-[900px]:grid-cols-[minmax(0,1.45fr)_minmax(260px,1fr)]"
         >
-          {page.overview ? (
-            <AtGlance overview={page.overview} />
-          ) : (
-            <>
-              <Owes owes={page.owes} now={now} zone={zone} />
-              {overviewFallback.length > 0 ? (
-                <OpenSections page={page} sections={overviewFallback} follow={follow} />
-              ) : (
-                <p className="m-0 text-meta text-ink-3">Atlas hasn't written this page yet.</p>
-              )}
-            </>
-          )}
+          <div className="flex min-w-0 flex-col gap-6">
+            {page.overview ? (
+              <>
+                <AtGlance overview={page.overview} />
+                {extraOverviewSections.length > 0 && (
+                  <div className="border-t border-hair-2 pt-6">
+                    <OpenSections page={page} sections={extraOverviewSections} follow={follow} />
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <Owes owes={page.owes} now={now} zone={zone} />
+                {overviewFallback.length > 0 ? (
+                  <OpenSections page={page} sections={overviewFallback} follow={follow} />
+                ) : (
+                  <p className="m-0 text-meta text-ink-3">Atlas hasn't written this page yet.</p>
+                )}
+              </>
+            )}
+          </div>
+          <PageRail
+            page={page}
+            short={short}
+            now={now}
+            showOwes={!!page.overview}
+            onOpen={onOpen}
+            onIntro={onIntro}
+          />
         </div>
       )}
 
-      {tab === "history" && (
+      {tab === "touches" && (
         <div
           role="tabpanel"
-          aria-label="History & touches"
+          aria-label="Touches"
           className="flex min-w-0 max-w-[720px] flex-col gap-6"
         >
           {historySections.length > 0 ? (
             <OpenSections page={page} sections={historySections} follow={follow} />
           ) : (
             <p className="m-0 text-meta text-ink-3">No recorded touches or history yet.</p>
-          )}
-        </div>
-      )}
-
-      {tab === "details" && (
-        <div
-          role="tabpanel"
-          aria-label="Details & notes"
-          className="flex min-w-0 max-w-[720px] flex-col gap-6"
-        >
-          <PageDetails page={page} now={now} onOpen={onOpen} />
-          {detailSections.length > 0 && (
-            <div className="border-t border-hair-2 pt-6">
-              <OpenSections page={page} sections={detailSections} follow={follow} />
-            </div>
           )}
         </div>
       )}
