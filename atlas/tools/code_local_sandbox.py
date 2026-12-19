@@ -86,8 +86,12 @@ def _prepend_path(env: dict[str, str], bin_dir: str) -> None:
 
 
 def _sandbox_tool_env(scrubbed_env: dict[str, str], root: Path) -> dict[str, str]:
-    """Configure writable caches, offline `uv`, and active venv paths for sandboxed runs."""
+    """Configure writable `/tmp` caches, offline `uv`, and active venv paths for sandboxed runs."""
     env = dict(scrubbed_env)
+    env["TMPDIR"] = "/tmp"
+    env["TEMP"] = "/tmp"
+    env["TMP"] = "/tmp"
+    env.pop("ATLAS_HOME", None)
     env["UV_CACHE_DIR"] = _SANDBOX_UV_CACHE_DIR
     env["XDG_CACHE_HOME"] = _SANDBOX_XDG_CACHE_HOME
     env["UV_OFFLINE"] = "1"
