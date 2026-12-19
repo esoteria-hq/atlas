@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { drawn } from "./fake-screen-view";
-import { engineDoes, openSessionPage } from "./open-session";
+import { engineDoes, openTeammateSession } from "./open-session";
 
 const sidePane = () => screen.getByRole("complementary", { name: "Atlas's browser" });
 
@@ -11,7 +11,7 @@ describe("Atlas's browser entry and pane status pill", () => {
   it("collapses to an icon toggle when open, expands to Browser + status when closed, and tracks live states", async () => {
     const engine = new FakeEngine();
     engine.cloud.browser = "atlas_chrome";
-    const { user, messageBox } = await openSessionPage(engine);
+    const { user, messageBox } = await openTeammateSession(engine);
     await user.type(messageBox(), "Open Acme's pricing{Enter}");
     const run = await engine.nextRun();
     await engineDoes(() =>

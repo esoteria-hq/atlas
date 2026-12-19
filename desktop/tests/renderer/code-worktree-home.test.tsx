@@ -154,15 +154,21 @@ describe("CodeInvite (Serene Code Home)", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders only the calm repo name heading with zero starter cards or snapshot table", () => {
+  it("renders 'What are we building?' with three engineering starters instead of the raw folder name", () => {
     const { wrapper } = startEngine();
     render(<NewChatInvite codeSession={WORKTREE_SESSION} />, { wrapper });
 
-    const region = screen.getByRole("region", { name: "atlas" });
+    const region = screen.getByRole("region", { name: "What are we building?" });
     expect(region).toBeVisible();
-    expect(within(region).getByRole("heading", { level: 2, name: "atlas" })).toBeVisible();
-    expect(within(region).queryByLabelText("Workspace snapshot")).toBeNull();
-    expect(within(region).queryByRole("list", { name: "Start with" })).toBeNull();
-    expect(within(region).queryAllByRole("button")).toHaveLength(0);
+    expect(
+      within(region).getByRole("heading", { level: 2, name: "What are we building?" }),
+    ).toBeVisible();
+    expect(within(region).queryByRole("heading", { name: "atlas" })).toBeNull();
+    const list = within(region).getByRole("list", { name: "Start with" });
+    expect(
+      within(list)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Explain this codebase", "Review my recent changes", "Find and fix a bug"]);
   });
 });
