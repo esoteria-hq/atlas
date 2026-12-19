@@ -1,0 +1,431 @@
+// Atlas Code threads: full-width prompts and replies without bubbles (thinking, grouped reads,
+// inline diffs, live shell output, reviewer checks); non-code chats keep their bubbles.
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, describe, expect, it } from "vitest";
+import type { CodeSessionView } from "../../src/contract/generated";
+import { EngineContext } from "../../src/renderer/api/engine-context";
+import { ChatContext } from "../../src/renderer/app/session/chat-context";
+import { SessionMessages } from "../../src/renderer/app/session/SessionMessages";
+import {
+  createChat,
+  type RepMessage,
+  type Reply,
+  type ReplyPart,
+  type ToolStep,
+  type TranscriptMessage,
+} from "../../src/renderer/store/chat";
+import { createMadeFiles } from "../../src/renderer/store/made-files";
+import { createNavigator, NavigatorContext } from "../../src/renderer/store/nav";
+import { createSessionList } from "../../src/renderer/store/sessions";
+import { createSidePane, SidePaneContext } from "../../src/renderer/store/side-pane";
+import { createUnsent } from "../../src/renderer/store/unsent";
+import { EngineClient } from "../../src/shared/engine-client";
+import { DEV_SERVER, fakeBridge } from "./fake-bridge";
+import { FakeComputer } from "./fake-grants";
+import { signIn } from "./open-main-window";
+
+const CODE_SESSION: CodeSessionView = {
+  session_id: "code-1",
+  workspace_root: "/Users/dev/src/atlas",
+  branch: "feat/thread",
+  approval_mode: "ask",
+};
+
+const prompt = (text: string): RepMessage => ({
+  id: "m1",
+  role: "rep",
+  text,
+  messageId: 7,
+  compacted: false,
+  sentAt: Date.now(),
+  files: [],
+});
+
+const step = (
+  callId: string,
+  name: string,
+  args: ToolStep["arguments"],
+  more: Partial<ToolStep> = {},
+): ToolStep => ({
+  kind: "tool",
+  callId,
+  name,
+  arguments: args,
+  doing: `Running ${name}`,
+  did: `Ran ${name}`,
+  state: "done",
+  summary: "",
+  waiting: null,
+  at: null,
+  infoCards: [],
+  ...more,
+});
+
+const reply = (parts: ReplyPart[], more: Partial<Reply> = {}): Reply => ({
+  id: "m2",
+  role: "atlas",
+  parts,
+  status: "complete",
+  error: null,
+  note: null,
+  thought: null,
+  changedAt: Date.now(),
+  rating: null,
+  callIds: [],
+  waiting: null,
+  ...more,
+});
+
+function renderThread(
+  messages: TranscriptMessage[],
+  codeSession: CodeSessionView | null,
+  extra: { working?: boolean } = {},
+) {
+  window.atlas = fakeBridge({
+    computer: new FakeComputer(),
+    server: DEV_SERVER,
+    checked: () => "signed-in",
+  });
+  const engine = new EngineClient({ address: async () => null });
+  const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const stores = {
+    chat: createChat(engine),
+    sessions: createSessionList(engine, { queries }),
+    unsent: createUnsent(),
+    madeFiles: createMadeFiles(),
+  };
+  const wrap = (children: ReactNode) => (
+    <QueryClientProvider client={queries}>
+      <EngineContext value={engine}>
+        <NavigatorContext value={createNavigator("home")}>
+          <SidePaneContext value={createSidePane()}>
+            <ChatContext value={stores}>{children}</ChatContext>
+          </SidePaneContext>
+        </NavigatorContext>
+      </EngineContext>
+    </QueryClientProvider>
+  );
+  const draw = (shown: TranscriptMessage[]) =>
+    wrap(
+      <SessionMessages
+        sessionId="s1"
+        messages={shown}
+        opening={false}
+        canAct
+        onEdit={() => true}
+        onAskAgain={() => undefined}
+        onRate={() => undefined}
+        working={extra.working ?? false}
+        codeSession={codeSession}
+      />,
+    );
+  const view = render(draw(messages));
+  return { ...view, redraw: (shown: TranscriptMessage[]) => view.rerender(draw(shown)) };
+}
+
+const log = () => screen.getByRole("log", { name: "Messages" });
+function one<T extends HTMLElement>(selector: string): T {
+  const found = log().querySelector<T>(selector);
+  if (!found) throw new Error(`Nothing matches ${selector}`);
+  return found;
+}
+function at<T>(list: ArrayLike<T>, index: number): T {
+  const found = list[index];
+  if (found === undefined) throw new Error(`Nothing at ${index}`);
+  return found;
+}
+const bubbles = () =>
+  log().querySelectorAll('[class*="bg-bubble-user"], [class*="bg-bubble-atlas"]');
+
+describe("an Atlas Code thread", () => {
+  afterEach(() => {
+    signIn.verdict = "signed-in";
+  });
+
+  it("draws the prompt full width with the workspace, and no bubble", () => {
+    renderThread([prompt("Fix the flaky login test")], CODE_SESSION);
+
+    const article = one<HTMLElement>('article[data-role="rep"]');
+    expect(article).toHaveAttribute("data-code-prompt");
+    expect(within(article).getByText("You")).toBeInTheDocument();
+    expect(within(article).getByText("atlas · feat/thread")).toBeInTheDocument();
+    expect(within(article).getByText("Fix the flaky login test")).toBeInTheDocument();
+    expect(within(article).getByRole("button", { name: "Edit message" })).toBeInTheDocument();
+    expect(bubbles()).toHaveLength(0);
+  });
+
+  it("folds finished thinking to one line that opens on each step's detail", () => {
+    renderThread(
+      [
+        prompt("Why does it fail?"),
+        reply([{ kind: "text", text: "Found it." }], {
+          thoughts: [
+            { text: "Reading the test", detail: "The test **waits** on a timer." },
+            { text: "Checking the fixture" },
+          ],
+        }),
+      ],
+      CODE_SESSION,
+    );
+
+    const thinking = one<HTMLDetailsElement>("[data-code-thinking]");
+    expect(thinking.open).toBe(false);
+    expect(within(thinking).getByText(/Thought/)).toHaveTextContent("Thought · 2 steps");
+    expect(within(thinking).getByText("waits").tagName).toBe("STRONG");
+    expect(within(thinking).getByText("Checking the fixture")).toBeInTheDocument();
+  });
+
+  it("keeps thinking open while the reply streams", () => {
+    renderThread(
+      [prompt("Go"), reply([], { status: "streaming", thought: "Planning the fix" })],
+      CODE_SESSION,
+    );
+
+    const thinking = one<HTMLDetailsElement>("[data-code-thinking]");
+    expect(thinking.open).toBe(true);
+    expect(thinking).toHaveTextContent("Thinking…");
+    expect(thinking).toHaveTextContent("Planning the fix");
+  });
+
+  it("groups reads and searches in a row on one line, then the edit as an inline diff", () => {
+    renderThread(
+      [
+        prompt("Rename the helper"),
+        reply([
+          step(
+            "r1",
+            "CodeRead",
+            { path: "src/a.ts" },
+            { detail: { kind: "read", path: "src/a.ts" } },
+          ),
+          step(
+            "r2",
+            "CodeRead",
+            { path: "src/b.ts" },
+            { detail: { kind: "read", path: "src/b.ts" } },
+          ),
+          step(
+            "g1",
+            "CodeGrep",
+            { pattern: "oldName" },
+            { detail: { kind: "search", match_count: 4, spilled_path: "/tmp/grep.txt" } },
+          ),
+          step(
+            "e1",
+            "CodeEdit",
+            { path: "src/a.ts" },
+            {
+              detail: {
+                kind: "edit",
+                path: "src/a.ts",
+                added: 1,
+                removed: 1,
+                diff: "@@ -1,2 +1,2 @@\n-export const oldName = 1;\n+export const newName = 1;\n context();",
+              },
+            },
+          ),
+          step("r3", "CodeRead", { path: "src/c.ts" }),
+        ]),
+      ],
+      CODE_SESSION,
+    );
+
+    const groups = log().querySelectorAll<HTMLDetailsElement>("[data-code-reads]");
+    expect(groups).toHaveLength(2);
+    const first = at(groups, 0);
+    expect(first.querySelector("summary")).toHaveTextContent("Read 2 files · 1 search");
+    expect(within(first).getAllByText("a.ts").length).toBeGreaterThan(0);
+    expect(within(first).getAllByText("oldName", { selector: "code" })).toHaveLength(2);
+    expect(within(first).getByText("4 matches")).toBeInTheDocument();
+    expect(within(first).getByText("/tmp/grep.txt")).toBeInTheDocument();
+    expect(at(groups, 1).querySelector("summary")).toHaveTextContent("Read 1 file");
+
+    const diff = one<HTMLDetailsElement>("[data-code-diff]");
+    expect(diff.open).toBe(true);
+    expect(diff.querySelector("summary")).toHaveTextContent("src/a.ts+1 -1");
+    const lines = within(diff).getByLabelText("Changes to src/a.ts");
+    expect(within(lines).getByText("+export const newName = 1;")).toHaveClass("text-done");
+    expect(within(lines).getByText("-export const oldName = 1;")).toHaveClass("text-ink");
+    expect(within(lines).getByText("@@ -1,2 +1,2 @@")).toHaveClass("text-ink-3");
+    // Steps follow each other in the order they ran.
+    const order = [...log().querySelectorAll("[data-code-reads], [data-code-diff]")];
+    expect(order.map((node) => (node.hasAttribute("data-code-diff") ? "diff" : "reads"))).toEqual([
+      "reads",
+      "diff",
+      "reads",
+    ]);
+  });
+
+  it("marks a new file on its diff", () => {
+    renderThread(
+      [
+        prompt("Add a readme"),
+        reply([
+          step(
+            "w1",
+            "CodeWrite",
+            { path: "README.md" },
+            {
+              detail: {
+                kind: "write",
+                path: "README.md",
+                created: true,
+                added: 2,
+                diff: "+# Hi\n+there",
+              },
+            },
+          ),
+        ]),
+      ],
+      CODE_SESSION,
+    );
+
+    const diff = one<HTMLElement>("[data-code-diff]");
+    expect(within(diff).getByText("new")).toBeInTheDocument();
+    expect(diff.querySelector("summary")).toHaveTextContent("+2 -0");
+  });
+
+  it("streams a shell step's output live, then shows its exit code and full output", () => {
+    const running = step(
+      "s1",
+      "CodeShell",
+      { command: "bun test" },
+      { state: "running", output: "1 pass\n" },
+    );
+    const { redraw } = renderThread(
+      [prompt("Run the tests"), reply([running], { status: "streaming" })],
+      CODE_SESSION,
+    );
+
+    let shell = one<HTMLElement>("[data-code-shell]");
+    expect(shell.querySelector("summary")).toHaveTextContent("bun test");
+    expect(within(shell).getByRole("status")).toHaveTextContent("running");
+    expect(within(shell).getByLabelText("Shell output")).toHaveTextContent("1 pass");
+
+    redraw([
+      prompt("Run the tests"),
+      reply([{ ...running, output: "1 pass\n2 pass\n" }], { status: "streaming" }),
+    ]);
+    shell = one<HTMLElement>("[data-code-shell]");
+    expect(within(shell).getByLabelText("Shell output")).toHaveTextContent("1 pass 2 pass");
+
+    redraw([
+      prompt("Run the tests"),
+      reply([
+        {
+          ...running,
+          state: "failed",
+          detail: {
+            kind: "shell",
+            output: "1 pass\n2 pass\n1 fail\n",
+            exit_code: 1,
+            sandboxed: true,
+            spilled_path: "/tmp/out.txt",
+          },
+        },
+      ]),
+    ]);
+    shell = one<HTMLElement>("[data-code-shell]");
+    expect(within(shell).getByRole("status")).toHaveTextContent("exit 1");
+    expect(within(shell).getByText("sandboxed")).toBeInTheDocument();
+    expect(within(shell).getByLabelText("Shell output")).toHaveTextContent("1 fail");
+    expect(within(shell).getByText("/tmp/out.txt")).toBeInTheDocument();
+  });
+
+  it("sets the reviewer's check apart with its model and review", () => {
+    renderThread(
+      [
+        prompt("Review it"),
+        reply([
+          step(
+            "a1",
+            "CodeAdvisor",
+            {},
+            {
+              detail: {
+                kind: "advisor",
+                advisor_model: "gpt-5-pro",
+                output: "Looks right. **Add a test** for the empty case.",
+              },
+            },
+          ),
+          step("t1", "TodoWrite", {}, { did: "Updated the plan", summary: "3 items" }),
+        ]),
+      ],
+      CODE_SESSION,
+    );
+
+    const advisor = screen.getByRole("region", { name: "Reviewer" });
+    expect(advisor).toHaveTextContent("gpt-5-pro");
+    expect(advisor).toHaveTextContent("Read-only check");
+    expect(within(advisor).getByText("Add a test").tagName).toBe("STRONG");
+    expect(log().querySelector("[data-code-step]")).toHaveTextContent("Updated the plan· 3 items");
+  });
+
+  it("writes Atlas's words as full-width Markdown prose, not in a bubble", () => {
+    renderThread(
+      [
+        prompt("Summarize"),
+        reply([
+          { kind: "text", text: "The fix is **done**." },
+          {
+            kind: "message",
+            callId: "c1",
+            type: "text",
+            content: "Sent: all `3` tests pass.",
+            images: [],
+            attachment: null,
+            voiceMemo: false,
+            codingJobs: [],
+          },
+        ]),
+      ],
+      CODE_SESSION,
+    );
+
+    const article = one<HTMLElement>('article[data-role="atlas"]');
+    expect(article).toHaveAttribute("data-code-reply");
+    const prose = article.querySelectorAll("[data-code-prose]");
+    expect(prose).toHaveLength(2);
+    expect(within(prose[0] as HTMLElement).getByText("done").tagName).toBe("STRONG");
+    expect(within(prose[1] as HTMLElement).getByText("3").tagName).toBe("CODE");
+    expect(bubbles()).toHaveLength(0);
+    expect(within(article).getByRole("button", { name: "Copy" })).toBeInTheDocument();
+  });
+});
+
+describe("a chat that is not Atlas Code", () => {
+  it("keeps the user's and Atlas's bubbles", () => {
+    renderThread(
+      [
+        prompt("How is Acme doing?"),
+        reply([
+          step("s1", "CodeShell", { command: "ls" }, { output: "a.txt" }),
+          {
+            kind: "message",
+            callId: "c1",
+            type: "text",
+            content: "Acme renews in March.",
+            images: [],
+            attachment: null,
+            voiceMemo: false,
+            codingJobs: [],
+          },
+        ]),
+      ],
+      null,
+    );
+
+    expect(
+      log().querySelector("[data-code-prompt], [data-code-reply], [data-code-shell]"),
+    ).toBeNull();
+    expect(log().querySelector('[class*="bg-bubble-user"]')).toHaveTextContent(
+      "How is Acme doing?",
+    );
+    expect(log().querySelector('[data-message="atlas"]')).toHaveTextContent(
+      "Acme renews in March.",
+    );
+  });
+});

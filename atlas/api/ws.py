@@ -51,6 +51,7 @@ from atlas.api.contracts.sessions import (
     SessionInterruptResult,
 )
 from atlas.api.contracts.stored_sessions import (
+    CodeSessionBadge,
     NextLook,
     ReplyRateParams,
     ReplyRateResult,
@@ -108,6 +109,7 @@ from atlas.store import (
     action_reviews,
     chat_areas,
     chat_list,
+    code_sessions,
     comebacks,
     mac_shell_jobs,
     run_marks,
@@ -282,13 +284,15 @@ def _start_run(
         )
         instead, answer_task = intake.instead, intake.carries_on
     told = _model_words(connection, params, card_context)
+    coding = code_sessions.get(connection.database, session.id) is not None
     try:
         with transaction(connection.database):
             run = connection.agent.run(
                 session.id,
                 params.text,
                 trigger="chat",
-                toolset="chat",
+                toolset="code" if coding else "chat",
+                surface="code" if coding else None,
                 truncate_before=params.truncate_before_message_id,
                 model_text=(
                     f"{instead}\n{files.model_text(told, params.text) or params.text}"
@@ -398,8 +402,16 @@ async def _session_interrupt(
 
 async def _session_list(connection: RpcConnection, params: SessionListParams) -> SessionListResult:
     entries = chat_list.list_chat_sessions(connection.database, limit=params.limit)
+    bound = code_sessions.list_by_ids(connection.database, [entry.id for entry in entries])
     return SessionListResult(
-        sessions=[SessionListEntry.model_validate(entry, from_attributes=True) for entry in entries]
+        sessions=[
+            SessionListEntry.model_validate(entry, from_attributes=True).model_copy(
+                update={"code": CodeSessionBadge(workspace=code.workspace_root, branch=code.branch)}
+                if (code := bound.get(entry.id))
+                else {}
+            )
+            for entry in entries
+        ]
     )
 
 

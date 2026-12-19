@@ -57,6 +57,7 @@ def test_the_list_holds_chat_sessions_most_recently_active_first(
                 "last_reply_at": datetime(2026, 10, 10, 9, 30, tzinfo=UTC).timestamp(),
                 "area": None,
                 "starter": None,
+                "code": None,
             },
             {
                 "id": globex,
@@ -66,6 +67,7 @@ def test_the_list_holds_chat_sessions_most_recently_active_first(
                 "last_reply_at": datetime(2026, 10, 9, 16, 0, tzinfo=UTC).timestamp(),
                 "area": None,
                 "starter": None,
+                "code": None,
             },
         ]
     }
@@ -253,6 +255,7 @@ def test_resume_attaches_this_client_and_returns_the_run_going_as_of_the_latest_
             "status_line": None,
             "on_cloud_computer": False,
             "comeback": None,
+            "thoughts": [],
         },
         "epoch": while_running["epoch"],
         "latest_seq": 1,

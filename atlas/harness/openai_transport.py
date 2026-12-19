@@ -408,11 +408,14 @@ class OpenAITransport:
                     if first_token is None and isinstance(event, FIRST_TOKEN):
                         first_token = time.time()  # noqa: TID251 - measures how long a real call took
                     if isinstance(event, ResponseCompletedEvent):
-                        response = event.response
+                        response, d = event.response, event.response.incomplete_details
                         usage = self._usage(response.usage, _taken(response.created_at))
                         actual = usage.cost_usd if response.usage is not None else None
                         allowances.settle(reservation, actual)
-                        state.reply, ending = replace(state.reply, usage=usage), "answered"
+                        cut = response.status == "incomplete"
+                        cut = cut or (d is not None and d.reason == "max_output_tokens")
+                        state.reply = replace(state.reply, usage=usage, truncated=cut)
+                        ending = "answered"
                         yield replace(state.reply, call_id=traced.id if traced else None)
                         return
                     if (part := state.step(event)) is not None:

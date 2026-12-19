@@ -4,15 +4,23 @@ from dataclasses import dataclass, field
 
 from atlas.api import run_payloads
 from atlas.api.contracts.approvals import ApprovalCard
-from atlas.api.contracts.events import ToolWaitingPayload
+from atlas.api.contracts.events import ReasoningThoughtPayload, ToolWaitingPayload
 from atlas.api.contracts.stored_sessions import (
     HistoryApproval,
     HistoryCorrection,
     HistoryPart,
     HistorySentMessage,
     HistoryText,
+    HistoryToolStep,
 )
-from atlas.api.history import finish_tool_step, message_cards, sent_part, tool_step
+from atlas.api.history import (
+    StepOutcome,
+    code_detail,
+    finish_tool_step,
+    message_cards,
+    sent_part,
+    tool_step,
+)
 from atlas.harness.events import (
     Compacted,
     Compacting,
@@ -28,10 +36,16 @@ from atlas.harness.events import (
     SubscriptionFallback,
     Thinking,
     ToolComplete,
+    ToolOutputDelta,
     ToolStart,
     ToolWaiting,
 )
+from atlas.tools.step_words import thought_line
 from atlas.tools.toolsets import SEND_TO_USER
+
+# The most thoughts the reply keeps, latest last, and the most of a step's live output, its end.
+THOUGHTS_KEPT = 50
+STEP_OUTPUT_CHARS = 16_000
 
 
 @dataclass
@@ -50,6 +64,8 @@ class InflightReply:
     waiting: ToolWaitingPayload | None = None
     # The steps of a quiet run, by id (session.history's `call_ids`).
     call_ids: list[str] = field(default_factory=list[str])
+    # What the model thought about so far, as the wire carries it: the latest THOUGHTS_KEPT.
+    thoughts: list[ReasoningThoughtPayload] = field(default_factory=list[ReasoningThoughtPayload])
 
     def add(self, event: RunEvent) -> None:
         match event:
@@ -111,8 +127,13 @@ class InflightReply:
                 self.parts.append(tool_step(call_id, name, arguments, at=at))
             case ToolWaiting(wait=wait):
                 self.waiting = run_payloads.waiting_payload(event) if wait else None
+            case ToolOutputDelta():
+                self._printed(event)
             case ToolComplete(call_id=call_id, ok=ok, summary=summary, at=at):
-                finish_tool_step(self.parts, call_id, ok=ok, summary=summary, at=at)
+                outcome = StepOutcome(ok, summary, at, code_detail(event.detail))
+                finish_tool_step(self.parts, call_id, outcome)
+            case Thinking() if not self.quiet:
+                self._thought(event)
             case CorrectionTaken(message_id=message_id, text=text):
                 correction = HistoryCorrection(kind="correction", message_id=message_id, text=text)
                 self.parts.append(correction)
@@ -124,6 +145,17 @@ class InflightReply:
                 Compacting() | Compacted() | Thinking() | MessageComplete() | SubscriptionFallback()
             ):
                 pass
+
+    def _printed(self, event: ToolOutputDelta) -> None:
+        for part in self.parts:
+            if isinstance(part, HistoryToolStep) and part.tool_call_id == event.call_id:
+                part.output = (part.output + event.chunk)[-STEP_OUTPUT_CHARS:]
+                return
+
+    def _thought(self, event: Thinking) -> None:
+        if thought_line(event.text):
+            self.thoughts.append(run_payloads.thought_payload(event))
+            del self.thoughts[:-THOUGHTS_KEPT]
 
     def add_card(self, card: ApprovalCard) -> None:
         self.parts.append(HistoryApproval(kind="approval", card=card))

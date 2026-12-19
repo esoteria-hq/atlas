@@ -15,11 +15,13 @@ from typing import Literal, cast
 
 from atlas import home_paths
 from atlas.card_kinds import AUTO_REVIEW_CARD
+from atlas.code_shell_policy import classify_shell_command
 from atlas.coding_agent_kinds import TAKES_CODING_JOBS
 from atlas.skills import catalog
 from atlas.store import (
     action_reviews,
     auto_review_blocks,
+    code_sessions,
     requested_actions,
     task_folders,
     tasks,
@@ -54,6 +56,7 @@ from atlas.tools.auto_review_calls import (
     works_the_users_computer,
 )
 from atlas.tools.card_claims import holds_the_turn
+from atlas.tools.code_grants import code_call_has_session_grant
 from atlas.tools.coding_place import goes_to_the_mac
 from atlas.tools.computer_commands import RUN_COMPUTER_COMMAND, chosen_computer, through_auto_review
 from atlas.tools.mac_app_steps import aimed_element
@@ -77,6 +80,7 @@ _BY_ADDRESS = frozenset({"OpenUrl"})
 ISOLATED_BOX = "isolated_box"
 USERS_COMPUTER = "users_computer"
 CODING_AGENT = "CodingAgent"
+_CODE_MUTATING_TOOLS = frozenset({"CodeEdit", "CodeWrite", "CodeShell", "CodeScript"})
 _CODING_ON_THE_MAC = (
     "starts a coding job on the user's own computer or sends one more work: a coding agent there,"
     " under the user's own sign-ins, changes, tests and commits code in a repository in an Atlas"
@@ -240,6 +244,32 @@ def _bind_computer_review(
     return parsed, effect, on_the_mac
 
 
+def _code_skips_auto_review(name: str, parsed: JsonObject, context: ToolContext) -> bool:
+    """Atlas Code sessions govern sandboxed mutations by `code_sessions.approval_mode`:
+    `plan` and forbidden shell commands let the tool return its immediate refusal; `auto` runs
+    sandboxed edits, scripts, and commands directly while `unsandboxed=True` still goes through
+    review."""
+    if name == "CodeScript" and not bool(parsed.get("allow_mutations")):
+        return True
+    if name == "CodeShell":
+        raw_cmd = parsed.get("command")
+        if (
+            isinstance(raw_cmd, str)
+            and raw_cmd.strip()
+            and classify_shell_command(raw_cmd).safety == "forbidden"
+        ):
+            return True
+    session = code_sessions.get(context.database, context.session_id)
+    if session is None:
+        return False
+    mode = session.approval_mode
+    if mode == "plan":
+        return True
+    if mode == "auto":
+        return not (name == "CodeShell" and bool(parsed.get("unsandboxed")))
+    return mode == "ask" and code_call_has_session_grant(name, parsed, context)
+
+
 async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Review | LetGo | None:
     """For a tool whose own run changes something, called right before it runs: what the check
     says in the call's place (the block, a command the floor refuses, its card, or a Round's call
@@ -248,6 +278,8 @@ async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Rev
     once earlier in the turn), or None when nothing checked it."""
     check = effects(name).auto_review
     if not isinstance(check, AsItRuns) or only_looks(name, parsed):
+        return None
+    if name in _CODE_MUTATING_TOOLS and _code_skips_auto_review(name, parsed, context):
         return None
     if refused := _command_refusal(name, parsed):
         return refused

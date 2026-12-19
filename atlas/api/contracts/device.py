@@ -16,6 +16,7 @@ from atlas.api.contracts.apple_mail import (
     MailSearchResult,
 )
 from atlas.api.contracts.canvases import CanvasRenderParams, CanvasRenderResult
+from atlas.api.contracts.code_tools import CodeDeviceMethod, CodeDeviceParams, CodeDeviceResult
 from atlas.api.contracts.coding_tool_setup import CodingToolsReadParams, CodingToolsReadResult
 from atlas.api.contracts.imessage import (
     ImessageActivityParams,
@@ -489,7 +490,7 @@ class FilesFetchResult(BaseModel):
     end: bool = Field(description="These bytes reach the end of the file.")
 
 
-type DeviceMethod = Literal[
+type CoreDeviceMethod = Literal[
     "obsidian.search",
     "obsidian.read",
     "obsidian.write",
@@ -567,6 +568,7 @@ type DeviceMethod = Literal[
     "screen.hit_test",
     "canvas.render",
 ]
+type DeviceMethod = CoreDeviceMethod | CodeDeviceMethod
 type DeviceParams = (
     ObsidianSearchParams
     | ObsidianReadParams
@@ -615,6 +617,7 @@ type DeviceParams = (
     | CodingCheckParams
     | CodingDiffParams
     | CodingOpenFolderParams
+    | CodeDeviceParams
     | AppsListParams
     | AppsResolveParams
     | AppsPermissionsParams
@@ -677,6 +680,7 @@ type DeviceResult = (
     | CodingCheckResult
     | CodingDiffResult
     | CodingOpenFolderResult
+    | CodeDeviceResult
     | AppsListResult
     | AppsResolveResult
     | AppsPermissionsResult

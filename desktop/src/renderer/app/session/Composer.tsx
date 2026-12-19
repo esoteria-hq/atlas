@@ -1,6 +1,11 @@
 // Where the user writes to Atlas (old Atlas's steer box): a paper frame in the 760px column.
 import { type FormEvent, use, useEffect, useRef, useState } from "react";
-import type { AttachedCard, CanvasSelection, Turn } from "../../../contract/generated";
+import type {
+  AttachedCard,
+  CanvasSelection,
+  CodeSessionView,
+  Turn,
+} from "../../../contract/generated";
 import { reason } from "../../api";
 import { useChatExtras } from "../../api/chat-extras";
 import { Icon } from "../../components/icon";
@@ -18,6 +23,11 @@ import { ScreenContext } from "../../store/screen";
 import { stopKey } from "../../store/turns";
 import type { Unsent } from "../../store/unsent";
 import { AttachedCardChip } from "./AttachedCardView";
+import {
+  CodeComposerInnerControls,
+  CodeUnderComposerLine,
+  useCodeSessionControls,
+} from "./CodeComposerControls";
 import { AttachKey, FileChips, FileDrop, useMessageFiles } from "./ComposerFiles";
 import { matchOnePasswordMention, OnePasswordMention } from "./OnePasswordMention";
 import { DictateKey } from "../../components/voice-keys";
@@ -30,6 +40,14 @@ import {
   continueMarkdownLine,
   type EmojiEntry,
 } from "./composer-craft";
+import {
+  activeCodeTrigger,
+  applyCodeTrigger,
+  CodeAutocompleteMenu,
+  type CodeAutocompleteItem,
+  codeMenuKey,
+  useCodeAutocomplete,
+} from "./CodeAutocompleteMenu";
 import { EmojiMenu } from "./EmojiMenu";
 import { MentionMenu } from "./MentionMenu";
 import { activeMention, applyMention, type MentionItem } from "./mention-query";
@@ -58,6 +76,10 @@ export function Composer({
   quiet = false,
   placeholder,
   handles,
+  codeSession = null,
+  usagePercent = 0,
+  onDetachRepo,
+  centered = false,
 }: {
   sessionId: string | null;
   opened: number;
@@ -78,6 +100,12 @@ export function Composer({
   quiet?: boolean | undefined;
   placeholder?: string | undefined;
   handles?: BoxHandles | undefined;
+  /** The Atlas Code workspace this chat works in: the box grows its code controls and strip. */
+  codeSession?: CodeSessionView | null | undefined;
+  usagePercent?: number | undefined;
+  onDetachRepo?: (() => void) | undefined;
+  /** Centered empty Code home layout: no sticky bottom chrome, generous card padding. */
+  centered?: boolean | undefined;
 }) {
   const [text, setText] = useUnsent(unsent, sessionId);
   const [caretState, setCaretState] = useState<{ session: string | null; pos: number }>({
@@ -99,7 +127,13 @@ export function Composer({
     query: "",
     index: 0,
   });
+  const [codeDismissedAt, setCodeDismissedAt] = useState<number | null>(null);
+  const [codePick, setCodePick] = useState<{ query: string; index: number }>({
+    query: "",
+    index: 0,
+  });
   const sendWithModEnter = useSendWithModEnter();
+  const code = useCodeSessionControls(codeSession?.session_id ?? null, onDetachRepo);
   const screen = use(ScreenContext);
   const field = useRef<HTMLTextAreaElement | null>(null);
   const box = useRef<HTMLFormElement>(null);
@@ -109,7 +143,18 @@ export function Composer({
   const inTheBox = !!text.trim() || files.files.length > 0;
   const key = stopKey(turn);
   const activeCaret = caretState.session === sessionId ? caretState.pos : text.length;
-  const mention = activeMention(text, activeCaret);
+  // Atlas Code's box completes workspace files (`@`) and skills (`/`) instead of mentions.
+  const mention = codeSession ? null : activeMention(text, activeCaret);
+  const codeTrigger = codeSession ? activeCodeTrigger(text, activeCaret) : null;
+  if (codeDismissedAt !== null && codeTrigger?.start !== codeDismissedAt) setCodeDismissedAt(null);
+  const codeShut = codeTrigger?.start === codeDismissedAt;
+  const codeAuto = useCodeAutocomplete(sessionId, codeTrigger, !codeShut);
+  const codeOpen =
+    codeTrigger !== null && !codeShut && (codeAuto.items.length > 0 || codeAuto.loading);
+  const codeIndex =
+    codeTrigger && codePick.query === codeTrigger.query
+      ? Math.min(codePick.index, Math.max(0, codeAuto.items.length - 1))
+      : 0;
   const mentionDismissed =
     dismissedAt !== null &&
     dismissedAt.session === sessionId &&
@@ -120,7 +165,7 @@ export function Composer({
     mention && mentionPick.query === mention.query
       ? Math.min(mentionPick.index, Math.max(0, mentionItems.length - 1))
       : 0;
-  const emojiMatch = mentionOpen ? null : activeEmojiQuery(text, activeCaret);
+  const emojiMatch = mentionOpen || codeOpen ? null : activeEmojiQuery(text, activeCaret);
   const emojiDismissed =
     emojiDismissedAt !== null &&
     emojiDismissedAt.session === sessionId &&
@@ -130,7 +175,7 @@ export function Composer({
     emojiMatch && emojiPick.query === emojiMatch.query
       ? Math.min(emojiPick.index, Math.max(0, emojiMatch.items.length - 1))
       : 0;
-  useEscapeStops(key, inTheBox, onStop, mentionOpen || emojiOpen);
+  useEscapeStops(key, inTheBox, onStop, mentionOpen || emojiOpen || codeOpen);
   const handOver = useHandOver(sessionId, onSendFiles);
   const waitsOnNewChat = handOver.busy && sessionId === null;
   const [from, setFrom] = useState<string | null>(null);
@@ -209,6 +254,13 @@ export function Composer({
     applyEditAndFocus(next.text, next.caret);
   };
 
+  const pickCode = (item: CodeAutocompleteItem) => {
+    if (!codeTrigger) return;
+    const next = applyCodeTrigger(text, codeTrigger, item.insert);
+    setCodePick({ query: "", index: 0 });
+    applyEditAndFocus(next.text, next.caret);
+  };
+
   const pickMention = (item: MentionItem) => {
     if (!mention) return;
     const next = applyMention(text, mention, item.label);
@@ -269,14 +321,40 @@ export function Composer({
     unsent.saveText();
   };
 
+  const attachKey = takesFiles && <AttachKey onFiles={files.add} disabled={!canSend} />;
+  const dictateKey = (
+    <DictateKey
+      disabled={!canSend}
+      onWords={(words) => {
+        const nextText = text ? `${text.trimEnd()} ${words}` : words;
+        setText(nextText);
+        setCaretState({ session: sessionId, pos: nextText.length });
+      }}
+    />
+  );
+  const sendKey = (
+    <SendKey
+      canStop={key !== null || waitsOnNewChat}
+      stopping={key === "stopping" && !waitsOnNewChat}
+      disabled={!canSend || handOver.busy}
+      ready={inTheBox}
+      onStop={onStop}
+    />
+  );
+
   return (
     <div
-      className={cn(
-        READ_COLUMN,
-        "max-[900px]:sticky max-[900px]:bottom-0 max-[900px]:z-[2] max-[900px]:bg-paper-2",
-      )}
+      data-composer-centered={centered ? "" : undefined}
+      className={
+        centered
+          ? "w-full"
+          : cn(
+              READ_COLUMN,
+              "max-[900px]:sticky max-[900px]:bottom-0 max-[900px]:z-[2] max-[900px]:bg-paper-2",
+            )
+      }
     >
-      <div className="relative mt-3 mb-4">
+      <div className={cn("relative", centered ? "m-0" : "mt-3 mb-4")}>
         {mentionOpen && (
           <div className="absolute right-0 bottom-full left-0 z-30 mb-2">
             <MentionMenu
@@ -286,6 +364,18 @@ export function Composer({
               onHoverIndex={(index) => setMentionPick({ query: mention.query, index })}
               onSelect={pickMention}
               query={mention.query}
+            />
+          </div>
+        )}
+        {codeOpen && codeTrigger && (
+          <div className="absolute right-0 bottom-full left-0 z-30 mb-2">
+            <CodeAutocompleteMenu
+              items={codeAuto.items}
+              activeIndex={codeIndex}
+              kind={codeTrigger.kind}
+              loading={codeAuto.loading}
+              onPick={pickCode}
+              onHover={(index) => setCodePick({ query: codeTrigger.query, index })}
             />
           </div>
         )}
@@ -304,7 +394,8 @@ export function Composer({
           onSubmit={(event) => void submit(event)}
           autoComplete="off"
           className={cn(
-            "group/ask flex w-full flex-col rounded-[18px] bg-paper-2 shadow-(--shadow-ask) transition-shadow duration-200 field-raise",
+            "group/ask flex w-full flex-col rounded-[18px] bg-paper-2 transition-shadow duration-200 field-raise",
+            centered ? "shadow-sheet" : "shadow-(--shadow-ask)",
           )}
         >
           {shownFrom && <p className="m-0 px-3.5 pt-2.5 text-meta text-ink-3">{shownFrom}</p>}
@@ -333,24 +424,30 @@ export function Composer({
           )}
           {takesFiles && <FileDrop onFiles={files.add} onDropped={() => field.current?.focus()} />}
           <div
-            className={cn("flex items-end gap-2 py-1.5 pr-1.5", takesFiles ? "pl-1.5" : "pl-3.5")}
+            className={cn(
+              "flex items-end gap-2 pr-1.5",
+              centered ? "pt-3 pb-2" : "py-1.5",
+              takesFiles && !codeSession ? "pl-1.5" : "pl-3.5",
+            )}
           >
-            {takesFiles && <AttachKey onFiles={files.add} disabled={!canSend} />}
+            {!codeSession && attachKey}
             <PromptField
               ref={field}
               sendWithModEnter={sendWithModEnter}
               aria-label="Message Atlas"
-              aria-expanded={mentionOpen || emojiOpen || undefined}
-              aria-haspopup={mentionOpen || emojiOpen ? "listbox" : undefined}
+              aria-expanded={mentionOpen || emojiOpen || codeOpen || undefined}
+              aria-haspopup={mentionOpen || emojiOpen || codeOpen ? "listbox" : undefined}
               placeholder={
                 placeholder ??
-                (attachedCard
-                  ? "Ask Atlas about this…"
-                  : key !== null
-                    ? "Add a note, or Esc to stop"
-                    : started
-                      ? "Follow up"
-                      : "Talk to Atlas, or type")
+                (codeSession
+                  ? "Ask Atlas Code to read, edit, test, or review… (@file, /skill)"
+                  : attachedCard
+                    ? "Ask Atlas about this…"
+                    : key !== null
+                      ? "Add a note, or Esc to stop"
+                      : started
+                        ? "Follow up"
+                        : "Talk to Atlas, or type")
               }
               value={text}
               onChange={(event) => {
@@ -389,6 +486,7 @@ export function Composer({
               onSelect={(event) => syncCaret(event.currentTarget)}
               onBlur={() => {
                 if (mention) setDismissedAt({ session: sessionId, start: mention.start });
+                if (codeTrigger) setCodeDismissedAt(codeTrigger.start);
                 if (emojiMatch)
                   setEmojiDismissedAt({ session: sessionId, start: emojiMatch.start });
               }}
@@ -427,6 +525,18 @@ export function Composer({
                     }
                     return;
                   }
+                }
+                if (codeOpen) {
+                  const step = codeMenuKey(event, codeIndex, codeAuto.items.length);
+                  const chosen = codeAuto.items[codeIndex];
+                  if (step === null || !codeTrigger) return;
+                  event.preventDefault();
+                  if (step === "close") event.stopPropagation();
+                  if (step === "close") setCodeDismissedAt(codeTrigger.start);
+                  else if (step === "pick") {
+                    if (chosen) pickCode(chosen);
+                  } else setCodePick({ query: codeTrigger.query, index: step.index });
+                  return;
                 }
                 if (mentionOpen && mention) {
                   if (event.key === "Escape") {
@@ -483,26 +593,41 @@ export function Composer({
                 }
               }}
               onPaste={takesFiles ? files.onPaste : undefined}
-              className="flex-1 py-1.5 text-[0.875rem] leading-[22px]"
+              className={cn(
+                "flex-1 py-1.5 text-[0.875rem] leading-[22px]",
+                centered && "min-h-[44px]",
+              )}
             />
-            <DictateKey
-              disabled={!canSend}
-              onWords={(words) => {
-                const nextText = text ? `${text.trimEnd()} ${words}` : words;
-                setText(nextText);
-                setCaretState({ session: sessionId, pos: nextText.length });
-              }}
-            />
-            {!inTheBox && key === null && !quiet && <VoiceKeysHint said={started} />}
-            <SendKey
-              canStop={key !== null || waitsOnNewChat}
-              stopping={key === "stopping" && !waitsOnNewChat}
-              disabled={!canSend || handOver.busy}
-              ready={inTheBox}
-              onStop={onStop}
-            />
+            {!codeSession && dictateKey}
+            {!codeSession && !inTheBox && key === null && !quiet && (
+              <VoiceKeysHint said={started} />
+            )}
+            {!codeSession && sendKey}
           </div>
+          {codeSession && (
+            <CodeComposerInnerControls
+              codeSession={codeSession}
+              usagePercent={usagePercent}
+              onUpdate={code.onUpdate}
+              leading={attachKey}
+              trailing={
+                <>
+                  {dictateKey}
+                  {sendKey}
+                </>
+              }
+            />
+          )}
         </form>
+        {codeSession && sessionId && (
+          <CodeUnderComposerLine
+            codeSession={codeSession}
+            sessionId={sessionId}
+            onUpdate={code.onUpdate}
+            onSwitchBranch={code.onSwitchBranch}
+            onDetach={code.onDetach}
+          />
+        )}
       </div>
     </div>
   );

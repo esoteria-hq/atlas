@@ -44,7 +44,7 @@ export function linuxJobBox(
 ): JobBox {
   const { filter, arch, ...fixed } = computer;
   return {
-    around: ({ folder, agent, temp, project, path, stateDirs, relayed }) => {
+    around: ({ folder, agent, temp, project, path, stateDirs, relayed, wholeFolder }) => {
       const program = socketFilter(arch);
       if (!program) {
         return {
@@ -64,6 +64,7 @@ export function linuxJobBox(
         path,
         stateDirs,
         relayed,
+        wholeFolder,
       };
       return {
         program: "/bin/sh",
@@ -165,9 +166,9 @@ export function linuxBoxArgs(places: LinuxBoxPlaces, look: Look): string[] {
     ...homesOf(places).map(empty),
     ...usersOwn(places, look),
     ...places.programs.filter((place) => look.found(place)).map(read),
-    read(folder),
-    write(join(folder, REPOSITORY)),
-    write(join(folder, STATE)),
+    ...(places.wholeFolder
+      ? [write(folder)]
+      : [read(folder), write(join(folder, REPOSITORY)), write(join(folder, STATE))]),
     ...(places.project ? projectGit(places.project, look) : []),
     write(places.ownTemp),
   ];

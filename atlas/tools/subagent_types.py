@@ -425,6 +425,20 @@ _DOCUMENTS = frozenset(
     }
 )
 _SEALED = frozenset({"SubmitFinancialFindings", "SearchFinancialFindings", "ReadRolodexUpload"})
+_CODE_TOOLS = frozenset(
+    {
+        "CodeAdvisor",
+        "CodeEdit",
+        "CodeGlob",
+        "CodeGrep",
+        "CodeRead",
+        "CodeScript",
+        "CodeShell",
+        "CodeSkill",
+        "CodeTerminateJob",
+        "CodeWrite",
+    }
+)
 _COMPUTER_FILES = frozenset(
     {
         *("Read", "SearchFiles", "WriteFile", "EditFile", "Shell", "AwaitShell"),
@@ -536,6 +550,10 @@ _HANDS_OFF_CODE = (
     "Only the main agent hands repository work to a coding job; a Subagent reports what the work "
     "needs."
 )
+_ATLAS_CODE = (
+    "Atlas Code workspace tools belong to Atlas Code sessions; consumer Subagents don't operate "
+    "on a local repository workspace."
+)
 _PRIVATE = (
     "The main agent passes along the facts a task needs; Subagents don't browse the user's private "
     "messages and notes."
@@ -598,6 +616,7 @@ def _common() -> tuple[tuple[str, frozenset[str]], ...]:
         (_KEEPS, _KEEPS_ATLAS),
         (_NO_NESTING, SUBAGENT_TOOLS | {"TodoWrite"}),
         (_HANDS_OFF_CODE, frozenset({CODING_AGENT})),
+        (_ATLAS_CODE, _CODE_TOOLS),
         (_PRIVATE, _PRIVATE_MESSAGES),
         (_USER_COMPUTER, _USER_COMPUTER_CHANGES),
         (_RECORDS, on_the_screen("recording")),

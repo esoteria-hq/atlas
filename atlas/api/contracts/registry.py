@@ -16,6 +16,7 @@ from atlas.api.contracts.apple_mail import (
 from atlas.api.contracts.approvals import ApprovalRequestPayload, ApprovalUpdatePayload
 from atlas.api.contracts.canvases import CANVAS_DEVICE_METHODS
 from atlas.api.contracts.cloud_secrets import SecretRequestPayload
+from atlas.api.contracts.code_tools import CODE_DEVICE_METHODS
 from atlas.api.contracts.coding_jobs import CodingJobCardPayload
 from atlas.api.contracts.coding_tool_setup import CodingToolsReadParams, CodingToolsReadResult
 from atlas.api.contracts.commerce import CartChangedPayload, CommerceChangedPayload
@@ -70,6 +71,7 @@ from atlas.api.contracts.events import (
     StatusLineSetPayload,
     StatusUpdatePayload,
     ToolCompletePayload,
+    ToolOutputDeltaPayload,
     ToolStartPayload,
     ToolWaitingPayload,
 )
@@ -208,6 +210,10 @@ EVENTS: dict[str, EventContract] = {
         "A tool step is waiting on a busy provider before trying it again (the provider, why and"
         " about how long), or no longer is (wait null). Every wait ends before its step's"
         " tool.complete; waits are live only, never in session.history.",
+    ),
+    "tool.output_delta": EventContract(
+        ToolOutputDeltaPayload,
+        "A live stdout or stderr chunk streamed while an Atlas Code shell step is running.",
     ),
     "tool.complete": EventContract(
         ToolCompletePayload, "A tool call finished: whether it worked and what happened."
@@ -652,6 +658,7 @@ DEVICE_METHODS = by_name(
     *APPS_DEVICE_METHODS,
     *SCREEN_DEVICE_METHODS,
     *CANVAS_DEVICE_METHODS,
+    *CODE_DEVICE_METHODS,
 )
 
 

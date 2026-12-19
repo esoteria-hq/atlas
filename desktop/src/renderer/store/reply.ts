@@ -52,6 +52,8 @@ export function storedPart(part: HistoryPart): ReplyPart {
         waiting: null,
         at: part.at ?? null,
         infoCards: part.info_cards ?? [],
+        ...(part.output ? { output: part.output } : {}),
+        ...(part.detail ? { detail: part.detail } : {}),
       };
     case "approval":
       return { kind: "approval", card: part.card, deciding: false, problem: null };
@@ -113,6 +115,7 @@ export const withSnapshot = (reply: Reply, inflight: InflightRun): Reply => {
     waiting: inflight.waiting,
     statusLine: inflight.status_line ?? null,
     onCloudComputer: inflight.on_cloud_computer ?? false,
+    ...(inflight.thoughts?.length ? { thoughts: inflight.thoughts } : {}),
     ...(inflight.comeback && {
       id: `s${inflight.comeback.reply_id}`,
       comeback: comebackOf(inflight.comeback, inflight.comeback.at * 1000),
@@ -215,12 +218,17 @@ export function withRunEvent(reply: Reply, event: SessionEvent): Partial<Reply> 
     case "status_line.cleared":
       return { statusLine: null, onCloudComputer: false };
     case "reasoning.thought":
-      return { thought: event.payload.text };
+      return {
+        thought: event.payload.text,
+        thoughts: [...(reply.thoughts ?? []), event.payload].slice(-50),
+      };
     case "tool.waiting":
       return {
         parts: withWaitingStep(reply.parts, event.payload),
         waiting: stillWaiting(reply.waiting, event.payload),
       };
+    case "tool.output_delta":
+      return { parts: withPrintedStep(reply.parts, event.payload) };
     case "screen.requested": {
       const { tool_call_id, purpose, reason, at, offers } = event.payload;
       return withPart(reply, {
@@ -441,9 +449,22 @@ const withWaitingStep = (
     part.kind === "tool" && part.callId === tool_call_id ? { ...part, waiting: wait } : part,
   );
 
+/** Max live output kept per step: its tail, matching the engine's in-flight reply. */
+const STEP_OUTPUT_CHARS = 16_000;
+
+const withPrintedStep = (
+  parts: ReplyPart[],
+  { tool_call_id, chunk }: EventPayloads["tool.output_delta"],
+): ReplyPart[] =>
+  parts.map((part) =>
+    part.kind === "tool" && part.callId === tool_call_id
+      ? { ...part, output: ((part.output ?? "") + chunk).slice(-STEP_OUTPUT_CHARS) }
+      : part,
+  );
+
 const withFinishedStep = (
   parts: ReplyPart[],
-  { tool_call_id, ok, summary, at, info_cards }: EventPayloads["tool.complete"],
+  { tool_call_id, ok, summary, at, info_cards, detail }: EventPayloads["tool.complete"],
 ): ReplyPart[] =>
   parts.map((part) =>
     part.kind === "tool" && part.callId === tool_call_id
@@ -454,6 +475,7 @@ const withFinishedStep = (
           waiting: null,
           at: at ?? part.at,
           infoCards: info_cards ?? [],
+          ...(detail ? { detail } : {}),
         }
       : part,
   );

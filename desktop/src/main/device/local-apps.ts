@@ -57,7 +57,8 @@ export function anywherePorts(
  * beyond the home folder (`CommandPorts`); on a Mac only. `helper`: the Helper, which drives Apps
  * on a Mac or Windows (its Windows build answers `unknown_command` until it can). `shell`:
  * commands that change the computer, on a Mac, Windows or Linux (`mac-commands/shell.ts`), and
- * coding jobs on a Mac and on Linux (`coding-jobs/jobs.ts`). */
+ * coding jobs on a Mac and on Linux (`coding-jobs/jobs.ts`). `codeTools`: Atlas Code workspace
+ * tools (`code.*`, `code-tools/runner.ts`). */
 export function localApps(
   device: () => ThisDevice,
   home: string,
@@ -66,9 +67,11 @@ export function localApps(
   helper?: AppsHelper,
   shell?: Partial<DeviceHandlers>,
   desktopOpen?: DesktopOpenPorts,
+  codeTools?: Partial<DeviceHandlers>,
 ): Partial<DeviceHandlers> {
   return {
     ...shell,
+    ...codeTools,
     ...obsidian({
       vault: () => (device().connectors.includes("obsidian") ? device().obsidianVault : undefined),
     }),

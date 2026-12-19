@@ -88,6 +88,22 @@ class ToolComplete:
     # When, in Unix seconds on the run's clock.
     at: float | None = None
     parks: bool = False
+    # An Atlas Code step's structured outcome (`code_step_detail.extract_code_detail`): its diff,
+    # exit code, output or review, in the shape of the API's CodeStepDetail; None for any other.
+    detail: dict[str, Any] | None = None
+
+
+@dataclass(frozen=True)
+class ToolOutputDelta:
+    """The next piece of what the running step `call_id` prints (an Atlas Code shell command's
+    output), live only: the step's ToolComplete and its stored result carry the whole outcome.
+    Only between the step's ToolStart and ToolComplete."""
+
+    call_id: str
+    chunk: str
+    stream: Literal["stdout", "stderr"] = "stdout"
+    # When, in Unix seconds on the run's clock.
+    at: float | None = None
 
 
 @dataclass(frozen=True)
@@ -185,6 +201,7 @@ type RunEvent = (
     | ToolStart
     | ToolComplete
     | ToolWaiting
+    | ToolOutputDelta
     | Thinking
     | Compacting
     | Compacted

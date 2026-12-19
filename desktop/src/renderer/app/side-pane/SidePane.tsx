@@ -46,6 +46,7 @@ import {
   waitsForRep,
 } from "../screen";
 import { useChatStores } from "../session/chat-context";
+import { CodeWorkspacePane } from "../session/CodeWorkspacePane";
 import { useTasks } from "../session/use-tasks";
 import { useChromeCantStart } from "../../api/local-connectors";
 
@@ -167,6 +168,8 @@ export function SidePane({
         <ViewPane sessionId={sessionId} item={showing} />
       ) : showing.kind === "coding_job" ? (
         <CodingJobView jobId={showing.jobId} />
+      ) : showing.kind === "code_workspace" ? (
+        <CodeWorkspacePane sessionId={showing.sessionId} initialTab={showing.tab} />
       ) : (
         <PaneTools value={tools}>
           <FilePreview id={showing.id} />
@@ -179,11 +182,13 @@ export function SidePane({
 const PANE_LABEL: Record<Exclude<PaneItem["kind"], "view" | "screen">, string> = {
   file: "Preview",
   coding_job: "Coding job",
+  code_workspace: "Code workspace",
 };
 const PANE_ICON: Record<PaneItem["kind"], IconName> = {
   file: "doc",
   screen: "computer",
   coding_job: "eng",
+  code_workspace: "eng",
   view: "plug",
 };
 

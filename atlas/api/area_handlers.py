@@ -18,6 +18,8 @@ from atlas.api.canvases import CANVAS_ANSWERS
 from atlas.api.card_value import CARD_VALUE_ANSWERS
 from atlas.api.cart_handlers import CART_ANSWERS
 from atlas.api.cloud_secret_handlers import CLOUD_SECRET_ANSWERS
+from atlas.api.code_git_handlers import CODE_GIT_ANSWERS
+from atlas.api.code_session_handlers import CODE_SESSION_ANSWERS
 from atlas.api.coding_harness_handlers import CODING_HARNESS_ANSWERS
 from atlas.api.coding_job_actions import CODING_JOB_ACTION_ANSWERS
 from atlas.api.coding_job_cards import CODING_JOB_ANSWERS
@@ -120,6 +122,8 @@ AREA_ANSWERS = (
     *COMMERCE_ANSWERS,
     *CLOUD_SECRET_ANSWERS,
     *CODING_HARNESS_ANSWERS,
+    *CODE_SESSION_ANSWERS,
+    *CODE_GIT_ANSWERS,
     *MODEL_KEY_ANSWERS,
     *WEB_SEARCH_ANSWERS,
     *IMAGE_ANSWERS,

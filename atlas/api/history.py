@@ -5,15 +5,15 @@ See docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md."""
 
 import sqlite3
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from functools import partial
 from typing import Any
 
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 
 from atlas.api.card_lists import session_cards
 from atlas.api.contracts.approvals import ApprovalCard
-from atlas.api.contracts.events import SentFileView
+from atlas.api.contracts.events import CodeStepDetail, SentFileView
 from atlas.api.contracts.info_cards import InfoCard
 from atlas.api.contracts.stored_sessions import (
     HistoryApproval,
@@ -29,6 +29,7 @@ from atlas.api.contracts.stored_sessions import (
     MessageRole,
 )
 from atlas.api.task_views import take_over_details
+from atlas.harness.code_step_detail import extract_code_detail
 from atlas.store import asked_calls, closing_word_jobs, info_card_ids
 from atlas.store.comebacks import ComebackFor, in_chat
 from atlas.store.question_steps import Question
@@ -50,6 +51,7 @@ from atlas.tools.registry import (
 from atlas.tools.step_words import shown_summary, step_words
 
 _INFO_CARDS = TypeAdapter(list[InfoCard])
+_CODE_DETAIL: TypeAdapter[CodeStepDetail] = TypeAdapter(CodeStepDetail)
 
 
 def tool_step(
@@ -77,18 +79,48 @@ def tool_step(
     )
 
 
-def finish_tool_step(
-    parts: Sequence[HistoryPart], call_id: str, *, ok: bool, summary: str, at: float | None = None
-) -> None:
-    """Give the reply's step for `call_id` its result: whether it worked, how it went, when, and
-    the info cards it showed."""
+@dataclass(frozen=True)
+class StepOutcome:
+    """How a step ended, as its part shows it: whether it worked, how it went, when, and an Atlas
+    Code step's structured outcome."""
+
+    ok: bool
+    summary: str
+    at: float | None = None
+    detail: CodeStepDetail | None = None
+
+
+def finish_tool_step(parts: Sequence[HistoryPart], call_id: str, outcome: StepOutcome) -> None:
+    """Give the reply's step for `call_id` its `outcome`, and the info cards it showed."""
     for part in parts:
         if isinstance(part, HistoryToolStep) and part.tool_call_id == call_id:
-            part.ok, part.summary = ok, summary
-            if at is not None:
-                part.at = at
-            if ok:
+            part.ok, part.summary = outcome.ok, outcome.summary
+            if outcome.at is not None:
+                part.at = outcome.at
+            if outcome.ok:
                 part.info_cards = info_cards(part.name, part.arguments)
+            if outcome.detail is not None:
+                part.detail = outcome.detail
+
+
+def code_detail(detail: Mapping[str, Any] | None) -> CodeStepDetail | None:
+    """An Atlas Code step's structured outcome (`ToolComplete.detail`) as the wire carries it;
+    None for any other step, or one that fits none of CodeStepDetail's variants."""
+    if detail is None:
+        return None
+    try:
+        return _CODE_DETAIL.validate_python(detail)
+    except ValidationError:
+        return None
+
+
+def _stored_detail(
+    parts: Sequence[HistoryPart], call_id: str, output: str
+) -> CodeStepDetail | None:
+    for part in parts:
+        if isinstance(part, HistoryToolStep) and part.tool_call_id == call_id:
+            return code_detail(extract_code_detail(part.name, output))
+    return None
 
 
 def info_cards(name: str, arguments: Mapping[str, Any]) -> list[InfoCard]:
@@ -180,9 +212,12 @@ def history_messages(
                     finish_tool_step(
                         shown[-1].parts,
                         call_id,
-                        ok=bool(result.ok),
-                        summary=shown_summary(result.summary),
-                        at=message.created_at,
+                        StepOutcome(
+                            bool(result.ok),
+                            shown_summary(result.summary),
+                            message.created_at,
+                            _stored_detail(shown[-1].parts, call_id, message.content),
+                        ),
                     )
                     _add_cards(shown[-1].parts, call_id, cards.get(call_id, []))
     return [entry for entry in shown if entry.id not in woken or _shows_something(entry, asked)]

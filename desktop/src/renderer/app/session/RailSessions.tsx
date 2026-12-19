@@ -5,6 +5,7 @@ import { use, useEffect, useId, useRef, useState } from "react";
 import type { SessionListEntry } from "../../../contract/generated";
 import { MARKS_EVERY_MS, useSessionMarks } from "../../api/chat-extras";
 import { EngineContext } from "../../api/engine-context";
+import { Icon } from "../../components/icon";
 import { OutOfDateNote } from "../../components/out-of-date";
 import { Button } from "../../components/ui/button";
 import {
@@ -27,6 +28,7 @@ import {
   useSyncActiveRead,
 } from "../../store/sync-state";
 import { useChatStores } from "./chat-context";
+import { CodeRailSection } from "./CodeRailSection";
 import { RenameField } from "./RenameField";
 import { SessionMenu } from "./SessionMenu";
 import { NAME_LANDED, sessionName, useNameLanded } from "./session-name";
@@ -82,8 +84,11 @@ export function RailSessions({ folded }: { folded: boolean }) {
     return every(MARKS_EVERY_MS, refreshList);
   }, [working, refreshList]);
   const ordered = orderWithPins(list.sessions, pinned);
-  const rows = showAll ? ordered : railRows(ordered, here);
-  const hasMore = ordered.length > RAIL_SESSIONS;
+  // Atlas Code threads sit in their own section, by repository; Chats keeps the rest.
+  const codeRows = ordered.filter((s) => s.code !== null && s.code !== undefined);
+  const chatRows = ordered.filter((s) => !s.code);
+  const rows = showAll ? chatRows : railRows(chatRows, here);
+  const hasMore = chatRows.length > RAIL_SESSIONS;
   const startNew = () => {
     stores.chat.startNew();
     navigator.go("session");
@@ -95,7 +100,7 @@ export function RailSessions({ folded }: { folded: boolean }) {
   if (folded)
     return (
       <FoldedChats
-        rows={rows}
+        rows={showAll ? ordered : railRows(ordered, here)}
         here={here}
         freshOf={freshOf}
         waitsOf={waitsOf}
@@ -105,6 +110,7 @@ export function RailSessions({ folded }: { folded: boolean }) {
     );
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      <CodeRailSection codeSessions={codeRows} here={here} freshOf={freshOf} waitsOf={waitsOf} />
       <div className="flex flex-none items-center pt-4 pb-1.5 pl-2.5">
         <div id="rail-sessions" className="label">
           Chats
@@ -161,7 +167,7 @@ export function RailSessions({ folded }: { folded: boolean }) {
               onClick={() => setShowAll((open) => !open)}
               className="mt-1 flex h-[28px] w-full items-center justify-between rounded-lg px-2.5 text-left text-faint font-medium text-ink-3 hover:bg-paper-3 hover:text-ink"
             >
-              <span>{showAll ? "Show fewer" : `All chats (${ordered.length})`}</span>
+              <span>{showAll ? "Show fewer" : `All chats (${chatRows.length})`}</span>
             </button>
           )}
         </div>
@@ -263,7 +269,7 @@ export function FoldedChats({
                   !session.title && "text-ink-3",
                 )}
               >
-                <RailIcon name="chat" size="s" />
+                {session.code ? <Icon name="eng" size="xs" /> : <RailIcon name="chat" size="s" />}
                 <span className={CHAT_TITLE}>{title}</span>
               </DropdownMenuItem>
             );
