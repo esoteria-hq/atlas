@@ -22,6 +22,7 @@ _KINDS = {
     "CodeGrep": "search",
     "CodeGlob": "search",
     "CodeScript": "script",
+    "Task": "task",
 }
 
 
@@ -170,6 +171,20 @@ def _script(parsed: JsonObject) -> JsonObject:
     }
 
 
+def _task(parsed: JsonObject) -> JsonObject:
+    worktree_path = _text(parsed, "worktree_path")
+    if not worktree_path:
+        return {}
+    return {
+        "description": _text(parsed, "description"),
+        "worktree_path": worktree_path,
+        "worktree_branch": _text(parsed, "worktree_branch"),
+        "worktree_changed": _flag(parsed, "worktree_changed"),
+        "worktree_cleaned": _flag(parsed, "worktree_cleaned"),
+        "worktree_summary": _head(_text(parsed, "worktree_summary")),
+    }
+
+
 _READERS: dict[str, Callable[[JsonObject], JsonObject]] = {
     "edit": _edit,
     "write": _write,
@@ -178,4 +193,5 @@ _READERS: dict[str, Callable[[JsonObject], JsonObject]] = {
     "read": _read,
     "search": _search,
     "script": _script,
+    "task": _task,
 }
