@@ -123,7 +123,7 @@ def begin(
     call_id = uuid.uuid4().hex
     try:
         with transaction(database):
-            request, named = _kept(database, body)
+            request, named = trace_texts.keep_body(database, body)
             database.execute(
                 "INSERT INTO trace_calls (id, run_id, job_run_id, model, request, status,"
                 " started_at, coding_job_id, runs_own) VALUES (?, ?, ?, ?, ?, 'going', ?, ?, ?)",
@@ -138,10 +138,7 @@ def begin(
                     runs_own,
                 ),
             )
-            database.executemany(
-                "INSERT OR IGNORE INTO trace_call_texts (call_id, fingerprint) VALUES (?, ?)",
-                [(call_id, fingerprint) for fingerprint in named],
-            )
+            trace_texts.link_call_texts(database, call_id, named)
     except sqlite3.Error:
         logger.exception("Could not trace a %s call", model)
         return None
@@ -163,14 +160,15 @@ def ended(
     if begun is None:
         return
     error_status, error_code, error_message = error or (None, None, None)
+    known = trace_texts.secrets()
     answered = {
-        "text": trace_texts.scrubbed(output.text),
+        "text": trace_texts.scrubbed(output.text, known),
         "tool_calls": [
-            list(StoredToolCall(call_id, name, trace_texts.scrubbed(str(arguments))))
+            list(StoredToolCall(call_id, name, trace_texts.scrubbed(str(arguments), known)))
             for call_id, name, arguments in output.tool_calls
         ],
         "reasoning_items": output.reasoning_items,
-        "reasoning": [trace_texts.scrubbed(thought) for thought in output.reasoning],
+        "reasoning": [trace_texts.scrubbed(thought, known) for thought in output.reasoning],
         "reasoning_unavailable": output.reasoning_unavailable,
     }
     try:
@@ -185,7 +183,7 @@ def ended(
                     "ended_at": now,
                     "error_status": error_status,
                     "error_code": error_code,
-                    "error_message": error_message and trace_texts.scrubbed(error_message),
+                    "error_message": error_message and trace_texts.scrubbed(error_message, known),
                     **asdict(usage),
                 },
             )
@@ -231,6 +229,8 @@ def tool_called(
     running = runs.current.get()
     if running is None:
         return
+    known = trace_texts.secrets()
+    failed_inside = ok and _failed_inside(output)
     try:
         with transaction(database):
             database.execute(
@@ -241,11 +241,11 @@ def tool_called(
                     running.id,
                     call_id,
                     name,
-                    trace_texts.scrubbed(arguments),
-                    trace_texts.scrubbed(output),
+                    trace_texts.scrubbed(arguments, known),
+                    trace_texts.scrubbed(output, known),
                     ok,
-                    ok and _failed_inside(output),
-                    trace_texts.scrubbed(summary),
+                    failed_inside,
+                    trace_texts.scrubbed(summary, known),
                     started_at,
                     now,
                     ends_run,
@@ -253,7 +253,12 @@ def tool_called(
             )
     except sqlite3.Error:
         logger.exception("Could not trace tool call %s", call_id)
-    if (kind := _failure_kind(output, ok)) is not None:
+    kind = (
+        ("failed in its result" if failed_inside else None)
+        if ok
+        else _failure_kind(output, ok=False)
+    )
+    if kind is not None:
         _log_failure(database, running.id, name, kind)
 
 
@@ -277,20 +282,24 @@ def _failure_kind(output: str, ok: bool) -> str | None:
             said: object = json.loads(output)
         except json.JSONDecodeError:
             return "failed"
-        error = cast(Json, said).get("error") if isinstance(said, dict) else None
-        category = cast(Json, said).get("category") if isinstance(said, dict) else None
-        if isinstance(category, str) and category.isidentifier():
-            return category
-        if not isinstance(error, str):
-            return "failed"
-        if raised := _RAISED.match(error):
-            return f"raised {raised[1]}"
-        if error == "Invalid tool arguments":
-            return "invalid arguments"
-        if error.startswith("Tool '") and " does not exist." in error:
-            return "unknown tool"
-        return "error result"
+        return _failure_kind_parsed(said)
     return "failed in its result"
+
+
+def _failure_kind_parsed(said: object) -> str:
+    error = cast(Json, said).get("error") if isinstance(said, dict) else None
+    category = cast(Json, said).get("category") if isinstance(said, dict) else None
+    if isinstance(category, str) and category.isidentifier():
+        return category
+    if not isinstance(error, str):
+        return "failed"
+    if raised := _RAISED.match(error):
+        return f"raised {raised[1]}"
+    if error == "Invalid tool arguments":
+        return "invalid arguments"
+    if error.startswith("Tool '") and " does not exist." in error:
+        return "unknown tool"
+    return "error result"
 
 
 CARD_PRESS = "card:"
@@ -314,6 +323,8 @@ def card_pressed(
     it; `output` is a JSON object, which gains `final`. A final record is kept as first written;
     one not final (Atlas can't tell yet whether it went) is replaced by the next. True when this
     made the record final; a run gone with its session records nothing. Raises sqlite3.Error."""
+    parsed_output = json.loads(output)
+    known = trace_texts.secrets()
     with transaction(database):
         if database.execute("SELECT 1 FROM runs WHERE id = ?", (run_id,)).fetchone() is None:
             return False
@@ -332,16 +343,16 @@ def card_pressed(
                 run_id,
                 call_id,
                 name,
-                trace_texts.scrubbed(arguments),
-                trace_texts.scrubbed(json.dumps({**json.loads(output), "final": final})),
+                trace_texts.scrubbed(arguments, known),
+                trace_texts.scrubbed(json.dumps({**parsed_output, "final": final}), known),
                 ok,
-                trace_texts.scrubbed(summary),
+                trace_texts.scrubbed(summary, known),
                 started_at,
                 now,
             ),
         )
-    if final and not ok and json.loads(output).get("ran") is not False:
-        _log_failure(database, run_id, name, _failure_kind(output, ok) or "failed")
+    if final and not ok and parsed_output.get("ran") is not False:
+        _log_failure(database, run_id, name, _failure_kind_parsed(parsed_output))
     return final
 
 
@@ -398,6 +409,8 @@ def _traced(row: tuple[Any, ...]) -> TracedTool:
 
 
 def _failed_inside(output: str) -> bool:
+    if not output or not output.lstrip().startswith("{"):
+        return False
     try:
         result = json.loads(output)
     except json.JSONDecodeError:
@@ -717,25 +730,6 @@ def _parsed(arguments: str) -> Any:
         return arguments
 
 
-def _kept(database: sqlite3.Connection, body: Json) -> tuple[Json, set[str]]:
-    keep = trace_texts.Keeper(database)
-    kept = dict(body)
-    if isinstance(body.get("instructions"), str):
-        kept["instructions"] = keep.text(body["instructions"])
-    for key in ("input", "messages", "contents"):
-        if isinstance(body.get(key), list):
-            kept[key] = [keep.item(item) for item in body[key]]
-    if body.get("tools"):
-        kept["tools"] = keep.text(
-            json.dumps(body["tools"], ensure_ascii=False),
-            scrub=False,
-            prepare=lambda: json.dumps(
-                _scrubbed_schema(body["tools"], trace_texts.secrets()), ensure_ascii=False
-            ),
-        )
-    return kept, keep.named
-
-
 def _restored(database: sqlite3.Connection, kept: Json) -> Json:
     body = dict(kept)
     if isinstance(kept.get("instructions"), dict):
@@ -751,16 +745,6 @@ def _restored(database: sqlite3.Connection, kept: Json) -> Json:
     if isinstance(kept.get("tools"), dict):
         body["tools"] = json.loads(trace_texts.text_of(database, kept["tools"][_REF]))
     return body
-
-
-def _scrubbed_schema(value: Any, known: list[str]) -> Any:
-    if isinstance(value, str):
-        return trace_texts.scrubbed(value, known)
-    if isinstance(value, dict):
-        return {key: _scrubbed_schema(part, known) for key, part in cast(Json, value).items()}
-    if isinstance(value, list):
-        return [_scrubbed_schema(part, known) for part in cast(list[Any], value)]
-    return value
 
 
 FORGETTING = (

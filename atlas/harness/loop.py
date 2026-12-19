@@ -56,7 +56,7 @@ from atlas.harness.events import (
 from atlas.harness.helper_clocks import HelperClocks
 from atlas.harness.loop_guards import LoopGuard
 from atlas.harness.loop_history import RUN_ANSWER_TOKENS as RUN_ANSWER_TOKENS
-from atlas.harness.loop_history import model_request
+from atlas.harness.loop_history import model_request, take_sent_request
 from atlas.harness.model_errors import AllowanceUsedUp, UsedUpUntil, YourKeyNeeded
 from atlas.harness.openai_transport import (
     ContextOverflow,
@@ -64,6 +64,7 @@ from atlas.harness.openai_transport import (
     ModelError,
     ModelNotSetUp,
     ModelReply,
+    ModelRequest,
     OpenAITransport,
     OutputLimitReached,
     ReasoningThought,
@@ -166,6 +167,7 @@ class RunContext:
     last_reply_id: int | None = None
     began_after: int | None = None
     to_type: bool | None = None
+    last_request: tuple[ModelRequest, bool] | None = None
 
     def __post_init__(self) -> None:
         self.guard = LoopGuard(
@@ -734,7 +736,9 @@ async def _call(run: RunContext, *, grace: bool) -> AsyncIterator[StreamPart | C
     if grace and task:
         run.checkpoint_revision = checkpoints.revision(run.connection, task)
     sync_instruction_revision(run)
+    run.last_request = None
     request = model_request(run, grace=grace)
+    run.last_request = (request, grace)
     run.turn_chars = 0
     stream = (
         checkpoint_stream(run, request)
@@ -756,7 +760,7 @@ def _save_reply(run: RunContext, reply: ModelReply) -> None:
     with transaction(run.connection):
         if task and not tasks.same_execution(run.connection, task):
             return
-        estimate = input_tokens(model_request(run, grace=False))
+        estimate = input_tokens(take_sent_request(run) or model_request(run, grace=False))
         message_id = add_message(
             run.connection,
             run.session_id,
