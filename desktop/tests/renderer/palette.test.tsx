@@ -136,7 +136,7 @@ describe("⌘K", () => {
     expect(within(sessionLog()).getByText("Draft a note to Acme")).toBeInTheDocument();
   });
 
-  it("renders text-only options without row icons and clears the query with the clear button", async () => {
+  it("renders entity icons on options and clears the query with the clear button", async () => {
     const engine = new FakeEngine();
     engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");
     const { user } = await openSessionPage(engine);
@@ -146,9 +146,75 @@ describe("⌘K", () => {
     await user.type(input, "acme");
     const options = within(results()).getAllByRole("option");
     expect(options.length).toBeGreaterThan(0);
-    for (const option of options) expect(option.querySelector("svg")).toBeNull();
+    for (const option of options) expect(option.querySelector("svg")).not.toBeNull();
 
     await user.click(within(palette()).getByRole("button", { name: "Clear search" }));
     expect(input).toHaveValue("");
+  });
+
+  it("switches scopes with tabs and arrow keys when the search box is empty", async () => {
+    const engine = new FakeEngine();
+    engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");
+    const { user } = await openSessionPage(engine);
+    await user.keyboard("{Meta>}k{/Meta}");
+
+    const tabs = within(palette()).getByRole("tablist", { name: "Search scope" });
+    expect(within(tabs).getByRole("tab", { name: "All" })).toHaveAttribute("aria-selected", "true");
+
+    await user.keyboard("{ArrowRight}");
+    expect(within(tabs).getByRole("tab", { name: /^Needs you/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+
+    await user.click(within(tabs).getByRole("tab", { name: "Chats" }));
+    expect(within(tabs).getByRole("tab", { name: "Chats" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(within(results()).getByRole("option", { name: /Acme/ })).toBeInTheDocument();
+  });
+
+  it("toggles Ask Atlas compose mode with Tab and submits on Enter", async () => {
+    const engine = new FakeEngine();
+    const { user } = await openSessionPage(engine);
+    await user.keyboard("{Meta>}k{/Meta}");
+
+    await user.keyboard("{Tab}");
+    const input = within(palette()).getByRole("combobox", { name: "Ask Atlas" });
+    await user.type(input, "Summarize my morning{Enter}");
+
+    const run = await engine.nextRun();
+    expect(run.prompt).toBe("Summarize my morning");
+    expect(screen.queryByRole("dialog", { name: "Search" })).not.toBeInTheDocument();
+  });
+
+  it("opens row actions with Alt+Enter and sends the row to Ask Atlas", async () => {
+    const engine = new FakeEngine();
+    engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");
+    const { user } = await openSessionPage(engine);
+    await user.keyboard("{Meta>}k{/Meta}");
+
+    await user.keyboard("{Alt>}{Enter}{/Alt}");
+    const menu = within(palette()).getByRole("menu", { name: "Row actions" });
+    await user.click(within(menu).getByRole("menuitem", { name: /Ask Atlas about this/ }));
+
+    const input = within(palette()).getByRole("combobox", { name: "Ask Atlas" });
+    expect(input).toHaveValue("About “Acme”: ");
+  });
+
+  it("toggles filters with / and filters results cleanly", async () => {
+    const engine = new FakeEngine();
+    engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");
+    const { user } = await openSessionPage(engine);
+    await user.keyboard("{Meta>}k{/Meta}");
+
+    await user.type(within(palette()).getByRole("combobox", { name: "Search" }), "/");
+    const todayBtn = within(palette()).getByRole("button", { name: "Today" });
+    await user.click(todayBtn);
+    expect(within(palette()).getByRole("button", { name: "Remove filter" })).toBeInTheDocument();
+
+    await user.click(within(palette()).getByRole("button", { name: "Remove filter" }));
+    expect(within(palette()).queryByRole("button", { name: "Remove filter" })).toBeNull();
   });
 });
