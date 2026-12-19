@@ -185,12 +185,17 @@ async def check(
     return outcome
 
 
+_MAX_CONCURRENT_CHUNKS = 8
+
+
 async def _check_chunks(
     ctx: _ReviewContext, action: ProposedAction, chunks: Sequence[ChunkSlice]
 ) -> Verdict | ReviewFailed:
-    applied: list[str] = []
-    last_allow: Verdict | None = None
-    for chunk in chunks:
+    limit = asyncio.Semaphore(_MAX_CONCURRENT_CHUNKS)
+    earliest_stop: int | None = None
+
+    async def check_one(chunk: ChunkSlice) -> Verdict | ReviewFailed | None:
+        nonlocal earliest_stop
         chunk_action = replace(action, arguments=chunk.arguments)
         chunk_meta = {
             "field": chunk.field,
@@ -199,7 +204,21 @@ async def _check_chunks(
             "items": f"{chunk.start + 1}-{chunk.end}",
             "total_items": chunk.total_items,
         }
-        verdict = await _check_single(ctx, chunk_action, chunk_meta=chunk_meta)
+        async with limit:
+            if earliest_stop is not None and chunk.index > earliest_stop:
+                return None
+            verdict = await _check_single(ctx, chunk_action, chunk_meta=chunk_meta)
+        if (isinstance(verdict, ReviewFailed) or verdict.decision == "BLOCK") and (
+            earliest_stop is None or chunk.index < earliest_stop
+        ):
+            earliest_stop = chunk.index
+        return verdict
+
+    verdicts = await asyncio.gather(*(check_one(chunk) for chunk in chunks))
+    applied: list[str] = []
+    last_allow: Verdict | None = None
+    for chunk, verdict in zip(chunks, verdicts, strict=True):
+        assert verdict is not None
         if isinstance(verdict, ReviewFailed):
             return verdict
         if verdict.decision == "BLOCK":

@@ -29,7 +29,7 @@ from atlas.store import (
     tasks,
     waits,
 )
-from atlas.store.db import transaction
+from atlas.store.db import subscribe, transaction
 from atlas.store.lifecycles import TASKS
 from atlas.store.run_kind import kind_of
 from atlas.store.sessions import Message, active_messages, add_message
@@ -420,17 +420,41 @@ class Delegations:
     async def _waited(self, child: tasks.Task, seconds: float) -> tasks.Task:
         # real clock: a time limit on waiting for the Subagent
         deadline, queued = time.monotonic() + seconds, child.epoch
-        while (
-            not tasks.terminal(child)
-            and not (child.status == "waiting" and child.wait_reason != "children")
-            and not (child.status == "ready" and child.epoch > queued)
-            and time.monotonic() < deadline  # real clock: a time limit on waiting for the Subagent
-        ):
-            await asyncio.sleep(0.2)  # noqa: TID251 - polls a state that nothing signals
-            found = tasks.find(self.database, child.id)
-            assert found is not None
-            child = found
-        return child
+        if _waited_done(child, queued) or seconds <= 0:
+            return child
+        loop = asyncio.get_running_loop()
+        woke = asyncio.Event()
+
+        def wake() -> None:
+            if loop.is_closed():
+                return
+            try:
+                running = asyncio.get_running_loop()
+            except RuntimeError:
+                running = None
+            if running is loop:
+                woke.set()
+            else:
+                with contextlib.suppress(RuntimeError):
+                    loop.call_soon_threadsafe(woke.set)
+
+        unsubscribe = subscribe(self.database, wake)
+        try:
+            while True:
+                woke.clear()
+                found = tasks.find(self.database, child.id)
+                assert found is not None
+                child = found
+                if _waited_done(child, queued):
+                    return child
+                # real clock: a time limit on waiting for the Subagent
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return child
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(woke.wait(), timeout=min(0.2, remaining))
+        finally:
+            unsubscribe()
 
     def _view(self, parent: tasks.Task, child: tasks.Task, *, steps: bool = False) -> JsonObject:
         references = task_sources.references(self.database, child)
@@ -467,6 +491,14 @@ class Delegations:
             "blocker": child_blocker(self.database, child),
             "source_references": source_values(references),
         }
+
+
+def _waited_done(child: tasks.Task, queued: int) -> bool:
+    return (
+        tasks.terminal(child)
+        or (child.status == "waiting" and child.wait_reason != "children")
+        or (child.status == "ready" and child.epoch > queued)
+    )
 
 
 def subagent_tools(

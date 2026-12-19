@@ -55,6 +55,7 @@ async def decide_call(name: str, parsed: JsonObject, context: ToolContext) -> Ca
     if (
         context.run_state.task
         and not context.run.decided_card
+        and not (tool_effects.read_only_call(name, parsed) and not levels.needs_approval(context))
         and (
             status := action_reviews.repeat(
                 context.database, context.run_state.task, name, json.dumps(parsed)

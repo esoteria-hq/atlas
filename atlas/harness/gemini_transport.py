@@ -162,6 +162,9 @@ class GeminiTransport(OpenAITransport):
     ) -> None:
         self._key = key
         self._media_resolution: MediaResolution | None = None
+        self._http: httpx.AsyncClient | None = None
+        self._http_factory: Callable[[], httpx.AsyncClient] | None = None
+        self._http_loop: asyncio.AbstractEventLoop | None = None
         if key:
             remember(key)
         own: OwnKeyRoute | None = None
@@ -178,6 +181,28 @@ class GeminiTransport(OpenAITransport):
         """Override Gemini `generationConfig.mediaResolution` for calls on this transport."""
         self._media_resolution = resolution
         return self
+
+    def _http_client(self) -> httpx.AsyncClient:
+        loop = asyncio.get_running_loop()
+        if (
+            self._http is not None
+            and not self._http.is_closed
+            and self._http_factory is client
+            and self._http_loop is loop
+        ):
+            return self._http
+        self._http = client()
+        self._http_factory = client
+        self._http_loop = loop
+        return self._http
+
+    async def aclose(self) -> None:
+        """Close the reusable HTTP client if one was opened."""
+        if self._http is not None and not self._http.is_closed:
+            await self._http.aclose()
+        self._http = None
+        self._http_factory = None
+        self._http_loop = None
 
     @property
     def atlas_key(self) -> bool:
@@ -204,44 +229,44 @@ class GeminiTransport(OpenAITransport):
         failure: tuple[int | None, str | None, str] | None = None
         try:
             started = time.time()  # noqa: TID251 - measures how long a real call took
-            async with client() as http:
-                try:
-                    uploaded, uploaded_uris = await _upload_large_media(
-                        http, self._key, request, self._api.base_url
-                    )
-                except httpx.HTTPError as error:
-                    logger.warning("Gemini upload failed: %s", error)
-                    failure = (None, "unreachable", redact(f"Gemini didn't answer: {error}"))
-                    raise ModelError("Atlas couldn't reach its video model.") from error
-                body = _body(request, uploaded_uris, media_resolution=self._media_resolution)
-                traced = traces.begin(
-                    self._database,
-                    _recorded(body, self.model, scope),
-                    model=self.model,
-                    now=started,
-                    runs_own=request.runs_own,
+            http = self._http_client()
+            try:
+                uploaded, uploaded_uris = await _upload_large_media(
+                    http, self._key, request, self._api.base_url
                 )
-                if traced is not None:
-                    yield CallTraced(traced.id)
-                taken = self._clock()
-                actual = None
-                try:
-                    response = await http.post(
-                        f"{self._api.base_url}/models/{self.model}:generateContent",
-                        headers={"x-goog-api-key": self._key},
-                        json=body,
-                    )
-                except httpx.HTTPError as error:
-                    logger.warning("Gemini didn't answer: %s", error)
-                    failure = (None, "unreachable", redact(f"Gemini didn't answer: {error}"))
-                    raise ModelError("Atlas couldn't reach its video model.") from error
-                finally:
-                    for name in uploaded:
-                        with contextlib.suppress(httpx.HTTPError):
-                            await http.delete(
-                                f"{self._api.base_url}/{name}",
-                                headers={"x-goog-api-key": self._key},
-                            )
+            except httpx.HTTPError as error:
+                logger.warning("Gemini upload failed: %s", error)
+                failure = (None, "unreachable", redact(f"Gemini didn't answer: {error}"))
+                raise ModelError("Atlas couldn't reach its video model.") from error
+            body = _body(request, uploaded_uris, media_resolution=self._media_resolution)
+            traced = traces.begin(
+                self._database,
+                _recorded(body, self.model, scope),
+                model=self.model,
+                now=started,
+                runs_own=request.runs_own,
+            )
+            if traced is not None:
+                yield CallTraced(traced.id)
+            taken = self._clock()
+            actual = None
+            try:
+                response = await http.post(
+                    f"{self._api.base_url}/models/{self.model}:generateContent",
+                    headers={"x-goog-api-key": self._key},
+                    json=body,
+                )
+            except httpx.HTTPError as error:
+                logger.warning("Gemini didn't answer: %s", error)
+                failure = (None, "unreachable", redact(f"Gemini didn't answer: {error}"))
+                raise ModelError("Atlas couldn't reach its video model.") from error
+            finally:
+                for name in uploaded:
+                    with contextlib.suppress(httpx.HTTPError):
+                        await http.delete(
+                            f"{self._api.base_url}/{name}",
+                            headers={"x-goog-api-key": self._key},
+                        )
             first_token = time.time()  # noqa: TID251 - measures how long a real call took
             if response.status_code >= 400:
                 logger.warning(

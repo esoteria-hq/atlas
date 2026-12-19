@@ -28,17 +28,23 @@ def database() -> Iterator[Any]:
 async def test_long_list_of_short_items_reviews_in_chunks_and_blocks_only_risky_slice(
     fake_openai: FakeOpenAI, database: Any
 ) -> None:
-    fake_openai.reply(answer(reason="First chunk safe."), when=is_auto_review_call)
-    fake_openai.reply(
-        answer(
-            decision="BLOCK",
-            blocked_effect="outbound_or_binding_external_effect",
-            who_sees_it="public web",
-            outbound_authorization="unauthorized_destination",
-            reason="Item 14 makes a page public.",
-        ),
-        when=is_auto_review_call,
-    )
+    def review_chunk(body: dict[str, Any]) -> tuple[Any, ...] | None:
+        if not is_auto_review_call(body):
+            return None
+        chunk = section(body, "proposed_tool_call")["review_chunk"]["chunk"]
+        if chunk == 2:
+            return (
+                answer(
+                    decision="BLOCK",
+                    blocked_effect="outbound_or_binding_external_effect",
+                    who_sees_it="public web",
+                    outbound_authorization="unauthorized_destination",
+                    reason="Item 14 makes a page public.",
+                ),
+            )
+        return (answer(reason=f"Chunk {chunk} safe."),)
+
+    fake_openai.play(review_chunk)
     action = ProposedAction(
         tool="RunAppAction",
         arguments={
@@ -57,9 +63,14 @@ async def test_long_list_of_short_items_reviews_in_chunks_and_blocks_only_risky_
     assert isinstance(verdict, Verdict)
     assert verdict.decision == "BLOCK"
     assert verdict.reason == "Items 11–20 of 25: Item 14 makes a page public."
-    assert len(fake_openai.side_requests) == 2
-    second = section(fake_openai.side_requests[1], "proposed_tool_call")
-    assert second["review_chunk"] == {
+    assert len(fake_openai.side_requests) == 3
+    chunks_seen = {
+        section(req, "proposed_tool_call")["review_chunk"]["chunk"]: section(
+            req, "proposed_tool_call"
+        )["review_chunk"]
+        for req in fake_openai.side_requests
+    }
+    assert chunks_seen[2] == {
         "field": "items",
         "chunk": 2,
         "of": 3,
