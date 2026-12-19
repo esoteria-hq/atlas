@@ -8,6 +8,7 @@ from atlas import config
 
 WITHOUT_A_ZONE = 86400.0
 LEAST_IN_VIEW = 2 * 3600.0
+DEFAULT_DAY_END_HOUR = 20
 
 
 @dataclass(frozen=True)
@@ -32,4 +33,8 @@ class WorkingDay:
 
 
 def current() -> WorkingDay:
-    return WorkingDay(config.rep_timezone(), config.proactivity_settings().rounds.day_end_hour)
+    rounds = config.proactivity_settings().rounds
+    end_hour = (
+        rounds.day_end_hour if "day_end_hour" in rounds.model_fields_set else DEFAULT_DAY_END_HOUR
+    )
+    return WorkingDay(config.rep_timezone(), end_hour)

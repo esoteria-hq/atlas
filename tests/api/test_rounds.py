@@ -34,6 +34,9 @@ def a_standing_check() -> None:
     from atlas.store import heartbeat_file
 
     heartbeat_file.add("Watch for any charge over $100")
+    paths.config_file().write_text(
+        "proactivity:\n  rounds:\n    day_start_hour: 8\n    day_end_hour: 20\n"
+    )
 
 
 ROUNDS = "# Doing rounds"
@@ -476,7 +479,7 @@ def test_a_rounds_request_carries_the_standing_job_and_v2s_sections_and_no_turn_
         instructions
     )
     assert "One issue gets at most one card" in instructions
-    assert "is work for its Open item: start a Wake-up for it with why" in instructions
+    assert "is work for a Wake-up: start a Wake-up with why" in instructions
     assert "Next check as now" not in instructions and "check now" not in instructions
     assert "Paused is not dismissed" in instructions
     assert "These show the judgment to use, not a shape to copy." in instructions

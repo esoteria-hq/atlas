@@ -27,9 +27,13 @@ from tests.waits import HANG_GUARD, quiet_for
 
 @pytest.fixture(autouse=True)
 def a_standing_check() -> None:
+    from atlas import paths
     from atlas.store import heartbeat_file
 
     heartbeat_file.add("Watch for any charge over $100")
+    paths.config_file().write_text(
+        "proactivity:\n  rounds:\n    day_start_hour: 8\n    day_end_hour: 20\n"
+    )
 
 
 @pytest.fixture

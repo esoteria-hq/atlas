@@ -23,13 +23,14 @@ def level_of(value: object) -> Bringing | None:
 
 
 class RoundSettings(BaseModel):
-    """config.yaml's `proactivity.rounds:` keys: a round every `every_minutes` from
-    `day_start_hour` until `day_end_hour` (24 for midnight) of the user's own day."""
+    """config.yaml's `proactivity.rounds:` keys: a round every `every_minutes` around the clock
+    (`0` to `24`) by default, or between `day_start_hour` and `day_end_hour` (24 for midnight) of
+    the user's own day when explicitly configured."""
 
     model_config = ConfigDict(extra="forbid")
     every_minutes: int = Field(default=60, ge=5, le=1440)
-    day_start_hour: int = Field(default=8, ge=0, le=23)
-    day_end_hour: int = Field(default=20, ge=1, le=24)
+    day_start_hour: int = Field(default=0, ge=0, le=23)
+    day_end_hour: int = Field(default=24, ge=1, le=24)
 
     @model_validator(mode="after")
     def _a_day(self) -> Self:
