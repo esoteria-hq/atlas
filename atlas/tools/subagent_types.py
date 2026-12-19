@@ -384,6 +384,7 @@ _KEEPS_ATLAS = frozenset(
         "ReadBrief",
     }
 )
+_TEAMMATES = frozenset({"CreateTeammate", "UpdateTeammateProfile", "SendToTeammate"})
 _SKILLS = frozenset({"Skill", "RunSkillHelper"})
 _PRIVATE_MESSAGES = frozenset(
     {
@@ -539,6 +540,10 @@ _KEEPS = (
     "Memory, routines, Open items, skills, briefs, connector instructions and the Rolodex change "
     "only through the main agent, which owns the conversation."
 )
+_TEAMMATE_MANAGEMENT = (
+    "Teammate roster changes and teammate-to-teammate handoffs belong to the main agent, "
+    "which owns the conversation."
+)
 _LOADS_SKILLS = (
     "The main agent loads the skills a task needs and passes the steps along; only knowledgeWork "
     "carries skills of its own."
@@ -612,6 +617,7 @@ def _common() -> tuple[tuple[str, frozenset[str]], ...]:
         (_COMMERCE_RECORDS, _COMMERCE),
         (_PROSPECTS, _PROSPECT_CHANGES),
         (_KEEPS, _KEEPS_ATLAS),
+        (_TEAMMATE_MANAGEMENT, _TEAMMATES),
         (_NO_NESTING, SUBAGENT_TOOLS | {"TodoWrite"}),
         (_HANDS_OFF_CODE, frozenset({CODING_AGENT})),
         (_ATLAS_CODE, _CODE_TOOLS),

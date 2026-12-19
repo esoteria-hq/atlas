@@ -81,11 +81,34 @@ class UpdateTeammateProfileParams(BaseModel):
             "(Primary teammate only; omit to edit your own profile)."
         ),
     )
-    name: str | None = Field(default=None, min_length=1, max_length=80)
-    label: str | None = Field(default=None, max_length=80)
-    description: str | None = Field(default=None, max_length=8000)
-    avatar_color: str | None = Field(default=None, min_length=1, max_length=32)
-    avatar_shape: str | None = Field(default=None, min_length=1, max_length=32)
+    name: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=80,
+        description="New unique display name for the Teammate.",
+    )
+    label: str | None = Field(
+        default=None,
+        max_length=80,
+        description="Short role badge shown under the Teammate's name.",
+    )
+    description: str | None = Field(
+        default=None,
+        max_length=8000,
+        description="Standing role instructions injected into every turn of this Teammate.",
+    )
+    avatar_color: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=32,
+        description="Avatar color token for the Teammate.",
+    )
+    avatar_shape: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=32,
+        description="Avatar shape token for the Teammate.",
+    )
     hidden: bool | None = Field(
         default=None,
         description=(
@@ -143,6 +166,8 @@ register(
     schema_from_model(
         "Create a new persistent specialist Teammate with its own dedicated chat session, "
         "optional starter profile memories, and optional paused starter routines. "
+        "Not for one-off background work or quick tasks (use Task instead). "
+        "Returns JSON with the created teammate's id, name, session_id, and counts. "
         "Announce the new Teammate to the user after creating it.",
         CreateTeammateParams,
     ),
@@ -158,7 +183,9 @@ register(
         "Update your own Teammate profile (name, role label, standing description, or avatar). "
         "The Primary teammate can also pass target_name or teammate_id to update another "
         "Teammate's profile or hide/show them in the sidebar (hidden). "
-        "Description changes take effect on the very next turn.",
+        "Not for saving user facts or preferences (use UpdateMemory instead). "
+        "Returns JSON with the updated teammate profile; description changes take effect on the "
+        "very next turn.",
         UpdateTeammateProfileParams,
     ),
     update_teammate_profile,
@@ -172,6 +199,9 @@ register(
     schema_from_model(
         "Send an asynchronous handoff message to another persistent Teammate on your Team roster. "
         "Wakes the target Teammate on its own session to handle the request and reply back. "
+        "Not for talking to the user (use SendToUser instead) or short parallel subtasks "
+        "(use Task). "
+        "Returns JSON confirming the handoff target and queued delivery. "
         "When replying to an inbound handoff from another Teammate, reply via SendToTeammate and "
         "stay silent to the user unless user approval or input is needed.",
         SendToTeammateParams,

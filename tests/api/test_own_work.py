@@ -54,6 +54,7 @@ EVERY_PASS = [
     "lost_access",
     "connected_carry_on",
     "execution_cards",
+    "teammate_routines",
     "routine_runs_expire",
     "routine_runs_wake",
     "open_item_controls",
