@@ -26,7 +26,7 @@ import { useReadPageAhead } from "../page-reads";
 import { RailSessions } from "../session";
 import { ACCOUNT_MENU, type Destination, DAY, RECORDS, WORK, WORK_PAGE } from "./nav";
 import { Keycap } from "../../components/ui/keycap";
-import { RAIL_WIDTH, type RailFold } from "../../store/rail-fold";
+import { type RailFold } from "../../store/rail-fold";
 import { AccountMenu } from "./RailMenus";
 import { RailWork } from "./RailWork";
 import { RailIcon } from "./RailIcon";
@@ -154,7 +154,7 @@ export function Rail({
       aria-label="Atlas"
       data-rail-peeking={peeking ? "" : undefined}
       inert={fold.menu && !menuOpen}
-      style={peeking ? { width: RAIL_WIDTH } : undefined}
+      style={peeking ? { width: fold.expandedWidth } : undefined}
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
       onPointerDown={onPointerDown}
