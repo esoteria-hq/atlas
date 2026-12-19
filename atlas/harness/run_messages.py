@@ -47,6 +47,7 @@ class RunMessages:
         hidden: bool = False,
         *,
         input_kind: task_directions.InputKind = "typed",
+        handoff_json: str | None = None,
     ) -> tasks.Task:
         """Store the user's instruction, preceding outcomes and new task authority together; words
         from Atlas itself grant no authority."""
@@ -55,6 +56,7 @@ class RunMessages:
             text,
             api_content=sent,
             display_metadata=DisplayMetadata(from_atlas=from_atlas, hidden=hidden),
+            handoff_json=handoff_json,
         )
         message_id = add_message(self._connection, session_id, message, now=now.timestamp())
         told_in(self._connection, settled, message_id)

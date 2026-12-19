@@ -126,7 +126,9 @@ async def list_cards(
     return ConnectCardListResult(
         cards=[
             view(connection.database, card, providers)
-            for card in connect_cards.of_session(connection.database, params.session_id)
+            for card in connect_cards.of_session_and_routines(
+                connection.database, params.session_id
+            )
         ]
     )
 

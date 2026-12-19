@@ -25,11 +25,9 @@ DIRECT_CHAT_EXCLUDED = frozenset(
     {
         "SendToUser",
         "ReactToMessage",
-        "UpdateRoutine",
         "UpdateStandingChecks",
         "UpdateLessons",
         "SetWritingFirst",
-        "UpdateOpenItems",
         "ManagePlaybook",
         "ReadRoutineSource",
         "GenerateBrief",
@@ -37,6 +35,9 @@ DIRECT_CHAT_EXCLUDED = frozenset(
         "UpdateBriefNotes",
         "CodingAgent",
         "FetchConnectedActivity",
+        "CreateTeammate",
+        "UpdateTeammateProfile",
+        "SendToTeammate",
     }
 )
 

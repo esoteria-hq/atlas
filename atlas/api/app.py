@@ -21,7 +21,6 @@ from atlas.api import (
     mcp_app_cards,
     model_setup_cards,
     onepassword_broker,
-    routine_controls,
     saved_logins,
     screen_control,
     secret_requests,
@@ -54,6 +53,8 @@ from atlas.api.proposed_cards import DeskCards
 from atlas.api.recordings import RecordingProcessor
 from atlas.api.refused_input import refused_input
 from atlas.api.rolodex_changes import RolodexFollowers
+from atlas.api.routine_controls import ControlRuntime as _Controls
+from atlas.api.routine_controls import run as _run_control
 from atlas.api.shares import add_share_routes
 from atlas.api.sign_in_name import RemembersSignInName
 from atlas.api.sign_ins import SignIns
@@ -150,7 +151,7 @@ def create_app(
     )
 
     async def routine_control(tool: str, args: JsonObject, context: ToolContext) -> str:
-        return await routine_controls.invoke(agent, accounts, tool, args, context)
+        return await _run_control(_Controls(agent, accounts, sessions), tool, args, context)
 
     def wake(cards: list[Card]) -> None:
         chat_wakes.wake(agent, connection, cards, now=clock().timestamp())
@@ -692,8 +693,14 @@ def _listen_cloud(
         def publish_update(session_id: str, update: ComputerUpdate) -> None:
             if update.state in {"waiting_for_turn", "ready"}:
                 tasks.resource_wait(connection, session_id, update.state == "waiting_for_turn")
-            asyncio.get_running_loop().call_soon(
-                sessions.publish, session_id, computer_update(update)
-            )
+            payload = computer_update(update)
+            loop = asyncio.get_running_loop()
+            loop.call_soon(sessions.publish, session_id, payload)
+            owner = screen_control.teammate_owner_session(connection, session_id, update.task_id)
+            if owner is not None and owner[0] != session_id:
+                mirrored = (
+                    payload if payload.task_id else payload.model_copy(update={"task_id": owner[1]})
+                )
+                loop.call_soon(sessions.publish, owner[0], mirrored)
 
         cloud_computer.listen(publish_update)

@@ -6,14 +6,20 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.api.contracts.approvals import ApprovalCard, CardAbout
 from atlas.api.contracts.computer import ScreenRequestedPayload
-from atlas.api.contracts.events import CodeStepDetail, JsonValue, SentFileView, SentMessageType
+from atlas.api.contracts.events import (
+    CodeStepDetail,
+    JsonValue,
+    SentFileView,
+    SentMessageType,
+)
+from atlas.api.contracts.events import Effort as Effort
 from atlas.api.contracts.info_cards import InfoCard, InfoCardsShownPayload
 from atlas.api.contracts.message_files import MessageFileView
 from atlas.api.contracts.request_keys import Keyed
+from atlas.api.contracts.teammates import MessageHandoffView
 from atlas.work_areas import WorkArea
 
 type ChatMode = Literal["direct", "teammate"]
-type Effort = Literal["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"]
 
 
 class SessionListParams(BaseModel):
@@ -51,6 +57,10 @@ class _SessionSummary(BaseModel):
             "Whether this chat streams replies directly (`direct`) or talks through SendToUser "
             "(`teammate`)."
         ),
+    )
+    teammate_id: str | None = Field(
+        default=None,
+        description="The Teammate owning this persistent session; null for non-teammate chats.",
     )
 
 
@@ -336,6 +346,12 @@ class HistoryMessage(BaseModel):
         default=None,
         description=(
             "Elapsed reasoning duration in seconds for a direct chat reply; null when none."
+        ),
+    )
+    handoff: MessageHandoffView | None = Field(
+        default=None,
+        description=(
+            "Structured bot-to-bot handoff metadata for a Teammate handoff message; null otherwise."
         ),
     )
 

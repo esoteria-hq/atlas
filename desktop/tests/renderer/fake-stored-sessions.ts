@@ -31,6 +31,7 @@ export interface StoredSession {
   /** When Atlas last sent the user a message there mid-run (SendToUser), which the engine stores
    * as it goes; the reply's own record comes only when the run ends. */
   lastSentAt?: number;
+  teammateId?: string | null;
 }
 
 /** Each Comeback's Next look the chat shows, on any page, as `session.history` names them. */
@@ -120,6 +121,8 @@ export class FakeStoredSessions extends Map<string, StoredSession> {
       interrupted = false,
       files = [] as MessageFileView[],
       card = null as AttachedCard | null,
+      thoughts = [] as string[],
+      thoughtSeconds = null as number | null,
     } = {},
   ): number {
     this.touch(sessionId);
@@ -134,6 +137,8 @@ export class FakeStoredSessions extends Map<string, StoredSession> {
       compacted: false,
       files,
       ...(card && { card }),
+      ...(thoughts.length > 0 ? { thoughts } : {}),
+      ...(thoughtSeconds !== null ? { thought_seconds: thoughtSeconds } : {}),
     });
     return id;
   }
@@ -176,6 +181,7 @@ export class FakeStoredSessions extends Map<string, StoredSession> {
         last_reply_at: lastReply(session),
         area: this.areas.get(id) ?? null,
         chat_mode: this.modes.get(id) ?? "teammate",
+        teammate_id: session.teammateId ?? null,
         model_override: this.modelOptions.get(id)?.model_override ?? null,
         effort_override: this.modelOptions.get(id)?.effort_override ?? null,
       }));

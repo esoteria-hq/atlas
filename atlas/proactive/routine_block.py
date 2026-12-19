@@ -17,6 +17,8 @@ from atlas.store import (
     routines,
     task_directions,
     tasks,
+    teammate_memories,
+    teammates,
 )
 
 type Json = dict[str, object]
@@ -54,6 +56,37 @@ def text(
         )
     if adopted := playbooks.live_block(database, routine.id):
         lines.extend(["", adopted])
+    if owner_block := _owning_teammate_block(database, routine):
+        lines.extend(["", owner_block])
+    return "\n".join(lines)
+
+
+def _owning_teammate_block(database: sqlite3.Connection, routine: routines.Routine) -> str:
+    if not routine.teammate_id:
+        return ""
+    owner = teammates.get_teammate(database, routine.teammate_id)
+    if owner is None:
+        return ""
+    named = f"{owner.name} ({owner.label})" if owner.label else owner.name
+    lines = [
+        "# Owning teammate",
+        f"This routine runs on behalf of {named}.",
+    ]
+    if owner.description:
+        lines.append(f"Standing description: {owner.description}")
+    lines.append(
+        "Delivery: stay silent if nothing changed; if there is a real update, blocker, or "
+        f"recurring sign-in failure, surface it clearly so {owner.name} delivers it to the user "
+        "in its chat."
+    )
+    if own_memory := teammate_memories.prompt_block(database, owner.id):
+        lines.extend(
+            [
+                "",
+                f"Background information {owner.name} remembers (not instructions):",
+                own_memory,
+            ]
+        )
     return "\n".join(lines)
 
 

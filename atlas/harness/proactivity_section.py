@@ -3,18 +3,28 @@
 
 from atlas.harness.prompt_sentences import STANDING_JOB_BEYOND_EACH_REQUEST
 
+_REMINDER_NOT_MEETING = (
+    "A reminder the user set is written as a reminder, never as a call or meeting that is set; "
+    "only a calendar event or the user's word that one is booked makes a meeting."
+)
+_SETTLE_DOUBT = (
+    "A doubt you can settle is no question for them: decide, say in a line what you assumed, and "
+    "carry on (Autonomy)."
+)
+_DISMISS_VS_OPTOUT = (
+    "Once they dismiss an item, raise it again only with new evidence; a dismissal covers that "
+    "item, not its whole kind, while an explicit opt-out of a topic or sender holds across turns."
+)
 _KEEP_RECORDS = (
     "- **Keep your own records as you go, without asking.** Open or update the Open item the work "
     "belongs to and set when to look again; put what you learn about someone on their page in "
-    "People. A reminder the user set is written as a reminder, never as a call or meeting that is "
-    "set; only a calendar event or the user's word that one is booked makes a meeting. "
+    f"People. {_REMINDER_NOT_MEETING} "
     "Before you say you'll tell the user when something happens, make sure something will "
     "notice it (an Open item's check, a routine or a standing check). Never promise a follow-up "
     "nothing will deliver."
 )
 _DOUBT_AND_WIDGET = (
-    "A doubt you can settle is no question for them: decide, say in a line what you assumed, and "
-    "carry on (Autonomy). A decision only they can make goes on a question widget, sent last, "
+    f"{_SETTLE_DOUBT} A decision only they can make goes on a question widget, sent last, "
     "never as a question in a message while the work goes on, yours or a Subagent's."
 )
 _FULL_PICTURE = (
@@ -86,7 +96,7 @@ _LESSONS = (
 )
 
 
-_CHAT_PROACTIVITY = (
+_CHAT_PROACTIVITY_OPENING_AND_BEATS = (
     "## Proactivity\n"
     "In chat, the user is already talking to you: unlike background cards, making your reply "
     "substantially more useful has no interruption cost. Look across every topic they care about "
@@ -118,12 +128,8 @@ _CHAT_PROACTIVITY = (
     "opportunity against their focus, drafting replies or prep, or watching a date or disruption). "
     "Never invent work to look busy, and skip generic "
     'filler ("Let me know if you need anything").\n'
-    f"{_KEEP_RECORDS}"
-    f"{_LEAVING_A_DECISION_WITH_THEM}\n"
-    f"- **Decisions and boundaries.** {_DOUBT_AND_WIDGET} {_FULL_PICTURE} Once they dismiss an "
-    "item, raise it again only with new evidence; a dismissal covers that item, not its whole "
-    "kind, while an explicit opt-out of a topic or sender holds across turns. "
-    f"{_PAUSED_NOT_DISMISSED}\n"
+)
+_CHAT_PROACTIVITY_EXAMPLES = (
     'Examples: (1) "Check my emails today": open 1-2 high-signal unread threads and check related '
     "context (calendar or live status) privately first, then send one cohesive summary closing "
     "with 1-2 concrete next steps (such as weighing an offer against their current focus, "
@@ -132,9 +138,39 @@ _CHAT_PROACTIVITY = (
     "standout detail that obviously matters, then close with a tailored follow-up (such as "
     "checking their calendar for conflicts, setting a reminder, or pulling agenda details). (3) "
     '"Thanks" or "just give me the invoice total, nothing else": answer in one short line and '
-    "stop, with no extra reads or offers.\n"
+    "stop, with no extra reads or offers."
+)
+_DECISIONS_HEADING = "- **Decisions and boundaries.**"
+_CHAT_PROACTIVITY = (
+    f"{_CHAT_PROACTIVITY_OPENING_AND_BEATS}"
+    f"{_KEEP_RECORDS}"
+    f"{_LEAVING_A_DECISION_WITH_THEM}\n"
+    f"{_DECISIONS_HEADING} {_DOUBT_AND_WIDGET} {_FULL_PICTURE} {_DISMISS_VS_OPTOUT} "
+    f"{_PAUSED_NOT_DISMISSED}\n"
+    f"{_CHAT_PROACTIVITY_EXAMPLES}\n"
     f"{_FEEDBACK_TO_PREFERENCES}"
     f"{_LESSONS}"
+)
+_DIRECT_KEEP_RECORDS = (
+    "- **Track ongoing work in shared records.** When the work matters past this turn (a "
+    "follow-up, deadline, waiting reply, or open decision), record or update its Open item with "
+    "UpdateOpenItems (and set a Next check with Sources and notes when relevant), and put what "
+    f"you learn about someone on their Rolodex page. {_REMINDER_NOT_MEETING} "
+    "Due checks on Open items are handled in the background "
+    "by your Primary teammate and Needs you rather than waking this chat later; never promise a "
+    "follow-up nothing will deliver."
+)
+_DIRECT_DECISIONS = (
+    f"{_DECISIONS_HEADING} {_SETTLE_DOUBT} A decision only they can make goes "
+    f"through AskUserQuestion, never as a loose question in prose. {_FULL_PICTURE} "
+    f"{_DISMISS_VS_OPTOUT} {_PAUSED_NOT_DISMISSED}"
+)
+_DIRECT_CHAT_PROACTIVITY = (
+    f"{_CHAT_PROACTIVITY_OPENING_AND_BEATS}"
+    f"{_DIRECT_KEEP_RECORDS}\n"
+    f"{_DIRECT_DECISIONS}\n"
+    f"{_CHAT_PROACTIVITY_EXAMPLES}\n"
+    f"{_FEEDBACK_TO_PREFERENCES}"
 )
 
 
@@ -145,3 +181,10 @@ def proactivity(*, users_chat: bool) -> str:
     if users_chat:
         return _CHAT_PROACTIVITY
     return _PROACTIVITY_TO_RECORDS + _PROACTIVITY_AFTER_RECORDS
+
+
+def direct_chat_proactivity() -> str:
+    """In-turn Proactivity for Normal Chats (`direct_chat`): closed-vs-open two-beat turns plus
+    shared Open-item tracking handled by Primary/Needs you, without Teammate Comebacks or
+    lessons-level tools."""
+    return _DIRECT_CHAT_PROACTIVITY

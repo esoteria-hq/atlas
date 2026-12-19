@@ -13,11 +13,11 @@ from atlas.config import capabilities, rep_name, token_trials
 from atlas.config_coding_agents import configured_acp_harnesses, users_coding_agents_on
 from atlas.harness import chat_sections as text
 from atlas.harness import nobody_asked_sections as nobody_asked
-from atlas.harness import session_context
+from atlas.harness import session_context, teammate_prompt
 from atlas.harness.background_run_text import ROUTINE_RUN
 from atlas.harness.computer_sections import SELF_HOSTED, your_computer
 from atlas.harness.delegating_prompt import delegating, delegating_for_chat
-from atlas.harness.proactivity_section import proactivity
+from atlas.harness.proactivity_section import direct_chat_proactivity, proactivity
 from atlas.harness.prompt_sentences import (
     CODE_CHANGES_HEADING,
     NO_VIDEOS,
@@ -38,6 +38,7 @@ from atlas.store import (
     references,
     routines,
     tasks,
+    teammates,
 )
 from atlas.store.lifecycles import TASKS
 from atlas.store.sessions import Message
@@ -73,6 +74,9 @@ DIRECT_CHAT_HOW_A_TURN_WORKS = (
     "- When a decision truly requires the user's input, call AskUserQuestion instead of "
     "asking in plain prose. Never ask to confirm an action whose tool makes its own approval "
     "card; call the tool directly so its card appears.\n"
+    "- If the user asks to set up a recurring routine or standing watch, create it with "
+    "UpdateRoutine and let them know their Primary teammate now owns it and will deliver its "
+    "updates in Primary's chat and Needs you.\n"
     "- Publish files you create with PublishFile and reference them cleanly in your reply."
 )
 
@@ -99,9 +103,10 @@ class ChatFacts:
     user_name: str | None = field(default_factory=rep_name)
     user_addresses: tuple[str, ...] = ()
     reference_topics: tuple[str, ...] = ()
+    teammate_block: str = ""
 
 
-def chat_facts(database: sqlite3.Connection) -> ChatFacts:
+def chat_facts(database: sqlite3.Connection, *, session_id: str | None = None) -> ChatFacts:
     """The profile as the chat's per-turn blocks say it now."""
     return ChatFacts(
         connectors=tuple(
@@ -118,6 +123,7 @@ def chat_facts(database: sqlite3.Connection) -> ChatFacts:
         user_name=users_name(database),
         user_addresses=tuple(sorted(own_addresses.of_the_user(database))),
         reference_topics=references.prompt_topics(database),
+        teammate_block=teammate_prompt.teammate_block(database, session_id) if session_id else "",
     )
 
 
@@ -166,7 +172,7 @@ def build(
         ).replace("{audio}", text.LISTENING_AUDIO if listens_to_audio() else ""),
         text.NEVER_SEND,
         nobody_asked.autonomy(kind),
-        "" if direct else proactivity(users_chat=kind.users_chat),
+        direct_chat_proactivity() if direct else proactivity(users_chat=kind.users_chat),
         text.WHEN_YOUR_ACTION_NEEDS_APPROVAL,
         _code_changes(names, live=interactive),
         _with_rules(text.SECURITY, load_first, ("purchases", "payment-check"), bullet=True),
@@ -200,6 +206,7 @@ def build(
     ]
     context = [
         f"{conversation_started(started_at, zone)}.",
+        "" if direct else facts.teammate_block,
         text.connector_instructions(list(facts.connector_notes)),
         references_block(facts.reference_topics),
         text.memory_context(memory),
@@ -338,11 +345,48 @@ def routines_now(
     if _READS_THE_REMINDER not in frozen_prompt:
         return ""
     listed = routines.users_routines(database)
-    now = automation_status([_routine_line(database, each, zone, running) for each in listed])
+    owner_names: dict[str, str] = {}
+    current_teammate_id: str | None = None
+    if any(each.teammate_id for each in listed):
+        owner_names = {
+            member.id: member.name
+            for member in teammates.list_teammates(database, include_hidden=True)
+        }
+        running_task = tasks.find(database, running) if running else None
+        if running_task is not None:
+            current = teammates.find_by_session(database, running_task.session_id)
+            current_teammate_id = current.id if current is not None else None
+    now = automation_status(
+        [
+            _routine_line(
+                database,
+                each,
+                zone,
+                running,
+                owner_tag=_owner_tag(each.teammate_id, owner_names, current_teammate_id),
+            )
+            for each in listed
+        ]
+    )
     seen = _last_status(history)
     if seen is None:
         return now if listed else ""
     return "" if seen == now else now
+
+
+def _owner_tag(
+    teammate_id: str | None,
+    owner_names: dict[str, str],
+    current_teammate_id: str | None,
+) -> str:
+    if not teammate_id:
+        return ""
+    name = owner_names.get(teammate_id)
+    if not name:
+        return ""
+    if current_teammate_id is not None and teammate_id == current_teammate_id:
+        return f", owner: you ({name})"
+    return f", owner: {name}"
 
 
 def _last_status(history: Sequence[Message]) -> str | None:
@@ -422,7 +466,12 @@ def _namespace(namespace: str, tools: list[str], *, hints: bool) -> str:
 
 
 def _routine_line(
-    database: sqlite3.Connection, routine: routines.Routine, zone: tzinfo, running: str | None
+    database: sqlite3.Connection,
+    routine: routines.Routine,
+    zone: tzinfo,
+    running: str | None,
+    *,
+    owner_tag: str = "",
 ) -> str:
     trigger = routines.trigger(routine)
     if trigger is None:
@@ -443,7 +492,10 @@ def _routine_line(
         else ""
     )
     last = routines.last_run(database, routine.id, other_than=running)
-    return f"- {routine.name} ({routine.id}) [{state}]: {when}; {next_run}{_last_run(last, zone)}"
+    return (
+        f"- {routine.name} ({routine.id}) [{state}{owner_tag}]: "
+        f"{when}; {next_run}{_last_run(last, zone)}"
+    )
 
 
 def _last_run(run: tasks.Task | None, zone: tzinfo) -> str:

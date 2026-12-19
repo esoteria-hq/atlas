@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfoNotFoundError
 
 from pydantic import ValidationError
 
-from atlas.api import event_choices, routine_canvases, routine_needs
+from atlas.api import event_choices, routine_canvases, routine_needs, teammate_routines
 from atlas.api.brief_cadence import built_in_cadence
 from atlas.api.brief_execution import SKILLS, stop_automatic
 from atlas.api.brief_run_now import run_now
@@ -149,6 +149,7 @@ def shown(
         {
             "id": routine.id,
             "name": routine.name,
+            "teammate_id": routine.teammate_id,
             "area": work_area_rules.routine_area(connection, routine.id),
             "instruction": routine.instruction,
             "description": routine.description,
@@ -239,6 +240,7 @@ def _listed(database: sqlite3.Connection, params: RoutineListParams) -> list[rou
             else routines.list_routines(database)
         )
         if r is not None
+        and (params.teammate_id is None or r.teammate_id == params.teammate_id)
         and not database.execute(
             "SELECT 1 FROM open_item_checks WHERE routine_id=?", (r.id,)
         ).fetchone()
@@ -313,10 +315,7 @@ def save_definition(
     if params.id in {"brief:" + k for k in SKILLS}:
         raise RpcError(
             RpcErrorCode.INVALID_PARAMS,
-            (
-                "Change built-in timing in brief settings and its workflow through"
-                " its personal skill."
-            ),
+            "Change built-in timing in brief settings and its workflow through its personal skill.",
         )
     try:
         previous = routines.find(connection.database, params.id) if params.id else None
@@ -378,12 +377,19 @@ def save_definition(
                     connection.database, routine.id, previous_scope, new_scope
                 )
             routine_memory.ensure(connection.database, routine.id, new_scope)
+            teammate_routines.bind_from_save(connection.database, routine.id, params)
     except (ValueError, ZoneInfoNotFoundError) as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
     current = routines.find(connection.database, routine.id) or routine
     if current.enabled:
         custom_webhooks.arm(current.id)
     event_choices.fence(connection.agent, connection.database, routine.id, now, keeping=keeping)
+    teammate_routines.notify_routine_changed(
+        connection,
+        connection.database,
+        current.id,
+        teammate_ids=(previous.teammate_id if previous else None, current.teammate_id),
+    )
     return RoutineSaveResult(routine=view(connection.database, current, now=now))
 
 
@@ -468,6 +474,7 @@ async def fix(connection: Connection, params: RoutineFixParams) -> RoutineFixRes
             coordinator_reports.answered(database, task_id, params.answer.strip(), now)
         else:
             routine_stuck.fixed(database, params.routine_id, now)
+    teammate_routines.notify_routine_changed(connection, database, params.routine_id)
     return RoutineFixResult(accepted=True)
 
 
@@ -643,6 +650,7 @@ async def delete(
                 )
             )
         await _interrupt_tasks(connection, derived_ids)
+        teammate_routines.notify_routine_changed(connection, connection.database, params.routine_id)
     return RoutineActionResult(accepted=bool(changed))
 
 
@@ -653,6 +661,8 @@ async def restore(connection: Connection, params: RoutineActionParams) -> Routin
             "WHERE id=?",
             (params.routine_id,),
         ).rowcount
+    if changed:
+        teammate_routines.notify_routine_changed(connection, connection.database, params.routine_id)
     return RoutineActionResult(accepted=bool(changed))
 
 
@@ -780,18 +790,11 @@ async def ingest(connection: Connection, params: EventIngestParams) -> RoutineRu
     if routine.id in {"brief:" + k for k in SKILLS}:
         raise RpcError(
             RpcErrorCode.INVALID_PARAMS,
-            ("Brief routines use their built-in triggers; request an edition with brief.generate."),
+            "Brief routines use their built-in triggers; request an edition with brief.generate.",
         )
-    return RoutineRunResult.model_validate(
-        routine_dispatch.enqueue(
-            connection.agent,
-            connection.database,
-            routine,
-            connection.accounts.clock().timestamp(),
-            routine_dispatch.EnqueueOptions(
-                occurrence="event:" + params.event_id,
-                payload=params.payload,
-            ),
-        ),
-        from_attributes=True,
+    now = connection.accounts.clock().timestamp()
+    opts = routine_dispatch.EnqueueOptions(
+        occurrence="event:" + params.event_id, payload=params.payload
     )
+    enqueued = routine_dispatch.enqueue(connection.agent, connection.database, routine, now, opts)
+    return RoutineRunResult.model_validate(enqueued, from_attributes=True)

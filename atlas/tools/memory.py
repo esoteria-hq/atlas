@@ -9,17 +9,28 @@ No write brings back what the user said to forget
 import asyncio
 import json
 from dataclasses import replace
-from datetime import date
-from typing import Literal, cast
+from datetime import UTC, date, datetime
+from typing import Any, Literal, cast
 
 from pydantic import BaseModel, Field
 
 from atlas.memory import heard, learnings, lessons, stated_name
+from atlas.memory.credentials import holds_a_credential
+from atlas.memory.evidence import NO_AUTHOR, TeammateAuthor, day_words
 from atlas.memory.how_much import only_how_much
 from atlas.memory.layout import CHAR_LIMIT, RULES, SECTIONS, SectionRule
-from atlas.memory.store import NOT_THEIRS, Result, Target
-from atlas.store import rolodex_forgotten, vault
+from atlas.memory.store import NOT_THEIRS, Result, as_teammate
+from atlas.memory.threats import first_threat_message
+from atlas.store import (
+    rolodex_forgotten,
+    routines,
+    tasks,
+    teammate_memories,
+    teammates,
+    vault,
+)
 from atlas.store import rolodex_pages as pages
+from atlas.store.teammate_memories import FactSource, FactUpdate, MemoryKind
 from atlas.tools import step_words
 from atlas.tools.heard_words import carried_in, read_by_the_run, read_in_a_mac_file
 from atlas.tools.registry import (
@@ -105,9 +116,18 @@ _USERS_WORD_DESC = (
     "kept and the forget lifted)."
 )
 _SECTION_DESC = (
-    "Required. The section the fact belongs in, which names its file: Name, "
+    "The shared section the fact belongs in, which names its file: Name, "
     "What to call them, Timezone, Notes and Context are USER.md; Facts, How "
-    "you sell and Preferences are MEMORY.md."
+    "you sell and Preferences are MEMORY.md. Required for shared memory writes."
+)
+_SCOPE_DESC = (
+    "In a Teammate session only: 'teammate' saves to this teammate's private memory "
+    "(default when section is omitted); 'shared' saves to USER.md/MEMORY.md visible to all "
+    "Teammates and Chats."
+)
+_KIND_DESC = (
+    "For teammate-scoped memory: 'profile' for standing job rules and preferences (default), "
+    "or 'journal' for dated work notes and observations."
 )
 _WORDS_DESC = (
     "Only in work someone else's message started (a change Atlas noticed, a "
@@ -129,6 +149,9 @@ type SectionTitle = Literal[
 ]
 
 
+type MemoryScope = Literal["teammate", "shared"]
+
+
 class UpdateMemoryParams(BaseModel):
     action: Literal["write", "replace", "forget"] = Field(
         description="Required. write saves a new fact; replace atomically updates old_fact with "
@@ -139,7 +162,9 @@ class UpdateMemoryParams(BaseModel):
         description="Required. One self-contained sentence." + _FORGET_FACT,
     )
     old_fact: str | None = Field(default=None, description=_OLD_FACT_DESC)
-    section: SectionTitle = Field(description=_SECTION_DESC + _FORGET_SECTION)
+    section: SectionTitle | None = Field(default=None, description=_SECTION_DESC + _FORGET_SECTION)
+    scope: MemoryScope | None = Field(default=None, description=_SCOPE_DESC)
+    memory_kind: MemoryKind = Field(default="profile", description=_KIND_DESC)
     words: str | None = Field(default=None, description=_WORDS_DESC)
     users_word: str | None = Field(default=None, description=_USERS_WORD_DESC)
 
@@ -147,7 +172,9 @@ class UpdateMemoryParams(BaseModel):
 class WriteOnlyMemoryParams(BaseModel):
     action: Literal["write"] = Field(description="Required. write saves the fact.")
     fact: str = Field(min_length=1, description="Required. One self-contained sentence.")
-    section: SectionTitle = Field(description=_SECTION_DESC)
+    section: SectionTitle | None = Field(default=None, description=_SECTION_DESC)
+    scope: MemoryScope | None = Field(default=None, description=_SCOPE_DESC)
+    memory_kind: MemoryKind = Field(default="profile", description=_KIND_DESC)
     words: str | None = Field(default=None, description=_WORDS_DESC)
 
 
@@ -225,31 +252,201 @@ RECALL_SCHEMA: JsonObject = schema_from_model(
 )
 
 
+def _owning_teammate(context: ToolContext) -> teammates.Teammate | None:
+    """Resolve the active Teammate for a direct Teammate chat or a Teammate-owned routine run."""
+    direct = teammates.find_by_session(context.database, context.session_id)
+    if direct is not None:
+        return direct
+    task = context.run_state.task
+    if task is None:
+        return None
+    root = tasks.root(context.database, task)
+    routine = routines.of_task(context.database, root.id)
+    if routine is None or not routine.teammate_id:
+        return None
+    return teammates.get_teammate(context.database, routine.teammate_id)
+
+
 async def update_memory(args: JsonObject, context: ToolContext) -> str:
-    """Write, atomically replace, or forget one fact in its section's file."""
+    """Write, atomically replace, or forget one fact in teammate or shared memory."""
+    direct = teammates.find_by_session(context.database, context.session_id)
+    owner = direct or _owning_teammate(context)
+    scope = args.get("scope")
+    if scope not in (None, "teammate", "shared"):
+        return tool_error("'scope' must be 'teammate' or 'shared'.", success=False)
+    if scope == "teammate" and owner is None:
+        return tool_error(
+            "'scope' can be 'teammate' only inside a Teammate session or Teammate routine.",
+            success=False,
+        )
+    use_teammate = scope == "teammate" or (
+        direct is not None and scope is None and not args.get("section")
+    )
+    if owner is not None and use_teammate:
+        result = _update_teammate_memory(args, context, owner, routine_run=direct is None)
+        if context.decision.routine_control is not None and json.loads(result).get("success"):
+            await context.decision.routine_control(
+                "teammate_memory_changed", {"teammate_id": owner.id}, context
+            )
+        return result
+    author = TeammateAuthor(owner.id, owner.name) if owner is not None else NO_AUTHOR
+    return await _update_shared_memory(args, context, author)
+
+
+async def _update_shared_memory(
+    args: JsonObject, context: ToolContext, author: TeammateAuthor
+) -> str:
     parsed = _parse_update(args)
     if isinstance(parsed, str):
         return parsed
     action, fact, rule, old_fact = parsed
     target, section = rule.target, rule.title
     if action == "forget":
-        if context.memory_writes == "heard":
-            return _NOT_THEIRS
-        return _json(await asyncio.to_thread(context.memory.remove, target, fact))
+        return (
+            _NOT_THEIRS
+            if context.memory_writes == "heard"
+            else _json(await asyncio.to_thread(context.memory.remove, target, fact))
+        )
     if action == "replace" and context.memory_writes != "full":
         return _NOT_THEIRS
     checked = _check_write_guards(args, context, rule.key, fact)
     if isinstance(checked, str):
         return checked
-    marks = checked
     if context.memory_writes == "heard":
-        return await _heard(context, target, fact, section, _text(args.get("words")))
-    result = (
-        await asyncio.to_thread(context.memory.replace, target, old_fact, fact, section)
-        if action == "replace"
-        else await asyncio.to_thread(context.memory.add, target, fact, section)
+        return await _heard(context, rule, fact, _text(args.get("words")), author)
+    with as_teammate(author):
+        result = (
+            await asyncio.to_thread(context.memory.replace, target, old_fact, fact, section)
+            if action == "replace"
+            else await asyncio.to_thread(context.memory.add, target, fact, section)
+        )
+    return _json(
+        _with_lessons(rule.key, _lifting(context, checked, result), context.clock().date())
     )
-    return _json(_with_lessons(rule.key, _lifting(context, marks, result), context.clock().date()))
+
+
+def _parse_teammate_update(args: JsonObject) -> tuple[str, str, MemoryKind | None] | str:
+    action = args.get("action")
+    if action in _OLD_ACTIONS or "operations" in args or "target" in args:
+        return tool_error(_OLD_SHAPE, success=False)
+    if action not in ("write", "replace", "forget"):
+        got = f" (got '{action}')" if action else ""
+        return tool_error(f"'action' must be 'write', 'replace' or 'forget'{got}.", success=False)
+    fact = _text(args.get("fact")).strip()
+    if not fact:
+        return tool_error(f"'fact' is required for '{action}'.", success=False)
+    raw_kind = args.get("memory_kind")
+    if raw_kind is not None and raw_kind not in ("profile", "journal"):
+        return tool_error("'memory_kind' must be 'profile' or 'journal'.", success=False)
+    return action, fact, raw_kind
+
+
+def _update_teammate_memory(
+    args: JsonObject,
+    context: ToolContext,
+    teammate: teammates.Teammate,
+    *,
+    routine_run: bool = False,
+) -> str:
+    parsed = _parse_teammate_update(args)
+    if isinstance(parsed, str):
+        return parsed
+    action, fact, raw_kind = parsed
+    if action == "forget":
+        return _forget_teammate_memory(context, teammate, fact, raw_kind)
+    if action == "replace" and (routine_run or context.memory_writes != "full"):
+        return _NOT_THEIRS
+    kind: MemoryKind = raw_kind or "profile"
+    if routine_run and kind != "journal":
+        return tool_error(
+            "Routine runs may only write dated 'journal' entries to teammate memory "
+            "(pass memory_kind='journal').",
+            success=False,
+        )
+    if blocked := _teammate_write_refusal(context, fact):
+        return blocked
+    return _write_or_replace_teammate_memory(args, context, teammate, kind)
+
+
+def _teammate_write_refusal(context: ToolContext, fact: str) -> str | None:
+    if threat := first_threat_message(fact):
+        return tool_error(threat, success=False)
+    if holds_a_credential(fact):
+        return tool_error(
+            "Blocked: content contains a service credential, which must never be kept in memory.",
+            success=False,
+        )
+    return _vault_refusal(context, [fact])
+
+
+def _forget_teammate_memory(
+    context: ToolContext,
+    teammate: teammates.Teammate,
+    fact: str,
+    kind: MemoryKind | None,
+) -> str:
+    if context.memory_writes == "heard":
+        return _NOT_THEIRS
+    try:
+        removed = teammate_memories.forget_fact(context.database, teammate.id, fact, kind=kind)
+    except ValueError as error:
+        return tool_error(str(error), success=False)
+    if removed is None:
+        return tool_error(f"No teammate memory matched '{fact}'.", success=False)
+    return _json(
+        {
+            "success": True,
+            "done": True,
+            "scope": "teammate",
+            "memory_kind": removed.kind,
+            "teammate_id": teammate.id,
+            "removed_entry": removed.fact,
+            "message": "Teammate memory removed.",
+        }
+    )
+
+
+def _write_or_replace_teammate_memory(
+    args: JsonObject,
+    context: ToolContext,
+    teammate: teammates.Teammate,
+    kind: MemoryKind,
+) -> str:
+    action = str(args.get("action"))
+    fact = _text(args.get("fact")).strip()
+    now = context.clock().timestamp()
+    try:
+        if action == "replace":
+            old_fact = _text(args.get("old_fact")).strip()
+            if not old_fact:
+                return tool_error("'old_fact' is required for 'replace'.", success=False)
+            saved = teammate_memories.replace_fact(
+                context.database, teammate.id, FactUpdate(old_fact, fact, kind), now=now
+            )
+            message = "Teammate memory replaced."
+        else:
+            saved = teammate_memories.write_fact(
+                context.database,
+                teammate.id,
+                fact,
+                now=now,
+                source=FactSource(kind=kind, source_session_id=context.session_id),
+            )
+            message = "Teammate memory saved."
+    except (LookupError, ValueError) as error:
+        return tool_error(str(error), success=False)
+    return _json(
+        {
+            "success": True,
+            "done": True,
+            "scope": "teammate",
+            "memory_kind": saved.kind,
+            "teammate_id": teammate.id,
+            "memory_id": saved.id,
+            "fact": saved.fact,
+            "message": message,
+        }
+    )
 
 
 def _parse_update(args: JsonObject) -> tuple[str, str, SectionRule, str] | str:
@@ -316,14 +513,54 @@ def recall_memory(args: JsonObject, context: ToolContext) -> str:
         return tool_error("'since' comes after 'until'.", success=False)
     kept = _kept_names()
     named = rolodex_forgotten.naming(context.database, kept)
-    facts = learnings.search(
+    shared = learnings.search(
         query,
         limit,
         forgotten=lambda text: bool(named(text)),
         since=since,
         until=until,
     )
-    return _json({"success": True, "facts": facts})
+    teammate = _owning_teammate(context)
+    if teammate is None:
+        return _json({"success": True, "facts": shared})
+    own = _teammate_recall(context, teammate.id, query, limit, (since, until))
+    merged = [
+        *own,
+        *[{**item, "scope": "shared", "label": "[Shared memory]"} for item in shared],
+    ][:limit]
+    return _json({"success": True, "facts": merged})
+
+
+def _teammate_recall(
+    context: ToolContext,
+    teammate_id: str,
+    query: str,
+    limit: int,
+    window: tuple[date | None, date | None],
+) -> list[dict[str, Any]]:
+    since, until = window
+    kept = _kept_names()
+    hits = teammate_memories.search_facts(context.database, teammate_id, query, limit=limit)
+    out: list[dict[str, Any]] = []
+    for item in hits:
+        learned_day = datetime.fromtimestamp(item.learned_at, UTC).date()
+        if since is not None and learned_day < since:
+            continue
+        if until is not None and learned_day > until:
+            continue
+        if rolodex_forgotten.named_in(context.database, item.fact, kept):
+            continue
+        out.append(
+            {
+                "scope": "teammate",
+                "kind": item.kind,
+                "label": f"[Own memory ({item.kind})]",
+                "fact": item.fact,
+                "date": day_words(learned_day),
+                "source_session_id": item.source_session_id,
+            }
+        )
+    return out
 
 
 def _parse_day(raw: object, name: str) -> tuple[date | None, str | None]:
@@ -397,21 +634,27 @@ def _lifting(context: ToolContext, marks: tuple[int, ...], result: Result) -> Re
     return result
 
 
-async def _heard(context: ToolContext, target: Target, fact: str, section: str, words: str) -> str:
+async def _heard(
+    context: ToolContext,
+    rule: SectionRule,
+    fact: str,
+    words: str,
+    author: TeammateAuthor = NO_AUTHOR,
+) -> str:
     said = context.memory.said_now()
     if said is None or said.status != "heard":
         return _NOT_THEIRS
     read_in = {context.session_id, *([said.session_id] if said.session_id else [])}
     if not read_by_the_run(context.database, read_in, words):
         return tool_error(_WORDS_NEEDED, success=False)
-    said = replace(said, words=words.strip())
+    said = replace(said, words=words.strip(), author=author or said.author)
     if read_in_a_mac_file(context.database, read_in, words):
         said = replace(said, where="mac_files", heard_from=None)
     elif not carried_in(context.database, said.session_id, said.message_id, words):
         said = replace(said, where="atlas_work", heard_from=None)
     if refusal := _vault_refusal(context, [fact, *said.evidence_texts()]):
         return refusal
-    return _json(await asyncio.to_thread(heard.hear, target, fact, section, said))
+    return _json(await asyncio.to_thread(heard.hear, rule.target, fact, rule.title, said))
 
 
 def _text(value: object) -> str:

@@ -56,6 +56,7 @@ def test_search_returns_matching_chat_sessions_best_match_first_each_with_a_snip
         "last_reply_at",
         "snippet",
         "chat_mode",
+        "teammate_id",
     }
 
 

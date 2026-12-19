@@ -44,6 +44,7 @@ from atlas.store import (
     sessions,
     suggestion_events,
     takes,
+    teammates,
     traces,
     wake_ups,
 )
@@ -89,6 +90,7 @@ DECLARED: tuple[Declaration, ...] = (
     *search_embeddings.FORGETTING,
     *self_improvement_forget.FORGETTING,
     *references.FORGETTING,
+    *teammates.FORGETTING,
 )
 
 

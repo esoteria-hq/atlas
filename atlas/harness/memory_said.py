@@ -7,7 +7,8 @@ from datetime import UTC, datetime
 
 from atlas.config import rep_timezone
 from atlas.memory.daily import Said, Where
-from atlas.store import observations, tasks
+from atlas.memory.evidence import TeammateAuthor
+from atlas.store import observations, tasks, teammates
 from atlas.store.run_kind import DISCUSSIONS, started_by_the_user
 
 type Clock = Callable[[], datetime]
@@ -42,6 +43,11 @@ def said_in_task(
     return said
 
 
+def _author(database: sqlite3.Connection, session_id: str) -> TeammateAuthor:
+    tm = teammates.find_by_session(database, session_id)
+    return TeammateAuthor(tm.id, tm.name) if tm is not None else TeammateAuthor()
+
+
 def _heard(database: sqlite3.Connection, root: tasks.Task, clock: Clock) -> Said:
     source, heard_from = observations.sender_of(database, root.id) or ("", None)
     return Said(
@@ -52,6 +58,7 @@ def _heard(database: sqlite3.Connection, root: tasks.Task, clock: Clock) -> Said
         _now(clock),
         "heard",
         heard_from,
+        author=_author(database, root.session_id),
     )
 
 
@@ -73,6 +80,7 @@ def _newest_words(
         str(row[0]),
         session_id,
         datetime.fromtimestamp(float(row[2]), rep_timezone() or UTC),
+        author=_author(database, session_id),
     )
 
 

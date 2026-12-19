@@ -39,6 +39,7 @@ from atlas.api.contracts.approvals import (
     ApprovalCard,
     CardAbout,
     CardEnd,
+    CardTeammate,
     SpokenConfirm,
 )
 from atlas.api.contracts.financial import FinancialView
@@ -82,6 +83,7 @@ from atlas.store import (
     routines,
     sessions,
     spoken_approvals,
+    teammates,
 )
 from atlas.store.approvals import Card, JsonObject
 from atlas.store.card_outcomes import card_outcome
@@ -391,6 +393,7 @@ class _BatchReads:
     abouts: dict[str, CardAbout]
     ends: dict[str, CardEnd | None]
     urgencies: dict[str, card_urgency.Urgency]
+    card_teammates: dict[str, teammates.Teammate]
 
 
 def _batch_reads(
@@ -410,6 +413,9 @@ def _batch_reads(
     redrafted, returned = _pending_meta(database, cards)
     withdrawn = card_outcomes.endings(database, cards)
     spoken_counts = spoken_approvals.counts(database) if cards else {}
+    card_teammates = teammates.by_approval_cards(
+        database, [(card.id, card.session_id) for card in cards]
+    )
     perm_cache: dict[tuple[str, str], permission_levels.ActionPermission] = {}
 
     def permission_of(connection_id: str, action: str) -> permission_levels.ActionPermission:
@@ -471,6 +477,7 @@ def _batch_reads(
         abouts=abouts,
         ends=ends,
         urgencies=urgencies,
+        card_teammates=card_teammates,
     )
 
 
@@ -537,6 +544,7 @@ def _cards_viewed(
                 if financial_value and financial_value["assessment"]
                 else reason,
                 "about": reads_batch.abouts.get(owner.task_id) if owner else None,
+                "teammate": _card_teammate(reads_batch.card_teammates.get(card.id)),
                 "changed_in_revision": _changed_in_revision(
                     card, reads_batch.redrafted.get(card.id)
                 )
@@ -560,6 +568,17 @@ def _cards_viewed(
         decided = card_outcome(card, reads_batch.withdrawn.get(card.id))
         viewed.append(shown.model_copy(update={"outcome": outcome_view(shown, decided)}))
     return viewed
+
+
+def _card_teammate(member: teammates.Teammate | None) -> CardTeammate | None:
+    if member is None:
+        return None
+    return CardTeammate(
+        id=member.id,
+        name=member.name,
+        label=member.label,
+        session_id=member.session_id,
+    )
 
 
 def _changed_in_revision(card: Card, redrafted_from: JsonObject | None) -> list[str]:

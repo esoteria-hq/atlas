@@ -69,6 +69,7 @@ KEEPS_IT: tuple[Holder, ...] = (
     _session("execution_cards", "discussion_session_id", "the user's talk about a card"),
     _session("brief_notes", "session_id", "the user's note on a brief"),
     _session("routines", "chat_session_id", "the chat a routine reports to"),
+    _session("teammates", "session_id", "a teammate's persistent conversation"),
     _session(
         "routine_proposals",
         "session_id",
@@ -277,6 +278,7 @@ GOES_WITH_IT = frozenset(
         "task_todos.task_id",
         "tasks.session_id",
         "tasks.parent_id",
+        "teammate_memories.source_session_id",
         "trace_calls.run_id",
         "trace_calls.job_run_id",
         "trace_experiments.source_run_id",

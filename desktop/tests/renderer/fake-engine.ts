@@ -36,6 +36,7 @@ import { FakeRequestKeys } from "./fake-request-keys";
 import { FakeAutoReview } from "./fake-auto-review";
 import { FakeCodingHarnesses } from "./fake-coding-harnesses";
 import { FakeOnePassword } from "./fake-onepassword";
+import { FakeTeammates } from "./fake-teammates";
 import { FakeAutoReviewNumbers } from "./fake-auto-review-numbers";
 import { FakePermissionLevels } from "./fake-permission-levels";
 import { FakeAudio } from "./fake-audio";
@@ -471,13 +472,14 @@ export class FakeEngine extends FakeWorkEngine {
   voiceMemos: { [callId: string]: { segments: string[]; truncated: boolean } } = {};
   voiceMemoRefusal: string | null = null;
   readonly codingHarnesses = new FakeCodingHarnesses();
-
+  readonly teammates = new FakeTeammates();
   /** Every method of the contract, answered as the engine answers it. */
   readonly handlers: { [M in RpcMethod]: Handler<M> } = {
     ...MCP_HANDLERS,
     ...commerceHandlers,
     ...this.codingHarnesses.handlers,
     ...new FakeOnePassword().handlers,
+    ...this.teammates.handlers,
     "source.list": (_params, { answer }) => answer({ catalogue: [], connections: [] }),
     ...healthHandlers(this),
     "desktop.beats": ({ beats }, { answer }) => answer({ kept: beats.length }),
@@ -611,7 +613,7 @@ export class FakeEngine extends FakeWorkEngine {
     ...this.rolodex.answers,
     ...this.rolodexPages.handlers,
     "session.history": ({ session_id, turns, before }, { answer, refuse }) => {
-      const stored = this.stored.get(session_id);
+      const stored = this.knows(session_id) ? this.stored.get(session_id) : undefined;
       if (!stored) return refuse(notFound(session_id));
       const all = stored.messages.filter((message) => before == null || message.id < before);
       const asked = all.filter((message) => message.role === "rep");
@@ -740,11 +742,15 @@ export class FakeEngine extends FakeWorkEngine {
   ): void {
     const session = this.liveSession(sessionId);
     const comeback = session.run?.comeback;
+    const thoughts = session.run?.thoughts ?? [];
+    const thoughtSeconds = session.run?.thoughtSeconds ?? null;
     session.run = null;
     const silentComeback = comeback && !payload.text && !parts.length && !payload.call_ids?.length;
     if (payload.status !== "error" && !silentComeback) {
       this.stored.store(sessionId, "atlas", payload.text, parts, {
         interrupted: payload.status === "interrupted",
+        thoughts,
+        thoughtSeconds,
       });
       const reply = this.stored.session(sessionId).messages.at(-1);
       if (reply && payload.call_ids?.length) reply.call_ids = [...payload.call_ids];
@@ -759,12 +765,10 @@ export class FakeEngine extends FakeWorkEngine {
   storeStep(sessionId: string): void {
     this.stored.touch(sessionId);
   }
-
   storeCorrection(sessionId: string): number {
     this.stored.touch(sessionId);
     return this.stored.newId();
   }
-
   forget(socket: FakeSocket): void {
     for (const session of this.sessions.values()) session.sockets.delete(socket);
   }
@@ -780,7 +784,8 @@ export class FakeEngine extends FakeWorkEngine {
     if (waiter) waiter(run);
     else this.runs.push(run);
   }
-  private knows = (sessionId: string) => this.sessions.has(sessionId) || this.stored.has(sessionId);
+  private knows = (id: string) =>
+    this.teammates.ensureSession(this.stored, id) || this.sessions.has(id) || this.stored.has(id);
   setStatusLine(sessionId: string, text: string | null, onCloudComputer = false): void {
     this.liveSession(sessionId);
     this.statusLines.set(sessionId, text, onCloudComputer);

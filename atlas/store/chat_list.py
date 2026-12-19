@@ -23,6 +23,7 @@ class _SessionSummary:
     last_activity_at: float
     last_reply_at: float | None
     chat_mode: ChatMode = "teammate"
+    teammate_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -87,14 +88,19 @@ def _columns(active: str) -> str:
         f" WHERE session_id = sessions.id AND role = 'user' AND {SHOWN} AND {NOT_HIDDEN}"
         f" ORDER BY id LIMIT 1), ''), {active}, {_REPLIED}, sessions.area, sessions.starter,"
         " COALESCE(sessions.chat_mode, 'teammate'), sessions.model_override,"
-        " sessions.effort_override"
+        " sessions.effort_override,"
+        " (SELECT id FROM teammates WHERE session_id = sessions.id AND deleted = 0 LIMIT 1)"
     )
 
 
-_LISTED = f"{_WITH} SELECT {_columns(_ACTIVE)} FROM sessions WHERE {REPS_CHAT}"
+_VISIBLE_CHAT = (
+    f"{REPS_CHAT} AND (sessions.message_count > 0"
+    " OR NOT EXISTS (SELECT 1 FROM teammates t WHERE t.session_id = sessions.id))"
+)
+_LISTED = f"{_WITH} SELECT {_columns(_ACTIVE)} FROM sessions WHERE {_VISIBLE_CHAT}"
 _NEWEST = (
     f"{_WITH}, newest(id, active, at) AS MATERIALIZED (SELECT id, {_ACTIVE}, rowid"
-    f" FROM sessions WHERE {REPS_CHAT} ORDER BY 2 DESC, 3 DESC LIMIT ?)"
+    f" FROM sessions WHERE {_VISIBLE_CHAT} ORDER BY 2 DESC, 3 DESC LIMIT ?)"
     f" SELECT {_columns('newest.active')} FROM newest JOIN sessions ON sessions.id = newest.id"
     " ORDER BY newest.active DESC, newest.at DESC"
 )
@@ -119,6 +125,7 @@ def _listed(
         ChatMode,
         str | None,
         Effort | None,
+        str | None,
     ],
 ) -> SessionListEntry:
     (
@@ -132,6 +139,7 @@ def _listed(
         chat_mode,
         model_override,
         effort_override,
+        teammate_id,
     ) = row
     return SessionListEntry(
         id=session_id,
@@ -140,6 +148,7 @@ def _listed(
         last_activity_at=last_activity_at,
         last_reply_at=last_reply_at,
         chat_mode=chat_mode,
+        teammate_id=teammate_id,
         area=area,
         starter=starter,
         model_override=model_override,
@@ -174,6 +183,7 @@ def search_chat_sessions(
             last_activity_at=entries[session_id].last_activity_at,
             last_reply_at=entries[session_id].last_reply_at,
             chat_mode=entries[session_id].chat_mode,
+            teammate_id=entries[session_id].teammate_id,
             snippet=snippet_parts(snippet),
         )
         for session_id, snippet in snippets.items()

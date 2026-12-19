@@ -383,6 +383,7 @@ class RoutineSaveParams(Keyed):
             "trigger sources did not change."
         ),
     )
+    teammate_id: str | None = Field(default=None, min_length=1, max_length=128)
 
 
 class SkippedOccurrence(BaseModel):
@@ -510,6 +511,10 @@ class RoutineView(BaseModel):
     cadence: str | None = None
     id: str
     name: str
+    teammate_id: str | None = Field(
+        default=None,
+        description="The Teammate owning this routine; null when unassigned.",
+    )
     area: WorkArea | None = Field(
         default=None,
         description=(
@@ -601,6 +606,7 @@ class RoutineListParams(BaseModel):
     run_words: RoutineRunWordsShown = Field(
         default="whole", description="A desktop that doesn't ask reads each run's words whole."
     )
+    teammate_id: str | None = Field(default=None, min_length=1, max_length=128)
 
 
 class RoutineRunWordsParams(BaseModel):

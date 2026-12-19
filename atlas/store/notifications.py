@@ -128,6 +128,12 @@ def _waited(
     if (
         owner is not None
         and need in {"approval", "question", "stuck"}
+        and is_teammate_routine(database, owner)
+    ):
+        return
+    if (
+        owner is not None
+        and need in {"approval", "question", "stuck"}
         and _for_the_coordinator(database, owner, now)
     ):
         return
@@ -156,7 +162,19 @@ def _routine_muted(database: sqlite3.Connection, task_id: str) -> bool:
     return bool(row and row[0])
 
 
+def is_teammate_routine(database: sqlite3.Connection, task_id: str) -> bool:
+    row = database.execute(
+        "SELECT 1 FROM execution_cards c JOIN routines r ON r.id=c.routine_id "
+        "WHERE c.task_id=? AND c.origin_kind='routine' AND r.teammate_id IS NOT NULL "
+        "AND r.id NOT LIKE 'brief:%'",
+        (task_id,),
+    ).fetchone()
+    return row is not None
+
+
 def _finished(database: sqlite3.Connection, task_id: str, status: str, now: float) -> None:
+    if status in ("completed", "failed") and is_teammate_routine(database, task_id):
+        return
     if status == "completed" and (
         is_quiet(database, task_id)
         or _nothing_to_show(database, task_id)

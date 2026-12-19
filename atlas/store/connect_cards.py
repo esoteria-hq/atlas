@@ -160,6 +160,40 @@ def of_session(database: sqlite3.Connection, session_id: str) -> list[ConnectCar
     ]
 
 
+def of_session_and_routines(database: sqlite3.Connection, session_id: str) -> list[ConnectCard]:
+    """The session's Connect cards plus any waiting Connect cards from routines owned by its
+    Teammate, oldest first."""
+    cards = of_session(database, session_id)
+    owner_row = database.execute(
+        "SELECT id FROM teammates WHERE session_id=? AND deleted=0 LIMIT 1",
+        (session_id,),
+    ).fetchone()
+    if owner_row is None:
+        return cards
+    owner_id = str(owner_row[0])
+    seen = {card.id for card in cards}
+    routine_rows = database.execute(
+        "WITH RECURSIVE family(id, session_id) AS ("
+        "SELECT ec.task_id, t.session_id FROM execution_cards ec "
+        "JOIN routines r ON r.id = ec.routine_id "
+        "JOIN tasks t ON t.id = ec.task_id "
+        "WHERE r.deleted = 0 AND r.teammate_id = ? "
+        "UNION ALL "
+        "SELECT t.id, t.session_id FROM tasks t JOIN family f ON t.parent_id = f.id) "
+        f"SELECT {_COLUMNS} FROM connect_cards WHERE state='waiting' "
+        "AND (task_id IN (SELECT id FROM family) OR session_id IN (SELECT session_id FROM family)) "
+        "ORDER BY asked_at, rowid",
+        (owner_id,),
+    ).fetchall()
+    for row in routine_rows:
+        card = _card(row)
+        if card.id not in seen:
+            seen.add(card.id)
+            cards.append(card)
+    cards.sort(key=lambda card: card.asked_at)
+    return cards
+
+
 def reaches(connection: connections.Connection, *, account: str, workspace: str) -> bool:
     """Whether `connection` is one the work can use: any account when neither is named, else that
     address (or name) and a workspace named in full, ignoring case, spaces and marks. A part of a

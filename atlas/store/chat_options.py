@@ -10,11 +10,11 @@ from atlas.store.db import transaction
 type ChatMode = Literal["direct", "teammate"]
 
 
-class _Unset:
+class Unset:
     pass
 
 
-UNSET = _Unset()
+UNSET = Unset()
 
 
 @dataclass(frozen=True)
@@ -39,16 +39,16 @@ def set_model_override(
     connection: sqlite3.Connection,
     session_id: str,
     *,
-    model_override: str | None | _Unset = UNSET,
-    effort_override: Effort | None | _Unset = UNSET,
+    model_override: str | None | Unset = UNSET,
+    effort_override: Effort | None | Unset = UNSET,
 ) -> None:
     """Update per-session model and/or reasoning effort overrides on a stored session."""
     updates: list[str] = []
     values: list[object] = []
-    if not isinstance(model_override, _Unset):
+    if not isinstance(model_override, Unset):
         updates.append("model_override = ?")
         values.append(model_override)
-    if not isinstance(effort_override, _Unset):
+    if not isinstance(effort_override, Unset):
         updates.append("effort_override = ?")
         values.append(effort_override)
     if not updates:

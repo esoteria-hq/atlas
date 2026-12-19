@@ -19,7 +19,7 @@ from typing import Any, cast
 from atlas import paths
 from atlas.folder_delete import delete_folder
 from atlas.memory.credentials import masked
-from atlas.memory.evidence import STATUSES, WHERE, Status, Where
+from atlas.memory.evidence import STATUSES, WHERE, Status, TeammateAuthor, Where
 from atlas.memory.files import append_records, records
 from atlas.memory.layout import RULES, Section, Target
 
@@ -53,6 +53,7 @@ class Said:
     app: str | None = None
     title: str | None = None
     url: str | None = None
+    author: TeammateAuthor = TeammateAuthor()
 
     def evidence_texts(self) -> list[str]:
         """Every quoted or displayed source field that a daily record will retain."""
@@ -400,6 +401,27 @@ def _replace(path: Path, lines: Sequence[str]) -> None:
         temporary.unlink(missing_ok=True)
 
 
+def forget_by_teammate(teammate_id: str, learning_ids: Collection[str]) -> None:
+    """Drop every daily learning authored by `teammate_id` or named in `learning_ids`."""
+    ids = set(learning_ids)
+    for on in days():
+        path = paths.daily_file(on)
+        try:
+            raw = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as error:
+            logger.warning("Daily file %s not read during teammate forget: %s", path.name, error)
+            continue
+        lines = records(raw)
+        kept = [
+            line
+            for line in lines
+            if (held := _parsed(line)) is None
+            or (held.id not in ids and held.said.author.id != teammate_id)
+        ]
+        if kept != lines:
+            _replace(path, kept)
+
+
 def forget_all() -> None:
     """Delete every daily file (the user's Forget everything). Called under the writer's lock."""
     delete_folder(paths.daily_dir())
@@ -428,6 +450,11 @@ def _fields(learning: Learned) -> dict[str, Any]:
         "app": said.app,
         "title": said.title,
         "url": said.url,
+        **(
+            {"teammate_id": said.author.id, "teammate_name": said.author.name}
+            if said.author
+            else {}
+        ),
     }
 
 
@@ -469,6 +496,10 @@ def _parsed(line: str) -> Learned | None:
             fields.get("app"),
             fields.get("title"),
             fields.get("url"),
+            TeammateAuthor(
+                raw_tid if isinstance(raw_tid := fields.get("teammate_id"), str) else "",
+                raw_tname if isinstance(raw_tname := fields.get("teammate_name"), str) else "",
+            ),
         )
         return Learned(fields["id"], fields["learning"], fields["target"], fields["section"], said)
     except (AttributeError, KeyError, TypeError, ValueError):

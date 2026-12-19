@@ -48,6 +48,8 @@ class NewMessage:
     words: str
     at: float
     where: Where
+    teammate: str | None = None
+    specialist_teammate: bool = False
 
 
 @contextmanager
@@ -90,7 +92,18 @@ def _collect_messages(
     used = 0
     more = False
     with closing(rows):
-        for id_, session_id, role, said, at, source, discussion in rows:
+        for (
+            id_,
+            session_id,
+            role,
+            said,
+            at,
+            source,
+            discussion,
+            tm_name,
+            tm_label,
+            tm_is_primary,
+        ) in rows:
             by: Literal["user", "atlas"] = "user" if role == "user" else "atlas"
             if not isinstance(said, str) or not said:
                 continue
@@ -102,7 +115,24 @@ def _collect_messages(
             where: Where = (
                 "card_discussion" if discussion else "compose" if source == "compose" else "chat"
             )
-            found.append(NewMessage(int(id_), str(session_id), by, words, float(at), where))
+            specialist = tm_name is not None and not bool(tm_is_primary)
+            teammate = (
+                (f"{tm_name} ({tm_label})" if specialist and tm_label else str(tm_name))
+                if specialist
+                else None
+            )
+            found.append(
+                NewMessage(
+                    int(id_),
+                    str(session_id),
+                    by,
+                    words,
+                    float(at),
+                    where,
+                    teammate=teammate,
+                    specialist_teammate=specialist,
+                )
+            )
     return found, more
 
 
@@ -122,13 +152,16 @@ def new_messages_batch(
         " GROUP BY s.id, s.source)"
         " SELECT m.id, m.session_id, m.role,"
         f" CASE WHEN m.role = 'tool' THEN {_SENT_WORDS} ELSE m.content END,"
-        " m.created_at, own.source, own.discussion"
+        " m.created_at, own.source, own.discussion,"
+        " tm.name, tm.label, tm.is_primary"
         " FROM own"
         " LEFT JOIN memory_upkeep_read r ON r.session_id = own.id"
+        " LEFT JOIN teammates tm ON tm.session_id = own.id AND tm.deleted = 0"
         " CROSS JOIN messages m"
         "  ON m.session_id = own.id AND m.active IN (0, 1) AND m.id > COALESCE(r.read_to, 0)"
         f" WHERE {_SHOWN} AND ("
-        "  (m.role = 'user' AND COALESCE(json_extract(m.display_metadata, '$.from_atlas'), 0) = 0)"
+        "  (m.role = 'user' AND COALESCE(json_extract(m.display_metadata, '$.from_atlas'), 0) = 0"
+        "   AND m.handoff_json IS NULL)"
         f"  OR {_SAID_BY_ATLAS})"
         " ORDER BY m.id",
         (*discussions, *discussions),
@@ -145,9 +178,11 @@ def new_session_user_messages(
     rows = database.execute(
         "SELECT m.id, m.session_id, m.role, m.content, m.created_at, s.source,"
         " EXISTS (SELECT 1 FROM tasks t WHERE t.session_id = s.id"
-        f"  AND t.parent_id IS NULL AND t.toolset IN ({marks})) AS discussion"
+        f"  AND t.parent_id IS NULL AND t.toolset IN ({marks})) AS discussion,"
+        " tm.name, tm.label, tm.is_primary"
         " FROM sessions s"
         " LEFT JOIN memory_upkeep_read r ON r.session_id = s.id"
+        " LEFT JOIN teammates tm ON tm.session_id = s.id AND tm.deleted = 0"
         " CROSS JOIN messages m"
         "  ON m.session_id = s.id AND m.active IN (0, 1) AND m.id > COALESCE(r.read_to, 0)"
         " WHERE s.id = ?"
@@ -157,6 +192,7 @@ def new_session_user_messages(
         f"  AND {_SHOWN}"
         "  AND m.role = 'user'"
         "  AND COALESCE(json_extract(m.display_metadata, '$.from_atlas'), 0) = 0"
+        "  AND m.handoff_json IS NULL"
         " ORDER BY m.id",
         (*discussions, session_id, *discussions),
     )

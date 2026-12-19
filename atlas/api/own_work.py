@@ -33,6 +33,7 @@ from atlas.api import (
     screen_control,
     source_observers,
     task_recovery,
+    teammate_routines,
     upkeep_jobs,
 )
 from atlas.api.approval_cards import ApprovalDesk
@@ -520,6 +521,7 @@ def _recovery_upkeep(engine: Engine, recovery: TaskRecovery) -> list[Concern]:
             ),
         ),
         _each_pass("execution_cards", lambda now: execution_cards.deliver_due(database, now)),
+        _each_pass("teammate_routines", teammate_routines.pass_for(agent, sessions, database)),
         _each_pass("routine_runs_expire", lambda now: routine_recovery.expire(database, now)),
         _each_pass(
             "routine_runs_wake",
@@ -567,12 +569,13 @@ def _own_ticks(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
     if "day_starters" in work:
         ends = RoundEnds(database, engine.side, engine.loops.one_offs)
         optional.append(Concern("day_starters", cadence=EveryPass(ends.tick)))
+    coord = Coordinator(agent, database, engine.sessions)
     ticks = [
         Concern(
             "approval_reveals", cadence=EveryPass(ApprovalReveals(database, engine.sessions).tick)
         ),
         *optional,
-        Concern("coordinator", cadence=EveryPass(Coordinator(agent, database).tick)),
+        Concern("coordinator", cadence=EveryPass(coord.tick)),
         Concern("notification_settle", cadence=EveryPass(NotificationSettle(agent, database).tick)),
         Concern("card_endings", cadence=EveryPass(CardEndings(agent, database, engine.desk).tick)),
     ]

@@ -335,8 +335,11 @@ def _ended_failed(database: sqlite3.Connection, task: Task, result: str, now: fl
 
 
 def _failed_stuck(database: sqlite3.Connection, task_id: str, result: str, now: float) -> bool:
-    from atlas.store import github_events, routines
+    from atlas.store import github_events, notifications, routine_stuck, routines
 
+    if notifications.is_teammate_routine(database, task_id):
+        routine_stuck.stick_teammate_routine_on_failure(database, task_id, result, now)
+        return True
     brief = database.execute(
         "SELECT 1 FROM execution_cards WHERE task_id=? AND routine_id LIKE 'brief:%'", (task_id,)
     ).fetchone()

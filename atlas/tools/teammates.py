@@ -1,0 +1,183 @@
+"""Teammate tools: `CreateTeammate`, `UpdateTeammateProfile`, and `SendToTeammate`."""
+
+from __future__ import annotations
+
+from pydantic import BaseModel, Field
+
+from atlas.tools.registry import (
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
+
+CREATE_TEAMMATE = "CreateTeammate"
+UPDATE_TEAMMATE_PROFILE = "UpdateTeammateProfile"
+SEND_TO_TEAMMATE = "SendToTeammate"
+TEAMMATE_TOOLS = (CREATE_TEAMMATE, UPDATE_TEAMMATE_PROFILE, SEND_TO_TEAMMATE)
+
+
+class StarterRoutineParam(BaseModel):
+    """A starter routine created paused and owned by the new Teammate."""
+
+    name: str = Field(min_length=1, max_length=80, description="Short name for the routine.")
+    instruction: str = Field(
+        min_length=1,
+        max_length=6000,
+        description="Plain-language instructions for what the routine does each run.",
+    )
+    schedule: str | None = Field(
+        default=None,
+        description="Optional 5-field cron or @hourly/@daily/@weekly schedule in local time.",
+    )
+
+
+class CreateTeammateParams(BaseModel):
+    name: str = Field(min_length=1, max_length=80, description="Unique display name.")
+    label: str = Field(default="", max_length=80, description="Short role badge (e.g. Research).")
+    description: str = Field(
+        default="",
+        max_length=8000,
+        description="Standing role instructions injected into every turn of this Teammate.",
+    )
+    avatar_color: str = Field(default="ink", max_length=32, description="Avatar color token.")
+    avatar_shape: str = Field(default="circle", max_length=32, description="Avatar shape token.")
+    starter_memories: list[str] = Field(
+        default_factory=list[str],
+        max_length=50,
+        description="Initial profile facts stored in this Teammate's private memory.",
+    )
+    starter_routines: list[StarterRoutineParam] = Field(
+        default_factory=list[StarterRoutineParam],
+        max_length=20,
+        description="Initial routines created paused (enabled=false) and owned by this Teammate.",
+    )
+    kickstart: bool = Field(
+        default=False,
+        description=(
+            "When true, start an onboarding greeting turn in the new Teammate's chat right away; "
+            "leave false by default so teammate-created Teammates stay silent until opened."
+        ),
+    )
+
+
+class UpdateTeammateProfileParams(BaseModel):
+    teammate_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=128,
+        description=(
+            "Optional target Teammate id (Primary teammate only; omit to edit your own profile)."
+        ),
+    )
+    target_name: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=80,
+        description=(
+            "Optional target Teammate name, case-insensitive "
+            "(Primary teammate only; omit to edit your own profile)."
+        ),
+    )
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    label: str | None = Field(default=None, max_length=80)
+    description: str | None = Field(default=None, max_length=8000)
+    avatar_color: str | None = Field(default=None, min_length=1, max_length=32)
+    avatar_shape: str | None = Field(default=None, min_length=1, max_length=32)
+    hidden: bool | None = Field(
+        default=None,
+        description=(
+            "Hide or show the target Teammate in the sidebar "
+            "(Primary teammate only; Primary itself cannot be hidden)."
+        ),
+    )
+
+
+class SendToTeammateParams(BaseModel):
+    teammate_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=128,
+        description="Target Teammate id from your Team roster (use teammate_id or name).",
+    )
+    name: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=80,
+        description="Target Teammate name from your Team roster (case-insensitive).",
+    )
+    message: str = Field(
+        min_length=1,
+        max_length=12000,
+        description="The request, update, or reply to hand off to the target Teammate.",
+    )
+    title: str | None = Field(
+        default=None,
+        max_length=120,
+        description="Optional short title summarizing this handoff.",
+    )
+
+
+async def _invoke(name: str, args: JsonObject, context: ToolContext) -> str:
+    if context.decision.routine_control is None:
+        return tool_error("Teammate tools are unavailable on this surface.")
+    return await context.decision.routine_control(name, args, context)
+
+
+async def create_teammate(args: JsonObject, context: ToolContext) -> str:
+    return await _invoke(CREATE_TEAMMATE, args, context)
+
+
+async def update_teammate_profile(args: JsonObject, context: ToolContext) -> str:
+    return await _invoke(UPDATE_TEAMMATE_PROFILE, args, context)
+
+
+async def send_to_teammate(args: JsonObject, context: ToolContext) -> str:
+    return await _invoke(SEND_TO_TEAMMATE, args, context)
+
+
+register(
+    CREATE_TEAMMATE,
+    schema_from_model(
+        "Create a new persistent specialist Teammate with its own dedicated chat session, "
+        "optional starter profile memories, and optional paused starter routines. "
+        "Announce the new Teammate to the user after creating it.",
+        CreateTeammateParams,
+    ),
+    create_teammate,
+    namespace="atlas",
+    step=("add", "a Teammate"),
+    effects=Effects(acts=True),
+)
+
+register(
+    UPDATE_TEAMMATE_PROFILE,
+    schema_from_model(
+        "Update your own Teammate profile (name, role label, standing description, or avatar). "
+        "The Primary teammate can also pass target_name or teammate_id to update another "
+        "Teammate's profile or hide/show them in the sidebar (hidden). "
+        "Description changes take effect on the very next turn.",
+        UpdateTeammateProfileParams,
+    ),
+    update_teammate_profile,
+    namespace="atlas",
+    step=("update", "a Teammate's profile"),
+    effects=Effects(acts=True),
+)
+
+register(
+    SEND_TO_TEAMMATE,
+    schema_from_model(
+        "Send an asynchronous handoff message to another persistent Teammate on your Team roster. "
+        "Wakes the target Teammate on its own session to handle the request and reply back. "
+        "When replying to an inbound handoff from another Teammate, reply via SendToTeammate and "
+        "stay silent to the user unless user approval or input is needed.",
+        SendToTeammateParams,
+    ),
+    send_to_teammate,
+    namespace="atlas",
+    step=("send", "a handoff to a Teammate"),
+    effects=Effects(acts=True),
+)

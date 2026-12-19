@@ -231,7 +231,9 @@ def frozen(
             surface=surface or cast(Surface | None, session and session.surface),
             readonly=subagent[1],
             connected=connected_connectors(database),
-            chat_facts=chat_facts(database),
+            chat_facts=chat_facts(
+                database, session_id=None if kind.name == "direct_chat" else session_id
+            ),
             size=size,
             code_session=code_sessions.get(database, session_id),
             **_home(database, session_id, now),
@@ -379,11 +381,23 @@ def rebuilt(
         surface=cast(Surface | None, session.surface),
         readonly=subagent[1] or bool(task and task.readonly),
         connected=connected_connectors(database),
-        chat_facts=chat_facts(database),
+        chat_facts=chat_facts(
+            database, session_id=None if kind.name == "direct_chat" else session_id
+        ),
         size=prompt_size(database, kind, users_own=users_own, model=model),
         code_session=code_sessions.get(database, session_id),
         **_home(database, session_id, moment),
     )
+
+
+def refresh_if_frozen(database: sqlite3.Connection, session_id: str) -> None:
+    """Rebuild and re-freeze `session_id`'s prompt when it already has one (for example after a
+    Teammate's description, name, or primary status is updated)."""
+    session = find_session(database, session_id)
+    if session is None or frozen_system_prompt(database, session_id) is None:
+        return
+    prompt = rebuilt(database, session_id, model=session.model)
+    freeze_system_prompt(database, session_id, prompt)
 
 
 def rebuild_every(database: sqlite3.Connection) -> None:

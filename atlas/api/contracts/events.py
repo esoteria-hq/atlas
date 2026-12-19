@@ -14,6 +14,7 @@ type RunFailure = Literal[
 # What a status line is about: compression starting/done, or automatic subscription failover.
 type StatusKind = Literal["compacting", "compacted", "fallback"]
 type JsonValue = str | int | float | bool | None | list[JsonValue] | dict[str, JsonValue]
+type Effort = Literal["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"]
 
 
 class MessageDeltaPayload(BaseModel):

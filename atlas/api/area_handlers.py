@@ -94,6 +94,7 @@ from atlas.api.suggestion_events import SUGGESTION_EVENT_ANSWERS
 from atlas.api.sync_handlers import SYNC_ANSWERS
 from atlas.api.task_methods import TASK_ANSWERS
 from atlas.api.teaching import TEACHING_ANSWERS
+from atlas.api.teammate_handlers import TEAMMATE_ANSWERS
 from atlas.api.text_send_handlers import TEXT_SEND_ANSWERS
 from atlas.api.trail_handlers import TRAIL_ANSWERS
 from atlas.api.transcript_handlers import TRANSCRIPT_ANSWERS
@@ -200,6 +201,7 @@ AREA_ANSWERS = (
     *SYNC_ANSWERS,
     *TASK_ANSWERS,
     *TEACHING_ANSWERS,
+    *TEAMMATE_ANSWERS,
     *TEXT_SEND_ANSWERS,
     *TRAIL_ANSWERS,
     *TRANSCRIPT_ANSWERS,

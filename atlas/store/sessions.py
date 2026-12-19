@@ -130,6 +130,7 @@ class Message:
     pictures: Sequence[Picture] = ()
     source_refs: tuple[SourceRef, ...] = ()
     notes: Sequence[StoredNote] = ()
+    handoff_json: str | None = None
 
 
 @dataclass(frozen=True)
@@ -150,6 +151,7 @@ class DisplayMessage:
     tool_call_id: str | None = None
     display_metadata: DisplayMetadata = DisplayMetadata()
     compacted: bool = False
+    handoff_json: str | None = None
 
 
 def _session_from_row(row: tuple[Any, ...]) -> Session:
@@ -301,13 +303,14 @@ def add_message(
         task_id,
         sources_json(message.source_refs) if message.source_refs else None,
         chat_display_json(message.display_metadata),
+        message.handoff_json,
     )
     with transaction(connection):
         cursor = connection.execute(
             "INSERT INTO messages (session_id, role, content, api_content, reasoning_items,"
             " reasoning_model, tool_calls, tool_call_id, tool_name, display_metadata, summary,"
-            " created_at, task_id, source_refs, chat_display_metadata) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " created_at, task_id, source_refs, chat_display_metadata, handoff_json) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             params,
         )
         connection.execute(
@@ -515,8 +518,9 @@ def active_history(connection: sqlite3.Connection, session_id: str) -> list[Stor
     rows = connection.execute(
         "SELECT id, role, content, api_content, reasoning_items, tool_calls, tool_call_id,"
         " tool_name, display_metadata, summary, reasoning_model, source_refs,"
-        " chat_display_metadata FROM messages"
+        " chat_display_metadata, handoff_json FROM messages"
         " WHERE session_id=? AND (id=? OR (summary=0 AND (active=1 OR compacted=1) "
+        "AND NOT (role='assistant' AND handoff_json IS NOT NULL) "
         "AND id NOT IN (SELECT message_id FROM compaction_coverage WHERE summary_id=?)))"
         + filter_task
         + " ORDER BY summary DESC, id",
@@ -594,6 +598,7 @@ def _message(r: tuple[Any, ...]) -> Message:
         summary=bool(r[8]),
         reasoning_model=r[9],
         source_refs=read_sources(r[10]) if r[0] == "tool" or r[10] else (),
+        handoff_json=r[12],
     )
 
 
@@ -663,7 +668,7 @@ def display_history(
     messages from `from_id` on and before `before`, when given."""
     rows = connection.execute(
         "SELECT id, role, content, created_at, tool_calls, tool_call_id, display_metadata,"
-        " compacted, chat_display_metadata FROM messages"
+        " compacted, chat_display_metadata, handoff_json FROM messages"
         f" WHERE session_id = ? AND {SHOWN} AND id >= ? AND id < ? ORDER BY id",
         (session_id, from_id or 0, before if before is not None else _NO_END),
     ).fetchall()
@@ -677,6 +682,7 @@ def display_history(
             r[5],
             display_of(r[6], r[8]),
             compacted=bool(r[7]),
+            handoff_json=r[9],
         )
         for r in rows
     ]
@@ -772,6 +778,9 @@ def delete_session(connection: sqlite3.Connection, session_id: str, *, now: floa
             "UPDATE execution_cards SET discussion_session_id = NULL"
             " WHERE discussion_session_id = ?",
             (session_id,),
+        )
+        connection.execute(
+            "DELETE FROM teammates WHERE session_id = ? AND deleted = 1", (session_id,)
         )
         connection.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
         frozen_prompts.drop_unused(connection, *frozen)
