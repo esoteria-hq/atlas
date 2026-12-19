@@ -5,7 +5,12 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CodeSessionView, RpcMethod } from "../../src/contract/generated";
+import type {
+  CodeGitActionResult,
+  CodeGitWorktreeEntry,
+  CodeSessionView,
+  RpcMethod,
+} from "../../src/contract/generated";
 import { EngineContext } from "../../src/renderer/api/engine-context";
 import {
   AttachRepoButton,
@@ -14,6 +19,7 @@ import {
   useCodeSessionControls,
 } from "../../src/renderer/app/session/CodeComposerControls";
 import { Composer } from "../../src/renderer/app/session/Composer";
+import { ToastHost } from "../../src/renderer/components/toast";
 import { IDLE } from "../../src/renderer/store/turns";
 import { createUnsent } from "../../src/renderer/store/unsent";
 import { EngineClient } from "../../src/shared/engine-client";
@@ -50,7 +56,10 @@ const HARNESSES = [
   },
 ] as const;
 
-function startEngine() {
+function startEngine(options?: {
+  worktrees?: CodeGitWorktreeEntry[];
+  onGitAction?: (params: Record<string, unknown>) => CodeGitActionResult;
+}) {
   window.atlas = fakeBridge({
     computer: new FakeComputer(),
     server: DEV_SERVER,
@@ -61,6 +70,7 @@ function startEngine() {
   });
   const reads: { method: string; params: unknown }[] = [];
   const writes: { method: string; params: Record<string, unknown> }[] = [];
+  const worktrees = options?.worktrees ?? [{ path: "/work/atlas", branch: "main", is_main: true }];
   vi.spyOn(client, "request").mockImplementation(((method: RpcMethod, params: unknown) => {
     reads.push({ method, params });
     if (method === "model_key.get") return Promise.resolve({ model: "claude-sonnet" });
@@ -68,7 +78,7 @@ function startEngine() {
     if (method === "code_git.worktrees")
       return Promise.resolve({
         root: "/work/atlas",
-        worktrees: [{ path: "/work/atlas", branch: "main" }],
+        worktrees,
         branches: ["main", "feature"],
       });
     if (method === "code_git.status")
@@ -85,12 +95,18 @@ function startEngine() {
     params: Record<string, unknown>,
   ) => {
     writes.push({ method, params });
+    if (method === "code_git.action" && options?.onGitAction) {
+      return Promise.resolve(options.onGitAction(params));
+    }
     return Promise.resolve({ session: { ...SESSION, ...params } });
   }) as never);
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queries}>
-      <EngineContext value={client}>{children}</EngineContext>
+      <EngineContext value={client}>
+        {children}
+        <ToastHost />
+      </EngineContext>
     </QueryClientProvider>
   );
   return { wrapper, reads, writes };
@@ -316,6 +332,119 @@ describe("Atlas Code composer controls", () => {
         branch: "fix-it",
       }),
     );
+  });
+
+  it("creates a new worktree and switches the session workspace into it", async () => {
+    const { wrapper, writes } = startEngine({
+      onGitAction: (params) => ({
+        ok: true,
+        action: "worktree_create",
+        branch: String(params.branch ?? ""),
+        worktree_path: "/work/atlas-wt-feature-ui",
+        summary: "Created worktree.",
+      }),
+    });
+    const user = userEvent.setup();
+    render(<Wired />, { wrapper });
+
+    await user.click(screen.getByRole("button", { name: "Branch" }));
+    await user.type(
+      await screen.findByRole("textbox", { name: "New worktree branch" }),
+      "feature-ui{Enter}",
+    );
+
+    await waitFor(() =>
+      expect(writes).toEqual([
+        {
+          method: "code_git.action",
+          params: { session_id: "s1", action: "worktree_create", branch: "feature-ui" },
+        },
+        {
+          method: "code_session.update",
+          params: { session_id: "s1", workspace_root: "/work/atlas-wt-feature-ui" },
+        },
+      ]),
+    );
+  });
+
+  it("removes an inactive secondary worktree without switching workspace, never the active or main one", async () => {
+    const { wrapper, writes } = startEngine({
+      worktrees: [
+        { path: "/work/atlas", branch: "main", is_main: true },
+        { path: "/work/atlas-active", branch: "active-branch" },
+        { path: "/work/atlas-old", branch: "old-branch" },
+      ],
+      onGitAction: (params) => ({
+        ok: true,
+        action: "worktree_remove",
+        worktree_path: String(params.worktree_path ?? ""),
+        summary: "Removed worktree.",
+      }),
+    });
+    const user = userEvent.setup();
+    render(<Wired session={{ ...SESSION, workspace_root: "/work/atlas-active" }} />, { wrapper });
+
+    await user.click(screen.getByRole("button", { name: "Branch" }));
+    const removeOld = await screen.findByRole("button", { name: "Remove worktree atlas-old" });
+    expect(screen.queryByRole("button", { name: "Remove worktree atlas" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remove worktree atlas-active" })).toBeNull();
+
+    await user.click(removeOld);
+    await waitFor(() =>
+      expect(writes).toEqual([
+        {
+          method: "code_git.action",
+          params: {
+            session_id: "s1",
+            action: "worktree_remove",
+            worktree_path: "/work/atlas-old",
+          },
+        },
+      ]),
+    );
+    expect(writes.some((call) => call.method === "code_session.update")).toBe(false);
+  });
+
+  it("surfaces worktree errors without switching workspace", async () => {
+    const { wrapper, writes } = startEngine({
+      worktrees: [
+        { path: "/work/atlas", branch: "main", is_main: true },
+        { path: "/work/atlas-dirty", branch: "dirty" },
+      ],
+      onGitAction: (params) => {
+        if (params.action === "worktree_create") {
+          return {
+            ok: false,
+            action: "worktree_create",
+            summary: "branch already checked out elsewhere",
+          };
+        }
+        return {
+          ok: false,
+          action: "worktree_remove",
+          summary: "worktree contains modified or untracked files",
+        };
+      },
+    });
+    const user = userEvent.setup();
+    render(<Wired />, { wrapper });
+
+    await user.click(screen.getByRole("button", { name: "Branch" }));
+    await user.type(
+      await screen.findByRole("textbox", { name: "New worktree branch" }),
+      "taken{Enter}",
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "branch already checked out elsewhere",
+    );
+    expect(writes.some((call) => call.method === "code_session.update")).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: "Branch" }));
+    await user.click(await screen.findByRole("button", { name: "Remove worktree atlas-dirty" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "worktree contains modified or untracked files",
+    );
+    expect(writes.some((call) => call.method === "code_session.update")).toBe(false);
   });
 
   it("switches the workspace to a discovered repo and can detach it", async () => {

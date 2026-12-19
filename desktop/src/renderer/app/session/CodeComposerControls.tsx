@@ -1,19 +1,17 @@
 // Atlas Code's calm composer controls: model/effort, approval, reviewer, context usage ring,
 // and the quiet under-composer line with branch and workspace pickers.
 import { useQuery } from "@tanstack/react-query";
-import { type KeyboardEvent, memo, type ReactNode, useState } from "react";
+import { memo, type ReactNode, useState } from "react";
 import type {
   CodeApprovalMode,
   CodeEffort,
   CodeHarnessChoice,
-  CodeSessionUpdateParams,
   CodeSessionView,
 } from "../../../contract/generated";
 import { reason } from "../../api";
 import {
   useCodeGitAction,
   useCodeGitRepos,
-  useCodeGitWorktrees,
   useCodeHarnesses,
   useCodeSessionUpdate,
 } from "../../api/code-sessions";
@@ -32,8 +30,7 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { cn } from "../../lib/utils";
-
-type CodeSessionPatch = Omit<CodeSessionUpdateParams, "request_key" | "session_id">;
+import { BranchMenu, baseName, Check, type CodeSessionPatch, MenuField } from "./CodeBranchMenu";
 
 type Approval = { mode: CodeApprovalMode; label: string; says: string };
 const ASK: Approval = { mode: "ask", label: "Ask", says: "Ask: approve edits & mutating commands" };
@@ -72,8 +69,6 @@ const installHint = (entry: CodeHarnessChoice): string | undefined => {
   const cmd = entry.command?.trim() || entry.id;
   return `Install \`${cmd}\` to use ${entry.name}`;
 };
-
-const baseName = (path: string): string => path.replace(/\/+$/, "").split("/").pop() || path;
 
 const shortRepoName = (codeSession: CodeSessionView): string => {
   const clean = (codeSession.repo ?? "").trim().replace(/\.git$/, "");
@@ -146,54 +141,6 @@ function MenuShell({
       </DropdownMenuContent>
     </DropdownMenu>
   );
-}
-
-/** A line to type into inside a menu: Enter or the key takes it. Typing never reaches the menu's
- * own letter search. */
-function MenuField({
-  label,
-  placeholder,
-  action,
-  onTake,
-}: {
-  label: string;
-  placeholder: string;
-  action: string;
-  onTake: (value: string) => void;
-}) {
-  const [value, setValue] = useState("");
-  const take = () => {
-    const taken = value.trim();
-    if (!taken) return;
-    setValue("");
-    onTake(taken);
-  };
-  return (
-    <div className="flex items-center gap-1 p-1">
-      <input
-        aria-label={label}
-        placeholder={placeholder}
-        value={value}
-        spellCheck={false}
-        autoComplete="off"
-        onChange={(event) => setValue(event.target.value)}
-        onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
-          event.stopPropagation();
-          if (event.key !== "Enter") return;
-          event.preventDefault();
-          take();
-        }}
-        className="h-8 min-w-0 flex-1 rounded-[6px] bg-well px-2 text-meta text-ink outline-none placeholder:text-ink-3"
-      />
-      <Button type="button" variant="quiet" size="sm" onClick={take}>
-        {action}
-      </Button>
-    </div>
-  );
-}
-
-function Check({ on }: { on: boolean }) {
-  return on ? <Icon name="check" size="xs" /> : <span className="w-[13px]" aria-hidden />;
 }
 
 /** A tiny ring of how much of the model's context the chat has used. */
@@ -632,90 +579,6 @@ function RepoMenu({
         </>
       )}
     </MenuShell>
-  );
-}
-
-function BranchMenu({
-  codeSession,
-  sessionId,
-  onUpdate,
-  onSwitchBranch,
-}: {
-  codeSession: CodeSessionView;
-  sessionId: string;
-  onUpdate: (patch: CodeSessionPatch) => void;
-  onSwitchBranch: (branch: string, create?: boolean) => void;
-}): ReactNode {
-  const [open, setOpen] = useState(false);
-  const trees = useCodeGitWorktrees(sessionId, open).data;
-  const branch = codeSession.branch || "detached";
-  const displayBranch =
-    branch.length > 20 && branch.includes("/") ? branch.slice(branch.indexOf("/") + 1) : branch;
-  const worktree = baseName(codeSession.workspace_root);
-  const fullLabel = worktree ? `${worktree} · ${branch}` : branch;
-  const worktrees = (trees?.worktrees ?? []).filter((tree) => !tree.is_bare);
-  const branches = trees?.branches ?? [];
-  return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger asChild>
-        <Button type="button" variant="picker" aria-label="Branch" className="max-w-[180px]">
-          <Icon name="layers" size="xs" />
-          <span title={fullLabel} className="max-w-[140px] truncate">
-            {displayBranch}
-          </span>
-          <Icon name="down" size="xs" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        aria-label="Branch"
-        align="start"
-        className="min-w-[240px] max-w-[320px]"
-      >
-        {worktrees.length > 1 && (
-          <>
-            <DropdownMenuItem variant="quiet" disabled>
-              Worktrees
-            </DropdownMenuItem>
-            {worktrees.map((tree) => (
-              <DropdownMenuItem
-                key={tree.path}
-                onSelect={() => onUpdate({ workspace_root: tree.path })}
-              >
-                <Check on={tree.path === codeSession.workspace_root} />
-                <span className="min-w-0 flex-1 truncate" title={tree.path}>
-                  {baseName(tree.path)}
-                </span>
-                {tree.branch && <span className="text-faint text-ink-3">{tree.branch}</span>}
-              </DropdownMenuItem>
-            ))}
-            <DropdownMenuSeparator />
-          </>
-        )}
-        {branches.length > 0 && (
-          <>
-            <DropdownMenuItem variant="quiet" disabled>
-              Branches
-            </DropdownMenuItem>
-            {branches.map((name) => (
-              <DropdownMenuItem key={name} onSelect={() => onSwitchBranch(name)}>
-                <Check on={name === codeSession.branch} />
-                <span className="truncate">{name}</span>
-              </DropdownMenuItem>
-            ))}
-            <DropdownMenuSeparator />
-          </>
-        )}
-        <MenuField
-          label="New branch name"
-          placeholder="New branch…"
-          action="Create"
-          onTake={(name) => {
-            onSwitchBranch(name, true);
-            setOpen(false);
-          }}
-        />
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }
 
