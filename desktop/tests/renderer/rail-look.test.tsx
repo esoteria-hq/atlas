@@ -16,15 +16,7 @@ describe("the rail's look", () => {
     await openMainWindow({ engine: new FakeEngine() });
     const pages = rail().querySelector("[data-rail-pages]");
     if (!pages) throw new Error("no rail pages");
-    expect(strokes(pages)).toEqual([
-      "home 1.7",
-      "yes 1.7",
-      "work 1.7",
-      "chev 1.7",
-      "cal 1.7",
-      "people 1.7",
-      "repeat 1.7",
-    ]);
+    expect(strokes(pages)).toEqual(["home 1.7", "yes 1.7", "work 1.7", "chev 1.7", "people 1.7"]);
     const search = within(rail()).getByRole("button", { name: "Search or ask" });
     const fold = within(rail()).getByRole("button", { name: "Collapse sidebar" });
     const account = within(rail()).getByRole("button", { name: /account and settings/ });

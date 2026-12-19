@@ -16,6 +16,7 @@ import { cn } from "../../lib/utils";
 import { variant } from "../../lib/variant";
 import { greetingDraw, rememberGreeted, useGreetedHere } from "../../store/home-greeted";
 import { useNavigator } from "../../store/nav";
+import { useReadPageAhead } from "../page-reads";
 import { needsSentence } from "../needs/NeedsLine";
 import { useScreenMeta } from "../shell/screen-meta";
 import { AskBox } from "./AskBox";
@@ -163,7 +164,7 @@ export function HomeScreen() {
           <HomeModelStatus />
         </div>
       </section>
-      <AskBox rest={false} />
+      <AskBox />
       {invitation === "door" && <HomeSay />}
       {!firstRun && !modelOff && <HomeStarters nextMeeting={next?.title ?? null} />}
       {!firstRun && !modelOff && items.length === 0 && !asksForMail && <HomeModelNudge />}
@@ -178,7 +179,7 @@ export function HomeScreen() {
         <HomeNeeds onShut={onShut} showMe={invitation === "show-me" ? openFirst : null} />
         <HomeOutput />
         <HomeToday today={today} />
-        <HomePulseFooter />
+        <HomePulseFooter hasMeetings={today.left.length > 0} />
       </div>
     </div>
   );
@@ -212,23 +213,54 @@ function HomeStarters({ nextMeeting }: { nextMeeting: string | null }) {
   );
 }
 
-function HomePulseFooter() {
+function HomePulseFooter({ hasMeetings }: { hasMeetings: boolean }) {
   const navigator = useNavigator();
+  const readAhead = useReadPageAhead();
   const routines = useRoutines().data?.routines ?? [];
   const activeRoutines = routines.filter((routine) => routine.on).length;
   const handledToday = (useTodayRecords().data ?? []).filter(
     (record) => record.kind === "did",
   ).length;
-  if (activeRoutines === 0 && handledToday === 0) return null;
-  const parts = [
+  const routineLabel =
     activeRoutines > 0
       ? `${activeRoutines} ${activeRoutines === 1 ? "routine" : "routines"} watching`
-      : null,
-    handledToday > 0 ? `${handledToday} handled today` : null,
-  ].filter(Boolean);
+      : "Routines";
   return (
-    <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-hair-2 pt-3 text-meta text-ink-3">
-      <span className="tabular-nums">{parts.join(" · ")}</span>
+    <footer
+      data-home-pulse-footer=""
+      className="flex flex-wrap items-center justify-between gap-2 border-t border-hair-2 pt-3 text-meta text-ink-3"
+    >
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
+        <button
+          type="button"
+          onPointerEnter={() => readAhead("routines")}
+          onFocus={() => readAhead("routines")}
+          onClick={() => navigator.go("routines")}
+          className="text-ink-2 underline decoration-hair-2 underline-offset-[3px] hover:text-ink"
+        >
+          {routineLabel}
+        </button>
+        {!hasMeetings && (
+          <>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onPointerEnter={() => readAhead("calendar")}
+              onFocus={() => readAhead("calendar")}
+              onClick={() => navigator.go("calendar")}
+              className="text-ink-2 underline decoration-hair-2 underline-offset-[3px] hover:text-ink"
+            >
+              Calendar
+            </button>
+          </>
+        )}
+        {handledToday > 0 && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span>{handledToday} handled today</span>
+          </>
+        )}
+      </div>
       <button
         type="button"
         onClick={() => navigator.go("trail")}

@@ -141,7 +141,7 @@ export function RepMessageView({
   );
 }
 
-function DeliveryStatus({
+export function DeliveryStatus({
   delivery,
   onResend,
   onDelete,

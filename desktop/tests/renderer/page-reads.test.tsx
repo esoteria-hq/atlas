@@ -108,7 +108,7 @@ describe("reading pages before they open", () => {
     const { user } = await openMainWindow({ engine });
     expect(asked(engine, "routine.templates")).toBe(0);
 
-    await user.hover(rail().getByRole("button", { name: "Routines" }));
+    await user.hover(screen.getByRole("button", { name: /routines/i }));
 
     await waitFor(() => {
       expect(asked(engine, "routine.templates")).toBe(1);

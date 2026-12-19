@@ -574,6 +574,10 @@ describe("contextUsedPercent", () => {
     error: null,
     note: null,
     thought: null,
+    thoughts: [],
+    thoughtSeconds: null,
+    thoughtStartedAt: null,
+    handoff: null,
     changedAt: 1,
     rating: null,
     callIds: [],
@@ -664,7 +668,7 @@ describe("contextUsedPercent", () => {
       userMessage("Run tests and fix the diff"),
       atlasReply({
         status: "streaming",
-        thoughts: [{ text: "Checking", detail: "a".repeat(20_000) }],
+        thoughtDetails: [{ text: "Checking", detail: "a".repeat(20_000) }],
         parts: [
           {
             kind: "tool",

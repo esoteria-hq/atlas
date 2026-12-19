@@ -141,7 +141,8 @@ describe("sessions in the rail", () => {
 
     await user.click(screen.getByRole("button", { name: "Start a new chat" }));
 
-    await waitFor(() => expect(said()).toEqual([]));
+    await waitFor(() => expect(screen.queryByText("How is Acme doing?")).toBeNull());
+    expect(screen.getByRole("heading", { name: "What should we work on?" })).toBeVisible();
     expect(screen.getByRole("heading", { level: 1, name: "New chat" })).toBeInTheDocument();
     expect(row("Acme")).not.toHaveAttribute("aria-current");
     await user.type(screen.getByRole("textbox", { name: "Message Atlas" }), "And Globex?{Enter}");

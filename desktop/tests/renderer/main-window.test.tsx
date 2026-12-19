@@ -306,8 +306,8 @@ describe("the main window", () => {
     await user.click(screen.getByRole("button", { name: "Menu" }));
     expect(rail()).not.toHaveAttribute("inert");
 
-    await user.click(page("Calendar"));
-    expect(page("Calendar")).toHaveAttribute("aria-current", "page");
+    await user.click(page("People"));
+    expect(page("People")).toHaveAttribute("aria-current", "page");
     expect(rail()).toHaveAttribute("inert");
   });
 

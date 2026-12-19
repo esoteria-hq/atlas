@@ -10,6 +10,7 @@ import {
   engineDoes,
   openFromRail,
   openSessionPage,
+  openTeammateSession,
   sessionCalls,
   sessionLog,
   wait,
@@ -39,7 +40,7 @@ const atlasMessages = (): HTMLElement[] =>
 describe("the Session page's replies", () => {
   it("the rep sends a message and sees each message Atlas sends in a bubble of its own", async () => {
     const engine = new FakeEngine();
-    const { user, messageBox } = await openSessionPage(engine);
+    const { user, messageBox } = await openTeammateSession(engine);
 
     await user.type(messageBox(), "How is Acme doing?{Enter}");
     const run = await engine.nextRun();
@@ -66,7 +67,7 @@ describe("the Session page's replies", () => {
 
   it("no tool step, thought or step count shows in the chat while Atlas works", async () => {
     const engine = new FakeEngine();
-    const { user, messageBox } = await openSessionPage(engine);
+    const { user, messageBox } = await openTeammateSession(engine);
     await user.type(messageBox(), "Set up a Friday recap{Enter}");
     const run = await engine.nextRun();
     vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
@@ -352,14 +353,14 @@ describe("the Session page's replies", () => {
   it("a held reply shows its line and its button together, not the button while Settings › Language is read", async () => {
     const engine = new FakeEngine();
     engine.modelKey.noKeyFile();
+    const pendingReads: Array<() => void> = [];
+    const read = engine.handlers["model_key.get"];
+    engine.handlers["model_key.get"] = (params, exchange) => {
+      pendingReads.push(() => read(params, exchange));
+    };
     const { user, messageBox } = await openSessionPage(engine);
     await user.type(messageBox(), "ok how do i make it use my chatgpt{Enter}");
     const run = await engine.nextRun();
-    let answerRead = () => {};
-    const read = engine.handlers["model_key.get"];
-    engine.handlers["model_key.get"] = (params, exchange) => {
-      answerRead = () => read(params, exchange);
-    };
 
     await engineDoes(() =>
       run.fail("Atlas has no AI to run on yet.", { held: true, reason: "your_key" }),
@@ -368,7 +369,9 @@ describe("the Session page's replies", () => {
     const log = within(sessionLog());
     expect(log.queryByRole("alert")).toBeNull();
     expect(log.queryByRole("button", { name: "Open Settings › Language" })).toBeNull();
-    await engineDoes(() => answerRead());
+    await engineDoes(() => {
+      for (const answer of pendingReads.splice(0)) answer();
+    });
     expect(await log.findByRole("alert")).toBeInTheDocument();
     expect(log.getByRole("button", { name: "Open Settings › Language" })).toBeInTheDocument();
   });

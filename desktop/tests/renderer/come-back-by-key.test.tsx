@@ -244,11 +244,11 @@ describe.each(["keyboard", "pointer"] as const)(
       lead(by);
       await user.keyboard("{Escape}");
       await screen.findByRole("heading", { level: 1, name: "People" });
-      const calendar = within(rail()).getByRole("button", { name: "Calendar" });
-      act(() => calendar.focus());
+      const people = within(rail()).getByRole("button", { name: "People" });
+      act(() => people.focus());
       held.release();
       await backOnRolodex();
-      expect(document.activeElement).toBe(calendar);
+      expect(document.activeElement).toBe(people);
       expect(keyboardLed()).toBe(by === "keyboard");
     });
   },

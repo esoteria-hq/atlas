@@ -1,15 +1,25 @@
-// The website's voice keys: DictateKey in a chat box, and TalkKey in the top bar to work the page
-// by voice.
-import { useEffect, useRef, useState } from "react";
+// Voice keys: DictateKey in a chat box (works on both desktop via /voice/dictate and web via
+// window.atlas.voice), and TalkKey in the website's top bar to work the page by voice.
+import { use, useEffect, useRef, useState } from "react";
 import type { HeardOutcome, VoiceTake } from "../../preload/bridge";
+import { EngineContext } from "../api/engine-context";
 import { attempt } from "../lib/attempt";
+import { startInlineDictate } from "../lib/inline-dictate";
+import { every } from "../lib/timers";
 import { Icon } from "./icon";
 import { toast } from "./toast";
 import { Button } from "./ui/button";
 
-const CANT_HEAR = "Atlas can't hear you here. Allow the microphone for this site, then try again.";
+const CANT_HEAR = "Atlas can't hear you here. Check your microphone permission, then try again.";
 
-/** Click to talk, click again to type it in. Nothing where the window has no voice of its own. */
+function formatElapsed(totalSeconds: number): string {
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
+/** Click to talk, click again to type it in. Works on web (`window.atlas.voice`) and Electron
+ * desktop (streaming PCM16 to the active engine's `/voice/dictate`). */
 export function DictateKey({
   onWords,
   disabled,
@@ -18,39 +28,93 @@ export function DictateKey({
   disabled?: boolean | undefined;
 }) {
   const voice = window.atlas.voice;
+  const engine = use(EngineContext);
   const [take, setTake] = useState<VoiceTake<string> | null>(null);
   const [busy, setBusy] = useState(false);
-  if (!voice) return null;
+  const [seconds, setSeconds] = useState(0);
+  const activeTake = useRef<VoiceTake<string> | null>(null);
   const listening = take !== null;
+
+  useEffect(() => {
+    if (!listening) return;
+    return every(1000, () => setSeconds((current) => current + 1));
+  }, [listening]);
+
+  useEffect(
+    () => () => {
+      activeTake.current?.cancel();
+      activeTake.current = null;
+    },
+    [],
+  );
+
+  if (!voice && !engine) return null;
+
   const press = async () => {
     if (busy) return;
     setBusy(true);
-    if (take) setTake(null);
+    if (take) {
+      activeTake.current = null;
+      setTake(null);
+      const done = await attempt(
+        take.stop().then((words) => {
+          if (words.trim()) onWords(words.trim());
+        }),
+      );
+      if (!done.ok) toast(CANT_HEAR);
+      setBusy(false);
+      return;
+    }
+    setSeconds(0);
+    const startTake = () => {
+      if (voice) return voice.dictate();
+      if (engine) return startInlineDictate(engine);
+      return Promise.reject(new Error("Atlas can't hear right now."));
+    };
     const done = await attempt(
-      take
-        ? take.stop().then((words) => {
-            if (words.trim()) onWords(words.trim());
-          })
-        : voice.dictate().then(setTake),
+      startTake().then((opened) => {
+        activeTake.current = opened;
+        setTake(opened);
+      }),
     );
     if (!done.ok) {
+      activeTake.current = null;
       setTake(null);
       toast(CANT_HEAR);
     }
     setBusy(false);
   };
+
+  if (listening) {
+    return (
+      <button
+        type="button"
+        data-raw="chip"
+        aria-label="Stop and type it in"
+        aria-pressed
+        title="Stop and type it in"
+        disabled={disabled}
+        onClick={() => void press()}
+        className="inline-flex h-8 flex-none items-center gap-1.5 rounded-full border border-hair-2 bg-paper px-2.5 text-faint font-medium text-rec tabular-nums transition-colors hover:bg-paper-3 disabled:pointer-events-none disabled:opacity-50"
+      >
+        <Icon name="mic" size="s" className="text-rec" />
+        <span>{formatElapsed(seconds)}</span>
+      </button>
+    );
+  }
+
   return (
     <Button
       type="button"
       variant="ghost"
       size="icon"
-      aria-label={listening ? "Stop and type it in" : "Talk"}
-      aria-pressed={listening}
-      title={listening ? "Stop and type it in" : "Talk"}
-      disabled={disabled || (busy && !listening)}
+      aria-label="Talk"
+      aria-pressed={false}
+      title="Talk"
+      disabled={disabled || busy}
       onClick={() => void press()}
     >
-      <Icon name="mic" size="s" className={listening ? "text-rec" : undefined} />
+      <Icon name="mic" size="s" />
     </Button>
   );
 }

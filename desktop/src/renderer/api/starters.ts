@@ -72,14 +72,14 @@ export function againAfter(
  * read says whether any will come. */
 const NOT_READ: StartersTodayResult = { ...NO_STARTERS, preparing: true };
 
-export function useStarters(): {
+export function useStarters(enabled = true): {
   starters: StartersTodayResult;
   /** Their reads have kept failing while Atlas writes them, so they may be out of date. */
   outOfDate: boolean;
 } {
   const [visitedAt] = useState(() => Date.now());
-  const read = useQuery(startersQuery(useChatApi(), visitedAt));
-  const outOfDate = useOutOfDate([read]);
+  const read = useQuery({ ...startersQuery(useChatApi(), visitedAt), enabled });
+  const outOfDate = useOutOfDate(enabled ? [read] : []);
   return { starters: read.data ?? (read.isError ? NO_STARTERS : NOT_READ), outOfDate };
 }
 

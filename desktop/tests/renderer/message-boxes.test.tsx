@@ -2,7 +2,7 @@
 import { within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
-import { engineDoes, openSessionPage, sessionLog } from "./open-session";
+import { engineDoes, openTeammateSession, sessionLog } from "./open-session";
 
 const rows = () => [...sessionLog().querySelectorAll<HTMLElement>("[data-msgrow]")];
 
@@ -13,7 +13,7 @@ function row(index: number): HTMLElement {
 }
 
 async function answeredInTwo(engine: FakeEngine) {
-  const page = await openSessionPage(engine);
+  const page = await openTeammateSession(engine);
   await page.user.type(page.messageBox(), "Who haven't I replied to?{Enter}");
   const run = await engine.nextRun();
   await engineDoes(() => {
@@ -70,7 +70,7 @@ describe("Atlas's messages", () => {
 
   it("show no keys beside a message while Atlas is still working", async () => {
     const engine = new FakeEngine();
-    const page = await openSessionPage(engine);
+    const page = await openTeammateSession(engine);
     await page.user.type(page.messageBox(), "Who haven't I replied to?{Enter}");
     const run = await engine.nextRun();
     await engineDoes(() => run.send("Checking your inbox now."));
@@ -81,7 +81,7 @@ describe("Atlas's messages", () => {
     const rowLayoutClasses = () =>
       rows().map((row) => [...row.children].map((part) => part.className));
     const engine = new FakeEngine();
-    const page = await openSessionPage(engine);
+    const page = await openTeammateSession(engine);
     await page.user.type(page.messageBox(), "Who haven't I replied to?{Enter}");
     const run = await engine.nextRun();
     await engineDoes(() => {

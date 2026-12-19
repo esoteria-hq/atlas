@@ -19,6 +19,19 @@ export async function openSessionPage(
   return { user, messageBox, compose };
 }
 
+/** Opens the main window on an existing `teammate` session (SendToUser bubbles). */
+export async function openTeammateSession(
+  engine: FakeEngine,
+  title = "Teammate chat",
+  server: ServerConnection | null = DEV_SERVER,
+) {
+  engine.stored.createdWith("teammate-1", { chat_mode: "teammate" });
+  engine.stored.session("teammate-1").title = title;
+  const { user, compose } = await openMainWindow({ engine, server });
+  await openFromRail(title);
+  return { user, messageBox, compose };
+}
+
 /** The Session page's box, or Home's ask box before a session opens. */
 export const messageBox = () =>
   screen.queryByRole("textbox", { name: "Message Atlas" }) ??

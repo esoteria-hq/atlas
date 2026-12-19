@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, signIn, statuses } from "./open-main-window";
-import { sessionLog, engineDoes, openSessionPage } from "./open-session";
+import { sessionLog, engineDoes, openSessionPage, openTeammateSession } from "./open-session";
 
 const breadcrumb = () => screen.getByRole("navigation", { name: "Breadcrumb" });
 
@@ -75,7 +75,7 @@ describe("the Session page", () => {
 
   it("while Atlas works the orb moves under its reply, and no step it takes is listed", async () => {
     const engine = new FakeEngine();
-    const { user, messageBox } = await openSessionPage(engine);
+    const { user, messageBox } = await openTeammateSession(engine);
     await user.type(messageBox(), "Remember that I cover the Nordics{Enter}");
     const run = await engine.nextRun();
     const log = within(sessionLog());
@@ -151,7 +151,7 @@ describe("the Session page", () => {
     engine.refusing = true;
     signIn.verdict = "unreachable";
     const { user } = await openMainWindow({ engine });
-    expect(screen.queryByRole("button", { name: "Start" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
     await user.type(screen.getByRole("textbox", { name: "Ask Atlas" }), "Draft a note to Acme");
     await user.click(screen.getByRole("button", { name: "Start" }));
 

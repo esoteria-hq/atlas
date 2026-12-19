@@ -55,10 +55,10 @@ describe("voice at the website", () => {
     await waitFor(() => expect(statuses()).toContain("No card here for Atlas to act on."));
   });
 
-  it("the desktop has no voice keys of its own in the window", async () => {
+  it("the desktop omits the web-only Talk to Atlas key while offering inline mic dictation", async () => {
     await openMainWindow();
 
     expect(screen.queryByRole("button", { name: "Talk to Atlas" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Talk" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Talk" })).toBeInTheDocument();
   });
 });

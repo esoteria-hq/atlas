@@ -10,7 +10,7 @@ import { reviewingCard } from "./fake-execution-reviews";
 import { makeTask } from "./make-world";
 import { drawn } from "./fake-screen-view";
 import { openMainWindow, railTo, shownCard } from "./open-main-window";
-import { engineDoes, openSessionPage, sessionLog } from "./open-session";
+import { engineDoes, openTeammateSession, sessionLog } from "./open-session";
 
 const PRICING = "https://acme.com/pricing";
 const WATCHING =
@@ -32,7 +32,7 @@ const ticketsAsked = (engine: FakeEngine) =>
   engine.requests.filter((request) => request.method === "screen.open");
 
 async function browsing(engine: FakeEngine, browser?: BrowserPlace, { running = false } = {}) {
-  const { user, messageBox } = await openSessionPage(engine);
+  const { user, messageBox } = await openTeammateSession(engine);
   await user.type(messageBox(), "Open Acme's pricing{Enter}");
   const run = await engine.nextRun();
   if (running) makeTask(engine, run.sessionId, "running");

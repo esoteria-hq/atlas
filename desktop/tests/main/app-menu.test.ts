@@ -126,7 +126,7 @@ describe("the menu bar", () => {
     expect(ports.open).toHaveBeenCalledWith("sales");
   });
 
-  it("holds Home, Needs you, Calendar, Rolodex and Routines before the window gives its list", () => {
+  it("holds Home, Needs you, Calendar, People and Routines before the window gives its list", () => {
     const { menu, ports } = bar({ go: FIXED_GO });
     const pages = menu("View").slice(0, 5);
     expect(pages.map((each) => [each.label, each.accelerator])).toEqual([

@@ -48,7 +48,7 @@ describe("a meeting's page", () => {
     expect(crumbs.querySelector('[aria-current="page"]')).toHaveTextContent("Acme");
     expect(
       within(screen.getByRole("navigation", { name: "Atlas" })).getByRole("button", {
-        name: "Calendar",
+        name: "Home",
       }),
     ).toHaveAttribute("aria-current", "page");
   });

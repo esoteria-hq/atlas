@@ -4,6 +4,7 @@ import type {
   AttachedCard,
   CanvasSelection,
   CodeSessionView,
+  Effort,
   Turn,
 } from "../../../contract/generated";
 import { reason } from "../../api";
@@ -23,15 +24,16 @@ import { ScreenContext } from "../../store/screen";
 import { stopKey } from "../../store/turns";
 import type { Unsent } from "../../store/unsent";
 import { AttachedCardChip } from "./AttachedCardView";
+import { ChatModelPicker } from "./ChatModelPicker";
 import {
   CodeComposerInnerControls,
   CodeUnderComposerLine,
   useCodeSessionControls,
 } from "./CodeComposerControls";
 import { AttachKey, FileChips, FileDrop, useMessageFiles } from "./ComposerFiles";
+import { ComposerUsageRing } from "./ComposerUsageRing";
 import { matchOnePasswordMention, OnePasswordMention } from "./OnePasswordMention";
 import { DictateKey } from "../../components/voice-keys";
-import { VoiceKeysHint } from "../../components/ask-frame";
 import type { BoxHandle, BoxHandles } from "./box-handle";
 import {
   activeEmojiQuery,
@@ -73,13 +75,16 @@ export function Composer({
   quoted = null,
   onClearQuote,
   onJumpToQuote,
-  quiet = false,
+  quiet: _quiet = false,
   placeholder,
   handles,
   codeSession = null,
   usagePercent = 0,
   onDetachRepo,
   centered = false,
+  modelOverride = null,
+  effortOverride = null,
+  onModelChange,
 }: {
   sessionId: string | null;
   opened: number;
@@ -104,8 +109,12 @@ export function Composer({
   codeSession?: CodeSessionView | null | undefined;
   usagePercent?: number | undefined;
   onDetachRepo?: (() => void) | undefined;
-  /** Centered empty Code home layout: no sticky bottom chrome, generous card padding. */
+  /** Centered empty home/new-chat layout: no sticky bottom chrome, elevated sheet shadow. */
   centered?: boolean | undefined;
+  modelOverride?: string | null | undefined;
+  effortOverride?: Effort | null | undefined;
+  onModelChange?:
+    ((modelOverride: string | null, effortOverride: Effort | null) => void) | undefined;
 }) {
   const [text, setText] = useUnsent(unsent, sessionId);
   const [caretState, setCaretState] = useState<{ session: string | null; pos: number }>({
@@ -216,23 +225,25 @@ export function Composer({
     box.setSelectionRange(box.value.length, box.value.length);
   }, [opened]);
 
-  const syncCaret = (element: HTMLTextAreaElement) => {
-    const pos = element.selectionStart ?? element.value.length;
-    setCaretState({ session: sessionId, pos });
-    const nextMention = activeMention(element.value, pos);
+  const resetDismissed = (value: string, pos: number) => {
+    const nextMention = activeMention(value, pos);
     if (
       dismissedAt &&
       (dismissedAt.session !== sessionId || nextMention?.start !== dismissedAt.start)
-    ) {
+    )
       setDismissedAt(null);
-    }
-    const nextEmoji = activeEmojiQuery(element.value, pos);
+    const nextEmoji = activeEmojiQuery(value, pos);
     if (
       emojiDismissedAt &&
       (emojiDismissedAt.session !== sessionId || nextEmoji?.start !== emojiDismissedAt.start)
-    ) {
+    )
       setEmojiDismissedAt(null);
-    }
+  };
+
+  const syncCaret = (element: HTMLTextAreaElement) => {
+    const pos = element.selectionStart ?? element.value.length;
+    setCaretState({ session: sessionId, pos });
+    resetDismissed(element.value, pos);
   };
 
   const applyEditAndFocus = (nextText: string, nextCaret: number) => {
@@ -264,16 +275,9 @@ export function Composer({
   const pickMention = (item: MentionItem) => {
     if (!mention) return;
     const next = applyMention(text, mention, item.label);
-    setText(next.text);
-    setCaretState({ session: sessionId, pos: next.caret });
     setDismissedAt({ session: sessionId, start: mention.start });
     setMentionPick({ query: "", index: 0 });
-    nextFrame(() => {
-      const target = field.current;
-      if (!target) return;
-      target.focus();
-      if (target.value === next.text) target.setSelectionRange(next.caret, next.caret);
-    });
+    applyEditAndFocus(next.text, next.caret);
   };
 
   const submit = async (event: FormEvent) => {
@@ -321,7 +325,7 @@ export function Composer({
     unsent.saveText();
   };
 
-  const attachKey = takesFiles && <AttachKey onFiles={files.add} disabled={!canSend} />;
+  const attachKey = takesFiles && <AttachKey onFiles={files.add} disabled={!canSend} subtle />;
   const dictateKey = (
     <DictateKey
       disabled={!canSend}
@@ -341,7 +345,157 @@ export function Composer({
       onStop={onStop}
     />
   );
+  const promptField = (
+    <PromptField
+      ref={field}
+      sendWithModEnter={sendWithModEnter}
+      aria-label="Message Atlas"
+      aria-expanded={mentionOpen || emojiOpen || codeOpen || undefined}
+      aria-haspopup={mentionOpen || emojiOpen || codeOpen ? "listbox" : undefined}
+      placeholder={
+        placeholder ??
+        (codeSession
+          ? "Ask Atlas Code to read, edit, test, or review… (@file, /skill)"
+          : attachedCard
+            ? "Ask Atlas about this…"
+            : key !== null
+              ? "Add a note, or Esc to stop"
+              : started
+                ? "Follow up"
+                : "Talk to Atlas, or type")
+      }
+      value={text}
+      onChange={(event) => {
+        const rawValue = event.target.value;
+        const rawPos = event.target.selectionStart ?? rawValue.length;
+        const smart = applySmartTypography(rawValue, rawPos);
+        const value = smart ? smart.text : rawValue;
+        const pos = smart ? smart.caret : rawPos;
+        setText(value);
+        setCaretState({ session: sessionId, pos });
+        if (smart) {
+          nextFrame(() => {
+            const target = field.current;
+            if (target && target.value === value) target.setSelectionRange(pos, pos);
+          });
+        }
+        resetDismissed(value, pos);
+        if (value.trim()) screen?.present("typing");
+      }}
+      onClick={(event) => syncCaret(event.currentTarget)}
+      onKeyUp={(event) => syncCaret(event.currentTarget)}
+      onSelect={(event) => syncCaret(event.currentTarget)}
+      onBlur={() => {
+        if (mention) setDismissedAt({ session: sessionId, start: mention.start });
+        if (codeTrigger) setCodeDismissedAt(codeTrigger.start);
+        if (emojiMatch) setEmojiDismissedAt({ session: sessionId, start: emojiMatch.start });
+      }}
+      onKeyDown={(event) => {
+        if (emojiOpen && emojiMatch) {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            setEmojiDismissedAt({ session: sessionId, start: emojiMatch.start });
+            return;
+          }
+          if (event.key === "ArrowDown" || event.key === "ArrowRight") {
+            event.preventDefault();
+            setEmojiPick({
+              query: emojiMatch.query,
+              index: (emojiIndex + 1) % emojiMatch.items.length,
+            });
+            return;
+          }
+          if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
+            event.preventDefault();
+            setEmojiPick({
+              query: emojiMatch.query,
+              index: (emojiIndex - 1 + emojiMatch.items.length) % emojiMatch.items.length,
+            });
+            return;
+          }
+          if (
+            (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) ||
+            event.key === "Tab"
+          ) {
+            const chosen = emojiMatch.items[emojiIndex];
+            if (chosen) {
+              event.preventDefault();
+              pickEmoji(chosen);
+            }
+            return;
+          }
+        }
+        if (codeOpen) {
+          const step = codeMenuKey(event, codeIndex, codeAuto.items.length);
+          const chosen = codeAuto.items[codeIndex];
+          if (step === null || !codeTrigger) return;
+          event.preventDefault();
+          if (step === "close") event.stopPropagation();
+          if (step === "close") setCodeDismissedAt(codeTrigger.start);
+          else if (step === "pick") {
+            if (chosen) pickCode(chosen);
+          } else setCodePick({ query: codeTrigger.query, index: step.index });
+          return;
+        }
+        if (mentionOpen && mention) {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            setDismissedAt({ session: sessionId, start: mention.start });
+            return;
+          }
+          if (mentionItems.length === 0) return;
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            setMentionPick({
+              query: mention.query,
+              index: (activeIndex + 1) % mentionItems.length,
+            });
+            return;
+          }
+          if (event.key === "ArrowUp") {
+            event.preventDefault();
+            setMentionPick({
+              query: mention.query,
+              index: (activeIndex - 1 + mentionItems.length) % mentionItems.length,
+            });
+            return;
+          }
+          if (
+            (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) ||
+            event.key === "Tab"
+          ) {
+            const chosen = mentionItems[activeIndex];
+            if (!chosen) return;
+            event.preventDefault();
+            pickMention(chosen);
+          }
+          return;
+        }
+        if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+          const mod = event.metaKey || event.ctrlKey;
+          const insertsNewline = sendWithModEnter ? !mod : event.shiftKey && !mod && !event.altKey;
+          if (insertsNewline) {
+            const target = event.currentTarget;
+            const start = target.selectionStart ?? text.length;
+            const end = target.selectionEnd ?? start;
+            if (start === end) {
+              const continued = continueMarkdownLine(text, start);
+              if (continued) {
+                event.preventDefault();
+                applyEditAndFocus(continued.text, continued.caret);
+              }
+            }
+          }
+        }
+      }}
+      onPaste={takesFiles ? files.onPaste : undefined}
+      className={cn("w-full text-[0.875rem] leading-[22px]", centered && "min-h-[44px]")}
+    />
+  );
 
+  const popoverPlacement = centered ? "below" : "above";
   return (
     <div
       data-composer-centered={centered ? "" : undefined}
@@ -391,6 +545,7 @@ export function Composer({
         )}
         <form
           ref={box}
+          data-composer-layout="two-row"
           onSubmit={(event) => void submit(event)}
           autoComplete="off"
           className={cn(
@@ -423,188 +578,8 @@ export function Composer({
             />
           )}
           {takesFiles && <FileDrop onFiles={files.add} onDropped={() => field.current?.focus()} />}
-          <div
-            className={cn(
-              "flex items-end gap-2 pr-1.5",
-              centered ? "pt-3 pb-2" : "py-1.5",
-              takesFiles && !codeSession ? "pl-1.5" : "pl-3.5",
-            )}
-          >
-            {!codeSession && attachKey}
-            <PromptField
-              ref={field}
-              sendWithModEnter={sendWithModEnter}
-              aria-label="Message Atlas"
-              aria-expanded={mentionOpen || emojiOpen || codeOpen || undefined}
-              aria-haspopup={mentionOpen || emojiOpen || codeOpen ? "listbox" : undefined}
-              placeholder={
-                placeholder ??
-                (codeSession
-                  ? "Ask Atlas Code to read, edit, test, or review… (@file, /skill)"
-                  : attachedCard
-                    ? "Ask Atlas about this…"
-                    : key !== null
-                      ? "Add a note, or Esc to stop"
-                      : started
-                        ? "Follow up"
-                        : "Talk to Atlas, or type")
-              }
-              value={text}
-              onChange={(event) => {
-                const rawValue = event.target.value;
-                const rawPos = event.target.selectionStart ?? rawValue.length;
-                const smart = applySmartTypography(rawValue, rawPos);
-                const value = smart ? smart.text : rawValue;
-                const pos = smart ? smart.caret : rawPos;
-                setText(value);
-                setCaretState({ session: sessionId, pos });
-                if (smart) {
-                  nextFrame(() => {
-                    const target = field.current;
-                    if (target && target.value === value) target.setSelectionRange(pos, pos);
-                  });
-                }
-                const nextMention = activeMention(value, pos);
-                if (
-                  dismissedAt &&
-                  (dismissedAt.session !== sessionId || nextMention?.start !== dismissedAt.start)
-                ) {
-                  setDismissedAt(null);
-                }
-                const nextEmoji = activeEmojiQuery(value, pos);
-                if (
-                  emojiDismissedAt &&
-                  (emojiDismissedAt.session !== sessionId ||
-                    nextEmoji?.start !== emojiDismissedAt.start)
-                ) {
-                  setEmojiDismissedAt(null);
-                }
-                if (value.trim()) screen?.present("typing");
-              }}
-              onClick={(event) => syncCaret(event.currentTarget)}
-              onKeyUp={(event) => syncCaret(event.currentTarget)}
-              onSelect={(event) => syncCaret(event.currentTarget)}
-              onBlur={() => {
-                if (mention) setDismissedAt({ session: sessionId, start: mention.start });
-                if (codeTrigger) setCodeDismissedAt(codeTrigger.start);
-                if (emojiMatch)
-                  setEmojiDismissedAt({ session: sessionId, start: emojiMatch.start });
-              }}
-              onKeyDown={(event) => {
-                if (emojiOpen && emojiMatch) {
-                  if (event.key === "Escape") {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    setEmojiDismissedAt({ session: sessionId, start: emojiMatch.start });
-                    return;
-                  }
-                  if (event.key === "ArrowDown" || event.key === "ArrowRight") {
-                    event.preventDefault();
-                    setEmojiPick({
-                      query: emojiMatch.query,
-                      index: (emojiIndex + 1) % emojiMatch.items.length,
-                    });
-                    return;
-                  }
-                  if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
-                    event.preventDefault();
-                    setEmojiPick({
-                      query: emojiMatch.query,
-                      index: (emojiIndex - 1 + emojiMatch.items.length) % emojiMatch.items.length,
-                    });
-                    return;
-                  }
-                  if (
-                    (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) ||
-                    event.key === "Tab"
-                  ) {
-                    const chosen = emojiMatch.items[emojiIndex];
-                    if (chosen) {
-                      event.preventDefault();
-                      pickEmoji(chosen);
-                    }
-                    return;
-                  }
-                }
-                if (codeOpen) {
-                  const step = codeMenuKey(event, codeIndex, codeAuto.items.length);
-                  const chosen = codeAuto.items[codeIndex];
-                  if (step === null || !codeTrigger) return;
-                  event.preventDefault();
-                  if (step === "close") event.stopPropagation();
-                  if (step === "close") setCodeDismissedAt(codeTrigger.start);
-                  else if (step === "pick") {
-                    if (chosen) pickCode(chosen);
-                  } else setCodePick({ query: codeTrigger.query, index: step.index });
-                  return;
-                }
-                if (mentionOpen && mention) {
-                  if (event.key === "Escape") {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    setDismissedAt({ session: sessionId, start: mention.start });
-                    return;
-                  }
-                  if (mentionItems.length === 0) return;
-                  if (event.key === "ArrowDown") {
-                    event.preventDefault();
-                    setMentionPick({
-                      query: mention.query,
-                      index: (activeIndex + 1) % mentionItems.length,
-                    });
-                    return;
-                  }
-                  if (event.key === "ArrowUp") {
-                    event.preventDefault();
-                    setMentionPick({
-                      query: mention.query,
-                      index: (activeIndex - 1 + mentionItems.length) % mentionItems.length,
-                    });
-                    return;
-                  }
-                  if (
-                    (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) ||
-                    event.key === "Tab"
-                  ) {
-                    const chosen = mentionItems[activeIndex];
-                    if (!chosen) return;
-                    event.preventDefault();
-                    pickMention(chosen);
-                  }
-                  return;
-                }
-                if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-                  const mod = event.metaKey || event.ctrlKey;
-                  const insertsNewline = sendWithModEnter
-                    ? !mod
-                    : event.shiftKey && !mod && !event.altKey;
-                  if (insertsNewline) {
-                    const target = event.currentTarget;
-                    const start = target.selectionStart ?? text.length;
-                    const end = target.selectionEnd ?? start;
-                    if (start === end) {
-                      const continued = continueMarkdownLine(text, start);
-                      if (continued) {
-                        event.preventDefault();
-                        applyEditAndFocus(continued.text, continued.caret);
-                      }
-                    }
-                  }
-                }
-              }}
-              onPaste={takesFiles ? files.onPaste : undefined}
-              className={cn(
-                "flex-1 py-1.5 text-[0.875rem] leading-[22px]",
-                centered && "min-h-[44px]",
-              )}
-            />
-            {!codeSession && dictateKey}
-            {!codeSession && !inTheBox && key === null && !quiet && (
-              <VoiceKeysHint said={started} />
-            )}
-            {!codeSession && sendKey}
-          </div>
-          {codeSession && (
+          <div className={cn("px-3.5", centered ? "pt-3 pb-2" : "pt-3 pb-1.5")}>{promptField}</div>
+          {codeSession ? (
             <CodeComposerInnerControls
               codeSession={codeSession}
               usagePercent={usagePercent}
@@ -617,6 +592,24 @@ export function Composer({
                 </>
               }
             />
+          ) : (
+            <div data-composer-toolbar="" className="flex items-center gap-1.5 px-2.5 pt-1 pb-2">
+              {takesFiles && <AttachKey onFiles={files.add} disabled={!canSend} subtle />}
+              <div className="ml-auto flex items-center gap-1.5">
+                {onModelChange && (
+                  <ChatModelPicker
+                    modelOverride={modelOverride}
+                    effortOverride={effortOverride}
+                    disabled={!canSend}
+                    placement={popoverPlacement}
+                    onChange={onModelChange}
+                  />
+                )}
+                <ComposerUsageRing placement={popoverPlacement} />
+                {dictateKey}
+                {sendKey}
+              </div>
+            </div>
           )}
         </form>
         {codeSession && sessionId && (

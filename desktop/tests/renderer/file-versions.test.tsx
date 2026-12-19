@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { ArtifactView } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow } from "./open-main-window";
-import { engineDoes, openFromRail, openSessionPage, sessionLog } from "./open-session";
+import { engineDoes, openFromRail, openTeammateSession, sessionLog } from "./open-session";
 import { NOTES, openPane, paneShows } from "./file-cards-world";
 
 const PLAN = "Storyboard: one line for each slide";
@@ -48,7 +48,7 @@ const pressOpen = (cardOf: HTMLElement) =>
 
 async function storyboardThenDeck() {
   const engine = new FakeEngine();
-  const { user, messageBox } = await openSessionPage(engine);
+  const { user, messageBox } = await openTeammateSession(engine);
   await user.type(messageBox(), "Make the Acme deck{Enter}");
   const first = await engine.nextRun();
   publish(engine, first.sessionId, STORYBOARD, PLAN);
@@ -145,7 +145,7 @@ describe("versions of one file", () => {
 
   it("editing a file and sending the newer copy in one reply never shows the superseded draft below it", async () => {
     const engine = new FakeEngine();
-    const { user, messageBox } = await openSessionPage(engine);
+    const { user, messageBox } = await openTeammateSession(engine);
     await user.type(messageBox(), "Pull my RL notes into Markdown{Enter}");
     const run = await engine.nextRun();
     const draft: ArtifactView = {

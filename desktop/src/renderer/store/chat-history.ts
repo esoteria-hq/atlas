@@ -20,6 +20,9 @@ export const fromHistory = ({
   reaction = null,
   card = null,
   comeback = null,
+  thoughts = [],
+  thought_seconds = null,
+  handoff = null,
 }: HistoryMessage): TranscriptMessage =>
   role === "rep"
     ? {
@@ -32,6 +35,7 @@ export const fromHistory = ({
         files: files.map(messageFile),
         card,
         reaction,
+        handoff,
       }
     : {
         id: `s${id}`,
@@ -42,11 +46,15 @@ export const fromHistory = ({
         note: null,
         statusLine: null,
         thought: null,
+        thoughts: [...thoughts],
+        thoughtSeconds: thought_seconds,
+        thoughtStartedAt: null,
         changedAt: 0,
         rating,
         callIds,
         waiting: null,
         comeback: comeback && comebackOf(comeback, created_at * 1000),
+        handoff,
       };
 
 /** The transcript with the run going now, as of the snapshot, in place of a reply in progress;

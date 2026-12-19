@@ -10,6 +10,7 @@ import { EMAIL } from "./approvals-world";
 import { FakeEngine } from "./fake-engine";
 import { FakeDocuments } from "./fake-documents";
 import { openMainWindow, railTo, searchTo } from "./open-main-window";
+import { openFromRail } from "./open-session";
 
 const PREP = {
   icon: "target",
@@ -82,8 +83,10 @@ describe("what a new chat offers once Atlas has written the day's starters", () 
 
 describe("an empty new chat with the day's starters", () => {
   async function openNewChat(engine: FakeEngine) {
+    engine.stored.createdWith("teammate-empty", { chat_mode: "teammate" });
+    engine.stored.session("teammate-empty").title = "Blank teammate chat";
     const page = await openMainWindow({ engine });
-    await page.user.click(screen.getByRole("button", { name: "Start a new chat" }));
+    await openFromRail("Blank teammate chat");
     const invite = await screen.findByRole("region", { name: "What should we work on?" });
     return { ...page, invite };
   }
@@ -176,9 +179,11 @@ describe("with the model off", () => {
     const engine = new FakeEngine();
     engine.starters = WRITTEN;
     engine.modelProblem = { problem: "Atlas can't reach its AI model.", since: 1, fix: "ours" };
-    const { user } = await openMainWindow({ engine });
+    engine.stored.createdWith("teammate-empty", { chat_mode: "teammate" });
+    engine.stored.session("teammate-empty").title = "Blank teammate chat";
+    await openMainWindow({ engine });
     await waitFor(() => expect(document.querySelector("[data-model-off]")).not.toBeNull());
-    await user.click(screen.getByRole("button", { name: "Start a new chat" }));
+    await openFromRail("Blank teammate chat");
     const invite = await screen.findByRole("region", { name: "What should we work on?" });
 
     expect(within(invite).queryByText(PREP.words)).toBeNull();
@@ -287,12 +292,14 @@ describe("the starters report what they showed and which was picked", () => {
   it("a new chat reports Atlas's starters once a visit, and a press as a pick by click", async () => {
     const engine = new FakeEngine();
     engine.starters = WRITTEN;
+    engine.stored.createdWith("teammate-empty", { chat_mode: "teammate" });
+    engine.stored.session("teammate-empty").title = "Blank teammate chat";
     const reports = reported();
     const { user } = await openMainWindow({
       engine,
       sources: { reportSuggestions: reports.reportSuggestions },
     });
-    await user.click(screen.getByRole("button", { name: "Start a new chat" }));
+    await openFromRail("Blank teammate chat");
     const invite = await screen.findByRole("region", { name: "What should we work on?" });
     await user.click(await within(invite).findByRole("button", { name: /^Prep me for the 14:00/ }));
     await user.click(within(invite).getByRole("button", { name: "Draft an investor update" }));
@@ -317,12 +324,14 @@ describe("the starters report what they showed and which was picked", () => {
 
   it("the lines by rule and the fixed lines report nothing", async () => {
     const engine = new FakeEngine();
+    engine.stored.createdWith("teammate-empty", { chat_mode: "teammate" });
+    engine.stored.session("teammate-empty").title = "Blank teammate chat";
     const reports = reported();
     const { user } = await openMainWindow({
       engine,
       sources: { reportSuggestions: reports.reportSuggestions },
     });
-    await user.click(screen.getByRole("button", { name: "Start a new chat" }));
+    await openFromRail("Blank teammate chat");
     const invite = await screen.findByRole("region", { name: "What should we work on?" });
     await user.click(within(invite).getByRole("button", { name: /^Who has gone quiet/ }));
 

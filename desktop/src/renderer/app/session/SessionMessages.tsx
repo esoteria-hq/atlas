@@ -10,7 +10,7 @@ import {
 } from "react";
 import { chatWaiting, type LightMoves, lightOwner } from "../../api/card-groups";
 import { useStore } from "@nanostores/react";
-import type { CodeSessionView } from "../../../contract/generated";
+import type { ChatMode, CodeSessionView, TeammateView } from "../../../contract/generated";
 import { $aims, $target, unlight } from "../../store/voice";
 import { useNavigator } from "../../store/nav";
 import { useChatArrivesLit } from "../shell/lit-in-view";
@@ -32,6 +32,9 @@ import type { RateRequest } from "../../store/chat-rating";
 import type { ReplyText, TranscriptMessage } from "../../store/chat";
 import { jobCardsUnderLatest } from "../../store/chat-transcript";
 import type { Rating } from "./AnswerKeys";
+import { DirectPromptView } from "./DirectPromptView";
+import { DirectReplyView } from "./DirectReplyView";
+import { HandoffWhisper } from "./HandoffWhisper";
 import { LongChat, type ReadingPlace, showsEnd } from "./LongChat";
 import { MessageErrorBoundary } from "./MessageErrorBoundary";
 import type { QuotedReply } from "./quote-reply";
@@ -41,6 +44,7 @@ import { SelectionQuoteBar } from "./SelectionQuoteBar";
 
 export function SessionMessages({
   sessionId = null,
+  chatMode = "teammate",
   messages: transcript,
   opening,
   hasOlder = false,
@@ -61,9 +65,11 @@ export function SessionMessages({
   statusNote = null,
   hasAttachedCard = false,
   codeSession = null,
+  teammate = null,
   children,
 }: {
   sessionId?: string | null;
+  chatMode?: ChatMode;
   messages: TranscriptMessage[];
   opening: boolean;
   hasOlder?: boolean;
@@ -85,6 +91,8 @@ export function SessionMessages({
   hasAttachedCard?: boolean;
   /** An Atlas Code session: its prompts and replies are drawn full width, without bubbles. */
   codeSession?: CodeSessionView | null;
+  /** The persistent Teammate owning this session, when any. */
+  teammate?: TeammateView | null;
   children?: ReactNode;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
@@ -147,80 +155,75 @@ export function SessionMessages({
     .join(" ");
   useEffect(() => unlight(unlitKey ? unlitKey.split(" ") : []), [unlitKey]);
 
-  const drawCodeMessage = (message: TranscriptMessage, index: number) =>
-    message.role === "rep" ? (
-      <CodePromptView
-        message={message}
-        codeSession={codeSession}
-        canAct={canAct}
-        editing={editing === message.id}
-        onEditing={(on) => setEditing(on ? message.id : null)}
-        onEdit={(text) => onEdit(message.id, text)}
-        onQuote={onQuote}
-        onResend={onResend ? () => void onResend(message.id) : undefined}
-        onDelete={onDelete ? () => void onDelete(message.id) : undefined}
-      />
-    ) : (
-      <CodeReplyView
-        reply={message}
-        newest={message === last}
-        litGroup={litGroup}
-        onGroup={onGroup}
-        working={message === last && working}
-        stopping={message === last && stopping}
-        statusLine={statusLine}
-        statusNote={statusNote}
-        rating={ratingOf(messages, index, onRate)}
-        askAgain={message === last && canAskAgain ? { run: onAskAgain, disabled: !canAct } : null}
-        onQuote={onQuote}
-        plan={message === last ? plan : undefined}
-        asks={
-          <>
-            {settledIn?.(message.id)}
-            {message === last && asks}
-          </>
-        }
-      />
+  const drawMessage = (message: TranscriptMessage, index: number) => {
+    if (message.handoff) {
+      return (
+        <MessageErrorBoundary key={message.id} rawContent={rawTextOf(message)}>
+          <HandoffWhisper
+            messageId={message.id}
+            handoff={message.handoff}
+            text={rawTextOf(message)}
+          />
+        </MessageErrorBoundary>
+      );
+    }
+    const direct = !codeSession && chatMode === "direct";
+    const PromptComponent = direct ? DirectPromptView : RepMessageView;
+    const ReplyComponent = codeSession ? CodeReplyView : direct ? DirectReplyView : ReplyView;
+    return (
+      <MessageErrorBoundary key={message.id} rawContent={rawTextOf(message)}>
+        {message.role === "rep" ? (
+          codeSession ? (
+            <CodePromptView
+              message={message}
+              codeSession={codeSession}
+              canAct={canAct}
+              editing={editing === message.id}
+              onEditing={(on) => setEditing(on ? message.id : null)}
+              onEdit={(text) => onEdit(message.id, text)}
+              onQuote={onQuote}
+              onResend={onResend ? () => void onResend(message.id) : undefined}
+              onDelete={onDelete ? () => void onDelete(message.id) : undefined}
+            />
+          ) : (
+            <PromptComponent
+              message={message}
+              canAct={canAct}
+              editing={editing === message.id}
+              onEditing={(on) => setEditing(on ? message.id : null)}
+              onEdit={(text) => onEdit(message.id, text)}
+              onQuote={onQuote}
+              onResend={onResend ? () => void onResend(message.id) : undefined}
+              onDelete={onDelete ? () => void onDelete(message.id) : undefined}
+            />
+          )
+        ) : (
+          <ReplyComponent
+            reply={message}
+            newest={message === last}
+            litGroup={litGroup}
+            onGroup={onGroup}
+            working={message === last && working}
+            stopping={message === last && stopping}
+            statusLine={statusLine}
+            statusNote={statusNote}
+            rating={ratingOf(messages, index, onRate)}
+            askAgain={
+              message === last && canAskAgain ? { run: onAskAgain, disabled: !canAct } : null
+            }
+            onQuote={onQuote}
+            plan={message === last ? plan : undefined}
+            asks={
+              <>
+                {settledIn?.(message.id)}
+                {message === last && asks}
+              </>
+            }
+          />
+        )}
+      </MessageErrorBoundary>
     );
-  const drawMessage = (message: TranscriptMessage, index: number) => (
-    <MessageErrorBoundary key={message.id} rawContent={rawTextOf(message)}>
-      {codeSession ? (
-        drawCodeMessage(message, index)
-      ) : message.role === "rep" ? (
-        <RepMessageView
-          message={message}
-          canAct={canAct}
-          editing={editing === message.id}
-          onEditing={(on) => setEditing(on ? message.id : null)}
-          onEdit={(text) => onEdit(message.id, text)}
-          onQuote={onQuote}
-          onResend={onResend ? () => void onResend(message.id) : undefined}
-          onDelete={onDelete ? () => void onDelete(message.id) : undefined}
-        />
-      ) : (
-        <ReplyView
-          reply={message}
-          newest={message === last}
-          litGroup={litGroup}
-          onGroup={onGroup}
-          working={message === last && working}
-          stopping={message === last && stopping}
-          statusLine={statusLine}
-          statusNote={statusNote}
-          rating={ratingOf(messages, index, onRate)}
-          askAgain={message === last && canAskAgain ? { run: onAskAgain, disabled: !canAct } : null}
-          onQuote={onQuote}
-          plan={message === last ? plan : undefined}
-          asks={
-            <>
-              {settledIn?.(message.id)}
-              {message === last && asks}
-            </>
-          }
-        />
-      )}
-    </MessageErrorBoundary>
-  );
+  };
   const above = (
     <>
       {hasOlder && (
@@ -295,7 +298,7 @@ export function SessionMessages({
               ) : hasAttachedCard ? (
                 <AttachedCardInvite />
               ) : (
-                <NewChatInvite codeSession={codeSession} />
+                <NewChatInvite codeSession={codeSession} teammate={teammate} />
               ))}
             {messages.map(drawMessage)}
             {after}

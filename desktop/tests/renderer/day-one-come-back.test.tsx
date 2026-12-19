@@ -85,7 +85,7 @@ async function backWithTheStartLeftGone(moveFirst: boolean) {
   engine.skills.entries = engine.skills.entries.filter((entry) => entry.name !== gone);
   act(() => queries.removeQueries({ queryKey: ["skills"] }));
   const rail = within(screen.getByRole("navigation", { name: "Atlas" })).getByRole("button", {
-    name: "Routines",
+    name: "People",
   });
   const flagBefore = document.documentElement.dataset.keyboard;
   send("back");
@@ -128,7 +128,7 @@ it("back pressed before Calendar arrived, focus still on the rail key that opene
   await waitFor(() => expect(box()).toHaveFocus());
   act(() => page.getByRole("button", { name: "A note to someone you know" }).focus());
   const calendar = within(screen.getByRole("navigation", { name: "Atlas" })).getByRole("button", {
-    name: "Calendar",
+    name: "People",
   });
   const gone = AREAS.flatMap((area) => area.starters).find(
     (s) => s.title === "A note to someone you know",

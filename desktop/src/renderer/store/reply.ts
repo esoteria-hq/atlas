@@ -7,6 +7,7 @@ import type {
   InfoCard,
   InflightRun,
   MacPermissionWait,
+  ReasoningThoughtPayload,
   SessionEvent,
   ToolWaitingPayload,
 } from "../../contract/generated";
@@ -108,6 +109,7 @@ export function partKey(part: ReplyPart): string | null {
 export const withSnapshot = (reply: Reply, inflight: InflightRun): Reply => {
   const stored = inflight.parts.map(storedPart);
   const parts = inflight.waiting ? withWaitingStep(stored, inflight.waiting) : stored;
+  const { thoughts, thoughtDetails } = snapshotThoughts(inflight.thoughts);
   return {
     ...reply,
     parts: [...parts, ...reply.parts.filter(isUnstoredCorrection)],
@@ -115,13 +117,39 @@ export const withSnapshot = (reply: Reply, inflight: InflightRun): Reply => {
     waiting: inflight.waiting,
     statusLine: inflight.status_line ?? null,
     onCloudComputer: inflight.on_cloud_computer ?? false,
-    ...(inflight.thoughts?.length ? { thoughts: inflight.thoughts } : {}),
+    thoughts,
+    ...(thoughtDetails.length > 0 ? { thoughtDetails } : {}),
+    thoughtSeconds: inflight.thought_seconds ?? null,
+    thoughtStartedAt: null,
     ...(inflight.comeback && {
       id: `s${inflight.comeback.reply_id}`,
       comeback: comebackOf(inflight.comeback, inflight.comeback.at * 1000),
     }),
   };
 };
+
+function snapshotThoughts(raw: readonly (string | ReasoningThoughtPayload)[] | undefined): {
+  thoughts: string[];
+  thoughtDetails: ReasoningThoughtPayload[];
+} {
+  if (!raw?.length) return { thoughts: [], thoughtDetails: [] };
+  const thoughts: string[] = [];
+  const thoughtDetails: ReasoningThoughtPayload[] = [];
+  for (const item of raw) {
+    if (typeof item === "string") {
+      const trimmed = item.trim();
+      if (trimmed) {
+        if (thoughts.at(-1) !== trimmed) thoughts.push(trimmed);
+        thoughtDetails.push({ text: trimmed });
+      }
+    } else {
+      const trimmed = item.text.trim();
+      if (trimmed && thoughts.at(-1) !== trimmed) thoughts.push(trimmed);
+      thoughtDetails.push(item);
+    }
+  }
+  return { thoughts, thoughtDetails: thoughtDetails.slice(-50) };
+}
 
 /** What a Comeback came back for, as its reply shows it, from the engine's words for it and when
  * it came (milliseconds). */
@@ -149,7 +177,31 @@ export function joinedReply(stored: Reply, live: Reply): Reply {
       ]
     : overlapOfWords(stored.parts, live.parts);
   const callIds = [...new Set([...stored.callIds, ...live.callIds])];
-  return { ...live, rating: stored.rating, parts, callIds, comeback: stored.comeback ?? null };
+  const thoughts =
+    live.thoughts.length === 0
+      ? stored.thoughts
+      : stored.thoughts.length === 0
+        ? live.thoughts
+        : [...stored.thoughts, ...live.thoughts.filter((line) => !stored.thoughts.includes(line))];
+  const thoughtSeconds =
+    stored.thoughtSeconds !== null && live.thoughtSeconds !== null
+      ? Math.round((stored.thoughtSeconds + live.thoughtSeconds) * 100) / 100
+      : (live.thoughtSeconds ?? stored.thoughtSeconds);
+  const thoughtDetails = live.thoughtDetails?.length
+    ? live.thoughtDetails
+    : stored.thoughtDetails?.length
+      ? stored.thoughtDetails
+      : undefined;
+  return {
+    ...live,
+    rating: stored.rating,
+    parts,
+    callIds,
+    thoughts,
+    ...(thoughtDetails ? { thoughtDetails } : {}),
+    thoughtSeconds,
+    comeback: stored.comeback ?? null,
+  };
 }
 
 function overlapOfWords(before: ReplyPart[], after: ReplyPart[]): ReplyPart[] {
@@ -179,7 +231,7 @@ export function withRunEvent(reply: Reply, event: SessionEvent): Partial<Reply> 
       return {
         parts: withSentDelta(reply.parts, event.payload),
         note: null,
-        ...movedOn(),
+        ...movedOn(reply),
       };
     case "message.sent_retract":
       return {
@@ -191,18 +243,18 @@ export function withRunEvent(reply: Reply, event: SessionEvent): Partial<Reply> 
       return {
         parts: withSentMessage(reply.parts, sentMessage(event.payload)),
         note: null,
-        ...movedOn(),
+        ...movedOn(reply),
       };
     case "message.delta":
       return {
         parts: withWords(reply.parts, event.payload.text, "append"),
         note: null,
-        ...movedOn(),
+        ...movedOn(reply),
       };
     case "message.retract":
       return { parts: withoutWords(reply.parts, event.payload.text) };
     case "tool.start":
-      return { parts: [...reply.parts, startedStep(event.payload)], note: null, ...movedOn() };
+      return { parts: [...reply.parts, startedStep(event.payload)], note: null, ...movedOn(reply) };
     case "status.update":
       return {
         note:
@@ -217,11 +269,19 @@ export function withRunEvent(reply: Reply, event: SessionEvent): Partial<Reply> 
       };
     case "status_line.cleared":
       return { statusLine: null, onCloudComputer: false };
-    case "reasoning.thought":
+    case "reasoning.thought": {
+      const trimmed = event.payload.text.trim();
+      const thoughtDetails = [...(reply.thoughtDetails ?? []), event.payload].slice(-50);
+      if (!trimmed) return { thought: event.payload.text, thoughtDetails };
+      const thoughts =
+        reply.thoughts.at(-1) === trimmed ? reply.thoughts : [...reply.thoughts, trimmed];
       return {
-        thought: event.payload.text,
-        thoughts: [...(reply.thoughts ?? []), event.payload].slice(-50),
+        thought: trimmed,
+        thoughts,
+        thoughtDetails,
+        thoughtStartedAt: reply.thoughtStartedAt ?? Date.now(),
       };
+    }
     case "tool.waiting":
       return {
         parts: withWaitingStep(reply.parts, event.payload),
@@ -245,10 +305,10 @@ export function withRunEvent(reply: Reply, event: SessionEvent): Partial<Reply> 
       return withPart(reply, { kind: "info_cards", callId: tool_call_id, cards, at: at ?? null });
     }
     case "tool.complete":
-      return { parts: withFinishedStep(reply.parts, event.payload), ...movedOn() };
+      return { parts: withFinishedStep(reply.parts, event.payload), ...movedOn(reply) };
     case "approval.request":
       return {
-        ...movedOn(),
+        ...movedOn(reply),
         ...withPart(reply, {
           kind: "approval",
           card: event.payload.card,
@@ -257,7 +317,7 @@ export function withRunEvent(reply: Reply, event: SessionEvent): Partial<Reply> 
         }),
       };
     case "message.correction":
-      return { parts: withCorrection(reply.parts, event.payload), ...movedOn() };
+      return { parts: withCorrection(reply.parts, event.payload), ...movedOn(reply) };
     case "message.complete": {
       const calls = (event.payload.call_ids ?? []).filter((call) => !reply.callIds.includes(call));
       const named = calls.length ? { callIds: [...reply.callIds, ...new Set(calls)] } : {};
@@ -338,7 +398,13 @@ export function underReply(reply: Reply): UnderReply {
   };
 }
 
-const movedOn = () => ({ thought: null, changedAt: Date.now() });
+function movedOn(reply: Reply): Partial<Reply> {
+  const now = Date.now();
+  if (reply.thoughtStartedAt == null) return { thought: null, changedAt: now };
+  const elapsed = Math.max(0, (now - reply.thoughtStartedAt) / 1000);
+  const thoughtSeconds = Math.round(((reply.thoughtSeconds ?? 0) + elapsed) * 100) / 100;
+  return { thought: null, thoughtStartedAt: null, thoughtSeconds, changedAt: now };
+}
 
 function withWords(parts: ReplyPart[], text: string, how: "append" | "replace"): ReplyPart[] {
   const last = parts.at(-1);

@@ -33,6 +33,14 @@ export interface PaneCodingJob {
   name: string;
   jobId: string;
 }
+interface PaneChatFiles {
+  kind: "chat_files";
+  id: "chat_files";
+}
+interface PaneTeammateDetails {
+  kind: "teammate_details";
+  id: "teammate_details";
+}
 export type CodeWorkspaceTab = "changes" | "terminal" | "browser";
 
 interface PaneCodeWorkspace {
@@ -42,7 +50,14 @@ interface PaneCodeWorkspace {
   sessionId: string;
   tab: CodeWorkspaceTab;
 }
-export type PaneItem = PaneFile | PaneScreen | PaneView | PaneCodingJob | PaneCodeWorkspace;
+export type PaneItem =
+  | PaneFile
+  | PaneScreen
+  | PaneView
+  | PaneCodingJob
+  | PaneChatFiles
+  | PaneTeammateDetails
+  | PaneCodeWorkspace;
 export interface PaneView {
   kind: "view";
   id: string;
@@ -86,9 +101,18 @@ export const codeWorkspaceItem = (
 });
 
 export const SCREEN_ITEM: PaneScreen = { kind: "screen", id: "screen" };
+export const CHAT_FILES_ITEM: PaneChatFiles = { kind: "chat_files", id: "chat_files" };
+export const TEAMMATE_DETAILS_ITEM: PaneTeammateDetails = {
+  kind: "teammate_details",
+  id: "teammate_details",
+};
 
 export interface SessionPane {
   showing: PaneItem | null;
+  /** The last active item opened in this session so reopening restores it. */
+  lastShowing?: PaneItem | null;
+  /** The last Code workspace tab opened in this session so reopening restores it. */
+  lastCodeTab?: CodeWorkspaceTab;
   /** What the user opened in this session, in the order first opened. */
   opened: PaneItem[];
   /** The user put the pane away in this session. */
@@ -147,6 +171,8 @@ export function createSidePane(): SidePane {
     change(sessionId, (pane) => ({
       ...pane,
       showing: item,
+      lastShowing: item,
+      ...(item.kind === "code_workspace" ? { lastCodeTab: item.tab } : {}),
       opened: pane.opened.some((each) => sameItem(each, item))
         ? pane.opened.map((each) => (sameItem(each, item) ? item : each))
         : [...pane.opened, item],

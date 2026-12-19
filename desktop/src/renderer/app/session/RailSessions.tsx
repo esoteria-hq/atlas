@@ -52,16 +52,17 @@ export function RailSessions({ folded }: { folded: boolean }) {
   const nav = useStore(navigator.$nav);
   const list = useStore(stores.sessions.$sessions);
   const openSessionId = useStore(stores.chat.$sessionId);
+  const nonTeammateSessions = list.sessions.filter((session) => !session.teammate_id);
   const remoteSeen = useRemoteSeen();
   const here = nav.section === "session" ? openSessionId : null;
   const [seen, setSeen] = useState(loadSeen);
   const [showAll, setShowAll] = useState(false);
   const pinned = usePinnedChats();
   const merged = mergeRemoteSeen(seen, remoteSeen);
-  const next = seenNow(merged, list.sessions, here);
+  const next = seenNow(merged, nonTeammateSessions, here);
   if (!seenEqual(seen, next)) setSeen(next);
   useEffect(() => saveSeen(seen), [seen]);
-  const hereEntry = here ? list.sessions.find((session) => session.id === here) : null;
+  const hereEntry = here ? nonTeammateSessions.find((session) => session.id === here) : null;
   useSyncActiveRead(engine, here, hereEntry ? hereEntry.last_activity_at : null, next.since);
   const togglePin = togglePinnedChatSynced;
   useEffect(() => {
@@ -83,7 +84,7 @@ export function RailSessions({ folded }: { folded: boolean }) {
     if (!working) return;
     return every(MARKS_EVERY_MS, refreshList);
   }, [working, refreshList]);
-  const ordered = orderWithPins(list.sessions, pinned);
+  const ordered = orderWithPins(nonTeammateSessions, pinned);
   // Atlas Code threads sit in their own section, by repository; Chats keeps the rest.
   const codeRows = ordered.filter((s) => s.code !== null && s.code !== undefined);
   const chatRows = ordered.filter((s) => !s.code);
@@ -95,7 +96,7 @@ export function RailSessions({ folded }: { folded: boolean }) {
   };
   const freshOf = (session: SessionListEntry) =>
     isFresh(session, next, here, marks?.[session.id] ?? null);
-  usePublishUnreadConversations(list.sessions.filter(freshOf).length);
+  usePublishUnreadConversations(nonTeammateSessions.filter(freshOf).length);
   const waitsOf = (session: SessionListEntry) => marks?.[session.id] === "needsYou";
   if (folded)
     return (

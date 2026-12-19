@@ -9,7 +9,7 @@ const PLACES: Record<string, { Orb?: string[]; AtlasMark?: string[]; Lockup?: st
   "app/shell/Rail.tsx": { AtlasMark: ["20"], Lockup: ["RAIL_LOCKUP"] },
   "components/takeover.tsx": { Lockup: ["APP_LOCKUP"] },
   "app/home/HomeScreen.tsx": { Orb: ["72", "tight ? 36 : 48"] },
-  "app/session/new-chat-invite.tsx": { Orb: ["short ? 36 : 72"] },
+  "app/session/new-chat-invite.tsx": { Orb: ["short ? 36 : 72", "30"] },
   "app/session/AttachedCardView.tsx": { Orb: ["48"] },
   "app/access/PlanScreen.tsx": { Orb: ["72", "104"] },
   "app/access/SignedOut.tsx": { Orb: ["128", "18"] },

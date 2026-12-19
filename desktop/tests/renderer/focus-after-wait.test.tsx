@@ -101,7 +101,7 @@ it("a chat chosen from the folded rail's menu leaves focus on a rail key moved t
   await user.keyboard("{ArrowDown}{ArrowDown}");
   expect(within(menu).getByRole("menuitem", { name: "Acme" })).toHaveFocus();
   fireEvent.keyDown(within(menu).getByRole("menuitem", { name: "Acme" }), { key: "Enter" });
-  const calendar = railRow("Calendar");
+  const calendar = railRow("People");
   act(() => calendar.focus());
   await frames(3);
   expect(await within(sessionLog()).findByText("Acme renews in March.")).toBeVisible();
@@ -139,7 +139,7 @@ it("a question's own words box takes focus once per Something else, never again 
   const card = within(await shownCard(LISTS.question));
   await user.click(card.getByRole("button", { name: "Something else…" }));
   expect(card.getByRole("textbox", { name: "Your answer" })).toHaveFocus();
-  const row = railRow("Calendar");
+  const row = railRow("People");
   act(() => row.focus());
   asideUntil = Date.now() / 1000 + 3600;
   await act(() => queries.invalidateQueries());
@@ -166,7 +166,7 @@ describe("a meeting's write-up", () => {
     const writeUp = within(panel("Write-up"));
     await user.click(writeUp.getByRole("button", { name: "Tell Atlas: Which deck?" }));
     expect(writeUp.getByRole("textbox", { name: "Which deck?" })).toHaveFocus();
-    const row = railRow("Calendar");
+    const row = railRow("People");
     act(() => row.focus());
     const yours = RECORD.yours.map((c) =>
       c.index === 1 ? { ...c, task: "Share the pilot results deck again" } : c,

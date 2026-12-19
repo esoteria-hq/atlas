@@ -3,7 +3,14 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { RPC_ERROR_CODES } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
-import { sessionLog, engineDoes, openSessionPage, said, sessionCalls } from "./open-session";
+import {
+  sessionLog,
+  engineDoes,
+  openSessionPage,
+  openTeammateSession,
+  said,
+  sessionCalls,
+} from "./open-session";
 
 const button = (name: string) => screen.queryByRole("button", { name });
 const stoppedMarks = () => within(sessionLog()).queryAllByText(/^You stopped this/);
@@ -112,7 +119,7 @@ describe("stop", () => {
 
   it("a stop keeps the messages Atlas sent, never the steps it kept from running", async () => {
     const engine = new FakeEngine();
-    const { user, messageBox } = await openSessionPage(engine);
+    const { user, messageBox } = await openTeammateSession(engine);
     await user.type(messageBox(), "Remember my region{Enter}");
     const run = await engine.nextRun();
     await engineDoes(() => run.send("Saving that."));

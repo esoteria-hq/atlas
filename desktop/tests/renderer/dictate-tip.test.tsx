@@ -6,17 +6,23 @@ import { HEALTHY, type KeysHealth } from "../../src/shared/key-health";
 import type { Chord } from "../../src/shared/keys";
 import { FakeEngine } from "./fake-engine";
 import { FakeKeys } from "./fake-keys";
-import { openMainWindow } from "./open-main-window";
+import { openMainWindow, railTo } from "./open-main-window";
 
-async function composerOn(platform: string, health: KeysHealth): Promise<HTMLElement> {
-  const keys = new FakeKeys();
+async function composerOn(
+  platform: string,
+  health: KeysHealth,
+  keys = new FakeKeys(),
+): Promise<HTMLElement> {
   keys.health = health;
   const engine = new FakeEngine();
-  engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");
   const { user } = await openMainWindow({ keys, platform, engine });
-  await user.click(await screen.findByRole("button", { name: "Acme" }));
-  await user.click(await screen.findByRole("textbox", { name: "Message Atlas" }));
-  return document.querySelector("main") as HTMLElement;
+  await railTo(user, "Sales");
+  await screen.findByRole("heading", { level: 1, name: "Sales" });
+  const main = document.querySelector("main") as HTMLElement;
+  const box = main.querySelector<HTMLTextAreaElement>("[data-area-box]");
+  if (!box) throw new Error("no area box");
+  await user.click(box);
+  return main;
 }
 
 const ALT_SHIFT_SPACE: Chord = { code: "Space", keycode: 49, modifiers: ["option", "shift"] };
@@ -45,12 +51,7 @@ describe("the composer's Dictate tip", () => {
   it("on Linux, where no key is held, a chord the user chose is tapped too", async () => {
     const keys = new FakeKeys();
     keys.choices = { ...keys.choices, dictate: { ...ALT_SHIFT_SPACE, code: "KeyD", keycode: 2 } };
-    keys.health = NO_HELPER;
-    const engine = new FakeEngine();
-    engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");
-    const { user } = await openMainWindow({ keys, platform: "linux", engine });
-    await user.click(await screen.findByRole("button", { name: "Acme" }));
-    await user.click(await screen.findByRole("textbox", { name: "Message Atlas" }));
+    await composerOn("linux", NO_HELPER, keys);
     expect(await screen.findByTitle("Tap Alt+Shift+D to dictate")).toBeVisible();
   });
 

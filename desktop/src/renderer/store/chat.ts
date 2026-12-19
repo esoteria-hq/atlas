@@ -6,6 +6,7 @@ import type {
   ApprovalDecision,
   AttachedCard,
   DecisionBy,
+  Effort,
   RunStatus,
 } from "../../contract/generated";
 import type { EngineClient } from "../api";
@@ -17,7 +18,7 @@ import type { SentFiles } from "./chat-files";
 import { type RateRequest, replyRatings } from "./chat-rating";
 import { runEventListener } from "./chat-run-events";
 import { createSending, type SentWith } from "./chat-send";
-import { createOpenSession } from "./chat-session";
+import { createOpenSession, type NewChatOptions, type SessionListRef } from "./chat-session";
 import { type ChatState, createTranscript, type StartedFrom } from "./chat-transcript";
 import type { OfflineQueue } from "./offline-queue";
 import { type ChatTurn, createTurns } from "./turns";
@@ -92,7 +93,10 @@ export interface Chat {
   reload(sessionId: string): void;
   /** Leave the open session for a fresh one; the engine hears of it with its first message, and
    * of the area page it was started `from` or the result `card` attached to it, if any. */
-  startNew(from?: StartedFrom | null, card?: AttachedCard | null): void;
+  startNew(from?: StartedFrom | null, card?: AttachedCard | null, options?: NewChatOptions): void;
+  /** Set per-chat model and reasoning effort overrides; updates locally and persists via
+   * `session.set_model` when a session already exists. */
+  setModel(modelOverride: string | null, effortOverride: Effort | null): Promise<void>;
   /** Detach any result card waiting on a fresh chat's composer. */
   detachCard(): void;
   /** Load the open session's messages before those shown (`ChatState.older`). */
@@ -130,18 +134,34 @@ export interface ChatOptions {
   offlineQueue?: OfflineQueue;
   /** Backoff delays (ms) between automatic transient retries. */
   retryDelaysMs?: readonly number[];
+  /** Session list store so opening a session reads its chat_mode/model/effort and stays synced. */
+  sessions?: SessionListRef;
 }
 
 /** The chat store over one engine connection. It listens to the engine only while observed. */
 export function createChat(
   engine: EngineClient,
-  { onActivity, onCardLinked, copies, onUnread, offlineQueue, retryDelaysMs }: ChatOptions = {},
+  {
+    onActivity,
+    onCardLinked,
+    copies,
+    onUnread,
+    offlineQueue,
+    retryDelaysMs,
+    sessions,
+  }: ChatOptions = {},
 ): Chat {
   const transcript = createTranscript(engine.state);
   const turns = createTurns((heard) =>
     engine.onProfileEvent("turn.state", ({ payload }) => heard(payload)),
   );
-  const session = createOpenSession(engine, transcript, (event) => onRunEvent(event), copies);
+  const session = createOpenSession(
+    engine,
+    transcript,
+    (event) => onRunEvent(event),
+    copies,
+    sessions,
+  );
   const onRunEvent = runEventListener(transcript, session, onActivity);
   const {
     send,
@@ -212,10 +232,11 @@ export function createChat(
       onRunEvent.flush();
       session.reload(sessionId);
     },
-    startNew: (from, card) => {
+    startNew: (from, card, options) => {
       onRunEvent.flush();
-      session.startNew(from, card);
+      session.startNew(from, card, options);
     },
+    setModel: session.setModel,
     detachCard: session.detachCard,
     showOlder: () => {
       onRunEvent.flush();

@@ -69,3 +69,12 @@ export const localServersQuery = (engine: EngineClient) =>
     staleTime: 30_000,
     refetchOnWindowFocus: false,
   });
+
+export const PROFILE_COSTS = ["profile-costs"] as const;
+
+/** Profile-wide recorded model spend and token totals (`cost.read` with empty params). */
+export const profileCostsQuery = (engine: EngineClient) =>
+  queryOptions({
+    queryKey: PROFILE_COSTS,
+    queryFn: () => engine.request("cost.read", {}),
+  });

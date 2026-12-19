@@ -36,10 +36,14 @@ const reply = (parts: ReplyPart[], more: Partial<Reply> = {}): Reply => ({
   note: null,
   statusLine: null,
   thought: null,
+  thoughts: [],
+  thoughtSeconds: null,
+  thoughtStartedAt: null,
   changedAt: 0,
   rating: null,
   callIds: [],
   waiting: null,
+  handoff: null,
   ...more,
 });
 
@@ -368,7 +372,9 @@ describe("a run event", () => {
     });
     expect(withRunEvent(reply([]), event("reasoning.thought", { text: "Who is Bob?" }))).toEqual({
       thought: "Who is Bob?",
-      thoughts: [{ text: "Who is Bob?" }],
+      thoughts: ["Who is Bob?"],
+      thoughtDetails: [{ text: "Who is Bob?" }],
+      thoughtStartedAt: expect.any(Number),
     });
   });
 

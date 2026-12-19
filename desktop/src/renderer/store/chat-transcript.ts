@@ -7,10 +7,13 @@ import type {
   ApprovalDecision,
   ApprovalEdits,
   AttachedCard,
+  ChatMode,
   CodeStepDetail,
+  Effort,
   HumanControlPurpose,
   InfoCard,
   JsonValue,
+  MessageHandoffView,
   ProviderWait,
   ReasoningThoughtPayload,
   ReplyRating,
@@ -49,6 +52,8 @@ export interface RepMessage {
   card?: AttachedCard | null;
   /** The one emoji Atlas reacted to it with (ReactToMessage), a pill on it; none when null. */
   reaction?: string | null;
+  /** Structured bot-to-bot handoff metadata when this message came from SendToTeammate. */
+  handoff?: MessageHandoffView | null;
 }
 
 /** Words Atlas wrote in a reply, between its tool steps. */
@@ -180,8 +185,14 @@ export interface Reply {
   /** What Atlas is thinking about before its next step (`reasoning.thought`); gone once it acts,
    * writes or ends. */
   thought: string | null;
+  /** Accumulated reasoning summary lines for direct chat replies (live and persisted). */
+  thoughts: string[];
   /** Full reasoning summary entries streamed during this run (for Atlas Code's Thinking block). */
-  thoughts?: ReasoningThoughtPayload[];
+  thoughtDetails?: ReasoningThoughtPayload[];
+  /** Elapsed reasoning duration in seconds for direct chat replies; null when none. */
+  thoughtSeconds: number | null;
+  /** Client timestamp (ms) when the current live thinking block began; null when not thinking. */
+  thoughtStartedAt: number | null;
   /** When the run last wrote, took a step or took in the user's words, in milliseconds on this
    * computer's clock: what Atlas has been thinking since. */
   changedAt: number;
@@ -196,6 +207,8 @@ export interface Reply {
   /** A Comeback started it, and what it came back for: nobody asked for its turn, so it is never
    * asked again. Null or missing for any other reply. */
   comeback?: Comeback | null;
+  /** Structured bot-to-bot handoff metadata when this message came from SendToTeammate. */
+  handoff: MessageHandoffView | null;
 }
 
 /** What a Comeback came back for, as its reply shows it: when it came, the Open item it is
@@ -236,6 +249,13 @@ export interface ChatState {
   statusLine: string | null;
   /** Whether a step on the cloud computer runs now in this session (including background work). */
   onCloudComputer: boolean;
+  /** Whether this chat streams replies directly (`direct`) or talks through SendToUser
+   * (`teammate`). */
+  chatMode: ChatMode;
+  /** Per-session model override; null to use the profile default. */
+  modelOverride: string | null;
+  /** Per-session reasoning effort override; null to use the default. */
+  effortOverride: Effort | null;
   /** Input tokens last reported by `message.complete` for the open session; null before any
    * measured turn. */
   lastInputTokens: number | null;
@@ -350,6 +370,9 @@ export function createTranscript(connection: SocketConnectionState) {
     attachedCard: null,
     statusLine: null,
     onCloudComputer: false,
+    chatMode: "direct",
+    modelOverride: null,
+    effortOverride: null,
     lastInputTokens: null,
   });
   const update = updater($chat);
@@ -372,10 +395,14 @@ export function createTranscript(connection: SocketConnectionState) {
     note: null,
     statusLine: null,
     thought: null,
+    thoughts: [],
+    thoughtSeconds: null,
+    thoughtStartedAt: null,
     changedAt: Date.now(),
     rating: null,
     callIds: [],
     waiting: null,
+    handoff: null,
   });
 
   return {
@@ -482,15 +509,27 @@ export function createTranscript(connection: SocketConnectionState) {
       error: string | null,
       finish: (parts: ReplyPart[]) => ReplyPart[] = (parts) => parts,
     ) {
-      updateReply((reply) => ({
-        status,
-        parts: finish(reply.parts),
-        error,
-        note: null,
-        statusLine: null,
-        thought: null,
-        waiting: null,
-      }));
+      updateReply((reply) => {
+        const thoughtSeconds =
+          reply.thoughtStartedAt != null
+            ? Math.round(
+                ((reply.thoughtSeconds ?? 0) +
+                  Math.max(0, (Date.now() - reply.thoughtStartedAt) / 1000)) *
+                  100,
+              ) / 100
+            : reply.thoughtSeconds;
+        return {
+          status,
+          parts: finish(reply.parts),
+          error,
+          note: null,
+          statusLine: null,
+          thought: null,
+          thoughtStartedAt: null,
+          thoughtSeconds,
+          waiting: null,
+        };
+      });
     },
     /** A line in the transcript saying what went wrong outside any reply. */
     sayFailed: (error: string) =>

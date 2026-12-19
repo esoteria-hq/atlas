@@ -3,7 +3,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
-import { sessionLog, engineDoes, openSessionPage } from "./open-session";
+import { sessionLog, engineDoes, openSessionPage, openTeammateSession } from "./open-session";
 
 const REMEMBERING_NORDICS = {
   doing: "Remembering “Covers the Nordics.” about you",
@@ -71,7 +71,7 @@ describe("tool steps", () => {
 
   it("a step that failed shows nothing; what Atlas says of it is its message", async () => {
     const engine = new FakeEngine();
-    const { user, messageBox } = await openSessionPage(engine);
+    const { user, messageBox } = await openTeammateSession(engine);
     await user.type(messageBox(), "Forget my quota{Enter}");
     const run = await engine.nextRun();
 

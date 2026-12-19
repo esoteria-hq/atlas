@@ -6,6 +6,7 @@ import { HEALTHY } from "../../src/shared/key-health";
 import { FakeEngine } from "./fake-engine";
 import { FakeKeys } from "./fake-keys";
 import { type MainWindowOptions, openMainWindow } from "./open-main-window";
+import { openFromRail } from "./open-session";
 
 describe("what a new chat offers from the user's day", () => {
   it("the next meeting first, then what stops Atlas, two at most", () => {
@@ -45,8 +46,10 @@ describe("what a new chat offers from the user's day", () => {
 
 describe("an empty new chat", () => {
   async function openNewChat(engine = new FakeEngine(), served?: MainWindowOptions["served"]) {
+    engine.stored.createdWith("teammate-empty", { chat_mode: "teammate" });
+    engine.stored.session("teammate-empty").title = "Blank teammate chat";
     const page = await openMainWindow({ engine, ...(served !== undefined ? { served } : {}) });
-    await page.user.click(screen.getByRole("button", { name: "Start a new chat" }));
+    await openFromRail("Blank teammate chat");
     const invite = await screen.findByRole("region", { name: "What should we work on?" });
     return { ...page, engine, invite };
   }

@@ -24,6 +24,7 @@ import { $unreadConversationCount } from "../../store/sync-state";
 import { lostIds } from "../connectors/connector-words";
 import { useReadPageAhead } from "../page-reads";
 import { RailSessions } from "../session";
+import { RailTeam } from "../teammates/RailTeam";
 import { ACCOUNT_MENU, type Destination, DAY, RECORDS, WORK, WORK_PAGE } from "./nav";
 import { Keycap } from "../../components/ui/keycap";
 import { type RailFold } from "../../store/rail-fold";
@@ -201,6 +202,7 @@ export function Rail({
         >
           <div ref={middleRef} className="flex flex-none flex-col py-1">
             {pages}
+            <RailTeam folded />
             <RailSessions folded />
           </div>
         </div>
@@ -211,6 +213,7 @@ export function Rail({
         >
           <div ref={middleRef} className="flex flex-[1_0_auto] flex-col pt-1">
             {pages}
+            <RailTeam folded={false} />
             <div data-rail-chats-room="" className="flex min-h-24 flex-[1_1_0px] flex-col">
               <RailSessions folded={false} />
             </div>

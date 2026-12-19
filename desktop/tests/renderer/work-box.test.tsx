@@ -88,7 +88,10 @@ it("tells Atlas a chat started here is the area's, with the starter that began i
   await user.click(await within(main()).findByRole("button", { name: "People to sell to" }));
   await user.type(box(), "CFOs at mid-size manufacturers{Enter}");
   await waitFor(() => expect(said(engine)).toHaveLength(2));
-  expect(created(engine)).toEqual([{ area: "sales" }, { area: "sales", starter: "prospecting" }]);
+  expect(created(engine)).toEqual([
+    { area: "sales", chat_mode: "direct" },
+    { area: "sales", starter: "prospecting", chat_mode: "direct" },
+  ]);
 });
 
 it("chooses an unfinished starter from the start key's menu", async () => {

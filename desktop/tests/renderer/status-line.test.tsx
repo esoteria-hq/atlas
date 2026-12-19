@@ -7,7 +7,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TaskView } from "../../src/contract/generated";
 import { ariaLine } from "../../src/shared/status-line";
 import { FakeEngine } from "./fake-engine";
-import { engineDoes, openFromRail, openSessionPage, sessionLog, wait } from "./open-session";
+import {
+  engineDoes,
+  openFromRail,
+  openSessionPage,
+  openTeammateSession,
+  sessionLog,
+  wait,
+} from "./open-session";
 
 const working = () => within(sessionLog()).queryByRole("status", { name: /^Atlas / });
 
@@ -181,7 +188,7 @@ describe("the Status line", () => {
 
   it("shows live streaming statusLine and statusNote inside FullBox when the side pane is expanded", async () => {
     const engine = new FakeEngine();
-    const { user, messageBox } = await openSessionPage(engine);
+    const { user, messageBox } = await openTeammateSession(engine);
     await user.type(messageBox(), "Check Acme's pricing page{Enter}");
     const run = await engine.nextRun();
 
