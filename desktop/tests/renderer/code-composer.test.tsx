@@ -19,7 +19,14 @@ import {
   useCodeSessionControls,
 } from "../../src/renderer/app/session/CodeComposerControls";
 import { Composer } from "../../src/renderer/app/session/Composer";
+import {
+  contextBudgetForModel,
+  contextUsedPercent,
+} from "../../src/renderer/app/session/SessionPage";
 import { ToastHost } from "../../src/renderer/components/toast";
+import type { Reply, TranscriptMessage } from "../../src/renderer/store/chat";
+import { runEventListener, usageInputTokens } from "../../src/renderer/store/chat-run-events";
+import { createTranscript } from "../../src/renderer/store/chat-transcript";
 import { IDLE } from "../../src/renderer/store/turns";
 import { createUnsent } from "../../src/renderer/store/unsent";
 import { EngineClient } from "../../src/shared/engine-client";
@@ -545,5 +552,168 @@ describe("Composer in a code session", () => {
     expect(screen.getByRole("textbox", { name: "Message Atlas" }).className).toContain(
       "min-h-[44px]",
     );
+  });
+});
+
+describe("contextUsedPercent", () => {
+  const userMessage = (text: string): TranscriptMessage => ({
+    id: "m1",
+    role: "rep",
+    text,
+    messageId: 1,
+    compacted: false,
+    sentAt: 1,
+    files: [],
+  });
+
+  const atlasReply = (more: Partial<Reply> = {}): Reply => ({
+    id: "m2",
+    role: "atlas",
+    parts: [],
+    status: "complete",
+    error: null,
+    note: null,
+    thought: null,
+    changedAt: 1,
+    rating: null,
+    callIds: [],
+    waiting: null,
+    ...more,
+  });
+
+  it("returns 0% for an empty transcript", () => {
+    expect(contextUsedPercent([], SESSION)).toBe(0);
+  });
+
+  it("records real input tokens on message.complete and scales against the active model context budget", () => {
+    const transcript = createTranscript("open");
+    transcript.update(() => ({
+      sessionId: "s1",
+      messages: [userMessage("Inspect this repo"), atlasReply({ status: "streaming" })],
+    }));
+    const onEvent = runEventListener(transcript, {
+      showsRun: () => true,
+      readAgain: () => undefined,
+    });
+    const usage = {
+      input_tokens: 15_436,
+      cached_tokens: 40_000,
+      cache_write_tokens: 0,
+      output_tokens: 512,
+      reasoning_tokens: 128,
+      cost_usd: 0.01,
+    };
+    expect(usageInputTokens(usage)).toBe(55_436);
+
+    onEvent({
+      type: "message.complete",
+      session_id: "s1",
+      seq: 1,
+      payload: { status: "complete", text: "Done.", usage },
+    });
+
+    const state = transcript.$chat.get();
+    expect(state.lastInputTokens).toBe(55_436);
+
+    expect(contextBudgetForModel("gpt-6-luna")).toBe(512_000);
+    expect(contextBudgetForModel("gpt-5.6-luna")).toBe(512_000);
+    expect(contextBudgetForModel("deepseek-chat")).toBe(1_000_000);
+    expect(contextBudgetForModel("kimi-k2")).toBe(1_000_000);
+    expect(contextBudgetForModel("claude-sonnet")).toBe(200_000);
+
+    expect(
+      contextUsedPercent(
+        state.messages,
+        { ...SESSION, model_override: "gpt-6-luna" },
+        null,
+        state.lastInputTokens,
+      ),
+    ).toBe(11);
+    expect(
+      contextUsedPercent(
+        state.messages,
+        { ...SESSION, model_override: "deepseek-chat" },
+        null,
+        state.lastInputTokens,
+      ),
+    ).toBe(6);
+    expect(
+      contextUsedPercent(state.messages, SESSION, "claude-sonnet", state.lastInputTokens),
+    ).toBe(28);
+  });
+
+  it("keeps measured input tokens from prior turns while a newer turn streams", () => {
+    const messages: TranscriptMessage[] = [
+      userMessage("First turn"),
+      atlasReply(),
+      userMessage("Second turn"),
+      atlasReply({
+        status: "streaming",
+        parts: [{ kind: "text", text: "x".repeat(40_000) }],
+      }),
+    ];
+
+    // 55_436 + ~10_000 trailing tokens => ~65_436 / 512_000 => 13%.
+    expect(
+      contextUsedPercent(messages, { ...SESSION, model_override: "gpt-6-luna" }, null, 55_436),
+    ).toBe(13);
+  });
+
+  it("estimates from tool outputs, diffs, and thoughts when usage is not yet reported, clamped to 1..99", () => {
+    const active: TranscriptMessage[] = [
+      userMessage("Run tests and fix the diff"),
+      atlasReply({
+        status: "streaming",
+        thoughts: [{ text: "Checking", detail: "a".repeat(20_000) }],
+        parts: [
+          {
+            kind: "tool",
+            callId: "c1",
+            name: "CodeEdit",
+            arguments: { path: "src/app.ts" },
+            doing: "Editing",
+            did: "Edited",
+            state: "done",
+            summary: "Updated",
+            waiting: null,
+            at: null,
+            infoCards: [],
+            detail: { kind: "edit", path: "src/app.ts", diff: "+".repeat(80_000) },
+          },
+          {
+            kind: "tool",
+            callId: "c2",
+            name: "CodeShell",
+            arguments: { command: "bun test" },
+            doing: "Running",
+            did: "Ran",
+            state: "done",
+            summary: "Passed",
+            waiting: null,
+            at: null,
+            infoCards: [],
+            detail: { kind: "shell", output: "o".repeat(80_000) },
+          },
+        ],
+      }),
+    ];
+
+    // 8_000 baseline + ~45_000 estimated tokens => ~53_000 / 512_000 => 10%.
+    expect(contextUsedPercent(active, { ...SESSION, model_override: "gpt-6-luna" })).toBe(10);
+
+    // Small active session clamps to at least 1%.
+    expect(
+      contextUsedPercent([userMessage("hi")], { ...SESSION, model_override: "deepseek-chat" }),
+    ).toBe(1);
+
+    // Overflow clamps at 99%.
+    expect(
+      contextUsedPercent(
+        [userMessage("big"), atlasReply()],
+        { ...SESSION, model_override: "gpt-6-luna" },
+        null,
+        900_000,
+      ),
+    ).toBe(99);
   });
 });

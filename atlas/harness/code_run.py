@@ -25,7 +25,7 @@ from atlas.store import code_checkpoints, code_sessions, tasks
 from atlas.store.code_checkpoints import CodeTurnCheckpoint, NewCheckpoint
 from atlas.store.sessions import Message, StoredMessage, active_history
 from atlas.text_security import redact
-from atlas.tools.registry import snapshot_workspace
+from atlas.tools.registry import AUDIO_TYPES, VIDEO_TYPES, snapshot_workspace
 
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
@@ -48,14 +48,48 @@ def _is_code_run(run: "RunContext") -> bool:
     return run.tool_context.run.kind.name == "code"
 
 
+def _clean_model_override(session: code_sessions.CodeSession | None) -> str | None:
+    if session is None or not session.model_override:
+        return None
+    cleaned = session.model_override.strip()
+    return cleaned or None
+
+
+def _parent_model_override(
+    connection: sqlite3.Connection, session_id: str, parent_id: str | None
+) -> str | None:
+    ancestor_id = parent_id
+    if ancestor_id is None:
+        current = tasks.current(connection, session_id)
+        ancestor_id = current.parent_id if current is not None else None
+    while ancestor_id is not None:
+        ancestor = tasks.find(connection, ancestor_id)
+        if ancestor is None:
+            return None
+        if override := _clean_model_override(code_sessions.get(connection, ancestor.session_id)):
+            return override
+        ancestor_id = ancestor.parent_id
+    return None
+
+
 def model_override_for(
-    connection: sqlite3.Connection, session_id: str, kind: str | None, fallback: str
+    connection: sqlite3.Connection,
+    session_id: str,
+    kind: str | None,
+    fallback: str,
+    *,
+    parent_id: str | None = None,
 ) -> str:
-    """Resolve `code_sessions.model_override` on top-level turns, else `fallback`."""
-    if kind is not None:
+    """Resolve `code_sessions.model_override` for a Code session or its non-media subagents."""
+    if kind in VIDEO_TYPES or kind in AUDIO_TYPES:
         return fallback
-    session = code_sessions.get(connection, session_id)
-    return session.model_override if session is not None and session.model_override else fallback
+    if override := _clean_model_override(code_sessions.get(connection, session_id)):
+        return override
+    if kind is not None and (
+        inherited := _parent_model_override(connection, session_id, parent_id)
+    ):
+        return inherited
+    return fallback
 
 
 def effort_override_for(

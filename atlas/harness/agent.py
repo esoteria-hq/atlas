@@ -214,6 +214,7 @@ class Agent:
             clock=clock,
             on_title=on_title,
             one_offs=self.one_offs,
+            transport_for=self._transport_for,
         )
         status_runtime = StatusLineRuntime(
             language_model.effort.status_line, clock, self.one_offs, on_status
@@ -407,7 +408,7 @@ class Agent:
         now, zone, control = self._clock(), rep_timezone(), RunControl()
         kind = subagent_type or (resume_task.subagent_type if resume_task else None)
         default_model = code_run.model_override_for(
-            self._connection, session_id, kind, self._model_of(kind)
+            self._connection, session_id, kind, self._model_of(kind), parent_id=parent_id
         )
         model = session_fork.model_for_run(self._connection, session_id, kind, default_model)
         with transaction(self._connection):

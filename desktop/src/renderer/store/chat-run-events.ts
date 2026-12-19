@@ -2,7 +2,7 @@
 // transcript.
 // A chat's run sends only its messages, cards and ending
 // (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
-import type { RunStatus, SessionEvent } from "../../contract/generated";
+import type { RunStatus, RunUsage, SessionEvent } from "../../contract/generated";
 import { askedCardOf } from "../api/asked-cards";
 import { type Cancel, nextFrame } from "../lib/timers";
 import { aReplyStreams, ERRORS, isStreaming, type Reply, type Transcript } from "./chat-transcript";
@@ -37,7 +37,16 @@ export function flushChatDeltas(): void {
  * synchronously before any non-delta event to preserve exact ordering.
  */
 export function runEventListener(
-  { $chat, updateReply, endReply, markCompacted, updateCard, react, setStatusLine }: Transcript,
+  {
+    $chat,
+    updateReply,
+    endReply,
+    markCompacted,
+    updateCard,
+    react,
+    setStatusLine,
+    setLastInputTokens,
+  }: Transcript,
   { showsRun, readAgain }: { showsRun: () => boolean; readAgain: () => void },
   /** Told of a reply's end with how it ended, so the window can read the model's health again. */
   onActivity?: (ended?: RunStatus) => void,
@@ -193,7 +202,9 @@ export function runEventListener(
         onActivity?.();
         break;
       case "message.complete": {
-        const { status, error, held, reason } = event.payload;
+        const { status, error, held, reason, usage } = event.payload;
+        const inputTokens = usageInputTokens(usage);
+        if (inputTokens > 0) setLastInputTokens(inputTokens);
         const failed =
           reason === "your_key"
             ? (error ?? ERRORS.heldOnYourKey)
@@ -234,4 +245,13 @@ export function runEventListener(
   };
 
   return Object.assign(onEvent, { flush, cancel });
+}
+
+export function usageInputTokens(usage: RunUsage | undefined): number {
+  if (!usage) return 0;
+  return (
+    Math.max(0, usage.input_tokens || 0) +
+    Math.max(0, usage.cached_tokens || 0) +
+    Math.max(0, usage.cache_write_tokens || 0)
+  );
 }

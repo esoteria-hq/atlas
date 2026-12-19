@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import asyncio
+import os
+import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +23,8 @@ from atlas.tools.code_local_shell import (
     run_shell,
     stop_shell,
 )
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_scrub_sandbox_env_strips_secrets_and_keeps_tooling_vars() -> None:
@@ -136,6 +141,10 @@ def test_build_shell_invocation_linux_bwrap_and_probe_cache(
         "echo hi",
     )
     assert "OPENAI_API_KEY" not in plan.env
+    assert plan.env["UV_CACHE_DIR"] == "/tmp/atlas-uv-cache"
+    assert plan.env["XDG_CACHE_HOME"] == "/tmp/atlas-cache"
+    assert plan.env["UV_OFFLINE"] == "1"
+    assert plan.env["UV_NO_SYNC"] == "1"
     assert len(probe_calls) == 1
 
     # Second call reuses the cached probe result.
@@ -188,6 +197,10 @@ def test_build_shell_invocation_macos_seatbelt(
     assert "(deny network*)" in profile
     assert plan.argv[3:] == ("/bin/sh", "-c", "pwd")
     assert "ANTHROPIC_API_KEY" not in plan.env
+    assert plan.env["UV_CACHE_DIR"] == "/tmp/atlas-uv-cache"
+    assert plan.env["XDG_CACHE_HOME"] == "/tmp/atlas-cache"
+    assert plan.env["UV_OFFLINE"] == "1"
+    assert plan.env["UV_NO_SYNC"] == "1"
 
 
 def test_build_shell_invocation_unsandboxed_bypasses_sandbox(
@@ -255,3 +268,122 @@ def test_live_run_shell_streams_chunks_and_tracks_sandbox_status(tmp_path: Path)
         assert stopped["stopped"] is True
 
     asyncio.run(_exercise())
+
+
+def test_sandbox_tool_env_prefers_workspace_venv_and_falls_back_to_active_venv(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    reset_sandbox_probe_cache()
+    monkeypatch.setattr(code_local_sandbox.sys, "platform", "darwin")
+    monkeypatch.setattr(code_local_sandbox.shutil, "which", _which_seatbelt)
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    monkeypatch.setenv("UV_CACHE_DIR", "/home/dev/.cache/uv")
+    monkeypatch.setenv("XDG_CACHE_HOME", "/home/dev/.cache")
+
+    engine_venv = tmp_path / "engine-venv"
+    (engine_venv / "bin").mkdir(parents=True)
+    monkeypatch.setattr(code_local_sandbox.sys, "prefix", str(engine_venv))
+    monkeypatch.setattr(code_local_sandbox.sys, "base_prefix", "/usr")
+
+    ws_with_venv = tmp_path / "repo-with-venv"
+    local_venv = ws_with_venv / ".venv"
+    (local_venv / "bin").mkdir(parents=True)
+    plan_local = build_shell_invocation(ws_with_venv, ws_with_venv, "pytest", unsandboxed=False)
+    assert plan_local.sandboxed is True
+    assert plan_local.env["UV_CACHE_DIR"] == "/tmp/atlas-uv-cache"
+    assert plan_local.env["XDG_CACHE_HOME"] == "/tmp/atlas-cache"
+    assert plan_local.env["UV_OFFLINE"] == "1"
+    assert plan_local.env["UV_NO_SYNC"] == "1"
+    assert plan_local.env["VIRTUAL_ENV"] == str(local_venv)
+    assert plan_local.env["UV_PROJECT_ENVIRONMENT"] == str(local_venv)
+    assert plan_local.env["PATH"].split(os.pathsep)[0] == str(local_venv / "bin")
+
+    ws_worktree = tmp_path / "repo-worktree"
+    ws_worktree.mkdir()
+    plan_worktree = build_shell_invocation(ws_worktree, ws_worktree, "pytest", unsandboxed=False)
+    assert plan_worktree.sandboxed is True
+    assert plan_worktree.env["VIRTUAL_ENV"] == str(engine_venv)
+    assert plan_worktree.env["UV_PROJECT_ENVIRONMENT"] == str(engine_venv)
+    assert plan_worktree.env["PATH"].split(os.pathsep)[0] == str(engine_venv / "bin")
+
+
+def test_sandboxed_uv_run_pytest_succeeds_in_repo_and_worktree_without_venv(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    if shutil.which("uv") is None:
+        pytest.skip("uv binary not installed")
+    monkeypatch.delenv("ATLAS_TEST_SHARD_DIR", raising=False)
+    reset_sandbox_probe_cache()
+    cmd = "uv run pytest tests/test_code_shell_policy.py -k test_read_only -q"
+
+    repo_plan = build_shell_invocation(REPO_ROOT, REPO_ROOT, cmd, unsandboxed=False)
+    if not repo_plan.sandboxed:
+        pytest.skip("OS sandbox unavailable on this host")
+
+    repo_res = subprocess.run(
+        repo_plan.argv,
+        cwd=REPO_ROOT,
+        env=repo_plan.env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert repo_plan.sandboxed is True
+    assert repo_res.returncode == 0, f"stdout={repo_res.stdout}\nstderr={repo_res.stderr}"
+
+    worktree = tmp_path / "wt"
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(REPO_ROOT),
+            "worktree",
+            "add",
+            "--detach",
+            "--no-checkout",
+            str(worktree),
+            "HEAD",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    try:
+        subprocess.run(
+            [
+                "git",
+                "-C",
+                str(worktree),
+                "checkout",
+                "HEAD",
+                "--",
+                "pyproject.toml",
+                "uv.lock",
+                "atlas",
+                "tests/test_code_shell_policy.py",
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        assert not (worktree / ".venv").exists()
+        assert sys.prefix != sys.base_prefix
+
+        wt_plan = build_shell_invocation(worktree, worktree, cmd, unsandboxed=False)
+        assert wt_plan.sandboxed is True
+        wt_res = subprocess.run(
+            wt_plan.argv,
+            cwd=worktree,
+            env=wt_plan.env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert wt_res.returncode == 0, f"stdout={wt_res.stdout}\nstderr={wt_res.stderr}"
+    finally:
+        subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "worktree", "remove", "--force", str(worktree)],
+            check=False,
+            capture_output=True,
+        )

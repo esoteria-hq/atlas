@@ -53,6 +53,8 @@ _PARALLEL_WORKTREE_BULLET = (
 _SHELL_AND_VERIFICATION = (
     "# Shell and verification discipline\n"
     "- `CodeShell` runs sandboxed by default; keep commands focused and non-destructive.\n"
+    "- Sandboxed `CodeShell` runs offline with a read-only `$HOME` and writable workspace + "
+    "`/tmp`; prefer local test runners and offline flags rather than downloading packages.\n"
     "- Run focused tests, typechecks, and linters to verify your changes before finishing.\n"
     "- Report exact command outcomes and never fabricate or guess test results."
 )

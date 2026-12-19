@@ -74,6 +74,7 @@ export function createOpenSession(
       attachedCard: null,
       statusLine: null,
       onCloudComputer: false,
+      lastInputTokens: null,
       ...state,
     }));
   };

@@ -21,13 +21,20 @@ from atlas.memory.store import MemoryStore
 from atlas.pictures import Picture
 from atlas.store import code_sessions, tasks
 from atlas.store.db import connect
-from atlas.store.frozen_prompts import frozen_tools
-from atlas.store.sessions import Message, add_message, create_session
+from atlas.store.frozen_prompts import (
+    freeze_system_prompt,
+    freeze_tool_catalog,
+    freeze_tools,
+    frozen_tools,
+    set_prompt_version,
+)
+from atlas.store.sessions import Message, add_message, create_session, find_session
 from atlas.tools.registry import (
     CatalogContext,
     RunContext,
     SubagentType,
     ToolContext,
+    assemble_tools,
     tools_in,
 )
 
@@ -363,3 +370,101 @@ def test_code_prompt_mentions_isolated_worktree_when_task_is_offered() -> None:
 
     assert "isolated_worktree: true" in with_task
     assert "isolated_worktree: true" not in without_task
+
+
+async def test_code_subagent_inherits_parent_model_override_when_parent_session_default_differs(
+    tmp_path: Path,
+) -> None:
+    repo = tmp_path / "override-repo"
+    _init_git_repo(repo)
+    offered = frozenset(tools_in("code"))
+
+    with closing(connect()) as connection:
+        create_session(
+            connection,
+            "code-override-parent",
+            source="chat",
+            model="deepseek-flash",
+            now=NOW.timestamp(),
+            surface="code",
+        )
+        tools, catalog = assemble_tools("code", users_own=True)
+        freeze_system_prompt(connection, "code-override-parent", "FROZEN PROMPT")
+        freeze_tools(connection, "code-override-parent", tools)
+        freeze_tool_catalog(connection, "code-override-parent", catalog)
+        set_prompt_version(connection, "code-override-parent", "v-override-test")
+        msg_id = add_message(
+            connection,
+            "code-override-parent",
+            Message("user", "Delegate work"),
+            now=NOW.timestamp(),
+        )
+        parent = tasks.begin(
+            connection,
+            session_id="code-override-parent",
+            message_id=msg_id,
+            instruction="Delegate work",
+            trigger="chat",
+            toolset="code",
+            owner="test-owner",
+            now=NOW.timestamp(),
+        )
+        code_sessions.upsert(
+            connection,
+            code_sessions.CodeSession(
+                session_id=parent.session_id,
+                workspace_root=str(repo),
+                branch="main",
+                repo="acme/override-repo",
+                approval_mode="auto",
+                model_override="gpt-6-luna",
+                updated_at=NOW.timestamp(),
+            ),
+        )
+        started: list[dict[str, object]] = []
+        delegations = _make_delegations(connection, started)
+        exec_res = json.loads(
+            await delegations.invoke(
+                "Task",
+                {
+                    "subagent_type": "executor",
+                    "description": "Isolated edit",
+                    "prompt": "Update a.py",
+                    "isolated_worktree": True,
+                },
+                _tool_context(connection, parent, call_id="call-exec", offered=offered),
+            )
+        )
+        clone_res = json.loads(
+            await delegations.invoke(
+                "Task",
+                {
+                    "subagent_type": "clone",
+                    "description": "Clone check",
+                    "prompt": "Review b.py",
+                },
+                _tool_context(connection, parent, call_id="call-clone", offered=offered),
+            )
+        )
+        assert "error" not in exec_res and "error" not in clone_res
+
+        exec_child = tasks.find(connection, str(exec_res["subagent_id"]))
+        clone_child = tasks.find(connection, str(clone_res["subagent_id"]))
+        assert exec_child is not None and clone_child is not None
+
+        exec_session = find_session(connection, exec_child.session_id)
+        clone_session = find_session(connection, clone_child.session_id)
+        assert exec_session is not None and exec_session.model == "gpt-6-luna"
+        assert clone_session is not None and clone_session.model == "gpt-6-luna"
+
+        exec_code = code_sessions.get(connection, exec_child.session_id)
+        clone_code = code_sessions.get(connection, clone_child.session_id)
+        assert exec_code is not None and exec_code.model_override == "gpt-6-luna"
+        assert clone_code is not None and clone_code.model_override == "gpt-6-luna"
+
+        _finish_child(connection, exec_child.id, "Done")
+        await delegations.invoke(
+            "CheckSubagent",
+            {"subagent_id": exec_child.id},
+            _tool_context(connection, parent, call_id="call-clean", offered=offered),
+        )
