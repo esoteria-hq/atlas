@@ -10,6 +10,9 @@ export type CodeSessionMethods =
   | "code_session.detach"
   | "code_session.run_command"
   | "code_session.skills"
+  | "code_session.checkpoints"
+  | "code_session.restore_checkpoint"
+  | "code_session.grant"
   | "code_git.status"
   | "code_git.diff"
   | "code_git.worktrees"
@@ -45,6 +48,21 @@ export const codeSessionHandlers: { [M in CodeSessionMethods]: Handler<M> } = {
       spilled_path: null,
     }),
   "code_session.skills": (_params, { answer }) => answer({ categories: [], skills: [] }),
+  "code_session.checkpoints": (_params, { answer }) => answer({ checkpoints: [] }),
+  "code_session.restore_checkpoint": (params, { answer }) =>
+    answer({
+      restored: true,
+      checkpoint_id: params.checkpoint_id,
+      tree_sha: "fake-tree",
+      summary: "Restored checkpoint.",
+    }),
+  "code_session.grant": (params, { answer }) =>
+    answer({
+      granted: true,
+      session_id: params.session_id,
+      scope: params.scope,
+      pattern: params.pattern,
+    }),
   "code_git.status": (params, { answer }) => answer({ root: params.workspace_root ?? "" }),
   "code_git.diff": (params, { answer }) => answer({ root: params.workspace_root ?? "", diff: "" }),
   "code_git.worktrees": (params, { answer }) => answer({ root: params.workspace_root ?? "" }),

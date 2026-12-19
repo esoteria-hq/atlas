@@ -1,9 +1,12 @@
 """System prompt builder for Atlas Code (`surface="code"`)."""
 
-from collections.abc import Collection
+from __future__ import annotations
+
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import cast
 from zoneinfo import ZoneInfo
 
 from atlas.harness import session_context
@@ -15,6 +18,8 @@ CODE_ADVISOR_TOOL = "CodeAdvisor"
 CODE_SCRIPT_TOOL = "CodeScript"
 CODE_SKILL_TOOL = "CodeSkill"
 MAX_INSTRUCTION_FILE_BYTES = 16_384
+REMOTE_CONTEXT_TIMEOUT_S = 5.0
+REMOTE_SKILL_INDEX_MAX_CHARS = 2_000
 INSTRUCTION_CANDIDATES: tuple[str, ...] = ("AGENTS.md", "CLAUDE.md", ".claude/CLAUDE.md")
 
 _IDENTITY = (
@@ -154,6 +159,46 @@ def _workspace_section(
             skill_index = (remote_skill_index or "") if include_skills else ""
         blocks.extend(_workspace_guidance_blocks(instruction_files, skill_index))
     return "\n\n".join(blocks)
+
+
+@dataclass(frozen=True)
+class RemoteCodeContext:
+    """Git context, repository instructions, and skill index fetched from a remote desktop."""
+
+    branch: str | None = None
+    status_summary: str | None = None
+    instructions: tuple[tuple[str, str], ...] = ()
+    skill_index: str = ""
+
+
+def format_remote_skill_index(categories: Sequence[Mapping[str, object]]) -> str:
+    """Format `code.skills` list categories from a remote desktop into a compact markdown index."""
+    lines: list[str] = []
+    total_chars = 0
+    valid = [
+        (
+            str(cat.get("name", "")).strip(),
+            int(cast(int | str, cat.get("count", 0))),
+            str(cat.get("summary", "")).strip(),
+        )
+        for cat in categories
+        if isinstance(cat.get("name"), str) and str(cat.get("name", "")).strip()
+    ]
+    for name, count, summary in valid:
+        noun = "skill" if count == 1 else "skills"
+        line = (
+            f"- `{name}/` ({count} {noun}): {summary}"
+            if summary
+            else f"- `{name}/` ({count} {noun})"
+        )
+        added_len = len(line) + (1 if lines else 0)
+        if lines and total_chars + added_len > REMOTE_SKILL_INDEX_MAX_CHARS:
+            remaining = len(valid) - len(lines)
+            lines.append(f"- ... ({remaining} more categories)")
+            break
+        lines.append(line)
+        total_chars += added_len
+    return "\n".join(lines)
 
 
 @dataclass(frozen=True)

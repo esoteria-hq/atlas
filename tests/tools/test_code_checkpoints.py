@@ -1,0 +1,125 @@
+"""Tests for turn-level workspace snapshots and restores using temporary git indexes."""
+
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from atlas.tools.code_checkpoints import restore_workspace, snapshot_workspace
+
+
+def _git(repo: Path, *args: str) -> str:
+    done = subprocess.run(
+        ["git", *args],
+        cwd=repo,
+        check=True,
+        shell=False,
+        capture_output=True,
+        text=True,
+    )
+    return done.stdout.strip()
+
+
+def _make_repo(root: Path) -> Path:
+    root.mkdir(parents=True)
+    _git(root, "init", "-q", "-b", "main")
+    _git(root, "config", "user.email", "dev@example.com")
+    _git(root, "config", "user.name", "Dev")
+    (root / ".gitignore").write_text("*.log\n", encoding="utf-8")
+    (root / "kept.txt").write_text("v1\n", encoding="utf-8")
+    (root / "nested").mkdir()
+    (root / "nested" / "file.txt").write_text("nested-v1\n", encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", "initial")
+    return root.resolve()
+
+
+def test_snapshot_preserves_real_index_and_staged_changes(tmp_path: Path) -> None:
+    repo = _make_repo(tmp_path / "repo")
+    (repo / "staged.txt").write_text("staged-content\n", encoding="utf-8")
+    _git(repo, "add", "staged.txt")
+    (repo / "untracked.txt").write_text("untracked-content\n", encoding="utf-8")
+
+    index_before = (repo / ".git" / "index").read_bytes()
+    head_before = _git(repo, "rev-parse", "HEAD")
+    staged_before = _git(repo, "diff", "--cached", "--name-only")
+
+    tree_sha = snapshot_workspace(repo)
+
+    assert tree_sha is not None and len(tree_sha) == 40
+    assert (repo / ".git" / "index").read_bytes() == index_before
+    assert _git(repo, "rev-parse", "HEAD") == head_before
+    assert _git(repo, "diff", "--cached", "--name-only") == staged_before
+    assert _git(repo, "cat-file", "-t", tree_sha) == "tree"
+
+
+def test_restore_reverts_edits_additions_and_deletions_without_touching_head_or_ignored(
+    tmp_path: Path,
+) -> None:
+    repo = _make_repo(tmp_path / "repo")
+    (repo / "untracked_before.txt").write_text("keep-me\n", encoding="utf-8")
+    (repo / "kept.txt").write_text("dirty-before-turn\n", encoding="utf-8")
+
+    tree_sha = snapshot_workspace(repo)
+    assert tree_sha is not None
+
+    head_before = _git(repo, "rev-parse", "HEAD")
+    index_before = (repo / ".git" / "index").read_bytes()
+
+    (repo / "kept.txt").write_text("broken-during-turn\n", encoding="utf-8")
+    (repo / "nested" / "file.txt").unlink()
+    (repo / "untracked_before.txt").unlink()
+    (repo / "brand_new.txt").write_text("should-be-removed\n", encoding="utf-8")
+    (repo / "added_dir" / "deep").mkdir(parents=True)
+    (repo / "added_dir" / "deep" / "extra.txt").write_text("remove-dir-too\n", encoding="utf-8")
+    (repo / "debug.log").write_text("ignored-file-stays\n", encoding="utf-8")
+
+    summary = restore_workspace(repo, tree_sha)
+
+    assert tree_sha[:12] in summary
+    assert (repo / "kept.txt").read_text(encoding="utf-8") == "dirty-before-turn\n"
+    assert (repo / "nested" / "file.txt").read_text(encoding="utf-8") == "nested-v1\n"
+    assert (repo / "untracked_before.txt").read_text(encoding="utf-8") == "keep-me\n"
+    assert not (repo / "brand_new.txt").exists()
+    assert not (repo / "added_dir").exists()
+    assert (repo / "debug.log").read_text(encoding="utf-8") == "ignored-file-stays\n"
+    assert _git(repo, "rev-parse", "HEAD") == head_before
+    assert (repo / ".git" / "index").read_bytes() == index_before
+
+
+def test_snapshot_returns_none_for_non_git_folder(tmp_path: Path) -> None:
+    plain = tmp_path / "not_a_repo"
+    plain.mkdir()
+    (plain / "note.txt").write_text("hello\n", encoding="utf-8")
+
+    assert snapshot_workspace(plain) is None
+
+
+def test_snapshot_and_restore_work_before_first_commit(tmp_path: Path) -> None:
+    repo = tmp_path / "unborn"
+    repo.mkdir()
+    _git(repo, "init", "-q", "-b", "main")
+    (repo / "draft.txt").write_text("initial\n", encoding="utf-8")
+
+    tree_sha = snapshot_workspace(repo)
+    assert tree_sha is not None
+
+    (repo / "draft.txt").write_text("changed\n", encoding="utf-8")
+    (repo / "extra.txt").write_text("extra\n", encoding="utf-8")
+
+    restore_workspace(repo, tree_sha)
+
+    assert (repo / "draft.txt").read_text(encoding="utf-8") == "initial\n"
+    assert not (repo / "extra.txt").exists()
+
+
+def test_restore_rejects_invalid_or_unknown_tree_sha(tmp_path: Path) -> None:
+    repo = _make_repo(tmp_path / "repo")
+
+    with pytest.raises(ValueError, match="Invalid checkpoint tree SHA"):
+        restore_workspace(repo, "not-a-sha")
+
+    with pytest.raises(ValueError, match="not available in git"):
+        restore_workspace(repo, "0" * 40)

@@ -187,4 +187,79 @@ describe("code.git_status, code.git_diff, code.git_worktrees, and code.git_actio
     }
     expect(git("branch", "--show-current")).toBe("main");
   });
+
+  it("creates and removes linked worktrees while refusing to remove the main worktree", async () => {
+    const handlers = makeGitRunner();
+    const act = handlers["code.git_action"] as unknown as (
+      params: Record<string, unknown>,
+    ) => Promise<{
+      ok: boolean;
+      action: string;
+      summary: string;
+      branch?: string | null;
+      worktree_path?: string | null;
+    }>;
+
+    const created = await act({
+      workspace,
+      action: "worktree_create",
+      branch: "feature/wt-desktop",
+    });
+    expect(created.ok).toBe(true);
+    expect(created.branch).toBe("feature/wt-desktop");
+    expect(created.worktree_path).toBe(join(sandboxRoot, "workspace-feature-wt-desktop"));
+
+    const listed = await handlers["code.git_worktrees"]({ workspace });
+    expect(listed.worktrees?.some((tree) => tree.branch === "feature/wt-desktop")).toBe(true);
+
+    await expect(
+      act({ workspace, action: "worktree_remove", worktree_path: workspace }),
+    ).rejects.toThrow(/main worktree/);
+
+    const removed = await act({
+      workspace,
+      action: "worktree_remove",
+      worktree_path: created.worktree_path,
+    });
+    expect(removed.ok).toBe(true);
+    expect(removed.action).toBe("worktree_remove");
+  });
+
+  it("pushes a branch to a local bare remote and refuses force-push or detached HEAD", async () => {
+    const bare = join(sandboxRoot, "origin.git");
+    mkdirSync(bare, { recursive: true });
+    execFileSync("git", ["init", "-q", "--bare"], { cwd: bare, env: gitEnv });
+    git("remote", "add", "origin", bare);
+    git("checkout", "-q", "-b", "feature/desktop-push");
+    writeFileSync(join(workspace, "pushed.txt"), "ok\n");
+    git("add", "pushed.txt");
+    git("commit", "-q", "-m", "push commit");
+
+    const act = makeGitRunner()["code.git_action"] as unknown as (
+      params: Record<string, unknown>,
+    ) => Promise<{
+      ok: boolean;
+      action: string;
+      summary: string;
+      branch?: string | null;
+    }>;
+
+    const pushed = await act({ workspace, action: "push" });
+    expect(pushed.ok).toBe(true);
+    expect(pushed.branch).toBe("feature/desktop-push");
+    const remoteSha = execFileSync("git", ["rev-parse", "refs/heads/feature/desktop-push"], {
+      cwd: bare,
+      env: gitEnv,
+      encoding: "utf8",
+    }).trim();
+    expect(remoteSha).toBe(git("rev-parse", "HEAD"));
+
+    await expect(act({ workspace, action: "push", branch: "--force" })).rejects.toThrow(
+      /Force-push/,
+    );
+
+    const headSha = git("rev-parse", "HEAD");
+    git("checkout", "-q", headSha);
+    await expect(act({ workspace, action: "push" })).rejects.toThrow(/detached HEAD/);
+  });
 });

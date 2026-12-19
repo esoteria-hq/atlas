@@ -4,6 +4,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, model_serializer
 
+from atlas.api.contracts.code_tools import CodeDiagnostic
 from atlas.api.contracts.info_cards import InfoCard
 
 type RunStatus = Literal["complete", "interrupted", "error", "yielded"]
@@ -163,6 +164,7 @@ class CodeEditDetail(BaseModel):
     diff: str = ""
     added: int = 0
     removed: int = 0
+    diagnostics: list[CodeDiagnostic] = Field(default_factory=list[CodeDiagnostic])
 
 
 class CodeWriteDetail(BaseModel):
@@ -176,6 +178,7 @@ class CodeWriteDetail(BaseModel):
     added: int = 0
     removed: int = 0
     created: bool = False
+    diagnostics: list[CodeDiagnostic] = Field(default_factory=list[CodeDiagnostic])
 
 
 class CodeShellDetail(BaseModel):

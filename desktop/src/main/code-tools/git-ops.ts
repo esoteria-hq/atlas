@@ -3,9 +3,17 @@
 // and every path the user names must resolve strictly inside it. Mirrors
 // atlas/api/code_git_ops.py.
 import { execFile } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { devNull, tmpdir } from "node:os";
-import { join } from "node:path";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { devNull, homedir, tmpdir } from "node:os";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import type {
   CodeGitActionKind,
   CodeGitActionParams,
@@ -24,7 +32,30 @@ const MAX_DIFF_CHARS = 200_000;
 const MAX_STATUS_FILES = 2_000;
 const MAX_COUNTED_BYTES = 2 * 1024 * 1024;
 const GIT_TIMEOUT_MS = 20_000;
+const GIT_NETWORK_TIMEOUT_MS = 60_000;
 const GIT_MAX_BUFFER = 16 * 1024 * 1024;
+const PR_URL_RE = /https?:\/\/\S+\/pull\/\d+/;
+const ANY_URL_RE = /https?:\/\/\S+/;
+
+type LocalGitActionKind = "stage" | "unstage" | "revert" | "commit" | "create_branch" | "checkout";
+
+type ExtendedGitActionKind =
+  CodeGitActionKind | "worktree_create" | "worktree_remove" | "push" | "create_pr";
+
+type ExtendedGitActionParams = Omit<CodeGitActionParams, "action"> & {
+  action: ExtendedGitActionKind;
+  worktree_path?: string | null;
+  base_branch?: string | null;
+  title?: string | null;
+  body?: string | null;
+  draft?: boolean;
+};
+
+type ExtendedGitActionResult = Omit<CodeGitActionResult, "action"> & {
+  action: ExtendedGitActionKind;
+  worktree_path?: string | null;
+  pr_url?: string | null;
+};
 
 type CodeGitHandlers = Pick<
   DeviceHandlers,
@@ -42,27 +73,59 @@ interface Ran {
   stderr: string;
 }
 
-type Git = (args: readonly string[]) => Promise<Ran>;
+type Git = (args: readonly string[], timeoutMs?: number) => Promise<Ran>;
+
+function buildGitEnv(env: Record<string, string | undefined>): Record<string, string | undefined> {
+  return { ...env, GIT_TERMINAL_PROMPT: "0", GIT_OPTIONAL_LOCKS: "0", LC_ALL: "C" };
+}
 
 function gitIn(root: string, env: Record<string, string | undefined>): Git {
-  const gitEnv = { ...env, GIT_TERMINAL_PROMPT: "0", GIT_OPTIONAL_LOCKS: "0", LC_ALL: "C" };
-  return (args) =>
-    new Promise((resolve) => {
+  const gitEnv = buildGitEnv(env);
+  return (args, timeoutMs = GIT_TIMEOUT_MS) =>
+    new Promise((resolveDone) => {
       execFile(
         "git",
         ["-c", "core.quotePath=false", "-c", "color.ui=never", ...args],
         {
           cwd: root,
           env: gitEnv,
-          timeout: GIT_TIMEOUT_MS,
+          timeout: timeoutMs,
           maxBuffer: GIT_MAX_BUFFER,
           windowsHide: true,
         },
         (error, stdout, stderr) => {
-          resolve({ ok: !error, stdout: String(stdout), stderr: String(stderr) });
+          resolveDone({ ok: !error, stdout: String(stdout), stderr: String(stderr) });
         },
       );
     });
+}
+
+function runProgram(
+  program: string,
+  args: readonly string[],
+  root: string,
+  env: Record<string, string | undefined>,
+  timeoutMs: number,
+): Promise<Ran & { missing?: boolean }> {
+  const gitEnv = buildGitEnv(env);
+  return new Promise((resolveDone) => {
+    execFile(
+      program,
+      [...args],
+      {
+        cwd: root,
+        env: gitEnv,
+        timeout: timeoutMs,
+        maxBuffer: GIT_MAX_BUFFER,
+        windowsHide: true,
+      },
+      (error, stdout, stderr) => {
+        const code = error && "code" in error ? error.code : undefined;
+        const missing = code === "ENOENT";
+        resolveDone({ ok: !error, stdout: String(stdout), stderr: String(stderr), missing });
+      },
+    );
+  });
 }
 
 function failure(ran: Ran): string {
@@ -284,9 +347,9 @@ async function gitDiff(
 
 function parseWorktrees(raw: string): CodeGitWorktreeEntry[] {
   const entries: CodeGitWorktreeEntry[] = [];
-  for (const block of raw.trim().split("\n\n")) {
+  for (const block of raw.trim().split(/\r?\n\r?\n/)) {
     const fields = new Map<string, string>();
-    for (const line of block.split("\n")) {
+    for (const line of block.split(/\r?\n/)) {
       const space = line.indexOf(" ");
       fields.set(space < 0 ? line : line.slice(0, space), space < 0 ? "" : line.slice(space + 1));
     }
@@ -337,9 +400,220 @@ async function validBranch(git: Git, branch: string | null | undefined): Promise
   return name;
 }
 
+async function currentBranch(git: Git): Promise<string | null> {
+  const ran = await git(["symbolic-ref", "--short", "-q", "HEAD"]);
+  return ran.ok ? ran.stdout.trim() || null : null;
+}
+
+function expandHomePath(raw: string): string {
+  if (raw === "~") return homedir();
+  if (raw.startsWith("~/") || raw.startsWith("~\\")) return join(homedir(), raw.slice(2));
+  return raw;
+}
+
+function normalizePathForCompare(pathValue: string): string {
+  let normalized: string;
+  try {
+    normalized = realpathSync(pathValue);
+  } catch {
+    normalized = resolve(pathValue);
+  }
+  return process.platform === "win32" ? normalized.toLowerCase() : normalized;
+}
+
+async function worktreeDestination(
+  root: string,
+  git: Git,
+  branch: string,
+  worktreePath: string | null | undefined,
+  config: GitOpsConfig,
+): Promise<string> {
+  const top = await git(["rev-parse", "--show-toplevel"]);
+  const repoTop = resolve(top.ok && top.stdout.trim() ? top.stdout.trim() : root);
+  const parentDir = dirname(repoTop);
+  const raw = (worktreePath ?? "").trim();
+  let dest: string;
+  if (raw) {
+    if (raw.startsWith("-")) {
+      throw new DeviceRefused("bad_request", `'${raw}' isn't a valid worktree path.`);
+    }
+    const expanded = expandHomePath(raw);
+    dest = isAbsolute(expanded) ? resolve(expanded) : resolve(parentDir, expanded);
+  } else {
+    const safe =
+      branch.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[-.]+|[-.]+$/g, "") || "worktree";
+    dest = resolve(parentDir, `${basename(repoTop)}-${safe}`);
+  }
+  if (dest === dirname(dest) || dest === repoTop || dest === parentDir) {
+    throw new DeviceRefused(
+      "bad_request",
+      `Refusing worktree path ${dest}: pick a dedicated folder.`,
+    );
+  }
+  if (config.offLimits?.(dest)) {
+    throw new DeviceRefused("bad_request", `Worktree path ${dest} is off limits.`);
+  }
+  if (existsSync(dest)) {
+    throw new DeviceRefused("bad_request", `Worktree path already exists: ${dest}.`);
+  }
+  return dest;
+}
+
+async function worktreeCreate(
+  root: string,
+  git: Git,
+  params: ExtendedGitActionParams,
+  config: GitOpsConfig,
+): Promise<ExtendedGitActionResult> {
+  const branch = await validBranch(git, params.branch);
+  const base = (params.base_branch ?? "").trim()
+    ? await validBranch(git, params.base_branch)
+    : null;
+  const dest = await worktreeDestination(root, git, branch, params.worktree_path, config);
+  const exists = (await git(["show-ref", "--verify", "--quiet", `refs/heads/${branch}`])).ok;
+  const args = exists
+    ? ["worktree", "add", dest, branch]
+    : ["worktree", "add", "-b", branch, dest, ...(base ? [base] : [])];
+  const ran = await git(args);
+  if (!ran.ok) return { ok: false, action: "worktree_create", summary: failure(ran) };
+  let resolvedDest: string;
+  try {
+    resolvedDest = realpathSync(dest);
+  } catch {
+    resolvedDest = dest;
+  }
+  return {
+    ok: true,
+    action: "worktree_create",
+    branch,
+    worktree_path: resolvedDest,
+    summary: `Created worktree for ${branch} at ${resolvedDest}.`,
+  };
+}
+
+async function worktreeRemove(
+  git: Git,
+  params: ExtendedGitActionParams,
+): Promise<ExtendedGitActionResult> {
+  const raw = (params.worktree_path ?? "").trim();
+  if (!raw) throw new DeviceRefused("bad_request", "Name the worktree_path to remove.");
+  const listed = await git(["worktree", "list", "--porcelain"]);
+  if (!listed.ok) return { ok: false, action: "worktree_remove", summary: failure(listed) };
+  const targetKey = normalizePathForCompare(expandHomePath(raw));
+  const matched = parseWorktrees(listed.stdout).find(
+    (entry) => normalizePathForCompare(entry.path) === targetKey,
+  );
+  if (!matched) {
+    throw new DeviceRefused(
+      "bad_request",
+      `'${raw}' isn't an attached worktree of this repository.`,
+    );
+  }
+  if (matched.is_main) {
+    throw new DeviceRefused("bad_request", "Refusing to remove the main worktree.");
+  }
+  const ran = await git(["worktree", "remove", matched.path]);
+  if (!ran.ok) return { ok: false, action: "worktree_remove", summary: failure(ran) };
+  return {
+    ok: true,
+    action: "worktree_remove",
+    branch: matched.branch ?? null,
+    worktree_path: matched.path,
+    summary: `Removed worktree ${matched.path}.`,
+  };
+}
+
+async function gitPush(
+  git: Git,
+  params: ExtendedGitActionParams,
+): Promise<ExtendedGitActionResult> {
+  const rawBranch = (params.branch ?? "").trim();
+  const hasFlagPath = (params.paths ?? []).some((item) => item.trim().startsWith("-"));
+  if (rawBranch.startsWith("-") || hasFlagPath) {
+    throw new DeviceRefused("bad_request", "Force-push or flag arguments aren't allowed on push.");
+  }
+  let target: string;
+  if (rawBranch) {
+    target = await validBranch(git, rawBranch);
+  } else {
+    const current = await currentBranch(git);
+    if (!current) {
+      throw new DeviceRefused(
+        "bad_request",
+        "Cannot push from a detached HEAD: check out a branch first.",
+      );
+    }
+    target = current;
+  }
+  const ran = await git(["push", "-u", "origin", target], GIT_NETWORK_TIMEOUT_MS);
+  if (!ran.ok) return { ok: false, action: "push", branch: target, summary: failure(ran) };
+  return {
+    ok: true,
+    action: "push",
+    branch: target,
+    summary: `Pushed ${target} to origin.`,
+  };
+}
+
+function extractPrUrl(stdout: string, stderr: string): string | null {
+  const combined = `${stdout}\n${stderr}`;
+  const prMatch = PR_URL_RE.exec(combined);
+  if (prMatch) return prMatch[0];
+  const anyMatch = ANY_URL_RE.exec(stdout);
+  return anyMatch ? anyMatch[0] : null;
+}
+
+async function createPr(
+  root: string,
+  git: Git,
+  params: ExtendedGitActionParams,
+  config: GitOpsConfig,
+): Promise<ExtendedGitActionResult> {
+  const current = await currentBranch(git);
+  if (!current) {
+    throw new DeviceRefused(
+      "bad_request",
+      "Cannot create a pull request from a detached HEAD: check out a branch first.",
+    );
+  }
+  const prTitle = (params.title ?? "").trim();
+  if (!prTitle) throw new DeviceRefused("bad_request", "A pull request needs a title.");
+  const base = (params.base_branch ?? "").trim()
+    ? await validBranch(git, params.base_branch)
+    : null;
+  const hasOrigin = (await git(["remote", "get-url", "origin"])).ok;
+  const hasUpstream = (await git(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"])).ok;
+  if (hasOrigin && !hasUpstream) {
+    const pushed = await git(["push", "-u", "origin", current], GIT_NETWORK_TIMEOUT_MS);
+    if (!pushed.ok) {
+      return { ok: false, action: "create_pr", branch: current, summary: failure(pushed) };
+    }
+  }
+  const args = ["pr", "create", "--title", prTitle, "--body", (params.body ?? "").trim()];
+  if (base) args.push("--base", base);
+  if (params.draft) args.push("--draft");
+  const ran = await runProgram("gh", args, root, config.env, GIT_NETWORK_TIMEOUT_MS);
+  if (ran.missing) {
+    throw new DeviceRefused("bad_request", "GitHub CLI (`gh`) isn't installed on this computer.");
+  }
+  if (!ran.ok) {
+    return { ok: false, action: "create_pr", branch: current, summary: failure(ran) };
+  }
+  const prUrl = extractPrUrl(ran.stdout, ran.stderr);
+  return {
+    ok: true,
+    action: "create_pr",
+    branch: current,
+    pr_url: prUrl,
+    summary: prUrl
+      ? `Created pull request for ${current}: ${prUrl}`
+      : `Created pull request for ${current}.`,
+  };
+}
+
 async function checkedExtra(
   git: Git,
-  params: CodeGitActionParams,
+  params: ExtendedGitActionParams,
   rels: string[],
 ): Promise<string> {
   if (params.action === "revert" && rels.length === 0) {
@@ -361,7 +635,7 @@ async function checkedExtra(
 
 async function actionArgs(
   git: Git,
-  action: CodeGitActionKind,
+  action: LocalGitActionKind,
   rels: string[],
   extra: string,
 ): Promise<string[]> {
@@ -384,9 +658,9 @@ async function actionArgs(
   }
 }
 
-function summaryOf(action: CodeGitActionKind, rels: string[], extra: string): string {
+function summaryOf(action: LocalGitActionKind, rels: string[], extra: string): string {
   const named = rels.length > 0 ? rels.join(", ") : "all changes";
-  const summaries: Record<CodeGitActionKind, string> = {
+  const summaries: Record<LocalGitActionKind, string> = {
     stage: `Staged ${named}.`,
     unstage: `Unstaged ${named}.`,
     revert: `Reverted ${named}.`,
@@ -398,10 +672,14 @@ function summaryOf(action: CodeGitActionKind, rels: string[], extra: string): st
 }
 
 async function gitAction(
-  params: CodeGitActionParams,
+  params: ExtendedGitActionParams,
   config: GitOpsConfig,
-): Promise<CodeGitActionResult> {
+): Promise<ExtendedGitActionResult> {
   const [root, git] = await repoGit(params.workspace, config);
+  if (params.action === "worktree_create") return worktreeCreate(root, git, params, config);
+  if (params.action === "worktree_remove") return worktreeRemove(git, params);
+  if (params.action === "push") return gitPush(git, params);
+  if (params.action === "create_pr") return createPr(root, git, params, config);
   const rels = (params.paths ?? []).map((raw) => inside(root, raw, config));
   const extra = await checkedExtra(git, params, rels);
   const ran = await git(await actionArgs(git, params.action, rels, extra));

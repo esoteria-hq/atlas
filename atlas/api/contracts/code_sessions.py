@@ -16,6 +16,7 @@ from atlas.api.contracts.code_tools import (
 from atlas.api.contracts.request_keys import Keyed
 
 type CodeEffort = Literal["low", "medium", "high"]
+type CodeGrantScope = Literal["tool", "shell_prefix", "unsandboxed_denied"]
 
 
 class CodeSessionView(BaseModel):
@@ -178,6 +179,11 @@ class CodeSessionGitActionParams(Keyed):
     paths: list[str] = Field(default_factory=list[str])
     message: str | None = None
     branch: str | None = None
+    worktree_path: str | None = None
+    base_branch: str | None = None
+    title: str | None = None
+    body: str | None = None
+    draft: bool = False
 
 
 class CodeGitReposParams(BaseModel):
@@ -294,6 +300,77 @@ class CodeSessionSkillsResult(BaseModel):
     skills: list[CodeSkillEntry] = Field(default_factory=list[CodeSkillEntry])
 
 
+class CodeTurnCheckpointView(BaseModel):
+    """One turn-level workspace snapshot taken before an Atlas Code turn."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    checkpoint_id: str
+    session_id: str
+    turn_index: int
+    tree_sha: str
+    label: str = ""
+    created_at: float
+
+
+class CodeSessionCheckpointsParams(BaseModel):
+    """List turn-level file checkpoints recorded for an Atlas Code session."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: Annotated[str, Field(min_length=1)]
+    limit: Annotated[int, Field(ge=1, le=100)] = 30
+
+
+class CodeSessionCheckpointsResult(BaseModel):
+    """Turn-level workspace snapshots for an Atlas Code session, newest first."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    checkpoints: list[CodeTurnCheckpointView] = Field(default_factory=list[CodeTurnCheckpointView])
+
+
+class CodeSessionRestoreCheckpointParams(Keyed):
+    """Restore an Atlas Code workspace back to a previously snapshotted turn checkpoint."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: Annotated[str, Field(min_length=1)]
+    checkpoint_id: Annotated[str, Field(min_length=1)]
+
+
+class CodeSessionRestoreCheckpointResult(BaseModel):
+    """Outcome of restoring an Atlas Code workspace to a turn checkpoint."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    restored: bool
+    checkpoint_id: str
+    tree_sha: str
+    summary: str
+
+
+class CodeSessionGrantParams(Keyed):
+    """Record a session-scoped approval allow rule (`Allow for session`) for Atlas Code."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: Annotated[str, Field(min_length=1)]
+    scope: CodeGrantScope
+    pattern: Annotated[str, Field(min_length=1, max_length=240)]
+
+
+class CodeSessionGrantResult(BaseModel):
+    """Confirmation that a session-scoped allow rule was recorded."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    granted: bool
+    session_id: str
+    scope: CodeGrantScope
+    pattern: str
+
+
 __all__ = [
     "CodeEffort",
     "CodeGitActionResult",
@@ -303,6 +380,9 @@ __all__ = [
     "CodeGitReposResult",
     "CodeGitStatusResult",
     "CodeGitWorktreesResult",
+    "CodeGrantScope",
+    "CodeSessionCheckpointsParams",
+    "CodeSessionCheckpointsResult",
     "CodeSessionCreateParams",
     "CodeSessionCreateResult",
     "CodeSessionDetachParams",
@@ -315,8 +395,12 @@ __all__ = [
     "CodeSessionGitDiffParams",
     "CodeSessionGitStatusParams",
     "CodeSessionGitWorktreesParams",
+    "CodeSessionGrantParams",
+    "CodeSessionGrantResult",
     "CodeSessionListParams",
     "CodeSessionListResult",
+    "CodeSessionRestoreCheckpointParams",
+    "CodeSessionRestoreCheckpointResult",
     "CodeSessionRunCommandParams",
     "CodeSessionRunCommandResult",
     "CodeSessionSkillsParams",
@@ -326,4 +410,5 @@ __all__ = [
     "CodeSessionView",
     "CodeSkillCategoryView",
     "CodeSkillEntry",
+    "CodeTurnCheckpointView",
 ]

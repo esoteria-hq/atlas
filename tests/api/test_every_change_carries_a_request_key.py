@@ -43,6 +43,7 @@ READS = frozenset(
         "code_git.repos",
         "code_git.status",
         "code_git.worktrees",
+        "code_session.checkpoints",
         "code_session.get",
         "code_session.list",
         "code_session.skills",

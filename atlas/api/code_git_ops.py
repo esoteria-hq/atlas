@@ -7,11 +7,13 @@ Synchronous: async callers wrap these in `asyncio.to_thread`."""
 
 import os
 import re
+import shutil
 import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from atlas import paths as atlas_paths
 from atlas.api.contracts.code_sessions import CodeGitRepoEntry
 from atlas.api.contracts.code_tools import (
     CodeGitActionKind,
@@ -30,11 +32,31 @@ from atlas.tools.code_local_exec import (
 )
 
 GIT_TIMEOUT_S = 20.0
+GIT_NETWORK_TIMEOUT_S = 60.0
 MAX_DIFF_CHARS = 200_000
 MAX_STATUS_FILES = 2_000
 _MAX_COUNTED_BYTES = 2 * 1024 * 1024
 _SCAN_DIR_ENTRIES = 400
 _SCAN_SKIP = frozenset({"node_modules", "Library", "Applications", "venv", "__pycache__"})
+_GIT_PASSTHROUGH_ENV = (
+    "HOME",
+    "USER",
+    "LOGNAME",
+    "XDG_CONFIG_HOME",
+    "SSH_AUTH_SOCK",
+    "GIT_AUTHOR_NAME",
+    "GIT_AUTHOR_EMAIL",
+    "GIT_COMMITTER_NAME",
+    "GIT_COMMITTER_EMAIL",
+    "GIT_SSH_COMMAND",
+    "GH_TOKEN",
+    "GITHUB_TOKEN",
+    "GH_HOST",
+    "GH_CONFIG_DIR",
+)
+_PR_URL_RE = re.compile(r"https?://\S+/pull/\d+")
+_ANY_URL_RE = re.compile(r"https?://\S+")
+_SAFE_SEGMENT_RE = re.compile(r"[^A-Za-z0-9._-]+")
 _COMMON_FOLDERS = (
     "code",
     "Code",
@@ -65,25 +87,33 @@ class _Ran:
     stderr: str
 
 
-def _git(root: Path, *args: str) -> _Ran:
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0", "LC_ALL": "C"}
+def _git_env() -> dict[str, str]:
+    env = atlas_paths.program_environment()
+    for name in _GIT_PASSTHROUGH_ENV:
+        if (value := os.environ.get(name)) is not None:
+            env[name] = value
+    env.update({"GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0", "LC_ALL": "C"})
+    return env
+
+
+def _git(root: Path, *args: str, timeout: float = GIT_TIMEOUT_S) -> _Ran:
     try:
         done = subprocess.run(
             ["git", "-c", "core.quotePath=false", "-c", "color.ui=never", *args],
             cwd=root,
-            env=env,
+            env=_git_env(),
             shell=False,
             capture_output=True,
             text=True,
             encoding="utf-8",
             errors="replace",
-            timeout=GIT_TIMEOUT_S,
+            timeout=timeout,
             check=False,
         )
     except FileNotFoundError as error:
         raise GitOpError("git isn't installed on this computer.") from error
     except subprocess.TimeoutExpired as error:
-        raise GitOpError(f"git {args[0]} took longer than {GIT_TIMEOUT_S:.0f}s.") from error
+        raise GitOpError(f"git {args[0]} took longer than {timeout:.0f}s.") from error
     return _Ran(done.returncode == 0, done.stdout, done.stderr)
 
 
@@ -338,6 +368,210 @@ def _valid_branch(root: Path, branch: str | None) -> str:
     return name
 
 
+def _current_branch(root: Path) -> str | None:
+    ran = _git(root, "symbolic-ref", "--short", "-q", "HEAD")
+    return (ran.stdout.strip() or None) if ran.ok else None
+
+
+def _toplevel(root: Path) -> Path:
+    top = _git(root, "rev-parse", "-".join(("--show", "toplevel")))
+    return Path(top.stdout.strip()).resolve() if top.ok and top.stdout.strip() else root
+
+
+def _worktree_destination(root: Path, branch: str, worktree_path: str | None) -> Path:
+    repo_top = _toplevel(root)
+    raw = (worktree_path or "").strip()
+    if raw:
+        if raw.startswith("-"):
+            raise GitOpError(f"{raw!r} isn't a valid worktree path.")
+        candidate = Path(raw).expanduser()
+        dest = (
+            candidate.resolve()
+            if candidate.is_absolute()
+            else (repo_top.parent / candidate).resolve()
+        )
+    else:
+        safe = _SAFE_SEGMENT_RE.sub("-", branch).strip("-.") or "worktree"
+        dest = (repo_top.parent / f"{repo_top.name}-{safe}").resolve()
+    if dest == dest.parent or dest == repo_top or dest == repo_top.parent:
+        raise GitOpError(f"Refusing worktree path {dest}: pick a dedicated folder.")
+    if dest.exists():
+        raise GitOpError(f"Worktree path already exists: {dest}.")
+    return dest
+
+
+def _worktree_create(
+    root: Path, *, branch: str | None, worktree_path: str | None, base_branch: str | None
+) -> CodeGitActionResult:
+    name = _valid_branch(root, branch)
+    base = _valid_branch(root, base_branch) if (base_branch or "").strip() else None
+    dest = _worktree_destination(root, name, worktree_path)
+    exists = _git(root, "show-ref", "--verify", "--quiet", f"refs/heads/{name}").ok
+    if exists:
+        args = ["worktree", "add", str(dest), name]
+    else:
+        args = ["worktree", "add", "-b", name, str(dest), *([base] if base else [])]
+    ran = _git(root, *args)
+    if not ran.ok:
+        return CodeGitActionResult(ok=False, action="worktree_create", summary=_failure(ran))
+    resolved = str(dest.resolve())
+    return CodeGitActionResult(
+        ok=True,
+        action="worktree_create",
+        branch=name,
+        worktree_path=resolved,
+        summary=f"Created worktree for {name} at {resolved}.",
+    )
+
+
+def _worktree_remove(root: Path, *, worktree_path: str | None) -> CodeGitActionResult:
+    raw = (worktree_path or "").strip()
+    if not raw:
+        raise GitOpError("Name the worktree_path to remove.")
+    listed = _git(root, "worktree", "list", "--porcelain")
+    if not listed.ok:
+        return CodeGitActionResult(ok=False, action="worktree_remove", summary=_failure(listed))
+    target_real = os.path.realpath(Path(raw).expanduser())
+    matched = next(
+        (
+            entry
+            for entry in _worktree_entries(listed.stdout)
+            if os.path.realpath(entry.path) == target_real
+        ),
+        None,
+    )
+    if matched is None:
+        raise GitOpError(f"{raw!r} isn't an attached worktree of this repository.")
+    if matched.is_main:
+        raise GitOpError("Refusing to remove the main worktree.")
+    ran = _git(root, "worktree", "remove", matched.path)
+    if not ran.ok:
+        return CodeGitActionResult(ok=False, action="worktree_remove", summary=_failure(ran))
+    return CodeGitActionResult(
+        ok=True,
+        action="worktree_remove",
+        branch=matched.branch,
+        worktree_path=matched.path,
+        summary=f"Removed worktree {matched.path}.",
+    )
+
+
+def _push(root: Path, *, branch: str | None, paths: Sequence[str]) -> CodeGitActionResult:
+    raw_branch = (branch or "").strip()
+    if raw_branch.startswith("-") or any(p.strip().startswith("-") for p in paths):
+        raise GitOpError("Force-push or flag arguments aren't allowed on push.")
+    if raw_branch:
+        target = _valid_branch(root, raw_branch)
+    else:
+        current = _current_branch(root)
+        if current is None:
+            raise GitOpError("Cannot push from a detached HEAD: check out a branch first.")
+        target = current
+    ran = _git(root, "push", "-u", "origin", target, timeout=GIT_NETWORK_TIMEOUT_S)
+    if not ran.ok:
+        return CodeGitActionResult(ok=False, action="push", branch=target, summary=_failure(ran))
+    return CodeGitActionResult(
+        ok=True,
+        action="push",
+        branch=target,
+        summary=f"Pushed {target} to origin.",
+    )
+
+
+def _extract_pr_url(stdout: str, stderr: str) -> str | None:
+    combined = f"{stdout}\n{stderr}"
+    if match := _PR_URL_RE.search(combined):
+        return match.group(0)
+    if match := _ANY_URL_RE.search(stdout):
+        return match.group(0)
+    return None
+
+
+@dataclass(frozen=True)
+class GitActionOptions:
+    """Optional arguments for `git_action`."""
+
+    paths: Sequence[str] = ()
+    message: str | None = None
+    branch: str | None = None
+    worktree_path: str | None = None
+    base_branch: str | None = None
+    title: str | None = None
+    body: str | None = None
+    draft: bool = False
+
+
+_DEFAULT_ACTION_OPTIONS = GitActionOptions()
+
+
+def _ensure_pr_upstream(root: Path, branch: str) -> _Ran | None:
+    has_origin = _git(root, "remote", "get-url", "origin").ok
+    has_upstream = _git(root, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}").ok
+    if has_origin and not has_upstream:
+        return _git(root, "push", "-u", "origin", branch, timeout=GIT_NETWORK_TIMEOUT_S)
+    return None
+
+
+def _run_gh_pr_create(root: Path, argv: list[str]) -> _Ran:
+    try:
+        done = subprocess.run(
+            argv,
+            cwd=root,
+            env=_git_env(),
+            shell=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=GIT_NETWORK_TIMEOUT_S,
+            check=False,
+        )
+    except FileNotFoundError as error:
+        raise GitOpError("GitHub CLI (`gh`) isn't installed on this computer.") from error
+    except subprocess.TimeoutExpired as error:
+        raise GitOpError(f"gh pr create took longer than {GIT_NETWORK_TIMEOUT_S:.0f}s.") from error
+    return _Ran(done.returncode == 0, done.stdout, done.stderr)
+
+
+def _create_pr(root: Path, options: GitActionOptions) -> CodeGitActionResult:
+    gh_bin = shutil.which("gh") or shutil.which("gh", path=atlas_paths.PROGRAMS)
+    if gh_bin is None:
+        raise GitOpError("GitHub CLI (`gh`) isn't installed on this computer.")
+    current = _current_branch(root)
+    if current is None:
+        raise GitOpError(
+            "Cannot create a pull request from a detached HEAD: check out a branch first."
+        )
+    pr_title = (options.title or "").strip()
+    if not pr_title:
+        raise GitOpError("A pull request needs a title.")
+    base = _valid_branch(root, options.base_branch) if (options.base_branch or "").strip() else None
+    pushed = _ensure_pr_upstream(root, current)
+    if pushed is not None and not pushed.ok:
+        return CodeGitActionResult(
+            ok=False, action="create_pr", branch=current, summary=_failure(pushed)
+        )
+    argv = [gh_bin, "pr", "create", "--title", pr_title, "--body", (options.body or "").strip()]
+    if base:
+        argv.extend(["--base", base])
+    if options.draft:
+        argv.append("--draft")
+    ran = _run_gh_pr_create(root, argv)
+    if not ran.ok:
+        return CodeGitActionResult(
+            ok=False, action="create_pr", branch=current, summary=_failure(ran)
+        )
+    url = _extract_pr_url(ran.stdout, ran.stderr)
+    summary = (
+        f"Created pull request for {current}: {url}"
+        if url
+        else f"Created pull request for {current}."
+    )
+    return CodeGitActionResult(
+        ok=True, action="create_pr", branch=current, pr_url=url, summary=summary
+    )
+
+
 def _action_args(root: Path, action: CodeGitActionKind, rels: list[str], extra: str) -> list[str]:
     scope = rels or ["."]
     if action == "unstage" and _head(root) is None:
@@ -370,16 +604,27 @@ def _checked_extra(
 def git_action(
     workspace: str,
     action: CodeGitActionKind,
-    *,
-    paths: Sequence[str] = (),
-    message: str | None = None,
-    branch: str | None = None,
+    options: GitActionOptions = _DEFAULT_ACTION_OPTIONS,
 ) -> CodeGitActionResult:
-    """Run one explicit git action (stage, unstage, revert, commit, create_branch, checkout).
-    Raises GitOpError for a refused request; a git failure comes back as `ok=False`."""
+    """Run one explicit git action (stage, unstage, revert, commit, create_branch, checkout,
+    worktree_create, worktree_remove, push, create_pr). Raises GitOpError for a refused request;
+    a git or gh failure comes back as `ok=False`."""
     root = _repo_root(workspace)
-    rels = [_inside(root, raw) for raw in paths]
-    extra = _checked_extra(root, action, rels, message, branch)
+    if action == "worktree_create":
+        return _worktree_create(
+            root,
+            branch=options.branch,
+            worktree_path=options.worktree_path,
+            base_branch=options.base_branch,
+        )
+    if action == "worktree_remove":
+        return _worktree_remove(root, worktree_path=options.worktree_path)
+    if action == "push":
+        return _push(root, branch=options.branch, paths=options.paths)
+    if action == "create_pr":
+        return _create_pr(root, options)
+    rels = [_inside(root, raw) for raw in options.paths]
+    extra = _checked_extra(root, action, rels, options.message, options.branch)
     ran = _git(root, *_action_args(root, action, rels, extra))
     if not ran.ok:
         return CodeGitActionResult(ok=False, action=action, summary=_failure(ran))

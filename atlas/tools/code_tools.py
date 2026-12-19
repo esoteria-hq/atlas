@@ -20,6 +20,7 @@ from atlas.store.code_sessions import CodeSession
 from atlas.tools import code_local_exec
 from atlas.tools.action_cards import ActionCard, Line
 from atlas.tools.arguments import count, exact_text, flag, text
+from atlas.tools.code_diagnostics import format_diagnostics_for_model
 from atlas.tools.code_grants import (
     code_call_has_session_grant as code_call_has_session_grant,
 )
@@ -361,6 +362,21 @@ async def _execute_code_edit(
         return tool_error(str(err))
 
 
+def _with_diagnostics_summary(result: JsonObject) -> JsonObject:
+    raw_diagnostics = result.get("diagnostics")
+    if not isinstance(raw_diagnostics, list) or not raw_diagnostics:
+        return result
+    items = [
+        cast(JsonObject, item)
+        for item in cast(list[object], raw_diagnostics)
+        if isinstance(item, dict)
+    ]
+    summary = format_diagnostics_for_model(items)
+    if not summary:
+        return result
+    return {**result, "diagnostics_summary": summary}
+
+
 async def code_edit(args: JsonObject, context: ToolContext) -> str:
     session = session_or_error(context)
     if isinstance(session, str):
@@ -380,7 +396,9 @@ async def code_edit(args: JsonObject, context: ToolContext) -> str:
 
     path, request = parsed
     result = await _execute_code_edit(session, context, path, request)
-    return result if isinstance(result, str) else json.dumps(result, ensure_ascii=False)
+    if isinstance(result, str):
+        return result
+    return json.dumps(_with_diagnostics_summary(result), ensure_ascii=False)
 
 
 async def _execute_code_write(
@@ -428,7 +446,9 @@ async def code_write(args: JsonObject, context: ToolContext) -> str:
         return await context.decision.prepare_review("CodeWrite", args, context)
 
     result = await _execute_code_write(session, context, path, content)
-    return result if isinstance(result, str) else json.dumps(result, ensure_ascii=False)
+    if isinstance(result, str):
+        return result
+    return json.dumps(_with_diagnostics_summary(result), ensure_ascii=False)
 
 
 async def code_grep(args: JsonObject, context: ToolContext) -> str:

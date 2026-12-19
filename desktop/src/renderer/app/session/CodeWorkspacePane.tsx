@@ -3,7 +3,11 @@
 // shell command Atlas or the user ran in the thread), and Browser (local dev-server preview).
 import { useStore } from "@nanostores/react";
 import { type Dispatch, type ReactNode, type SetStateAction, useState } from "react";
-import type { CodeGitActionKind, CodeGitFileEntry } from "../../../contract/generated";
+import type {
+  CodeGitActionKind,
+  CodeGitActionResult,
+  CodeGitFileEntry,
+} from "../../../contract/generated";
 import {
   useCodeGitAction,
   useCodeGitDiff,
@@ -23,6 +27,7 @@ import { useBoxHandles } from "./box-handle";
 import { useChatStores } from "./chat-context";
 import { CodeBrowserTab, extractLocalhostUrl } from "./CodeBrowserTab";
 import { CommandCard, type ManualRun, manualEntry, stepEntry } from "./CodeCommandCard";
+import { type GitActionExtras, PushAndPrBar, UndoTurnControl } from "./CodeWorkspaceActions";
 
 function detectDevServerUrl(steps: readonly ToolStep[], runs: readonly ManualRun[]): string | null {
   let detected: string | null = null;
@@ -175,20 +180,27 @@ function ChangesTab({
   const [message, setMessage] = useState("");
   const [arming, setArming] = useState<string | null>(null);
 
-  const run = async (kind: CodeGitActionKind, more: { paths?: string[]; message?: string }) => {
+  const run = async (
+    kind: CodeGitActionKind,
+    more: GitActionExtras,
+  ): Promise<CodeGitActionResult | null> => {
     const res = await attempt(action.mutateAsync({ session_id: sessionId, action: kind, ...more }));
     if (!res.ok) {
       toast(errorWords(res.error, "Atlas couldn't run that git action."));
-      return false;
+      return null;
     }
     const done = res.value;
-    if (!("summary" in done)) return true;
+    if (!("summary" in done)) {
+      return { ok: true, action: kind, summary: "" };
+    }
     if (!done.ok) {
       toast(done.summary || "Git didn't do that.");
-      return false;
+      return null;
     }
-    if (kind === "commit" || kind === "revert") toast(done.summary || "Done.");
-    return true;
+    if (kind === "commit" || kind === "revert" || kind === "push" || kind === "create_pr") {
+      toast(done.pr_url || done.summary || "Done.");
+    }
+    return done;
   };
 
   if (status.isError)
@@ -228,6 +240,13 @@ function ChangesTab({
             <span className="text-ink-3">-{removed}</span>
           </span>
           <div className="ml-auto flex items-center gap-1">
+            <UndoTurnControl
+              sessionId={sessionId}
+              onRestored={() => {
+                void status.refetch();
+                void diff.refetch();
+              }}
+            />
             <Button
               variant="ghost"
               size="icon-sm"
@@ -420,6 +439,7 @@ function ChangesTab({
           Commit
         </Button>
       </form>
+      <PushAndPrBar busy={action.isPending} onRun={run} />
     </div>
   );
 }

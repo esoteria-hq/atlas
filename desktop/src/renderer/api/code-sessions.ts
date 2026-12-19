@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   CodeSessionCreateParams,
   CodeSessionGitActionParams,
+  CodeSessionGrantParams,
+  CodeSessionRestoreCheckpointParams,
   CodeSessionRunCommandParams,
   CodeSessionUpdateParams,
 } from "../../contract/generated";
@@ -172,6 +174,8 @@ const CODE_GIT_FILES_KEY = (sessionId: string | null) =>
   ["code_git.files", sessionId ?? ""] as const;
 const CODE_SESSION_SKILLS_KEY = (sessionId: string | null) =>
   ["code_session.skills", sessionId ?? ""] as const;
+const CODE_SESSION_CHECKPOINTS_KEY = (sessionId: string | null) =>
+  ["code_session.checkpoints", sessionId ?? ""] as const;
 
 /** The workspace's tracked and untracked file paths, for `@file` autocomplete in the box. */
 export function useCodeWorkspaceFiles(sessionId: string | null, enabled = true) {
@@ -207,5 +211,41 @@ export function useCodeRunCommand() {
       void queries.invalidateQueries({ queryKey: ["code_git.diff", params.session_id] });
       void queries.invalidateQueries({ queryKey: CODE_GIT_FILES_KEY(params.session_id) });
     },
+  });
+}
+
+/** Turn-level workspace checkpoints recorded before each Atlas Code turn, newest first. */
+export function useCodeSessionCheckpoints(sessionId: string | null, enabled = true) {
+  const engine = useEngine();
+  return useQuery({
+    queryKey: CODE_SESSION_CHECKPOINTS_KEY(sessionId),
+    queryFn: () => engine.request("code_session.checkpoints", { session_id: sessionId ?? "" }),
+    enabled: enabled && sessionId !== null,
+    staleTime: 10_000,
+  });
+}
+
+/** Restore the session's workspace back to a previously snapshotted turn checkpoint. */
+export function useCodeRestoreCheckpoint() {
+  const engine = useEngine();
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: (params: Omit<CodeSessionRestoreCheckpointParams, "request_key">) =>
+      engine.once("code_session.restore_checkpoint", params),
+    onSuccess: (_res, params) => {
+      void queries.invalidateQueries({ queryKey: CODE_GIT_STATUS_KEY(params.session_id) });
+      void queries.invalidateQueries({ queryKey: ["code_git.diff", params.session_id] });
+      void queries.invalidateQueries({ queryKey: CODE_GIT_FILES_KEY(params.session_id) });
+      void queries.invalidateQueries({ queryKey: CODE_SESSION_CHECKPOINTS_KEY(params.session_id) });
+    },
+  });
+}
+
+/** Record a session-scoped allow rule (`Allow for session`) for an Atlas Code session. */
+export function useCodeSessionGrant() {
+  const engine = useEngine();
+  return useMutation({
+    mutationFn: (params: Omit<CodeSessionGrantParams, "request_key">) =>
+      engine.once("code_session.grant", params),
   });
 }
