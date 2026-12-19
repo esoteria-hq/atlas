@@ -12,6 +12,9 @@ from atlas.api.contracts.message_files import MessageFileView
 from atlas.api.contracts.request_keys import Keyed
 from atlas.work_areas import WorkArea
 
+type ChatMode = Literal["direct", "teammate"]
+type Effort = Literal["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"]
+
 
 class SessionListParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -28,9 +31,7 @@ class CodeSessionBadge(BaseModel):
     branch: str = ""
 
 
-class SessionListEntry(BaseModel):
-    """One chat session in the user's list; its title is empty until it is named ("New chat")."""
-
+class _SessionSummary(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: str
@@ -44,6 +45,31 @@ class SessionListEntry(BaseModel):
             "way, so it never makes the rail mark a chat new."
         )
     )
+    chat_mode: ChatMode = Field(
+        default="teammate",
+        description=(
+            "Whether this chat streams replies directly (`direct`) or talks through SendToUser "
+            "(`teammate`)."
+        ),
+    )
+
+
+class _SessionModelOverrides(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    model_override: str | None = Field(
+        default=None,
+        description="Per-session model override; null to use the profile default.",
+    )
+    effort_override: Effort | None = Field(
+        default=None,
+        description="Per-session reasoning effort override; null to use the default.",
+    )
+
+
+class SessionListEntry(_SessionSummary, _SessionModelOverrides):
+    """One chat session in the user's list; its title is empty until it is named ("New chat")."""
+
     area: WorkArea | None = Field(
         default=None, description="The work area it was started from; null for none."
     )
@@ -300,6 +326,18 @@ class HistoryMessage(BaseModel):
             "null for any other message."
         ),
     )
+    thoughts: list[str] = Field(
+        default_factory=list[str],
+        description=(
+            "Persisted reasoning summary lines for a direct chat reply; empty for other messages."
+        ),
+    )
+    thought_seconds: float | None = Field(
+        default=None,
+        description=(
+            "Elapsed reasoning duration in seconds for a direct chat reply; null when none."
+        ),
+    )
 
 
 class NextLook(BaseModel):
@@ -366,6 +404,31 @@ class SessionSetAreaResult(BaseModel):
     area: WorkArea | None
 
 
+class SessionSetModelParams(Keyed):
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str
+    model_override: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=200,
+        description="Model override for this chat, or null to use the profile default.",
+    )
+    effort_override: Effort | None = Field(
+        default=None,
+        description="Reasoning effort override for this chat, or null to use the default.",
+    )
+
+
+class SessionSetModelResult(BaseModel):
+    """The chat's model and reasoning effort overrides as stored."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    model_override: str | None
+    effort_override: Effort | None
+
+
 class ReplyRateParams(Keyed):
     """The user's thumbs on the reply to one of their messages; null takes them off.
 
@@ -416,18 +479,9 @@ class SnippetPart(BaseModel):
     match: bool
 
 
-class SessionSearchHit(BaseModel):
+class SessionSearchHit(_SessionSummary):
     """A chat session the search found, as the list shows it, with its best match's snippet."""
 
-    model_config = ConfigDict(extra="forbid")
-
-    id: str
-    title: str
-    preview: str
-    last_activity_at: float = Field(description="Unix seconds.")
-    last_reply_at: float | None = Field(
-        description="As the list says it: when Atlas last said something in it."
-    )
     snippet: list[SnippetPart]
 
 

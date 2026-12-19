@@ -15,6 +15,7 @@ DISCUSSIONS = frozenset({"discussion", "brief_discussion"})
 
 type KindName = Literal[
     "chat",
+    "direct_chat",
     "code",
     "compose",
     "routine_run",
@@ -82,6 +83,13 @@ def _subagent(name: KindName) -> RunKind:
 KINDS: tuple[RunKind, ...] = (
     RunKind(
         "chat", "chat", own_conversation=True, talks_through_send_to_user=True, users_chat=True
+    ),
+    RunKind(
+        "direct_chat",
+        "direct_chat",
+        own_conversation=True,
+        talks_through_send_to_user=False,
+        users_chat=True,
     ),
     RunKind(
         "code", "code", own_conversation=True, talks_through_send_to_user=False, users_chat=True

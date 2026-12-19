@@ -16,7 +16,7 @@ from openai.types.responses import (
 )
 
 from atlas.harness.model_markup import json_cleaned, text_without_dsml
-from atlas.store.sessions import JsonObject, Message, ToolCall
+from atlas.store.sessions import DisplayMetadata, JsonObject, Message, ToolCall
 from atlas.store.usage import Usage
 
 
@@ -88,15 +88,23 @@ class ModelReply:
     tool_calls: list[ToolCall] = field(default_factory=list[ToolCall])
     usage: Usage = Usage()
     call_id: str | None = None
+    thoughts: tuple[str, ...] = ()
+    thought_seconds: float | None = None
     truncated: bool = False
 
     def message(self) -> Message:
         """The reply as the assistant message stored and sent back with the history."""
+        display = (
+            DisplayMetadata(thoughts=self.thoughts, thought_seconds=self.thought_seconds)
+            if self.thoughts or self.thought_seconds is not None
+            else DisplayMetadata()
+        )
         return Message(
             "assistant",
             self.text,
             reasoning_items=self.reasoning_items,
             tool_calls=self.tool_calls,
+            display_metadata=display,
             reasoning_model=self.model,
         )
 

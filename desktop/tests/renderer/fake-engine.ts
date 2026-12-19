@@ -575,9 +575,9 @@ export class FakeEngine extends FakeWorkEngine {
     ...this.cardHandlers,
     ping: (_params, { answer }) => answer({}),
     ...screenHandlers(this),
-    "session.create": ({ request_key, area }, { socket, answer }) => {
-      const made = () => this.stored.startedFrom(`session-${++this.sessionsOpened}`, area);
-      const sessionId = this.requestKeys.chatNamed(request_key ?? null, made);
+    "session.create": (params, { socket, answer }) => {
+      const made = () => this.stored.createdWith(`session-${++this.sessionsOpened}`, params);
+      const sessionId = this.requestKeys.chatNamed(params.request_key ?? null, made);
       this.liveSession(sessionId).sockets.add(socket);
       answer({ session_id: sessionId, epoch: this.epoch });
     },
@@ -607,7 +607,7 @@ export class FakeEngine extends FakeWorkEngine {
         epoch: this.epoch,
       });
     },
-    "session.list": (_params, { answer }) => answer({ sessions: this.stored.listed() }),
+    ...this.stored.metadataHandlers((id) => this.knows(id)),
     ...this.rolodex.answers,
     ...this.rolodexPages.handlers,
     "session.history": ({ session_id, turns, before }, { answer, refuse }) => {
@@ -628,11 +628,6 @@ export class FakeEngine extends FakeWorkEngine {
       const named = title.split(/\s+/).filter(Boolean).join(" ");
       answer({ title: named });
       this.title(session_id, named);
-    },
-    "session.set_area": ({ session_id, area }, { answer, refuse }) => {
-      if (!this.stored.has(session_id)) return refuse(notFound(session_id));
-      this.stored.setArea(session_id, area);
-      answer({ area });
     },
     "voice_memo.segments": ({ tool_call_id }, { answer, refuse }) => {
       const memo = this.voiceMemos[tool_call_id];

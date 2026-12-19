@@ -132,6 +132,10 @@ SLIM_CHAT_SENT = frozenset(
         "WebFetch",
     }
 )
+DIRECT_CHAT_ALWAYS_SENT = (
+    CHAT_ALWAYS_SENT - frozenset({*TALKS_IN_CHAT, "UpdateRoutine", "UpdateOpenItems"})
+) | {ASK_USER_QUESTION, "ReadMessageFile", "PublishFile"}
+SLIM_DIRECT_CHAT_SENT = (SLIM_CHAT_SENT - {SEND_TO_USER}) | {ASK_USER_QUESTION}
 # Core tools sent up front for background runs on a local model server; everything else stays
 # discoverable through GetDynamicTools and CallDynamicTool.
 SLIM_BACKGROUND_CORE = frozenset(
@@ -279,7 +283,9 @@ _CODE_TOOLS = frozenset(
         "WebFetch",
     }
 )
-DEFINED_ANYWHERE = CORE.union(*_ADDED.values(), CHAT_ALWAYS_SENT, COMPOSE_ALWAYS_SENT, _CODE_TOOLS)
+DEFINED_ANYWHERE = CORE.union(
+    *_ADDED.values(), CHAT_ALWAYS_SENT, DIRECT_CHAT_ALWAYS_SENT, COMPOSE_ALWAYS_SENT, _CODE_TOOLS
+)
 
 
 def defined(toolset: str, size: PromptSize = "full") -> frozenset[str]:
@@ -291,6 +297,8 @@ def defined(toolset: str, size: PromptSize = "full") -> frozenset[str]:
         return SLIM_CHAT_SENT if size == "slim" else CHAT_ALWAYS_SENT
     if toolset == "code":
         return _CODE_TOOLS
+    if toolset == "direct_chat":
+        return SLIM_DIRECT_CHAT_SENT if size == "slim" else DIRECT_CHAT_ALWAYS_SENT
     if toolset == "compose":
         return SLIM_COMPOSE_SENT if size == "slim" else COMPOSE_ALWAYS_SENT
     base = SLIM_BACKGROUND_CORE if size == "slim" else CORE
@@ -301,7 +309,7 @@ def sent_while_served(toolset: str) -> frozenset[str]:
     """The defined tools a kind of run sends only while the user's connections serve them: a chat's
     news tools. One that can't run is left to the catalog rather than sent to fail, as the catalog
     lists an app's tools only while a connection serves them."""
-    return NEWS_TOOLS if toolset == "chat" else frozenset()
+    return NEWS_TOOLS if toolset in {"chat", "direct_chat"} else frozenset()
 
 
 # Without a cloud computer, SearchFiles only reaches saved/ and notepad/. Leaving it in namespace

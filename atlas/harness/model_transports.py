@@ -4,18 +4,72 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Callable
-from datetime import datetime
 
 from openai import AsyncOpenAI
 
-from atlas.config import secret, subagent_models
+from atlas.config import Effort, ReasoningSummary, secret, subagent_models
 from atlas.harness.audio_transport import audio_model_for, audio_transport_for
 from atlas.harness.gemini_transport import GeminiTransport
 from atlas.harness.model_apis import GEMINI, api_of
 from atlas.harness.openai_transport import OpenAITransport, client_from_config
 from atlas.harness.own_model import TransportContext
 from atlas.harness.video_composite import video_model_for, video_transport_for
+from atlas.store import tasks
+from atlas.store.sessions import ChatOptions, find_session
 from atlas.tools.registry import Transcriber
+
+
+def resolve_chat_options(
+    database: sqlite3.Connection,
+    session_id: str,
+    *,
+    is_top_level: bool,
+    chat_options: ChatOptions | None,
+) -> ChatOptions | None:
+    """Resolve top-level session model/effort overrides from `chat_options` or the stored row."""
+    if not is_top_level:
+        return None
+    existing = find_session(database, session_id)
+    if chat_options is None:
+        return existing.chat_options if existing is not None else None
+    if existing is None:
+        return chat_options
+    return ChatOptions(
+        chat_mode=existing.chat_mode,
+        model_override=(
+            chat_options.model_override
+            if chat_options.model_override is not None
+            else existing.model_override
+        ),
+        effort_override=(
+            chat_options.effort_override
+            if chat_options.effort_override is not None
+            else existing.effort_override
+        ),
+    )
+
+
+def reasoning_summary_for(
+    task: tasks.Task, effort: Effort, default: ReasoningSummary
+) -> ReasoningSummary:
+    """Direct chats stream reasoning summaries whenever reasoning effort is enabled."""
+    if task.parent_id is None and task.toolset == "direct_chat":
+        return "none" if effort == "none" else "auto"
+    return default
+
+
+def resolve_turn_effort(
+    task: tasks.Task,
+    chat_options: ChatOptions | None,
+    fallback: Callable[[], Effort],
+) -> tuple[str | None, Effort]:
+    """Return `(model_override, effort)` for a turn, honoring top-level session overrides."""
+    model_override = chat_options.model_override if chat_options else None
+    effort_override = chat_options.effort_override if chat_options else None
+    effort = (
+        effort_override if task.parent_id is None and effort_override is not None else fallback()
+    )
+    return model_override, effort
 
 
 def model_of(default: str, subagent_type: str | None) -> str:
@@ -64,23 +118,30 @@ def build_transport(
     model: str,
     *,
     openai: AsyncOpenAI | None,
-    profile: str,
-    database: sqlite3.Connection,
-    clock: Callable[[], datetime],
+    context: TransportContext,
 ) -> OpenAITransport:
     """Create the transport serving `model` (GeminiTransport for Gemini, else OpenAITransport)."""
-    if api_of(model) is GEMINI:
+    override = context.model_override
+    try:
+        api = api_of(model)
+    except ValueError:
+        if override is None:
+            raise
+        api = None
+    if api is GEMINI and override is None:
         return GeminiTransport(
             secret(GEMINI.key_name),
             model=model,
-            profile=profile,
-            database=database,
-            clock=clock,
+            profile=context.profile,
+            database=context.database,
+            clock=context.clock,
         )
+    client = (client_from_config(model) if api is not None else None) or openai
     return OpenAITransport(
-        client_from_config(model) or openai,
+        client,
         model=model,
-        profile=profile,
-        database=database,
-        clock=clock,
+        profile=context.profile,
+        database=context.database,
+        clock=context.clock,
+        model_override=override,
     )

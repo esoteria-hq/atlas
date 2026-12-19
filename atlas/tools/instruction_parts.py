@@ -274,11 +274,14 @@ def _listed_skills(
         for skill in metadata_entries(listed(catalog(frozenset(tool_names)), connected))
         if subagent or not skill.get("subagent_only")
     ]
-    budget = (
-        video_models.input_budget(model)
-        or audio_models.input_budget(model)
-        or model_input_budget(model)
-    )
+    try:
+        budget = (
+            video_models.input_budget(model)
+            or audio_models.input_budget(model)
+            or model_input_budget(model)
+        )
+    except ValueError:
+        budget = 200_000
     room = int(budget * LIST_SHARE) * 4
     lines = skill_list(skills, room=room, cut_first_names=cut_first())
     return (skills, lines) if lines else None

@@ -82,7 +82,7 @@ from atlas.api.recordings import RecordingProcessor
 from atlas.api.review_comments import as_commented
 from atlas.api.rolodex_changes import RolodexFollowers
 from atlas.api.rpc_errors import RpcError, invalid_params_message
-from atlas.api.session_follow import FOLLOW_ANSWERS, observable_session
+from atlas.api.session_follow import FOLLOW_ANSWERS, observable_session, prepare_submit_options
 from atlas.api.sign_ins import SignIns
 from atlas.api.task_admission import refuse_if_paused, take_in_message
 from atlas.api.task_cleanup import forget_session, revoke_stopped
@@ -285,13 +285,14 @@ def _start_run(
         instead, answer_task = intake.instead, intake.carries_on
     told = _model_words(connection, params, card_context)
     coding = code_sessions.get(connection.database, session.id) is not None
+    toolset, chat_options = prepare_submit_options(connection, session, params)
     try:
         with transaction(connection.database):
             run = connection.agent.run(
                 session.id,
                 params.text,
                 trigger="chat",
-                toolset="code" if coding else "chat",
+                toolset="code" if coding else toolset,
                 surface="code" if coding else None,
                 truncate_before=params.truncate_before_message_id,
                 model_text=(
@@ -303,6 +304,7 @@ def _start_run(
                 resume_task=answer_task,
                 answer_text=params.text if answer_task else None,
                 input_kind="spoken" if params.on_screen is not None else "typed",
+                chat_options=chat_options,
             )
             chat_areas.started_from(
                 connection.database, session.id, area=session.area, starter=session.starter

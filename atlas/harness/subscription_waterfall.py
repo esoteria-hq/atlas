@@ -103,15 +103,30 @@ def _paid_fallback_active(database: sqlite3.Connection | None, *, now: float) ->
     return own is not None and own.refused_at is None
 
 
-def _all_limited_words(database: sqlite3.Connection | None) -> str:
+def _override_subscription(model: str) -> SubscriptionName | None:
+    """Subscription family a per-chat `model_override` belongs to, or None for API/custom models."""
+    name = model.strip().lower()
+    if not name or "/" in name:
+        return None
+    if name.startswith("claude-") or name in {"claude", "sonnet", "opus", "haiku"}:
+        return "claude"
+    if name.startswith(("gpt-", "o1", "o3", "o4", "codex")):
+        return "chatgpt"
+    return None
+
+
+def _all_limited_words(
+    database: sqlite3.Connection | None,
+    connected: tuple[SubscriptionName, ...] | None = None,
+) -> str:
     """Plain words when every connected $0 subscription is at its usage limit."""
-    connected = connected_subscriptions(database)
-    if len(connected) >= 2:
+    active = connected if connected is not None else connected_subscriptions(database)
+    if len(active) >= 2:
         return (
             "Both your Claude and ChatGPT subscriptions have reached their usage limits for now."
             " Send this again once one resets, or choose another option in Settings › Language."
         )
-    if connected == ("chatgpt",):
+    if active == ("chatgpt",):
         return (
             "Your ChatGPT plan has reached its Codex usage limit for now."
             " Send this again once it resets."
@@ -125,12 +140,19 @@ def turns(
     request: Callable[[], "ModelRequest"],
 ) -> AsyncGenerator[RunEvent] | None:
     """Run a turn on the subscription waterfall, or return None when the turn should go through
-    the API-key loop (no subscription chosen, or all subscriptions limited with explicit paid-key
-    fallback approval)."""
+    the API-key loop (no subscription chosen, an explicit per-chat override targeting the saved
+    API key, or all subscriptions limited with explicit paid-key fallback approval)."""
     now = run.now()
     connected = connected_subscriptions(run.connection)
     if not connected:
         return None
+    if run.model_override and not run.tool_context.run.subagent:
+        target = _override_subscription(run.model_override)
+        if target is not None and target in connected:
+            return _waterfall_turns(run, offered, request, (target,))
+        own = model_keys.saved(run.connection)
+        if own is not None and own.refused_at is None:
+            return None
     if _paid_fallback_active(run.connection, now=now):
         return None
     return _waterfall_turns(run, offered, request, connected)
@@ -143,10 +165,14 @@ async def _waterfall_turns(
     connected: tuple[SubscriptionName, ...],
 ) -> AsyncGenerator[RunEvent]:
     now = run.now()
-    candidates = ordered_subscriptions(run.connection, now=now)
+    cooldowns = store.active_cooldowns(run.connection, now=now)
+    candidates: tuple[SubscriptionName, ...] = tuple(
+        name for name in connected if name not in cooldowns
+    )
     if not candidates:
-        resets_at = earliest_reset(run.connection, now=now)
-        words = _all_limited_words(run.connection)
+        resets = [cooldowns[name].effective_reset() for name in connected if name in cooldowns]
+        resets_at = min(resets) if resets else None
+        words = _all_limited_words(run.connection, connected)
         model_holds.noted(
             run.connection,
             words,

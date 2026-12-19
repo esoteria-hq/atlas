@@ -1,5 +1,5 @@
 {
-  "sync": "e164eb76ae0a62e1926473f49605432e6e270b7c",
+  "sync": "8400468c9f8b5d161661d64c78d113e719602288",
   "skill": "formal-task-runs",
   "covers": {
     "atlas/store/lifecycles.py": {

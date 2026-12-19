@@ -42,7 +42,7 @@ from atlas.harness.fast_side_calls import (
     uses_background_for_side_call,
 )
 from atlas.harness.function_tools import sendable
-from atlas.harness.model_apis import ModelApi, api_of
+from atlas.harness.model_apis import ModelApi, api_of, api_or_default
 from atlas.harness.model_call_limits import FIRST_TOKEN, Heard, Limits, Stalled, watched
 from atlas.harness.model_errors import AllowanceUsedUp, YourKeyNeeded
 from atlas.harness.model_errors import ContextOverflow as ContextOverflow
@@ -84,10 +84,10 @@ from atlas.harness.openai_stream_events import (
 from atlas.harness.openai_stream_events import (
     ToolCallStart as ToolCallStart,
 )
-from atlas.harness.own_model import CANT_SEE, SETTINGS, CantSee, OwnKeyRoute, OwnModel
-from atlas.harness.pricing import Price, price_of
+from atlas.harness.own_model import CANT_SEE, NOTHING, SETTINGS, CantSee, OwnKeyRoute, OwnModel
+from atlas.harness.pricing import Price, price_of, price_or
 from atlas.harness.relay_model import NO_MESSAGES_KEY, RelayModel
-from atlas.harness.request_size import input_tokens, usable_tokens
+from atlas.harness.request_size import input_tokens, override_budget, usable_tokens
 from atlas.harness.responses_errors import missing_key as missing_key
 from atlas.harness.wall_clock import utc_now
 from atlas.model_providers import ModelWire
@@ -181,6 +181,7 @@ class OpenAITransport:
         subagent: bool = False,
         side_pool: "SideCallPool | None" = None,
         side_slot: bool = False,
+        model_override: str | None = None,
     ) -> None:
         """Without a client (no key on the server) every call fails with a ModelError saying so.
         Raises ValueError for a model with no list price in `pricing.PRICES` or no API in
@@ -188,12 +189,11 @@ class OpenAITransport:
         if client is not None:
             remember(client.api_key)
         self.model = model
-        self._api: ModelApi = own.api if own else api_of(model)
-        self._database = database
-        self._clock = clock
-        self._client = client
-        self._price: Price = own.price if own else price_of(model)
-        self._budget = own.budget if own else None
+        fb = model_override is not None
+        self._api = own.api if own else api_or_default(model, allow_fallback=fb)
+        self._price = own.price if own else price_or(model, NOTHING, allow_fallback=fb)
+        self._database, self._clock, self._client = database, clock, client
+        self._budget = own.budget if own else override_budget(model, allow_fallback=fb)
         self._server = own.server if own else None
         self._background = background
         self._subagent = subagent
@@ -209,6 +209,8 @@ class OpenAITransport:
                 slot=own_slot(subagent=subagent, background=background, side_slot=side_slot),
             )
         )
+        if self._own is not None and model_override is not None:
+            self._own.model_override = model_override
         self._profile = profile
         self._summaries_refused = False
         self._effort_mode: responses_errors.EffortMode = "full"
@@ -409,7 +411,12 @@ class OpenAITransport:
                         first_token = time.time()  # noqa: TID251 - measures how long a real call took
                     if isinstance(event, ResponseCompletedEvent):
                         response, d = event.response, event.response.incomplete_details
-                        usage = self._usage(response.usage, _taken(response.created_at))
+                        taken = (
+                            datetime.fromtimestamp(response.created_at, UTC)
+                            if response.created_at
+                            else None
+                        )
+                        usage = self._usage(response.usage, taken)
                         actual = usage.cost_usd if response.usage is not None else None
                         allowances.settle(reservation, actual)
                         cut = response.status == "incomplete"
@@ -731,14 +738,8 @@ def _note(note: str | ContextNote) -> list[ResponseInputItemParam]:
 def _text_format(output: OutputSchema | None) -> ResponseTextConfigParam | Omit:
     if output is None:
         return omit
-    return {
-        "format": {
-            "type": "json_schema",
-            "name": output.name,
-            "schema": output.schema,
-            "strict": True,
-        }
-    }
+    fmt = {"type": "json_schema", "name": output.name, "schema": output.schema, "strict": True}
+    return cast(ResponseTextConfigParam, {"format": fmt})
 
 
 def _with_picture(
@@ -776,10 +777,6 @@ def _traced(
         thoughts,
         unavailable,
     )
-
-
-def _taken(created_at: float | None) -> datetime | None:
-    return datetime.fromtimestamp(created_at, UTC) if created_at else None
 
 
 def least_reserved(model: str, answer_tokens: int) -> float:

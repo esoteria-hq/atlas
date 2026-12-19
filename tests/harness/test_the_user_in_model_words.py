@@ -89,6 +89,7 @@ def _prompt(trigger: Trigger, toolset: str, **given: Any) -> str:
 
 SURFACES: dict[str, tuple[Trigger, str, dict[str, Any]]] = {
     "chat": ("chat", "chat", {}),
+    "direct_chat": ("chat", "direct_chat", {}),
     "chat, its zone unknown": ("chat", "chat", {"zone": None}),
     "compose": ("compose", "compose", {}),
     "routine": ("job", "routine", {"instructions": "Every Monday, list my quiet deals."}),

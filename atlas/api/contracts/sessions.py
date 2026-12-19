@@ -7,7 +7,12 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from atlas.api.contracts.compose import OnScreen
 from atlas.api.contracts.events import ReasoningThoughtPayload, ToolWaitingPayload
 from atlas.api.contracts.request_keys import Keyed
-from atlas.api.contracts.stored_sessions import HistoryComeback, HistoryPart
+from atlas.api.contracts.stored_sessions import (
+    ChatMode,
+    Effort,
+    HistoryComeback,
+    HistoryPart,
+)
 from atlas.work_areas import WorkArea
 
 
@@ -19,6 +24,9 @@ class SessionCreateParams(Keyed):
 
     area: WorkArea | None = None
     starter: str | None = Field(default=None, min_length=1, max_length=200)
+    chat_mode: ChatMode | None = None
+    model_override: str | None = Field(default=None, min_length=1, max_length=200)
+    effort_override: Effort | None = None
 
 
 class SessionCreateResult(BaseModel):
@@ -86,6 +94,10 @@ class InflightRun(BaseModel):
     thoughts: list[ReasoningThoughtPayload] = Field(
         default_factory=list[ReasoningThoughtPayload],
         description="Reasoning summaries streamed so far in the current in-flight run.",
+    )
+    thought_seconds: float | None = Field(
+        default=None,
+        description="Elapsed reasoning duration in seconds so far; null when none.",
     )
 
 
@@ -223,6 +235,18 @@ class PromptSubmitParams(BaseModel):
         description=(
             "The result card the user attached to this message (Ask Atlas on a card): its "
             "evidence and files reach the model and the card links to this chat."
+        ),
+    )
+    model_override: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=200,
+        description=("Optional model override to save on this session before starting the turn."),
+    )
+    effort_override: Effort | None = Field(
+        default=None,
+        description=(
+            "Optional reasoning effort override to save on this session before starting the turn."
         ),
     )
 

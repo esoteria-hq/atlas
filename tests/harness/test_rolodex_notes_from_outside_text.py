@@ -50,7 +50,14 @@ def test_only_the_users_own_runs_and_the_reading_change_pages() -> None:
     writers = {name for name, tools in TOOLSETS.items() if set(tools) >= PAGE_CHANGES}
     partly = {name for name, tools in TOOLSETS.items() if PAGE_CHANGES & set(tools)}
 
-    assert writers == {"chat", "compose", "discussion", "brief_discussion", "rolodex_reading"}
+    assert writers == {
+        "chat",
+        "direct_chat",
+        "compose",
+        "discussion",
+        "brief_discussion",
+        "rolodex_reading",
+    }
     assert partly == writers | {"rolodex_check"}
     readers = {name for name, tools in TOOLSETS.items() if set(tools) & set(ROLODEX_READS)}
     for toolset in readers - {

@@ -61,6 +61,31 @@ from atlas.video_models import watches_videos
 
 _CONNECTOR_CALL = "RunAppAction"
 
+DIRECT_CHAT_HOW_A_TURN_WORKS = (
+    "## How a turn works\n"
+    "Answer the user directly in clear Markdown prose. Your assistant reply streams directly "
+    "to the user, so write only what is meant for them and keep tool names, message ids, "
+    "system reminders, and internal reasoning out of your reply.\n"
+    "- Use your connected tools when they help answer the request or take the action the "
+    "user asked for; call multiple independent tools in parallel when useful.\n"
+    "- Complete your lookups before writing the final answer so the user gets one cohesive "
+    "response.\n"
+    "- When a decision truly requires the user's input, call AskUserQuestion instead of "
+    "asking in plain prose. Never ask to confirm an action whose tool makes its own approval "
+    "card; call the tool directly so its card appears.\n"
+    "- Publish files you create with PublishFile and reference them cleanly in your reply."
+)
+
+DIRECT_CHAT_FILES_AND_VISUALS = (
+    "## Files and visuals\n"
+    "Publish relevant files, charts, diagrams, or generated assets with PublishFile and "
+    "reference them clearly in your reply when they help more than text alone.{pictures}\n"
+    "- For things the user may open, buy, or compare, include each item's own page URL as a "
+    "Markdown link. Use tool-returned paths and URLs verbatim; never invent one.\n"
+    "- For files the user attached to their message, read them by their message_file_id with "
+    "ReadMessageFile."
+)
+
 
 @dataclass(frozen=True)
 class ChatFacts:
@@ -121,15 +146,18 @@ def build(
     routine's block) when it has them."""
     load_first = chat_load_first(names, model=model, connected=connected)
     live = kind.talks_through_send_to_user
+    direct = kind.name == "direct_chat"
+    interactive = live or direct
+    pictures = text.MAKING_PICTURES if "GenerateImage" in names else ""
     sections = [
         text.SAFETY,
         who_you_are(facts),
-        text.HOW_A_TURN_WORKS if live else "",
-        text.USER_COMMUNICATION_STYLE,
-        text.FILES_AND_VISUALS.replace(
-            "{pictures}", text.MAKING_PICTURES if "GenerateImage" in names else ""
-        )
+        text.HOW_A_TURN_WORKS if live else DIRECT_CHAT_HOW_A_TURN_WORKS if direct else "",
+        text.ONE_RESULT_STYLE if direct else text.USER_COMMUNICATION_STYLE,
+        text.FILES_AND_VISUALS.replace("{pictures}", pictures)
         if live
+        else DIRECT_CHAT_FILES_AND_VISUALS.replace("{pictures}", pictures)
+        if direct
         else "",
         text.ASKING_FOR_DECISIONS if live else "",
         text.NEVER_FABRICATE,
@@ -138,11 +166,11 @@ def build(
         ).replace("{audio}", text.LISTENING_AUDIO if listens_to_audio() else ""),
         text.NEVER_SEND,
         nobody_asked.autonomy(kind),
-        proactivity(users_chat=kind.users_chat),
+        "" if direct else proactivity(users_chat=kind.users_chat),
         text.WHEN_YOUR_ACTION_NEEDS_APPROVAL,
-        _code_changes(names, live=live),
+        _code_changes(names, live=interactive),
         _with_rules(text.SECURITY, load_first, ("purchases", "payment-check"), bullet=True),
-        text.UNTRUSTED_CONTENT,
+        text.ONE_RESULT_UNTRUSTED_CONTENT if direct else text.UNTRUSTED_CONTENT,
         _delegating(names, kind, has_desktop_section=cloud_computer),
         text.INTERNAL_DETAILS,
         time_section(
@@ -151,13 +179,17 @@ def build(
             CURRENT_TIME,
             cloud_computer=cloud_computer,
         ),
-        text.memory(names, users_own=live),
-        kept_as_it_is(text.PEOPLE_AND_COMPANIES) if live else text.people_and_companies(names),
-        text.WHERE_THINGS_GO if live else text.where_things_go(names, users_own=False),
-        _with_rules(nobody_asked.routines_and_briefs(kind), load_first, ("writing-routines",)),
+        text.memory(names, users_own=interactive),
+        kept_as_it_is(text.PEOPLE_AND_COMPANIES)
+        if interactive
+        else text.people_and_companies(names),
+        text.WHERE_THINGS_GO if live else text.where_things_go(names, users_own=interactive),
+        ""
+        if direct
+        else _with_rules(nobody_asked.routines_and_briefs(kind), load_first, ("writing-routines",)),
         text.SKILLS if live else text.skills(names),
         *your_computer(cloud_computer),
-        _subagent_types() if live or "Task" in names else "",
+        _subagent_types() if interactive or "Task" in names else "",
         *run,
     ]
     blocks = [
@@ -188,7 +220,7 @@ def who_you_are(facts: ChatFacts) -> str:
 
 
 def _delegating(names: frozenset[str], kind: RunKind, *, has_desktop_section: bool = False) -> str:
-    if not kind.talks_through_send_to_user:
+    if not kind.users_chat:
         return _background_delegating(names, kind)
     return delegating_for_chat(names - {"TodoWrite"}, kind, has_desktop_section=has_desktop_section)
 

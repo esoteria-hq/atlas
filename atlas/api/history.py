@@ -336,6 +336,12 @@ def _entry(message: DisplayMessage, role: MessageRole, *, text: str) -> HistoryM
 
 
 def _add_turn(reply: HistoryMessage, message: DisplayMessage) -> None:
+    if message.display_metadata.thoughts:
+        reply.thoughts.extend(message.display_metadata.thoughts)
+    if message.display_metadata.thought_seconds is not None:
+        reply.thought_seconds = round(
+            (reply.thought_seconds or 0.0) + message.display_metadata.thought_seconds, 2
+        )
     if message.content:
         reply.parts.append(HistoryText(kind="text", text=message.content))
     reply.text = message.content

@@ -161,3 +161,10 @@ def price_of(model: str) -> Price:
             f"No list price for model {model!r}: add its rates to PRICES in {__name__}."
         )
     return price
+
+
+def price_or(model: str, fallback: Price, *, allow_fallback: bool) -> Price:
+    """`price_of(model)`, or `fallback` for custom override models when allowed."""
+    if not allow_fallback:
+        return price_of(model)
+    return PRICES.get(model, fallback)

@@ -3,8 +3,8 @@
 from collections.abc import MutableMapping
 
 from atlas.tools.code_local_exec import CODE_TOOLSET as _CODE
+from atlas.tools.offered_toolsets import DIRECT_CHAT_EXCLUDED, OfferedToolsets
 from atlas.tools.offered_toolsets import LOOKS_AT_THE_SCREEN as LOOKS_AT_THE_SCREEN
-from atlas.tools.offered_toolsets import OfferedToolsets
 from atlas.tools.offered_toolsets import drives_the_screen as drives_the_screen
 from atlas.tools.offered_toolsets import never_asks as never_asks
 from atlas.tools.offered_toolsets import waits_on_the_user as waits_on_the_user
@@ -492,6 +492,10 @@ _TOOLSETS: dict[str, tuple[str, ...]] = {
     ),
     "child": (*_UNASKED_READS, "UpdateRoutine", *_DRIVES_THE_USERS_COMPUTER),
 }
+_TOOLSETS["direct_chat"] = (
+    ASK_USER_QUESTION,
+    *(name for name in _TOOLSETS["chat"] if name not in DIRECT_CHAT_EXCLUDED),
+)
 # It adds its run controls (docs/adr/2026-10-29-routine-runs-get-chats-tools.md).
 NEEDS_THE_USER_THERE = frozenset(
     {

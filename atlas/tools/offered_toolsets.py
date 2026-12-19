@@ -21,6 +21,25 @@ def never_asks() -> frozenset[str]:
     return waits_on_the_user() | toolsets.SUBAGENT_TOOLS
 
 
+DIRECT_CHAT_EXCLUDED = frozenset(
+    {
+        "SendToUser",
+        "ReactToMessage",
+        "UpdateRoutine",
+        "UpdateStandingChecks",
+        "UpdateLessons",
+        "SetWritingFirst",
+        "UpdateOpenItems",
+        "ManagePlaybook",
+        "ReadRoutineSource",
+        "GenerateBrief",
+        "ReadBrief",
+        "UpdateBriefNotes",
+        "CodingAgent",
+        "FetchConnectedActivity",
+    }
+)
+
 # The main agent can't drive the cloud computer's desktop
 # (docs/adr/2026-10-30-atlas-coordinates-and-delegates-past-two-rounds.md).
 LOOKS_AT_THE_SCREEN = frozenset(

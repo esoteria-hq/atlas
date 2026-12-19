@@ -201,4 +201,5 @@ def test_a_client_that_joins_mid_run_gets_the_tool_steps_so_far(
         "on_cloud_computer": False,
         "comeback": None,
         "thoughts": [],
+        "thought_seconds": None,
     }
