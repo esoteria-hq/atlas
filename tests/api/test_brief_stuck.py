@@ -89,7 +89,7 @@ def test_a_morning_brief_that_could_not_start_in_its_window_is_stuck_until_tried
     [document] = wait_documents(rpc, 1)
     assert document["for_date"] == "2026-10-10" and document["task_id"] == card["id"]
     until(lambda: not needing(rpc))
-    assert notifications_of(card["id"]) == 2
+    until(lambda: notifications_of(card["id"]) == 2)
     notified = rpc.call("notification.claim", {"device_id": "brief-device"})["notifications"]
     assert [n["kind"] for n in notified if n["task_id"] == card["id"]] == ["message"]
 
@@ -141,6 +141,7 @@ def test_a_write_up_that_fails_is_stuck_and_the_meeting_says_so_until_tried_agai
     until(lambda: write_up_state() == "ready")
     [document] = wait_documents(rpc, 1)
     assert document["kind"] == "post"
+    until(lambda: notifications_of(card["id"]) == 2)
     notified = rpc.call("notification.claim", {"device_id": "brief-device"})["notifications"]
     assert [n["kind"] for n in notified if n["task_id"] == card["id"]] == ["message"]
 
