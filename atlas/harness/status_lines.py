@@ -54,7 +54,7 @@ from atlas.harness.status_line_text import (
 from atlas.model_providers import provider
 from atlas.model_settings import Effort
 from atlas.one_off_tasks import OneOffTasks
-from atlas.store import model_keys, tasks, waits
+from atlas.store import model_keys, subagent_reports, tasks, waits
 from atlas.store.lifecycles import TASKS
 from atlas.store.tasks import Task
 from atlas.store.usage import record_usage
@@ -72,11 +72,7 @@ from atlas.tools.registry import (
 
 logger = logging.getLogger(__name__)
 
-QUIET_WINDOW_SECONDS: dict[StatusPace, float] = {
-    "immediate": 0.0,
-    "thinking": 2.5,
-    "generic": 5.0,
-}
+QUIET_WINDOW_SECONDS: dict[StatusPace, float] = {"immediate": 0.0, "thinking": 2.5, "generic": 5.0}
 
 MIN_SIDE_CALL_INTERVAL_SECONDS = 3.0
 SIDE_CALL_TIMEOUT_SECONDS = 4.0
@@ -348,8 +344,8 @@ class StatusLineDirector:
         match event:
             case ToolStart(call_id=call_id, name=name, arguments=arguments):
                 self._on_tool_start(state, child, call_id, name, arguments)
-            case ToolComplete(call_id=call_id, name=name):
-                self._on_tool_complete(state, child, call_id, name)
+            case ToolComplete():
+                self._on_tool_complete(state, child, task, event)
             case CorrectionTaken(text=text) if child is None:
                 self._on_correction(state, text)
             case Thinking(text=text):
@@ -428,14 +424,24 @@ class StatusLineDirector:
             self._arm_quiet_window(state, "working")
 
     def _on_tool_complete(
-        self, state: _SessionState, child: _ChildState | None, call_id: str, name: str
+        self, state: _SessionState, child: _ChildState | None, task: Task, event: ToolComplete
     ) -> None:
-        finished = (state.parent_calls if child is None else child.active_calls).pop(call_id, None)
+        finished = (state.parent_calls if child is None else child.active_calls).pop(
+            event.call_id, None
+        )
         if finished is not None and finished.kind != "speaking":
-            did = finished.did or step_words(name, {}).did
+            did = finished.did or step_words(event.name, {}).did
             if did and (not state.recent_completed or state.recent_completed[-1] != did):
                 state.recent_completed.append(did)
         self._sync_cloud_flag(state)
+        if (
+            child is None
+            and event.ok
+            and event.ends_run
+            and not subagent_reports.unreported_subagents(self._connection, task.id)
+        ):
+            state.generation += 1
+            self._cancel_timers_and_call(state)
 
     def _on_correction(self, state: _SessionState, text: str) -> None:
         if note := text.strip():
@@ -568,14 +574,7 @@ class StatusLineDirector:
         if (state := self._sessions.get(session_id)) is not None:
             return state.published if state.published.text is not None else None
         latest = tasks.latest_top_level(self._connection, session_id)
-        if (
-            latest is None
-            or latest.superseded
-            or latest.stop_requested
-            or latest.status != "waiting"
-            or latest.wait_reason != waits.CHILDREN
-            or _helpers_held(self._connection, latest)
-        ):
+        if latest is None or not _can_wait_on_children(self._connection, latest):
             return None
         active = tasks.active_children(self._connection, latest.id)
         if not active:
@@ -673,8 +672,7 @@ class StatusLineDirector:
         gen = state.generation
         prompt_text = build_status_input(state)
         state.inflight_call = self._one_offs.spawn(
-            "status_line",
-            self._run_side_call(state, gen, prompt_text),
+            "status_line", self._run_side_call(state, gen, prompt_text)
         )
 
     def _flush_dirty(self, state: _SessionState, gen: int) -> None:
@@ -691,9 +689,8 @@ class StatusLineDirector:
         try:
             try:
                 async with asyncio.timeout(SIDE_CALL_TIMEOUT_SECONDS):
-                    reply = await self._transport.reply(
-                        status_line_request(prompt_text, self._effort)
-                    )
+                    req = status_line_request(prompt_text, self._effort)
+                    reply = await self._transport.reply(req)
             except (TimeoutError, ModelError, ModelNotSetUp):
                 return
             except Exception:

@@ -116,26 +116,30 @@ class TurnMemoryExtractor:
         self._clock = clock
         self._effort: Effort = effort
         self._last_run_at: dict[str, float] = {}
+        self._in_flight: set[str] = set()
 
     def on_turn_ended(self, session_id: str) -> None:
         """Schedule bounded extraction for `session_id` unless cooled down, forgotten, or off."""
-        if self._transport is None or not forget_hold.free():
+        if self._transport is None or not forget_hold.free() or session_id in self._in_flight:
             return
         now = self._clock().timestamp()
         last = self._last_run_at.get(session_id)
         if last is not None and now - last < COOLDOWN_SECONDS:
             return
-        unread = self._unread_user_messages(session_id)
-        if not unread or not any(not is_trivial_message(m.words) for m in unread):
-            return
-        self._last_run_at[session_id] = now
-        self._one_offs.spawn("turn_memory", self.extract_session(session_id))
+        self._in_flight.add(session_id)
+        task = self._one_offs.spawn("turn_memory", self._run_session(session_id))
+        task.add_done_callback(lambda _: self._in_flight.discard(session_id))
+
+    async def _run_session(self, session_id: str) -> dict[str, int]:
+        try:
+            return await self.extract_session(session_id)
+        finally:
+            self._in_flight.discard(session_id)
 
     def _unread_user_messages(self, session_id: str) -> list[NewMessage]:
-        batch, _ = memory_upkeep.new_messages_batch(
-            self._database, DISCUSSIONS, budget=12_000, reply_chars=400
+        return memory_upkeep.new_session_user_messages(
+            self._database, session_id, DISCUSSIONS, budget=12_000
         )
-        return [m for m in batch if m.session_id == session_id and m.by == "user"]
 
     def _is_forgotten(self, text: str) -> bool:
         return bool(rolodex_forgotten.topics_in(self._database, text)) or bool(
@@ -200,6 +204,7 @@ class TurnMemoryExtractor:
         substantive = [m for m in unread if not is_trivial_message(m.words)]
         if not substantive:
             return {"skipped": 1}
+        self._last_run_at[session_id] = self._clock().timestamp()
         user_lines, mem_lines = read_lines("user"), read_lines("memory")
         if user_lines is None or mem_lines is None:
             return {"unreadable": 1}
