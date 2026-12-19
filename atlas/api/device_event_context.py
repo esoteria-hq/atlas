@@ -17,6 +17,7 @@ from atlas.store import (
     observations,
     tasks,
 )
+from atlas.store import devices as devices_store
 
 SOURCES: dict[str, observations.ObservationSource] = {
     "mac_files": "device.file",
@@ -55,7 +56,22 @@ def selected(
     return None
 
 
+def _is_ambient_imessage(observation: observations.Observation) -> bool:
+    return observation.source == "device.imessage" and observation.context.get("ambient") is True
+
+
 def current(database: sqlite3.Connection, observation: observations.Observation) -> bool:
+    if _is_ambient_imessage(observation):
+        device_id = observation.context.get("device_id")
+        return bool(
+            isinstance(device_id, str)
+            and device_id
+            and observation.connection_id == "device:" + device_id
+            and any(
+                device.id == device_id
+                for device in devices_store.with_connector(database, "imessage")
+            )
+        )
     return selected(database, observation) is not None
 
 
@@ -85,6 +101,10 @@ async def read(
             sentence=OFFLINE
             + " Open Atlas on that Device to restore this source before continuing.",
         )
+    if _is_ambient_imessage(observation):
+        if not current(using.database, observation):
+            raise Gone("the Mac's iMessage switch was turned off")
+        return Fresh(dict(observation.context))
     watch = selected(using.database, observation)
     if watch is None:
         raise Gone("the Mac's watch of it changed or was removed")

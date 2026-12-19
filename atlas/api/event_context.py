@@ -21,6 +21,7 @@ from atlas.api import (
     graph_event_context,
     linear_event_context,
     mail_event_context,
+    pagerduty_events,
     promise_context,
     slack_event_context,
     source_authority,
@@ -249,6 +250,10 @@ _BY_SOURCE: dict[str, _Family] = {
     "custom.webhook": _Family(
         current=custom_webhook_events.current, check=custom_webhook_context.prepare
     ),
+    "custom_mcp.changed": _Family(),
+    "pagerduty.incident": _Family(current=pagerduty_events.current),
+    "github.event": _Family(),
+    "google.chat": _Family(),
     "device.glances": _Family(current=_glances_current),
     "device.ready": _Family(current=device_bootstrap.current),
     "atlas.meeting": _PROMISE,

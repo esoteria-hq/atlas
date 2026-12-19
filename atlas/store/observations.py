@@ -50,6 +50,8 @@ OUTSIDE_MESSAGES = frozenset(
         "device.glances",
         "device.imessage",
         "custom.webhook",
+        "custom_mcp.changed",
+        "github.event",
         "linear.issue",
         "pagerduty.incident",
     }
@@ -67,6 +69,7 @@ type ObservationSource = Literal[
     "connection.ready",
     "connection.discovery",
     "custom.webhook",
+    "custom_mcp.changed",
     "pagerduty.incident",
     "declared.changed",
     "device.file",
@@ -75,6 +78,7 @@ type ObservationSource = Literal[
     "device.note",
     "device.obsidian",
     "device.ready",
+    "github.event",
     "google.calendar",
     "google.chat",
     "google.drive",
@@ -260,6 +264,7 @@ def pending(database: sqlite3.Connection, connection_ids: list[str]) -> list[Obs
             "WHERE r.revision IS NOT json_extract(h.value,'$.revision'))) "
             f"AND (connection_id IN ({marks}) OR source IN "
             "('atlas.meeting','atlas.commitment','device.ready','custom.webhook',"
+            "'pagerduty.incident',"
             "'device.file','device.glances','device.imessage','device.note','device.obsidian'))) "
             "SELECT source,connection_id,resource,version,occurred_at,context_json,origin_kind "
             "FROM eligible ORDER BY position,received_at,id LIMIT 20",

@@ -18,11 +18,14 @@ from atlas.api import (
     device_bootstrap,
     device_event_context,
     event_context,
+    github_observers,
     google_observers,
     graph_mail_folders,
     graph_observers,
     linear_startup,
+    mac_ambient,
     oauth_connect_echoes,
+    pagerduty_events,
     promise_context,
     quiet_sources,
     routine_filters,
@@ -85,6 +88,7 @@ _COLLECTORS: tuple[tuple[str, Callable[[Reach], Awaitable[None]]], ...] = (
     ("records", _atlas_records),
     ("google", google_observers.collect),
     ("graph", graph_observers.collect),
+    ("github", github_observers.collect),
     ("slack-startup", slack_startup.collect),
     ("linear-startup", linear_startup.collect),
 )
@@ -138,6 +142,7 @@ async def _produce(using: Using, devices: Devices | None, discover_mail: bool = 
             else:
                 outcomes = await asyncio.gather(
                     receive_promises(using),
+                    mac_ambient.collect(using, devices),
                     *(
                         _observe_account(using, account, slots, discover_mail)
                         for account in connections.list_connections(using.database)
@@ -347,6 +352,16 @@ def _admit_one(
                 using.database,
                 observation,
                 why="the webhook's routine was rotated, switched off or deleted",
+            )
+        return
+    if observation.source == "pagerduty.incident":
+        if pagerduty_events.current(using.database, observation):
+            event_dispatch.enqueue(agent, using.database, observation, using.clock().timestamp())
+        else:
+            observations.cancel(
+                using.database,
+                observation,
+                why="the PagerDuty webhook was rotated, switched off or deleted",
             )
         return
     if observation.source == "device.ready":

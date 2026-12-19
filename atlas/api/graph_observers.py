@@ -3,6 +3,7 @@
 import json
 import sqlite3
 import time
+from dataclasses import dataclass
 from typing import Any, cast
 
 from atlas.api import (
@@ -29,6 +30,7 @@ from atlas.integrations.graph_event_bindings import (
     same_scope,
     transcript_push,
 )
+from atlas.integrations.url_parts import segment
 from atlas.store import gaps, observations, passed_over, source_positions, source_wakes
 from atlas.store.db import transaction
 
@@ -41,14 +43,19 @@ READ_FOR = 20.0
 
 UNTOLD_CALENDAR = "untold:calendar"
 UNTOLD_DRIVE = "untold:drive"
-UNTOLD_ROUTES = frozenset({UNTOLD_CALENDAR, UNTOLD_DRIVE})
+UNTOLD_TEAMS = "untold:teams"
+UNTOLD_ROUTES = frozenset({UNTOLD_CALENDAR, UNTOLD_DRIVE, UNTOLD_TEAMS})
 UNTOLD_DRIVE_ID_KEY = "graph:untold:drive_id"
+UNTOLD_TEAMS_KEY = "graph:untold:teams"
+UNTOLD_TEAMS_EVERY = 300.0
+_UNTOLD_TEAMS_CHATS = 15
+_UNTOLD_TEAMS_MESSAGES = 10
 
 
 def untold_binding(
     database: sqlite3.Connection, connection_id: str, route: str, resource: str = ""
 ) -> Binding | None:
-    """Synthetic binding for untold self-hosted Microsoft Calendar or OneDrive cursor polling."""
+    """Synthetic binding for untold self-hosted Microsoft Calendar, OneDrive or Teams polling."""
     if route == UNTOLD_CALENDAR:
         return Binding(connection_id, "me/events", "calendar", "", "", 1, "", 0.0)
     if route == UNTOLD_DRIVE:
@@ -61,6 +68,14 @@ def untold_binding(
         return Binding(
             connection_id, f"drives/{drive_id}/root", "drive", "", "", 1, "", 0.0, own_drive=True
         )
+    if route == UNTOLD_TEAMS:
+        parts = resource.split("/")
+        chat_resource = (
+            f"chats/{parts[1]}/messages"
+            if len(parts) >= 3 and parts[0] == "chats" and parts[1] and parts[2] == "messages"
+            else "me/chats"
+        )
+        return Binding(connection_id, chat_resource, "teams", "", "", 1, "", 0.0)
     return None
 
 
@@ -75,6 +90,8 @@ async def collect(original: Reach) -> None:
             return
     if not bound_list:
         await _collect_untold(original, deadline)
+    elif not any(bound.product == "teams" for _route, bound in bound_list):
+        await _collect_untold_teams(original, deadline)
 
 
 async def _collect_untold(original: Reach, deadline: float) -> None:
@@ -104,13 +121,220 @@ async def _collect_untold(original: Reach, deadline: float) -> None:
                 0.0,
                 own_drive=True,
             )
-            await _binding(
+            if not await _binding(
                 original,
                 UNTOLD_DRIVE,
                 drv,
                 deadline,
                 rest_every=quiet_sources.READ_UNTOLD_DRIVE_EVERY,
+            ):
+                return
+    await _collect_untold_teams(original, deadline)
+
+
+@dataclass(frozen=True)
+class _TeamsPoll:
+    reach: Reach
+    authorize: Any
+    baseline: bool
+    user_id: str
+    now: float
+
+
+async def _collect_untold_teams(original: Reach, deadline: float) -> None:
+    probe = Binding(original.connection.id, "chats/probe/messages", "teams", "", "", 1, "", 0.0)
+    if not allowed(original, probe):
+        return
+    database, now = original.using.database, original.now()
+    position = source_positions.find(database, original.connection.id, UNTOLD_TEAMS_KEY)
+    if _teams_resting(database, original.connection.id, position, now):
+        return
+
+    def still() -> bool:
+        return allowed(original, probe) and not any(
+            bound.product == "teams" for _route, bound in for_connection(original.connection.id)
+        )
+
+    reach, authorize = source_authority.guarded(
+        original.using,
+        original.connection.id,
+        observations.grants_of(original.connection),
+        still,
+        ACCESS_CHANGED,
+    )
+    if reach is None:
+        return
+    generation = source_wakes.read(database, reach.connection.id, UNTOLD_TEAMS_KEY)
+    baseline = position is not None and position.marker is not None
+    user_id = _teams_marker_user_id(position.marker if position else None)
+    try:
+        authorize()
+        if not user_id:
+            user_id = await _fetch_teams_user_id(reach)
+        poll = _TeamsPoll(reach, authorize, baseline, user_id, now)
+        new_observations, seen_items = await _poll_untold_teams_chats(poll, deadline)
+        _save_untold_teams(poll, new_observations, seen_items, generation)
+    except ProviderError as error:
+        source_positions.problem(
+            database, original.connection.id, UNTOLD_TEAMS_KEY, str(error), now
+        )
+
+
+def _teams_resting(
+    database: sqlite3.Connection,
+    connection_id: str,
+    position: source_positions.Position | None,
+    now: float,
+) -> bool:
+    return bool(
+        position
+        and position.next_at > now
+        and (position.problem or not source_wakes.due(database, connection_id, UNTOLD_TEAMS_KEY))
+    )
+
+
+async def _poll_untold_teams_chats(
+    poll: _TeamsPoll, deadline: float
+) -> tuple[list[observations.Observation], dict[str, str]]:
+    reach = poll.reach
+    chats_page = await reach.call(
+        lambda token: graph_pages.get(reach.http, token, "/me/chats", {"$top": _UNTOLD_TEAMS_CHATS})
+    )
+    poll.authorize()
+    if not poll.baseline:
+        passed_over.first_read(
+            reach.using.database,
+            reach.connection.id,
+            reach.connection.provider,
+            "teams",
+            "me/chats",
+            now=poll.now,
+        )
+    seen_items: dict[str, str] = {}
+    new_observations: list[observations.Observation] = []
+    looked = False
+    for chat_id in _chat_ids(chats_page):
+        # real clock: a pass's time limit across chats
+        if looked and time.monotonic() > deadline:
+            break
+        chat_obs, chat_seen = await _read_teams_chat(poll, chat_id)
+        new_observations.extend(chat_obs)
+        seen_items.update(chat_seen)
+        looked = True
+    return new_observations, seen_items
+
+
+async def _read_teams_chat(
+    poll: _TeamsPoll, chat_id: str
+) -> tuple[list[observations.Observation], dict[str, str]]:
+    reach = poll.reach
+    database = reach.using.database
+    chat_resource = f"chats/{segment(chat_id)}/messages"
+    chat_bound = Binding(
+        reach.connection.id, chat_resource, "teams", "", "", 1, "", 0.0, user_id=poll.user_id
+    )
+    messages_page = await reach.call(
+        lambda token: graph_pages.get(
+            reach.http, token, "/" + chat_resource, {"$top": _UNTOLD_TEAMS_MESSAGES}
+        )
+    )
+    poll.authorize()
+    new_observations: list[observations.Observation] = []
+    seen_items: dict[str, str] = {}
+    raw_msgs = messages_page.get("value", [])
+    for msg_entry in cast(list[object], raw_msgs if isinstance(raw_msgs, list) else []):
+        if not isinstance(msg_entry, dict):
+            continue
+        item = cast(dict[str, Any], msg_entry)
+        msg_id = item.get("id")
+        if not isinstance(msg_id, str) or not msg_id:
+            continue
+        if item.get("messageType") == "systemEventMessage":
+            continue
+        resource = f"{chat_resource}/{segment(msg_id)}"
+        digest = fingerprint(item)
+        item_key = f"{UNTOLD_TEAMS_KEY}:item:{resource}"
+        previous = source_positions.find(database, reach.connection.id, item_key)
+        if poll.baseline and (previous is None or previous.marker != digest):
+            new_observations.append(
+                observations.Observation(
+                    "graph.teams",
+                    reach.connection.id,
+                    resource,
+                    "state:" + digest,
+                    poll.now,
+                    _observation_context(
+                        reach, UNTOLD_TEAMS, chat_bound, {"current_message": item}, {}
+                    ),
+                )
             )
+        seen_items[item_key] = digest
+    return new_observations, seen_items
+
+
+def _save_untold_teams(
+    poll: _TeamsPoll,
+    new_observations: list[observations.Observation],
+    seen_items: dict[str, str],
+    generation: int,
+) -> None:
+    reach = poll.reach
+    database = reach.using.database
+    marker = json.dumps({"v": 1, "user_id": poll.user_id})
+    with transaction(database):
+        for observation in new_observations:
+            observations.receive(database, observation, poll.now)
+        for item_key, digest in seen_items.items():
+            source_positions.save(
+                database,
+                reach.connection.id,
+                item_key,
+                digest,
+                None,
+                poll.now,
+                again_at=source_positions.UNTIL_WOKEN,
+            )
+        source_positions.save(
+            database,
+            reach.connection.id,
+            UNTOLD_TEAMS_KEY,
+            marker,
+            None,
+            poll.now,
+            again_at=poll.now + UNTOLD_TEAMS_EVERY,
+        )
+        source_wakes.finish(database, reach.connection.id, UNTOLD_TEAMS_KEY, generation, poll.now)
+
+
+def _chat_ids(chats_page: dict[str, Any]) -> list[str]:
+    raw_chats = chats_page.get("value", [])
+    return [
+        chat_id
+        for entry in cast(list[object], raw_chats if isinstance(raw_chats, list) else [])
+        if isinstance(entry, dict) and (chat_id := str(cast(dict[str, Any], entry).get("id") or ""))
+    ]
+
+
+def _teams_marker_user_id(marker: str | None) -> str:
+    if not marker:
+        return ""
+    try:
+        parsed = json.loads(marker)
+    except ValueError:
+        return ""
+    if not isinstance(parsed, dict):
+        return ""
+    return str(cast(dict[str, Any], parsed).get("user_id") or "")
+
+
+async def _fetch_teams_user_id(reach: Reach) -> str:
+    try:
+        me = await reach.call(
+            lambda token: graph_pages.get(reach.http, token, "/me", {"$select": "id"})
+        )
+    except ProviderError:
+        return ""
+    return str(me.get("id") or "")
 
 
 async def _untold_drive_id(original: Reach) -> str | None:
