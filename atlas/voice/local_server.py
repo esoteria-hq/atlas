@@ -58,7 +58,7 @@ def _executable_stamp(executable: Path) -> tuple[Path, int]:
         return (executable, 0)
 
 
-class LocalSpeechServer:
+class _LocalSpeechServer:
     """Supervises one resident `nemo-speech serve` process keyed by executable, weights and device.
 
     Falls back to CLI transcription when the installed binary does not implement `serve` (such as
@@ -248,9 +248,9 @@ async def _kill_process(process: asyncio.subprocess.Process) -> None:
         await process.wait()
 
 
-_default_server = LocalSpeechServer()
+_default_server = _LocalSpeechServer()
 atexit.register(_default_server.terminate_on_exit)
 
 
-def default_server() -> LocalSpeechServer:
+def default_server() -> _LocalSpeechServer:
     return _default_server
