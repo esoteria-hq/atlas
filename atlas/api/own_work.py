@@ -103,7 +103,7 @@ from atlas.store import (
     tasks,
 )
 from atlas.store.vault import VaultUnavailable
-from atlas.voice import local_stt
+from atlas.voice import cloud_stt, local_stt
 from atlas.your_voice.learn import YourVoice
 
 # The concerns only `atlas serve` runs.
@@ -681,7 +681,7 @@ def _local_models(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
         )
 
     async def stop_downloads() -> None:
-        await asyncio.gather(local_stt.close(), embeddings.stop(), tts.stop())
+        await asyncio.gather(local_stt.close(), cloud_stt.close(), embeddings.stop(), tts.stop())
 
     return [
         Concern(

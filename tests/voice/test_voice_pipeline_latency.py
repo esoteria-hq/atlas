@@ -545,9 +545,11 @@ async def test_cloud_speech_hear_does_not_allocate_client_when_http_is_supplied(
 
 
 @pytest.mark.anyio
-async def test_cloud_stt_reuses_one_http_client_per_take_and_closes_it(
+async def test_cloud_stt_pools_one_http_client_across_takes_and_closes_on_shutdown(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from atlas.voice import cloud_stt
+
     provider_keys.save("GROQ_API_KEY", "gsk_test_key")
     seen_clients: list[httpx.AsyncClient | None] = []
     first_words = asyncio.Event()
@@ -568,18 +570,60 @@ async def test_cloud_stt_reuses_one_http_client_per_take_and_closes_it(
 
     monkeypatch.setattr(cloud_speech, "hear", fake_hear)
 
-    stream = await CloudStt(GROQ_WHISPER).open(on_partial, take_id="cloud-1")
-    spoken = voice(1, 3.0).tobytes()
-    await stream.send(spoken[:32_000])
-    await asyncio.wait_for(first_words.wait(), HANG_GUARD)
-    await stream.send(spoken[32_000:])
+    try:
+        stream1 = await CloudStt(GROQ_WHISPER).open(on_partial, take_id="cloud-1")
+        spoken = voice(1, 3.0).tobytes()
+        await stream1.send(spoken[:32_000])
+        await asyncio.wait_for(first_words.wait(), HANG_GUARD)
+        await stream1.send(spoken[32_000:])
+        assert await stream1.finish() == "hello"
+
+        stream2 = await CloudStt(GROQ_WHISPER).open(take_id="cloud-2")
+        await stream2.send(spoken[:32_000])
+        assert await stream2.finish() == "hello"
+
+        assert len(seen_clients) == 3
+        assert seen_clients[0] is not None
+        assert all(client is seen_clients[0] for client in seen_clients)
+        assert not seen_clients[0].is_closed
+    finally:
+        await cloud_stt.close()
+
+    assert seen_clients[0] is not None and seen_clients[0].is_closed
+
+
+@pytest.mark.anyio
+async def test_cloud_stt_skips_room_noise_take_when_voice_detector_is_installed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    provider_keys.save("GROQ_API_KEY", "gsk_test_key")
+    calls = 0
+
+    async def fake_hear(
+        model: CloudModel,
+        key: str,
+        wav: bytes,
+        *,
+        language: str | None = None,
+        http: httpx.AsyncClient | None = None,
+    ) -> str:
+        nonlocal calls
+        calls += 1
+        return "hallucinated"
+
+    monkeypatch.setattr(cloud_speech, "hear", fake_hear)
+    monkeypatch.setattr(
+        local_stt, "installed_voice_detector", lambda: voice_detector.VoiceDetector(_SimpleVad())
+    )
+
+    # Low-level room noise (~-52 dBFS, non-zero PCM bytes so raw zero-check would not filter it).
+    room_noise = (b"\x50\x00" * 16_000) * 2
+    stream = await CloudStt(GROQ_WHISPER).open(take_id="cloud-noise")
+    await stream.send(room_noise)
     text = await stream.finish()
 
-    assert text == "hello"
-    assert len(seen_clients) == 2
-    assert seen_clients[0] is not None
-    assert seen_clients[0] is seen_clients[1]
-    assert seen_clients[0].is_closed
+    assert text == ""
+    assert calls == 0, f"expected 0 cloud HTTP calls on room noise with VAD, got {calls}"
 
 
 _SERVE_RUNTIME = f"""#!{sys.executable}

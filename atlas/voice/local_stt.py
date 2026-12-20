@@ -120,6 +120,15 @@ async def warm_up(model: LocalModel) -> None:
             await _transcribe_cli(installed, model, bytes(A_SECOND // 2))
 
 
+def installed_voice_detector() -> voice_detector.VoiceDetector | None:
+    """A take's voice detector when its weights are already on disk, never starting a download."""
+    installed = on_disk(VOICE_DETECTOR)
+    if installed is None:
+        return None
+    model = _loaded(installed)
+    return voice_detector.VoiceDetector(model) if model is not None else None
+
+
 async def close() -> None:
     await local_server.default_server().close()
 
