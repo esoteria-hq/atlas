@@ -530,6 +530,7 @@ class OpenAITransport:
         instructions, context = session_context.split(request.instructions)
         reasoning = self._reasoning(request) if include_effort else omit
         encrypted = self._api.encrypted_reasoning and not isinstance(reasoning, openai.Omit)
+        offered = self._tools(request)
         body: dict[str, Any] = {
             "model": self.model,
             "instructions": redact(instructions),
@@ -548,9 +549,9 @@ class OpenAITransport:
                 ),
                 *_note(request.note),
             ],
-            "tools": [cast(FunctionToolParam, sendable(tool)) for tool in self._tools(request)]
-            or omit,
-            "tool_choice": "none" if self._tools(request) and not request.calls_allowed else omit,
+            "tools": [cast(FunctionToolParam, sendable(t)) for t in offered] or omit,
+            "tool_choice": "none" if offered and not request.calls_allowed else omit,
+            "parallel_tool_calls": True if offered and request.calls_allowed else omit,
             "text": _text_format(request.output),
             "reasoning": reasoning,
             "include": ["reasoning.encrypted_content"] if encrypted else omit,

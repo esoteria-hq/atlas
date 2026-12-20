@@ -34,6 +34,9 @@ section first, bullets after one opening sentence).
 - **Delivery line**, then: "If you notice something outside your task the user would want to know
   (money, a promise or deadline at risk, a reply that never came), add it at the end with its
   source; don't act on it."
+- **Parallel read tools** (`PARALLEL_TOOLS`): every Subagent type with tools other than
+  `computerUse` and `userComputerUse` (whose own instructions forbid parallel screen actions) is
+  told it can call multiple independent read tools in parallel in one turn, matching `chat_sections.TOOL_USE`.
 - **Resolve uncertainty before stopping** (executor and clone, `NO_USER_AND_LIMITS`): tells the
   Subagent to resolve uncertainty from its assignment, files, and every relevant connected app in
   `connected_now`, and to broaden empty searches (listing recent email threads with no filters, or

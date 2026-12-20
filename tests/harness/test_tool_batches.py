@@ -480,3 +480,83 @@ async def test_harness_preserves_barrier_around_mutating_tool_in_mixed_turn(
     assert events_log.index("end:ListCalendarEvents") < todo_pos
     assert todo_pos < events_log.index("start:SearchSlack")
     assert todo_pos < events_log.index("start:SearchLinear")
+
+
+def test_responses_body_explicitly_enables_parallel_tool_calls_when_tools_allowed() -> None:
+    from openai import Omit
+
+    from atlas.harness.openai_transport import ModelRequest, OpenAITransport
+
+    transport = OpenAITransport(None, model=MODEL.model, profile="dana")
+    tool: dict[str, Any] = {
+        "type": "function",
+        "name": "Read",
+        "description": "Read a file.",
+        "parameters": {"type": "object", "properties": {}},
+    }
+    allowed = transport.responses_body(
+        ModelRequest(
+            "Help.",
+            [],
+            "medium",
+            1024,
+            [tool],
+            cache_scope="s-1",
+            runs_own=True,
+            calls_allowed=True,
+        )
+    )
+    disallowed = transport.responses_body(
+        ModelRequest(
+            "Help.",
+            [],
+            "medium",
+            1024,
+            [tool],
+            cache_scope="s-1",
+            runs_own=True,
+            calls_allowed=False,
+        )
+    )
+    without_tools = transport.responses_body(
+        ModelRequest(
+            "Help.", [], "medium", 1024, [], cache_scope="s-1", runs_own=True, calls_allowed=True
+        )
+    )
+
+    assert allowed["parallel_tool_calls"] is True
+    assert isinstance(disallowed["parallel_tool_calls"], Omit)
+    assert isinstance(without_tools["parallel_tool_calls"], Omit)
+
+
+def test_subagent_prompt_enables_parallel_reads_except_screen_subagents() -> None:
+    from atlas.harness import subagent_prompt, subagent_prompt_text
+
+    executor = subagent_prompt.build(
+        "executor",
+        tool_names={"Read", "SearchFiles"},
+        assignment="Find the files.",
+        started_at=NOW,
+        zone=None,
+        user_name="Dana",
+    )
+    computer_use = subagent_prompt.build(
+        "computerUse",
+        tool_names={"ClickElement", "OpenUrl"},
+        assignment="Click the button.",
+        started_at=NOW,
+        zone=None,
+        user_name="Dana",
+    )
+    user_computer = subagent_prompt.build(
+        "userComputerUse",
+        tool_names={"ClickInComputerApp"},
+        assignment="Click in app.",
+        started_at=NOW,
+        zone=None,
+        user_name="Dana",
+    )
+
+    assert subagent_prompt_text.PARALLEL_TOOLS in executor
+    assert subagent_prompt_text.PARALLEL_TOOLS not in computer_use
+    assert subagent_prompt_text.PARALLEL_TOOLS not in user_computer
