@@ -12,20 +12,32 @@ interface Held {
 
 interface Opening {
   held: Set<Held>;
-  giveUp: ReturnType<typeof setTimeout>;
+  giveUp: ReturnType<typeof setTimeout> | null;
 }
 
 /**
- * Holds from `begin()` (a start) until `end()`: the first socket opened, or it can't (the client
- * closed or isn't set up, `FIRST_OPEN_MS` passed, the user signed out). Before and after, a
- * request made while not open is refused at once.
+ * Holds from `hold()` or `begin()` until `end()`: the first socket opened, or it can't (the client
+ * closed or isn't set up, `FIRST_OPEN_MS` passed after `begin()`, the user signed out). Before and
+ * after, a request made while not open is refused at once.
  */
 export class FirstOpen {
   private opening: Opening | null = null;
   private readonly listeners = new Set<(held: boolean) => void>();
 
+  /** Hold requests without arming `FIRST_OPEN_MS` while startup defers opening the first socket. */
+  hold(): void {
+    if (this.opening) return;
+    this.opening = { held: new Set(), giveUp: null };
+  }
+
   begin(): void {
-    this.opening = { held: new Set(), giveUp: setTimeout(() => this.end(false), FIRST_OPEN_MS) };
+    const giveUp = setTimeout(() => this.end(false), FIRST_OPEN_MS);
+    if (this.opening) {
+      if (this.opening.giveUp !== null) clearTimeout(this.opening.giveUp);
+      this.opening.giveUp = giveUp;
+      return;
+    }
+    this.opening = { held: new Set(), giveUp };
   }
 
   /** The way to the first socket is over: each request held on it is sent, or refused. */
@@ -33,7 +45,7 @@ export class FirstOpen {
     const opening = this.opening;
     if (!opening) return;
     this.opening = null;
-    clearTimeout(opening.giveUp);
+    if (opening.giveUp !== null) clearTimeout(opening.giveUp);
     const pressed = [...opening.held].some(({ press }) => press);
     for (const { go } of opening.held) go(opened);
     if (pressed) this.told();

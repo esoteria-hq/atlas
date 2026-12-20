@@ -79,6 +79,7 @@ export function MainWindow({
   const [engine] = useState(() => {
     const client = createEngineClient();
     configure?.(client);
+    client.holdStart();
     return client;
   });
   const [queries] = useState(
