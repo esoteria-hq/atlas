@@ -40,7 +40,7 @@ const SHORT_FOLDED_ROWS_GAP = "[@media(max-height:674px)]:gap-0.5!";
 export const SHORT_OPEN_ROWS = "[@media(max-height:760px)]:gap-0";
 
 const LIT_ROW = '[aria-current="page"], [data-rail-here]';
-type RailMode = "chat" | "code";
+export type RailMode = "chat" | "code";
 
 export function Rail({
   navRef,
@@ -48,6 +48,8 @@ export function Rail({
   fold,
   lights,
   menuOpen,
+  mode,
+  onModeChange,
   onCloseMenu,
   onSearch,
 }: {
@@ -56,6 +58,8 @@ export function Rail({
   fold: RailFold;
   lights: boolean;
   menuOpen: boolean;
+  mode: RailMode;
+  onModeChange: (mode: RailMode) => void;
   onCloseMenu: () => void;
   onSearch: () => void;
 }) {
@@ -89,10 +93,6 @@ export function Rail({
     const here = middleRef.current?.querySelector<HTMLElement>(LIT_ROW);
     here?.scrollIntoView?.({ block: "nearest" });
   }, [lit, shownFolded]);
-  const [railMode, setRailMode] = useState<RailMode>("chat");
-  const chooseRailMode = (mode: RailMode) => {
-    setRailMode(mode);
-  };
   const [foldPressShield, setFoldPressShield] = useState<DOMRect | null>(null);
   const [foldSeen, setFoldSeen] = useState({ folded: fold.folded, held: false });
   if (foldSeen.folded !== fold.folded)
@@ -179,8 +179,8 @@ export function Rail({
         lights={lights}
         peeking={peeking}
         menuOpen={menuOpen}
-        mode={railMode}
-        onModeChange={chooseRailMode}
+        mode={mode}
+        onModeChange={onModeChange}
         onCloseMenu={onCloseMenu}
         foldKey={foldKey}
       />
@@ -223,7 +223,7 @@ export function Rail({
             {pages}
             <RailTeam folded={false} />
             <div data-rail-chats-room="" className="flex min-h-24 flex-[1_1_0px] flex-col">
-              <RailSessions folded={false} mode={railMode} />
+              <RailSessions folded={false} mode={mode} />
             </div>
           </div>
         </div>

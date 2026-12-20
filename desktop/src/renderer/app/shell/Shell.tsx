@@ -15,13 +15,14 @@ import { Banners, useReachChanges } from "./Banners";
 import { Palette } from "./Palette";
 import { ShortcutsModal } from "./ShortcutsModal";
 import { SendFeedbackDialog } from "../settings/SendFeedbackDialog";
+import { NewTeammateDialog } from "../teammates/NewTeammateDialog";
 import { CrashBoundary } from "../../components/crash";
 import { ToastHost } from "../../components/toast";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { KEEPS_ITS_PLACE, TAKEOVERS } from "./nav";
 import { RAIL_FOLDED_WIDTH, useRailFold } from "../../store/rail-fold";
-import { Rail } from "./Rail";
+import { Rail, type RailMode } from "./Rail";
 import { RailDivider } from "./RailDivider";
 import { createSwipeTracker } from "./swipe";
 import { TopBar } from "./TopBar";
@@ -62,6 +63,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const railRef = useRef<HTMLElement>(null);
   const peek = useHoverPeek(railRef, !takeover && fold.folded && !fold.menu);
   const [searching, setSearching] = useState(false);
+  const [railMode, setRailMode] = useState<RailMode>("chat");
+  const [newTeammateOpen, setNewTeammateOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const meta = useShellMeta();
@@ -122,6 +125,8 @@ export function Shell({ children }: { children: ReactNode }) {
           fold={fold}
           lights={lights}
           menuOpen={menuOpen}
+          mode={railMode}
+          onModeChange={setRailMode}
           onCloseMenu={closeMenu}
           onSearch={() => setSearching(true)}
         />
@@ -134,7 +139,16 @@ export function Shell({ children }: { children: ReactNode }) {
           />
         )}
       </div>
-      <Palette open={searching} onClose={() => setSearching(false)} />
+      <Palette
+        open={searching}
+        onClose={() => setSearching(false)}
+        onNewTeammate={() => setNewTeammateOpen(true)}
+        onOpenCode={() => {
+          setRailMode("code");
+          if (fold.folded) fold.toggle();
+        }}
+      />
+      <NewTeammateDialog open={newTeammateOpen} onOpenChange={setNewTeammateOpen} />
       <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <SendFeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
       {menuOpen && (

@@ -1,6 +1,7 @@
 // ⌘K (old Atlas's Palette).
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import type { CodeSessionView } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { openSessionPage, said, sessionLog } from "./open-session";
 
@@ -216,5 +217,119 @@ describe("⌘K", () => {
 
     await user.click(within(palette()).getByRole("button", { name: "Remove filter" }));
     expect(within(palette()).queryByRole("button", { name: "Remove filter" })).toBeNull();
+  });
+
+  it("finds teammates under Team scope and keeps teammate chats out of Chats", async () => {
+    const engine = new FakeEngine();
+    const primary = engine.teammates.teammates[0];
+    if (!primary) throw new Error("expected Primary teammate");
+    engine.teammates.teammates.push({
+      ...primary,
+      id: "tm_juon",
+      name: "juon",
+      label: "ops",
+      description: "Morning schedule briefings",
+      is_primary: false,
+      session_id: "session-juon",
+    });
+    engine.seed("session-juon", [["rep", "Send morning briefing"]], "Daily 9am briefing");
+    const juonSession = engine.stored.get("session-juon");
+    if (juonSession) juonSession.teammateId = "tm_juon";
+    engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");
+    const { user } = await openSessionPage(engine);
+
+    await user.keyboard("{Meta>}k{/Meta}");
+    const tabs = within(palette()).getByRole("tablist", { name: "Search scope" });
+    await user.click(within(tabs).getByRole("tab", { name: "Team" }));
+    expect(within(results()).getByRole("option", { name: /Primary/ })).toBeInTheDocument();
+    expect(within(results()).getByRole("option", { name: /juon/ })).toHaveTextContent(
+      "Morning schedule briefings",
+    );
+
+    await user.click(within(tabs).getByRole("tab", { name: "Chats" }));
+    expect(within(results()).getByRole("option", { name: /Acme/ })).toBeInTheDocument();
+    expect(within(results()).queryByRole("option", { name: /Daily 9am briefing/ })).toBeNull();
+
+    await user.click(within(tabs).getByRole("tab", { name: "All" }));
+    await user.type(within(palette()).getByRole("combobox", { name: "Search" }), "juon");
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("heading", { level: 1, name: "juon" })).toBeInTheDocument();
+  });
+
+  it("finds code threads and repos under Code scope and keeps code threads out of Chats", async () => {
+    const engine = new FakeEngine();
+    engine.seed("code-1", [["rep", "Fix waveform bars"]], "Fix waveform bars");
+    engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");
+    const bound: CodeSessionView[] = [
+      {
+        session_id: "code-1",
+        workspace_root: "/work/atlas",
+        repo: "esoteria/atlas",
+        branch: "feat/wave",
+        approval_mode: "ask",
+        title: "Fix waveform bars",
+      },
+      {
+        session_id: "code-2",
+        workspace_root: "/work/web",
+        repo: "esoteria/web",
+        branch: "main",
+        approval_mode: "ask",
+        title: "",
+      },
+    ];
+    engine.handlers["session.list"] = (_params, { answer }) =>
+      answer({
+        sessions: engine.stored.listed().map((entry) => ({
+          ...entry,
+          code: entry.id === "code-1" ? { workspace: "/work/atlas", branch: "feat/wave" } : null,
+        })),
+      });
+    engine.handlers["code_session.list"] = (_params, { answer }) => answer({ sessions: bound });
+    engine.handlers["code_git.repos"] = (_params, { answer }) =>
+      answer({
+        repos: [{ name: "atlas-docs", path: "/work/atlas-docs", branch: "main" }],
+      });
+
+    const { user } = await openSessionPage(engine);
+    await user.keyboard("{Meta>}k{/Meta}");
+    const tabs = within(palette()).getByRole("tablist", { name: "Search scope" });
+    await user.click(within(tabs).getByRole("tab", { name: "Code" }));
+
+    expect(
+      await within(results()).findByRole("option", { name: /Fix waveform bars/ }),
+    ).toHaveTextContent("atlas · feat/wave");
+    expect(within(results()).getByRole("option", { name: /web/ })).toHaveTextContent("web · main");
+    expect(within(results()).getByRole("option", { name: /atlas-docs/ })).toHaveTextContent(
+      "New code thread · main",
+    );
+
+    await user.click(within(tabs).getByRole("tab", { name: "Chats" }));
+    expect(within(results()).getByRole("option", { name: /Acme/ })).toBeInTheDocument();
+    expect(within(results()).queryByRole("option", { name: /Fix waveform bars/ })).toBeNull();
+
+    await user.click(within(tabs).getByRole("tab", { name: "All" }));
+    await user.type(within(palette()).getByRole("combobox", { name: "Search" }), "feat/wave");
+    expect(
+      within(results()).getByRole("option", { name: /Fix waveform bars/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("offers New teammate and Switch to Code actions", async () => {
+    const { user } = await openSessionPage(new FakeEngine());
+    await user.keyboard("{Meta>}k{/Meta}");
+    await user.type(within(palette()).getByRole("combobox", { name: "Search" }), "New teammate");
+    await user.click(within(results()).getByRole("option", { name: /^New teammate/ }));
+    expect(await screen.findByRole("dialog", { name: "New teammate" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+
+    await user.keyboard("{Meta>}k{/Meta}");
+    await user.type(within(palette()).getByRole("combobox", { name: "Search" }), "Switch to Code");
+    await user.click(within(results()).getByRole("option", { name: /^Switch to Code/ }));
+    expect(
+      within(screen.getByRole("navigation", { name: "Atlas" })).getByRole("button", {
+        name: "Code",
+      }),
+    ).toHaveAttribute("aria-pressed", "true");
   });
 });

@@ -2,6 +2,7 @@
 import { useStore } from "@nanostores/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBacks } from "../../api/backs";
+import { useCodeGitRepos, useCodeSessionCreate, useCodeSessionList } from "../../api/code-sessions";
 import { useConnectors } from "../../api/connectors";
 import { useEngine } from "../../api/engine-context";
 import { useMeetings } from "../../api/meetings";
@@ -11,6 +12,8 @@ import { useRolodexFind } from "../../api/rolodex-pages";
 import { useRoutines } from "../../api/routines";
 import { useSelfHosted } from "../../api/self-hosted";
 import { useSkills } from "../../api/skills";
+import { useTeammates } from "../../api/teammates";
+import { toast } from "../../components/toast";
 import { dayKeyOf, shortWhenOf } from "../../lib/time";
 import { useMinute, useToday } from "../../lib/use-now";
 import { useNavigator } from "../../store/nav";
@@ -123,27 +126,165 @@ function useStarterRows(): PaletteRow[] {
   );
 }
 
+function pathBasename(path: string): string {
+  const parts = path.split(/[\\/]+/).filter(Boolean);
+  return parts.at(-1) ?? path;
+}
+
+function repoLabel(repo: string | undefined, workspace: string): string {
+  const clean = (repo ?? "").trim().replace(/\.git$/, "");
+  if (clean) {
+    const parts = clean.split("/").filter(Boolean);
+    return parts.at(-1) ?? clean;
+  }
+  return pathBasename(workspace);
+}
+
+function useTeamRows(typed: string): PaletteRow[] {
+  const teammates = useTeammates({ includeHidden: true }).data ?? [];
+  const shown = typed.trim() ? teammates : teammates.filter((member) => !member.hidden);
+  return shown.map((member): PaletteRow => {
+    const waiting = member.waiting_count ?? 0;
+    const meta =
+      waiting > 0
+        ? { label: `${waiting} waiting`, today: true as const }
+        : member.working
+          ? { label: "Working", today: true as const }
+          : { label: member.is_primary ? "Primary" : "Teammate" };
+    return {
+      key: `teammate:${member.id}`,
+      group: "Team",
+      label: member.name,
+      sub: member.description.trim() || (member.is_primary ? "Primary teammate" : "Teammate"),
+      also: `${member.label} teammate team agent${member.is_primary ? " primary" : ""}`.trim(),
+      meta,
+      icon: "spark",
+      to: { section: "session", opts: { id: member.session_id } },
+    };
+  });
+}
+
+function useCodeRows(): PaletteRow[] {
+  const stores = useChatStores();
+  const list = useStore(stores.sessions.$sessions);
+  const bound = useCodeSessionList().data ?? [];
+  const repos = useCodeGitRepos().data ?? [];
+  const create = useCodeSessionCreate();
+  const navigator = useNavigator();
+  const today = useToday();
+  const todayKey = dayKeyOf(today);
+
+  const boundById = new Map(bound.map((session) => [session.session_id, session]));
+  const rows: PaletteRow[] = [];
+  const seen = new Set<string>();
+
+  for (const session of list.sessions) {
+    if (!session.code || session.teammate_id) continue;
+    seen.add(session.id);
+    const view = boundById.get(session.id);
+    const workspace = session.code.workspace;
+    const name = repoLabel(view?.repo, workspace);
+    const branch = session.code.branch || view?.branch || "";
+    const atMs = session.last_activity_at > 0 ? session.last_activity_at * 1000 : null;
+    const isToday = atMs !== null && dayKeyOf(atMs) === todayKey;
+    rows.push({
+      key: `code:${session.id}`,
+      group: "Code",
+      label: sessionName(session),
+      sub: branch ? `${name} · ${branch}` : name,
+      also: [view?.repo, branch, workspace, !session.title ? session.preview : "", "code", "repo"]
+        .filter(Boolean)
+        .join(" "),
+      meta:
+        atMs !== null
+          ? { label: shortWhenOf(atMs, today), ...(isToday ? { today: true as const } : {}) }
+          : { label: "Code" },
+      icon: "eng",
+      to: { section: "session", opts: { id: session.id } },
+    });
+  }
+
+  for (const view of bound) {
+    if (seen.has(view.session_id)) continue;
+    seen.add(view.session_id);
+    const name = repoLabel(view.repo, view.workspace_root);
+    const branch = view.branch ?? "";
+    const at = view.last_activity_at ?? view.updated_at ?? 0;
+    const atMs = at > 0 ? at * 1000 : null;
+    const isToday = atMs !== null && dayKeyOf(atMs) === todayKey;
+    rows.push({
+      key: `code:${view.session_id}`,
+      group: "Code",
+      label: view.title?.trim() || name,
+      sub: branch ? `${name} · ${branch}` : name,
+      also: [view.repo, branch, view.workspace_root, "code", "repo"].filter(Boolean).join(" "),
+      meta:
+        atMs !== null
+          ? { label: shortWhenOf(atMs, today), ...(isToday ? { today: true as const } : {}) }
+          : { label: "Code" },
+      icon: "eng",
+      to: { section: "session", opts: { id: view.session_id } },
+    });
+  }
+
+  for (const repo of repos) {
+    const branch = repo.branch ?? "";
+    rows.push({
+      key: `repo:${repo.path}`,
+      group: "Code",
+      label: repo.name,
+      sub: branch ? `New code thread · ${branch}` : "New code thread",
+      also: [repo.repo, repo.path, branch, "code", "repo", "repository"].filter(Boolean).join(" "),
+      meta: { label: "Repo" },
+      icon: "folder",
+      to: { section: "session" },
+      run: () => {
+        void create
+          .mutateAsync({ workspace_root: repo.path })
+          .then((made) => {
+            stores.sessions.refresh();
+            if ("session" in made) navigator.go("session", { id: made.session.session_id });
+          })
+          .catch((error: unknown) => {
+            toast(
+              error instanceof Error
+                ? error.message
+                : `Atlas couldn't open ${pathBasename(repo.path)}.`,
+            );
+          });
+      },
+    });
+  }
+
+  return rows;
+}
+
 function useSessionRows(): PaletteRow[] {
   const list = useStore(useChatStores().sessions.$sessions);
   const today = useToday();
   const todayKey = dayKeyOf(today);
-  return list.sessions.map((session): PaletteRow => {
-    const atMs = session.last_activity_at > 0 ? session.last_activity_at * 1000 : null;
-    const isToday = atMs !== null && dayKeyOf(atMs) === todayKey;
-    return {
-      key: `session:${session.id}`,
-      group: "Sessions",
-      label: sessionName(session),
-      icon: "chat",
-      to: { section: "session", opts: { id: session.id } },
-      ...(atMs !== null
-        ? {
-            meta: { label: shortWhenOf(atMs, today), ...(isToday ? { today: true as const } : {}) },
-          }
-        : {}),
-      ...(!session.title && session.preview !== undefined ? { also: session.preview } : {}),
-    };
-  });
+  return list.sessions
+    .filter((session) => !session.teammate_id && !session.code)
+    .map((session): PaletteRow => {
+      const atMs = session.last_activity_at > 0 ? session.last_activity_at * 1000 : null;
+      const isToday = atMs !== null && dayKeyOf(atMs) === todayKey;
+      return {
+        key: `session:${session.id}`,
+        group: "Sessions",
+        label: sessionName(session),
+        icon: "chat",
+        to: { section: "session", opts: { id: session.id } },
+        ...(atMs !== null
+          ? {
+              meta: {
+                label: shortWhenOf(atMs, today),
+                ...(isToday ? { today: true as const } : {}),
+              },
+            }
+          : {}),
+        ...(!session.title && session.preview !== undefined ? { also: session.preview } : {}),
+      };
+    });
 }
 
 function usePeopleRows(typed: string): PaletteRow[] {
@@ -262,6 +403,8 @@ export function useMadeRows(typed: string): PaletteRow[] {
 export function usePaletteRows(typed: string): PaletteRow[] {
   return [
     ...useNeedRows(),
+    ...useTeamRows(typed),
+    ...useCodeRows(),
     ...usePageRows(),
     ...useStarterRows(),
     ...useSessionRows(),
