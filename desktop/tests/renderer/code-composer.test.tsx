@@ -1,7 +1,7 @@
 // Atlas Code's calm composer controls: model/effort, approval, reviewer, context usage ring,
 // quiet under-composer line (branch, workspace, Atlas Code), centered mode, and Attach repo.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -214,10 +214,19 @@ describe("Atlas Code composer controls", () => {
     );
   });
 
-  it("turns the reviewer on and off inside the Model and effort menu without cluttering the bar", async () => {
+  it("switches reviewer between Auto Fusion, Off, and reviewer effort inside Model and effort", async () => {
     const { wrapper, writes } = startEngine();
     const user = userEvent.setup();
-    render(<Wired session={{ ...SESSION, advisor_model: "claude-sonnet" }} />, { wrapper });
+    render(
+      <Wired
+        session={{
+          ...SESSION,
+          advisor_model: "claude-sonnet",
+          suggested_advisor_model: "claude-opus-5-5",
+        }}
+      />,
+      { wrapper },
+    );
     expect(screen.queryByRole("button", { name: "Reviewer" })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Model and effort" }));
@@ -227,9 +236,27 @@ describe("Atlas Code composer controls", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Model and effort" }));
-    await user.click(await screen.findByRole("menuitem", { name: /On: claude-sonnet/ }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: /Auto \(Fusion\) · claude-opus-5-5/ }),
+    );
     await waitFor(() =>
-      expect(writes.at(-1)?.params).toEqual({ session_id: "s1", advisor_model: "claude-sonnet" }),
+      expect(writes.at(-1)?.params).toEqual({ session_id: "s1", advisor_model: "auto" }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Model and effort" }));
+    const reviewerEffortGroup = await screen.findByRole("group", { name: "Reviewer effort" });
+    await user.click(
+      within(reviewerEffortGroup).getByRole("menuitemradio", { name: "Max (Default)" }),
+    );
+    await waitFor(() =>
+      expect(writes.at(-1)?.params).toEqual({ session_id: "s1", clear_advisor_effort: true }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Model and effort" }));
+    const reviewerEffortGroup2 = await screen.findByRole("group", { name: "Reviewer effort" });
+    await user.click(within(reviewerEffortGroup2).getByRole("menuitemradio", { name: "High" }));
+    await waitFor(() =>
+      expect(writes.at(-1)?.params).toEqual({ session_id: "s1", advisor_effort: "high" }),
     );
   });
 

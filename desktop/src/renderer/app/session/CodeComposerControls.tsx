@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { memo, type ReactNode, useState } from "react";
 import type {
+  CodeAdvisorEffort,
   CodeApprovalMode,
   CodeEffort,
   CodeHarnessChoice,
@@ -46,6 +47,13 @@ const EFFORTS: readonly { effort: CodeEffort; label: string }[] = [
   { effort: "high", label: "High" },
 ];
 
+const ADVISOR_EFFORTS: readonly { effort: CodeAdvisorEffort; label: string }[] = [
+  { effort: "max", label: "Max (Default)" },
+  { effort: "high", label: "High" },
+  { effort: "medium", label: "Medium" },
+];
+
+const AUTO_ADVISOR_VALUE = "auto";
 const DEFAULT_VALUE = "__default__";
 
 const HARNESS_NAMES: Record<string, string> = {
@@ -140,7 +148,7 @@ function MenuShell({
         aria-label={label}
         align={align}
         collisionPadding={12}
-        className="max-h-[min(380px,calc(100vh-100px))] min-w-[240px] max-w-[320px] overflow-y-auto"
+        className="max-h-[min(480px,calc(100vh-100px))] min-w-[248px] max-w-[320px] overflow-y-auto"
       >
         {children(() => toggle(false))}
       </DropdownMenuContent>
@@ -202,6 +210,8 @@ function ModelEffortPicker({
   const override = codeSession.model_override || null;
   const effort = codeSession.effort_override ?? null;
   const advisor = codeSession.advisor_model || null;
+  const advisorEffort = codeSession.advisor_effort ?? "max";
+  const suggestedAdvisor = codeSession.suggested_advisor_model || fallback;
   const effortLabel = EFFORTS.find((item) => item.effort === effort)?.label ?? null;
   const modelLabel = override ?? "Default";
   const triggerText = effortLabel ? `${modelLabel} · ${effortLabel}` : modelLabel;
@@ -254,6 +264,7 @@ function ModelEffortPicker({
             Effort
           </DropdownMenuItem>
           <DropdownMenuRadioGroup
+            aria-label="Effort"
             value={effort ?? DEFAULT_VALUE}
             onValueChange={(value) => {
               if (value === DEFAULT_VALUE) {
@@ -280,6 +291,17 @@ function ModelEffortPicker({
               </DropdownMenuItem>
               <DropdownMenuItem
                 onSelect={() => {
+                  onUpdate({ advisor_model: AUTO_ADVISOR_VALUE });
+                  close();
+                }}
+              >
+                <Check on={advisor === AUTO_ADVISOR_VALUE} />
+                <span className="truncate">
+                  Auto (Fusion){suggestedAdvisor ? ` · ${suggestedAdvisor}` : ""}
+                </span>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => {
                   onUpdate({ clear_advisor_model: true });
                   close();
                 }}
@@ -287,17 +309,7 @@ function ModelEffortPicker({
                 <Check on={advisor === null} />
                 Off
               </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={fallback === null}
-                onSelect={() => {
-                  if (fallback) onUpdate({ advisor_model: fallback });
-                  close();
-                }}
-              >
-                <Check on={advisor !== null && advisor === fallback} />
-                <span className="truncate">On{fallback ? `: ${fallback}` : ""}</span>
-              </DropdownMenuItem>
-              {advisor && advisor !== fallback && (
+              {advisor && advisor !== AUTO_ADVISOR_VALUE && (
                 <DropdownMenuItem variant="quiet" disabled>
                   <Check on />
                   <span className="truncate">{advisor}</span>
@@ -305,13 +317,39 @@ function ModelEffortPicker({
               )}
               <MenuField
                 label="Reviewer model"
-                placeholder="Review with another model"
+                placeholder="Another reviewer model"
                 action="Use"
                 onTake={(model) => {
                   onUpdate({ advisor_model: model });
                   close();
                 }}
               />
+              {advisor !== null && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem variant="quiet" disabled>
+                    Reviewer effort
+                  </DropdownMenuItem>
+                  <DropdownMenuRadioGroup
+                    aria-label="Reviewer effort"
+                    value={advisorEffort}
+                    onValueChange={(value) => {
+                      const picked = ADVISOR_EFFORTS.find((item) => item.effort === value);
+                      if (picked) {
+                        if (picked.effort === "max") onUpdate({ clear_advisor_effort: true });
+                        else onUpdate({ advisor_effort: picked.effort });
+                      }
+                      close();
+                    }}
+                  >
+                    {ADVISOR_EFFORTS.map((item) => (
+                      <DropdownMenuRadioItem key={item.effort} value={item.effort}>
+                        {item.label}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </>
+              )}
             </>
           )}
         </>

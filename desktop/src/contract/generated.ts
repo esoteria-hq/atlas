@@ -3365,6 +3365,8 @@ export interface SecretRequestResult {
 
 export type CodeEffort = "low" | "medium" | "high";
 
+export type CodeAdvisorEffort = "low" | "medium" | "high" | "xhigh" | "max";
+
 export type CodeGrantScope = "tool" | "shell_prefix" | "unsandboxed_denied";
 
 export type CodeHarnessKind = "atlas" | "claude_code" | "codex" | "pi" | "acp";
@@ -3378,6 +3380,8 @@ export interface CodeSessionView {
   repo?: string;
   approval_mode: CodeApprovalMode;
   advisor_model?: string | null;
+  advisor_effort?: CodeAdvisorEffort | null;
+  suggested_advisor_model?: string | null;
   model_override?: string | null;
   effort_override?: CodeEffort | null;
   step_budget?: number;
@@ -3396,6 +3400,7 @@ export interface CodeSessionCreateParams {
   device_id?: string | null;
   approval_mode?: CodeApprovalMode;
   advisor_model?: string | null;
+  advisor_effort?: CodeAdvisorEffort | null;
   model_override?: string | null;
   step_budget?: number;
   harness?: string;
@@ -3434,6 +3439,8 @@ export interface CodeSessionUpdateParams {
   approval_mode?: CodeApprovalMode | null;
   advisor_model?: string | null;
   clear_advisor_model?: boolean;
+  advisor_effort?: CodeAdvisorEffort | null;
+  clear_advisor_effort?: boolean;
   model_override?: string | null;
   clear_model_override?: boolean;
   effort_override?: CodeEffort | null;
@@ -7177,6 +7184,8 @@ export interface CodeAdvisorDetail {
   kind: "advisor";
   output?: string;
   advisor_model?: string;
+  advisor_effort?: string;
+  advisor_phase?: string;
 }
 
 /** Structured outcome of a `CodeRead` step. */

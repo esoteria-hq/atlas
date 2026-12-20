@@ -609,10 +609,19 @@ export function CodeScriptGroup({ steps }: { steps: readonly ToolStep[] }) {
   );
 }
 
+function advisorPhaseLabel(phase: string): string {
+  if (phase === "plan") return "Plan check";
+  if (phase === "working") return "Working review";
+  if (phase === "verify") return "Final verification";
+  return "Read-only check";
+}
+
 /** The reviewer model's read-only check of the work, set apart from Atlas's own words. */
 export function CodeAdvisorCard({ step }: { step: ToolStep }) {
   const detail = advisorOf(step);
   const model = detail?.advisor_model?.trim() ?? "";
+  const effort = detail?.advisor_effort?.trim() ?? "";
+  const phase = detail?.advisor_phase?.trim() ?? "";
   const review = detail?.output?.trim() || step.summary;
   return (
     <section
@@ -626,9 +635,14 @@ export function CodeAdvisorCard({ step }: { step: ToolStep }) {
         </span>
         <span className="flex-none font-medium text-ink">Reviewer</span>
         {model && <code className="min-w-0 truncate font-mono text-faint text-ink-3">{model}</code>}
+        {effort && (
+          <span className="flex-none rounded bg-paper-2 px-1.5 py-0.5 text-[11px] leading-none text-ink-3">
+            {effort}
+          </span>
+        )}
         <span className="ml-auto flex flex-none items-center gap-1.5 text-faint text-ink-3">
           {step.state === "running" && <StateMark state="running" />}
-          Read-only check
+          {advisorPhaseLabel(phase)}
         </span>
       </header>
       {review ? (
