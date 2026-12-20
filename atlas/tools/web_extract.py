@@ -15,9 +15,10 @@ import re
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, cast
 
-from atlas.tools.tool_context import WebExcerpt, WebExtractFailed
+from atlas.tools.tool_context import WebExcerpt as WebExcerpt
+from atlas.tools.tool_context import WebExtractFailed as WebExtractFailed
 
 logger = logging.getLogger(__name__)
 
@@ -179,14 +180,16 @@ def parse_selected_blocks(raw_reply: str, total_blocks: int) -> tuple[int, ...]:
     if start != -1 and end > start:
         candidate = candidate[start : end + 1]
     try:
-        parsed = json.loads(candidate)
+        parsed: object = json.loads(candidate)
     except ValueError:
         return ()
-    raw_items: object = parsed.get("blocks") if isinstance(parsed, dict) else parsed
+    raw_items: object = (
+        cast(dict[str, object], parsed).get("blocks") if isinstance(parsed, dict) else parsed
+    )
     if not isinstance(raw_items, list):
         return ()
     valid: set[int] = set()
-    for item in raw_items:
+    for item in cast(list[object], raw_items):
         if isinstance(item, int) and not isinstance(item, bool) and 1 <= item <= total_blocks:
             valid.add(item)
     return tuple(sorted(valid))
@@ -215,42 +218,62 @@ def assemble_verbatim(
     return "\n\n".join(chosen), len(chosen)
 
 
+@dataclass(frozen=True)
+class _LexicalIndex:
+    query_terms: frozenset[str]
+    df: Counter[str]
+    doc_count: int
+    avg_len: float
+    lowered_purpose: str
+
+
 def select_lexical_blocks(blocks: Sequence[str], purpose: str, max_chars: int) -> tuple[int, ...]:
     """Rank blocks by term coverage and boilerplate penalty when no side model runs."""
     if not blocks:
         return ()
-    query_terms = _terms(purpose)
     tokenized = [_terms(block) for block in blocks]
-    doc_count = len(blocks)
     df: Counter[str] = Counter()
     for tokens in tokenized:
         df.update(set(tokens))
+    index = _LexicalIndex(
+        query_terms=frozenset(_terms(purpose)),
+        df=df,
+        doc_count=len(blocks),
+        avg_len=max(1.0, sum(len(tokens) for tokens in tokenized) / len(blocks)),
+        lowered_purpose=purpose.lower().strip(),
+    )
+    scored = [
+        (_score_block(block, tokens, index), idx)
+        for idx, (block, tokens) in enumerate(zip(blocks, tokenized, strict=True), 1)
+        if len(block) >= _MIN_BLOCK_CHARS
+    ]
+    return _pick_top_indices(blocks, scored, max_chars)
 
-    avg_len = max(1.0, sum(len(t) for t in tokenized) / doc_count)
-    scored: list[tuple[float, int]] = []
-    lowered_purpose = purpose.lower().strip()
-    for idx, (block, tokens) in enumerate(zip(blocks, tokenized, strict=True), 1):
-        if len(block) < _MIN_BLOCK_CHARS:
+
+def _score_block(block: str, tokens: list[str], index: _LexicalIndex) -> float:
+    counts = Counter(tokens)
+    doc_len = max(1, len(tokens))
+    score = 0.0
+    matched = 0
+    for term in index.query_terms:
+        tf = counts.get(term, 0)
+        if tf == 0:
             continue
-        counts = Counter(tokens)
-        doc_len = max(1, len(tokens))
-        score = 0.0
-        matched_unique = 0
-        for term in set(query_terms):
-            tf = counts.get(term, 0)
-            if tf == 0:
-                continue
-            matched_unique += 1
-            idf = math.log((doc_count - df[term] + 0.5) / (df[term] + 0.5) + 1.0) + 0.5
-            tf_norm = (tf * 2.2) / (tf + 1.2 * (0.25 + 0.75 * (doc_len / avg_len)))
-            score += idf * tf_norm
-        if matched_unique > 1:
-            score *= 1.0 + 0.25 * (matched_unique - 1)
-        if lowered_purpose and lowered_purpose in block.lower():
-            score += 4.0
-        score -= _boilerplate_penalty(block)
-        scored.append((score, idx))
+        matched += 1
+        idf = (
+            math.log((index.doc_count - index.df[term] + 0.5) / (index.df[term] + 0.5) + 1.0) + 0.5
+        )
+        score += idf * (tf * 2.2) / (tf + 1.2 * (0.25 + 0.75 * (doc_len / index.avg_len)))
+    if matched > 1:
+        score *= 1.0 + 0.25 * (matched - 1)
+    if index.lowered_purpose and index.lowered_purpose in block.lower():
+        score += 4.0
+    return score - _boilerplate_penalty(block)
 
+
+def _pick_top_indices(
+    blocks: Sequence[str], scored: list[tuple[float, int]], max_chars: int
+) -> tuple[int, ...]:
     scored.sort(key=lambda item: (-item[0], item[1]))
     picked: list[int] = []
     used = 0
@@ -265,9 +288,7 @@ def select_lexical_blocks(blocks: Sequence[str], purpose: str, max_chars: int) -
         used += sep + block_len
         if used >= max_chars:
             break
-    if not picked:
-        picked = [1]
-    return tuple(sorted(picked))
+    return tuple(sorted(picked or [1]))
 
 
 async def extract_verbatim(

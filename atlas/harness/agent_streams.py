@@ -3,10 +3,31 @@
 import sqlite3
 from collections.abc import AsyncIterator, Awaitable, Callable
 
-from atlas.harness.events import RunEvent
+from atlas.harness.events import MessageDelta, MessageSentDelta, RunEvent, Thinking
 from atlas.harness.prompt import Trigger
 from atlas.harness.titles import Titler
 from atlas.store import connect_cards, model_setup_cards, tasks
+from atlas.store.db import subscribe
+
+_DELTA_EVENTS = (MessageDelta, MessageSentDelta, Thinking)
+
+
+def execution_watch(
+    connection: sqlite3.Connection, task: tasks.Task
+) -> tuple[Callable[[RunEvent], bool], Callable[[], None]]:
+    """Watch whether `task` still holds the active execution while events stream."""
+    writes: set[int] = {1}
+    last_changes, same = -1, True
+
+    def check(event: RunEvent) -> bool:
+        nonlocal last_changes, same
+        changes = connection.total_changes
+        if writes or changes != last_changes or not isinstance(event, _DELTA_EVENTS):
+            writes.clear()
+            last_changes, same = changes, tasks.same_execution(connection, task)
+        return same
+
+    return check, subscribe(connection, lambda: writes.add(1))
 
 
 def asked_card(connection: sqlite3.Connection, session_id: str, call_id: str) -> bool:

@@ -3,6 +3,7 @@
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing
+from typing import Any
 
 import pytest
 
@@ -35,7 +36,7 @@ def test_strip_tracking_url_never_mutates_signed_urls() -> None:
 
 
 def test_clean_connector_payload_strips_nested_nulls_blanks_and_empty_containers() -> None:
-    raw = {
+    raw: dict[str, Any] = {
         "results": [
             {
                 "id": "deal-1",

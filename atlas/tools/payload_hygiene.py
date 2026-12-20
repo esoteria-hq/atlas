@@ -1,6 +1,6 @@
 """Deterministic payload cleanup for external connector and API JSON responses."""
 
-from typing import Any
+from typing import Any, cast
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 _TRACKING_PARAMS = frozenset(
@@ -96,17 +96,19 @@ def _clean(value: Any, *, depth: int, preserve_top_keys: bool) -> Any:
     if isinstance(value, str):
         return strip_tracking_url(value)
     if isinstance(value, dict):
+        mapping = cast(dict[Any, Any], value)
         keep_all = depth == 0 and preserve_top_keys
         cleaned: dict[Any, Any] = {}
-        for key, item in value.items():
+        for key, item in mapping.items():
             next_item = _clean(item, depth=depth + 1, preserve_top_keys=preserve_top_keys)
             if not keep_all and _is_empty(next_item):
                 continue
             cleaned[key] = next_item
         return cleaned
     if isinstance(value, list):
+        seq = cast(list[Any], value)
         items: list[Any] = []
-        for item in value:
+        for item in seq:
             next_item = _clean(item, depth=depth + 1, preserve_top_keys=preserve_top_keys)
             if next_item is None or next_item == {}:
                 continue
@@ -120,6 +122,8 @@ def _is_empty(value: Any) -> bool:
         return True
     if isinstance(value, str):
         return not value.strip()
-    if isinstance(value, (dict, list)):
-        return len(value) == 0
+    if isinstance(value, dict):
+        return len(cast(dict[Any, Any], value)) == 0
+    if isinstance(value, list):
+        return len(cast(list[Any], value)) == 0
     return False

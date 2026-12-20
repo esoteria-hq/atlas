@@ -331,6 +331,13 @@ def _has_cloud_computer(context: ToolContext) -> bool:
     return computer_client(context) is not None and cloud_computer_configured()
 
 
+@dataclass(frozen=True)
+class _ExtractOptions:
+    purpose: str | None = None
+    budget: ExtractBudget = "medium"
+    explicit_max_chars: bool = False
+
+
 async def web_fetch(args: JsonObject, context: ToolContext) -> str:
     url = text(args, "url")
     web = context.services.web
@@ -346,9 +353,13 @@ async def web_fetch(args: JsonObject, context: ToolContext) -> str:
     if secret := [url for url in urls if carries_a_secret(url)]:
         return tool_error(secret_refusal(secret[0]))
     chars = max(_LEAST_PAGE_CHARS, count(args, "max_chars", PAGE_CHARS, at_most=_MOST_PAGE_CHARS))
-    purpose = text(args, "purpose")
     raw_budget = text(args, "budget")
     budget: ExtractBudget = raw_budget if raw_budget in ("low", "medium", "high") else "medium"
+    options = _ExtractOptions(
+        purpose=text(args, "purpose"),
+        budget=budget,
+        explicit_max_chars=args.get("max_chars") is not None,
+    )
     via = route()
     if via == "free" or isinstance(via, OwnKey):
         return await _pages_read(
@@ -356,9 +367,7 @@ async def web_fetch(args: JsonObject, context: ToolContext) -> str:
             chars,
             context,
             "",
-            purpose=purpose,
-            budget=budget,
-            explicit_max_chars=args.get("max_chars") is not None,
+            options,
         )
     web = context.services.web
     if via is None or web is None:
@@ -372,15 +381,7 @@ async def web_fetch(args: JsonObject, context: ToolContext) -> str:
         if cloud_computer_configured()
         else ""
     )
-    return await _pages_read(
-        pages,
-        chars,
-        context,
-        browser,
-        purpose=purpose,
-        budget=budget,
-        explicit_max_chars=args.get("max_chars") is not None,
-    )
+    return await _pages_read(pages, chars, context, browser, options)
 
 
 async def _read_own_way(
@@ -423,15 +424,15 @@ async def _read_plainly_first(urls: list[str], context: ToolContext) -> list[_Re
     return [next(opened) if isinstance(read, plain_pages.NeedsBrowser) else read for read in plain]
 
 
+_NO_EXTRACT = _ExtractOptions()
+
+
 async def _pages_read(
     pages: Sequence[_ReadPage],
     chars: int,
     context: ToolContext,
     browser: str,
-    *,
-    purpose: str | None = None,
-    budget: ExtractBudget = "medium",
-    explicit_max_chars: bool = False,
+    options: _ExtractOptions = _NO_EXTRACT,
 ) -> str:
     readable = sum(1 for page in pages if page.text is not None)
     chars = min(chars, ALL_PAGES_CHARS // max(1, readable))
@@ -442,12 +443,12 @@ async def _pages_read(
         if context.run_state.task and context.run_state.task.toolset == "financial":
             record_source(provider="web", resource=page.url, kind="public page")
         title = page.url.split("://", 1)[-1]
-        if purpose:
+        if options.purpose:
             extracted = await extract_verbatim(
                 page.text,
-                purpose,
-                budget=budget,
-                max_chars=chars if explicit_max_chars else None,
+                options.purpose,
+                budget=options.budget,
+                max_chars=chars if options.explicit_max_chars else None,
                 model_select=context.services.extract_web,
             )
             saved_meta = (

@@ -6,6 +6,8 @@ from collections.abc import Iterator, Sequence
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
+from typing import Literal
 
 import pytest
 
@@ -17,8 +19,18 @@ from atlas.store import saved_results, sessions
 from atlas.store.db import connect
 from atlas.store.usage import Usage
 from atlas.tools import research
-from atlas.tools.registry import CatalogContext, ServiceContext, ToolContext, WebExtractFailed
-from atlas.tools.web_extract import extract_verbatim, parse_selected_blocks, split_blocks
+from atlas.tools.registry import (
+    CatalogContext,
+    SearchEvidence,
+    ServiceContext,
+    ToolContext,
+)
+from atlas.tools.web_extract import (
+    WebExtractFailed,
+    extract_verbatim,
+    parse_selected_blocks,
+    split_blocks,
+)
 
 NOISY_PAGE = "\n\n".join(
     [
@@ -54,7 +66,16 @@ class _FakeWeb:
     def __init__(self, page: _FakePage) -> None:
         self._page = page
 
-    async def search_evidence(self, *args: object, **kwargs: object) -> object:
+    async def search_evidence(
+        self,
+        query: str,
+        *,
+        limit: int,
+        time_range: Literal["day", "week", "month", "year"] | None = None,
+        news: bool = False,
+        fresh: bool = False,
+        pictures: bool = False,
+    ) -> SearchEvidence:
         raise NotImplementedError
 
     def found_picture(self, url: str) -> bool:
@@ -74,14 +95,12 @@ def database() -> Iterator[sqlite3.Connection]:
 async def test_extract_verbatim_uses_model_block_selection_with_100_percent_verbatim_fidelity() -> (
     None
 ):
-    blocks = split_blocks(NOISY_PAGE)
-    pricing_idx = next(i for i, block in enumerate(blocks, 1) if "$48 per seat" in block)
+    page_blocks = split_blocks(NOISY_PAGE)
+    pricing_idx = next(i for i, block in enumerate(page_blocks, 1) if "$48 per seat" in block)
 
-    async def pick(
-        purpose: str, candidate_blocks: Sequence[str], max_chars: int
-    ) -> tuple[int, ...]:
+    async def pick(purpose: str, blocks: Sequence[str], max_chars: int) -> tuple[int, ...]:
         assert "pricing" in purpose.lower()
-        assert len(candidate_blocks) == len(blocks)
+        assert len(blocks) == len(page_blocks)
         return (pricing_idx,)
 
     result = await extract_verbatim(
@@ -98,9 +117,7 @@ async def test_extract_verbatim_uses_model_block_selection_with_100_percent_verb
 
 @pytest.mark.anyio
 async def test_extract_verbatim_falls_back_to_lexical_when_model_fails() -> None:
-    async def broken(
-        purpose: str, candidate_blocks: Sequence[str], max_chars: int
-    ) -> tuple[int, ...]:
+    async def broken(purpose: str, blocks: Sequence[str], max_chars: int) -> tuple[int, ...]:
         raise WebExtractFailed("side model timed out")
 
     result = await extract_verbatim(
@@ -116,18 +133,16 @@ async def test_extract_verbatim_falls_back_to_lexical_when_model_fails() -> None
 
 @pytest.mark.anyio
 async def test_web_fetch_with_purpose_returns_compact_verbatim_excerpt_and_saves_full_page(
-    database: sqlite3.Connection, tmp_path: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+    database: sqlite3.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("ATLAS_HOME", str(tmp_path))
     monkeypatch.setattr(research, "route", lambda: "server")
     monkeypatch.setattr(web_providers, "chosen", lambda: None)
 
-    blocks = split_blocks(NOISY_PAGE)
-    pricing_idx = next(i for i, block in enumerate(blocks, 1) if "$48 per seat" in block)
+    page_blocks = split_blocks(NOISY_PAGE)
+    pricing_idx = next(i for i, block in enumerate(page_blocks, 1) if "$48 per seat" in block)
 
-    async def pick(
-        purpose: str, candidate_blocks: Sequence[str], max_chars: int
-    ) -> tuple[int, ...]:
+    async def pick(purpose: str, blocks: Sequence[str], max_chars: int) -> tuple[int, ...]:
         return (pricing_idx,)
 
     context = ToolContext(
@@ -187,7 +202,7 @@ async def test_web_extractor_uses_web_extract_scope_and_records_usage(
     transport = _FakeTransport('```json\n{"blocks": [2, 999, 2]}\n```')
     extractor = WebExtractor(
         database,
-        transport,  # type: ignore[arg-type]
+        transport,  # pyright: ignore[reportArgumentType] - fake implements reply() used by WebExtractor
         effort="none",
         clock=lambda: datetime(2026, 12, 20, tzinfo=UTC),
     )

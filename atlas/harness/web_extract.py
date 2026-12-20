@@ -9,8 +9,7 @@ from atlas.harness.openai_transport import ModelError, ModelRequest, OpenAITrans
 from atlas.store.db import transaction
 from atlas.store.sessions import Message
 from atlas.store.usage import record_usage
-from atlas.tools.tool_context import WebExcerpt, WebExtractFailed
-from atlas.tools.web_extract import format_numbered_blocks, parse_selected_blocks
+from atlas.tools.registry import web_extract
 
 _INSTRUCTIONS = (
     "You select the minimal verbatim blocks from a fetched web page that answer a specific "
@@ -40,7 +39,7 @@ class WebExtractor:
         self._effort: Effort = effort
         self._clock = clock
 
-    def for_session(self, session_id: str) -> WebExcerpt:
+    def for_session(self, session_id: str) -> web_extract.WebExcerpt:
         """`extract_web` for a run of `session_id`: usage is recorded on that session."""
 
         async def select(purpose: str, blocks: Sequence[str], max_chars: int) -> tuple[int, ...]:
@@ -51,7 +50,7 @@ class WebExtractor:
     async def _select(
         self, session_id: str, purpose: str, blocks: Sequence[str], max_chars: int
     ) -> tuple[int, ...]:
-        numbered = format_numbered_blocks(blocks)
+        numbered = web_extract.format_numbered_blocks(blocks)
         prompt = (
             f"Purpose: {purpose}\n"
             f"Character budget: {max_chars:,} characters\n"
@@ -69,7 +68,7 @@ class WebExtractor:
         try:
             reply = await self._transport.reply(request)
         except ModelError as error:
-            raise WebExtractFailed(str(error)) from error
+            raise web_extract.WebExtractFailed(str(error)) from error
         with transaction(self._connection):
             record_usage(
                 self._connection,
@@ -80,7 +79,7 @@ class WebExtractor:
                 call_id=reply.call_id,
                 now=self._clock().timestamp(),
             )
-        indices = parse_selected_blocks(reply.text, len(blocks))
+        indices = web_extract.parse_selected_blocks(reply.text, len(blocks))
         if not indices:
-            raise WebExtractFailed("side model returned no valid block indices")
+            raise web_extract.WebExtractFailed("side model returned no valid block indices")
         return indices

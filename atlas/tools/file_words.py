@@ -3,6 +3,7 @@
 
 import asyncio
 import base64
+import contextlib
 import re
 from dataclasses import dataclass
 from pathlib import PurePosixPath
@@ -10,6 +11,7 @@ from pathlib import PurePosixPath
 from atlas import ocr_models
 from atlas.integrations import file_text
 from atlas.pictures import Picture
+from atlas.store import parsed_sidecars
 from atlas.tools.registry import JsonObject, Look, LookFailed, ToolContext
 from atlas.tools.wording import counted
 
@@ -109,6 +111,37 @@ async def _read_with_local_ocr(content: bytes, scanned: list[int]) -> dict[int, 
     return accepted
 
 
+def extract_document(content: bytes, kind: str, *, name: str = "") -> file_text.Extraction:
+    """Extract `content` using hash-keyed parsed-text sidecars for binary documents so repeated
+    reads skip subprocess parsing and leave greppable `[Page N]` sidecars on disk."""
+    if not file_text.is_document(kind):
+        return file_text.extract(content, kind)
+    version = file_text.OFFICE_VERSION if kind in (file_text.DOCX, file_text.PPTX) else "1"
+    if (cached := parsed_sidecars.load(content, kind, version)) is not None:
+        with contextlib.suppress(ValueError):
+            return file_text.Extraction.model_validate_json(cached.payload_json)
+    result = file_text.extract(content, kind)
+    if result.status != "failed":
+        with contextlib.suppress(OSError):
+            parsed_sidecars.save(
+                parsed_sidecars.SidecarWrite(
+                    content=content,
+                    media_type=kind,
+                    version=version,
+                    rendered_text=parsed_sidecars.render_page_marked_text(
+                        result.pages, result.text
+                    ),
+                    payload_json=result.model_dump_json(),
+                    page_count=len(result.pages),
+                    scanned_pages=result.scanned,
+                    status=result.status,
+                    outline_preview=result.outline,
+                    name=name,
+                )
+            )
+    return result
+
+
 async def file_words(
     content: bytes, kind: str, context: ToolContext, *, pages: str | None, tool: str
 ) -> FileWords:
@@ -117,7 +150,7 @@ async def file_words(
     the file can't be read, and BadPages when `pages` names none of its pages. Printed scanned
     pages try local CPU OCR first when available; handwriting, low-confidence scans, and runs
     without local OCR fall back to `context.look_at`."""
-    read = await asyncio.to_thread(file_text.extract, content, kind)
+    read = await asyncio.to_thread(extract_document, content, kind)
     if kind != file_text.PDF or read.status == "failed":
         return FileWords(file_text.interactive_text(read))
     outline, outline_hint = _outline_for(read, pages, tool)

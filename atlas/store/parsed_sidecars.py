@@ -1,8 +1,8 @@
 """Hash-keyed plain-text document sidecars and `parse-manifest.json` under `parsed_docs_dir()`.
 
-Binary documents (PDF, Office, notebooks, email files) are parsed once per content digest and
-version, stored as page-marked plain text plus extraction metadata so repeated reads avoid
-re-spawning the parser subprocess and callers can grep directly by page.
+Pure storage layer: takes serialized extraction metadata and page-marked plain text from callers
+above `atlas.store`, writes them atomically with 0600 permissions, and serves fast regex grep by
+page number.
 """
 
 from __future__ import annotations
@@ -15,14 +15,11 @@ import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any, Literal, cast
 
 from atlas import paths
 from atlas.folder_delete import delete_folder
 from atlas.store.forgetting import Phase, Step
-
-if TYPE_CHECKING:
-    from atlas.integrations.file_text import Extraction
 
 MANIFEST_NAME = "parse-manifest.json"
 MAX_MANIFEST_ENTRIES = 500
@@ -30,10 +27,27 @@ _PAGE_MARKER = re.compile(r"^\[Page (\d+)\]$")
 
 
 @dataclass(frozen=True)
-class StoredSidecar:
-    """A cached parsed document on disk alongside its Extraction payload."""
+class SidecarWrite:
+    """Inputs for persisting one parsed document sidecar."""
 
-    extraction: Extraction
+    content: bytes
+    media_type: str
+    version: str
+    rendered_text: str
+    payload_json: str
+    page_count: int = 0
+    scanned_pages: tuple[int, ...] = ()
+    status: Literal["complete", "incomplete", "failed"] = "complete"
+    outline_preview: str = ""
+    name: str = ""
+    now: float | None = None
+
+
+@dataclass(frozen=True)
+class StoredSidecar:
+    """A cached parsed document on disk alongside its serialized extraction JSON."""
+
+    payload_json: str
     text_path: Path
     manifest_path: Path
     digest: str
@@ -62,26 +76,24 @@ def sidecar_digest(content: bytes, kind: str, version: str) -> str:
     return hasher.hexdigest()[:32]
 
 
-def render_page_marked_text(extraction: Extraction) -> str:
-    """Render an extraction as plain text with `[Page N]` markers for multi-page documents so
-    line-oriented grep identifies the exact page."""
-    if extraction.pages:
+def render_page_marked_text(pages: Sequence[str], fallback_text: str) -> str:
+    """Render pages as plain text with `[Page N]` markers so line-oriented grep identifies the
+    exact page."""
+    if pages:
         blocks = [
             f"[Page {number}]\n{page.strip()}"
-            for number, page in enumerate(extraction.pages, 1)
+            for number, page in enumerate(pages, 1)
             if page.strip()
         ]
         if blocks:
             return "\n\n".join(blocks)
-    return extraction.text
+    return fallback_text
 
 
 def load(
     content: bytes, kind: str, version: str, *, home: Path | None = None
 ) -> StoredSidecar | None:
-    """Load a cached extraction and sidecar path if present and valid; None on miss or error."""
-    from atlas.integrations.file_text import Extraction
-
+    """Load a cached sidecar payload and text path if present; None on miss or read error."""
     digest = sidecar_digest(content, kind, version)
     folder = paths.parsed_docs_dir(home)
     text_path = folder / f"{digest}.txt"
@@ -89,11 +101,11 @@ def load(
     if not text_path.is_file() or not meta_path.is_file():
         return None
     try:
-        extraction = Extraction.model_validate_json(meta_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        payload_json = meta_path.read_text(encoding="utf-8")
+    except OSError:
         return None
     return StoredSidecar(
-        extraction=extraction,
+        payload_json=payload_json,
         text_path=text_path,
         manifest_path=folder / MANIFEST_NAME,
         digest=digest,
@@ -101,19 +113,9 @@ def load(
     )
 
 
-def save(
-    content: bytes,
-    kind: str,
-    version: str,
-    extraction: Extraction,
-    *,
-    name: str = "",
-    now: float | None = None,
-    home: Path | None = None,
-) -> StoredSidecar:
-    """Persist a non-failed extraction's page-marked plain text, metadata, and manifest entry
-    atomically under `paths.parsed_docs_dir(home)`."""
-    digest = sidecar_digest(content, kind, version)
+def save(entry: SidecarWrite, *, home: Path | None = None) -> StoredSidecar:
+    """Persist page-marked plain text, metadata JSON, and manifest entry atomically."""
+    digest = sidecar_digest(entry.content, entry.media_type, entry.version)
     folder = paths.parsed_docs_dir(home)
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     text_file = f"{digest}.txt"
@@ -121,22 +123,23 @@ def save(
     meta_path = folder / f"{digest}.meta.json"
     manifest_path = folder / MANIFEST_NAME
 
-    rendered = render_page_marked_text(extraction)
-    _write_atomic_private(text_path, rendered)
-    _write_atomic_private(meta_path, extraction.model_dump_json())
+    _write_atomic_private(text_path, entry.rendered_text)
+    _write_atomic_private(meta_path, entry.payload_json)
 
     manifest = read_manifest(home=home)
-    timestamp = now if now is not None else time.time()  # noqa: TID251 - cache mtime fallback
+    timestamp = (
+        entry.now if entry.now is not None else time.time()  # noqa: TID251 - cache mtime fallback
+    )
     manifest[digest] = {
-        "name": name,
-        "kind": kind,
-        "version": version,
+        "name": entry.name,
+        "kind": entry.media_type,
+        "version": entry.version,
         "text_file": text_file,
-        "char_count": len(rendered),
-        "page_count": len(extraction.pages),
-        "scanned_pages": list(extraction.scanned),
-        "status": extraction.status,
-        "outline_preview": extraction.outline[:400],
+        "char_count": len(entry.rendered_text),
+        "page_count": entry.page_count,
+        "scanned_pages": list(entry.scanned_pages),
+        "status": entry.status,
+        "outline_preview": entry.outline_preview[:400],
         "updated_at": timestamp,
     }
     if len(manifest) > MAX_MANIFEST_ENTRIES:
@@ -146,7 +149,7 @@ def save(
         manifest = dict(ordered[:MAX_MANIFEST_ENTRIES])
     _write_atomic_private(manifest_path, json.dumps(manifest, ensure_ascii=False, indent=2))
     return StoredSidecar(
-        extraction=extraction,
+        payload_json=entry.payload_json,
         text_path=text_path,
         manifest_path=manifest_path,
         digest=digest,
@@ -160,10 +163,12 @@ def read_manifest(*, home: Path | None = None) -> dict[str, dict[str, Any]]:
     if not manifest_path.is_file():
         return {}
     try:
-        loaded = json.loads(manifest_path.read_text(encoding="utf-8"))
+        loaded: object = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
-    return loaded if isinstance(loaded, dict) else {}
+    if not isinstance(loaded, dict):
+        return {}
+    return cast(dict[str, dict[str, Any]], loaded)
 
 
 def search_sidecars(

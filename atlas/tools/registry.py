@@ -26,6 +26,7 @@ from atlas.tool_names import USERS_MAC, current_name, current_names, current_too
 from atlas.tools import attachment_claims
 from atlas.tools import code_checkpoints as code_checkpoints  # for the harness
 from atlas.tools import code_worktree_tasks as code_worktree_tasks  # for the harness
+from atlas.tools import web_extract as web_extract  # for the harness
 from atlas.tools.action_decision.decision import Held, RunsNow, WaitsOnCard
 from atlas.tools.action_decision.scope import within_scope as within_scope
 from atlas.tools.acts import acts as acts
@@ -173,8 +174,6 @@ from atlas.tools.tool_context import ServiceContext as ServiceContext
 from atlas.tools.tool_context import StepWaiting as StepWaiting
 from atlas.tools.tool_context import Targeted as Targeted
 from atlas.tools.tool_context import ToolContext as ToolContext
-from atlas.tools.tool_context import WebExcerpt as WebExcerpt
-from atlas.tools.tool_context import WebExtractFailed as WebExtractFailed
 from atlas.tools.tool_context import review_failed as review_failed
 from atlas.tools.tool_effects import only_reads as only_reads
 from atlas.tools.tool_effects import parallel_safe as parallel_safe
@@ -758,9 +757,8 @@ def call_guides(name: str, arguments: str, context: ToolContext) -> dict[str, st
 
 
 def tools_connected(database: sqlite3.Connection, names: Collection[str]) -> frozenset[str]:
-    """The tools among `names` the user's stored connections and Macs serve now, for the chat's
-    catalog (`connected_tools.tools_connected`); every one of them until that check is installed
-    with the tools."""
+    """Tools among `names` the user's connections and Macs serve now (`connected_tools`), or all
+    until that check is installed."""
     return _served(database, names) if _served is not None else frozenset(names)
 
 
