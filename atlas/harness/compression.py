@@ -30,6 +30,7 @@ from atlas.harness.compression_text import (
     SUMMARY_TARGET,
     UPDATED_SUMMARY_REQUEST,
 )
+from atlas.harness.messages import well_formed
 from atlas.harness.openai_transport import (
     ContextOverflow,
     InputTooLarge,
@@ -42,12 +43,18 @@ from atlas.harness.prune import pruned, saves_chars
 from atlas.harness.request_size import input_tokens
 from atlas.harness.skill_loads import skill_loads
 from atlas.harness.summary_sources import anchors, sample
+from atlas.harness.tool_disclosure import apply_disclosures
 from atlas.source_evidence import tool_result
 from atlas.source_refs import merged_sources
-from atlas.store import task_directions, tasks
+from atlas.store import reactions, task_directions, tasks
 from atlas.store.chat_lifecycles import CompactionOutcome
 from atlas.store.db import transaction
-from atlas.store.frozen_prompts import freeze_system_prompt, frozen_system_prompt, frozen_tools
+from atlas.store.frozen_prompts import (
+    freeze_system_prompt,
+    frozen_system_prompt,
+    frozen_tool_catalog,
+    frozen_tools,
+)
 from atlas.store.sessions import (
     Message,
     StoredMessage,
@@ -58,7 +65,7 @@ from atlas.store.sessions import (
 )
 from atlas.store.usage import last_model_call, record_usage
 from atlas.text_security import redact
-from atlas.tools.registry import DeviceLine, available_skill_names, from_others
+from atlas.tools.registry import SEND_TO_USER, DeviceLine, available_skill_names, from_others
 
 logger = logging.getLogger(__name__)
 
@@ -548,16 +555,30 @@ class Compressor:
             target=self._summary_target(plan),
             last=plan.compacted[-1].id,
         )
+        tools = frozen_tools(self._connection, session_id)
+        speaks = any(tool.get("name") == SEND_TO_USER for tool in tools)
+        raw_stored = [
+            *([plan.previous_summary] if plan.previous_summary else []),
+            *plan.compacted,
+        ]
+        projected = well_formed(
+            [_addressed_for_prefix(stored) if speaks else stored.message for stored in raw_stored]
+        )
+        catalog = frozen_tool_catalog(self._connection, session_id)
+        if catalog:
+            projected = apply_disclosures(
+                projected,
+                catalog=catalog,
+                eager_names={
+                    str(tool["name"]) for tool in tools if isinstance(tool.get("name"), str)
+                },
+            )
         request = ModelRequest(
             prompt,
-            [
-                *([plan.previous_summary.message] if plan.previous_summary else []),
-                *(stored.message for stored in plan.compacted),
-                Message("user", asked),
-            ],
+            [*projected, Message("user", asked)],
             self._effort,
             SUMMARY_ANSWER_TOKENS,
-            frozen_tools(self._connection, session_id),
+            tools,
             cache_scope=session_id,
             runs_own=False,
             calls_allowed=False,
@@ -764,6 +785,17 @@ def summary_body(
             "Compression did not reduce the source sufficiently. Original history retained."
         )
     return body, sent
+
+
+def _addressed_for_prefix(stored: StoredMessage) -> Message:
+    """Match `conversation_notes._addressed` so prefix-reusing compaction sends the exact same
+    user-message prefix bytes that live SendToUser chat turns cached."""
+    message = stored.message
+    shown = message.display_metadata
+    if message.role != "user" or message.summary or shown.hidden or shown.from_atlas:
+        return message
+    sent = message.content if message.api_content is None else message.api_content
+    return replace(message, api_content=reactions.addressed(stored.id, sent))
 
 
 def dropped_skills(

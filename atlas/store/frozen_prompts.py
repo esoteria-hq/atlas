@@ -54,10 +54,16 @@ def frozen_system_prompt(connection: sqlite3.Connection, session_id: str) -> str
 def freeze_tools(
     connection: sqlite3.Connection, session_id: str, tools: Sequence[JsonObject]
 ) -> None:
-    """Pin the tools a session's runs offer the model, resent byte for byte like its prompt."""
+    """Pin the tools a session's runs offer the model, resent byte for byte like its prompt;
+    the replaced definitions go unless another session shares them."""
     digest = _freeze(connection, json.dumps(list(tools), ensure_ascii=False))
     with transaction(connection):
+        replaced = connection.execute(
+            "SELECT tools_hash FROM sessions WHERE id = ?", (session_id,)
+        ).fetchone()
         connection.execute("UPDATE sessions SET tools_hash = ? WHERE id = ?", (digest, session_id))
+        if replaced is not None and replaced[0] not in (None, digest):
+            drop_unused(connection, replaced[0])
 
 
 def frozen_tools(connection: sqlite3.Connection, session_id: str) -> list[JsonObject]:
