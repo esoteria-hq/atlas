@@ -20,11 +20,7 @@ import {
   useSidePane,
 } from "../../store/side-pane";
 import { reason } from "../../api";
-import {
-  useCodeSession,
-  useCodeSessionCreate,
-  useCodeSessionDetach,
-} from "../../api/code-sessions";
+import { useCodeSession, useCodeSessionDetach } from "../../api/code-sessions";
 import { SidePane } from "../side-pane/SidePane";
 import "../screen/screen.css";
 import { useScreenMeta } from "../shell/screen-meta";
@@ -43,7 +39,6 @@ import {
   useTeammateBySession,
   useUpdateTeammate,
 } from "../../api/teammates";
-import { AttachRepoButton } from "./CodeComposerControls";
 import { CodeWorktreeBar, repoShortName } from "./CodeWorktreeBar";
 import { Composer } from "./Composer";
 import type { QuotedReply } from "./quote-reply";
@@ -136,26 +131,8 @@ export function SessionPage() {
     defaultModel,
     state.lastInputTokens,
   );
-  const attachRepo = useCodeSessionCreate();
-  const attachRepoMutate = attachRepo.mutate;
   const detachRepo = useCodeSessionDetach();
   const detachRepoMutate = detachRepo.mutate;
-  const handleAttachRepo = (workspaceRoot: string) => {
-    attachRepoMutate(
-      {
-        workspace_root: workspaceRoot,
-        ...(sessionId ? { session_id: sessionId } : {}),
-      },
-      {
-        onSuccess: (res) => {
-          sessions.refresh();
-          if (!sessionId && "session" in res)
-            navigator.go("session", { id: res.session.session_id });
-        },
-        onError: (error) => toast(`Atlas couldn't attach that repo: ${reason(error)}`),
-      },
-    );
-  };
   const handleDetachRepo = () => {
     if (!sessionId) return;
     detachRepoMutate(sessionId, {
@@ -402,7 +379,6 @@ export function SessionPage() {
                     ) : (
                       <ChatHeading key={sessionId ?? ""} title={title} />
                     )}
-                    {!teammate && <AttachRepoButton onAttach={handleAttachRepo} compact />}
                     <CartHeaderButton
                       totalCount={cartCount}
                       open={cartOpen}

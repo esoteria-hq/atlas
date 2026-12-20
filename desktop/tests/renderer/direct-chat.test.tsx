@@ -33,9 +33,8 @@ describe("direct chat", () => {
     const log = sessionLog();
     const promptArticle = log.querySelector<HTMLElement>('article[data-role="rep"]');
     const replyArticle = log.querySelector<HTMLElement>('article[data-role="atlas"]');
-    expect(promptArticle).toHaveAttribute("data-direct-prompt", "");
+    expect(promptArticle?.querySelector(".bg-bubble-user")).not.toBeNull();
     expect(replyArticle).toHaveAttribute("data-direct-reply", "");
-    expect(log.querySelector(".bg-bubble-user")).toBeNull();
     expect(log.querySelector(".bg-bubble-atlas")).toBeNull();
 
     // Stream live thinking lines across 6 seconds before prose starts.
@@ -70,6 +69,14 @@ describe("direct chat", () => {
       run.complete();
     });
     expect(log.querySelector(".bg-bubble-atlas")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Attach repo" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Toggle chat panel" })).toBeInTheDocument();
+    const replyActions = within(replyArticle as HTMLElement);
+    expect(replyActions.getByRole("button", { name: "Copy" })).toBeInTheDocument();
+    expect(replyActions.queryByRole("button", { name: "Reply" })).toBeNull();
+    expect(replyActions.getByRole("button", { name: "Good answer" })).toBeInTheDocument();
+    expect(replyActions.getByRole("button", { name: "Bad answer" })).toBeInTheDocument();
+    expect(replyActions.getByRole("button", { name: "Ask it again" })).toBeInTheDocument();
 
     // Seed a second session to switch away and back, proving persisted thoughts reload cleanly.
     engine.stored.createdWith("other", { chat_mode: "direct" });
@@ -233,7 +240,6 @@ describe("direct chat", () => {
 
     const log = sessionLog();
     await within(log).findByText("Acme is on track.");
-    expect(log.querySelector("[data-direct-prompt]")).toBeNull();
     expect(log.querySelector("[data-direct-reply]")).toBeNull();
     expect(log.querySelector(".bg-bubble-user")).not.toBeNull();
     expect(log.querySelector(".bg-bubble-atlas")).not.toBeNull();

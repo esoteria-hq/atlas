@@ -32,7 +32,6 @@ import type { RateRequest } from "../../store/chat-rating";
 import type { ReplyText, TranscriptMessage } from "../../store/chat";
 import { jobCardsUnderLatest } from "../../store/chat-transcript";
 import type { Rating } from "./AnswerKeys";
-import { DirectPromptView } from "./DirectPromptView";
 import { DirectReplyView } from "./DirectReplyView";
 import { HandoffWhisper } from "./HandoffWhisper";
 import { LongChat, type ReadingPlace, showsEnd } from "./LongChat";
@@ -168,8 +167,29 @@ export function SessionMessages({
       );
     }
     const direct = !codeSession && chatMode === "direct";
-    const PromptComponent = direct ? DirectPromptView : RepMessageView;
-    const ReplyComponent = codeSession ? CodeReplyView : direct ? DirectReplyView : ReplyView;
+    const sharedReplyProps =
+      message.role === "atlas"
+        ? {
+            reply: message,
+            newest: message === last,
+            litGroup,
+            onGroup,
+            working: message === last && working,
+            stopping: message === last && stopping,
+            statusLine,
+            statusNote,
+            rating: ratingOf(messages, index, onRate),
+            askAgain:
+              message === last && canAskAgain ? { run: onAskAgain, disabled: !canAct } : null,
+            plan: message === last ? plan : undefined,
+            asks: (
+              <>
+                {settledIn?.(message.id)}
+                {message === last && asks}
+              </>
+            ),
+          }
+        : null;
     return (
       <MessageErrorBoundary key={message.id} rawContent={rawTextOf(message)}>
         {message.role === "rep" ? (
@@ -186,7 +206,7 @@ export function SessionMessages({
               onDelete={onDelete ? () => void onDelete(message.id) : undefined}
             />
           ) : (
-            <PromptComponent
+            <RepMessageView
               message={message}
               canAct={canAct}
               editing={editing === message.id}
@@ -197,30 +217,13 @@ export function SessionMessages({
               onDelete={onDelete ? () => void onDelete(message.id) : undefined}
             />
           )
-        ) : (
-          <ReplyComponent
-            reply={message}
-            newest={message === last}
-            litGroup={litGroup}
-            onGroup={onGroup}
-            working={message === last && working}
-            stopping={message === last && stopping}
-            statusLine={statusLine}
-            statusNote={statusNote}
-            rating={ratingOf(messages, index, onRate)}
-            askAgain={
-              message === last && canAskAgain ? { run: onAskAgain, disabled: !canAct } : null
-            }
-            onQuote={onQuote}
-            plan={message === last ? plan : undefined}
-            asks={
-              <>
-                {settledIn?.(message.id)}
-                {message === last && asks}
-              </>
-            }
-          />
-        )}
+        ) : sharedReplyProps && codeSession ? (
+          <CodeReplyView {...sharedReplyProps} onQuote={onQuote} />
+        ) : sharedReplyProps && direct ? (
+          <DirectReplyView {...sharedReplyProps} />
+        ) : sharedReplyProps ? (
+          <ReplyView {...sharedReplyProps} onQuote={onQuote} />
+        ) : null}
       </MessageErrorBoundary>
     );
   };
