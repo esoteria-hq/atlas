@@ -228,4 +228,43 @@ describe("the voice socket's events", () => {
     expect(failures).toHaveLength(1);
     expect(failures).not.toEqual(["disconnected"]);
   });
+
+  it("fails a stalled handshake after 5 s instead of buffering audio until release", async () => {
+    vi.useFakeTimers();
+    try {
+      class HangingSocket {
+        static readonly CONNECTING = 0;
+        static readonly OPEN = 1;
+        static readonly CLOSED = 3;
+        readyState = HangingSocket.CONNECTING;
+        binaryType = "blob";
+        closed = false;
+        onopen: (() => void) | null = null;
+        onmessage: ((message: { data: unknown }) => void) | null = null;
+        onclose: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        send(): void {}
+        close(): void {
+          this.closed = true;
+          this.readyState = HangingSocket.CLOSED;
+          this.onclose?.();
+        }
+      }
+      vi.stubGlobal("WebSocket", HangingSocket);
+      const failures: string[] = [];
+      const take = voiceOpener(() => SERVER)(
+        { takeId: "hang-1", app: null },
+        { onPartial: () => {}, onFailure: (code) => failures.push(code) },
+      );
+      take.sendAudio(new ArrayBuffer(1600));
+
+      await vi.advanceTimersByTimeAsync(4_999);
+      expect(failures).toEqual([]);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(failures).toEqual(["disconnected"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
