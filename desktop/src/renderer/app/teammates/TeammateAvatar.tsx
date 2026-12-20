@@ -44,6 +44,7 @@ const SIZE_CLASS = {
   sm: "size-5 text-[10px]",
   md: "size-6 text-[11px]",
   lg: "size-8 text-[13px]",
+  xl: "size-11 text-[18px]",
 } as const;
 
 export function TeammateAvatar({
@@ -65,6 +66,7 @@ export function TeammateAvatar({
     <span
       aria-hidden="true"
       data-teammate-color={resolved}
+      data-avatar-size={size}
       className={cn(
         "relative inline-grid flex-none place-items-center rounded-full font-medium select-none",
         SIZE_CLASS[size],
@@ -75,7 +77,10 @@ export function TeammateAvatar({
       {working && (
         <span
           data-teammate-working=""
-          className="absolute -right-0.5 -bottom-0.5 size-2 animate-pulse rounded-full bg-grow ring-2 ring-paper"
+          className={cn(
+            "absolute animate-pulse rounded-full bg-grow ring-2 ring-paper",
+            size === "xl" ? "right-0 bottom-0 size-2.5" : "-right-0.5 -bottom-0.5 size-2",
+          )}
         />
       )}
     </span>

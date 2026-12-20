@@ -190,6 +190,52 @@ describe("Bento Cards side pane for Details, Files, and Browser", () => {
     expect(headerBtn).toHaveAttribute("aria-expanded", "false");
   });
 
+  it("scales the teammate header avatar to full height when a description is present and lg otherwise", async () => {
+    const engine = new FakeEngine();
+    seedJuon(engine);
+    engine.teammates.teammates.push({
+      id: "tm_nodescription",
+      name: "solo",
+      label: "",
+      description: "",
+      avatar_color: "teal",
+      avatar_shape: "circle",
+      is_primary: false,
+      hidden: false,
+      pinned: false,
+      session_id: "session-solo",
+      model_override: null,
+      effort_override: null,
+      created_by_teammate_id: null,
+      created_at: 0,
+      updated_at: 0,
+      memory_count: 0,
+      routine_count: 0,
+      working: false,
+      waiting_count: 0,
+      last_activity_at: null,
+    });
+    engine.seed("session-solo", [["rep", "Hello"]], "solo");
+    const soloSession = engine.stored.get("session-solo");
+    if (soloSession) soloSession.teammateId = "tm_nodescription";
+
+    const { user } = await openMainWindow({ engine });
+    const team = await within(rail()).findByRole("list", { name: "Team" });
+
+    await user.click(within(team).getByRole("button", { name: "juon" }));
+    const juonHeader = await screen.findByRole("button", { name: "Toggle teammate details" });
+    const juonAvatar = juonHeader.querySelector<HTMLElement>("[data-teammate-color]");
+    expect(juonAvatar).not.toBeNull();
+    expect(juonAvatar).toHaveAttribute("data-avatar-size", "xl");
+
+    await user.click(within(team).getByRole("button", { name: "solo" }));
+    const soloHeader = await screen.findByRole("button", { name: "Toggle teammate details" });
+    await waitFor(() => {
+      const soloAvatar = soloHeader.querySelector<HTMLElement>("[data-teammate-color]");
+      expect(soloAvatar).toHaveAttribute("data-avatar-size", "lg");
+    });
+  });
+
   it("places the regular direct-chat panel box icon in the top-right TopBar", async () => {
     const engine = new FakeEngine();
     engine.stored.createdWith("direct-topbar", { chat_mode: "direct" });

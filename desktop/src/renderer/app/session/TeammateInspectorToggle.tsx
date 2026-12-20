@@ -40,6 +40,8 @@ export function TeammateHeaderToggle({
     sidePane.open(sessionId, TEAMMATE_DETAILS_ITEM);
   };
 
+  const description = teammate.description.trim();
+
   return (
     <button
       type="button"
@@ -50,12 +52,12 @@ export function TeammateHeaderToggle({
       aria-expanded={paneShowing}
       title={paneShowing ? "Hide panel" : `Show ${teammate.name}'s details, files, and browser`}
       onClick={toggle}
-      className="group/tm flex min-w-0 flex-1 items-center gap-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-grow-line"
+      className="group/tm flex min-w-0 flex-1 items-center gap-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-grow-line"
     >
       <TeammateAvatar
         name={teammate.name}
         color={teammate.avatar_color}
-        size="md"
+        size={description ? "xl" : "lg"}
         working={Boolean(teammate.working) || working}
       />
       <span className="flex min-w-0 flex-1 flex-col">
@@ -80,9 +82,7 @@ export function TeammateHeaderToggle({
           </span>
           {browsingNow && <BrowserStatusDot kind="browsing" />}
         </span>
-        {teammate.description.trim() && (
-          <span className="truncate text-meta text-ink-3">{teammate.description.trim()}</span>
-        )}
+        {description && <span className="truncate text-meta text-ink-3">{description}</span>}
       </span>
     </button>
   );
