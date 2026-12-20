@@ -1,0 +1,31 @@
+{
+  "new": [
+    {
+      "name": "Plugins hub and Library",
+      "sentence": "Browse Teammates, Skills, and Connectors in Plugins, and find Briefs, Make creations, and Apps together in Library."
+    },
+    {
+      "name": "Faster local Mac dictation",
+      "sentence": "Dictate locally on Apple Silicon with a warm speech engine, faster paste delivery, and live text streaming in chat."
+    },
+    {
+      "name": "Redesigned side pane",
+      "sentence": "Switch between Details, Files, and Browser cards in chat, run Routines in one click, and add Memory rules inline."
+    },
+    {
+      "name": "Streamlined chats and search",
+      "sentence": "Search across Team and Code scopes, type in a compact single-row composer, and collapse Atlas Code step timelines."
+    },
+    {
+      "name": "Around-the-clock proactive rounds",
+      "sentence": "Hourly rounds now run all day by default and match your Quiet, Balanced, or Eager bringing preference."
+    }
+  ],
+  "fixed": [
+    "Updating a self-hosted engine no longer flashes connection errors while Atlas finishes restarting.",
+    "The chat context ring now shows only the current chat instead of lifetime usage, so new chats start empty.",
+    "Teammate working and unread dots now update right away and clear as soon as you read the active chat.",
+    "Meeting pages no longer duplicate the Guest list, and web links in meeting locations and notes are now clickable."
+  ],
+  "more_fixes": 0
+}
