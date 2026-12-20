@@ -101,6 +101,9 @@ def routine_run(names: Collection[str]) -> str:
     )
 
 
+_SKIP_FILLER = "Skip filler acknowledgements and progress narration."
+
+
 def open_item_check(names: Collection[str]) -> str:
     """An Open item's check: Atlas's own work on one thing the user has going on, its card,
     question or stuck card held for the parent, which decides whether it reaches the user."""
@@ -119,7 +122,7 @@ def open_item_check(names: Collection[str]) -> str:
             ("ReadTranscript", _WORK_SO_FAR),
             (
                 "",
-                "Skip filler acknowledgements and progress narration. Follow the user's bringing "
+                f"{_SKIP_FILLER} Follow the user's bringing "
                 "level (Quiet, Balanced, or Eager): when nothing changed that clears that bar, "
                 "update the item and its next check, and end quietly.",
             ),
@@ -220,7 +223,7 @@ def wake_up(names: Collection[str]) -> str:
             ("ReadTranscript", _WORK_SO_FAR),
             (
                 "",
-                "Skip filler acknowledgements and progress narration. Follow the user's bringing "
+                f"{_SKIP_FILLER} Follow the user's bringing "
                 "level (Quiet, Balanced, or Eager) in your Task note to decide whether a finding, "
                 "draft, or standalone heads-up card is worth bringing.",
             ),

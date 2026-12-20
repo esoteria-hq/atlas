@@ -133,6 +133,7 @@ def policy_from_settings(
 ) -> AttentionPolicy:
     """Build an `AttentionPolicy` from validated `config.yaml` settings."""
     settings = proactivity.attention
+    rounds, r_set = proactivity.rounds, proactivity.rounds.model_fields_set
     strict = settings.strict if strict_override is None else strict_override
     ceiling_set = "max_unsolicited_per_24h" in settings.model_fields_set
     scope_set = "cooldown_scope" in settings.model_fields_set
@@ -156,8 +157,8 @@ def policy_from_settings(
         unanswered_after_hours=settings.unanswered_after_hours,
         respect_working_hours=settings.respect_working_hours if strict else False,
         working_hours=writing_first.hours,
-        fallback_start_hour=proactivity.rounds.day_start_hour,
-        fallback_end_hour=proactivity.rounds.day_end_hour,
+        fallback_start_hour=rounds.day_start_hour if "day_start_hour" in r_set else 8,
+        fallback_end_hour=rounds.day_end_hour if "day_end_hour" in r_set else 20,
     )
 
 

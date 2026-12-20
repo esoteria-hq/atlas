@@ -36,9 +36,9 @@ READING = (
     "card whose call didn't set it rings as usual."
 )
 _CLEARLY_NEEDS = (
-    "a direct urgent ask, an outage or broken build blocking work, money or a deal at stake, "
-    "an Open item with an imminent deadline, something they asked Atlas to watch, or a decision "
-    "only they can make that can't wait until they next open Atlas"
+    "a direct urgent ask, an outage or broken build blocking work, "
+    "a buyer or a deal, money, an Open item with a deadline, something they asked Atlas to watch, "
+    "or a decision only they can make that can't wait until they next open Atlas"
 )
 _EAGER = (
     "The user set Atlas to Eager: bring them anything plausibly useful across work, engineering, "
