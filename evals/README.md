@@ -45,6 +45,9 @@ problems.
 - `scorecard/`: unified Phase 1 raw-metrics ledger, 4-pillar Atlas Phase-1 Index, rubric spec, and
   Meta-Harness promotion comparator across `automationbench`, `rolodex-score`, `noise`,
   `skill_picking`, `compression-summaries`, `lessons`, `task-routing`, and `user-stories`.
+- `code_advisor_fusion/`: does cross-family `CodeAdvisor` Fusion Pairing improve Atlas Code pass
+  rate and cost efficiency over single-model runs across 8 git-repo engineering tasks with hidden
+  `pytest` verifiers? Supports offline `--dry-run` and live `--mode compare` runs.
 
 Both drive Atlas's own app (`engine.py`: a throwaway profile, the tests' fake Google holding
 `mailbox.py`'s mail, a real OpenAI model) and score with `scoring.py`, whose scorers and engine
