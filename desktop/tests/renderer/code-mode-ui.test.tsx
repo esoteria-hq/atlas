@@ -224,12 +224,17 @@ describe("Code Mode UI in CodeReplyView", () => {
       ]),
     );
 
-    const card = screen.getByRole("region", { name: "Script" });
-    expect(card).toHaveAttribute("data-code-script");
+    const card = document.querySelector<HTMLDetailsElement>("[data-code-script]");
+    expect(card).not.toBeNull();
+    if (!card) return;
+    expect(card.open).toBe(false);
     expect(within(card).getByText("Script")).toBeInTheDocument();
     expect(within(card).getByText("12 calls")).toBeInTheDocument();
     expect(within(card).getByText("mutated")).toBeInTheDocument();
     expect(within(card).getByRole("status")).toHaveTextContent("done");
+
+    await user.click(within(card).getByText("Script"));
+    expect(card.open).toBe(true);
     expect(within(card).getByLabelText("Script output")).toHaveTextContent("updated 4 files");
     expect(within(card).getByText("/tmp/code-script-out.txt")).toBeInTheDocument();
 
@@ -267,13 +272,15 @@ describe("Code Mode UI in CodeReplyView", () => {
       ]),
     );
 
-    const cards = screen.getAllByRole("region", { name: "Script" });
+    const cards = [...document.querySelectorAll<HTMLDetailsElement>("[data-code-script]")];
     expect(cards).toHaveLength(2);
+    expect(cards[0]?.open).toBe(true);
     expect(within(cards[0] as HTMLElement).getByRole("status")).toHaveTextContent("running");
     expect(within(cards[0] as HTMLElement).getByLabelText("Script output")).toHaveTextContent(
       "running tests...",
     );
 
+    expect(cards[1]?.open).toBe(false);
     expect(within(cards[1] as HTMLElement).getByText("1 call")).toBeInTheDocument();
     expect(within(cards[1] as HTMLElement).getByRole("status")).toHaveTextContent("timed out");
     expect(within(cards[1] as HTMLElement).queryByText("mutated")).not.toBeInTheDocument();

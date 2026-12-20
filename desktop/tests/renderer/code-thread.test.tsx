@@ -357,7 +357,7 @@ describe("an Atlas Code thread", () => {
     expect(at(groups, 1).querySelector("summary")).toHaveTextContent("Read 1 file");
 
     const diff = one<HTMLDetailsElement>("[data-code-diff]");
-    expect(diff.open).toBe(true);
+    expect(diff.open).toBe(false);
     expect(diff.querySelector("summary")).toHaveTextContent("src/a.ts+1 -1");
     const lines = within(diff).getByLabelText("Changes to src/a.ts");
     expect(within(lines).getByText("+export const newName = 1;")).toHaveClass("text-done");
@@ -413,7 +413,8 @@ describe("an Atlas Code thread", () => {
       CODE_SESSION,
     );
 
-    let shell = one<HTMLElement>("[data-code-shell]");
+    let shell = one<HTMLDetailsElement>("[data-code-shell]");
+    expect(shell.open).toBe(true);
     expect(shell.querySelector("summary")).toHaveTextContent("bun test");
     expect(within(shell).getByRole("status")).toHaveTextContent("running");
     expect(within(shell).getByLabelText("Shell output")).toHaveTextContent("1 pass");
@@ -422,7 +423,8 @@ describe("an Atlas Code thread", () => {
       prompt("Run the tests"),
       reply([{ ...running, output: "1 pass\n2 pass\n" }], { status: "streaming" }),
     ]);
-    shell = one<HTMLElement>("[data-code-shell]");
+    shell = one<HTMLDetailsElement>("[data-code-shell]");
+    expect(shell.open).toBe(true);
     expect(within(shell).getByLabelText("Shell output")).toHaveTextContent("1 pass 2 pass");
 
     redraw([
@@ -441,11 +443,42 @@ describe("an Atlas Code thread", () => {
         },
       ]),
     ]);
-    shell = one<HTMLElement>("[data-code-shell]");
+    shell = one<HTMLDetailsElement>("[data-code-shell]");
+    expect(shell.open).toBe(false);
     expect(within(shell).getByRole("status")).toHaveTextContent("exit 1");
     expect(within(shell).getByText("sandboxed")).toBeInTheDocument();
     expect(within(shell).getByLabelText("Shell output")).toHaveTextContent("1 fail");
     expect(within(shell).getByText("/tmp/out.txt")).toBeInTheDocument();
+  });
+
+  it("groups consecutive finished scripts into one quiet line and shows Worked for duration", () => {
+    renderThread(
+      [
+        prompt("Check release notes"),
+        reply([
+          step(
+            "sc1",
+            "CodeScript",
+            { code: "print(1)" },
+            { at: 1_700_000_000, detail: { kind: "script", tool_calls: 2, output: "a" } },
+          ),
+          step(
+            "sc2",
+            "CodeScript",
+            { code: "print(2)" },
+            { at: 1_700_000_042, detail: { kind: "script", tool_calls: 3, output: "b" } },
+          ),
+          { kind: "text", text: "Release 0.1.19 is ready." },
+        ]),
+      ],
+      CODE_SESSION,
+    );
+
+    expect(one<HTMLElement>("[data-code-worked]")).toHaveTextContent("Worked for 42s");
+    const group = one<HTMLDetailsElement>("[data-code-scripts]");
+    expect(group.open).toBe(false);
+    expect(group.querySelector("summary")).toHaveTextContent("Ran 2 scripts · 5 calls");
+    expect(group.querySelectorAll("[data-code-script]")).toHaveLength(2);
   });
 
   it("sets the reviewer's check apart with its model and review", () => {
