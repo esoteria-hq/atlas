@@ -7,13 +7,18 @@ makes its runs use the Atlas Code toolset and prompt (`ws._start_run`)."""
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from atlas import config, config_coding_agents
 from atlas.api.code_git_handlers import ask_device, remote_device, run_locally
 from atlas.api.code_git_ops import WorkspaceIdentity, workspace_identity
+from atlas.api.contracts.code_remote_ops import (
+    CodeCheckpointRestoreParams,
+    CodeCheckpointRestoreResult,
+)
 from atlas.api.contracts.code_sessions import (
     CodeGrantScope as ApiCodeGrantScope,
 )
@@ -59,8 +64,10 @@ from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.api.session_follow import observable_session
 from atlas.code_shell_policy import classify_shell_command
+from atlas.devices.devices import NotAnswered, Refused
 from atlas.harness.code_advisor_pairing import suggest_fusion_advisor
 from atlas.store import code_checkpoints, code_sessions
+from atlas.store import devices as stored_devices
 from atlas.store import sessions as stored
 from atlas.store.code_sessions import AUTO_ADVISOR_MODEL, DEFAULT_CODE_HARNESS, CodeSession
 from atlas.tools import code_local_shell
@@ -97,6 +104,15 @@ async def _probe_workspace(
     return WorkspaceIdentity(context.root, branch, Path(context.root).name)
 
 
+def _device_name(connection: RpcConnection, device_id: str | None) -> str:
+    if device_id is None:
+        return ""
+    live = connection.devices.called(device_id, "mac_commands")
+    if live is not None:
+        return live.name
+    return stored_devices.name_of(connection.database, device_id) or ""
+
+
 def _view(connection: RpcConnection, bound: CodeSession) -> CodeSessionView:
     found = stored.find_session(connection.database, bound.session_id)
     suggested = suggest_fusion_advisor(connection.database, writer_model=bound.model_override).model
@@ -104,6 +120,7 @@ def _view(connection: RpcConnection, bound: CodeSession) -> CodeSessionView:
         session_id=bound.session_id,
         workspace_root=bound.workspace_root,
         device_id=bound.device_id,
+        device_name=_device_name(connection, bound.device_id),
         branch=bound.branch,
         repo=bound.repo,
         approval_mode=bound.approval_mode,
@@ -211,6 +228,12 @@ def _picked(current: str | None, given: str | None, *, clear: bool) -> str | Non
     return given.strip() or None
 
 
+def _next_device_id(current: CodeSession, params: CodeSessionUpdateParams) -> str | None:
+    if params.clear_device_id:
+        return None
+    return params.device_id if params.device_id is not None else current.device_id
+
+
 async def update(
     connection: RpcConnection, params: CodeSessionUpdateParams
 ) -> CodeSessionUpdateResult:
@@ -219,7 +242,9 @@ async def update(
     next_harness = (
         _validated_harness(params.harness) if params.harness is not None else current.harness
     )
-    reset_external = next_harness != current.harness
+    next_device_id = _next_device_id(current, params)
+    device_changed = next_device_id != current.device_id
+    reset_external = next_harness != current.harness or device_changed
     changed = dataclasses.replace(
         current,
         approval_mode=params.approval_mode or current.approval_mode,
@@ -240,15 +265,17 @@ async def update(
         external_session_id=None if reset_external else current.external_session_id,
         updated_at=connection.now(),
     )
-    if params.workspace_root is not None:
-        workspace = await _probe_workspace(connection, params.workspace_root, current.device_id)
+    if params.workspace_root is not None or device_changed:
+        target_root = params.workspace_root or current.workspace_root
+        workspace = await _probe_workspace(connection, target_root, next_device_id)
         changed = dataclasses.replace(
             changed,
+            device_id=next_device_id,
             workspace_root=workspace.root,
             branch=workspace.branch,
             repo=workspace.repo,
             external_session_id=None
-            if workspace.root != current.workspace_root
+            if device_changed or workspace.root != current.workspace_root
             else changed.external_session_id,
         )
     bound = code_sessions.upsert(connection.database, changed)
@@ -396,18 +423,26 @@ async def checkpoints(
 async def restore_checkpoint(
     connection: RpcConnection, params: CodeSessionRestoreCheckpointParams
 ) -> CodeSessionRestoreCheckpointResult:
-    """Restore a local Atlas Code workspace back to a previously snapshotted turn checkpoint."""
+    """Restore a local or remote Atlas Code workspace back to a snapshotted turn checkpoint."""
     bound = _bound(connection, params.session_id)
-    if remote_device(bound.device_id) is not None:
-        raise RpcError(
-            RpcErrorCode.INVALID_PARAMS,
-            "Checkpoint restore is only supported for local workspaces.",
-        )
     found = code_checkpoints.get(connection.database, params.session_id, params.checkpoint_id)
     if found is None:
         raise RpcError(
             RpcErrorCode.INVALID_PARAMS,
             f"Checkpoint {params.checkpoint_id!r} was not found for session {params.session_id!r}.",
+        )
+    if (device := remote_device(bound.device_id)) is not None:
+        remote = await ask_device(
+            connection,
+            device,
+            CodeCheckpointRestoreParams(workspace=bound.workspace_root, tree_sha=found.tree_sha),
+            CodeCheckpointRestoreResult,
+        )
+        return CodeSessionRestoreCheckpointResult(
+            restored=True,
+            checkpoint_id=found.checkpoint_id,
+            tree_sha=found.tree_sha,
+            summary=remote.summary,
         )
     try:
         summary = await run_locally(lambda: restore_workspace(bound.workspace_root, found.tree_sha))
@@ -444,11 +479,60 @@ async def grant(
     )
 
 
+_HARNESS_CHECK_S = 3.0
+
+
+async def _remote_harnesses(
+    connection: RpcConnection, device_id: str
+) -> CodeSessionHarnessesResult:
+    catalog = config_coding_agents.code_harness_catalog()
+    commands = list(
+        dict.fromkeys(entry.command for entry in catalog if entry.kind != "atlas" and entry.command)
+    )
+    installed_map: dict[str, bool] = {}
+    if commands:
+        with contextlib.suppress(NotAnswered, Refused, OSError, ValueError):
+            raw = await connection.devices.ask(
+                "mac_commands",
+                "coding.check",
+                {"commands": commands},
+                within_s=_HARNESS_CHECK_S,
+                device_id=device_id,
+                changes=False,
+            )
+            installed_raw = raw.result.get("installed")
+            if isinstance(installed_raw, dict):
+                installed_map = {
+                    str(k): bool(v) for k, v in cast(dict[str, object], installed_raw).items()
+                }
+    choices: list[CodeHarnessChoice] = []
+    for entry in catalog:
+        if entry.kind == "atlas":
+            installed = True
+            description = f"{entry.description} Remote workspace execution runs via Atlas Code."
+        else:
+            installed = bool(installed_map.get(entry.command, False))
+            description = f"{entry.description} (Remote workspace execution runs via Atlas Code.)"
+        choices.append(
+            CodeHarnessChoice(
+                id=entry.id,
+                name=entry.name,
+                kind=entry.kind,
+                command=entry.command,
+                installed=installed,
+                description=description,
+            )
+        )
+    return CodeSessionHarnessesResult(harnesses=choices)
+
+
 async def harnesses(
     connection: RpcConnection, params: CodeSessionHarnessesParams
 ) -> CodeSessionHarnessesResult:
-    """List built-in and pluggable external coding harnesses with local binary status."""
-    del connection, params
+    """List built-in and pluggable external coding harnesses with local or remote binary status."""
+    bound = code_sessions.get(connection.database, params.session_id) if params.session_id else None
+    if bound is not None and (device := remote_device(bound.device_id)) is not None:
+        return await _remote_harnesses(connection, device)
 
     def _probe() -> list[CodeHarnessChoice]:
         choices: list[CodeHarnessChoice] = []
@@ -529,7 +613,7 @@ CODE_SESSION_ANSWERS = (
     rpc(
         "code_session.restore_checkpoint",
         restore_checkpoint,
-        "Restore a local Atlas Code workspace back to a previously snapshotted turn checkpoint.",
+        "Restore an Atlas Code workspace back to a previously snapshotted turn checkpoint.",
     ),
     rpc(
         "code_session.grant",

@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import sqlite3
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import cast
 
 from atlas.config import rep_timezone
+from atlas.files_computer import ENGINE_MACHINE_ID
 from atlas.harness import frozen_prompt, model_transports
 from atlas.harness.prompt import build_system_prompt, prompt_version
 from atlas.store import code_sessions, tasks
@@ -21,6 +25,7 @@ from atlas.store.frozen_prompts import (
 from atlas.store.run_kind import kind_of, pinned_for_the_user
 from atlas.store.sessions import create_session, find_session
 from atlas.tools.registry import (
+    DeviceLine,
     JsonObject,
     SubagentType,
     assemble_tools,
@@ -28,6 +33,9 @@ from atlas.tools.registry import (
     code_worktree_tasks,
     narrow_tools,
 )
+
+logger = logging.getLogger(__name__)
+_REMOTE_WORKTREE_TIMEOUT_S = 30.0
 
 _CODE_SUBAGENT_TOOLS: frozenset[str] = frozenset(
     {
@@ -53,7 +61,14 @@ _CODE_READONLY_TOOLS: frozenset[str] = frozenset(
     }
 )
 
-_WORKTREES: dict[str, code_worktree_tasks.IsolatedWorktree] = {}
+
+@dataclass(frozen=True)
+class _TrackedWorktree:
+    worktree: code_worktree_tasks.IsolatedWorktree
+    device_id: str | None = None
+
+
+_WORKTREES: dict[str, _TrackedWorktree] = {}
 _OUTCOMES: dict[str, code_worktree_tasks.WorktreeOutcome] = {}
 
 
@@ -99,14 +114,19 @@ def code_subagent_tools(
     return None
 
 
+def _is_remote_device(device_id: str | None) -> bool:
+    return device_id is not None and device_id != ENGINE_MACHINE_ID
+
+
 def _validate_isolated_request(
     parent_code: code_sessions.CodeSession | None,
     *,
     readonly: bool,
+    devices: DeviceLine | None = None,
 ) -> str | None:
     if parent_code is None:
         return "isolated_worktree is only available inside an Atlas Code session."
-    if parent_code.device_id is not None:
+    if _is_remote_device(parent_code.device_id) and devices is None:
         return "isolated_worktree is only supported for local repository workspaces."
     if readonly:
         return "readonly Subagents do not modify files and do not need isolated_worktree."
@@ -183,7 +203,7 @@ def _child_session_binding(
         return code_sessions.CodeSession(
             session_id=request.child_session_id,
             workspace_root=worktree.worktree_path,
-            device_id=None,
+            device_id=parent_code.device_id,
             branch=worktree.branch,
             repo=parent_code.repo,
             approval_mode=parent_code.approval_mode,
@@ -206,14 +226,51 @@ def _child_session_binding(
     )
 
 
+async def _create_remote_worktree(
+    devices: DeviceLine,
+    parent_code: code_sessions.CodeSession,
+    request: CodeChildRequest,
+) -> code_worktree_tasks.IsolatedWorktree:
+    answered = await devices.ask(
+        "mac_commands",
+        "code.worktree_create",
+        {
+            "workspace": parent_code.workspace_root,
+            "description": request.description,
+            "token": request.child_session_id,
+        },
+        within_s=_REMOTE_WORKTREE_TIMEOUT_S,
+        device_id=parent_code.device_id,
+        changes=True,
+    )
+    result = getattr(answered, "result", answered)
+    if not isinstance(result, Mapping):
+        raise RuntimeError("Invalid response from code.worktree_create.")
+    data = cast(Mapping[str, object], result)
+    worktree_path = str(data.get("worktree_path") or "").strip()
+    branch = str(data.get("branch") or "").strip()
+    base_head = str(data.get("base_head") or "").strip()
+    parent_ws = str(data.get("parent_workspace") or parent_code.workspace_root).strip()
+    if not worktree_path or not branch or not base_head:
+        raise RuntimeError("Incomplete response from code.worktree_create.")
+    return code_worktree_tasks.IsolatedWorktree(
+        parent_workspace=parent_ws,
+        worktree_path=worktree_path,
+        branch=branch,
+        base_head=base_head,
+    )
+
+
 async def prepare_code_child(
     database: sqlite3.Connection,
     request: CodeChildRequest,
+    *,
+    devices: DeviceLine | None = None,
 ) -> CodeChildPrepared:
     """Validate and bind an Atlas Code child session, creating an isolated worktree if requested."""
     parent_code = code_sessions.get(database, request.parent.session_id)
     if request.isolated_worktree:
-        error = _validate_isolated_request(parent_code, readonly=request.readonly)
+        error = _validate_isolated_request(parent_code, readonly=request.readonly, devices=devices)
         if error is not None:
             return CodeChildPrepared(error=error)
         if request.resumed is not None:
@@ -224,17 +281,22 @@ async def prepare_code_child(
     worktree: code_worktree_tasks.IsolatedWorktree | None = None
     note = ""
     if request.isolated_worktree:
+        remote_id = parent_code.device_id if _is_remote_device(parent_code.device_id) else None
         try:
-            worktree = await asyncio.to_thread(
-                code_worktree_tasks.create_task_worktree,
-                parent_code.workspace_root,
-                request.description,
-                request.child_session_id,
-            )
-        except (OSError, ValueError, RuntimeError) as exc:
+            if remote_id is not None:
+                assert devices is not None
+                worktree = await _create_remote_worktree(devices, parent_code, request)
+            else:
+                worktree = await asyncio.to_thread(
+                    code_worktree_tasks.create_task_worktree,
+                    parent_code.workspace_root,
+                    request.description,
+                    request.child_session_id,
+                )
+        except (TimeoutError, OSError, ValueError, RuntimeError) as exc:
             return CodeChildPrepared(error=f"Could not create isolated worktree: {exc}")
         _OUTCOMES.pop(request.child_session_id, None)
-        _WORKTREES[request.child_session_id] = worktree
+        _WORKTREES[request.child_session_id] = _TrackedWorktree(worktree, device_id=remote_id)
         note = (
             f"You are working in an isolated git worktree at `{worktree.worktree_path}` on "
             f"branch `{worktree.branch}`. All your Code* tools operate in this worktree; edits "
@@ -272,12 +334,70 @@ def _outcome_view(outcome: code_worktree_tasks.WorktreeOutcome) -> JsonObject:
     }
 
 
+async def finalize_remote_worktree(
+    database: sqlite3.Connection,
+    child: tasks.Task,
+    *,
+    devices: DeviceLine | None = None,
+) -> code_worktree_tasks.WorktreeOutcome | None:
+    """Finalize a terminal remote isolated worktree via `code.worktree_finalize`."""
+    if (cached := _OUTCOMES.get(child.session_id)) is not None:
+        return cached
+    if not tasks.terminal(child) or devices is None:
+        return None
+    tracked = _WORKTREES.get(child.session_id)
+    if tracked is None or tracked.device_id is None:
+        return None
+    _WORKTREES.pop(child.session_id, None)
+    wt = tracked.worktree
+    try:
+        answered = await devices.ask(
+            "mac_commands",
+            "code.worktree_finalize",
+            {
+                "parent_workspace": wt.parent_workspace,
+                "worktree_path": wt.worktree_path,
+                "branch": wt.branch,
+                "base_head": wt.base_head,
+            },
+            within_s=_REMOTE_WORKTREE_TIMEOUT_S,
+            device_id=tracked.device_id,
+            changes=True,
+        )
+        result = getattr(answered, "result", answered)
+        if not isinstance(result, Mapping):
+            raise RuntimeError("Invalid response from code.worktree_finalize.")
+        data = cast(Mapping[str, object], result)
+        outcome = code_worktree_tasks.WorktreeOutcome(
+            worktree_path=str(data.get("worktree_path") or wt.worktree_path),
+            branch=str(data.get("branch") or wt.branch),
+            changed=bool(data.get("changed", True)),
+            cleaned=bool(data.get("cleaned", False)),
+            summary=str(data.get("summary") or "Finalized remote worktree."),
+        )
+    except (TimeoutError, OSError, RuntimeError, ValueError) as exc:
+        logger.warning(
+            "remote worktree finalization failed session=%s error=%s", child.session_id, exc
+        )
+        outcome = code_worktree_tasks.WorktreeOutcome(
+            worktree_path=wt.worktree_path,
+            branch=wt.branch,
+            changed=True,
+            cleaned=False,
+            summary=f"Remote worktree finalization failed: {exc}",
+        )
+    _OUTCOMES[child.session_id] = outcome
+    if outcome.cleaned:
+        code_sessions.delete(database, child.session_id)
+    return outcome
+
+
 def worktree_view(
     database: sqlite3.Connection,
     parent: tasks.Task,
     child: tasks.Task,
 ) -> JsonObject:
-    """Return isolated worktree status fields for `child`, finalizing once on terminal state."""
+    """Return isolated worktree status fields for `child`, finalizing local ones on terminal."""
     if (cached := _OUTCOMES.get(child.session_id)) is not None:
         return _outcome_view(cached)
     parent_code = code_sessions.get(database, parent.session_id)
@@ -288,12 +408,15 @@ def worktree_view(
         or child_code.workspace_root == parent_code.workspace_root
     ):
         return {}
-    if tasks.terminal(child) and (tracked := _WORKTREES.pop(child.session_id, None)) is not None:
+    tracked = _WORKTREES.get(child.session_id)
+    if tasks.terminal(child) and tracked is not None and tracked.device_id is None:
+        _WORKTREES.pop(child.session_id, None)
+        wt = tracked.worktree
         outcome = code_worktree_tasks.finalize_task_worktree(
-            tracked.parent_workspace,
-            tracked.worktree_path,
-            tracked.branch,
-            tracked.base_head,
+            wt.parent_workspace,
+            wt.worktree_path,
+            wt.branch,
+            wt.base_head,
         )
         _OUTCOMES[child.session_id] = outcome
         if outcome.cleaned:

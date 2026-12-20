@@ -34,7 +34,6 @@ from atlas.harness import (
     warm_chat_sessions,
 )
 from atlas.harness.auto_review_runs import RunReviews
-from atlas.harness.code_advisor import AdvisorRuntime
 from atlas.harness.code_external_harness import maybe_stream_turn
 from atlas.harness.compression import Compressor
 from atlas.harness.control import Correction, CorrectionRefused, HandedOver, RunControl
@@ -158,6 +157,7 @@ class Agent:
         self._delegations = Delegations(
             connection, self.run, lambda: clock().timestamp(), self.stop_descendants, self.steer
         )
+        self._delegations.devices = devices
         self._connection, self._providers, self._devices = connection, providers, devices
         self._cloud_computer, self._web, self._transcriber = cloud_computer, web, transcriber
         self._after_run, self._turn_ended = after_run, turn_ended
@@ -169,8 +169,8 @@ class Agent:
             openai, model=model, profile=profile, database=connection, side_slot=False
         )
         fallback = reviewer.transport if reviewer_openai is not None else self._transport
-        self._advisor = AdvisorRuntime(
-            connection, code_run.advisor_transport(self._transport_for), fallback, clock
+        self._advisor = code_run.build_advisor(
+            connection, self._transport_for, fallback, clock, devices=devices
         )
         self._routing = TurnRouter(
             openai, language_model=language_model, profile=profile, database=connection, clock=clock
@@ -204,6 +204,7 @@ class Agent:
             effort=eff.compression_summary,
             clock=clock,
             rebuild_prompt=self._rebuilt_prompt,
+            devices=devices,
         )
 
     async def _inspect(
@@ -774,9 +775,8 @@ class Agent:
         subagent: tuple[str | None, bool] = (None, False),
         model: str | None = None,
     ) -> str:
-        resolved = (
-            frozen_prompt.session_model(self._connection, sid, model) or self._language_model.model
-        )
+        fallback = self._language_model.model
+        resolved = frozen_prompt.session_model(self._connection, sid, model) or fallback
         return frozen_prompt.rebuilt(
             self._connection, sid, model=resolved, parent_id=parent_id, subagent=subagent
         )

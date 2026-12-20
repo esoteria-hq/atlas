@@ -3574,7 +3574,7 @@ export interface CodeSessionView {
   session_id: string;
   workspace_root: string;
   device_id?: string | null;
-  device_name?: string | null;
+  device_name?: string;
   branch?: string;
   repo?: string;
   approval_mode: CodeApprovalMode;
@@ -6506,10 +6506,6 @@ export interface DeviceHello {
    * leaves it out (None: not known).
    */
   files_open?: FilesFolder[] | null;
-  /**
-   * Whether this device is a full Atlas desktop app (`desktop`) or a headless `atlas node` coding
-   * worker (`node`). Older clients leave it out.
-   */
   kind?: DeviceKind;
 }
 
@@ -18420,7 +18416,7 @@ export interface RpcMethods {
   };
   /** List Atlas Code sessions, most recently updated first, with their chat titles. */
   "code_session.list": { params: CodeSessionListParams; result: CodeSessionListResult };
-  /** Restore a local Atlas Code workspace back to a previously snapshotted turn checkpoint. */
+  /** Restore an Atlas Code workspace back to a previously snapshotted turn checkpoint. */
   "code_session.restore_checkpoint": {
     params: CodeSessionRestoreCheckpointParams;
     result: CodeSessionRestoreCheckpointResult;

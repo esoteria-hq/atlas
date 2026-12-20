@@ -9,14 +9,15 @@ from __future__ import annotations
 import asyncio
 import logging
 import sqlite3
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, cast
 
 from atlas import config
 from atlas.config import Effort
+from atlas.files_computer import ENGINE_MACHINE_ID
 from atlas.harness.code_advisor_pairing import resolve_advisor_target
 from atlas.harness.openai_transport import ModelError, ModelRequest, OpenAITransport
 from atlas.store import code_sessions
@@ -27,6 +28,7 @@ from atlas.text_security import redact
 from atlas.tools.registry import (
     CodeAdvisorPhase,
     CodeAdvisorReply,
+    DeviceLine,
 )
 from atlas.tools.registry import (
     code_checkpoints as _code_checkpoints,
@@ -41,6 +43,7 @@ MAX_TOOL_ARGS_CHARS = 4_000
 MAX_TOOL_RESULT_CHARS = 12_000
 MAX_DIFF_CHARS = 48_000
 MAX_INSTRUCTION_BYTES = 12_000
+_REMOTE_ADVISOR_TIMEOUT_S = 15.0
 _INSTRUCTION_CANDIDATES: tuple[str, ...] = ("AGENTS.md", "CLAUDE.md", ".claude/CLAUDE.md")
 
 LOOP_ADVISOR_ESCALATION_NOTE = (
@@ -87,6 +90,7 @@ class AdvisorRuntime:
     fallback_transport: OpenAITransport
     clock: Callable[[], datetime]
     effort: Effort = DEFAULT_ADVISOR_EFFORT
+    devices: DeviceLine | None = None
 
 
 def _truncate(text: str, limit: int) -> str:
@@ -183,6 +187,86 @@ def _read_repo_instructions(workspace_root: str) -> str:
             text += "\n[truncated at 12 KiB]"
         blocks.append(f"### `{rel_path}`\n{text}")
     return "\n\n".join(blocks)
+
+
+def _format_remote_instructions(raw: object) -> str:
+    if not isinstance(raw, Mapping):
+        return ""
+    entries = {
+        path: content
+        for path, content in cast(Mapping[object, object], raw).items()
+        if isinstance(path, str) and isinstance(content, str)
+    }
+    ordered = [
+        (candidate, entries.pop(candidate))
+        for candidate in _INSTRUCTION_CANDIDATES
+        if candidate in entries
+    ]
+    ordered.extend((path, entries[path]) for path in sorted(entries))
+    blocks: list[str] = []
+    for rel_path, content in ordered:
+        text = redact(content[:MAX_INSTRUCTION_BYTES]).strip()
+        if not text:
+            continue
+        if len(content) > MAX_INSTRUCTION_BYTES:
+            text += "\n[truncated at 12 KiB]"
+        blocks.append(f"### `{rel_path}`\n{text}")
+    return "\n\n".join(blocks)
+
+
+def _diff_snapshot_from_remote(
+    raw: Mapping[str, object] | None,
+) -> _code_checkpoints.WorkspaceDiffSnapshot | None:
+    if raw is None:
+        return None
+    branch = str(raw.get("branch") or "")
+    status_short = str(raw.get("status_short") or "")
+    diff = str(raw.get("diff") or "")
+    truncated = bool(raw.get("truncated", False))
+    if not (branch or status_short or diff):
+        return None
+    return _code_checkpoints.WorkspaceDiffSnapshot(
+        branch=branch,
+        status_short=status_short,
+        diff=diff,
+        truncated=truncated,
+    )
+
+
+async def _fetch_remote_workspace_state(
+    devices: DeviceLine,
+    code_session: CodeSession,
+) -> tuple[str, _code_checkpoints.WorkspaceDiffSnapshot | None]:
+    if code_session.device_id is None or code_session.device_id == ENGINE_MACHINE_ID:
+        return "", None
+    device_id = code_session.device_id
+    workspace = code_session.workspace_root
+
+    async def _ask_safe(method: str, params: dict[str, object]) -> Mapping[str, object] | None:
+        try:
+            answered = await devices.ask(
+                "mac_commands",
+                method,
+                params,
+                within_s=_REMOTE_ADVISOR_TIMEOUT_S,
+                device_id=device_id,
+            )
+        except (TimeoutError, OSError, RuntimeError, ValueError):
+            return None
+        result = getattr(answered, "result", answered)
+        return cast(Mapping[str, object], result) if isinstance(result, Mapping) else None
+
+    diff_res, git_res = await asyncio.gather(
+        _ask_safe(
+            "code.diff_snapshot",
+            {"workspace": workspace, "max_diff_chars": MAX_DIFF_CHARS},
+        ),
+        _ask_safe("code.git_context", {"workspace": workspace}),
+    )
+    instructions = _format_remote_instructions(
+        git_res.get("instruction_files") if git_res else None
+    )
+    return instructions, _diff_snapshot_from_remote(diff_res)
 
 
 def _format_live_diff(snapshot: _code_checkpoints.WorkspaceDiffSnapshot | None) -> str:
@@ -324,15 +408,20 @@ async def ask_code_advisor(
     transcript = _build_transcript_digest(history)
     repo_instructions = ""
     diff_snapshot: _code_checkpoints.WorkspaceDiffSnapshot | None = None
-    if code_session is not None and code_session.device_id is None and code_session.workspace_root:
-        repo_instructions, diff_snapshot = await asyncio.gather(
-            asyncio.to_thread(_read_repo_instructions, code_session.workspace_root),
-            asyncio.to_thread(
-                _code_checkpoints.workspace_diff_snapshot,
-                code_session.workspace_root,
-                max_diff_chars=MAX_DIFF_CHARS,
-            ),
-        )
+    if code_session is not None and code_session.workspace_root:
+        if code_session.device_id is None or code_session.device_id == ENGINE_MACHINE_ID:
+            repo_instructions, diff_snapshot = await asyncio.gather(
+                asyncio.to_thread(_read_repo_instructions, code_session.workspace_root),
+                asyncio.to_thread(
+                    _code_checkpoints.workspace_diff_snapshot,
+                    code_session.workspace_root,
+                    max_diff_chars=MAX_DIFF_CHARS,
+                ),
+            )
+        elif runtime.devices is not None:
+            repo_instructions, diff_snapshot = await _fetch_remote_workspace_state(
+                runtime.devices, code_session
+            )
 
     messages = _build_request_messages(
         _AdvisorPromptParts(

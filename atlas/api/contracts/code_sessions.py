@@ -29,7 +29,7 @@ class CodeSessionView(BaseModel):
     session_id: str
     workspace_root: str
     device_id: str | None = None
-    device_name: str | None = None
+    device_name: str = ""
     branch: str = ""
     repo: str = ""
     approval_mode: CodeApprovalMode = "ask"

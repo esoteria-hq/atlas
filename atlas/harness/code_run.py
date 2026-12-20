@@ -4,12 +4,15 @@ automatic advisor loop-breaker escalation, and pre-compaction transcript archivi
 
 import json
 import logging
+import re
 import sqlite3
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, cast
 
 from atlas.config import ReasoningSummary, execution_policy
+from atlas.files_computer import ENGINE_MACHINE_ID
 from atlas.harness import code_advisor, guide_reminders, proactive_research, silence_reminders
 from atlas.harness.budget import Budget, Closing
 from atlas.harness.checkpoint_call import closing_kind
@@ -29,6 +32,7 @@ from atlas.tools.registry import (
     AUDIO_TYPES,
     VIDEO_TYPES,
     CodeAdvisorReply,
+    DeviceLine,
 )
 from atlas.tools.registry import (
     code_checkpoints as _code_checkpoints,
@@ -48,6 +52,8 @@ TRUNCATED_RESPONSE_NUDGE = (
     "cleanly from where you stopped without repeating earlier text."
 )
 _TRANSCRIPTS_SUBDIR = Path(".atlas-code") / "transcripts"
+_TREE_SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+_REMOTE_PARITY_TIMEOUT_S = 15.0
 
 
 def _is_code_run(run: "RunContext") -> bool:
@@ -149,6 +155,60 @@ def _capture_turn_checkpoint(
         return None
 
 
+async def capture_remote_turn_checkpoint(
+    connection: sqlite3.Connection,
+    devices: DeviceLine | None,
+    task: tasks.Task,
+) -> CodeTurnCheckpoint | None:
+    """Snapshot a remote non-plan Atlas Code workspace before a fresh top-level turn."""
+    if (
+        devices is None
+        or task.parent_id is not None
+        or task.subagent_type is not None
+        or task.iterations != 0
+    ):
+        return None
+    session = code_sessions.get(connection, task.session_id)
+    if (
+        session is None
+        or session.device_id is None
+        or session.device_id == ENGINE_MACHINE_ID
+        or session.approval_mode == "plan"
+        or not session.workspace_root
+    ):
+        return None
+    try:
+        answered = await devices.ask(
+            "mac_commands",
+            "code.checkpoint_snapshot",
+            {"workspace": session.workspace_root},
+            within_s=_REMOTE_PARITY_TIMEOUT_S,
+            device_id=session.device_id,
+        )
+        result = getattr(answered, "result", answered)
+        raw_sha = (
+            cast(Mapping[str, object], result).get("tree_sha")
+            if isinstance(result, Mapping)
+            else None
+        )
+        if not isinstance(raw_sha, str) or not _TREE_SHA_RE.fullmatch(raw_sha.strip()):
+            return None
+        turn_index = code_checkpoints.next_turn_index(connection, task.session_id)
+        return code_checkpoints.record(
+            connection,
+            task.session_id,
+            NewCheckpoint(
+                turn_index=turn_index,
+                tree_sha=raw_sha.strip(),
+                label=_checkpoint_label(task.instruction),
+            ),
+            now=task.updated_at,
+        )
+    except Exception:  # noqa: BLE001 - a remote checkpoint failure never blocks the turn
+        logger.warning("remote code turn checkpoint failed session=%s", task.session_id)
+        return None
+
+
 def turn_settings(
     connection: sqlite3.Connection, task: tasks.Task, default_summary: ReasoningSummary
 ) -> tuple[ReasoningSummary, int | None]:
@@ -187,6 +247,18 @@ def advisor_transport(lookup: _ModelTransportLookup) -> Callable[[str], OpenAITr
             return lookup(model, model_override=model)
 
     return _resolve
+
+
+def build_advisor(
+    connection: sqlite3.Connection,
+    lookup: _ModelTransportLookup,
+    fallback: OpenAITransport,
+    clock: Callable[[], datetime],
+    *,
+    devices: DeviceLine | None = None,
+) -> AdvisorRuntime:
+    """Build the session `AdvisorRuntime` with transport lookup and optional remote device line."""
+    return AdvisorRuntime(connection, advisor_transport(lookup), fallback, clock, devices=devices)
 
 
 def advisor_for_task(runtime: AdvisorRuntime, task: tasks.Task) -> CodeAdvisorCallable | None:
@@ -392,6 +464,52 @@ def archive_compacted_segment(
         return _write_segment_file(Path(session.workspace_root).resolve(), messages)
     except OSError:
         logger.warning("pre-compaction transcript archive failed session=%s", session_id)
+        return None
+
+
+def is_remote_code_session(connection: sqlite3.Connection, session_id: str) -> bool:
+    """Whether `session_id` is an Atlas Code session bound to a remote device workspace."""
+    session = code_sessions.get(connection, session_id)
+    return (
+        session is not None
+        and session.device_id is not None
+        and session.device_id != ENGINE_MACHINE_ID
+        and bool(session.workspace_root)
+    )
+
+
+async def archive_compacted_segment_async(
+    connection: sqlite3.Connection,
+    session_id: str,
+    messages: Sequence[StoredMessage],
+    *,
+    devices: DeviceLine | None = None,
+) -> str | None:
+    """Write dropped messages as sequential UTF-8 JSONL in a local or remote Code workspace."""
+    session = code_sessions.get(connection, session_id) if messages else None
+    if session is None or not session.workspace_root:
+        return None
+    if session.device_id is None or session.device_id == ENGINE_MACHINE_ID:
+        return archive_compacted_segment(connection, session_id, messages)
+    if devices is None:
+        return None
+    lines = [json.dumps(_archive_record(stored), ensure_ascii=False) for stored in messages]
+    try:
+        answered = await devices.ask(
+            "mac_commands",
+            "code.archive_segment",
+            {"workspace": session.workspace_root, "lines": lines},
+            within_s=_REMOTE_PARITY_TIMEOUT_S,
+            device_id=session.device_id,
+            changes=True,
+        )
+        result = getattr(answered, "result", answered)
+        raw_path = (
+            cast(Mapping[str, object], result).get("path") if isinstance(result, Mapping) else None
+        )
+        return raw_path.strip() if isinstance(raw_path, str) and raw_path.strip() else None
+    except Exception:  # noqa: BLE001 - a remote archive failure never blocks compaction
+        logger.warning("remote pre-compaction transcript archive failed session=%s", session_id)
         return None
 
 
