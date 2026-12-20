@@ -79,22 +79,27 @@ class CloudModel:
 type SpeechModel = LocalSpeechModel | CloudModel
 
 RUNTIME_VERSION = "0.3.1"
-RUNTIMES: dict[tuple[str, str], tuple[int, str]] = {
+# (backend, archive bytes, sha256) from NVIDIA/NeMo-Speech.cpp v0.3.1 SHA256SUMS.
+RUNTIMES: dict[tuple[str, str], tuple[str, int, str]] = {
     ("linux", "x86_64"): (
+        "cpu",
         9620111,
         "3613e32436ed8a760b6faafdb70121c53fe2a39341df33182fd946685d712e68",
     ),
     ("linux", "aarch64"): (
+        "cpu",
         9075313,
         "8d419001d733b0bda8611b38be3f4db13df2efe01d7f56c9be75f140877afdb5",
     ),
     ("macos", "x86_64"): (
+        "cpu",
         7754922,
         "4cbb90da580458391f768f4f3c4cb3650b0e5837972f06a84e231923577bbc1a",
     ),
     ("macos", "aarch64"): (
-        6907071,
-        "d829fedaf29a397c7ce2ff86761c465323efdeab1c61851e2b249cf8e8f85122",
+        "metal",
+        7251038,
+        "97f776f7dfb2c17c591105b1fab5125908ce7ac235d8d34fe0193e47595df326",
     ),
 }
 

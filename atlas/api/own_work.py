@@ -681,8 +681,7 @@ def _local_models(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
         )
 
     async def stop_downloads() -> None:
-        await embeddings.stop()
-        await tts.stop()
+        await asyncio.gather(local_stt.close(), embeddings.stop(), tts.stop())
 
     return [
         Concern(

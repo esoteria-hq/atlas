@@ -259,3 +259,156 @@ describe("clipboard snapshot parallelism and back-to-back paste restore", () => 
     expect(clipboard.text).toBe("user's new copy");
   });
 });
+
+describe("adaptive paste-first delivery skips repeated AX failures", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("skips insertText and overlaps frontmost with clipboard snapshot after an app falls back to paste", async () => {
+    const clipboard = new FakeClipboard();
+    clipboard.text = "user clipboard";
+    const helper = new FakeHelper();
+    helper.apps = ["Orca"];
+    helper.insertResult = "not_insertable";
+
+    const first = await deliver({
+      text: "first take",
+      appAtStart: "Orca",
+      helper,
+      clipboard,
+      active: () => true,
+    });
+    expect(first).toEqual({ outcome: "pasted" });
+    expect(helper.inserted).toEqual(["first take"]);
+    await vi.advanceTimersByTimeAsync(300);
+
+    // On take 2 in Orca, frontmost and snapshot start concurrently without calling insertText.
+    const started: string[] = [];
+    let releaseGate: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      releaseGate = resolve;
+    });
+    helper.frontmost = async () => {
+      started.push("frontmost");
+      await gate;
+      return { app: "Orca" };
+    };
+    const origSnapshot = clipboard.snapshot;
+    clipboard.snapshot = async () => {
+      started.push("snapshot");
+      await gate;
+      return origSnapshot();
+    };
+
+    const pending = deliver({
+      text: "second take",
+      appAtStart: "Orca",
+      helper,
+      clipboard,
+      active: () => true,
+    });
+    await Promise.resolve();
+    expect(started).toEqual(["frontmost", "snapshot"]);
+
+    releaseGate();
+    const second = await pending;
+    expect(second).toEqual({ outcome: "pasted" });
+    expect(helper.inserted).toEqual(["first take"]);
+    expect(helper.pastes).toBe(2);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(clipboard.text).toBe("user clipboard");
+  });
+
+  it("keeps direct Accessibility typing for apps where insertText succeeds", async () => {
+    const clipboard = new FakeClipboard();
+    const helper = new FakeHelper();
+    helper.apps = ["Mail"];
+    helper.insertResult = "typed";
+
+    const first = await deliver({
+      text: "one",
+      appAtStart: "Mail",
+      helper,
+      clipboard,
+      active: () => true,
+    });
+    const second = await deliver({
+      text: "two",
+      appAtStart: "Mail",
+      helper,
+      clipboard,
+      active: () => true,
+    });
+
+    expect(first).toEqual({ outcome: "typed" });
+    expect(second).toEqual({ outcome: "typed" });
+    expect(helper.inserted).toEqual(["one", "two"]);
+    expect(helper.pastes).toBe(0);
+  });
+
+  it("still leaves text on the clipboard if the user switches away from a paste-preferred app", async () => {
+    const clipboard = new FakeClipboard();
+    const helper = new FakeHelper();
+    helper.apps = ["Orca"];
+    helper.insertResult = "not_insertable";
+
+    await deliver({
+      text: "first",
+      appAtStart: "Orca",
+      helper,
+      clipboard,
+      active: () => true,
+    });
+    await vi.advanceTimersByTimeAsync(300);
+
+    helper.apps = ["Slack"];
+    const switched = await deliver({
+      text: "second",
+      appAtStart: "Orca",
+      helper,
+      clipboard,
+      active: () => true,
+    });
+    expect(switched).toEqual({ outcome: "left_on_clipboard", notice: "Copied. Press ⌘V." });
+    expect(helper.pastes).toBe(1);
+    expect(clipboard.text).toBe("second");
+  });
+
+  it("forgets paste-preferred when a later paste fails so the next take tries insertText again", async () => {
+    const clipboard = new FakeClipboard();
+    const helper = new FakeHelper();
+    helper.apps = ["Orca"];
+    helper.insertResult = "not_insertable";
+
+    await deliver({
+      text: "first",
+      appAtStart: "Orca",
+      helper,
+      clipboard,
+      active: () => true,
+    });
+    await vi.advanceTimersByTimeAsync(300);
+
+    helper.pasteWorks = false;
+    const failed = await deliver({
+      text: "second",
+      appAtStart: "Orca",
+      helper,
+      clipboard,
+      active: () => true,
+    });
+    expect(failed).toEqual({ outcome: "left_on_clipboard", notice: "Copied. Press ⌘V." });
+
+    helper.pasteWorks = true;
+    helper.insertResult = "typed";
+    const recovered = await deliver({
+      text: "third",
+      appAtStart: "Orca",
+      helper,
+      clipboard,
+      active: () => true,
+    });
+    expect(recovered).toEqual({ outcome: "typed" });
+    expect(helper.inserted).toEqual(["first", "third"]);
+  });
+});

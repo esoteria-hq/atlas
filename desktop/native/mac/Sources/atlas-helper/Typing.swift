@@ -79,14 +79,25 @@ enum Typing {
         }
     }
 
+    private static var cachedLayoutId: String?
+    private static var cachedKeyCodes: [String: CGKeyCode] = [:]
+
     static func keyCode(typing character: String) -> CGKeyCode? {
         guard
             let source = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?
-                .takeRetainedValue(),
-            let property = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData)
+                .takeRetainedValue()
+        else { return nil }
+        let layoutId =
+            TISGetInputSourceProperty(source, kTISPropertyInputSourceID).map {
+                Unmanaged<CFString>.fromOpaque($0).takeUnretainedValue() as String
+            }
+        if let layoutId, layoutId == cachedLayoutId, let cached = cachedKeyCodes[character] {
+            return cached
+        }
+        guard let property = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData)
         else { return nil }
         let layoutData = Unmanaged<CFData>.fromOpaque(property).takeUnretainedValue() as Data
-        return layoutData.withUnsafeBytes { raw -> CGKeyCode? in
+        let found = layoutData.withUnsafeBytes { raw -> CGKeyCode? in
             guard let layout = raw.bindMemory(to: UCKeyboardLayout.self).baseAddress else {
                 return nil
             }
@@ -106,5 +117,13 @@ enum Typing {
             }
             return nil
         }
+        if let layoutId {
+            if layoutId != cachedLayoutId {
+                cachedLayoutId = layoutId
+                cachedKeyCodes.removeAll(keepingCapacity: true)
+            }
+            if let found { cachedKeyCodes[character] = found }
+        }
+        return found
     }
 }
