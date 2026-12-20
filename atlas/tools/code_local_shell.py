@@ -175,6 +175,18 @@ def _spawn_background_job(
     return job
 
 
+_ANSI_ESCAPE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))")
+
+
+def strip_ansi(text: str) -> str:
+    """Remove ANSI CSI/OSC escape sequences from terminal output."""
+    return _ANSI_ESCAPE.sub("", text) if "\x1b" in text else text
+
+
+def _run_background_shell_spill(root: Path, raw: str) -> tuple[str, bool, str | None]:
+    return spill_if_large(root, "shell", strip_ansi(raw))
+
+
 async def _run_background_shell(
     root: Path,
     work_dir: Path,
@@ -197,7 +209,7 @@ async def _run_background_shell(
     finished = job.done
     if finished:
         _JOBS.pop(job_id, None)
-    shown, truncated, spilled_path = spill_if_large(root, "shell", job.output_text())
+    shown, truncated, spilled_path = _run_background_shell_spill(root, job.output_text())
     return {
         "job_id": job_id,
         "running": not finished,
@@ -257,7 +269,7 @@ async def run_shell(
     finally:
         family.stop()
 
-    raw_out = read.text()
+    raw_out = strip_ansi(read.text())
     shown, truncated, spilled_path = spill_if_large(root, "shell", raw_out)
     return {
         "job_id": None,
@@ -293,7 +305,9 @@ async def check_shell(
     finished = job.done
     if finished:
         _JOBS.pop(job_id, None)
-    shown, truncated, spilled_path = spill_if_large(job.workspace_root, "shell", job.output_text())
+    shown, truncated, spilled_path = _run_background_shell_spill(
+        job.workspace_root, job.output_text()
+    )
     return {
         "job_id": job_id,
         "running": not finished,
@@ -317,9 +331,14 @@ async def stop_shell(job_id: str) -> JsonObject:
         if not job.done:
             job.family.stop()
             await asyncio.to_thread(job.wait_until, 2.0, None)
+    shown, truncated, spilled_path = _run_background_shell_spill(
+        job.workspace_root, job.output_text()
+    )
     return {
         "job_id": job_id,
         "stopped": True,
-        "output": job.output_text(),
+        "output": shown,
         "exit_code": job.proc.returncode,
+        "truncated": truncated,
+        "spilled_path": spilled_path,
     }
