@@ -539,17 +539,11 @@ describe("direct chat", () => {
     expect(within(restrictedEfforts).queryByRole("button", { name: "Max" })).toBeNull();
   });
 
-  it("hides ComposerUsageRing when no usage or rate-limit data exists", async () => {
-    const engine = new FakeEngine();
-    await openMainWindow({ engine });
-    expect(screen.queryByRole("button", { name: "Usage" })).toBeNull();
-  });
-
-  it("shows ComposerUsageRing and details popover when recorded usage exists", async () => {
+  it("hides ComposerUsageRing on Home and brand-new chats even when lifetime profile tokens are high", async () => {
     const usedEngine = new FakeEngine();
     usedEngine.handlers["cost.read"] = (_params, { answer }) =>
       answer({
-        model_billed_usd: 0.1425,
+        model_billed_usd: 12.5,
         paid_tools_estimated_usd: 0,
         computer_estimated_usd: 0,
         reserved_or_uncertain_usd: 0,
@@ -557,26 +551,30 @@ describe("direct chat", () => {
         pricing_configured: true,
         storage_month_estimated_usd: null,
         server_month_estimated_usd: null,
-        input_tokens: 12_000,
+        input_tokens: 3_000_000,
         cached_tokens: 0,
-        output_tokens: 3_400,
+        output_tokens: 200_000,
         reasoning_tokens: 0,
       });
     usedEngine.modelKey.view = {
       ...usedEngine.modelKey.view,
-      use: "own-key",
-      provider: "anthropic",
-      model: "claude-sonnet-5-5",
-      saved_at: 1_791_550_000,
+      use: "chatgpt-subscription",
+      subscription: {
+        name: "chatgpt",
+        since: 1_791_550_000,
+        sign_in: "program",
+        in_config: false,
+        note: null,
+        model: "gpt-6.2-sol",
+      },
     };
 
     const used = await openMainWindow({ engine: usedEngine });
-    const usageButton = await screen.findByRole("button", { name: "Usage" });
-    await used.user.click(usageButton);
-    const popover = await screen.findByRole("dialog", { name: "Usage details" });
-    expect(within(popover).getByText("Anthropic")).toBeInTheDocument();
-    expect(within(popover).getByText("$0.1425")).toBeInTheDocument();
-    expect(within(popover).getByText("12,000 in · 3,400 out")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Usage" })).toBeNull();
+
+    await used.user.click(screen.getByRole("button", { name: "Start a new chat" }));
+    await screen.findByRole("textbox", { name: "Message Atlas" });
+    expect(screen.queryByRole("button", { name: "Usage" })).toBeNull();
   });
 
   it("shows ComposerUsageRing and reset details during subscription failover", async () => {
@@ -741,14 +739,19 @@ describe("direct chat", () => {
     );
   });
 
-  it("invalidates cost.read and model_key.get on turn completion so ComposerUsageRing updates live", async () => {
+  it("shows per-chat context window usage in ComposerUsageRing after a turn completes", async () => {
     const engine = new FakeEngine();
     engine.modelKey.view = {
       ...engine.modelKey.view,
-      use: "own-key",
-      provider: "anthropic",
-      model: "claude-sonnet-5-5",
-      saved_at: 1_791_550_000,
+      use: "chatgpt-subscription",
+      subscription: {
+        name: "chatgpt",
+        since: 1_791_550_000,
+        sign_in: "program",
+        in_config: false,
+        note: null,
+        model: "gpt-6.2-sol",
+      },
     };
     const { user } = await openMainWindow({ engine });
 
@@ -760,23 +763,18 @@ describe("direct chat", () => {
     const run = await engine.nextRun();
     const keyReadsBefore = engine.calls.filter((method) => method === "model_key.get").length;
 
-    engine.handlers["cost.read"] = (_params, { answer }) =>
-      answer({
-        model_billed_usd: 0.0321,
-        paid_tools_estimated_usd: 0,
-        computer_estimated_usd: 0,
-        reserved_or_uncertain_usd: 0,
-        infrastructure_uncertain: false,
-        pricing_configured: true,
-        storage_month_estimated_usd: null,
-        server_month_estimated_usd: null,
-        input_tokens: 4_200,
-        cached_tokens: 0,
-        output_tokens: 950,
-        reasoning_tokens: 0,
-      });
-
-    await engineDoes(() => run.complete("pong"));
+    await engineDoes(() =>
+      run.complete("pong", {
+        usage: {
+          input_tokens: 56_800,
+          cached_tokens: 0,
+          cache_write_tokens: 0,
+          output_tokens: 950,
+          reasoning_tokens: 0,
+          cost_usd: 0,
+        },
+      }),
+    );
 
     const usageButton = await screen.findByRole("button", { name: "Usage" });
     await waitFor(() =>
@@ -786,7 +784,8 @@ describe("direct chat", () => {
     );
     await user.click(usageButton);
     const popover = await screen.findByRole("dialog", { name: "Usage details" });
-    expect(within(popover).getByText("$0.0321")).toBeInTheDocument();
-    expect(within(popover).getByText("4,200 in · 950 out")).toBeInTheDocument();
+    expect(within(popover).getByText("Context")).toBeInTheDocument();
+    expect(within(popover).getByText("56.8k/500k (11%)")).toBeInTheDocument();
+    expect(within(popover).getByText("Measured from the last response.")).toBeInTheDocument();
   });
 });

@@ -41,6 +41,7 @@ import {
 } from "../../api/teammates";
 import { CodeWorktreeBar, repoShortName } from "./CodeWorktreeBar";
 import { Composer } from "./Composer";
+import type { ChatContextUsage } from "./ComposerUsageRing";
 import type { QuotedReply } from "./quote-reply";
 import { Announcer, SessionMessages } from "./SessionMessages";
 import { ChatTaskCards, ChatTaskPlan } from "./ChatTaskProgress";
@@ -123,14 +124,12 @@ export function SessionPage() {
     0,
   );
   const engine = useEngine();
-  const defaultModel =
-    useQuery({ ...modelKeyQuery(engine), enabled: isCodeSession }).data?.model ?? null;
-  const usagePercent = contextUsedPercent(
-    state.messages,
-    codeSession,
-    defaultModel,
-    state.lastInputTokens,
-  );
+  const modelKey = useQuery(modelKeyQuery(engine)).data;
+  const defaultModel = modelKey?.subscription?.model ?? modelKey?.model ?? null;
+  const activeModel =
+    codeSession?.model_override || state.modelOverride || teammate?.model_override || defaultModel;
+  const contextUsage = estimateContextUsage(state.messages, activeModel, state.lastInputTokens);
+  const usagePercent = contextUsage.percent;
   const detachRepo = useCodeSessionDetach();
   const detachRepoMutate = detachRepo.mutate;
   const handleDetachRepo = () => {
@@ -296,6 +295,7 @@ export function SessionPage() {
       }
       codeSession={codeSession}
       usagePercent={usagePercent}
+      contextUsage={contextUsage}
       onDetachRepo={handleDetachRepo}
       centered={emptyCodeHome || centeredNewChat}
       modelOverride={state.modelOverride ?? teammate?.model_override ?? null}
@@ -558,7 +558,8 @@ const FALLBACK_SYSTEM_PROMPT_TOKENS = 8_000;
 export function contextBudgetForModel(model?: string | null): number {
   const lower = (model ?? "").trim().toLowerCase();
   if (!lower) return 200_000;
-  if (lower.includes("luna")) return 512_000;
+  if (lower.includes("gpt-6.2") || lower.includes("sol")) return 500_000;
+  if (lower.includes("luna") || lower.includes("gpt-6")) return 512_000;
   if (lower.includes("deepseek") || lower.includes("kimi")) return 1_000_000;
   if (lower.includes("gemini-2") || lower.includes("gemini-3") || lower.includes("gemini-1.5"))
     return 1_000_000;
@@ -630,16 +631,17 @@ function messageChars(message: TranscriptMessage): number {
   return chars;
 }
 
-/** Share of the model's context the chat fills (0..99), preferring the latest engine-reported
- * input token count and falling back to an estimate across all transcript parts. */
-export function contextUsedPercent(
+/** Estimated tokens and share of the model's context window (0..99) used by this chat, preferring
+ * the latest engine-reported input token count and falling back to transcript length. */
+function estimateContextUsage(
   messages: readonly TranscriptMessage[],
-  codeSession?: CodeSessionView | null,
-  fallbackModel?: string | null,
+  model?: string | null,
   lastInputTokens: number | null = null,
-): number {
-  if (messages.length === 0) return 0;
-  const budget = contextBudgetForModel(codeSession?.model_override || fallbackModel);
+): ChatContextUsage {
+  const budgetTokens = contextBudgetForModel(model);
+  if (messages.length === 0) {
+    return { usedTokens: 0, budgetTokens, percent: 0, measured: false };
+  }
 
   const hasMeasured = (lastInputTokens ?? 0) > 0;
   let tokens: number;
@@ -670,8 +672,27 @@ export function contextUsedPercent(
             Boolean(message.thought) ||
             Boolean(message.thoughts?.length))),
     );
-  if (!hasActivity) return 0;
-  return Math.min(99, Math.max(1, Math.round((tokens / budget) * 100)));
+  if (!hasActivity) {
+    return { usedTokens: 0, budgetTokens, percent: 0, measured: false };
+  }
+  const usedTokens = Math.max(1, Math.round(tokens));
+  const percent = Math.min(99, Math.max(1, Math.round((usedTokens / budgetTokens) * 100)));
+  return { usedTokens, budgetTokens, percent, measured: hasMeasured };
+}
+
+/** Share of the model's context the chat fills (0..99), preferring the latest engine-reported
+ * input token count and falling back to an estimate across all transcript parts. */
+export function contextUsedPercent(
+  messages: readonly TranscriptMessage[],
+  codeSession?: CodeSessionView | null,
+  fallbackModel?: string | null,
+  lastInputTokens: number | null = null,
+): number {
+  return estimateContextUsage(
+    messages,
+    codeSession?.model_override || fallbackModel,
+    lastInputTokens,
+  ).percent;
 }
 
 function paneLight({

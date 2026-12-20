@@ -32,7 +32,7 @@ import {
   useCodeSessionControls,
 } from "./CodeComposerControls";
 import { AttachKey, FileChips, FileDrop, useMessageFiles } from "./ComposerFiles";
-import { ComposerUsageRing } from "./ComposerUsageRing";
+import { type ChatContextUsage, ComposerUsageRing } from "./ComposerUsageRing";
 import { SendKey } from "./composer-controls";
 import { matchOnePasswordMention, OnePasswordMention } from "./OnePasswordMention";
 import { DictateKey, handleDictateKeyDown, useInlineDictate } from "../../components/voice-keys";
@@ -82,6 +82,7 @@ export function Composer({
   handles,
   codeSession = null,
   usagePercent = 0,
+  contextUsage = null,
   onDetachRepo,
   centered = false,
   modelOverride = null,
@@ -110,6 +111,7 @@ export function Composer({
   /** The Atlas Code workspace this chat works in: the box grows its code controls and strip. */
   codeSession?: CodeSessionView | null | undefined;
   usagePercent?: number | undefined;
+  contextUsage?: ChatContextUsage | null | undefined;
   onDetachRepo?: (() => void) | undefined;
   /** Centered empty home/new-chat layout: no sticky bottom chrome, elevated sheet shadow. */
   centered?: boolean | undefined;
@@ -651,7 +653,7 @@ export function Composer({
                       onChange={onModelChange}
                     />
                   )}
-                  <ComposerUsageRing placement={popoverPlacement} />
+                  <ComposerUsageRing placement={popoverPlacement} context={contextUsage} />
                   {dictateKey}
                   {sendKey}
                 </div>

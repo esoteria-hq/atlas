@@ -317,7 +317,13 @@ export class FakeRun {
 
   /** `beforeSteps`: as the engine says it, the last call wrote `text` before the steps the run
    * ended on (a question asked in the same call), so the words stand where they were written. */
-  complete(text = this.answer, { beforeSteps = false } = {}): void {
+  complete(
+    text = this.answer,
+    {
+      beforeSteps = false,
+      usage = NO_USAGE,
+    }: { beforeSteps?: boolean; usage?: typeof NO_USAGE } = {},
+  ): void {
     const last = this.parts.at(-1);
     const sent = this.parts.filter((part) => part.kind === "message");
     if (sent.length) text = sent.at(-1)?.content ?? "";
@@ -329,7 +335,7 @@ export class FakeRun {
         status: "complete",
         text,
         error: null,
-        usage: NO_USAGE,
+        usage,
         before_steps: beforeSteps,
         call_ids: [...this.quietSteps],
       },
