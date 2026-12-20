@@ -500,3 +500,10 @@ def test_nightly_release_publishes_to_nightly_channel_and_respects_pause_switch(
         s for s in promote_steps if s.get("name") == "Publish installers to GitHub Releases"
     )
     assert "--prerelease" in gh_release["run"]
+
+
+def test_desktop_packaging_excludes_tree_sitter_bash_native_prebuilds() -> None:
+    packaging = (ROOT / "scripts" / "package-desktop.mjs").read_text()
+    assert "npmRebuild: false" in packaging
+    assert '"!**/node_modules/tree-sitter-bash/prebuilds/**"' in packaging
+    assert '"!**/node_modules/tree-sitter-bash/build/**"' in packaging

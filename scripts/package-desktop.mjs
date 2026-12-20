@@ -91,8 +91,9 @@ const config = {
   // Channels live in separate feed folders (/stable/ vs /nightly/), so keep latest-*.yml names.
   detectUpdateChannel: false,
   // pdfjs-dist's optional Node canvas is native and one chip's only; the window draws PDFs itself.
+  // tree-sitter-bash is loaded only as WASM via web-tree-sitter; its native prebuilds break macOS universal packaging.
   // resources/: the menu bar's icon (main/tray.ts), without which its item draws empty.
-  directories: { output }, asar: true, files: ["out/**/*", "resources/**/*", "package.json", "!**/node_modules/@napi-rs/**"],
+  directories: { output }, asar: true, npmRebuild: false, files: ["out/**/*", "resources/**/*", "package.json", "!**/node_modules/@napi-rs/**", "!**/node_modules/tree-sitter-bash/prebuilds/**", "!**/node_modules/tree-sitter-bash/build/**", "!**/node_modules/tree-sitter-bash/bindings/**", "!**/node_modules/tree-sitter-bash/src/**", "!**/node_modules/tree-sitter-bash/binding.gyp"],
   // coding-skills: Atlas's coding agent's coding skills, which a coding job on a Mac is given
   // (src/main/coding-jobs/skills.ts), the cloud computer's own folder rather than a copy.
   // install.sh with its steps beside it (install-unix/), or install.ps1 on Windows with its own
