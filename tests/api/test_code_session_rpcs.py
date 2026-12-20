@@ -107,35 +107,50 @@ def test_update_settings_mid_session(rpc: Rpc, repo: Path, tmp_path: Path) -> No
         approval_mode="plan",
         model_override="gpt-x",
         advisor_model="reviewer-1",
+        advisor_effort="max",
         effort_override="low",
     )
     assert (
         changed["approval_mode"],
         changed["model_override"],
         changed["advisor_model"],
+        changed["advisor_effort"],
         changed["effort_override"],
     ) == (
         "plan",
         "gpt-x",
         "reviewer-1",
+        "max",
         "low",
     )
+    assert changed["suggested_advisor_model"]
     kept = update(step_budget=12)
     assert (
         kept["model_override"],
         kept["advisor_model"],
+        kept["advisor_effort"],
         kept["effort_override"],
         kept["step_budget"],
     ) == (
         "gpt-x",
         "reviewer-1",
+        "max",
         "low",
         12,
     )
     cleared = update(
-        clear_model_override=True, clear_advisor_model=True, clear_effort_override=True
+        clear_model_override=True,
+        clear_advisor_model=True,
+        clear_advisor_effort=True,
+        clear_effort_override=True,
     )
-    assert (cleared["model_override"], cleared["advisor_model"], cleared["effort_override"]) == (
+    assert (
+        cleared["model_override"],
+        cleared["advisor_model"],
+        cleared["advisor_effort"],
+        cleared["effort_override"],
+    ) == (
+        None,
         None,
         None,
         None,

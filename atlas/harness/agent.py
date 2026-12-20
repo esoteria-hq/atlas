@@ -170,7 +170,7 @@ class Agent:
         )
         fallback = reviewer.transport if reviewer_openai is not None else self._transport
         self._advisor = AdvisorRuntime(
-            connection, self._transport_for, fallback, clock, language_model.effort.run
+            connection, code_run.advisor_transport(self._transport_for), fallback, clock
         )
         self._routing = TurnRouter(
             openai, language_model=language_model, profile=profile, database=connection, clock=clock

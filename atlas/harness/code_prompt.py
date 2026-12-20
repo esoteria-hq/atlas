@@ -70,16 +70,31 @@ _CODE_MODE = (
     "operations on one or two files."
 )
 
-_ADVISOR_PAIRING = (
+_ADVISOR_PAIRING_ACTIVE = (
+    "# Advisor pairing (`CodeAdvisor`)\n"
+    "You have `CodeAdvisor`, a read-only senior critic model that automatically receives the full "
+    "session transcript, repository instructions, and the live working-tree `git diff`. For any "
+    "non-trivial coding task, follow this three-phase cadence:\n"
+    "- Planner: call `CodeAdvisor` (`phase='plan'`) before editing files or committing to an "
+    "approach on multi-file or architectural work; ask for edge cases, invariants, and strategy.\n"
+    "- Working advisor: call `CodeAdvisor` (`phase='working'`) when blocked, uncertain between "
+    "approaches, or after unexpected test failures.\n"
+    "- Final Verifier: before finishing a non-trivial change, call `CodeAdvisor` "
+    "(`phase='verify'`) with your summary and exact test/check results (the live diff is attached "
+    "automatically). Give the critique serious weight; if observed test/file evidence conflicts "
+    "with the reviewer, surface the conflict in one tie-breaker `CodeAdvisor` call before replying."
+)
+
+_ADVISOR_PAIRING_OPTIONAL = (
     "# Advisor pairing\n"
     "You have `CodeAdvisor`, a read-only senior reviewer model with visibility into this "
-    "session. Consult it at three checkpoints:\n"
-    "- Planner: before complex or multi-file changes, share your proposed approach and ask for "
-    "architectural risks or edge cases.\n"
-    "- Working advisor: when blocked, uncertain between approaches, or stuck on unexpected "
-    "failures, ask for a fresh diagnosis before spinning.\n"
-    "- Final Verifier: before delivering high-stakes or non-trivial changes, ask it to review "
-    "your diff summary and verification coverage."
+    "session and live workspace diff. Consult it at three checkpoints when you want a second "
+    "opinion:\n"
+    "- Planner: before complex or multi-file changes (`phase='plan'`), share your proposed "
+    "approach and ask for architectural risks or edge cases.\n"
+    "- Working advisor: when blocked or uncertain (`phase='working'`), ask for a fresh diagnosis.\n"
+    "- Final Verifier: before delivering high-stakes changes (`phase='verify'`), ask it to "
+    "review your diff summary and verification coverage."
 )
 
 _OUTPUT_DISCIPLINE = (
@@ -238,12 +253,18 @@ def build_code_prompt(prompt_input: CodePromptInput) -> str:
     if plan_only:
         editing_lines.append(f"- {_READONLY_NOTICE}")
     editing = "\n".join(editing_lines)
+    advisor_active = code_session is not None and bool(code_session.advisor_model)
+    advisor_section = (
+        (_ADVISOR_PAIRING_ACTIVE if advisor_active else _ADVISOR_PAIRING_OPTIONAL)
+        if CODE_ADVISOR_TOOL in names
+        else ""
+    )
     stable = [
         _IDENTITY,
         editing,
         _CODE_MODE if CODE_SCRIPT_TOOL in names else "",
         _SHELL_AND_VERIFICATION,
-        _ADVISOR_PAIRING if CODE_ADVISOR_TOOL in names else "",
+        advisor_section,
         _OUTPUT_DISCIPLINE,
     ]
     context = [

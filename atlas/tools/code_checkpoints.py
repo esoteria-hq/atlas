@@ -7,12 +7,25 @@ import re
 import shutil
 import subprocess
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 
 from atlas import paths
 
 _GIT_TIMEOUT_S = 20.0
 _TREE_SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+_MAX_UNTRACKED_PREVIEW_BYTES = 12_000
+_MAX_UNTRACKED_PREVIEW_FILES = 6
+
+
+@dataclass(frozen=True)
+class WorkspaceDiffSnapshot:
+    """Read-only snapshot of current git status and unified diff for reviewer verification."""
+
+    branch: str
+    status_short: str
+    diff: str
+    truncated: bool = False
 
 
 def _git_env(index_file: str | None = None) -> dict[str, str]:
@@ -198,3 +211,74 @@ def restore_workspace(workspace: str | Path, tree_sha: str) -> str:
     if removed:
         return f"Restored workspace to tree {tree_sha[:12]} (removed {removed} added file(s))."
     return f"Restored workspace to tree {tree_sha[:12]}."
+
+
+def _untracked_previews(repo_root: Path, status_text: str) -> str:
+    sections: list[str] = []
+    for line in status_text.splitlines():
+        if not line.startswith("?? "):
+            continue
+        rel_str = line[3:].strip()
+        if not rel_str or rel_str.startswith(".atlas-code/"):
+            continue
+        candidate = repo_root / rel_str
+        try:
+            resolved = candidate.resolve(strict=True)
+            resolved.relative_to(repo_root)
+            if not resolved.is_file():
+                continue
+            raw = resolved.read_bytes()
+        except (OSError, ValueError):
+            continue
+        if b"\x00" in raw[:4096]:
+            continue
+        body = raw[:_MAX_UNTRACKED_PREVIEW_BYTES].decode("utf-8", errors="replace")
+        note = (
+            "\n...[untracked file truncated]..." if len(raw) > _MAX_UNTRACKED_PREVIEW_BYTES else ""
+        )
+        sections.append(f"diff --git a/{rel_str} b/{rel_str}\nnew file\n{body}{note}")
+        if len(sections) >= _MAX_UNTRACKED_PREVIEW_FILES:
+            break
+    return "\n\n".join(sections)
+
+
+def workspace_diff_snapshot(
+    workspace: str | Path, *, max_diff_chars: int = 48_000
+) -> WorkspaceDiffSnapshot | None:
+    """Read current git branch, short status, and unified diff (including staged + untracked files)
+    without mutating git state; returns `None` outside a git repo."""
+    repo_root = _repo_root(workspace)
+    if repo_root is None:
+        return None
+    try:
+        branch_proc = _git(repo_root, "rev-parse", "--abbrev-ref", "HEAD")
+        branch = branch_proc.stdout.strip() if branch_proc.returncode == 0 else ""
+        status_proc = _git(repo_root, "status", "--short")
+        status_short = status_proc.stdout.strip() if status_proc.returncode == 0 else ""
+        has_head = _git(repo_root, "rev-parse", "--verify", "--quiet", "HEAD").returncode == 0
+        diff_args = (
+            ("diff", "--no-ext-diff", "HEAD", "--", ".", ":!.atlas-code")
+            if has_head
+            else ("diff", "--no-ext-diff", "--", ".", ":!.atlas-code")
+        )
+        diff_proc = _git(repo_root, *diff_args)
+        diff_parts = [
+            part
+            for part in (diff_proc.stdout.strip(), _untracked_previews(repo_root, status_short))
+            if part
+        ]
+        combined = "\n\n".join(diff_parts)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    truncated = len(combined) > max_diff_chars
+    if truncated:
+        head = max_diff_chars * 3 // 4
+        tail = max(0, max_diff_chars - head - 48)
+        omitted = len(combined) - head - tail
+        combined = f"{combined[:head]}\n...[diff omitted {omitted:,} chars]...\n{combined[-tail:]}"
+    return WorkspaceDiffSnapshot(
+        branch=branch,
+        status_short=status_short,
+        diff=combined,
+        truncated=truncated,
+    )

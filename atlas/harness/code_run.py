@@ -5,9 +5,9 @@ automatic advisor loop-breaker escalation, and pre-compaction transcript archivi
 import json
 import logging
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Protocol, cast
 
 from atlas.config import ReasoningSummary, execution_policy
 from atlas.harness import code_advisor, guide_reminders, proactive_research, silence_reminders
@@ -19,13 +19,20 @@ from atlas.harness.code_advisor import (
     CodeAdvisorCallable,
 )
 from atlas.harness.loop_guards import REFUSED_STEP
-from atlas.harness.openai_transport import ModelReply
+from atlas.harness.openai_transport import ModelReply, OpenAITransport
 from atlas.model_settings import Effort
 from atlas.store import code_checkpoints, code_sessions, tasks
 from atlas.store.code_checkpoints import CodeTurnCheckpoint, NewCheckpoint
 from atlas.store.sessions import Message, StoredMessage, active_history
 from atlas.text_security import redact
-from atlas.tools.registry import AUDIO_TYPES, VIDEO_TYPES, snapshot_workspace
+from atlas.tools.registry import (
+    AUDIO_TYPES,
+    VIDEO_TYPES,
+    CodeAdvisorReply,
+)
+from atlas.tools.registry import (
+    code_checkpoints as _code_checkpoints,
+)
 
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
@@ -127,7 +134,7 @@ def _capture_turn_checkpoint(
     ):
         return None
     try:
-        tree_sha = snapshot_workspace(session.workspace_root)
+        tree_sha = _code_checkpoints.snapshot_workspace(session.workspace_root)
         if tree_sha is None:
             return None
         turn_index = code_checkpoints.next_turn_index(connection, session_id)
@@ -163,6 +170,23 @@ def turn_settings(
         "auto" if task.toolset == "code" or session is not None else default_summary
     )
     return summary, session.step_budget if session is not None else None
+
+
+class _ModelTransportLookup(Protocol):
+    def __call__(self, model: str, *, model_override: str | None = None) -> OpenAITransport: ...
+
+
+def advisor_transport(lookup: _ModelTransportLookup) -> Callable[[str], OpenAITransport]:
+    """Resolve advisor transports across both `config/models.yaml` APIs and user-key/subscription
+    model overrides."""
+
+    def _resolve(model: str) -> OpenAITransport:
+        try:
+            return lookup(model)
+        except ValueError:
+            return lookup(model, model_override=model)
+
+    return _resolve
 
 
 def advisor_for_task(runtime: AdvisorRuntime, task: tasks.Task) -> CodeAdvisorCallable | None:
@@ -256,10 +280,19 @@ async def maybe_escalate_to_advisor(
         "What should I do differently to finish this task?"
     )
     try:
-        advice = await advisor(question, context_note=f"Loop-breaker diagnosis: {reason}")
+        advice_result = await advisor(
+            question,
+            context_note=f"Loop-breaker diagnosis: {reason}",
+            phase="working",
+        )
     except Exception:
         logger.warning("automatic code advisor escalation failed", exc_info=True)
         return False
+    advice = (
+        advice_result.guidance
+        if isinstance(advice_result, CodeAdvisorReply)
+        else str(advice_result)
+    )
     cleaned = advice.strip()
     if not cleaned:
         return False

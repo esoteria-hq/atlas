@@ -59,9 +59,10 @@ from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.api.session_follow import observable_session
 from atlas.code_shell_policy import classify_shell_command
+from atlas.harness.code_advisor_pairing import suggest_fusion_advisor
 from atlas.store import code_checkpoints, code_sessions
 from atlas.store import sessions as stored
-from atlas.store.code_sessions import CodeSession
+from atlas.store.code_sessions import AUTO_ADVISOR_MODEL, DEFAULT_CODE_HARNESS, CodeSession
 from atlas.tools import code_local_shell
 from atlas.tools.code_checkpoints import restore_workspace
 from atlas.tools.code_local_shell import ShellRunOptions
@@ -98,6 +99,7 @@ async def _probe_workspace(
 
 def _view(connection: RpcConnection, bound: CodeSession) -> CodeSessionView:
     found = stored.find_session(connection.database, bound.session_id)
+    suggested = suggest_fusion_advisor(connection.database, writer_model=bound.model_override).model
     return CodeSessionView(
         session_id=bound.session_id,
         workspace_root=bound.workspace_root,
@@ -106,6 +108,8 @@ def _view(connection: RpcConnection, bound: CodeSession) -> CodeSessionView:
         repo=bound.repo,
         approval_mode=bound.approval_mode,
         advisor_model=bound.advisor_model,
+        advisor_effort=bound.advisor_effort,
+        suggested_advisor_model=suggested,
         model_override=bound.model_override,
         effort_override=bound.effort_override,
         step_budget=bound.step_budget,
@@ -163,6 +167,9 @@ async def create(
     harness = _validated_harness(params.harness)
     workspace = await _probe_workspace(connection, params.workspace_root, params.device_id)
     live = _live(connection, params.session_id, params.model_override)
+    advisor_model = params.advisor_model
+    if harness != DEFAULT_CODE_HARNESS and advisor_model == AUTO_ADVISOR_MODEL:
+        advisor_model = None
     bound = code_sessions.upsert(
         connection.database,
         CodeSession(
@@ -172,7 +179,8 @@ async def create(
             branch=workspace.branch,
             repo=workspace.repo,
             approval_mode=params.approval_mode,
-            advisor_model=params.advisor_model,
+            advisor_model=advisor_model,
+            advisor_effort=params.advisor_effort,
             model_override=params.model_override,
             step_budget=params.step_budget,
             updated_at=connection.now(),
@@ -217,6 +225,9 @@ async def update(
         approval_mode=params.approval_mode or current.approval_mode,
         advisor_model=_picked(
             current.advisor_model, params.advisor_model, clear=params.clear_advisor_model
+        ),
+        advisor_effort=(
+            None if params.clear_advisor_effort else params.advisor_effort or current.advisor_effort
         ),
         model_override=_picked(
             current.model_override, params.model_override, clear=params.clear_model_override

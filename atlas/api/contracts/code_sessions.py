@@ -16,6 +16,7 @@ from atlas.api.contracts.code_tools import (
 from atlas.api.contracts.request_keys import Keyed
 
 type CodeEffort = Literal["low", "medium", "high"]
+type CodeAdvisorEffort = Literal["low", "medium", "high", "xhigh", "max"]
 type CodeGrantScope = Literal["tool", "shell_prefix", "unsandboxed_denied"]
 type CodeHarnessKind = Literal["atlas", "claude_code", "codex", "pi", "acp"]
 
@@ -32,6 +33,8 @@ class CodeSessionView(BaseModel):
     repo: str = ""
     approval_mode: CodeApprovalMode = "ask"
     advisor_model: str | None = None
+    advisor_effort: CodeAdvisorEffort | None = None
+    suggested_advisor_model: str | None = None
     model_override: str | None = None
     effort_override: CodeEffort | None = None
     step_budget: int = 90
@@ -51,7 +54,8 @@ class CodeSessionCreateParams(Keyed):
     session_id: str | None = Field(default=None, min_length=1, max_length=120)
     device_id: str | None = Field(default=None, min_length=1, max_length=120)
     approval_mode: CodeApprovalMode = "ask"
-    advisor_model: str | None = Field(default=None, min_length=1, max_length=120)
+    advisor_model: str | None = Field(default="auto", min_length=1, max_length=120)
+    advisor_effort: CodeAdvisorEffort | None = None
     model_override: str | None = Field(default=None, min_length=1, max_length=120)
     step_budget: Annotated[int, Field(ge=1, le=500)] = 90
     harness: Annotated[str, Field(min_length=1, max_length=64)] = "atlas"
@@ -107,6 +111,8 @@ class CodeSessionUpdateParams(Keyed):
     approval_mode: CodeApprovalMode | None = None
     advisor_model: str | None = Field(default=None, max_length=120)
     clear_advisor_model: bool = False
+    advisor_effort: CodeAdvisorEffort | None = None
+    clear_advisor_effort: bool = False
     model_override: str | None = Field(default=None, max_length=120)
     clear_model_override: bool = False
     effort_override: CodeEffort | None = None
@@ -406,6 +412,7 @@ class CodeSessionHarnessesResult(BaseModel):
 
 
 __all__ = [
+    "CodeAdvisorEffort",
     "CodeEffort",
     "CodeGitActionResult",
     "CodeGitDiffResult",
