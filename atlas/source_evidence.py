@@ -6,6 +6,7 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from typing import cast
 
+from atlas.config import token_trials
 from atlas.credential_values import generation
 from atlas.source_refs import SourceRef, source_values, sources_json
 from atlas.text_security import redact
@@ -84,7 +85,8 @@ def tool_result(
     Subagent's change), as engine-owned `atlas_news` beside `atlas_source`. The whole history is
     sent, and sized, again for every request: a result wrapped before, with no secret learned since
     (`generation`), is the wrapping kept then."""
-    asked = (generation(), content, tool, call_id, from_others, references, news)
+    compact = "compact_tool_results" in token_trials()
+    asked = (generation(), compact, content, tool, call_id, from_others, references, news)
     with _lock:
         kept = _wrapped.get(asked)
         if kept is not None:
@@ -97,6 +99,7 @@ def tool_result(
         from_others=from_others,
         references=references,
         news=news,
+        compact=compact,
     )
     with _lock:
         global _kept_chars
@@ -105,7 +108,7 @@ def tool_result(
             _kept_chars += len(content) + len(wrapped)
         while _kept_chars > _KEEP_CHARS and _wrapped:
             oldest, gone = _wrapped.popitem(last=False)
-            _kept_chars -= len(cast(str, oldest[1])) + len(gone)
+            _kept_chars -= len(cast(str, oldest[2])) + len(gone)
     return wrapped
 
 
@@ -123,6 +126,7 @@ def _wrap(
     from_others: bool,
     references: tuple[SourceRef, ...],
     news: tuple[str, ...],
+    compact: bool = False,
 ) -> str:
     content = redact(content)
     try:
@@ -138,16 +142,33 @@ def _wrap(
         and isinstance(result, dict)
         and cast(dict[str, object], result).get("untrusted") in (FROM_OTHERS, FROM_THE_WEB)
     )
-    source = {
-        "authority": "evidence",
-        "tool": tool,
-        "call_id": call_id,
-        "format": "wrapped" if wrapped else "fields",
-        "references": source_values(references),
-        **({"untrusted": FROM_OTHERS} if from_others and not already_labelled else {}),
-    }
+    refs = source_values(references)
+    if compact:
+        source: dict[str, object] = {"authority": "evidence"}
+        if wrapped:
+            source["tool"] = tool
+            source["call_id"] = call_id
+            source["format"] = "wrapped"
+        if refs:
+            source["references"] = refs
+        if from_others and not already_labelled:
+            source["untrusted"] = FROM_OTHERS
+    else:
+        source = {
+            "authority": "evidence",
+            "tool": tool,
+            "call_id": call_id,
+            "format": "wrapped" if wrapped else "fields",
+            "references": refs,
+            **({"untrusted": FROM_OTHERS} if from_others and not already_labelled else {}),
+        }
     payload: dict[str, object] = (
         {"result": cast(object, result)} if wrapped else cast(dict[str, object], result)
     )
     told = {"atlas_news": list(news)} if news else {}
-    return redact(json.dumps({**payload, "atlas_source": source, **told}, ensure_ascii=False))
+    separators = (",", ":") if compact else None
+    return redact(
+        json.dumps(
+            {**payload, "atlas_source": source, **told}, ensure_ascii=False, separators=separators
+        )
+    )

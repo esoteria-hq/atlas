@@ -14,10 +14,11 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import assert_never
 
-from atlas.config import Effort, execution_policy, rep_timezone
+from atlas.config import Effort, execution_policy, rep_timezone, token_trials
 from atlas.harness import code_run
 from atlas.harness.browser_history import enabled as browser_history_enabled
 from atlas.harness.compression_text import (
+    COMPACT_SUMMARIZER_INSTRUCTIONS,
     CURRENT_TASK,
     FIRST_SUMMARY_REQUEST,
     LEGACY_RELOAD_LOADED,
@@ -549,8 +550,13 @@ class Compressor:
         if not prompt:
             return await self._summarize(plan)
         current = _current_task(plan.revision, 8_000)
+        rules = (
+            COMPACT_SUMMARIZER_INSTRUCTIONS
+            if "compact_system_prompt" in token_trials()
+            else SUMMARIZER_INSTRUCTIONS
+        )
         asked = PREFIX_SUMMARY_REQUEST.format(
-            rules=SUMMARIZER_INSTRUCTIONS,
+            rules=rules,
             current=current,
             target=self._summary_target(plan),
             last=plan.compacted[-1].id,
@@ -589,10 +595,15 @@ class Compressor:
             return await self._summarize(plan)
 
     async def _summarize(self, plan: CompressionPlan) -> ModelReply:
+        instructions = (
+            COMPACT_SUMMARIZER_INSTRUCTIONS
+            if "compact_system_prompt" in token_trials()
+            else SUMMARIZER_INSTRUCTIONS
+        )
         capacity = self._transport.usable_tokens(SUMMARY_ANSWER_TOKENS, 16_000)
         room = min(
             SUMMARY_INPUT_CHARS,
-            max(1_000, capacity * 4 - len(SUMMARIZER_INSTRUCTIONS.encode()) - 4_000),
+            max(1_000, capacity * 4 - len(instructions.encode()) - 4_000),
         )
         current = _current_task(plan.revision, room // 8)
         previous = redact(plan.previous_summary.message.content) if plan.previous_summary else ""
@@ -611,7 +622,7 @@ class Compressor:
             asked = UPDATED_SUMMARY_REQUEST.format(current=current, previous=previous, turns=turns)
         asked += "\n\n" + self._summary_target(plan)
         request = ModelRequest(
-            SUMMARIZER_INSTRUCTIONS,
+            instructions,
             [Message("user", asked)],
             self._effort,
             SUMMARY_ANSWER_TOKENS,

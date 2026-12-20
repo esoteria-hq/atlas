@@ -154,19 +154,50 @@ def build(
     live = kind.talks_through_send_to_user
     direct = kind.name == "direct_chat"
     interactive = live or direct
+    compact_prompt = "compact_system_prompt" in token_trials()
     pictures = text.MAKING_PICTURES if "GenerateImage" in names else ""
+    turn_section = (
+        (text.COMPACT_HOW_A_TURN_WORKS if compact_prompt else text.HOW_A_TURN_WORKS)
+        if live
+        else DIRECT_CHAT_HOW_A_TURN_WORKS
+        if direct
+        else ""
+    )
+    style_section = (
+        (text.COMPACT_ONE_RESULT_STYLE if compact_prompt else text.ONE_RESULT_STYLE)
+        if direct
+        else (
+            text.COMPACT_USER_COMMUNICATION_STYLE
+            if compact_prompt
+            else text.USER_COMMUNICATION_STYLE
+        )
+    )
+    decisions_section = (
+        (text.COMPACT_ASKING_FOR_DECISIONS if compact_prompt else text.ASKING_FOR_DECISIONS)
+        if live
+        else ""
+    )
+    fabricate_section = (
+        text.COMPACT_NEVER_FABRICATE_FACTS if compact_prompt else text.NEVER_FABRICATE
+    )
+    time_block = time_section(
+        zone.key if zone else None,
+        utc_offset(started_at, zone),
+        CURRENT_TIME,
+        cloud_computer=cloud_computer,
+    )
     sections = [
         text.SAFETY,
-        who_you_are(facts),
-        text.HOW_A_TURN_WORKS if live else DIRECT_CHAT_HOW_A_TURN_WORKS if direct else "",
-        text.ONE_RESULT_STYLE if direct else text.USER_COMMUNICATION_STYLE,
+        who_you_are(facts, include_user=not compact_prompt),
+        turn_section,
+        style_section,
         text.FILES_AND_VISUALS.replace("{pictures}", pictures)
         if live
         else DIRECT_CHAT_FILES_AND_VISUALS.replace("{pictures}", pictures)
         if direct
         else "",
-        text.ASKING_FOR_DECISIONS if live else "",
-        text.NEVER_FABRICATE,
+        decisions_section,
+        fabricate_section,
         text.WHERE_YOU_WORK.replace(
             "{videos}", text.WATCHING_VIDEOS if watches_videos() else NO_VIDEOS
         ).replace("{audio}", text.LISTENING_AUDIO if listens_to_audio() else ""),
@@ -179,12 +210,7 @@ def build(
         text.ONE_RESULT_UNTRUSTED_CONTENT if direct else text.UNTRUSTED_CONTENT,
         _delegating(names, kind, has_desktop_section=cloud_computer),
         text.INTERNAL_DETAILS,
-        time_section(
-            zone.key if zone else None,
-            utc_offset(started_at, zone),
-            CURRENT_TIME,
-            cloud_computer=cloud_computer,
-        ),
+        "" if compact_prompt else time_block,
         text.memory(names, users_own=interactive),
         kept_as_it_is(text.PEOPLE_AND_COMPANIES)
         if interactive
@@ -205,6 +231,8 @@ def build(
         text.CLOSING if live else text.TOOL_USE_CLOSING,
     ]
     context = [
+        user_line(facts.user_name, facts.user_addresses) if compact_prompt else "",
+        time_block if compact_prompt else "",
         f"{conversation_started(started_at, zone)}.",
         "" if direct else facts.teammate_block,
         text.connector_instructions(list(facts.connector_notes)),
@@ -219,11 +247,12 @@ def build(
     )
 
 
-def who_you_are(facts: ChatFacts) -> str:
+def who_you_are(facts: ChatFacts, *, include_user: bool = True) -> str:
     """Who Atlas is, that the user runs it themselves on a self-hosted Atlas (a hosted one keeps
     its bytes), and the user it works for."""
     where = [SELF_HOSTED] if capabilities().self_hosted_copy else []
-    return "\n".join([text.WHO_YOU_ARE, *where, user_line(facts.user_name, facts.user_addresses)])
+    user = [user_line(facts.user_name, facts.user_addresses)] if include_user else []
+    return "\n".join([text.WHO_YOU_ARE, *where, *user])
 
 
 def _delegating(names: frozenset[str], kind: RunKind, *, has_desktop_section: bool = False) -> str:
