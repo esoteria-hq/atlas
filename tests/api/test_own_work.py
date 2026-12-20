@@ -296,3 +296,39 @@ def test_under_systemds_watchdog_the_outbound_check_goes_on_through_forget_every
     assert isinstance(watchdog.cadence, Every)
     assert not watchdog.cadence.pauses, "Forget everything mustn't silence systemd's watchdog"
     assert "providers" in watchdog.needs
+
+
+def test_skill_catalog_warm_does_not_block_engine_startup(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+    import threading
+
+    from atlas.skills import catalog as skill_catalog
+
+    started = threading.Event()
+    release = threading.Event()
+
+    def slow_catalog(*_args: Any, **_kwargs: Any) -> list[Any]:
+        started.set()
+        release.wait(timeout=5.0)
+        return []
+
+    monkeypatch.setattr(skill_catalog, "catalog", slow_catalog)
+    concern = next(c for c in concerns(engine) if c.name == "skill_catalog")
+    start = concern.start
+    assert start is not None
+
+    async def run() -> None:
+        try:
+            result = start()
+            if asyncio.iscoroutine(result):
+                await asyncio.wait_for(result, timeout=0.2)
+            assert await asyncio.to_thread(started.wait, 2.0), (
+                "expected background catalog warm to run"
+            )
+        finally:
+            release.set()
+            await engine.loops.one_offs.aclose()
+
+    asyncio.run(run())

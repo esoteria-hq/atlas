@@ -144,6 +144,45 @@ def test_a_migration_that_leaves_a_row_naming_nothing_is_rolled_back(tmp_path: P
     assert accounts == [("acme",)]
 
 
+def test_additive_ddl_migrations_skip_full_database_foreign_key_scan(tmp_path: Path) -> None:
+    folder = tmp_path / "migrations"
+    write_migration(
+        folder,
+        "202610091200_seed_existing.sql",
+        "CREATE TABLE parents (id TEXT PRIMARY KEY);"
+        "CREATE TABLE children (id TEXT PRIMARY KEY, parent_id TEXT REFERENCES parents(id));"
+        "INSERT INTO parents VALUES ('p1');",
+    )
+    with closing(open_database()) as db:
+        migrate(db, folder)
+        # Plant a pre-existing broken FK in an untouched table to prove additive DDL does not
+        # trigger an O(database) full PRAGMA foreign_key_check scan.
+        db.execute("PRAGMA foreign_keys=OFF")
+        db.execute("INSERT INTO children VALUES ('c1', 'missing')")
+        db.execute("PRAGMA foreign_keys=ON")
+
+        write_migration(
+            folder,
+            "202610091300_add_columns_and_table.sql",
+            "ALTER TABLE parents ADD COLUMN label TEXT;\n"
+            "CREATE TABLE side_notes (id TEXT PRIMARY KEY, body TEXT);\n"
+            "CREATE INDEX idx_side_notes_body ON side_notes(body);\n",
+        )
+        applied = migrate(db, folder)
+
+        assert applied == ["202610091300_add_columns_and_table.sql"]
+
+        # Adding a REFERENCES column with a bad default still checks the altered table.
+        write_migration(
+            folder,
+            "202610091400_bad_fk_default.sql",
+            "ALTER TABLE parents ADD COLUMN ref_id TEXT DEFAULT 'missing'"
+            " REFERENCES side_notes(id);",
+        )
+        with pytest.raises(sqlite3.IntegrityError):
+            migrate(db, folder)
+
+
 @pytest.mark.parametrize(
     "batches",
     [
