@@ -33,7 +33,7 @@ import {
 import { AttachKey, FileChips, FileDrop, useMessageFiles } from "./ComposerFiles";
 import { ComposerUsageRing } from "./ComposerUsageRing";
 import { matchOnePasswordMention, OnePasswordMention } from "./OnePasswordMention";
-import { DictateKey } from "../../components/voice-keys";
+import { DictateKey, handleDictateKeyDown, useInlineDictate } from "../../components/voice-keys";
 import type { BoxHandle, BoxHandles } from "./box-handle";
 import {
   activeEmojiQuery,
@@ -280,14 +280,23 @@ export function Composer({
     applyEditAndFocus(next.text, next.caret);
   };
 
+  const dictate = useInlineDictate({
+    text,
+    setText: (next) => {
+      setText(next);
+      setCaretState({ session: sessionId, pos: next.length });
+    },
+    disabled: !canSend,
+  });
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (handOver.busy) return;
-    if (!text.trim() && files.files.length === 0) {
+    const words = dictate.listening ? ((await dictate.stop()) ?? "") : text;
+    if (!words.trim() && files.files.length === 0) {
       field.current?.focus();
       return;
     }
-    const words = text;
     const payload = quoted && words.trim() ? formatQuotedSend(quoted, words) : words;
     let sent: MessageFile[] = [];
     if (files.files.length > 0) {
@@ -326,22 +335,13 @@ export function Composer({
   };
 
   const attachKey = takesFiles && <AttachKey onFiles={files.add} disabled={!canSend} subtle />;
-  const dictateKey = (
-    <DictateKey
-      disabled={!canSend}
-      onWords={(words) => {
-        const nextText = text ? `${text.trimEnd()} ${words}` : words;
-        setText(nextText);
-        setCaretState({ session: sessionId, pos: nextText.length });
-      }}
-    />
-  );
+  const dictateKey = <DictateKey controller={dictate} disabled={!canSend} />;
   const sendKey = (
     <SendKey
       canStop={key !== null || waitsOnNewChat}
       stopping={key === "stopping" && !waitsOnNewChat}
       disabled={!canSend || handOver.busy}
-      ready={inTheBox}
+      ready={inTheBox || dictate.listening}
       onStop={onStop}
     />
   );
@@ -353,16 +353,18 @@ export function Composer({
       aria-expanded={mentionOpen || emojiOpen || codeOpen || undefined}
       aria-haspopup={mentionOpen || emojiOpen || codeOpen ? "listbox" : undefined}
       placeholder={
-        placeholder ??
-        (codeSession
-          ? "Ask Atlas Code to read, edit, test, or review… (@file, /skill)"
-          : attachedCard
-            ? "Ask Atlas about this…"
-            : key !== null
-              ? "Add a note, or Esc to stop"
-              : started
-                ? "Follow up"
-                : "Talk to Atlas, or type")
+        dictate.listening
+          ? "Listening…"
+          : (placeholder ??
+            (codeSession
+              ? "Ask Atlas Code to read, edit, test, or review… (@file, /skill)"
+              : attachedCard
+                ? "Ask Atlas about this…"
+                : key !== null
+                  ? "Add a note, or Esc to stop"
+                  : started
+                    ? "Follow up"
+                    : "Talk to Atlas, or type"))
       }
       value={text}
       onChange={(event) => {
@@ -391,6 +393,7 @@ export function Composer({
         if (emojiMatch) setEmojiDismissedAt({ session: sessionId, start: emojiMatch.start });
       }}
       onKeyDown={(event) => {
+        if (handleDictateKeyDown(event, dictate)) return;
         if (emojiOpen && emojiMatch) {
           if (event.key === "Escape") {
             event.preventDefault();

@@ -1,10 +1,14 @@
 // Desktop inline dictation over the active engine's /voice/dictate WebSocket: captures 16 kHz mono
-// PCM16 chunks via pcm-capture.js and returns the final transcript on stop, matching web/voice.ts.
+// PCM16 chunks via pcm-capture.js, streams live transcript.partial updates into the composer, and
+// returns the final transcript on stop.
+import { DEFAULT_AUDIO, recordingMicrophones } from "../../shared/audio-preferences";
 import type { EngineClient } from "../../shared/engine-client";
 import { isRecord, readJson } from "../../shared/narrow";
 import { DOWNLOAD_FAILURES } from "../../shared/speech-failures";
 import { loudness } from "./level";
+import { openMicrophone } from "./open-microphone";
 import { Pcm16Chunker } from "./pcm16";
+import { after } from "./timers";
 
 type CaptureMessage =
   { kind: "audio"; takeId: string; pcm: Float32Array } | { kind: "drained"; takeId: string };
@@ -14,48 +18,86 @@ interface InlineDictateTake {
   cancel(): void;
 }
 
+interface InlineDictateCallbacks {
+  onPartial?: ((text: string) => void) | undefined;
+  onLevel?: ((level: number) => void) | undefined;
+  onError?: ((message: string) => void) | undefined;
+}
+
+const DRAIN_TIMEOUT_MS = 150;
+
 /** Start one inline dictation take against `engine`'s /voice/dictate socket. */
 export async function startInlineDictate(
   engine: EngineClient,
-  onLevel?: (level: number) => void,
+  callbacks: InlineDictateCallbacks = {},
 ): Promise<InlineDictateTake> {
   const target = await engine.dictateSocket();
   if (!target) throw new Error("Atlas can't hear right now.");
   const socket = await openSocket(new WebSocket(target.url, target.protocols));
-  const takeId = crypto.randomUUID();
-  socket.send(JSON.stringify({ type: "start", take_id: takeId, app: "Atlas" }));
-  let mic: InlineMicrophone;
-  try {
-    mic = await InlineMicrophone.open((pcm) => socket.send(pcm), onLevel);
-  } catch (error) {
-    socket.close();
-    throw error;
-  }
+  let mic: InlineMicrophone | null = null;
+  let settled = false;
+  let closing = false;
+
   const final = new Promise<string>((resolve, reject) => {
+    const fail = (message: string) => {
+      if (settled) return;
+      settled = true;
+      mic?.close(false);
+      reject(new Error(message));
+      if (!closing) callbacks.onError?.(message);
+    };
     socket.onmessage = (message: MessageEvent<string>) => {
       const event = readJson(message.data);
       if (!isRecord(event)) return;
       const { type, text, code } = event;
-      if (type === "transcript.final" && typeof text === "string") resolve(text);
-      else if (type === "error") reject(new Error(failureWords(code)));
+      if (type === "transcript.partial" && typeof text === "string" && text.trim()) {
+        if (!closing && !settled) callbacks.onPartial?.(text);
+      } else if (type === "transcript.final" && typeof text === "string") {
+        if (!settled) {
+          settled = true;
+          resolve(text);
+        }
+      } else if (type === "error") {
+        fail(failureWords(code) || "Atlas can't hear right now.");
+      }
     };
-    socket.onclose = () => reject(new Error("Atlas stopped listening."));
+    socket.onclose = () => fail("Atlas stopped listening.");
   });
-  // Only a stop waits for the words; a cancelled take's closing socket rejects them unheard.
+  // Only a stop waits for the words; a cancelled or errored take rejects them unheard.
   final.catch(() => undefined);
+
+  const takeId = crypto.randomUUID();
+  socket.send(JSON.stringify({ type: "start", take_id: takeId, app: "Atlas" }));
+  try {
+    mic = await InlineMicrophone.open(
+      (pcm) => {
+        if (socket.readyState === WebSocket.OPEN) socket.send(pcm);
+      },
+      callbacks.onLevel,
+      () => !closing && !settled,
+    );
+  } catch (error) {
+    closing = true;
+    socket.close();
+    throw error;
+  }
+
   return {
     stop: async () => {
-      mic.close();
-      socket.send(JSON.stringify({ type: "stop" }));
+      closing = true;
+      await mic.drainAndClose();
+      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "stop" }));
       try {
         const words = await final;
-        socket.send(JSON.stringify({ type: "outcome", outcome: words ? "typed" : "empty" }));
+        if (socket.readyState === WebSocket.OPEN)
+          socket.send(JSON.stringify({ type: "outcome", outcome: words ? "typed" : "empty" }));
         return words;
       } finally {
         socket.close();
       }
     },
     cancel: () => {
+      closing = true;
       mic.close(false);
       if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "cancel" }));
       socket.close();
@@ -72,34 +114,49 @@ function openSocket(socket: WebSocket): Promise<WebSocket> {
 }
 
 class InlineMicrophone {
+  private closed = false;
+  private onDrained: (() => void) | null = null;
+
   private constructor(
     private readonly context: AudioContext,
     private readonly stream: MediaStream,
+    private readonly capture: AudioWorkletNode,
     private readonly chunker: Pcm16Chunker,
     private readonly onLevel: ((level: number) => void) | undefined,
-  ) {}
+  ) {
+    this.capture.port.onmessage = ({ data }: MessageEvent<CaptureMessage>) => {
+      if (data.kind === "drained") {
+        this.finishDrain();
+        return;
+      }
+      if (data.kind !== "audio" || this.closed) return;
+      this.chunker.push(data.pcm);
+      this.onLevel?.(loudness(data.pcm));
+    };
+  }
 
   static async open(
     send: (pcm: ArrayBuffer) => void,
-    onLevel?: (level: number) => void,
+    onLevel: ((level: number) => void) | undefined,
+    active: () => boolean,
   ): Promise<InlineMicrophone> {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+    const preferences = await (window.atlas.audio?.read().catch(() => DEFAULT_AUDIO) ??
+      Promise.resolve(DEFAULT_AUDIO));
+    const stream = await openMicrophone({
+      order: recordingMicrophones({ preferences }),
+      active,
     });
     let context: AudioContext | undefined;
     try {
       context = new AudioContext({ sampleRate: 16_000 });
+      if (context.state === "suspended") await context.resume();
       await context.audioWorklet.addModule("./pcm-capture.js");
       const capture = new AudioWorkletNode(context, "pcm-capture");
       const chunker = new Pcm16Chunker(send);
-      capture.port.onmessage = ({ data }: MessageEvent<CaptureMessage>) => {
-        if (data.kind !== "audio") return;
-        chunker.push(data.pcm);
-        onLevel?.(loudness(data.pcm));
-      };
+      const instance = new InlineMicrophone(context, stream, capture, chunker, onLevel);
       capture.port.postMessage({ kind: "start", takeId: "inline" });
       context.createMediaStreamSource(stream).connect(capture);
-      return new InlineMicrophone(context, stream, chunker, onLevel);
+      return instance;
     } catch (error) {
       for (const track of stream.getTracks()) track.stop();
       void context?.close();
@@ -107,7 +164,30 @@ class InlineMicrophone {
     }
   }
 
+  private finishDrain(): void {
+    this.onDrained?.();
+    this.onDrained = null;
+  }
+
+  async drainAndClose(): Promise<void> {
+    if (this.closed) return;
+    await new Promise<void>((resolve) => {
+      const done = () => {
+        cancelTimer();
+        this.onDrained = null;
+        resolve();
+      };
+      const cancelTimer = after(DRAIN_TIMEOUT_MS, done);
+      this.onDrained = done;
+      this.capture.port.postMessage({ kind: "drain", takeId: "inline" });
+    });
+    this.close(true);
+  }
+
   close(flush = true): void {
+    if (this.closed) return;
+    this.closed = true;
+    this.onDrained = null;
     if (flush) this.chunker.flush();
     for (const track of this.stream.getTracks()) track.stop();
     void this.context.close();

@@ -4,7 +4,7 @@ import {
   recordingMicrophones,
   type AudioPreferences,
 } from "../../../shared/audio-preferences";
-import { openMicrophone } from "./open-microphone";
+import { openMicrophone } from "../../lib/open-microphone";
 import { Pcm16Chunker } from "../../lib/pcm16";
 import { type Cancel, after } from "../../lib/timers";
 

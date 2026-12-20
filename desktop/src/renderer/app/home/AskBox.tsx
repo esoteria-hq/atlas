@@ -6,7 +6,7 @@ import { useModelOff } from "../../api/health";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { PromptField } from "../../components/ui/prompt-field";
-import { DictateKey } from "../../components/voice-keys";
+import { DictateKey, handleDictateKeyDown, useInlineDictate } from "../../components/voice-keys";
 import { appendMarkupPrompt } from "../../lib/image-markup";
 import { useNavigator } from "../../store/nav";
 import { MODEL_OFF_ANSWER, useKeptAsk } from "../page-ask/use-page-ask";
@@ -37,7 +37,16 @@ export function AskBox() {
   const takesFiles = useChatExtras().messageFiles;
   const files = useMessageFiles(unsent, KEPT_AS);
   const [busy, setBusy] = useState(false);
-  const ready = text.trim().length > 0 || (takesFiles && files.files.length > 0);
+  const dictate = useInlineDictate({
+    text,
+    setText: (next) => {
+      setText(next);
+      setCaret(next.length);
+    },
+    disabled: busy,
+  });
+  const ready =
+    text.trim().length > 0 || dictate.listening || (takesFiles && files.files.length > 0);
   const modelOff = useModelOff();
   const [held, setHeld] = useState(false);
 
@@ -49,14 +58,16 @@ export function AskBox() {
       return;
     }
     setHeld(false);
+    const words = dictate.listening ? ((await dictate.stop()) ?? "") : text;
     const going = takesFiles ? files.files : [];
+    if (!words.trim() && going.length === 0) return;
     const overrides = { modelOverride, effortOverride };
     if (going.length === 0) {
-      if (startSession(chat, navigator, text, overrides)) setText("");
+      if (startSession(chat, navigator, words, overrides)) setText("");
       return;
     }
     setBusy(true);
-    const went = await startSessionWithFiles(chat, navigator, text, going, overrides);
+    const went = await startSessionWithFiles(chat, navigator, words, going, overrides);
     setBusy(false);
     if (went.kind === "kept") {
       if (went.why) files.keep(went.why);
@@ -100,12 +111,15 @@ export function AskBox() {
             aria-label="Ask Atlas"
             data-ui-anchor="ask"
             data-search-field=""
-            placeholder="Talk to Atlas, or type"
+            placeholder={dictate.listening ? "Listening…" : "Talk to Atlas, or type"}
             dir="auto"
             value={text}
             onChange={(event) => {
               setText(event.target.value);
               setCaret(event.target.selectionStart);
+            }}
+            onKeyDown={(event) => {
+              handleDictateKeyDown(event, dictate);
             }}
             onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
             onPaste={takesFiles ? files.onPaste : undefined}
@@ -125,10 +139,7 @@ export function AskBox() {
               }}
             />
             <ComposerUsageRing />
-            <DictateKey
-              disabled={busy}
-              onWords={(words) => setText(text ? `${text.trimEnd()} ${words}` : words)}
-            />
+            <DictateKey controller={dictate} disabled={busy} />
             <Button
               type="submit"
               variant={ready && !busy ? "primary" : "ghost"}

@@ -53,7 +53,10 @@ export interface VoiceTake<T> {
 /** The website's own voice; the desktop's is main's (the keys and the capsule). */
 export interface VoiceBridge {
   /** Listens until `stop`: the words said, to type into the box. */
-  dictate(onLevel?: (level: number) => void): Promise<VoiceTake<string>>;
+  dictate(
+    onLevel?: (level: number) => void,
+    onPartial?: (text: string) => void,
+  ): Promise<VoiceTake<string>>;
   /** Listens until `stop`, then the window works the page with the words (compose.onHeard):
    * what they did. */
   compose(onLevel?: (level: number) => void): Promise<VoiceTake<HeardOutcome>>;
