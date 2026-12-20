@@ -81,7 +81,6 @@ export function CodeReplyView({
   stopping = false,
   statusLine = null,
   statusNote = null,
-  rating,
   askAgain,
   onQuote,
   plan,
@@ -95,7 +94,7 @@ export function CodeReplyView({
   stopping?: boolean;
   statusLine?: string | null;
   statusNote?: string | null;
-  rating: Rating | null;
+  rating?: Rating | null;
   askAgain: AskAgain | null;
   onQuote?: ((quote: QuotedReply) => void) | undefined;
   plan?: ReactNode;
@@ -155,7 +154,7 @@ export function CodeReplyView({
         <AnswerKeys
           text={withoutMedia(words)}
           newest={newest}
-          rating={rated(reply) ? rating : null}
+          rating={null}
           askAgain={reply.error && !reply.heldOnYourKey ? null : askAgain}
           onQuote={
             onQuote && quote
@@ -420,11 +419,4 @@ function wordsOf(reply: Reply): string {
     )
     .filter((text) => text.trim())
     .join("\n\n");
-}
-
-function rated(reply: Reply): boolean {
-  if (reply.status === "interrupted" && !wordsOf(reply).trim()) return false;
-  return reply.parts.some(
-    (part) => part.kind === "text" || part.kind === "tool" || part.kind === "message",
-  );
 }

@@ -136,7 +136,12 @@ function MenuShell({
           {trigger}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent aria-label={label} align={align} className="min-w-[240px] max-w-[320px]">
+      <DropdownMenuContent
+        aria-label={label}
+        align={align}
+        collisionPadding={12}
+        className="max-h-[min(380px,calc(100vh-100px))] min-w-[240px] max-w-[320px] overflow-y-auto"
+      >
         {children(() => toggle(false))}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -182,18 +187,21 @@ function UsageRing({ percent }: { percent: number }) {
   );
 }
 
-/** Combined model and effort picker: single compact trigger with radio groups for both. */
+/** Combined model, effort, and optional reviewer picker aligned on the right of the composer. */
 function ModelEffortPicker({
   codeSession,
+  showReviewer,
   onUpdate,
 }: {
   codeSession: CodeSessionView;
+  showReviewer: boolean;
   onUpdate: (patch: CodeSessionPatch) => void;
 }) {
   const key = useQuery(modelKeyQuery(useEngine())).data;
-  const fallback = key?.model ?? "Profile default";
+  const fallback = key?.model ?? null;
   const override = codeSession.model_override || null;
   const effort = codeSession.effort_override ?? null;
+  const advisor = codeSession.advisor_model || null;
   const effortLabel = EFFORTS.find((item) => item.effort === effort)?.label ?? null;
   const modelLabel = override ?? "Default";
   const triggerText = effortLabel ? `${modelLabel} · ${effortLabel}` : modelLabel;
@@ -201,9 +209,9 @@ function ModelEffortPicker({
   return (
     <MenuShell
       label="Model and effort"
+      align="end"
       trigger={
         <>
-          <Icon name="spark" size="xs" />
           <span className="truncate">{triggerText}</span>
           <Icon name="down" size="xs" />
         </>
@@ -224,7 +232,7 @@ function ModelEffortPicker({
             }}
           >
             <DropdownMenuRadioItem value={DEFAULT_VALUE}>
-              <span className="truncate">Default: {fallback}</span>
+              <span className="truncate">Default: {fallback ?? "Profile default"}</span>
             </DropdownMenuRadioItem>
             {override && (
               <DropdownMenuRadioItem value={override}>
@@ -264,69 +272,48 @@ function ModelEffortPicker({
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>
-        </>
-      )}
-    </MenuShell>
-  );
-}
-
-function ReviewerPicker({
-  codeSession,
-  onUpdate,
-}: {
-  codeSession: CodeSessionView;
-  onUpdate: (patch: CodeSessionPatch) => void;
-}) {
-  const fallback = useQuery(modelKeyQuery(useEngine())).data?.model ?? null;
-  const advisor = codeSession.advisor_model || null;
-  return (
-    <MenuShell
-      label="Reviewer"
-      align="end"
-      trigger={
-        <>
-          <Icon name="eye" size="xs" />
-          <span className="truncate">Reviewer: {advisor ? "On" : "Off"}</span>
-        </>
-      }
-    >
-      {(close) => (
-        <>
-          <DropdownMenuItem
-            onSelect={() => {
-              onUpdate({ clear_advisor_model: true });
-              close();
-            }}
-          >
-            <Check on={advisor === null} />
-            Off
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            disabled={fallback === null}
-            onSelect={() => {
-              if (fallback) onUpdate({ advisor_model: fallback });
-              close();
-            }}
-          >
-            <Check on={advisor !== null && advisor === fallback} />
-            <span className="truncate">On{fallback ? `: ${fallback}` : ""}</span>
-          </DropdownMenuItem>
-          {advisor && advisor !== fallback && (
-            <DropdownMenuItem variant="quiet" disabled>
-              <Check on />
-              <span className="truncate">{advisor}</span>
-            </DropdownMenuItem>
+          {showReviewer && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="quiet" disabled>
+                Reviewer
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => {
+                  onUpdate({ clear_advisor_model: true });
+                  close();
+                }}
+              >
+                <Check on={advisor === null} />
+                Off
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={fallback === null}
+                onSelect={() => {
+                  if (fallback) onUpdate({ advisor_model: fallback });
+                  close();
+                }}
+              >
+                <Check on={advisor !== null && advisor === fallback} />
+                <span className="truncate">On{fallback ? `: ${fallback}` : ""}</span>
+              </DropdownMenuItem>
+              {advisor && advisor !== fallback && (
+                <DropdownMenuItem variant="quiet" disabled>
+                  <Check on />
+                  <span className="truncate">{advisor}</span>
+                </DropdownMenuItem>
+              )}
+              <MenuField
+                label="Reviewer model"
+                placeholder="Review with another model"
+                action="Use"
+                onTake={(model) => {
+                  onUpdate({ advisor_model: model });
+                  close();
+                }}
+              />
+            </>
           )}
-          <DropdownMenuSeparator />
-          <MenuField
-            label="Reviewer model"
-            placeholder="Review with another model"
-            action="Use"
-            onTake={(model) => {
-              onUpdate({ advisor_model: model });
-              close();
-            }}
-          />
         </>
       )}
     </MenuShell>
@@ -371,8 +358,8 @@ function ApprovalMenu({
   );
 }
 
-/** The box's single bottom row in a code session: attach, model/effort, and approval on the
- * left; reviewer, context ring, and voice/send keys on the right. */
+/** The box's single bottom row in a code session: attach and approval on the left;
+ * model/effort (with optional reviewer inside), context ring, and voice/send keys on the right. */
 export function CodeComposerInnerControls({
   codeSession,
   usagePercent = 0,
@@ -388,14 +375,17 @@ export function CodeComposerInnerControls({
 }): ReactNode {
   const isAtlasHarness = (codeSession.harness || "atlas") === "atlas";
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-1 px-1.5 pb-1.5 text-ink-3">
+    <div className="flex min-w-0 flex-wrap items-center gap-1 px-2.5 pt-1 pb-2 text-ink-3">
       <div className="flex min-w-0 flex-wrap items-center gap-1">
         {leading}
-        <ModelEffortPicker codeSession={codeSession} onUpdate={onUpdate} />
         <ApprovalMenu codeSession={codeSession} onUpdate={onUpdate} />
       </div>
-      <div className="ml-auto flex flex-none items-center gap-1">
-        {isAtlasHarness && <ReviewerPicker codeSession={codeSession} onUpdate={onUpdate} />}
+      <div className="ml-auto flex flex-none items-center gap-1.5">
+        <ModelEffortPicker
+          codeSession={codeSession}
+          showReviewer={isAtlasHarness}
+          onUpdate={onUpdate}
+        />
         <UsageRing percent={usagePercent} />
         {trailing}
       </div>
@@ -403,7 +393,7 @@ export function CodeComposerInnerControls({
   );
 }
 
-/** Quiet borderless line directly beneath the code composer: branch and repo pickers on the left,
+/** Quiet borderless line directly beneath the code composer: repo and branch pickers on the left,
  * coding harness picker on the right. */
 export function CodeUnderComposerLine({
   codeSession,
@@ -424,13 +414,13 @@ export function CodeUnderComposerLine({
       className="mt-2 flex items-center justify-between gap-2 px-1.5 text-faint text-ink-3"
     >
       <div className="flex min-w-0 items-center gap-1">
+        <RepoMenu codeSession={codeSession} onUpdate={onUpdate} onDetach={onDetach} />
         <BranchMenu
           codeSession={codeSession}
           sessionId={sessionId}
           onUpdate={onUpdate}
           onSwitchBranch={onSwitchBranch}
         />
-        <RepoMenu codeSession={codeSession} onUpdate={onUpdate} onDetach={onDetach} />
       </div>
       <HarnessMenu codeSession={codeSession} sessionId={sessionId} onUpdate={onUpdate} />
     </div>

@@ -14,10 +14,10 @@ afterEach(() => {
 });
 
 describe("left sidebar navigation and Team section", () => {
-  it("shows People instead of Rolodex, omits Calendar/Routines from the rail, and lists Team above Chats", async () => {
+  it("shows People instead of Rolodex, omits Calendar/Routines from the rail, and swaps only Chats/Code", async () => {
     const engine = new FakeEngine();
     engine.seed("direct-1", [["rep", "Compare pricing"]], "Compare pricing");
-    await openMainWindow({ engine });
+    const { user } = await openMainWindow({ engine });
 
     const nav = rail();
     expect(within(nav).getByRole("button", { name: "Home" })).toBeVisible();
@@ -29,6 +29,15 @@ describe("left sidebar navigation and Team section", () => {
 
     const team = await within(nav).findByRole("list", { name: "Team" });
     expect(within(team).getByRole("button", { name: "Primary" })).toBeVisible();
+    expect(await within(nav).findByRole("button", { name: "Compare pricing" })).toBeVisible();
+
+    await user.click(within(nav).getByRole("button", { name: "Code" }));
+    expect(within(nav).getByRole("region", { name: "Code" })).toBeVisible();
+    expect(within(nav).getByRole("button", { name: "Attach a repo to code" })).toBeVisible();
+    expect(within(nav).getByRole("button", { name: "Primary" })).toBeVisible();
+    expect(within(nav).queryByRole("button", { name: "Compare pricing" })).toBeNull();
+
+    await user.click(within(nav).getByRole("button", { name: "Chat" }));
     expect(await within(nav).findByRole("button", { name: "Compare pricing" })).toBeVisible();
   });
 

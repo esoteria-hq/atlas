@@ -214,19 +214,19 @@ describe("Atlas Code composer controls", () => {
     );
   });
 
-  it("turns the reviewer on with the default model and off again", async () => {
+  it("turns the reviewer on and off inside the Model and effort menu without cluttering the bar", async () => {
     const { wrapper, writes } = startEngine();
     const user = userEvent.setup();
     render(<Wired session={{ ...SESSION, advisor_model: "claude-sonnet" }} />, { wrapper });
-    expect(screen.getByRole("button", { name: "Reviewer" })).toHaveTextContent("Reviewer: On");
+    expect(screen.queryByRole("button", { name: "Reviewer" })).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "Reviewer" }));
+    await user.click(screen.getByRole("button", { name: "Model and effort" }));
     await user.click(await screen.findByRole("menuitem", { name: "Off" }));
     await waitFor(() =>
       expect(writes.at(-1)?.params).toEqual({ session_id: "s1", clear_advisor_model: true }),
     );
 
-    await user.click(screen.getByRole("button", { name: "Reviewer" }));
+    await user.click(screen.getByRole("button", { name: "Model and effort" }));
     await user.click(await screen.findByRole("menuitem", { name: /On: claude-sonnet/ }));
     await waitFor(() =>
       expect(writes.at(-1)?.params).toEqual({ session_id: "s1", advisor_model: "claude-sonnet" }),
@@ -283,8 +283,9 @@ describe("Atlas Code composer controls", () => {
     );
   });
 
-  it("hides the reviewer picker and renders fallback labels for external harnesses", () => {
+  it("hides the reviewer section for external harnesses and shows it inside Model and effort for Atlas", async () => {
     const { wrapper } = startEngine();
+    const user = userEvent.setup();
     const { rerender } = render(<Wired session={{ ...SESSION, harness: "claude_code" }} />, {
       wrapper,
     });
@@ -295,6 +296,10 @@ describe("Atlas Code composer controls", () => {
     expect(screen.getByRole("button", { name: "Workspace" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Harness" })).toHaveTextContent("Claude Code");
 
+    await user.click(screen.getByRole("button", { name: "Model and effort" }));
+    expect(screen.queryByRole("menuitem", { name: "Reviewer" })).toBeNull();
+    await user.keyboard("{Escape}");
+
     rerender(<Wired session={{ ...SESSION, harness: "acp:opencode" }} />);
     expect(screen.getByRole("button", { name: "Harness" })).toHaveTextContent("OpenCode");
     expect(screen.queryByRole("button", { name: "Reviewer" })).toBeNull();
@@ -303,7 +308,10 @@ describe("Atlas Code composer controls", () => {
     expect(screen.getByRole("button", { name: "Harness" })).toHaveTextContent("goose");
 
     rerender(<Wired session={{ ...SESSION, harness: "atlas" }} />);
-    expect(screen.getByRole("button", { name: "Reviewer" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Reviewer" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Model and effort" }));
+    expect(await screen.findByRole("menuitem", { name: "Reviewer" })).toBeVisible();
+    await user.keyboard("{Escape}");
     expect(screen.getByRole("button", { name: "Harness" })).toHaveTextContent("Atlas Code");
   });
 
@@ -535,7 +543,7 @@ describe("Composer in a code session", () => {
     expect(underLine?.textContent).toContain("Atlas Code");
     expect(screen.getByRole("button", { name: "Model and effort" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Approval" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Reviewer" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Reviewer" })).toBeNull();
     expect(screen.getByRole("button", { name: "Branch" })).toHaveTextContent("main");
     expect(screen.getByRole("button", { name: "Workspace" })).toHaveTextContent("atlas");
     expect(screen.getByTitle("Estimated context window usage")).toHaveTextContent("12%");

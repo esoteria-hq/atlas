@@ -23,6 +23,7 @@ import type { Reply } from "../../store/chat";
 import { ScreenContext, type ScreenState, useScreenStore } from "../../store/screen";
 import {
   CHAT_FILES_ITEM,
+  codeWorkspaceItem,
   type PaneFile,
   type PaneItem,
   SCREEN_ITEM,
@@ -158,16 +159,15 @@ export function SidePane({
     >
       {!here.expanded && <PaneDivider pane={aside} />}
       {onCodeWorkspace ? (
-        <>
-          <header className="flex flex-none items-center gap-1.5 border-b border-hair-2 bg-paper-2 py-2.5 pr-2.5 pl-3">
-            {backKey}
-            <span className="min-w-0 flex-1 truncate text-meta font-medium text-ink">
-              {nameOf(showing)}
-            </span>
-            <div className="ml-auto flex flex-none items-center gap-1">{windowKeys}</div>
-          </header>
-          <CodeWorkspacePane sessionId={showing.sessionId} initialTab={showing.tab} />
-        </>
+        <CodeWorkspacePane
+          sessionId={showing.sessionId}
+          initialTab={showing.tab}
+          onTabChange={(nextTab) =>
+            pane.open(sessionId, codeWorkspaceItem(showing.sessionId, nextTab))
+          }
+          headerStart={backKey}
+          headerEnd={windowKeys}
+        />
       ) : (
         <>
           <header

@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { atom } from "nanostores";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import type {
   CodeGitFileEntry,
   CodeSessionBadge,
@@ -25,9 +25,13 @@ import { openSessionPage } from "./open-session";
 const ATLAS = "/Users/dev/src/atlas";
 const SITE = "/Users/dev/src/site";
 
+const railNav = () => screen.getByRole("navigation", { name: "Atlas" });
 const codeSection = () => screen.getByRole("region", { name: "Code" });
 const codeGroup = () => within(codeSection()).getByRole("group", { name: "Code" });
 const chatsGroup = () => screen.getByRole("group", { name: "Chats" });
+const switchRailMode = async (user: ReturnType<typeof userEvent.setup>, mode: "Chat" | "Code") => {
+  await user.click(within(railNav()).getByRole("button", { name: mode }));
+};
 
 function codeEngine(badges: Record<string, CodeSessionBadge>, bound: CodeSessionView[] = []) {
   const engine = new FakeEngine();
@@ -58,7 +62,12 @@ function codeEngine(badges: Record<string, CodeSessionBadge>, bound: CodeSession
 }
 
 describe("the rail's Code section", () => {
-  it("groups coding threads by repository above Chats, and keeps regular chats under Chats", async () => {
+  afterEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it("groups coding threads by repository in Code mode, and keeps regular chats under Chats", async () => {
     const { engine } = codeEngine(
       {
         "code-1": { workspace: ATLAS, branch: "fix/flaky-test" },
@@ -69,7 +78,13 @@ describe("the rail's Code section", () => {
     engine.seed("chat-1", [["rep", "Plan the offsite"]], "Offsite plan");
     engine.seed("code-1", [["rep", "Fix the flaky test"]], "Fix flaky test");
     engine.seed("code-2", [["rep", "Add retries"]], "Add retries");
-    await openSessionPage(engine);
+    const { user } = await openSessionPage(engine);
+
+    expect(within(chatsGroup()).getByRole("button", { name: "Offsite plan" })).toBeInTheDocument();
+    expect(within(chatsGroup()).queryByRole("button", { name: "Fix flaky test" })).toBeNull();
+    expect(within(chatsGroup()).queryByRole("button", { name: "Add retries" })).toBeNull();
+
+    await switchRailMode(user, "Code");
 
     const atlas = await waitFor(() => {
       const repo = codeGroup().querySelector<HTMLElement>(`[data-rail-repo="${ATLAS}"]`);
@@ -85,9 +100,8 @@ describe("the rail's Code section", () => {
     const site = codeGroup().querySelector<HTMLElement>(`[data-rail-repo="${SITE}"]`);
     expect(site && within(site).getByRole("button", { name: "Add retries" })).toBeTruthy();
 
+    await switchRailMode(user, "Chat");
     expect(within(chatsGroup()).getByRole("button", { name: "Offsite plan" })).toBeInTheDocument();
-    expect(within(chatsGroup()).queryByRole("button", { name: "Fix flaky test" })).toBeNull();
-    expect(within(chatsGroup()).queryByRole("button", { name: "Add retries" })).toBeNull();
   });
 
   it("groups worktrees under their canonical repo, formats subtitles, and collapses groups", async () => {
@@ -119,6 +133,7 @@ describe("the rail's Code section", () => {
     engine.seed("code-1", [["rep", "Polish sidebar"]], "Polish sidebar");
     engine.seed("code-2", [["rep", "Check build"]], "Check build");
     const { user } = await openSessionPage(engine);
+    await switchRailMode(user, "Code");
 
     const atlas = await waitFor(() => {
       const repo = codeGroup().querySelector<HTMLElement>('[data-rail-repo="esoteria-hq/atlas"]');
@@ -149,6 +164,7 @@ describe("the rail's Code section", () => {
     const { engine, created } = codeEngine({ "code-1": { workspace: ATLAS, branch: "main" } });
     engine.seed("code-1", [["rep", "Fix the flaky test"]], "Fix flaky test");
     const { user } = await openSessionPage(engine);
+    await switchRailMode(user, "Code");
 
     await user.click(
       await within(codeSection()).findByRole("button", { name: "New coding thread in atlas" }),
@@ -163,6 +179,7 @@ describe("the rail's Code section", () => {
     const { engine, created } = codeEngine({});
     engine.seed("chat-1", [["rep", "Plan the offsite"]], "Offsite plan");
     const { user } = await openSessionPage(engine);
+    await switchRailMode(user, "Code");
 
     await user.click(
       await within(codeSection()).findByRole("button", { name: "Attach a repo to code" }),
