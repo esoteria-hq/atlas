@@ -19,6 +19,14 @@ type CodeEffort = Literal["low", "medium", "high"]
 type CodeAdvisorEffort = Literal["low", "medium", "high", "xhigh", "max"]
 type CodeGrantScope = Literal["tool", "shell_prefix", "unsandboxed_denied"]
 type CodeHarnessKind = Literal["atlas", "claude_code", "codex", "pi", "acp"]
+type CodeModelSource = Literal[
+    "subscription_claude",
+    "subscription_chatgpt",
+    "saved_key",
+    "api_key",
+    "profile_default",
+]
+type CodeModelFamily = Literal["claude", "openai", "gemini", "deepseek", "kimi", "other"]
 
 
 class CodeSessionView(BaseModel):
@@ -414,6 +422,40 @@ class CodeSessionHarnessesResult(BaseModel):
     harnesses: list[CodeHarnessChoice] = Field(default_factory=list[CodeHarnessChoice])
 
 
+class CodeModelChoice(BaseModel):
+    """One selectable writer or reviewer model backed by a connected subscription, saved key,
+    configured API key, or profile default."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    label: str
+    family: CodeModelFamily
+    source: CodeModelSource
+    source_label: str
+    is_default: bool = False
+
+
+class CodeSessionModelsParams(BaseModel):
+    """List models currently available to run as writer or reviewer in an Atlas Code session."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str | None = Field(default=None, min_length=1)
+
+
+class CodeSessionModelsResult(BaseModel):
+    """Selectable writer and reviewer models plus the active default and suggested Fusion critic."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    default_model: str
+    default_label: str
+    default_source_label: str
+    suggested_advisor_model: str
+    models: list[CodeModelChoice] = Field(default_factory=list[CodeModelChoice])
+
+
 __all__ = [
     "CodeAdvisorEffort",
     "CodeEffort",
@@ -427,6 +469,9 @@ __all__ = [
     "CodeGrantScope",
     "CodeHarnessChoice",
     "CodeHarnessKind",
+    "CodeModelChoice",
+    "CodeModelFamily",
+    "CodeModelSource",
     "CodeSessionCheckpointsParams",
     "CodeSessionCheckpointsResult",
     "CodeSessionCreateParams",
@@ -447,6 +492,8 @@ __all__ = [
     "CodeSessionHarnessesResult",
     "CodeSessionListParams",
     "CodeSessionListResult",
+    "CodeSessionModelsParams",
+    "CodeSessionModelsResult",
     "CodeSessionRestoreCheckpointParams",
     "CodeSessionRestoreCheckpointResult",
     "CodeSessionRunCommandParams",

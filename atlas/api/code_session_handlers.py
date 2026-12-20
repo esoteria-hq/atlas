@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, cast
 from atlas import config, config_coding_agents
 from atlas.api.code_git_handlers import ask_device, remote_device, run_locally
 from atlas.api.code_git_ops import WorkspaceIdentity, workspace_identity
+from atlas.api.code_models import list_code_models
 from atlas.api.contracts.code_remote_ops import (
     CodeCheckpointRestoreParams,
     CodeCheckpointRestoreResult,
@@ -38,6 +39,8 @@ from atlas.api.contracts.code_sessions import (
     CodeSessionHarnessesResult,
     CodeSessionListParams,
     CodeSessionListResult,
+    CodeSessionModelsParams,
+    CodeSessionModelsResult,
     CodeSessionRestoreCheckpointParams,
     CodeSessionRestoreCheckpointResult,
     CodeSessionRunCommandParams,
@@ -557,6 +560,13 @@ async def harnesses(
     return CodeSessionHarnessesResult(harnesses=await run_locally(_probe))
 
 
+async def models(
+    connection: RpcConnection, params: CodeSessionModelsParams
+) -> CodeSessionModelsResult:
+    """List writer and reviewer models currently available to this Atlas Code session."""
+    return list_code_models(connection.database, session_id=params.session_id)
+
+
 CODE_SESSION_ANSWERS = (
     rpc(
         "code_session.create",
@@ -627,5 +637,13 @@ CODE_SESSION_ANSWERS = (
         "code_session.harnesses",
         harnesses,
         "List Atlas Code and pluggable external coding harnesses with local installation status.",
+    ),
+    rpc(
+        "code_session.models",
+        models,
+        (
+            "List writer and reviewer models currently available from connected subscriptions,"
+            " saved keys, configured API keys, and the profile default."
+        ),
     ),
 )

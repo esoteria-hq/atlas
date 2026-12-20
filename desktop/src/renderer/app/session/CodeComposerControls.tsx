@@ -1,33 +1,26 @@
 // Atlas Code's calm composer controls: model/effort, approval, reviewer, context usage ring,
 // and the quiet under-composer line with branch and workspace pickers.
-import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import type {
-  CodeAdvisorEffort,
   CodeApprovalMode,
-  CodeEffort,
   CodeHarnessChoice,
   CodeSessionView,
 } from "../../../contract/generated";
 import { reason } from "../../api";
 import { useCodeGitAction, useCodeHarnesses, useCodeSessionUpdate } from "../../api/code-sessions";
 import { useEngine } from "../../api/engine-context";
-import { modelKeyQuery } from "../../api/model-key";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
-import { Button } from "../../components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { cn } from "../../lib/utils";
-import { BranchMenu, Check, type CodeSessionPatch, MenuField } from "./CodeBranchMenu";
+import { BranchMenu, Check, type CodeSessionPatch, MenuShell } from "./CodeBranchMenu";
 import { CodeMachineMenu } from "./CodeMachineMenu";
+import { ModelEffortPicker } from "./CodeModelPicker";
 import { AttachRepoButton, RepoMenu } from "./CodeRepoMenu";
 
 export { AttachRepoButton };
@@ -39,21 +32,6 @@ const APPROVALS: readonly Approval[] = [
   ASK,
   { mode: "auto", label: "Auto", says: "Auto: run sandboxed edits & commands" },
 ];
-
-const EFFORTS: readonly { effort: CodeEffort; label: string }[] = [
-  { effort: "low", label: "Low" },
-  { effort: "medium", label: "Medium" },
-  { effort: "high", label: "High" },
-];
-
-const ADVISOR_EFFORTS: readonly { effort: CodeAdvisorEffort; label: string }[] = [
-  { effort: "max", label: "Max (Default)" },
-  { effort: "high", label: "High" },
-  { effort: "medium", label: "Medium" },
-];
-
-const AUTO_ADVISOR_VALUE = "auto";
-const DEFAULT_VALUE = "__default__";
 
 const HARNESS_NAMES: Record<string, string> = {
   atlas: "Atlas Code",
@@ -107,45 +85,6 @@ export function useCodeSessionControls(
   };
 }
 
-function MenuShell({
-  label,
-  trigger,
-  align = "start",
-  className,
-  onOpenChange,
-  children,
-}: {
-  label: string;
-  trigger: ReactNode;
-  align?: "start" | "end";
-  className?: string;
-  onOpenChange?: (open: boolean) => void;
-  children: (close: () => void) => ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
-  const toggle = (next: boolean) => {
-    setOpen(next);
-    onOpenChange?.(next);
-  };
-  return (
-    <DropdownMenu open={open} onOpenChange={toggle}>
-      <DropdownMenuTrigger asChild>
-        <Button type="button" variant="picker" aria-label={label} className={className}>
-          {trigger}
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        aria-label={label}
-        align={align}
-        collisionPadding={12}
-        className="max-h-[min(480px,calc(100vh-100px))] min-w-[248px] max-w-[320px] overflow-y-auto"
-      >
-        {children(() => toggle(false))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
 /** A tiny ring of how much of the model's context the chat has used. */
 function UsageRing({ percent }: { percent: number }) {
   const shown = Math.max(0, Math.min(99, Math.round(percent)));
@@ -182,169 +121,6 @@ function UsageRing({ percent }: { percent: number }) {
       </svg>
       <span>{shown}%</span>
     </span>
-  );
-}
-
-/** Combined model, effort, and optional reviewer picker aligned on the right of the composer. */
-function ModelEffortPicker({
-  codeSession,
-  showReviewer,
-  onUpdate,
-}: {
-  codeSession: CodeSessionView;
-  showReviewer: boolean;
-  onUpdate: (patch: CodeSessionPatch) => void;
-}) {
-  const key = useQuery(modelKeyQuery(useEngine())).data;
-  const fallback = key?.model ?? null;
-  const override = codeSession.model_override || null;
-  const effort = codeSession.effort_override ?? null;
-  const advisor = codeSession.advisor_model || null;
-  const advisorEffort = codeSession.advisor_effort ?? "max";
-  const suggestedAdvisor = codeSession.suggested_advisor_model || fallback;
-  const effortLabel = EFFORTS.find((item) => item.effort === effort)?.label ?? null;
-  const modelLabel = override ?? "Default";
-  const triggerText = effortLabel ? `${modelLabel} · ${effortLabel}` : modelLabel;
-
-  return (
-    <MenuShell
-      label="Model and effort"
-      align="end"
-      trigger={
-        <>
-          <span className="truncate">{triggerText}</span>
-          <Icon name="down" size="xs" />
-        </>
-      }
-      className="max-w-[220px]"
-    >
-      {(close) => (
-        <>
-          <DropdownMenuItem variant="quiet" disabled>
-            Model
-          </DropdownMenuItem>
-          <DropdownMenuRadioGroup
-            value={override ?? DEFAULT_VALUE}
-            onValueChange={(value) => {
-              if (value === DEFAULT_VALUE) onUpdate({ clear_model_override: true });
-              else onUpdate({ model_override: value });
-              close();
-            }}
-          >
-            <DropdownMenuRadioItem value={DEFAULT_VALUE}>
-              <span className="truncate">Default: {fallback ?? "Profile default"}</span>
-            </DropdownMenuRadioItem>
-            {override && (
-              <DropdownMenuRadioItem value={override}>
-                <span className="truncate">{override}</span>
-              </DropdownMenuRadioItem>
-            )}
-          </DropdownMenuRadioGroup>
-          <MenuField
-            label="Model name"
-            placeholder="Use another model"
-            action="Use"
-            onTake={(model) => {
-              onUpdate({ model_override: model });
-              close();
-            }}
-          />
-          <DropdownMenuSeparator />
-          <DropdownMenuItem variant="quiet" disabled>
-            Effort
-          </DropdownMenuItem>
-          <DropdownMenuRadioGroup
-            aria-label="Effort"
-            value={effort ?? DEFAULT_VALUE}
-            onValueChange={(value) => {
-              if (value === DEFAULT_VALUE) {
-                onUpdate({ clear_effort_override: true });
-              } else {
-                const picked = EFFORTS.find((item) => item.effort === value);
-                if (picked) onUpdate({ effort_override: picked.effort });
-              }
-              close();
-            }}
-          >
-            <DropdownMenuRadioItem value={DEFAULT_VALUE}>Default</DropdownMenuRadioItem>
-            {EFFORTS.map((item) => (
-              <DropdownMenuRadioItem key={item.effort} value={item.effort}>
-                {item.label}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-          {showReviewer && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem variant="quiet" disabled>
-                Reviewer
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => {
-                  onUpdate({ advisor_model: AUTO_ADVISOR_VALUE });
-                  close();
-                }}
-              >
-                <Check on={advisor === AUTO_ADVISOR_VALUE} />
-                <span className="truncate">
-                  Auto (Fusion){suggestedAdvisor ? ` · ${suggestedAdvisor}` : ""}
-                </span>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => {
-                  onUpdate({ clear_advisor_model: true });
-                  close();
-                }}
-              >
-                <Check on={advisor === null} />
-                Off
-              </DropdownMenuItem>
-              {advisor && advisor !== AUTO_ADVISOR_VALUE && (
-                <DropdownMenuItem variant="quiet" disabled>
-                  <Check on />
-                  <span className="truncate">{advisor}</span>
-                </DropdownMenuItem>
-              )}
-              <MenuField
-                label="Reviewer model"
-                placeholder="Another reviewer model"
-                action="Use"
-                onTake={(model) => {
-                  onUpdate({ advisor_model: model });
-                  close();
-                }}
-              />
-              {advisor !== null && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem variant="quiet" disabled>
-                    Reviewer effort
-                  </DropdownMenuItem>
-                  <DropdownMenuRadioGroup
-                    aria-label="Reviewer effort"
-                    value={advisorEffort}
-                    onValueChange={(value) => {
-                      const picked = ADVISOR_EFFORTS.find((item) => item.effort === value);
-                      if (picked) {
-                        if (picked.effort === "max") onUpdate({ clear_advisor_effort: true });
-                        else onUpdate({ advisor_effort: picked.effort });
-                      }
-                      close();
-                    }}
-                  >
-                    {ADVISOR_EFFORTS.map((item) => (
-                      <DropdownMenuRadioItem key={item.effort} value={item.effort}>
-                        {item.label}
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </>
-              )}
-            </>
-          )}
-        </>
-      )}
-    </MenuShell>
   );
 }
 

@@ -14,6 +14,7 @@ export type CodeSessionMethods =
   | "code_session.restore_checkpoint"
   | "code_session.grant"
   | "code_session.harnesses"
+  | "code_session.models"
   | "code_git.status"
   | "code_git.diff"
   | "code_git.worktrees"
@@ -71,6 +72,23 @@ export const codeSessionHandlers: { [M in CodeSessionMethods]: Handler<M> } = {
   "code_session.harnesses": (_params, { answer }) =>
     answer({
       harnesses: [{ id: "atlas", name: "Atlas Code", kind: "atlas", installed: true }],
+    }),
+  "code_session.models": (_params, { answer }) =>
+    answer({
+      default_model: "gpt-6-luna",
+      default_label: "GPT-6 Luna",
+      default_source_label: "Profile default",
+      suggested_advisor_model: "claude-opus-5-5",
+      models: [
+        {
+          id: "gpt-6-luna",
+          label: "GPT-6 Luna",
+          family: "openai",
+          source: "profile_default",
+          source_label: "Profile default",
+          is_default: true,
+        },
+      ],
     }),
   "code_git.status": (params, { answer }) => answer({ root: params.workspace_root ?? "" }),
   "code_git.diff": (params, { answer }) => answer({ root: params.workspace_root ?? "", diff: "" }),

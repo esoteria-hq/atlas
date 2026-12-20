@@ -3569,6 +3569,11 @@ export type CodeGrantScope = "tool" | "shell_prefix" | "unsandboxed_denied";
 
 export type CodeHarnessKind = "atlas" | "claude_code" | "codex" | "pi" | "acp";
 
+export type CodeModelSource =
+  "subscription_claude" | "subscription_chatgpt" | "saved_key" | "api_key" | "profile_default";
+
+export type CodeModelFamily = "claude" | "openai" | "gemini" | "deepseek" | "kimi" | "other";
+
 /** One Atlas Code session bound to a local or device workspace. */
 export interface CodeSessionView {
   session_id: string;
@@ -3859,6 +3864,33 @@ export interface CodeSessionHarnessesParams {
 /** Available built-in and pluggable external coding harnesses. */
 export interface CodeSessionHarnessesResult {
   harnesses?: CodeHarnessChoice[];
+}
+
+/**
+ * One selectable writer or reviewer model backed by a connected subscription, saved key,
+ * configured API key, or profile default.
+ */
+export interface CodeModelChoice {
+  id: string;
+  label: string;
+  family: CodeModelFamily;
+  source: CodeModelSource;
+  source_label: string;
+  is_default?: boolean;
+}
+
+/** List models currently available to run as writer or reviewer in an Atlas Code session. */
+export interface CodeSessionModelsParams {
+  session_id?: string | null;
+}
+
+/** Selectable writer and reviewer models plus the active default and suggested Fusion critic. */
+export interface CodeSessionModelsResult {
+  default_model: string;
+  default_label: string;
+  default_source_label: string;
+  suggested_advisor_model: string;
+  models?: CodeModelChoice[];
 }
 
 // atlas.api.contracts.code_tools: Atlas Code workspace tool wire contracts over the device line (WS
@@ -18416,6 +18448,11 @@ export interface RpcMethods {
   };
   /** List Atlas Code sessions, most recently updated first, with their chat titles. */
   "code_session.list": { params: CodeSessionListParams; result: CodeSessionListResult };
+  /**
+   * List writer and reviewer models currently available from connected subscriptions, saved keys,
+   * configured API keys, and the profile default.
+   */
+  "code_session.models": { params: CodeSessionModelsParams; result: CodeSessionModelsResult };
   /** Restore an Atlas Code workspace back to a previously snapshotted turn checkpoint. */
   "code_session.restore_checkpoint": {
     params: CodeSessionRestoreCheckpointParams;

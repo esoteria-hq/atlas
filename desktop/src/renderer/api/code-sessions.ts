@@ -196,6 +196,7 @@ export function useCodeSessionUpdate() {
         queries.setQueryData(CODE_SESSION_KEY(sid), res.session);
         void queries.invalidateQueries({ queryKey: CODE_GIT_STATUS_KEY(sid) });
         void queries.invalidateQueries({ queryKey: CODE_GIT_WORKTREES_KEY(sid) });
+        void queries.invalidateQueries({ queryKey: CODE_SESSION_MODELS_KEY(sid) });
       }
       void queries.invalidateQueries({ queryKey: CODE_SESSION_LIST_KEY });
     },
@@ -242,6 +243,8 @@ const CODE_SESSION_CHECKPOINTS_KEY = (sessionId: string | null) =>
   ["code_session.checkpoints", sessionId ?? ""] as const;
 const CODE_SESSION_HARNESSES_KEY = (sessionId: string | null) =>
   ["code_session.harnesses", sessionId ?? ""] as const;
+const CODE_SESSION_MODELS_KEY = (sessionId: string | null) =>
+  ["code_session.models", sessionId ?? ""] as const;
 
 /** The workspace's tracked and untracked file paths, for `@file` autocomplete in the box. */
 export function useCodeWorkspaceFiles(sessionId: string | null, enabled = true) {
@@ -329,5 +332,19 @@ export function useCodeHarnesses(sessionId: string | null, enabled = true) {
     },
     enabled,
     staleTime: 30_000,
+  });
+}
+
+/** Selectable writer and reviewer models from connected subscriptions, saved keys, and API keys. */
+export function useCodeModels(sessionId: string | null, enabled = true) {
+  const engine = useEngine();
+  return useQuery({
+    queryKey: CODE_SESSION_MODELS_KEY(sessionId),
+    queryFn: () =>
+      engine.request("code_session.models", {
+        ...(sessionId ? { session_id: sessionId } : {}),
+      }),
+    enabled,
+    staleTime: 15_000,
   });
 }

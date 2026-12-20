@@ -95,6 +95,14 @@ function startEngine(options?: {
       });
     if (method === "code_session.skills") return Promise.resolve({ skills: [] });
     if (method === "code_session.harnesses") return Promise.resolve({ harnesses: [...HARNESSES] });
+    if (method === "code_session.models")
+      return Promise.resolve({
+        default_model: "claude-sonnet",
+        default_label: "claude-sonnet",
+        default_source_label: "Claude plan",
+        suggested_advisor_model: "gpt-5.4",
+        models: [],
+      });
     if (method === "code_device.list")
       return Promise.resolve({
         devices: [
