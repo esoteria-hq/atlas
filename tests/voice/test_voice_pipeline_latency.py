@@ -547,7 +547,7 @@ def test_local_speech_server_stays_warm_across_takes_switches_models_and_recover
 async def _wait_pid_gone(pid: int) -> None:
     import os
 
-    deadline = time.monotonic() + 5.0
+    deadline = time.monotonic() + HANG_GUARD
     while time.monotonic() < deadline:
         try:
             os.kill(pid, 0)
@@ -555,7 +555,7 @@ async def _wait_pid_gone(pid: int) -> None:
             return
         # Yield to the event loop so asyncio's child watcher can reap the zombie on Linux.
         await asyncio.sleep(0.02)
-    raise AssertionError(f"process {pid} did not exit within 5 s")
+    raise AssertionError(f"process {pid} did not exit within {HANG_GUARD:.0f} s")
 
 
 def test_macos_arm64_pins_metal_runtime_with_auto_device(monkeypatch: pytest.MonkeyPatch) -> None:
