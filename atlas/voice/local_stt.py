@@ -78,6 +78,7 @@ class LocalStt:
                 voices=voices,
                 on_checked=on_checked,
                 finish_within=FINISH_WITHIN,
+                speculate=True,
             )
         state = self._models.state(self._model)
         now = self._clock().timestamp()

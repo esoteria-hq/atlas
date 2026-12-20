@@ -7,6 +7,7 @@ cut where the user paused. Each take leaves one line (`listened.log_listened`)."
 import asyncio
 import time
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -30,9 +31,23 @@ PART = 20 * A_SECOND
 # Looks go on until the first part is heard: a tapped press waits 12 s after its tone for words.
 LOOK_UNTIL = PART
 PAUSE_WITHIN = 4 * A_SECOND
+# Overlap ASR while speaking on local models: every 0.4 s when rounds finish fast (GPU/Metal),
+# or once the detector confirms a quiet tail on slower hardware (CPU).
+SPECULATE_EVERY = A_SECOND * 2 // 5
+FAST_ROUND_S = 0.35
+_OFFLOAD_VAD_BYTES = A_SECOND // 2
 _FRAME = A_SECOND // 20
 
 type Hear = Callable[[bytes], Awaitable[str]]
+
+
+@dataclass
+class _Round:
+    start: int
+    end: int
+    words: str | None = None
+    in_flight: bool = False
+    elapsed: float = 0.0
 
 
 class WholeTakeStream:
@@ -52,6 +67,7 @@ class WholeTakeStream:
         on_checked: OnChecked | None = None,
         finish_within: float = FINISH_WITHIN,
         on_close: Callable[[], Awaitable[None]] | None = None,
+        speculate: bool = False,
     ) -> None:
         self._hear_with = hear
         self._on_partial = on_partial
@@ -63,18 +79,17 @@ class WholeTakeStream:
         self._on_checked = on_checked
         self._finish_within = finish_within
         self._on_close = on_close
+        self._speculate = speculate
         self._began = time.monotonic()  # real clock: measures how long a take lasted
         self._audio = bytearray()
         self._parts: list[str] = []
         self._heard_to = 0
         self._first_words = ""
+        self._last_partial: str | None = None
         self._looked_at = 0
         self._no_words_to = 0
         self._said_heard = -1
-        self._looking = False
-        self._look_start = 0
-        self._look_end = 0
-        self._look_words: str | None = None
+        self._round: _Round | None = None
         self._runs = 0
         self._more = asyncio.Event()
         self._finishing = False
@@ -85,7 +100,10 @@ class WholeTakeStream:
 
     async def send(self, audio: bytes) -> None:
         self._audio += audio
-        self._voices.hear(audio)
+        if self._voices.checked and len(audio) >= _OFFLOAD_VAD_BYTES:
+            await asyncio.to_thread(self._voices.hear, audio)
+        else:
+            self._voices.hear(audio)
         self._more.set()
 
     async def finish(self) -> str:
@@ -100,7 +118,7 @@ class WholeTakeStream:
                 async with asyncio.timeout(self._finish_within):
                     reused = await self._stop_listening(drop_a_part=False)
                 if reused:
-                    last = self._look_words or ""
+                    last = (self._round.words if self._round else None) or ""
                 else:
                     while not self._problem and len(self._audio) - self._heard_to > PART:
                         async with asyncio.timeout(self._finish_within):
@@ -141,6 +159,16 @@ class WholeTakeStream:
     def _text(self) -> str:
         return " ".join(self._parts)
 
+    def _text_with(self, tail: str) -> str:
+        if not self._parts:
+            return tail
+        return f"{' '.join(self._parts)} {tail}" if tail else " ".join(self._parts)
+
+    async def _emit_partial(self, text: str) -> None:
+        if self._on_partial and not self._finishing and text != self._last_partial:
+            self._last_partial = text
+            await self._on_partial(text)
+
     async def _listen(self) -> None:
         try:
             await self._say_heard()
@@ -156,12 +184,32 @@ class WholeTakeStream:
                     await self._look_for_first_words()
                 elif heard - self._heard_to >= PART:
                     await self._hear_a_part()
+                elif self._should_speculate(heard):
+                    await self._speculate_open_part()
                 await self._say_heard()
         except SpeechKeyRefused as refused:
             self._refused = refused
             self._problem = "the key was refused while it was spoken"
         except (OSError, RuntimeError, SpeechToTextUnavailable) as error:
             self._problem = f"error {type(error).__name__} while it was spoken"
+
+    def _should_speculate(self, heard: int) -> bool:
+        if not self._speculate or not self._first_words:
+            return False
+        covered = (
+            self._round.end
+            if self._round is not None and self._round.start == self._heard_to
+            else self._heard_to
+        )
+        if not self._voices.found(covered, heard):
+            return False
+        # Fire immediately once the detector confirms a quiet tail so release reuses the round
+        # instead of waiting out the cadence interval.
+        if self._voices.has_quiet_tail(heard):
+            return True
+        return heard - covered >= SPECULATE_EVERY and (
+            self._round is None or self._round.elapsed <= FAST_ROUND_S
+        )
 
     async def _say_heard(self) -> None:
         """Until the first words, how far the take was heard with nothing left to make out, when
@@ -179,21 +227,37 @@ class WholeTakeStream:
         if not self._voices.found(start, self._looked_at):
             self._no_words_to = self._looked_at
             return
-        self._look_start = start
-        self._look_end = self._looked_at
-        self._look_words = None
-        self._looking = True
+        current = _Round(start=start, end=self._looked_at, in_flight=True)
+        self._round = current
+        started = time.monotonic()  # real clock: measures round duration for adaptive pacing
         try:
             words = await self._hear(start, self._looked_at)
         finally:
-            self._looking = False
-        self._look_words = words
+            current.in_flight = False
+            # real clock: measures round duration for adaptive pacing
+            current.elapsed = time.monotonic() - started
+        current.words = words
         if spoken(words):
             self._first_words = words
-            if self._on_partial and not self._finishing:
-                await self._on_partial(words)
+            await self._emit_partial(words)
         else:
             self._no_words_to = self._looked_at
+
+    async def _speculate_open_part(self) -> None:
+        start = self._heard_to
+        end = len(self._audio)
+        current = _Round(start=start, end=end, in_flight=True)
+        self._round = current
+        started = time.monotonic()  # real clock: measures round duration for adaptive pacing
+        try:
+            words = await self._hear(start, end)
+        finally:
+            current.in_flight = False
+            # real clock: measures round duration for adaptive pacing
+            current.elapsed = time.monotonic() - started
+        current.words = words
+        if spoken(words):
+            await self._emit_partial(self._text_with(words))
 
     async def _hear_a_part(self) -> None:
         end = self._heard_to + PART
@@ -201,35 +265,44 @@ class WholeTakeStream:
         part = await self._hear(self._heard_to, cut)
         self._parts += [part] if part else []
         self._heard_to = cut
-        if self._on_partial and self._parts:
-            await self._on_partial(self._text())
-        elif not self._parts:
+        self._round = None
+        if self._parts:
+            await self._emit_partial(self._text())
+        else:
             self._no_words_to = max(self._no_words_to, cut)
             await self._say_heard()
 
     def _has_voice_after(self, offset: int) -> bool:
         return offset < len(self._audio) and self._voices.found(offset, len(self._audio))
 
+    def _round_covers_tail(self) -> bool:
+        current = self._round
+        return (
+            current is not None
+            and current.start == self._heard_to
+            and not self._has_voice_after(current.end)
+        )
+
     async def _stop_listening(self, *, drop_a_part: bool) -> bool:
-        """Wait for a part or an identical in-flight look unless `drop_a_part`."""
+        """Wait for a part or an identical in-flight round, or reuse a completed round covering
+        the whole tail unless `drop_a_part`."""
         self._finishing = True
         self._more.set()
-        keep_look = (
-            not drop_a_part
-            and self._looking
-            and self._heard_to == 0
-            and self._look_start == 0
-            and not self._has_voice_after(self._look_end)
-        )
-        if drop_a_part or (self._looking and not keep_look):
+        current = self._round
+        in_flight = current is not None and current.in_flight
+        covers = not drop_a_part and self._round_covers_tail()
+        ready_reuse = covers and not in_flight and current is not None and current.words is not None
+        keep_in_flight = covers and in_flight
+        if drop_a_part or (in_flight and not keep_in_flight):
             self._listener.cancel()
         await asyncio.wait([self._listener])
         return (
-            keep_look
-            and self._look_words is not None
+            (ready_reuse or keep_in_flight)
+            and self._round is current
+            and current is not None
+            and current.words is not None
             and not self._problem
-            and self._heard_to == 0
-            and not self._has_voice_after(self._look_end)
+            and self._round_covers_tail()
         )
 
     async def _hear(self, start: int, end: int) -> str:
@@ -237,7 +310,10 @@ class WholeTakeStream:
         none."""
         if start >= end or not self._voices.found(start, end):
             return ""
-        pcm = self._voices.only_voice(start, bytes(self._audio[start:end]))
+        effective_end = self._voices.voice_end(start, end)
+        if effective_end <= start:
+            return ""
+        pcm = self._voices.only_voice(start, bytes(self._audio[start:effective_end]))
         if pcm.count(0) == len(pcm):
             return ""
         self._runs += 1

@@ -118,6 +118,21 @@ class Voices:
             return True
         return any(begun - PAD < end and start < ended + PAD for begun, ended in self._each_voice())
 
+    def voice_end(self, start: int, end: int) -> int:
+        """Byte offset where the last voice (plus `PAD`) overlapping `start:end` ends, clamped to
+        `end`. Returns `start` when no voice overlaps, or `end` with no detector."""
+        if self._detector is None:
+            return end
+        last = start
+        for begun, ended in self._each_voice():
+            if begun - PAD < end and start < ended + PAD:
+                last = max(last, min(end, ended + PAD))
+        return last
+
+    def has_quiet_tail(self, at: int) -> bool:
+        """Whether the detector has confirmed at least `PAD` of non-voice ending at `at`."""
+        return self._detector is not None and at > 0 and not self.found(at - 1, at)
+
     def only_voice(self, start: int, pcm: bytes) -> bytes:
         """`pcm`, the take's audio from `start`, with all but its voices (and `PAD` around them)
         silenced."""

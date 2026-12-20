@@ -376,6 +376,156 @@ async def test_whole_take_skips_only_voice_allocation_when_no_voice_found(
 
 
 @pytest.mark.anyio
+async def test_whole_take_reuses_completed_round_on_quiet_tail_without_post_release_asr() -> None:
+    calls: list[int] = []
+    partials: list[str] = []
+    first_partial = asyncio.Event()
+
+    async def hear(pcm: bytes) -> str:
+        calls.append(len(pcm))
+        return "Hello from local model"
+
+    async def on_partial(text: str) -> None:
+        partials.append(text)
+        first_partial.set()
+
+    voices = voice_detector.Voices(voice_detector.VoiceDetector(_SimpleVad()))
+    stream = WholeTakeStream(
+        hear,
+        on_partial,
+        by="Parakeet",
+        sent=False,
+        kind="dictation",
+        take_id="completed-reuse-1",
+        voices=voices,
+        speculate=True,
+    )
+    # 0.5 s speech + 0.5 s silence: voice + 0.3 s PAD ends at 0.8 s (< 1.0 s).
+    await stream.send(SPEECH[:16_000] + SILENCE[:16_000])
+    await asyncio.wait_for(first_partial.wait(), HANG_GUARD)
+    # Trailing silence after the completed look must not trigger another ASR call.
+    await stream.send(SILENCE)
+    await asyncio.sleep(0.02)
+    calls_before_finish = len(calls)
+
+    text = await asyncio.wait_for(stream.finish(), HANG_GUARD)
+
+    assert text == "Hello from local model"
+    assert calls_before_finish == 1
+    assert len(calls) == 1, (
+        f"expected 0 post-release ASR calls, got {len(calls) - calls_before_finish}"
+    )
+    assert partials == ["Hello from local model"]
+
+
+@pytest.mark.anyio
+async def test_whole_take_speculates_while_speaking_and_reuses_on_release() -> None:
+    calls: list[int] = []
+    partials: list[str] = []
+    second_partial = asyncio.Event()
+
+    async def hear(pcm: bytes) -> str:
+        calls.append(len(pcm))
+        seconds = round(len(pcm) / 32_000, 1)
+        return f"words for {seconds}s"
+
+    async def on_partial(text: str) -> None:
+        partials.append(text)
+        if len(partials) >= 2:
+            second_partial.set()
+
+    voices = voice_detector.Voices(voice_detector.VoiceDetector(_SimpleVad()))
+    stream = WholeTakeStream(
+        hear,
+        on_partial,
+        by="Parakeet",
+        sent=False,
+        kind="dictation",
+        take_id="speculate-1",
+        voices=voices,
+        speculate=True,
+    )
+    # First 1 s speech triggers initial look.
+    await stream.send(SPEECH)
+    await until_async(lambda: len(partials) >= 1)
+    # Another 2 s of speech + 0.4 s trailing silence triggers a speculative whole-stretch round
+    # covering all voice + PAD (voice ends at 3.0 s, PAD at 3.3 s < 3.4 s).
+    await stream.send(SPEECH * 2 + SILENCE[:12_800])
+    await asyncio.wait_for(second_partial.wait(), HANG_GUARD)
+    calls_before_finish = len(calls)
+
+    text = await asyncio.wait_for(stream.finish(), HANG_GUARD)
+
+    assert text == partials[-1]
+    assert len(calls) == calls_before_finish, (
+        f"expected release to reuse speculative round, got {len(calls) - calls_before_finish} extra"
+    )
+    assert len(partials) >= 2
+
+
+@pytest.mark.anyio
+async def test_whole_take_speculates_immediately_when_quiet_tail_lands_within_cadence() -> None:
+    calls: list[int] = []
+    partials: list[str] = []
+
+    async def hear(pcm: bytes) -> str:
+        calls.append(len(pcm))
+        return f"round-{len(calls)}"
+
+    async def on_partial(text: str) -> None:
+        partials.append(text)
+
+    voices = voice_detector.Voices(voice_detector.VoiceDetector(_SimpleVad()))
+    stream = WholeTakeStream(
+        hear,
+        on_partial,
+        by="Parakeet",
+        sent=False,
+        kind="dictation",
+        take_id="quiet-tail-immediate",
+        voices=voices,
+        speculate=True,
+    )
+    # 1.0 s speech -> first look covers 0..1.0 s (voice + PAD extends to 1.3 s).
+    await stream.send(SPEECH)
+    await until_async(lambda: len(calls) == 1)
+    # 0.35 s silence (< 0.4 s SPECULATE_EVERY, > 0.3 s PAD) confirms quiet tail immediately.
+    await stream.send(SILENCE[:11_200])
+    await until_async(lambda: len(calls) == 2)
+
+    text = await asyncio.wait_for(stream.finish(), HANG_GUARD)
+    assert text == "round-2"
+    assert len(calls) == 2, f"expected 0 post-release calls, got {len(calls) - 2}"
+
+
+@pytest.mark.anyio
+async def test_whole_take_trims_trailing_silence_past_voice_pad() -> None:
+    seen_lengths: list[int] = []
+
+    async def hear(pcm: bytes) -> str:
+        seen_lengths.append(len(pcm))
+        return "Short sentence"
+
+    voices = voice_detector.Voices(voice_detector.VoiceDetector(_SimpleVad()))
+    stream = WholeTakeStream(
+        hear, None, by="Parakeet", sent=False, kind="dictation", take_id="trim-1", voices=voices
+    )
+    await stream.send(SPEECH[:16_000] + SILENCE * 5)
+    text = await asyncio.wait_for(stream.finish(), HANG_GUARD)
+
+    assert text == "Short sentence"
+    # 0.5 s speech + 0.3 s PAD = 0.8 s (25,600 bytes), not 5.5 s (176,000 bytes).
+    assert max(seen_lengths) <= 32_000
+
+
+async def until_async(predicate: Any, limit: float = HANG_GUARD) -> None:
+    deadline = time.monotonic() + limit
+    while not predicate():
+        assert time.monotonic() < deadline, "timed out waiting for predicate"
+        await asyncio.sleep(0.01)
+
+
+@pytest.mark.anyio
 async def test_cloud_speech_hear_does_not_allocate_client_when_http_is_supplied(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
