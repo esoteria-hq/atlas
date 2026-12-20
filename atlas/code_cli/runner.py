@@ -25,6 +25,9 @@ class CliOptions:
     resume: str | None = None
     resume_latest: bool = False
     list_sessions: bool = False
+    run_import: bool = False
+    import_source: str = "all"
+    dry_run: bool = False
     model: str | None = None
     advisor: str | None = None
     advisor_effort: str | None = None
@@ -381,6 +384,133 @@ async def _run_print(
     return 0 if outcome.status == "complete" else 1
 
 
+def _print_scan_preview(scan: JsonObject, ui: TerminalRenderer) -> None:
+    mcps = cast(list[JsonObject], scan.get("mcp_servers") or [])
+    skills = cast(list[JsonObject], scan.get("skills") or [])
+    chats = cast(list[JsonObject], scan.get("chats") or [])
+    if not (mcps or skills or chats):
+        ui.line("No MCP servers, skills, or recent chats found in Claude Code or Codex.")
+        return
+    if mcps:
+        ui.line(f"MCP servers ({len(mcps)}):")
+        for item in mcps:
+            tag = " [imported]" if item.get("already_imported") else ""
+            ui.line(f"  - {item.get('name')} ({item.get('source')}, {item.get('transport')}){tag}")
+    if skills:
+        ui.line(f"Skills ({len(skills)}):")
+        for item in skills:
+            tag = " [imported]" if item.get("already_imported") else ""
+            ui.line(f"  - {item.get('name')} ({item.get('source')}){tag}")
+    if chats:
+        ui.line(f"Recent chats ({len(chats)}):")
+        for item in chats:
+            tag = " [imported]" if item.get("already_imported") else ""
+            title = item.get("title")
+            src = item.get("source")
+            count = item.get("message_count")
+            ui.line(f"  - {title} ({src}, {count} msgs){tag}")
+
+
+async def run_import_cli(client: AtlasWsClient, options: CliOptions, ui: TerminalRenderer) -> int:
+    """Scan and optionally import Claude Code / Codex MCP servers, skills, and recent chats."""
+    scan_params: JsonObject = {
+        "workspace_root": str(options.workspace),
+        "source": options.import_source,
+    }
+    scan = await client.call("code_import.scan", scan_params)
+    if options.dry_run:
+        if options.output_json:
+            sys.stdout.write(json.dumps(scan, indent=2) + "\n")
+            return 0
+        _print_scan_preview(scan, ui)
+        return 0
+
+    mcps = cast(list[JsonObject], scan.get("mcp_servers") or [])
+    skills = cast(list[JsonObject], scan.get("skills") or [])
+    chats = cast(list[JsonObject], scan.get("chats") or [])
+    mcp_ids = [str(item["id"]) for item in mcps if not item.get("already_imported")]
+    skill_ids = [str(item["id"]) for item in skills if not item.get("already_imported")]
+    chat_ids = [str(item["id"]) for item in chats if not item.get("already_imported")]
+    if not (mcp_ids or skill_ids or chat_ids):
+        if options.output_json:
+            sys.stdout.write(
+                json.dumps(
+                    {
+                        "imported": {"mcp_servers": 0, "skills": 0, "chats": 0},
+                        "skipped": {
+                            "mcp_servers": len(mcps),
+                            "skills": len(skills),
+                            "chats": len(chats),
+                        },
+                        "errors": [],
+                        "imported_session_ids": [],
+                    },
+                    indent=2,
+                )
+                + "\n"
+            )
+            return 0
+        ui.line("Nothing new to import from Claude Code or Codex.")
+        return 0
+
+    result = await client.call(
+        "code_import.apply",
+        {
+            "workspace_root": str(options.workspace),
+            "source": options.import_source,
+            "mcp_ids": mcp_ids,
+            "skill_ids": skill_ids,
+            "chat_ids": chat_ids,
+        },
+        keyed=True,
+    )
+    if options.output_json:
+        sys.stdout.write(json.dumps(result, indent=2) + "\n")
+        return 0
+    imp = cast(JsonObject, result.get("imported") or {})
+    skp = cast(JsonObject, result.get("skipped") or {})
+    errs = cast(list[JsonObject], result.get("errors") or [])
+    ui.line(
+        f"Imported {imp.get('mcp_servers', 0)} MCP servers, "
+        f"{imp.get('skills', 0)} skills, {imp.get('chats', 0)} chats "
+        f"(skipped {skp.get('mcp_servers', 0) + skp.get('skills', 0) + skp.get('chats', 0)})."
+    )
+    for err in errs:
+        ui.line(f"  error [{err.get('category')}] {err.get('id')}: {err.get('message')}")
+    return 0
+
+
+async def _run_repl(
+    client: AtlasWsClient,
+    session: JsonObject,
+    options: CliOptions,
+    io: TurnIO,
+) -> int:
+    session_id = str(session["session_id"])
+    models_info = await client.call("code_session.models", {"session_id": session_id})
+    io.ui.banner(session, models_info)
+    if options.prompt and options.prompt.strip():
+        await run_turn(client, session_id, options.prompt.strip(), io)
+    slash_ctx = SlashContext(client=client, session=session, ui=io.ui, read_line=io.read_line)
+    while True:
+        try:
+            raw = await io.read_line("❯ ")
+        except KeyboardInterrupt:
+            io.ui.line()
+            continue
+        if raw is None:
+            io.ui.line()
+            return 0
+        cleaned = raw.strip()
+        if not cleaned:
+            continue
+        if cleaned.startswith("/"):
+            if await handle_slash(cleaned, slash_ctx) == "quit":
+                return 0
+            continue
+        await run_turn(client, slash_ctx.session_id, cleaned, io)
+
+
 async def run_cli(
     target: CliTarget,
     options: CliOptions,
@@ -393,38 +523,14 @@ async def run_cli(
         color=should_use_color(sys.stdout, no_color=options.no_color or options.output_json),
     )
     async with AtlasWsClient(target) as client:
+        if options.run_import:
+            return await run_import_cli(client, options, ui)
         if options.list_sessions:
             return await _run_list(client, options, ui)
 
         session = await open_or_resume_session(client, options)
-        session_id = str(session["session_id"])
-
         if options.print_mode:
             io = TurnIO(ui=ui, interactive=False, read_line=read_line)
-            return await _run_print(client, session_id, options, io)
-
-        models_info = await client.call("code_session.models", {"session_id": session_id})
-        ui.banner(session, models_info)
-
+            return await _run_print(client, str(session["session_id"]), options, io)
         io = TurnIO(ui=ui, interactive=True, read_line=read_line)
-        if options.prompt and options.prompt.strip():
-            await run_turn(client, session_id, options.prompt.strip(), io)
-
-        slash_ctx = SlashContext(client=client, session=session, ui=ui, read_line=read_line)
-        while True:
-            try:
-                raw = await read_line("❯ ")
-            except KeyboardInterrupt:
-                ui.line()
-                continue
-            if raw is None:
-                ui.line()
-                return 0
-            cleaned = raw.strip()
-            if not cleaned:
-                continue
-            if cleaned.startswith("/"):
-                if await handle_slash(cleaned, slash_ctx) == "quit":
-                    return 0
-                continue
-            await run_turn(client, slash_ctx.session_id, cleaned, io)
+        return await _run_repl(client, session, options, io)

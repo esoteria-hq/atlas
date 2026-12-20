@@ -11,6 +11,7 @@ import { useNavigator } from "../../store/nav";
 import { usePinnedChats } from "../../store/pinned-chats";
 import { togglePinnedChatSynced } from "../../store/sync-state";
 import { useChatStores } from "./chat-context";
+import { CodeImportDialog } from "./CodeImportDialog";
 import { CodeMachineMenu } from "./CodeMachineMenu";
 import { RenameField } from "./RenameField";
 import { SessionMenu } from "./SessionMenu";
@@ -157,6 +158,7 @@ export function CodeRailSection({
 }) {
   const bound = useCodeSessionList().data ?? [];
   const [picking, setPicking] = useState(false);
+  const [importing, setImporting] = useState(false);
   const { start, busy } = useStartCodeThread();
   const groups = groupByRepo(codeThreads(codeSessions, bound));
   return (
@@ -165,18 +167,33 @@ export function CodeRailSection({
         <div id="rail-code" className="label">
           Code
         </div>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="ml-auto"
-          aria-label="Attach a repository"
-          aria-expanded={picking}
-          title="Attach a repository"
-          onClick={() => setPicking((open) => !open)}
-        >
-          <Icon name="plus" size="s" />
-        </Button>
+        <div className="ml-auto flex items-center gap-0.5">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Import from Claude Code or Codex"
+            title="Import from Claude Code or Codex"
+            onClick={() => setImporting(true)}
+          >
+            <Icon name="download" size="s" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Attach a repository"
+            aria-expanded={picking}
+            title="Attach a repository"
+            onClick={() => setPicking((open) => !open)}
+          >
+            <Icon name="plus" size="s" />
+          </Button>
+        </div>
       </div>
+      <CodeImportDialog
+        open={importing}
+        onOpenChange={setImporting}
+        workspaceRoot={groups[0]?.workspace ?? null}
+      />
       {picking && (
         <RepoPicker
           busy={busy}

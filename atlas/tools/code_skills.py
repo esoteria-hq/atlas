@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from atlas import paths
 from atlas.tools.code_local_exec import WorkspaceBoundaryError, resolve_workspace_root
 
 SKILL_ROOTS: tuple[str, ...] = (".claude/skills", ".atlas/skills", ".agents/skills")
@@ -35,13 +36,14 @@ _CATEGORY_PREFIX_RULES: tuple[tuple[tuple[str, ...], str], ...] = (
 
 @dataclass(frozen=True)
 class CodeSkillInfo:
-    """Metadata for one workspace-local coding skill."""
+    """Metadata for one workspace-local or personal coding skill."""
 
     name: str
     category: str
     description: str
     rel_path: str
     folder_rel: str
+    base_dir: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -154,8 +156,50 @@ def _load_skill_entry(root: Path, entry: Path) -> CodeSkillInfo | None:
     )
 
 
+def _load_user_skill_entry(user_root: Path, entry: Path) -> CodeSkillInfo | None:
+    skill_dir = _safe_resolve_within(user_root, entry)
+    if skill_dir is None or not skill_dir.is_dir():
+        return None
+    skill_file = _safe_resolve_within(user_root, skill_dir / "SKILL.md")
+    if skill_file is None or not skill_file.is_file() or not skill_file.is_relative_to(skill_dir):
+        return None
+    try:
+        head = skill_file.read_bytes()[:8192].decode("utf-8", errors="replace")
+    except OSError:
+        return None
+    meta = _parse_frontmatter(head)
+    name = (meta.get("name") or entry.name).strip() or entry.name
+    return CodeSkillInfo(
+        name=name,
+        category=classify_skill_category(name, explicit=meta.get("category")),
+        description=" ".join((meta.get("description") or "").split()),
+        rel_path=f"~/.atlas/skills/{skill_dir.name}/SKILL.md",
+        folder_rel=skill_dir.name,
+        base_dir=user_root,
+    )
+
+
+def _discover_user_skills(seen_names: set[str]) -> list[CodeSkillInfo]:
+    user_dir = paths.skills_dir()
+    if not user_dir.is_dir():
+        return []
+    try:
+        resolved_user = user_dir.resolve(strict=True)
+        entries = sorted(resolved_user.iterdir(), key=lambda p: p.name)
+    except OSError:
+        return []
+    found: list[CodeSkillInfo] = []
+    for entry in entries:
+        info = _load_user_skill_entry(resolved_user, entry)
+        if info is None or info.name in seen_names:
+            continue
+        seen_names.add(info.name)
+        found.append(info)
+    return found
+
+
 def discover_code_skills(workspace_root: str | Path) -> list[CodeSkillInfo]:
-    """Scan workspace skill directories (depth-1 `<dir>/SKILL.md`), rejecting symlink escapes."""
+    """Scan workspace and personal (`~/.atlas/skills`) coding skills, rejecting symlink escapes."""
     try:
         root = resolve_workspace_root(workspace_root)
     except WorkspaceBoundaryError:
@@ -179,6 +223,7 @@ def discover_code_skills(workspace_root: str | Path) -> list[CodeSkillInfo]:
             seen_names.add(info.name)
             discovered.append(info)
 
+    discovered.extend(_discover_user_skills(seen_names))
     discovered.sort(key=lambda item: (item.category, item.name))
     return discovered
 
@@ -289,9 +334,10 @@ def read_code_skill(
     if skill is None:
         raise FileNotFoundError(f"Coding skill not found in workspace: {name}")
 
-    skill_dir = _safe_resolve_within(root, root / skill.folder_rel)
+    base_root = skill.base_dir or root
+    skill_dir = _safe_resolve_within(base_root, base_root / skill.folder_rel)
     if skill_dir is None or not skill_dir.is_dir():
-        raise WorkspaceBoundaryError(f"Skill directory escapes workspace root: {skill.folder_rel}")
+        raise WorkspaceBoundaryError(f"Skill directory escapes allowed root: {skill.folder_rel}")
 
     requested = (file or "SKILL.md").strip() or "SKILL.md"
     raw_target = Path(requested)
@@ -301,7 +347,9 @@ def read_code_skill(
         )
 
     resolved_target = (skill_dir / raw_target).resolve(strict=False)
-    if not resolved_target.is_relative_to(skill_dir) or not resolved_target.is_relative_to(root):
+    if not resolved_target.is_relative_to(skill_dir) or not resolved_target.is_relative_to(
+        base_root
+    ):
         raise WorkspaceBoundaryError(f"Skill file escapes skill folder: {requested}")
     if not resolved_target.exists() or not resolved_target.is_file():
         raise FileNotFoundError(f"File not found inside skill '{skill.name}': {requested}")
@@ -312,13 +360,19 @@ def read_code_skill(
     if truncated:
         content += "\n\n[truncated at 32 KiB]"
 
+    rel_in_skill = resolved_target.relative_to(skill_dir).as_posix()
+    shown_path = (
+        f"~/.atlas/skills/{skill_dir.name}/{rel_in_skill}"
+        if skill.base_dir is not None
+        else resolved_target.relative_to(root).as_posix()
+    )
     return {
         "name": skill.name,
         "category": skill.category,
         "description": skill.description,
-        "path": resolved_target.relative_to(root).as_posix(),
-        "file": resolved_target.relative_to(skill_dir).as_posix(),
+        "path": shown_path,
+        "file": rel_in_skill,
         "content": content,
         "truncated": truncated,
-        "sibling_files": _list_sibling_markdown_files(root, skill_dir),
+        "sibling_files": _list_sibling_markdown_files(base_root, skill_dir),
     }

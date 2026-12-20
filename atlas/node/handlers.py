@@ -534,6 +534,7 @@ class NodeDispatcher:
             title=params.title,
             body=params.body,
             draft=params.draft,
+            patch=params.patch,
         )
         result = await asyncio.to_thread(
             code_git_ops.git_action, params.workspace, params.action, options

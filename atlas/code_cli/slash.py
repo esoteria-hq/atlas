@@ -73,6 +73,7 @@ async def _cmd_help(_arg: str, ctx: SlashContext) -> None:
         "  /checkpoints             List saved turn checkpoints",
         "  /restore <checkpoint_id> Restore workspace to a saved checkpoint",
         "  /sessions                List recent Atlas Code sessions",
+        "  /import [all|claude|codex] [--dry-run]  Import MCP servers, skills, and chats",
         "  /quit                    Exit CLI (session stays saved on engine)",
     )
     for line in lines:
@@ -341,6 +342,95 @@ async def _cmd_sessions(_arg: str, ctx: SlashContext) -> None:
         ctx.ui.line(f" {mark} {sid}  {repo}  —  {title}")
 
 
+def _parse_import_arg(arg: str) -> tuple[str, bool] | None:
+    source = "all"
+    dry_run = False
+    for token in arg.split():
+        low = token.lower()
+        if low in ("--dry-run", "dry-run"):
+            dry_run = True
+        elif low in ("all", "claude", "codex"):
+            source = low
+        else:
+            return None
+    return source, dry_run
+
+
+def _render_import_scan(
+    scan: JsonObject, ui: TerminalRenderer
+) -> tuple[list[str], list[str], list[str]]:
+    mcps = cast(list[JsonObject], scan.get("mcp_servers") or [])
+    skills = cast(list[JsonObject], scan.get("skills") or [])
+    chats = cast(list[JsonObject], scan.get("chats") or [])
+    if mcps:
+        ui.line(f"MCP servers ({len(mcps)}):")
+        for item in mcps:
+            tag = " [imported]" if item.get("already_imported") else ""
+            ui.line(f"  - {item.get('name')} ({item.get('source')}, {item.get('transport')}){tag}")
+    if skills:
+        ui.line(f"Skills ({len(skills)}):")
+        for item in skills:
+            tag = " [imported]" if item.get("already_imported") else ""
+            ui.line(f"  - {item.get('name')} ({item.get('source')}){tag}")
+    if chats:
+        ui.line(f"Recent chats ({len(chats)}):")
+        for item in chats:
+            tag = " [imported]" if item.get("already_imported") else ""
+            ui.line(f"  - {item.get('title')} ({item.get('source')}){tag}")
+    mcp_ids = [str(item["id"]) for item in mcps if not item.get("already_imported")]
+    skill_ids = [str(item["id"]) for item in skills if not item.get("already_imported")]
+    chat_ids = [str(item["id"]) for item in chats if not item.get("already_imported")]
+    return mcp_ids, skill_ids, chat_ids
+
+
+async def _cmd_import(arg: str, ctx: SlashContext) -> None:
+    parsed = _parse_import_arg(arg)
+    if parsed is None:
+        ctx.ui.line("Usage: /import [all|claude|codex] [--dry-run]")
+        return
+    source, dry_run = parsed
+    scan_params: JsonObject = {"source": source}
+    workspace = ctx.session.get("workspace_root")
+    if isinstance(workspace, str) and workspace:
+        scan_params["workspace_root"] = workspace
+    scan = await ctx.client.call("code_import.scan", scan_params)
+    mcp_ids, skill_ids, chat_ids = _render_import_scan(scan, ctx.ui)
+    total_found = (
+        len(cast(list[JsonObject], scan.get("mcp_servers") or []))
+        + len(cast(list[JsonObject], scan.get("skills") or []))
+        + len(cast(list[JsonObject], scan.get("chats") or []))
+    )
+    if total_found == 0:
+        ctx.ui.line("No MCP servers, skills, or recent chats found in Claude Code or Codex.")
+        return
+    if dry_run:
+        return
+    if not (mcp_ids or skill_ids or chat_ids):
+        ctx.ui.line("All discovered items are already imported.")
+        return
+    answer = await ctx.read_line("Import new items into Atlas? [Y/n]: ")
+    if answer is not None and answer.strip().lower() in ("n", "no"):
+        ctx.ui.line("Import cancelled.")
+        return
+    apply_params: JsonObject = {
+        **scan_params,
+        "mcp_ids": mcp_ids,
+        "skill_ids": skill_ids,
+        "chat_ids": chat_ids,
+    }
+    res = await ctx.client.call("code_import.apply", apply_params, keyed=True)
+    imp = cast(JsonObject, res.get("imported") or {})
+    skp = cast(JsonObject, res.get("skipped") or {})
+    errs = cast(list[JsonObject], res.get("errors") or [])
+    ctx.ui.line(
+        f"Imported {imp.get('mcp_servers', 0)} MCP servers, "
+        f"{imp.get('skills', 0)} skills, {imp.get('chats', 0)} chats "
+        f"(skipped {skp.get('mcp_servers', 0) + skp.get('skills', 0) + skp.get('chats', 0)})."
+    )
+    for err in errs:
+        ctx.ui.line(f"  error [{err.get('category')}] {err.get('id')}: {err.get('message')}")
+
+
 type _SlashFn = Callable[[str, SlashContext], Awaitable[None]]
 
 _COMMANDS: dict[str, _SlashFn] = {
@@ -355,4 +445,5 @@ _COMMANDS: dict[str, _SlashFn] = {
     "/checkpoints": _cmd_checkpoints,
     "/restore": _cmd_restore,
     "/sessions": _cmd_sessions,
+    "/import": _cmd_import,
 }

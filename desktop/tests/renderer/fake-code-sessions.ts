@@ -21,6 +21,8 @@ export type CodeSessionMethods =
   | "code_git.action"
   | "code_git.files"
   | "code_git.repos"
+  | "code_import.scan"
+  | "code_import.apply"
   | "code_device.list"
   | "code_device.connect_ssh"
   | "code_device.disconnect_ssh"
@@ -96,6 +98,13 @@ export const codeSessionHandlers: { [M in CodeSessionMethods]: Handler<M> } = {
   "code_git.action": (_params, { refuse }) => refuse(NOT_MOCKED),
   "code_git.files": (_params, { answer }) => answer({ files: [], truncated: false }),
   "code_git.repos": (_params, { answer }) => answer({ repos: [] }),
+  "code_import.scan": (_params, { answer }) => answer({ mcp_servers: [], skills: [], chats: [] }),
+  "code_import.apply": (_params, { answer }) =>
+    answer({
+      imported: { mcp_servers: 0, skills: 0, chats: 0 },
+      skipped: { mcp_servers: 0, skills: 0, chats: 0 },
+      errors: [],
+    }),
   "code_device.list": (_params, { answer }) =>
     answer({
       devices: [

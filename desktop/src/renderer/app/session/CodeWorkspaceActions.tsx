@@ -1,11 +1,18 @@
-// Turn checkpoint undo and Push / Create PR controls for the Atlas Code Changes tab.
+// Turn checkpoint undo, worktree merge, and Push / Create PR controls for Atlas Code.
 import { useState } from "react";
 import type {
   CodeGitActionKind,
   CodeGitActionResult,
+  CodeSessionGitActionParams,
   CodeTurnCheckpointView,
 } from "../../../contract/generated";
-import { useCodeRestoreCheckpoint, useCodeSessionCheckpoints } from "../../api/code-sessions";
+import {
+  useCodeGitAction,
+  useCodeGitStatus,
+  useCodeGitWorktrees,
+  useCodeRestoreCheckpoint,
+  useCodeSessionCheckpoints,
+} from "../../api/code-sessions";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
@@ -96,11 +103,123 @@ export function UndoTurnControl({
   );
 }
 
-/** Quiet Push and Create PR actions below the Commit bar in ChangesTab. */
+function isGitActionPayload(
+  value: Record<string, unknown>,
+): value is Omit<CodeSessionGitActionParams, "request_key"> {
+  return typeof value.action === "string";
+}
+
+/** Build a `code_git.action` payload including `revert_hunk` and `merge_worktree` actions. */
+export function buildExtendedGitActionParams(
+  params: Omit<CodeSessionGitActionParams, "request_key" | "action"> & {
+    action: CodeGitActionKind | "revert_hunk" | "merge_worktree";
+    patch?: string;
+  },
+): Omit<CodeSessionGitActionParams, "request_key"> {
+  const raw: Record<string, unknown> = { ...params };
+  if (isGitActionPayload(raw)) return raw;
+  return { action: "stage" };
+}
+
+/** 1-click Merge button with inline confirmation for secondary (non-main) git worktrees. */
+export function MergeWorktreeControl({
+  sessionId,
+  busy = false,
+}: {
+  sessionId: string;
+  busy?: boolean;
+}) {
+  const treesQuery = useCodeGitWorktrees(sessionId);
+  const statusQuery = useCodeGitStatus(sessionId);
+  const action = useCodeGitAction();
+  const [arming, setArming] = useState(false);
+
+  const worktrees = (treesQuery.data?.worktrees ?? []).filter((entry) => !entry.is_bare);
+  if (worktrees.length < 2) return null;
+
+  const activeRoot = treesQuery.data?.root || statusQuery.data?.root || "";
+  const activeBranch = statusQuery.data?.branch ?? null;
+  const current =
+    worktrees.find((wt) => activeRoot && wt.path === activeRoot) ??
+    worktrees.find((wt) => !wt.is_main && wt.branch && wt.branch === activeBranch) ??
+    null;
+
+  if (!current || current.is_main || !current.branch) return null;
+
+  const branch = current.branch;
+  const mainBranch = worktrees.find((wt) => wt.is_main)?.branch || "main";
+  const pending = busy || action.isPending;
+
+  const confirmMerge = async () => {
+    setArming(false);
+    const payload = buildExtendedGitActionParams({
+      session_id: sessionId,
+      action: "merge_worktree",
+      branch,
+      worktree_path: current.path,
+    });
+    const res = await attempt(action.mutateAsync(payload));
+    if (!res.ok) {
+      toast(errorWords(res.error, `Atlas couldn't merge ${branch} into ${mainBranch}.`));
+      return;
+    }
+    const done = res.value;
+    if ("ok" in done && !done.ok) {
+      toast(done.summary || `Git couldn't merge ${branch} into ${mainBranch}.`);
+      return;
+    }
+    toast(("summary" in done && done.summary) || `Merged ${branch} into ${mainBranch}.`);
+    void treesQuery.refetch();
+    void statusQuery.refetch();
+  };
+
+  return (
+    <div data-code-merge-worktree="" className="flex flex-none items-center gap-1">
+      {arming ? (
+        <>
+          <Button
+            type="button"
+            size="sm"
+            variant="primary"
+            disabled={pending}
+            onClick={() => void confirmMerge()}
+          >
+            Merge into {mainBranch}?
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={pending}
+            onClick={() => setArming(false)}
+          >
+            Cancel
+          </Button>
+        </>
+      ) : (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={pending}
+          title={`Merge ${branch} into ${mainBranch}`}
+          onClick={() => setArming(true)}
+        >
+          <Icon name="layers" size="xs" />
+          Merge
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** Quiet Push, Create PR, and worktree merge actions below the Commit bar in ChangesTab. */
 export function PushAndPrBar({
+  sessionId,
   busy,
   onRun,
 }: {
+  sessionId?: string;
   busy: boolean;
   onRun: (kind: CodeGitActionKind, more: GitActionExtras) => Promise<CodeGitActionResult | null>;
 }) {
@@ -143,6 +262,7 @@ export function PushAndPrBar({
           <Icon name="link" size="xs" />
           Create PR
         </Button>
+        {sessionId && <MergeWorktreeControl sessionId={sessionId} busy={busy} />}
       </div>
       {creatingPr && (
         <form

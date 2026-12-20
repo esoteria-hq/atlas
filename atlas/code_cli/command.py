@@ -22,6 +22,11 @@ def add_command(commands: _CommandParsers) -> None:
         "code",
         help="start or resume an interactive Atlas Code terminal session (or run one-shot with -p)",
     )
+    _add_mode_and_import_options(code)
+    _add_model_and_connection_options(code)
+
+
+def _add_mode_and_import_options(code: argparse.ArgumentParser) -> None:
     code.add_argument(
         "prompt",
         nargs="?",
@@ -62,6 +67,27 @@ def add_command(commands: _CommandParsers) -> None:
         action="store_true",
         help="list recent Atlas Code sessions and exit",
     )
+    code.add_argument(
+        "--import",
+        dest="run_import",
+        action="store_true",
+        help="import MCP servers, skills, and recent chats from Claude Code or Codex",
+    )
+    code.add_argument(
+        "--import-source",
+        choices=("all", "claude", "codex"),
+        default="all",
+        help="source to scan when running --import (default: all)",
+    )
+    code.add_argument(
+        "--dry-run",
+        dest="dry_run",
+        action="store_true",
+        help="preview items found by --import without writing changes",
+    )
+
+
+def _add_model_and_connection_options(code: argparse.ArgumentParser) -> None:
     code.add_argument(
         "-m",
         "--model",
@@ -138,6 +164,9 @@ def run_command(args: argparse.Namespace, parser: argparse.ArgumentParser) -> No
         resume=resume_id,
         resume_latest=resume_latest,
         list_sessions=bool(args.list_sessions),
+        run_import=bool(args.run_import),
+        import_source=str(args.import_source or "all"),
+        dry_run=bool(args.dry_run),
         model=args.model,
         advisor=args.advisor,
         advisor_effort=args.advisor_effort,

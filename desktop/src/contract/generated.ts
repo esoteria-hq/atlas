@@ -3449,6 +3449,96 @@ export interface CodeDeviceCreateNodeCommandResult {
   server_url: string;
 }
 
+// atlas.api.contracts.code_import: WebSocket contracts for importing MCP servers, skills, and
+// recent chats from Claude Code and Codex (`code_import.scan`, `code_import.apply`).
+
+export type CodeImportSource = "claude" | "codex";
+
+export type CodeImportSourceFilter = "all" | "claude" | "codex";
+
+export type CodeImportMcpTransport = "http" | "stdio";
+
+export type CodeImportErrorCategory = "mcp" | "skill" | "chat";
+
+/** One MCP server discovered in Claude Code or Codex settings, with secret values stripped. */
+export interface CodeImportMcpItem {
+  id: string;
+  source: CodeImportSource;
+  name: string;
+  transport: CodeImportMcpTransport;
+  target: string;
+  env_keys?: string[];
+  origin: string;
+  already_imported?: boolean;
+}
+
+/** One reusable coding skill folder discovered in Claude Code or Codex. */
+export interface CodeImportSkillItem {
+  id: string;
+  source: CodeImportSource;
+  name: string;
+  description?: string;
+  origin: string;
+  already_imported?: boolean;
+}
+
+/** One recent coding chat discovered in Claude Code or Codex session logs. */
+export interface CodeImportChatItem {
+  id: string;
+  source: CodeImportSource;
+  title: string;
+  workspace_root?: string;
+  message_count: number;
+  updated_at: number;
+  already_imported?: boolean;
+}
+
+/** Scan local Claude Code and Codex configurations for importable items. */
+export interface CodeImportScanParams {
+  workspace_root?: string | null;
+  source?: CodeImportSourceFilter;
+}
+
+/** Discovered MCP servers, skills, and recent chats available for import. */
+export interface CodeImportScanResult {
+  mcp_servers?: CodeImportMcpItem[];
+  skills?: CodeImportSkillItem[];
+  chats?: CodeImportChatItem[];
+}
+
+/** Import selected MCP servers, skills, and recent chats into Atlas. */
+export interface CodeImportApplyParams {
+  request_key?: string | null;
+  workspace_root?: string | null;
+  source?: CodeImportSourceFilter;
+  mcp_ids?: string[];
+  skill_ids?: string[];
+  chat_ids?: string[];
+  import_all?: boolean;
+}
+
+/** Per-category counts for imported or skipped items. */
+export interface CodeImportCounts {
+  mcp_servers?: number;
+  skills?: number;
+  chats?: number;
+}
+
+/** One item that failed to import without blocking the remaining selections. */
+export interface CodeImportErrorItem {
+  id: string;
+  category: CodeImportErrorCategory;
+  message: string;
+}
+
+/** Summary of an applied import: imported counts, skipped duplicates, and per-item errors. */
+export interface CodeImportApplyResult {
+  imported: CodeImportCounts;
+  skipped: CodeImportCounts;
+  errors?: CodeImportErrorItem[];
+  imported_session_ids?: string[];
+}
+
 // atlas.api.contracts.code_remote_ops: Remote-parity Atlas Code device methods over WS /device:
 // turn checkpoints, live git diff snapshots for CodeAdvisor, pre-compaction transcript archiving,
 // and isolated task worktrees.
@@ -3710,6 +3800,7 @@ export interface CodeSessionGitActionParams {
   title?: string | null;
   body?: string | null;
   draft?: boolean;
+  patch?: string | null;
 }
 
 /** List discoverable local and recent git repositories for the Atlas Code repo picker. */
@@ -4095,11 +4186,13 @@ export type CodeGitActionKind =
   | "stage"
   | "unstage"
   | "revert"
+  | "revert_hunk"
   | "commit"
   | "create_branch"
   | "checkout"
   | "worktree_create"
   | "worktree_remove"
+  | "merge_worktree"
   | "push"
   | "create_pr";
 
@@ -4181,6 +4274,7 @@ export interface CodeGitActionParams {
   title?: string | null;
   body?: string | null;
   draft?: boolean;
+  patch?: string | null;
 }
 
 /** Outcome of a user-triggered git action. */
@@ -18403,8 +18497,9 @@ export interface RpcMethods {
   /** List this computer, connected/remembered Atlas Code devices, and SSH config hosts. */
   "code_device.list": { params: CodeDeviceListParams; result: CodeDeviceListResult };
   /**
-   * Run one explicit git action the user pressed (stage, unstage, revert, commit, create_branch,
-   * checkout, worktree_create, worktree_remove, push, create_pr) in an Atlas Code workspace.
+   * Run one explicit git action the user pressed (stage, unstage, revert, revert_hunk, commit,
+   * create_branch, checkout, worktree_create, worktree_remove, merge_worktree, push, create_pr) in
+   * an Atlas Code workspace.
    */
   "code_git.action": { params: CodeSessionGitActionParams; result: CodeGitActionResult };
   /**
@@ -18423,6 +18518,13 @@ export interface RpcMethods {
   "code_git.status": { params: CodeSessionGitStatusParams; result: CodeGitStatusResult };
   /** List the git worktrees and local branches of an Atlas Code workspace's repository. */
   "code_git.worktrees": { params: CodeSessionGitWorktreesParams; result: CodeGitWorktreesResult };
+  /** Import selected MCP servers, skills, and recent chats from Claude Code or Codex into Atlas. */
+  "code_import.apply": { params: CodeImportApplyParams; result: CodeImportApplyResult };
+  /**
+   * Scan local Claude Code and Codex configurations for importable MCP servers, skills, and recent
+   * chats.
+   */
+  "code_import.scan": { params: CodeImportScanParams; result: CodeImportScanResult };
   /** List turn-level workspace checkpoints recorded for an Atlas Code session, newest first. */
   "code_session.checkpoints": {
     params: CodeSessionCheckpointsParams;
@@ -20134,8 +20236,9 @@ export interface DeviceMethods {
   /** Apply hashline-anchored or exact-match edits atomically inside an Atlas Code workspace. */
   "code.edit": { params: CodeEditParams; result: CodeEditResult };
   /**
-   * Run an explicit user-triggered git action (stage, unstage, revert, commit, branch, checkout)
-   * inside an Atlas Code workspace.
+   * Run an explicit user-triggered git action (stage, unstage, revert, revert_hunk, commit, branch,
+   * checkout, worktree_create, worktree_remove, merge_worktree, push, create_pr) inside an Atlas
+   * Code workspace.
    */
   "code.git_action": { params: CodeGitActionParams; result: CodeGitActionResult };
   /** Inspect git branch, status, and repo instruction files for an Atlas Code workspace. */

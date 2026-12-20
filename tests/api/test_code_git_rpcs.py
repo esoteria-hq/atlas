@@ -292,6 +292,7 @@ def test_a_desktop_workspace_is_asked_over_the_device_line(client: TestClient, r
         "title": None,
         "body": None,
         "draft": False,
+        "patch": None,
     }
     assert (
         rpc.call("code_session.get", {"session_id": created["session_id"]})["session"]["branch"]

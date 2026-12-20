@@ -267,11 +267,13 @@ type CodeGitActionKind = Literal[
     "stage",
     "unstage",
     "revert",
+    "revert_hunk",
     "commit",
     "create_branch",
     "checkout",
     "worktree_create",
     "worktree_remove",
+    "merge_worktree",
     "push",
     "create_pr",
 ]
@@ -381,6 +383,7 @@ class CodeGitActionParams(BaseModel):
     title: str | None = None
     body: str | None = None
     draft: bool = False
+    patch: str | None = None
 
 
 class CodeGitActionResult(BaseModel):
@@ -607,8 +610,9 @@ CODE_DEVICE_METHODS: tuple[MethodContract[Any, Any], ...] = (
         "code.git_action",
         CodeGitActionParams,
         CodeGitActionResult,
-        "Run an explicit user-triggered git action (stage, unstage, revert, commit, branch,"
-        " checkout) inside an Atlas Code workspace.",
+        "Run an explicit user-triggered git action (stage, unstage, revert, revert_hunk, commit,"
+        " branch, checkout, worktree_create, worktree_remove, merge_worktree, push, create_pr)"
+        " inside an Atlas Code workspace.",
     ),
     MethodContract(
         "code.script",

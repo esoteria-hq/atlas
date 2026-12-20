@@ -206,6 +206,7 @@ class CodeSessionGitActionParams(Keyed):
     title: str | None = None
     body: str | None = None
     draft: bool = False
+    patch: str | None = None
 
 
 class CodeGitReposParams(BaseModel):

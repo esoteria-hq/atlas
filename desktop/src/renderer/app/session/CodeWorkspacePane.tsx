@@ -14,20 +14,31 @@ import {
   useCodeGitStatus,
   useCodeRunCommand,
 } from "../../api/code-sessions";
+import { useEngine } from "../../api/engine-context";
 import { Icon } from "../../components/icon";
 import { Skeleton } from "../../components/page";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
-import { Textarea } from "../../components/ui/textarea";
 import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import type { ToolStep, TranscriptMessage } from "../../store/chat";
 import type { CodeWorkspaceTab } from "../../store/side-pane";
-import { useBoxHandles } from "./box-handle";
 import { useChatStores } from "./chat-context";
 import { CodeBrowserTab, extractLocalhostUrl } from "./CodeBrowserTab";
 import { CommandCard, type ManualRun, manualEntry, stepEntry } from "./CodeCommandCard";
-import { type GitActionExtras, PushAndPrBar, UndoTurnControl } from "./CodeWorkspaceActions";
+import {
+  CodeDiffViewer,
+  type DiffHunk,
+  DiffReviewBar,
+  type DiffReviewComment,
+  formatDiffReviewComments,
+} from "./CodeDiffViewer";
+import {
+  buildExtendedGitActionParams,
+  type GitActionExtras,
+  PushAndPrBar,
+  UndoTurnControl,
+} from "./CodeWorkspaceActions";
 
 function detectDevServerUrl(steps: readonly ToolStep[], runs: readonly ManualRun[]): string | null {
   let detected: string | null = null;
@@ -200,13 +211,24 @@ function ChangesTab({
   sessionId: string;
   onComment: ((text: string) => void) | undefined;
 }) {
+  const engine = useEngine();
+  const chatStore = useChatStores().chat;
+  const chatState = useStore(chatStore.$chat);
   const status = useCodeGitStatus(sessionId);
   const [selected, setSelected] = useState<string | null>(null);
   const [staged, setStaged] = useState(false);
+  const [prevSession, setPrevSession] = useState(sessionId);
+  const [drafts, setDrafts] = useState<DiffReviewComment[]>([]);
+  const [sendingReview, setSendingReview] = useState(false);
   const diff = useCodeGitDiff(sessionId, { path: selected, staged });
   const action = useCodeGitAction();
   const [message, setMessage] = useState("");
   const [arming, setArming] = useState<string | null>(null);
+
+  if (prevSession !== sessionId) {
+    setPrevSession(sessionId);
+    setDrafts([]);
+  }
 
   const run = async (
     kind: CodeGitActionKind,
@@ -229,6 +251,63 @@ function ChangesTab({
       toast(done.pr_url || done.summary || "Done.");
     }
     return done;
+  };
+
+  const revertHunk = async (_hunk: DiffHunk, patch: string) => {
+    const payload = buildExtendedGitActionParams({
+      session_id: sessionId,
+      action: "revert_hunk",
+      patch,
+    });
+    const res = await attempt(action.mutateAsync(payload));
+    if (!res.ok) {
+      toast(errorWords(res.error, "Atlas couldn't revert that hunk."));
+      return;
+    }
+    const done = res.value;
+    if ("ok" in done && !done.ok) {
+      toast(done.summary || "Git couldn't revert that hunk.");
+      return;
+    }
+    toast(("summary" in done && done.summary) || "Reverted hunk.");
+    void status.refetch();
+    void diff.refetch();
+  };
+
+  const sendReviewComments = async () => {
+    if (drafts.length === 0 || sendingReview) return;
+    const text = formatDiffReviewComments(drafts);
+    const count = drafts.length;
+    setSendingReview(true);
+    let sent = true;
+    if (onComment) {
+      onComment(text);
+    } else if (
+      typeof chatStore.send === "function" &&
+      chatState.sessionId === sessionId &&
+      chatState.connection === "open"
+    ) {
+      if (!chatStore.send(text)) {
+        toast("Atlas can't take those review comments right now.");
+        sent = false;
+      }
+    } else {
+      const res = await attempt(
+        engine.request("prompt.submit", {
+          session_id: sessionId,
+          text,
+          client_message_id: crypto.randomUUID(),
+        }),
+      );
+      if (!res.ok) {
+        toast(errorWords(res.error, "Atlas couldn't submit those review comments."));
+        sent = false;
+      }
+    }
+    setSendingReview(false);
+    if (!sent) return;
+    setDrafts([]);
+    toast(`Sent ${count} review ${count === 1 ? "comment" : "comments"} to Atlas.`);
   };
 
   if (status.isError)
@@ -425,13 +504,28 @@ function ChangesTab({
             ))}
           </ul>
         )}
-        <DiffView
+        <CodeDiffViewer
           key={`${selected ?? ""}:${staged}`}
           path={selected}
+          staged={staged}
           read={diff}
+          drafts={drafts}
+          onAddDraft={(draft) => setDrafts((prev) => [...prev, draft])}
+          onUpdateDraft={(id, body) =>
+            setDrafts((prev) => prev.map((item) => (item.id === id ? { ...item, body } : item)))
+          }
+          onDeleteDraft={(id) => setDrafts((prev) => prev.filter((item) => item.id !== id))}
+          onRevertHunk={revertHunk}
+          reverting={action.isPending}
           onComment={onComment}
         />
       </div>
+      <DiffReviewBar
+        count={drafts.length}
+        sending={sendingReview}
+        onClear={() => setDrafts([])}
+        onSend={() => void sendReviewComments()}
+      />
       <form
         aria-label="Commit"
         className="flex flex-none items-center gap-1.5 border-t border-hair bg-paper px-3 py-2"
@@ -467,109 +561,7 @@ function ChangesTab({
           Commit
         </Button>
       </form>
-      <PushAndPrBar busy={action.isPending} onRun={run} />
-    </div>
-  );
-}
-
-function DiffView({
-  path,
-  read,
-  onComment,
-}: {
-  path: string | null;
-  read: ReturnType<typeof useCodeGitDiff>;
-  onComment: ((text: string) => void) | undefined;
-}) {
-  const box = useBoxHandles();
-  const [commenting, setCommenting] = useState(false);
-  const [note, setNote] = useState("");
-  const send = () => {
-    const words = note.trim();
-    if (!words) return;
-    const text = path ? `Review note on \`${path}\`: ${words}` : `Review note: ${words}`;
-    if (onComment) onComment(text);
-    else if (box?.put(text, path ? `Note on ${path}` : "Review note")) box.focus();
-    else {
-      void navigator.clipboard?.writeText(text);
-      toast("Copied the note. Paste it into your message.");
-    }
-    setNote("");
-    setCommenting(false);
-  };
-  if (read.isError)
-    return (
-      <p role="alert" className="m-0 text-meta text-ink-3">
-        {errorWords(read.error, "Atlas couldn't read this diff.")}
-      </p>
-    );
-  if (!read.data) return <Skeleton />;
-  const { diff, truncated } = read.data;
-  const lines = diff ? diff.split("\n") : [];
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <span className="min-w-0 flex-1 truncate font-mono text-faint text-ink-3">
-          {path ?? "All files"}
-        </span>
-        <Button
-          variant="faint"
-          size="sm"
-          aria-pressed={commenting}
-          onClick={() => setCommenting((open) => !open)}
-        >
-          <Icon name="pen" size="xs" />
-          Comment
-        </Button>
-      </div>
-      {commenting && (
-        <div className="flex flex-col gap-1.5">
-          <Textarea
-            aria-label="Review note"
-            placeholder={path ? `A note on ${path} for Atlas` : "A note on these changes for Atlas"}
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-          />
-          <div className="flex justify-end gap-1">
-            <Button size="sm" variant="ghost" onClick={() => setCommenting(false)}>
-              Cancel
-            </Button>
-            <Button size="sm" variant="primary" disabled={!note.trim()} onClick={send}>
-              Send to Atlas Code
-            </Button>
-          </div>
-        </div>
-      )}
-      {truncated && (
-        <p className="m-0 text-faint text-ink-3">
-          Diff output was shortened to keep this view fast.
-        </p>
-      )}
-      {lines.length === 0 ? (
-        <p className="m-0 text-meta text-ink-3">No diff to show here.</p>
-      ) : (
-        <pre
-          aria-label="Unified diff"
-          className="m-0 overflow-x-auto rounded-md border border-hair bg-paper p-3 font-mono text-faint leading-relaxed"
-        >
-          {lines.map((line, index) => (
-            <div
-              key={index}
-              className={cn(
-                line.startsWith("+") && !line.startsWith("+++")
-                  ? "text-done"
-                  : line.startsWith("-") && !line.startsWith("---")
-                    ? "text-ink"
-                    : line.startsWith("@@") || line.startsWith("diff --git")
-                      ? "text-ink-3"
-                      : "text-ink-2",
-              )}
-            >
-              {line || " "}
-            </div>
-          ))}
-        </pre>
-      )}
+      <PushAndPrBar sessionId={sessionId} busy={action.isPending} onRun={run} />
     </div>
   );
 }
