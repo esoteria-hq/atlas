@@ -173,6 +173,8 @@ from atlas.tools.tool_context import ServiceContext as ServiceContext
 from atlas.tools.tool_context import StepWaiting as StepWaiting
 from atlas.tools.tool_context import Targeted as Targeted
 from atlas.tools.tool_context import ToolContext as ToolContext
+from atlas.tools.tool_context import WebExcerpt as WebExcerpt
+from atlas.tools.tool_context import WebExtractFailed as WebExtractFailed
 from atlas.tools.tool_context import review_failed as review_failed
 from atlas.tools.tool_effects import only_reads as only_reads
 from atlas.tools.tool_effects import parallel_safe as parallel_safe

@@ -62,6 +62,7 @@ from atlas.harness.subscription_web_search import SubscriptionSearcher
 from atlas.harness.titles import TitleListener, Titler
 from atlas.harness.vision import Looker
 from atlas.harness.wall_clock import utc_now
+from atlas.harness.web_extract import WebExtractor
 from atlas.memory.context import MEMORY_CHANGED, RECALLED_MEMORY
 from atlas.memory.store import MemoryStore
 from atlas.one_off_tasks import OneOffTasks
@@ -197,6 +198,7 @@ class Agent:
         status_rt = status_lines.StatusLineRuntime(eff.status_line, clock, self.one_offs, on_status)
         self.status_lines = status_lines.StatusLineDirector(connection, side, status_rt)
         self._looker = Looker(connection, self._transport, effort=eff.vision, clock=clock)
+        self._web_extractor = WebExtractor(connection, side, effort=eff.status_line, clock=clock)
         self._subscription_web = SubscriptionSearcher(connection, clock)
         self._plan_pictures = PlanPictures(connection)
         self._compressor = Compressor(
@@ -596,6 +598,7 @@ class Agent:
                 plan_pictures=self._plan_pictures,
                 transcriber=self._transcriber,
                 look_at=self._looker.for_session(task.session_id),
+                extract_web=self._web_extractor.for_session(task.session_id),
                 devices=self._devices,
                 coding_wire=self._transport.coding_wire,
                 ask_advisor=code_run.advisor_for_task(self._advisor, task),

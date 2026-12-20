@@ -11,8 +11,10 @@ from atlas.store import model_keys
 if TYPE_CHECKING:
     from atlas.harness.openai_transport import ModelRequest
 
-FAST_SIDE_SCOPES: frozenset[str] = frozenset({"title", "status_line"})
-WARM_SIDE_SCOPES: frozenset[str] = frozenset({"title", "status_line", "auto_review", "vision"})
+FAST_SIDE_SCOPES: frozenset[str] = frozenset({"title", "status_line", "web_extract"})
+WARM_SIDE_SCOPES: frozenset[str] = frozenset(
+    {"title", "status_line", "auto_review", "vision", "web_extract"}
+)
 CLAUDE_FAST_MODEL = "haiku"
 type Slot = Literal["primary", "background", "subagent", "side"]
 

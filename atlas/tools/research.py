@@ -35,7 +35,7 @@ from atlas.tools.registry import (
     schema_from_model,
     tool_error,
 )
-from atlas.tools.saved import kept
+from atlas.tools.saved import kept, saved_whole
 from atlas.tools.services import (
     FoundPicture,
     SearchEvidence,
@@ -43,6 +43,7 @@ from atlas.tools.services import (
     WebPage,
 )
 from atlas.tools.untrusted import FROM_THE_WEB, carries_a_secret, secret_refusal
+from atlas.tools.web_extract import ExtractBudget, extract_verbatim
 from atlas.tools.wording import counted
 from atlas.web_providers import WebProvider
 
@@ -345,10 +346,19 @@ async def web_fetch(args: JsonObject, context: ToolContext) -> str:
     if secret := [url for url in urls if carries_a_secret(url)]:
         return tool_error(secret_refusal(secret[0]))
     chars = max(_LEAST_PAGE_CHARS, count(args, "max_chars", PAGE_CHARS, at_most=_MOST_PAGE_CHARS))
+    purpose = text(args, "purpose")
+    raw_budget = text(args, "budget")
+    budget: ExtractBudget = raw_budget if raw_budget in ("low", "medium", "high") else "medium"
     via = route()
     if via == "free" or isinstance(via, OwnKey):
-        return _pages_read(
-            await _read_own_way(via, urls, context, fresh=flag(args, "fresh")), chars, context, ""
+        return await _pages_read(
+            await _read_own_way(via, urls, context, fresh=flag(args, "fresh")),
+            chars,
+            context,
+            "",
+            purpose=purpose,
+            budget=budget,
+            explicit_max_chars=args.get("max_chars") is not None,
         )
     web = context.services.web
     if via is None or web is None:
@@ -362,7 +372,15 @@ async def web_fetch(args: JsonObject, context: ToolContext) -> str:
         if cloud_computer_configured()
         else ""
     )
-    return _pages_read(pages, chars, context, browser)
+    return await _pages_read(
+        pages,
+        chars,
+        context,
+        browser,
+        purpose=purpose,
+        budget=budget,
+        explicit_max_chars=args.get("max_chars") is not None,
+    )
 
 
 async def _read_own_way(
@@ -405,23 +423,51 @@ async def _read_plainly_first(urls: list[str], context: ToolContext) -> list[_Re
     return [next(opened) if isinstance(read, plain_pages.NeedsBrowser) else read for read in plain]
 
 
-def _pages_read(
+async def _pages_read(
     pages: Sequence[_ReadPage],
     chars: int,
     context: ToolContext,
     browser: str,
+    *,
+    purpose: str | None = None,
+    budget: ExtractBudget = "medium",
+    explicit_max_chars: bool = False,
 ) -> str:
     readable = sum(1 for page in pages if page.text is not None)
     chars = min(chars, ALL_PAGES_CHARS // max(1, readable))
-    read: list[JsonObject] = []
-    for page in pages:
+
+    async def render_page(page: _ReadPage) -> JsonObject:
         if page.text is None:
-            read.append({"url": page.url, "error": page.error, **page.metadata()})
-            continue
+            return {"url": page.url, "error": page.error, **page.metadata()}
         if context.run_state.task and context.run_state.task.toolset == "financial":
             record_source(provider="web", resource=page.url, kind="public page")
-        shown = kept(context, page.url.split("://", 1)[-1], page.text, chars)
-        read.append({"url": page.url, "text": shown.text, **shown.saved, **page.metadata()})
+        title = page.url.split("://", 1)[-1]
+        if purpose:
+            extracted = await extract_verbatim(
+                page.text,
+                purpose,
+                budget=budget,
+                max_chars=chars if explicit_max_chars else None,
+                model_select=context.services.extract_web,
+            )
+            saved_meta = (
+                saved_whole(context, title, page.text)
+                if extracted.kept_chars < extracted.raw_chars
+                else {}
+            )
+            return {
+                "url": page.url,
+                "text": extracted.text,
+                "extraction": extracted.mode,
+                "raw_chars": extracted.raw_chars,
+                "kept_chars": extracted.kept_chars,
+                **saved_meta,
+                **page.metadata(),
+            }
+        shown = kept(context, title, page.text, chars)
+        return {"url": page.url, "text": shown.text, **shown.saved, **page.metadata()}
+
+    read = list(await asyncio.gather(*(render_page(page) for page in pages)))
     failed = sum(1 for page in pages if page.text is None)
     if failed == len(pages):
         reasons = "; ".join(f"{page.url}: {page.error}" for page in pages)
@@ -515,6 +561,16 @@ class WebFetchParams(BaseModel):
         description="Required. The URL to fetch. The content will be converted to a"
         " readable markdown format.",
     )
+    purpose: str | None = Field(
+        default=None,
+        description="What you are looking for on this page. When set, Atlas returns only the"
+        " verbatim passages relevant to this purpose and saves the full raw page in saved/.",
+    )
+    budget: Literal["low", "medium", "high"] | None = Field(
+        default=None,
+        description="Excerpt size when purpose is set: low (~1,500 chars), medium (~4,000 chars,"
+        " default), or high (~10,000 chars).",
+    )
     max_chars: int | None = Field(default=None, description="How much of the page comes back.")
     fresh: bool | None = Field(
         default=None,
@@ -554,8 +610,10 @@ _FETCH_SCHEMA: JsonObject = schema_from_model(
     " case: with no cloud computer, a picture WebSearch found (its images) is kept as a file"
     " that shows in the chat.\n"
     "- One page a call; read several pages with several calls at once.\n\n"
-    "A long page comes back as its start and end and is saved whole in saved/, so"
-    " SearchFiles finds words anywhere in it and Read reads any part. max_chars is how"
+    "Pass purpose when you know what you need from a long page: Atlas extracts only the relevant"
+    " verbatim passages within budget (low, medium, high) and saves the full raw page in saved/."
+    " Without purpose, a long page comes back as its start and end and is saved whole in saved/,"
+    " so SearchFiles finds words anywhere in it and Read reads any part. max_chars is how"
     f" much of the page comes back (default {PAGE_CHARS:,}, from {_LEAST_PAGE_CHARS:,} to"
     f" {_MOST_PAGE_CHARS:,}). A page that can't be read (behind a sign-in, built only by"
     " JavaScript, or blocking robots) says so; that is not evidence the page does not exist:"
