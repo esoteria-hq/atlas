@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-from atlas.config import execution_policy
+from atlas.config import execution_policy, token_trials
 from atlas.harness import (
     after_step,
     codex_program,

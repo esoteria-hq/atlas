@@ -162,12 +162,52 @@ def skill_catalog_prompt(
     `LIST_SHARE` of `model`'s context window (`skill_list`)."""
     if "Skill" not in tool_names:
         return ""
+    from atlas.config import token_trials
+
+    if "compact_skills_catalog" in token_trials():
+        return _compact_skill_catalog_prompt(tool_names, subagent=subagent, connected=connected)
     found = _listed_skills(tool_names, model=model, subagent=subagent, connected=connected)
     if found is None:
         return ""
     skills, lines = found
     rules = _load_first(skills, tool_names, subagent=subagent)
     return "\n".join([_SKILLS, *rules, _OPENING, *lines])
+
+
+def _compact_skill_catalog_prompt(
+    tool_names: Collection[str],
+    *,
+    subagent: bool,
+    connected: Collection[str],
+) -> str:
+    from atlas.skills.catalog import catalog, metadata_entries
+    from atlas.tools.skill_guides import connector_guides, core_skills, listed
+
+    avail: list[dict[str, Any]] = [
+        skill
+        for skill in metadata_entries(listed(catalog(frozenset(tool_names)), connected))
+        if subagent or not skill.get("subagent_only")
+    ]
+    if not avail:
+        return ""
+    guides = set(connector_guides().keys())
+    keep_names = CHAT_LOAD_FIRST | core_skills()
+    always = [
+        skill
+        for skill in avail
+        if (
+            skill.get("name") in keep_names
+            or skill.get("name") in guides
+            or skill.get("origin") != "bundled"
+        )
+        and not str(skill.get("name") or "").startswith("site-")
+    ]
+    lines = skill_list(always, room=18_000)
+    if not lines:
+        return ""
+    rules = _load_first(avail, tool_names, subagent=subagent)
+    tail = [OMITTED] if len(always) < len(avail) and lines[-1] not in (SHORTENED, OMITTED) else []
+    return "\n".join([_SKILLS, *rules, _OPENING, *lines, *tail])
 
 
 def agent_skills_block(
@@ -184,8 +224,13 @@ def agent_skills_block(
     if "Skill" not in tool_names:
         return ""
     from atlas import config_embeddings
+    from atlas.config import token_trials
 
-    if compact or config_embeddings.active_embedding_model() is not None:
+    if (
+        compact
+        or "compact_skills_catalog" in token_trials()
+        or config_embeddings.active_embedding_model() is not None
+    ):
         return _compact_agent_skills(
             tool_names, connected=connected, with_rules=with_rules, include_core=not compact
         )
@@ -223,9 +268,12 @@ def _compact_agent_skills(
     always = [
         skill
         for skill in avail
-        if skill.get("name") in keep_names
-        or skill.get("name") in guides
-        or skill.get("origin") != "bundled"
+        if (
+            skill.get("name") in keep_names
+            or skill.get("name") in guides
+            or skill.get("origin") != "bundled"
+        )
+        and not str(skill.get("name") or "").startswith("site-")
     ]
     always_lines = skill_list(always, room=28_000 if include_core else 20_000)
     first, _ = _OPENING.split("\n", 1)

@@ -5,7 +5,7 @@ import json
 from collections.abc import AsyncIterable, AsyncIterator, Sequence
 from typing import Any, cast
 
-from atlas.config import Effort
+from atlas.config import Effort, token_trials
 from atlas.pictures import Picture
 from atlas.store.sessions import JsonObject
 from atlas.store.usage import Usage
@@ -20,15 +20,24 @@ _OPENING = (
     f" names; you have them as {ATLAS_TOOLS}<name> (SendToUser is {ATLAS_TOOLS}SendToUser)."
     " Call one tool at a time."
 )
+_OPENING_PARALLEL = (
+    "The chat so far, from Atlas's record. The instructions above call your tools by their"
+    f" names; you have them as {ATLAS_TOOLS}<name> (SendToUser is {ATLAS_TOOLS}SendToUser)."
+    " Batch independent read tool calls in parallel when useful."
+)
 _CLOSING = "Carry on from the last message above."
 _PICTURE = "(a picture)"
 
 
-def first_message(items: Sequence[JsonObject], opening: str = _OPENING) -> tuple[PromptPart, ...]:
+def first_message(
+    items: Sequence[JsonObject], opening: str | None = None
+) -> tuple[PromptPart, ...]:
     """The chat so far after `opening`, each of the Responses API input `items` one tagged block in
     order: the user's words and any attached pictures, Atlas's notes (the session context and Task
     notes), the words and calls of Atlas's earlier steps and each call's result; reasoning is left
     out, as it went only to the model that wrote it."""
+    if opening is None:
+        opening = _OPENING_PARALLEL if "parallel_subscription_tools" in token_trials() else _OPENING
     return _join_blocks([[opening], *_blocks(items), [_CLOSING]])
 
 

@@ -157,6 +157,10 @@ async def prepare_redirect(
 
 
 _CODEX_CHAT_OPENING = "The chat so far, from Atlas's record. Call one tool at a time."
+_CODEX_CHAT_OPENING_PARALLEL = (
+    "The chat so far, from Atlas's record. Batch independent read tool calls in parallel when"
+    " useful."
+)
 _CODEX_CODE_OPENING = (
     "The chat so far, from Atlas's record. Batch multi-file reads or searches via CodeScript "
     "or parallel read-only tool calls when helpful."
@@ -177,9 +181,15 @@ class SubscriptionCodeState:
 
 def codex_opening(run: RunContext) -> str:
     """Return the opening prompt hint for a Codex subscription thread."""
+    from atlas.config import token_trials
+
     if run.tool_context.run.kind.name == "code":
         return _CODEX_CODE_OPENING
-    return _CODEX_CHAT_OPENING
+    return (
+        _CODEX_CHAT_OPENING_PARALLEL
+        if "parallel_subscription_tools" in token_trials()
+        else _CODEX_CHAT_OPENING
+    )
 
 
 async def after_subscription_code_step(

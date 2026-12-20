@@ -655,6 +655,11 @@ class ExecutionPolicy(BaseModel):
 TOKEN_TRIALS = (
     "task_note_definitions_in_prompt",
     "browser_history_compaction",
+    "parallel_subscription_tools",
+    "compact_skills_catalog",
+    "lean_eager_tools",
+    "compact_tool_results",
+    "compact_system_prompt",
 )
 
 

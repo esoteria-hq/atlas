@@ -290,20 +290,55 @@ DEFINED_ANYWHERE = CORE.union(
 )
 
 
+# Under `lean_eager_tools`, low-frequency tools (<4% run share in production traces) stay
+# discoverable via GetDynamicTools/CallDynamicTool rather than riding along in every request.
+LEAN_CHAT_OFFLOADED = frozenset(
+    {
+        "UpdateRoutine",
+        "UpdateOpenItems",
+        "DraftExternalMessage",
+        "UpdateRolodex",
+        "UpdateMemory",
+        "RecallMemory",
+        "Screenshot",
+        "ReactToMessage",
+        *NEWS_TOOLS,
+    }
+)
+LEAN_CORE_OFFLOADED = frozenset(
+    {
+        "SaveEmailDraft",
+        "UpdateMemory",
+        "RecallMemory",
+        "ListVaultEntries",
+        "ReadPageElements",
+        "EditFile",
+        "ReadRolodexIndex",
+    }
+)
+
+
 def defined(toolset: str, size: PromptSize = "full") -> frozenset[str]:
     """The tools a kind of run defines in every request, before narrowing to what it may use: a
     chat's or Compose press's always-sent tools (its core ones on the slim prompt), Atlas Code's
     direct toolset, or `CORE` (or `SLIM_BACKGROUND_CORE` on a local model server) plus the run's
     own additions."""
+    lean = size == "full" and "lean_eager_tools" in config.token_trials()
     if toolset == "chat":
-        return SLIM_CHAT_SENT if size == "slim" else CHAT_ALWAYS_SENT
+        if size == "slim":
+            return SLIM_CHAT_SENT
+        return CHAT_ALWAYS_SENT - LEAN_CHAT_OFFLOADED if lean else CHAT_ALWAYS_SENT
     if toolset == "direct_chat":
-        return SLIM_DIRECT_CHAT_SENT if size == "slim" else DIRECT_CHAT_ALWAYS_SENT
+        if size == "slim":
+            return SLIM_DIRECT_CHAT_SENT
+        return DIRECT_CHAT_ALWAYS_SENT - LEAN_CHAT_OFFLOADED if lean else DIRECT_CHAT_ALWAYS_SENT
     if toolset == "code":
         return _CODE_TOOLS
     if toolset == "compose":
         return SLIM_COMPOSE_SENT if size == "slim" else COMPOSE_ALWAYS_SENT
-    base = SLIM_BACKGROUND_CORE if size == "slim" else CORE
+    base = (
+        SLIM_BACKGROUND_CORE if size == "slim" else (CORE - LEAN_CORE_OFFLOADED if lean else CORE)
+    )
     return base | _ADDED.get(toolset, frozenset())
 
 
@@ -323,7 +358,13 @@ CLOUD_COMPUTER_ONLY_EAGER = frozenset({"SearchFiles"})
 def withheld_without_cloud_computer(toolset: str) -> frozenset[str]:
     """The defined tools a kind of run sends eagerly only while a cloud computer is configured,
     leaving them discoverable in the catalog otherwise."""
-    if toolset == "child" and not config.has_cloud_computer():
+    if config.has_cloud_computer():
+        return frozenset()
+    if "lean_eager_tools" in config.token_trials():
+        return (
+            (CLOUD_COMPUTER_ONLY_EAGER | {"Shell"}) if toolset == "child" else frozenset({"Shell"})
+        )
+    if toolset == "child":
         return CLOUD_COMPUTER_ONLY_EAGER
     return frozenset()
 
