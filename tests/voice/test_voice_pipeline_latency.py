@@ -523,7 +523,7 @@ def test_local_speech_server_stays_warm_across_takes_switches_models_and_recover
             # Kill the resident server to verify crash recovery on the next take.
             first_pid = int(starts[0].split()[0])
             os.kill(first_pid, signal.SIGKILL)
-            until(lambda: _pid_gone(first_pid))
+            await _wait_pid_gone(first_pid)
 
             stream = await LocalStt(PARAKEET_V3, models, _clock).open(take_id="recovered")
             await stream.send(SPEECH)
@@ -544,14 +544,18 @@ def test_local_speech_server_stays_warm_across_takes_switches_models_and_recover
     asyncio.run(exercise())
 
 
-def _pid_gone(pid: int) -> bool:
+async def _wait_pid_gone(pid: int) -> None:
     import os
 
-    try:
-        os.kill(pid, 0)
-    except OSError:
-        return True
-    return False
+    deadline = time.monotonic() + 5.0
+    while time.monotonic() < deadline:
+        try:
+            os.kill(pid, 0)
+        except OSError:
+            return
+        # Yield to the event loop so asyncio's child watcher can reap the zombie on Linux.
+        await asyncio.sleep(0.02)
+    raise AssertionError(f"process {pid} did not exit within 5 s")
 
 
 def test_macos_arm64_pins_metal_runtime_with_auto_device(monkeypatch: pytest.MonkeyPatch) -> None:
