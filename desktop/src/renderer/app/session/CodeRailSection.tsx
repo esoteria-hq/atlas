@@ -11,6 +11,7 @@ import { useNavigator } from "../../store/nav";
 import { usePinnedChats } from "../../store/pinned-chats";
 import { togglePinnedChatSynced } from "../../store/sync-state";
 import { useChatStores } from "./chat-context";
+import { CodeMachineMenu } from "./CodeMachineMenu";
 import { RenameField } from "./RenameField";
 import { SessionMenu } from "./SessionMenu";
 import { sessionName } from "./session-name";
@@ -23,6 +24,8 @@ interface CodeThread {
   workspace: string;
   worktree: string;
   branch: string;
+  deviceId: string | null;
+  deviceName: string | null;
   /** Its line in the chat list, for its menu; null for a thread with no message yet. */
   entry: SessionListEntry | null;
 }
@@ -32,6 +35,8 @@ interface RepoGroup {
   repo: string;
   workspace: string;
   name: string;
+  deviceId: string | null;
+  deviceName: string | null;
   threads: CodeThread[];
 }
 
@@ -72,6 +77,8 @@ function codeThreads(
       workspace,
       worktree: pathBasename(workspace),
       branch: entry.code.branch || view?.branch || "",
+      deviceId: view?.device_id ?? null,
+      deviceName: view?.device_name?.trim() || view?.device_id || null,
       entry,
     });
   }
@@ -85,6 +92,8 @@ function codeThreads(
       workspace: session.workspace_root,
       worktree: pathBasename(session.workspace_root),
       branch: session.branch ?? "",
+      deviceId: session.device_id ?? null,
+      deviceName: session.device_name?.trim() || session.device_id || null,
       entry: null,
     });
   }
@@ -94,31 +103,38 @@ function codeThreads(
 function groupByRepo(threads: readonly CodeThread[]): RepoGroup[] {
   const groups = new Map<string, RepoGroup>();
   for (const thread of threads) {
-    const key = thread.repo || thread.workspace;
+    const key = `${thread.deviceId ?? "local"}::${thread.repo || thread.workspace}`;
     const group = groups.get(key);
-    if (group) group.threads.push(thread);
-    else
+    if (group) {
+      group.threads.push(thread);
+      if (!group.deviceName && thread.deviceName) group.deviceName = thread.deviceName;
+    } else
       groups.set(key, {
         key,
         repo: thread.repo,
         workspace: thread.workspace,
         name: canonicalRepoName(thread.repo, thread.workspace),
+        deviceId: thread.deviceId,
+        deviceName: thread.deviceName,
         threads: [thread],
       });
   }
   return [...groups.values()];
 }
 
-/** Starts a coding thread in `workspace_root` and opens it. */
+/** Starts a coding thread in `workspace_root` (optionally on a remote machine) and opens it. */
 function useStartCodeThread() {
   const { sessions } = useChatStores();
   const navigator = useNavigator();
   const create = useCodeSessionCreate();
-  const start = async (workspace: string) => {
+  const start = async (workspace: string, deviceId: string | null = null) => {
     const root = workspace.trim();
     if (!root) return;
     try {
-      const made = await create.mutateAsync({ workspace_root: root });
+      const made = await create.mutateAsync({
+        workspace_root: root,
+        ...(deviceId ? { device_id: deviceId } : {}),
+      });
       sessions.refresh();
       if ("session" in made) navigator.go("session", { id: made.session.session_id });
     } catch (error) {
@@ -164,9 +180,9 @@ export function CodeRailSection({
       {picking && (
         <RepoPicker
           busy={busy}
-          onPick={(path) => {
+          onPick={(path, deviceId) => {
             setPicking(false);
-            void start(path);
+            void start(path, deviceId);
           }}
         />
       )}
@@ -194,7 +210,7 @@ export function CodeRailSection({
               busy={busy}
               freshOf={freshOf}
               waitsOf={waitsOf}
-              onNew={() => void start(group.workspace)}
+              onNew={() => void start(group.workspace, group.deviceId)}
             />
           ))}
         </div>
@@ -219,9 +235,15 @@ function RepoRows({
   onNew: () => void;
 }) {
   const [open, setOpen] = useState(true);
-  const fullTip = group.repo ? `${group.repo} (${group.workspace})` : group.workspace;
+  const baseTip = group.repo ? `${group.repo} (${group.workspace})` : group.workspace;
+  const fullTip = group.deviceId ? `${baseTip} on ${group.deviceName || group.deviceId}` : baseTip;
+  const railRepoAttr = group.deviceId ? group.key : group.repo || group.workspace;
   return (
-    <div data-rail-repo={group.key} className="flex flex-col gap-0.5">
+    <div
+      data-rail-repo={railRepoAttr}
+      data-rail-device={group.deviceId ?? undefined}
+      className="flex flex-col gap-0.5"
+    >
       <div className="group/repo flex h-[28px] min-w-0 items-center gap-1 pl-1 text-meta text-ink-2">
         <button
           data-raw="row"
@@ -233,6 +255,15 @@ function RepoRows({
         >
           <Icon name={open ? "down" : "chev"} size="xs" className="text-ink-3" />
           <span className="min-w-0 flex-1 truncate font-medium">{group.name}</span>
+          {group.deviceId && (
+            <span
+              data-rail-machine=""
+              className="max-w-[84px] shrink-0 truncate rounded-[4px] border border-hair bg-paper px-1.5 py-0.5 text-faint text-ink-3"
+              title={`Machine: ${group.deviceName || group.deviceId}`}
+            >
+              {group.deviceName || group.deviceId}
+            </span>
+          )}
         </button>
         <Button
           variant="ghost"
@@ -343,8 +374,16 @@ function ThreadRow({
   );
 }
 
-function RepoPicker({ busy, onPick }: { busy: boolean; onPick: (path: string) => void }) {
-  const repos = useCodeGitRepos();
+function RepoPicker({
+  busy,
+  onPick,
+}: {
+  busy: boolean;
+  onPick: (path: string, deviceId: string | null) => void;
+}) {
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
+  const [selectedDeviceName, setSelectedDeviceName] = useState("This computer");
+  const repos = useCodeGitRepos(null, true, selectedDeviceId);
   const [path, setPath] = useState("");
   const found = repos.data ?? [];
   return (
@@ -352,6 +391,19 @@ function RepoPicker({ busy, onPick }: { busy: boolean; onPick: (path: string) =>
       data-repo-picker=""
       className="mb-1.5 flex flex-col gap-1 rounded-[10px] border border-hair bg-paper-2 p-1.5 shadow-card"
     >
+      <div className="flex items-center justify-between gap-1 px-1 pt-0.5">
+        <span className="text-faint text-ink-3">Machine</span>
+        <CodeMachineMenu
+          deviceId={selectedDeviceId}
+          deviceName={selectedDeviceName}
+          align="start"
+          disabled={busy}
+          onSelectDevice={(nextId, nextName) => {
+            setSelectedDeviceId(nextId);
+            setSelectedDeviceName(nextName);
+          }}
+        />
+      </div>
       <div className="px-1.5 pt-0.5 text-faint text-ink-3">Open repository or worktree</div>
       {repos.isPending && <div className="px-1.5 text-faint text-ink-3">Looking for repos</div>}
       {found.length > 0 && (
@@ -366,7 +418,7 @@ function RepoPicker({ busy, onPick }: { busy: boolean; onPick: (path: string) =>
                 type="button"
                 disabled={busy}
                 title={repo.path}
-                onClick={() => onPick(repo.path)}
+                onClick={() => onPick(repo.path, selectedDeviceId)}
                 className="flex h-[28px] w-full min-w-0 items-center gap-2 rounded-md px-1.5 text-left text-meta text-ink-2 hover:bg-paper-3 hover:text-ink"
               >
                 <Icon name="folder" size="xs" />
@@ -385,13 +437,13 @@ function RepoPicker({ busy, onPick }: { busy: boolean; onPick: (path: string) =>
         className="flex items-center gap-1"
         onSubmit={(event) => {
           event.preventDefault();
-          if (path.trim()) onPick(path.trim());
+          if (path.trim()) onPick(path.trim(), selectedDeviceId);
         }}
       >
         <input
           type="text"
-          aria-label="Local folder path"
-          placeholder="/path/to/repo-or-worktree"
+          aria-label={selectedDeviceId ? "Remote folder path" : "Local folder path"}
+          placeholder={selectedDeviceId ? "/path/to/remote/repo" : "/path/to/repo-or-worktree"}
           value={path}
           onChange={(event) => setPath(event.target.value)}
           className="h-[28px] min-w-0 flex-1 rounded-md bg-paper px-2 font-mono text-faint text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] outline-none placeholder:text-ink-3 focus-visible:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"

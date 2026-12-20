@@ -95,6 +95,20 @@ function startEngine(options?: {
       });
     if (method === "code_session.skills") return Promise.resolve({ skills: [] });
     if (method === "code_session.harnesses") return Promise.resolve({ harnesses: [...HARNESSES] });
+    if (method === "code_device.list")
+      return Promise.resolve({
+        devices: [
+          {
+            device_id: null,
+            name: "This computer",
+            platform: "macos",
+            kind: "local",
+            online: true,
+          },
+        ],
+        ssh_hosts: [],
+        manual_command: "atlas connect --new --name <machine> --ssh",
+      });
     return Promise.reject(new Error(`unmocked ${method}`));
   }) as never);
   vi.spyOn(client, "once").mockImplementation(((

@@ -1,7 +1,7 @@
 // Atlas Code's calm composer controls: model/effort, approval, reviewer, context usage ring,
 // and the quiet under-composer line with branch and workspace pickers.
 import { useQuery } from "@tanstack/react-query";
-import { memo, type ReactNode, useState } from "react";
+import { type ReactNode, useState } from "react";
 import type {
   CodeAdvisorEffort,
   CodeApprovalMode,
@@ -10,12 +10,7 @@ import type {
   CodeSessionView,
 } from "../../../contract/generated";
 import { reason } from "../../api";
-import {
-  useCodeGitAction,
-  useCodeGitRepos,
-  useCodeHarnesses,
-  useCodeSessionUpdate,
-} from "../../api/code-sessions";
+import { useCodeGitAction, useCodeHarnesses, useCodeSessionUpdate } from "../../api/code-sessions";
 import { useEngine } from "../../api/engine-context";
 import { modelKeyQuery } from "../../api/model-key";
 import { Icon } from "../../components/icon";
@@ -31,7 +26,11 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { cn } from "../../lib/utils";
-import { BranchMenu, baseName, Check, type CodeSessionPatch, MenuField } from "./CodeBranchMenu";
+import { BranchMenu, Check, type CodeSessionPatch, MenuField } from "./CodeBranchMenu";
+import { CodeMachineMenu } from "./CodeMachineMenu";
+import { AttachRepoButton, RepoMenu } from "./CodeRepoMenu";
+
+export { AttachRepoButton };
 
 type Approval = { mode: CodeApprovalMode; label: string; says: string };
 const ASK: Approval = { mode: "ask", label: "Ask", says: "Ask: approve edits & mutating commands" };
@@ -76,15 +75,6 @@ const installHint = (entry: CodeHarnessChoice): string | undefined => {
   if (entry.installed !== false) return undefined;
   const cmd = entry.command?.trim() || entry.id;
   return `Install \`${cmd}\` to use ${entry.name}`;
-};
-
-const shortRepoName = (codeSession: CodeSessionView): string => {
-  const clean = (codeSession.repo ?? "").trim().replace(/\.git$/, "");
-  if (clean) {
-    const parts = clean.split("/").filter(Boolean);
-    return parts.at(-1) ?? clean;
-  }
-  return baseName(codeSession.workspace_root);
 };
 
 /** What the code controls do to the engine: the one place update and git actions are called. */
@@ -431,8 +421,8 @@ export function CodeComposerInnerControls({
   );
 }
 
-/** Quiet borderless line directly beneath the code composer: repo and branch pickers on the left,
- * coding harness picker on the right. */
+/** Quiet borderless line directly beneath the code composer: machine, repo, and branch pickers
+ * on the left, coding harness picker on the right. */
 export function CodeUnderComposerLine({
   codeSession,
   sessionId,
@@ -446,13 +436,87 @@ export function CodeUnderComposerLine({
   onSwitchBranch: (branch: string, create?: boolean) => void;
   onDetach: () => void;
 }): ReactNode {
+  const engine = useEngine();
+  const [switchingMachine, setSwitchingMachine] = useState(false);
+  const [pendingTarget, setPendingTarget] = useState<{
+    forSessionId: string;
+    forSessionDevice: string | null;
+    deviceId: string | null;
+    deviceName: string;
+  } | null>(null);
+
+  const sessionDeviceId = codeSession.device_id ?? null;
+  const activePending =
+    pendingTarget &&
+    pendingTarget.forSessionId === sessionId &&
+    pendingTarget.forSessionDevice === sessionDeviceId
+      ? pendingTarget
+      : null;
+  const effectiveDeviceId = activePending ? activePending.deviceId : sessionDeviceId;
+  const effectiveDeviceName = activePending
+    ? activePending.deviceName
+    : (codeSession.device_name ?? null);
+
+  const handleSelectDevice = async (nextDeviceId: string | null, nextDeviceName: string) => {
+    if (nextDeviceId === effectiveDeviceId) return;
+    if (nextDeviceId === sessionDeviceId) {
+      setPendingTarget(null);
+      return;
+    }
+    setSwitchingMachine(true);
+    try {
+      const result = await engine.request("code_git.repos", {
+        ...(nextDeviceId ? { device_id: nextDeviceId } : {}),
+        limit: 10,
+      });
+      const first = result.repos[0];
+      if (first) {
+        setPendingTarget(null);
+        onUpdate({
+          ...(nextDeviceId ? { device_id: nextDeviceId } : { clear_device_id: true }),
+          workspace_root: first.path,
+        });
+      } else {
+        setPendingTarget({
+          forSessionId: sessionId,
+          forSessionDevice: sessionDeviceId,
+          deviceId: nextDeviceId,
+          deviceName: nextDeviceName,
+        });
+        toast(`Switched to ${nextDeviceName}. Enter a workspace path in Workspace.`);
+      }
+    } catch (error) {
+      setPendingTarget({
+        forSessionId: sessionId,
+        forSessionDevice: sessionDeviceId,
+        deviceId: nextDeviceId,
+        deviceName: nextDeviceName,
+      });
+      toast(`Couldn't list repos on ${nextDeviceName}: ${reason(error)}`);
+    }
+    setSwitchingMachine(false);
+  };
+
   return (
     <div
       data-code-under-line=""
       className="mt-2 flex items-center justify-between gap-2 px-1.5 text-faint text-ink-3"
     >
       <div className="flex min-w-0 items-center gap-1">
-        <RepoMenu codeSession={codeSession} onUpdate={onUpdate} onDetach={onDetach} />
+        <CodeMachineMenu
+          deviceId={effectiveDeviceId}
+          deviceName={effectiveDeviceName}
+          disabled={switchingMachine}
+          onSelectDevice={(nextId, nextName) => void handleSelectDevice(nextId, nextName)}
+        />
+        <RepoMenu
+          codeSession={codeSession}
+          targetDeviceId={effectiveDeviceId}
+          pendingDeviceChange={activePending !== null}
+          onClearPending={() => setPendingTarget(null)}
+          onUpdate={onUpdate}
+          onDetach={onDetach}
+        />
         <BranchMenu
           codeSession={codeSession}
           sessionId={sessionId}
@@ -547,120 +611,3 @@ function HarnessMenu({
     </MenuShell>
   );
 }
-
-function RepoMenu({
-  codeSession,
-  onUpdate,
-  onDetach,
-}: {
-  codeSession: CodeSessionView;
-  onUpdate: (patch: CodeSessionPatch) => void;
-  onDetach: () => void;
-}): ReactNode {
-  const repos = useCodeGitRepos(null).data ?? [];
-  const root = codeSession.workspace_root;
-  return (
-    <MenuShell
-      label="Workspace"
-      trigger={
-        <>
-          <Icon name="folder" size="xs" />
-          <span className="truncate" title={root}>
-            {shortRepoName(codeSession)}
-          </span>
-          <Icon name="down" size="xs" />
-        </>
-      }
-      className="max-w-[180px]"
-    >
-      {(close) => (
-        <>
-          {repos.map((repo) => (
-            <DropdownMenuItem
-              key={repo.path}
-              onSelect={() => {
-                onUpdate({ workspace_root: repo.path });
-                close();
-              }}
-            >
-              <Check on={repo.path === root} />
-              <span className="min-w-0 flex-1 truncate" title={repo.path}>
-                {repo.name}
-              </span>
-              {repo.branch && <span className="text-faint text-ink-3">{repo.branch}</span>}
-            </DropdownMenuItem>
-          ))}
-          {repos.length > 0 && <DropdownMenuSeparator />}
-          <MenuField
-            label="Workspace path"
-            placeholder="/path/to/repo"
-            action="Switch"
-            onTake={(path) => {
-              onUpdate({ workspace_root: path });
-              close();
-            }}
-          />
-          <DropdownMenuSeparator />
-          <DropdownMenuItem variant="quiet" onSelect={onDetach}>
-            Detach repo
-          </DropdownMenuItem>
-        </>
-      )}
-    </MenuShell>
-  );
-}
-
-/** Attach a repo from any chat: a recent one, or a typed path. */
-export const AttachRepoButton = memo(function AttachRepoButton({
-  onAttach,
-  compact = false,
-}: {
-  onAttach: (workspaceRoot: string) => void;
-  compact?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const repos = useCodeGitRepos(null, open).data ?? [];
-  const attach = (path: string) => {
-    setOpen(false);
-    onAttach(path);
-  };
-  return (
-    <span className="shrink-0 text-ink-3">
-      <DropdownMenu open={open} onOpenChange={setOpen}>
-        <DropdownMenuTrigger asChild>
-          <Button
-            type="button"
-            variant="picker"
-            aria-label="Attach repo"
-            className={cn("shrink-0", !compact && "max-w-[240px]")}
-          >
-            <Icon name="folder" size="xs" />
-            Attach repo
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          aria-label="Attach repo"
-          align="end"
-          className="min-w-[260px] max-w-[320px]"
-        >
-          {repos.map((repo) => (
-            <DropdownMenuItem key={repo.path} onSelect={() => attach(repo.path)}>
-              <Icon name="folder" size="s" />
-              <span className="min-w-0 flex-1 truncate" title={repo.path}>
-                {repo.name}
-              </span>
-              {repo.branch && <span className="text-faint text-ink-3">{repo.branch}</span>}
-            </DropdownMenuItem>
-          ))}
-          {repos.length > 0 && <DropdownMenuSeparator />}
-          <MenuField
-            label="Repo path"
-            placeholder="/path/to/repo"
-            action="Attach"
-            onTake={attach}
-          />
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </span>
-  );
-});
