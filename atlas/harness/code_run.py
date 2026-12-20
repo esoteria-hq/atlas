@@ -26,7 +26,7 @@ from atlas.harness.openai_transport import ModelReply, OpenAITransport
 from atlas.model_settings import Effort
 from atlas.store import code_checkpoints, code_sessions, tasks
 from atlas.store.code_checkpoints import CodeTurnCheckpoint, NewCheckpoint
-from atlas.store.sessions import Message, StoredMessage, active_history
+from atlas.store.sessions import Message, StoredMessage, ToolCall, active_history
 from atlas.text_security import redact
 from atlas.tools.registry import (
     AUDIO_TYPES,
@@ -389,6 +389,19 @@ async def maybe_escalate_round(
         reason=reason,
         already_escalated=False,
     )
+
+
+def detect_call_loop_trip(run: "RunContext", call: ToolCall) -> str | None:
+    """Detect a loop-guard refusal or warning on one finished tool call (for subscription runs)."""
+    for stored in reversed(active_history(run.connection, run.session_id)):
+        if stored.message.role == "tool" and stored.message.tool_call_id == call.call_id:
+            if reason := _trip_reason(stored.message):
+                return reason
+            break
+    verdict = run.guard.policy_tracker.last_verdict
+    if verdict.action != "continue" and verdict.reminder:
+        return verdict.reminder
+    return None
 
 
 def _detect_loop_trip(run: "RunContext", reply: ModelReply) -> tuple[str, str] | None:

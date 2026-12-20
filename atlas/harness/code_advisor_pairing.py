@@ -13,6 +13,7 @@ from typing import Literal
 
 from atlas import config
 from atlas.store import model_keys
+from atlas.store import subscription_waterfall as waterfall_store
 from atlas.store.code_sessions import AUTO_ADVISOR_MODEL
 
 type ModelFamily = Literal["claude", "openai", "gemini", "deepseek", "kimi", "other"]
@@ -125,6 +126,38 @@ def _add_candidate(
     items.append(FusionCandidate(model=cleaned, family=model_family(cleaned), source=source))
 
 
+def connected_subscription_records(
+    connection: sqlite3.Connection,
+) -> tuple[model_keys.Subscription, ...]:
+    """All connected $0 subscriptions on this profile (primary first, then optional backup)."""
+    records: list[model_keys.Subscription] = []
+    seen: set[str] = set()
+    for sub in (model_keys.subscription(connection), waterfall_store.backup(connection)):
+        if sub is not None and sub.name not in seen:
+            seen.add(sub.name)
+            records.append(sub)
+    return tuple(records)
+
+
+def effective_writer_model(
+    connection: sqlite3.Connection,
+    writer_model: str | None = None,
+) -> str:
+    """Resolve the active writer model across session override, primary subscription, saved key,
+    or profile default."""
+    if writer_model and writer_model.strip():
+        return writer_model.strip()
+    if (sub := model_keys.subscription(connection)) is not None:
+        if sub.model and sub.model.strip():
+            return sub.model.strip()
+        if fallback := _SUBSCRIPTION_CRITIC_DEFAULT.get(sub.name):
+            return fallback
+    saved = model_keys.saved(connection)
+    if saved is not None and saved.refused_at is None and saved.model.strip():
+        return saved.model.strip()
+    return config.language_model().model
+
+
 def available_critic_candidates(
     connection: sqlite3.Connection,
     *,
@@ -139,10 +172,12 @@ def available_critic_candidates(
     if configured_reviewer:
         _add_candidate(items, seen, configured_reviewer, "reviewer_config")
 
-    sub = model_keys.subscription(connection)
-    if sub is not None:
-        chosen = sub.model or _SUBSCRIPTION_CRITIC_DEFAULT.get(sub.name)
-        _add_candidate(items, seen, chosen, f"subscription:{sub.name}")
+    for sub in connected_subscription_records(connection):
+        if sub.model and sub.model.strip():
+            _add_candidate(items, seen, sub.model, f"subscription:{sub.name}")
+        _add_candidate(
+            items, seen, _SUBSCRIPTION_CRITIC_DEFAULT.get(sub.name), f"subscription:{sub.name}"
+        )
 
     saved = model_keys.saved(connection)
     if saved is not None and saved.refused_at is None:
@@ -223,7 +258,7 @@ def suggest_fusion_advisor(
 ) -> ResolvedFusionAdvisor:
     """Compute the suggested smart Fusion critic for `writer_model` on this profile."""
     lm = config.language_model()
-    effective_writer = (writer_model or "").strip() or lm.model
+    effective_writer = effective_writer_model(connection, writer_model)
     reviewer_cfg = config.reviewer_model()
     candidates = available_critic_candidates(
         connection,
@@ -243,7 +278,8 @@ def resolve_advisor_target(
 ) -> ResolvedFusionAdvisor:
     """Resolve `code_sessions.advisor_model` (`None`, `'auto'`, or explicit model id)."""
     cleaned = (configured_advisor or "").strip()
-    writer_fam = model_family(writer_model)
+    effective_writer = effective_writer_model(connection, writer_model)
+    writer_fam = model_family(effective_writer)
     if not cleaned:
         return ResolvedFusionAdvisor(
             model=None,
@@ -255,14 +291,14 @@ def resolve_advisor_target(
     if cleaned.lower() == AUTO_ADVISOR_MODEL:
         return suggest_fusion_advisor(
             connection,
-            writer_model=writer_model,
+            writer_model=effective_writer,
             secret_lookup=secret_lookup,
         )
     fam = model_family(cleaned)
     return ResolvedFusionAdvisor(
         model=cleaned,
         family=fam,
-        cross_family=bool(writer_model) and fam != writer_fam,
+        cross_family=bool(effective_writer) and fam != writer_fam,
         source="explicit",
         auto_selected=False,
     )

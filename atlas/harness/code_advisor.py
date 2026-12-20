@@ -15,13 +15,19 @@ from datetime import datetime
 from pathlib import Path
 from typing import Protocol, cast
 
-from atlas import config
 from atlas.config import Effort
 from atlas.files_computer import ENGINE_MACHINE_ID
-from atlas.harness.code_advisor_pairing import resolve_advisor_target
-from atlas.harness.openai_transport import ModelError, ModelRequest, OpenAITransport
+from atlas.harness import claude_subscription, codex_subscription, subscription_waterfall
+from atlas.harness.code_advisor_pairing import (
+    ResolvedFusionAdvisor,
+    effective_writer_model,
+    resolve_advisor_target,
+)
+from atlas.harness.model_errors import PlanLimitHit, YourKeyNeeded
+from atlas.harness.openai_transport import ModelError, ModelReply, ModelRequest, OpenAITransport
 from atlas.store import code_sessions
 from atlas.store.code_sessions import DEFAULT_ADVISOR_EFFORT, CodeSession
+from atlas.store.model_keys import SubscriptionName
 from atlas.store.sessions import Message, StoredMessage, active_history
 from atlas.store.usage import record_usage
 from atlas.text_security import redact
@@ -329,30 +335,87 @@ def _build_request_messages(parts: _AdvisorPromptParts) -> list[Message]:
     ]
 
 
-def _resolve_transport(
+def _subscription_for_advisor(
+    connection: sqlite3.Connection,
+    resolved: ResolvedFusionAdvisor,
+) -> SubscriptionName | None:
+    if resolved.source == "subscription:claude":
+        return "claude"
+    if resolved.source == "subscription:chatgpt":
+        return "chatgpt"
+    if not resolved.model:
+        return None
+    connected = subscription_waterfall.connected_subscriptions(connection)
+    if resolved.family == "claude" and "claude" in connected:
+        return "claude"
+    if resolved.family == "openai" and "chatgpt" in connected:
+        return "chatgpt"
+    return None
+
+
+async def _reply_via_subscription(
+    runtime: AdvisorRuntime,
+    subscription: SubscriptionName,
+    request: ModelRequest,
+    model_name: str,
+) -> ModelReply | None:
+    body = runtime.fallback_transport.responses_body(request)
+    if subscription == "claude":
+        return await claude_subscription.once(
+            request, body, runtime.connection, model_override=model_name
+        )
+    return await codex_subscription.once(
+        request, body, runtime.connection, model_override=model_name
+    )
+
+
+@dataclass(frozen=True)
+class _ResolvedRoute:
+    transport: OpenAITransport | None
+    subscription: SubscriptionName | None
+    load_error: str | None
+    cross_family: bool
+    target_model: str
+    auto_selected: bool
+
+
+def _resolve_route(
     runtime: AdvisorRuntime,
     session_id: str,
     code_session: CodeSession | None,
-) -> tuple[OpenAITransport | None, str | None, bool, str]:
-    writer_model = (
-        code_session.model_override
-        if code_session is not None and code_session.model_override
-        else config.language_model().model
+) -> _ResolvedRoute:
+    writer_model = effective_writer_model(
+        runtime.connection,
+        code_session.model_override if code_session is not None else None,
     )
     configured = code_session.advisor_model if code_session is not None else None
-    resolved = resolve_advisor_target(
-        runtime.connection,
-        configured,
-        writer_model=writer_model,
-    )
+    resolved = resolve_advisor_target(runtime.connection, configured, writer_model=writer_model)
     if not resolved.model:
-        return runtime.fallback_transport, None, False, ""
+        return _ResolvedRoute(
+            runtime.fallback_transport,
+            None,
+            None,
+            cross_family=False,
+            target_model="",
+            auto_selected=False,
+        )
+    if (sub := _subscription_for_advisor(runtime.connection, resolved)) is not None:
+        return _ResolvedRoute(
+            None,
+            sub,
+            None,
+            cross_family=resolved.cross_family,
+            target_model=resolved.model,
+            auto_selected=resolved.auto_selected,
+        )
     try:
-        return (
+        return _ResolvedRoute(
             runtime.transport_for(resolved.model),
             None,
-            resolved.cross_family,
-            resolved.model,
+            None,
+            cross_family=resolved.cross_family,
+            target_model=resolved.model,
+            auto_selected=resolved.auto_selected,
         )
     except (ValueError, KeyError) as error:
         if resolved.auto_selected:
@@ -362,19 +425,73 @@ def _resolve_transport(
                 resolved.model,
                 error,
             )
-            return runtime.fallback_transport, None, False, ""
+            return _ResolvedRoute(
+                runtime.fallback_transport,
+                None,
+                None,
+                cross_family=False,
+                target_model="",
+                auto_selected=True,
+            )
         logger.warning(
             "code advisor model unavailable session=%s model=%s error=%s",
             session_id,
             resolved.model,
             error,
         )
-        return (
+        return _ResolvedRoute(
+            None,
             None,
             f"CodeAdvisor could not load advisor model {resolved.model!r}: {error}",
-            False,
-            resolved.model,
+            cross_family=False,
+            target_model=resolved.model,
+            auto_selected=False,
         )
+
+
+def _fallback_transport(runtime: AdvisorRuntime, route: _ResolvedRoute) -> OpenAITransport | None:
+    try:
+        return runtime.transport_for(route.target_model)
+    except (ValueError, KeyError):
+        return runtime.fallback_transport if route.auto_selected else None
+
+
+async def _execute_advisor_call(
+    runtime: AdvisorRuntime,
+    session_id: str,
+    route: _ResolvedRoute,
+    request: ModelRequest,
+) -> tuple[ModelReply | None, str | None]:
+    if route.subscription is not None:
+        sub_error: Exception | None = None
+        try:
+            reply = await _reply_via_subscription(
+                runtime, route.subscription, request, route.target_model
+            )
+            if reply is not None:
+                return reply, None
+        except (ModelError, YourKeyNeeded, PlanLimitHit, ValueError) as exc:
+            sub_error = exc
+            logger.warning(
+                "code advisor subscription call failed session=%s sub=%s error=%s",
+                session_id,
+                route.subscription,
+                exc,
+            )
+        fallback = _fallback_transport(runtime, route)
+        if fallback is None:
+            detail = f": {sub_error}" if sub_error is not None else "."
+            return None, f"CodeAdvisor is currently unavailable{detail}"
+        try:
+            return await fallback.reply(request), None
+        except (ModelError, ValueError) as api_error:
+            return None, f"CodeAdvisor is currently unavailable: {api_error}"
+    assert route.transport is not None
+    try:
+        return await route.transport.reply(request), None
+    except (ModelError, ValueError) as error:
+        logger.warning("code advisor call failed session=%s error=%s", session_id, error)
+        return None, f"CodeAdvisor is currently unavailable: {error}"
 
 
 async def ask_code_advisor(
@@ -392,16 +509,14 @@ async def ask_code_advisor(
         if code_session is not None and code_session.advisor_effort is not None
         else runtime.effort
     )
-    transport, load_error, cross_family, target_model = _resolve_transport(
-        runtime, session_id, code_session
-    )
-    if transport is None:
+    route = _resolve_route(runtime, session_id, code_session)
+    if route.transport is None and route.subscription is None:
         return CodeAdvisorReply(
-            guidance=load_error or "CodeAdvisor could not load the reviewer model.",
-            model=target_model,
+            guidance=route.load_error or "CodeAdvisor could not load the reviewer model.",
+            model=route.target_model,
             effort=effort,
             phase=phase,
-            cross_family=cross_family,
+            cross_family=route.cross_family,
         )
 
     history = active_history(runtime.connection, session_id)
@@ -444,16 +559,14 @@ async def ask_code_advisor(
         runs_own=False,
         calls_allowed=False,
     )
-    try:
-        reply = await transport.reply(request)
-    except (ModelError, ValueError) as error:
-        logger.warning("code advisor call failed session=%s error=%s", session_id, error)
+    reply, call_error = await _execute_advisor_call(runtime, session_id, route, request)
+    if reply is None:
         return CodeAdvisorReply(
-            guidance=f"CodeAdvisor is currently unavailable: {error}",
-            model=target_model,
+            guidance=call_error or "CodeAdvisor is currently unavailable.",
+            model=route.target_model,
             effort=effort,
             phase=phase,
-            cross_family=cross_family,
+            cross_family=route.cross_family,
         )
 
     record_usage(
@@ -468,10 +581,10 @@ async def ask_code_advisor(
     text = reply.text.strip() or "CodeAdvisor returned no guidance."
     return CodeAdvisorReply(
         guidance=text,
-        model=reply.model or target_model,
+        model=reply.model or route.target_model,
         effort=effort,
         phase=phase,
-        cross_family=cross_family,
+        cross_family=route.cross_family,
     )
 
 

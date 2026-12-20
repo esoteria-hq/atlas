@@ -279,6 +279,7 @@ async def once(
     database: sqlite3.Connection | None,
     *,
     side_pool: "SideCallPool | None" = None,
+    model_override: str | None = None,
 ) -> "ModelReply":
     """The call's reply from Codex (`codex_once`), `body` its Responses API call, signed in from
     the folder `database`'s Settings chose. Raises YourKeyNeeded, saying what to install, when
@@ -292,7 +293,7 @@ async def once(
     chosen_sub = (
         waterfall_store.subscription_for(database, "chatgpt") if database is not None else None
     )
-    chosen_model = chosen_sub.model if chosen_sub else None
+    chosen_model = model_override or (chosen_sub.model if chosen_sub else None)
     return await codex_once.reply_to(
         request,
         body,
