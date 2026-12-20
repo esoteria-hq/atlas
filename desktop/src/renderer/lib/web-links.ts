@@ -1,22 +1,23 @@
-// Plain web links inside a user's chat bubble: safe http(s)/www links only, never raw HTML or
-// markdown.
+// Safe external web links in plain text: http(s)/www links only, never raw HTML or markdown.
 
-type BubbleSegment = { kind: "text"; text: string } | { kind: "link"; label: string; href: string };
+type WebLinkSegment =
+  { kind: "text"; text: string } | { kind: "link"; label: string; href: string };
 
 const CANDIDATE = /(?:^|[\s([{"'“‘<])((?:https?:\/\/|www\.)[^\s<>"“”]+)/gi;
 const EXPLICIT_SCHEME = /^https?:\/\//i;
 const TRAILING_PUNCT = /[.,!?;:'"”’]$/;
+const SHORT = 42;
 const BALANCED_CLOSERS: Record<string, string> = {
   ")": "(",
   "]": "[",
   "}": "{",
 };
 
-/** Splits a user's message into literal text and safe external web links without dropping or
- * changing any characters. */
-export function splitBubbleLinks(text: string): BubbleSegment[] {
+/** Splits plain text into literal text and safe external web links without dropping or changing
+ * any characters. */
+export function splitBubbleLinks(text: string): WebLinkSegment[] {
   if (!text) return [];
-  const segments: BubbleSegment[] = [];
+  const segments: WebLinkSegment[] = [];
   let cursor = 0;
 
   for (const match of text.matchAll(CANDIDATE)) {
@@ -39,6 +40,18 @@ export function splitBubbleLinks(text: string): BubbleSegment[] {
     segments.push({ kind: "text", text: text.slice(cursor) });
   }
   return segments;
+}
+
+/** A link as it reads: its host and path, no `https://`, `www.` or what follows `?`, cut short. */
+export function shortWebUrl(href: string): string {
+  let shown: string;
+  try {
+    const url = new URL(href);
+    shown = url.host.replace(/^www\./, "") + url.pathname.replace(/\/$/, "");
+  } catch {
+    shown = href.replace(/^https?:\/\//, "");
+  }
+  return shown.length > SHORT ? `${shown.slice(0, SHORT - 1)}…` : shown;
 }
 
 function trimTrailing(raw: string): string {

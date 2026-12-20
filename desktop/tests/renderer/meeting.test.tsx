@@ -69,9 +69,11 @@ describe("a meeting's page", () => {
     expect(within(when).getByText("2:30 to 3:00")).toBeInTheDocument();
     expect(screen.queryByText(/The brief is ready/)).toBeNull();
     expect(screen.queryByRole("button", { name: "What should I push for?" })).toBeNull();
+    const invite = screen.getByRole("region", { name: "On the invite" });
+    expect(screen.getAllByRole("heading", { name: "On the invite" })).toHaveLength(1);
+    expect(within(invite).getByText("Globex HQ, floor 3")).toBeInTheDocument();
     const brief = panel("Brief");
-    expect(within(brief).getByRole("heading", { name: "On the invite" })).toBeInTheDocument();
-    expect(within(brief).getByText("Globex HQ, floor 3")).toBeInTheDocument();
+    expect(within(brief).queryByRole("heading", { name: "On the invite" })).toBeNull();
     expect(await within(brief).findByText("Marcus asked for 15% off.")).toBeInTheDocument();
 
     const opened = vi.spyOn(window.atlas.links, "open");
@@ -450,11 +452,52 @@ describe("a meeting's page", () => {
     expect(within(details).getByText("Recorded 3:01 to 3:42.")).toBeInTheDocument();
   });
 
-  it("a meeting without a brief wears what the invite says on its write-up", async () => {
+  it("a meeting without a brief still shows what the invite says once", async () => {
     await openAcme(acmeWith({}, { location: "Acme, room 4" }));
-    const writeUp = panel("Write-up");
-    expect(within(writeUp).getByRole("heading", { name: "On the invite" })).toBeInTheDocument();
-    expect(within(writeUp).getByText("Acme, room 4")).toBeInTheDocument();
+    const invite = screen.getByRole("region", { name: "On the invite" });
+    expect(screen.getAllByRole("heading", { name: "On the invite" })).toHaveLength(1);
+    expect(within(invite).getByText("Acme, room 4")).toBeInTheDocument();
+    expect(within(panel("Write-up")).queryByRole("heading", { name: "On the invite" })).toBeNull();
+  });
+
+  it("a live meeting with retainedChat renders On the invite once and linkifies URLs", async () => {
+    const live: CalendarMeeting = {
+      ...GLOBEX,
+      id: "luma-meetup",
+      title: "Data & RL Meetup - Bangalore",
+      flags: { retainedChat: true },
+    };
+    const meetings = new FakeMeetings([live]);
+    meetings.pages.set("luma-meetup", {
+      location: "https://luma.com/uwszaqi8?pk=g-dBCP2r3zLSy1qNI",
+      agenda:
+        "Get up-to-date information at: https://www.eventbrite.com/e/rl-meetup?aff=share\n\n" +
+        "Venue: Together Fund",
+      record: null,
+    });
+    const { user } = await openMainWindow({ sources: sources(meetings) });
+    await openFromSearch(user, "Data & RL Meetup - Bangalore", "Meeting");
+    await heading("Data & RL Meetup - Bangalore");
+
+    expect(screen.getAllByRole("heading", { name: "On the invite" })).toHaveLength(1);
+    expect(within(panel("Brief")).queryByRole("heading", { name: "On the invite" })).toBeNull();
+
+    const invite = screen.getByRole("region", { name: "On the invite" });
+    const whereLink = within(invite).getByRole("link", { name: "luma.com/uwszaqi8" });
+    expect(whereLink).toHaveAttribute("href", "https://luma.com/uwszaqi8?pk=g-dBCP2r3zLSy1qNI");
+    expect(whereLink).toHaveAttribute("title", "https://luma.com/uwszaqi8?pk=g-dBCP2r3zLSy1qNI");
+    expect(whereLink).toHaveAttribute("target", "_blank");
+    expect(whereLink).toHaveAttribute("rel", "noreferrer");
+
+    const agendaLink = within(invite).getByRole("link", { name: "eventbrite.com/e/rl-meetup" });
+    expect(agendaLink).toHaveAttribute("href", "https://www.eventbrite.com/e/rl-meetup?aff=share");
+    expect(agendaLink).toHaveAttribute("title", "https://www.eventbrite.com/e/rl-meetup?aff=share");
+    expect(agendaLink).toHaveAttribute("target", "_blank");
+    expect(agendaLink).toHaveAttribute("rel", "noreferrer");
+
+    expect(within(invite).queryByText(/\?pk=/)).toBeNull();
+    expect(within(invite).queryByText(/\?aff=/)).toBeNull();
+    expect(within(invite).getByText(/Venue: Together Fund/)).toBeInTheDocument();
   });
 
   it("an Atlas that can't rewrite says the write-up is as it was", async () => {
