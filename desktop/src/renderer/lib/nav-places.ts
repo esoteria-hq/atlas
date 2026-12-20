@@ -40,6 +40,7 @@ export const RETURNABLE_SECTIONS: readonly Section[] = [
   "routines",
   "trail",
   "plugins",
+  "library",
   "connectors",
   "settings",
   "documents",

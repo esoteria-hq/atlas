@@ -140,7 +140,7 @@ describe("the account row", () => {
       expect(within(rail()).queryByRole("button", { name })).toBeNull();
     for (const [item, heading] of [
       [/^Settings/, /^Settings/],
-      [/^Library/, /^Documents/],
+      [/^Library/, /^Library/],
       [/^Memory/, /^What Atlas knows/],
       [/^Activity/, /^Activity/],
     ] as const) {

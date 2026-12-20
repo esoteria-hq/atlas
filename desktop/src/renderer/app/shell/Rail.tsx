@@ -248,6 +248,7 @@ export function Rail({
             onAccount ||
             lit === "settings" ||
             lit === "trail" ||
+            lit === "library" ||
             lit === "documents" ||
             lit === "memory" ||
             ACCOUNT_MENU.some(({ section }) => section === lit)

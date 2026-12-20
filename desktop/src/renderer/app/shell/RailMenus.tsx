@@ -47,7 +47,7 @@ export class MenuChoice {
 }
 
 const WORKSPACE_ITEMS: readonly Destination[] = [
-  { section: "documents", label: "Library", icon: "doc" },
+  { section: "library", label: "Library", icon: "doc" },
   { section: "memory", label: "Memory", icon: "book" },
   { section: "trail", label: "Activity", icon: "layers" },
 ];

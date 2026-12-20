@@ -131,6 +131,7 @@ export function pageReads(engine: EngineClient, today = new Date()): PageReads {
   const area = (id: WorkArea) => [...work, ...money, ahead(areaFinancialQuery(worth, id))];
   return {
     make: [ahead(allPublishedQuery(engine))],
+    library: [ahead(allPublishedQuery(engine)), documents],
     // Sales its campaigns and the lists Atlas fills, Operations Atlas's open items.
     sales: [...area("sales"), ahead(campaignsQuery(engine)), ahead(prospectListsQuery(engine))],
     marketing: [...area("marketing"), documents],

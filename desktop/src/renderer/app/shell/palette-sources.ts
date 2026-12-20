@@ -39,6 +39,7 @@ import type { PaletteRow } from "./palette-rows";
 const ALSO: Partial<Record<string, string>> = {
   work: "areas business",
   rolodex: "Rolodex contacts directory",
+  library: "files links media downloads pinned archive briefs artifacts",
   memory: "Memory remembers",
   trail: "What Atlas did Trail history log",
 };
@@ -73,29 +74,19 @@ function usePageRows(): PaletteRow[] {
   const pages = EVERY_PAGE.filter(
     (page) => backs.proactivity || backs.briefs || page.section !== "documents",
   );
-  return [
-    ...pages.map((page) => {
-      const also = isAreaId(page.section)
-        ? DRAWN.find((area) => area.id === page.section)?.also.join(" ")
-        : ALSO[page.section];
-      return {
-        key: `page:${page.section}`,
-        group: "Go to" as const,
-        label: page.label,
-        icon: page.icon,
-        to: { section: page.section },
-        ...(also !== undefined ? { also } : {}),
-      };
-    }),
-    {
-      key: "page:library",
+  return pages.map((page) => {
+    const also = isAreaId(page.section)
+      ? DRAWN.find((area) => area.id === page.section)?.also.join(" ")
+      : ALSO[page.section];
+    return {
+      key: `page:${page.section}`,
       group: "Go to" as const,
-      label: "Library",
-      icon: "doc" as const,
-      to: { section: "make" as const, opts: { tab: "library" } },
-      also: "files links media downloads pinned archive",
-    },
-  ];
+      label: page.label,
+      icon: page.icon,
+      to: { section: page.section },
+      ...(also !== undefined ? { also } : {}),
+    };
+  });
 }
 
 function useStarterRows(): PaletteRow[] {

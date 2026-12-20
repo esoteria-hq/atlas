@@ -105,6 +105,14 @@
           "source": "shell/nav.ts"
         },
         {
+          "anchor": "library",
+          "label": "Library",
+          "path": "Sidebar › Account menu › Library",
+          "about": "Unified Library: every brief, canvas, deck, doc, app, media item, file, and link Atlas made or wrote in one place.",
+          "link": "#atlas/library",
+          "source": "shell/nav.ts"
+        },
+        {
           "anchor": "routines",
           "label": "Routines",
           "path": "Sidebar › Routines",
