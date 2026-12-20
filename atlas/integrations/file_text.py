@@ -6,6 +6,7 @@ disposable process; callers on an async loop must use asyncio.to_thread.
 """
 
 import base64
+import contextlib
 import csv
 import io
 import json
@@ -194,6 +195,27 @@ def extract(content: bytes, kind: str, *, inside: str | None = None) -> Extracti
     and an iWork file read by its own preview, else converted too; with no LibreOffice here it
     needs the cloud computer. Failures carry a reason, never usable text. No paths, URLs,
     plugins, network conversion or model calls are accepted."""
+    cache_version = _sidecar_version(kind) if inside is None and is_document(kind) else None
+    if cache_version is not None:
+        from atlas.store import parsed_sidecars
+
+        cached = parsed_sidecars.load(content, kind, cache_version)
+        if cached is not None:
+            return cached.extraction
+    result = _extract_uncached(content, kind, inside=inside)
+    if cache_version is not None and result.status != "failed":
+        from atlas.store import parsed_sidecars
+
+        with contextlib.suppress(OSError):
+            parsed_sidecars.save(content, kind, cache_version, result)
+    return result
+
+
+def _sidecar_version(kind: str) -> str:
+    return OFFICE_VERSION if kind in (DOCX, PPTX) else "1"
+
+
+def _extract_uncached(content: bytes, kind: str, *, inside: str | None = None) -> Extraction:
     if inside is None and kind in _CONVERTED:
         suffix, modern = _CONVERTED[kind]
         converted = _converted(content, kind, suffix)
