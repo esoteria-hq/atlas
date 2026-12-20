@@ -1,9 +1,9 @@
-// The capsule's live 5-bar Vowen-style voice waveform: 16 kHz speech bands in scrambled order,
+// The capsule's live 11-bar fine organic voice waveform: 16 kHz speech bands in scrambled order,
 // voice-proportional organic jitter, subtle idle shimmer, peak-hold and frame-driven DOM updates.
 import { onReducedMotionChange, prefersReducedMotion } from "../../lib/reduced-motion";
 import { type Cancel, nextFrame } from "../../lib/timers";
 
-export const BAR_COUNT = 5;
+export const BAR_COUNT = 11;
 export const BAR_MIN_PX = 3;
 export const BAR_MAX_PX = 16;
 export const SAMPLE_RATE = 16_000;
@@ -45,20 +45,26 @@ const MACRO6: readonly (readonly [lo: number, hi: number])[] = [
   [64, 96],
 ];
 
-// 5 independent speech frequency bands across bins 2..96 (125 Hz..6000 Hz at 62.5 Hz/bin).
+// 11 log-spaced speech frequency bands across bins 2..96 (125 Hz..6000 Hz at 62.5 Hz/bin).
 const BAND_BINS: readonly (readonly [lo: number, hi: number])[] = [
-  [2, 5],
-  [6, 11],
-  [12, 22],
-  [23, 42],
-  [43, 96],
+  [2, 3],
+  [4, 5],
+  [6, 7],
+  [8, 10],
+  [11, 13],
+  [14, 17],
+  [18, 22],
+  [23, 29],
+  [30, 38],
+  [39, 53],
+  [54, 96],
 ];
 
-// Speech rolloff tilt per band so upper formants and sibilants reach full height independently.
-const BAND_TILT_DB: readonly number[] = [0, 2, 5.5, 9, 11.5];
+// Speech rolloff tilt per band (including narrow-band width compensation) so all 11 bars dance.
+const BAND_TILT_DB: readonly number[] = [3.5, 3.5, 3.5, 4, 5, 6.5, 8, 9.5, 11.5, 13.5, 18];
 
 // Scrambled bar-to-band map so adjacent bars move organically rather than as a uniform block.
-const BAR_TO_BAND: readonly number[] = [2, 0, 4, 1, 3];
+const BAR_TO_BAND: readonly number[] = [4, 0, 8, 2, 10, 1, 6, 9, 3, 7, 5];
 
 const NOISE_FLOOR_MIN_DB = -60;
 const NOISE_FLOOR_MAX_DB = -24;
@@ -168,13 +174,13 @@ function fft256(re: Float64Array, im: Float64Array): void {
   }
 }
 
-/** Maps 5 normalized band levels [0, 1] into Vowen's scrambled [2, 0, 4, 1, 3] bar heights. */
+/** Maps 11 normalized band levels [0, 1] into scrambled BAR_TO_BAND heights. */
 export function barHeights(bands: readonly number[]): number[] {
   const span = BAR_MAX_PX - BAR_MIN_PX;
   return BAR_TO_BAND.map((band) => BAR_MIN_PX + clampUnit(bands[band] ?? 0) * span);
 }
 
-/** Subtle listening-mode shimmer in [0, 0.08] so the 5 bars feel alive even in silence. */
+/** Subtle listening-mode shimmer in [0, 0.08] so the 11 bars feel alive even in silence. */
 export function idleShimmer(nowMs: number, barIndex: number): number {
   return Math.sin(nowMs / 300 + barIndex * 1.2) * 0.04 + 0.04;
 }

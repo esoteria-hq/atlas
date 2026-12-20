@@ -1,4 +1,4 @@
-// Pure DSP and frame-driver tests for the capsule's 5-bar Vowen-style voice waveform.
+// Pure DSP and frame-driver tests for the capsule's 11-bar fine organic voice waveform.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -232,22 +232,26 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("Vowen 5-bar geometry and idle shimmer", () => {
-  it("uses 5 bars in a 3..16 px lane mapped in Vowen's scrambled [2, 0, 4, 1, 3] order", () => {
-    expect(BAR_COUNT).toBe(5);
+describe("11-bar fine geometry and idle shimmer", () => {
+  it("uses 11 bars in a 3..16 px lane mapped in scrambled [4, 0, 8, 2, 10, 1, 6, 9, 3, 7, 5] order", () => {
+    expect(BAR_COUNT).toBe(11);
     expect(BAR_MIN_PX).toBe(3);
     expect(BAR_MAX_PX).toBe(16);
 
-    expect(barHeights([0, 0, 0, 0, 0])).toEqual([3, 3, 3, 3, 3]);
-    expect(barHeights([1, 1, 1, 1, 1])).toEqual([16, 16, 16, 16, 16]);
+    expect(barHeights(Array.from({ length: 11 }, () => 0))).toEqual(
+      Array.from({ length: 11 }, () => 3),
+    );
+    expect(barHeights(Array.from({ length: 11 }, () => 1))).toEqual(
+      Array.from({ length: 11 }, () => 16),
+    );
 
-    // Bands [0, 1, 2, 3, 4] map to bars [1, 3, 0, 4, 2] via BAR_TO_BAND = [2, 0, 4, 1, 3].
-    const heights = barHeights([0.2, 0.4, 0.6, 0.8, 1]);
-    expect(heights[0]).toBeCloseTo(3 + 0.6 * 13, 5);
-    expect(heights[1]).toBeCloseTo(3 + 0.2 * 13, 5);
-    expect(heights[2]).toBeCloseTo(3 + 1 * 13, 5);
-    expect(heights[3]).toBeCloseTo(3 + 0.4 * 13, 5);
-    expect(heights[4]).toBeCloseTo(3 + 0.8 * 13, 5);
+    const bands = Array.from({ length: 11 }, (_, i) => (i + 1) / 11);
+    const heights = barHeights(bands);
+    const order = [4, 0, 8, 2, 10, 1, 6, 9, 3, 7, 5];
+    for (let bar = 0; bar < 11; bar++) {
+      const band = order[bar] ?? 0;
+      expect(heights[bar]).toBeCloseTo(3 + ((band + 1) / 11) * 13, 5);
+    }
   });
 
   it("clamps non-finite and out-of-range inputs safely", () => {
@@ -328,9 +332,9 @@ describe("WaveMeter", () => {
       vowelMeter.advance(8);
     }
     const vowelHeights = [...vowelMeter.heights];
-    // Low vowel formants drive band 0 (bar 1) and band 1 (bar 3), leaving band 4 (bar 2) short.
-    expect(vowelHeights[1]).toBeGreaterThan((vowelHeights[2] ?? 0) + 4);
-    expect(vowelHeights[3]).toBeGreaterThan((vowelHeights[2] ?? 0) + 4);
+    // Low vowel formants drive bands 1 & 2 (bars 5 & 3), leaving high band 10 (bar 4) short.
+    expect(vowelHeights[5]).toBeGreaterThan((vowelHeights[4] ?? 0) + 4);
+    expect(vowelHeights[3]).toBeGreaterThan((vowelHeights[4] ?? 0) + 4);
     expect(Math.max(...vowelHeights) - Math.min(...vowelHeights)).toBeGreaterThan(5);
     expect(vowelMeter.voiceLevel).toBeGreaterThan(0.4);
 
@@ -341,8 +345,8 @@ describe("WaveMeter", () => {
       sibilantMeter.advance(8);
     }
     const sibilantHeights = [...sibilantMeter.heights];
-    // High sibilants drive band 4 (bar 2, center), leaving band 0 (bar 1) short.
-    expect(sibilantHeights[2]).toBeGreaterThan((sibilantHeights[1] ?? 0) + 4);
+    // High sibilants drive band 10 (bar 4), leaving low band 0 (bar 1) short.
+    expect(sibilantHeights[4]).toBeGreaterThan((sibilantHeights[1] ?? 0) + 4);
     expect(Math.max(...sibilantHeights) - Math.min(...sibilantHeights)).toBeGreaterThan(5);
   });
 
@@ -368,12 +372,12 @@ describe("WaveMeter", () => {
       speechMax.push(slice);
       speechMax.advance(8);
     }
-    // Non-dominant band (bar 2) receives bounded organic lift (~0.15 * env) when rng() === 1.
-    expect(speechMax.heights[2]).toBeGreaterThan((speechZero.heights[2] ?? 0) + 0.5);
-    expect((speechMax.heights[2] ?? 0) - (speechZero.heights[2] ?? 0)).toBeLessThan(2.5);
+    // Non-dominant band 10 (bar 4) gets bounded organic lift (~0.15 * env) when rng() === 1.
+    expect(speechMax.heights[4]).toBeGreaterThan((speechZero.heights[4] ?? 0) + 0.5);
+    expect((speechMax.heights[4] ?? 0) - (speechZero.heights[4] ?? 0)).toBeLessThan(2.5);
   });
 
-  it("animates all 5 bars independently across real speech without expanding as a uniform block", () => {
+  it("animates all 11 bars independently across real speech without expanding as a uniform block", () => {
     const speech = loadAskNotSpeech();
 
     const normal = measureRealSpeech(speech, -26);
@@ -559,7 +563,7 @@ describe("WaveDriver", () => {
     expect(bars.every((bar) => bar.style.height === "3.0px")).toBe(true);
 
     let writes = 0;
-    const targetBar = bars[1];
+    const targetBar = bars[5];
     if (!targetBar) throw new Error("missing bar");
     let current = targetBar.style.height;
     Object.defineProperty(targetBar.style, "height", {
