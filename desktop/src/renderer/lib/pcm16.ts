@@ -3,30 +3,39 @@
 const FIFTY_MS_AT_16KHZ = 800;
 
 export class Pcm16Chunker {
-  private samples: number[] = [];
+  private buffer: Int16Array<ArrayBuffer>;
+  private offset = 0;
 
   constructor(
     private readonly onChunk: (chunk: ArrayBuffer) => void,
     private readonly samplesPerChunk = FIFTY_MS_AT_16KHZ,
-  ) {}
+  ) {
+    this.buffer = new Int16Array(samplesPerChunk);
+  }
 
   push(frame: Float32Array): void {
-    for (const sample of frame) this.samples.push(sample);
-    while (this.samples.length >= this.samplesPerChunk) {
-      this.emit(this.samples.splice(0, this.samplesPerChunk));
+    const chunkLen = this.samplesPerChunk;
+    let buf = this.buffer;
+    let out = this.offset;
+    for (let i = 0, len = frame.length; i < len; i++) {
+      const clipped = Math.max(-1, Math.min(1, frame[i] ?? 0));
+      buf[out++] = clipped < 0 ? clipped * 0x8000 : clipped * 0x7fff;
+      if (out === chunkLen) {
+        const ready = buf;
+        buf = new Int16Array(chunkLen);
+        this.buffer = buf;
+        this.offset = 0;
+        out = 0;
+        this.onChunk(ready.buffer);
+      }
     }
+    this.offset = out;
   }
 
   flush(): void {
-    if (this.samples.length > 0) this.emit(this.samples.splice(0));
-  }
-
-  private emit(samples: number[]): void {
-    const pcm = new Int16Array(samples.length);
-    samples.forEach((sample, index) => {
-      const clipped = Math.max(-1, Math.min(1, sample));
-      pcm[index] = clipped < 0 ? clipped * 0x8000 : clipped * 0x7fff;
-    });
-    this.onChunk(pcm.buffer);
+    if (this.offset === 0) return;
+    const tail = this.buffer.slice(0, this.offset);
+    this.offset = 0;
+    this.onChunk(tail.buffer);
   }
 }

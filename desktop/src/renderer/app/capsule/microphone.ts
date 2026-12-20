@@ -27,6 +27,7 @@ type CaptureMessage =
 const WORKLET_DRAIN_MS = 300;
 const FIRST_AUDIO_MS = 5_000;
 const MISSING_AUDIO_MS = 2_000;
+const IDLE_SUSPEND_MS = 60_000;
 
 /** The AudioContext and its worklet stay alive across takes. A take closed before the mic arrived
  * still answers `closed`. The mic is live with its first samples. */
@@ -35,6 +36,7 @@ export class Microphone {
   private capture: AudioWorkletNode | undefined;
   private captureReady: Promise<AudioWorkletNode> | undefined;
   private current: TakeAudio | undefined;
+  private cancelIdleSuspend: Cancel | undefined;
 
   constructor(
     private readonly ports: {
@@ -52,6 +54,7 @@ export class Microphone {
   }
 
   async open(takeId: string): Promise<void> {
+    this.clearIdleSuspend();
     this.stop("drop");
     const chunker = new Pcm16Chunker((pcm) =>
       window.atlas.capsule.sendMic({ takeId, kind: "audio", pcm }),
@@ -144,6 +147,8 @@ export class Microphone {
       if (audio.source && this.capture) {
         this.capture.port.postMessage({ kind: "drain", takeId: audio.takeId });
       } else this.finishClose({ audio, drained: true });
+    } else if (!this.current) {
+      this.scheduleIdleSuspend();
     }
     this.ports.onRelease?.();
   }
@@ -155,6 +160,22 @@ export class Microphone {
     if (this.current === audio) this.current = undefined;
     audio.chunker.flush();
     window.atlas.capsule.sendMic({ takeId: audio.takeId, kind: "closed", drained });
+    if (!this.current) this.scheduleIdleSuspend();
+  }
+
+  private scheduleIdleSuspend(): void {
+    this.clearIdleSuspend();
+    if (!this.context || this.context.state !== "running") return;
+    this.cancelIdleSuspend = after(IDLE_SUSPEND_MS, () => {
+      this.cancelIdleSuspend = undefined;
+      if (!this.current && this.context?.state === "running")
+        void this.context.suspend?.().catch(() => undefined);
+    });
+  }
+
+  private clearIdleSuspend(): void {
+    this.cancelIdleSuspend?.();
+    this.cancelIdleSuspend = undefined;
   }
 
   private captureNode(): Promise<AudioWorkletNode> {
