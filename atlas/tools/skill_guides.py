@@ -384,11 +384,14 @@ def _read_source_record(path: Path) -> dict[str, Any] | None:
 
 
 @lru_cache(maxsize=4)
-def _bundled_source_index(root: Path) -> tuple[frozenset[str], Mapping[str, tuple[Path, ...]]]:
+def _bundled_source_index(
+    root: Path,
+) -> tuple[frozenset[str], Mapping[str, tuple[Path, ...]], Mapping[str, str]]:
     templates: set[str] = set()
+    template_cats: dict[str, str] = {}
     replaces: dict[str, list[Path]] = {}
     if not root.is_dir():
-        return frozenset(), MappingProxyType({})
+        return frozenset(), MappingProxyType({}), MappingProxyType({})
     with os.scandir(root) as it:
         folders = sorted((Path(e.path) for e in it if e.is_dir(follow_symlinks=False)), key=str)
     for folder in folders:
@@ -399,13 +402,17 @@ def _bundled_source_index(root: Path) -> tuple[frozenset[str], Mapping[str, tupl
         if record is None:
             continue
         sources: Any = record.get("sources", [])
-        if isinstance(sources, list) and any(
-            isinstance(s, dict)
-            and cast(dict[str, Any], s).get("origin") == "template"
-            and not cast(dict[str, Any], s).get("merged")
-            for s in cast(list[Any], sources)
-        ):
-            templates.add(folder.name)
+        if isinstance(sources, list):
+            for s in cast(list[Any], sources):
+                if (
+                    isinstance(s, dict)
+                    and cast(dict[str, Any], s).get("origin") == "template"
+                    and not cast(dict[str, Any], s).get("merged")
+                ):
+                    templates.add(folder.name)
+                    cat = cast(dict[str, Any], s).get("category")
+                    if isinstance(cat, str) and cat.strip() and folder.name not in template_cats:
+                        template_cats[folder.name] = cat.strip()
         replaced: Any = record.get("replaces", [])
         if isinstance(replaced, list):
             for old in cast(list[Any], replaced):
@@ -414,6 +421,7 @@ def _bundled_source_index(root: Path) -> tuple[frozenset[str], Mapping[str, tupl
     return (
         frozenset(templates),
         MappingProxyType({old: tuple(dirs) for old, dirs in replaces.items()}),
+        MappingProxyType(template_cats),
     )
 
 
@@ -428,6 +436,108 @@ def template_skills() -> frozenset[str]:
     """The bundled Template skills: each package whose SOURCE.json names a marketplace template as a
     source of its own."""
     return _bundled_source_index(paths.bundled_skills_dir())[0]
+
+
+@cache
+def template_categories() -> Mapping[str, str]:
+    """Role category from SOURCE.json for each bundled Template skill."""
+    return _bundled_source_index(paths.bundled_skills_dir())[2]
+
+
+# Internal Atlas mechanics hidden from the user-facing Skills catalog.
+INTERNAL_RUNTIME_SKILLS: frozenset[str] = frozenset(
+    {
+        "about-atlas",
+        "add-connector",
+        "atlas-app-map",
+        "canvas",
+        "cloud-computer-desktop",
+        "custom-connector-setup",
+        "forget",
+        "in-chat-forms",
+        "learn-from-demonstration",
+        "no-connector-fallback",
+        "payment-check",
+        "recent-changes",
+        "send-on-behalf",
+        "sign-in",
+        "skill-authoring",
+        "slides-executor",
+        "unblock-research",
+        "usage-review",
+        "vault",
+    }
+)
+
+_DOC_BRIEF_SKILLS: frozenset[str] = frozenset(
+    {
+        "docx",
+        "documents",
+        "generate-podcast",
+        "meeting-brief",
+        "meeting-write-up",
+        "morning-brief",
+        "pdf",
+        "pptx",
+        "slides",
+        "spoken-audio",
+        "text",
+        "translation",
+        "writing-routines",
+        "xlsx",
+    }
+)
+
+_EVERYDAY_SKILLS: frozenset[str] = frozenset(
+    {
+        "accommodation-booking",
+        "event-tickets",
+        "fitness-tracking",
+        "flight-booking",
+        "flight-tracking",
+        "food-ordering",
+        "grocery-shopping",
+        "health-review",
+        "home-search",
+        "job-search",
+        "mortgage-comparison",
+        "music-discovery",
+        "orders-and-returns",
+        "place-discovery",
+        "purchases",
+        "restaurant-booking",
+        "restaurant-recommendations",
+        "rideshare",
+        "scheduling",
+        "shopping",
+        "style-tryon",
+        "subscription-management",
+        "trip-planning",
+        "trip-transport",
+        "workout-planning",
+    }
+)
+
+
+def skill_classification(
+    name: str, *, origin: str, subagent_only: bool = False
+) -> tuple[str, str | None]:
+    """Classify a catalog skill for the Plugins > Skills UI."""
+    if origin == "personal":
+        return ("personal", None)
+    if name in _connector_belongs():
+        return ("connector", None)
+    if subagent_only or name.startswith("site-") or name in INTERNAL_RUNTIME_SKILLS:
+        return ("internal", None)
+    if name in template_skills():
+        return ("template", template_categories().get(name))
+    if name.startswith("playbook-"):
+        return ("builtin", "Playbooks")
+    if name in _DOC_BRIEF_SKILLS:
+        return ("builtin", "Documents & Briefs")
+    if name in _EVERYDAY_SKILLS:
+        return ("builtin", "Everyday")
+    return ("builtin", "Business & Research")
 
 
 # Built-in core skills retained on Turn 1 even in compact semantic mode: every Grok Bot built-in
