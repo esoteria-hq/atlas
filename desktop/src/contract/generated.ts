@@ -14923,7 +14923,7 @@ export interface SkillView {
   enabled: boolean;
   problem: string | null;
   connector?: string | null;
-  kind: SkillKind;
+  kind?: SkillKind | null;
   category?: string | null;
 }
 
@@ -14957,7 +14957,7 @@ export interface SkillReadResult {
   enabled: boolean;
   problem: string | null;
   connector?: string | null;
-  kind: SkillKind;
+  kind?: SkillKind | null;
   category?: string | null;
   content: string;
   files: string[];

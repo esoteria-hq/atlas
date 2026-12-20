@@ -38,6 +38,7 @@ export const WORK: readonly Destination[] = [
 
 export const RECORDS: readonly Destination[] = [
   { section: "rolodex", label: "People", icon: "people" },
+  { section: "plugins", label: "Plugins", icon: "puzzle" },
 ];
 
 const HOME_DRILLINS: readonly Destination[] = [
@@ -108,7 +109,7 @@ const OFF_RAIL: Partial<Record<Section, string>> = {
 };
 
 /** Pages that keep their place while the user opens and closes something inside them. */
-export const KEEPS_ITS_PLACE: readonly Section[] = ["trail", "settings", "make"];
+export const KEEPS_ITS_PLACE: readonly Section[] = ["trail", "plugins", "settings", "make"];
 
 export const RAIL_PARENT: Partial<Record<Section, Section>> = {
   documents: "home",

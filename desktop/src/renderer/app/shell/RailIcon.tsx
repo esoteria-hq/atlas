@@ -17,6 +17,8 @@ const RAIL_PATHS: Partial<Record<IconName, string>> = {
   ops: '<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>',
   layers: '<path d="M12 3 2.5 8 12 13l9.5-5z"/><path d="M2.5 12.5 12 17.5l9.5-5"/>',
   plug: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
+  puzzle:
+    '<path d="M14 3.5v4h4a2 2 0 0 1 2 2v2.5h-2a2 2 0 1 0 0 4h2V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3.5h2a2 2 0 1 0 0-4H4V9.5a2 2 0 0 1 2-2h4v-4a2 2 0 0 1 4 0z"/>',
   panel: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/>',
   chevu: '<path d="M7 15l5-5 5 5"/>',
 };

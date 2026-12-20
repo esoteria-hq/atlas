@@ -383,6 +383,25 @@ def _read_source_record(path: Path) -> dict[str, Any] | None:
     return cast(dict[str, Any], raw) if isinstance(raw, dict) else None
 
 
+def _template_category(record: dict[str, Any]) -> tuple[bool, str | None]:
+    sources: Any = record.get("sources", [])
+    if not isinstance(sources, list):
+        return (False, None)
+    is_template = False
+    category: str | None = None
+    for entry in cast(list[Any], sources):
+        if (
+            isinstance(entry, dict)
+            and cast(dict[str, Any], entry).get("origin") == "template"
+            and not cast(dict[str, Any], entry).get("merged")
+        ):
+            is_template = True
+            raw_cat = cast(dict[str, Any], entry).get("category")
+            if isinstance(raw_cat, str) and raw_cat.strip() and category is None:
+                category = raw_cat.strip()
+    return (is_template, category)
+
+
 @lru_cache(maxsize=4)
 def _bundled_source_index(
     root: Path,
@@ -395,24 +414,14 @@ def _bundled_source_index(
     with os.scandir(root) as it:
         folders = sorted((Path(e.path) for e in it if e.is_dir(follow_symlinks=False)), key=str)
     for folder in folders:
-        record_path = folder / "SOURCE.json"
-        if not record_path.is_file():
-            continue
-        record = _read_source_record(record_path)
+        record = _read_source_record(folder / "SOURCE.json")
         if record is None:
             continue
-        sources: Any = record.get("sources", [])
-        if isinstance(sources, list):
-            for s in cast(list[Any], sources):
-                if (
-                    isinstance(s, dict)
-                    and cast(dict[str, Any], s).get("origin") == "template"
-                    and not cast(dict[str, Any], s).get("merged")
-                ):
-                    templates.add(folder.name)
-                    cat = cast(dict[str, Any], s).get("category")
-                    if isinstance(cat, str) and cat.strip() and folder.name not in template_cats:
-                        template_cats[folder.name] = cat.strip()
+        is_template, cat = _template_category(record)
+        if is_template:
+            templates.add(folder.name)
+            if cat is not None:
+                template_cats[folder.name] = cat
         replaced: Any = record.get("replaces", [])
         if isinstance(replaced, list):
             for old in cast(list[Any], replaced):
@@ -519,6 +528,16 @@ _EVERYDAY_SKILLS: frozenset[str] = frozenset(
 )
 
 
+def _builtin_category(name: str) -> str:
+    if name.startswith("playbook-"):
+        return "Playbooks"
+    if name in _DOC_BRIEF_SKILLS:
+        return "Documents & Briefs"
+    if name in _EVERYDAY_SKILLS:
+        return "Everyday"
+    return "Business & Research"
+
+
 def skill_classification(
     name: str, *, origin: str, subagent_only: bool = False
 ) -> tuple[str, str | None]:
@@ -531,13 +550,7 @@ def skill_classification(
         return ("internal", None)
     if name in template_skills():
         return ("template", template_categories().get(name))
-    if name.startswith("playbook-"):
-        return ("builtin", "Playbooks")
-    if name in _DOC_BRIEF_SKILLS:
-        return ("builtin", "Documents & Briefs")
-    if name in _EVERYDAY_SKILLS:
-        return ("builtin", "Everyday")
-    return ("builtin", "Business & Research")
+    return ("builtin", _builtin_category(name))
 
 
 # Built-in core skills retained on Turn 1 even in compact semantic mode: every Grok Bot built-in

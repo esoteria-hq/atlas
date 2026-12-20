@@ -1503,6 +1503,7 @@
         "src/renderer/app/memory/**/*.{ts,tsx}",
         "src/renderer/app/onboarding/**/*.{ts,tsx}",
         "src/renderer/app/person/**/*.{ts,tsx}",
+        "src/renderer/app/plugins/**/*.{ts,tsx}",
         "src/renderer/app/rolodex/**/*.{ts,tsx}",
         "src/renderer/app/routines/**/*.{ts,tsx}",
         "src/renderer/app/session/**/*.{ts,tsx}",
@@ -1594,6 +1595,10 @@
               {
                 "regex": "^(?:(?:\\.\\./)+|@renderer/app/)person/(?!index$).+",
                 "message": "person/ is a page folder: import from src/renderer/app/person/index.ts (as \"../person\"), exporting there what you need, never from the files inside it."
+              },
+              {
+                "regex": "^(?:(?:\\.\\./)+|@renderer/app/)plugins/(?!index$).+",
+                "message": "plugins/ is a page folder: import from src/renderer/app/plugins/index.ts (as \"../plugins\"), exporting there what you need, never from the files inside it."
               },
               {
                 "regex": "^(?:(?:\\.\\./)+|@renderer/app/)rolodex/(?!index$).+",

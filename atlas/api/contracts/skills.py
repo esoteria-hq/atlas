@@ -19,7 +19,7 @@ class SkillView(BaseModel):
     enabled: bool
     problem: str | None
     connector: str | None = None
-    kind: SkillKind = "builtin"
+    kind: SkillKind | None = None
     category: str | None = None
 
 

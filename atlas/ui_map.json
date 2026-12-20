@@ -97,6 +97,14 @@
           "source": "shell/nav.ts"
         },
         {
+          "anchor": "plugins",
+          "label": "Plugins",
+          "path": "Sidebar › Plugins",
+          "about": "Teammate templates, skills, and connected apps in one place.",
+          "link": "#atlas/plugins",
+          "source": "shell/nav.ts"
+        },
+        {
           "anchor": "routines",
           "label": "Routines",
           "path": "Sidebar › Routines",
@@ -443,7 +451,7 @@
           "path": "Sidebar › Connectors › Connected",
           "about": "The connected accounts. Manage opens one: its actions, and Disconnect.",
           "link": "#atlas/connectors/connected",
-          "source": "connectors/ConnectorsPage.tsx"
+          "source": "connectors/ConnectorsBody.tsx"
         },
         {
           "anchor": "search",

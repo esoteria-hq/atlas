@@ -22,6 +22,8 @@ export function engineSkill(name: string, extra: Partial<SkillReadResult> = {}):
     enabled: true,
     problem: null,
     connector: null,
+    kind: "builtin",
+    category: null,
     content: "",
     files: [],
     ...extra,
@@ -44,6 +46,10 @@ export class FakeSkills {
           enabled: skill.enabled,
           problem: skill.problem,
           connector: skill.connector ?? null,
+          kind:
+            skill.kind ??
+            (skill.origin === "personal" ? "personal" : skill.connector ? "connector" : "builtin"),
+          category: skill.category ?? null,
         })),
       });
     },
@@ -79,6 +85,8 @@ export class FakeSkills {
         version: "imported",
         enabled: true,
         problem: null,
+        kind: "personal",
+        category: null,
         content,
         files: Object.keys(files),
       });

@@ -148,6 +148,15 @@ export function pageReads(engine: EngineClient, today = new Date()): PageReads {
       ahead(timeZoneQuery(account)),
       connectors,
     ],
+    plugins: [
+      ahead(skillsQuery(engine)),
+      connectors,
+      ahead(waysInQuery(connectorsSource)),
+      ahead(customMcpQuery(engine)),
+      ahead(mcpCatalogQuery(engine)),
+      ahead(publicSourcesQuery(engine)),
+      ahead(publicFeedsQuery(engine)),
+    ],
     connectors: [
       connectors,
       ahead(waysInQuery(connectorsSource)),
