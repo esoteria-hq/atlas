@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas import config
+from atlas import config, paths
 from atlas.store.db import connect
 from tests.api.google_accounts import connect_google
 from tests.api.model_calls import wait_calls
@@ -27,6 +27,9 @@ def a_standing_check() -> None:
     from atlas.store import heartbeat_file
 
     heartbeat_file.add("Watch for any charge over $100")
+    paths.config_file().write_text(
+        "proactivity:\n  rounds:\n    day_start_hour: 8\n    day_end_hour: 20\n"
+    )
 
 
 WATCHING = {"run_briefs": False, "own_work": {"rounds", "tidy_up"}, "observe_sources": True}

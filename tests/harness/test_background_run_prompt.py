@@ -382,7 +382,7 @@ def test_a_wake_up_reads_the_chats_prompt_with_its_own_sections_after_shared_pre
     assert "SendToUser is the only user-visible output" not in text
     steps = _v2_section(text, "## Looking into a change")
     assert "2. Check what it undoes." in steps and "7. If something broke" in steps
-    assert "only if it clears the bar: found money" in steps
+    assert "when it clears the bar set by the user's bringing level" in steps
     assert "Acting before you're asked" not in text
     assert "When the user decides a card your own work brought" in text
 

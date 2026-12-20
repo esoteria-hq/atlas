@@ -33,6 +33,15 @@ from tests.fakes.side_calls import is_coordinator_call
 from tests.waits import quiet_for, until
 
 
+@pytest.fixture(autouse=True)
+def round_day_window() -> None:
+    from atlas import paths
+
+    paths.config_file().write_text(
+        "proactivity:\n  rounds:\n    day_start_hour: 8\n    day_end_hour: 20\n"
+    )
+
+
 @pytest.fixture
 def clock() -> MovableClock:
     return MovableClock(at(3))

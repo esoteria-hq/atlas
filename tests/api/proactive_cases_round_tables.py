@@ -258,6 +258,7 @@ def _status_of(rpc: Rpc, task_id: str) -> str:
 
 def run_round_case(case: RoundCase, rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock) -> None:
     """One row of the Round's tables, through the whole engine on a moved clock."""
+    settings("proactivity:\n  rounds:\n    day_start_hour: 8\n    day_end_hour: 20\n")
     config.save_rep_timezone("UTC")
     heartbeat_file.add("Watch for any charge over $100")
     ids = {
@@ -368,15 +369,27 @@ class WhenCase:
 
 def when_cases() -> list[WhenCase]:
     cases = [
-        WhenCase(f"utc-{hour:02d}h", "UTC", at(hour, 5), 1 if 8 <= hour < 20 else 0)
-        for hour in (4, 7, 8, 9, 12, 15, 19, 20, 21, 23)
+        WhenCase(f"utc-{hour:02d}h", "UTC", at(hour, 5), 1)
+        for hour in (0, 4, 7, 8, 9, 12, 15, 19, 20, 21, 23)
     ]
     cases += [
         WhenCase("new-york-08h-is-12h-utc", "America/New_York", at(12, 5), 1),
-        WhenCase("new-york-07h-is-11h-utc", "America/New_York", at(11, 5), 0),
-        WhenCase("new-york-20h-is-00h-utc", "America/New_York", at(0, 5, day=10), 0),
+        WhenCase(
+            "new-york-07h-restricted-to-8-20",
+            "America/New_York",
+            at(11, 5),
+            0,
+            config="proactivity:\n  rounds:\n    day_start_hour: 8\n    day_end_hour: 20\n",
+        ),
+        WhenCase(
+            "new-york-20h-restricted-to-8-20",
+            "America/New_York",
+            at(0, 5, day=10),
+            0,
+            config="proactivity:\n  rounds:\n    day_start_hour: 8\n    day_end_hour: 20\n",
+        ),
         WhenCase("tokyo-09h-is-00h-utc", "Asia/Tokyo", at(0, 5, day=10), 1),
-        WhenCase("tokyo-21h-is-12h-utc", "Asia/Tokyo", at(12, 5), 0),
+        WhenCase("tokyo-21h-is-12h-utc-runs-by-default", "Asia/Tokyo", at(12, 5), 1),
         WhenCase("kolkata-08h30-is-03h-utc", "Asia/Kolkata", at(3, 0), 1),
         WhenCase("no-time-zone-no-round", None, at(9, 5), 0),
         WhenCase(
@@ -415,9 +428,9 @@ def when_cases() -> list[WhenCase]:
         WhenCase(
             "the-days-last-round-closes-the-day",
             "UTC",
-            at(18, 5),
+            at(22, 5),
             1,
-            then=at(19, 5),
+            then=at(23, 5),
             then_rounds=2,
             last_says=("closes the day", "future check"),
         ),
@@ -454,13 +467,12 @@ def run_when_case(case: WhenCase, rpc: Rpc, fake_openai: FakeOpenAI, clock: Mova
     """One row of when a round comes: the clock moved, and the rounds it brings."""
     if case.config:
         settings(case.config)
-    if case.zone:
-        config.save_rep_timezone(case.zone)
     if case.standing_check:
         heartbeat_file.add("Watch for any charge over $100")
     fake_openai.reply("Nothing needs the user.", when=is_round)
-
     clock.now = case.moved_to
+    if case.zone:
+        config.save_rep_timezone(case.zone)
 
     if case.rounds:
         until(lambda: openings(fake_openai))

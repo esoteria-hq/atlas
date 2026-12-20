@@ -231,10 +231,14 @@ The shared base, then "## Your report" (the Status line and each file's check,
 Written in the routine run's layout, keeping every rule the earlier prompts had:
 
 - **openItemCheck** ("## Open item check"): Atlas's own check of one Open item; nobody watches; how
-  it ends goes to the parent first; quiet when nothing changed (update the item and its next
-  check); PublishResultCard for something for the user, a draft waiting on its card;
-  AskUserQuestion or PublishResultCard's stuck_reason when only the user can unblock it, the parent
-  asking only when it's worth their time.
+  it ends goes to the parent first; skips filler narration and follows the user's `bringing` level
+  (Quiet, Balanced, or Eager) rather than a hardcoded "stay quiet by default" bar (updating the
+  item and its next check when nothing clears that bar); PublishResultCard for something for the
+  user, a draft waiting on its card; AskUserQuestion or PublishResultCard's stuck_reason when only
+  the user can unblock it, the parent asking only when it's worth their time.
+- **wakeUp** ("## Wake-up"): skips filler narration and defers to the user's `bringing` level
+  (Quiet, Balanced, or Eager) in the Task note rather than hardcoding "stay quiet by default", so
+  Eager profiles can surface helpful drafts and standalone FYI/heads-up cards.
 - **brief** ("## Brief run"): on its schedule or because the user asked for it (Run it now, a
   chat's ask: every brief is this Subagent, as Run now runs a routine as its schedule does), with
   the parent agent's work capabilities (a routine run's tools,

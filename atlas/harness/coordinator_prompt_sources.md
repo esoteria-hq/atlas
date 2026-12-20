@@ -118,3 +118,14 @@ chat's: the round keeps today's Delegating and Skills, and the standing job repl
   nothing new may be dropped (matching `tools/briefs.py` and enforced in `tools/coordinator.py`).
 - **Why**: live traces on 2026-12-13 through 2026-12-15 showed the Coordinator dropping scheduled
   `brief:morning` reports three days in a row when no new decision was flagged.
+
+## 2026-12-20: Bringing-level bar, broad work/engineering/life scope, and standalone FYI cards
+
+- **Standing job (`_NOTICE`, `STANDING_JOB`, `ROUND_STANDING_JOB`)**: tied the card and Wake-up
+  bar explicitly to the user's `bringing` level (Quiet, Balanced, or Eager), broadened scope and
+  examples beyond sales to include engineering (PR reviews, failing CI/deploys), direct asks, and
+  personal/work scheduling, and allowed standalone helpful FYI/heads-up cards without requiring a
+  tracked Open item for one-off updates.
+- **Why**: live traces on Eager profiles showed hardcoded sales-only and "stay quiet by default"
+  prompt wording suppressing useful engineering and general-life cards and forcing one-off tips
+  into unnecessary Open items.

@@ -17,19 +17,19 @@ def test_a_wake_up_works_in_seven_steps_starting_from_what_the_change_undoes() -
         "3. Decide what it means for the user",
         "4. If it means something, do all the work you can now",
         "5. Keep Open items true.",
-        "6. Show it with PublishResultCard only if it clears the bar: found money",
+        "6. Show it with PublishResultCard when it clears the bar set by the user's bringing level",
         "7. If something broke",
     ]
     assert [wake.index(step) for step in steps] == sorted(wake.index(step) for step in steps)
     assert "update or withdraw that work first" in wake
-    assert "A quiet finish is a good outcome" in wake
+    assert "calibrate borderline judgment to the user's bringing level" in wake
 
 
 def test_a_wake_up_keeps_its_alarms_asks_and_quiet_bookkeeping() -> None:
     wake = v2_section(prompt("wake_up"), WAKE)
 
     assert "open_item_id" in wake and "AskUserQuestion" in wake
-    assert "an item has one card at a time" in wake
+    assert "an item has one live card at a time" in wake
     assert "Creating or updating an Open item" in wake and "ordinary private reply" in wake
     assert "join_card" in wake and "withdraw_card" in wake
 

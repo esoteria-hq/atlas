@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from atlas import config
+from atlas import config, paths
 from tests.api.comeback_chats import chat_with_item, check_rows, ended, is_comeback, says
 from tests.api.proactive_cases_rounds import rounds_ended
 from tests.api.rpc import Rpc
@@ -21,6 +21,9 @@ def a_standing_check() -> None:
     from atlas.store import heartbeat_file
 
     heartbeat_file.add("Watch for any charge over $100")
+    paths.config_file().write_text(
+        "proactivity:\n  rounds:\n    day_start_hour: 8\n    day_end_hour: 20\n"
+    )
 
 
 @pytest.fixture
