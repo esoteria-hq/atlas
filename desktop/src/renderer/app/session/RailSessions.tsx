@@ -1,10 +1,8 @@
 // The user's sessions in the rail, newest first, at most fifteen, the one open keeping a row.
 // Ported from old Atlas apps/desktop/src/renderer/paper/shell/Shell.tsx `RailSessions`.
 import { useStore } from "@nanostores/react";
-import { use, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { SessionListEntry } from "../../../contract/generated";
-import { MARKS_EVERY_MS, useSessionMarks } from "../../api/chat-extras";
-import { EngineContext } from "../../api/engine-context";
 import { Icon } from "../../components/icon";
 import { OutOfDateNote } from "../../components/out-of-date";
 import { Button } from "../../components/ui/button";
@@ -19,20 +17,14 @@ import { ROVING_ROW, useRovingList } from "../../components/use-roving-list";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { usePinnedChats } from "../../store/pinned-chats";
-import { isFresh, loadSeen, saveSeen, type Seen, seenNow } from "../../store/seen";
-import {
-  mergeRemoteSeen,
-  togglePinnedChatSynced,
-  usePublishUnreadConversations,
-  useRemoteSeen,
-  useSyncActiveRead,
-} from "../../store/sync-state";
+import { togglePinnedChatSynced } from "../../store/sync-state";
 import { useChatStores } from "./chat-context";
 import { CodeRailSection } from "./CodeRailSection";
 import { RenameField } from "./RenameField";
 import { SessionMenu } from "./SessionMenu";
 import { NAME_LANDED, sessionName, useNameLanded } from "./session-name";
-import { every, nextFrame } from "../../lib/timers";
+import type { RailSeen } from "./use-rail-seen";
+import { nextFrame } from "../../lib/timers";
 import { focusFree, notePress, type PressNote } from "../shell/keep-place";
 import { RailIcon } from "../shell/RailIcon";
 
@@ -43,9 +35,11 @@ const CHAT_TITLE = "min-w-0 flex-1 truncate";
 export function RailSessions({
   folded,
   mode = "chat",
+  railSeen,
 }: {
   folded: boolean;
   mode?: "chat" | "code";
+  railSeen: RailSeen;
 }) {
   const stores = useChatStores();
   const {
@@ -54,42 +48,16 @@ export function RailSessions({
     onFocus: onRowFocus,
   } = useRovingList<HTMLDivElement>();
   const navigator = useNavigator();
-  const engine = use(EngineContext);
-  const nav = useStore(navigator.$nav);
   const list = useStore(stores.sessions.$sessions);
-  const openSessionId = useStore(stores.chat.$sessionId);
   const nonTeammateSessions = list.sessions.filter((session) => !session.teammate_id);
-  const remoteSeen = useRemoteSeen();
-  const here = nav.section === "session" ? openSessionId : null;
-  const [seen, setSeen] = useState(loadSeen);
+  const { here, outOfDate, freshOf, waitsOf } = railSeen;
   const [showAll, setShowAll] = useState(false);
   const pinned = usePinnedChats();
-  const merged = mergeRemoteSeen(seen, remoteSeen);
-  const next = seenNow(merged, nonTeammateSessions, here);
-  if (!seenEqual(seen, next)) setSeen(next);
-  useEffect(() => saveSeen(seen), [seen]);
-  const hereEntry = here ? nonTeammateSessions.find((session) => session.id === here) : null;
-  useSyncActiveRead(engine, here, hereEntry ? hereEntry.last_activity_at : null, next.since);
   const togglePin = togglePinnedChatSynced;
   useEffect(() => {
     if (list.problem) toast(list.problem);
   }, [list.problem]);
 
-  // Null where this Atlas doesn't mark sessions.
-  const { marks, outOfDate } = useSessionMarks();
-  // A mark changes as Atlas starts or ends work in any chat, the open one or not: read the list
-  // again then, so a reply it finished elsewhere shows at once.
-  // Compared by value: before the first read the marks are a fresh empty object each render.
-  const marksSaid = marks && JSON.stringify(marks);
-  const refreshList = stores.sessions.refresh;
-  useEffect(() => {
-    if (marksSaid) refreshList();
-  }, [marksSaid, refreshList]);
-  const working = marks !== null && Object.values(marks).includes("working");
-  useEffect(() => {
-    if (!working) return;
-    return every(MARKS_EVERY_MS, refreshList);
-  }, [working, refreshList]);
   const ordered = orderWithPins(nonTeammateSessions, pinned);
   // Atlas Code threads sit in their own section, by repository; Chats keeps the rest.
   const codeRows = ordered.filter((s) => s.code !== null && s.code !== undefined);
@@ -100,10 +68,6 @@ export function RailSessions({
     stores.chat.startNew();
     navigator.go("session");
   };
-  const freshOf = (session: SessionListEntry) =>
-    isFresh(session, next, here, marks?.[session.id] ?? null);
-  usePublishUnreadConversations(nonTeammateSessions.filter(freshOf).length);
-  const waitsOf = (session: SessionListEntry) => marks?.[session.id] === "needsYou";
   if (folded)
     return (
       <FoldedChats
@@ -326,15 +290,6 @@ function railRows(listed: readonly SessionListEntry[], here: string | null): Ses
   const rows = listed.slice(0, RAIL_SESSIONS);
   const open = here && !rows.some((s) => s.id === here) && listed.find((s) => s.id === here);
   return open ? [...rows.slice(0, RAIL_SESSIONS - 1), open] : rows;
-}
-
-function seenEqual(a: Seen, b: Seen): boolean {
-  if (a === b) return true;
-  if (a.since !== b.since) return false;
-  const aKeys = Object.keys(a.at);
-  const bKeys = Object.keys(b.at);
-  if (aKeys.length !== bKeys.length) return false;
-  return aKeys.every((key) => a.at[key] === b.at[key]);
 }
 
 function SessionRow({

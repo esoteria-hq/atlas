@@ -19,6 +19,8 @@ const CLASSES_WHILE_WORKING: Record<string, string> = {
   "renderer/app/session/CodeStepCards.tsx":
     "the step spinner while Atlas's code tool step is running",
   "renderer/app/rolodex/RolodexPage.tsx": "the Rolodex's rows while they load",
+  "renderer/app/teammates/TeammateAvatar.tsx":
+    "the teammate's working dot while that teammate is actively running",
 };
 
 const FIX =

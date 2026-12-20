@@ -8,28 +8,27 @@ import { openMainWindow } from "./open-main-window";
 import { engineDoes, openFromRail, openSessionPage, openTeammateSession } from "./open-session";
 
 function enableUsageRing(engine: FakeEngine) {
+  const resetsAt = Math.floor(Date.now() / 1000) + 1_800;
   engine.modelKey.view = {
     ...engine.modelKey.view,
-    use: "own-key",
-    provider: "anthropic",
-    model: "claude-sonnet-5-5",
-    saved_at: 1_791_550_000,
+    use: "claude-subscription",
+    subscription: {
+      name: "claude",
+      since: 1_791_550_000,
+      sign_in: "program",
+      in_config: false,
+      note: null,
+      model: "claude-sonnet-5-5",
+    },
+    waterfall: {
+      active_fallback: {
+        primary: "claude",
+        active: "chatgpt",
+        resets_at: resetsAt,
+      },
+      limited_until: resetsAt,
+    },
   };
-  engine.handlers["cost.read"] = (_params, { answer }) =>
-    answer({
-      model_billed_usd: 0.05,
-      paid_tools_estimated_usd: 0,
-      computer_estimated_usd: 0,
-      reserved_or_uncertain_usd: 0,
-      infrastructure_uncertain: false,
-      pricing_configured: true,
-      storage_month_estimated_usd: null,
-      server_month_estimated_usd: null,
-      input_tokens: 1_000,
-      cached_tokens: 0,
-      output_tokens: 400,
-      reasoning_tokens: 0,
-    });
 }
 
 function assertRightClusterOrder(toolbar: HTMLElement, sendName: "Start" | "Send") {

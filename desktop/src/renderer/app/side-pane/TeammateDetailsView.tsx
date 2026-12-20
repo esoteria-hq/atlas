@@ -1,3 +1,5 @@
+// Teammate Details panel in Bento Cards layout: hero card, collapsible instructions,
+// interactive routine cards with always-visible Run now, and inline memory composer.
 import { useState } from "react";
 import type { RoutineView, TeammateMemoryKind, TeammateView } from "../../../contract/generated";
 import { useQueryClient } from "@tanstack/react-query";
@@ -35,15 +37,28 @@ import { Switch } from "../../components/ui/switch";
 import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
-import { AVATAR_COLORS, AVATAR_SHAPES, TeammateAvatar } from "../teammates/TeammateAvatar";
+import {
+  AVATAR_COLORS,
+  resolveAvatarColor,
+  TeammateAvatar,
+  type TeammateColorId,
+} from "../teammates/TeammateAvatar";
 
 const MEMORY_KINDS: readonly { id: TeammateMemoryKind; label: string }[] = [
   { id: "profile", label: "Rule" },
   { id: "journal", label: "Journal" },
 ];
 
+const MEMORY_STARTERS: readonly string[] = [
+  "Keep replies brief and actionable.",
+  "Flag conflicts and tentative items first.",
+];
+
+const BENTO_CARD =
+  "flex flex-col gap-3 rounded-[14px] border border-hair-2 bg-paper-2 p-3.5 shadow-(--shadow-sheet)";
+
 const QUIET_ACTION =
-  "rounded-[6px] px-2 py-1 text-faint font-medium text-ink-3 hover:bg-paper-2 hover:text-ink";
+  "rounded-[6px] px-2 py-1 text-faint font-medium text-ink-3 transition-colors hover:bg-paper-3 hover:text-ink";
 
 const errorText = (error: unknown, fallback: string) =>
   error instanceof Error ? error.message : fallback;
@@ -60,13 +75,20 @@ export function TeammateDetailsView({ teammate }: { teammate: TeammateView }) {
   const activeRoutineCount = routines
     ? routines.filter((routine) => routine.enabled).length
     : (teammate.routine_count ?? 0);
+  const [editing, setEditing] = useState(false);
 
   return (
     <div
       data-teammate-details=""
-      className="flex min-h-0 flex-1 flex-col divide-y divide-hair overflow-y-auto bg-paper"
+      className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-paper p-3.5"
     >
-      <ProfileSection teammate={teammate} activeRoutineCount={activeRoutineCount} />
+      <ProfileSection
+        teammate={teammate}
+        activeRoutineCount={activeRoutineCount}
+        editing={editing}
+        onEditingChange={setEditing}
+      />
+      {!editing && <InstructionsCard teammate={teammate} onStartEdit={() => setEditing(true)} />}
       <RoutinesSection teammate={teammate} routines={routines ?? []} isPending={routinesPending} />
       <MemorySection teammate={teammate} />
     </div>
@@ -76,28 +98,31 @@ export function TeammateDetailsView({ teammate }: { teammate: TeammateView }) {
 function ProfileSection({
   teammate,
   activeRoutineCount,
+  editing,
+  onEditingChange,
 }: {
   teammate: TeammateView;
   activeRoutineCount: number;
+  editing: boolean;
+  onEditingChange: (next: boolean) => void;
 }) {
   const navigator = useNavigator();
   const update = useUpdateTeammate();
   const setPrimary = useSetPrimaryTeammate();
   const reset = useResetTeammate();
   const remove = useDeleteTeammate();
-  const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState<"reset" | "delete" | null>(null);
   const [name, setName] = useState(teammate.name);
   const [description, setDescription] = useState(teammate.description);
-  const [color, setColor] = useState(teammate.avatar_color);
-  const [shape, setShape] = useState(teammate.avatar_shape);
+  const [color, setColor] = useState<TeammateColorId>(() =>
+    resolveAvatarColor(teammate.avatar_color),
+  );
 
   const startEditing = () => {
     setName(teammate.name);
     setDescription(teammate.description);
-    setColor(teammate.avatar_color);
-    setShape(teammate.avatar_shape);
-    setEditing(true);
+    setColor(resolveAvatarColor(teammate.avatar_color));
+    onEditingChange(true);
   };
 
   const save = async () => {
@@ -109,11 +134,11 @@ function ProfileSection({
         name: trimmed,
         description: description.trim(),
         avatar_color: color,
-        avatar_shape: shape,
+        avatar_shape: "circle",
       }),
     );
     if (!res.ok) return void toast(errorText(res.error, "Could not save profile changes."));
-    setEditing(false);
+    onEditingChange(false);
   };
 
   const toggleHidden = async () => {
@@ -147,14 +172,14 @@ function ProfileSection({
   };
 
   const isDelete = confirm === "delete";
+  const resolvedColor = editing ? color : resolveAvatarColor(teammate.avatar_color);
   return (
-    <section className="flex flex-col gap-2.5 px-4 py-3.5">
+    <section data-bento-card="profile" data-teammate-hero={resolvedColor} className={BENTO_CARD}>
       <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
           <TeammateAvatar
             name={editing ? name || teammate.name : teammate.name}
-            color={editing ? color : teammate.avatar_color}
-            shape={editing ? shape : teammate.avatar_shape}
+            color={resolvedColor}
             size="lg"
             working={Boolean(teammate.working)}
           />
@@ -167,9 +192,10 @@ function ProfileSection({
         </div>
         <div className="flex flex-none items-center gap-1">
           {!editing && (
-            <button type="button" data-raw="row" onClick={startEditing} className={QUIET_ACTION}>
+            <Button type="button" size="sm" variant="quiet" onClick={startEditing}>
+              <Icon name="pen" size="xs" />
               Edit
-            </button>
+            </Button>
           )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -209,15 +235,15 @@ function ProfileSection({
         </div>
       </div>
 
-      {editing ? (
-        <div className="mt-2 flex flex-col gap-3">
+      {editing && (
+        <div className="flex flex-col gap-3 border-t border-hair-2 pt-3">
           <input
             type="text"
             aria-label="Teammate name"
             value={name}
             maxLength={80}
             onChange={(event) => setName(event.target.value)}
-            className="h-8 w-full rounded-[10px] border border-hair bg-paper-2 px-2.5 text-body text-ink outline-none focus:border-ink"
+            className="h-8 w-full rounded-[10px] border border-hair bg-paper px-2.5 text-body text-ink outline-none focus:border-ink"
           />
           <textarea
             data-raw="field"
@@ -227,47 +253,29 @@ function ProfileSection({
             maxLength={8000}
             placeholder="Standing instructions for this teammate…"
             onChange={(event) => setDescription(event.target.value)}
-            className="w-full resize-none rounded-[10px] border border-hair bg-paper-2 px-2.5 py-2 text-meta text-ink outline-none placeholder:text-ink-3 focus:border-ink"
+            className="w-full resize-none rounded-[10px] border border-hair bg-paper px-2.5 py-2 text-meta text-ink outline-none placeholder:text-ink-3 focus:border-ink"
           />
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              {AVATAR_COLORS.map((swatch) => (
-                <button
-                  key={swatch.id}
-                  type="button"
-                  data-raw="chip"
-                  aria-label={swatch.label}
-                  aria-pressed={color === swatch.id}
-                  onClick={() => setColor(swatch.id)}
-                  className={cn(
-                    "size-4 rounded-full transition-transform",
-                    swatch.cls,
-                    color === swatch.id &&
-                      "scale-110 ring-2 ring-ink ring-offset-1 ring-offset-paper",
-                  )}
-                />
-              ))}
-            </div>
-            <div className="inline-flex items-center gap-0.5 rounded-[6px] bg-paper-2 p-0.5">
-              {AVATAR_SHAPES.map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  data-raw="chip"
-                  aria-pressed={shape === option.id}
-                  onClick={() => setShape(option.id)}
-                  className={cn(
-                    "rounded-[4px] px-1.5 py-0.5 text-[11px] font-medium",
-                    shape === option.id ? "bg-paper-3 text-ink" : "text-ink-3 hover:text-ink",
-                  )}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Avatar color">
+            {AVATAR_COLORS.map((swatch) => (
+              <button
+                key={swatch.id}
+                type="button"
+                data-raw="chip"
+                data-teammate-color={swatch.id}
+                aria-label={swatch.label}
+                aria-pressed={color === swatch.id}
+                title={swatch.label}
+                onClick={() => setColor(swatch.id)}
+                className={cn(
+                  "size-5 rounded-full transition-transform outline-none focus-visible:ring-2 focus-visible:ring-grow-line",
+                  color === swatch.id &&
+                    "scale-110 ring-2 ring-ink ring-offset-2 ring-offset-paper-2",
+                )}
+              />
+            ))}
           </div>
           <div className="flex items-center justify-end gap-1.5">
-            <Button type="button" size="sm" variant="quiet" onClick={() => setEditing(false)}>
+            <Button type="button" size="sm" variant="quiet" onClick={() => onEditingChange(false)}>
               Cancel
             </Button>
             <Button
@@ -281,14 +289,6 @@ function ProfileSection({
             </Button>
           </div>
         </div>
-      ) : teammate.description.trim() ? (
-        <p className="m-0 text-meta leading-[1.5] whitespace-pre-wrap text-ink-2">
-          {teammate.description.trim()}
-        </p>
-      ) : (
-        <p className="m-0 text-meta leading-[1.5] text-ink-3">
-          No standing instructions yet. Edit here or tell them directly in chat.
-        </p>
       )}
 
       <AlertDialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
@@ -318,6 +318,56 @@ function ProfileSection({
           </div>
         </AlertDialogContent>
       </AlertDialog>
+    </section>
+  );
+}
+
+function InstructionsCard({
+  teammate,
+  onStartEdit,
+}: {
+  teammate: TeammateView;
+  onStartEdit: () => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const text = teammate.description.trim();
+  const isLong = text.length > 150 || text.split("\n").length > 3;
+
+  return (
+    <section data-bento-card="instructions" className={BENTO_CARD}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="label">Standing instructions</span>
+        {text ? (
+          isLong && (
+            <button
+              type="button"
+              data-raw="row"
+              onClick={() => setExpanded((was) => !was)}
+              className={QUIET_ACTION}
+            >
+              {expanded ? "Collapse" : "Read full"}
+            </button>
+          )
+        ) : (
+          <button type="button" data-raw="row" onClick={onStartEdit} className={QUIET_ACTION}>
+            Add instructions
+          </button>
+        )}
+      </div>
+      {text ? (
+        <p
+          className={cn(
+            "m-0 text-meta leading-[1.55] whitespace-pre-wrap text-ink-2",
+            isLong && !expanded && "line-clamp-3",
+          )}
+        >
+          {text}
+        </p>
+      ) : (
+        <p className="m-0 text-meta leading-[1.5] text-ink-3">
+          No standing instructions yet. Add them here or tell {teammate.name} directly in chat.
+        </p>
+      )}
     </section>
   );
 }
@@ -363,13 +413,22 @@ function RoutinesSection({
     });
 
   const remove = (routine: RoutineView) =>
-    act(routine.id, routinesApi.deleteRoutine(routine.id), "Could not delete routine.");
+    act(routine.id, routinesApi.deleteRoutine(routine.id), "Could not delete routine.", () => {
+      toast(`Deleted ${routine.name}.`);
+    });
 
   return (
-    <section className="flex flex-col gap-2 px-4 py-3.5">
+    <section data-bento-card="routines" className={BENTO_CARD}>
       <div className="flex items-center justify-between gap-2">
         <span className="label">Routines{routines.length > 0 ? ` · ${routines.length}` : ""}</span>
-        <span className="text-faint text-ink-3">Ask in chat</span>
+        <button
+          type="button"
+          data-raw="row"
+          onClick={() => toast(`Ask ${teammate.name} in chat to add or change a routine.`)}
+          className={QUIET_ACTION}
+        >
+          Ask in chat
+        </button>
       </div>
       {isPending ? (
         <p className="m-0 text-meta text-ink-3">Loading routines…</p>
@@ -378,62 +437,64 @@ function RoutinesSection({
           No routines assigned yet. Ask {teammate.name} in chat to set up a recurring check.
         </p>
       ) : (
-        <ul
-          aria-label="Teammate routines"
-          className="m-0 flex list-none flex-col divide-y divide-hair p-0"
-        >
+        <ul aria-label="Teammate routines" className="m-0 flex list-none flex-col gap-2 p-0">
           {routines.map((routine) => {
             const busy = busyId === routine.id;
             const cadence = triggerSaid(routine.trigger) || "Scheduled";
+            const statusText = busy
+              ? "Running…"
+              : routine.stuck
+                ? "Needs attention"
+                : routine.enabled
+                  ? "Active"
+                  : "Paused";
             return (
               <li
                 key={routine.id}
-                className="group/routine -mx-2 flex items-center justify-between gap-2.5 rounded-[10px] px-2 py-2.5 transition-colors hover:bg-paper-2"
+                className="flex flex-col gap-2.5 rounded-[10px] border border-hair-2 bg-paper p-3 transition-colors hover:border-hair"
               >
-                <div className="flex min-w-0 flex-1 items-start gap-2">
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "mt-[6px] size-[7px] flex-none rounded-full",
-                      routine.stuck ? "bg-save" : routine.enabled ? "bg-grow" : "bg-ink-3/40",
-                    )}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-meta font-medium text-ink">{routine.name}</div>
-                    <div className="truncate text-faint text-ink-3">
-                      {cadence}
-                      {routine.stuck ? (
-                        <>
-                          {" · "}
-                          <span className="text-save">Needs attention</span>
-                        </>
-                      ) : !routine.enabled ? (
-                        " · Paused"
-                      ) : null}
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex min-w-0 flex-1 items-start gap-2">
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "mt-[6px] size-[7px] flex-none rounded-full",
+                        routine.stuck ? "bg-save" : routine.enabled ? "bg-grow" : "bg-ink-3/40",
+                      )}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-meta font-medium text-ink">{routine.name}</div>
+                      <div className="truncate text-faint text-ink-3">{cadence}</div>
                     </div>
                   </div>
-                </div>
-                <div className="flex flex-none items-center gap-1">
-                  <span className="inline-flex opacity-0 transition-opacity group-focus-within/routine:opacity-100 group-hover/routine:opacity-100">
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="ghost"
-                      aria-label={`Run ${routine.name} now`}
-                      title="Run now"
-                      disabled={busy}
-                      onClick={() => void runNow(routine)}
-                    >
-                      <Icon name="play" size="xs" />
-                    </Button>
-                  </span>
                   <Switch
                     on={routine.enabled}
                     onFlip={() => void toggle(routine)}
                     label={`${routine.enabled ? "Pause" : "Resume"} ${routine.name}`}
                     disabled={busy}
                   />
-                  <span className="inline-flex opacity-0 transition-opacity group-focus-within/routine:opacity-100 group-hover/routine:opacity-100 has-[[data-state=open]]:opacity-100">
+                </div>
+                <div className="flex items-center justify-between gap-2 border-t border-hair-2 pt-2">
+                  <span
+                    className={cn(
+                      "rounded-full bg-paper-3 px-2 py-0.5 text-[11px] font-medium",
+                      routine.stuck ? "text-save" : routine.enabled ? "text-ink-2" : "text-ink-3",
+                    )}
+                  >
+                    {statusText}
+                  </span>
+                  <div className="flex flex-none items-center gap-1">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="quiet"
+                      aria-label={`Run ${routine.name} now`}
+                      disabled={busy}
+                      onClick={() => void runNow(routine)}
+                    >
+                      <Icon name="play" size="xs" />
+                      {busy ? "Running…" : "Run now"}
+                    </Button>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button
@@ -462,7 +523,7 @@ function RoutinesSection({
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
-                  </span>
+                  </div>
                 </div>
               </li>
             );
@@ -477,19 +538,17 @@ function MemorySection({ teammate }: { teammate: TeammateView }) {
   const { data: memories = [], isPending } = useTeammateMemories(teammate.id);
   const writeMemory = useWriteTeammateMemory();
   const deleteMemory = useDeleteTeammateMemory();
-  const [adding, setAdding] = useState(false);
   const [fact, setFact] = useState("");
   const [kind, setKind] = useState<TeammateMemoryKind>("profile");
 
-  const saveFact = async () => {
-    const trimmed = fact.trim();
+  const saveFact = async (text = fact) => {
+    const trimmed = text.trim();
     if (!trimmed) return;
     const res = await attempt(
       writeMemory.mutateAsync({ teammate_id: teammate.id, fact: trimmed, kind }),
     );
     if (!res.ok) return void toast(errorText(res.error, "Could not save memory."));
-    setFact("");
-    setAdding(false);
+    if (text === fact) setFact("");
   };
 
   const removeMemory = async (memoryId: string) => {
@@ -500,99 +559,102 @@ function MemorySection({ teammate }: { teammate: TeammateView }) {
   };
 
   return (
-    <section className="flex flex-col gap-2 px-4 py-3.5">
+    <section data-bento-card="memory" className={BENTO_CARD}>
       <div className="flex items-center justify-between gap-2">
         <span className="label">Memory{memories.length > 0 ? ` · ${memories.length}` : ""}</span>
-        {!adding && (
-          <button
-            type="button"
-            data-raw="row"
-            onClick={() => setAdding(true)}
-            className={QUIET_ACTION}
-          >
-            + Add
-          </button>
-        )}
-      </div>
-      {adding && (
-        <div className="flex flex-col gap-2 rounded-[10px] border border-hair bg-paper-2 p-2.5">
-          <textarea
-            data-raw="field"
-            rows={2}
-            aria-label="New memory fact"
-            value={fact}
-            placeholder="Standing preference or note for this teammate…"
-            onChange={(event) => setFact(event.target.value)}
-            className="w-full resize-none rounded-[10px] border border-hair bg-paper px-2.5 py-1.5 text-meta text-ink outline-none placeholder:text-ink-3 focus:border-ink"
-          />
-          <div className="flex items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-0.5 rounded-[6px] bg-paper p-0.5">
-              {MEMORY_KINDS.map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  data-raw="chip"
-                  aria-pressed={kind === option.id}
-                  onClick={() => setKind(option.id)}
-                  className={cn(
-                    "rounded-[4px] px-2 py-0.5 text-[11px] font-medium",
-                    kind === option.id ? "bg-paper-3 text-ink" : "text-ink-3 hover:text-ink",
-                  )}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center gap-1.5">
-              <Button type="button" size="sm" variant="quiet" onClick={() => setAdding(false)}>
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="primary"
-                disabled={!fact.trim() || writeMemory.isPending}
-                onClick={() => void saveFact()}
-              >
-                Save
-              </Button>
-            </div>
-          </div>
+        <div className="inline-flex items-center gap-0.5 rounded-[6px] bg-paper-3 p-0.5">
+          {MEMORY_KINDS.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              data-raw="chip"
+              aria-pressed={kind === option.id}
+              onClick={() => setKind(option.id)}
+              className={cn(
+                "rounded-[4px] px-2 py-0.5 text-[11px] font-medium transition-colors",
+                kind === option.id ? "bg-paper-2 text-ink shadow-xs" : "text-ink-3 hover:text-ink",
+              )}
+            >
+              {option.label}
+            </button>
+          ))}
         </div>
-      )}
+      </div>
+
       {isPending ? (
         <p className="m-0 text-meta text-ink-3">Loading memory…</p>
-      ) : memories.length === 0 ? (
-        <p className="m-0 text-meta text-ink-3">
-          Private notes and standing rules learned by {teammate.name} appear here.
-        </p>
-      ) : (
-        <ul aria-label="Teammate memory" className="m-0 flex list-none flex-col p-0">
+      ) : memories.length > 0 ? (
+        <ul aria-label="Teammate memory" className="m-0 flex list-none flex-col gap-1.5 p-0">
           {memories.map((item) => (
             <li
               key={item.id}
-              className="group/mem -mx-2 flex items-start gap-2 rounded-[10px] px-2 py-2 transition-colors hover:bg-paper-2"
+              className="group/mem flex items-start gap-2 rounded-[10px] border border-hair-2 bg-paper px-2.5 py-2"
             >
-              <span className="mt-0.5 flex-none rounded-[4px] border border-hair bg-paper-2 px-1.5 py-0.5 text-[10px] font-medium tracking-[0.03em] text-ink-3 uppercase">
+              <span className="mt-0.5 flex-none rounded-[4px] bg-paper-3 px-1.5 py-0.5 text-[10px] font-medium tracking-[0.03em] text-ink-2 uppercase">
                 {item.kind === "profile" ? "Rule" : "Journal"}
               </span>
               <p className="m-0 min-w-0 flex-1 text-meta leading-[1.45] whitespace-pre-wrap text-ink-2">
                 {item.fact}
               </p>
-              <span className="inline-flex flex-none opacity-0 transition-opacity group-focus-within/mem:opacity-100 group-hover/mem:opacity-100">
-                <Button
-                  type="button"
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label="Remove memory"
-                  onClick={() => void removeMemory(item.id)}
-                >
-                  <Icon name="x" size="xs" />
-                </Button>
-              </span>
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                aria-label="Remove memory"
+                className="flex-none"
+                onClick={() => void removeMemory(item.id)}
+              >
+                <Icon name="x" size="xs" />
+              </Button>
             </li>
           ))}
         </ul>
+      ) : (
+        <p className="m-0 text-meta text-ink-3">
+          Private notes and standing rules learned by {teammate.name} appear here.
+        </p>
+      )}
+
+      <form
+        className="flex items-center gap-1.5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (fact.trim() && !writeMemory.isPending) void saveFact();
+        }}
+      >
+        <input
+          type="text"
+          aria-label="New memory fact"
+          value={fact}
+          placeholder={`Add a standing rule for ${teammate.name}…`}
+          onChange={(event) => setFact(event.target.value)}
+          className="h-8 min-w-0 flex-1 rounded-[10px] border border-hair bg-paper px-2.5 text-meta text-ink outline-none placeholder:text-ink-3 focus:border-ink"
+        />
+        <Button
+          type="submit"
+          size="sm"
+          variant="primary"
+          disabled={!fact.trim() || writeMemory.isPending}
+        >
+          Add
+        </Button>
+      </form>
+
+      {!isPending && memories.length === 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {MEMORY_STARTERS.map((starter) => (
+            <button
+              key={starter}
+              type="button"
+              data-raw="chip"
+              disabled={writeMemory.isPending}
+              onClick={() => void saveFact(starter)}
+              className="rounded-full border border-dashed border-hair px-2.5 py-1 text-[11px] text-ink-3 transition-colors hover:border-ink hover:bg-paper-3 hover:text-ink"
+            >
+              + {starter}
+            </button>
+          ))}
+        </div>
       )}
     </section>
   );

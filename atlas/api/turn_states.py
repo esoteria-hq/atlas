@@ -193,6 +193,7 @@ class TurnTeller:
         send: Callable[[TurnStatePayload], None],
         followed: Callable[[], bool],
         now: Callable[[], float],
+        on_change: Callable[[str], None] | None = None,
     ) -> None:
         self._session_id = session_id
         self._facts = facts
@@ -200,6 +201,7 @@ class TurnTeller:
         self._send = send
         self._followed = followed
         self._now = now
+        self._on_change = on_change
         self._said: tuple[str | None, Turn] | None = None
         self._again: asyncio.TimerHandle | None = None
 
@@ -219,7 +221,12 @@ class TurnTeller:
         said = (state.turn_id, state.turn)
         if said == self._said and not fresh:
             return
+        changed = (self._said is not None and said != self._said) or (
+            self._said is None and at_work(state.turn)
+        )
         self._said = said
+        if changed and self._on_change is not None:
+            self._on_change(self._session_id)
         if self._followed():
             self._send(state)
         self._say_again_later(state.turn)

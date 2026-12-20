@@ -10,7 +10,7 @@ import { PICTURE_KEY } from "../api/finance-picture";
 import { useFollowPages } from "../api/followed-pages";
 import { useReadPagesOnChange } from "../api/page-changes";
 import { useReadPeopleOnChange } from "../api/people";
-import { useReadTeammatesOnChange } from "../api/teammates";
+import { invalidateTeammates, useReadTeammatesOnChange } from "../api/teammates";
 import { mainReach } from "../api/sign-in";
 import { CrashBoundary } from "../components/crash";
 import { useGuardKeys } from "../components/fresh-press-guard";
@@ -79,6 +79,7 @@ export function MainWindow({
   const [engine] = useState(() => {
     const client = createEngineClient();
     configure?.(client);
+    client.holdStart();
     return client;
   });
   const [queries] = useState(
@@ -401,6 +402,7 @@ function newChatStores(engine: EngineClient, queries: QueryClient): ChatStores {
       const open = chat.$chat.get().sessionId;
       if (ended !== undefined) {
         if (open) void queries.invalidateQueries({ queryKey: sessionFilesKey(open) });
+        invalidateTeammates(queries);
         void queries.invalidateQueries({ queryKey: PROFILE_COSTS });
         void queries.invalidateQueries({ queryKey: MODEL_KEY });
       }

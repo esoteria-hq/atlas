@@ -5,8 +5,15 @@ import { isPrivateLinkCandidate, useLinkTitles } from "../../api/link-titles";
 import { fittedWidth } from "./bubble-fit";
 import { splitBubbleLinks } from "../../lib/web-links";
 import { splitLeadingQuote } from "./quote-reply";
+import type { TeammateColorId } from "../teammates/TeammateAvatar";
 
-export function Bubble({ children }: { children: string }) {
+export function Bubble({
+  children,
+  teammateColor,
+}: {
+  children: string;
+  teammateColor?: TeammateColorId | undefined;
+}) {
   const { quote, body } = splitLeadingQuote(children);
   const parts = splitBubbleLinks(quote !== null ? body : children);
   const candidates = parts
@@ -21,12 +28,13 @@ export function Bubble({ children }: { children: string }) {
   return (
     <div
       ref={bubble}
+      data-teammate-bubble={teammateColor}
       className="min-w-0 cursor-text rounded-[16px_16px_6px_16px] bg-bubble-user px-3.5 py-2.5 text-body whitespace-pre-wrap text-bubble-user-ink shadow-[inset_0_0_0_1px_var(--color-bubble-user-edge)] [overflow-wrap:anywhere] selection:bg-bubble-user-ink selection:text-bubble-user"
     >
       {quote !== null && (
         <div
           data-quoted=""
-          className="mb-1.5 line-clamp-3 border-l-2 border-paper-2/45 pl-2.5 text-meta whitespace-pre-wrap text-paper-2/80"
+          className="mb-1.5 line-clamp-3 border-l-2 border-current/45 pl-2.5 text-meta whitespace-pre-wrap text-current/80"
         >
           {quote}
         </div>
@@ -39,7 +47,7 @@ export function Bubble({ children }: { children: string }) {
             title={part.href}
             target="_blank"
             rel="noreferrer"
-            className="cursor-pointer underline decoration-paper-2/60 underline-offset-[3px] transition-colors hover:decoration-paper-2"
+            className="cursor-pointer underline decoration-current/60 underline-offset-[3px] transition-colors hover:decoration-current"
           >
             {titles.get(part.href) ?? part.label}
           </a>

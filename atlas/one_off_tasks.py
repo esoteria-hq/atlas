@@ -63,12 +63,21 @@ type OneOffKind = Literal[
     "fast_refiner",
     # Bounded post-turn memory extraction respecting forget markers (`harness.turn_memory`).
     "turn_memory",
+    # Background warm-up of the bundled skill catalog at startup (`api.own_work`).
+    "skill_catalog",
 ]
 
 # The kinds Forget everything leaves going: each carries on what the user decided or asked for, or
 # writes only what Forget everything keeps.
 GOES_ON_THROUGH_FORGET: frozenset[OneOffKind] = frozenset(
-    {"card_action", "reply_after_run", "answer_after_run", "page_drawing", "device_sign_in"}
+    {
+        "card_action",
+        "reply_after_run",
+        "answer_after_run",
+        "page_drawing",
+        "device_sign_in",
+        "skill_catalog",
+    }
 )
 
 
@@ -92,6 +101,16 @@ class OneOffTasks:
         self._closed = False
         self._cut_off: list[Callable[[], object]] = []
         self._writing: dict[asyncio.Future[None], asyncio.Task[Any] | None] = {}
+
+    def start(
+        self,
+        kind: OneOffKind,
+        work: Coroutine[Any, Any, object],
+        *,
+        again: Callable[[], object] | None = None,
+    ) -> None:
+        """Spawn `work` without returning its Task (for `Concern.start`, which awaits tasks)."""
+        self.spawn(kind, work, again=again)
 
     def spawn[T](
         self,

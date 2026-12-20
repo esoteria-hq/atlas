@@ -39,6 +39,7 @@ import type { QuotedReply } from "./quote-reply";
 import { RepMessageView } from "./RepMessageView";
 import { ReplyView } from "./ReplyView";
 import { SelectionQuoteBar } from "./SelectionQuoteBar";
+import { resolveAvatarColor } from "../teammates/TeammateAvatar";
 
 export function SessionMessages({
   sessionId = null,
@@ -166,6 +167,7 @@ export function SessionMessages({
       );
     }
     const direct = !codeSession && chatMode === "direct";
+    const teammateColor = teammate ? resolveAvatarColor(teammate.avatar_color) : undefined;
     const sharedReplyProps =
       message.role === "atlas"
         ? {
@@ -194,6 +196,7 @@ export function SessionMessages({
         {message.role === "rep" ? (
           <RepMessageView
             message={message}
+            teammateColor={teammateColor}
             canAct={canAct}
             editing={editing === message.id}
             onEditing={(on) => setEditing(on ? message.id : null)}

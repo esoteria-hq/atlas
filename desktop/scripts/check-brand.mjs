@@ -68,6 +68,8 @@ const COLOUR_AS_IS = new Map([
   ["renderer/app/files/pdf-preview.css", 1],
   // Official Atlas dot-globe SVG mark verbatim from atlas/gateway/brand.py (#5A1F22 logo dots).
   ["main/sign-in-relay-page.ts", 0],
+  // 10 user-selectable solid teammate avatar & outgoing bubble colours (Light + Dark/Obsidian).
+  ["renderer/app/teammates/teammate-colors.css", 49],
 ]);
 
 // Retired hues are banned everywhere, including Canvas themes.
@@ -483,12 +485,17 @@ function checkFiles() {
 
 // ---- Live: the built pages, as the user sees them ----
 
-/** The app's colour tokens from main-window.css (light), as #rrggbb. */
+/** The app's colour tokens from main-window.css and teammate-colors.css, as #rrggbb. */
 function tokenColours() {
   const css = readFileSync(join(renderer, "app/main-window.css"), "utf8");
   const found = new Set(BRAND);
   for (const m of css.matchAll(/--color-[a-z0-9-]+:\s*#([0-9a-fA-F]{3,8})\b/g))
     found.add(hexOf(m[1]));
+  const teammateCss = join(renderer, "app/teammates/teammate-colors.css");
+  if (existsSync(teammateCss)) {
+    for (const m of readFileSync(teammateCss, "utf8").matchAll(/#([0-9a-fA-F]{3,6})\b/g))
+      found.add(hexOf(m[1]));
+  }
   return found;
 }
 

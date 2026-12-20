@@ -180,6 +180,13 @@ export class EngineClient {
     return this.current;
   }
 
+  /** Holds initial requests while startup defers `start()` (e.g. during a self-hosted engine
+   * update). `start()` keeps held requests and starts `FIRST_OPEN_MS`; `close()` refuses them. */
+  holdStart(): void {
+    if (this.link.kind !== "unstarted" && this.link.kind !== "stopped") return;
+    this.firstOpen.hold();
+  }
+
   start(): void {
     if (this.link.kind !== "unstarted" && this.link.kind !== "stopped") return;
     this.firstOpen.begin();
@@ -188,6 +195,7 @@ export class EngineClient {
 
   close(): void {
     if (this.link.kind !== "stopped") this.move({ kind: "stopped" });
+    else this.firstOpen.end(false);
   }
 
   /** The user signed out: every request held for the first socket is refused, and none is held

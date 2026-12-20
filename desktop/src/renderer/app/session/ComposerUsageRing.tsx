@@ -1,10 +1,10 @@
-// Conditional 18px circular usage ring and popover for the Design 1 composer toolbar.
+// Conditional 18px circular context-window and plan-limit ring for the Design 1 composer toolbar.
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import type { CostReadResult, ModelKeyView, SubscriptionName } from "../../../contract/generated";
+import type { ModelKeyView, SubscriptionName } from "../../../contract/generated";
 import { useEngine } from "../../api/engine-context";
 import { type HealthAlert, useHealth } from "../../api/health";
-import { modelKeyQuery, profileCostsQuery } from "../../api/model-key";
+import { modelKeyQuery } from "../../api/model-key";
 import { useDismiss } from "../../lib/use-dismiss";
 import { useNow } from "../../lib/use-now";
 import { cn } from "../../lib/utils";
@@ -17,30 +17,47 @@ const PLAN_NAME: Record<SubscriptionName, string> = {
   chatgpt: "ChatGPT",
 };
 
-interface UsageRingModel {
+export interface ChatContextUsage {
+  readonly usedTokens: number;
+  readonly budgetTokens: number;
+  readonly percent: number;
+  readonly measured: boolean;
+}
+
+interface LimitSignal {
   readonly progress: number;
-  readonly limited: boolean;
   readonly providerLabel: string;
   readonly headline: string;
   readonly detail: string | null;
   readonly resetLabel: string | null;
-  readonly spendLabel: string | null;
-  readonly tokensLabel: string | null;
 }
 
-export function ComposerUsageRing({ placement = "above" }: { placement?: "above" | "below" }) {
+interface UsageRingModel {
+  readonly progress: number;
+  readonly limited: boolean;
+  readonly title: string;
+  readonly context: ChatContextUsage | null;
+  readonly limit: LimitSignal | null;
+}
+
+export function ComposerUsageRing({
+  placement = "above",
+  context = null,
+}: {
+  placement?: "above" | "below";
+  context?: ChatContextUsage | null;
+}) {
   const engine = useEngine();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const nowMs = useNow(60_000);
 
   const keyQuery = useQuery(modelKeyQuery(engine));
-  const costQuery = useQuery(profileCostsQuery(engine));
   const healthQuery = useHealth();
 
   useDismiss(open, rootRef, () => setOpen(false));
 
-  const model = buildUsageModel(keyQuery.data, costQuery.data, healthQuery.data ?? null, nowMs);
+  const model = buildUsageModel(keyQuery.data, context, healthQuery.data ?? null, nowMs);
   if (!model) return null;
 
   const dashOffset = RING_CIRCUMFERENCE * (1 - model.progress);
@@ -53,7 +70,7 @@ export function ComposerUsageRing({ placement = "above" }: { placement?: "above"
         aria-label="Usage"
         aria-expanded={open}
         aria-haspopup="dialog"
-        title={model.headline}
+        title={model.title}
         onClick={() => setOpen((was) => !was)}
         className={cn(
           "grid size-8 place-items-center rounded-full text-ink-2 transition-colors hover:bg-paper-3 hover:text-ink",
@@ -93,32 +110,44 @@ export function ComposerUsageRing({ placement = "above" }: { placement?: "above"
             placement === "below" ? "top-full mt-2" : "bottom-full mb-2",
           )}
         >
-          <div className="flex flex-col gap-0.5">
-            <span className="text-[0.6875rem] font-medium tracking-[0.02em] text-ink-3">
-              {model.providerLabel}
-            </span>
-            <span className="text-meta font-medium text-ink">{model.headline}</span>
-            {model.detail && <span className="text-faint text-ink-3">{model.detail}</span>}
-          </div>
-
-          {model.resetLabel && (
-            <div className="border-t border-hair-2 pt-2 text-faint text-ink-2 tabular-nums">
-              {model.resetLabel}
+          {model.context && (
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-meta font-medium text-ink">Context</span>
+                <span className="text-meta text-ink-2 tabular-nums">
+                  {formatContextSummary(model.context)}
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-paper-3">
+                <div
+                  className={cn("h-full rounded-full", model.limited ? "bg-rec" : "bg-ink")}
+                  style={{ width: `${Math.min(100, Math.max(2, model.context.percent))}%` }}
+                />
+              </div>
+              <span className="text-faint text-ink-3">
+                {model.context.measured
+                  ? "Measured from the last response."
+                  : "Estimated from this chat."}
+              </span>
             </div>
           )}
 
-          {(model.spendLabel || model.tokensLabel) && (
-            <div className="flex flex-col gap-1 border-t border-hair-2 pt-2 text-faint text-ink-3 tabular-nums">
-              {model.spendLabel && (
-                <div className="flex items-center justify-between gap-2">
-                  <span>Recorded spend</span>
-                  <span className="font-medium text-ink-2">{model.spendLabel}</span>
-                </div>
-              )}
-              {model.tokensLabel && (
-                <div className="flex items-center justify-between gap-2">
-                  <span>Tokens</span>
-                  <span className="text-ink-2">{model.tokensLabel}</span>
+          {model.limit && (
+            <div
+              className={cn("flex flex-col gap-2", model.context && "border-t border-hair-2 pt-2")}
+            >
+              <div className="flex flex-col gap-0.5">
+                <span className="text-[0.6875rem] font-medium tracking-[0.02em] text-ink-3">
+                  {model.limit.providerLabel}
+                </span>
+                <span className="text-meta font-medium text-ink">{model.limit.headline}</span>
+                {model.limit.detail && (
+                  <span className="text-faint text-ink-3">{model.limit.detail}</span>
+                )}
+              </div>
+              {model.limit.resetLabel && (
+                <div className="border-t border-hair-2 pt-2 text-faint text-ink-2 tabular-nums">
+                  {model.limit.resetLabel}
                 </div>
               )}
             </div>
@@ -131,11 +160,39 @@ export function ComposerUsageRing({ placement = "above" }: { placement?: "above"
 
 function buildUsageModel(
   keyView: ModelKeyView | undefined,
-  cost: CostReadResult | undefined,
+  context: ChatContextUsage | null,
   health: HealthAlert | null,
   nowMs: number,
 ): UsageRingModel | null {
-  const nowSec = nowMs / 1000;
+  const activeContext = context && context.usedTokens > 0 ? context : null;
+  const limit = buildLimitSignal(keyView, health, nowMs / 1000);
+  if (!limit && !activeContext) return null;
+
+  if (limit) {
+    return {
+      progress: limit.progress,
+      limited: true,
+      title: limit.headline,
+      context: activeContext,
+      limit,
+    };
+  }
+
+  if (!activeContext) return null;
+  return {
+    progress: Math.min(1, Math.max(0.02, activeContext.percent / 100)),
+    limited: false,
+    title: `Context: ${formatContextSummary(activeContext)}`,
+    context: activeContext,
+    limit: null,
+  };
+}
+
+function buildLimitSignal(
+  keyView: ModelKeyView | undefined,
+  health: HealthAlert | null,
+  nowSec: number,
+): LimitSignal | null {
   const waterfall = keyView?.waterfall;
   const activeFallback = waterfall?.active_fallback ?? null;
   const paidFallback = waterfall?.paid_fallback ?? null;
@@ -147,37 +204,16 @@ function buildUsageModel(
       ? health
       : null;
 
-  const input = cost?.input_tokens ?? 0;
-  const output = cost?.output_tokens ?? 0;
-  const totalTokens = input + output;
-  const billed = cost?.model_billed_usd ?? 0;
-  const hasUsage = billed > 0 || totalTokens > 0;
-  const hasLimitSignal =
-    activeFallback !== null ||
-    paidFallback !== null ||
-    limitedUntil !== null ||
-    healthLimit !== null;
-
-  if (!hasLimitSignal && !hasUsage) return null;
-
   const providerLabel = providerLabelOf(keyView);
-  const spendLabel = billed > 0 ? `$${billed.toFixed(4)}` : null;
-  const tokensLabel =
-    totalTokens > 0
-      ? `${input.toLocaleString("en-US")} in · ${output.toLocaleString("en-US")} out`
-      : null;
 
   if (healthLimit) {
     const resetAt = healthLimit.resetsAt ?? limitedUntil;
     return {
       progress: 1,
-      limited: true,
       providerLabel,
       headline: healthLimit.text,
       detail: healthLimit.detail || null,
       resetLabel: resetAt ? formatReset(resetAt, nowSec) : null,
-      spendLabel,
-      tokensLabel,
     };
   }
 
@@ -186,13 +222,10 @@ function buildUsageModel(
     const active = PLAN_NAME[activeFallback.active];
     return {
       progress: 0.85,
-      limited: true,
       providerLabel: `${active} backup`,
       headline: `Using ${active} while ${primary} resets`,
       detail: `Atlas returns to ${primary} automatically.`,
       resetLabel: activeFallback.resets_at ? formatReset(activeFallback.resets_at, nowSec) : null,
-      spendLabel,
-      tokensLabel,
     };
   }
 
@@ -202,46 +235,39 @@ function buildUsageModel(
       paidFallback.provider;
     return {
       progress: 0.9,
-      limited: true,
       providerLabel: `${paidName} key`,
       headline: "Paid fallback active",
       detail: "Using your saved API key while subscriptions reset.",
       resetLabel: formatReset(paidFallback.approved_until, nowSec),
-      spendLabel,
-      tokensLabel,
     };
   }
 
   if (limitedUntil) {
     return {
       progress: 1,
-      limited: true,
       providerLabel,
       headline: "Usage limit reached",
       detail: "Waiting for your plan limit to reset.",
       resetLabel: formatReset(limitedUntil, nowSec),
-      spendLabel,
-      tokensLabel,
     };
   }
 
-  const progress =
-    totalTokens > 0
-      ? Math.min(0.9, Math.max(0.18, Math.log10(totalTokens + 10) / 7))
-      : Math.min(0.9, Math.max(0.2, Math.log10(billed * 100 + 1) / 3));
+  return null;
+}
 
-  return {
-    progress,
-    limited: false,
-    providerLabel,
-    headline: spendLabel
-      ? `${spendLabel} recorded`
-      : `${totalTokens.toLocaleString("en-US")} tokens`,
-    detail: null,
-    resetLabel: null,
-    spendLabel,
-    tokensLabel,
-  };
+function formatCompactTokens(tokens: number): string {
+  if (tokens >= 1_000_000) {
+    return `${(tokens / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
+  }
+  if (tokens >= 1_000) {
+    const decimals = tokens < 100_000 ? 1 : 0;
+    return `${(tokens / 1_000).toFixed(decimals).replace(/\.0$/, "")}k`;
+  }
+  return String(tokens);
+}
+
+function formatContextSummary(context: ChatContextUsage): string {
+  return `${formatCompactTokens(context.usedTokens)}/${formatCompactTokens(context.budgetTokens)} (${context.percent}%)`;
 }
 
 function providerLabelOf(view: ModelKeyView | undefined): string {

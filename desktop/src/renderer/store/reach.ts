@@ -33,7 +33,7 @@ export function createReach(engine: EngineClient, main: MainReach): ReachStore {
   let asked = 0;
   let atlasReach: Reach = "unknown";
   let mainHasSaid = false;
-  let ownSocket: SocketConnectionState = "closed";
+  let ownSocket: SocketConnectionState = engine.state;
   let onScreen = true;
   let shownChanged = false;
 

@@ -26,7 +26,7 @@ type Json = dict[str, Any]
 
 
 @pytest.mark.anyio
-async def test_startup_checks_the_skill_library_before_accepting_work(
+async def test_startup_warms_the_skill_library_without_blocking_health(
     isolated_home: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     package = isolated_home / "skills" / "startup-check"
@@ -54,11 +54,10 @@ async def test_startup_checks_the_skill_library_before_accepting_work(
 
     starting = asyncio.create_task(serve())
     try:
+        await asyncio.wait_for(entered.wait(), HANG_GUARD)
         assert await asyncio.to_thread(reading.wait, HANG_GUARD)
-        assert not entered.is_set()
     finally:
         release.set()
-        await asyncio.wait_for(entered.wait(), HANG_GUARD)
         finish.set()
         await starting
 

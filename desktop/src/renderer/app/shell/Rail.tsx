@@ -24,6 +24,7 @@ import { $unreadConversationCount } from "../../store/sync-state";
 import { lostIds } from "../connectors/connector-words";
 import { useReadPageAhead } from "../page-reads";
 import { RailSessions } from "../session";
+import { useRailSeen } from "../session/use-rail-seen";
 import { RailTeam } from "../teammates/RailTeam";
 import { ACCOUNT_MENU, type Destination, DAY, RECORDS, WORK, WORK_PAGE } from "./nav";
 import { Keycap } from "../../components/ui/keycap";
@@ -93,6 +94,7 @@ export function Rail({
     const here = middleRef.current?.querySelector<HTMLElement>(LIT_ROW);
     here?.scrollIntoView?.({ block: "nearest" });
   }, [lit, shownFolded]);
+  const railSeen = useRailSeen();
   const [foldPressShield, setFoldPressShield] = useState<DOMRect | null>(null);
   const [foldSeen, setFoldSeen] = useState({ folded: fold.folded, held: false });
   if (foldSeen.folded !== fold.folded)
@@ -210,8 +212,8 @@ export function Rail({
         >
           <div ref={middleRef} className="flex flex-none flex-col py-1">
             {pages}
-            <RailTeam folded />
-            <RailSessions folded />
+            <RailTeam folded isUnread={railSeen.isSessionUnread} />
+            <RailSessions folded railSeen={railSeen} />
           </div>
         </div>
       ) : (
@@ -221,9 +223,9 @@ export function Rail({
         >
           <div ref={middleRef} className="flex flex-[1_0_auto] flex-col pt-1">
             {pages}
-            <RailTeam folded={false} />
+            <RailTeam folded={false} isUnread={railSeen.isSessionUnread} />
             <div data-rail-chats-room="" className="flex min-h-24 flex-[1_1_0px] flex-col">
-              <RailSessions folded={false} mode={mode} />
+              <RailSessions folded={false} mode={mode} railSeen={railSeen} />
             </div>
           </div>
         </div>

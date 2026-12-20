@@ -24,6 +24,7 @@ import { FakeEngine } from "./fake-engine";
 import { FakeSelfHosting } from "./fake-self-hosting";
 import { FakeUpdates, NO_UPDATER } from "./fake-settings";
 import {
+  composeSocket,
   engineStart,
   openMainWindow,
   railTo,
@@ -461,7 +462,8 @@ describe("cache and reconnect sync after an engine update", () => {
     expect(served).toHaveBeenCalledOnce();
   });
 
-  it("holds the initial engine socket while a startup self-hosted update runs, then connects cleanly on updated", async () => {
+  it("holds the initial engine socket while a startup self-hosted update runs, keeps Home out of read-failed past FIRST_OPEN_MS, and connects cleanly on updated", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const fake = new FakeSelfHosting();
     fake.updates({ phase: "checking" });
     const engine = new FakeEngine();
@@ -478,12 +480,17 @@ describe("cache and reconnect sync after an engine update", () => {
       return goodExecutions?.(params, call);
     };
 
-    const { user } = await openOnThisMac({ fake, engine });
+    await openOnThisMac({ fake, engine });
+    const user = userOnTheClock();
+    // Main's compose socket is already open to the old engine while the window holds its socket.
+    composeSocket("open");
     await tell(fake, { phase: "running", to: "0.1.14", step: "service" });
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await advance(20_000);
 
     expect(approvalCalls).toBe(0);
     expect(executionCalls).toBe(0);
+    expect(screen.queryByText(/Atlas couldn't read today's work/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 
     await tell(fake, { phase: "updated", to: "0.1.14" });
     await railTo(user, /^Needs you/);

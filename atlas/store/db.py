@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 import sqlite3
 import threading
 from collections.abc import Callable, Generator
@@ -278,19 +279,70 @@ def _migration_groups(folder: Path, pending: list[Path]) -> list[list[Path]]:
     return groups
 
 
+_SQL_COMMENTS_AND_STRINGS = re.compile(
+    r"--[^\n]*|/\*[\s\S]*?\*/|'(?:''|[^'])*'",
+)
+_ADDITIVE_CREATE = re.compile(
+    r"^CREATE\s+(?:(?:TEMP|TEMPORARY)\s+)?(?:UNIQUE\s+)?(?:TABLE|INDEX|VIEW)\b",
+    re.IGNORECASE,
+)
+_CREATE_TABLE_AS = re.compile(r"\bAS\s+SELECT\b", re.IGNORECASE)
+_ALTER_ADD_COLUMN = re.compile(
+    r'^ALTER\s+TABLE\s+(?:"([^"]+)"|`([^`]+)`|\[([^\]]+)\]|([A-Za-z_][A-Za-z0-9_]*))\s+ADD\b',
+    re.IGNORECASE,
+)
+_REFERENCES_KW = re.compile(r"\bREFERENCES\b", re.IGNORECASE)
+
+
+def _additive_ddl_fk_tables(sql: str) -> list[str] | None:
+    """Return specific tables needing `PRAGMA foreign_key_check(table)` when `sql` contains only
+    additive DDL (`CREATE TABLE/INDEX/VIEW` without `AS SELECT`, or `ALTER TABLE ... ADD`), or
+    `None` when a full-database `PRAGMA foreign_key_check` is required."""
+    stripped = _SQL_COMMENTS_AND_STRINGS.sub(
+        lambda m: "''" if m.group(0).startswith("'") else " ", sql
+    )
+    tables: list[str] = []
+    for raw in stripped.split(";"):
+        stmt = raw.strip()
+        if not stmt:
+            continue
+        if _ADDITIVE_CREATE.match(stmt):
+            if _CREATE_TABLE_AS.search(stmt):
+                return None
+            continue
+        alter = _ALTER_ADD_COLUMN.match(stmt)
+        if alter:
+            table = next(name for name in alter.groups() if name is not None)
+            if _REFERENCES_KW.search(stmt) and table not in tables:
+                tables.append(table)
+            continue
+        return None
+    return tables
+
+
 def _apply(connection: sqlite3.Connection, migrations: list[Path]) -> None:
     now = datetime.now(UTC).isoformat()  # noqa: TID251 - stamps an applied migration, nothing compares it
     try:
+        texts = [migration.read_text(encoding="utf-8") for migration in migrations]
+        fk_tables = _additive_ddl_fk_tables("\n;\n".join(texts))
         # One executescript keeps a batch atomic; further calls would commit it implicitly.
         # It takes the write lock first: SQLite can't turn a read into a write after another writer.
         script = "\n".join(
-            f"{migration.read_text(encoding='utf-8')}\n"
-            f"INSERT INTO applied_migrations VALUES ('{migration.name}', '{now}');"
-            for migration in migrations
+            f"{text}\nINSERT INTO applied_migrations VALUES ('{migration.name}', '{now}');"
+            for migration, text in zip(migrations, texts, strict=True)
         )
         connection.executescript(f"BEGIN IMMEDIATE;\n{script}")
-        if connection.execute("PRAGMA foreign_key_check").fetchone() is not None:
-            raise sqlite3.IntegrityError("FOREIGN KEY constraint failed")
+        if fk_tables is None:
+            if connection.execute("PRAGMA foreign_key_check").fetchone() is not None:
+                raise sqlite3.IntegrityError("FOREIGN KEY constraint failed")
+        else:
+            for table in fk_tables:
+                quoted = table.replace('"', '""')
+                if (
+                    connection.execute(f'PRAGMA foreign_key_check("{quoted}")').fetchone()
+                    is not None
+                ):
+                    raise sqlite3.IntegrityError("FOREIGN KEY constraint failed")
         connection.commit()
     except sqlite3.Error as error:
         connection.rollback()

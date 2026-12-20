@@ -13,17 +13,12 @@ import type { CanvasSelection, CodeSessionView } from "../../../contract/generat
 import { type CanvasHost, CanvasHostContext } from "../files/canvas-host";
 import { toast } from "../../components/toast";
 import { useScreenStore } from "../../store/screen";
-import {
-  codeWorkspaceItem,
-  type CodeWorkspaceTab,
-  TEAMMATE_DETAILS_ITEM,
-  useSidePane,
-} from "../../store/side-pane";
+import { codeWorkspaceItem, type CodeWorkspaceTab, useSidePane } from "../../store/side-pane";
 import { reason } from "../../api";
 import { useCodeSession, useCodeSessionDetach } from "../../api/code-sessions";
 import { SidePane } from "../side-pane/SidePane";
 import "../screen/screen.css";
-import { useScreenMeta } from "../shell/screen-meta";
+import { TopBarEnd, useScreenMeta } from "../shell/screen-meta";
 import { useConversationTarget } from "../../store/conversation";
 import { useNavigator } from "../../store/nav";
 import { useChatStores } from "./chat-context";
@@ -32,8 +27,7 @@ import { atWork, fallbackTurn, turnOf } from "../../store/turns";
 import { cloudComputerUse } from "../screen";
 import { ChatInspectorToggle } from "./ChatInspectorToggle";
 import { CloudComputerEntry } from "./CloudComputerEntry";
-import { TeammateInspectorToggle } from "./TeammateInspectorToggle";
-import { TeammateAvatar } from "../teammates/TeammateAvatar";
+import { TeammateHeaderToggle } from "./TeammateInspectorToggle";
 import {
   useKickstartPrimaryOnOpen,
   useTeammateBySession,
@@ -41,6 +35,7 @@ import {
 } from "../../api/teammates";
 import { CodeWorktreeBar, repoShortName } from "./CodeWorktreeBar";
 import { Composer } from "./Composer";
+import type { ChatContextUsage } from "./ComposerUsageRing";
 import type { QuotedReply } from "./quote-reply";
 import { Announcer, SessionMessages } from "./SessionMessages";
 import { ChatTaskCards, ChatTaskPlan } from "./ChatTaskProgress";
@@ -123,14 +118,12 @@ export function SessionPage() {
     0,
   );
   const engine = useEngine();
-  const defaultModel =
-    useQuery({ ...modelKeyQuery(engine), enabled: isCodeSession }).data?.model ?? null;
-  const usagePercent = contextUsedPercent(
-    state.messages,
-    codeSession,
-    defaultModel,
-    state.lastInputTokens,
-  );
+  const modelKey = useQuery(modelKeyQuery(engine)).data;
+  const defaultModel = modelKey?.subscription?.model ?? modelKey?.model ?? null;
+  const activeModel =
+    codeSession?.model_override || state.modelOverride || teammate?.model_override || defaultModel;
+  const contextUsage = estimateContextUsage(state.messages, activeModel, state.lastInputTokens);
+  const usagePercent = contextUsage.percent;
   const detachRepo = useCodeSessionDetach();
   const detachRepoMutate = detachRepo.mutate;
   const handleDetachRepo = () => {
@@ -296,6 +289,7 @@ export function SessionPage() {
       }
       codeSession={codeSession}
       usagePercent={usagePercent}
+      contextUsage={contextUsage}
       onDetachRepo={handleDetachRepo}
       centered={emptyCodeHome || centeredNewChat}
       modelOverride={state.modelOverride ?? teammate?.model_override ?? null}
@@ -315,6 +309,11 @@ export function SessionPage() {
   return (
     <ViewKeeperContext value={views}>
       <BoxHandlesContext value={boxHandles}>
+        {!isCodeSession && !teammate && state.chatMode === "direct" && !centeredNewChat && (
+          <TopBarEnd>
+            <ChatInspectorToggle sessionId={sessionId} browsingNow={onComputerNow} />
+          </TopBarEnd>
+        )}
         <div className="flex h-full min-h-0 min-w-0 flex-col">
           {codeSession && state.sessionId && (
             <CodeWorktreeBar
@@ -348,34 +347,12 @@ export function SessionPage() {
                 >
                   <div className="flex min-w-0 items-start gap-3">
                     {teammate ? (
-                      <button
-                        type="button"
-                        data-raw="row"
-                        data-teammate-header=""
-                        onClick={() => sidePane.open(state.sessionId, TEAMMATE_DETAILS_ITEM)}
-                        className="flex min-w-0 flex-1 items-center gap-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-grow-line"
-                      >
-                        <TeammateAvatar
-                          name={teammate.name}
-                          color={teammate.avatar_color}
-                          shape={teammate.avatar_shape}
-                          size="md"
-                          working={Boolean(teammate.working) || working}
-                        />
-                        <span className="flex min-w-0 flex-1 flex-col">
-                          <h1
-                            tabIndex={-1}
-                            className="m-0 min-h-[1.2em] min-w-0 truncate font-display text-[22px] leading-[1.2] text-ink outline-none max-[900px]:text-[20px]"
-                          >
-                            {teammate.name}
-                          </h1>
-                          {teammate.description.trim() && (
-                            <span className="truncate text-meta text-ink-3">
-                              {teammate.description.trim()}
-                            </span>
-                          )}
-                        </span>
-                      </button>
+                      <TeammateHeaderToggle
+                        teammate={teammate}
+                        sessionId={sessionId}
+                        working={working}
+                        browsingNow={onComputerNow}
+                      />
                     ) : (
                       <ChatHeading key={sessionId ?? ""} title={title} />
                     )}
@@ -386,11 +363,7 @@ export function SessionPage() {
                         setCartOpenFor((was) => (was === sessionId ? null : sessionId))
                       }
                     />
-                    {teammate ? (
-                      <TeammateInspectorToggle sessionId={sessionId} browsingNow={onComputerNow} />
-                    ) : state.chatMode === "direct" ? (
-                      <ChatInspectorToggle sessionId={sessionId} browsingNow={onComputerNow} />
-                    ) : (
+                    {!teammate && state.chatMode !== "direct" && (
                       <CloudComputerEntry
                         key={`computer-${sessionId ?? ""}`}
                         sessionId={sessionId}
@@ -558,7 +531,8 @@ const FALLBACK_SYSTEM_PROMPT_TOKENS = 8_000;
 export function contextBudgetForModel(model?: string | null): number {
   const lower = (model ?? "").trim().toLowerCase();
   if (!lower) return 200_000;
-  if (lower.includes("luna")) return 512_000;
+  if (lower.includes("gpt-6.2") || lower.includes("sol")) return 500_000;
+  if (lower.includes("luna") || lower.includes("gpt-6")) return 512_000;
   if (lower.includes("deepseek") || lower.includes("kimi")) return 1_000_000;
   if (lower.includes("gemini-2") || lower.includes("gemini-3") || lower.includes("gemini-1.5"))
     return 1_000_000;
@@ -630,16 +604,17 @@ function messageChars(message: TranscriptMessage): number {
   return chars;
 }
 
-/** Share of the model's context the chat fills (0..99), preferring the latest engine-reported
- * input token count and falling back to an estimate across all transcript parts. */
-export function contextUsedPercent(
+/** Estimated tokens and share of the model's context window (0..99) used by this chat, preferring
+ * the latest engine-reported input token count and falling back to transcript length. */
+function estimateContextUsage(
   messages: readonly TranscriptMessage[],
-  codeSession?: CodeSessionView | null,
-  fallbackModel?: string | null,
+  model?: string | null,
   lastInputTokens: number | null = null,
-): number {
-  if (messages.length === 0) return 0;
-  const budget = contextBudgetForModel(codeSession?.model_override || fallbackModel);
+): ChatContextUsage {
+  const budgetTokens = contextBudgetForModel(model);
+  if (messages.length === 0) {
+    return { usedTokens: 0, budgetTokens, percent: 0, measured: false };
+  }
 
   const hasMeasured = (lastInputTokens ?? 0) > 0;
   let tokens: number;
@@ -670,8 +645,27 @@ export function contextUsedPercent(
             Boolean(message.thought) ||
             Boolean(message.thoughts?.length))),
     );
-  if (!hasActivity) return 0;
-  return Math.min(99, Math.max(1, Math.round((tokens / budget) * 100)));
+  if (!hasActivity) {
+    return { usedTokens: 0, budgetTokens, percent: 0, measured: false };
+  }
+  const usedTokens = Math.max(1, Math.round(tokens));
+  const percent = Math.min(99, Math.max(1, Math.round((usedTokens / budgetTokens) * 100)));
+  return { usedTokens, budgetTokens, percent, measured: hasMeasured };
+}
+
+/** Share of the model's context the chat fills (0..99), preferring the latest engine-reported
+ * input token count and falling back to an estimate across all transcript parts. */
+export function contextUsedPercent(
+  messages: readonly TranscriptMessage[],
+  codeSession?: CodeSessionView | null,
+  fallbackModel?: string | null,
+  lastInputTokens: number | null = null,
+): number {
+  return estimateContextUsage(
+    messages,
+    codeSession?.model_override || fallbackModel,
+    lastInputTokens,
+  ).percent;
 }
 
 function paneLight({

@@ -5,6 +5,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -40,6 +41,7 @@ SHIPPED_BUNDLED_DIR = (
     else _PATHS_BASE.parent / "skills"
 )
 _CATALOG_ID = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16]
+_BUNDLED_LOCK = threading.Lock()
 
 
 _PLAYBOOK_KEYS = frozenset(
@@ -325,30 +327,30 @@ def _as_asked(skill: Skill, offered: frozenset[str] | None, blocked: set[str]) -
 
 
 def _shipped_bundled(root: Path) -> list[Skill]:
-    stamp = security.bundled_stamp(root, _SKIP_DIRS)
-    if stamp is not None and (raw := security.read_bundled_catalog(str(root), stamp, _CATALOG_ID)):
-        try:
-            cached: list[Skill] | None = [
-                security.decode_bundled(root, item, Skill, PlaybookSpec) for item in raw
-            ]
-        except (KeyError, TypeError, ValueError, IndexError):
-            cached = None
-        if cached is not None:
-            for skill in cached:
-                security.admit_cached("bundled", skill.version, skill.problem)
-            _built[("bundled", root)] = ((), 0.0, cached)
-            return cached
-    result = _listed("bundled", root)
-    security.keep_bundled({skill.version for skill in result})
-    if stamp is not None:
-        security.write_bundled_catalog(
-            str(root),
-            stamp,
-            _CATALOG_ID,
-            [security.encode_bundled(root, astuple(s)) for s in result],
-        )
-    _built[("bundled", root)] = ((), 0.0, result)
-    return result
+    with _BUNDLED_LOCK:
+        if (kept := _built.get(("bundled", root))) is not None:
+            return kept[2]
+        stamp = security.bundled_stamp(root, _SKIP_DIRS)
+        raw = security.read_bundled_catalog(str(root), stamp, _CATALOG_ID) if stamp else None
+        if raw is not None:
+            try:
+                cached: list[Skill] | None = [
+                    security.decode_bundled(root, item, Skill, PlaybookSpec) for item in raw
+                ]
+            except (KeyError, TypeError, ValueError, IndexError):
+                cached = None
+            if cached is not None:
+                for skill in cached:
+                    security.admit_cached("bundled", skill.version, skill.problem)
+                _built[("bundled", root)] = ((), 0.0, cached)
+                return cached
+        result = _listed("bundled", root)
+        security.keep_bundled({skill.version for skill in result})
+        if stamp is not None:
+            encoded = [security.encode_bundled(root, astuple(s)) for s in result]
+            security.write_bundled_catalog(str(root), stamp, _CATALOG_ID, encoded)
+        _built[("bundled", root)] = ((), 0.0, result)
+        return result
 
 
 def _root_listed(origin: str, root: Path) -> list[Skill]:

@@ -283,10 +283,10 @@ async def _close_paid(engine: Engine) -> None:
 
 
 def _as_it_starts(engine: Engine) -> list[Concern]:
-    database, clock = engine.using.database, engine.using.clock
-    jobs = engine.engine_jobs
+    database, clock, jobs = engine.using.database, engine.using.clock, engine.engine_jobs
+    bg, cat = engine.loops.one_offs.start, skill_catalog.catalog
     return [
-        Concern("skill_catalog", start=lambda: asyncio.to_thread(skill_catalog.catalog)),
+        Concern("skill_catalog", start=lambda: bg("skill_catalog", asyncio.to_thread(cat))),
         Concern("old_memory_files", start=lambda: asyncio.to_thread(convert_old_files)),
         Concern("brief_notes_moved", start=lambda: brief_notes_moved.move(database)),
         Concern(
