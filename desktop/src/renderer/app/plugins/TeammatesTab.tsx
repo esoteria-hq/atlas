@@ -281,7 +281,6 @@ function ActiveTeammateCard({
         <TeammateAvatar
           name={member.name}
           color={member.avatar_color}
-          shape={member.avatar_shape}
           size="lg"
           working={member.working}
         />
@@ -343,12 +342,7 @@ function TemplateCard({
       className="flex min-w-0 cursor-pointer flex-col gap-2.5 rounded-paper bg-paper-2 p-3.5 shadow-line transition-colors duration-150 ease-paper hover:bg-paper motion-reduce:transition-none"
     >
       <div className="flex min-w-0 items-center gap-2.5">
-        <TeammateAvatar
-          name={template.name}
-          color={template.avatarColor}
-          shape={template.avatarShape}
-          size="lg"
-        />
+        <TeammateAvatar name={template.name} color={template.avatarColor} size="lg" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <b className="truncate text-body font-medium text-ink">{template.name}</b>
           <span className="truncate text-faint text-ink-3">
@@ -392,14 +386,7 @@ function TemplateDrawer({
   return (
     <Drawer
       title={template.name}
-      mark={
-        <TeammateAvatar
-          name={template.name}
-          color={template.avatarColor}
-          shape={template.avatarShape}
-          size="lg"
-        />
-      }
+      mark={<TeammateAvatar name={template.name} color={template.avatarColor} size="lg" />}
       sub={<span className="text-faint text-ink-3">{template.role} specialist</span>}
       onClose={onClose}
       foot={
@@ -462,7 +449,6 @@ function MemberDrawer({
         <TeammateAvatar
           name={member.name}
           color={member.avatar_color}
-          shape={member.avatar_shape}
           size="lg"
           working={member.working}
         />
