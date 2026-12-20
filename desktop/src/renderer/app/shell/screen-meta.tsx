@@ -1,6 +1,7 @@
-// What a page tells the shell about itself: its crumbs and its title.
+// What a page tells the shell about itself: its crumbs, title, and optional top-bar end controls.
 // Ported from old Atlas apps/desktop/src/renderer/paper/screen.tsx.
 import { createContext, type ReactNode, use, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Section } from "./nav";
 import type { NavOpts } from "../../lib/nav-stack";
 
@@ -17,6 +18,8 @@ export interface ScreenMeta {
 
 const PublishMeta = createContext<(meta: ScreenMeta | null) => void>(() => undefined);
 const PageMeta = createContext<ScreenMeta | null>(null);
+const TopBarEndSlot = createContext<HTMLElement | null>(null);
+const SetTopBarEndSlot = createContext<(node: HTMLElement | null) => void>(() => undefined);
 
 /**
  * The page's name as the user sees it, the window title less "Atlas"; empty when the page says
@@ -29,6 +32,7 @@ export function pageName(meta: ScreenMeta | null): string {
 
 export function ScreenMetaHost({ children }: { children: ReactNode }) {
   const [meta, setMeta] = useState<ScreenMeta | null>(null);
+  const [endSlot, setEndSlot] = useState<HTMLElement | null>(null);
   const name = pageName(meta);
   const title = name ? `${name} · Atlas` : "Atlas";
   useEffect(() => {
@@ -36,13 +40,28 @@ export function ScreenMetaHost({ children }: { children: ReactNode }) {
   }, [title]);
   return (
     <PublishMeta value={setMeta}>
-      <PageMeta value={meta}>{children}</PageMeta>
+      <PageMeta value={meta}>
+        <SetTopBarEndSlot value={setEndSlot}>
+          <TopBarEndSlot value={endSlot}>{children}</TopBarEndSlot>
+        </SetTopBarEndSlot>
+      </PageMeta>
     </PublishMeta>
   );
 }
 
 export function useShellMeta(): ScreenMeta | null {
   return use(PageMeta);
+}
+
+export function useSetTopBarEndSlot(): (node: HTMLElement | null) => void {
+  return use(SetTopBarEndSlot);
+}
+
+/** Portals page-owned action icons into the top-right end of the shell TopBar. */
+export function TopBarEnd({ children }: { children: ReactNode }) {
+  const slot = use(TopBarEndSlot);
+  if (!slot) return null;
+  return createPortal(children, slot);
 }
 
 /** A page's side: call on every render with what is true now; it publishes when it changes. */

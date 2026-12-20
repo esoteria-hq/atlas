@@ -165,4 +165,56 @@ describe("Bento Cards side pane for Details, Files, and Browser", () => {
     const browserPane = await screen.findByRole("complementary", { name: "Cloud computer" });
     expect(browserPane.querySelector("[data-bento-browser-frame]")).not.toBeNull();
   });
+
+  it("toggles teammate side pane from the unboxed teammate header chevron with no separate Details button", async () => {
+    const engine = new FakeEngine();
+    seedJuon(engine);
+
+    const { user } = await openMainWindow({ engine });
+    const team = await within(rail()).findByRole("list", { name: "Team" });
+    await user.click(within(team).getByRole("button", { name: "juon" }));
+
+    const headerBtn = await screen.findByRole("button", { name: "Toggle teammate details" });
+    expect(headerBtn).toHaveAttribute("data-teammate-header", "");
+    expect(headerBtn).toHaveAttribute("aria-expanded", "false");
+    expect(headerBtn.querySelector("[data-teammate-chevron]")).not.toBeNull();
+    expect(headerBtn.textContent).not.toContain("Details");
+    expect(screen.queryByText("Details")).toBeNull();
+
+    await user.click(headerBtn);
+    expect(await screen.findByRole("complementary", { name: "Details" })).toBeVisible();
+    expect(headerBtn).toHaveAttribute("aria-expanded", "true");
+
+    await user.click(headerBtn);
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(headerBtn).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("places the regular direct-chat panel box icon in the top-right TopBar", async () => {
+    const engine = new FakeEngine();
+    engine.stored.createdWith("direct-topbar", { chat_mode: "direct" });
+    engine.seed(
+      "direct-topbar",
+      [
+        ["rep", "Summarize my week"],
+        ["atlas", "Here is your summary."],
+      ],
+      "Weekly summary",
+    );
+
+    const { user } = await openMainWindow({ engine });
+    const chats = await within(rail()).findByRole("group", { name: "Chats" });
+    await user.click(within(chats).getByRole("button", { name: "Weekly summary" }));
+
+    const topBar = document.querySelector<HTMLElement>("[data-top-bar]");
+    expect(topBar).not.toBeNull();
+    const toggle = await within(topBar as HTMLElement).findByRole("button", {
+      name: "Toggle chat panel",
+    });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(toggle);
+    expect(await screen.findByRole("complementary", { name: "Files" })).toBeVisible();
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+  });
 });

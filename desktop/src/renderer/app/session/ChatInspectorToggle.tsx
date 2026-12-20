@@ -1,4 +1,4 @@
-// Quiet single panel toggle in a Normal Chat header that opens or closes the right pane.
+// Top-right window bar box toggle for a Normal Chat that opens or closes Files and Browser.
 import { useStore } from "@nanostores/react";
 import { useSessionFiles } from "../../api/session-files";
 import { Icon } from "../../components/icon";
@@ -47,14 +47,14 @@ export function ChatInspectorToggle({
       title={paneShowing ? "Hide panel" : "Show files and browser"}
       onClick={toggle}
       className={cn(
-        "inline-flex flex-none items-center gap-1.5 rounded-[6px] px-2 py-1 text-meta transition-colors outline-none hover:bg-paper-3 hover:text-ink focus-visible:ring-2 focus-visible:ring-grow-line",
+        "no-drag inline-flex h-7 min-w-7 flex-none items-center justify-center gap-1 rounded-[6px] px-1.5 text-meta transition-colors outline-none hover:bg-paper-3 hover:text-ink focus-visible:ring-2 focus-visible:ring-grow-line",
         paneShowing || browsingNow ? "text-ink" : "text-ink-3",
-        paneShowing && "bg-paper-2",
+        paneShowing && "bg-paper-3 shadow-[inset_0_0_0_1px_var(--color-hair-2)]",
       )}
     >
-      <Icon name="panel" size="s" />
+      <Icon name="panelRight" size="s" />
       {fileCount > 0 && (
-        <span data-file-count="" className="text-faint font-medium tabular-nums">
+        <span data-file-count="" className="text-[11px] leading-none font-medium tabular-nums">
           {fileCount}
         </span>
       )}

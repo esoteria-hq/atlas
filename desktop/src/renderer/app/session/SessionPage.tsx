@@ -13,17 +13,12 @@ import type { CanvasSelection, CodeSessionView } from "../../../contract/generat
 import { type CanvasHost, CanvasHostContext } from "../files/canvas-host";
 import { toast } from "../../components/toast";
 import { useScreenStore } from "../../store/screen";
-import {
-  codeWorkspaceItem,
-  type CodeWorkspaceTab,
-  TEAMMATE_DETAILS_ITEM,
-  useSidePane,
-} from "../../store/side-pane";
+import { codeWorkspaceItem, type CodeWorkspaceTab, useSidePane } from "../../store/side-pane";
 import { reason } from "../../api";
 import { useCodeSession, useCodeSessionDetach } from "../../api/code-sessions";
 import { SidePane } from "../side-pane/SidePane";
 import "../screen/screen.css";
-import { useScreenMeta } from "../shell/screen-meta";
+import { TopBarEnd, useScreenMeta } from "../shell/screen-meta";
 import { useConversationTarget } from "../../store/conversation";
 import { useNavigator } from "../../store/nav";
 import { useChatStores } from "./chat-context";
@@ -32,8 +27,7 @@ import { atWork, fallbackTurn, turnOf } from "../../store/turns";
 import { cloudComputerUse } from "../screen";
 import { ChatInspectorToggle } from "./ChatInspectorToggle";
 import { CloudComputerEntry } from "./CloudComputerEntry";
-import { TeammateInspectorToggle } from "./TeammateInspectorToggle";
-import { TeammateAvatar } from "../teammates/TeammateAvatar";
+import { TeammateHeaderToggle } from "./TeammateInspectorToggle";
 import {
   useKickstartPrimaryOnOpen,
   useTeammateBySession,
@@ -315,6 +309,11 @@ export function SessionPage() {
   return (
     <ViewKeeperContext value={views}>
       <BoxHandlesContext value={boxHandles}>
+        {!isCodeSession && !teammate && state.chatMode === "direct" && !centeredNewChat && (
+          <TopBarEnd>
+            <ChatInspectorToggle sessionId={sessionId} browsingNow={onComputerNow} />
+          </TopBarEnd>
+        )}
         <div className="flex h-full min-h-0 min-w-0 flex-col">
           {codeSession && state.sessionId && (
             <CodeWorktreeBar
@@ -348,33 +347,12 @@ export function SessionPage() {
                 >
                   <div className="flex min-w-0 items-start gap-3">
                     {teammate ? (
-                      <button
-                        type="button"
-                        data-raw="row"
-                        data-teammate-header=""
-                        onClick={() => sidePane.open(state.sessionId, TEAMMATE_DETAILS_ITEM)}
-                        className="flex min-w-0 flex-1 items-center gap-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-grow-line"
-                      >
-                        <TeammateAvatar
-                          name={teammate.name}
-                          color={teammate.avatar_color}
-                          size="md"
-                          working={Boolean(teammate.working) || working}
-                        />
-                        <span className="flex min-w-0 flex-1 flex-col">
-                          <h1
-                            tabIndex={-1}
-                            className="m-0 min-h-[1.2em] min-w-0 truncate font-display text-[22px] leading-[1.2] text-ink outline-none max-[900px]:text-[20px]"
-                          >
-                            {teammate.name}
-                          </h1>
-                          {teammate.description.trim() && (
-                            <span className="truncate text-meta text-ink-3">
-                              {teammate.description.trim()}
-                            </span>
-                          )}
-                        </span>
-                      </button>
+                      <TeammateHeaderToggle
+                        teammate={teammate}
+                        sessionId={sessionId}
+                        working={working}
+                        browsingNow={onComputerNow}
+                      />
                     ) : (
                       <ChatHeading key={sessionId ?? ""} title={title} />
                     )}
@@ -385,11 +363,7 @@ export function SessionPage() {
                         setCartOpenFor((was) => (was === sessionId ? null : sessionId))
                       }
                     />
-                    {teammate ? (
-                      <TeammateInspectorToggle sessionId={sessionId} browsingNow={onComputerNow} />
-                    ) : state.chatMode === "direct" ? (
-                      <ChatInspectorToggle sessionId={sessionId} browsingNow={onComputerNow} />
-                    ) : (
+                    {!teammate && state.chatMode !== "direct" && (
                       <CloudComputerEntry
                         key={`computer-${sessionId ?? ""}`}
                         sessionId={sessionId}

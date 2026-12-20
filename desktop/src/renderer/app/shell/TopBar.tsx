@@ -10,7 +10,7 @@ import { toast } from "../../components/toast";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { sectionLabel } from "./nav";
-import { useShellMeta } from "./screen-meta";
+import { useSetTopBarEndSlot, useShellMeta } from "./screen-meta";
 import { comingBack } from "./keep-place";
 import { useHealth } from "../../api/health";
 import { blockedConnections, useNeeds } from "../../api/needs";
@@ -36,6 +36,7 @@ export function TopBar({
   const navigator = useNavigator();
   const nav = useStore(navigator.$nav);
   const meta = useShellMeta();
+  const setEndSlot = useSetTopBarEndSlot();
   const crumbs = meta?.crumbs.length ? meta.crumbs : [[sectionLabel(nav.section)] as const];
   const parent = crumbs.at(-2)?.[1];
   const heading = usePageHeading();
@@ -44,6 +45,7 @@ export function TopBar({
 
   return (
     <header
+      data-top-bar=""
       className={cn(
         "@container/bar flex h-12 flex-none items-center gap-3 px-4",
         lights && folded && "pl-7",
@@ -110,6 +112,7 @@ export function TopBar({
       />
       <BarLine />
       <TalkKey />
+      <div ref={setEndSlot} className="no-drag flex flex-none items-center gap-1 empty:hidden" />
     </header>
   );
 }
