@@ -42,7 +42,7 @@ def test_a_request_openai_refuses_as_too_large_is_compressed_and_sent_once_more(
         "And Globex?",
     ]
     said = [reply_item(item)[1].split("\n\n[Now:")[0] for item in conversation(retried)]
-    assert SUMMARY in said[0] and said[1:] == ["And Globex?"]
+    assert said[0] == "compact_conversation" and SUMMARY in said[1] and said[2:] == ["And Globex?"]
     assert [e["payload"].get("kind") for e in events if e["type"] == "status.update"] == [
         "compacting",
         "compacted",
