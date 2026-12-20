@@ -518,10 +518,10 @@ async def test_whole_take_trims_trailing_silence_past_voice_pad() -> None:
     assert max(seen_lengths) <= 32_000
 
 
-async def until_async(predicate: Any, limit: float = HANG_GUARD) -> None:
-    deadline = time.monotonic() + limit
+async def until_async(predicate: Any) -> None:
+    deadline = time.monotonic() + HANG_GUARD
     while not predicate():
-        assert time.monotonic() < deadline, "timed out waiting for predicate"
+        assert time.monotonic() < deadline, f"waited {HANG_GUARD:.0f} s for predicate"
         await asyncio.sleep(0.01)
 
 
