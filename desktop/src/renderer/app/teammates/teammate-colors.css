@@ -1,38 +1,58 @@
 /* User-selectable solid filled teammate avatar and outgoing user-bubble colours across Light and Dark/Obsidian. */
 
 [data-teammate-color] {
+  background-color: var(--tm-accent);
   color: #ffffff;
 }
 
-[data-teammate-color="graphite"] {
-  background-color: #52525b;
+[data-teammate-hero] {
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--tm-accent) 13%, var(--color-paper-2)) 0%,
+    var(--color-paper-2) 58%
+  );
+  border-color: color-mix(in srgb, var(--tm-accent) 30%, var(--color-hair-2));
 }
-[data-teammate-color="cobalt"] {
-  background-color: #2563eb;
+
+[data-teammate-color="graphite"],
+[data-teammate-hero="graphite"] {
+  --tm-accent: #52525b;
 }
-[data-teammate-color="sky"] {
-  background-color: #0284c7;
+[data-teammate-color="cobalt"],
+[data-teammate-hero="cobalt"] {
+  --tm-accent: #2563eb;
 }
-[data-teammate-color="teal"] {
-  background-color: #0d9488;
+[data-teammate-color="sky"],
+[data-teammate-hero="sky"] {
+  --tm-accent: #0284c7;
 }
-[data-teammate-color="emerald"] {
-  background-color: #059669;
+[data-teammate-color="teal"],
+[data-teammate-hero="teal"] {
+  --tm-accent: #0d9488;
 }
-[data-teammate-color="amber"] {
-  background-color: #d97706;
+[data-teammate-color="emerald"],
+[data-teammate-hero="emerald"] {
+  --tm-accent: #059669;
 }
-[data-teammate-color="orange"] {
-  background-color: #ea580c;
+[data-teammate-color="amber"],
+[data-teammate-hero="amber"] {
+  --tm-accent: #d97706;
 }
-[data-teammate-color="crimson"] {
-  background-color: #e11d48;
+[data-teammate-color="orange"],
+[data-teammate-hero="orange"] {
+  --tm-accent: #ea580c;
 }
-[data-teammate-color="orchid"] {
-  background-color: #c026d3;
+[data-teammate-color="crimson"],
+[data-teammate-hero="crimson"] {
+  --tm-accent: #e11d48;
 }
-[data-teammate-color="violet"] {
-  background-color: #7c3aed;
+[data-teammate-color="orchid"],
+[data-teammate-hero="orchid"] {
+  --tm-accent: #c026d3;
+}
+[data-teammate-color="violet"],
+[data-teammate-hero="violet"] {
+  --tm-accent: #7c3aed;
 }
 
 /* Light mode outgoing user bubbles in teammate chats (all >= 5.0:1 WCAG AA contrast with #ffffff). */

@@ -174,7 +174,7 @@ export function SidePane({
             className={cn(
               "flex flex-none items-center gap-1.5 border-b",
               hasTabs
-                ? "h-12 border-hair bg-paper py-0 pr-2.5 pl-4"
+                ? "h-12 border-hair-2 bg-paper py-0 pr-2.5 pl-3"
                 : cn(
                     "border-hair-2 bg-paper-2 pr-2.5 pl-3",
                     onScreen && here.expanded ? "py-1.5" : "py-2.5",
@@ -216,18 +216,22 @@ export function SidePane({
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
-            {onScreen && <ScreenHeaderStatus browsingNow={browsingNow} />}
+            {onScreen && !hasTabs && <ScreenHeaderStatus browsingNow={browsingNow} />}
             <div className="ml-auto flex flex-none items-center gap-1">
               <div ref={setTools} className="flex items-center empty:hidden" />
-              {onScreen ? <ScreenKeys /> : showing.kind === "file" && <FileKeys file={showing} />}
-              {!onView && !onChatFiles && !onTeammateDetails && (
+              {onScreen && !hasTabs ? (
+                <ScreenKeys />
+              ) : (
+                showing.kind === "file" && <FileKeys file={showing} />
+              )}
+              {!onView && !onChatFiles && !onTeammateDetails && !(onScreen && hasTabs) && (
                 <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-hair" />
               )}
               {windowKeys}
             </div>
           </header>
           {showing.kind === "screen" ? (
-            <OnScreen expanded={here.expanded} browsingNow={browsingNow} />
+            <OnScreen expanded={here.expanded} browsingNow={browsingNow} framed={hasTabs} />
           ) : onView ? (
             <ViewPane sessionId={sessionId} item={showing} />
           ) : showing.kind === "coding_job" ? (
@@ -329,21 +333,16 @@ function SegmentedPaneTabs({
   const browserActive = showing.kind === "screen";
   const tabClass = (active: boolean) =>
     cn(
-      "relative inline-flex min-w-0 items-center gap-1.5 px-0.5 text-meta font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-grow-line",
-      active ? "text-ink" : "text-ink-3 hover:text-ink",
+      "inline-flex min-w-0 items-center gap-1.5 rounded-[6px] px-2.5 py-1 text-faint font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-grow-line",
+      active ? "bg-paper-2 text-ink shadow-(--shadow-sheet)" : "text-ink-3 hover:text-ink",
     );
-  const activeBar = (
-    <span
-      aria-hidden="true"
-      className="absolute inset-x-0 bottom-0 h-[2px] rounded-t-full bg-ink"
-    />
-  );
 
   return (
     <div
       role="tablist"
+      data-pane-tabs="segmented"
       aria-label={showDetails ? "Teammate panel" : "Chat panel"}
-      className="inline-flex h-full min-w-0 items-stretch gap-4"
+      className="inline-flex min-w-0 items-center gap-0.5 rounded-[10px] border border-hair-2 bg-paper-3 p-0.5"
     >
       {showDetails && (
         <button
@@ -354,8 +353,8 @@ function SegmentedPaneTabs({
           onClick={() => pane.open(sessionId, TEAMMATE_DETAILS_ITEM)}
           className={tabClass(detailsActive)}
         >
+          <Icon name="people" size="xs" className="flex-none" />
           <span>Details</span>
-          {detailsActive && activeBar}
         </button>
       )}
       <button
@@ -366,16 +365,16 @@ function SegmentedPaneTabs({
         onClick={() => pane.open(sessionId, CHAT_FILES_ITEM)}
         className={tabClass(filesActive)}
       >
+        <Icon name="folder" size="xs" className="flex-none" />
         <span>Files</span>
         {sessionFiles.length > 0 && (
           <span
             data-tab-count=""
-            className="rounded-full bg-paper-2 px-1.5 py-0.5 text-[10px] leading-none text-ink-3 tabular-nums"
+            className="rounded-full bg-paper-3 px-1.5 py-0.5 text-[10px] leading-none font-medium text-ink-2 tabular-nums"
           >
             {sessionFiles.length}
           </span>
         )}
-        {filesActive && activeBar}
       </button>
       {showBrowser && (
         <button
@@ -386,9 +385,9 @@ function SegmentedPaneTabs({
           onClick={() => pane.open(sessionId, SCREEN_ITEM)}
           className={tabClass(browserActive)}
         >
+          <Icon name="globe" size="xs" className="flex-none" />
           <span>Browser</span>
           {browserDot && <BrowserStatusDot kind={browserDot} />}
-          {browserActive && activeBar}
         </button>
       )}
       {extraItems.map((item) => {
@@ -404,7 +403,6 @@ function SegmentedPaneTabs({
             className={tabClass(active)}
           >
             <span className="max-w-[120px] truncate">{nameOf(item)}</span>
-            {active && activeBar}
           </button>
         );
       })}
@@ -627,20 +625,22 @@ function useBrowsingNow(sessionId: string | null, sessionBrowsing: boolean): boo
 function OnScreen({
   expanded,
   browsingNow: sessionBrowsing,
+  framed = false,
 }: {
   expanded: boolean;
   browsingNow: boolean;
+  framed?: boolean;
 }) {
   const engine = useEngine();
   const screen = useScreenStore();
   const state = useStore(screen.$screen);
   const asked = waitsForRep(state, useNewestReply());
   const browsingNow = useBrowsingNow(state.sessionId, sessionBrowsing);
-  return (
+  const body = (
     <>
       {pictureOf(state) !== "page" && (state.pageTitle || state.pageUrl) && (
-        <div className="flex min-w-0 flex-none items-center gap-2 border-b border-hair bg-paper px-3 py-2">
-          <div className="flex min-w-0 flex-1 items-center gap-1.5 rounded-[6px] border border-hair bg-paper-2 px-2.5 py-1 text-faint text-ink-2">
+        <div className="flex min-w-0 flex-none items-center gap-2 border-b border-hair-2 bg-paper-2 px-3 py-2">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full border border-hair-2 bg-paper px-3 py-1 text-faint text-ink-2">
             <Icon name="globe" size="xs" className="flex-none text-ink-3" />
             {state.pageTitle && (
               <span className="truncate font-medium text-ink">{state.pageTitle}</span>
@@ -662,5 +662,24 @@ function OnScreen({
         browsingNow={browsingNow}
       />
     </>
+  );
+  if (!framed) return body;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col bg-paper p-3">
+      <div
+        data-bento-browser-frame=""
+        className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-hair bg-paper-2 shadow-(--shadow-sheet)"
+      >
+        <div className="flex flex-none flex-wrap items-center justify-between gap-2 border-b border-hair-2 bg-paper-2 px-3 py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <ScreenHeaderStatus browsingNow={sessionBrowsing} />
+          </div>
+          <div className="flex flex-none items-center gap-1.5">
+            <ScreenKeys />
+          </div>
+        </div>
+        {body}
+      </div>
+    </div>
   );
 }
