@@ -105,6 +105,7 @@ class Session:
     played: int = 0
     # The tools it was offered, as Claude names them without `mcp__atlas__`.
     tools: list[str] = field(default_factory=list[str])
+    read_only_tools: list[str] = field(default_factory=list[str])
 
 
 type Matcher = Callable[[Session], bool]
@@ -302,6 +303,7 @@ class _Client:
         self._fake = fake
         self._session = session
         self._tools: Client | None = None
+        self._read_only: set[str] = set()
         self._interrupted = asyncio.Event()
         self._initialized = False
 
@@ -312,7 +314,14 @@ class _Client:
         assert config.get("type") == "sdk" and "instance" in config, "Atlas's tools run in process"
         self._tools = Client(config["instance"])
         await self._tools.__aenter__()
-        self._session.tools = [tool.name for tool in (await self._tools.list_tools()).tools]
+        listed = (await self._tools.list_tools()).tools
+        self._session.tools = [tool.name for tool in listed]
+        self._read_only = {
+            tool.name
+            for tool in listed
+            if tool.annotations is not None and tool.annotations.read_only_hint is True
+        }
+        self._session.read_only_tools = sorted(self._read_only)
         return self
 
     async def __aexit__(
@@ -399,8 +408,7 @@ class _Client:
             usage = {"input_tokens": 1200, "cache_read_input_tokens": 300, "output_tokens": 40}
             yield AssistantMessage(content, MODEL, usage=usage, message_id=message_id)
             message_id = f"msg_{next(_ids)}"
-            for use in uses:
-                self._session.answers[use.id] = await self._run(use)
+            await self._run_uses(uses)
             self._session.played += 1
         yield ResultMessage("success", 10, 10, False, len(steps), "session-1", usage={}, result="")
 
@@ -413,6 +421,29 @@ class _Client:
             with suppress(asyncio.CancelledError):
                 await task
         return cut in done
+
+    async def _run_uses(self, uses: list[ToolUseBlock]) -> None:
+        batch: list[ToolUseBlock] = []
+
+        async def _flush() -> None:
+            if not batch:
+                return
+            current, batch[:] = list(batch), []
+            if len(current) == 1:
+                self._session.answers[current[0].id] = await self._run(current[0])
+                return
+            results = await asyncio.gather(*(self._run(use) for use in current))
+            for use, answer in zip(current, results, strict=True):
+                self._session.answers[use.id] = answer
+
+        for use in uses:
+            bare = use.name.removeprefix("mcp__atlas__")
+            if use.name.startswith("mcp__atlas__") and bare in self._read_only:
+                batch.append(use)
+            else:
+                await _flush()
+                self._session.answers[use.id] = await self._run(use)
+        await _flush()
 
     async def _run(self, use: ToolUseBlock) -> str:
         options = self._session.options

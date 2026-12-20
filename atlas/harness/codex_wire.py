@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import cast
 
-from atlas.config import token_trials
 from atlas.harness import codex_program, codex_subscription, subscription_choice
 from atlas.harness.claude_history import PromptPart
 from atlas.harness.events import RunFailure
@@ -37,15 +36,14 @@ FAILURES: dict[str, tuple[str, RunFailure]] = {
     "serverOverloaded": (NOT_FINISHED, "model_busy"),
 }
 AT_THE_PLANS_LIMIT = frozenset({"usageLimitExceeded", "rateLimitExceeded"})
-OPENING = "The chat so far, from Atlas's record. Call one tool at a time."
-OPENING_PARALLEL = (
+OPENING = (
     "The chat so far, from Atlas's record. Batch independent read tool calls in parallel when"
     " useful."
 )
 
 
 def opening() -> str:
-    return OPENING_PARALLEL if "parallel_subscription_tools" in token_trials() else OPENING
+    return OPENING
 
 
 def failure(kind: str | None, sign_in: SignInFolder) -> tuple[str, RunFailure]:

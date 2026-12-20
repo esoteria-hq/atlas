@@ -14,7 +14,6 @@ from typing import TYPE_CHECKING, cast
 
 from atlas.config import execution_policy
 from atlas.harness import (
-    after_step,
     codex_program,
     codex_standby,
     codex_subscription,
@@ -26,8 +25,11 @@ from atlas.harness import (
     subscription_choice,
     warm_chat_sessions,
 )
+<<<<<<< HEAD
 from atlas.harness import subscription_turn_common as sub_common
 from atlas.harness.after_step import hands_over
+=======
+>>>>>>> e60901b79 (feat(harness): unlock parallel tool calls on Codex and Claude subscriptions)
 from atlas.harness.call_so_far import SoFar
 from atlas.harness.claude_history import PromptPart, first_message, follow_up
 from atlas.harness.codex_app_server import CodexBroke, Connection
@@ -55,11 +57,16 @@ from atlas.harness.codex_wire import (
 )
 from atlas.harness.control import CallCancelled
 from atlas.harness.corrections import sync_instruction_revision, take_corrections
-from atlas.harness.events import MessageComplete, RunEvent, RunFailure, ToolComplete
+from atlas.harness.events import MessageComplete, RunEvent, RunFailure
 from atlas.harness.loop import compress_due, deliver_reply, refresh_turn_skills, wrap_up
 from atlas.harness.model_errors import PlanLimitFailover
 from atlas.harness.openai_transport import ModelRequest
-from atlas.harness.tool_call import tool_start
+from atlas.harness.subscription_parallel import (
+    CodexBatchContext,
+    CodexBatchOutcome,
+    collect_codex_burst,
+    run_codex_batches,
+)
 from atlas.harness.tool_step import run_tool
 from atlas.harness.warm_chat_sessions import (
     CodexWarmKey,
@@ -71,9 +78,8 @@ from atlas.harness.warm_chat_sessions import (
     snapshot_history,
     standby_key_from_warm,
     text_digest,
-    waits_for_user,
 )
-from atlas.store import model_holds, runs, task_progress, tasks
+from atlas.store import model_holds, runs, task_progress
 from atlas.store import sessions as stored
 from atlas.store import subscription_waterfall as waterfall_store
 from atlas.store.model_keys import SignInFolder
@@ -276,6 +282,8 @@ class _Turn:
             else:
                 ending = self._failed(NOT_FINISHED, "model_busy", retryable=True)
         finally:
+            if self._connection is not None and not parked:
+                await self._connection.cancel_pending()
             if handle is not None and not parked:
                 await close_warm_codex(handle)
         if reused and not self._saw_activity and self._broke:
@@ -622,86 +630,61 @@ class _Turn:
 
     async def _call(self, asked: object, params: JsonObject) -> AsyncGenerator[RunEvent]:
         assert self._connection is not None
-        name = str(params.get("tool") or "")
-        if name not in self._names or params.get("namespace"):
-            logger.warning("refused Codex a tool that isn't Atlas's: %s", name)
-            await self._connection.answer(asked, codex_wire.tool_answer(NOT_ATLAS, success=False))
+        burst = await collect_codex_burst(
+            self._connection, (asked, params), matches_turn=self._for_this_turn
+        )
+        valid: list[tuple[object, ToolCall]] = []
+        for req_id, req_params in burst:
+            name = str(req_params.get("tool") or "")
+            if name not in self._names or req_params.get("namespace"):
+                logger.warning("refused Codex a tool that isn't Atlas's: %s", name)
+                await self._connection.answer(
+                    req_id, codex_wire.tool_answer(NOT_ATLAS, success=False)
+                )
+                continue
+            call_id = str(req_params.get("callId") or f"codex_{uuid.uuid4().hex}")
+            arguments = json.dumps(req_params.get("arguments") or {}, ensure_ascii=False)
+            valid.append((req_id, ToolCall(call_id, name, arguments)))
+        if not valid:
             return
-        call_id = str(params.get("callId") or f"codex_{uuid.uuid4().hex}")
-        arguments = json.dumps(params.get("arguments") or {}, ensure_ascii=False)
-        call = ToolCall(call_id, name, arguments)
-        async for event in self._step(call):
+        async for event in self._step_batch([call for _, call in valid]):
             yield event
         if not self._ended or self._redirected or self._settling_warm:
-            await self._connection.answer(
-                asked, codex_wire.tool_answer(self._result(call), success=True)
-            )
+            for req_id, call in valid:
+                await self._connection.answer(
+                    req_id, codex_wire.tool_answer(self._result(call), success=True)
+                )
 
-    async def _step(self, call: ToolCall) -> AsyncGenerator[RunEvent]:
+    async def _step_batch(self, calls: Sequence[ToolCall]) -> AsyncGenerator[RunEvent]:
         run = self._run
         if sub_common.steps_left(run) <= 0:
             self.spent = self._ended = True
             return
         before, to_type = deliver_reply(run, self._words)
-        if not self._save(stored.Message("assistant", before, tool_calls=[call])):
+        if not self._save(stored.Message("assistant", before, tool_calls=list(calls))):
             yield self._end(MessageComplete("interrupted", "", usage=self.total))
             return
         self._words = ""
-        if aborted := sub_common.pre_step_abort(run, call, self._so_far(), self.total):
-            self._ended = True
-            for event in aborted:
-                yield event
-            return
-        done: ToolComplete | None = None
-        yield tool_start(call, at=run.now())
-        async for event in run_tool(run, call, self._offered):
+        outcome = CodexBatchOutcome()
+        context = CodexBatchContext(
+            offered=self._offered,
+            before=before,
+            to_type=to_type,
+            so_far=self._so_far,
+            total=lambda: self.total,
+            run_tool=run_tool,
+            code_state=self._code,
+        )
+        async for event in run_codex_batches(run, calls, context, outcome):
             yield event
-            if isinstance(event, ToolComplete):
-                done = event
-        await sub_common.after_subscription_code_step(run, call, self._code)
-        for event in self._after(call, done, before, to_type=to_type):
-            yield event
-
-    def _after(
-        self, call: ToolCall, done: ToolComplete | None, before: str, *, to_type: bool | None
-    ) -> list[RunEvent]:
-        run, task = self._run, self._run.tool_context.run_state.task
-        current = tasks.find(run.connection, task.id) if task else None
-        if run.control.stop_requested:
+        if outcome.ended:
             self._ended = True
-            return stopped_calls.stop(run, self._so_far(), self.total)
-        if current and current.wait_reason == "stalled":
-            stalled = MessageComplete("complete", current.result, usage=self.total, stalled=True)
-            return [self._end(stalled)]
-        if done is not None and done.parks:
-            return [self._end(MessageComplete("yielded", "", usage=self.total, parked=True))]
-        if run.control.restart_requested:
-            return [self._end(MessageComplete("yielded", "", usage=self.total, restarting=True))]
-        if run.control.has_corrections:
+        if outcome.redirected:
             self._redirected = True
-            self._ended = True
-            return []
-        if done is not None and done.ends_run:
-            if done.ok and hands_over(run, call):
-                run.control.hand_over()
-            if waits_for_user(call):
-                self._handed_over = True
-            elif warm_chat_sessions.should_park(run):
-                self._settling_warm = True
-            ended = MessageComplete(
-                "complete",
-                before,
-                usage=self.total,
-                before_steps=bool(before.strip()),
-                to_type=to_type,
-            )
-            return [self._end(ended)]
-        started = done is not None and done.ok and done.name == "Task"
-        run.delegate_note = ""
-        after_step.nudge(run, [call.name], started=started)
-        conversation_notes.write(run, grace=False)
-        run.delegate_note = ""
-        return []
+        if outcome.handed_over:
+            self._handed_over = True
+        if outcome.settling_warm:
+            self._settling_warm = True
 
     def _finished(self, turn: JsonObject) -> list[RunEvent]:
         words, to_type = deliver_reply(self._run, self._words)

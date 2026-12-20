@@ -410,20 +410,27 @@ class _Server:
         for step in steps:
             if self._turn_interrupted:
                 return
+            pending_calls: list[Call] = []
             for part in step.parts:
+                if isinstance(part, Call):
+                    pending_calls.append(part)
+                    continue
+                if pending_calls:
+                    await self._flush_calls(pending_calls, ids)
+                    pending_calls.clear()
                 match part:
                     case Hold():
                         await part.reach()
                     case str():
                         item = {"type": "agentMessage", "id": f"msg_{next(_ids)}", "text": part}
                         self._tell("item/completed", {**ids, "item": item})
-                    case Call():
-                        await self._call(part, ids)
                     case Ask():
                         self._current.asked[part.method] = await self._ask(part.method, part.params)
                     case Own():
                         item = {"type": part.kind, "id": f"item_{next(_ids)}", **part.extra}
                         self._tell("item/started", {**ids, "item": item})
+            if pending_calls:
+                await self._flush_calls(pending_calls, ids)
             usage = {"inputTokens": 1200, "cachedInputTokens": 300, "outputTokens": 40}
             self._tell("thread/tokenUsage/updated", {**ids, "tokenUsage": {"last": usage}})
             self._current.played += 1
@@ -432,6 +439,34 @@ class _Server:
         self._turn_active = False
         turn: Json = {"id": turn_id, "status": "completed", "error": None, "items": []}
         self._tell("turn/completed", {"threadId": thread_id, "turn": turn})
+
+    async def _flush_calls(self, calls: list[Call], ids: Json) -> None:
+        if len(calls) == 1:
+            await self._call(calls[0], ids)
+            return
+        awaiting: list[tuple[str, asyncio.Future[Json]]] = []
+        for call in calls:
+            call_id = call.id or f"call_{next(_ids)}"
+            item = {"type": "dynamicToolCall", "id": call_id, "tool": call.tool}
+            self._tell("item/started", {**ids, "item": item})
+            asked = f"codex-{next(_ids)}"
+            answer: asyncio.Future[Json] = asyncio.get_running_loop().create_future()
+            self._waiting[asked] = (answer, call_id)
+            params = {
+                **ids,
+                "callId": call_id,
+                "tool": call.tool,
+                "arguments": call.arguments,
+                "namespace": call.namespace,
+            }
+            self._out.put_nowait(
+                {"jsonrpc": "2.0", "id": asked, "method": "item/tool/call", "params": params}
+            )
+            awaiting.append((call_id, answer))
+        self._tell("turn/moderationMetadata", {**ids})
+        results = await asyncio.gather(*(future for _, future in awaiting))
+        for (call_id, _), reply in zip(awaiting, results, strict=True):
+            self._current.answers[call_id] = reply.get("result") or reply
 
     async def _call(self, call: Call, ids: Json) -> None:
         call_id = call.id or f"call_{next(_ids)}"

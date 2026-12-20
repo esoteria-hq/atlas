@@ -51,6 +51,14 @@ def _parallel_name(call: ToolCall) -> str | None:
     return name
 
 
+def parallel_slot(call: ToolCall) -> tuple[bool, str | None]:
+    """Return `(is_parallel_safe, provider_group)` for `call`."""
+    name = _parallel_name(call)
+    if name is None:
+        return False, None
+    return True, _PROVIDER_GROUP.get(name)
+
+
 def batches(calls: Sequence[ToolCall]) -> list[list[ToolCall]]:
     """`calls` in their order, split into what runs at once: neighbouring calls that satisfy
     `_parallel_name` share a batch as long as no rate-limited external provider family appears

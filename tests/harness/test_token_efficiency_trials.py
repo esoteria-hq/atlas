@@ -17,20 +17,14 @@ def _enable_trials(home: Path, *names: str) -> None:
     (home / "config.yaml").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def test_parallel_subscription_tools_flag_controls_opening(isolated_home: Path) -> None:
+def test_subscription_openings_encourage_parallel_reads_by_default() -> None:
     items = [{"type": "message", "role": "user", "content": "Check mail and calendar"}]
-    default_claude = claude_history.first_message(items)
-    default_codex = codex_wire.opening()
-    assert "Call one tool at a time." in str(default_claude[0])
-    assert "Call one tool at a time." in default_codex
-
-    _enable_trials(isolated_home, "parallel_subscription_tools")
-    flagged_claude = claude_history.first_message(items)
-    flagged_codex = codex_wire.opening()
-    assert "Call one tool at a time." not in str(flagged_claude[0])
-    assert "Call one tool at a time." not in flagged_codex
-    assert "in parallel" in str(flagged_claude[0])
-    assert "in parallel" in flagged_codex
+    claude_opening = claude_history.first_message(items)
+    codex_opening = codex_wire.opening()
+    assert "Call one tool at a time." not in str(claude_opening[0])
+    assert "Call one tool at a time." not in codex_opening
+    assert "in parallel" in str(claude_opening[0])
+    assert "in parallel" in codex_opening
 
 
 def test_compact_skills_catalog_drops_site_guides_and_shrinks_prompt(isolated_home: Path) -> None:

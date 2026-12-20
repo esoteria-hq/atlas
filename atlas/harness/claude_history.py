@@ -5,7 +5,7 @@ import json
 from collections.abc import AsyncIterable, AsyncIterator, Sequence
 from typing import Any, cast
 
-from atlas.config import Effort, token_trials
+from atlas.config import Effort
 from atlas.pictures import Picture
 from atlas.store.sessions import JsonObject
 from atlas.store.usage import Usage
@@ -16,11 +16,6 @@ ATLAS_TOOLS = "mcp__atlas__"
 type PromptPart = str | Picture
 
 _OPENING = (
-    "The chat so far, from Atlas's record. The instructions above call your tools by their"
-    f" names; you have them as {ATLAS_TOOLS}<name> (SendToUser is {ATLAS_TOOLS}SendToUser)."
-    " Call one tool at a time."
-)
-_OPENING_PARALLEL = (
     "The chat so far, from Atlas's record. The instructions above call your tools by their"
     f" names; you have them as {ATLAS_TOOLS}<name> (SendToUser is {ATLAS_TOOLS}SendToUser)."
     " Batch independent read tool calls in parallel when useful."
@@ -37,7 +32,7 @@ def first_message(
     notes), the words and calls of Atlas's earlier steps and each call's result; reasoning is left
     out, as it went only to the model that wrote it."""
     if opening is None:
-        opening = _OPENING_PARALLEL if "parallel_subscription_tools" in token_trials() else _OPENING
+        opening = _OPENING
     return _join_blocks([[opening], *_blocks(items), [_CLOSING]])
 
 

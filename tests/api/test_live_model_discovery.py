@@ -223,6 +223,7 @@ def test_codex_write_models_clones_real_catalog_entry_from_models_cache(
                         "experimental_supported_tools": ["clock", "multi_agent_v2_in_code_mode"],
                         "include_skills_usage_instructions": True,
                         "supports_search_tool": True,
+                        "use_responses_lite": True,
                         "node_repl_disabled": False,
                     }
                 ]
@@ -243,6 +244,8 @@ def test_codex_write_models_clones_real_catalog_entry_from_models_cache(
     assert entry["experimental_supported_tools"] == []
     assert entry["include_skills_usage_instructions"] is False
     assert entry["supports_search_tool"] is False
+    assert entry["use_responses_lite"] is False
+    assert entry["supports_parallel_tool_calls"] is True
     assert entry["node_repl_disabled"] is True
     assert entry["default_reasoning_level"] == "high"
 

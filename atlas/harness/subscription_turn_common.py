@@ -156,8 +156,7 @@ async def prepare_redirect(
     return RedirectStep(list(taken), follow_up=follow)
 
 
-_CODEX_CHAT_OPENING = "The chat so far, from Atlas's record. Call one tool at a time."
-_CODEX_CHAT_OPENING_PARALLEL = (
+_CODEX_CHAT_OPENING = (
     "The chat so far, from Atlas's record. Batch independent read tool calls in parallel when"
     " useful."
 )
@@ -181,15 +180,9 @@ class SubscriptionCodeState:
 
 def codex_opening(run: RunContext) -> str:
     """Return the opening prompt hint for a Codex subscription thread."""
-    from atlas.config import token_trials
-
     if run.tool_context.run.kind.name == "code":
         return _CODEX_CODE_OPENING
-    return (
-        _CODEX_CHAT_OPENING_PARALLEL
-        if "parallel_subscription_tools" in token_trials()
-        else _CODEX_CHAT_OPENING
-    )
+    return _CODEX_CHAT_OPENING
 
 
 async def after_subscription_code_step(
@@ -317,27 +310,34 @@ def stored_tool_result(run: RunContext, call: ToolCall, fallback: str) -> str:
 
 
 def pre_step_abort(
-    run: RunContext, call: ToolCall, so_far: SoFar, total: Usage
+    run: RunContext,
+    calls: ToolCall | Sequence[ToolCall],
+    so_far: SoFar,
+    total: Usage,
+    *,
+    skipped: bool = False,
 ) -> list[RunEvent] | None:
-    """Return abort events when a step must stop before executing `call`, else None."""
+    """Return abort events when a step or batch must stop before executing `calls`, else None."""
+    pending = [calls] if isinstance(calls, ToolCall) else list(calls)
     task = run.tool_context.run_state.task
     lost = task is not None and task_endings.lost(run.connection, task, run.control, now=run.now())
     if lost or run.control.stop_requested:
+        reason = stopped_calls.SKIPPED if skipped else stopped_calls.CANCELLED
         return [
-            *stopped_calls.not_run(run, [call], stopped_calls.CANCELLED),
+            *stopped_calls.not_run(run, pending, reason),
             *stopped_calls.stop(run, so_far, total),
         ]
     if run.control.restart_requested:
         return [
             *stopped_calls.not_run(
-                run, [call], stopped_calls.RESTARTED, summary=stopped_calls.NOT_RUN_RESTARTED
+                run, pending, stopped_calls.RESTARTED, summary=stopped_calls.NOT_RUN_RESTARTED
             ),
             MessageComplete("yielded", "", usage=total, restarting=True),
         ]
     current = tasks.find(run.connection, task.id) if task else None
     if current and current.wait_reason in waits.STOPS_A_RUNS_CALLS:
         return [
-            *stopped_calls.not_run(run, [call], "Paused to reconcile an unknown outcome."),
+            *stopped_calls.not_run(run, pending, "Paused to reconcile an unknown outcome."),
             MessageComplete("interrupted", "", usage=total),
         ]
     return None

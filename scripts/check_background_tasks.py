@@ -31,6 +31,12 @@ EXCEPTIONS: dict[tuple[str, str], tuple[int, str]] = {
     ("atlas/harness/tool_call.py", "run_call"): (1, _AWAITED),
     ("atlas/harness/tool_call.py", "_Waits.changed_or"): (1, _AWAITED),
     ("atlas/harness/tool_batches.py", "together"): (1, _AWAITED),
+    # docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md
+    ("atlas/harness/codex_app_server.py", "Connection.next_within"): (1, _AWAITED),
+    # docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md
+    ("atlas/harness/subscription_parallel.py", "ParallelWave.start"): (1, _AWAITED),
+    # docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md
+    ("atlas/harness/subscription_parallel.py", "poll_wave_and_queue"): (2, _AWAITED),
     ("atlas/harness/claude_turns.py", "_Turn.events"): (1, _AWAITED),
     # Early background compaction for one active run, cancelled and awaited on run exit
     # (docs/adr/2026-10-09-compression-rewrites-a-session-in-place.md).
