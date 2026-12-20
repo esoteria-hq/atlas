@@ -1,0 +1,32 @@
+{
+  "new": [
+    {
+      "name": "Atlas Code and harnesses",
+      "sentence": "Switch the sidebar to Code to edit repositories with Atlas or external coding agents, worktrees, and turn checkpoints."
+    },
+    {
+      "name": "Persistent teammates and chats",
+      "sentence": "Read streaming replies with collapsible thinking, switch models per chat, and work with teammates that keep shared memory."
+    },
+    {
+      "name": "Centered search and sidebar",
+      "sentence": "Search in a centered dialog with scope tabs and Ask Atlas mode, and drag the sidebar edge to resize it."
+    },
+    {
+      "name": "People and Mac context",
+      "sentence": "See redesigned People profiles with connection paths, and let proactive checks read recent Mac messages, Notes, and Obsidian."
+    },
+    {
+      "name": "Faster startup and execution",
+      "sentence": "Atlas starts faster and runs search, voice, database queries, and multi-app tasks with lower latency and higher accuracy."
+    }
+  ],
+  "fixed": [
+    "Proactive findings now stay on Home up to 48 hours until you see them, and pending approvals wait longer.",
+    "Chat loading spinners and Stop buttons now clear right away as soon as Atlas finishes a reply.",
+    "Reading and editing Google Docs and Slides by link no longer fails with a false file-changed error.",
+    "Expanding a collapsed sidebar on hover now registers clicks reliably, and local sign-ins return to the desktop app.",
+    "Browser tabs and the address bar now stay usable while Atlas is idle, without accidental clicks taking over the page."
+  ],
+  "more_fixes": 3
+}
