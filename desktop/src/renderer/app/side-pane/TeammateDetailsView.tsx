@@ -615,31 +615,30 @@ function MemorySection({ teammate }: { teammate: TeammateView }) {
         </p>
       )}
 
-      <div className="flex items-center gap-1.5">
+      <form
+        className="flex items-center gap-1.5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (fact.trim() && !writeMemory.isPending) void saveFact();
+        }}
+      >
         <input
           type="text"
           aria-label="New memory fact"
           value={fact}
           placeholder={`Add a standing rule for ${teammate.name}…`}
           onChange={(event) => setFact(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && fact.trim() && !writeMemory.isPending) {
-              event.preventDefault();
-              void saveFact();
-            }
-          }}
           className="h-8 min-w-0 flex-1 rounded-[10px] border border-hair bg-paper px-2.5 text-meta text-ink outline-none placeholder:text-ink-3 focus:border-ink"
         />
         <Button
-          type="button"
+          type="submit"
           size="sm"
           variant="primary"
           disabled={!fact.trim() || writeMemory.isPending}
-          onClick={() => void saveFact()}
         >
           Add
         </Button>
-      </div>
+      </form>
 
       {!isPending && memories.length === 0 && (
         <div className="flex flex-wrap gap-1.5">

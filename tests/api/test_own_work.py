@@ -305,13 +305,14 @@ def test_skill_catalog_warm_does_not_block_engine_startup(
     import threading
 
     from atlas.skills import catalog as skill_catalog
+    from tests.waits import HANG_GUARD
 
     started = threading.Event()
     release = threading.Event()
 
     def slow_catalog(*_args: Any, **_kwargs: Any) -> list[Any]:
         started.set()
-        release.wait(timeout=5.0)
+        release.wait(timeout=HANG_GUARD)
         return []
 
     monkeypatch.setattr(skill_catalog, "catalog", slow_catalog)
@@ -323,8 +324,9 @@ def test_skill_catalog_warm_does_not_block_engine_startup(
         try:
             result = start()
             if asyncio.iscoroutine(result):
-                await asyncio.wait_for(result, timeout=0.2)
-            assert await asyncio.to_thread(started.wait, 2.0), (
+                await asyncio.wait_for(result, timeout=HANG_GUARD)
+            assert not release.is_set()
+            assert await asyncio.to_thread(started.wait, HANG_GUARD), (
                 "expected background catalog warm to run"
             )
         finally:

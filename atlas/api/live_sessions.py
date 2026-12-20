@@ -172,8 +172,7 @@ class LiveSession:
         self._connect_asked = connect_asked
         self._model_setup_asked = model_setup_asked
         self._form_asked = form_asked
-        self._secret_asked = secret_asked
-        self._work_cards = work_cards
+        self._secret_asked, self._work_cards = secret_asked, work_cards
         self._everyone = everyone
         self._clients: set[Outbox] = set()
         self.epoch = numbering.epoch
@@ -195,8 +194,9 @@ class LiveSession:
         # Where `session.create` said the chat was started from, until its first message stores
         # the chat with them (`ws._start_run`): before that the chat is this object alone.
         self.area: WorkArea | None = None
-        self.starter = self.model_override = None
+        self.starter: str | None = None
         self.chat_mode: ChatMode | None = None
+        self.model_override: str | None = None
         self.effort_override: Effort | None = None
         self._turn = TurnTeller(
             session_id,

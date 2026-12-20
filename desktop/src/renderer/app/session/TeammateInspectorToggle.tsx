@@ -75,7 +75,7 @@ export function TeammateHeaderToggle({
               "inline-flex flex-none items-center transition-all duration-150",
               paneShowing
                 ? "rotate-180 text-ink-2 opacity-90 group-hover/tm:text-ink"
-                : "text-ink-4 opacity-65 group-hover/tm:translate-x-0.5 group-hover/tm:text-ink group-hover/tm:opacity-100",
+                : "text-ink-3 opacity-60 group-hover/tm:translate-x-0.5 group-hover/tm:text-ink group-hover/tm:opacity-100",
             )}
           >
             <Icon name="chev" size="s" />
