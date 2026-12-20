@@ -140,6 +140,8 @@ type DeviceConnector = Literal[
     "mac_glances",
 ]
 type DevicePlatform = Literal["macos", "windows", "linux"]
+# Whether this device line belongs to an Electron desktop app or a headless `atlas node` worker.
+type DeviceKind = Literal["desktop", "node"]
 # One of the folders Files reads on a Mac: Desktop, Documents, Downloads and iCloud Drive.
 type FilesFolder = Literal["desktop", "documents", "downloads", "icloud_drive"]
 
@@ -178,6 +180,13 @@ class DeviceHello(BaseModel):
             "none until the user's own press asks macOS for one, or with Full Disk "
             "Access. An older Atlas, and one with Files off, leaves it out (None: not "
             "known)."
+        ),
+    )
+    kind: DeviceKind = Field(
+        default="desktop",
+        description=(
+            "Whether this device is a full Atlas desktop app (`desktop`) or a headless "
+            "`atlas node` coding worker (`node`). Older clients leave it out."
         ),
     )
 

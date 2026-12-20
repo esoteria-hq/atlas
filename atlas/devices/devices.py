@@ -113,6 +113,8 @@ class OnTheLine:
     files_open: frozenset[str] | None = None
     # When its open folders last changed on this line (None: not since its hello).
     files_changed_at: datetime | None = None
+    # Whether this is a full desktop app ("desktop") or a headless `atlas node` worker ("node").
+    kind: str = "desktop"
 
 
 class Devices:
@@ -138,13 +140,16 @@ class Devices:
         connectors: Collection[str],
         line: Line,
         files_open: Collection[str] | None = None,
+        kind: str = "desktop",
     ) -> OnTheLine:
         """A Device opened the line; one already on it by the same id is replaced. A fresh line
         is no longer quiet."""
         used = self._used.setdefault(device_id, next(self._order))
         self._quiet.discard(device_id)
         owned = _owned(device_id, platform, connectors)
-        device = OnTheLine(device_id, name, platform, owned, line, used, _folders(files_open))
+        device = OnTheLine(
+            device_id, name, platform, owned, line, used, _folders(files_open), kind=kind
+        )
         self._on_line = [d for d in self._on_line if d.device_id != device_id] + [device]
         self._remember(device)
         return device
@@ -221,21 +226,33 @@ class Devices:
         return sorted(on, key=lambda d: (d.device_id in self._quiet, -d.recency))
 
     def desktop_apps(self) -> list[OnTheLine]:
-        """Connected desktop app Devices on the line now (never the engine's own Device): a Mac
-        app with `mac_files` switched on, or any Windows/Linux desktop app, in recency order."""
+        """Connected desktop app Devices on the line now (never the engine's own Device or
+        headless `atlas node` workers): a Mac app with `mac_files` switched on, or any
+        Windows/Linux desktop app, in recency order."""
         apps = (
             d
             for d in self._on_line
             if d.device_id != ENGINE_DEVICE_ID
+            and d.kind != "node"
             and (d.platform != "macos" or "mac_files" in d.connectors)
         )
         return sorted(apps, key=lambda d: (d.device_id in self._quiet, -d.recency))
 
     def connected_desktops(self) -> list[OnTheLine]:
-        """All connected Atlas desktop Devices on the line now (never the engine's own Device),
-        regardless of connector switches, in recency order."""
-        apps = (d for d in self._on_line if d.device_id != ENGINE_DEVICE_ID)
+        """All connected Atlas desktop app Devices on the line now (never the engine's own Device
+        or headless `atlas node` workers), regardless of connector switches, in recency order."""
+        apps = (d for d in self._on_line if d.device_id != ENGINE_DEVICE_ID and d.kind != "node")
         return sorted(apps, key=lambda d: (d.device_id in self._quiet, -d.recency))
+
+    def connected_code_devices(self) -> list[OnTheLine]:
+        """All connected remote Devices (desktop apps and headless `atlas node` workers) with
+        `mac_commands` enabled, in recency order."""
+        nodes = (
+            d
+            for d in self._on_line
+            if d.device_id != ENGINE_DEVICE_ID and "mac_commands" in d.connectors
+        )
+        return sorted(nodes, key=lambda d: (d.device_id in self._quiet, -d.recency))
 
     async def ask_any_desktop(
         self,

@@ -6,6 +6,12 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from atlas.api.contracts.code_remote_ops import (
+    CODE_REMOTE_PARITY_METHODS,
+    CodeRemoteParityMethod,
+    CodeRemoteParityParams,
+    CodeRemoteParityResult,
+)
 from atlas.api.contracts.registry_types import MethodContract
 
 type CodeApprovalMode = Literal["plan", "ask", "auto"]
@@ -468,7 +474,7 @@ class CodeSkillsResult(BaseModel):
     truncated: bool = False
 
 
-type CodeDeviceMethod = Literal[
+type CoreCodeDeviceMethod = Literal[
     "code.read",
     "code.edit",
     "code.write",
@@ -485,6 +491,7 @@ type CodeDeviceMethod = Literal[
     "code.script",
     "code.skills",
 ]
+type CodeDeviceMethod = CoreCodeDeviceMethod | CodeRemoteParityMethod
 type CodeDeviceParams = (
     CodeReadParams
     | CodeEditParams
@@ -501,6 +508,7 @@ type CodeDeviceParams = (
     | CodeGitActionParams
     | CodeScriptParams
     | CodeSkillsParams
+    | CodeRemoteParityParams
 )
 type CodeDeviceResult = (
     CodeReadResult
@@ -517,6 +525,7 @@ type CodeDeviceResult = (
     | CodeGitActionResult
     | CodeScriptResult
     | CodeSkillsResult
+    | CodeRemoteParityResult
 )
 
 
@@ -613,4 +622,5 @@ CODE_DEVICE_METHODS: tuple[MethodContract[Any, Any], ...] = (
         CodeSkillsResult,
         "Discover or read hierarchical workspace coding skills on a connected desktop.",
     ),
+    *CODE_REMOTE_PARITY_METHODS,
 )

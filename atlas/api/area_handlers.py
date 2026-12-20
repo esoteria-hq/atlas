@@ -90,6 +90,7 @@ from atlas.api.shares import SHARE_ANSWERS
 from atlas.api.skills import SKILL_ANSWERS
 from atlas.api.source_handlers import SOURCE_ANSWERS
 from atlas.api.speech_handlers import SPEECH_ANSWERS
+from atlas.api.ssh_device_handlers import CODE_DEVICE_ANSWERS
 from atlas.api.suggestion_events import SUGGESTION_EVENT_ANSWERS
 from atlas.api.sync_handlers import SYNC_ANSWERS
 from atlas.api.task_methods import TASK_ANSWERS
@@ -125,6 +126,7 @@ AREA_ANSWERS = (
     *CODING_HARNESS_ANSWERS,
     *CODE_SESSION_ANSWERS,
     *CODE_GIT_ANSWERS,
+    *CODE_DEVICE_ANSWERS,
     *MODEL_KEY_ANSWERS,
     *WEB_SEARCH_ANSWERS,
     *IMAGE_ANSWERS,

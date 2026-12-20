@@ -29,6 +29,7 @@ class CodeSessionView(BaseModel):
     session_id: str
     workspace_root: str
     device_id: str | None = None
+    device_name: str | None = None
     branch: str = ""
     repo: str = ""
     approval_mode: CodeApprovalMode = "ask"
@@ -119,6 +120,8 @@ class CodeSessionUpdateParams(Keyed):
     clear_effort_override: bool = False
     step_budget: Annotated[int, Field(ge=1, le=500)] | None = None
     workspace_root: str | None = Field(default=None, min_length=1)
+    device_id: str | None = Field(default=None, min_length=1, max_length=120)
+    clear_device_id: bool = False
     harness: str | None = Field(default=None, min_length=1, max_length=64)
 
 

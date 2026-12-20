@@ -3360,6 +3360,204 @@ export interface SecretRequestResult {
   request: SecretRequest;
 }
 
+// atlas.api.contracts.code_devices: WebSocket contracts for Atlas Code connected machines and SSH
+// hosts (`code_device.*`).
+
+export type CodeDeviceKind = "local" | "desktop" | "node" | "ssh";
+
+export type SshHostStatus = "available" | "connecting" | "connected" | "error";
+
+/**
+ * One machine Atlas Code can run workspaces on: this computer, a paired desktop, a headless
+ * `atlas node` worker, or an SSH-managed remote host.
+ */
+export interface CodeDeviceEntry {
+  device_id?: string | null;
+  name: string;
+  platform: DevicePlatform;
+  kind: CodeDeviceKind;
+  online: boolean;
+  ssh_host?: string | null;
+  last_seen?: number | null;
+}
+
+/** One SSH host alias imported from `~/.ssh/config` and its live node connection status. */
+export interface SshHostEntry {
+  alias: string;
+  hostname: string;
+  user?: string | null;
+  port?: number;
+  proxy_jump?: string | null;
+  connected?: boolean;
+  device_id?: string | null;
+  status: SshHostStatus;
+  error?: string | null;
+}
+
+/** List connected machines for Atlas Code and SSH hosts discovered in `~/.ssh/config`. */
+export type CodeDeviceListParams = Record<string, never>;
+
+/** Connected Atlas Code machines, imported `~/.ssh/config` hosts, and manual pairing hint. */
+export interface CodeDeviceListResult {
+  devices?: CodeDeviceEntry[];
+  ssh_hosts?: SshHostEntry[];
+  manual_command?: string;
+}
+
+/**
+ * Connect an SSH host from `~/.ssh/config` (or explicit `user@host`) via a reverse tunnel
+ * and headless `atlas node` worker.
+ */
+export interface CodeDeviceConnectSshParams {
+  request_key?: string | null;
+  host: string;
+  name?: string | null;
+  remote_atlas?: string | null;
+}
+
+/** The connected remote machine entry once its `atlas node` worker attaches on `/device`. */
+export interface CodeDeviceConnectSshResult {
+  device: CodeDeviceEntry;
+}
+
+/** Disconnect a managed SSH tunnel and stop its remote `atlas node` worker. */
+export interface CodeDeviceDisconnectSshParams {
+  request_key?: string | null;
+  host?: string | null;
+  device_id?: string | null;
+}
+
+/** Whether an active SSH node connection was stopped. */
+export interface CodeDeviceDisconnectSshResult {
+  disconnected: boolean;
+}
+
+/**
+ * Mint a dedicated per-device token and generate a ready-to-run `atlas node` command for
+ * pairing a remote Linux, macOS, or GPU machine manually.
+ */
+export interface CodeDeviceCreateNodeCommandParams {
+  request_key?: string | null;
+  name: string;
+  ssh_tunnel?: boolean;
+}
+
+/** Copyable `atlas node` command (using env-based token delivery) and its token id. */
+export interface CodeDeviceCreateNodeCommandResult {
+  command: string;
+  token_id: string;
+  server_url: string;
+}
+
+// atlas.api.contracts.code_remote_ops: Remote-parity Atlas Code device methods over WS /device:
+// turn checkpoints, live git diff snapshots for CodeAdvisor, pre-compaction transcript archiving,
+// and isolated task worktrees.
+
+/** Snapshot a remote workspace working tree into a git tree object via a temporary index. */
+export interface CodeCheckpointSnapshotParams {
+  workspace: string;
+}
+
+/** 40-char git tree SHA of the snapshotted workspace, or null outside a git repository. */
+export interface CodeCheckpointSnapshotResult {
+  tree_sha?: string | null;
+}
+
+/** Restore a remote workspace back to a previously snapshotted git tree SHA. */
+export interface CodeCheckpointRestoreParams {
+  workspace: string;
+  tree_sha: string;
+}
+
+/** Summary of restoring a remote workspace to a checkpoint tree. */
+export interface CodeCheckpointRestoreResult {
+  summary: string;
+}
+
+/**
+ * Read current branch, short status, and unified diff (with untracked previews) for
+ * CodeAdvisor reviewer verification.
+ */
+export interface CodeDiffSnapshotParams {
+  workspace: string;
+  max_diff_chars?: number;
+}
+
+/** Read-only git status and diff snapshot for CodeAdvisor verification. */
+export interface CodeDiffSnapshotResult {
+  branch?: string;
+  status_short?: string;
+  diff?: string;
+  truncated?: boolean;
+}
+
+/** Write pre-compaction JSONL transcript lines into `<workspace>/.atlas-code/transcripts/`. */
+export interface CodeArchiveSegmentParams {
+  workspace: string;
+  lines?: string[];
+}
+
+/** Workspace-relative POSIX path of the written transcript segment, or null if skipped. */
+export interface CodeArchiveSegmentResult {
+  path?: string | null;
+}
+
+/** Create a sibling git worktree and branch from HEAD for an isolated Task subagent. */
+export interface CodeWorktreeCreateParams {
+  workspace: string;
+  description: string;
+  token: string;
+}
+
+/** Metadata of a newly created isolated git worktree on a remote device. */
+export interface CodeWorktreeCreateResult {
+  parent_workspace: string;
+  worktree_path: string;
+  branch: string;
+  base_head: string;
+}
+
+/** Clean up an unchanged isolated worktree, or keep and summarize a modified one. */
+export interface CodeWorktreeFinalizeParams {
+  parent_workspace: string;
+  worktree_path: string;
+  branch: string;
+  base_head: string;
+}
+
+/** Finalization outcome of an isolated Task subagent worktree on a remote device. */
+export interface CodeWorktreeFinalizeResult {
+  worktree_path: string;
+  branch: string;
+  changed: boolean;
+  cleaned: boolean;
+  summary: string;
+}
+
+export type CodeRemoteParityMethod =
+  | "code.checkpoint_snapshot"
+  | "code.checkpoint_restore"
+  | "code.diff_snapshot"
+  | "code.archive_segment"
+  | "code.worktree_create"
+  | "code.worktree_finalize";
+
+export type CodeRemoteParityParams =
+  | CodeCheckpointSnapshotParams
+  | CodeCheckpointRestoreParams
+  | CodeDiffSnapshotParams
+  | CodeArchiveSegmentParams
+  | CodeWorktreeCreateParams
+  | CodeWorktreeFinalizeParams;
+
+export type CodeRemoteParityResult =
+  | CodeCheckpointSnapshotResult
+  | CodeCheckpointRestoreResult
+  | CodeDiffSnapshotResult
+  | CodeArchiveSegmentResult
+  | CodeWorktreeCreateResult
+  | CodeWorktreeFinalizeResult;
+
 // atlas.api.contracts.code_sessions: WebSocket contracts for Atlas Code sessions (`code_session.*`)
 // and git workspace operations (`code_git.*`).
 
@@ -3376,6 +3574,7 @@ export interface CodeSessionView {
   session_id: string;
   workspace_root: string;
   device_id?: string | null;
+  device_name?: string | null;
   branch?: string;
   repo?: string;
   approval_mode: CodeApprovalMode;
@@ -3447,6 +3646,8 @@ export interface CodeSessionUpdateParams {
   clear_effort_override?: boolean;
   step_budget?: number | null;
   workspace_root?: string | null;
+  device_id?: string | null;
+  clear_device_id?: boolean;
   harness?: string | null;
 }
 
@@ -4019,7 +4220,7 @@ export interface CodeSkillsResult {
   truncated?: boolean;
 }
 
-export type CodeDeviceMethod =
+export type CoreCodeDeviceMethod =
   | "code.read"
   | "code.edit"
   | "code.write"
@@ -4036,6 +4237,8 @@ export type CodeDeviceMethod =
   | "code.script"
   | "code.skills";
 
+export type CodeDeviceMethod = CoreCodeDeviceMethod | CodeRemoteParityMethod;
+
 export type CodeDeviceParams =
   | CodeReadParams
   | CodeEditParams
@@ -4051,7 +4254,8 @@ export type CodeDeviceParams =
   | CodeGitWorktreesParams
   | CodeGitActionParams
   | CodeScriptParams
-  | CodeSkillsParams;
+  | CodeSkillsParams
+  | CodeRemoteParityParams;
 
 export type CodeDeviceResult =
   | CodeReadResult
@@ -4067,7 +4271,8 @@ export type CodeDeviceResult =
   | CodeGitWorktreesResult
   | CodeGitActionResult
   | CodeScriptResult
-  | CodeSkillsResult;
+  | CodeSkillsResult
+  | CodeRemoteParityResult;
 
 // atlas.api.contracts.coding_harnesses: Coding harness Settings over /ws: inspect available
 // open-source and configured coding harnesses, pick the default harness and run location, and add,
@@ -6273,6 +6478,8 @@ export type DeviceConnector =
 
 export type DevicePlatform = "macos" | "windows" | "linux";
 
+export type DeviceKind = "desktop" | "node";
+
 export type FilesFolder = "desktop" | "documents" | "downloads" | "icloud_drive";
 
 /** The line's first frame: which Device this is, and what is switched on there. */
@@ -6299,6 +6506,11 @@ export interface DeviceHello {
    * leaves it out (None: not known).
    */
   files_open?: FilesFolder[] | null;
+  /**
+   * Whether this device is a full Atlas desktop app (`desktop`) or a headless `atlas node` coding
+   * worker (`node`). Older clients leave it out.
+   */
+  kind?: DeviceKind;
 }
 
 /**
@@ -18145,6 +18357,23 @@ export interface RpcMethods {
   "cart.remove": { params: CartRemoveParams; result: CartListResult };
   /** Update quantity for an existing cart item. */
   "cart.update": { params: CartUpdateParams; result: CartListResult };
+  /** Connect an SSH host from ~/.ssh/config over a reverse tunnel with a headless atlas node. */
+  "code_device.connect_ssh": {
+    params: CodeDeviceConnectSshParams;
+    result: CodeDeviceConnectSshResult;
+  };
+  /** Mint a per-device token and generate a copyable atlas node command for a remote machine. */
+  "code_device.create_node_command": {
+    params: CodeDeviceCreateNodeCommandParams;
+    result: CodeDeviceCreateNodeCommandResult;
+  };
+  /** Disconnect a managed SSH reverse tunnel and stop its remote atlas node worker. */
+  "code_device.disconnect_ssh": {
+    params: CodeDeviceDisconnectSshParams;
+    result: CodeDeviceDisconnectSshResult;
+  };
+  /** List this computer, connected/remembered Atlas Code devices, and SSH config hosts. */
+  "code_device.list": { params: CodeDeviceListParams; result: CodeDeviceListResult };
   /**
    * Run one explicit git action the user pressed (stage, unstage, revert, commit, create_branch,
    * checkout, worktree_create, worktree_remove, push, create_pr) in an Atlas Code workspace.
@@ -19855,6 +20084,20 @@ export interface DeviceMethods {
   "apps.wait": { params: AppsWaitParams; result: AppsWaitResult };
   /** Render a compiled Canvas module offscreen in a hidden sandboxed window and return a PNG. */
   "canvas.render": { params: CanvasRenderParams; result: CanvasRenderResult };
+  /** Archive pre-compaction transcript lines as JSONL under .atlas-code/transcripts/. */
+  "code.archive_segment": { params: CodeArchiveSegmentParams; result: CodeArchiveSegmentResult };
+  /** Restore a workspace working tree back to a previously snapshotted git tree SHA. */
+  "code.checkpoint_restore": {
+    params: CodeCheckpointRestoreParams;
+    result: CodeCheckpointRestoreResult;
+  };
+  /** Snapshot a workspace working tree into a temporary-index git tree SHA. */
+  "code.checkpoint_snapshot": {
+    params: CodeCheckpointSnapshotParams;
+    result: CodeCheckpointSnapshotResult;
+  };
+  /** Read git branch, short status, and unified diff snapshot for CodeAdvisor verification. */
+  "code.diff_snapshot": { params: CodeDiffSnapshotParams; result: CodeDiffSnapshotResult };
   /** Apply hashline-anchored or exact-match edits atomically inside an Atlas Code workspace. */
   "code.edit": { params: CodeEditParams; result: CodeEditResult };
   /**
@@ -19888,6 +20131,13 @@ export interface DeviceMethods {
   "code.shell_stop": { params: CodeShellStopParams; result: CodeShellStopResult };
   /** Discover or read hierarchical workspace coding skills on a connected desktop. */
   "code.skills": { params: CodeSkillsParams; result: CodeSkillsResult };
+  /** Create a sibling git worktree and branch for an isolated Atlas Code Task subagent. */
+  "code.worktree_create": { params: CodeWorktreeCreateParams; result: CodeWorktreeCreateResult };
+  /** Finalize an isolated Task subagent worktree: clean if unchanged, summarize if modified. */
+  "code.worktree_finalize": {
+    params: CodeWorktreeFinalizeParams;
+    result: CodeWorktreeFinalizeResult;
+  };
   /** Create or overwrite a file inside an Atlas Code workspace and return its unified diff. */
   "code.write": { params: CodeWriteParams; result: CodeWriteResult };
   /**

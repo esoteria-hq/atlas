@@ -1,7 +1,7 @@
 // Atlas Code sandboxed workspace tool runner composing file, search, shell, git, script, and
 // skill handlers for all 15 `code.*` device methods.
 import type { JobBox } from "../coding-jobs/job-box";
-import type { DeviceHandlers } from "../device/asks";
+import { type DeviceHandlers, DeviceRefused } from "../device/asks";
 import { createFileOps } from "./file-ops";
 import { createGitOps } from "./git-ops";
 import { createScriptOps } from "./script-ops";
@@ -28,6 +28,12 @@ export type CodeToolHandlers = Pick<
   | "code.git_action"
   | "code.script"
   | "code.skills"
+  | "code.checkpoint_snapshot"
+  | "code.checkpoint_restore"
+  | "code.diff_snapshot"
+  | "code.archive_segment"
+  | "code.worktree_create"
+  | "code.worktree_finalize"
 >;
 
 export interface CodeToolsOptions {
@@ -104,6 +110,26 @@ export function localCodeTools(ports: CodeToolsPorts): LocalCodeTools {
       ...gitHandlers,
       ...skillsHandlers,
       ...scriptOps.handlers,
+      "code.checkpoint_snapshot": async () => ({ tree_sha: null }),
+      "code.checkpoint_restore": async () => {
+        throw new DeviceRefused("failed", "Checkpoint restore not yet wired on desktop.");
+      },
+      "code.diff_snapshot": async () => ({
+        branch: "",
+        status_short: "",
+        diff: "",
+        truncated: false,
+      }),
+      "code.archive_segment": async () => ({ path: null }),
+      "code.worktree_create": async () => {
+        throw new DeviceRefused("failed", "Isolated worktree creation not yet wired on desktop.");
+      },
+      "code.worktree_finalize": async () => {
+        throw new DeviceRefused(
+          "failed",
+          "Isolated worktree finalization not yet wired on desktop.",
+        );
+      },
     },
     busy: () => shellOps.busy() || scriptOps.busy(),
     stopAll: () => {

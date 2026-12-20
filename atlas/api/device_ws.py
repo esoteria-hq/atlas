@@ -128,6 +128,7 @@ async def _serve(
         connectors=hello.connectors,
         line=line,
         files_open=hello.files_open,
+        kind=hello.kind,
     )
     devices.signed_in(device, signed_in_as)
     devices.route_switched(device, hello.mac_route)
