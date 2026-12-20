@@ -6,7 +6,6 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from typing import cast
 
-from atlas.config import token_trials
 from atlas.credential_values import generation
 from atlas.source_refs import SourceRef, source_values, sources_json
 from atlas.text_security import redact
@@ -77,6 +76,7 @@ def tool_result(
     from_others: bool,
     references: tuple[SourceRef, ...] = (),
     news: tuple[str, ...] = (),
+    compact: bool = False,
 ) -> str:
     """Wrap every result, including errors and short/non-JSON content, without trusting its keys.
     A result of a tool whose results hold words others wrote (`from_others`, as the registry
@@ -85,7 +85,6 @@ def tool_result(
     Subagent's change), as engine-owned `atlas_news` beside `atlas_source`. The whole history is
     sent, and sized, again for every request: a result wrapped before, with no secret learned since
     (`generation`), is the wrapping kept then."""
-    compact = "compact_tool_results" in token_trials()
     asked = (generation(), compact, content, tool, call_id, from_others, references, news)
     with _lock:
         kept = _wrapped.get(asked)

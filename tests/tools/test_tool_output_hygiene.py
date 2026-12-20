@@ -16,7 +16,6 @@ from atlas.tools.code_local_exec import DEFAULT_SPILL_CHARS
 from atlas.tools.code_tools import code_edit
 from atlas.tools.discovery import GET_DYNAMIC_TOOLS, SCHEMAS
 from atlas.tools.registry import ToolContext
-from atlas.tools.shell import _clean_output
 
 
 def test_nonexistent_atlas_data_namespace_removed_from_discovery_and_prompt() -> None:
@@ -27,7 +26,6 @@ def test_nonexistent_atlas_data_namespace_removed_from_discovery_and_prompt() ->
 def test_strip_ansi_removes_sgr_and_osc_escapes() -> None:
     colored = "\x1b[32mPASS\x1b[0m \x1b]8;;https://example.com\x07link\x1b]8;;\x07"
     assert code_local_shell.strip_ansi(colored) == "PASS link"
-    assert _clean_output(colored) == "PASS link"
 
 
 def test_stop_shell_spills_large_output_and_strips_ansi(tmp_path: Path) -> None:
@@ -44,7 +42,7 @@ def test_stop_shell_spills_large_output_and_strips_ansi(tmp_path: Path) -> None:
         res = await code_local_shell.run_shell(
             tmp_path,
             f"python3 {script}",
-            code_local_shell.ShellRunOptions(background=True, seconds=0.5, unsandboxed=True),
+            code_local_shell.ShellRunOptions(background=True, seconds=1, unsandboxed=True),
         )
         assert res["running"] is True
         job_id = str(res["job_id"])

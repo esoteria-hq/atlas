@@ -12,6 +12,7 @@ from atlas.audio_models import listens_to_audio
 from atlas.config import capabilities, rep_name, token_trials
 from atlas.config_coding_agents import configured_acp_harnesses, users_coding_agents_on
 from atlas.harness import chat_sections as text
+from atlas.harness import compact_chat_sections as compact_text
 from atlas.harness import nobody_asked_sections as nobody_asked
 from atlas.harness import session_context, teammate_prompt
 from atlas.harness.background_run_text import ROUTINE_RUN
@@ -156,30 +157,6 @@ def build(
     interactive = live or direct
     compact_prompt = "compact_system_prompt" in token_trials()
     pictures = text.MAKING_PICTURES if "GenerateImage" in names else ""
-    turn_section = (
-        (text.COMPACT_HOW_A_TURN_WORKS if compact_prompt else text.HOW_A_TURN_WORKS)
-        if live
-        else DIRECT_CHAT_HOW_A_TURN_WORKS
-        if direct
-        else ""
-    )
-    style_section = (
-        (text.COMPACT_ONE_RESULT_STYLE if compact_prompt else text.ONE_RESULT_STYLE)
-        if direct
-        else (
-            text.COMPACT_USER_COMMUNICATION_STYLE
-            if compact_prompt
-            else text.USER_COMMUNICATION_STYLE
-        )
-    )
-    decisions_section = (
-        (text.COMPACT_ASKING_FOR_DECISIONS if compact_prompt else text.ASKING_FOR_DECISIONS)
-        if live
-        else ""
-    )
-    fabricate_section = (
-        text.COMPACT_NEVER_FABRICATE_FACTS if compact_prompt else text.NEVER_FABRICATE
-    )
     time_block = time_section(
         zone.key if zone else None,
         utc_offset(started_at, zone),
@@ -187,17 +164,13 @@ def build(
         cloud_computer=cloud_computer,
     )
     sections = [
-        text.SAFETY,
-        who_you_are(facts, include_user=not compact_prompt),
-        turn_section,
-        style_section,
-        text.FILES_AND_VISUALS.replace("{pictures}", pictures)
-        if live
-        else DIRECT_CHAT_FILES_AND_VISUALS.replace("{pictures}", pictures)
-        if direct
-        else "",
-        decisions_section,
-        fabricate_section,
+        *_core_sections(
+            facts,
+            live=live,
+            direct=direct,
+            compact=compact_prompt,
+            pictures=pictures,
+        ),
         text.WHERE_YOU_WORK.replace(
             "{videos}", text.WATCHING_VIDEOS if watches_videos() else NO_VIDEOS
         ).replace("{audio}", text.LISTENING_AUDIO if listens_to_audio() else ""),
@@ -245,6 +218,49 @@ def build(
     return session_context.appended(
         "\n\n".join(part for part in [*sections, *blocks] if part), context
     )
+
+
+def _core_sections(
+    facts: ChatFacts, *, live: bool, direct: bool, compact: bool, pictures: str
+) -> list[str]:
+    turn = (
+        (compact_text.COMPACT_HOW_A_TURN_WORKS if compact else text.HOW_A_TURN_WORKS)
+        if live
+        else DIRECT_CHAT_HOW_A_TURN_WORKS
+        if direct
+        else ""
+    )
+    style = (
+        (compact_text.COMPACT_ONE_RESULT_STYLE if compact else text.ONE_RESULT_STYLE)
+        if direct
+        else (
+            compact_text.COMPACT_USER_COMMUNICATION_STYLE
+            if compact
+            else text.USER_COMMUNICATION_STYLE
+        )
+    )
+    files = (
+        text.FILES_AND_VISUALS.replace("{pictures}", pictures)
+        if live
+        else DIRECT_CHAT_FILES_AND_VISUALS.replace("{pictures}", pictures)
+        if direct
+        else ""
+    )
+    decisions = (
+        (compact_text.COMPACT_ASKING_FOR_DECISIONS if compact else text.ASKING_FOR_DECISIONS)
+        if live
+        else ""
+    )
+    fabricate = compact_text.COMPACT_NEVER_FABRICATE_FACTS if compact else text.NEVER_FABRICATE
+    return [
+        text.SAFETY,
+        who_you_are(facts, include_user=not compact),
+        turn,
+        style,
+        files,
+        decisions,
+        fabricate,
+    ]
 
 
 def who_you_are(facts: ChatFacts, *, include_user: bool = True) -> str:

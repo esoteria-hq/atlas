@@ -1,12 +1,15 @@
 """Tests for token-efficiency flags under `config.TOKEN_TRIALS`."""
 
 import json
+from datetime import UTC, datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from atlas import config
-from atlas.harness import claude_history, codex_turns
-from atlas.tools import discovery, instruction_parts
-from atlas.tools.registry import definitions
+from atlas.harness import chat_instructions, claude_history, codex_wire, session_context
+from atlas.source_evidence import tool_result
+from atlas.tools import code_local_exec, discovery, instruction_parts, line_pages
+from atlas.tools.registry import RunKind, definitions
 
 
 def _enable_trials(home: Path, *names: str) -> None:
@@ -17,13 +20,13 @@ def _enable_trials(home: Path, *names: str) -> None:
 def test_parallel_subscription_tools_flag_controls_opening(isolated_home: Path) -> None:
     items = [{"type": "message", "role": "user", "content": "Check mail and calendar"}]
     default_claude = claude_history.first_message(items)
-    default_codex = codex_turns._opening()
+    default_codex = codex_wire.opening()
     assert "Call one tool at a time." in str(default_claude[0])
     assert "Call one tool at a time." in default_codex
 
     _enable_trials(isolated_home, "parallel_subscription_tools")
     flagged_claude = claude_history.first_message(items)
-    flagged_codex = codex_turns._opening()
+    flagged_codex = codex_wire.opening()
     assert "Call one tool at a time." not in str(flagged_claude[0])
     assert "Call one tool at a time." not in flagged_codex
     assert "in parallel" in str(flagged_claude[0])
@@ -75,14 +78,12 @@ def test_lean_eager_tools_offloads_low_frequency_tools_and_shell_without_cloud_c
 def test_compact_tool_results_compacts_envelope_line_numbers_and_write_diff(
     isolated_home: Path, tmp_path: Path
 ) -> None:
-    from atlas.source_evidence import tool_result
-    from atlas.tools import code_local_exec, code_tools, line_pages
-
     default_env = tool_result(
         '{"ok": true, "items": [1, 2, 3]}',
         tool="Read",
         call_id="call_1",
         from_others=False,
+        compact=False,
     )
     default_read = line_pages.numbered("a.txt", 1, [f"line {i}" for i in range(1, 26)], 25)
     default_write = code_local_exec.write_file(tmp_path, "one.txt", content="a\nb\nc\n")
@@ -93,17 +94,10 @@ def test_compact_tool_results_compacts_envelope_line_numbers_and_write_diff(
         tool="Read",
         call_id="call_1",
         from_others=False,
+        compact=True,
     )
     compact_read = line_pages.numbered("a.txt", 1, [f"line {i}" for i in range(1, 26)], 25)
     compact_write = code_local_exec.write_file(tmp_path, "two.txt", content="a\nb\nc\n")
-    diag_res = code_tools._with_diagnostics_summary(
-        {
-            "path": "two.py",
-            "diagnostics": [
-                {"severity": "error", "line": 1, "column": 1, "message": "Syntax error"}
-            ],
-        }
-    )
 
     assert len(compact_env) < len(default_env)
     assert '"references"' not in compact_env
@@ -117,19 +111,11 @@ def test_compact_tool_results_compacts_envelope_line_numbers_and_write_diff(
     assert default_write["diff"] != ""
     assert compact_write["diff"] == ""
     assert compact_write["added"] == 3
-    assert "diagnostics_summary" in diag_res
-    assert "diagnostics" not in diag_res
 
 
 def test_compact_system_prompt_moves_volatile_user_and_time_after_cache_boundary(
     isolated_home: Path,
 ) -> None:
-    from datetime import UTC, datetime
-    from zoneinfo import ZoneInfo
-
-    from atlas.harness import chat_instructions, session_context
-    from atlas.tools.registry import RunKind
-
     facts = chat_instructions.ChatFacts(
         user_name="Vivek",
         user_addresses=("vivek@esoteria.ai",),

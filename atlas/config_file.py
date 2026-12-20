@@ -37,3 +37,15 @@ _parsed: dict[Path, tuple[str, dict[str, Any]]] = {}
 def section(document: dict[str, Any], name: str) -> dict[str, Any]:
     """The document's mapping under `name`; empty when it has none."""
     return cast(dict[str, Any], document.get(name) or {})
+
+
+# Changes to what the model is sent, each off until config.yaml's `token_trials:` switches it on.
+TOKEN_TRIALS = (
+    "task_note_definitions_in_prompt",
+    "browser_history_compaction",
+    "parallel_subscription_tools",
+    "compact_skills_catalog",
+    "lean_eager_tools",
+    "compact_tool_results",
+    "compact_system_prompt",
+)

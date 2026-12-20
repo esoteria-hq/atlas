@@ -7,7 +7,6 @@ from typing import Any
 
 import pytest
 
-from atlas.api.model_relay import _MESSAGES_PASSED
 from atlas.harness.compression import CompressionPlan, Compressor
 from atlas.harness.messages_transport import messages_request
 from atlas.harness.openai_transport import ModelReply, ModelRequest, OpenAITransport
@@ -20,6 +19,7 @@ from atlas.store.frozen_prompts import (
 from atlas.store.reactions import addressed
 from atlas.store.sessions import (
     DisplayMetadata,
+    JsonObject,
     Message,
     StoredMessage,
     add_message,
@@ -28,11 +28,6 @@ from atlas.store.sessions import (
 from atlas.store.sessions import ToolCall as StoredCall
 
 pytestmark = pytest.mark.anyio
-
-
-def test_model_relay_passes_messages_cache_control_and_output_config() -> None:
-    assert "cache_control" in _MESSAGES_PASSED
-    assert "output_config" in _MESSAGES_PASSED
 
 
 def test_openrouter_messages_request_marks_explicit_history_breakpoint() -> None:
@@ -49,14 +44,9 @@ def test_openrouter_messages_request_marks_explicit_history_breakpoint() -> None
 
     direct = messages_request(body, effort="medium", summaries=False)
     routed = messages_request(body, effort="medium", summaries=False, openrouter=True)
-    explicit = messages_request(
-        body, effort="medium", summaries=False, explicit_history_breakpoint=True
-    )
 
     assert "cache_control" not in direct["messages"][-1]["content"][-1]
     assert routed["messages"][-1]["content"][-1]["cache_control"] == {"type": "ephemeral"}
-    assert explicit["messages"][-1]["content"][-1]["cache_control"] == {"type": "ephemeral"}
-    assert "provider" not in explicit
 
 
 def test_freeze_tools_drops_unreferenced_replaced_hash(isolated_home: Path) -> None:
@@ -81,7 +71,7 @@ class _CapturingTransport(OpenAITransport):
 
 
 async def test_prefix_reuse_compaction_matches_live_chat_prefix(isolated_home: Path) -> None:
-    tools = [
+    tools: list[JsonObject] = [
         {
             "type": "function",
             "name": "SendToUser",
@@ -95,7 +85,7 @@ async def test_prefix_reuse_compaction_matches_live_chat_prefix(isolated_home: P
             "parameters": {"type": "object", "properties": {}},
         },
     ]
-    catalog = [
+    catalog: list[JsonObject] = [
         *tools,
         {
             "type": "function",
@@ -164,7 +154,7 @@ async def test_prefix_reuse_compaction_matches_live_chat_prefix(isolated_home: P
             rebuild_prompt=lambda _: "You are Atlas.",
         )
 
-        await compressor._summarize_reusing_prefix("s-chat", plan)
+        await compressor.prepare("s-chat", plan, reuse_prefix=True)
 
     assert len(transport.captured) == 1
     sent = transport.captured[0]

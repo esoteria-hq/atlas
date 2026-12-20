@@ -14,22 +14,22 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import assert_never
 
-from atlas.config import Effort, execution_policy, rep_timezone, token_trials
+from atlas.config import Effort, execution_policy, rep_timezone
 from atlas.harness import code_run
 from atlas.harness.browser_history import enabled as browser_history_enabled
 from atlas.harness.compression_text import (
-    COMPACT_SUMMARIZER_INSTRUCTIONS,
     CURRENT_TASK,
     FIRST_SUMMARY_REQUEST,
     LEGACY_RELOAD_LOADED,
     LOADED_SKILLS,
     RELOAD_LOADED,
     SOURCE_LINES,
-    SUMMARIZER_INSTRUCTIONS,
     SUMMARY_END_MARKER,
     SUMMARY_PREFIX,
     SUMMARY_TARGET,
     UPDATED_SUMMARY_REQUEST,
+    addressed_for_prefix,
+    summarizer_instructions,
 )
 from atlas.harness.messages import well_formed
 from atlas.harness.openai_transport import (
@@ -47,7 +47,7 @@ from atlas.harness.summary_sources import anchors, sample
 from atlas.harness.tool_disclosure import apply_disclosures
 from atlas.source_evidence import tool_result
 from atlas.source_refs import merged_sources
-from atlas.store import reactions, task_directions, tasks
+from atlas.store import task_directions, tasks
 from atlas.store.chat_lifecycles import CompactionOutcome
 from atlas.store.db import transaction
 from atlas.store.frozen_prompts import (
@@ -550,13 +550,8 @@ class Compressor:
         if not prompt:
             return await self._summarize(plan)
         current = _current_task(plan.revision, 8_000)
-        rules = (
-            COMPACT_SUMMARIZER_INSTRUCTIONS
-            if "compact_system_prompt" in token_trials()
-            else SUMMARIZER_INSTRUCTIONS
-        )
         asked = PREFIX_SUMMARY_REQUEST.format(
-            rules=rules,
+            rules=summarizer_instructions(),
             current=current,
             target=self._summary_target(plan),
             last=plan.compacted[-1].id,
@@ -568,7 +563,7 @@ class Compressor:
             *plan.compacted,
         ]
         projected = well_formed(
-            [_addressed_for_prefix(stored) if speaks else stored.message for stored in raw_stored]
+            [addressed_for_prefix(stored) if speaks else stored.message for stored in raw_stored]
         )
         catalog = frozen_tool_catalog(self._connection, session_id)
         if catalog:
@@ -595,11 +590,7 @@ class Compressor:
             return await self._summarize(plan)
 
     async def _summarize(self, plan: CompressionPlan) -> ModelReply:
-        instructions = (
-            COMPACT_SUMMARIZER_INSTRUCTIONS
-            if "compact_system_prompt" in token_trials()
-            else SUMMARIZER_INSTRUCTIONS
-        )
+        instructions = summarizer_instructions()
         capacity = self._transport.usable_tokens(SUMMARY_ANSWER_TOKENS, 16_000)
         room = min(
             SUMMARY_INPUT_CHARS,
@@ -796,17 +787,6 @@ def summary_body(
             "Compression did not reduce the source sufficiently. Original history retained."
         )
     return body, sent
-
-
-def _addressed_for_prefix(stored: StoredMessage) -> Message:
-    """Match `conversation_notes._addressed` so prefix-reusing compaction sends the exact same
-    user-message prefix bytes that live SendToUser chat turns cached."""
-    message = stored.message
-    shown = message.display_metadata
-    if message.role != "user" or message.summary or shown.hidden or shown.from_atlas:
-        return message
-    sent = message.content if message.api_content is None else message.api_content
-    return replace(message, api_content=reactions.addressed(stored.id, sent))
 
 
 def dropped_skills(

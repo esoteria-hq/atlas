@@ -324,18 +324,18 @@ def defined(toolset: str, size: PromptSize = "full") -> frozenset[str]:
     direct toolset, or `CORE` (or `SLIM_BACKGROUND_CORE` on a local model server) plus the run's
     own additions."""
     lean = size == "full" and "lean_eager_tools" in config.token_trials()
-    if toolset == "chat":
-        if size == "slim":
-            return SLIM_CHAT_SENT
-        return CHAT_ALWAYS_SENT - LEAN_CHAT_OFFLOADED if lean else CHAT_ALWAYS_SENT
-    if toolset == "direct_chat":
-        if size == "slim":
-            return SLIM_DIRECT_CHAT_SENT
-        return DIRECT_CHAT_ALWAYS_SENT - LEAN_CHAT_OFFLOADED if lean else DIRECT_CHAT_ALWAYS_SENT
-    if toolset == "code":
-        return _CODE_TOOLS
-    if toolset == "compose":
-        return SLIM_COMPOSE_SENT if size == "slim" else COMPOSE_ALWAYS_SENT
+    fixed: dict[str, frozenset[str]] = {
+        "chat": SLIM_CHAT_SENT
+        if size == "slim"
+        else (CHAT_ALWAYS_SENT - LEAN_CHAT_OFFLOADED if lean else CHAT_ALWAYS_SENT),
+        "direct_chat": SLIM_DIRECT_CHAT_SENT
+        if size == "slim"
+        else (DIRECT_CHAT_ALWAYS_SENT - LEAN_CHAT_OFFLOADED if lean else DIRECT_CHAT_ALWAYS_SENT),
+        "code": _CODE_TOOLS,
+        "compose": SLIM_COMPOSE_SENT if size == "slim" else COMPOSE_ALWAYS_SENT,
+    }
+    if toolset in fixed:
+        return fixed[toolset]
     base = (
         SLIM_BACKGROUND_CORE if size == "slim" else (CORE - LEAN_CORE_OFFLOADED if lean else CORE)
     )

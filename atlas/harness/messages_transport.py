@@ -91,13 +91,12 @@ def messages_request(
     summaries: bool,
     failed_calls: Collection[str] = (),
     openrouter: bool = False,
-    explicit_history_breakpoint: bool = False,
 ) -> dict[str, Any]:
     """The Messages API request saying what the Responses API body `body` says: its instructions
     as the system prompt, its input as alternating turns (developer notes as the user's, each
     turn's tool results first), its tools, its JSON format and effort, with the prompt cached."""
     turns = _turns(cast(list[JsonObject], body["input"]), failed_calls)
-    if (openrouter or explicit_history_breakpoint) and turns:
+    if openrouter and turns:
         _mark_last_block_ephemeral(turns)
     request: dict[str, Any] = {
         "model": body["model"],
@@ -321,8 +320,9 @@ class MessagesTransport:
             effort=chosen_effort,
             summaries=request.reasoning_summary != "none",
             failed_calls=_failed_calls(request),
-            explicit_history_breakpoint=self._openrouter,
         )
+        if self._openrouter and sent["messages"]:
+            _mark_last_block_ephemeral(cast(list[JsonObject], sent["messages"]))
         policy = config.execution_policy()
         limits = Limits.of(policy, quiet_thinking=True)
         tokens = input_tokens(request)
