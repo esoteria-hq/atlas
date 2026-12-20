@@ -429,12 +429,16 @@ function SkillInspectDrawer({ skill, onClose }: { skill: SkillView; onClose: () 
           ) : read.isError || !read.data ? (
             <p className="m-0 text-faint text-ink-3">Could not load this skill.</p>
           ) : (
-            <Markdown text={read.data.content} />
+            <Markdown text={stripSkillFrontmatter(read.data.content)} />
           )}
         </div>
       </PanelGroup>
     </Drawer>
   );
+}
+
+function stripSkillFrontmatter(raw: string): string {
+  return raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n*/, "").trim() || raw;
 }
 
 function encodeUtf8Base64(text: string): string {
