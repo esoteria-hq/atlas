@@ -53,6 +53,7 @@ export function Rail({
   onModeChange,
   onCloseMenu,
   onSearch,
+  onFeedback,
 }: {
   navRef: RefObject<HTMLElement | null>;
   peek: HoverPeek;
@@ -63,6 +64,7 @@ export function Rail({
   onModeChange: (mode: RailMode) => void;
   onCloseMenu: () => void;
   onSearch: () => void;
+  onFeedback?: (() => void) | undefined;
 }) {
   const navigator = useNavigator();
   const { lit, onAccount } = railPlace(useStore(navigator.$nav));
@@ -242,9 +244,18 @@ export function Rail({
         <RailUpdate folded={shownFolded} offScreen={fold.menu && !menuOpen} />
         <AccountMenu
           folded={shownFolded}
-          here={onAccount || ACCOUNT_MENU.some(({ section }) => section === lit)}
+          here={
+            onAccount ||
+            lit === "settings" ||
+            lit === "trail" ||
+            lit === "library" ||
+            lit === "documents" ||
+            lit === "memory" ||
+            ACCOUNT_MENU.some(({ section }) => section === lit)
+          }
           lost={lost.length}
           connectors={lost.length - lostOnNeeds}
+          onFeedback={onFeedback}
         />
       </div>
       {foldPressShield && (

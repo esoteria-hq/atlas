@@ -1,8 +1,12 @@
 """The one wire contract for product skill inspection and management."""
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.api.contracts.request_keys import Keyed
+
+type SkillKind = Literal["personal", "builtin", "template", "connector", "internal"]
 
 
 class SkillView(BaseModel):
@@ -15,6 +19,8 @@ class SkillView(BaseModel):
     enabled: bool
     problem: str | None
     connector: str | None = None
+    kind: SkillKind | None = None
+    category: str | None = None
 
 
 class SkillListParams(BaseModel):

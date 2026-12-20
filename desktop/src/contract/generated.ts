@@ -14912,6 +14912,8 @@ export interface ShareRevokeResult {
 
 // atlas.api.contracts.skills: The one wire contract for product skill inspection and management.
 
+export type SkillKind = "personal" | "builtin" | "template" | "connector" | "internal";
+
 export interface SkillView {
   id: string;
   name: string;
@@ -14921,6 +14923,8 @@ export interface SkillView {
   enabled: boolean;
   problem: string | null;
   connector?: string | null;
+  kind?: SkillKind | null;
+  category?: string | null;
 }
 
 export type SkillListParams = Record<string, never>;
@@ -14953,6 +14957,8 @@ export interface SkillReadResult {
   enabled: boolean;
   problem: string | null;
   connector?: string | null;
+  kind?: SkillKind | null;
+  category?: string | null;
   content: string;
   files: string[];
 }

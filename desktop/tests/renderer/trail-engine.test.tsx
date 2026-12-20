@@ -535,7 +535,8 @@ describe("What Atlas did, from the engine", () => {
     const item = open.getByRole("menuitem", { name: "Activity" });
     expect(item).toHaveAttribute("aria-current", "page");
     expect(icons(item)).toEqual(["layers"]);
-    expect(icons(open.getByRole("menuitem", { name: "Connectors" }))).toEqual(["plug"]);
+    expect(icons(open.getByRole("menuitem", { name: "Settings" }))).toEqual(["gear"]);
+    expect(icons(open.getByRole("menuitem", { name: "Library" }))).toEqual(["doc"]);
     await user.keyboard("{Escape}");
     await user.click(rail().getByRole("button", { name: "Collapse sidebar" }));
     open = await menu();

@@ -17,15 +17,25 @@ from atlas.api.method_answers import rpc
 from atlas.api.routines import Connection
 from atlas.api.rpc_errors import RpcError
 from atlas.skills import catalog, management
-from atlas.tools.skill_guides import connector_skills
+from atlas.tools.skill_guides import connector_skills, skill_classification
 
 
 async def listing(_: Connection, params: SkillListParams) -> SkillListResult:
     belongs = connector_skills()
     return SkillListResult(
         skills=[
-            SkillView.model_validate({**s.view(), "connector": belongs.get(s.name)})
+            SkillView.model_validate(
+                {
+                    **s.view(),
+                    "connector": belongs.get(s.name),
+                    "kind": kind,
+                    "category": category,
+                }
+            )
             for s in catalog.catalog(extra_roots=catalog.cached_roots())
+            for kind, category in (
+                skill_classification(s.name, origin=s.origin, subagent_only=s.subagent_only),
+            )
         ]
     )
 
@@ -35,8 +45,16 @@ async def read(_: Connection, params: SkillReadParams) -> SkillReadResult:
         loaded = catalog.load(
             params.id, params.file_path, inspection=True, extra_roots=catalog.cached_roots()
         )
+        name = str(loaded["name"])
+        origin = str(loaded["origin"])
+        kind, category = skill_classification(name, origin=origin)
         return SkillReadResult.model_validate(
-            {**loaded, "connector": connector_skills().get(str(loaded["name"]))}
+            {
+                **loaded,
+                "connector": connector_skills().get(name),
+                "kind": kind,
+                "category": category,
+            }
         )
     except (ValueError, OSError, UnicodeError) as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error

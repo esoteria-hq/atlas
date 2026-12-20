@@ -1,7 +1,7 @@
 // The skills this profile has: listed, read, and toggled via engine RPCs.
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { SkillReadResult, SkillView } from "../../contract/generated";
-import type { EngineClient } from "../../shared/engine-client";
+import { answerOf, type EngineClient } from "../../shared/engine-client";
 import { useEngine } from "./engine-context";
 import { kept } from "./page-copy";
 
@@ -47,6 +47,15 @@ export function useSkillActions() {
   return {
     async setEnabled(id: string, enabled: boolean): Promise<void> {
       await engine.once("skill.enable", { id, enabled });
+      await refresh(id);
+    },
+    async importSkill(files: Record<string, string>): Promise<string> {
+      const result = answerOf(await engine.once("skill.import", { files }));
+      await refresh(result.id);
+      return result.id;
+    },
+    async removeSkill(id: string): Promise<void> {
+      await engine.once("skill.remove", { id });
       await refresh(id);
     },
   };

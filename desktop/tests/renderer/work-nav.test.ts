@@ -25,7 +25,7 @@ describe("the rail's groups", () => {
       "Operations",
       "Make",
     ]);
-    expect(RECORDS.map((p) => p.label)).toEqual(["People"]);
+    expect(RECORDS.map((p) => p.label)).toEqual(["People", "Plugins"]);
     expect(PAGES.map((p) => p.label)).toEqual([
       "Home",
       "Needs you",
@@ -36,6 +36,7 @@ describe("the rail's groups", () => {
       "Operations",
       "Make",
       "People",
+      "Plugins",
     ]);
   });
 

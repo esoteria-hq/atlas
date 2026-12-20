@@ -1498,11 +1498,13 @@
         "src/renderer/app/documents/**/*.{ts,tsx}",
         "src/renderer/app/first-launch/**/*.{ts,tsx}",
         "src/renderer/app/home/**/*.{ts,tsx}",
+        "src/renderer/app/library/**/*.{ts,tsx}",
         "src/renderer/app/make/**/*.{ts,tsx}",
         "src/renderer/app/meeting/**/*.{ts,tsx}",
         "src/renderer/app/memory/**/*.{ts,tsx}",
         "src/renderer/app/onboarding/**/*.{ts,tsx}",
         "src/renderer/app/person/**/*.{ts,tsx}",
+        "src/renderer/app/plugins/**/*.{ts,tsx}",
         "src/renderer/app/rolodex/**/*.{ts,tsx}",
         "src/renderer/app/routines/**/*.{ts,tsx}",
         "src/renderer/app/session/**/*.{ts,tsx}",
@@ -1576,6 +1578,10 @@
                 "message": "home/ is a page folder: import from src/renderer/app/home/index.ts (as \"../home\"), exporting there what you need, never from the files inside it."
               },
               {
+                "regex": "^(?:(?:\\.\\./)+|@renderer/app/)library/(?!index$).+",
+                "message": "library/ is a page folder: import from src/renderer/app/library/index.ts (as \"../library\"), exporting there what you need, never from the files inside it."
+              },
+              {
                 "regex": "^(?:(?:\\.\\./)+|@renderer/app/)make/(?!index$).+",
                 "message": "make/ is a page folder: import from src/renderer/app/make/index.ts (as \"../make\"), exporting there what you need, never from the files inside it."
               },
@@ -1594,6 +1600,10 @@
               {
                 "regex": "^(?:(?:\\.\\./)+|@renderer/app/)person/(?!index$).+",
                 "message": "person/ is a page folder: import from src/renderer/app/person/index.ts (as \"../person\"), exporting there what you need, never from the files inside it."
+              },
+              {
+                "regex": "^(?:(?:\\.\\./)+|@renderer/app/)plugins/(?!index$).+",
+                "message": "plugins/ is a page folder: import from src/renderer/app/plugins/index.ts (as \"../plugins\"), exporting there what you need, never from the files inside it."
               },
               {
                 "regex": "^(?:(?:\\.\\./)+|@renderer/app/)rolodex/(?!index$).+",

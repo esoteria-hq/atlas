@@ -16,7 +16,14 @@ describe("the rail's look", () => {
     await openMainWindow({ engine: new FakeEngine() });
     const pages = rail().querySelector("[data-rail-pages]");
     if (!pages) throw new Error("no rail pages");
-    expect(strokes(pages)).toEqual(["home 1.7", "yes 1.7", "work 1.7", "chev 1.7", "people 1.7"]);
+    expect(strokes(pages)).toEqual([
+      "home 1.7",
+      "yes 1.7",
+      "work 1.7",
+      "chev 1.7",
+      "people 1.7",
+      "puzzle 1.7",
+    ]);
     const search = within(rail()).getByRole("button", { name: "Search or ask" });
     const fold = within(rail()).getByRole("button", { name: "Collapse sidebar" });
     const account = within(rail()).getByRole("button", { name: /account and settings/ });
@@ -61,7 +68,7 @@ describe("the rail's look", () => {
     await user.click(within(rail()).getByRole("button", { name: /account and settings/ }));
     const account = await screen.findByRole("menu", { name: "Account and settings" });
     expect(account).toHaveAttribute("data-look", "rail");
-    expect(strokes(account)).toEqual(["layers 1.7", "plug 1.7", "gear 1.7"]);
+    expect(strokes(account)).toEqual(["gear 1.7", "doc 1.7", "book 1.7", "layers 1.7", "chat 1.7"]);
     const gearPath = account.querySelector("svg[data-icon='gear'] path")?.getAttribute("d") ?? "";
     expect(gearPath).toMatch(/z$/i);
   });

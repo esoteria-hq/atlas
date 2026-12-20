@@ -131,6 +131,7 @@ export function pageReads(engine: EngineClient, today = new Date()): PageReads {
   const area = (id: WorkArea) => [...work, ...money, ahead(areaFinancialQuery(worth, id))];
   return {
     make: [ahead(allPublishedQuery(engine))],
+    library: [ahead(allPublishedQuery(engine)), documents],
     // Sales its campaigns and the lists Atlas fills, Operations Atlas's open items.
     sales: [...area("sales"), ahead(campaignsQuery(engine)), ahead(prospectListsQuery(engine))],
     marketing: [...area("marketing"), documents],
@@ -147,6 +148,15 @@ export function pageReads(engine: EngineClient, today = new Date()): PageReads {
       ahead(settingsQuery(account)),
       ahead(timeZoneQuery(account)),
       connectors,
+    ],
+    plugins: [
+      ahead(skillsQuery(engine)),
+      connectors,
+      ahead(waysInQuery(connectorsSource)),
+      ahead(customMcpQuery(engine)),
+      ahead(mcpCatalogQuery(engine)),
+      ahead(publicSourcesQuery(engine)),
+      ahead(publicFeedsQuery(engine)),
     ],
     connectors: [
       connectors,

@@ -113,6 +113,13 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   );
   const navigator = useNavigator();
   const nav = useStore(navigator.$nav);
+  const requestedKind = nav.tab?.startsWith("kind:") ? nav.tab.slice(5) : null;
+  const [appliedKindKey, setAppliedKindKey] = useState<string | null>(null);
+  const kindKey = requestedKind ? `${nav.opened}:${requestedKind}` : null;
+  if (kindKey && kindKey !== appliedKindKey) {
+    setAppliedKindKey(kindKey);
+    if (requestedKind) setKind(kindById(requestedKind, kinds));
+  }
   const mode: MakeMode =
     nav.view?.mode === "library"
       ? "library"
@@ -122,7 +129,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
           ? "library"
           : "create";
   const openId = nav.view?.piece || null;
-  const siteId = nav.view?.site || null;
+  const siteId = nav.view?.site || (nav.tab?.startsWith("site:") ? nav.tab.slice(5) : null);
   const site = useSite(siteId);
   const libraryPieces =
     openId &&

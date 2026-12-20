@@ -47,7 +47,7 @@ describe("the Work row", () => {
     const rows = [...rail().querySelectorAll("[data-rail-pages] button")].map(
       (row) => row.getAttribute("aria-label") ?? row.textContent,
     );
-    expect(rows).toEqual(["Home", "Needs you", "Work", "People"]);
+    expect(rows).toEqual(["Home", "Needs you", "Work", "People", "Plugins"]);
     expect(workRow()).toHaveAttribute("aria-haspopup", "menu");
     expect(workRow().querySelector("[data-icon='chev']")).not.toBeNull();
     for (const area of FIVE)
@@ -130,30 +130,41 @@ describe("the Work row", () => {
 });
 
 describe("the account row", () => {
-  it("leaves no foot rows: Activity, Connectors and Settings open from its menu", async () => {
-    const { user } = await openMainWindow({ engine: new FakeEngine() });
-    for (const name of [/^Activity/, /^Connectors/, /^Settings/])
+  it("leaves no foot rows: Settings, Library, Memory, Activity, and Send feedback open from its menu", async () => {
+    const engine = new FakeEngine();
+    engine.handlers["document.list"] = (_, { answer }) =>
+      answer({ documents: [], today: "2026-12-20" });
+    engine.handlers["memory.overview"] = (_, { answer }) => answer({ points: [], unavailable: [] });
+    const { user } = await openMainWindow({ engine });
+    for (const name of [/^Activity/, /^Connectors/, /^Settings/, /^Library/, /^Memory/])
       expect(within(rail()).queryByRole("button", { name })).toBeNull();
     for (const [item, heading] of [
-      [/^Activity/, /^Activity/],
-      [/^Connectors/, /^Connectors/],
       [/^Settings/, /^Settings/],
+      [/^Library/, /^Library/],
+      [/^Memory/, /^What Atlas knows/],
+      [/^Activity/, /^Activity/],
     ] as const) {
       await user.click(accountRow());
       const open = await menu("Account and settings");
+      expect(within(open).queryByRole("menuitem", { name: /^Connectors/ })).toBeNull();
       await user.click(within(open).getByRole("menuitem", { name: item }));
       expect(await screen.findByRole("heading", { level: 1, name: heading })).toBeVisible();
     }
+    await user.click(accountRow());
+    await user.click(
+      within(await menu("Account and settings")).getByRole("menuitem", { name: "Send feedback" }),
+    );
+    expect(await screen.findByRole("dialog")).toBeVisible();
   });
 
   it("a page picked from its menu takes focus as it arrives, as from a rail row", async () => {
     const { user } = await openMainWindow({ engine: new FakeEngine() });
     await user.click(accountRow());
     await user.click(
-      within(await menu("Account and settings")).getByRole("menuitem", { name: /^Connectors/ }),
+      within(await menu("Account and settings")).getByRole("menuitem", { name: /^Activity/ }),
     );
 
-    await screen.findByRole("heading", { level: 1, name: /^Connectors/ });
+    await screen.findByRole("heading", { level: 1, name: /^Activity/ });
     const page = document.querySelector("main");
     await waitFor(() => expect(page?.contains(document.activeElement)).toBe(true));
   });
@@ -174,7 +185,13 @@ describe("the account row", () => {
     const [account, ...pages] = within(open).getAllByRole("menuitem");
     if (!account) throw new Error("no account line");
     expect(account).toHaveAccessibleName(/^Account/);
-    expect(pages.map((item) => item.textContent)).toEqual(["Activity", "Connectors", "Settings"]);
+    expect(pages.map((item) => item.getAttribute("aria-label") ?? item.textContent)).toEqual([
+      "Settings",
+      "Library",
+      "Memory",
+      "Activity",
+      "Send feedback",
+    ]);
     await user.click(account);
     const sections = await screen.findByRole("navigation", { name: "Settings" });
     expect(within(sections).getByRole("button", { name: "Account" })).toHaveAttribute(
@@ -342,7 +359,7 @@ describe("the account row", () => {
     expect(open).toHaveAttribute("data-side", "top");
     expect(within(open).getByRole("menuitem", { name: /^Account/ })).toHaveFocus();
     await user.keyboard("{ArrowDown}");
-    expect(within(open).getByRole("menuitem", { name: "Activity" })).toHaveFocus();
+    expect(within(open).getByRole("menuitem", { name: "Settings" })).toHaveFocus();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("menu", { name: "Account and settings" })).toBeNull();
     expect(accountRow()).toHaveFocus();

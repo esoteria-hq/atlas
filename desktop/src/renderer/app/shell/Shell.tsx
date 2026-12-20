@@ -129,6 +129,7 @@ export function Shell({ children }: { children: ReactNode }) {
           onModeChange={setRailMode}
           onCloseMenu={closeMenu}
           onSearch={() => setSearching(true)}
+          onFeedback={() => setFeedbackOpen(true)}
         />
         {!fold.folded && !fold.menu && (
           <RailDivider

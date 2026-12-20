@@ -97,6 +97,22 @@
           "source": "shell/nav.ts"
         },
         {
+          "anchor": "plugins",
+          "label": "Plugins",
+          "path": "Sidebar › Plugins",
+          "about": "Teammate templates, skills, and connected apps in one place.",
+          "link": "#atlas/plugins",
+          "source": "shell/nav.ts"
+        },
+        {
+          "anchor": "library",
+          "label": "Library",
+          "path": "Sidebar › Account menu › Library",
+          "about": "Unified Library: every brief, canvas, deck, doc, app, media item, file, and link Atlas made or wrote in one place.",
+          "link": "#atlas/library",
+          "source": "shell/nav.ts"
+        },
+        {
           "anchor": "routines",
           "label": "Routines",
           "path": "Sidebar › Routines",
@@ -443,7 +459,7 @@
           "path": "Sidebar › Connectors › Connected",
           "about": "The connected accounts. Manage opens one: its actions, and Disconnect.",
           "link": "#atlas/connectors/connected",
-          "source": "connectors/ConnectorsPage.tsx"
+          "source": "connectors/ConnectorsBody.tsx"
         },
         {
           "anchor": "search",
