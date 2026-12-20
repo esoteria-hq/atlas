@@ -530,7 +530,7 @@ export function NewSkillDrawer({ onClose }: { onClose: () => void }) {
         />
         <DrawerText
           label="Instructions"
-          placeholder="1. Pull closed-won deals from the past 7 days..."
+          placeholder="1. Pull closed-won deals from the past 7 days…"
           value={instructions}
           onChange={(event) => setInstructions(event.target.value)}
         />
