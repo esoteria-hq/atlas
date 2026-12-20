@@ -5,7 +5,7 @@ import json
 from typing import TYPE_CHECKING
 
 from atlas import audio_models, video_models
-from atlas.config import model_input_budget, token_trials
+from atlas.config import model_input_budget
 from atlas.source_evidence import ContextNote, summary_evidence, tool_result
 from atlas.store.sessions import JsonObject
 from atlas.tools.registry import from_others
@@ -39,7 +39,6 @@ def input_tokens(request: "ModelRequest") -> int:
                 call_id=message.tool_call_id,
                 references=message.source_refs,
                 news=tuple(note.news for note in message.notes if note.news),
-                compact="compact_tool_results" in token_trials(),
             )
         size += sum(
             len(note.evidence.encode()) + len(note.trusted.encode()) for note in message.notes

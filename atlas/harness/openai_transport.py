@@ -684,7 +684,6 @@ def _input_items(
                         call_id=message.tool_call_id,
                         references=message.source_refs,
                         news=tuple(note.news for note in message.notes if note.news),
-                        compact="compact_tool_results" in config.token_trials(),
                     ),
                 }
             ]

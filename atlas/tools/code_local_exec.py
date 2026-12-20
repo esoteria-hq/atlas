@@ -300,9 +300,7 @@ def write_file(workspace: str | Path, path: str, *, content: str) -> JsonObject:
     if not target.parent.resolve().is_relative_to(root):
         raise WorkspaceBoundaryError(f"Parent directory escapes workspace root: {path}")
     _atomic_write_text(target, content)
-    from atlas.config import token_trials
-
-    if created and "compact_tool_results" in token_trials():
+    if created:
         diff_text, added, removed = "", len(content.splitlines()), 0
     else:
         diff_text, added, removed = unified_diff(rel, before, content)

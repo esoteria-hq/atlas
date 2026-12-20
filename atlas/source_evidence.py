@@ -76,7 +76,7 @@ def tool_result(
     from_others: bool,
     references: tuple[SourceRef, ...] = (),
     news: tuple[str, ...] = (),
-    compact: bool = False,
+    compact: bool = True,
 ) -> str:
     """Wrap every result, including errors and short/non-JSON content, without trusting its keys.
     A result of a tool whose results hold words others wrote (`from_others`, as the registry
@@ -125,7 +125,7 @@ def _wrap(
     from_others: bool,
     references: tuple[SourceRef, ...],
     news: tuple[str, ...],
-    compact: bool = False,
+    compact: bool = True,
 ) -> str:
     content = redact(content)
     try:

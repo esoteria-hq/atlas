@@ -107,7 +107,7 @@ def test_with_300_personal_skills_past_the_budget_every_built_in_is_still_listed
 ) -> None:
     built_in = [line.split(": ", 1)[0] for line in _lines(_chat(rpc, fake_openai))]
     for number in range(300):
-        _personal(isolated_home, f"my-way-{number:03}", "How I like this done.")
+        _personal(isolated_home, f"my-personal-workflow-way-{number:03}", "How I like this done.")
     names = [line.split(": ", 1)[0] for line in _lines(_chat(rpc, fake_openai))]
     window(_window(sum(len(name) + 1 for name in names) - 500))
 
@@ -116,7 +116,11 @@ def test_with_300_personal_skills_past_the_budget_every_built_in_is_still_listed
     listed = _lines(instructions)
     assert set(built_in) <= set(listed)
     assert OMITTED in _section(instructions)
-    left_out = next(f"my-way-{n:03}" for n in range(300) if f"- my-way-{n:03}" not in listed)
+    left_out = next(
+        f"my-personal-workflow-way-{n:03}"
+        for n in range(300)
+        if f"- my-personal-workflow-way-{n:03}" not in listed
+    )
     for name in [built_in[-1][2:].split(":", 1)[0], left_out]:
         loaded = run_tool(fake_openai, rpc, "Skill", {"name": name}).result
         assert loaded["name"] == name, loaded
@@ -144,9 +148,12 @@ def window(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[[int], N
 LONG = "Prepare the Acme renewal pack with pricing, usage and the champion's open questions. " * 3
 
 
+_OWN_COUNT = 90
+
+
 def _own_skills(home: Path) -> None:
     words = "-".join(word.strip(".,'") for word in LONG.split()[:12]).lower()
-    for number in range(50):
+    for number in range(_OWN_COUNT):
         _personal(home, f"{number:03}-{words}", LONG)
 
 
@@ -196,7 +203,7 @@ def test_over_budget_descriptions_are_shortened_then_dropped_then_own_skills_lef
     whole = " ".join(LONG.split())
 
     cuts = _cut_windows(rpc, fake_openai, window)
-    assert all(line.endswith(": " + whole) for line in _lines(cuts.roomy)[:50])
+    assert all(line.endswith(": " + whole) for line in _lines(cuts.roomy)[:_OWN_COUNT])
 
     window(cuts.shortening)
     shortened = _chat(rpc, fake_openai)
@@ -215,7 +222,7 @@ def test_over_budget_descriptions_are_shortened_then_dropped_then_own_skills_lef
 
     window(cuts.leaving_out)
     left_out = _chat(rpc, fake_openai)
-    assert {f"- {name}" for name in cuts.names[50:]} <= set(_lines(left_out))
+    assert {f"- {name}" for name in cuts.names[_OWN_COUNT:]} <= set(_lines(left_out))
     assert len(_lines(left_out)) < len(cuts.names)
     assert OMITTED in _section(left_out)
 

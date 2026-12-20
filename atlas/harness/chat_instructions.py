@@ -12,7 +12,6 @@ from atlas.audio_models import listens_to_audio
 from atlas.config import capabilities, rep_name, token_trials
 from atlas.config_coding_agents import configured_acp_harnesses, users_coding_agents_on
 from atlas.harness import chat_sections as text
-from atlas.harness import compact_chat_sections as compact_text
 from atlas.harness import nobody_asked_sections as nobody_asked
 from atlas.harness import session_context, teammate_prompt
 from atlas.harness.background_run_text import ROUTINE_RUN
@@ -155,7 +154,6 @@ def build(
     live = kind.talks_through_send_to_user
     direct = kind.name == "direct_chat"
     interactive = live or direct
-    compact_prompt = "compact_system_prompt" in token_trials()
     pictures = text.MAKING_PICTURES if "GenerateImage" in names else ""
     time_block = time_section(
         zone.key if zone else None,
@@ -164,13 +162,7 @@ def build(
         cloud_computer=cloud_computer,
     )
     sections = [
-        *_core_sections(
-            facts,
-            live=live,
-            direct=direct,
-            compact=compact_prompt,
-            pictures=pictures,
-        ),
+        *_core_sections(facts, live=live, direct=direct, pictures=pictures),
         text.WHERE_YOU_WORK.replace(
             "{videos}", text.WATCHING_VIDEOS if watches_videos() else NO_VIDEOS
         ).replace("{audio}", text.LISTENING_AUDIO if listens_to_audio() else ""),
@@ -183,7 +175,6 @@ def build(
         text.ONE_RESULT_UNTRUSTED_CONTENT if direct else text.UNTRUSTED_CONTENT,
         _delegating(names, kind, has_desktop_section=cloud_computer),
         text.INTERNAL_DETAILS,
-        "" if compact_prompt else time_block,
         text.memory(names, users_own=interactive),
         kept_as_it_is(text.PEOPLE_AND_COMPANIES)
         if interactive
@@ -204,8 +195,8 @@ def build(
         text.CLOSING if live else text.TOOL_USE_CLOSING,
     ]
     context = [
-        user_line(facts.user_name, facts.user_addresses) if compact_prompt else "",
-        time_block if compact_prompt else "",
+        user_line(facts.user_name, facts.user_addresses),
+        time_block,
         f"{conversation_started(started_at, zone)}.",
         "" if direct else facts.teammate_block,
         text.connector_instructions(list(facts.connector_notes)),
@@ -220,25 +211,9 @@ def build(
     )
 
 
-def _core_sections(
-    facts: ChatFacts, *, live: bool, direct: bool, compact: bool, pictures: str
-) -> list[str]:
-    turn = (
-        (compact_text.COMPACT_HOW_A_TURN_WORKS if compact else text.HOW_A_TURN_WORKS)
-        if live
-        else DIRECT_CHAT_HOW_A_TURN_WORKS
-        if direct
-        else ""
-    )
-    style = (
-        (compact_text.COMPACT_ONE_RESULT_STYLE if compact else text.ONE_RESULT_STYLE)
-        if direct
-        else (
-            compact_text.COMPACT_USER_COMMUNICATION_STYLE
-            if compact
-            else text.USER_COMMUNICATION_STYLE
-        )
-    )
+def _core_sections(facts: ChatFacts, *, live: bool, direct: bool, pictures: str) -> list[str]:
+    turn = text.HOW_A_TURN_WORKS if live else DIRECT_CHAT_HOW_A_TURN_WORKS if direct else ""
+    style = text.ONE_RESULT_STYLE if direct else text.USER_COMMUNICATION_STYLE
     files = (
         text.FILES_AND_VISUALS.replace("{pictures}", pictures)
         if live
@@ -246,20 +221,15 @@ def _core_sections(
         if direct
         else ""
     )
-    decisions = (
-        (compact_text.COMPACT_ASKING_FOR_DECISIONS if compact else text.ASKING_FOR_DECISIONS)
-        if live
-        else ""
-    )
-    fabricate = compact_text.COMPACT_NEVER_FABRICATE_FACTS if compact else text.NEVER_FABRICATE
+    decisions = text.ASKING_FOR_DECISIONS if live else ""
     return [
         text.SAFETY,
-        who_you_are(facts, include_user=not compact),
+        who_you_are(facts, include_user=False),
         turn,
         style,
         files,
         decisions,
-        fabricate,
+        text.NEVER_FABRICATE,
     ]
 
 

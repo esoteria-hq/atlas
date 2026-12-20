@@ -6,7 +6,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
 
-from atlas.config import execution_policy, token_trials
+from atlas.config import execution_policy
 from atlas.harness import (
     claude_history,
     code_run,
@@ -304,7 +304,6 @@ def stored_tool_result(run: RunContext, call: ToolCall, fallback: str) -> str:
                 call_id=message.tool_call_id,
                 references=message.source_refs,
                 news=tuple(note.news for note in message.notes if note.news),
-                compact="compact_tool_results" in token_trials(),
             )
     return fallback
 

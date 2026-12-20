@@ -5,7 +5,6 @@ done, or as uncertain, which pauses the task to be reconciled."""
 import time
 from typing import TYPE_CHECKING
 
-from atlas.config import token_trials
 from atlas.harness.loop_guards import noted
 from atlas.source_evidence import tool_result
 from atlas.source_refs import capture_sources, read_sources, sources_json
@@ -66,7 +65,6 @@ def save_result(
             from_others=from_others(name),
             call_id=call.call_id,
             references=read_sources(sources_json(result.source_refs)),
-            compact="compact_tool_results" in token_trials(),
         ),
         ok=outcome.ok,
         summary=outcome.summary,

@@ -106,14 +106,12 @@ CHAT_ALWAYS_SENT = frozenset(
         "SearchRolodex",
         "ReadRolodexFile",
         "UpdateRolodex",
-        "UpdateOpenItems",
         "SearchEmailThreads",
         "ReadEmailThread",
         "ListCalendarEvents",
         "DraftExternalMessage",
         "WebSearch",
         "WebFetch",
-        *NEWS_TOOLS,
     }
 )
 # A small model calls a tool by its name, never through CallDynamicTool
@@ -290,69 +288,34 @@ DEFINED_ANYWHERE = CORE.union(
 )
 
 
-# Under `lean_eager_tools`, low-frequency tools (<4% run share in production traces) stay
-# discoverable via GetDynamicTools/CallDynamicTool rather than riding along in every request.
-LEAN_CHAT_OFFLOADED = frozenset(
-    {
-        "UpdateRoutine",
-        "UpdateOpenItems",
-        "DraftExternalMessage",
-        "UpdateRolodex",
-        "UpdateMemory",
-        "RecallMemory",
-        "Screenshot",
-        "ReactToMessage",
-        *NEWS_TOOLS,
-    }
-)
-LEAN_CORE_OFFLOADED = frozenset(
-    {
-        "SaveEmailDraft",
-        "UpdateMemory",
-        "RecallMemory",
-        "ListVaultEntries",
-        "ReadPageElements",
-        "EditFile",
-        "ReadRolodexIndex",
-    }
-)
-
-
 def defined(toolset: str, size: PromptSize = "full") -> frozenset[str]:
     """The tools a kind of run defines in every request, before narrowing to what it may use: a
     chat's or Compose press's always-sent tools (its core ones on the slim prompt), Atlas Code's
     direct toolset, or `CORE` (or `SLIM_BACKGROUND_CORE` on a local model server) plus the run's
     own additions."""
-    lean = size == "full" and "lean_eager_tools" in config.token_trials()
     fixed: dict[str, frozenset[str]] = {
-        "chat": SLIM_CHAT_SENT
-        if size == "slim"
-        else (CHAT_ALWAYS_SENT - LEAN_CHAT_OFFLOADED if lean else CHAT_ALWAYS_SENT),
-        "direct_chat": SLIM_DIRECT_CHAT_SENT
-        if size == "slim"
-        else (DIRECT_CHAT_ALWAYS_SENT - LEAN_CHAT_OFFLOADED if lean else DIRECT_CHAT_ALWAYS_SENT),
+        "chat": SLIM_CHAT_SENT if size == "slim" else CHAT_ALWAYS_SENT,
+        "direct_chat": SLIM_DIRECT_CHAT_SENT if size == "slim" else DIRECT_CHAT_ALWAYS_SENT,
         "code": _CODE_TOOLS,
         "compose": SLIM_COMPOSE_SENT if size == "slim" else COMPOSE_ALWAYS_SENT,
     }
     if toolset in fixed:
         return fixed[toolset]
-    base = (
-        SLIM_BACKGROUND_CORE if size == "slim" else (CORE - LEAN_CORE_OFFLOADED if lean else CORE)
-    )
+    base = SLIM_BACKGROUND_CORE if size == "slim" else CORE
     return base | _ADDED.get(toolset, frozenset())
 
 
 def sent_while_served(toolset: str) -> frozenset[str]:
-    """The defined tools a kind of run sends only while the user's connections serve them: a chat's
-    news tools. One that can't run is left to the catalog rather than sent to fail, as the catalog
-    lists an app's tools only while a connection serves them."""
-    return NEWS_TOOLS if toolset in {"chat", "direct_chat"} else frozenset()
+    """The defined tools a kind of run sends only while the user's connections serve them."""
+    del toolset
+    return frozenset()
 
 
-# Without a cloud computer, SearchFiles only reaches saved/ and notepad/. Leaving it in namespace
-# "atlas" instead of eagerly defining it for child subagents prevents models from mistaking it for
-# Google Drive or OneDrive search (SearchConnectedFiles).
+# Without a cloud computer, SearchFiles only reaches saved/ and notepad/, and Shell / Screenshot
+# have no cloud computer to act on. Leaving them in the catalog keeps every request lean while
+# preserving discoverability via GetDynamicTools/CallDynamicTool.
 CLOUD_COMPUTER_ONLY_EAGER = frozenset({"SearchFiles"})
+_CLOUD_COMPUTER_EAGER = frozenset({"Shell", "Screenshot"})
 
 
 def withheld_without_cloud_computer(toolset: str) -> frozenset[str]:
@@ -360,12 +323,10 @@ def withheld_without_cloud_computer(toolset: str) -> frozenset[str]:
     leaving them discoverable in the catalog otherwise."""
     if config.has_cloud_computer():
         return frozenset()
-    if "lean_eager_tools" in config.token_trials():
-        return (
-            (CLOUD_COMPUTER_ONLY_EAGER | {"Shell"}) if toolset == "child" else frozenset({"Shell"})
-        )
     if toolset == "child":
-        return CLOUD_COMPUTER_ONLY_EAGER
+        return CLOUD_COMPUTER_ONLY_EAGER | _CLOUD_COMPUTER_EAGER
+    if toolset in {"chat", "direct_chat"}:
+        return _CLOUD_COMPUTER_EAGER
     return frozenset()
 
 

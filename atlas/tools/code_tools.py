@@ -379,11 +379,6 @@ def _with_diagnostics_summary(result: JsonObject) -> JsonObject:
     summary = format_diagnostics_for_model(items)
     if not summary:
         return result
-    from atlas.config import token_trials
-
-    if "compact_tool_results" in token_trials():
-        compact = {k: v for k, v in result.items() if k != "diagnostics"}
-        return {**compact, "diagnostics_summary": summary}
     return {**result, "diagnostics_summary": summary}
 
 
