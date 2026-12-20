@@ -26,6 +26,24 @@ export const deliveryNotices = (paste: PasteKey) => ({
 
 /** The target app reads the clipboard some time after ⌘V lands, so the restore waits. */
 const PASTE_SETTLE_MS = 300;
+/** Chromium browsers read the clipboard asynchronously across IPC; restoring at 300 ms can race
+ * ahead of paste and insert the previous clipboard contents instead. */
+const CHROMIUM_PASTE_SETTLE_MS = 1_200;
+const CHROMIUM_APPS = new Set([
+  "google chrome",
+  "chromium",
+  "brave browser",
+  "arc",
+  "microsoft edge",
+  "vivaldi",
+  "opera",
+]);
+
+function pasteSettleMs(app: string | null): number {
+  return app !== null && CHROMIUM_APPS.has(app.trim().toLowerCase())
+    ? CHROMIUM_PASTE_SETTLE_MS
+    : PASTE_SETTLE_MS;
+}
 
 interface PendingRestore {
   timer: ReturnType<typeof setTimeout>;
@@ -185,7 +203,7 @@ export async function deliver({
           .readText()
           .then((now) => (now === text ? clipboard.restore(saved) : undefined))
           .catch(() => undefined);
-      }, PASTE_SETTLE_MS),
+      }, pasteSettleMs(appAtStart)),
     };
     pendingRestores.set(clipboard, entry);
     return { outcome: "pasted" };

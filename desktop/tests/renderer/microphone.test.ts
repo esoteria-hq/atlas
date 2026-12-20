@@ -582,3 +582,58 @@ it("enumerates devices at most once per take across multiple named microphone fa
   expect(enumerateDevices).toHaveBeenCalledOnce();
   mic.stop("drop");
 });
+
+it("suspends an idle AudioContext after 60 s so Bluetooth headsets leave call mode, and resumes on the next press", async () => {
+  const port = { onmessage: vi.fn<(event: { data: unknown }) => void>(), postMessage: vi.fn() };
+  const track = Object.assign(new EventTarget(), {
+    stop: vi.fn(),
+    getSettings: () => ({ echoCancellation: true }),
+  });
+  const source = { connect: vi.fn(), disconnect: vi.fn() };
+  let contextState: AudioContextState = "running";
+  const suspend = vi.fn(async () => {
+    contextState = "suspended";
+  });
+  const resume = vi.fn(async () => {
+    contextState = "running";
+  });
+  vi.stubGlobal("window", {
+    atlas: { capsule: { sendMic: vi.fn() } },
+  });
+  vi.stubGlobal("navigator", {
+    mediaDevices: { getUserMedia: async () => ({ getTracks: () => [track] }) },
+  });
+  vi.stubGlobal(
+    "AudioContext",
+    class {
+      get state() {
+        return contextState;
+      }
+      audioWorklet = { addModule: async () => {} };
+      suspend = suspend;
+      resume = resume;
+      createMediaStreamSource() {
+        return source;
+      }
+    },
+  );
+  vi.stubGlobal(
+    "AudioWorkletNode",
+    class {
+      port = port;
+    },
+  );
+
+  const mic = new Microphone({ onPcm: () => {} });
+  await mic.open("first");
+  mic.stop("drop", "first");
+  await vi.advanceTimersByTimeAsync(59_000);
+  expect(suspend).not.toHaveBeenCalled();
+
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(suspend).toHaveBeenCalledOnce();
+
+  await mic.open("second");
+  expect(resume).toHaveBeenCalledOnce();
+  mic.stop("drop", "second");
+});

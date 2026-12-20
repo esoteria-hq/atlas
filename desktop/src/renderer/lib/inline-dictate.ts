@@ -1,6 +1,7 @@
 // Desktop inline dictation over the active engine's /voice/dictate WebSocket: captures 16 kHz mono
 // PCM16 chunks via pcm-capture.js, streams live transcript.partial updates into the composer, and
 // returns the final transcript on stop.
+import { FINAL_TEXT_WITHIN_MS } from "../../contract/generated";
 import { DEFAULT_AUDIO, recordingMicrophones } from "../../shared/audio-preferences";
 import type { EngineClient } from "../../shared/engine-client";
 import { isRecord, readJson } from "../../shared/narrow";
@@ -8,7 +9,7 @@ import { DOWNLOAD_FAILURES } from "../../shared/speech-failures";
 import { loudness } from "./level";
 import { openMicrophone } from "./open-microphone";
 import { Pcm16Chunker } from "./pcm16";
-import { after } from "./timers";
+import { type Cancel, after } from "./timers";
 
 type CaptureMessage =
   { kind: "audio"; takeId: string; pcm: Float32Array } | { kind: "drained"; takeId: string };
@@ -25,6 +26,7 @@ interface InlineDictateCallbacks {
 }
 
 const DRAIN_TIMEOUT_MS = 150;
+const OPEN_TIMEOUT_MS = 5_000;
 
 /** Start one inline dictation take against `engine`'s /voice/dictate socket. */
 export async function startInlineDictate(
@@ -33,28 +35,68 @@ export async function startInlineDictate(
 ): Promise<InlineDictateTake> {
   const target = await engine.dictateSocket();
   if (!target) throw new Error("Atlas can't hear right now.");
-  const socket = await openSocket(new WebSocket(target.url, target.protocols));
-  let mic: InlineMicrophone | null = null;
+
   let settled = false;
   let closing = false;
+  let started = false;
+  let mic: InlineMicrophone | null = null;
+  let cancelFinalWait: Cancel | undefined;
+  let failTake: ((message: string) => void) | undefined;
+  const queuedAudio: ArrayBuffer[] = [];
+
+  const rawSocket = new WebSocket(target.url, target.protocols);
+  const openingSocket = openSocket(rawSocket);
+  const openingMic = InlineMicrophone.open(
+    (pcm) => {
+      if (started && rawSocket.readyState === WebSocket.OPEN) rawSocket.send(pcm);
+      else if (!closing && !settled) queuedAudio.push(pcm);
+    },
+    callbacks.onLevel,
+    () => !closing && !settled,
+  );
+
+  let socket: WebSocket;
+  try {
+    [socket, mic] = await Promise.all([openingSocket, openingMic]);
+  } catch (error) {
+    closing = true;
+    void openingMic.then((opened) => opened.close(false)).catch(() => undefined);
+    rawSocket.close();
+    throw error;
+  }
+
+  const resetFinalWait = () => {
+    cancelFinalWait?.();
+    cancelFinalWait = after(FINAL_TEXT_WITHIN_MS, () => {
+      failTake?.("Atlas can't hear right now.");
+      socket.close();
+    });
+  };
 
   const final = new Promise<string>((resolve, reject) => {
     const fail = (message: string) => {
       if (settled) return;
       settled = true;
+      cancelFinalWait?.();
+      cancelFinalWait = undefined;
       mic?.close(false);
       reject(new Error(message));
       if (!closing) callbacks.onError?.(message);
     };
+    failTake = fail;
     socket.onmessage = (message: MessageEvent<string>) => {
       const event = readJson(message.data);
       if (!isRecord(event)) return;
       const { type, text, code } = event;
-      if (type === "transcript.partial" && typeof text === "string" && text.trim()) {
-        if (!closing && !settled) callbacks.onPartial?.(text);
+      if (type === "transcript.partial") {
+        if (closing && !settled) resetFinalWait();
+        if (typeof text === "string" && text.trim() && !closing && !settled)
+          callbacks.onPartial?.(text);
       } else if (type === "transcript.final" && typeof text === "string") {
         if (!settled) {
           settled = true;
+          cancelFinalWait?.();
+          cancelFinalWait = undefined;
           resolve(text);
         }
       } else if (type === "error") {
@@ -68,18 +110,9 @@ export async function startInlineDictate(
 
   const takeId = crypto.randomUUID();
   socket.send(JSON.stringify({ type: "start", take_id: takeId, app: "Atlas" }));
-  try {
-    mic = await InlineMicrophone.open(
-      (pcm) => {
-        if (socket.readyState === WebSocket.OPEN) socket.send(pcm);
-      },
-      callbacks.onLevel,
-      () => !closing && !settled,
-    );
-  } catch (error) {
-    closing = true;
-    socket.close();
-    throw error;
+  started = true;
+  for (const pcm of queuedAudio.splice(0)) {
+    if (socket.readyState === WebSocket.OPEN) socket.send(pcm);
   }
 
   return {
@@ -87,17 +120,22 @@ export async function startInlineDictate(
       closing = true;
       await mic.drainAndClose();
       if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "stop" }));
+      if (!settled) resetFinalWait();
       try {
         const words = await final;
         if (socket.readyState === WebSocket.OPEN)
           socket.send(JSON.stringify({ type: "outcome", outcome: words ? "typed" : "empty" }));
         return words;
       } finally {
+        cancelFinalWait?.();
+        cancelFinalWait = undefined;
         socket.close();
       }
     },
     cancel: () => {
       closing = true;
+      cancelFinalWait?.();
+      cancelFinalWait = undefined;
       mic.close(false);
       if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "cancel" }));
       socket.close();
@@ -108,8 +146,25 @@ export async function startInlineDictate(
 function openSocket(socket: WebSocket): Promise<WebSocket> {
   socket.binaryType = "arraybuffer";
   return new Promise((resolve, reject) => {
-    socket.onopen = () => resolve(socket);
-    socket.onerror = () => reject(new Error("Atlas can't hear right now."));
+    let done = false;
+    const cancelTimeout = after(OPEN_TIMEOUT_MS, () => {
+      if (done) return;
+      done = true;
+      socket.close();
+      reject(new Error("Atlas can't hear right now."));
+    });
+    socket.onopen = () => {
+      if (done) return;
+      done = true;
+      cancelTimeout();
+      resolve(socket);
+    };
+    socket.onerror = () => {
+      if (done) return;
+      done = true;
+      cancelTimeout();
+      reject(new Error("Atlas can't hear right now."));
+    };
   });
 }
 

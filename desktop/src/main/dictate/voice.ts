@@ -77,12 +77,16 @@ export function voiceOpener(
   };
 }
 
+const CONNECT_TIMEOUT_MS = 5_000;
+
 class SocketVoiceTake implements VoiceTake {
   private readonly socket: VoiceSocket;
   private readonly queued: (string | ArrayBuffer)[] = [];
   private awaitingFinal:
     { resolve: (text: string) => void; reject: (error: Error) => void } | undefined;
   private finalText: string | undefined;
+  /** Gives up on a stalled handshake before the user finishes speaking. */
+  private connectDue: ReturnType<typeof setTimeout> | undefined;
   /** Gives up on the final text: restarted by each word of progress the engine sends meanwhile. */
   private finalDue: ReturnType<typeof setTimeout> | undefined;
   private done = false;
@@ -96,6 +100,7 @@ class SocketVoiceTake implements VoiceTake {
     // Browser-style sockets can't send headers, so the token rides as a subprotocol.
     this.socket = openVoiceSocket(socketUrl(server, path), clientProtocols(server.token), {
       onOpen: () => {
+        clearTimeout(this.connectDue);
         for (const frame of this.queued.splice(0)) this.socket.send(frame);
       },
       onText: (text) => {
@@ -104,6 +109,13 @@ class SocketVoiceTake implements VoiceTake {
       },
       onLost: () => this.lost(),
     });
+    if (this.socket.readyState === WsWebSocket.CONNECTING) {
+      this.connectDue = setTimeout(() => {
+        if (this.done || this.socket.readyState !== WsWebSocket.CONNECTING) return;
+        this.socket.close();
+        this.lost();
+      }, CONNECT_TIMEOUT_MS);
+    }
     this.frame({ type: "start", take_id: start.takeId, app: start.app });
   }
 
@@ -122,6 +134,7 @@ class SocketVoiceTake implements VoiceTake {
 
   cancel(): void {
     this.done = true;
+    clearTimeout(this.connectDue);
     clearTimeout(this.finalDue);
     this.awaitingFinal?.reject(new Error("cancelled"));
     this.frame({ type: "cancel" });
@@ -145,6 +158,7 @@ class SocketVoiceTake implements VoiceTake {
   }
 
   private event(event: VoiceEvent): void {
+    clearTimeout(this.connectDue);
     if (this.awaitingFinal && event.type === "transcript.partial") this.waitForFinal();
     if (event.type === "transcript.partial") {
       if (typeof event.heard_ms === "number" && !event.text)
@@ -163,6 +177,7 @@ class SocketVoiceTake implements VoiceTake {
   }
 
   private lost(): void {
+    clearTimeout(this.connectDue);
     if (this.done || this.finalText !== undefined) return;
     this.done = true;
     clearTimeout(this.finalDue);

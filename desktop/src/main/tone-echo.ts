@@ -82,28 +82,43 @@ export function withoutToneEcho(
   pcm: Int16Array,
   { echoCancelling = true, endsTake = false, heard }: ToneEchoOptions = {},
 ): Int16Array<ArrayBuffer> {
-  const raw = Float64Array.from(pcm);
+  const n = pcm.length;
+  const raw = new Float64Array(n);
+  for (let i = 0; i < n; i++) raw[i] = pcm[i] ?? 0;
   const notched = withoutNotes(raw, TONE_HZ);
   const source = echoCancelling
     ? raw
     : notchedEarly(raw, withoutNotes(raw, START_TONE_HZ, HEARD_NOTCH_Q));
-  const { keep, early } = kept(levels(source), levels(notched), raw.length, endsTake);
+  const { keep, early } = kept(levels(source), levels(notched), n, endsTake);
   heard?.(early);
   const gain = fade(keep);
-  const last = endsTake ? Infinity : raw.length - 1;
-  return Int16Array.from(raw, (v, i) => {
+  const last = endsTake ? Infinity : n - 1;
+  const out = new Int16Array(n);
+  for (let i = 0; i < n; i++) {
+    const v = raw[i] ?? 0;
     const edge = Math.max(0, 1 - i / EDGE, 1 - (last - i) / EDGE);
     const cleaned = (source[i] ?? 0) * (gain[i] ?? 0);
-    return Math.max(-32_768, Math.min(32_767, Math.round(edge * v + (1 - edge) * cleaned)));
-  });
+    out[i] = Math.max(-32_768, Math.min(32_767, Math.round(edge * v + (1 - edge) * cleaned)));
+  }
+  return out;
 }
 
 /** Each 10 ms frame's RMS. */
 function levels(samples: Float64Array): number[] {
-  return Array.from({ length: Math.ceil(samples.length / FRAME) }, (_, f) => {
-    const frame = samples.subarray(f * FRAME, (f + 1) * FRAME);
-    return Math.sqrt(frame.reduce((sum, v) => sum + v * v, 0) / frame.length);
-  });
+  const n = samples.length;
+  const count = Math.ceil(n / FRAME);
+  const out: number[] = [];
+  for (let f = 0; f < count; f++) {
+    const start = f * FRAME;
+    const end = Math.min(n, start + FRAME);
+    let sum = 0;
+    for (let i = start; i < end; i++) {
+      const v = samples[i] ?? 0;
+      sum += v * v;
+    }
+    out.push(Math.sqrt(sum / (end - start)));
+  }
+  return out;
 }
 
 /** Per sample of `length`, 1 where it is kept, else 0; and the early sounds as judged: by `level`
@@ -170,46 +185,66 @@ function kept(
 
 /** `keep` with 5 ms ramps, so muting makes no click of its own. */
 function fade(keep: Float64Array): Float64Array {
-  const sums = new Float64Array(keep.length + 1);
+  const n = keep.length;
+  const sums = new Float64Array(n + 1);
   let total = 0;
-  keep.forEach((v, i) => {
-    total += v;
+  for (let i = 0; i < n; i++) {
+    total += keep[i] ?? 0;
     sums[i + 1] = total;
-  });
-  return keep.map((_, i) => {
-    const from = Math.max(0, i - FADE / 2);
-    const to = Math.min(keep.length, i + FADE / 2);
-    return ((sums[to] ?? 0) - (sums[from] ?? 0)) / (to - from);
-  });
+  }
+  const half = FADE / 2;
+  const out = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const from = i > half ? i - half : 0;
+    const to = i + half < n ? i + half : n;
+    out[i] = ((sums[to] ?? 0) - (sums[from] ?? 0)) / (to - from);
+  }
+  return out;
 }
 
 /** `samples` with `notes` notched out, twice each. */
 function withoutNotes(samples: Float64Array, notes: readonly number[], q = NOTCH_Q): Float64Array {
-  let notched = samples;
-  for (const hz of notes) notched = notch(notch(notched, hz, q), hz, q);
-  return notched;
+  if (notes.length === 0) return samples;
+  const n = samples.length;
+  const mid = new Float64Array(n);
+  const out = new Float64Array(n);
+  let src: Float64Array = samples;
+  for (const hz of notes) {
+    notchInto(src, mid, hz, q);
+    notchInto(mid, out, hz, q);
+    src = out;
+  }
+  return src;
 }
 
 /** `samples` as `notched` for `NOTCHED_FOR`, then going back to them over 20 ms. */
 function notchedEarly(samples: Float64Array, notched: Float64Array): Float64Array {
-  return samples.map((v, i) => {
+  const n = samples.length;
+  const out = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
     const back = Math.min(1, Math.max(0, (i - NOTCHED_FOR) / EDGE));
-    return back * v + (1 - back) * (notched[i] ?? 0);
-  });
+    out[i] = back * (samples[i] ?? 0) + (1 - back) * (notched[i] ?? 0);
+  }
+  return out;
 }
 
-function notch(x: Float64Array, hz: number, q: number): Float64Array {
+function notchInto(x: Float64Array, y: Float64Array, hz: number, q: number): void {
   const w = (2 * Math.PI * hz) / RATE;
   const alpha = Math.sin(w) / (2 * q);
   const b0 = 1 / (1 + alpha);
   const b1 = (-2 * Math.cos(w)) / (1 + alpha);
   const a2 = (1 - alpha) / (1 + alpha);
-  const y = new Float64Array(x.length);
-  let [x1, x2, y1, y2] = [0, 0, 0, 0];
-  x.forEach((v, i) => {
+  let x1 = 0;
+  let x2 = 0;
+  let y1 = 0;
+  let y2 = 0;
+  for (let i = 0; i < x.length; i++) {
+    const v = x[i] ?? 0;
     const out = b0 * v + b1 * x1 + b0 * x2 - b1 * y1 - a2 * y2;
     y[i] = out;
-    [x2, x1, y2, y1] = [x1, v, y1, out];
-  });
-  return y;
+    x2 = x1;
+    x1 = v;
+    y2 = y1;
+    y1 = out;
+  }
 }

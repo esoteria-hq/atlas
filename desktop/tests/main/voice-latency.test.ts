@@ -258,6 +258,33 @@ describe("clipboard snapshot parallelism and back-to-back paste restore", () => 
     await vi.advanceTimersByTimeAsync(300);
     expect(clipboard.text).toBe("user's new copy");
   });
+
+  it("holds clipboard restore for 1,200 ms in Chromium browsers so async paste finishes reading", async () => {
+    const clipboard = new FakeClipboard();
+    clipboard.text = "original clipboard";
+    const helper = new FakeHelper();
+    helper.apps = ["Google Chrome"];
+    helper.insertResult = "not_insertable";
+
+    const result = await deliver({
+      text: "dictated in chrome",
+      appAtStart: "Google Chrome",
+      helper,
+      clipboard,
+      active: () => true,
+    });
+    expect(result).toEqual({ outcome: "pasted" });
+    expect(clipboard.text).toBe("dictated in chrome");
+
+    await vi.advanceTimersByTimeAsync(300);
+    expect(clipboard.text).toBe("dictated in chrome");
+
+    await vi.advanceTimersByTimeAsync(850);
+    expect(clipboard.text).toBe("dictated in chrome");
+
+    await vi.advanceTimersByTimeAsync(50);
+    expect(clipboard.text).toBe("original clipboard");
+  });
 });
 
 describe("adaptive paste-first delivery skips repeated AX failures", () => {

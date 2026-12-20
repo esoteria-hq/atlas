@@ -26,7 +26,7 @@ from atlas.config_voice import voice_language
 from atlas.integrations.deepgram import UNREADABLE, ListenFailed, Transcript, transcript_of
 from atlas.listened import Listened, Listening, log_listened
 from atlas.speech_models import CloudModel
-from atlas.voice import cloud_speech
+from atlas.voice import cloud_speech, local_stt, voice_detector
 from atlas.voice.bleed import RATE
 from atlas.voice.local_meeting_stt import NO_SOUND, NoSound, Unreadable, kept, mono, split_channels
 from atlas.voice.meeting_stt import Json, MeetingTranscript, turns_from_words
@@ -65,17 +65,34 @@ def _bound_hear(hear: CloudHear, client: httpx.AsyncClient | None) -> CloudHear:
     return bound
 
 
-class _CloudTakeStream(WholeTakeStream):
-    """A take stream that owns a reusable `httpx.AsyncClient` and closes it when the take ends."""
+class _CloudHttpPool:
+    """One shared keepalive HTTP client per running event loop so consecutive cloud takes reuse
+    TCP/TLS connections instead of paying a fresh handshake on every press."""
 
-    owned_client: httpx.AsyncClient | None = None
+    def __init__(self) -> None:
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._client: httpx.AsyncClient | None = None
+
+    def client(self) -> httpx.AsyncClient:
+        loop = asyncio.get_running_loop()
+        if self._loop is not loop or self._client is None or self._client.is_closed:
+            self._loop = loop
+            self._client = httpx.AsyncClient(limits=_CLIENT_LIMITS)
+        return self._client
 
     async def close(self) -> None:
-        try:
-            await super().close()
-        finally:
-            if self.owned_client is not None and not self.owned_client.is_closed:
-                await self.owned_client.aclose()
+        client, self._client = self._client, None
+        self._loop = None
+        if client is not None and not client.is_closed:
+            await client.aclose()
+
+
+_http_pool = _CloudHttpPool()
+
+
+async def close() -> None:
+    """Close the shared cloud STT HTTP client pool."""
+    await _http_pool.close()
 
 
 class CloudStt:
@@ -112,23 +129,24 @@ class CloudStt:
             )
             raise SpeechKeyRefused(f"There is no {provider.name} key")
         language = voice_language()
-        owned = httpx.AsyncClient(limits=_CLIENT_LIMITS) if self._hear is _hear else None
-        hear_call = _bound_hear(self._hear, owned)
+        pooled = _http_pool.client() if self._hear is _hear else None
+        hear_call = _bound_hear(self._hear, pooled)
+        voices = voice_detector.Voices(local_stt.installed_voice_detector())
 
         async def hear(pcm: bytes) -> str:
             encoded = await asyncio.to_thread(_encode_audio, pcm)
             return await hear_call(self._model, key, encoded, language=language)
 
-        stream = _CloudTakeStream(
+        return WholeTakeStream(
             hear,
             on_partial,
             by=provider.name,
             sent=True,
             kind=kind,
             take_id=take_id,
+            voices=voices,
+            on_checked=on_checked,
         )
-        stream.owned_client = owned
-        return stream
 
 
 class CloudFiles:
