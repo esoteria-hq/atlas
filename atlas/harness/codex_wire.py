@@ -125,17 +125,23 @@ def resets_at(limits: JsonObject) -> float | None:
 
 
 def usage_of(reported: JsonObject) -> Usage:
-    """One model call's usage as Codex reports it, at no cost: the user's plan pays for it."""
+    """One model call's usage as Codex reports it, at no cost: the user's plan pays for it.
+
+    Codex counts cached and cache-write tokens inside `inputTokens` (matching OpenAI's Responses
+    API), so split them out here to preserve `Usage`'s disjoint-bucket contract."""
 
     def tokens(name: str) -> int:
         value = reported.get(name)
         return value if isinstance(value, int) else 0
 
+    cached = tokens("cachedInputTokens")
+    written = tokens("cacheWriteInputTokens")
     return Usage(
-        input_tokens=tokens("inputTokens"),
-        cached_tokens=tokens("cachedInputTokens"),
-        cache_write_tokens=tokens("cacheWriteInputTokens"),
+        input_tokens=max(0, tokens("inputTokens") - cached - written),
+        cached_tokens=cached,
+        cache_write_tokens=written,
         output_tokens=tokens("outputTokens"),
+        reasoning_tokens=tokens("reasoningOutputTokens"),
     )
 
 
