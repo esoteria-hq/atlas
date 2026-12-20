@@ -1,5 +1,5 @@
-// Atlas Code threads: full-width prompts and replies without bubbles (thinking, grouped reads,
-// inline diffs, live shell output, reviewer checks); non-code chats keep their bubbles.
+// Atlas Code threads: right-aligned user chat bubbles and flat code replies (thinking, grouped
+// reads, inline diffs, live shell output, reviewer checks); non-code chats keep their bubbles.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -153,24 +153,48 @@ function at<T>(list: ArrayLike<T>, index: number): T {
   if (found === undefined) throw new Error(`Nothing at ${index}`);
   return found;
 }
-const bubbles = () =>
-  log().querySelectorAll('[class*="bg-bubble-user"], [class*="bg-bubble-atlas"]');
 
 describe("an Atlas Code thread", () => {
   afterEach(() => {
     signIn.verdict = "signed-in";
   });
 
-  it("draws the prompt full width with the workspace, and no bubble", () => {
+  it("draws the prompt as a right-aligned user chat bubble", () => {
     renderThread([prompt("Fix the flaky login test")], CODE_SESSION);
 
     const article = one<HTMLElement>('article[data-role="rep"]');
-    expect(article).toHaveAttribute("data-code-prompt");
-    expect(within(article).getByText("You")).toBeInTheDocument();
-    expect(within(article).getByText("atlas · feat/thread")).toBeInTheDocument();
-    expect(within(article).getByText("Fix the flaky login test")).toBeInTheDocument();
+    expect(article).not.toHaveAttribute("data-code-prompt");
+    expect(article.className).toContain("self-end");
+    expect(article.querySelector('[class*="bg-bubble-user"]')).toHaveTextContent(
+      "Fix the flaky login test",
+    );
+    expect(within(article).queryByText("atlas · feat/thread")).toBeNull();
     expect(within(article).getByRole("button", { name: "Edit message" })).toBeInTheDocument();
-    expect(bubbles()).toHaveLength(0);
+  });
+
+  it("draws a mid-turn correction as a right-aligned user chat bubble", () => {
+    renderThread(
+      [
+        prompt("Fix the flaky login test"),
+        reply([
+          {
+            kind: "correction",
+            id: "corr-1",
+            messageId: 2,
+            text: "Also check the logout test",
+            problem: null,
+          },
+        ]),
+      ],
+      CODE_SESSION,
+    );
+
+    const correction = one<HTMLElement>("[data-code-correction]");
+    expect(correction.className).toContain("self-end");
+    expect(correction.querySelector('[class*="bg-bubble-user"]')).toHaveTextContent(
+      "Also check the logout test",
+    );
+    expect(within(correction).queryByText("You added")).toBeNull();
   });
 
   it("folds finished thinking to one line that opens on each step's detail", () => {
@@ -481,7 +505,7 @@ describe("an Atlas Code thread", () => {
     expect(prose).toHaveLength(2);
     expect(within(prose[0] as HTMLElement).getByText("done").tagName).toBe("STRONG");
     expect(within(prose[1] as HTMLElement).getByText("3").tagName).toBe("CODE");
-    expect(bubbles()).toHaveLength(0);
+    expect(article.querySelectorAll('[class*="bg-bubble-atlas"]')).toHaveLength(0);
     expect(within(article).getByRole("button", { name: "Copy" })).toBeInTheDocument();
   });
 
@@ -643,9 +667,7 @@ describe("a chat that is not Atlas Code", () => {
       null,
     );
 
-    expect(
-      log().querySelector("[data-code-prompt], [data-code-reply], [data-code-shell]"),
-    ).toBeNull();
+    expect(log().querySelector("[data-code-reply], [data-code-shell]")).toBeNull();
     expect(log().querySelector('[class*="bg-bubble-user"]')).toHaveTextContent(
       "How is Acme doing?",
     );

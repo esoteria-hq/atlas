@@ -15,7 +15,6 @@ import { $aims, $target, unlight } from "../../store/voice";
 import { useNavigator } from "../../store/nav";
 import { useChatArrivesLit } from "../shell/lit-in-view";
 import { AttachedCardInvite } from "./AttachedCardView";
-import { CodePromptView } from "./CodePromptView";
 import { CodeReplyView } from "./CodeReplyView";
 import { NewChatInvite } from "./new-chat-invite";
 import { Icon } from "../../components/icon";
@@ -193,30 +192,16 @@ export function SessionMessages({
     return (
       <MessageErrorBoundary key={message.id} rawContent={rawTextOf(message)}>
         {message.role === "rep" ? (
-          codeSession ? (
-            <CodePromptView
-              message={message}
-              codeSession={codeSession}
-              canAct={canAct}
-              editing={editing === message.id}
-              onEditing={(on) => setEditing(on ? message.id : null)}
-              onEdit={(text) => onEdit(message.id, text)}
-              onQuote={onQuote}
-              onResend={onResend ? () => void onResend(message.id) : undefined}
-              onDelete={onDelete ? () => void onDelete(message.id) : undefined}
-            />
-          ) : (
-            <RepMessageView
-              message={message}
-              canAct={canAct}
-              editing={editing === message.id}
-              onEditing={(on) => setEditing(on ? message.id : null)}
-              onEdit={(text) => onEdit(message.id, text)}
-              onQuote={onQuote}
-              onResend={onResend ? () => void onResend(message.id) : undefined}
-              onDelete={onDelete ? () => void onDelete(message.id) : undefined}
-            />
-          )
+          <RepMessageView
+            message={message}
+            canAct={canAct}
+            editing={editing === message.id}
+            onEditing={(on) => setEditing(on ? message.id : null)}
+            onEdit={(text) => onEdit(message.id, text)}
+            onQuote={onQuote}
+            onResend={onResend ? () => void onResend(message.id) : undefined}
+            onDelete={onDelete ? () => void onDelete(message.id) : undefined}
+          />
         ) : sharedReplyProps && codeSession ? (
           <CodeReplyView {...sharedReplyProps} onQuote={onQuote} />
         ) : sharedReplyProps && direct ? (

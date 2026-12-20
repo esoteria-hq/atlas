@@ -28,7 +28,7 @@ import { AskedCardsFor } from "../cards/AskedCards";
 import { CodingJobCards } from "../cards/CodingJobCard";
 import { InfoCards } from "../cards/InfoCards";
 import { type AskAgain, AnswerKeys, type Rating } from "./AnswerKeys";
-import { ReactionPill } from "./bubble";
+import { Bubble, ReactionPill } from "./bubble";
 import {
   ADVISOR_TOOL,
   CodeAdvisorCard,
@@ -249,25 +249,22 @@ function CodeStep({ step }: { step: ToolStep }) {
   return <CodeGenericStep step={step} />;
 }
 
-/** A message the user sent while Atlas worked, as a quiet note where the run took it in. */
+/** A message the user sent while Atlas worked, shown in a right-aligned user chat bubble. */
 function CodeCorrection({ correction }: { correction: Correction }) {
   const queued = correction.messageId === null && !correction.problem;
   return (
-    <div
-      data-code-correction=""
-      className={cn(
-        "flex min-w-0 flex-col gap-1 border-l-2 border-l-ink-3 py-0.5 pl-3",
-        queued && "opacity-80",
-      )}
-    >
-      <span className="text-label text-ink-3">You added</span>
+    <div data-code-correction="" className="flex max-w-[85%] flex-col items-end gap-1 self-end">
       <SentFiles files={correction.files ?? []} />
-      <p className="m-0 text-body whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">
-        {correction.text}
-      </p>
+      <div className={cn("contents", queued && "block opacity-80 transition-opacity duration-200")}>
+        <Bubble>{correction.text}</Bubble>
+      </div>
       {correction.reaction && <ReactionPill emoji={correction.reaction} />}
       {queued && (
-        <p role="status" className="m-0 text-faint text-ink-3">
+        <p role="status" className="m-0 flex items-center gap-1.5 text-faint text-ink-3">
+          <span
+            aria-hidden="true"
+            className="size-1.5 flex-none rounded-full bg-ink-3 animate-[working-dot_1.2s_ease-in-out_infinite] motion-reduce:animate-none"
+          />
           Atlas will read this next
         </p>
       )}
