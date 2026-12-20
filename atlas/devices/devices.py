@@ -23,6 +23,7 @@ logger = logging.getLogger(__name__)
 type JsonObject = dict[str, Any]
 # What a Device's line says: its hello, a switch of what is on there, the user using it, its end.
 type LineSaid = Literal["hello", "connectors", "active", "gone"]
+type DeviceKind = Literal["desktop", "node"]
 
 # Each app as the user knows it.
 CONNECTOR_NAMES: Mapping[str, str] = {
@@ -114,7 +115,7 @@ class OnTheLine:
     # When its open folders last changed on this line (None: not since its hello).
     files_changed_at: datetime | None = None
     # Whether this is a full desktop app ("desktop") or a headless `atlas node` worker ("node").
-    kind: str = "desktop"
+    kind: DeviceKind = "desktop"
 
 
 class Devices:
@@ -140,7 +141,7 @@ class Devices:
         connectors: Collection[str],
         line: Line,
         files_open: Collection[str] | None = None,
-        kind: str = "desktop",
+        kind: DeviceKind = "desktop",
     ) -> OnTheLine:
         """A Device opened the line; one already on it by the same id is replaced. A fresh line
         is no longer quiet."""

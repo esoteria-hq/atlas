@@ -84,6 +84,7 @@ from atlas.api.rolodex_changes import RolodexFollowers
 from atlas.api.rpc_errors import RpcError, invalid_params_message
 from atlas.api.session_follow import FOLLOW_ANSWERS, observable_session, prepare_submit_options
 from atlas.api.sign_ins import SignIns
+from atlas.api.ssh_nodes import SshNodeManager
 from atlas.api.task_admission import refuse_if_paused, take_in_message
 from atlas.api.task_cleanup import forget_session, revoke_stopped
 from atlas.api.teaching_processor import TeachingProcessor
@@ -156,6 +157,8 @@ class Accounts:
     tts_downloads: LocalTtsDownloads = field(default_factory=LocalTtsDownloads)
     # Resolves the API wire (`"messages"` or `"responses"`) for coding job model relay calls.
     coding_wire: CodingWireLookup = _default_coding_wire
+    # Managed SSH reverse-tunnel supervisor for remote headless `atlas node` workers.
+    ssh_nodes: SshNodeManager | None = None
 
 
 @dataclass
