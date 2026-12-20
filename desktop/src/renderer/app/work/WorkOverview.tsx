@@ -22,7 +22,7 @@ import { Page, ReadFailed, SectionLabel, Skeleton } from "../../components/page"
 import { Button } from "../../components/ui/button";
 import { PromptField } from "../../components/ui/prompt-field";
 import { useRovingList } from "../../components/use-roving-list";
-import { DictateKey } from "../../components/voice-keys";
+import { DictateKey, handleDictateKeyDown, useInlineDictate } from "../../components/voice-keys";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { useKeysWait, useReachNow } from "../../store/reach";
@@ -155,17 +155,26 @@ function WorkBox({ disabled }: { disabled: boolean }) {
   const takesFiles = useChatExtras().messageFiles;
   const files = useMessageFiles(unsent, "work");
   const [busy, setBusy] = useState(false);
-  const ready = !disabled && (words.trim().length > 0 || (takesFiles && files.files.length > 0));
+  const dictate = useInlineDictate({
+    text: words,
+    setText: setWords,
+    disabled: disabled || busy,
+  });
+  const ready =
+    !disabled &&
+    (words.trim().length > 0 || dictate.listening || (takesFiles && files.files.length > 0));
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!ready || busy) return;
+    const spoken = dictate.listening ? ((await dictate.stop()) ?? "") : words;
     const going = takesFiles ? files.files : [];
+    if (!spoken.trim() && going.length === 0) return;
     if (going.length === 0) {
-      if (startSession(chat, navigator, words.trim())) setWords("");
+      if (startSession(chat, navigator, spoken.trim())) setWords("");
       return;
     }
     setBusy(true);
-    const went = await startSessionWithFiles(chat, navigator, words.trim(), going);
+    const went = await startSessionWithFiles(chat, navigator, spoken.trim(), going);
     setBusy(false);
     if (went.kind === "kept") {
       if (went.why) files.keep(went.why);
@@ -195,17 +204,18 @@ function WorkBox({ disabled }: { disabled: boolean }) {
         ref={field}
         aria-label={WORK.boxName}
         data-search-field=""
-        placeholder={placeholder}
+        placeholder={dictate.listening ? "Listening…" : placeholder}
         disabled={disabled}
         dir="auto"
         value={words}
         onChange={(event) => setWords(event.target.value)}
+        onKeyDown={(event) => {
+          handleDictateKeyDown(event, dictate);
+        }}
         onPaste={takesFiles && !disabled ? files.onPaste : undefined}
         className="flex-1 self-center py-2 text-base leading-6"
       />
-      {!disabled && (
-        <DictateKey onWords={(said) => setWords(words ? `${words.trimEnd()} ${said}` : said)} />
-      )}
+      {!disabled && <DictateKey controller={dictate} disabled={busy} />}
       <AskSend ready={ready} label={START} rest={false} busy={busy} />
     </AskFrame>
   );

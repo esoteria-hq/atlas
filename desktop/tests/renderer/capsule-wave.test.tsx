@@ -47,7 +47,7 @@ function stubMic(): WorkletStub {
 
 function barHeights(): number[] {
   const bars = [...document.querySelectorAll<HTMLElement>(".capsule-bar")];
-  expect(bars).toHaveLength(5);
+  expect(bars).toHaveLength(11);
   return bars.map((bar) => parseFloat(bar.style.height));
 }
 
@@ -122,7 +122,7 @@ async function openListeningCapsule() {
 }
 
 describe("capsule live voice waveform", () => {
-  it("keeps all 5 bars in the subtle idle shimmer range during quiet broadband room noise", async () => {
+  it("keeps all 11 bars in the subtle idle shimmer range during quiet broadband room noise", async () => {
     const { worklet } = await openListeningCapsule();
     const noise = whiteNoise(0.04);
     let maxSeen = 0;
@@ -140,7 +140,7 @@ describe("capsule live voice waveform", () => {
     expect(shimmerSpread).toBeGreaterThan(0.2);
   });
 
-  it("moves the 5 scrambled bars independently for vowels vs sibilants instead of expanding uniformly", async () => {
+  it("moves the 11 scrambled bars independently for vowels vs sibilants instead of expanding uniformly", async () => {
     const { worklet } = await openListeningCapsule();
 
     feed(worklet, "take-1", 220, harmonics([220, 440, 660], 0.18));
@@ -151,12 +151,12 @@ describe("capsule live voice waveform", () => {
     feed(worklet, "take-1", 220, sibilant(0.08));
     const sibilantHeights = barHeights();
 
-    // Vowel peaks on bars 1 & 3 (low bands 0 & 1) while bar 2 (high band 4) stays short.
-    expect(vowelHeights[1]).toBeGreaterThan((vowelHeights[2] ?? 0) + 3.5);
-    expect(vowelHeights[3]).toBeGreaterThan((vowelHeights[2] ?? 0) + 3.5);
+    // Vowel peaks on bars 3 & 5 (low bands 2 & 1) while bar 4 (high band 10) stays short.
+    expect(vowelHeights[3]).toBeGreaterThan((vowelHeights[4] ?? 0) + 3.5);
+    expect(vowelHeights[5]).toBeGreaterThan((vowelHeights[4] ?? 0) + 3.5);
 
-    // Sibilant peaks on bar 2 (high band 4) while bar 1 (low band 0) stays short.
-    expect(sibilantHeights[2]).toBeGreaterThan((sibilantHeights[1] ?? 0) + 3.5);
+    // Sibilant peaks on bar 4 (high band 10) while bar 1 (low band 0) stays short.
+    expect(sibilantHeights[4]).toBeGreaterThan((sibilantHeights[1] ?? 0) + 3.5);
   });
 
   it("still animates speech when a closing view races between mic open and listening", async () => {

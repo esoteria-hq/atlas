@@ -33,9 +33,8 @@ describe("direct chat", () => {
     const log = sessionLog();
     const promptArticle = log.querySelector<HTMLElement>('article[data-role="rep"]');
     const replyArticle = log.querySelector<HTMLElement>('article[data-role="atlas"]');
-    expect(promptArticle).toHaveAttribute("data-direct-prompt", "");
+    expect(promptArticle?.querySelector(".bg-bubble-user")).not.toBeNull();
     expect(replyArticle).toHaveAttribute("data-direct-reply", "");
-    expect(log.querySelector(".bg-bubble-user")).toBeNull();
     expect(log.querySelector(".bg-bubble-atlas")).toBeNull();
 
     // Stream live thinking lines across 6 seconds before prose starts.
@@ -70,6 +69,14 @@ describe("direct chat", () => {
       run.complete();
     });
     expect(log.querySelector(".bg-bubble-atlas")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Attach repo" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Toggle chat panel" })).toBeInTheDocument();
+    const replyActions = within(replyArticle as HTMLElement);
+    expect(replyActions.getByRole("button", { name: "Copy" })).toBeInTheDocument();
+    expect(replyActions.queryByRole("button", { name: "Reply" })).toBeNull();
+    expect(replyActions.getByRole("button", { name: "Good answer" })).toBeInTheDocument();
+    expect(replyActions.getByRole("button", { name: "Bad answer" })).toBeInTheDocument();
+    expect(replyActions.getByRole("button", { name: "Ask it again" })).toBeInTheDocument();
 
     // Seed a second session to switch away and back, proving persisted thoughts reload cleanly.
     engine.stored.createdWith("other", { chat_mode: "direct" });
@@ -233,7 +240,6 @@ describe("direct chat", () => {
 
     const log = sessionLog();
     await within(log).findByText("Acme is on track.");
-    expect(log.querySelector("[data-direct-prompt]")).toBeNull();
     expect(log.querySelector("[data-direct-reply]")).toBeNull();
     expect(log.querySelector(".bg-bubble-user")).not.toBeNull();
     expect(log.querySelector(".bg-bubble-atlas")).not.toBeNull();
@@ -433,7 +439,7 @@ describe("direct chat", () => {
     await engineDoes(() => run.complete("Launch plan ready."));
 
     const sessionForm = screen.getByRole("textbox", { name: "Message Atlas" }).closest("form");
-    expect(sessionForm).toHaveAttribute("data-composer-layout", "two-row");
+    expect(sessionForm).toHaveAttribute("data-composer-layout", "single-row");
     const sessionToolbar = sessionForm?.querySelector<HTMLElement>("[data-composer-toolbar]");
     expect(sessionToolbar).not.toBeNull();
     expect(
@@ -660,10 +666,79 @@ describe("direct chat", () => {
     expect(within(sessionLog()).getByText("Summarize our launch checklist")).toBeVisible();
     const bottomBox = screen.getByRole("textbox", { name: "Message Atlas" });
     expect(bottomBox).toBe(box);
-    expect(bottomBox.closest("form")).toHaveAttribute("data-composer-layout", "two-row");
+    expect(bottomBox.closest("form")).toHaveAttribute("data-composer-layout", "single-row");
 
     await engineDoes(() => run.complete("Checklist summarized."));
     expect(within(sessionLog()).getByText("Checklist summarized.")).toBeVisible();
+  });
+
+  it("keeps Chat and Teammate composers single-row until multiline while Atlas Code stays two-row", async () => {
+    const engine = new FakeEngine();
+    engine.seed(
+      "chat-1",
+      [
+        ["rep", "Hi"],
+        ["atlas", "Hello!"],
+      ],
+      "Quick check",
+    );
+    engine.seed("code-1", [["rep", "Fix test"]], "Fix test");
+    engine.handlers["session.list"] = (_params, { answer }) =>
+      answer({
+        sessions: engine.stored.listed().map((entry) => ({
+          ...entry,
+          code: entry.id === "code-1" ? { workspace: "/work/atlas", branch: "main" } : null,
+        })),
+      });
+    engine.handlers["code_session.get"] = ({ session_id }, { answer }) =>
+      answer({
+        session:
+          session_id === "code-1"
+            ? {
+                session_id: "code-1",
+                workspace_root: "/work/atlas",
+                branch: "main",
+                approval_mode: "ask",
+              }
+            : null,
+      });
+
+    const { user } = await openMainWindow({ engine });
+
+    // Ordinary Chat starts single-row, expands on newline without remounting, returns on clear.
+    await user.click(await screen.findByRole("button", { name: "Quick check" }));
+    const chatBox = await screen.findByRole("textbox", { name: "Message Atlas" });
+    const chatForm = chatBox.closest("form");
+    expect(chatForm).toHaveAttribute("data-composer-layout", "single-row");
+
+    await user.click(chatBox);
+    await user.type(chatBox, "Line one{Shift>}{Enter}{/Shift}Line two");
+    expect(screen.getByRole("textbox", { name: "Message Atlas" })).toBe(chatBox);
+    expect(chatBox).toHaveFocus();
+    expect(chatForm).toHaveAttribute("data-composer-layout", "two-row");
+
+    await user.clear(chatBox);
+    expect(chatForm).toHaveAttribute("data-composer-layout", "single-row");
+
+    // Teammate starts single-row and expands to two-row on multiline input.
+    await user.click(screen.getByRole("button", { name: "Primary" }));
+    const teamBox = await screen.findByRole("textbox", { name: "Message Atlas" });
+    const teamForm = teamBox.closest("form");
+    expect(teamForm).toHaveAttribute("data-composer-layout", "single-row");
+    await user.type(teamBox, "Morning{Shift>}{Enter}{/Shift}briefing");
+    expect(teamForm).toHaveAttribute("data-composer-layout", "two-row");
+
+    // Atlas Code stays two-row even when empty.
+    await user.click(
+      within(screen.getByRole("navigation", { name: "Atlas" })).getByRole("button", {
+        name: "Code",
+      }),
+    );
+    await user.click(await screen.findByRole("button", { name: /Fix test/ }));
+    const codeBox = await screen.findByRole("textbox", { name: "Message Atlas" });
+    await waitFor(() =>
+      expect(codeBox.closest("form")).toHaveAttribute("data-composer-layout", "two-row"),
+    );
   });
 
   it("invalidates cost.read and model_key.get on turn completion so ComposerUsageRing updates live", async () => {

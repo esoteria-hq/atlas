@@ -1,6 +1,6 @@
-// Voice keys: DictateKey in a chat box (works on both desktop via /voice/dictate and web via
-// window.atlas.voice), and TalkKey in the website's top bar to work the page by voice.
-import { use, useEffect, useRef, useState } from "react";
+// Voice keys: inline live-streaming DictateKey in a chat box (desktop via /voice/dictate and web
+// via window.atlas.voice), plus TalkKey in the website's top bar to work the page by voice.
+import { type KeyboardEvent as ReactKeyboardEvent, use, useEffect, useRef, useState } from "react";
 import type { HeardOutcome, VoiceTake } from "../../preload/bridge";
 import { EngineContext } from "../api/engine-context";
 import { attempt } from "../lib/attempt";
@@ -12,27 +12,93 @@ import { Button } from "./ui/button";
 
 const CANT_HEAR = "Atlas can't hear you here. Check your microphone permission, then try again.";
 
+/** Joins spoken words onto existing text with a single separating space when needed. */
+function joinDictated(base: string, spoken: string): string {
+  const trimmed = spoken.trim();
+  if (!trimmed) return base;
+  return base ? `${base.trimEnd()} ${trimmed}` : trimmed;
+}
+
+/** Handles inline dictation keys (Cmd/Ctrl+D to toggle, Escape to cancel); true when handled. */
+export function handleDictateKeyDown(
+  event: ReactKeyboardEvent,
+  dictate: Pick<InlineDictateController, "listening" | "toggle" | "cancel">,
+): boolean {
+  if (
+    (event.metaKey || event.ctrlKey) &&
+    !event.altKey &&
+    !event.shiftKey &&
+    event.key.toLowerCase() === "d"
+  ) {
+    event.preventDefault();
+    dictate.toggle();
+    return true;
+  }
+  if (event.key === "Escape" && dictate.listening) {
+    event.preventDefault();
+    event.stopPropagation();
+    dictate.cancel();
+    return true;
+  }
+  return false;
+}
+
 function formatElapsed(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
 
-/** Click to talk, click again to type it in. Works on web (`window.atlas.voice`) and Electron
- * desktop (streaming PCM16 to the active engine's `/voice/dictate`). */
-export function DictateKey({
-  onWords,
+function errorMessageOf(caught: unknown): string {
+  if (caught instanceof Error && caught.message.trim()) {
+    const msg = caught.message.trim();
+    if (msg !== "no_microphone" && msg !== "capture_cancelled") return msg;
+  }
+  return CANT_HEAR;
+}
+
+interface InlineDictateController {
+  available: boolean;
+  listening: boolean;
+  busy: boolean;
+  seconds: number;
+  level: number;
+  toggle: () => void;
+  stop: () => Promise<string | null>;
+  cancel: () => void;
+}
+
+/** Manages one inline live-streaming dictation take directly inside a prompt text box. */
+export function useInlineDictate({
+  text,
+  setText,
   disabled,
+  onCommitted,
 }: {
-  onWords: (words: string) => void;
+  text: string;
+  setText: (next: string) => void;
   disabled?: boolean | undefined;
-}) {
+  onCommitted?: ((next: string) => void) | undefined;
+}): InlineDictateController {
   const voice = window.atlas.voice;
   const engine = use(EngineContext);
   const [take, setTake] = useState<VoiceTake<string> | null>(null);
   const [busy, setBusy] = useState(false);
   const [seconds, setSeconds] = useState(0);
+  const [level, setLevel] = useState(0);
+
   const activeTake = useRef<VoiceTake<string> | null>(null);
+  const busyRef = useRef(false);
+  const baseRef = useRef("");
+  const textRef = useRef(text);
+  const setTextRef = useRef(setText);
+  const onCommittedRef = useRef(onCommitted);
+  useEffect(() => {
+    textRef.current = text;
+    setTextRef.current = setText;
+    onCommittedRef.current = onCommitted;
+  });
+
   const listening = take !== null;
 
   useEffect(() => {
@@ -48,27 +114,32 @@ export function DictateKey({
     [],
   );
 
-  if (!voice && !engine) return null;
-
-  const press = async () => {
-    if (busy) return;
+  const start = async () => {
+    if (disabled || busyRef.current || activeTake.current) return;
+    if (!voice && !engine) return;
+    busyRef.current = true;
     setBusy(true);
-    if (take) {
+    setSeconds(0);
+    setLevel(0);
+    baseRef.current = textRef.current;
+
+    const onPartial = (partial: string) => {
+      if (!activeTake.current) return;
+      const next = joinDictated(baseRef.current, partial);
+      setTextRef.current(next);
+    };
+    const onError = (message: string) => {
+      if (!activeTake.current) return;
       activeTake.current = null;
       setTake(null);
-      const done = await attempt(
-        take.stop().then((words) => {
-          if (words.trim()) onWords(words.trim());
-        }),
-      );
-      if (!done.ok) toast(CANT_HEAR);
-      setBusy(false);
-      return;
-    }
-    setSeconds(0);
+      setLevel(0);
+      setTextRef.current(baseRef.current);
+      toast(message || CANT_HEAR);
+    };
+
     const startTake = () => {
-      if (voice) return voice.dictate();
-      if (engine) return startInlineDictate(engine);
+      if (voice) return voice.dictate(setLevel, onPartial);
+      if (engine) return startInlineDictate(engine, { onPartial, onLevel: setLevel, onError });
       return Promise.reject(new Error("Atlas can't hear right now."));
     };
     const done = await attempt(
@@ -80,26 +151,141 @@ export function DictateKey({
     if (!done.ok) {
       activeTake.current = null;
       setTake(null);
-      toast(CANT_HEAR);
+      setLevel(0);
+      toast(errorMessageOf(done.error));
     }
+    busyRef.current = false;
     setBusy(false);
   };
 
-  if (listening) {
+  const stop = async (): Promise<string | null> => {
+    const current = activeTake.current;
+    if (!current || busyRef.current) return null;
+    busyRef.current = true;
+    setBusy(true);
+    activeTake.current = null;
+    setTake(null);
+    setLevel(0);
+    const done = await attempt(current.stop());
+    busyRef.current = false;
+    setBusy(false);
+    if (!done.ok) {
+      setTextRef.current(baseRef.current);
+      toast(errorMessageOf(done.error));
+      return null;
+    }
+    const next = joinDictated(baseRef.current, done.value);
+    setTextRef.current(next);
+    onCommittedRef.current?.(next);
+    return next;
+  };
+
+  const cancel = () => {
+    const current = activeTake.current;
+    if (!current) return;
+    activeTake.current = null;
+    setTake(null);
+    setLevel(0);
+    current.cancel();
+    setTextRef.current(baseRef.current);
+  };
+
+  const toggle = () => {
+    if (activeTake.current) void stop();
+    else void start();
+  };
+
+  return {
+    available: Boolean(voice || engine),
+    listening,
+    busy,
+    seconds,
+    level,
+    toggle,
+    stop,
+    cancel,
+  };
+}
+
+const BAR_WEIGHTS = [0.55, 1, 0.78, 0.45] as const;
+
+/** Click to dictate inline (monochrome, no capsule); click stop or press Cmd/Ctrl+D to commit. */
+export function DictateKey(
+  props:
+    | { controller: InlineDictateController; disabled?: boolean | undefined }
+    | { onWords: (words: string) => void; disabled?: boolean | undefined },
+) {
+  if ("controller" in props) {
+    return <DictateControls controller={props.controller} disabled={props.disabled} />;
+  }
+  return <StandaloneDictateKey onWords={props.onWords} disabled={props.disabled} />;
+}
+
+function StandaloneDictateKey({
+  onWords,
+  disabled,
+}: {
+  onWords: (words: string) => void;
+  disabled?: boolean | undefined;
+}) {
+  const controller = useInlineDictate({
+    text: "",
+    setText: () => undefined,
+    disabled,
+    onCommitted: (words) => {
+      if (words.trim()) onWords(words.trim());
+    },
+  });
+  return <DictateControls controller={controller} disabled={disabled} />;
+}
+
+function DictateControls({
+  controller,
+  disabled,
+}: {
+  controller: InlineDictateController;
+  disabled?: boolean | undefined;
+}) {
+  if (!controller.available) return null;
+
+  if (controller.listening) {
+    const energy = Math.min(1, Math.max(0.18, controller.level * 4));
     return (
-      <button
-        type="button"
-        data-raw="chip"
-        aria-label="Stop and type it in"
-        aria-pressed
-        title="Stop and type it in"
-        disabled={disabled}
-        onClick={() => void press()}
-        className="inline-flex h-8 flex-none items-center gap-1.5 rounded-full border border-hair-2 bg-paper px-2.5 text-faint font-medium text-rec tabular-nums transition-colors hover:bg-paper-3 disabled:pointer-events-none disabled:opacity-50"
-      >
-        <Icon name="mic" size="s" className="text-rec" />
-        <span>{formatElapsed(seconds)}</span>
-      </button>
+      <div className="inline-flex flex-none items-center gap-1">
+        <button
+          type="button"
+          data-raw="chip"
+          aria-label="Cancel dictation"
+          title="Cancel dictation (Esc)"
+          disabled={disabled}
+          onClick={controller.cancel}
+          className="inline-flex h-8 flex-none items-center rounded-full px-2 text-faint font-medium text-ink-3 transition-colors hover:bg-paper-3 hover:text-ink disabled:pointer-events-none disabled:opacity-50"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          data-raw="chip"
+          aria-label="Stop and type it in"
+          aria-pressed
+          title="Stop dictation (⌘D)"
+          disabled={disabled}
+          onClick={controller.toggle}
+          className="inline-flex h-8 flex-none items-center gap-1.5 rounded-full border border-hair bg-paper px-2.5 text-faint font-medium text-ink tabular-nums transition-colors hover:bg-paper-3 disabled:pointer-events-none disabled:opacity-50"
+        >
+          <span aria-hidden="true" className="inline-flex h-3 items-center gap-[2px]">
+            {BAR_WEIGHTS.map((weight, index) => (
+              <span
+                key={index}
+                className="w-[2px] rounded-full bg-ink transition-[height] duration-75"
+                style={{ height: `${Math.round(3 + energy * weight * 9)}px` }}
+              />
+            ))}
+          </span>
+          <span>{formatElapsed(controller.seconds)}</span>
+          <Icon name="stop" size="xs" className="text-ink" />
+        </button>
+      </div>
     );
   }
 
@@ -110,9 +296,9 @@ export function DictateKey({
       size="icon"
       aria-label="Talk"
       aria-pressed={false}
-      title="Talk"
-      disabled={disabled || busy}
-      onClick={() => void press()}
+      title="Start voice input (⌘D)"
+      disabled={disabled || controller.busy}
+      onClick={controller.toggle}
     >
       <Icon name="mic" size="s" />
     </Button>

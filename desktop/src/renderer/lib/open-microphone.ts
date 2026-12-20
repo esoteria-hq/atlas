@@ -1,5 +1,5 @@
 // Resolve the saved microphone order against fresh browser devices for each short take.
-import type { MicrophoneChoice } from "../../../shared/audio-preferences";
+import type { MicrophoneChoice } from "../../shared/audio-preferences";
 
 /** A named device never silently falls back to an unlisted microphone. */
 export async function openMicrophone({

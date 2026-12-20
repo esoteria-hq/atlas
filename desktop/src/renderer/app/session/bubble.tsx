@@ -3,7 +3,7 @@ import { prepare, type PreparedText } from "@chenglou/pretext";
 import { Fragment, useLayoutEffect, useRef, type RefObject } from "react";
 import { isPrivateLinkCandidate, useLinkTitles } from "../../api/link-titles";
 import { fittedWidth } from "./bubble-fit";
-import { splitBubbleLinks } from "./bubble-links";
+import { splitBubbleLinks } from "../../lib/web-links";
 import { splitLeadingQuote } from "./quote-reply";
 
 export function Bubble({ children }: { children: string }) {

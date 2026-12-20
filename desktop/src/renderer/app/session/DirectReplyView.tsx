@@ -16,13 +16,11 @@ import { CodingJobCards } from "../cards/CodingJobCard";
 import { InfoCards } from "../cards/InfoCards";
 import { askIn } from "../screen";
 import { type AskAgain, AnswerKeys, type Rating } from "./AnswerKeys";
-import { ReactionPill } from "./bubble";
+import { Bubble, ReactionPill } from "./bubble";
 import { CloudComputerCard } from "./CloudComputerCard";
 import { ComebackHead, NextLook } from "./Comeback";
-import { DirectPromptBox } from "./DirectPromptView";
 import { CardsAnswerContext, FileCards, useSessionId } from "./FileCards";
 import { MacPermissionCard } from "./MacPermissionCard";
-import { normalizeQuotedText, type QuotedReply } from "./quote-reply";
 import {
   ChatCard,
   ratable,
@@ -50,7 +48,6 @@ export function DirectReplyView({
   statusNote = null,
   rating,
   askAgain,
-  onQuote,
   plan,
   asks,
 }: {
@@ -66,7 +63,6 @@ export function DirectReplyView({
   asks?: ReactNode;
   rating: Rating | null;
   askAgain: AskAgain | null;
-  onQuote?: ((quote: QuotedReply) => void) | undefined;
 }) {
   const streaming = reply.status === "streaming";
   const words = wordsOf(reply);
@@ -87,7 +83,6 @@ export function DirectReplyView({
   const handsOver = askIn(reply) !== null;
   const keysShow = !streaming && (!working || reply.status !== "complete");
   const messageRating = ratable(reply) ? rating : null;
-  const replyQuote = normalizeQuotedText(withoutMedia(words));
   const place = usePlace();
   const articleRef = useRef<HTMLElement | null>(null);
   const hasThoughts = reply.thoughts.length > 0 || (streaming && reply.thought !== null);
@@ -144,11 +139,6 @@ export function DirectReplyView({
             newest={newest}
             rating={messageRating}
             askAgain={reply.error && !reply.heldOnYourKey ? null : askAgain}
-            onQuote={
-              onQuote && replyQuote
-                ? () => onQuote({ messageId: reply.id, role: "atlas", text: replyQuote })
-                : undefined
-            }
             containerRef={articleRef}
           />
         )}
@@ -410,7 +400,7 @@ function DirectCorrectionView({ correction }: { correction: Correction }) {
     <div className="flex max-w-[85%] flex-col items-end gap-1 self-end">
       <SentFiles files={correction.files ?? []} />
       <div className={cn("contents", queued && "block opacity-80 transition-opacity duration-200")}>
-        <DirectPromptBox text={correction.text} />
+        <Bubble>{correction.text}</Bubble>
       </div>
       {correction.reaction && <ReactionPill emoji={correction.reaction} />}
       {queued && (

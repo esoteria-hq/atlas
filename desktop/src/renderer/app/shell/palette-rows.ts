@@ -5,7 +5,7 @@ import type { NavOpts } from "../../lib/nav-stack";
 import type { Section } from "./nav";
 
 export type PaletteScope =
-  "all" | "needs" | "sessions" | "meetings" | "people" | "made" | "routines";
+  "all" | "needs" | "team" | "code" | "sessions" | "meetings" | "people" | "made" | "routines";
 
 interface PaletteScopeDef {
   id: PaletteScope;
@@ -16,6 +16,8 @@ interface PaletteScopeDef {
 export const PALETTE_SCOPES: readonly PaletteScopeDef[] = [
   { id: "all", label: "All" },
   { id: "needs", label: "Needs you", dot: true },
+  { id: "team", label: "Team" },
+  { id: "code", label: "Code" },
   { id: "sessions", label: "Chats" },
   { id: "meetings", label: "Meetings" },
   { id: "people", label: "People" },
@@ -32,6 +34,8 @@ export const PALETTE_FILTERS: readonly { id: PaletteFilter; label: string }[] = 
 
 export type PaletteGroup =
   | "Needs you"
+  | "Team"
+  | "Code"
   | "Go to"
   | "Atlas does"
   | "Made"
@@ -65,16 +69,20 @@ export interface PaletteRow {
 
 export const MOST_STARTERS = 5;
 
-export const MAX_HITS = 9;
+export const MAX_HITS = 10;
 
 export const MAX_SCOPE_HITS = 14;
 
-function rowMatchesScope(row: PaletteRow, scope: PaletteScope): boolean {
+export function rowMatchesScope(row: PaletteRow, scope: PaletteScope): boolean {
   switch (scope) {
     case "all":
       return true;
     case "needs":
       return row.group === "Needs you";
+    case "team":
+      return row.group === "Team";
+    case "code":
+      return row.group === "Code";
     case "sessions":
       return row.group === "Sessions";
     case "meetings":
@@ -111,10 +119,12 @@ export function rankRows(
     if (scope !== "all" || filter !== null) {
       return scoped.slice(0, limit);
     }
-    const actions = scoped.filter((row) => row.group === "Actions").slice(0, 2);
+    const actions = scoped.filter((row) => row.group === "Actions").slice(0, 3);
     const curated = [
       ...scoped.filter((row) => row.group === "Needs you").slice(0, 2),
-      ...scoped.filter((row) => row.group === "Sessions").slice(0, 4),
+      ...scoped.filter((row) => row.group === "Sessions").slice(0, 3),
+      ...scoped.filter((row) => row.group === "Code").slice(0, 2),
+      ...scoped.filter((row) => row.group === "Team").slice(0, 2),
       ...scoped.filter((row) => row.group === "Meetings").slice(0, 2),
       ...scoped.filter((row) => row.group === "People").slice(0, 2),
     ];

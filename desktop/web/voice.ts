@@ -19,9 +19,9 @@ type CaptureMessage =
 /** `heard`: the window's Compose listener now, if it set one. */
 export function webVoice(heard: () => Heard | null): VoiceBridge {
   return {
-    dictate: (onLevel) => take("dictate", onLevel, async (text) => text),
+    dictate: (onLevel, onPartial) => take("dictate", onLevel, onPartial, async (text) => text),
     compose: (onLevel) =>
-      take("compose", onLevel, async (words): Promise<HeardOutcome> => {
+      take("compose", onLevel, undefined, async (words): Promise<HeardOutcome> => {
         if (!words.trim()) return { kind: "refused", notice: "Atlas didn't hear anything." };
         const listener = heard();
         return listener ? listener({ words, dropped: () => false }) : { kind: "unhandled" };
@@ -32,6 +32,7 @@ export function webVoice(heard: () => Heard | null): VoiceBridge {
 async function take<T>(
   kind: "dictate" | "compose",
   onLevel: ((level: number) => void) | undefined,
+  onPartial: ((text: string) => void) | undefined,
   then: (words: string) => Promise<T>,
 ): Promise<VoiceTake<T>> {
   const socket = await opened(
@@ -51,7 +52,9 @@ async function take<T>(
       const event = readJson(message.data);
       if (!isRecord(event)) return;
       const { type, text, code } = event;
-      if (type === "transcript.final" && typeof text === "string") resolve(text);
+      if (type === "transcript.partial" && typeof text === "string" && text.trim())
+        onPartial?.(text);
+      else if (type === "transcript.final" && typeof text === "string") resolve(text);
       else if (type === "error") reject(new Error(failure(code)));
     };
     socket.onclose = () => reject(new Error("Atlas stopped listening."));

@@ -15,7 +15,6 @@ import { $aims, $target, unlight } from "../../store/voice";
 import { useNavigator } from "../../store/nav";
 import { useChatArrivesLit } from "../shell/lit-in-view";
 import { AttachedCardInvite } from "./AttachedCardView";
-import { CodePromptView } from "./CodePromptView";
 import { CodeReplyView } from "./CodeReplyView";
 import { NewChatInvite } from "./new-chat-invite";
 import { Icon } from "../../components/icon";
@@ -32,7 +31,6 @@ import type { RateRequest } from "../../store/chat-rating";
 import type { ReplyText, TranscriptMessage } from "../../store/chat";
 import { jobCardsUnderLatest } from "../../store/chat-transcript";
 import type { Rating } from "./AnswerKeys";
-import { DirectPromptView } from "./DirectPromptView";
 import { DirectReplyView } from "./DirectReplyView";
 import { HandoffWhisper } from "./HandoffWhisper";
 import { LongChat, type ReadingPlace, showsEnd } from "./LongChat";
@@ -168,59 +166,49 @@ export function SessionMessages({
       );
     }
     const direct = !codeSession && chatMode === "direct";
-    const PromptComponent = direct ? DirectPromptView : RepMessageView;
-    const ReplyComponent = codeSession ? CodeReplyView : direct ? DirectReplyView : ReplyView;
-    return (
-      <MessageErrorBoundary key={message.id} rawContent={rawTextOf(message)}>
-        {message.role === "rep" ? (
-          codeSession ? (
-            <CodePromptView
-              message={message}
-              codeSession={codeSession}
-              canAct={canAct}
-              editing={editing === message.id}
-              onEditing={(on) => setEditing(on ? message.id : null)}
-              onEdit={(text) => onEdit(message.id, text)}
-              onQuote={onQuote}
-              onResend={onResend ? () => void onResend(message.id) : undefined}
-              onDelete={onDelete ? () => void onDelete(message.id) : undefined}
-            />
-          ) : (
-            <PromptComponent
-              message={message}
-              canAct={canAct}
-              editing={editing === message.id}
-              onEditing={(on) => setEditing(on ? message.id : null)}
-              onEdit={(text) => onEdit(message.id, text)}
-              onQuote={onQuote}
-              onResend={onResend ? () => void onResend(message.id) : undefined}
-              onDelete={onDelete ? () => void onDelete(message.id) : undefined}
-            />
-          )
-        ) : (
-          <ReplyComponent
-            reply={message}
-            newest={message === last}
-            litGroup={litGroup}
-            onGroup={onGroup}
-            working={message === last && working}
-            stopping={message === last && stopping}
-            statusLine={statusLine}
-            statusNote={statusNote}
-            rating={ratingOf(messages, index, onRate)}
-            askAgain={
-              message === last && canAskAgain ? { run: onAskAgain, disabled: !canAct } : null
-            }
-            onQuote={onQuote}
-            plan={message === last ? plan : undefined}
-            asks={
+    const sharedReplyProps =
+      message.role === "atlas"
+        ? {
+            reply: message,
+            newest: message === last,
+            litGroup,
+            onGroup,
+            working: message === last && working,
+            stopping: message === last && stopping,
+            statusLine,
+            statusNote,
+            rating: ratingOf(messages, index, onRate),
+            askAgain:
+              message === last && canAskAgain ? { run: onAskAgain, disabled: !canAct } : null,
+            plan: message === last ? plan : undefined,
+            asks: (
               <>
                 {settledIn?.(message.id)}
                 {message === last && asks}
               </>
-            }
+            ),
+          }
+        : null;
+    return (
+      <MessageErrorBoundary key={message.id} rawContent={rawTextOf(message)}>
+        {message.role === "rep" ? (
+          <RepMessageView
+            message={message}
+            canAct={canAct}
+            editing={editing === message.id}
+            onEditing={(on) => setEditing(on ? message.id : null)}
+            onEdit={(text) => onEdit(message.id, text)}
+            onQuote={onQuote}
+            onResend={onResend ? () => void onResend(message.id) : undefined}
+            onDelete={onDelete ? () => void onDelete(message.id) : undefined}
           />
-        )}
+        ) : sharedReplyProps && codeSession ? (
+          <CodeReplyView {...sharedReplyProps} onQuote={onQuote} />
+        ) : sharedReplyProps && direct ? (
+          <DirectReplyView {...sharedReplyProps} />
+        ) : sharedReplyProps ? (
+          <ReplyView {...sharedReplyProps} onQuote={onQuote} />
+        ) : null}
       </MessageErrorBoundary>
     );
   };

@@ -1,7 +1,7 @@
 // Safe external web links inside the user's chat bubble.
 import { describe, expect, it } from "vitest";
 import { extractPrivateLinkUrls, isPrivateLinkCandidate } from "../../src/renderer/api/link-titles";
-import { splitBubbleLinks } from "../../src/renderer/app/session/bubble-links";
+import { shortWebUrl, splitBubbleLinks } from "../../src/renderer/lib/web-links";
 
 const joinBack = (input: string) =>
   splitBubbleLinks(input)
@@ -87,6 +87,14 @@ describe("splitBubbleLinks", () => {
       "Try javascript:alert(1), file:///etc/passwd, data:text/html,hi, #atlas/home, user@www.example.com, mywww.example.com, https://, www., www.foo, and **bold**.";
     expect(splitBubbleLinks(input)).toEqual([{ kind: "text", text: input }]);
     expect(joinBack(input)).toBe(input);
+  });
+
+  it("shortens web URLs to host and path without scheme, www, or query noise", () => {
+    expect(shortWebUrl("https://luma.com/uwszaqi8?pk=g-dBCP2r3zLSy1qNI")).toBe("luma.com/uwszaqi8");
+    expect(shortWebUrl("https://www.together.fund/")).toBe("together.fund");
+    expect(
+      shortWebUrl("https://www.eventbrite.com/e/bangalore-data-and-rl-meetup-2026?aff=share"),
+    ).toBe("eventbrite.com/e/bangalore-data-and-rl-me…");
   });
 });
 

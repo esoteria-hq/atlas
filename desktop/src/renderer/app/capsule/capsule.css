@@ -51,9 +51,9 @@ html.capsule-shell #root {
 }
 
 .capsule {
-  --bar-count: 5; /* BAR_COUNT in wave.ts */
-  --bar-w: 5px;
-  --bar-gap: 3px;
+  --bar-count: 11; /* BAR_COUNT in wave.ts */
+  --bar-w: 2px;
+  --bar-gap: 2.5px;
   --wave-w: calc(var(--bar-count) * var(--bar-w) + (var(--bar-count) - 1) * var(--bar-gap));
   --mark-pad: 13px;
   --closed-w: calc(var(--mark-pad) * 2 + 22px);

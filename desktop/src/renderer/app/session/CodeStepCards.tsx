@@ -34,8 +34,28 @@ const MAX_CHIPS = 3;
 const CARD = "group/card min-w-0 rounded-[10px] border border-hair-2 bg-paper-2 shadow-sheet";
 const SUMMARY =
   "flex min-w-0 cursor-pointer list-none items-center gap-2 px-3 py-2 text-meta text-ink-2 select-none [&::-webkit-details-marker]:hidden";
+const QUIET_SUMMARY =
+  "flex min-w-0 cursor-pointer list-none items-center gap-2 px-0 py-0.5 text-meta text-ink-3 select-none hover:text-ink [&::-webkit-details-marker]:hidden";
+const PEEK_BOX = "mt-1.5 ml-2 overflow-hidden rounded-[10px] border border-hair-2 bg-paper";
 const BADGE = "flex-none rounded-full bg-paper-3 px-2 py-px text-label text-ink-2";
 const ROW = "flex min-w-0 items-center gap-2 text-meta text-ink-3";
+
+function formatWorked(totalSeconds: number): string {
+  const whole = Math.max(1, Math.round(totalSeconds));
+  const minutes = Math.floor(whole / 60);
+  const seconds = whole % 60;
+  return minutes > 0 ? `${minutes}m ${seconds}s` : `${seconds}s`;
+}
+
+/** Quiet turn duration line matching Orca's "Worked for 1m 42s" header. */
+export function CodeWorkedLine({ seconds }: { seconds: number | null }) {
+  if (seconds === null || seconds < 1) return null;
+  return (
+    <p data-code-worked="" className="m-0 text-faint text-ink-3 tabular-nums">
+      Worked for {formatWorked(seconds)}
+    </p>
+  );
+}
 
 function argText(step: ToolStep, key: string): string {
   const value = step.arguments[key];
@@ -297,15 +317,17 @@ export function CodeDiffCard({ step }: { step: ToolStep }) {
   const lines = detail?.diff ? detail.diff.replace(/\n$/, "").split("\n") : [];
   const hidden = lines.length - MAX_DIFF_LINES;
   return (
-    <details data-code-diff="" open className={CARD}>
-      <summary className={SUMMARY}>
-        <span aria-hidden="true" className="flex-none text-ink-3">
+    <details data-code-diff="" className="group/card min-w-0">
+      <summary className={QUIET_SUMMARY}>
+        <span aria-hidden="true" className="grid size-4 flex-none place-items-center text-ink-3">
           <Icon name="pen" size="xs" />
         </span>
-        <code className="min-w-0 truncate font-mono text-faint text-ink">{path || step.doing}</code>
+        <code className="min-w-0 truncate font-mono text-faint text-ink-2 group-hover/card:text-ink">
+          {path || step.doing}
+        </code>
         {created && <span className={BADGE}>new</span>}
         {detail && (
-          <span className="flex-none font-mono tabular-nums text-faint">
+          <span className="flex-none font-mono text-faint tabular-nums">
             <span className="text-done">+{added}</span>{" "}
             <span className="text-ink-3">-{removed}</span>
           </span>
@@ -319,57 +341,61 @@ export function CodeDiffCard({ step }: { step: ToolStep }) {
         {step.state === "failed" && <span className={BADGE}>failed</span>}
         <Chevron />
       </summary>
-      {lines.length > 0 ? (
-        <pre
-          aria-label={`Changes to ${path}`}
-          className="m-0 max-h-[420px] overflow-auto border-t border-hair-2 bg-paper px-3 py-2 font-mono text-faint leading-relaxed"
-        >
-          {lines.slice(0, MAX_DIFF_LINES).map((line, index) => (
-            <div key={index} className={diffLineTone(line)}>
-              {line || " "}
-            </div>
-          ))}
-          {hidden > 0 && (
-            <div className="pt-1 text-ink-3">
-              {hidden} more {hidden === 1 ? "line" : "lines"} not shown
-            </div>
-          )}
-        </pre>
-      ) : (
-        <p className="m-0 border-t border-hair-2 px-3 py-2 text-faint text-ink-3">
-          {step.state === "running" ? step.doing || "Editing" : step.summary || "No changes shown."}
-        </p>
-      )}
-      {diagnostics.length > 0 && (
-        <ul
-          data-code-diagnostics=""
-          aria-label="Diagnostics"
-          className="m-0 flex list-none flex-col gap-1 border-t border-hair-2 bg-paper px-3 py-2 text-faint"
-        >
-          {diagnostics.map((diag, index) => (
-            <li
-              key={`${diag.file}:${diag.line ?? 0}:${index}`}
-              className="flex min-w-0 items-baseline gap-1.5"
-            >
-              <span
-                className={cn(
-                  "flex-none font-medium",
-                  diag.severity === "warning" ? "text-ink-3" : "text-ink-2",
-                )}
+      <div className={PEEK_BOX}>
+        {lines.length > 0 ? (
+          <pre
+            aria-label={`Changes to ${path}`}
+            className="m-0 max-h-[360px] overflow-auto px-3 py-2 font-mono text-faint leading-relaxed"
+          >
+            {lines.slice(0, MAX_DIFF_LINES).map((line, index) => (
+              <div key={index} className={diffLineTone(line)}>
+                {line || " "}
+              </div>
+            ))}
+            {hidden > 0 && (
+              <div className="pt-1 text-ink-3">
+                {hidden} more {hidden === 1 ? "line" : "lines"} not shown
+              </div>
+            )}
+          </pre>
+        ) : (
+          <p className="m-0 px-3 py-2 text-faint text-ink-3">
+            {step.state === "running"
+              ? step.doing || "Editing"
+              : step.summary || "No changes shown."}
+          </p>
+        )}
+        {diagnostics.length > 0 && (
+          <ul
+            data-code-diagnostics=""
+            aria-label="Diagnostics"
+            className="m-0 flex list-none flex-col gap-1 border-t border-hair-2 px-3 py-2 text-faint"
+          >
+            {diagnostics.map((diag, index) => (
+              <li
+                key={`${diag.file}:${diag.line ?? 0}:${index}`}
+                className="flex min-w-0 items-baseline gap-1.5"
               >
-                {diag.severity === "warning" ? "warn" : "error"}
-              </span>
-              <code className="flex-none font-mono text-ink-2">
-                {diag.line ? `${diag.file}:${diag.line}` : diag.file}
-              </code>
-              <span className="min-w-0 text-ink-2">
-                : {diag.message}
-                {diag.source ? <span className="text-ink-3"> ({diag.source})</span> : null}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+                <span
+                  className={cn(
+                    "flex-none font-medium",
+                    diag.severity === "warning" ? "text-ink-3" : "text-ink-2",
+                  )}
+                >
+                  {diag.severity === "warning" ? "warn" : "error"}
+                </span>
+                <code className="flex-none font-mono text-ink-2">
+                  {diag.line ? `${diag.file}:${diag.line}` : diag.file}
+                </code>
+                <span className="min-w-0 text-ink-2">
+                  : {diag.message}
+                  {diag.source ? <span className="text-ink-3"> ({diag.source})</span> : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </details>
   );
 }
@@ -382,7 +408,7 @@ function shellStatus(step: ToolStep): string {
   return step.state === "failed" ? "failed" : "done";
 }
 
-/** A shell command, its status, and what it printed: live while it runs, the full output after. */
+/** A shell command: live output while it runs, one quiet collapsible line once finished. */
 export function CodeShellCard({ step }: { step: ToolStep }) {
   const detail = shellOf(step);
   const jobId = argText(step, "job_id") || detail?.job_id || "";
@@ -390,18 +416,32 @@ export function CodeShellCard({ step }: { step: ToolStep }) {
     argText(step, "command") ||
     (step.name === "CodeTerminateJob" && jobId ? `stop job ${jobId}` : step.doing);
   const running = step.state === "running";
+  const [open, setOpen] = useState(running);
+  const [wasRunning, setWasRunning] = useState(running);
+  if (running !== wasRunning) {
+    setWasRunning(running);
+    setOpen(running);
+  }
   const output = running ? (step.output ?? "") : (detail?.output ?? step.output ?? "");
   const status = shellStatus(step);
   return (
-    <details data-code-shell="" open className={CARD}>
-      <summary className={SUMMARY}>
-        <span aria-hidden="true" className="flex-none text-ink-3">
-          <Icon name="term" size="xs" />
-        </span>
-        <code className="min-w-0 truncate font-mono text-faint text-ink">{command}</code>
+    <details
+      data-code-shell=""
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+      className="group/card min-w-0"
+    >
+      <summary className={QUIET_SUMMARY}>
+        <StateMark state={step.state} />
+        <code className="min-w-0 truncate font-mono text-faint text-ink-2 group-hover/card:text-ink">
+          {command}
+        </code>
         <span
           role="status"
-          className={cn(BADGE, status === "running" && "flex items-center gap-1 text-ink")}
+          className={cn(
+            "ml-auto flex-none text-faint tabular-nums",
+            status === "running" ? "flex items-center gap-1 text-ink" : "text-ink-3",
+          )}
         >
           {status === "running" && (
             <span
@@ -412,29 +452,31 @@ export function CodeShellCard({ step }: { step: ToolStep }) {
           {status}
         </span>
         {detail?.sandboxed === true && <span className={BADGE}>sandboxed</span>}
-        <Chevron />
+        <Chevron end={false} />
       </summary>
-      {output ? (
-        // Reversed, so the box stays scrolled to its newest line as output streams in, with no
-        // effect to scroll it.
-        <div className="flex max-h-[320px] flex-col-reverse overflow-auto border-t border-hair-2 bg-paper">
-          <pre
-            aria-label="Shell output"
-            className="m-0 px-3 py-2 font-mono text-faint leading-relaxed whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]"
-          >
-            {output}
-          </pre>
-        </div>
-      ) : (
-        <p className="m-0 border-t border-hair-2 px-3 py-2 text-faint text-ink-3">
-          {running ? "Waiting for output…" : step.summary || "No output."}
-        </p>
-      )}
-      {detail?.spilled_path && (
-        <p className="m-0 border-t border-hair-2 px-3 py-1.5 text-faint text-ink-3">
-          Full output saved to <code className="font-mono">{detail.spilled_path}</code>
-        </p>
-      )}
+      <div className={PEEK_BOX}>
+        {output ? (
+          // Reversed, so the box stays scrolled to its newest line as output streams in, with no
+          // effect to scroll it.
+          <div className="flex max-h-[260px] flex-col-reverse overflow-auto">
+            <pre
+              aria-label="Shell output"
+              className="m-0 px-3 py-2 font-mono text-faint leading-relaxed whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]"
+            >
+              {output}
+            </pre>
+          </div>
+        ) : (
+          <p className="m-0 px-3 py-2 text-faint text-ink-3">
+            {running ? "Waiting for output…" : step.summary || "No output."}
+          </p>
+        )}
+        {detail?.spilled_path && (
+          <p className="m-0 border-t border-hair-2 px-3 py-1.5 text-faint text-ink-3">
+            Full output saved to <code className="font-mono">{detail.spilled_path}</code>
+          </p>
+        )}
+      </div>
     </details>
   );
 }
@@ -446,33 +488,46 @@ function scriptStatus(step: ToolStep): string {
   return step.state === "failed" ? "failed" : "done";
 }
 
-/** A Code Mode script step: call count, mutation state, expandable source, and output. */
+/** A Code Mode script step: live while running, one quiet collapsible row once done. */
 export function CodeScriptCard({ step }: { step: ToolStep }) {
   const detail = scriptOf(step);
   const running = step.state === "running";
+  const [open, setOpen] = useState(running);
+  const [wasRunning, setWasRunning] = useState(running);
+  if (running !== wasRunning) {
+    setWasRunning(running);
+    setOpen(running);
+  }
   const status = scriptStatus(step);
   const toolCalls = detail?.tool_calls ?? 0;
   const code = argText(step, "code").trim();
   const output = running ? (step.output ?? "") : (detail?.output ?? step.output ?? "");
   return (
-    <section data-code-script="" aria-label="Script" className={CARD}>
-      <header className="flex min-w-0 items-center gap-2 px-3 py-2 text-meta text-ink-2">
-        <span aria-hidden="true" className="flex-none text-ink-3">
-          <Icon name="bolt" size="xs" />
-        </span>
-        <span className="flex-none font-medium text-ink">Script</span>
+    <details
+      data-code-script=""
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+      className="group/card min-w-0"
+    >
+      <summary className={QUIET_SUMMARY}>
+        <StateMark state={step.state} />
+        <span className="flex-none text-ink-2 group-hover/card:text-ink">Script</span>
         {toolCalls > 0 && (
-          <span className={cn(BADGE, "tabular-nums")}>
-            {toolCalls === 1 ? "1 call" : `${toolCalls} calls`}
-          </span>
+          <>
+            <span aria-hidden="true" className="flex-none text-faint text-ink-3">
+              ·
+            </span>
+            <span className="flex-none text-faint text-ink-3 tabular-nums">
+              {toolCalls === 1 ? "1 call" : `${toolCalls} calls`}
+            </span>
+          </>
         )}
         {detail?.mutated === true && <span className={BADGE}>mutated</span>}
         <span
           role="status"
           className={cn(
-            BADGE,
-            "ml-auto",
-            status === "running" && "flex items-center gap-1 text-ink",
+            "ml-auto flex-none text-faint tabular-nums",
+            status === "running" ? "flex items-center gap-1 text-ink" : "text-ink-3",
           )}
         >
           {status === "running" && (
@@ -483,46 +538,74 @@ export function CodeScriptCard({ step }: { step: ToolStep }) {
           )}
           {status}
         </span>
-      </header>
-      {code && (
-        <details data-code-script-code="" className="group/code border-t border-hair-2">
-          <summary className="flex min-w-0 cursor-pointer list-none items-center gap-2 px-3 py-1.5 text-faint text-ink-3 select-none hover:text-ink-2 [&::-webkit-details-marker]:hidden">
-            <span>View script</span>
-            <span
-              aria-hidden="true"
-              className="ml-auto flex-none text-ink-3 transition-transform duration-150 group-open/code:rotate-90 motion-reduce:transition-none"
+        <Chevron end={false} />
+      </summary>
+      <div className={PEEK_BOX}>
+        {code && (
+          <details data-code-script-code="" className="group/code border-b border-hair-2">
+            <summary className="flex min-w-0 cursor-pointer list-none items-center gap-2 px-3 py-1.5 text-faint text-ink-3 select-none hover:text-ink-2 [&::-webkit-details-marker]:hidden">
+              <span>View script</span>
+              <span
+                aria-hidden="true"
+                className="ml-auto flex-none text-ink-3 transition-transform duration-150 group-open/code:rotate-90 motion-reduce:transition-none"
+              >
+                <Icon name="chev" size="xs" />
+              </span>
+            </summary>
+            <pre
+              aria-label="Script source"
+              className="m-0 max-h-[240px] overflow-auto border-t border-hair-2 px-3 py-2 font-mono text-faint leading-relaxed whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]"
             >
-              <Icon name="chev" size="xs" />
-            </span>
-          </summary>
-          <pre
-            aria-label="Script source"
-            className="m-0 max-h-[260px] overflow-auto border-t border-hair-2 bg-paper px-3 py-2 font-mono text-faint leading-relaxed whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]"
-          >
-            {code}
-          </pre>
-        </details>
-      )}
-      {output ? (
-        <div className="flex max-h-[320px] flex-col-reverse overflow-auto border-t border-hair-2 bg-paper">
-          <pre
-            aria-label="Script output"
-            className="m-0 px-3 py-2 font-mono text-faint leading-relaxed whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]"
-          >
-            {output}
-          </pre>
-        </div>
-      ) : (
-        <p className="m-0 border-t border-hair-2 px-3 py-2 text-faint text-ink-3">
-          {running ? "Running script…" : step.summary || "No output."}
-        </p>
-      )}
-      {detail?.spilled_path && (
-        <p className="m-0 border-t border-hair-2 px-3 py-1.5 text-faint text-ink-3">
-          Full output saved to <code className="font-mono">{detail.spilled_path}</code>
-        </p>
-      )}
-    </section>
+              {code}
+            </pre>
+          </details>
+        )}
+        {output ? (
+          <div className="flex max-h-[260px] flex-col-reverse overflow-auto">
+            <pre
+              aria-label="Script output"
+              className="m-0 px-3 py-2 font-mono text-faint leading-relaxed whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]"
+            >
+              {output}
+            </pre>
+          </div>
+        ) : (
+          <p className="m-0 px-3 py-2 text-faint text-ink-3">
+            {running ? "Running script…" : step.summary || "No output."}
+          </p>
+        )}
+        {detail?.spilled_path && (
+          <p className="m-0 border-t border-hair-2 px-3 py-1.5 text-faint text-ink-3">
+            Full output saved to <code className="font-mono">{detail.spilled_path}</code>
+          </p>
+        )}
+      </div>
+    </details>
+  );
+}
+
+/** Two or more finished Code Mode scripts in a row, folded into one quiet line. */
+export function CodeScriptGroup({ steps }: { steps: readonly ToolStep[] }) {
+  if (steps.length === 0) return null;
+  const totalCalls = steps.reduce((sum, step) => sum + (scriptOf(step)?.tool_calls ?? 0), 0);
+  const mutated = steps.some((step) => scriptOf(step)?.mutated === true);
+  return (
+    <details data-code-scripts="" className="group/card min-w-0">
+      <summary className={QUIET_SUMMARY}>
+        <StateMark state={groupState(steps)} />
+        <span className="flex-none text-ink-2 group-hover/card:text-ink">
+          Ran {steps.length} scripts
+          {totalCalls > 0 ? ` · ${totalCalls} ${totalCalls === 1 ? "call" : "calls"}` : ""}
+        </span>
+        {mutated && <span className={BADGE}>mutated</span>}
+        <Chevron />
+      </summary>
+      <div className="mt-1 flex flex-col gap-1 border-l-2 border-l-hair py-0.5 pl-3">
+        {steps.map((step) => (
+          <CodeScriptCard key={step.callId} step={step} />
+        ))}
+      </div>
+    </details>
   );
 }
 

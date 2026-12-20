@@ -1,5 +1,6 @@
 // An email's words as they will arrive (atlas/integrations/email_format.py draws the same marks).
 import { Fragment, type ReactNode } from "react";
+import { shortWebUrl } from "../../lib/web-links";
 
 const LINK = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g;
 const BARE = /(?<![(\w"'=])(https?:\/\/[^\s<>()[\]]+[^\s<>()[\].,;:!?'"])/g;
@@ -9,7 +10,6 @@ const ITALIC =
   /(?<![*\w])\*(?=[^\s*])([^*\n]+?)(?<=[^\s*])\*(?![*\w])|(?<![_\w])_(?=[^\s_])([^_\n]+?)(?<=[^\s_])_(?![_\w])/g;
 const BULLET = /^\s*[-*]\s+(.*)$/;
 const NUMBERED = /^\s*\d+[.)]\s+(.*)$/;
-const SHORT = 42;
 
 export function EmailWords({
   body,
@@ -180,7 +180,7 @@ function bareLinks(words: string, from: number): ReactNode[] {
     const href = match[1] ?? "";
     out.push(
       <Link key={`u${from + out.length}`} href={href}>
-        {shortened(href)}
+        {shortWebUrl(href)}
       </Link>,
     );
     at = (match.index ?? 0) + match[0].length;
@@ -236,16 +236,4 @@ function Link({ href, children }: { href: string; children: ReactNode }) {
       {children}
     </a>
   );
-}
-
-/** A link as it reads: its host and path, no `https://`, `www.` or what follows `?`, cut short. */
-export function shortened(href: string): string {
-  let shown: string;
-  try {
-    const url = new URL(href);
-    shown = url.host.replace(/^www\./, "") + url.pathname.replace(/\/$/, "");
-  } catch {
-    shown = href.replace(/^https?:\/\//, "");
-  }
-  return shown.length > SHORT ? `${shown.slice(0, SHORT - 1)}…` : shown;
 }

@@ -1,5 +1,5 @@
-// A meeting's Brief tab: what the invite says, then the brief Atlas wrote and what it read.
-import { useEffect, useState } from "react";
+// A meeting's invite details and Brief tab: what the invite says, then the brief Atlas wrote.
+import { Fragment, useEffect, useId, useState } from "react";
 import { clockAt } from "../../../shared/clock-words";
 import { type SourceRecord, useDocument, useMarkRead } from "../../api/documents";
 import { useModelOff } from "../../api/health";
@@ -9,6 +9,7 @@ import { useRecordingActionsApi } from "../../api/live-meetings";
 import { Skeleton } from "../../components/page";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { shortWebUrl, splitBubbleLinks } from "../../lib/web-links";
 import { useNavigator } from "../../store/nav";
 import { useShownReach } from "../../store/reach";
 import { trailIdOfFile } from "../shell/links";
@@ -27,18 +28,46 @@ function threadsWith(who: readonly Who[]): string {
   return firsts.length ? andList(firsts) : "them";
 }
 
-export function OnTheInvite({ view }: { view: MeetingView }) {
-  if (!view.location && !view.agenda) return null;
+function InviteWords({ text }: { text: string }) {
   return (
     <>
-      <h2 className="label m-0 mt-2">On the invite</h2>
-      {view.location && <Facts facts={[{ term: "Where", value: view.location }]} />}
-      {view.agenda && (
-        <blockquote className="m-0 border-l-2 border-hair pl-3.5 text-row leading-[1.55] whitespace-pre-line text-ink-2">
-          {view.agenda}
-        </blockquote>
+      {splitBubbleLinks(text).map((part, index) =>
+        part.kind === "link" ? (
+          <a
+            key={index}
+            href={part.href}
+            title={part.href}
+            target="_blank"
+            rel="noreferrer"
+            className="text-ink underline decoration-hair underline-offset-[3px] hover:decoration-ink"
+          >
+            {shortWebUrl(part.href)}
+          </a>
+        ) : (
+          <Fragment key={index}>{part.text}</Fragment>
+        ),
       )}
     </>
+  );
+}
+
+export function OnTheInvite({ view }: { view: MeetingView }) {
+  const id = useId();
+  if (!view.location && !view.agenda) return null;
+  return (
+    <section aria-labelledby={id} className="flex max-w-[720px] flex-col gap-2.5">
+      <h2 id={id} className="label m-0 mt-2">
+        On the invite
+      </h2>
+      {view.location && (
+        <Facts facts={[{ term: "Where", value: <InviteWords text={view.location} /> }]} />
+      )}
+      {view.agenda && (
+        <blockquote className="m-0 border-l-2 border-hair pl-3.5 text-row leading-[1.55] whitespace-pre-line [overflow-wrap:anywhere] text-ink-2">
+          <InviteWords text={view.agenda} />
+        </blockquote>
+      )}
+    </section>
   );
 }
 
@@ -56,17 +85,11 @@ export function BriefTab({
   const names = threadsWith(who);
   const id = view.meeting.brief.documentId;
   if (row.state === "ready" && id) {
-    return (
-      <>
-        <OnTheInvite view={view} />
-        <BriefDocument id={id} meetingId={view.meeting.id} />
-      </>
-    );
+    return <BriefDocument id={id} meetingId={view.meeting.id} />;
   }
   if (row.why === "briefFailed")
     return (
       <>
-        <OnTheInvite view={view} />
         <p className="m-0 text-ink-3">Atlas couldn't write this brief.</p>
         <TryBriefAgain meetingId={view.meeting.id} onChanged={onChanged} />
       </>
@@ -81,7 +104,6 @@ export function BriefTab({
           : `Atlas writes it before the call, from your threads with ${names}.`;
   return (
     <>
-      <OnTheInvite view={view} />
       <p className={row.state === "drafting" ? "m-0 text-work" : "m-0 text-ink-3"}>{said}</p>
       {(row.why === "beforeCall" || row.why === "notWritten") && (
         <WriteBriefNow meetingId={view.meeting.id} onChanged={onChanged} />

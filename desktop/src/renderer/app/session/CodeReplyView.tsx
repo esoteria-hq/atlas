@@ -28,7 +28,7 @@ import { AskedCardsFor } from "../cards/AskedCards";
 import { CodingJobCards } from "../cards/CodingJobCard";
 import { InfoCards } from "../cards/InfoCards";
 import { type AskAgain, AnswerKeys, type Rating } from "./AnswerKeys";
-import { ReactionPill } from "./bubble";
+import { Bubble, ReactionPill } from "./bubble";
 import {
   ADVISOR_TOOL,
   CodeAdvisorCard,
@@ -36,8 +36,10 @@ import {
   CodeGenericStep,
   CodeReadGroup,
   CodeScriptCard,
+  CodeScriptGroup,
   CodeShellCard,
   CodeThinkingBlock,
+  CodeWorkedLine,
   CodeWorktreeTaskCard,
   EDIT_TOOLS,
   isWorktreeTaskStep,
@@ -54,8 +56,14 @@ import { ReplyWords } from "./ReplyWords";
 import { SentFiles } from "./RepMessageView";
 import { StatusLine } from "./StatusLine";
 
-/** A reply's parts as the thread draws them: reads and searches in a row become one group. */
-type Drawn = { kind: "reads"; steps: ToolStep[] } | { kind: "part"; part: ReplyPart; at: number };
+/** A reply's parts as the thread draws them: consecutive reads or finished scripts fold. */
+type Drawn =
+  | { kind: "reads"; steps: ToolStep[] }
+  | { kind: "scripts"; steps: ToolStep[] }
+  | { kind: "part"; part: ReplyPart; at: number };
+
+const isFinishedScript = (part: ToolStep) =>
+  (part.name === SCRIPT_TOOL || part.detail?.kind === "script") && part.state !== "running";
 
 function drawnParts(parts: readonly ReplyPart[]): Drawn[] {
   const drawn: Drawn[] = [];
@@ -67,9 +75,29 @@ function drawnParts(parts: readonly ReplyPart[]): Drawn[] {
       else drawn.push({ kind: "reads", steps: [part] });
       return;
     }
+    if (part.kind === "tool" && isFinishedScript(part)) {
+      const last = drawn.at(-1);
+      if (last?.kind === "scripts") last.steps.push(part);
+      else drawn.push({ kind: "scripts", steps: [part] });
+      return;
+    }
     drawn.push({ kind: "part", part, at });
   });
   return drawn;
+}
+
+function workedSecondsOf(reply: Reply): number | null {
+  if (reply.thoughtSeconds !== null && reply.thoughtSeconds >= 1) return reply.thoughtSeconds;
+  let earliest = Number.POSITIVE_INFINITY;
+  let latest = Number.NEGATIVE_INFINITY;
+  for (const part of reply.parts) {
+    if (part.kind === "tool" && typeof part.at === "number" && part.at > 0) {
+      if (part.at < earliest) earliest = part.at;
+      if (part.at > latest) latest = part.at;
+    }
+  }
+  const span = latest - earliest;
+  return Number.isFinite(span) && span >= 1 ? span : null;
 }
 
 export function CodeReplyView({
@@ -117,6 +145,8 @@ export function CodeReplyView({
     : reply.thoughts.length > 0
       ? reply.thoughts.map((text) => ({ text }))
       : undefined;
+  const hasThinking = Boolean(thoughtEntries?.length || reply.thought);
+  const workedSeconds = !streaming && !hasThinking ? workedSecondsOf(reply) : null;
   return (
     <article
       ref={articleRef}
@@ -124,13 +154,14 @@ export function CodeReplyView({
       data-message={reply.id}
       data-code-reply=""
       {...place}
-      className="group/answer flex min-w-0 flex-col gap-2.5 self-stretch text-body leading-[1.55] text-ink"
+      className="group/answer flex min-w-0 flex-col gap-2 self-stretch text-body leading-[1.55] text-ink"
     >
       <CodeThinkingBlock
         thoughts={thoughtEntries}
         thought={reply.thought}
         streaming={thinkingStreaming}
       />
+      <CodeWorkedLine seconds={workedSeconds} />
       <CodeParts parts={reply.parts} streaming={streaming} litGroup={litGroup} onGroup={onGroup} />
       {permission && <MacPermissionCard wait={permission} />}
       {newest && working && <StatusLine line={statusLine} note={statusNote} stopping={stopping} />}
@@ -185,6 +216,15 @@ function CodeParts({
   return drawnParts(parts).map((drawn, index) => {
     if (drawn.kind === "reads")
       return <CodeReadGroup key={`reads:${drawn.steps[0]?.callId ?? index}`} steps={drawn.steps} />;
+    if (drawn.kind === "scripts") {
+      const first = drawn.steps[0];
+      if (!first) return null;
+      return drawn.steps.length === 1 ? (
+        <CodeScriptCard key={first.callId} step={first} />
+      ) : (
+        <CodeScriptGroup key={`scripts:${first.callId}`} steps={drawn.steps} />
+      );
+    }
     const { part, at } = drawn;
     switch (part.kind) {
       case "tool":
@@ -249,25 +289,22 @@ function CodeStep({ step }: { step: ToolStep }) {
   return <CodeGenericStep step={step} />;
 }
 
-/** A message the user sent while Atlas worked, as a quiet note where the run took it in. */
+/** A message the user sent while Atlas worked, shown in a right-aligned user chat bubble. */
 function CodeCorrection({ correction }: { correction: Correction }) {
   const queued = correction.messageId === null && !correction.problem;
   return (
-    <div
-      data-code-correction=""
-      className={cn(
-        "flex min-w-0 flex-col gap-1 border-l-2 border-l-ink-3 py-0.5 pl-3",
-        queued && "opacity-80",
-      )}
-    >
-      <span className="text-label text-ink-3">You added</span>
+    <div data-code-correction="" className="flex max-w-[85%] flex-col items-end gap-1 self-end">
       <SentFiles files={correction.files ?? []} />
-      <p className="m-0 text-body whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">
-        {correction.text}
-      </p>
+      <div className={cn("contents", queued && "block opacity-80 transition-opacity duration-200")}>
+        <Bubble>{correction.text}</Bubble>
+      </div>
       {correction.reaction && <ReactionPill emoji={correction.reaction} />}
       {queued && (
-        <p role="status" className="m-0 text-faint text-ink-3">
+        <p role="status" className="m-0 flex items-center gap-1.5 text-faint text-ink-3">
+          <span
+            aria-hidden="true"
+            className="size-1.5 flex-none rounded-full bg-ink-3 animate-[working-dot_1.2s_ease-in-out_infinite] motion-reduce:animate-none"
+          />
           Atlas will read this next
         </p>
       )}

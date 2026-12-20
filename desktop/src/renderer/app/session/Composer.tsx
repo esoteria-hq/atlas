@@ -15,6 +15,7 @@ import { Button } from "../../components/ui/button";
 import { PromptField } from "../../components/ui/prompt-field";
 import { attempt } from "../../lib/attempt";
 import { appendMarkupPrompt } from "../../lib/image-markup";
+import { useCompactComposer } from "../../lib/use-compact-composer";
 import { nextFrame } from "../../lib/timers";
 import { cn } from "../../lib/utils";
 import { READ_COLUMN } from "../../components/page";
@@ -32,8 +33,9 @@ import {
 } from "./CodeComposerControls";
 import { AttachKey, FileChips, FileDrop, useMessageFiles } from "./ComposerFiles";
 import { ComposerUsageRing } from "./ComposerUsageRing";
+import { SendKey } from "./composer-controls";
 import { matchOnePasswordMention, OnePasswordMention } from "./OnePasswordMention";
-import { DictateKey } from "../../components/voice-keys";
+import { DictateKey, handleDictateKeyDown, useInlineDictate } from "../../components/voice-keys";
 import type { BoxHandle, BoxHandles } from "./box-handle";
 import {
   activeEmojiQuery,
@@ -280,14 +282,23 @@ export function Composer({
     applyEditAndFocus(next.text, next.caret);
   };
 
+  const dictate = useInlineDictate({
+    text,
+    setText: (next) => {
+      setText(next);
+      setCaretState({ session: sessionId, pos: next.length });
+    },
+    disabled: !canSend,
+  });
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (handOver.busy) return;
-    if (!text.trim() && files.files.length === 0) {
+    const words = dictate.listening ? ((await dictate.stop()) ?? "") : text;
+    if (!words.trim() && files.files.length === 0) {
       field.current?.focus();
       return;
     }
-    const words = text;
     const payload = quoted && words.trim() ? formatQuotedSend(quoted, words) : words;
     let sent: MessageFile[] = [];
     if (files.files.length > 0) {
@@ -326,22 +337,13 @@ export function Composer({
   };
 
   const attachKey = takesFiles && <AttachKey onFiles={files.add} disabled={!canSend} subtle />;
-  const dictateKey = (
-    <DictateKey
-      disabled={!canSend}
-      onWords={(words) => {
-        const nextText = text ? `${text.trimEnd()} ${words}` : words;
-        setText(nextText);
-        setCaretState({ session: sessionId, pos: nextText.length });
-      }}
-    />
-  );
+  const dictateKey = <DictateKey controller={dictate} disabled={!canSend} />;
   const sendKey = (
     <SendKey
       canStop={key !== null || waitsOnNewChat}
       stopping={key === "stopping" && !waitsOnNewChat}
       disabled={!canSend || handOver.busy}
-      ready={inTheBox}
+      ready={inTheBox || dictate.listening}
       onStop={onStop}
     />
   );
@@ -353,16 +355,18 @@ export function Composer({
       aria-expanded={mentionOpen || emojiOpen || codeOpen || undefined}
       aria-haspopup={mentionOpen || emojiOpen || codeOpen ? "listbox" : undefined}
       placeholder={
-        placeholder ??
-        (codeSession
-          ? "Ask Atlas Code to read, edit, test, or review… (@file, /skill)"
-          : attachedCard
-            ? "Ask Atlas about this…"
-            : key !== null
-              ? "Add a note, or Esc to stop"
-              : started
-                ? "Follow up"
-                : "Talk to Atlas, or type")
+        dictate.listening
+          ? "Listening…"
+          : (placeholder ??
+            (codeSession
+              ? "Ask Atlas Code to read, edit, test, or review… (@file, /skill)"
+              : attachedCard
+                ? "Ask Atlas about this…"
+                : key !== null
+                  ? "Add a note, or Esc to stop"
+                  : started
+                    ? "Follow up"
+                    : "Talk to Atlas, or type"))
       }
       value={text}
       onChange={(event) => {
@@ -391,6 +395,7 @@ export function Composer({
         if (emojiMatch) setEmojiDismissedAt({ session: sessionId, start: emojiMatch.start });
       }}
       onKeyDown={(event) => {
+        if (handleDictateKeyDown(event, dictate)) return;
         if (emojiOpen && emojiMatch) {
           if (event.key === "Escape") {
             event.preventDefault();
@@ -491,10 +496,11 @@ export function Composer({
         }
       }}
       onPaste={takesFiles ? files.onPaste : undefined}
-      className={cn("w-full text-[0.875rem] leading-[22px]", centered && "min-h-[44px]")}
+      className={cn("block w-full text-[0.875rem] leading-[22px]", centered && "min-h-[44px]")}
     />
   );
 
+  const compact = useCompactComposer(field, text, !codeSession && !centered && !dictate.listening);
   const popoverPlacement = centered ? "below" : "above";
   return (
     <div
@@ -545,7 +551,7 @@ export function Composer({
         )}
         <form
           ref={box}
-          data-composer-layout="two-row"
+          data-composer-layout={compact ? "single-row" : "two-row"}
           onSubmit={(event) => void submit(event)}
           autoComplete="off"
           className={cn(
@@ -578,39 +584,80 @@ export function Composer({
             />
           )}
           {takesFiles && <FileDrop onFiles={files.add} onDropped={() => field.current?.focus()} />}
-          <div className={cn("px-3.5", centered ? "pt-3 pb-2" : "pt-3 pb-1.5")}>{promptField}</div>
-          {codeSession ? (
-            <CodeComposerInnerControls
-              codeSession={codeSession}
-              usagePercent={usagePercent}
-              onUpdate={code.onUpdate}
-              leading={attachKey}
-              trailing={
-                <>
+          <div
+            className={cn(
+              "grid min-w-0 items-center",
+              compact
+                ? cn(
+                    takesFiles
+                      ? "grid-cols-[auto_minmax(0,1fr)_auto]"
+                      : "grid-cols-[minmax(0,1fr)_auto]",
+                    "gap-x-1.5 px-2.5 py-2",
+                  )
+                : "grid-cols-[minmax(0,1fr)]",
+            )}
+          >
+            <div
+              className={cn(
+                "row-start-1 min-w-0",
+                compact
+                  ? cn(takesFiles ? "col-start-2" : "col-start-1", "px-1")
+                  : cn("col-start-1 px-3.5", centered ? "pt-3 pb-2" : "pt-3 pb-1.5"),
+              )}
+            >
+              {promptField}
+            </div>
+            {codeSession ? (
+              <CodeComposerInnerControls
+                codeSession={codeSession}
+                usagePercent={usagePercent}
+                onUpdate={code.onUpdate}
+                leading={attachKey}
+                trailing={
+                  <>
+                    {dictateKey}
+                    {sendKey}
+                  </>
+                }
+              />
+            ) : (
+              <div
+                data-composer-toolbar=""
+                className={cn(
+                  compact
+                    ? "contents"
+                    : "col-start-1 row-start-2 flex items-center gap-1.5 px-2.5 pt-1 pb-2",
+                )}
+              >
+                {takesFiles && (
+                  <div className={cn(compact && "col-start-1 row-start-1 flex items-center")}>
+                    <AttachKey onFiles={files.add} disabled={!canSend} subtle />
+                  </div>
+                )}
+                <div
+                  className={cn(
+                    "flex flex-none items-center gap-1.5",
+                    compact
+                      ? cn(takesFiles ? "col-start-3" : "col-start-2", "row-start-1")
+                      : "ml-auto",
+                  )}
+                >
+                  {onModelChange && (
+                    <ChatModelPicker
+                      modelOverride={modelOverride}
+                      effortOverride={effortOverride}
+                      disabled={!canSend}
+                      placement={popoverPlacement}
+                      onChange={onModelChange}
+                    />
+                  )}
+                  <ComposerUsageRing placement={popoverPlacement} />
                   {dictateKey}
                   {sendKey}
-                </>
-              }
-            />
-          ) : (
-            <div data-composer-toolbar="" className="flex items-center gap-1.5 px-2.5 pt-1 pb-2">
-              {takesFiles && <AttachKey onFiles={files.add} disabled={!canSend} subtle />}
-              <div className="ml-auto flex items-center gap-1.5">
-                {onModelChange && (
-                  <ChatModelPicker
-                    modelOverride={modelOverride}
-                    effortOverride={effortOverride}
-                    disabled={!canSend}
-                    placement={popoverPlacement}
-                    onChange={onModelChange}
-                  />
-                )}
-                <ComposerUsageRing placement={popoverPlacement} />
-                {dictateKey}
-                {sendKey}
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </form>
         {codeSession && sessionId && (
           <CodeUnderComposerLine
@@ -653,56 +700,6 @@ export function PickedChip({
         </Button>
       )}
     </div>
-  );
-}
-
-function SendKey({
-  canStop,
-  stopping,
-  disabled,
-  ready,
-  onStop,
-}: {
-  canStop: boolean;
-  stopping: boolean;
-  disabled: boolean;
-  ready: boolean;
-  onStop: () => void;
-}) {
-  const showSend = !canStop || (ready && !stopping && !disabled);
-  return (
-    <>
-      {canStop && (
-        <Button
-          type="button"
-          variant={showSend ? "quiet" : "primary"}
-          size="icon"
-          aria-label={stopping ? "Stopping" : "Stop"}
-          title={stopping ? "Stopping" : "Stop (Esc)"}
-          disabled={stopping}
-          onClick={(event) => {
-            // A Stop that ends at once turns this key into Send before the click is done, which
-            // would send the box.
-            event.preventDefault();
-            onStop();
-          }}
-        >
-          <Icon name="stop" size="s" />
-        </Button>
-      )}
-      {showSend && (
-        <Button
-          type="submit"
-          variant={ready && !disabled ? "primary" : "ghost"}
-          size="icon"
-          aria-label="Send"
-          title="Send"
-          disabled={disabled}
-        >
-          <Icon name="up" size="s" />
-        </Button>
-      )}
-    </>
   );
 }
 

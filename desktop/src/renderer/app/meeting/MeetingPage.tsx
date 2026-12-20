@@ -303,9 +303,7 @@ function Meeting({
           </p>
         )}
         <MeetingAttendees meeting={m} who={who} me={me.name} />
-        {(m.flags?.transcriptOnly || m.flags?.retainedChat) && !isAllDay(m) && (
-          <OnTheInvite view={view} />
-        )}
+        {!isAllDay(m) && <OnTheInvite view={view} />}
         {allDocs.length > 0 && activeRow && (
           <div className="mt-1 flex flex-col gap-4">
             <div
@@ -372,7 +370,6 @@ function Meeting({
                   view={view}
                   row={activeRow}
                   who={who}
-                  invite={!allDocs.some((x) => x.key === "brief")}
                   onChanged={onChanged}
                   onVerdict={moves.onVerdict}
                 />
@@ -570,14 +567,12 @@ function Document({
   view,
   row,
   who,
-  invite,
   onChanged,
   onVerdict,
 }: {
   view: MeetingView;
   row: DocRow;
   who: readonly Who[];
-  invite: boolean;
   onChanged: () => void;
   onVerdict: (verdict: "up" | "down" | null) => void;
 }) {
@@ -585,7 +580,6 @@ function Document({
   const usable = recordUsable(record) && (row.key !== "writeUp" || !!record.summary.trim());
   return (
     <section aria-label={SHORT[row.key]} className="flex flex-col gap-2.5 text-row leading-[1.55]">
-      {row.key === "writeUp" && invite && <OnTheInvite view={view} />}
       {row.key === "brief" ? (
         <BriefTab view={view} row={row} who={who} onChanged={onChanged} />
       ) : row.key === "writeUp" && usable && record ? (

@@ -1,7 +1,9 @@
 // ⌘K: one centered box over the page to filter, find anything, act on it, or ask Atlas.
 import { useStore } from "@nanostores/react";
 import { Fragment, type KeyboardEvent, useEffect, useState } from "react";
+import { useCodeSessionList } from "../../api/code-sessions";
 import { useNeedingCount } from "../../api/needs";
+import { useTeammates } from "../../api/teammates";
 import { Icon } from "../../components/icon";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
 import { Keycap } from "../../components/ui/keycap";
@@ -22,6 +24,7 @@ import {
   type PaletteScope,
   rankRows,
   rowMatchesFilter,
+  rowMatchesScope,
 } from "./palette-rows";
 import { useMadeRows, usePaletteRows } from "./palette-sources";
 
@@ -38,15 +41,35 @@ function groupHeading(group: PaletteGroup, typing: boolean): string {
   return group;
 }
 
-export function Palette({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function Palette({
+  open,
+  onClose,
+  onNewTeammate,
+  onOpenCode,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onNewTeammate: () => void;
+  onOpenCode: () => void;
+}) {
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      {open && <PaletteBox onClose={onClose} />}
+      {open && (
+        <PaletteBox onClose={onClose} onNewTeammate={onNewTeammate} onOpenCode={onOpenCode} />
+      )}
     </Dialog>
   );
 }
 
-function PaletteBox({ onClose }: { onClose: () => void }) {
+function PaletteBox({
+  onClose,
+  onNewTeammate,
+  onOpenCode,
+}: {
+  onClose: () => void;
+  onNewTeammate: () => void;
+  onOpenCode: () => void;
+}) {
   const { chat, sessions } = useChatStores();
   const navigator = useNavigator();
   const waiting = useNeedingCount();
@@ -70,6 +93,26 @@ function PaletteBox({ onClose }: { onClose: () => void }) {
         chat.startNew();
         navigator.go("session");
       },
+    },
+    {
+      key: "action:new-teammate",
+      group: "Actions",
+      label: "New teammate",
+      sub: "Create a persistent teammate",
+      also: "team add agent",
+      icon: "spark",
+      to: { section: "home" },
+      run: onNewTeammate,
+    },
+    {
+      key: "action:open-code",
+      group: "Actions",
+      label: "Switch to Code",
+      sub: "Show code threads and repositories in the sidebar",
+      also: "code repo workspace coding",
+      icon: "eng",
+      to: { section: "home" },
+      run: onOpenCode,
     },
   ];
 
@@ -576,22 +619,56 @@ function useHits(
 ): PaletteRow[] {
   const rows = usePaletteRows(typed);
   const made = useMadeRows(typed);
-  const found = useStore(useChatStores().sessions.$sessions).found;
+  const list = useStore(useChatStores().sessions.$sessions);
+  const found = list.found;
+  const teammates = useTeammates({ includeHidden: true }).data ?? [];
+  const boundCode = useCodeSessionList().data ?? [];
+  const teammateBySession = new Map(teammates.map((member) => [member.session_id, member]));
+  const codeIds = new Set([
+    ...list.sessions.filter((session) => Boolean(session.code)).map((session) => session.id),
+    ...boundCode.map((session) => session.session_id),
+  ]);
   const allRows = [...rows, ...made, ...actionRows];
   const ranked = rankRows(allRows, typed, { scope, filter });
   const limit = scope === "all" ? MAX_HITS : MAX_SCOPE_HITS;
+  const seenKeys = new Set(ranked.map((row) => row.key));
 
-  const byWords = (typed.trim() && (scope === "all" || scope === "sessions") ? (found ?? []) : [])
-    .filter((hit) => !ranked.some((row) => row.key === `session:${hit.id}`))
-    .map((hit): PaletteRow => ({
-      key: `session:${hit.id}`,
-      group: "Sessions",
-      label: sessionName(hit),
-      icon: "chat",
-      to: { section: "session", opts: { id: hit.id } },
-      snippet: hit.snippet,
-    }))
-    .filter((row) => rowMatchesFilter(row, filter));
+  const byWords = (typed.trim() ? (found ?? []) : [])
+    .map((hit): PaletteRow => {
+      const member = teammateBySession.get(hit.id);
+      if (member) {
+        return {
+          key: `teammate:${member.id}`,
+          group: "Team",
+          label: member.name,
+          icon: "spark",
+          to: { section: "session", opts: { id: hit.id } },
+          snippet: hit.snippet,
+        };
+      }
+      if (codeIds.has(hit.id)) {
+        return {
+          key: `code:${hit.id}`,
+          group: "Code",
+          label: sessionName(hit),
+          icon: "eng",
+          to: { section: "session", opts: { id: hit.id } },
+          snippet: hit.snippet,
+        };
+      }
+      return {
+        key: `session:${hit.id}`,
+        group: "Sessions",
+        label: sessionName(hit),
+        icon: "chat",
+        to: { section: "session", opts: { id: hit.id } },
+        snippet: hit.snippet,
+      };
+    })
+    .filter(
+      (row) =>
+        !seenKeys.has(row.key) && rowMatchesScope(row, scope) && rowMatchesFilter(row, filter),
+    );
 
   if (!typed.trim()) {
     return ranked.slice(0, limit);
