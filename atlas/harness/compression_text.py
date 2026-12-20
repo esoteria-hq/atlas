@@ -18,6 +18,9 @@ SUMMARY_PREFIX = (
 
 SOURCE_LINES = "Exact source lines (quoted from the original turns):"
 
+COMPACTION_COUNT_PREFIX = "Compaction count: "
+READ_SOURCES_HEADER = "Files and sources already read:"
+
 LOADED_SKILLS = "Skills you loaded: "
 RELOAD_LOADED = (
     ". The summary may name or describe one, but that is not its text; "
