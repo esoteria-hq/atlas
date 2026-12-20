@@ -269,16 +269,26 @@ export async function railTo(user: ReturnType<typeof userEvent.setup>, page: str
   const offRail =
     target === "Calendar" ||
     target === "Routines" ||
-    (target instanceof RegExp && (target.test("Calendar") || target.test("Routines")));
+    target === "Connectors" ||
+    (target instanceof RegExp &&
+      (target.test("Calendar") || target.test("Routines") || target.test("Connectors")));
   if (offRail) {
     const query =
-      typeof target === "string" ? target : target.test("Calendar") ? "Calendar" : "Routines";
+      typeof target === "string"
+        ? target
+        : target.test("Calendar")
+          ? "Calendar"
+          : target.test("Routines")
+            ? "Routines"
+            : "Connectors";
     await user.click(rail.getByRole("button", { name: /^Search or ask/ }));
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByRole("combobox"), query);
-    const option = await within(dialog).findByRole("option", {
+    const options = await within(dialog).findAllByRole("option", {
       name: new RegExp(`^${query}(\\s*↵)?$`),
     });
+    const option = options.find((el) => el.getAttribute("data-group") === "Go to") ?? options[0];
+    if (!option) throw new Error(`no palette option for ${query}`);
     return user.click(option);
   }
   await user.click(rail.getByRole("button", { name: /account and settings/ }));

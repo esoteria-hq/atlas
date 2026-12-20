@@ -83,7 +83,7 @@ describe("each start's own glyph", () => {
     expect(faultsOf(WORK)).toEqual([]);
   });
 
-  it("holds the ten rail glyphs a start must not borrow, read from the rail", () => {
+  it("holds the rail glyphs a start must not borrow, read from the rail", () => {
     expect([...RAIL_HELD].sort()).toEqual(
       [
         "finance",
@@ -94,6 +94,7 @@ describe("each start's own glyph", () => {
         "ops",
         "pen",
         "plug",
+        "puzzle",
         "work",
         "yes",
       ].sort(),
