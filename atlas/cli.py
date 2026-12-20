@@ -32,6 +32,7 @@ COMMAND_MODULES: dict[str, tuple[str, str]] = {
     "model-ready": ("atlas.model_balance", "add_ready_command"),
     "doctor": ("atlas.doctor_command", "add_command"),
     "model": ("atlas.model_command", "add_command"),
+    "code": ("atlas.code_cli.command", "add_command"),
     "node": ("atlas.node.command", "add_command"),
     "service": ("atlas.service_command", "add_command"),
     "export": ("atlas.transfer_command", "add_export_command"),
@@ -551,7 +552,7 @@ def _parser(argv: Sequence[str] = ()) -> argparse.ArgumentParser:
         "retire", help="stop archived task work after the profile service is stopped"
     )
     _add_token_and_connect_commands(commands)
-    own("doctor", "model", "node", "service", "export", "import", "attention", "playbooks")
+    own("doctor", "model", "code", "node", "service", "export", "import", "attention", "playbooks")
     _add_guest_commands(commands)
     langfuse = commands.add_parser("langfuse", help="copy this profile's Traces to your Langfuse")
     langfuse_actions = langfuse.add_subparsers(dest="action", required=True)
