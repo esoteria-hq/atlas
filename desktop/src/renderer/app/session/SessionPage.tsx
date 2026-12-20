@@ -358,7 +358,6 @@ export function SessionPage() {
                         <TeammateAvatar
                           name={teammate.name}
                           color={teammate.avatar_color}
-                          shape={teammate.avatar_shape}
                           size="md"
                           working={Boolean(teammate.working) || working}
                         />

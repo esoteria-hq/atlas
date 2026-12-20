@@ -309,3 +309,33 @@ def test_history_message_exposes_structured_handoff(rpc: Rpc) -> None:
     assert history[0]["handoff"] == handoff
     with closing(db.connect()) as database:
         assert teammates.find_by_name(database, "Support Bot") is not None
+
+
+def test_teammate_run_start_and_finish_broadcast_teammate_changed(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    bot = rpc.call(
+        "teammate.create",
+        {"request_key": "tm-run-events", "name": "juon"},
+    )["teammate"]
+    rpc.call("session.resume", {"session_id": bot["session_id"]})
+    rpc.received()
+
+    fake_openai.reply(
+        ToolCall(
+            "SendToUser",
+            {"type": "text", "content": "Afternoon is clear.", "end_turn": True},
+            call_id="call-juon-1",
+        )
+    )
+    events = rpc.submit(bot["session_id"], "How does my afternoon look?")
+    # Drain any trailing profile event emitted right as the turn finishes.
+    listed = rpc.call("teammate.list")["teammates"]
+    events.extend(rpc.received())
+
+    changed = [
+        event["payload"]["teammate_id"] for event in events if event["type"] == "teammate.changed"
+    ]
+    assert changed.count(bot["id"]) >= 2
+    [juon] = [member for member in listed if member["id"] == bot["id"]]
+    assert juon["working"] is False

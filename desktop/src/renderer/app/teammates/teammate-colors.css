@@ -1,0 +1,140 @@
+/* User-selectable solid filled teammate avatar and outgoing user-bubble colours across Light and Dark/Obsidian. */
+
+[data-teammate-color] {
+  color: #ffffff;
+}
+
+[data-teammate-color="graphite"] {
+  background-color: #52525b;
+}
+[data-teammate-color="cobalt"] {
+  background-color: #2563eb;
+}
+[data-teammate-color="sky"] {
+  background-color: #0284c7;
+}
+[data-teammate-color="teal"] {
+  background-color: #0d9488;
+}
+[data-teammate-color="emerald"] {
+  background-color: #059669;
+}
+[data-teammate-color="amber"] {
+  background-color: #d97706;
+}
+[data-teammate-color="orange"] {
+  background-color: #ea580c;
+}
+[data-teammate-color="crimson"] {
+  background-color: #e11d48;
+}
+[data-teammate-color="orchid"] {
+  background-color: #c026d3;
+}
+[data-teammate-color="violet"] {
+  background-color: #7c3aed;
+}
+
+/* Light mode outgoing user bubbles in teammate chats (all >= 5.0:1 WCAG AA contrast with #ffffff). */
+[data-teammate-bubble="graphite"] {
+  --color-bubble-user: #27272a;
+  --color-bubble-user-ink: #ffffff;
+  --color-bubble-user-edge: transparent;
+}
+[data-teammate-bubble="cobalt"] {
+  --color-bubble-user: #2563eb;
+  --color-bubble-user-ink: #ffffff;
+  --color-bubble-user-edge: transparent;
+}
+[data-teammate-bubble="sky"] {
+  --color-bubble-user: #0369a1;
+  --color-bubble-user-ink: #ffffff;
+  --color-bubble-user-edge: transparent;
+}
+[data-teammate-bubble="teal"] {
+  --color-bubble-user: #0f766e;
+  --color-bubble-user-ink: #ffffff;
+  --color-bubble-user-edge: transparent;
+}
+[data-teammate-bubble="emerald"] {
+  --color-bubble-user: #047857;
+  --color-bubble-user-ink: #ffffff;
+  --color-bubble-user-edge: transparent;
+}
+[data-teammate-bubble="amber"] {
+  --color-bubble-user: #b45309;
+  --color-bubble-user-ink: #ffffff;
+  --color-bubble-user-edge: transparent;
+}
+[data-teammate-bubble="orange"] {
+  --color-bubble-user: #c2410c;
+  --color-bubble-user-ink: #ffffff;
+  --color-bubble-user-edge: transparent;
+}
+[data-teammate-bubble="crimson"] {
+  --color-bubble-user: #be123c;
+  --color-bubble-user-ink: #ffffff;
+  --color-bubble-user-edge: transparent;
+}
+[data-teammate-bubble="orchid"] {
+  --color-bubble-user: #a21caf;
+  --color-bubble-user-ink: #ffffff;
+  --color-bubble-user-edge: transparent;
+}
+[data-teammate-bubble="violet"] {
+  --color-bubble-user: #6d28d9;
+  --color-bubble-user-ink: #ffffff;
+  --color-bubble-user-edge: transparent;
+}
+
+/* Dark and Obsidian mode outgoing user bubbles in teammate chats. */
+:root[data-theme="dark"] [data-teammate-bubble="graphite"] {
+  --color-bubble-user: #2b2b32;
+  --color-bubble-user-ink: #f4f4f5;
+  --color-bubble-user-edge: rgba(161, 161, 170, 0.34);
+}
+:root[data-theme="dark"] [data-teammate-bubble="cobalt"] {
+  --color-bubble-user: #1d3e8a;
+  --color-bubble-user-ink: #eff6ff;
+  --color-bubble-user-edge: rgba(96, 165, 250, 0.4);
+}
+:root[data-theme="dark"] [data-teammate-bubble="sky"] {
+  --color-bubble-user: #0f466b;
+  --color-bubble-user-ink: #f0f9ff;
+  --color-bubble-user-edge: rgba(56, 189, 248, 0.38);
+}
+:root[data-theme="dark"] [data-teammate-bubble="teal"] {
+  --color-bubble-user: #114b47;
+  --color-bubble-user-ink: #f0fdfa;
+  --color-bubble-user-edge: rgba(45, 212, 191, 0.36);
+}
+:root[data-theme="dark"] [data-teammate-bubble="emerald"] {
+  --color-bubble-user: #0e4b38;
+  --color-bubble-user-ink: #ecfdf5;
+  --color-bubble-user-edge: rgba(52, 211, 153, 0.36);
+}
+:root[data-theme="dark"] [data-teammate-bubble="amber"] {
+  --color-bubble-user: #5e370a;
+  --color-bubble-user-ink: #fffbeb;
+  --color-bubble-user-edge: rgba(251, 191, 36, 0.38);
+}
+:root[data-theme="dark"] [data-teammate-bubble="orange"] {
+  --color-bubble-user: #69280b;
+  --color-bubble-user-ink: #fff7ed;
+  --color-bubble-user-edge: rgba(251, 146, 60, 0.4);
+}
+:root[data-theme="dark"] [data-teammate-bubble="crimson"] {
+  --color-bubble-user: #6b152c;
+  --color-bubble-user-ink: #fff1f2;
+  --color-bubble-user-edge: rgba(251, 113, 133, 0.4);
+}
+:root[data-theme="dark"] [data-teammate-bubble="orchid"] {
+  --color-bubble-user: #5b1866;
+  --color-bubble-user-ink: #fdf4ff;
+  --color-bubble-user-edge: rgba(232, 121, 249, 0.38);
+}
+:root[data-theme="dark"] [data-teammate-bubble="violet"] {
+  --color-bubble-user: #3c1e7a;
+  --color-bubble-user-ink: #f5f3ff;
+  --color-bubble-user-edge: rgba(167, 139, 250, 0.4);
+}

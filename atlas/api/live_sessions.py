@@ -161,6 +161,7 @@ class LiveSession:
         shown_in_its_session: Callable[[ApprovalCard], None] = _shown_nowhere,
         approval_requested: Callable[[ApprovalCard], None] | None = None,
         approvals_updated: Callable[[list[ApprovalCard]], None] | None = None,
+        on_turn_change: Callable[[str], None] | None = None,
     ) -> None:
         self.id = session_id
         self._proposed = proposed
@@ -185,21 +186,17 @@ class LiveSession:
         self._published = published
         self._run: asyncio.Task[None] | None = None
         self._control: RunControl | None = None
-        self.arrival_order = asyncio.Lock()
         self._inflight: InflightReply | None = None
+        self.arrival_order = asyncio.Lock()
         self._status_line: str | None = None
-        self._on_cloud_computer = False
-        self._quiet = False
-        self._streams_reply = False
+        self._on_cloud_computer = self._quiet = self._streams_reply = False
         self._permission_waits: set[str] = set()
-        self._stop_asked = False
-        self._ended = False
+        self._stop_asked = self._ended = False
         # Where `session.create` said the chat was started from, until its first message stores
         # the chat with them (`ws._start_run`): before that the chat is this object alone.
         self.area: WorkArea | None = None
-        self.starter: str | None = None
+        self.starter = self.model_override = None
         self.chat_mode: ChatMode | None = None
-        self.model_override: str | None = None
         self.effort_override: Effort | None = None
         self._turn = TurnTeller(
             session_id,
@@ -208,6 +205,7 @@ class LiveSession:
             send=self._send_turn,
             followed=lambda: bool(self._clients),
             now=lambda: clock().timestamp(),
+            on_change=on_turn_change,
         )
 
     def attach(self, client: Outbox) -> None:
@@ -615,6 +613,7 @@ class LiveSessions:
         clock: Clock = utc_now,
     ) -> None:
         self._approvals: CardPublications | None = None
+        self.on_turn_change: Callable[[str], None] | None = None
         self.buffers = buffers or EventBuffers()
         self._turn_facts = turn_facts
         self._clock = clock
@@ -771,6 +770,7 @@ class LiveSessions:
             shown_in_its_session=lambda card: self.open(card.session_id).show_card(card),
             approval_requested=self._request_approval,
             approvals_updated=self._update_approvals,
+            on_turn_change=lambda sid: self.on_turn_change(sid) if self.on_turn_change else None,
         )
         self._sessions[session_id] = session
         self._drop_idle(keep=session)

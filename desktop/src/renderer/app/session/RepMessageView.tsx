@@ -25,9 +25,11 @@ import { useBoxHandles } from "./box-handle";
 import { normalizeQuotedText, type QuotedReply, splitLeadingQuote } from "./quote-reply";
 import { usePaneToggle, useSessionId } from "../side-pane/pane-toggle";
 import { usePaneShowing } from "../../store/side-pane";
+import type { TeammateColorId } from "../teammates/TeammateAvatar";
 
 export function RepMessageView({
   message,
+  teammateColor,
   canAct,
   editing,
   onEditing,
@@ -37,6 +39,7 @@ export function RepMessageView({
   onDelete,
 }: {
   message: RepMessage;
+  teammateColor?: TeammateColorId | undefined;
   canAct: boolean;
   editing: boolean;
   onEditing: (editing: boolean) => void;
@@ -130,7 +133,7 @@ export function RepMessageView({
               <Icon name="undo" size="xs" />
             </Button>
           </div>
-          {message.text.trim() && <Bubble>{message.text}</Bubble>}
+          {message.text.trim() && <Bubble teammateColor={teammateColor}>{message.text}</Bubble>}
         </div>
         {message.delivery && (
           <DeliveryStatus delivery={message.delivery} onResend={onResend} onDelete={onDelete} />

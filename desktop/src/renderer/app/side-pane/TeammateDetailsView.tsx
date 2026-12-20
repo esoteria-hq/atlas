@@ -35,7 +35,12 @@ import { Switch } from "../../components/ui/switch";
 import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
-import { AVATAR_COLORS, AVATAR_SHAPES, TeammateAvatar } from "../teammates/TeammateAvatar";
+import {
+  AVATAR_COLORS,
+  resolveAvatarColor,
+  TeammateAvatar,
+  type TeammateColorId,
+} from "../teammates/TeammateAvatar";
 
 const MEMORY_KINDS: readonly { id: TeammateMemoryKind; label: string }[] = [
   { id: "profile", label: "Rule" },
@@ -89,14 +94,14 @@ function ProfileSection({
   const [confirm, setConfirm] = useState<"reset" | "delete" | null>(null);
   const [name, setName] = useState(teammate.name);
   const [description, setDescription] = useState(teammate.description);
-  const [color, setColor] = useState(teammate.avatar_color);
-  const [shape, setShape] = useState(teammate.avatar_shape);
+  const [color, setColor] = useState<TeammateColorId>(() =>
+    resolveAvatarColor(teammate.avatar_color),
+  );
 
   const startEditing = () => {
     setName(teammate.name);
     setDescription(teammate.description);
-    setColor(teammate.avatar_color);
-    setShape(teammate.avatar_shape);
+    setColor(resolveAvatarColor(teammate.avatar_color));
     setEditing(true);
   };
 
@@ -109,7 +114,7 @@ function ProfileSection({
         name: trimmed,
         description: description.trim(),
         avatar_color: color,
-        avatar_shape: shape,
+        avatar_shape: "circle",
       }),
     );
     if (!res.ok) return void toast(errorText(res.error, "Could not save profile changes."));
@@ -154,7 +159,6 @@ function ProfileSection({
           <TeammateAvatar
             name={editing ? name || teammate.name : teammate.name}
             color={editing ? color : teammate.avatar_color}
-            shape={editing ? shape : teammate.avatar_shape}
             size="lg"
             working={Boolean(teammate.working)}
           />
@@ -229,42 +233,24 @@ function ProfileSection({
             onChange={(event) => setDescription(event.target.value)}
             className="w-full resize-none rounded-[10px] border border-hair bg-paper-2 px-2.5 py-2 text-meta text-ink outline-none placeholder:text-ink-3 focus:border-ink"
           />
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              {AVATAR_COLORS.map((swatch) => (
-                <button
-                  key={swatch.id}
-                  type="button"
-                  data-raw="chip"
-                  aria-label={swatch.label}
-                  aria-pressed={color === swatch.id}
-                  onClick={() => setColor(swatch.id)}
-                  className={cn(
-                    "size-4 rounded-full transition-transform",
-                    swatch.cls,
-                    color === swatch.id &&
-                      "scale-110 ring-2 ring-ink ring-offset-1 ring-offset-paper",
-                  )}
-                />
-              ))}
-            </div>
-            <div className="inline-flex items-center gap-0.5 rounded-[6px] bg-paper-2 p-0.5">
-              {AVATAR_SHAPES.map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  data-raw="chip"
-                  aria-pressed={shape === option.id}
-                  onClick={() => setShape(option.id)}
-                  className={cn(
-                    "rounded-[4px] px-1.5 py-0.5 text-[11px] font-medium",
-                    shape === option.id ? "bg-paper-3 text-ink" : "text-ink-3 hover:text-ink",
-                  )}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Avatar color">
+            {AVATAR_COLORS.map((swatch) => (
+              <button
+                key={swatch.id}
+                type="button"
+                data-raw="chip"
+                data-teammate-color={swatch.id}
+                aria-label={swatch.label}
+                aria-pressed={color === swatch.id}
+                title={swatch.label}
+                onClick={() => setColor(swatch.id)}
+                className={cn(
+                  "size-5 rounded-full transition-transform outline-none focus-visible:ring-2 focus-visible:ring-grow-line",
+                  color === swatch.id &&
+                    "scale-110 ring-2 ring-ink ring-offset-2 ring-offset-paper",
+                )}
+              />
+            ))}
           </div>
           <div className="flex items-center justify-end gap-1.5">
             <Button type="button" size="sm" variant="quiet" onClick={() => setEditing(false)}>

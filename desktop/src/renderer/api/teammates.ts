@@ -56,8 +56,7 @@ export function useTeammates(options?: { includeHidden?: boolean }) {
     queryKey: [...TEAMMATES_KEY, includeHidden ? "all" : "visible"],
     queryFn: async () =>
       (await engine.request("teammate.list", { include_hidden: includeHidden })).teammates,
-    staleTime: 30_000,
-    ...followed,
+    ...followed(["chats", "routines", "approvals"]),
   });
 }
 
@@ -85,14 +84,13 @@ export function useTeammateMemories(teammateId: string | null, kind?: TeammateMe
     },
     enabled: teammateId !== null,
     staleTime: 15_000,
-    ...followed,
   });
 }
 
 export function useTeammateRoutines(teammateId: string | null) {
   const engine = useEngine();
   return useQuery<RoutineView[]>({
-    queryKey: teammateId ? teammateRoutinesKey(teammateId) : ["teammates", "routines", "none"],
+    queryKey: ["teammates", "routines", teammateId ?? "none"],
     queryFn: async () => {
       if (!teammateId) return [];
       return (
@@ -104,8 +102,7 @@ export function useTeammateRoutines(teammateId: string | null) {
       ).routines;
     },
     enabled: teammateId !== null,
-    staleTime: 15_000,
-    ...followed,
+    ...followed("routines"),
   });
 }
 
@@ -119,8 +116,7 @@ export function useTeammateAttention(teammateId?: string | null) {
           ...(teammateId ? { teammate_id: teammateId } : {}),
         })
       ).items,
-    staleTime: 15_000,
-    ...followed,
+    ...followed(["approvals", "cards"]),
   });
 }
 

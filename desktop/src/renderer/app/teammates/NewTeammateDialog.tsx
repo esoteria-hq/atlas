@@ -7,7 +7,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
-import { AVATAR_COLORS, AVATAR_SHAPES, TeammateAvatar } from "./TeammateAvatar";
+import { AVATAR_COLORS, TeammateAvatar, type TeammateColorId } from "./TeammateAvatar";
 
 export function NewTeammateDialog({
   open,
@@ -30,8 +30,7 @@ function NewTeammateForm({ onClose }: { onClose: () => void }) {
   const create = useCreateTeammate();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [color, setColor] = useState("slate");
-  const [shape, setShape] = useState("rounded");
+  const [color, setColor] = useState<TeammateColorId>("cobalt");
   const [error, setError] = useState<string | null>(null);
 
   const submit = async (event: FormEvent) => {
@@ -47,7 +46,7 @@ function NewTeammateForm({ onClose }: { onClose: () => void }) {
         name: trimmed,
         description: description.trim(),
         avatar_color: color,
-        avatar_shape: shape,
+        avatar_shape: "circle",
         kickstart: true,
       });
       onClose();
@@ -72,13 +71,7 @@ function NewTeammateForm({ onClose }: { onClose: () => void }) {
       </div>
       <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
         <div className="flex items-center gap-3">
-          <TeammateAvatar
-            name={name || "T"}
-            color={color}
-            shape={shape}
-            size="lg"
-            className="flex-none"
-          />
+          <TeammateAvatar name={name || "T"} color={color} size="lg" className="flex-none" />
           <label className="flex min-w-0 flex-1 flex-col gap-1">
             <span className="text-faint font-medium text-ink-3">Name</span>
             <input
@@ -110,46 +103,25 @@ function NewTeammateForm({ onClose }: { onClose: () => void }) {
           />
         </label>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1.5" role="group" aria-label="Avatar color">
+        <div className="flex flex-col gap-1.5">
+          <span className="text-faint font-medium text-ink-3">Color</span>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Avatar color">
             {AVATAR_COLORS.map((swatch) => (
               <button
                 key={swatch.id}
                 type="button"
                 data-raw="chip"
+                data-teammate-color={swatch.id}
                 aria-label={swatch.label}
                 aria-pressed={color === swatch.id}
+                title={swatch.label}
                 onClick={() => setColor(swatch.id)}
                 className={cn(
                   "size-5 rounded-full transition-transform outline-none focus-visible:ring-2 focus-visible:ring-grow-line",
-                  swatch.cls,
                   color === swatch.id &&
                     "scale-110 ring-2 ring-ink ring-offset-2 ring-offset-paper-2",
                 )}
               />
-            ))}
-          </div>
-          <div
-            className="inline-flex items-center gap-1 rounded-[10px] bg-paper p-0.5"
-            role="group"
-            aria-label="Avatar shape"
-          >
-            {AVATAR_SHAPES.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                data-raw="chip"
-                aria-pressed={shape === option.id}
-                onClick={() => setShape(option.id)}
-                className={cn(
-                  "rounded-[6px] px-2 py-0.5 text-faint font-medium transition-colors",
-                  shape === option.id
-                    ? "bg-paper-2 text-ink shadow-xs"
-                    : "text-ink-3 hover:text-ink",
-                )}
-              >
-                {option.label}
-              </button>
             ))}
           </div>
         </div>

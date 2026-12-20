@@ -3,6 +3,7 @@
 @import "tailwindcss";
 @import "../components/ui/paper.css";
 @import "../components/markdown.css";
+@import "./teammates/teammate-colors.css";
 
 /* Reduce Transparency is on (HIG materials): what is see-through or blurred turns solid. */
 @custom-variant reduce-transparency (@media (prefers-reduced-transparency: reduce));

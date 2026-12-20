@@ -1,29 +1,43 @@
-// Paper & Ink avatar mark for a persistent Teammate, with optional live working indicator.
+// Solid circular avatar mark for a persistent Teammate, with optional live working indicator.
 import { cn } from "../../lib/utils";
 
 export const AVATAR_COLORS = [
-  { id: "ink", label: "Ink", cls: "bg-ink text-paper-2" },
-  { id: "slate", label: "Slate", cls: "bg-paper-3 text-ink border border-hair" },
-  { id: "blue", label: "Grow", cls: "bg-grow text-paper-2" },
-  { id: "violet", label: "Soft Ink", cls: "bg-paper-2 text-ink border border-hair" },
-  { id: "teal", label: "Soft Grow", cls: "bg-grow-soft text-ink border border-grow-line" },
-  { id: "amber", label: "Save", cls: "bg-save text-paper-2" },
-  { id: "rose", label: "Soft Save", cls: "bg-save-soft text-ink border border-save-line" },
+  { id: "graphite", label: "Graphite" },
+  { id: "cobalt", label: "Cobalt" },
+  { id: "sky", label: "Sky" },
+  { id: "teal", label: "Teal" },
+  { id: "emerald", label: "Emerald" },
+  { id: "amber", label: "Amber" },
+  { id: "orange", label: "Tangerine" },
+  { id: "crimson", label: "Crimson" },
+  { id: "orchid", label: "Orchid" },
+  { id: "violet", label: "Violet" },
 ] as const;
 
-export const AVATAR_SHAPES = [
-  { id: "circle", label: "Circle", cls: "rounded-full" },
-  { id: "rounded", label: "Rounded", cls: "rounded-[6px]" },
-  { id: "square", label: "Square", cls: "rounded-[4px]" },
-] as const;
+export type TeammateColorId = (typeof AVATAR_COLORS)[number]["id"];
 
-const COLOR_CLASS: Record<string, string> = Object.fromEntries(
-  AVATAR_COLORS.map((color) => [color.id, color.cls]),
-);
+const COLOR_MAP: Readonly<Record<string, TeammateColorId>> = {
+  graphite: "graphite",
+  cobalt: "cobalt",
+  sky: "sky",
+  teal: "teal",
+  emerald: "emerald",
+  amber: "amber",
+  orange: "orange",
+  crimson: "crimson",
+  orchid: "orchid",
+  violet: "violet",
+  ink: "graphite",
+  slate: "graphite",
+  blue: "cobalt",
+  rose: "crimson",
+  coral: "crimson",
+};
 
-const SHAPE_CLASS: Record<string, string> = Object.fromEntries(
-  AVATAR_SHAPES.map((shape) => [shape.id, shape.cls]),
-);
+export function resolveAvatarColor(color?: string | null): TeammateColorId {
+  if (!color) return "graphite";
+  return COLOR_MAP[color] ?? "graphite";
+}
 
 const SIZE_CLASS = {
   xs: "size-4 text-[9px]",
@@ -34,28 +48,26 @@ const SIZE_CLASS = {
 
 export function TeammateAvatar({
   name,
-  color = "ink",
-  shape = "circle",
+  color = "graphite",
   size = "sm",
   working = false,
   className,
 }: {
   name: string;
   color?: string | undefined;
-  shape?: string | undefined;
   size?: keyof typeof SIZE_CLASS | undefined;
   working?: boolean | undefined;
   className?: string | undefined;
 }) {
   const initial = (name.trim()[0] ?? "T").toUpperCase();
+  const resolved = resolveAvatarColor(color);
   return (
     <span
       aria-hidden="true"
+      data-teammate-color={resolved}
       className={cn(
-        "relative inline-grid flex-none place-items-center font-medium select-none",
+        "relative inline-grid flex-none place-items-center rounded-full font-medium select-none",
         SIZE_CLASS[size],
-        COLOR_CLASS[color] ?? COLOR_CLASS.ink,
-        SHAPE_CLASS[shape] ?? SHAPE_CLASS.circle,
         className,
       )}
     >
@@ -63,7 +75,7 @@ export function TeammateAvatar({
       {working && (
         <span
           data-teammate-working=""
-          className="absolute -right-0.5 -bottom-0.5 size-2 rounded-full bg-grow ring-2 ring-paper"
+          className="absolute -right-0.5 -bottom-0.5 size-2 animate-pulse rounded-full bg-grow ring-2 ring-paper"
         />
       )}
     </span>

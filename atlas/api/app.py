@@ -37,6 +37,7 @@ from atlas.api.card_lists import proposed_by, work_cards_by
 from atlas.api.card_publications import CardPublications
 from atlas.api.computer_updates import computer_update
 from atlas.api.contracts.stored_sessions import SessionTitlePayload
+from atlas.api.contracts.teammates import TeammateChangedPayload
 from atlas.api.custom_mcp import HostedMcp
 from atlas.api.engine_jobs import EngineJobs
 from atlas.api.engine_work import EngineWork
@@ -94,6 +95,7 @@ from atlas.store import (
     db,
     message_files,
     tasks,
+    teammates,
     traces,
     vault,
 )
@@ -363,6 +365,15 @@ def _live_sessions(using: Using, event_buffers: EventBuffers | None) -> LiveSess
     sessions.approvals = CardPublications(connection, sessions, clock)
     saved_logins.publishing(connection, sessions)
     onepassword_broker.publishing(sessions)
+
+    def notify_teammate_turn(session_id: str) -> None:
+        member = teammates.find_by_session(connection, session_id)
+        if member is None:
+            return
+        sessions.tell_every_client(TeammateChangedPayload(teammate_id=member.id))
+        sessions.invalidate_pages("chats")
+
+    sessions.on_turn_change = notify_teammate_turn
     return sessions
 
 

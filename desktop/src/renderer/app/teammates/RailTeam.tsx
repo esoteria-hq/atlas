@@ -35,7 +35,13 @@ import { RailCount } from "../shell/RailRow";
 import { NewTeammateDialog } from "./NewTeammateDialog";
 import { TeammateAvatar } from "./TeammateAvatar";
 
-export function RailTeam({ folded }: { folded: boolean }) {
+export function RailTeam({
+  folded,
+  isUnread,
+}: {
+  folded: boolean;
+  isUnread?: ((sessionId: string) => boolean) | undefined;
+}) {
   const navigator = useNavigator();
   const stores = useChatStores();
   const nav = useStore(navigator.$nav);
@@ -58,6 +64,7 @@ export function RailTeam({ folded }: { folded: boolean }) {
         <FoldedTeam
           teammates={visible}
           here={here}
+          isUnread={isUnread}
           onAdd={() => setAdding(true)}
           onOpen={openTeammate}
         />
@@ -103,6 +110,7 @@ export function RailTeam({ folded }: { folded: boolean }) {
               key={member.id}
               teammate={member}
               current={member.session_id === here}
+              unread={member.session_id !== here && (isUnread?.(member.session_id) ?? false)}
               onOpen={() => openTeammate(member)}
             />
           ))}
@@ -123,6 +131,7 @@ export function RailTeam({ folded }: { folded: boolean }) {
                     key={member.id}
                     teammate={member}
                     current={member.session_id === here}
+                    unread={member.session_id !== here && (isUnread?.(member.session_id) ?? false)}
                     muted
                     onOpen={() => openTeammate(member)}
                   />
@@ -139,11 +148,13 @@ export function RailTeam({ folded }: { folded: boolean }) {
 function TeammateRow({
   teammate,
   current,
+  unread = false,
   muted = false,
   onOpen,
 }: {
   teammate: TeammateView;
   current: boolean;
+  unread?: boolean | undefined;
   muted?: boolean | undefined;
   onOpen: () => void;
 }) {
@@ -177,7 +188,13 @@ function TeammateRow({
         <button
           data-raw="tab"
           type="button"
-          aria-label={waiting > 0 ? `${teammate.name}, ${waiting} waiting` : teammate.name}
+          aria-label={
+            waiting > 0
+              ? `${teammate.name}, ${waiting} waiting`
+              : unread && !current
+                ? `${teammate.name}, unread`
+                : teammate.name
+          }
           aria-current={current ? "page" : undefined}
           onClick={onOpen}
           onContextMenu={(event) => {
@@ -189,13 +206,13 @@ function TeammateRow({
             "focus-visible:bg-paper-3 focus-visible:text-ink focus-visible:shadow-[inset_0_0_0_1px_var(--color-hair)] focus-visible:outline-none",
             current &&
               "bg-paper-2 font-medium text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] hover:bg-paper-2",
+            unread && !current && "font-medium text-ink",
             muted && "opacity-65",
           )}
         >
           <TeammateAvatar
             name={teammate.name}
             color={teammate.avatar_color}
-            shape={teammate.avatar_shape}
             size="sm"
             working={Boolean(teammate.working)}
           />
@@ -207,10 +224,19 @@ function TeammateRow({
             )}
             {teammate.name}
           </span>
-          {waiting > 0 && (
+          {waiting > 0 ? (
             <span className="flex-none group-hover/row:hidden">
               <RailCount tone="ink">{waiting}</RailCount>
             </span>
+          ) : (
+            unread &&
+            !current && (
+              <span
+                data-teammate-unread=""
+                aria-hidden="true"
+                className="mr-1 size-2 flex-none rounded-full bg-grow group-hover/row:hidden"
+              />
+            )
           )}
         </button>
       )}
@@ -321,11 +347,13 @@ function TeammateRow({
 function FoldedTeam({
   teammates,
   here,
+  isUnread,
   onAdd,
   onOpen,
 }: {
   teammates: readonly TeammateView[];
   here: string | null;
+  isUnread?: ((sessionId: string) => boolean) | undefined;
   onAdd: () => void;
   onOpen: (member: TeammateView) => void;
 }) {
@@ -373,13 +401,21 @@ function FoldedTeam({
               <TeammateAvatar
                 name={member.name}
                 color={member.avatar_color}
-                shape={member.avatar_shape}
                 size="xs"
                 working={Boolean(member.working)}
               />
               <span className="min-w-0 flex-1 truncate">{member.name}</span>
-              {(member.waiting_count ?? 0) > 0 && (
+              {(member.waiting_count ?? 0) > 0 ? (
                 <RailCount tone="ink">{member.waiting_count ?? 0}</RailCount>
+              ) : (
+                member.session_id !== here &&
+                isUnread?.(member.session_id) && (
+                  <span
+                    data-teammate-unread=""
+                    aria-hidden="true"
+                    className="size-2 flex-none rounded-full bg-grow"
+                  />
+                )
               )}
             </DropdownMenuItem>
           ))}
