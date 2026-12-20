@@ -35,11 +35,56 @@ interface PendingRestore {
 
 const pendingRestores = new WeakMap<ClipboardPort, PendingRestore>();
 
+/** Apps where Accessibility insertion already fell back to a working clipboard paste, so later
+ * takes in that app skip the ~200 ms AX readback failure and paste directly. */
+const pastePreferredApps = new WeakMap<DictateHelper, Set<string>>();
+
+function prefersPaste(helper: DictateHelper, app: string | null): boolean {
+  return app !== null && pastePreferredApps.get(helper)?.has(app) === true;
+}
+
+function rememberPastePreferred(helper: DictateHelper, app: string | null): void {
+  if (app === null) return;
+  let apps = pastePreferredApps.get(helper);
+  if (!apps) {
+    apps = new Set();
+    pastePreferredApps.set(helper, apps);
+  }
+  apps.add(app);
+}
+
+function forgetPastePreferred(helper: DictateHelper, app: string | null): void {
+  if (app === null) return;
+  pastePreferredApps.get(helper)?.delete(app);
+}
+
 function cancelPendingRestore(clipboard: ClipboardPort): void {
   const pending = pendingRestores.get(clipboard);
   if (!pending) return;
   clearTimeout(pending.timer);
   pendingRestores.delete(clipboard);
+}
+
+async function captureClipboardForPaste(
+  clipboard: ClipboardPort,
+  active: () => boolean,
+): Promise<{ ok: true; saved: unknown } | { ok: false } | null> {
+  try {
+    const pending = pendingRestores.get(clipboard);
+    const reused =
+      pending !== undefined &&
+      (await clipboard.readText().catch(() => undefined)) === pending.text &&
+      pendingRestores.get(clipboard) === pending;
+    if (!active()) return null;
+    if (reused) {
+      clearTimeout(pending.timer);
+      pendingRestores.delete(clipboard);
+      return { ok: true, saved: pending.saved };
+    }
+    return { ok: true, saved: await clipboard.snapshot() };
+  } catch {
+    return { ok: false };
+  }
 }
 
 /**
@@ -78,37 +123,45 @@ export async function deliver({
   };
   try {
     if (!active()) return null;
-    if (target === null || (await helper.frontmost()).app !== appAtStart)
-      return leaveOnClipboard(NOTICES.copied);
-    if (!active()) return null;
-    const inserted = await helper.insertText({ text, ...(target !== undefined && { target }) });
-    if (!active()) return null;
-    if (inserted === "typed") return { outcome: "typed" };
-    if (inserted === "accessibility_denied") return leaveOnClipboard(NOTICES.noAccessibility);
-    if (inserted === "elevated_window") return leaveOnClipboard(NOTICES.elevated);
-    if (inserted === "target_changed") return leaveOnClipboard(NOTICES.copied);
+    if (target === null) return leaveOnClipboard(NOTICES.copied);
 
-    // Accessibility sees no focused field in many Electron apps that do have one: paste anyway,
-    // and keep the text on the clipboard in case there really was none.
-    const keep = inserted === "no_focused_field";
+    const fastPaste = target === undefined && prefersPaste(helper, appAtStart);
+    let keep = false;
     let saved: unknown;
-    if (keep) {
-      cancelPendingRestore(clipboard);
-    } else {
-      const pending = pendingRestores.get(clipboard);
-      const reused =
-        pending !== undefined &&
-        (await clipboard.readText().catch(() => undefined)) === pending.text &&
-        pendingRestores.get(clipboard) === pending;
+
+    if (fastPaste) {
+      const [front, captured] = await Promise.all([
+        helper.frontmost(),
+        captureClipboardForPaste(clipboard, active),
+      ]);
       if (!active()) return null;
-      if (reused) {
-        clearTimeout(pending.timer);
-        pendingRestores.delete(clipboard);
-        saved = pending.saved;
+      if (front.app !== appAtStart) return leaveOnClipboard(NOTICES.copied);
+      if (captured === null) return null;
+      if (!captured.ok) return leaveOnClipboard(NOTICES.copied);
+      saved = captured.saved;
+    } else {
+      if ((await helper.frontmost()).app !== appAtStart) return leaveOnClipboard(NOTICES.copied);
+      if (!active()) return null;
+      const inserted = await helper.insertText({ text, ...(target !== undefined && { target }) });
+      if (!active()) return null;
+      if (inserted === "typed") return { outcome: "typed" };
+      if (inserted === "accessibility_denied") return leaveOnClipboard(NOTICES.noAccessibility);
+      if (inserted === "elevated_window") return leaveOnClipboard(NOTICES.elevated);
+      if (inserted === "target_changed") return leaveOnClipboard(NOTICES.copied);
+
+      // Accessibility sees no focused field in many Electron apps that do have one: paste anyway,
+      // and keep the text on the clipboard in case there really was none.
+      keep = inserted === "no_focused_field";
+      if (keep) {
+        cancelPendingRestore(clipboard);
       } else {
-        saved = await clipboard.snapshot();
+        const captured = await captureClipboardForPaste(clipboard, active);
+        if (captured === null) return null;
+        if (!captured.ok) return leaveOnClipboard(NOTICES.copied);
+        saved = captured.saved;
       }
     }
+
     if (!active()) return null;
     await clipboard.writeText(text);
     if (!active()) return null;
@@ -116,8 +169,12 @@ export async function deliver({
     if (!active()) return null;
     if (pasted === "accessibility_denied") return leaveOnClipboard(NOTICES.noAccessibility);
     if (pasted === "elevated_window") return leaveOnClipboard(NOTICES.elevated);
-    if (pasted !== "pasted") return leaveOnClipboard(NOTICES.copied);
+    if (pasted !== "pasted") {
+      if (fastPaste) forgetPastePreferred(helper, appAtStart);
+      return leaveOnClipboard(NOTICES.copied);
+    }
     if (keep) return { outcome: "pasted" };
+    if (target === undefined) rememberPastePreferred(helper, appAtStart);
     const entry: PendingRestore = {
       saved,
       text,

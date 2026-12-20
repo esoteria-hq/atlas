@@ -47,6 +47,7 @@ class BadCopy(LocalModelsUnavailable):
 class Installed:
     executable: Path
     folder: Path
+    device: str = "cpu"
 
     def weights(self, model: LocalModel) -> Path:
         return self.folder / model.weights.name
@@ -364,14 +365,17 @@ def _runtime() -> Pinned:
         raise LocalModelsUnavailable(
             "Atlas's local speech needs a Mac or Linux engine on ARM64 or x86-64."
         )
-    name = f"nemo-speech-{RUNTIME_VERSION}-{system}-{machine}-cpu.tar.gz"
+    backend, size, sha256 = pin
+    name = f"nemo-speech-{RUNTIME_VERSION}-{system}-{machine}-{backend}.tar.gz"
     url = f"https://github.com/NVIDIA/NeMo-Speech.cpp/releases/download/v{RUNTIME_VERSION}/{name}"
-    return Pinned(name, url, *pin)
+    return Pinned(name, url, size, sha256)
 
 
 def _where(archive: Pinned) -> Installed:
     folder = paths.local_models_dir()
-    return Installed(folder / archive.name.removesuffix(".tar.gz") / "bin" / "nemo-speech", folder)
+    stem = archive.name.removesuffix(".tar.gz")
+    device = "auto" if stem.endswith("-metal") else "cpu"
+    return Installed(folder / stem / "bin" / "nemo-speech", folder, device)
 
 
 def _present(pinned: Pinned, path: Path) -> bool:

@@ -14,7 +14,7 @@ import numpy as np
 from atlas.listened import Listened, Listening, log_listened
 from atlas.local_models import Installed, LocalModels, on_disk
 from atlas.speech_models import VOICE_DETECTOR, LocalModel
-from atlas.voice import voice_detector
+from atlas.voice import local_server, voice_detector
 from atlas.voice.stt import (
     FINISH_WITHIN,
     OnChecked,
@@ -115,7 +115,12 @@ async def warm_up(model: LocalModel) -> None:
     if installed is not None:
         if on_disk(VOICE_DETECTOR) is not None:
             _loaded(installed)
-        await _transcribe(installed, model, bytes(A_SECOND // 2))
+        if not await local_server.default_server().ensure(installed, model):
+            await _transcribe_cli(installed, model, bytes(A_SECOND // 2))
+
+
+async def close() -> None:
+    await local_server.default_server().close()
 
 
 _UNLOADABLE: set[str] = set()
@@ -137,6 +142,13 @@ def _loaded(installed: Installed) -> voice_detector.Model | None:
 
 
 async def _transcribe(installed: Installed, model: LocalModel, pcm: bytes) -> str:
+    heard = await local_server.default_server().transcribe(installed, model, pcm)
+    if heard is not None:
+        return heard
+    return await _transcribe_cli(installed, model, pcm)
+
+
+async def _transcribe_cli(installed: Installed, model: LocalModel, pcm: bytes) -> str:
     with tempfile.TemporaryDirectory(prefix="atlas-take-") as folder:
         take, text = Path(folder) / "take.wav", Path(folder) / "take.txt"
         with wave.open(str(take), "wb") as audio:
@@ -148,7 +160,8 @@ async def _transcribe(installed: Installed, model: LocalModel, pcm: bytes) -> st
             "--model",
             str(installed.weights(model)),
             "--device",
-            "cpu",
+            installed.device,
+            "--no-warmup",
             "-o",
             str(text),
         )

@@ -31,6 +31,7 @@
     "src/main/helper/protocol.ts",
     "src/main/hotkeys.ts",
     "src/main/listening.ts",
+    "src/main/listening-voice.ts",
     "src/main/take-audio.ts",
     "src/main/tone-echo.ts",
     "tests/vitest.d.ts"

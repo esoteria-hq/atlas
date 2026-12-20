@@ -9,6 +9,7 @@ import sys
 import threading
 import time
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -429,3 +430,141 @@ async def test_cloud_stt_reuses_one_http_client_per_take_and_closes_it(
     assert seen_clients[0] is not None
     assert seen_clients[0] is seen_clients[1]
     assert seen_clients[0].is_closed
+
+
+_SERVE_RUNTIME = f"""#!{sys.executable}
+import http.server
+import json
+import os
+import sys
+from pathlib import Path
+
+args = sys.argv[1:]
+assert args[0] == "serve", args
+port = int(args[args.index("--port") + 1])
+model_path = Path(args[args.index("--asr-model") + 1])
+device = args[args.index("--device") + 1]
+here = Path(__file__).parent
+with (here / "starts").open("a") as log:
+    log.write(f"{{os.getpid()}} {{model_path.name}} {{device}}\\n")
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def log_message(self, format, *fmt_args):
+        return
+
+    def do_GET(self):
+        if self.path == "/health":
+            body = json.dumps({{"status": "ok"}}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        self.send_response(404)
+        self.end_headers()
+
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length", "0"))
+        _ = self.rfile.read(length)
+        with (here / "requests").open("a") as log:
+            log.write(f"{{model_path.name}}\\n")
+        body = json.dumps({{"text": f"Heard by {{model_path.stem}}"}}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+"""
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Atlas pins no local speech runtime on Windows")
+def test_local_speech_server_stays_warm_across_takes_switches_models_and_recovers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import os
+    import signal
+
+    from atlas.speech_models import PARAKEET_V2
+    from atlas.voice.local_stt import LocalStt
+
+    monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
+    place = local_models.location()
+    place.executable.parent.mkdir(parents=True)
+    place.executable.write_text(_SERVE_RUNTIME)
+    place.executable.chmod(0o700)
+    for model in (PARAKEET_V3, PARAKEET_V2, VOICE_DETECTOR):
+        with place.weights(model).open("wb") as file:
+            file.truncate(model.weights.size)
+
+    def _fake_vad(_: Path) -> _SimpleVad:
+        return _SimpleVad()
+
+    monkeypatch.setattr(voice_detector, "session_at", _fake_vad)
+
+    runtime_dir = place.executable.parent
+    models = LocalModels()
+
+    async def exercise() -> None:
+        try:
+            await local_stt.warm_up(PARAKEET_V3)
+            for idx in range(2):
+                stream = await LocalStt(PARAKEET_V3, models, _clock).open(take_id=f"warm-{idx}")
+                await stream.send(SPEECH)
+                assert await stream.finish() == f"Heard by {PARAKEET_V3.weights.name[:-5]}"
+
+            starts = (runtime_dir / "starts").read_text().splitlines()
+            assert len(starts) == 1, (
+                f"expected 1 server start across warm_up + 2 takes, got {starts}"
+            )
+
+            # Kill the resident server to verify crash recovery on the next take.
+            first_pid = int(starts[0].split()[0])
+            os.kill(first_pid, signal.SIGKILL)
+            until(lambda: _pid_gone(first_pid))
+
+            stream = await LocalStt(PARAKEET_V3, models, _clock).open(take_id="recovered")
+            await stream.send(SPEECH)
+            assert await stream.finish() == f"Heard by {PARAKEET_V3.weights.name[:-5]}"
+            starts = (runtime_dir / "starts").read_text().splitlines()
+            assert len(starts) == 2
+
+            # Switching local models restarts the resident server with the new weights.
+            stream = await LocalStt(PARAKEET_V2, models, _clock).open(take_id="switch")
+            await stream.send(SPEECH)
+            assert await stream.finish() == f"Heard by {PARAKEET_V2.weights.name[:-5]}"
+            starts = (runtime_dir / "starts").read_text().splitlines()
+            assert len(starts) == 3
+            assert PARAKEET_V2.weights.name in starts[2]
+        finally:
+            await local_stt.close()
+
+    asyncio.run(exercise())
+
+
+def _pid_gone(pid: int) -> bool:
+    import os
+
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return True
+    return False
+
+
+def test_macos_arm64_pins_metal_runtime_with_auto_device(monkeypatch: pytest.MonkeyPatch) -> None:
+    import platform as std_platform
+
+    monkeypatch.setattr(std_platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(std_platform, "machine", lambda: "arm64")
+    installed = local_models.location()
+    assert installed.executable.parent.parent.name.endswith("-macos-aarch64-metal")
+    assert installed.device == "auto"
+
+    monkeypatch.setattr(std_platform, "system", lambda: "Linux")
+    monkeypatch.setattr(std_platform, "machine", lambda: "x86_64")
+    linux_installed = local_models.location()
+    assert linux_installed.executable.parent.parent.name.endswith("-linux-x86_64-cpu")
+    assert linux_installed.device == "cpu"
