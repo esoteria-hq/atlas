@@ -164,16 +164,25 @@ export function useConnectorsPageState() {
 }
 
 export function ConnectorsBody({
-  state: provided,
   after,
   showLine = false,
 }: {
-  state?: ReturnType<typeof useConnectorsPageState>;
   after?: ReactNode;
   showLine?: boolean;
 }) {
-  const own = useConnectorsPageState();
-  const s = provided ?? own;
+  const state = useConnectorsPageState();
+  return <ConnectorsContent state={state} after={after} showLine={showLine} />;
+}
+
+export function ConnectorsContent({
+  state: s,
+  after,
+  showLine = false,
+}: {
+  state: ReturnType<typeof useConnectorsPageState>;
+  after?: ReactNode;
+  showLine?: boolean;
+}) {
   return (
     <div className="flex flex-col gap-8">
       {showLine && (!s.read.isError || s.local.length > 0) && (

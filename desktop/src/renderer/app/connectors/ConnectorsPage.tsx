@@ -2,7 +2,7 @@
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsScreen.tsx.
 import { Page } from "../../components/page";
 import { useScreenMeta } from "../shell/screen-meta";
-import { ConnectorsBody, ConnectorsLine, useConnectorsPageState } from "./ConnectorsBody";
+import { ConnectorsContent, ConnectorsLine, useConnectorsPageState } from "./ConnectorsBody";
 import { AddCustomConnector } from "./CustomMcp";
 import { OtherWaysIn } from "./OtherWaysIn";
 
@@ -27,7 +27,7 @@ export function ConnectorsPage() {
         )
       }
     >
-      <ConnectorsBody state={state} after={<OtherWaysIn />} />
+      <ConnectorsContent state={state} after={<OtherWaysIn />} />
     </Page>
   );
 }

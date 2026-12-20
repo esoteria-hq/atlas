@@ -425,7 +425,7 @@ function SkillInspectDrawer({ skill, onClose }: { skill: SkillView; onClose: () 
       <PanelGroup label="Instructions (SKILL.md)">
         <div className="rounded-paper bg-paper p-3.5 text-meta text-ink-2 shadow-line">
           {read.isPending ? (
-            <p className="m-0 text-faint text-ink-3">Loading instructions...</p>
+            <p className="m-0 text-faint text-ink-3">Loading instructions…</p>
           ) : read.isError || !read.data ? (
             <p className="m-0 text-faint text-ink-3">Could not load this skill.</p>
           ) : (
