@@ -291,6 +291,7 @@ export function Composer({
       setCaretState({ session: sessionId, pos: next.length });
     },
     disabled: !canSend,
+    fieldRef: field,
   });
 
   const submit = async (event: FormEvent) => {
@@ -358,7 +359,9 @@ export function Composer({
       aria-haspopup={mentionOpen || emojiOpen || codeOpen ? "listbox" : undefined}
       placeholder={
         dictate.listening
-          ? "Listening…"
+          ? dictate.warming
+            ? "Warming up speech…"
+            : "Listening…"
           : (placeholder ??
             (codeSession
               ? "Ask Atlas Code to read, edit, test, or review… (@file, /skill)"

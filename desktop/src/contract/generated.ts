@@ -17273,6 +17273,12 @@ export interface DictateOutcome {
 
 export type DictateFrame = DictateStart | DictateStop | DictateCancel | DictateOutcome;
 
+/** Startup readiness update sent when opening speech recognition takes noticeable time. */
+export interface VoiceStatus {
+  type: "status";
+  status: "warming" | "listening";
+}
+
 /** The take's running text so far. */
 export interface TranscriptPartial {
   type: "transcript.partial";
@@ -17324,7 +17330,7 @@ export interface VoiceError {
   code: VoiceErrorCode;
 }
 
-export type DictateEvent = TranscriptPartial | TranscriptFinal | VoiceError;
+export type DictateEvent = VoiceStatus | TranscriptPartial | TranscriptFinal | VoiceError;
 
 // atlas.api.contracts.voice_memos: Playing a voice memo Atlas sent: its stretches of words, then
 // each stretch's speech, which the engine has Deepgram make the first time it is asked for and

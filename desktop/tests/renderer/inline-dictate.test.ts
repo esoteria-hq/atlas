@@ -180,4 +180,76 @@ describe("startInlineDictate latency and reliability", () => {
     await vi.advanceTimersByTimeAsync(FINAL_TEXT_WITHIN_MS + 200);
     expect(await settled).toBe("Atlas can't hear right now.");
   });
+
+  it("retains and disconnects the media stream source node and forwards status updates", async () => {
+    const sourceDisconnect = vi.fn();
+    const workletDisconnect = vi.fn();
+    const statuses: string[] = [];
+    let deliver: (data: string) => void = () => {};
+
+    class StatusSocket {
+      static readonly OPEN = 1;
+      readyState = 1;
+      binaryType = "arraybuffer";
+      onopen: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      onmessage: ((event: { data: string }) => void) | null = null;
+      onclose: (() => void) | null = null;
+
+      constructor() {
+        deliver = (data: string) => {
+          this.onmessage?.({ data });
+        };
+        queueMicrotask(() => this.onopen?.());
+      }
+
+      send() {}
+      close() {
+        this.readyState = 3;
+        this.onclose?.();
+      }
+    }
+
+    vi.stubGlobal("window", { atlas: {} });
+    vi.stubGlobal("WebSocket", StatusSocket);
+    vi.stubGlobal("navigator", {
+      mediaDevices: {
+        getUserMedia: vi.fn(async () => ({ getTracks: () => [{ stop: vi.fn() }] })),
+      },
+    });
+    vi.stubGlobal(
+      "AudioContext",
+      class {
+        state = "running";
+        resume = vi.fn(async () => {});
+        audioWorklet = { addModule: vi.fn(async () => {}) };
+        createMediaStreamSource = vi.fn(() => ({
+          connect: vi.fn(),
+          disconnect: sourceDisconnect,
+        }));
+        close = vi.fn(async () => {});
+      },
+    );
+    vi.stubGlobal(
+      "AudioWorkletNode",
+      class {
+        disconnect = workletDisconnect;
+        port = {
+          onmessage: null,
+          postMessage: vi.fn(),
+        };
+      },
+    );
+
+    const take = await startInlineDictate(fakeEngine(), {
+      onStatus: (status) => statuses.push(status),
+    });
+    deliver(JSON.stringify({ type: "status", status: "warming" }));
+    deliver(JSON.stringify({ type: "status", status: "listening" }));
+    expect(statuses).toEqual(["warming", "listening"]);
+
+    take.cancel();
+    expect(sourceDisconnect).toHaveBeenCalledTimes(1);
+    expect(workletDisconnect).toHaveBeenCalledTimes(1);
+  });
 });

@@ -44,6 +44,7 @@ export function AskBox() {
       setCaret(next.length);
     },
     disabled: busy,
+    fieldRef: field,
   });
   const ready =
     text.trim().length > 0 || dictate.listening || (takesFiles && files.files.length > 0);
@@ -111,7 +112,13 @@ export function AskBox() {
             aria-label="Ask Atlas"
             data-ui-anchor="ask"
             data-search-field=""
-            placeholder={dictate.listening ? "Listening…" : "Talk to Atlas, or type"}
+            placeholder={
+              dictate.listening
+                ? dictate.warming
+                  ? "Warming up speech…"
+                  : "Listening…"
+                : "Talk to Atlas, or type"
+            }
             dir="auto"
             value={text}
             onChange={(event) => {

@@ -1,11 +1,18 @@
 // Voice keys: inline live-streaming DictateKey in a chat box (desktop via /voice/dictate and web
 // via window.atlas.voice), plus TalkKey in the website's top bar to work the page by voice.
-import { type KeyboardEvent as ReactKeyboardEvent, use, useEffect, useRef, useState } from "react";
-import type { HeardOutcome, VoiceTake } from "../../preload/bridge";
+import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  type RefObject,
+  use,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import type { HeardOutcome, VoiceStatusKind, VoiceTake } from "../../preload/bridge";
 import { EngineContext } from "../api/engine-context";
 import { attempt } from "../lib/attempt";
 import { startInlineDictate } from "../lib/inline-dictate";
-import { every } from "../lib/timers";
+import { every, nextFrame } from "../lib/timers";
 import { Icon } from "./icon";
 import { toast } from "./toast";
 import { Button } from "./ui/button";
@@ -60,6 +67,7 @@ function errorMessageOf(caught: unknown): string {
 interface InlineDictateController {
   available: boolean;
   listening: boolean;
+  warming: boolean;
   busy: boolean;
   seconds: number;
   level: number;
@@ -73,16 +81,19 @@ export function useInlineDictate({
   text,
   setText,
   disabled,
+  fieldRef,
   onCommitted,
 }: {
   text: string;
   setText: (next: string) => void;
   disabled?: boolean | undefined;
+  fieldRef?: RefObject<HTMLTextAreaElement | null> | undefined;
   onCommitted?: ((next: string) => void) | undefined;
 }): InlineDictateController {
   const voice = window.atlas.voice;
   const engine = use(EngineContext);
   const [take, setTake] = useState<VoiceTake<string> | null>(null);
+  const [warming, setWarming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [level, setLevel] = useState(0);
@@ -92,19 +103,21 @@ export function useInlineDictate({
   const baseRef = useRef("");
   const textRef = useRef(text);
   const setTextRef = useRef(setText);
+  const fieldRefLatest = useRef(fieldRef);
   const onCommittedRef = useRef(onCommitted);
   useEffect(() => {
     textRef.current = text;
     setTextRef.current = setText;
+    fieldRefLatest.current = fieldRef;
     onCommittedRef.current = onCommitted;
   });
 
   const listening = take !== null;
 
   useEffect(() => {
-    if (!listening) return;
+    if (!listening || warming) return;
     return every(1000, () => setSeconds((current) => current + 1));
-  }, [listening]);
+  }, [listening, warming]);
 
   useEffect(
     () => () => {
@@ -114,32 +127,48 @@ export function useInlineDictate({
     [],
   );
 
+  const scrollFieldToTail = () => {
+    nextFrame(() => {
+      const target = fieldRefLatest.current?.current;
+      if (target) target.scrollTop = target.scrollHeight;
+    });
+  };
+
   const start = async () => {
     if (disabled || busyRef.current || activeTake.current) return;
     if (!voice && !engine) return;
     busyRef.current = true;
     setBusy(true);
+    setWarming(false);
     setSeconds(0);
     setLevel(0);
     baseRef.current = textRef.current;
 
     const onPartial = (partial: string) => {
       if (!activeTake.current) return;
+      setWarming(false);
       const next = joinDictated(baseRef.current, partial);
       setTextRef.current(next);
+      scrollFieldToTail();
+    };
+    const onStatus = (status: VoiceStatusKind) => {
+      if (!activeTake.current) return;
+      setWarming(status === "warming");
     };
     const onError = (message: string) => {
       if (!activeTake.current) return;
       activeTake.current = null;
       setTake(null);
+      setWarming(false);
       setLevel(0);
       setTextRef.current(baseRef.current);
       toast(message || CANT_HEAR);
     };
 
     const startTake = () => {
-      if (voice) return voice.dictate(setLevel, onPartial);
-      if (engine) return startInlineDictate(engine, { onPartial, onLevel: setLevel, onError });
+      if (voice) return voice.dictate(setLevel, onPartial, onStatus);
+      if (engine)
+        return startInlineDictate(engine, { onPartial, onLevel: setLevel, onStatus, onError });
       return Promise.reject(new Error("Atlas can't hear right now."));
     };
     const done = await attempt(
@@ -151,6 +180,7 @@ export function useInlineDictate({
     if (!done.ok) {
       activeTake.current = null;
       setTake(null);
+      setWarming(false);
       setLevel(0);
       toast(errorMessageOf(done.error));
     }
@@ -165,6 +195,7 @@ export function useInlineDictate({
     setBusy(true);
     activeTake.current = null;
     setTake(null);
+    setWarming(false);
     setLevel(0);
     const done = await attempt(current.stop());
     busyRef.current = false;
@@ -176,6 +207,7 @@ export function useInlineDictate({
     }
     const next = joinDictated(baseRef.current, done.value);
     setTextRef.current(next);
+    scrollFieldToTail();
     onCommittedRef.current?.(next);
     return next;
   };
@@ -185,6 +217,7 @@ export function useInlineDictate({
     if (!current) return;
     activeTake.current = null;
     setTake(null);
+    setWarming(false);
     setLevel(0);
     current.cancel();
     setTextRef.current(baseRef.current);
@@ -198,6 +231,7 @@ export function useInlineDictate({
   return {
     available: Boolean(voice || engine),
     listening,
+    warming,
     busy,
     seconds,
     level,
@@ -282,7 +316,7 @@ function DictateControls({
               />
             ))}
           </span>
-          <span>{formatElapsed(controller.seconds)}</span>
+          <span>{controller.warming ? "Warming…" : formatElapsed(controller.seconds)}</span>
           <Icon name="stop" size="xs" className="text-ink" />
         </button>
       </div>

@@ -201,6 +201,7 @@ function voiceEventOf(text: string): VoiceEvent | null {
   const fields: Record<string, unknown> = isRecord(event) ? event : {};
   const { type, code } = fields;
   const words = fields["text"];
+  if (type === "status") return null;
   if (type === "transcript.partial") {
     const heard = fields["heard_ms"];
     if (typeof words !== "string") return null;

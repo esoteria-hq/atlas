@@ -3,7 +3,13 @@
 // its key), as main does for the desktop. A Dictate take gives back the words; a Compose press
 // hands them to the window's own listener (compose.onHeard), which works the page as Compose over
 // Atlas's window does (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md).
-import type { Hearing, HeardOutcome, VoiceBridge, VoiceTake } from "../src/preload/bridge";
+import type {
+  Hearing,
+  HeardOutcome,
+  VoiceBridge,
+  VoiceStatusKind,
+  VoiceTake,
+} from "../src/preload/bridge";
 import { loudness } from "../src/renderer/lib/level";
 import { Pcm16Chunker } from "../src/renderer/lib/pcm16";
 import { clientProtocols } from "../src/shared/client-version";
@@ -19,9 +25,10 @@ type CaptureMessage =
 /** `heard`: the window's Compose listener now, if it set one. */
 export function webVoice(heard: () => Heard | null): VoiceBridge {
   return {
-    dictate: (onLevel, onPartial) => take("dictate", onLevel, onPartial, async (text) => text),
+    dictate: (onLevel, onPartial, onStatus) =>
+      take("dictate", onLevel, onPartial, onStatus, async (text) => text),
     compose: (onLevel) =>
-      take("compose", onLevel, undefined, async (words): Promise<HeardOutcome> => {
+      take("compose", onLevel, undefined, undefined, async (words): Promise<HeardOutcome> => {
         if (!words.trim()) return { kind: "refused", notice: "Atlas didn't hear anything." };
         const listener = heard();
         return listener ? listener({ words, dropped: () => false }) : { kind: "unhandled" };
@@ -33,6 +40,7 @@ async function take<T>(
   kind: "dictate" | "compose",
   onLevel: ((level: number) => void) | undefined,
   onPartial: ((text: string) => void) | undefined,
+  onStatus: ((status: VoiceStatusKind) => void) | undefined,
   then: (words: string) => Promise<T>,
 ): Promise<VoiceTake<T>> {
   const socket = await opened(
@@ -51,8 +59,9 @@ async function take<T>(
     socket.onmessage = (message: MessageEvent<string>) => {
       const event = readJson(message.data);
       if (!isRecord(event)) return;
-      const { type, text, code } = event;
-      if (type === "transcript.partial" && typeof text === "string" && text.trim())
+      const { type, text, code, status } = event;
+      if (type === "status" && (status === "warming" || status === "listening")) onStatus?.(status);
+      else if (type === "transcript.partial" && typeof text === "string" && text.trim())
         onPartial?.(text);
       else if (type === "transcript.final" && typeof text === "string") resolve(text);
       else if (type === "error") reject(new Error(failure(code)));
@@ -95,6 +104,8 @@ class Microphone {
   private constructor(
     private readonly context: AudioContext,
     private readonly stream: MediaStream,
+    private readonly source: MediaStreamAudioSourceNode,
+    private readonly capture: AudioWorkletNode,
     private readonly chunker: Pcm16Chunker,
     private readonly onLevel: ((level: number) => void) | undefined,
   ) {}
@@ -120,8 +131,9 @@ class Microphone {
       };
       // The worklet posts audio only for a take it was told of; a website take has one at a time.
       capture.port.postMessage({ kind: "start", takeId: "web" });
-      context.createMediaStreamSource(stream).connect(capture);
-      return new Microphone(context, stream, chunker, onLevel);
+      const source = context.createMediaStreamSource(stream);
+      source.connect(capture);
+      return new Microphone(context, stream, source, capture, chunker, onLevel);
     } catch (error) {
       for (const track of stream.getTracks()) track.stop();
       void context?.close();
@@ -132,6 +144,8 @@ class Microphone {
   /** `flush`: the last words live in the tail, so a stop sends it; a cancel doesn't. */
   close(flush = true): void {
     if (flush) this.chunker.flush();
+    this.source.disconnect?.();
+    this.capture.disconnect?.();
     for (const track of this.stream.getTracks()) track.stop();
     void this.context.close();
     this.onLevel?.(0);

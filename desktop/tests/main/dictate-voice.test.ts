@@ -200,6 +200,20 @@ describe("the voice socket's events", () => {
     await expect(stopped).rejects.toThrow("cancelled");
   });
 
+  it("ignores startup status frames without failing the take", async () => {
+    const { take, socket, failures, partials } = openTake();
+
+    socket.says(JSON.stringify({ type: "status", status: "warming" }));
+    socket.says(JSON.stringify({ type: "status", status: "listening" }));
+    socket.says(JSON.stringify({ type: "transcript.partial", text: "Ready" }));
+    const stopped = take.stop();
+    socket.says(JSON.stringify({ type: "transcript.final", take_id: "take-1", text: "Ready now" }));
+
+    await expect(stopped).resolves.toBe("Ready now");
+    expect(partials).toEqual(["Ready"]);
+    expect(failures).toEqual([]);
+  });
+
   it("a frame that isn't JSON is passed over, and the take goes on", async () => {
     const { take, socket, failures, partials } = openTake();
 
