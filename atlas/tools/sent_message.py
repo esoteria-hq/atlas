@@ -34,6 +34,11 @@ type SentType = Literal["text", "attachment"]
 SENT_TYPES: tuple[SentType, ...] = ("text", "attachment")
 
 VOICE_MEMO_IS_WORDS = "voice_memo is only for type:text without images: the memo is words alone."
+VOICE_CHANNEL_PREFIX = "voice:"
+VOICE_CHANNEL_IS_PLAIN_TEXT = (
+    "A voice:<call> channel carries plain text only: no markdown lists, images, attachments, "
+    "widgets, cards, coding_jobs, or voice_memo. Send files or cards to the chat with no channel."
+)
 
 MOST_CARDS = 5
 CARDS_ARE_IDS = (
@@ -76,6 +81,7 @@ class SentMessage:
     info_cards: tuple[dict[str, Any], ...] = ()
     cards_at: int | None = None
     coding_jobs: tuple[str, ...] = ()
+    channel: str | None = None
 
     def files(self) -> tuple[SentFile, ...]:
         """Every file it carries, its images first."""
@@ -396,7 +402,14 @@ def read_sent(args: dict[str, Any]) -> SentMessage | Question | str:
     if not isinstance(content, str):
         return "content is Markdown text."
     if kind == WIDGET:
-        return _widget(args, content)
+        return (
+            VOICE_CHANNEL_IS_PLAIN_TEXT
+            if args.get("channel") is not None
+            else _widget(args, content)
+        )
+    channel = _channel(args.get("channel"))
+    if isinstance(channel, tuple):
+        return channel[0]
     end_turn = args.get("end_turn") is True
     voice_memo = args.get("voice_memo") is True
     if voice_memo and (kind != "text" or args.get("images")):
@@ -405,15 +418,39 @@ def read_sent(args: dict[str, Any]) -> SentMessage | Question | str:
     if isinstance(jobs, str):
         return jobs
     if kind == "attachment":
-        url, alt = args.get("url"), args.get("alt", "")
-        file = _file(url, alt)
-        if isinstance(file, str):
-            return file
-        return SentMessage(
-            "attachment", content.strip(), attachment=file, end_turn=end_turn, coding_jobs=jobs
-        )
+        return _attachment_send(args, content, end_turn=end_turn, jobs=jobs, channel=channel)
+    return _text_send(args, content, jobs=jobs, channel=channel)
+
+
+def _attachment_send(
+    args: dict[str, Any],
+    content: str,
+    *,
+    end_turn: bool,
+    jobs: tuple[str, ...],
+    channel: str | None,
+) -> SentMessage | str:
+    if channel is not None:
+        return VOICE_CHANNEL_IS_PLAIN_TEXT
+    file = _file(args.get("url"), args.get("alt", ""))
+    if isinstance(file, str):
+        return file
+    return SentMessage(
+        "attachment", content.strip(), attachment=file, end_turn=end_turn, coding_jobs=jobs
+    )
+
+
+def _text_send(
+    args: dict[str, Any],
+    content: str,
+    *,
+    jobs: tuple[str, ...],
+    channel: str | None,
+) -> SentMessage | str:
     if not content.strip():
         return "A text message needs its words in content."
+    end_turn = args.get("end_turn") is True
+    voice_memo = args.get("voice_memo") is True
     images = _images(args.get("images"))
     if isinstance(images, str):
         return images
@@ -422,6 +459,8 @@ def read_sent(args: dict[str, Any]) -> SentMessage | Question | str:
         return cards
     if (cards or jobs) and voice_memo:
         return _CARDS_ARE_WORDS_TOO
+    if channel is not None and (images or cards or jobs or voice_memo):
+        return VOICE_CHANNEL_IS_PLAIN_TEXT
     return SentMessage(
         "text",
         content.strip(),
@@ -430,7 +469,19 @@ def read_sent(args: dict[str, Any]) -> SentMessage | Question | str:
         voice_memo=voice_memo,
         cards=cards,
         coding_jobs=jobs,
+        channel=channel,
     )
+
+
+def _channel(value: object) -> str | None | tuple[str]:
+    if value is None:
+        return None
+    if not isinstance(value, str) or not value.strip():
+        return ("channel must be a voice:<call> address or omitted.",)
+    cleaned = value.strip()
+    if not cleaned.startswith(VOICE_CHANNEL_PREFIX) or len(cleaned) <= len(VOICE_CHANNEL_PREFIX):
+        return ("channel must be a voice:<call> address or omitted.",)
+    return cleaned
 
 
 def _job_ids(value: object) -> tuple[str, ...] | str:

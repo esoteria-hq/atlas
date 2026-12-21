@@ -13,7 +13,7 @@ type _Phase = Literal[
     "in_primitive",
     "done",
 ]
-type _StringRole = Literal["key", "content", "type", "skip"]
+type _StringRole = Literal["key", "content", "type", "channel", "skip"]
 
 _ESCAPES: dict[str, str] = {
     '"': '"',
@@ -67,12 +67,7 @@ class SendStreamParser:
                 break
             if self._phase == "in_string":
                 if self._feed_string_char(ch, out):
-                    if self._string_role == "key":
-                        self._key = "".join(self._string_buf)
-                    elif self._string_role == "type" and "".join(self._string_buf) != "text":
-                        retract = self._suppress() or retract
-                    self._string_buf.clear()
-                    self._phase = self._after_string
+                    retract = self._finish_string() or retract
                 continue
             if self._phase == "in_primitive":
                 if ch in " \t\r\n,}]":
@@ -130,6 +125,8 @@ class SendStreamParser:
                     if self._key == "content"
                     else "type"
                     if self._key == "type"
+                    else "channel"
+                    if self._key == "channel"
                     else "skip"
                 )
                 self._begin_string(role, "expect_comma")
@@ -194,8 +191,21 @@ class SendStreamParser:
         if self._string_role == "content":
             if not self._suppressed:
                 out.append(ch)
-        elif self._string_role in ("key", "type"):
+        elif self._string_role in ("key", "type", "channel"):
             self._string_buf.append(ch)
+
+    def _finish_string(self) -> bool:
+        value = "".join(self._string_buf)
+        self._string_buf.clear()
+        self._phase = self._after_string
+        if self._string_role == "key":
+            self._key = value
+            return False
+        if (self._string_role == "type" and value != "text") or (
+            self._string_role == "channel" and value.startswith("voice:")
+        ):
+            return self._suppress()
+        return False
 
     def _finish_primitive(self) -> bool:
         token = "".join(self._primitive_buf)

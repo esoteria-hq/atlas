@@ -194,6 +194,15 @@ class CodeAdvisorPort(Protocol):
     def __call__(self, question: str, *, context_note: str = "") -> Awaitable[str]: ...
 
 
+class VoiceChannelDeliver(Protocol):
+    """Delivers a `SendToUser(channel="voice:<call>")` update to an active voice call.
+
+    Returns None when delivered, or a plain refusal reason when the call is closed or unreachable.
+    """
+
+    def __call__(self, session_id: str, channel: str, text: str) -> str | None: ...
+
+
 @dataclass(frozen=True)
 class ServiceContext:
     """External service ports a tool call may reach (providers, cloud computer, web, devices)."""
@@ -210,6 +219,8 @@ class ServiceContext:
     coding_wire: CodingWireLookup | None = None
     # Read-only reviewer consultation for Atlas Code runs (`CodeAdvisor`).
     ask_advisor: CodeAdvisorPort | None = None
+    # Delivers spoken-channel `SendToUser` updates to an active voice call (`VoiceCallRegistry`).
+    deliver_voice_channel: VoiceChannelDeliver | None = None
 
 
 @dataclass(frozen=True)

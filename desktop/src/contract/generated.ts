@@ -17332,6 +17332,150 @@ export interface VoiceError {
 
 export type DictateEvent = VoiceStatus | TranscriptPartial | TranscriptFinal | VoiceError;
 
+// atlas.api.contracts.voice_call: WS /voice/call: full-duplex live voice call frames, desktop/web
+// -> server and back.
+// Binary WebSocket frames carry raw mono Int16 PCM: - Client -> server: 16 kHz PCM from the
+// microphone. - Server -> client: 24 kHz PCM synthesized speech output.
+
+export const VOICE_CALL_INPUT_SAMPLE_RATE = 16000;
+
+export const VOICE_CALL_OUTPUT_SAMPLE_RATE = 24000;
+
+export type VoiceCallStateKind =
+  "connecting" | "listening" | "thinking" | "speaking" | "muted" | "ended";
+
+export type VoiceCallRole = "user" | "assistant";
+
+export type VoiceCallWorkStatus = "started" | "landed";
+
+export type VoiceCallErrorCode =
+  | "bad_request"
+  | "session_not_found"
+  | "call_already_active"
+  | "stt_unavailable"
+  | "tts_unavailable"
+  | "model_error";
+
+/** First frame of a live voice call; binds the call to a Teammate or Normal Chat session. */
+export interface VoiceCallStart {
+  type: "start";
+  call_id: string;
+  session_id: string;
+  voice?: string | null;
+  speed?: number | null;
+  language?: string | null;
+  greet?: boolean;
+}
+
+/** Mute or unmute microphone audio; muting mid-utterance flushes pending speech. */
+export interface VoiceCallMute {
+  type: "mute";
+  muted: boolean;
+}
+
+/** Caller interrupted Atlas while speaking; carries how many ms of audio actually played. */
+export interface VoiceCallBargeIn {
+  type: "barge_in";
+  heard_ms: number;
+}
+
+/** Text sent during an active call (either a typed chat line or a spoken turn). */
+export interface VoiceCallText {
+  type: "text";
+  text: string;
+  as_spoken?: boolean;
+}
+
+/** Update call voice, playback speed, or spoken language while the call is live. */
+export interface VoiceCallUpdateSettings {
+  type: "settings";
+  voice?: string | null;
+  speed?: number | null;
+  language?: string | null;
+}
+
+/** Hang up cleanly, save the call transcript, and notify the main agent if work is owed. */
+export interface VoiceCallEnd {
+  type: "end";
+}
+
+export type VoiceCallClientFrame =
+  | VoiceCallStart
+  | VoiceCallMute
+  | VoiceCallBargeIn
+  | VoiceCallText
+  | VoiceCallUpdateSettings
+  | VoiceCallEnd;
+
+/** Call opened and registered; binary audio frames may flow in both directions. */
+export interface VoiceCallReady {
+  type: "ready";
+  call_id: string;
+  session_id: string;
+  teammate_id?: string | null;
+  agent_name: string;
+  sample_rate_in?: number;
+  sample_rate_out?: number;
+  tts_backend: string;
+  voice: string;
+  speed: number;
+}
+
+/** Current live phase of the voice call. */
+export interface VoiceCallState {
+  type: "state";
+  state: VoiceCallStateKind;
+}
+
+/** Incremental or final spoken transcript line for the caller or Atlas. */
+export interface VoiceCallTranscript {
+  type: "transcript";
+  role: VoiceCallRole;
+  text: string;
+  final: boolean;
+  item_id: string;
+  replaced?: boolean;
+}
+
+/** Atlas stopped speaking on barge-in and recorded the heard prefix. */
+export interface VoiceCallInterrupted {
+  type: "interrupted";
+  item_id: string;
+  heard_ms: number;
+  heard_text: string;
+}
+
+/** Status of background work relayed between the voice agent and the main agent. */
+export interface VoiceCallWork {
+  type: "work";
+  status: VoiceCallWorkStatus;
+  summary: string;
+}
+
+/** Recoverable or fatal error reported on the live voice call socket. */
+export interface VoiceCallError {
+  type: "error";
+  code: VoiceCallErrorCode;
+  message: string;
+}
+
+/** Final receipt emitted right before the server closes the call socket. */
+export interface VoiceCallEnded {
+  type: "ended";
+  call_id: string;
+  duration_ms: number;
+  turns_count: number;
+}
+
+export type VoiceCallServerEvent =
+  | VoiceCallReady
+  | VoiceCallState
+  | VoiceCallTranscript
+  | VoiceCallInterrupted
+  | VoiceCallWork
+  | VoiceCallError
+  | VoiceCallEnded;
+
 // atlas.api.contracts.voice_memos: Playing a voice memo Atlas sent: its stretches of words, then
 // each stretch's speech, which the engine has Deepgram make the first time it is asked for and
 // keeps (docs/adr/2026-11-04-atlas-speaks-voice-memos-with-deepgram-aura-2.md).

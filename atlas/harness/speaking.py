@@ -104,6 +104,8 @@ def _complete_send_to_user(
     begun = started.get(call_id)
     if ok and begun:
         sent = _sent(connection, session_id, call_id, begun.arguments)
+        if isinstance(sent, SentMessage) and sent.channel is not None:
+            return MessageSentRetract(call_id) if was_streaming else None
         if message := turn.sent(sent):
             return MessageSent(call_id, message)
     return MessageSentRetract(call_id) if was_streaming else None
