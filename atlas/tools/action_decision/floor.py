@@ -233,14 +233,21 @@ def _target_words_clear(target: JsonObject, *, require_named: bool) -> bool:
     if target.get("is_atlas") is True:
         return False
     words = " ".join(str(target.get(key) or "") for key in ("title", "description"))
-    return (not require_named or bool(words.strip())) and _APP_FLOOR.search(words) is None
+    if _APP_FLOOR.search(words) is not None:
+        return False
+    if not require_named:
+        return True
+    app = str(target.get("app") or "").strip()
+    return bool(words.strip()) or bool(app)
 
 
 def screen_input_clear(name: str, arguments: JsonObject, target: JsonObject | None) -> bool:
     """Whether a foreground full-desktop screen input (`ClickComputerScreen`, `DragComputerScreen`,
     `PressKeyOnComputerScreen`, `TypeOnComputerScreen`) is clear of the fixed floor: drags,
-    destructive shortcuts, unknown or unnamed hit-tested targets, Atlas windows, and sensitive
-    AX/UI controls (send, pay, delete, grant, revoke, transfer, etc.) always keep their card."""
+    destructive shortcuts, completely unidentified targets (no app and no label), Atlas windows,
+    and sensitive AX/UI controls (send, pay, delete, grant, revoke, transfer, etc.) always keep
+    their card. Unlabeled canvas/chrome controls inside an identified non-Atlas app clear the floor
+    so Auto Review can judge them."""
     name = current_name(name)
     if name == "PressKeyOnComputerScreen":
         return not _is_destructive_key(arguments)

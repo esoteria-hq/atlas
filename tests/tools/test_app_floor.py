@@ -103,6 +103,23 @@ def test_foreground_screen_click_on_named_ordinary_control_is_clear_of_fixed_flo
     assert screen_input_clear("ClickComputerScreen", args, {"role": "AXButton", "title": "Next"})
 
 
+def test_screen_click_on_unlabeled_control_in_known_app_clears_floor() -> None:
+    args = {"observation_id": "obs-1", "x": 86, "y": 60, "step": "Focus Spotify"}
+    assert screen_input_clear(
+        "ClickComputerScreen", args, {"app": "Spotify", "role": "AXGroup", "title": ""}
+    )
+    assert not screen_input_clear(
+        "ClickComputerScreen",
+        args,
+        {"app": "Spotify", "role": "AXButton", "title": "Delete playlist"},
+    )
+    assert not screen_input_clear(
+        "ClickComputerScreen",
+        args,
+        {"app": "Atlas", "role": "AXGroup", "title": "", "is_atlas": True},
+    )
+
+
 def test_foreground_screen_drag_and_destructive_shortcuts_keep_their_card() -> None:
     assert not screen_input_clear(
         "DragComputerScreen",

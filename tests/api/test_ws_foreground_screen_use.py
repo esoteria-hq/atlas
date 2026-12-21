@@ -88,6 +88,7 @@ def _context(
     *,
     permission_level: Any = "auto_review",
     look_at: Any = None,
+    auto_review: Any = None,
 ) -> ToolContext:
     async def default_look(picture: Picture, question: str, *, rep_file: bool = False) -> str:
         _ = rep_file
@@ -102,7 +103,7 @@ def _context(
         clock=clock,
         services=ServiceContext(devices=devices, look_at=look_at or default_look),
         run_state=RunContext(trigger="chat", tool_call_id="call-screen-1", task=task),
-        decision=DecisionContext(auto_review=ScriptedReviewer(otherwise=allow())),
+        decision=DecisionContext(auto_review=auto_review or ScriptedReviewer(otherwise=allow())),
         action=ActionContext(permission_level=permission_level),
     )
 
@@ -355,3 +356,79 @@ def test_user_aborted_stops_foreground_screen_actions_immediately(
         assert "stopped" in refused.output
         with closing(connect()) as db:
             assert screen_lease.active_lease(_context(db, chat_task, devices, clock)) is None
+
+
+def test_unlabeled_click_in_known_app_routes_through_auto_review_with_target_and_strips_step(
+    live_handles: dict[str, Any], client: TestClient, rpc: Rpc, clock: MovableClock
+) -> None:
+    from atlas.tools.tool_context import ReviewAnswer, ReviewedCall
+
+    session = rpc.call("session.create")["session_id"]
+    devices: Devices = live_handles["devices"]
+    seen_calls: list[ReviewedCall] = []
+
+    async def allow_review(call: ReviewedCall, _context: ToolContext) -> ReviewAnswer:
+        seen_calls.append(call)
+        return ReviewAnswer(
+            blocked=False,
+            failed=False,
+            reason="Ordinary click inside Spotify.",
+            proposed_allow_rule=None,
+            verdict={"decision": "ALLOW"},
+            review_id="rev-1",
+            run_id=None,
+        )
+
+    with mac_on_the_line(client, USERS_SCREEN_CONTROL, device_id="mac-fg-5") as mac:
+        chat_task, lease_id = _grant_lease(rpc, mac, devices, session, clock)
+        _look_at_screen(mac, chat_task, devices, clock, observation_id="obs-1")
+
+        args = {
+            "observation_id": "obs-1",
+            "x": 86,
+            "y": 60,
+            "step": "Focus Spotify to play English playlist",
+        }
+
+        async def decide_and_run() -> dict[str, Any]:
+            with closing(connect()) as db:
+                ctx = _context(
+                    db,
+                    chat_task,
+                    devices,
+                    clock,
+                    permission_level="auto_review",
+                    auto_review=allow_review,
+                )
+                decision = await before_a_call.decide_call("ClickComputerScreen", args, ctx)
+                assert isinstance(decision, RunsNow)
+                tool = declarations.declaration("ClickComputerScreen")
+                assert tool is not None
+                out = await cast(Awaitable[str], tool.handler(args, decision.context))
+                return json.loads(out)
+
+        def answer_spotify_hit_and_click() -> None:
+            hit_ask = mac.next_ask()
+            assert hit_ask["method"] == "screen.hit_test"
+            mac.answer(
+                hit_ask,
+                {
+                    "app": "Spotify",
+                    "pid": 57499,
+                    "bundle_id": "com.spotify.client",
+                    "ax_role": "AXGroup",
+                    "title": "",
+                    "description": "",
+                },
+            )
+            click_ask = mac.next_ask()
+            assert click_ask["method"] == "screen.click"
+            assert click_ask["params"]["lease_id"] == lease_id
+            assert "step" not in click_ask["params"]
+            mac.answer(click_ask, {"via": "events"})
+
+        result = _run_on_portal(mac, decide_and_run, answer_spotify_hit_and_click)
+        assert result["via"] == "events"
+        assert len(seen_calls) == 1
+        assert seen_calls[0].arguments["step"] == "Focus Spotify to play English playlist"
+        assert seen_calls[0].arguments["target"]["app"] == "Spotify"

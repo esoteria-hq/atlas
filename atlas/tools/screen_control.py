@@ -65,6 +65,10 @@ _OBS_DESC = (
 )
 _X_DESC = "Global horizontal screen coordinate from LookAtComputerScreen."
 _Y_DESC = "Global vertical screen coordinate from LookAtComputerScreen."
+_STEP_DESC = (
+    "Short plain-English description of what this action is for, shown in activity and approval "
+    "cards (e.g. 'Play English playlist in Spotify')."
+)
 
 
 class _LookAtScreenParams(BaseModel):
@@ -84,6 +88,7 @@ class _ClickScreenParams(BaseModel):
         le=3,
         description="1 for single click, 2 for double click, 3 for triple click.",
     )
+    step: str | None = Field(default=None, max_length=160, description=_STEP_DESC)
 
 
 class _DragScreenParams(BaseModel):
@@ -93,6 +98,7 @@ class _DragScreenParams(BaseModel):
     end_x: float = Field(description=_X_DESC)
     end_y: float = Field(description=_Y_DESC)
     button: _MouseButton | None = Field(default=None, description="Mouse button (default left).")
+    step: str | None = Field(default=None, max_length=160, description=_STEP_DESC)
 
 
 class _MoveScreenParams(BaseModel):
@@ -112,11 +118,13 @@ class _ScrollScreenParams(BaseModel):
 class _PressKeyScreenParams(BaseModel):
     observation_id: str = Field(description=_OBS_DESC)
     key: str = Field(description="The key or chord with modifiers joined by +, e.g. cmd+space.")
+    step: str | None = Field(default=None, max_length=160, description=_STEP_DESC)
 
 
 class _TypeScreenParams(BaseModel):
     observation_id: str = Field(description=_OBS_DESC)
     text: str = Field(min_length=1, description="The text to type, 1 to 20,000 characters.")
+    step: str | None = Field(default=None, max_length=160, description=_STEP_DESC)
 
 
 @dataclass(frozen=True)
@@ -312,11 +320,13 @@ _SPECS: tuple[_Spec, ...] = (
         "ClickComputerScreen",
         "screen.click",
         "Click at global screen coordinates (x, y) under the active foreground screen lease. "
-        "Requires a fresh observation_id from LookAtComputerScreen. Never clicks inside an Atlas "
-        "window; sensitive targets or unnamed controls hold on an approval card. Returns how the "
-        "click was sent. Not for driving a single app in the background (use ClickInComputerApp).",
+        "Requires a fresh observation_id from LookAtComputerScreen. Include a short plain-English "
+        "step describing what you are clicking. Never clicks inside an Atlas window; sensitive or "
+        "unidentified targets hold on an approval card. Returns how the click was sent. Not for "
+        "driving a single app in the background (use ClickInComputerApp).",
         _ClickScreenParams,
         changes=True,
+        own=("step",),
         said=_acted("Clicked"),
         step=("click", "on your screen"),
     ),
@@ -329,6 +339,7 @@ _SPECS: tuple[_Spec, ...] = (
         "background app (use DragInComputerApp).",
         _DragScreenParams,
         changes=True,
+        own=("step",),
         said=_acted("Dragged"),
         step=("drag", "on your screen"),
     ),
@@ -361,6 +372,7 @@ _SPECS: tuple[_Spec, ...] = (
         "sent. Not for pressing keys inside one background app (use PressKeyInComputerApp).",
         _PressKeyScreenParams,
         changes=True,
+        own=("step",),
         said=_acted("Pressed the key"),
         step=("press", "a key on your screen"),
     ),
@@ -373,6 +385,7 @@ _SPECS: tuple[_Spec, ...] = (
         "sent. Not for typing into one background app (use TypeInComputerApp).",
         _TypeScreenParams,
         changes=True,
+        own=("step",),
         said=_acted("Typed"),
         step=("type", "on your screen"),
     ),
