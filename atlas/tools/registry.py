@@ -785,14 +785,13 @@ async def invoke_reviewed(name: str, arguments: JsonObject, context: ToolContext
     from atlas.store.approvals import find_card
 
     card = find_card(context.database, context.action.reviewed_card_id or "")
-    matches = (
-        card is not None
-        and card.status == "sending"
-        and card.kind in ("tool.action", AUTO_REVIEW_CARD)
-        and card.payload["tool"] == name
-        and card.payload["arguments"] == arguments
-    )
-    if not matches:
+    if (
+        card is None
+        or card.status != "sending"
+        or card.kind not in ("tool.action", AUTO_REVIEW_CARD)
+        or card.payload["tool"] != name
+        or card.payload["arguments"] != arguments
+    ):
         return tool_error("This call does not match an approved action card.")
     now, called = current_tool_call(name, arguments)
     if isinstance(given := on_the_users_mac(called, context), str):
