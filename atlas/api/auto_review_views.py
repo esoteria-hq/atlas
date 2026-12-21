@@ -100,7 +100,7 @@ def _lines(card: Card) -> list[ActionLine]:
         and (target := file_write_review.inspect_write(dict(card.payload["arguments"]))) is not None
     ):
         return _write_file_lines(target)
-    if tool in DRIVES_THE_USERS_SCREEN:
+    if tool in DRIVES_THE_USERS_SCREEN or tool in _COMPUTER_INPUT_VERBS:
         return _screen_lines(tool, dict(card.payload["arguments"]), _evidence(card))
     if tool in _AS_ITS_CARD_SAYS and (drawn := _drawn(card, tool)) is not None:
         return [ActionLine(label=label, value=value) for label, value, _was in drawn.lines]
@@ -119,6 +119,30 @@ def _screen_target(evidence: dict[str, Any]) -> dict[str, Any]:
     return cast(dict[str, Any], raw) if isinstance(raw, dict) else {}
 
 
+def _screen_detail_line(
+    tool: str, arguments: dict[str, Any], *, has_lines: bool
+) -> ActionLine | None:
+    for tools, arg, label in (
+        ({"PressKeyOnComputerScreen", "PressKeyInComputerApp"}, "key", "Key"),
+        ({"TypeOnComputerScreen", "TypeInComputerApp"}, "text", "Text"),
+        ({"PerformComputerAppAction"}, "action", "Action"),
+    ):
+        if tool in tools and isinstance(arguments.get(arg), str):
+            return ActionLine(label=label, value=str(arguments[arg]))
+    if tool == "SetComputerAppValue" and arguments.get("value") is not None:
+        return ActionLine(label="Value", value=str(arguments["value"]))
+    if has_lines:
+        return None
+    x, y = arguments.get("x"), arguments.get("y")
+    if isinstance(x, (int, float)) and isinstance(y, (int, float)):
+        return ActionLine(label="Location", value=f"({x:g}, {y:g})")
+    sx, sy = arguments.get("start_x"), arguments.get("start_y")
+    ex, ey = arguments.get("end_x"), arguments.get("end_y")
+    if all(isinstance(v, (int, float)) for v in (sx, sy, ex, ey)):
+        return ActionLine(label="Path", value=f"({sx:g}, {sy:g}) to ({ex:g}, {ey:g})")
+    return None
+
+
 def _screen_lines(
     tool: str, arguments: dict[str, Any], evidence: dict[str, Any]
 ) -> list[ActionLine]:
@@ -133,21 +157,8 @@ def _screen_lines(
     control = target.get("title") or target.get("description")
     if isinstance(control, str) and control.strip():
         lines.append(ActionLine(label="Control", value=control.strip()))
-    if tool == "PressKeyOnComputerScreen" and isinstance(arguments.get("key"), str):
-        lines.append(ActionLine(label="Key", value=str(arguments["key"])))
-    elif tool == "TypeOnComputerScreen" and isinstance(arguments.get("text"), str):
-        lines.append(ActionLine(label="Text", value=str(arguments["text"])))
-    elif not lines:
-        x, y = arguments.get("x"), arguments.get("y")
-        if isinstance(x, (int, float)) and isinstance(y, (int, float)):
-            lines.append(ActionLine(label="Location", value=f"({x:g}, {y:g})"))
-        else:
-            sx, sy = arguments.get("start_x"), arguments.get("start_y")
-            ex, ey = arguments.get("end_x"), arguments.get("end_y")
-            if all(isinstance(v, (int, float)) for v in (sx, sy, ex, ey)):
-                lines.append(
-                    ActionLine(label="Path", value=f"({sx:g}, {sy:g}) to ({ex:g}, {ey:g})")
-                )
+    if (detail := _screen_detail_line(tool, arguments, has_lines=bool(lines))) is not None:
+        lines.append(detail)
     return lines
 
 
@@ -183,11 +194,17 @@ _ROUTINE_STARTS = {
 }
 
 
-_SCREEN_VERBS = {
+_COMPUTER_INPUT_VERBS = {
     "ClickComputerScreen": "click in {app}",
     "DragComputerScreen": "drag in {app}",
     "PressKeyOnComputerScreen": "press a key in {app}",
     "TypeOnComputerScreen": "type in {app}",
+    "ClickInComputerApp": "click in {app}",
+    "DragInComputerApp": "drag in {app}",
+    "PressKeyInComputerApp": "press a key in {app}",
+    "TypeInComputerApp": "type in {app}",
+    "SetComputerAppValue": "fill a field in {app}",
+    "PerformComputerAppAction": "act in {app}",
 }
 
 
@@ -210,11 +227,11 @@ def auto_review_title(card: Card, routine: str | None = None) -> str:
     elif tool == "Computer" and (site := _site(card)):
         does = f"act on {site}"
     elif (
-        tool in _SCREEN_VERBS
+        tool in _COMPUTER_INPUT_VERBS
         and isinstance(screen_app := _screen_target(_evidence(card)).get("app"), str)
         and screen_app.strip()
     ):
-        does = _SCREEN_VERBS[tool].format(app=screen_app.strip())
+        does = _COMPUTER_INPUT_VERBS[tool].format(app=screen_app.strip())
     elif works_the_computer(tool) and tool not in _DOES:
         site = _site(card)
         does = f"act on {site}" if site else "act on a website"
@@ -229,7 +246,7 @@ def auto_review_title(card: Card, routine: str | None = None) -> str:
 
 def _app(card: Card) -> str:
     tool = current_name(str(card.payload["tool"]))
-    if tool in DRIVES_THE_USERS_SCREEN:
+    if tool in DRIVES_THE_USERS_SCREEN or tool in _COMPUTER_INPUT_VERBS:
         app = _screen_target(_evidence(card)).get("app")
         if isinstance(app, str) and app.strip():
             return app.strip()

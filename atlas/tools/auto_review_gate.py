@@ -44,7 +44,6 @@ from atlas.tools.action_decision.decision import (
     WaitsOnCard,
     Withheld,
 )
-from atlas.tools.action_decision.floor import app_input_clear
 from atlas.tools.action_decision.run_rules import brings_no_card, left_to_check
 from atlas.tools.action_decision.sends import direct_sends, reaches_people, skips_review
 from atlas.tools.auto_review_calls import (
@@ -60,7 +59,6 @@ from atlas.tools.card_claims import holds_the_turn
 from atlas.tools.code_grants import code_call_has_session_grant
 from atlas.tools.coding_place import goes_to_the_mac
 from atlas.tools.computer_commands import RUN_COMPUTER_COMMAND, chosen_computer, through_auto_review
-from atlas.tools.mac_app_steps import aimed_element
 from atlas.tools.registry import (
     AsItRuns,
     JsonObject,
@@ -355,8 +353,7 @@ async def _app_floor(
         return None, None
     if name in DRIVES_THE_USERS_SCREEN:
         return await screen_floor.check_screen_floor(name, parsed, context)
-    reason = None if app_input_clear(name, parsed, aimed_element(parsed, context)) else APP_FLOOR
-    return reason, None
+    return screen_floor.check_app_floor(name, parsed, context)
 
 
 async def as_its_card_runs(card: Card, context: ToolContext) -> Review | Allowed:

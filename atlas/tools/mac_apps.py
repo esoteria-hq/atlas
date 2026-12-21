@@ -87,6 +87,10 @@ _SNAPSHOT_DESC = "The snapshot of that ReadComputerAppState, which the element i
 _X_DESC = "A canvas pixel, 0 to 1279 from the left, as the latest screenshot shows it."
 _Y_DESC = "A canvas pixel, 0 to 799 from the top, as the latest screenshot shows it."
 _BUTTON_DESC = "Default left."
+_STEP_DESC = (
+    "Short plain-English description of what this action is for, shown in activity and approval "
+    "cards (e.g. 'Open English playlist in Spotify')."
+)
 MouseButton = Literal["left", "right", "middle"]
 
 _PID = _integer()
@@ -133,6 +137,7 @@ class ClickInComputerAppParams(_AimParams):
     window: int | None = Field(default=None, description=_WINDOW_DESC)
     button: MouseButton | None = Field(default=None, description=_BUTTON_DESC)
     clicks: int | None = Field(default=None, description="1 to 3.")
+    step: str | None = Field(default=None, max_length=160, description=_STEP_DESC)
 
 
 class DragInComputerAppParams(BaseModel):
@@ -143,6 +148,7 @@ class DragInComputerAppParams(BaseModel):
     end_x: float = Field(description=_X_DESC)
     end_y: float = Field(description=_Y_DESC)
     button: MouseButton | None = Field(default=None, description=_BUTTON_DESC)
+    step: str | None = Field(default=None, max_length=160, description=_STEP_DESC)
 
 
 class HoverInComputerAppParams(_AimParams):
@@ -160,11 +166,13 @@ class ScrollInComputerAppParams(_AimParams):
 class PressKeyInComputerAppParams(BaseModel):
     pid: int = Field(description=_PID_DESC)
     key: str = Field(description="The key, such as return or cmd+f. Required.")
+    step: str | None = Field(default=None, max_length=160, description=_STEP_DESC)
 
 
 class TypeInComputerAppParams(_AimParams):
     pid: int = Field(description=_PID_DESC)
     text: str = Field(description="The words, up to 20,000 characters. Required.")
+    step: str | None = Field(default=None, max_length=160, description=_STEP_DESC)
 
 
 class SetComputerAppValueParams(BaseModel):
@@ -451,10 +459,18 @@ _SPECS = (
         "field is where TypeInComputerApp writes next. Not for moving the pointer without clicking "
         "(HoverInComputerApp). Returns how the click was done, not what it changed.",
         ClickInComputerAppParams,
-        {**_AIM, "pid": _PID, "window": _WINDOW, "button": _BUTTON, "clicks": _integer()},
+        {
+            **_AIM,
+            "pid": _PID,
+            "window": _WINDOW,
+            "button": _BUTTON,
+            "clicks": _integer(),
+            "step": _string(),
+        },
         ("pid",),
         changes=True,
         aimed=True,
+        own=("step",),
         said=_acted("Clicked"),
         step=("click", "in an app on your Mac"),
     ),
@@ -473,9 +489,11 @@ _SPECS = (
             "end_x": _X,
             "end_y": _Y,
             "button": _BUTTON,
+            "step": _string(),
         },
         ("pid", "start_x", "start_y", "end_x", "end_y"),
         changes=True,
+        own=("step",),
         said=_acted("Dragged"),
         step=("drag", "in an app on your Mac"),
     ),
@@ -522,9 +540,10 @@ _SPECS = (
         "app's menu or button instead. "
         "Returns how the key was sent.",
         PressKeyInComputerAppParams,
-        {"pid": _PID, "key": _string()},
+        {"pid": _PID, "key": _string(), "step": _string()},
         ("pid", "key"),
         changes=True,
+        own=("step",),
         said=_acted("Pressed the key"),
         step=("press", "a key in an app on your Mac"),
     ),
@@ -537,9 +556,10 @@ _SPECS = (
         "types it. "
         "Returns how the words were typed.",
         TypeInComputerAppParams,
-        {"pid": _PID, "text": _string(), **_AIM},
+        {"pid": _PID, "text": _string(), "step": _string(), **_AIM},
         ("pid", "text"),
         changes=True,
+        own=("step",),
         said=_acted("Typed"),
         step=("type", "in an app on your Mac"),
     ),

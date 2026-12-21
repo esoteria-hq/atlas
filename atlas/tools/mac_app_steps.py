@@ -19,7 +19,8 @@ _APP_STEPS = tuple(
 
 def aimed_element(arguments: JsonObject, context: ToolContext) -> JsonObject | None:
     """The element an app input aims at, as the task's latest read of that app's state named it: the
-    element of that snapshot, else the innermost under the point. None when none did."""
+    element of that snapshot, else the innermost under the point. Enriched with the app's name and
+    bundle_id from that state read. None when none did."""
     for name, said in reversed(answered(context)):
         app = cast(JsonObject, said.get("app") or {})
         if current_name(name) != "ReadComputerAppState" or app.get("pid") != arguments.get("pid"):
@@ -28,9 +29,44 @@ def aimed_element(arguments: JsonObject, context: ToolContext) -> JsonObject | N
         if "snapshot" in arguments:
             if said.get("snapshot") != arguments["snapshot"]:
                 continue
-            return next((e for e in elements if e.get("id") == arguments.get("element")), None)
-        under = [e for e in elements if _holds(e.get("frame"), arguments)]
-        return under[-1] if under else None
+            found = next((e for e in elements if e.get("id") == arguments.get("element")), None)
+        else:
+            under = [e for e in elements if _holds(e.get("frame"), arguments)]
+            found = under[-1] if under else None
+        if found is None:
+            return None
+        enriched: JsonObject = dict(found)
+        if isinstance(app_name := app.get("name"), str) and app_name.strip():
+            enriched["app"] = app_name.strip()
+        if isinstance(bundle_id := app.get("bundle_id"), str) and bundle_id.strip():
+            enriched["bundle_id"] = bundle_id.strip()
+        return enriched
+    return None
+
+
+def aimed_app(arguments: JsonObject, context: ToolContext) -> JsonObject | None:
+    """The app name and bundle_id for `arguments['pid']` from the task's completed app steps."""
+    pid = arguments.get("pid")
+    if not isinstance(pid, int):
+        return None
+    for _, said in reversed(answered(context)):
+        candidates = (
+            cast(list[JsonObject], said["apps"])
+            if isinstance(said.get("apps"), list)
+            else [cast(JsonObject, said["app"])]
+            if isinstance(said.get("app"), dict)
+            else []
+        )
+        for app in candidates:
+            if app.get("pid") != pid:
+                continue
+            out: JsonObject = {}
+            if isinstance(name := app.get("name"), str) and name.strip():
+                out["app"] = name.strip()
+            if isinstance(bundle_id := app.get("bundle_id"), str) and bundle_id.strip():
+                out["bundle_id"] = bundle_id.strip()
+            if out:
+                return out
     return None
 
 

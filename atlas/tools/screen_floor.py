@@ -1,17 +1,24 @@
-"""Foreground screen-control floor (`DRIVES_THE_USERS_SCREEN`): hit-tests the point under a screen
-click, blocks Atlas windows, keeps sensitive or unidentified targets on the floor, and prepares the
-hit-test target for Auto Review and approval cards."""
+"""Foreground screen-control and background app-control floor (`DRIVES_THE_USERS_SCREEN` and
+`DRIVES_THE_USERS_COMPUTER`): resolves the target app/control, blocks Atlas windows, keeps
+sensitive or unidentified targets on the floor, and prepares target context for Auto Review and
+approval cards."""
 
 from atlas.store import tasks
 from atlas.tools.action_decision.decision import Refused
-from atlas.tools.action_decision.floor import screen_input_clear
+from atlas.tools.action_decision.floor import app_input_clear, screen_input_clear
+from atlas.tools.mac_app_steps import aimed_app, aimed_element
 from atlas.tools.registry import JsonObject, ToolContext, tool_error
-from atlas.tools.toolsets import DRIVES_THE_USERS_SCREEN, USERS_SCREEN_CONTROL
+from atlas.tools.toolsets import (
+    DRIVES_THE_USERS_COMPUTER,
+    DRIVES_THE_USERS_SCREEN,
+    USERS_SCREEN_CONTROL,
+)
 
 SCREEN_FLOOR_FALLBACK = (
     "This app input deletes for good, targets a send, payment, deletion or access control, or "
     "has an unknown target or effect, so it always waits on the user's card."
 )
+_COMPACT_KEYS = ("app", "bundle_id", "ax_role", "subrole", "title", "description")
 
 
 async def check_screen_floor(
@@ -28,32 +35,66 @@ async def check_screen_floor(
     return _reason(name, target), target
 
 
+def check_app_floor(
+    name: str, parsed: JsonObject, context: ToolContext
+) -> tuple[str | None, JsonObject | None]:
+    element = aimed_element(parsed, context)
+    app = aimed_app(parsed, context)
+    target = _compact_app_target(element, app)
+    if app_input_clear(name, parsed, element):
+        return None, target
+    return _reason(name, element), target
+
+
 def reviewed_arguments(
     name: str, parsed: JsonObject, target: JsonObject | None
 ) -> JsonObject | None:
-    if name not in DRIVES_THE_USERS_SCREEN or target is None:
+    if (
+        name not in DRIVES_THE_USERS_SCREEN and name not in DRIVES_THE_USERS_COMPUTER
+    ) or target is None:
         return None
-    compact = {
-        key: target[key]
-        for key in ("app", "bundle_id", "ax_role", "subrole", "title", "description")
-        if target.get(key)
-    }
+    compact = {key: target[key] for key in _COMPACT_KEYS if target.get(key)}
     return {**parsed, "target": compact} if compact else None
 
 
+def _compact_app_target(element: JsonObject | None, app: JsonObject | None) -> JsonObject | None:
+    merged: JsonObject = {}
+    if app is not None:
+        merged.update(app)
+    if element is not None:
+        for src, dst in (
+            ("app", "app"),
+            ("bundle_id", "bundle_id"),
+            ("role", "ax_role"),
+            ("ax_role", "ax_role"),
+            ("subrole", "subrole"),
+            ("title", "title"),
+            ("description", "description"),
+        ):
+            if element.get(src):
+                merged[dst] = element[src]
+    return merged or None
+
+
 def _reason(name: str, target: JsonObject | None) -> str:
-    if name == "DragComputerScreen":
-        return "Dragging across your screen always waits for your approval first."
-    if name == "PressKeyOnComputerScreen":
+    if name in {"DragComputerScreen", "DragInComputerApp"}:
+        return "Dragging across an app or screen always waits for your approval first."
+    if name in {"PressKeyOnComputerScreen", "PressKeyInComputerApp"}:
         return "This keyboard shortcut deletes for good, so it always waits for your approval."
-    if name == "ClickComputerScreen":
-        if target is None or not (
+    if name in {
+        "ClickComputerScreen",
+        "ClickInComputerApp",
+        "PerformComputerAppAction",
+        "SetComputerAppValue",
+    }:
+        identified = target is not None and bool(
             str(target.get("app") or "").strip()
             or str(target.get("title") or "").strip()
             or str(target.get("description") or "").strip()
-        ):
+        )
+        if not identified:
             return (
-                "Atlas couldn't identify what app or control is under this screen click, so it "
+                "Atlas couldn't identify what app or control is under this click, so it "
                 "waits for your approval."
             )
         return (

@@ -33,6 +33,113 @@ def test_an_unnamed_control_keeps_its_card() -> None:
     )
 
 
+def test_background_click_on_unlabeled_control_in_known_app_clears_floor() -> None:
+    args = {"pid": 57499, "x": 43, "y": 268, "step": "Open English playlist"}
+    assert app_input_clear(
+        "ClickInComputerApp", args, {"app": "Spotify", "role": "AXGroup", "title": ""}
+    )
+    assert not app_input_clear(
+        "ClickInComputerApp",
+        args,
+        {"app": "Spotify", "role": "AXButton", "title": "Delete playlist"},
+    )
+    assert not app_input_clear(
+        "ClickInComputerApp",
+        args,
+        {"app": "Atlas", "role": "AXGroup", "title": "", "is_atlas": True},
+    )
+
+
+def test_background_coordinate_click_after_state_read_routes_to_auto_review(
+    database_in_memory: object,
+) -> None:
+    import asyncio
+    import json
+    import sqlite3
+    from dataclasses import replace
+
+    from atlas.store import tasks
+    from atlas.store.reviewed_calls import LetGo
+    from atlas.tools import auto_review_gate
+    from atlas.tools.action_decision.decision import WaitsOnCard
+    from atlas.tools.registry import JsonObject, ToolContext
+    from atlas.tools.tool_context import ReviewAnswer, ReviewedCall
+
+    assert isinstance(database_in_memory, sqlite3.Connection)
+    child, base_context, _ = _subagent_click_context(database_in_memory, "call-spotify-click")
+    assert isinstance(child, tasks.Task)
+    assert isinstance(base_context, ToolContext)
+
+    seen_calls: list[ReviewedCall] = []
+
+    async def allow_review(call: ReviewedCall, _ctx: ToolContext) -> ReviewAnswer:
+        seen_calls.append(call)
+        return ReviewAnswer(
+            blocked=False,
+            reason="Benign playlist click.",
+            proposed_allow_rule=None,
+            verdict={"verdict": "ALLOW"},
+            failed=False,
+            review_id="rev-spotify",
+            run_id="run-spotify",
+        )
+
+    context = replace(
+        base_context, decision=replace(base_context.decision, auto_review=allow_review)
+    )
+    state_output = {
+        "app": {"name": "Spotify", "pid": 57499, "bundle_id": "com.spotify.client"},
+        "snapshot": "snap-1",
+        "elements": [
+            {
+                "id": 1,
+                "role": "AXGroup",
+                "title": "",
+                "frame": {"x": 0, "y": 0, "width": 1280, "height": 800},
+            }
+        ],
+    }
+    database_in_memory.execute(
+        "INSERT INTO task_steps VALUES (?, ?, ?, ?, 'completed', ?)",
+        (
+            child.id,
+            "call-read-1",
+            "ReadComputerAppState",
+            '{"pid": 57499}',
+            json.dumps(state_output),
+        ),
+    )
+
+    args: JsonObject = {"pid": 57499, "x": 43, "y": 268, "step": "Open English playlist"}
+    outcome = asyncio.run(auto_review_gate.as_it_runs("ClickInComputerApp", args, context))
+    assert isinstance(outcome, LetGo) and outcome.by == "auto_review"
+    assert len(seen_calls) == 1
+    assert seen_calls[0].arguments["target"] == {
+        "app": "Spotify",
+        "bundle_id": "com.spotify.client",
+        "ax_role": "AXGroup",
+    }
+
+    # Without a ReadComputerAppState for another pid, coordinate clicks stay on the floor
+    # while still attaching the app name from ListComputerApps for the approval card.
+    list_output = {
+        "apps": [{"name": "Notes", "pid": 88888, "bundle_id": "com.apple.Notes"}],
+    }
+    database_in_memory.execute(
+        "INSERT INTO task_steps VALUES (?, ?, ?, ?, 'completed', ?)",
+        (child.id, "call-list-1", "ListComputerApps", "{}", json.dumps(list_output)),
+    )
+    held = asyncio.run(
+        auto_review_gate.as_it_runs("ClickInComputerApp", {"pid": 88888, "x": 20, "y": 30}, context)
+    )
+    assert isinstance(held, WaitsOnCard) and held.card_id is not None
+    from atlas.store import approvals
+
+    card = approvals.find_card(database_in_memory, held.card_id)
+    assert card is not None
+    assert card.payload["context"] == {"target": {"app": "Notes", "bundle_id": "com.apple.Notes"}}
+
+
 def test_a_coordinate_only_drag_keeps_its_card() -> None:
     assert not app_input_clear(
         "DragInComputerApp",

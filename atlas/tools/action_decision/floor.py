@@ -270,10 +270,14 @@ def app_input_clear(name: str, arguments: JsonObject, element: JsonObject | None
         return False
     if name == "PressKeyInComputerApp":
         return not _is_destructive_key(arguments)
-    if name in {"ClickInComputerApp", "PerformComputerAppAction", "SetComputerAppValue"}:
-        if element is None:
-            return False
-        words = " ".join(str(element.get(key) or "") for key in ("title", "description"))
+    if name == "ClickInComputerApp":
+        return element is not None and _target_words_clear(element, require_named=True)
+    if name in {"PerformComputerAppAction", "SetComputerAppValue"}:
+        words = (
+            " ".join(str(element.get(key) or "") for key in ("title", "description"))
+            if element is not None
+            else ""
+        )
         return bool(words.strip()) and _APP_FLOOR.search(words) is None
     return True
 
