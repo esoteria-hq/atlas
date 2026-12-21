@@ -384,8 +384,12 @@ def test_sales_judgment_is_the_sales_skills_and_no_skill_line_repeats_the_others
 
     assert "Work out the buyer's goal" not in text
     assert "supplied-file preparation" not in skills
-    assert "- about-atlas: " in skills
-    assert "site-marriott" not in skills
+    assert (
+        "- frontend-design: When Atlas makes something the user will look at: a web page, "
+        "landing page, app screen or mockup, read this before you write its first line of code, "
+        "even when they do not ask for a design. It sets the palette, type and layout; a chart "
+        "inside is data-visualization. A report or dashboard to read is canvas.\n"
+    ) in skills + "\n"
 
 
 def test_what_an_accepted_quote_permits_is_said_in_the_main_instructions() -> None:
@@ -862,7 +866,7 @@ def test_skills_are_one_plain_line_each() -> None:
     skills = section(prompt(), "# Skills")
 
     assert "Skill" in skills
-    assert "- about-atlas: " in skills
+    assert "- cold-outreach: When the user wants to write to someone they have never" in skills
     assert "{" not in skills
 
 

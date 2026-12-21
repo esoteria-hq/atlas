@@ -89,13 +89,13 @@ def _open_item_for(database: sqlite3.Connection, root: tasks.Task, *, key: str) 
     return stored
 
 
-def test_direct_chat_toolset_and_discovery_expose_open_items_and_routine_lazy() -> None:
+def test_direct_chat_toolset_and_discovery_expose_open_items_eager_and_routine_lazy() -> None:
     offered = set(TOOLSETS["direct_chat"])
     eager = discovery.defined("direct_chat")
 
     assert "UpdateOpenItems" in offered
-    assert "UpdateOpenItems" not in discovery.DIRECT_CHAT_ALWAYS_SENT
-    assert "UpdateOpenItems" not in eager
+    assert "UpdateOpenItems" in discovery.DIRECT_CHAT_ALWAYS_SENT
+    assert "UpdateOpenItems" in eager
 
     assert "UpdateRoutine" in offered
     assert "UpdateRoutine" not in discovery.DIRECT_CHAT_ALWAYS_SENT
@@ -198,8 +198,7 @@ def test_direct_chat_update_open_items_is_eager_and_routes_check_to_primary_end_
     rpc.submit(direct_id, "Keep track of Dana's Q3 pricing reply and check back later.")
 
     first_request_tools = {tool["name"] for tool in fake_openai.requests[0]["tools"]}
-    assert "UpdateOpenItems" not in first_request_tools
-    assert "GetDynamicTools" in first_request_tools
+    assert "UpdateOpenItems" in first_request_tools
     assert "UpdateRoutine" not in first_request_tools
 
     written = _tool_output(fake_openai, "call-direct-open-item")
