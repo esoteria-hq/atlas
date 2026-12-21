@@ -108,6 +108,7 @@ function makeReply(parts: ReplyPart[]): Reply {
     thoughtSeconds: null,
     thoughtStartedAt: null,
     handoff: null,
+    sentAt: Date.now(),
     changedAt: Date.now(),
     rating: null,
     callIds: [],

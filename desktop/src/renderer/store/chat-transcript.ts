@@ -193,6 +193,8 @@ export interface Reply {
   thoughtSeconds: number | null;
   /** Client timestamp (ms) when the current live thinking block began; null when not thinking. */
   thoughtStartedAt: number | null;
+  /** When Atlas started or stored this reply, in ms since the epoch. */
+  sentAt: number | null;
   /** When the run last wrote, took a step or took in the user's words, in milliseconds on this
    * computer's clock: what Atlas has been thinking since. */
   changedAt: number;
@@ -398,6 +400,7 @@ export function createTranscript(connection: SocketConnectionState) {
     thoughts: [],
     thoughtSeconds: null,
     thoughtStartedAt: null,
+    sentAt: Date.now(),
     changedAt: Date.now(),
     rating: null,
     callIds: [],

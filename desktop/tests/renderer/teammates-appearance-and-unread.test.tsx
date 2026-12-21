@@ -396,4 +396,90 @@ describe("Teammate unread/working indicators, solid circle colors, and tinted us
     await screen.findByText("Regular chat prompt");
     expect(document.querySelector('[data-role="rep"] [data-teammate-bubble]')).toBeNull();
   });
+
+  it("shows cross-day timestamps and a New messages divider when opening an unread teammate, then clears it on revisit", async () => {
+    const engine = new FakeEngine();
+    engine.teammates.teammates.push({
+      id: "tm_juon",
+      name: "juon",
+      label: "",
+      description: "Calendar teammate.",
+      avatar_color: "cobalt",
+      avatar_shape: "circle",
+      is_primary: false,
+      hidden: false,
+      pinned: false,
+      session_id: "session-juon",
+      model_override: null,
+      effort_override: null,
+      created_by_teammate_id: null,
+      created_at: 0,
+      updated_at: 0,
+      memory_count: 0,
+      routine_count: 0,
+      working: false,
+      waiting_count: 0,
+      last_activity_at: null,
+    });
+    engine.seed("session-atlas", [["rep", "Hi Primary"]], "Primary");
+    const primarySession = engine.stored.get("session-atlas");
+    if (primarySession) primarySession.teammateId = "tm_atlas";
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    const yesterdaySec = nowSec - 86_400;
+    engine.seed(
+      "session-juon",
+      [
+        ["rep", "Who is hosting tomorrow?"],
+        ["atlas", "Together Fund is the venue partner."],
+      ],
+      "juon",
+    );
+    const juonSession = engine.stored.get("session-juon");
+    if (juonSession) {
+      juonSession.teammateId = "tm_juon";
+      for (const message of juonSession.messages) message.created_at = yesterdaySec;
+      juonSession.lastActivityAt = yesterdaySec;
+    }
+    if (primarySession) {
+      for (const message of primarySession.messages) message.created_at = yesterdaySec;
+      primarySession.lastActivityAt = yesterdaySec;
+    }
+
+    const { user } = await openMainWindow({ engine });
+    const team = await within(rail()).findByRole("list", { name: "Team" });
+    await user.click(within(team).getByRole("button", { name: "Primary" }));
+
+    const bgRun = engine.runElsewhere("session-juon", "Any conflicts today?");
+    bgRun.complete("Your calendar is open until 10:30 p.m.");
+    if (juonSession) {
+      for (const message of juonSession.messages.slice(2)) message.created_at = nowSec;
+      juonSession.lastActivityAt = nowSec;
+    }
+    await act(async () => {
+      engine.pages.changed(["chats"]);
+    });
+
+    const juonRow = () =>
+      within(team)
+        .getAllByRole("listitem")
+        .find((item) => item.getAttribute("data-teammate-row") === "tm_juon") as HTMLElement;
+    await waitFor(() => expect(juonRow().querySelector("[data-teammate-unread]")).not.toBeNull());
+
+    await user.click(within(juonRow()).getByRole("button", { name: /^juon/ }));
+    const log = await screen.findByRole("log", { name: "Messages" });
+    await waitFor(() => {
+      expect(log.querySelector("[data-unread-divider]")).not.toBeNull();
+    });
+    expect(within(log).getByText("New messages")).toBeVisible();
+    const stamps = [...log.querySelectorAll("[data-time-divider]")].map((el) => el.textContent);
+    expect(stamps.some((text) => text?.includes("Yesterday"))).toBe(true);
+    expect(stamps.some((text) => text?.includes("Today"))).toBe(true);
+
+    await user.click(within(team).getByRole("button", { name: "Primary" }));
+    await user.click(within(juonRow()).getByRole("button", { name: "juon" }));
+    const reopenedLog = await screen.findByRole("log", { name: "Messages" });
+    await waitFor(() => expect(reopenedLog.querySelector("[data-unread-divider]")).toBeNull());
+    expect(reopenedLog.querySelectorAll("[data-time-divider]").length).toBeGreaterThanOrEqual(2);
+  });
 });

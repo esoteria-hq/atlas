@@ -586,6 +586,7 @@ describe("contextUsedPercent", () => {
     thoughtSeconds: null,
     thoughtStartedAt: null,
     handoff: null,
+    sentAt: 1,
     changedAt: 1,
     rating: null,
     callIds: [],

@@ -6,9 +6,17 @@ import { MARKS_EVERY_MS, useSessionMarks } from "../../api/chat-extras";
 import { EngineContext } from "../../api/engine-context";
 import { every } from "../../lib/timers";
 import { useNavigator } from "../../store/nav";
-import { isFresh, loadSeen, saveSeen, type Seen, seenNow } from "../../store/seen";
+import {
+  isFresh,
+  loadSeen,
+  type OpenedUnreadMark,
+  saveSeen,
+  type Seen,
+  seenNow,
+} from "../../store/seen";
 import {
   mergeRemoteSeen,
+  usePublishOpenedUnreadMark,
   usePublishUnreadConversations,
   useRemoteSeen,
   useSyncActiveRead,
@@ -42,6 +50,22 @@ export function useRailSeen(): RailSeen {
   useSyncActiveRead(engine, here, hereEntry ? hereEntry.last_activity_at : null, next.since);
 
   const { marks, outOfDate } = useSessionMarks();
+  const [openedMark, setOpenedMark] = useState<{
+    here: string | null;
+    mark: OpenedUnreadMark | null;
+  }>({ here: null, mark: null });
+  if (openedMark.here !== here) {
+    let mark: OpenedUnreadMark | null = null;
+    if (here && merged.since !== null) {
+      const entry = list.sessions.find((session) => session.id === here);
+      const looked = merged.at[here] ?? merged.since;
+      if (entry && isFresh(entry, merged, null, marks?.[here] ?? null)) {
+        mark = { sessionId: here, afterMs: looked * 1000 };
+      }
+    }
+    setOpenedMark({ here, mark });
+  }
+  usePublishOpenedUnreadMark(openedMark.mark);
   const marksSaid = marks && JSON.stringify(marks);
   const refreshList = stores.sessions.refresh;
   useEffect(() => {

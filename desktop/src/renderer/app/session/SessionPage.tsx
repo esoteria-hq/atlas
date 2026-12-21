@@ -22,6 +22,7 @@ import "../screen/screen.css";
 import { TopBarEnd, useScreenMeta } from "../shell/screen-meta";
 import { useConversationTarget } from "../../store/conversation";
 import { useNavigator } from "../../store/nav";
+import { $openedUnreadMark, clearOpenedUnreadMark } from "../../store/seen";
 import { useChatStores } from "./chat-context";
 import { isStreaming, type TranscriptMessage } from "../../store/chat-transcript";
 import { atWork, fallbackTurn, turnOf } from "../../store/turns";
@@ -63,6 +64,7 @@ import { CodeHomeHero, CodeStarters, DirectNewChatFrame } from "./new-chat-invit
 
 export function SessionPage() {
   const { chat, sessions, unsent } = useChatStores();
+  const openedUnread = useStore($openedUnreadMark);
   const navigator = useNavigator();
   const nav = useStore(navigator.$nav);
   const named = nav.id;
@@ -282,7 +284,10 @@ export function SessionPage() {
         if (holding.holder === "user" && !holding.asked && holding.sessionId === sessionId)
           void screen.handBack("done");
         const sent = chat.send(text, sentWith);
-        if (sent) views.clearFoot();
+        if (sent) {
+          clearOpenedUnreadMark(sessionId);
+          views.clearFoot();
+        }
         return sent;
       }}
       handles={boxHandles}
@@ -413,6 +418,9 @@ export function SessionPage() {
                       codeSession={codeSession}
                       teammate={teammate}
                       highlightedMessageId={highlightedMessageId}
+                      unreadAfterMs={
+                        openedUnread?.sessionId === state.sessionId ? openedUnread.afterMs : null
+                      }
                       messages={state.messages}
                       opening={state.opening || Boolean(named && state.sessionId !== named)}
                       hasOlder={state.older !== null}

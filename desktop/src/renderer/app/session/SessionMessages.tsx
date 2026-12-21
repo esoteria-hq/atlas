@@ -1,6 +1,7 @@
 // The open session's messages (old Atlas `.msgs`): the user's and Atlas's, in one column.
 import type { LegendListRef } from "@legendapp/list/react";
 import {
+  Fragment,
   type ReactNode,
   type RefObject,
   useEffect,
@@ -23,8 +24,9 @@ import { isLong } from "../../components/long-list";
 import { prefersReducedMotion } from "../../lib/reduced-motion";
 import { scrollerOf } from "../../lib/scroll-into-view";
 import { useScrollAway } from "../../lib/use-scroll-away";
-import { whenOf } from "../../lib/time";
+import { pastWhenOf } from "../../lib/time";
 import { useMinute } from "../../lib/use-now";
+import { cap } from "../../lib/words";
 import { READ_COLUMN } from "../../components/page";
 import { cn } from "../../lib/utils";
 import type { RateRequest } from "../../store/chat-rating";
@@ -34,6 +36,7 @@ import type { Rating } from "./AnswerKeys";
 import { DirectReplyView } from "./DirectReplyView";
 import { HandoffWhisper } from "./HandoffWhisper";
 import { LongChat, type ReadingPlace, showsEnd } from "./LongChat";
+import { messageDividers } from "./message-dividers";
 import { MessageErrorBoundary } from "./MessageErrorBoundary";
 import type { QuotedReply } from "./quote-reply";
 import { RepMessageView } from "./RepMessageView";
@@ -66,6 +69,7 @@ export function SessionMessages({
   codeSession = null,
   teammate = null,
   highlightedMessageId = null,
+  unreadAfterMs = null,
   children,
 }: {
   sessionId?: string | null;
@@ -94,6 +98,8 @@ export function SessionMessages({
   codeSession?: CodeSessionView | null;
   /** The persistent Teammate owning this session, when any. */
   teammate?: TeammateView | null;
+  /** Prior read watermark (ms) when opening an unread session, for the "New messages" divider. */
+  unreadAfterMs?: number | null;
   children?: ReactNode;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
@@ -121,7 +127,7 @@ export function SessionMessages({
     lastAsked.messageId !== null &&
     !lastAsked.compacted &&
     !(last?.role === "atlas" && last.comeback);
-  const first = questions[0];
+  const dividers = messageDividers(messages, { hasOlder, unreadAfterMs });
   const waiting = chatWaiting(
     messages.map((message) =>
       message.role === "rep"
@@ -157,15 +163,32 @@ export function SessionMessages({
   useEffect(() => unlight(unlitKey ? unlitKey.split(" ") : []), [unlitKey]);
 
   const drawMessage = (message: TranscriptMessage, index: number) => {
+    const divider = dividers[index];
+    const header =
+      divider && (divider.unread || divider.timeAt !== null) ? (
+        <>
+          {divider.unread && <UnreadDivider />}
+          {divider.timeAt !== null && (
+            <TimeDivider
+              at={divider.timeAt}
+              firstAsked={divider.firstAsked}
+              afterUnread={divider.unread}
+            />
+          )}
+        </>
+      ) : null;
     if (message.handoff) {
       return (
-        <MessageErrorBoundary key={message.id} rawContent={rawTextOf(message)}>
-          <HandoffWhisper
-            messageId={message.id}
-            handoff={message.handoff}
-            text={rawTextOf(message)}
-          />
-        </MessageErrorBoundary>
+        <Fragment key={message.id}>
+          {header}
+          <MessageErrorBoundary rawContent={rawTextOf(message)}>
+            <HandoffWhisper
+              messageId={message.id}
+              handoff={message.handoff}
+              text={rawTextOf(message)}
+            />
+          </MessageErrorBoundary>
+        </Fragment>
       );
     }
     const direct = !codeSession && chatMode === "direct";
@@ -195,44 +218,37 @@ export function SessionMessages({
           }
         : null;
     return (
-      <MessageErrorBoundary key={message.id} rawContent={rawTextOf(message)}>
-        {message.role === "rep" ? (
-          <RepMessageView
-            message={message}
-            teammateColor={teammateColor}
-            canAct={canAct}
-            editing={editing === message.id}
-            onEditing={(on) => setEditing(on ? message.id : null)}
-            onEdit={(text) => onEdit(message.id, text)}
-            onQuote={onQuote}
-            onResend={onResend ? () => void onResend(message.id) : undefined}
-            onDelete={onDelete ? () => void onDelete(message.id) : undefined}
-          />
-        ) : sharedReplyProps && codeSession ? (
-          <CodeReplyView {...sharedReplyProps} onQuote={onQuote} />
-        ) : sharedReplyProps && direct ? (
-          <DirectReplyView {...sharedReplyProps} />
-        ) : sharedReplyProps ? (
-          <ReplyView {...sharedReplyProps} onQuote={onQuote} />
-        ) : null}
-      </MessageErrorBoundary>
+      <Fragment key={message.id}>
+        {header}
+        <MessageErrorBoundary rawContent={rawTextOf(message)}>
+          {message.role === "rep" ? (
+            <RepMessageView
+              message={message}
+              teammateColor={teammateColor}
+              canAct={canAct}
+              editing={editing === message.id}
+              onEditing={(on) => setEditing(on ? message.id : null)}
+              onEdit={(text) => onEdit(message.id, text)}
+              onQuote={onQuote}
+              onResend={onResend ? () => void onResend(message.id) : undefined}
+              onDelete={onDelete ? () => void onDelete(message.id) : undefined}
+            />
+          ) : sharedReplyProps && codeSession ? (
+            <CodeReplyView {...sharedReplyProps} onQuote={onQuote} />
+          ) : sharedReplyProps && direct ? (
+            <DirectReplyView {...sharedReplyProps} />
+          ) : sharedReplyProps ? (
+            <ReplyView {...sharedReplyProps} onQuote={onQuote} />
+          ) : null}
+        </MessageErrorBoundary>
+      </Fragment>
     );
   };
-  const above = (
-    <>
-      {hasOlder && (
-        <Button variant="wash" onClick={onShowOlder} className="self-center">
-          Show earlier messages
-        </Button>
-      )}
-      {first && !hasOlder && (
-        <p className="m-0 self-center text-[max(10px,0.6875rem)] tracking-[0.04em] text-ink-3">
-          <span className="sr-only">You asked </span>
-          <AskedWhen at={first.sentAt} />
-        </p>
-      )}
-    </>
-  );
+  const above = hasOlder ? (
+    <Button variant="wash" onClick={onShowOlder} className="self-center">
+      Show earlier messages
+    </Button>
+  ) : null;
   const after = (
     <>
       {last?.role !== "atlas" && (
@@ -397,9 +413,41 @@ function ratingOf(
   return { value: reply.rating, set: (rating) => onRate({ replyId: reply.id, askedId, rating }) };
 }
 
-function AskedWhen({ at }: { at: number }) {
-  const when = whenOf(at, useMinute());
-  return when.charAt(0).toUpperCase() + when.slice(1);
+function UnreadDivider() {
+  return (
+    <div
+      data-unread-divider=""
+      className="mt-2 flex items-center gap-2.5 text-[11px] font-medium text-grow select-none"
+    >
+      <span aria-hidden="true" className="h-px flex-1 bg-grow-line" />
+      <span>New messages</span>
+      <span aria-hidden="true" className="h-px flex-1 bg-grow-line" />
+    </div>
+  );
+}
+
+function TimeDivider({
+  at,
+  firstAsked,
+  afterUnread,
+}: {
+  at: number;
+  firstAsked: boolean;
+  afterUnread: boolean;
+}) {
+  const when = cap(pastWhenOf(at, useMinute()));
+  return (
+    <p
+      data-time-divider=""
+      className={cn(
+        "m-0 self-center text-[max(10px,0.6875rem)] font-medium tracking-[0.01em] text-ink-3 select-none",
+        afterUnread ? "-mt-1.5" : "mt-2 first:mt-0",
+      )}
+    >
+      {firstAsked && <span className="sr-only">You asked </span>}
+      {when}
+    </p>
+  );
 }
 
 function Opening() {

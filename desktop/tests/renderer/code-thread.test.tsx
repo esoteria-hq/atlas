@@ -78,6 +78,7 @@ const reply = (parts: ReplyPart[], more: Partial<Reply> = {}): Reply => ({
   thoughtSeconds: null,
   thoughtStartedAt: null,
   handoff: null,
+  sentAt: Date.now(),
   changedAt: Date.now(),
   rating: null,
   callIds: [],

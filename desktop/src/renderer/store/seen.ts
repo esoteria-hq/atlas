@@ -1,7 +1,29 @@
 // Which of the user's sessions hold a reply of Atlas's the user hasn't seen, kept on this computer
 // (ported from old Atlas apps/desktop/src/renderer/paper/sessions.ts).
+import { atom } from "nanostores";
 import type { SessionListEntry } from "../../contract/generated";
 import { isRecord, readJson } from "../../shared/narrow";
+
+export interface OpenedUnreadMark {
+  sessionId: string;
+  /** The prior read cursor (ms) captured at the moment this unread session was opened. */
+  afterMs: number;
+}
+
+export const $openedUnreadMark = atom<OpenedUnreadMark | null>(null);
+
+export function setOpenedUnreadMark(mark: OpenedUnreadMark | null): void {
+  const prev = $openedUnreadMark.get();
+  if (prev?.sessionId === mark?.sessionId && prev?.afterMs === mark?.afterMs) return;
+  $openedUnreadMark.set(mark);
+}
+
+export function clearOpenedUnreadMark(sessionId?: string | null): void {
+  const prev = $openedUnreadMark.get();
+  if (!prev) return;
+  if (sessionId && prev.sessionId !== sessionId) return;
+  $openedUnreadMark.set(null);
+}
 
 export interface Seen {
   /** The newest activity listed when this computer started keeping count; null until then. */

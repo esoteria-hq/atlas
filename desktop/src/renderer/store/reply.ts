@@ -123,6 +123,7 @@ export const withSnapshot = (reply: Reply, inflight: InflightRun): Reply => {
     thoughtStartedAt: null,
     ...(inflight.comeback && {
       id: `s${inflight.comeback.reply_id}`,
+      sentAt: inflight.comeback.at * 1000,
       comeback: comebackOf(inflight.comeback, inflight.comeback.at * 1000),
     }),
   };
