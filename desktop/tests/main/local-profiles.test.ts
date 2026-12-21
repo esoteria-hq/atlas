@@ -138,7 +138,7 @@ describe("localProfiles", () => {
 
     const keysFile = join(root, "profiles", "personal", "keys.env");
     expect(readFileSync(keysFile, "utf8")).toContain(`ATLAS_VAULT_KEY=${setupCalls[0]?.vaultKey}`);
-    expect(statSync(keysFile).mode & 0o777).toBe(0o600);
+    if (process.platform !== "win32") expect(statSync(keysFile).mode & 0o777).toBe(0o600);
 
     const dup = await manager.create("personal");
     expect(dup.ok).toBe(false);
