@@ -15,6 +15,11 @@ enum Aim {
 
 enum AppInput {
     private static let secureSubrole = "AXSecureTextField"
+    // Only true text-entry roles may be "clicked" by setting AXFocused; container AXGroups (such as
+    // a CEF/Electron window wrapper) report AXFocused as settable and would swallow coordinate clicks.
+    private static let focusableTextRoles: Set<String> = [
+        kAXTextFieldRole, kAXTextAreaRole, "AXSearchField", kAXComboBoxRole,
+    ]
     // A button's label or icon is its own element, so a click looks a few ancestors up for one to press.
     private static let pressableAncestors = 3
     private static var clickSelected: [pid_t: AXUIElement] = [:]
@@ -186,7 +191,9 @@ enum AppInput {
             {
                 return (pressable, "ax_press")
             }
-            if AppState.settable(element, kAXFocusedAttribute),
+            let role = Accessibility.string(element, kAXRoleAttribute) ?? ""
+            if focusableTextRoles.contains(role),
+                AppState.settable(element, kAXFocusedAttribute),
                 AXUIElementSetAttributeValue(
                     element, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success
             {

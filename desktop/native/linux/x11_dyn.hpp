@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "canvas.hpp"
+#include "screen_rects.hpp"
 
 namespace atlas {
 
@@ -68,6 +69,9 @@ class X11Client {
 
   // Lists running GUI apps with windows on X11.
   std::vector<X11AppInfo> list_apps();
+
+  // Lists visible on-screen windows on the current desktop in front-to-back z-order.
+  std::vector<X11StackWindow> on_screen_windows_front_to_back();
 
   // Finds frontmost active app and its active window.
   std::optional<X11AppInfo> frontmost_app();

@@ -51,7 +51,9 @@ enum ScreenCommands {
             }
             return ScreenInputWatch.shared.turn(on.boolValue)
         case "screen-screenshot":
-            return try screenshot(atlasRects: parseRects(raw["atlas_rects"]))
+            return try screenshot(
+                atlasRects: parseRects(raw["atlas_rects"]),
+                atlasPid: try fields.optionalInt("atlas_pid"))
         case "screen-click":
             let point = CGPoint(x: try fields.number("x"), y: try fields.number("y"))
             let clicks = try fields.optionalInt("clicks") ?? 1
@@ -116,7 +118,7 @@ enum ScreenCommands {
         }
     }
 
-    private static func screenshot(atlasRects: [CGRect]) throws -> [String: Any] {
+    private static func screenshot(atlasRects: [CGRect], atlasPid: Int?) throws -> [String: Any] {
         guard CGPreflightScreenCaptureAccess() else { throw Refusal("screen_recording_denied") }
         let displayId = CGMainDisplayID()
         let bounds = CGDisplayBounds(displayId)
@@ -147,9 +149,11 @@ enum ScreenCommands {
         ctx.interpolationQuality = .high
         ctx.draw(captured, in: CGRect(x: 0, y: 0, width: outWidth, height: outHeight))
 
-        // Paint opaque exclusion masks over Atlas's own windows so their pixels never leave the host.
+        // Paint opaque exclusion masks only over exposed (unoccluded) portions of Atlas's windows
+        // so Atlas pixels never leave the host without blacking out foreground apps in front of it.
+        let maskedRects = exposedAtlasRects(atlasRects, atlasPid: atlasPid)
         ctx.setFillColor(CGColor(red: 0.08, green: 0.08, blue: 0.1, alpha: 1.0))
-        for rect in atlasRects {
+        for rect in maskedRects {
             let localX = (rect.minX - bounds.minX) * scale
             let localY = (rect.minY - bounds.minY) * scale
             let localW = rect.width * scale
@@ -168,7 +172,93 @@ enum ScreenCommands {
             "height": outHeight,
             "screen_bounds": wireBounds(bounds),
             "scale": scale,
+            "excluded_rects": maskedRects.map(wireBounds),
         ]
+    }
+
+    private struct OnScreenWindow {
+        let pid: Int
+        let layer: Int
+        let alpha: Double
+        let bounds: CGRect
+    }
+
+    /// Computes the exposed sub-rectangles of each Atlas window by subtracting opaque non-Atlas
+    /// windows that sit strictly in front of it in macOS's front-to-back window list. Fails closed
+    /// (keeps the full rect) when `atlasPid` is absent or the window cannot be matched.
+    private static func exposedAtlasRects(_ atlasRects: [CGRect], atlasPid: Int?) -> [CGRect] {
+        guard let atlasPid, !atlasRects.isEmpty else { return atlasRects }
+        guard
+            let rawList = CGWindowListCopyWindowInfo(
+                [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+                as? [[String: Any]]
+        else { return atlasRects }
+
+        let windows: [OnScreenWindow] = rawList.compactMap { entry in
+            guard
+                let pid = (entry[kCGWindowOwnerPID as String] as? NSNumber)?.intValue,
+                let boundsDict = entry[kCGWindowBounds as String] as? NSDictionary,
+                let rect = CGRect(dictionaryRepresentation: boundsDict),
+                rect.width >= 1, rect.height >= 1
+            else { return nil }
+            let layer = (entry[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0
+            let alpha = (entry[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1.0
+            return OnScreenWindow(pid: pid, layer: layer, alpha: alpha, bounds: rect)
+        }
+
+        var result: [CGRect] = []
+        for target in atlasRects {
+            guard
+                let atlasIndex = windows.firstIndex(where: { win in
+                    win.pid == atlasPid && rectsMatch(win.bounds, target)
+                })
+            else {
+                result.append(target)
+                continue
+            }
+            if windows[atlasIndex].alpha <= 0.01 {
+                continue
+            }
+            var pieces = [target]
+            for above in windows[..<atlasIndex] {
+                guard above.pid != atlasPid, above.alpha > 0.9, above.layer >= 0, above.layer < 25
+                else { continue }
+                pieces = pieces.flatMap { subtractRect($0, cut: above.bounds) }
+                if pieces.isEmpty { break }
+            }
+            result.append(contentsOf: pieces)
+        }
+        return result
+    }
+
+    private static func rectsMatch(_ a: CGRect, _ b: CGRect) -> Bool {
+        abs(a.minX - b.minX) <= 2.0
+            && abs(a.minY - b.minY) <= 2.0
+            && abs(a.width - b.width) <= 2.0
+            && abs(a.height - b.height) <= 2.0
+    }
+
+    private static func subtractRect(_ rect: CGRect, cut: CGRect) -> [CGRect] {
+        let hit = rect.intersection(cut)
+        guard !hit.isNull, hit.width > 0.5, hit.height > 0.5 else { return [rect] }
+        var remaining: [CGRect] = []
+        if hit.minY > rect.minY {
+            remaining.append(
+                CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: hit.minY - rect.minY))
+        }
+        if hit.maxY < rect.maxY {
+            remaining.append(
+                CGRect(x: rect.minX, y: hit.maxY, width: rect.width, height: rect.maxY - hit.maxY))
+        }
+        if hit.minX > rect.minX {
+            remaining.append(
+                CGRect(x: rect.minX, y: hit.minY, width: hit.minX - rect.minX, height: hit.height))
+        }
+        if hit.maxX < rect.maxX {
+            remaining.append(
+                CGRect(x: hit.maxX, y: hit.minY, width: rect.maxX - hit.maxX, height: hit.height))
+        }
+        return remaining.filter { $0.width > 0.5 && $0.height > 0.5 }
     }
 
     private static func encodeJpeg(_ image: CGImage) -> Data? {
@@ -286,10 +376,37 @@ enum ScreenCommands {
             }
         }
         if let role = axString(element, kAXRoleAttribute) { reply["role"] = role }
-        if let subrole = axString(element, kAXSubroleAttribute) { reply["subrole"] = subrole }
-        if let title = axString(element, kAXTitleAttribute) { reply["title"] = title }
-        if let desc = axString(element, kAXDescriptionAttribute) { reply["description"] = desc }
+        let subrole = axString(element, kAXSubroleAttribute)
+        if let subrole { reply["subrole"] = subrole }
+        let (title, desc) = resolveLabel(element, subrole: subrole)
+        if let title { reply["title"] = title }
+        if let desc { reply["description"] = desc }
         return reply
+    }
+
+    /// Reads title/description from the hit-tested element, falling back to non-password AXValue
+    /// or up to two non-window ancestors so icon children inside named buttons still carry their
+    /// button label (including sensitive controls like Send, Pay, or Delete).
+    private static func resolveLabel(_ element: AXUIElement, subrole: String?) -> (String?, String?) {
+        var title = axString(element, kAXTitleAttribute)
+        var desc = axString(element, kAXDescriptionAttribute)
+        if title == nil, desc == nil, subrole != "AXSecureTextField",
+            let value = axString(element, kAXValueAttribute)
+        {
+            title = String(value.prefix(200))
+        }
+        var current = element
+        var hops = 0
+        while title == nil && desc == nil && hops < 2 {
+            guard let parent = Accessibility.element(current, kAXParentAttribute),
+                Accessibility.string(parent, kAXRoleAttribute) != kAXWindowRole
+            else { break }
+            title = axString(parent, kAXTitleAttribute)
+            desc = axString(parent, kAXDescriptionAttribute)
+            current = parent
+            hops += 1
+        }
+        return (title, desc)
     }
 
     private static func axString(_ element: AXUIElement, _ attr: String) -> String? {

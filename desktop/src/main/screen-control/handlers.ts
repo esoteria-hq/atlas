@@ -34,6 +34,8 @@ interface ScreenHelper {
 
 export interface AtlasWindowState {
   visibleRects(): ScreenRect[];
+  /** Visible always-on-top Atlas windows (e.g. the floating Capsule) that sit above normal apps. */
+  alwaysOnTopRects?(): ScreenRect[];
   isAnyFocused(): boolean;
 }
 
@@ -119,19 +121,27 @@ export function electronAtlasWindows(ownedBorderIds: () => ReadonlySet<number>):
       (win) => !win.isDestroyed() && !borderIds.has(win.id),
     );
   };
+  const toRect = (win: BrowserWindow): ScreenRect => {
+    const dip = win.getBounds();
+    if (process.platform === "darwin") return dip;
+    try {
+      return screen.dipToScreenRect(win, dip);
+    } catch {
+      return dip;
+    }
+  };
+  const isShown = (win: BrowserWindow): boolean => {
+    if (!win.isVisible()) return false;
+    // Parked overlays (such as the floating Capsule) stay `isVisible() === true` at opacity 0
+    // with click-through enabled; masking or blocking them blacks out apps underneath.
+    return typeof win.getOpacity === "function" ? win.getOpacity() > 0.01 : true;
+  };
   return {
-    visibleRects: () =>
+    visibleRects: () => ownWindows().filter(isShown).map(toRect),
+    alwaysOnTopRects: () =>
       ownWindows()
-        .filter((win) => win.isVisible())
-        .map((win) => {
-          const dip = win.getBounds();
-          if (process.platform === "darwin") return dip;
-          try {
-            return screen.dipToScreenRect(win, dip);
-          } catch {
-            return dip;
-          }
-        }),
+        .filter((win) => isShown(win) && win.isAlwaysOnTop())
+        .map(toRect),
     isAnyFocused: () => ownWindows().some((win) => win.isFocused()),
   };
 }
@@ -174,6 +184,9 @@ function readScreenshot(
       "Atlas's helper answered screen-screenshot in an unknown shape.",
     );
   }
+  const helperExcluded = Array.isArray(reply["excluded_rects"])
+    ? reply["excluded_rects"].map(asRect).filter((rect): rect is ScreenRect => rect !== null)
+    : null;
   return {
     observation_id:
       typeof reply["observation_id"] === "string" && reply["observation_id"]
@@ -184,7 +197,7 @@ function readScreenshot(
     height: reply["height"],
     screen_bounds: bounds,
     scale: reply["scale"],
-    excluded_rects: excludedRects,
+    excluded_rects: helperExcluded ?? excludedRects,
   };
 }
 
@@ -215,13 +228,43 @@ export function createScreenControlHandlers(
   const atlasPid = ports.atlasPid ?? process.pid;
   const nextObservationId = ports.newObservationId ?? (() => randomUUID());
 
-  const guardPoint = (x: number, y: number): void => {
-    if (pointInAnyRect(x, y, ports.windows.visibleRects())) {
-      throw new DeviceRefused(
-        "atlas_window_blocked",
-        "That point is inside an Atlas window: Atlas never clicks or interacts with its own windows.",
-      );
+  const callHelper = async (request: HelperRequest): Promise<Record<string, unknown>> => {
+    const reply = await ports.helper.request(request);
+    if (!reply.ok) throw mapRefusal(reply.error);
+    return reply;
+  };
+
+  function refuseAtlasPoint(): never {
+    throw new DeviceRefused(
+      "atlas_window_blocked",
+      "That point is inside an Atlas window: Atlas never clicks or interacts with its own windows.",
+    );
+  }
+
+  const pointHitsKnownTopAtlas = (
+    x: number,
+    y: number,
+    visible: readonly ScreenRect[],
+  ): boolean => {
+    if (!pointInAnyRect(x, y, visible)) return false;
+    const onTop = ports.windows.alwaysOnTopRects?.() ?? [];
+    return ports.windows.isAnyFocused() || pointInAnyRect(x, y, onTop);
+  };
+
+  const guardPoint = async (x: number, y: number): Promise<void> => {
+    const visible = ports.windows.visibleRects();
+    if (!pointInAnyRect(x, y, visible)) return;
+    if (pointHitsKnownTopAtlas(x, y, visible)) refuseAtlasPoint();
+    // Atlas is unfocused and not always-on-top here, so another foreground app may cover Atlas.
+    // Confirm the topmost window via live hit-test, failing closed if Atlas or unknown.
+    let hit: ScreenHitTestResult | null = null;
+    try {
+      const reply = await callHelper({ cmd: "screen-hit-test", x, y });
+      hit = readHitTest(reply, atlasPid);
+    } catch {
+      refuseAtlasPoint();
     }
+    if (hit === null || hit.is_atlas || hit.pid === null) refuseAtlasPoint();
   };
 
   const guardKeyboard = (): void => {
@@ -233,22 +276,20 @@ export function createScreenControlHandlers(
     }
   };
 
-  const callHelper = async (request: HelperRequest): Promise<Record<string, unknown>> => {
-    const reply = await ports.helper.request(request);
-    if (!reply.ok) throw mapRefusal(reply.error);
-    return reply;
-  };
-
   return {
     "screen.screenshot": async (params) => {
       ports.leases.validateActive(params.lease_id);
       const excluded = [...ports.windows.visibleRects(), ...(params.atlas_rects ?? [])];
-      const reply = await callHelper({ cmd: "screen-screenshot", atlas_rects: excluded });
+      const reply = await callHelper({
+        cmd: "screen-screenshot",
+        atlas_rects: excluded,
+        atlas_pid: atlasPid,
+      });
       return readScreenshot(reply, nextObservationId(), excluded);
     },
     "screen.click": async (params) => {
       ports.leases.validateActive(params.lease_id);
-      guardPoint(params.x, params.y);
+      await guardPoint(params.x, params.y);
       ports.noteSyntheticPointer?.(params.x, params.y);
       const reply = await callHelper({
         cmd: "screen-click",
@@ -261,8 +302,8 @@ export function createScreenControlHandlers(
     },
     "screen.drag": async (params) => {
       ports.leases.validateActive(params.lease_id);
-      guardPoint(params.start.x, params.start.y);
-      guardPoint(params.end.x, params.end.y);
+      await guardPoint(params.start.x, params.start.y);
+      await guardPoint(params.end.x, params.end.y);
       ports.noteSyntheticPointer?.(params.start.x, params.start.y);
       const reply = await callHelper({
         cmd: "screen-drag",
@@ -275,14 +316,14 @@ export function createScreenControlHandlers(
     },
     "screen.move": async (params) => {
       ports.leases.validateActive(params.lease_id);
-      guardPoint(params.x, params.y);
+      await guardPoint(params.x, params.y);
       ports.noteSyntheticPointer?.(params.x, params.y);
       const reply = await callHelper({ cmd: "screen-move", x: params.x, y: params.y });
       return readActed(reply);
     },
     "screen.scroll": async (params) => {
       ports.leases.validateActive(params.lease_id);
-      guardPoint(params.x, params.y);
+      await guardPoint(params.x, params.y);
       ports.noteSyntheticPointer?.(params.x, params.y);
       const reply = await callHelper({
         cmd: "screen-scroll",
@@ -307,10 +348,11 @@ export function createScreenControlHandlers(
     },
     "screen.hit_test": async (params) => {
       ports.leases.validateActive(params.lease_id);
-      guardPoint(params.x, params.y);
+      const visible = ports.windows.visibleRects();
+      if (pointHitsKnownTopAtlas(params.x, params.y, visible)) refuseAtlasPoint();
       const reply = await callHelper({ cmd: "screen-hit-test", x: params.x, y: params.y });
       const hit = readHitTest(reply, atlasPid);
-      if (hit.is_atlas) {
+      if (hit.is_atlas || (pointInAnyRect(params.x, params.y, visible) && hit.pid === null)) {
         throw new DeviceRefused(
           "atlas_window_blocked",
           "That target belongs to Atlas itself: Atlas never interacts with its own windows.",

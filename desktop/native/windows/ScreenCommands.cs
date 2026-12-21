@@ -57,7 +57,7 @@ internal static class ScreenCommands
                     throw new Refusal("bad_request");
                 return ScreenInputWatch.Turn(on);
             case "screen-screenshot":
-                return Screenshot(ParseRects(request["atlas_rects"]));
+                return Screenshot(ParseRects(request["atlas_rects"]), ReadOptionalInt(request, "atlas_pid"));
             case "screen-click":
                 var cx = ReadDouble(request, "x");
                 var cy = ReadDouble(request, "y");
@@ -142,7 +142,7 @@ internal static class ScreenCommands
         return rects;
     }
 
-    private static JsonObject Screenshot(List<RectangleF> atlasRects)
+    private static JsonObject Screenshot(List<RectangleF> atlasRects, int? atlasPid)
     {
         var screen = Screen.PrimaryScreen ?? throw new Refusal("capture_failed");
         var bounds = screen.Bounds;
@@ -150,6 +150,7 @@ internal static class ScreenCommands
         var scale = Math.Min(1.0, (double)LongestEdge / Math.Max(bounds.Width, bounds.Height));
         var outWidth = Math.Max(1, (int)Math.Round(bounds.Width * scale));
         var outHeight = Math.Max(1, (int)Math.Round(bounds.Height * scale));
+        var excludedRects = ExposedAtlasRects(atlasRects, atlasPid);
 
         using var raw = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format24bppRgb);
         using (var g = Graphics.FromImage(raw))
@@ -161,7 +162,7 @@ internal static class ScreenCommands
             g.DrawImage(raw, new Rectangle(0, 0, outWidth, outHeight),
                 new Rectangle(0, 0, raw.Width, raw.Height), GraphicsUnit.Pixel);
             using var maskBrush = new SolidBrush(Color.FromArgb(20, 20, 26));
-            foreach (var rect in atlasRects)
+            foreach (var rect in excludedRects)
             {
                 g.FillRectangle(
                     maskBrush,
@@ -172,6 +173,17 @@ internal static class ScreenCommands
             }
         }
         var jpeg = WindowPicture.Jpeg(scaled) ?? throw new Refusal("capture_failed");
+        var excludedJson = new JsonArray();
+        foreach (var rect in excludedRects)
+        {
+            excludedJson.Add(new JsonObject
+            {
+                ["x"] = Math.Round(rect.X, 1),
+                ["y"] = Math.Round(rect.Y, 1),
+                ["width"] = Math.Round(rect.Width, 1),
+                ["height"] = Math.Round(rect.Height, 1),
+            });
+        }
         return new JsonObject
         {
             ["ok"] = true,
@@ -184,7 +196,88 @@ internal static class ScreenCommands
                 ["width"] = bounds.Width, ["height"] = bounds.Height,
             },
             ["scale"] = scale,
+            ["excluded_rects"] = excludedJson,
         };
+    }
+
+    private readonly record struct OnScreenWindow(int Pid, byte Alpha, RectangleF Bounds);
+
+    /// Subtracts opaque non-Atlas windows sitting above each Atlas window in Win32 top-to-bottom
+    /// Z-order so foreground apps covering an unfocused Atlas window are not blacked out.
+    /// Fails closed to the full `atlasRects` when `atlasPid` is absent or a rect cannot be matched.
+    private static List<RectangleF> ExposedAtlasRects(List<RectangleF> atlasRects, int? atlasPid)
+    {
+        if (atlasRects.Count == 0) return [];
+        if (atlasPid is null || atlasPid <= 0) return atlasRects;
+        var windows = new List<OnScreenWindow>();
+        AppWin32.EnumWindows((hwnd, _lParam) =>
+        {
+            if (!Win32.IsWindowVisible(hwnd) || Win32.IsIconic(hwnd) || AppWin32.Cloaked(hwnd) != 0)
+                return true;
+            var frame = Front.Frame(hwnd);
+            if (frame is null) return true;
+            var rect = RectangleF.FromLTRB(frame.Value.Left, frame.Value.Top, frame.Value.Right, frame.Value.Bottom);
+            if (rect.Width < 1 || rect.Height < 1) return true;
+            Win32.GetWindowThreadProcessId(hwnd, out var pid);
+            byte alpha = 255;
+            var exStyle = AppWin32.GetWindowLong(hwnd, ScreenNative.GWL_EXSTYLE);
+            if ((exStyle & ScreenNative.WS_EX_LAYERED) != 0
+                && ScreenNative.GetLayeredWindowAttributes(hwnd, out uint _, out var layeredAlpha, out var flags)
+                && (flags & ScreenNative.LWA_ALPHA) != 0)
+            {
+                alpha = layeredAlpha;
+            }
+            windows.Add(new OnScreenWindow((int)pid, alpha, rect));
+            return true;
+        }, IntPtr.Zero);
+        if (windows.Count == 0) return atlasRects;
+
+        var result = new List<RectangleF>();
+        foreach (var target in atlasRects)
+        {
+            var atlasIndex = windows.FindIndex(w => w.Pid == atlasPid.Value && RectsMatch(w.Bounds, target));
+            if (atlasIndex < 0)
+            {
+                result.Add(target);
+                continue;
+            }
+            if (windows[atlasIndex].Alpha <= 2) continue;
+            var pieces = new List<RectangleF> { target };
+            for (var i = 0; i < atlasIndex; i++)
+            {
+                var above = windows[i];
+                if (above.Pid == atlasPid.Value || above.Alpha <= 230) continue;
+                var next = new List<RectangleF>();
+                foreach (var piece in pieces)
+                    next.AddRange(SubtractRect(piece, above.Bounds));
+                pieces = next;
+                if (pieces.Count == 0) break;
+            }
+            result.AddRange(pieces);
+        }
+        return result;
+    }
+
+    private static bool RectsMatch(RectangleF a, RectangleF b) =>
+        Math.Abs(a.Left - b.Left) <= 2f
+        && Math.Abs(a.Top - b.Top) <= 2f
+        && Math.Abs(a.Width - b.Width) <= 2f
+        && Math.Abs(a.Height - b.Height) <= 2f;
+
+    private static List<RectangleF> SubtractRect(RectangleF rect, RectangleF cut)
+    {
+        var hit = RectangleF.Intersect(rect, cut);
+        if (hit.IsEmpty || hit.Width <= 0.5f || hit.Height <= 0.5f) return [rect];
+        var remaining = new List<RectangleF>(4);
+        if (hit.Top > rect.Top)
+            remaining.Add(new RectangleF(rect.Left, rect.Top, rect.Width, hit.Top - rect.Top));
+        if (hit.Bottom < rect.Bottom)
+            remaining.Add(new RectangleF(rect.Left, hit.Bottom, rect.Width, rect.Bottom - hit.Bottom));
+        if (hit.Left > rect.Left)
+            remaining.Add(new RectangleF(rect.Left, hit.Top, hit.Left - rect.Left, hit.Height));
+        if (hit.Right < rect.Right)
+            remaining.Add(new RectangleF(hit.Right, hit.Top, rect.Right - hit.Right, hit.Height));
+        return remaining.FindAll(r => r.Width > 0.5f && r.Height > 0.5f);
     }
 
     private static void RequireUnprivilegedForeground()
@@ -352,11 +445,39 @@ internal static class ScreenCommands
             }
             var role = element.Current.ControlType?.ProgrammaticName;
             if (!string.IsNullOrEmpty(role)) reply["role"] = role.Replace("ControlType.", "");
-            if (!string.IsNullOrEmpty(element.Current.Name)) reply["title"] = element.Current.Name;
-            if (!string.IsNullOrEmpty(element.Current.HelpText)) reply["description"] = element.Current.HelpText;
+            var (title, desc) = ResolveLabel(element);
+            if (!string.IsNullOrEmpty(title)) reply["title"] = title;
+            if (!string.IsNullOrEmpty(desc)) reply["description"] = desc;
         }
         catch { }
         return reply;
+    }
+
+    /// Reads Name/HelpText from the hit-tested UIA element, falling back to non-password
+    /// ValuePattern text or up to two non-Window ancestors so icon children inside named buttons
+    /// keep their parent button label.
+    private static (string? Title, string? Description) ResolveLabel(AutomationElement element)
+    {
+        var title = string.IsNullOrWhiteSpace(element.Current.Name) ? null : element.Current.Name;
+        var desc = string.IsNullOrWhiteSpace(element.Current.HelpText) ? null : element.Current.HelpText;
+        if (title is null && desc is null && !element.Current.IsPassword
+            && element.TryGetCurrentPattern(ValuePattern.Pattern, out var patternObj)
+            && patternObj is ValuePattern vp)
+        {
+            var val = vp.Current.Value;
+            if (!string.IsNullOrWhiteSpace(val))
+                title = val.Length > 200 ? val[..200] : val;
+        }
+        var current = element;
+        for (var hops = 0; title is null && desc is null && hops < 2; hops++)
+        {
+            var parent = TreeWalker.RawViewWalker.GetParent(current);
+            if (parent is null || parent.Current.ControlType == ControlType.Window) break;
+            if (!string.IsNullOrWhiteSpace(parent.Current.Name)) title = parent.Current.Name;
+            if (!string.IsNullOrWhiteSpace(parent.Current.HelpText)) desc = parent.Current.HelpText;
+            current = parent;
+        }
+        return (title, desc);
     }
 }
 
@@ -488,6 +609,9 @@ internal static class ScreenNative
     public const int WH_KEYBOARD_LL = 13;
     public const int WH_MOUSE_LL = 14;
     public const uint WM_QUIT = 0x0012;
+    public const int GWL_EXSTYLE = -20;
+    public const int WS_EX_LAYERED = 0x00080000;
+    public const uint LWA_ALPHA = 0x00000002;
 
     public delegate IntPtr LowLevelProc(int nCode, IntPtr wParam, IntPtr lParam);
 
@@ -524,6 +648,7 @@ internal static class ScreenNative
     [DllImport("user32.dll")] public static extern bool TranslateMessage(ref MSG lpMsg);
     [DllImport("user32.dll")] public static extern IntPtr DispatchMessage(ref MSG lpMsg);
     [DllImport("user32.dll")] public static extern bool PostThreadMessage(uint idThread, uint msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")] public static extern bool GetLayeredWindowAttributes(IntPtr hwnd, out uint crKey, out byte bAlpha, out uint dwFlags);
     [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr GetModuleHandle(string? lpModuleName);
 }

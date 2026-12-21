@@ -412,3 +412,85 @@ def test_computer_card_names_the_target_website_in_title_and_block() -> None:
 
     assert block is not None and block.site == "stripe.com"
     assert auto_review_title(card) == "Allow Atlas to act on stripe.com?"
+
+
+def test_foreground_screen_card_shows_human_step_and_app_without_observation_id() -> None:
+    card = _card(
+        "ClickComputerScreen",
+        {
+            "observation_id": "95796ad0-4870-492b-9b6a-5d3c0668058f",
+            "x": 86,
+            "y": 60,
+            "step": "Play English Fav Songs - List 1 in Spotify",
+        },
+        context={"target": {"app": "Spotify", "ax_role": "AXButton", "title": "Play"}},
+        account="the user's computer",
+    )
+
+    block = auto_review_block(card)
+
+    assert block is not None
+    assert block.app == "Spotify"
+    assert auto_review_title(card) == "Allow Atlas to click in Spotify?"
+    assert [(line.label, line.value) for line in block.lines] == [
+        ("Action", "Play English Fav Songs - List 1 in Spotify"),
+        ("App", "Spotify"),
+        ("Control", "Play"),
+    ]
+
+
+def test_foreground_screen_card_falls_back_to_compact_location_without_observation_id() -> None:
+    card = _card(
+        "ClickComputerScreen",
+        {"observation_id": "95796ad0-4870-492b-9b6a-5d3c0668058f", "x": 86, "y": 60},
+        account="the user's computer",
+    )
+
+    block = auto_review_block(card)
+
+    assert block is not None
+    assert block.app == "Your computer"
+    assert auto_review_title(card) == "Allow Atlas to control your screen?"
+    assert [(line.label, line.value) for line in block.lines] == [("Location", "(86, 60)")]
+
+
+def test_background_app_click_card_shows_app_step_and_hides_raw_pid() -> None:
+    card = _card(
+        "ClickInComputerApp",
+        {"pid": 57499, "x": 43, "y": 268, "step": "Open English playlist"},
+        context={
+            "target": {
+                "app": "Spotify",
+                "bundle_id": "com.spotify.client",
+                "ax_role": "AXButton",
+                "title": "English Fav Songs - List 1",
+            }
+        },
+        account="the user's computer",
+    )
+
+    block = auto_review_block(card)
+
+    assert block is not None
+    assert block.app == "Spotify"
+    assert auto_review_title(card) == "Allow Atlas to click in Spotify?"
+    assert [(line.label, line.value) for line in block.lines] == [
+        ("Action", "Open English playlist"),
+        ("App", "Spotify"),
+        ("Control", "English Fav Songs - List 1"),
+    ]
+
+
+def test_background_app_click_without_target_falls_back_to_compact_location() -> None:
+    card = _card(
+        "ClickInComputerApp",
+        {"pid": 72170, "x": 173, "y": 308},
+        account="the user's computer",
+    )
+
+    block = auto_review_block(card)
+
+    assert block is not None
+    assert block.app == "Your computer"
+    assert auto_review_title(card) == "Allow Atlas to use an app on your computer?"
+    assert [(line.label, line.value) for line in block.lines] == [("Location", "(173, 308)")]

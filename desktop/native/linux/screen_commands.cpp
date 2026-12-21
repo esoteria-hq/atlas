@@ -9,6 +9,7 @@
 #include "base64.hpp"
 #include "jpeg_enc.hpp"
 #include "keys.hpp"
+#include "screen_rects.hpp"
 
 namespace atlas {
 namespace {
@@ -109,6 +110,11 @@ Json CommandDispatcher::handle_watch_screen_input(const Json& req) {
 Json CommandDispatcher::handle_screen_screenshot(const Json& req) {
   std::vector<Rect> atlas_rects;
   if (!parse_rects(req.get("atlas_rects"), atlas_rects)) return error_reply("bad_request");
+  std::optional<int> atlas_pid;
+  if (const Json* ap = req.get("atlas_pid"); ap && !ap->is_null()) {
+    if (!ap->is_int() || ap->i <= 0) return error_reply("bad_request");
+    atlas_pid = static_cast<int>(ap->i);
+  }
   std::string disp_err = x11_.ensure_connected();
   if (!disp_err.empty()) return error_reply(disp_err);
 
@@ -116,15 +122,27 @@ Json CommandDispatcher::handle_screen_screenshot(const Json& req) {
   auto cap = x11_.capture_screen(bounds);
   if (!cap || bounds.width <= 0 || bounds.height <= 0) return error_reply("capture_failed");
 
+  std::vector<Rect> excluded =
+      exposed_atlas_rects(atlas_rects, atlas_pid, x11_.on_screen_windows_front_to_back());
+
   double scale = std::min(1.0, static_cast<double>(kLongestEdge) /
                                    static_cast<double>(std::max(bounds.width, bounds.height)));
   int out_w = std::max(1, static_cast<int>(std::lround(bounds.width * scale)));
   int out_h = std::max(1, static_cast<int>(std::lround(bounds.height * scale)));
 
   std::vector<uint8_t> rgb = scale_rgb(*cap, out_w, out_h);
-  paint_mask(rgb, out_w, out_h, bounds, scale, atlas_rects);
+  paint_mask(rgb, out_w, out_h, bounds, scale, excluded);
   std::vector<uint8_t> jpeg = encode_jpeg_rgb(rgb.data(), out_w, out_h, 78);
   if (jpeg.empty()) return error_reply("capture_failed");
+
+  std::vector<Json> excluded_json;
+  excluded_json.reserve(excluded.size());
+  for (const auto& r : excluded) {
+    excluded_json.push_back(Json::make_object({{"x", Json::make_int(r.x)},
+                                               {"y", Json::make_int(r.y)},
+                                               {"width", Json::make_int(r.width)},
+                                               {"height", Json::make_int(r.height)}}));
+  }
 
   return ok_reply({
       {"image", Json::make_object({{"media_type", Json::make_string("image/jpeg")},
@@ -136,6 +154,7 @@ Json CommandDispatcher::handle_screen_screenshot(const Json& req) {
                                            {"width", Json::make_int(bounds.width)},
                                            {"height", Json::make_int(bounds.height)}})},
       {"scale", Json::make_double(scale)},
+      {"excluded_rects", Json::make_array(std::move(excluded_json))},
   });
 }
 
@@ -245,14 +264,36 @@ Json CommandDispatcher::handle_screen_hit_test(const Json& req) {
   auto apps = x11_.list_apps();
   const X11AppInfo* hit_app = nullptr;
   const X11WindowInfo* hit_win = nullptr;
-  for (const auto& app : apps) {
-    for (const auto& win : app.windows) {
-      if (win.hidden) continue;
-      if (x >= win.bounds.x && x < win.bounds.x + win.bounds.width && y >= win.bounds.y &&
-          y < win.bounds.y + win.bounds.height) {
-        if (!hit_app || win.active) {
-          hit_app = &app;
-          hit_win = &win;
+  // Walk front-to-back stacking order first so the topmost visible window wins.
+  auto stack = x11_.on_screen_windows_front_to_back();
+  for (const auto& sw : stack) {
+    if (x >= sw.bounds.x && x < sw.bounds.x + sw.bounds.width && y >= sw.bounds.y &&
+        y < sw.bounds.y + sw.bounds.height) {
+      for (const auto& app : apps) {
+        if (app.pid != sw.pid) continue;
+        for (const auto& win : app.windows) {
+          if (win.hidden) continue;
+          if (rects_match(win.bounds, sw.bounds)) {
+            hit_app = &app;
+            hit_win = &win;
+            break;
+          }
+        }
+        if (hit_app) break;
+      }
+      if (hit_app) break;
+    }
+  }
+  if (!hit_app) {
+    for (const auto& app : apps) {
+      for (const auto& win : app.windows) {
+        if (win.hidden) continue;
+        if (x >= win.bounds.x && x < win.bounds.x + win.bounds.width && y >= win.bounds.y &&
+            y < win.bounds.y + win.bounds.height) {
+          if (!hit_app || win.active) {
+            hit_app = &app;
+            hit_win = &win;
+          }
         }
       }
     }
@@ -288,8 +329,33 @@ Json CommandDispatcher::handle_screen_hit_test(const Json& req) {
       }
       if (best) {
         if (!best->role.empty()) out["role"] = Json::make_string(best->role);
-        if (!best->title.empty()) out["title"] = Json::make_string(best->title);
-        if (!best->description.empty()) out["description"] = Json::make_string(best->description);
+        if (!best->subrole.empty()) out["subrole"] = Json::make_string(best->subrole);
+        std::string title = best->title;
+        std::string desc = best->description;
+        if (title.empty() && desc.empty() && !best->is_password && best->has_string_value &&
+            !best->string_value.empty()) {
+          title = best->string_value.substr(0, 200);
+        }
+        // Fall back up to two non-window ancestors so icon children inside named buttons carry
+        // their parent button label.
+        const AtspiElement* cur = best;
+        for (int hops = 0; title.empty() && desc.empty() && hops < 2 && cur->parent.has_value();
+             ++hops) {
+          int pid_el = *cur->parent;
+          const AtspiElement* parent = nullptr;
+          for (const auto& cand : walk->elements) {
+            if (cand.id == pid_el) {
+              parent = &cand;
+              break;
+            }
+          }
+          if (!parent || parent->role == "AXWindow" || parent->role == "frame") break;
+          title = parent->title;
+          desc = parent->description;
+          cur = parent;
+        }
+        if (!title.empty()) out["title"] = Json::make_string(title);
+        if (!desc.empty()) out["description"] = Json::make_string(desc);
       }
     }
   }
