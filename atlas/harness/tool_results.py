@@ -3,6 +3,7 @@
 done, or as uncertain, which pauses the task to be reconciled."""
 
 import time
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from atlas.harness.loop_guards import noted
@@ -11,6 +12,7 @@ from atlas.source_refs import capture_sources, read_sources, sources_json
 from atlas.store import task_sources, tasks, traces
 from atlas.store.db import transaction
 from atlas.store.sessions import DisplayMetadata, Message, ToolCall, add_message
+from atlas.store.task_sources import SpillBudget, TaskSource
 from atlas.tools.registry import ToolOutcome, concrete_call, from_others, parse_arguments
 
 if TYPE_CHECKING:
@@ -18,16 +20,28 @@ if TYPE_CHECKING:
 
 TURN_CHARS = 200_000
 _POINTER_CHARS = 1_000
-_READ_IN_PAGES = frozenset({"Read", "SearchFiles", "GetDynamicTools", "SearchAppActions", "Skill"})
+_READ_IN_PAGES = frozenset(
+    {"Read", "SearchFiles", "GetDynamicTools", "SearchAppActions", "Skill", "ReadRolodexFile"}
+)
+
+
+@dataclass(frozen=True)
+class SaveOptions:
+    """Optional step metadata attached when recording one tool result."""
+
+    note: str = ""
+    started_at: float | None = None
+    offered: frozenset[str] | None = None
+
+
+_DEFAULT_OPTIONS = SaveOptions()
 
 
 def save_result(
     run: "RunContext",
     call: ToolCall,
     outcome: ToolOutcome,
-    note: str = "",
-    *,
-    started_at: float | None = None,
+    options: SaveOptions = _DEFAULT_OPTIONS,
 ) -> None:
     """Save a call's result for the model, with a loop guardrail's `note` (never in the step's
     recorded outcome), and trace it as sent, run from `started_at` (wall clock) until now; a call
@@ -40,12 +54,12 @@ def save_result(
         sent = (
             outcome.recorded_output
             if outcome.recorded_output is not None
-            else _bounded_result(run, call, outcome, name)
+            else _bounded_result(run, call, outcome, name, offered=options.offered)
         )
     result = Message(
         "tool",
-        noted(outcome.output, note),
-        api_content=noted(sent, note) if sent is not None else None,
+        noted(outcome.output, options.note),
+        api_content=noted(sent, options.note) if sent is not None else None,
         tool_call_id=call.call_id,
         tool_name=name,
         display_metadata=DisplayMetadata(ok=outcome.ok, summary=outcome.summary),
@@ -69,31 +83,48 @@ def save_result(
         ok=outcome.ok,
         summary=outcome.summary,
         ends_run=outcome.ends_run,
-        started_at=started_at or ended,
+        started_at=options.started_at or ended,
         now=ended,
     )
     _record_result(run, call, outcome, result)
 
 
 def _bounded_result(
-    run: "RunContext", call: ToolCall, outcome: ToolOutcome, name: str
+    run: "RunContext",
+    call: ToolCall,
+    outcome: ToolOutcome,
+    name: str,
+    *,
+    offered: frozenset[str] | None = None,
 ) -> str | None:
     task = run.tool_context.run_state.task
     if task:
-        label = "tool result " + call.call_id
+        source = TaskSource(run.connection, task, "tool result " + call.call_id, run.now())
+        available = run.tool_context.catalog.offered if offered is None else offered
+        can_read = "Read" in available
+        can_search = can_read and "SearchFiles" in available
+        budget = (
+            SpillBudget(
+                max_bytes=task_sources.TOOL_SOURCE_BYTES,
+                head_bytes=task_sources.TOOL_HEAD_BYTES,
+                tail_bytes=task_sources.TOOL_TAIL_BYTES,
+                can_read=True,
+                can_search=can_search,
+            )
+            if can_read
+            else SpillBudget(can_read=False, can_search=False)
+        )
         sent = (
             outcome.output
             if name in _READ_IN_PAGES
-            else task_sources.bounded(run.connection, task, label, outcome.output, now=run.now())
+            else task_sources.bounded_with(source, outcome.output, budget=budget)
         )
         if run.turn_chars + len(sent) > TURN_CHARS - _POINTER_CHARS:
-            sent = task_sources.preview(
-                run.connection,
-                task,
-                label,
+            sent = task_sources.preview_with(
+                source,
                 outcome.output,
-                now=run.now(),
                 room=TURN_CHARS - _POINTER_CHARS - run.turn_chars,
+                budget=budget,
             )
         run.turn_chars += len(sent)
         return sent

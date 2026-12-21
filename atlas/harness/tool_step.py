@@ -14,11 +14,11 @@ from atlas.harness.code_step_detail import extract_code_detail
 from atlas.harness.events import ToolComplete, ToolOutputDelta, ToolWaiting
 from atlas.harness.loop_guards import STALLED
 from atlas.harness.tool_call import run_call
-from atlas.harness.tool_results import save_result
+from atlas.harness.tool_results import SaveOptions, save_result
 from atlas.source_refs import merged_sources
 from atlas.store import tasks
 from atlas.store.sessions import ToolCall, active_messages
-from atlas.tools.registry import ToolOutcome, concrete_call
+from atlas.tools.registry import ToolContext, ToolOutcome, concrete_call
 
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
@@ -33,6 +33,25 @@ def _advisor_escalation(run: "RunContext", name: str, offered: frozenset[str], n
     ):
         return note
     return f"{note} {LOOP_ADVISOR_ESCALATION_NOTE}"
+
+
+def _step_context(
+    run: "RunContext", call: ToolCall, name: str, offered: frozenset[str]
+) -> ToolContext:
+    evidence = (
+        merged_sources(
+            [message.source_refs for message in active_messages(run.connection, run.session_id)]
+        )
+        if name in {"WriteFile", "EditFile"}
+        else ()
+    )
+    return replace(
+        run.tool_context,
+        run_state=replace(
+            run.tool_context.run_state, tool_call_id=call.call_id, evidence_sources=evidence
+        ),
+        catalog=replace(run.tool_context.catalog, offered=offered),
+    )
 
 
 async def run_tool(
@@ -53,7 +72,7 @@ async def run_tool(
             False,
             "Step not repeated; retained recorded outcome." if recorded else "Step not repeated.",
         )
-        save_result(run, call, outcome)
+        save_result(run, call, outcome, SaveOptions(offered=offered))
         yield ToolComplete(call.call_id, name, False, outcome.summary, at=run.now())
         return
     if refusal := run.guard.before(name, arguments):
@@ -67,7 +86,12 @@ async def run_tool(
             )
             else ""
         )
-        save_result(run, call, ToolOutcome(refusal.output, False, refusal.summary), note=escalation)
+        save_result(
+            run,
+            call,
+            ToolOutcome(refusal.output, False, refusal.summary),
+            SaveOptions(note=escalation, offered=offered),
+        )
         if task and refusal.pause:
             tasks.stall(run.connection, task, STALLED.format(tool=name))
         yield ToolComplete(call.call_id, name, False, refusal.summary, at=run.now())
@@ -76,7 +100,7 @@ async def run_tool(
         answered = run.tool_answers(name, arguments)
         if answered.recorded_output is not None:
             run.recorded_tool_outputs[call.call_id] = answered.recorded_output
-        save_result(run, call, answered)
+        save_result(run, call, answered, SaveOptions(offered=offered))
         yield ToolComplete(
             call.call_id,
             name,
@@ -87,19 +111,7 @@ async def run_tool(
             detail=extract_code_detail(name, answered.output),
         )
         return
-    context = replace(
-        run.tool_context,
-        run_state=replace(
-            run.tool_context.run_state,
-            tool_call_id=call.call_id,
-            evidence_sources=merged_sources(
-                [message.source_refs for message in active_messages(run.connection, run.session_id)]
-            )
-            if name in {"WriteFile", "EditFile"}
-            else (),
-        ),
-        catalog=replace(run.tool_context.catalog, offered=offered),
-    )
+    context = _step_context(run, call, name, offered)
     waited, started = False, time.time()  # noqa: TID251 - measures how long a real call took
     async with aclosing(run_call(call.name, call.arguments, context, offered=offered)) as told:
         async for event in told:
@@ -118,7 +130,12 @@ async def run_tool(
                 offered,
                 run.guard.after(name, arguments, event.output, ok=event.ok, waited=waited),
             )
-            save_result(run, call, event, note=said, started_at=started)
+            save_result(
+                run,
+                call,
+                event,
+                SaveOptions(note=said, started_at=started, offered=offered),
+            )
             yield ToolComplete(
                 call.call_id,
                 name,
