@@ -28,10 +28,8 @@ from atlas.harness.compression_text import (
     SUMMARY_PREFIX,
     SUMMARY_TARGET,
     UPDATED_SUMMARY_REQUEST,
-    addressed_for_prefix,
     summarizer_instructions,
 )
-from atlas.harness.messages import well_formed
 from atlas.harness.openai_transport import (
     ContextOverflow,
     InputTooLarge,
@@ -43,8 +41,7 @@ from atlas.harness.openai_transport import (
 from atlas.harness.prune import pruned, saves_chars
 from atlas.harness.request_size import input_tokens
 from atlas.harness.skill_loads import skill_loads
-from atlas.harness.summary_sources import anchors, sample
-from atlas.harness.tool_disclosure import apply_disclosures
+from atlas.harness.summary_sources import anchors, prefix_messages, sample
 from atlas.source_evidence import tool_result
 from atlas.source_refs import merged_sources
 from atlas.store import task_directions, tasks
@@ -66,7 +63,7 @@ from atlas.store.sessions import (
 )
 from atlas.store.usage import last_model_call, record_usage
 from atlas.text_security import redact
-from atlas.tools.registry import SEND_TO_USER, DeviceLine, available_skill_names, from_others
+from atlas.tools.registry import DeviceLine, available_skill_names, from_others
 
 logger = logging.getLogger(__name__)
 
@@ -557,23 +554,13 @@ class Compressor:
             last=plan.compacted[-1].id,
         )
         tools = frozen_tools(self._connection, session_id)
-        speaks = any(tool.get("name") == SEND_TO_USER for tool in tools)
         raw_stored = [
             *([plan.previous_summary] if plan.previous_summary else []),
             *plan.compacted,
         ]
-        projected = well_formed(
-            [addressed_for_prefix(stored) if speaks else stored.message for stored in raw_stored]
+        projected = prefix_messages(
+            raw_stored, tools=tools, catalog=frozen_tool_catalog(self._connection, session_id)
         )
-        catalog = frozen_tool_catalog(self._connection, session_id)
-        if catalog:
-            projected = apply_disclosures(
-                projected,
-                catalog=catalog,
-                eager_names={
-                    str(tool["name"]) for tool in tools if isinstance(tool.get("name"), str)
-                },
-            )
         request = ModelRequest(
             prompt,
             [*projected, Message("user", asked)],

@@ -25,11 +25,7 @@ from atlas.harness import (
     subscription_choice,
     warm_chat_sessions,
 )
-<<<<<<< HEAD
 from atlas.harness import subscription_turn_common as sub_common
-from atlas.harness.after_step import hands_over
-=======
->>>>>>> e60901b79 (feat(harness): unlock parallel tool calls on Codex and Claude subscriptions)
 from atlas.harness.call_so_far import SoFar
 from atlas.harness.claude_history import PromptPart, first_message, follow_up
 from atlas.harness.codex_app_server import CodexBroke, Connection
