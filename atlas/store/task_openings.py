@@ -18,6 +18,7 @@ POINTING = frozenset(
         ("message_files", "message_id"),
         ("message_notes", "message_id"),
         ("model_request_estimates", "message_id"),
+        ("primary_deliveries", "message_id"),
         ("sent_messages", "message_id"),
         ("tasks", "message_id"),
         ("trace_calls", "message_id"),
