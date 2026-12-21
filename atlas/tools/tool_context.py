@@ -220,7 +220,7 @@ class VoiceChannelDeliver(Protocol):
     Returns None when delivered, or a plain refusal reason when the call is closed or unreachable.
     """
 
-    def __call__(self, session_id: str, channel: str, text: str) -> str | None: ...
+    def __call__(self, session_id: str, channel: str, text: str, /) -> str | None: ...
 
 
 @dataclass(frozen=True)
