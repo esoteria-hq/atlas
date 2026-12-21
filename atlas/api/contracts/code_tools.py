@@ -103,6 +103,7 @@ class CodeEditResult(BaseModel):
     removed: int
     strategy: CodeEditStrategy
     diagnostics: list[CodeDiagnostic] = Field(default_factory=list[CodeDiagnostic])
+    updated_lines: str | None = None
 
 
 class CodeWriteParams(BaseModel):

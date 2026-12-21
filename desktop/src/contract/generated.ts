@@ -4064,6 +4064,7 @@ export interface CodeEditResult {
   removed: number;
   strategy: CodeEditStrategy;
   diagnostics?: CodeDiagnostic[];
+  updated_lines?: string | null;
 }
 
 /** Create or overwrite a file inside `workspace`, creating missing parent directories. */
