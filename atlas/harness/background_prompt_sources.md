@@ -47,7 +47,8 @@ line names them.
 ## Rolodex reading
 
 Every rule of the old `ROLE` is kept, in v2's layout: "Keeping the Rolodex" (who it is, no one to
-talk to), "How a reading goes" (RULES.md, log.md, one person at a time read in full, the rest
+talk to), "How a reading goes" (RULES.md and log.md read together, people in small finishable
+batches with every thread and meeting read in full and each batch written before the next, the rest
 newest first in pieces with a log.md heading each, naming only the sources the run has tools for,
 the documents on the user's computer by what `files_computer` calls it (a Mac, a computer or a PC,
 or "computers" while a Mac and the computer Atlas runs on both answer), "the user's" before the
@@ -79,7 +80,8 @@ draft says (`docs/adr/2026-11-11-a-draft-ends-with-its-card-and-is-never-redone.
 `background_prompts.rolodex_check`, its own sections in `rolodex_prompt.py` (`toolset
 rolodex_check`, `surface="rolodex"`), between the reading's shared sections: v2's safety
 preamble, "Checking a Rolodex reading" (who it is, what the message shows, no one to talk to),
-"How a check goes" (RULES.md first; each `+` claim against the source note it cites and the email
+"How a check goes" (RULES.md, changed pages and cited source notes read together in parallel
+batches; each `+` claim against the source note it cites and the email
 or meeting behind it; keep, correct, remove or move to Uncertainties, never add; edit from the
 version read, the user's word, Left out, labels and Touches left alone, no page deleted; one
 `check` heading), "Only these pages change", and the reading's own lines on fabricating, secrets,

@@ -29,10 +29,11 @@ from atlas.store.usage import Usage
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
 
-# Codex emits parallel `item/tool/call` requests back-to-back in one sub-millisecond burst,
-# followed by `turn/moderationMetadata` a few milliseconds later.
-_CODEX_BURST_IDLE = 0.015
-_CODEX_BURST_MAX = 0.15
+# Codex streams parallel `item/tool/call` requests as each call's JSON arguments finish
+# generating, so consecutive calls in one model response can arrive tens of milliseconds apart
+# before `turn/moderationMetadata` closes the burst.
+_CODEX_BURST_IDLE = 0.06
+_CODEX_BURST_MAX = 0.5
 _TURN_ENDED = "Not run: the turn already ended."
 
 

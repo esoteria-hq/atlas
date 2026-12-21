@@ -18,8 +18,9 @@ from atlas.config import Efforts, LanguageModelConfig
 from atlas.harness import claude_turns, codex_app_server, codex_wire
 from atlas.harness.agent import Agent
 from atlas.harness.events import MessageComplete, ToolComplete, ToolStart
+from atlas.harness.subscription_parallel import collect_codex_burst
 from atlas.store.db import connect
-from atlas.store.sessions import active_messages
+from atlas.store.sessions import JsonObject, active_messages
 from atlas.tools import declarations
 from atlas.tools.declarations import Handler
 from tests.fakes.fake_claude import FakeClaude, claude_program
@@ -534,3 +535,89 @@ async def test_claude_same_provider_reads_stay_serialized(
         await agent.aclose()
 
     assert max_in_flight == 1
+
+
+class _TimedServer:
+    """Scripted AppServer yielding `(delay_seconds, message)` pairs in order."""
+
+    def __init__(self, items: list[tuple[float, JsonObject | None]]) -> None:
+        self._items = iter(items)
+
+    async def send(self, message: JsonObject) -> None:
+        del message
+
+    async def receive(self) -> JsonObject | None:
+        try:
+            delay, message = next(self._items)
+        except StopIteration:
+            return None
+        if delay > 0:
+            await asyncio.sleep(delay)
+        return message
+
+    async def close(self) -> None:
+        return None
+
+
+async def test_collect_codex_burst_coalesces_streamed_calls_within_idle_window() -> None:
+    moderation: JsonObject = {
+        "jsonrpc": "2.0",
+        "method": "turn/moderationMetadata",
+        "params": {"turnId": "t1"},
+    }
+    server = _TimedServer(
+        [
+            (
+                0.025,
+                {
+                    "jsonrpc": "2.0",
+                    "method": "item/started",
+                    "params": {"turnId": "t1", "item": {"type": "dynamicToolCall"}},
+                },
+            ),
+            (
+                0.005,
+                {
+                    "jsonrpc": "2.0",
+                    "id": 2,
+                    "method": "item/tool/call",
+                    "params": {"callId": "c2", "tool": "ReadRolodexFile", "arguments": {}},
+                },
+            ),
+            (
+                0.035,
+                {
+                    "jsonrpc": "2.0",
+                    "id": 3,
+                    "method": "item/tool/call",
+                    "params": {"callId": "c3", "tool": "ReadRolodexFile", "arguments": {}},
+                },
+            ),
+            (
+                0.03,
+                {
+                    "jsonrpc": "2.0",
+                    "id": 4,
+                    "method": "item/tool/call",
+                    "params": {"callId": "c4", "tool": "ReadRolodexFile", "arguments": {}},
+                },
+            ),
+            (0.01, moderation),
+        ]
+    )
+    connection = codex_app_server.Connection(server)
+    first: tuple[object, JsonObject] = (
+        1,
+        {"callId": "c1", "tool": "ReadRolodexFile", "arguments": {}},
+    )
+
+    burst = await collect_codex_burst(
+        connection,
+        first,
+        matches_turn=lambda msg: msg.get("params", {}).get("turnId") == "t1",
+    )
+
+    assert [req_id for req_id, _ in burst] == [1, 2, 3, 4]
+    assert [params["callId"] for _, params in burst] == ["c1", "c2", "c3", "c4"]
+    assert await connection.next() == moderation
+    await connection.cancel_pending()
