@@ -1,0 +1,30 @@
+{
+  "new": [
+    {
+      "name": "Live voice chat",
+      "sentence": "Talk back and forth with teammates in live voice calls, with realtime local dictation streaming in chats."
+    },
+    {
+      "name": "Atlas Code upgrades",
+      "sentence": "Review inline diffs, connect remote SSH machines, pair critic models, run the terminal CLI, and import existing coding setups."
+    },
+    {
+      "name": "96 specialist teammates",
+      "sentence": "Browse 96 ready-made teammates in Plugins, complete with bundled skills, memories, and routines you can install in one click."
+    },
+    {
+      "name": "Isolated local profiles",
+      "sentence": "Switch between separate local workspaces in Settings, with clearer separation between local sign-out and disconnecting your email."
+    },
+    {
+      "name": "Proactive updates in Primary",
+      "sentence": "Surfaced Briefs and proactive updates now appear in your Primary chat with direct links from Home and message timestamps."
+    }
+  ],
+  "fixed": [
+    "Local dictation now transcribes while you speak, skips room noise, and restores your clipboard reliably in web browsers.",
+    "Team sidebar unread and working dots no longer overlap avatars, and threads show dates and a New messages divider.",
+    "Chats and Rolodex checks now run read-only lookups in parallel and trim oversized tool outputs for faster replies."
+  ],
+  "more_fixes": 0
+}
