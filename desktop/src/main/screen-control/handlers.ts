@@ -130,14 +130,17 @@ export function electronAtlasWindows(ownedBorderIds: () => ReadonlySet<number>):
       return dip;
     }
   };
+  const isShown = (win: BrowserWindow): boolean => {
+    if (!win.isVisible()) return false;
+    // Parked overlays (such as the floating Capsule) stay `isVisible() === true` at opacity 0
+    // with click-through enabled; masking or blocking them blacks out apps underneath.
+    return typeof win.getOpacity === "function" ? win.getOpacity() > 0.01 : true;
+  };
   return {
-    visibleRects: () =>
-      ownWindows()
-        .filter((win) => win.isVisible())
-        .map(toRect),
+    visibleRects: () => ownWindows().filter(isShown).map(toRect),
     alwaysOnTopRects: () =>
       ownWindows()
-        .filter((win) => win.isVisible() && win.isAlwaysOnTop())
+        .filter((win) => isShown(win) && win.isAlwaysOnTop())
         .map(toRect),
     isAnyFocused: () => ownWindows().some((win) => win.isFocused()),
   };

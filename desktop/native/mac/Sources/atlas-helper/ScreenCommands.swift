@@ -216,6 +216,9 @@ enum ScreenCommands {
                 result.append(target)
                 continue
             }
+            if windows[atlasIndex].alpha <= 0.01 {
+                continue
+            }
             var pieces = [target]
             for above in windows[..<atlasIndex] {
                 guard above.pid != atlasPid, above.alpha > 0.9, above.layer >= 0, above.layer < 25
