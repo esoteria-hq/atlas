@@ -5,6 +5,7 @@ skill's text. Nor does it say "their" computer
 for the user's."""
 
 import dataclasses
+import json
 import re
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -146,8 +147,19 @@ def test_no_background_runs_prompt_says_rep(run: str, isolated_home: Path) -> No
     assert _said(text) == [], FIX
 
 
+def _is_verbatim_marketplace_skill(directory: Path) -> bool:
+    source = directory / "SOURCE.json"
+    if not source.is_file():
+        return False
+    return bool(json.loads(source.read_text(encoding="utf-8")).get("exact_copy"))
+
+
 def test_no_bundled_skill_says_rep() -> None:
-    bundled = [skill for skill in catalog.catalog() if skill.origin == "bundled"]
+    bundled = [
+        skill
+        for skill in catalog.catalog()
+        if skill.origin == "bundled" and not _is_verbatim_marketplace_skill(skill.directory)
+    ]
     texts = {
         f"{skill.name}/{member}": catalog.read_member(skill.directory, member).decode()
         for skill in bundled

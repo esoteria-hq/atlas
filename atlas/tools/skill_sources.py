@@ -35,9 +35,10 @@ def authorized_roots(context: ToolContext) -> list[tuple[str, str]]:
 
 
 def _teammate_skill_root(context: ToolContext) -> tuple[str, Path] | None:
-    if not context.session_id:
+    session_id = getattr(context, "session_id", None)
+    if not session_id:
         return None
-    member = teammates.find_by_session(context.database, context.session_id)
+    member = teammates.find_by_session(context.database, session_id)
     if member is None:
         return None
     root = paths.teammate_skills_dir(member.id)
