@@ -278,3 +278,42 @@ def unified_diff(path: str, before: str, after: str) -> tuple[str, int, int]:
     added = sum(1 for line in diff_lines if line.startswith("+") and not line.startswith("+++"))
     removed = sum(1 for line in diff_lines if line.startswith("-") and not line.startswith("---"))
     return "\n".join(diff_lines), added, removed
+
+
+def changed_hashline_windows(
+    before: str,
+    after: str,
+    *,
+    context: int = _CONTEXT_RADIUS,
+    max_lines: int = 40,
+) -> str:
+    """Return compact `<line>:<hash>|<text>` windows around edited lines in `after` so follow-up
+    `CodeEdit` calls do not require an extra `CodeRead` round-trip."""
+    before_lines, _, _ = _split_document(before)
+    after_lines, _, _ = _split_document(after)
+    if not after_lines:
+        return ""
+    total = len(after_lines)
+    ranges: list[tuple[int, int]] = []
+    matcher = difflib.SequenceMatcher(None, before_lines, after_lines)
+    for tag, _i1, _i2, j1, j2 in matcher.get_opcodes():
+        if tag == "equal":
+            continue
+        start = max(1, j1 + 1 - context)
+        end = min(total, max(j1 + 1, j2) + context)
+        if ranges and start <= ranges[-1][1] + 1:
+            ranges[-1] = (ranges[-1][0], max(ranges[-1][1], end))
+        else:
+            ranges.append((start, end))
+    if not ranges:
+        return ""
+    blocks: list[str] = []
+    emitted = 0
+    for start, end in ranges:
+        room = max_lines - emitted
+        if room <= 0:
+            break
+        capped_end = min(end, start + room - 1)
+        blocks.append(format_hashlines(after_lines[start - 1 : capped_end], start_line=start))
+        emitted += capped_end - start + 1
+    return "\n...\n".join(blocks)

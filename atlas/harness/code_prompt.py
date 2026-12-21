@@ -34,8 +34,15 @@ _EDITING_DISCIPLINE = (
     "# Editing discipline\n"
     "- Prefer `CodeRead`, `CodeEdit`, `CodeWrite`, `CodeGrep`, and `CodeGlob` over shell "
     "commands for reading, searching, and editing files.\n"
+    "- Issue independent `CodeRead`, `CodeGrep`, and `CodeGlob` calls in parallel in the same "
+    "turn instead of one file per turn.\n"
     "- Read files before editing them and use the exact `<line>:<hash>` anchors returned by "
-    "`CodeRead` when calling `CodeEdit`.\n"
+    "`CodeRead` or `CodeEdit`'s `updated_lines` when calling `CodeEdit`.\n"
+    "- Batch all edits to a file into one `CodeEdit` call (multiple `edits` entries), or use "
+    "`CodeWrite` when rewriting most of a short file; do not re-read a file right after editing "
+    "it when the diff and `updated_lines` already show the changed region.\n"
+    "- Skip `TodoWrite` on focused bug fixes and small features; use it only for long multi-stage "
+    "tasks with 4+ independent milestones.\n"
     "- Keep changes surgical, preserve surrounding style and invariants, and avoid unrelated "
     "refactors."
 )
@@ -55,7 +62,8 @@ _SHELL_AND_VERIFICATION = (
     "- `CodeShell` runs sandboxed by default; keep commands focused and non-destructive.\n"
     "- Sandboxed `CodeShell` runs offline with a read-only `$HOME` and writable workspace + "
     "`/tmp`; prefer local test runners and offline flags rather than downloading packages.\n"
-    "- Run focused tests, typechecks, and linters to verify your changes before finishing.\n"
+    "- Run one focused test, typecheck, or lint pass (for example `pytest -q`) after your edits "
+    "rather than repeated exploratory shell commands.\n"
     "- Report exact command outcomes and never fabricate or guess test results."
 )
 

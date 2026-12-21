@@ -516,7 +516,10 @@ def test_code_advisor_calls_service_port_and_handles_missing_advisor(
 
     captured: list[tuple[str, str]] = []
 
-    async def fake_advisor(question: str, *, context_note: str = "") -> str:
+    async def fake_advisor(
+        question: str, *, context_note: str = "", phase: str | None = None
+    ) -> str:
+        _ = phase
         captured.append((question, context_note))
         return "Split the parser and validator cleanly."
 
@@ -530,3 +533,41 @@ def test_code_advisor_calls_service_port_and_handles_missing_advisor(
     )
     assert result["guidance"] == "Split the parser and validator cleanly."
     assert captured == [("How should I structure this?", "Two files.")]
+
+
+def test_code_edit_returns_updated_hashline_windows(db: sqlite3.Connection, tmp_path: Path) -> None:
+    target = tmp_path / "calc.py"
+    target.write_text("a = 1\nb = 2\nc = 3\n", encoding="utf-8")
+    _bind_session(db, tmp_path, approval_mode="auto")
+
+    read_out = json.loads(asyncio.run(code_read({"path": "calc.py"}, _ctx(db))))
+    line_two_ref = read_out["content"].splitlines()[1].split("|", 1)[0]
+
+    edit_out = json.loads(
+        asyncio.run(
+            code_edit(
+                {
+                    "path": "calc.py",
+                    "edits": [{"op": "replace", "start_ref": line_two_ref, "content": "b = 20"}],
+                },
+                _ctx(db),
+            )
+        )
+    )
+    updated = edit_out["updated_lines"]
+    assert "2:" in updated and "|b = 20" in updated
+    fresh_ref = next(ln.split("|", 1)[0] for ln in updated.splitlines() if ln.endswith("|b = 20"))
+
+    second_edit = json.loads(
+        asyncio.run(
+            code_edit(
+                {
+                    "path": "calc.py",
+                    "edits": [{"op": "replace", "start_ref": fresh_ref, "content": "b = 200"}],
+                },
+                _ctx(db),
+            )
+        )
+    )
+    assert second_edit["added"] == 1
+    assert target.read_text(encoding="utf-8") == "a = 1\nb = 200\nc = 3\n"

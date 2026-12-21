@@ -25,6 +25,7 @@ from atlas.code_hashline import (
     HashlineEdit,
     apply_exact_edit,
     apply_hashline_edits,
+    changed_hashline_windows,
     format_hashlines,
     line_hash,
     unified_diff,
@@ -273,7 +274,8 @@ def edit_file(workspace: str | Path, path: str, request: EditRequest) -> JsonObj
     _atomic_write_text(target, after)
     diff_text, added, removed = unified_diff(rel, before, after)
     diagnostics = collect_file_diagnostics(root, target)
-    return {
+    updated_lines = changed_hashline_windows(before, after)
+    result: JsonObject = {
         "path": rel,
         "diff": diff_text,
         "added": added,
@@ -281,6 +283,9 @@ def edit_file(workspace: str | Path, path: str, request: EditRequest) -> JsonObj
         "strategy": strategy,
         "diagnostics": diagnostics,
     }
+    if updated_lines and len(updated_lines) <= 4_000:
+        result["updated_lines"] = updated_lines
+    return result
 
 
 def write_file(workspace: str | Path, path: str, *, content: str) -> JsonObject:
