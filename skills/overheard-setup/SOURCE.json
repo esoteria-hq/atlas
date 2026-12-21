@@ -1,0 +1,22 @@
+{
+  "name": "overheard-setup",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "overheard",
+      "skill": "overheard-setup",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "overheard"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "d25b5bc259c723dd3d3e19778e635a2090d197f245ce133125e23525c88ed229"
+      }
+    }
+  ]
+}

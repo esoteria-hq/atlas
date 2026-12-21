@@ -1,11 +1,13 @@
 {
   "name": "draft-the-fix",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "ai-search-visibility",
       "skill": "Draft the fix",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "ai-search-visibility"
       ],

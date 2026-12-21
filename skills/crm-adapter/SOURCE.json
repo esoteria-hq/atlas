@@ -1,0 +1,22 @@
+{
+  "name": "crm-adapter",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "sequencer",
+      "skill": "crm-adapter",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "sequencer"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "80a943d354e33e9fd86bffb725b3241ae70790340f4a3b3f8d5185bcbfdcd3ca"
+      }
+    }
+  ]
+}

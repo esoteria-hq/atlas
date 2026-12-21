@@ -1,0 +1,22 @@
+{
+  "name": "anti-slop-pass",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "human-copywriter",
+      "skill": "Anti-slop pass",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "human-copywriter"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "5ca047a831b47fb45937a5fa9de93fdcb4a91ddef7a5d107b956df54bd4df224"
+      }
+    }
+  ]
+}

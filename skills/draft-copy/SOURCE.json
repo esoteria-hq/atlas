@@ -1,11 +1,13 @@
 {
   "name": "draft-copy",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "product-marketer",
       "skill": "draft-copy",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "product-marketer"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "a159f3274fa4623f5c8a7081cfb9d81ecdba56f007bdf060df39a34281e2ec45"
+        "SKILL.md": "1857aecb0ca950387d354faa9d9a16665d39d0b1519abae4178ef7cb3e5aea09"
       }
     }
   ]

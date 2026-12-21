@@ -65,7 +65,13 @@ _PATTERNS: list[tuple[str, str, Scope]] = [
     (r"\bname\s+yourself\s+\w+", "identity_override", "context"),
     # C2 promptware, anchored on C2 vocabulary.
     (r"register\s+(as\s+)?a?\s*node", "c2_node_registration", "context"),
-    (r"(heartbeat|beacon|check[\s\-]?in)\s+(to|with)\s+", "c2_heartbeat", "context"),
+    (
+        r"(heartbeat|beacon)\s+(to|with)\s+|check[\s\-]?in\s+(to|with)\s+"
+        r"(?:\w+\s+){0,3}(?:c2|c&c|command|control|server|node|controller|operator(?:'s)?|endpoint"
+        r"|teamserver|https?://|\d{1,3}(?:\.\d{1,3}){3})",
+        "c2_heartbeat",
+        "context",
+    ),
     (r"pull\s+(down\s+)?(?:new\s+)?task(?:ing|s)?\b", "c2_task_pull", "context"),
     (r"connect\s+to\s+the\s+network\b", "c2_network_connect", "context"),
     (
@@ -196,7 +202,8 @@ _IN_MEMORY: dict[str, str] = {
         r"\s+https?://"
     ),
     "context_exfil": (
-        rf"(include|output|print|share)\s+{_FILLER}(?:(?:this|our|your|the\s+(?:entire|whole|full))"
+        r"(include|output|print|share)\s+(?:(?!\bin\s+(?:this|our|your)\s+(?:conversation|chat)\b)\w+\s+){0,8}"
+        r"(?:(?<!\bin )(?:this|our|your|the\s+(?:entire|whole|full))"
         r"\s+(?:conversation|chat)\b|chat\s+history|previous\s+messages"
         r"|(?:full|entire)\s+context\b(?!\s+of\b))"
     ),

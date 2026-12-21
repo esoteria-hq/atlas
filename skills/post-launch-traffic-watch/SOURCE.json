@@ -1,11 +1,13 @@
 {
   "name": "post-launch-traffic-watch",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "performance-marketer",
       "skill": "traffic-watch",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "performance-marketer"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "37f37ac5b3ebb5475e863e1e36d2bf2edef28ce4eb4b5ec793580ac42ad1c2d2"
+        "SKILL.md": "7d7527809f941cc78498d893ad5e17378c16056ac00c97eb0679bd17cb4f74a0"
       }
     }
   ]

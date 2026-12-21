@@ -1,15 +1,11 @@
 ---
-name: site-content-update
-description: "Use for website copy edits, redirects, robots rules, and sitemap entries, and for a copy pass on any site words Atlas writes without a brief. Finds where the words or rules actually live, changes only those, verifies on a real page load, and ships one pull request per reason."
+name: "site-content-update"
+description: "Use for copy edits, redirects, robots rules, and sitemap entries, and for the copy pass whenever this bot writes words without a brief. Finds where the words or rules actually live, changes only those, verifies on a real page load, and ships one pull request per reason."
 ---
 
 # Content update
 
 Copy edits, redirects, and sitemap changes. Small by nature, same gates as everything else.
-
-Every change to the repo here ships through ship-a-site-change's coding job, whose prompt carries
-the steps below that change files. Yours are the reads (the CMS, the search and analytics
-platforms, the repo through the GitHub tools) and the checks on the preview.
 
 ## Copy edits
 1. Find where the words actually live: a Markdown or MDX file, a content collection, a component
@@ -21,12 +17,12 @@ platforms, the repo through the GitHub tools) and the checks on the preview.
 3. Check every place the same string appears. A headline usually also lives in the metadata, the
    Open Graph tag, the navigation label, or a schema block. List the extra hits and ask before
    changing them.
-4. Screenshot the affected page before and after at 1280 and 390, then ship per ship-a-site-change.
+4. Screenshot the affected page before and after at 1280 and 390, then ship per ship-a-change.
 
 ## Copy pass
 Run this on any words I write or rewrite without a brief telling me what to say. With a brief,
-the brief's words win and this pass only catches the gaps. The full editorial pass is
-edit-a-draft's. This is the floor, not that pass.
+the brief's words win and this pass only catches the gaps. A teammate that writes copy owns the
+full editorial pass when one exists on this team. This is the floor, not that pass.
 
 1. No em dash, no en dash used as a pause, no double hyphen standing in for one. Use a period,
    a comma, a colon, parentheses, or a spaced hyphen. If a dash feels needed, write two
@@ -72,7 +68,7 @@ material changes, one reason each.
    here removes pages from search.
 
 ## Output
-One pull request per reason, per ship-a-site-change, with before and after screenshots at both widths
+One pull request per reason, per ship-a-change, with before and after screenshots at both widths
 in the body and in this chat, plus the list of paths touched and the verification steps.
 
 ## Never

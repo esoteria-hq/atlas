@@ -1,0 +1,22 @@
+{
+  "name": "routine-healthcheck",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "dr-eggbot-v2",
+      "skill": "Routine healthcheck",
+      "category": "From Grok Bot Team",
+      "exact_copy": true,
+      "appearances": [
+        "dr-eggbot-v2"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "40101e5def87f2d3efb11578b812c0d4d4d0243614c432e268c4e92952b9ca33"
+      }
+    }
+  ]
+}

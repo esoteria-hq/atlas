@@ -1,0 +1,22 @@
+{
+  "name": "copy-critic-getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "landing-page-copy-critic",
+      "skill": "copy-critic-getting-started",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "landing-page-copy-critic"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4b46ffaae711a73eaab1ae626fa21d2f578a4c9dd44c61bc4e5abe835f32e948"
+      }
+    }
+  ]
+}

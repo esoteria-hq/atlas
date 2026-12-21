@@ -1,0 +1,22 @@
+{
+  "name": "sequencer--humanizer",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "sequencer",
+      "skill": "humanizer",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "sequencer"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "a3a42deeca1dac0240c6281a4906861b1de5ad2b6f4d695bc4bcf4e46cc9e80f"
+      }
+    }
+  ]
+}

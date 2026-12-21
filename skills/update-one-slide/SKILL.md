@@ -1,5 +1,5 @@
 ---
-name: update-one-slide
+name: "update-one-slide"
 description: "Use when the user wants one slide changed: a correction, a commitment that landed after the meeting, or an update while the meeting is still running."
 ---
 
@@ -18,5 +18,3 @@ Fallbacks: a correction with no note behind it is still fine, take their word fo
 Output: the rewritten slide text in chat and the updated deck file.
 
 Save the updated recap under the recaps folder.
-
-The recaps folder is a folder, `recaps/`, in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

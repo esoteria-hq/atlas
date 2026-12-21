@@ -1,11 +1,13 @@
 {
   "name": "look-and-size-sheet",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "image-gen-bot",
       "skill": "Look and size sheet",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "image-gen-bot"
       ],

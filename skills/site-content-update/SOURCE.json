@@ -1,11 +1,13 @@
 {
   "name": "site-content-update",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "website-ops",
       "skill": "content-update",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "website-ops"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "b05839517981e434c3903f971d789dc332e3ad9c6330e15e0c7a4d60050bb298"
+        "SKILL.md": "65d3c55b13f5cc815c6d139af84e7aa0ada5dec705927ba48fa8857466461b3a"
       }
     }
   ]

@@ -1,11 +1,13 @@
 {
   "name": "weekly-competitor-brief",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "competitor-watching",
       "skill": "Weekly competitor brief",
       "category": "Product",
+      "exact_copy": true,
       "appearances": [
         "competitor-watching"
       ],

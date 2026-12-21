@@ -1,11 +1,13 @@
 {
   "name": "account-tiering",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "signal-prospector",
       "skill": "account-tiering",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "signal-prospector"
       ],

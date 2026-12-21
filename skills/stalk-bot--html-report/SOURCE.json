@@ -1,0 +1,22 @@
+{
+  "name": "stalk-bot--html-report",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "stalk-bot",
+      "skill": "html-report",
+      "category": "Product",
+      "exact_copy": true,
+      "appearances": [
+        "stalk-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4541df00e6a24765c83245ee8e754061851bcf4944ca3110b9e4035789dcbf03"
+      }
+    }
+  ]
+}

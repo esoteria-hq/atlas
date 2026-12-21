@@ -1,11 +1,13 @@
 {
   "name": "rewrite-a-draft",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "human-copywriter",
       "skill": "Rewrite a draft",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "human-copywriter"
       ],

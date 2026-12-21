@@ -1,11 +1,13 @@
 {
   "name": "build-a-screen-from-a-brief",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "figma-bro",
       "skill": "Build a screen from a brief",
       "category": "Design",
+      "exact_copy": true,
       "appearances": [
         "figma-bro"
       ],

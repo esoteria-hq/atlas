@@ -1,0 +1,22 @@
+{
+  "name": "event-request-desk--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "event-request-desk",
+      "skill": "Getting started",
+      "category": "Operations",
+      "exact_copy": true,
+      "appearances": [
+        "event-request-desk"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "d17063a2e7ba28068126eb4d96717299be3f2bea07f077b1620d0278bec7e67c"
+      }
+    }
+  ]
+}

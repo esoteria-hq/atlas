@@ -1,11 +1,13 @@
 {
   "name": "design-token-audit",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "figma-bro",
       "skill": "Design token audit",
       "category": "Design",
+      "exact_copy": true,
       "appearances": [
         "figma-bro"
       ],

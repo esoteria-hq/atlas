@@ -1,0 +1,22 @@
+{
+  "name": "sheet-brain",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "sequencer",
+      "skill": "sheet-brain",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "sequencer"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "dea3622c0d9ed3cb316822feb54979ca978cc1a9e0104890bfec570f53612c1c"
+      }
+    }
+  ]
+}

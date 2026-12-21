@@ -1,11 +1,13 @@
 {
   "name": "mine-a-batch-of-calls",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "customer-stories",
       "skill": "Mine a batch of calls",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "customer-stories"
       ],

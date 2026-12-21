@@ -1,0 +1,22 @@
+{
+  "name": "tally--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "tally",
+      "skill": "Getting started",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "tally"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4454a6319fbbdab2a7040650758a11842e05bec83dab9fcbc2788a95b953c8b7"
+      }
+    }
+  ]
+}

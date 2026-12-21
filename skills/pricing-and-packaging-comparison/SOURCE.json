@@ -1,11 +1,13 @@
 {
   "name": "pricing-and-packaging-comparison",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "competitor-watching",
       "skill": "Pricing and packaging comparison",
       "category": "Product",
+      "exact_copy": true,
       "appearances": [
         "competitor-watching"
       ],

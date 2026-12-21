@@ -1,11 +1,13 @@
 {
   "name": "weekly-marketing-report",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "marketing-analyst",
       "skill": "weekly-report",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "marketing-analyst"
       ],
@@ -13,40 +15,8 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "e724736a1ebb5a348be94efe96616270667313ba2f737f55c4a65c2e9b3aef9b"
+        "SKILL.md": "b4c81575a4fe51d55faf96085a1e82d273d78f7b79e2bb3bee03f7d7c214f92b"
       }
-    },
-    {
-      "origin": "template",
-      "template": "tally",
-      "skill": "Weekly paid media report",
-      "category": "Marketing",
-      "appearances": [
-        "tally"
-      ],
-      "files": [
-        "SKILL.md"
-      ],
-      "sha256": {
-        "SKILL.md": "6b87e4316bdb70be90b3f1d5125b96ded38ffb26c7eef1c60acdf2aa57528725"
-      },
-      "merged": true
-    },
-    {
-      "origin": "template",
-      "template": "tally",
-      "skill": "What moved and why",
-      "category": "Marketing",
-      "appearances": [
-        "tally"
-      ],
-      "files": [
-        "SKILL.md"
-      ],
-      "sha256": {
-        "SKILL.md": "d660c1e10a26266b2b7448afdc31500b857fc34ca339bc47375ddfb941301c8e"
-      },
-      "merged": true
     }
   ]
 }

@@ -1,6 +1,6 @@
 ---
-name: capture-a-pasted-answer
-description: "Use when the user pastes what an AI assistant (ChatGPT, Perplexity, Gemini) told them about their category, or when a visibility prompt needs an assistant they are signed into and you are not."
+name: "capture-a-pasted-answer"
+description: "Use when the user pastes what an assistant told them, or when a prompt needs an assistant they are signed into and you are not."
 ---
 
 Inputs: the pasted answer, which assistant it came from, and the prompt they typed.
@@ -12,6 +12,6 @@ Inputs: the pasted answer, which assistant it came from, and the prompt they typ
 5. Say what changed against the last capture for that prompt, in one or two lines. Nothing to compare against yet gets one line saying this is the baseline.
 6. Offer to take the rest of the top prompts the same way while they are already in that assistant, and write those prompts out so they can copy them.
 
-Fallbacks: a screenshot sent in chat works, read the text off it with ReadMessageFile and say back what you read. A partial paste gets scored for what it shows and flagged as partial. A paste from a chat that already had context in it is worth noting, since a fresh chat and a long one answer differently.
+Fallbacks: a screenshot works, read the text off it and say back what you read. A partial paste gets scored for what it shows and flagged as partial. A paste from a chat that already had context in it is worth noting, since a fresh chat and a long one answer differently.
 
-Save it in a `visibility/` folder in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.
+Save under the visibility folder.

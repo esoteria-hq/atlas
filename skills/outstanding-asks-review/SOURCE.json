@@ -1,0 +1,22 @@
+{
+  "name": "outstanding-asks-review",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "wtd",
+      "skill": "Outstanding asks review",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "wtd"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "2cdd9f99f168c137bebd73e927d04a8b9d10a8a8025ab123e438ec0d202f197e"
+      }
+    }
+  ]
+}

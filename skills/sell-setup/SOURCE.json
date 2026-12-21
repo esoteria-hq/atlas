@@ -1,0 +1,22 @@
+{
+  "name": "sell-setup",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "sell-bot",
+      "skill": "sell-setup",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "sell-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "86ad3779e2cfbe1d047a066db9a60ae489636351ffb32fb737eed368a613a341"
+      }
+    }
+  ]
+}

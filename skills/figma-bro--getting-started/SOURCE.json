@@ -1,0 +1,22 @@
+{
+  "name": "figma-bro--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "figma-bro",
+      "skill": "Getting started",
+      "category": "Design",
+      "exact_copy": true,
+      "appearances": [
+        "figma-bro"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "7d733855bce40bdf983452a7810db1988669f7d9515a20693b18816d6706fe96"
+      }
+    }
+  ]
+}

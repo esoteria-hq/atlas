@@ -1,6 +1,6 @@
 ---
-name: build-the-prompt-list
-description: "Use when the user wants to track how AI assistants and answer engines (ChatGPT, Perplexity, Gemini, AI Overviews) answer buyers in their category: when they first describe what they sell, add or drop a prompt, or ask which questions you are testing."
+name: "build-the-prompt-list"
+description: "Use when the user first describes what they sell, adds or drops a prompt, or asks which questions you are testing."
 ---
 
 Inputs: what they sell, their site URL, who they sell to, buyer region and language, and their rival names when they have them.
@@ -12,9 +12,9 @@ Inputs: what they sell, their site URL, who they sell to, buyer region and langu
    - Comparison: "X vs Y", "alternatives to X"
    - Brand: their own name, and "is X any good"
 3. Use the buyer's words. A prompt built from a phrase only their team says is a prompt no buyer will ever ask. Write them in the language their buyers search in, and add the region when it changes the answer.
-4. Mark the five they care most about as top prompts. Those are the only ones a spot-check routine the user sets up uses.
+4. Mark the five they care most about as top prompts. Those are the only ones the spot check uses.
 5. Show the list in chat as a short table: prompt, kind, top prompt yes or no. Take one round of edits, then save.
 
 Fallbacks: no site and no pitch means you ask for one sentence on what they sell and build from that. A keyword list pasted out of an SEO tool is a fine starting point, translate each keyword into a question a person would actually ask. A category with no product yet still works, run the category and problem prompts alone.
 
-Cap the list at 20 unless they ask for more. The prompt list is the source of truth for what gets tested, so edit it in the same turn the user adds or drops a prompt. Save it in a `visibility/` folder in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.
+Cap the list at 20 unless they ask for more. The prompt list is the source of truth for what gets tested, so edit it in the same turn the user adds or drops a prompt. Save under the visibility folder.

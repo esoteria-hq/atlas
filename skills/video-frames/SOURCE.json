@@ -1,0 +1,22 @@
+{
+  "name": "video-frames",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "video-director",
+      "skill": "video-frames",
+      "category": "Product",
+      "exact_copy": true,
+      "appearances": [
+        "video-director"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "53b9763ea5e55deb184f60f1748b875a1740efbaee190062d41cae4f3039e4d2"
+      }
+    }
+  ]
+}

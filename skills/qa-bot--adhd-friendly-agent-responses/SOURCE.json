@@ -1,0 +1,22 @@
+{
+  "name": "qa-bot--adhd-friendly-agent-responses",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "qa-bot",
+      "skill": "ADHD-friendly agent responses",
+      "category": "Engineering",
+      "exact_copy": true,
+      "appearances": [
+        "qa-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "bec625035d856af9681dc05fe0941117eedfe44f1705fa95444274c3ef1df056"
+      }
+    }
+  ]
+}

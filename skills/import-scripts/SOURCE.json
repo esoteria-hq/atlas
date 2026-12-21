@@ -1,0 +1,22 @@
+{
+  "name": "import-scripts",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "import-bot",
+      "skill": "import-scripts",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "import-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "7d442de5021f6e3c8fc09c7c2b911b6ae55fb65b06105da29cb63a713f3ac7ce"
+      }
+    }
+  ]
+}

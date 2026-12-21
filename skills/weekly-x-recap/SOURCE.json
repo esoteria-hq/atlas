@@ -1,11 +1,13 @@
 {
   "name": "weekly-x-recap",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "x-brief",
       "skill": "Weekly X recap",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "x-brief"
       ],

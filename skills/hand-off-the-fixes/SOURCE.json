@@ -1,11 +1,13 @@
 {
   "name": "hand-off-the-fixes",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "critiquito",
       "skill": "Hand off the fixes",
       "category": "Design",
+      "exact_copy": true,
       "appearances": [
         "critiquito"
       ],

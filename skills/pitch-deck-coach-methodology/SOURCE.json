@@ -1,11 +1,13 @@
 {
   "name": "pitch-deck-coach-methodology",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "pitch-deck-coach",
       "skill": "pdc-methodology",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "pitch-deck-coach"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "4d55e564304d9d5c43614c8998b380c0dc14dc79fdb35184263a05b178ce0c83"
+        "SKILL.md": "e79720e3406e647e085c0a61e5a30110f13d77ea2e76477c8c3ad9b9cc152ea0"
       }
     }
   ]

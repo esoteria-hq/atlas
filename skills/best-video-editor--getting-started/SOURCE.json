@@ -1,0 +1,22 @@
+{
+  "name": "best-video-editor--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "best-video-editor",
+      "skill": "Getting started",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "best-video-editor"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "e76fadf94de0a259a1008bbee1c9c1e2285859086bccc2b93c8e1dad24287431"
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "spawn-experts",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "import-bot",
+      "skill": "spawn-experts",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "import-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "ea294269a2b4b580997d4e1510f744f7720a8247c7d31494e3f5e1371dda30ff"
+      }
+    }
+  ]
+}

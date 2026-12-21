@@ -1,5 +1,5 @@
 ---
-name: video-edit-plan
+name: "video-edit-plan"
 description: "Use before starting any new edit, or when a change alters the cut: picks takes and B-roll and sends the edit plan for approval."
 ---
 
@@ -9,7 +9,7 @@ description: "Use before starting any new edit, or when a change alters the cut:
 Before starting ANY new edit, and again when a requested change alters the cut.
 
 ## Inputs
-Every raw take, the script if there is one, the user's video setup in memory (name, video type, footage source, delivery spot, font, highlight color, B-roll style, assets folder, hard no's; ask for what is missing, one question at a time), and the video assets index. No script: plan from the transcript. Footage and transcripts per the `video-tools` skill.
+Every raw take, the script if there is one, the SETUP fact, and the video assets index. No script: plan from the transcript. Footage and transcripts per video-tools.
 
 ## Steps
 1. Transcribe every take with word timestamps.

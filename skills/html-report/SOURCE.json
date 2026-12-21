@@ -1,71 +1,22 @@
 {
   "name": "html-report",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "marketing-analyst",
       "skill": "html-report",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
-        "marketing-analyst",
-        "marketing-project-manager",
-        "stalk-bot",
-        "website-ops"
+        "marketing-analyst"
       ],
       "files": [
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "a634eeac48ecdbc3ab3c79dfc9c67270ae9a5e42c1a31987737d4bf1b37383b3"
+        "SKILL.md": "bc17908f20034c68abc2c2932a67703e4929b3c70d139c18136f36de80e4243f"
       }
-    },
-    {
-      "origin": "template",
-      "template": "website-ops",
-      "skill": "html-report",
-      "category": "Marketing",
-      "appearances": [
-        "website-ops"
-      ],
-      "files": [
-        "SKILL.md"
-      ],
-      "sha256": {
-        "SKILL.md": "27e3a5b6d2c66efa4324fd83b8c9cc069e4c4070c12b512e43401984d99a8e22"
-      },
-      "merged": true
-    },
-    {
-      "origin": "template",
-      "template": "stalk-bot",
-      "skill": "html-report",
-      "category": "Product",
-      "appearances": [
-        "stalk-bot"
-      ],
-      "files": [
-        "SKILL.md"
-      ],
-      "sha256": {
-        "SKILL.md": "729c4c3d02f901b72b19890a0b5ab6659ef61fc4bfcd3fc706a6f135d0fe3f90"
-      },
-      "merged": true
-    },
-    {
-      "origin": "template",
-      "template": "marketing-project-manager",
-      "skill": "html-report",
-      "category": "Marketing",
-      "appearances": [
-        "marketing-project-manager"
-      ],
-      "files": [
-        "SKILL.md"
-      ],
-      "sha256": {
-        "SKILL.md": "5044bd2207f1ca3b7ec1c61f9d36a468751fa4f1fa77627df2d0a66bd4cf9881"
-      },
-      "merged": true
     }
   ]
 }

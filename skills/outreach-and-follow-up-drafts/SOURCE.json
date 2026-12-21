@@ -1,0 +1,22 @@
+{
+  "name": "outreach-and-follow-up-drafts",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "account-book",
+      "skill": "Outreach and follow-up drafts",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "account-book"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "35a21699f659795f592340644c5f0f2dff5cc23b05c9925b6a57e88ed415237c"
+      }
+    }
+  ]
+}

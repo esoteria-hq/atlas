@@ -1,11 +1,13 @@
 {
   "name": "build-the-account-list",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "account-book",
       "skill": "Build the account list",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "account-book"
       ],

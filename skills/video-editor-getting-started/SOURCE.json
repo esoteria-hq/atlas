@@ -1,0 +1,22 @@
+{
+  "name": "video-editor-getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "video-editor",
+      "skill": "video-editor-getting-started",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "video-editor"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "67f06fa944c1ac7bb9efd2b4e15cd787b60b448e21683a1c5b0d0f48ea0c8094"
+      }
+    }
+  ]
+}

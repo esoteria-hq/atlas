@@ -1,5 +1,5 @@
 ---
-name: team-celebrations-list
+name: "team-celebrations-list"
 description: "Use when the user asks who has a birthday or work anniversary coming up, or the team celebrations routine runs."
 ---
 
@@ -18,5 +18,3 @@ Output shape: two short lists, this week and next week, then the lead-time line.
 Never take a date from a LinkedIn profile or a social post. Use only dates the user gave you.
 
 Save under the office ops folder as celebrations.csv.
-
-The office ops folder is `office-ops/` in the Project selected for this work (project_list), beside the ledger the `office-ops-ledger` skill builds. With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

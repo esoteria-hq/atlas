@@ -1,11 +1,13 @@
 {
   "name": "build-the-event-brief",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "event-producer",
       "skill": "Build the event brief",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "event-producer"
       ],

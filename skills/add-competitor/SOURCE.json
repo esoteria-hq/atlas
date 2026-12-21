@@ -1,0 +1,22 @@
+{
+  "name": "add-competitor",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "stalk-bot",
+      "skill": "add-competitor",
+      "category": "Product",
+      "exact_copy": true,
+      "appearances": [
+        "stalk-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "2282e92d931e283a48a2573a38e629ac0a3acec441438eb549f078d0e367ab4a"
+      }
+    }
+  ]
+}

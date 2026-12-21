@@ -1,0 +1,22 @@
+{
+  "name": "apprentice-capture-session",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "apprentice",
+      "skill": "apprentice-capture-session",
+      "category": "Operations",
+      "exact_copy": true,
+      "appearances": [
+        "apprentice"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "6e5249900bcd71414066d5b0e7d7550b2ab2d78112b1fdf7fe2e81070719e84e"
+      }
+    }
+  ]
+}

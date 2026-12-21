@@ -1,0 +1,22 @@
+{
+  "name": "inbox-manager-context",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "email-inbox-manager",
+      "skill": "inbox-manager-context",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "email-inbox-manager"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "0502ea06b1d911b0aa5f3e9e07a197bfc5bf9551b1190ffe8984a16979a63ff4"
+      }
+    }
+  ]
+}

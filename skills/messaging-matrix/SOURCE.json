@@ -1,11 +1,13 @@
 {
   "name": "messaging-matrix",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "market-researcher",
       "skill": "messaging-matrix",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "market-researcher"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "bb90f00ed4c34186f6168a67f8bd8d55e3f65d9df265b54997a88049a870be3a"
+        "SKILL.md": "87312fa736cd3b484861ac257d1cde311401d9dc3837f2c6579aaf10db005976"
       }
     }
   ]

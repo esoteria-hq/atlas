@@ -1,11 +1,13 @@
 {
   "name": "ship-a-site-change",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "website-ops",
       "skill": "ship-a-change",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "website-ops"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "710656311b42edcdda8cc122608ec1db9d5af8de1def5423d14c9fe039ba0209"
+        "SKILL.md": "4114cabda6bac19fc268f8673418389d0b5e7e0f81749c30f8cfbc965e9734a4"
       }
     }
   ]

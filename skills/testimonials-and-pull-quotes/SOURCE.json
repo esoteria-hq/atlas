@@ -1,11 +1,13 @@
 {
   "name": "testimonials-and-pull-quotes",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "customer-stories",
       "skill": "Testimonials and pull quotes",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "customer-stories"
       ],

@@ -1,0 +1,22 @@
+{
+  "name": "transcript-toolkit",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "import-bot",
+      "skill": "transcript-toolkit",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "import-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "5224c492b4cc1796ac1ff20292a34757011942ecdcd074f882d961e6f2b35aa1"
+      }
+    }
+  ]
+}

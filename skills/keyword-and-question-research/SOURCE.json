@@ -1,11 +1,13 @@
 {
   "name": "keyword-and-question-research",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "seo-aeo-desk",
       "skill": "Keyword and question research",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "seo-aeo-desk"
       ],

@@ -1,11 +1,13 @@
 {
   "name": "run-the-debrief",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "mr-toms",
       "skill": "Run the debrief",
       "category": "Recruiting & People",
+      "exact_copy": true,
       "appearances": [
         "mr-toms"
       ],

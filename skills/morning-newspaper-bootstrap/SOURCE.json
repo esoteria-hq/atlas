@@ -1,0 +1,22 @@
+{
+  "name": "morning-newspaper-bootstrap",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "the-morning-newspaper",
+      "skill": "Morning newspaper bootstrap",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "the-morning-newspaper"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "593bb1d2c3e01ba25adce3d0235fcccee032425eececab3c1e18ba0993430b3b"
+      }
+    }
+  ]
+}

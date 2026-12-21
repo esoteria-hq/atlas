@@ -1,0 +1,22 @@
+{
+  "name": "interview-fallback",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "import-bot",
+      "skill": "interview-fallback",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "import-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "d5dad3a0a6cf4ac69b80d37605db9449abcaebaa6b23345deac4892ff7dfc2e1"
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "sequencer--connect-accounts",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "sequencer",
+      "skill": "connect-accounts",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "sequencer"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "66261eeea8c1ca72ca7a128054ee2941627060f0205e45c247db5a21a35097b1"
+      }
+    }
+  ]
+}

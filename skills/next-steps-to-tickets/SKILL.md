@@ -1,5 +1,5 @@
 ---
-name: next-steps-to-tickets
+name: "next-steps-to-tickets"
 description: "Use when the user wants the next steps from a recap turned into tickets, tasks, or a tracked list."
 ---
 
@@ -16,5 +16,3 @@ Inputs: a recap you already built, and where the tickets go.
 Output: the ticket list in chat, then the created issues with links.
 
 Save the ticket links under the recaps folder with the recap they came from.
-
-The recaps folder is a folder, `recaps/`, in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

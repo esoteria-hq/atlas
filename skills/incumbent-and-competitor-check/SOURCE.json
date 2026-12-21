@@ -1,11 +1,13 @@
 {
   "name": "incumbent-and-competitor-check",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "account-book",
       "skill": "Incumbent and competitor check",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "account-book"
       ],

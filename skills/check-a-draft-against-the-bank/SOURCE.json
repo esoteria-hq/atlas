@@ -1,11 +1,13 @@
 {
   "name": "check-a-draft-against-the-bank",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "customer-stories",
       "skill": "Check a draft against the bank",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "customer-stories"
       ],

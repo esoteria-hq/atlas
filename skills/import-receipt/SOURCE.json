@@ -1,0 +1,22 @@
+{
+  "name": "import-receipt",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "import-bot",
+      "skill": "import-receipt",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "import-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "fdb70121750041be8c26cadba2c561556214cf46ffa79115128f50823de77a88"
+      }
+    }
+  ]
+}

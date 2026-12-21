@@ -1,11 +1,13 @@
 {
   "name": "landing-page-from-brief",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "website-ops",
       "skill": "landing-page-from-brief",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "website-ops"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "b1efde5996ab5907636939865146bfd159315394317546c4d8ed86c885176ce5"
+        "SKILL.md": "31a8165386c38a03261a904c8b883d43fdc6090d610dcde6c71187760f801c3d"
       }
     }
   ]

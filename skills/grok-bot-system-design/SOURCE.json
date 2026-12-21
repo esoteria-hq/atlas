@@ -1,0 +1,22 @@
+{
+  "name": "grok-bot-system-design",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "alfred",
+      "skill": "Grok Bot System Design",
+      "category": "Operations",
+      "exact_copy": true,
+      "appearances": [
+        "alfred"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "1fefe500c250fc4bafcfd31c1e89e5587f0affa888e35ab70ef6ad4278e3a941"
+      }
+    }
+  ]
+}

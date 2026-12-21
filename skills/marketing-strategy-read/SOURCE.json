@@ -1,11 +1,13 @@
 {
   "name": "marketing-strategy-read",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "market-researcher",
       "skill": "strategy-read",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "market-researcher"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "21d9e0c132ca83caca966b698b909f25530634c9ea340cec9591d5e161262833"
+        "SKILL.md": "9de814a85944aaf19c061d77b2823f584089b854e63b884d05da24c9e5ea561e"
       }
     }
   ]

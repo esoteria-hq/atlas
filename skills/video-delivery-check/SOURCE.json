@@ -1,11 +1,13 @@
 {
   "name": "video-delivery-check",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "video-editor",
       "skill": "delivery-check",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "video-editor"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "cd65701aaa3b9ba27a4dcd4ee0c85fa4ba7fec0b1bc8fd9b3a8a55a2379171d8"
+        "SKILL.md": "23250bae88599368944874ec6ee1942d6096a81fcd027ba47634a12d0c885987"
       }
     }
   ]

@@ -1,11 +1,13 @@
 {
   "name": "stakeholder-map",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "account-book",
       "skill": "Stakeholder map",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "account-book"
       ],

@@ -1,5 +1,5 @@
 ---
-name: qualification-frameworks
+name: "qualification-frameworks"
 description: "Defines what \"met\" means for each criterion of MEDDPICC, MEDDIC, BANT, SPICED, or the team's own framework, so every audit scores the same way."
 ---
 
@@ -11,7 +11,7 @@ description: "Defines what \"met\" means for each criterion of MEDDPICC, MEDDIC,
 
 ## The team's framework wins
 
-If memory holds a custom framework (the user's own, saved when they described it), score against it and use the definitions below only as a reference for how strict "met" should be.
+If memory holds a custom framework (set in `getting-started`), score against it and use the definitions below only as a reference for how strict "met" should be.
 
 ## MEDDPICC (default)
 
@@ -40,4 +40,4 @@ Situation (their current setup, stated), Pain (in their words), Impact (the cost
 
 - Met requires a customer quote. Partial requires a quote plus a named gap. Anything else is Missing.
 - A criterion met on a call 90 or more days ago is Partial until re-confirmed.
-- Never count what a user said to the customer as evidence of the criterion.
+- Never count what a rep said to the customer as evidence of the criterion.

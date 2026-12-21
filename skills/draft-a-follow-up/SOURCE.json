@@ -1,0 +1,22 @@
+{
+  "name": "draft-a-follow-up",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "pg",
+      "skill": "Draft a follow-up",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "pg"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "7effba7e6d98e8949c65347d55e698ea455c13785827920ee456ad5ae6ef51b1"
+      }
+    }
+  ]
+}

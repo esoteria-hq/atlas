@@ -14,7 +14,7 @@ from typing import Any, cast
 from atlas import instruction_security, paths
 from atlas.instruction_security import POLICY_VERSION, instruction_problem
 from atlas.memory import threats
-from atlas.memory.threats import MAX_SCAN_CHARS
+from atlas.memory.threats import MAX_CHUNKED_SCAN_CHARS
 
 _DATA_SUFFIXES = frozenset(
     {
@@ -283,7 +283,7 @@ def _inspect(files: dict[str, bytes]) -> str | None:
             text = content.decode("utf-8")
         except UnicodeError:
             return "Security scan incomplete: unsupported instruction or helper encoding."
-        if len(text) > MAX_SCAN_CHARS:
+        if len(text) > MAX_CHUNKED_SCAN_CHARS:
             return "Security scan incomplete: instruction or helper exceeds the scan limit."
         if refused := instruction_problem(text):
             return refused

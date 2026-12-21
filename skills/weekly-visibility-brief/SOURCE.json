@@ -1,11 +1,13 @@
 {
   "name": "weekly-visibility-brief",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "ai-search-visibility",
       "skill": "Weekly visibility brief",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "ai-search-visibility"
       ],

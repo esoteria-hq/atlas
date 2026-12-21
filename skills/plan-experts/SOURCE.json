@@ -1,0 +1,22 @@
+{
+  "name": "plan-experts",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "import-bot",
+      "skill": "plan-experts",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "import-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4a6bf3341921eddd4a5a0129c9afc6721e4c89762405034416a8beaa6428f0b6"
+      }
+    }
+  ]
+}

@@ -1,11 +1,13 @@
 {
   "name": "signal-scan",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "signal-prospector",
       "skill": "signal-scan",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "signal-prospector"
       ],

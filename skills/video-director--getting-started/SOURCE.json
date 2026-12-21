@@ -1,0 +1,22 @@
+{
+  "name": "video-director--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "video-director",
+      "skill": "getting-started",
+      "category": "Product",
+      "exact_copy": true,
+      "appearances": [
+        "video-director"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "5e49014dbfec399ca8f80318c25673d5a26d906cef191d635d393722c862b4ca"
+      }
+    }
+  ]
+}

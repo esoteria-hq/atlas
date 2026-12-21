@@ -1,0 +1,22 @@
+{
+  "name": "swe-bot-onboard",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "seed-a91e4c",
+      "skill": "swe-bot-onboard",
+      "category": "Engineering",
+      "exact_copy": true,
+      "appearances": [
+        "seed-a91e4c"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "9adaa0072c4bac806aa127235a706511af3e7ec86878157d0c67e6c0bd7150c5"
+      }
+    }
+  ]
+}

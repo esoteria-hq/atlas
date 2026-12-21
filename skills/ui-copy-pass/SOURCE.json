@@ -1,11 +1,13 @@
 {
   "name": "ui-copy-pass",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "critiquito",
       "skill": "UI copy pass",
       "category": "Design",
+      "exact_copy": true,
       "appearances": [
         "critiquito"
       ],

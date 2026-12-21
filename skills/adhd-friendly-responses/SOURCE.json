@@ -1,11 +1,13 @@
 {
   "name": "adhd-friendly-responses",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "pm-bot",
       "skill": "ADHD-friendly agent responses",
       "category": "Product",
+      "exact_copy": true,
       "appearances": [
         "pm-bot"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "41a4365baeb6f553ebd0233aa5dbfd00f0a5f4e0ef18bc825c28554b4f2c2d99"
+        "SKILL.md": "158409b5fdbd5ab0e38f3eec1b67dd252cff3ac57dbdb83553fdcb85e04456aa"
       }
     }
   ]

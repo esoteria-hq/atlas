@@ -1,6 +1,6 @@
 ---
-name: ebr-deck
-description: "Builds an executive or quarterly business review (EBR or QBR) deck for a customer account from the CRM, calls, and usage data: adoption, value delivered, what changed, roadmap, asks. Every number sourced; on brand; delivered as a file."
+name: "ebr-deck"
+description: "Builds an executive business review deck for a customer account from the CRM, calls, and usage data: adoption, value delivered, what changed, roadmap, asks. Every number sourced; on brand; delivered as a file."
 ---
 
 # ebr-deck
@@ -12,7 +12,7 @@ description: "Builds an executive or quarterly business review (EBR or QBR) deck
 ## Gather, in parallel
 
 1. CRM: account, contract terms and dates (for internal notes only), contacts and roles, open opportunities, support or success history if recorded, the goals captured at kickoff.
-2. Calls (Atlas's own recordings through ReadMeetingTranscript, or Gong if connected): what the customer said they wanted to achieve, in their words, from the kickoff and the last two reviews; open asks and commitments.
+2. Calls (Gong, if connected): what the customer said they wanted to achieve, in their words, from the kickoff and the last two reviews; open asks and commitments.
 3. Usage (Mixpanel or CRM product fields, if connected): adoption over the review period, active users and teams, feature adoption, trend versus the prior period. Note the source and date range of every series.
 4. Public: anything the customer announced that connects to the goals (a launch, a reorg, a stated priority).
 
@@ -36,9 +36,7 @@ Customer-facing numbers are adoption and outcomes. Spend, ARR, run rate, and per
 
 ## Build
 
-Apply the brand profile from `deck-brand-kit`, build the deck by the `slides` skill, which draws and looks at every slide, and deliver the file (plus a PDF on request). Upload to the folder in memory only if the owner set one. Show a one-paragraph summary and the list of slides that lack data.
-
-The `slides` skill's stops hold here as for any new deck: send the outline and stop for their yes, then the look and the storyboard. Only their own words, such as "just make it", skip them; a brief to a Subagent never says one shot unless they did.
+Apply the brand profile from `brand-kit`, generate the pptx, run `pptx-compat`, and deliver the file (plus a PDF on request). Upload to the folder in memory only if the owner set one. Show a one-paragraph summary and the list of slides that lack data.
 
 ## Rules
 

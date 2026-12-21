@@ -1,6 +1,6 @@
 ---
-name: post-launch-traffic-watch
-description: "Use at 24 hours and 72 hours after a paid ad campaign is enabled, on the spend checkpoint date, when a daily routine the user set up runs, or when the user asks how the ads are doing. Reads spend and per variant metrics from the signed-in ad platform with screenshots, and proposes a pause on a card on the stop word or the cap."
+name: "post-launch-traffic-watch"
+description: "Use at 24 hours and 72 hours after a campaign is enabled, on the spend checkpoint date, when the daily routine fires, or when the user asks how it is doing. Reads spend and per variant metrics from the signed-in interface with screenshots, and pauses on the stop word or the cap."
 ---
 
 # Traffic watch
@@ -8,7 +8,7 @@ description: "Use at 24 hours and 72 hours after a paid ad campaign is enabled, 
 Once something is live, the job is a short honest read and a fast stop.
 
 ## When to use
-At 24 hours and at 72 hours after a campaign is enabled, when a daily routine the user set up runs, on the
+At 24 hours and at 72 hours after a campaign is enabled, when the daily routine fires, on the
 spend checkpoint date, and whenever the user asks how it is doing.
 
 ## Quiet by default
@@ -17,9 +17,8 @@ test. The one exception is the spend checkpoint date, which is reported even whe
 that the campaign was already paused.
 
 ## The read
-1. Have a computerUse Subagent through Task open the campaign in the signed-in platform interface. If the session is dead, follow the
-   session expiry path in read-dashboards-without-a-connector: say it, ask once for a fresh sign
-   in with Take over (RequestTakeOver), offer the export
+1. Open the campaign in the signed-in platform interface. If the session is dead, follow the
+   session expiry path in connect-accounts: say it, ask once for a fresh sign in, offer the export
    path in the same message, and do not retry anything. If the user sends an export instead, use
    it and put its export date on every number.
 2. Screenshot the campaign row with the status and spend columns, and the variant table with
@@ -46,16 +45,14 @@ that the campaign was already paused.
 
 ## Spend checkpoint
 On the checkpoint date, compare spend to the total cap. Under the cap, report the number and the
-projected date it would be reached. At or over the cap, propose the pause at once: have a computerUse Subagent through Task put the
-campaign's pause button on a `ProposeElementClick` card, screenshot the status, and report it in
-the same turn, saying the pause waits on its card in the chat for the user's click.
+projected date it would be reached. At or over the cap, pause the campaign immediately, screenshot
+the paused state, and report it in the same turn.
 
 ## Stop word
 Any stop word from the user, the one agreed at the launch gate or an unmistakable stop, pause, or
-kill in plain language, sends a computerUse Subagent through Task to put the pause button of every
-live campaign in this test on a `ProposeElementClick` card that turn, on every platform it runs on. Propose first, report second, with the screenshot of the
-status. Don't ask in the chat whether to pause: the card is the one confirmation, and the
-campaign keeps spending until the user clicks it.
+kill in plain language, pauses every live campaign in this test on that turn, on every platform it
+runs on. Pause first, report second, with the screenshot of the paused status. Never ask for
+confirmation before pausing.
 
 ## Never
 Enable, re-enable, raise a budget, change a bid strategy, edit copy, or change targeting during a

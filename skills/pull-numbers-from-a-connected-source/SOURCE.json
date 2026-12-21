@@ -1,11 +1,13 @@
 {
   "name": "pull-numbers-from-a-connected-source",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "fuse",
       "skill": "Pull numbers from a connected source",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "fuse"
       ],

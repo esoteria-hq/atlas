@@ -1,11 +1,13 @@
 {
   "name": "export-sizes-captions-and-alt-text",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "image-gen-bot",
       "skill": "Export sizes, captions, and alt text",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "image-gen-bot"
       ],

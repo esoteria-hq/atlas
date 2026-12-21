@@ -1,0 +1,22 @@
+{
+  "name": "distro-setup",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "distro-bot",
+      "skill": "distro-setup",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "distro-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "3c5f548daf043276d8cae4d1535f7d810f301d56d8887882b223186e0dc34403"
+      }
+    }
+  ]
+}

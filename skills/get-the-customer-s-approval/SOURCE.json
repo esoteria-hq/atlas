@@ -1,11 +1,13 @@
 {
   "name": "get-the-customer-s-approval",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "customer-stories",
       "skill": "Get the customer's approval",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "customer-stories"
       ],

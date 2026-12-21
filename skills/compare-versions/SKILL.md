@@ -1,5 +1,5 @@
 ---
-name: compare-versions
+name: "compare-versions"
 description: "Use when the user has two or more versions of the same screen, or hands you a new version of a screen you already critiqued."
 ---
 
@@ -22,6 +22,4 @@ Never rank on preference. When both versions fail the same way, say that first a
 
 When a finding was filed as a ticket and this version clears it, say which ticket is ready to close and offer to close it. Never close one without a yes.
 
-Update that screen's open fix list and save the comparison in `design-critiques/`.
-
-The design critiques folder is a folder, `design-critiques/`, in the Project selected for this work (project_list), holding a dated critique for each screen reviewed and one open fix list per screen. With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.
+Update that screen's open fix list and save the comparison under design critiques.

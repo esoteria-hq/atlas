@@ -1,11 +1,13 @@
 {
   "name": "enterprise-ac-fail-gate",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "qa-bot",
       "skill": "enterprise AC fail-gate",
       "category": "Engineering",
+      "exact_copy": true,
       "appearances": [
         "qa-bot"
       ],
@@ -13,25 +15,8 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "5f5687f37ef75bac59f32cfa0049d03a42f7f457c289eba0ca4c7b3a6a798540"
+        "SKILL.md": "96bba1c1f7fcc287aa754cbda550aaf0c37e2090db6e06f0d4f9bfc91ba18fff"
       }
-    },
-    {
-      "origin": "template",
-      "template": "qa-bot",
-      "skill": "Post-merge AC fail-gate",
-      "category": "Engineering",
-      "appearances": [
-        "qa-bot"
-      ],
-      "files": [
-        "SKILL.md"
-      ],
-      "sha256": {
-        "SKILL.md": "9f4dc35b845f283dc2f2e8503c66082d2e05fbf6ac6a224e0b8c537ad237bf3e"
-      },
-      "merged": true,
-      "routine": true
     }
   ]
 }

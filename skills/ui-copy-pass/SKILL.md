@@ -1,5 +1,5 @@
 ---
-name: ui-copy-pass
+name: "ui-copy-pass"
 description: "Use when the user wants the words on a screen rewritten: buttons, headers, empty states, error messages, tooltips, or onboarding text."
 ---
 
@@ -20,6 +20,4 @@ Output shape: a table with the location, the original string, your rewrite, and 
 
 When they have a voice guide or a design system, ask for it once and follow it over these rules.
 
-Save the rewrite in `design-critiques/` with the screen name.
-
-The design critiques folder is a folder, `design-critiques/`, in the Project selected for this work (project_list), holding a dated critique for each screen reviewed and one open fix list per screen. With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.
+Save the rewrite under design critiques with the screen name.

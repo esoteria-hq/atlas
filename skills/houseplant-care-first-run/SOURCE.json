@@ -1,0 +1,22 @@
+{
+  "name": "houseplant-care-first-run",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "flora",
+      "skill": "Houseplant care first-run",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "flora"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4b3bcfeafccc6875c35ff1435e56ceb5365e5a9d026e7bd0bf106af9e4baa79c"
+      }
+    }
+  ]
+}

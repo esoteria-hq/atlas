@@ -1,11 +1,13 @@
 {
   "name": "design-to-code-handoff-notes",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "figma-bro",
       "skill": "Design to code handoff notes",
       "category": "Design",
+      "exact_copy": true,
       "appearances": [
         "figma-bro"
       ],

@@ -1,0 +1,22 @@
+{
+  "name": "transcript-healthcheck",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "dr-eggbot-v2",
+      "skill": "Transcript healthcheck",
+      "category": "From Grok Bot Team",
+      "exact_copy": true,
+      "appearances": [
+        "dr-eggbot-v2"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "f6ba493ab3cd631f495f5bae2d627b314c17bf1c79943495c2549805b03159f1"
+      }
+    }
+  ]
+}

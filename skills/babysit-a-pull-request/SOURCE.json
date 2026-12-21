@@ -1,11 +1,13 @@
 {
   "name": "babysit-a-pull-request",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "seed-a91e4c",
       "skill": "swe-bot-babysit",
       "category": "Engineering",
+      "exact_copy": true,
       "appearances": [
         "seed-a91e4c"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "f8d586b3a3a750c872925af84d25d6d5fa22eba0607ef5de504451ad41ef0911"
+        "SKILL.md": "e4fa25492921247104207f0dffed42ed1b4d481548d669b123f6b506deae975f"
       }
     }
   ]

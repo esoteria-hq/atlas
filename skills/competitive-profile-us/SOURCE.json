@@ -1,11 +1,13 @@
 {
   "name": "competitive-profile-us",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "stalk-bot",
       "skill": "profile-us",
       "category": "Product",
+      "exact_copy": true,
       "appearances": [
         "stalk-bot"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "66c393ce988f8356cb054398ead99d39f239fc19ab4463b7319e0b9b81aac00a"
+        "SKILL.md": "2c5426caf0f6075e6228fc93a63e08d7837f1d9bacb26f10a2652b62467c753d"
       }
     }
   ]

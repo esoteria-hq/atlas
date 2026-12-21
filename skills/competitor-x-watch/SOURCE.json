@@ -1,11 +1,13 @@
 {
   "name": "competitor-x-watch",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "stalk-bot",
       "skill": "watch-x",
       "category": "Product",
+      "exact_copy": true,
       "appearances": [
         "stalk-bot"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "7d4c13699543516b2d78c034f67b0f0b207189cdd1d3abc049d2784eb7b304ce"
+        "SKILL.md": "9381b5fdd459f23b1a8ec13a333a7d2c87314abaf6695dbab49480648b64b2b5"
       }
     }
   ]

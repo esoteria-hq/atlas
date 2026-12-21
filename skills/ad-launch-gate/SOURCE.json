@@ -1,11 +1,13 @@
 {
   "name": "ad-launch-gate",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "performance-marketer",
       "skill": "launch-gate",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "performance-marketer"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "1df9adc80115ba3a4a34303945dc9481226202b2134960bc3cd1eac114ddabdb"
+        "SKILL.md": "b865c1f12563de0c5d6d1882d653b2e2ecc6319caac410d9037125a649e3e2b2"
       }
     }
   ]

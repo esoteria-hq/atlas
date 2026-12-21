@@ -1,11 +1,13 @@
 {
   "name": "screen-critique",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "critiquito",
       "skill": "Screen critique",
       "category": "Design",
+      "exact_copy": true,
       "appearances": [
         "critiquito"
       ],

@@ -1,0 +1,22 @@
+{
+  "name": "share-this-bot",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "home-robots",
+      "skill": "Share this bot",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "home-robots"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "3ed7928e5a12436e8f0a146bf6a63c676e022d8029128bf5ee498e6ae31dc2e7"
+      }
+    }
+  ]
+}

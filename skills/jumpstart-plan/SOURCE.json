@@ -1,0 +1,22 @@
+{
+  "name": "jumpstart-plan",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "2027-jumpstart-bot",
+      "skill": "jumpstart-plan",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "2027-jumpstart-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "6a92b078b448ed9478777e7b7f018373e9ec2178d2ea79b11f28f76a18878381"
+      }
+    }
+  ]
+}

@@ -1,11 +1,13 @@
 {
   "name": "product-marketing-principles",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "product-marketer",
       "skill": "principles",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "product-marketer"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "edc9df2c21141c2672315577a28fb00c023fa4d296c7c21dedf907fa75f9a5d0"
+        "SKILL.md": "58b93f565aca90b58fe3437211dc311f937aa59bac23892a5a819658f96023b7"
       }
     }
   ]

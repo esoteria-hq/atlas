@@ -1,0 +1,22 @@
+{
+  "name": "file-structure-cleanup-plan",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "figma-bro",
+      "skill": "File structure cleanup plan",
+      "category": "Design",
+      "exact_copy": true,
+      "appearances": [
+        "figma-bro"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "ebcf72a077aa81dfa93ed89a434e1779d35ff4136fd0c06a1b8866ea89b31a20"
+      }
+    }
+  ]
+}

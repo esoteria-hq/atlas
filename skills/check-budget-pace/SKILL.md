@@ -1,6 +1,6 @@
 ---
-name: check-budget-pace
-description: "Use when the user asks whether their ad spend is on pace, how much ad budget is left, where the month lands, or where the remaining money should go, and when a weekly pace routine the user set up runs."
+name: "check-budget-pace"
+description: "Use when the user asks whether they are on pace, how much budget is left, where the month lands, or where the remaining money should go, and when the Monday pace routine runs."
 ---
 
 Inputs: the numbers ledger and the monthly plan behind every account.
@@ -14,4 +14,4 @@ Steps:
 
 Output: one line per account, then the total, then the recommendation when they asked for one. Under 150 words unless they asked for a table.
 
-Save the pace read, dated, in an `ad-spend-watch/` folder in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.
+Save the pace read dated under ad spend watch.

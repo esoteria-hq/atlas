@@ -1,0 +1,22 @@
+{
+  "name": "proposal-desk",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "sell-bot",
+      "skill": "proposal-desk",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "sell-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "14471f1dcd5fe2f1b67ae92a8704b6ebfbc521dc6aa289f993819c5547204a43"
+      }
+    }
+  ]
+}

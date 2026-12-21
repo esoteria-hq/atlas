@@ -1,11 +1,13 @@
 {
   "name": "add-sources-to-the-proof-bank",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "customer-stories",
       "skill": "Add sources to the proof bank",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "customer-stories"
       ],

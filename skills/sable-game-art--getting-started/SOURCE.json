@@ -1,0 +1,22 @@
+{
+  "name": "sable-game-art--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "sable-game-art",
+      "skill": "Getting started",
+      "category": "Design",
+      "exact_copy": true,
+      "appearances": [
+        "sable-game-art"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "f68b9699723e4f4d13b69c766e4cf3544e26a12c622502462adc1e3f6a6713e2"
+      }
+    }
+  ]
+}

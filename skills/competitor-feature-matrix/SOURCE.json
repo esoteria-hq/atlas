@@ -1,11 +1,13 @@
 {
   "name": "competitor-feature-matrix",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "stalk-bot",
       "skill": "feature-matrix",
       "category": "Product",
+      "exact_copy": true,
       "appearances": [
         "stalk-bot"
       ],

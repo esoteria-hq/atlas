@@ -1,0 +1,22 @@
+{
+  "name": "market-researcher--connect-accounts",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "market-researcher",
+      "skill": "connect-accounts",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "market-researcher"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "077d68003a2dbc4753c6cb6a954781e686ee5c77bb67cbbdd5b959aaa58a0ae3"
+      }
+    }
+  ]
+}

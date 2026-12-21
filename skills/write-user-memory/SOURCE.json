@@ -1,0 +1,22 @@
+{
+  "name": "write-user-memory",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "import-bot",
+      "skill": "write-user-memory",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "import-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "b33a13b43f90bbd078766f7a7d956372cf5ff8ca3992d3bbe17c6c513bb9d8b1"
+      }
+    }
+  ]
+}

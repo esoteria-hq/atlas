@@ -1,11 +1,13 @@
 {
   "name": "build-campaign-shells",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "performance-marketer",
       "skill": "build-shells",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "performance-marketer"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "34134d00f0e449f253a52e3d9b93a84d8f61e413efeb390c02255f59944c7dd4"
+        "SKILL.md": "9b6036c419e22e4afe19135e67fcb6e83783dfe004418ed526c2f3b9d24af607"
       }
     }
   ]

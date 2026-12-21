@@ -1,11 +1,13 @@
 {
   "name": "build-the-voice-profile",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "human-copywriter",
       "skill": "Build the voice profile",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "human-copywriter"
       ],

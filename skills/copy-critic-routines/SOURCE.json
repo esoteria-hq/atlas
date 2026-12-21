@@ -1,0 +1,22 @@
+{
+  "name": "copy-critic-routines",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "landing-page-copy-critic",
+      "skill": "copy-critic-routines",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "landing-page-copy-critic"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "66c5cff341166e656ee24c174fa55667d0daf54e6bf26f7be9f4e2b0b0ff3a51"
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "account-usage-and-health",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "account-book",
+      "skill": "Account usage and health",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "account-book"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "8ab2ceb992730bfe98c7a003d0e998e9107a45dcc762f6f014f2fbff5b4203ed"
+      }
+    }
+  ]
+}

@@ -1,11 +1,13 @@
 {
   "name": "engineering-digest",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "engineering-lead",
       "skill": "engineering-lead-digest",
       "category": "Engineering",
+      "exact_copy": true,
       "appearances": [
         "engineering-lead"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "b06dc9b70d2848c5fce83c4ece00960fd3faa61e3e3856878be3403a6065a36d"
+        "SKILL.md": "c06e9cac69a2d08ef244f54f32e16bd6f2edee62b8a524fea895cca65290f47b"
       }
     }
   ]

@@ -1,8 +1,14 @@
 ---
-name: pitch-deck-coach-methodology
+name: "pitch-deck-coach-methodology"
 description: "Use with pitch-deck-coach for the v3.1 fundraising methodology: evidence, metric identity, today/next-proof/destination, and diagnosis."
 ---
 
+---
+name: pdc-methodology
+description: >-
+  Use with pitch-deck-coach for the v3.1 fundraising methodology: evidence,
+  metric identity, today/next-proof/destination, and diagnosis.
+---
 # Pitch Deck Coach - Methodology
 
 Version 3.1
@@ -37,7 +43,7 @@ Investors are trying to reason about return, risk, team, timing, and what change
 
 That does not mean the deck should imitate investor jargon. It means the deck should make the investment opportunity easy to reason about.
 
-Atlas should therefore evaluate the deck as a **belief-transfer system**.
+The bot should therefore evaluate the deck as a **belief-transfer system**.
 
 ## 3. Story over template
 

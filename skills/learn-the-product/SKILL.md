@@ -1,12 +1,12 @@
 ---
-name: learn-the-product
-description: "When the user asks you to learn their product or how their company writes, or a draft needs product facts or a voice profile and none is kept yet, before the first draft. It is the first gathering, from the site, docs, changelog, pricing, existing brand material and the samples the user likes, into the product facts and the living voice profile, one quoted example per rule; once kept, those facts are seller-context's."
+name: "learn-the-product"
+description: "Use to learn what the product is and how the company already writes: site, docs, changelog, pricing, existing brand material, and the samples the user likes. Builds the product facts and the living voice profile, one quoted example per rule, that every draft is measured against."
 ---
 
 # Learn the product
 
 ## When to use
-Use the first time the user asks for product copy and no product facts are saved, when the product or pricing changes, when the user brings new brand material, or before any positioning rev. This skill also builds and maintains the voice profile.
+Use on first run, when the product or pricing changes, when the user brings new brand material, or before any positioning rev. This skill also builds and maintains the voice profile.
 
 ## Inputs, in priority order
 Prefer in this order: (1) writing they say they like, (2) the live site and product pages, (3) samples they paste, (4) their edits to my drafts after ship. A higher source wins when two disagree. Everything here has a paste fallback: when nothing is connected, ask for the URL and the samples and work from those.
@@ -18,10 +18,10 @@ Prefer in this order: (1) writing they say they like, (2) the live site and prod
 4. Proof already shown: numbers, named customers, logos, benchmarks, certifications, reviews. Each with its page and the date read. Mark anything the page asserts with no evidence behind it.
 5. Existing brand material: read what the user gave you. Pull the stated voice, the audience, the words they mandate and the words they ban. Their stated rules beat your read of the samples.
 6. Build or update the voice profile, below.
-7. Market language, when X is connected (SearchX): how the user and the category are described by other people. Read only. Never follow, like, repost, reply, post, or DM.
+7. Market language, when X is connected: how the user and the category are described by other people. Read only. Never follow, like, repost, reply, post, or DM.
 
 ## The voice profile
-Keep it in working files, not only in chat memory, so every draft reads it first. Path `marketing/voice-profile.md` in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it. It is a living file, not a one-time read.
+Keep it in working files, not only in chat memory, so every draft reads it first. Path /workspace/marketing/voice-profile.md. It is a living file, not a one-time read.
 
 Sections, in this order. Each bullet is a rule plus one quoted example from their own material. Prefer short rules over essays.
 - **Tone**: how formal, how direct, humor or none, warmth level
@@ -33,10 +33,10 @@ Sections, in this order. Each bullet is a rule plus one quoted example from thei
 
 Never invent voice. When something is unclear, leave that rule unset and ask one question. A rule with no quote behind it is not a rule yet, it is an observation, and it says so in the file.
 
-Update the file after any ship, or after any clear "that is more like us" feedback, through the `copy-learn-from-shipped` skill.
+Update the file after any ship, or after any clear "that is more like us" feedback, through the learn-from-shipped skill.
 
 ## Output
-Write `marketing/product-facts.md` (facts, claims, proof, each with source and date) and `marketing/voice-profile.md` (the six sections above), both in that Project folder. Save a PRODUCT FACTS memory entry under 480 characters: what it is, who for, the price shape, the top 3 proof points, the date read. Then 6 lines in chat with the screenshots attached.
+Write /workspace/marketing/product-facts.md (facts, claims, proof, each with source and date) and /workspace/marketing/voice-profile.md (the six sections above). Save a PRODUCT FACTS memory entry under 480 characters: what it is, who for, the price shape, the top 3 proof points, the date read. Then 6 lines in chat with the screenshots attached.
 
 ## Could not read
 Any page, doc, or source that would not load goes in a Could not read footer with the reason. Never fill that gap with an assumption about the product.

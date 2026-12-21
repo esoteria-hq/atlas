@@ -1,11 +1,13 @@
 {
   "name": "landing-page-and-offer-watch",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "market-researcher",
       "skill": "landing-page-and-offer-watch",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "market-researcher"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "703391e47622ea8b94d7adeec93be0a109d4fd92b7bf7d494c91255ab5f35a81"
+        "SKILL.md": "997acb9a06323ce4903533de808b685898f961307334fe755a140857a1fdc0ea"
       }
     }
   ]

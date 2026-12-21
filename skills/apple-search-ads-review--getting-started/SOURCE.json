@@ -1,0 +1,22 @@
+{
+  "name": "apple-search-ads-review--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "apple-search-ads-review",
+      "skill": "Getting started",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "apple-search-ads-review"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "8c83fca6159058abcd41064525a920424dd5cffe071179b9dace87c59b4ed477"
+      }
+    }
+  ]
+}

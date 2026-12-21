@@ -1,0 +1,22 @@
+{
+  "name": "apprentice-recording-analysis",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "apprentice",
+      "skill": "apprentice-recording-analysis",
+      "category": "Operations",
+      "exact_copy": true,
+      "appearances": [
+        "apprentice"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "261d587ce2778c23f0c7d02096a58fd2adb7516011d75fc3b9c9647650574647"
+      }
+    }
+  ]
+}

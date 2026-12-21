@@ -1,6 +1,6 @@
 ---
-name: site-audit
-description: "Use when the user asks for a site audit, when a weekly audit routine the user set up runs, or before proposing fixes. Audits SEO titles and metas, headings, broken links, Core Web Vitals, accessibility, CRO heuristics, and schema, reading signed-in search and analytics platforms first, and returns every finding with a page, a screenshot, a severity, and a proposed fix."
+name: "site-audit"
+description: "Use when the user asks for a site audit, when the weekly routine fires, or before proposing fixes. Audits SEO titles and metas, headings, broken links, Core Web Vitals, accessibility, CRO heuristics, and schema, reading signed-in search and analytics platforms first, and returns every finding with a page, a screenshot, a severity, and a proposed fix."
 ---
 
 # Site audit
@@ -9,11 +9,9 @@ Evidence or it did not happen. Every finding names a page, shows a screenshot, c
 severity, and proposes a fix the user could hand to anyone.
 
 ## Inputs
-REPO, SITE, BUILD, ACCOUNTS and the page list from `site-audit/state.md` in the Project selected
-for this work (project_list), or from the user when it isn't there yet; write what they tell you
-there. With no Project selected, keep it in this task's folder and tell the user it won't carry
-into another chat until they select a Project for it. The production URL the user gave. Never invent a site URL, and never audit a URL the user did not name or that is
-not linked from one they named. Artifacts go under `site-audit/<date>/` beside it.
+REPO, SITE, BUILD, and the page list from /workspace/site-audit/state.md. The production URL
+the user gave. Never invent a site URL, and never audit a URL the user did not name or that is
+not linked from one they named. Artifacts go under /workspace/site-audit/<date>/.
 
 If the site cannot be reached, stop and say so in one line rather than auditing the repo source
 as a substitute. Source reading supplements a live audit, it does not replace one.
@@ -21,9 +19,9 @@ as a substitute. Source reading supplements a live audit, it does not replace on
 ## Sources, live interface first
 Read ACCOUNTS from the state file before the first lane. For every platform signed in, the live
 interface is the first source and an export is the second. Order for each kind of number:
-1. The platform's own interface in the cloud computer's browser, with the view and the date range visible in a
+1. The platform's own interface in my browser, with the view and the date range visible in a
    screenshot per evidence-media.
-2. A CSV export the user provides, columns validated per read-dashboards-without-a-connector, labeled with the
+2. A CSV export the user provides, columns validated per connect-accounts, labeled with the
    export date.
 3. Nothing. Write "not available this run" and move on. Never model, estimate, or carry a
    number forward from an earlier run without its original date.
@@ -40,7 +38,7 @@ What each platform contributes:
   host applied them, which is the truth when the repo config and the live response disagree.
 - **CMS**: where the words on a page actually live, when they are not in the repo.
 
-If a platform is not signed in when a lane needs it: ask once for the user to sign in on the cloud computer (Take over, RequestTakeOver),
+If a platform is not signed in when a lane needs it: ask once for a sign in on my computer,
 offer the export path in the same message, then run the lane with whatever is available and say
 plainly what is missing. Never block the audit on a sign in.
 
@@ -112,16 +110,16 @@ even when a measured traffic number sits beside them. Never present an observati
 number attached, and never present a platform number without its date range.
 
 ## Diff against the previous audit
-1. Read the most recent `site-audit/<date>/findings.json`.
+1. Read the most recent /workspace/site-audit/<date>/findings.json.
 2. Classify each current finding as new, still open, fixed, or regressed.
 3. Report new, fixed, and regressed first. Still open collapses to a count with a link to the
    full report. If nothing changed at all, say that in one line.
 
 ## Output
-Write `site-audit/<date>/findings.json` with one record per finding, then build the
+Write /workspace/site-audit/<date>/findings.json with one record per finding, then build the
 report with html-report and verify it in the browser before delivering. In chat: counts by
 severity, the diff line, and the top 3 findings one line each. Then offer to ship the top fix
-with ship-a-site-change. Pages that would not load go in a Could not read footer with the status
+with ship-a-change. Pages that would not load go in a Could not read footer with the status
 code.
 
 ## Never

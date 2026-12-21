@@ -1,0 +1,22 @@
+{
+  "name": "sales-call-coach--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "sales-call-coach",
+      "skill": "Getting started",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "sales-call-coach"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "793be2efd9098a718ebc323f5e449d7484596df30c87bbbaa299611db6cf1c80"
+      }
+    }
+  ]
+}

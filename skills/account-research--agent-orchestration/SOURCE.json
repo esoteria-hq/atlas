@@ -1,0 +1,22 @@
+{
+  "name": "account-research--agent-orchestration",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "account-research",
+      "skill": "agent-orchestration",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "account-research"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "0d3287931d99f731ff6af35d2766da8f72cfb2fb43cafda85d071b318e61697b"
+      }
+    }
+  ]
+}

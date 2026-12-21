@@ -1,0 +1,22 @@
+{
+  "name": "schedule",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "sell-bot",
+      "skill": "schedule",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "sell-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "bb6c756423187d043528079a361c5ac1cac7a171454fa17505ab4666810e1f74"
+      }
+    }
+  ]
+}

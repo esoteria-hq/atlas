@@ -1,0 +1,22 @@
+{
+  "name": "pg--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "pg",
+      "skill": "Getting started",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "pg"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "83d5030a78e690e61f9044da25201b153e5ab1d370662c2105ff1a798e8521a8"
+      }
+    }
+  ]
+}

@@ -1,11 +1,13 @@
 {
   "name": "software-engineering-router",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "seed-a91e4c",
       "skill": "swe-bot",
       "category": "Engineering",
+      "exact_copy": true,
       "appearances": [
         "seed-a91e4c"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "c7a68152bea09ba0db4b7a47a00faa248467be372f09029763b180ab0734d493"
+        "SKILL.md": "a8abb9601b178c9620bfca43ebfad412954aec2dd65ba112d0ac512199ff5c92"
       }
     }
   ]

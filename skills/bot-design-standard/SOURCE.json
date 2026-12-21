@@ -1,0 +1,22 @@
+{
+  "name": "bot-design-standard",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "import-bot",
+      "skill": "bot-design-standard",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "import-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "46134ad857140ab5f027666597c5c3f340d717fc2a8c400027a2bb1520308bcb"
+      }
+    }
+  ]
+}

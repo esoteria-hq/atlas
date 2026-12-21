@@ -1,5 +1,5 @@
 ---
-name: themes-across-meetings
+name: "themes-across-meetings"
 description: "Use when the user wants what has come up across several meetings, a rollup for one company, or a view of how the same conversation has moved over time."
 ---
 
@@ -18,5 +18,3 @@ Fallback: fewer than two recaps means say so and offer to build the missing ones
 Output: the theme list in chat, then the deck or the note.
 
 Save the rollup dated under the recaps folder.
-
-The recaps folder is a folder, `recaps/`, in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

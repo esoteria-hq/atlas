@@ -1,11 +1,13 @@
 {
   "name": "stalled-loop-follow-ups",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "mr-toms",
       "skill": "Stalled loop follow-ups",
       "category": "Recruiting & People",
+      "exact_copy": true,
       "appearances": [
         "mr-toms"
       ],

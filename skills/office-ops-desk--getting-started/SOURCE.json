@@ -1,0 +1,22 @@
+{
+  "name": "office-ops-desk--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "office-ops-desk",
+      "skill": "Getting started",
+      "category": "Operations",
+      "exact_copy": true,
+      "appearances": [
+        "office-ops-desk"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "1bf7a8d2afd278e495157fcfecf43e9d91ca27138d137e537bf456c534938e55"
+      }
+    }
+  ]
+}

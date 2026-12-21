@@ -1,13 +1,11 @@
 ---
-name: design-token-audit
+name: "design-token-audit"
 description: "Use when the user asks about their variables, styles, or design tokens: hardcoded values, near-duplicates, missing modes, contrast, or drift against the code."
 ---
 
 Inputs: the file's variables and styles, or a pasted token export such as JSON, a Style Dictionary file, a Tailwind config, or a block of CSS variables.
 
-1. Pull every color, type, spacing, radius, and shadow token with its name and value, and note which collections and modes exist (light, dark, density, brand). Atlas reads a file's styles (ListFigmaFileItems, kind styles) but not its variables, collections or modes; for those, ask for a token export.
-
-Atlas can't do this step yet: Figma's own MCP tools.
+1. Pull every color, type, spacing, radius, and shadow token with its name and value, and note which collections and modes exist (light, dark, density, brand).
 2. Find hardcoded values: colors, type sizes, and spacings used raw where a token already exists. Report the value, where it is used, and the token it should be.
 3. Find near-duplicates: two colors a hair apart, three spacing values inside 2px of each other, type styles that differ only in line height. These are what quietly break a system.
 4. Check the modes. A token present in one mode should exist in the others. Name every gap.
@@ -18,6 +16,4 @@ Output: the token table, the hardcoded list, the near-duplicate list, the mode g
 
 Fallback: a file with no variables gets its styles audited instead, plus one plain line on what staying off variables costs them.
 
-Save it in `design-handoff/`.
-
-The design handoff folder is a folder, `design-handoff/`, in the Project selected for this work (project_list), holding the dated specs, audits and build sheets. With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.
+Save under design handoff.

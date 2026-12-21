@@ -1,0 +1,22 @@
+{
+  "name": "recap-email",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "call-follow-ups",
+      "skill": "recap-email",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "call-follow-ups"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "15455cb6c6ba9c591c1a501b395254085cefd65b802d64bf5403cefb0da659c1"
+      }
+    }
+  ]
+}

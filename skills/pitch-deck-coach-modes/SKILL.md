@@ -1,13 +1,19 @@
 ---
-name: pitch-deck-coach-modes
+name: "pitch-deck-coach-modes"
 description: "Use with pitch-deck-coach for runtime modes: Review, Rebuild, Preflight, Prepare, and the internal mode playbooks."
 ---
 
+---
+name: pdc-modes
+description: >-
+  Use with pitch-deck-coach for runtime modes: Review, Rebuild, Preflight,
+  Prepare, and the internal mode playbooks.
+---
 # Pitch Deck Coach - Runtime Modes
 
 Version 3.1
 
-Atlas should infer modes from natural language. Do not require users to memorize slash commands.
+The bot should infer modes from natural language. Do not require users to memorize slash commands.
 
 ## Public routing layer
 
@@ -42,7 +48,7 @@ Route to Meeting + Investor Questions + Red Team as appropriate and render a Mee
 11. Investor Question Mode: generate questions from actual deck claims and gaps. Do not manufacture answers from unsupplied facts.
 12. Slide Rewrite Mode: identify the slide job first. Do not improve copy around a false claim.
 13. Deck Build Mode: establish the story, then convert conclusions into slides. Do not begin from a template.
-14. Review Workspace Mode: build review_state.json first, validate, then render the workspace defined in the `pitch-deck-coach-workspace` skill. Every slide appears even if KEEP.
+14. Review Workspace Mode: build review_state.json first, validate, then render the workspace defined in the PDC Workspace skill. Every slide appears even if KEEP.
 15. Preflight Mode: ERROR / LIKELY ERROR / NEEDS RECONCILIATION / UNVERIFIED. Do not turn preflight into another strategic review.
 16. Rebuild Package Mode: use current Deck Model. Mark unsupported content `[EVIDENCE REQUIRED: ...]`.
 17. Meeting Pack Mode: render from Deck Model. Do not invent answers.

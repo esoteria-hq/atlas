@@ -1,5 +1,5 @@
 ---
-name: run-the-case-study-pipeline
+name: "run-the-case-study-pipeline"
 description: "Use when the user wants the customers ready to write, the drafts in flight, and the approvals waiting tracked somewhere their team can see, not just in chat."
 ---
 
@@ -16,5 +16,3 @@ Inputs: the proof bank and whatever the user says is in flight.
 Output: the four state table, the stalled list, and one line on what to do next.
 
 Save under the proof bank folder.
-
-The proof bank is a folder, `proof-bank/`, in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it. The tracker file sits in it.

@@ -1,0 +1,22 @@
+{
+  "name": "connect-home-robot",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "home-robots",
+      "skill": "Connect home robot",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "home-robots"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "e31a3da81daa9f6cde03592e999fb76b3eda574809a75a6f66bdf4f93808fe52"
+      }
+    }
+  ]
+}

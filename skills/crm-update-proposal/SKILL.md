@@ -1,5 +1,5 @@
 ---
-name: crm-update-proposal
+name: "crm-update-proposal"
 description: "Proposes CRM field changes after a call as a before/after diff (stage, dates, next step, contacts, qualification fields) and applies them only after the owner approves."
 ---
 
@@ -28,7 +28,7 @@ A diff table: Field, Before, After, Evidence (quote or source). Then one plain-t
 
 ## Apply
 
-Apply when the user asked for the CRM to be updated, or names the rows to apply; a run the user didn't start, such as a routine's, shows the diff and stops. Apply exactly the approved rows with EditCrmRecord, then confirm with links to the updated records. If a write fails, report which row failed and leave the rest applied.
+Only after an explicit yes in this conversation. Apply exactly the approved rows, then confirm with links to the updated records. If a write fails, report which row failed and leave the rest applied.
 
 ## Rules
 

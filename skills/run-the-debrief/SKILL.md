@@ -1,5 +1,5 @@
 ---
-name: run-the-debrief
+name: "run-the-debrief"
 description: "Use after a loop finishes and the user needs the scorecards collated, the debrief structured, or a written summary of where the panel landed."
 ---
 
@@ -17,5 +17,3 @@ Steps:
 Never score the candidate yourself, never break a tie, and never tell the user who to hire. Update the candidate row with the stage and the outcome once they tell you.
 
 Save the debrief summary under the hiring folder with the date and the candidate's role.
-
-The hiring folder is a folder, `hiring/`, in the Project selected for this work (project_list), holding the tracker and everything this skill saves. With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

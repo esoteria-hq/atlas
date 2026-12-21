@@ -1,0 +1,22 @@
+{
+  "name": "email-reply-standards",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "wtd",
+      "skill": "Email reply standards",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "wtd"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "8c385324f5639af7e484c6aa25b00245cb6b5ed8e924a935f2eeef85f0b69e3d"
+      }
+    }
+  ]
+}

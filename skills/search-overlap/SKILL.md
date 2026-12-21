@@ -1,5 +1,5 @@
 ---
-name: search-overlap
+name: "search-overlap"
 description: "Use this when you need to know who shares the results with the user on their core terms. Public paid and organic SERP checks, title and meta movement, brand-term defense, and the Search Console consequence when it is signed in."
 ---
 
@@ -15,9 +15,8 @@ them.
 ## Core terms
 Take 8 to 15 terms from the baseline: the category terms, the two or three
 problem phrases the user's own hero uses, their brand term, and their brand plus
-"alternative" and "vs". Save them as CORE TERMS in `_us/core-terms.md` under the
-working root (market-capture-and-report) and confirm the list with the user once,
-then never re-ask.
+"alternative" and "vs". Save them as CORE TERMS in `_us/core-terms.md` and
+confirm the list with the user once, then never re-ask.
 
 ## The check, every run
 For each core term, run a plain public search and capture:

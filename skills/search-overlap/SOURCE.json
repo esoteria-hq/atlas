@@ -1,11 +1,13 @@
 {
   "name": "search-overlap",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "market-researcher",
       "skill": "search-overlap",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "market-researcher"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "d58270f3c0be8bdface0a38d67e8f971f845bbf3df2f33cc0822024d7f194ad5"
+        "SKILL.md": "426a5bfa0898f04c31a0f9c34bf554dfb2719da0da0899966c7fef6cc35d3242"
       }
     }
   ]

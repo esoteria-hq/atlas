@@ -1,5 +1,5 @@
 ---
-name: shortlist-review
+name: "shortlist-review"
 description: "Use when the user wants to go through the shortlist, keep or pass on candidates, or see how the search is actually going."
 ---
 
@@ -16,5 +16,3 @@ Inputs: the shortlist, the scorecard, and whatever the user says about each name
 An empty shortlist gets one line saying so and an offer to source a batch instead.
 
 Save under the search folder.
-
-The search folder is a folder, `search/`, in the Project selected for this work (project_list), holding the scorecard, the shortlist and the pipeline list. With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

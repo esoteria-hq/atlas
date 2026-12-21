@@ -1,11 +1,13 @@
 {
   "name": "edit-a-draft",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "human-copywriter",
       "skill": "Edit a draft",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "human-copywriter"
       ],

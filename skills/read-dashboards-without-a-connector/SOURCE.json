@@ -1,72 +1,22 @@
 {
   "name": "read-dashboards-without-a-connector",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "marketing-analyst",
       "skill": "connect-accounts",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
-        "marketing-analyst",
-        "market-researcher",
-        "performance-marketer",
-        "sequencer",
-        "website-ops"
+        "marketing-analyst"
       ],
       "files": [
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "ab6bc32aa3fce0adb38f36bd0fae76cf55ef895021fd68b5cfd456aedc96559b"
+        "SKILL.md": "d6bc9a0ee8bc9afe3f37f4b90bdf1ba35c15eb5e33047ec1a6f3d3ab86f8b76f"
       }
-    },
-    {
-      "origin": "template",
-      "template": "performance-marketer",
-      "skill": "connect-accounts",
-      "category": "Marketing",
-      "appearances": [
-        "performance-marketer"
-      ],
-      "files": [
-        "SKILL.md"
-      ],
-      "sha256": {
-        "SKILL.md": "2999ef74c95c4112cf5a674dcd5cb3191572a419326d8ee3b9377f3cbf6fb9ef"
-      },
-      "merged": true
-    },
-    {
-      "origin": "template",
-      "template": "website-ops",
-      "skill": "connect-accounts",
-      "category": "Marketing",
-      "appearances": [
-        "website-ops"
-      ],
-      "files": [
-        "SKILL.md"
-      ],
-      "sha256": {
-        "SKILL.md": "f27098c1caff2acebaf1b8ca75ec0f5287d80314993f057da1f4f34f880768ce"
-      },
-      "merged": true
-    },
-    {
-      "origin": "template",
-      "template": "market-researcher",
-      "skill": "connect-accounts",
-      "category": "Marketing",
-      "appearances": [
-        "market-researcher"
-      ],
-      "files": [
-        "SKILL.md"
-      ],
-      "sha256": {
-        "SKILL.md": "4ea5f0eca649dfe4619a65611fa9aea1fac3a2f8c80190abf593d37e61f09ff0"
-      },
-      "merged": true
     }
   ]
 }

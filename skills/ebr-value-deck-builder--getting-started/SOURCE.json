@@ -1,0 +1,22 @@
+{
+  "name": "ebr-value-deck-builder--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "ebr-value-deck-builder",
+      "skill": "getting-started",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "ebr-value-deck-builder"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "22ac7c1e05d79a41469e6208ffa380ca21416e1da7c178e42a18eff652afcbcc"
+      }
+    }
+  ]
+}

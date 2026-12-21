@@ -1,0 +1,22 @@
+{
+  "name": "style-guide",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "sable-game-art",
+      "skill": "Style guide",
+      "category": "Design",
+      "exact_copy": true,
+      "appearances": [
+        "sable-game-art"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "e2942c2850c3f7250eeea9874f15c7bd1426163b030b566756df6069dc6ba64d"
+      }
+    }
+  ]
+}

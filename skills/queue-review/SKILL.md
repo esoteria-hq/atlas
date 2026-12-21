@@ -1,5 +1,5 @@
 ---
-name: queue-review
+name: "queue-review"
 description: "Use when the user asks what is in the event queue, what needs a decision, or what has gone stale, or when the weekly queue review routine runs."
 ---
 
@@ -22,5 +22,3 @@ Output: one line per request with organizer, type, the ask in six words, score, 
 When the queue is missing or empty, say which in one line and offer to build it from a paste.
 
 Save the review with today's date in the event desk folder and write the recomputed queue back.
-
-The event desk folder is a folder, `event-desk/`, in the Project selected for this work (project_list), holding the queue, the rubric, drafts and recaps. With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

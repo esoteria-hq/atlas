@@ -1,0 +1,22 @@
+{
+  "name": "account-sot-sync",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "account-research",
+      "skill": "account-sot-sync",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "account-research"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "e5f7ebb9a74aec6f84c213b8cc4c1090d765f55fd5d33ac99823c934038fbb8e"
+      }
+    }
+  ]
+}

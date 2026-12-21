@@ -1,0 +1,22 @@
+{
+  "name": "mr-toms--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "mr-toms",
+      "skill": "Getting started",
+      "category": "Recruiting & People",
+      "exact_copy": true,
+      "appearances": [
+        "mr-toms"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4a008ca2e46e785b7d568d4b48f7bf63541a03250946fde8bc664c12289ecd52"
+      }
+    }
+  ]
+}

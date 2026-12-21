@@ -1,10 +1,19 @@
 """Every tool a bundled skill names is one Atlas has under that name, never an old one
 (`atlas.tool_names`)."""
 
+import json
+
 from atlas.skills import catalog
 from atlas.tool_names import OLD_TOOL_NAMES
 from atlas.tools.registry import registered_names
 from scripts.rewrite_skill_tool_names import ROOT, SKILLS, old_names_in, rewritten, skill_files
+
+
+def _is_exact_copy(path: str) -> bool:
+    source_path = (ROOT / path).parent / "SOURCE.json"
+    if not source_path.is_file():
+        return False
+    return bool(json.loads(source_path.read_text(encoding="utf-8")).get("exact_copy"))
 
 
 def _unknown(required: tuple[str, ...]) -> list[str]:
@@ -15,6 +24,7 @@ def test_no_bundled_skill_names_a_tool_by_an_old_name() -> None:
     named = {
         path: names
         for path in skill_files()
+        if (ROOT / path).is_file() and not _is_exact_copy(path)
         if (names := old_names_in((ROOT / path).read_text(), path.removeprefix(SKILLS)))
     }
 

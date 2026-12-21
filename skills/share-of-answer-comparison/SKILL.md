@@ -1,6 +1,6 @@
 ---
-name: share-of-answer-comparison
-description: "Use when the user asks how often they come up in AI answers compared to rivals (share of answer, share of voice), or wants a scoreboard they can show someone."
+name: "share-of-answer-comparison"
+description: "Use when the user asks how often they come up compared to rivals, or wants a scoreboard they can show someone."
 ---
 
 Inputs: every capture you have, the prompt list, and the rival names.
@@ -14,4 +14,4 @@ Inputs: every capture you have, the prompt list, and the rival names.
 
 Rules: only count what a capture shows. Never fill a cell from an older run without marking the date it came from. A one-word difference in how an answer is phrased is not a change in position, so do not score it as one.
 
-Save the scoreboard dated in a `visibility/` folder in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it. Publish it to the chat (PublishFile).
+Save the scoreboard dated under the visibility folder and attach it.

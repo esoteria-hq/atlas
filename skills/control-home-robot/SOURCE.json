@@ -1,0 +1,22 @@
+{
+  "name": "control-home-robot",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "home-robots",
+      "skill": "Control home robot",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "home-robots"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "15e8ca9be1bb3f168e1c315983ac6b27001461fc73f692a3180c1db39bdbde59"
+      }
+    }
+  ]
+}

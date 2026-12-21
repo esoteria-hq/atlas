@@ -1,11 +1,13 @@
 {
   "name": "launch-retro",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "marketing-project-manager",
       "skill": "retro",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "marketing-project-manager"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "c3a994561b2a105c3e6e640f30ce9a36662022236471d362362147157b823950"
+        "SKILL.md": "726ae6993bd1052b537edea2166250c2c469ec8115797e9e1f1840511e69f18b"
       }
     }
   ]

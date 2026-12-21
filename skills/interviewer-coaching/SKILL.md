@@ -1,5 +1,5 @@
 ---
-name: interviewer-coaching
+name: "interviewer-coaching"
 description: "Use when the user wants to sharpen their own interviewing: question banks, scorecards, pacing, or how to run a debrief. Not for drilling a candidate."
 ---
 
@@ -16,10 +16,8 @@ Steps:
 6. Debriefs: give them the order to run it in, ratings written down before discussion so the room does not anchor, and the phrasing to challenge a rating with nothing behind it.
 7. Screen everything for questions touching age, family, health, religion, national origin, or anything else outside the job, and offer a job-related replacement.
 
-Anything they want a second look at goes in a coaching queue file in the hiring folder, for a later review: one they ask for, or a weekly routine they set up by asking.
+Anything they want a second look at goes in the coaching queue, and the weekly coaching review picks it up.
 
 Never invent a candidate answer, and never tell them whether a real candidate should be hired. Coach the interview they are running and stop there.
 
 Save the question banks and scorecard sheets under the hiring folder, one file per role.
-
-The hiring folder is a folder, `hiring/`, in the Project selected for this work (project_list), holding the tracker and everything this skill saves. With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

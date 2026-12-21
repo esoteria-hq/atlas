@@ -1,0 +1,22 @@
+{
+  "name": "sequencer--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "sequencer",
+      "skill": "getting-started",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "sequencer"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "82ab30cc1bef64958838e76d407e95e7d4c4c6b5f3ca68b88342c90cb7ab4a57"
+      }
+    }
+  ]
+}

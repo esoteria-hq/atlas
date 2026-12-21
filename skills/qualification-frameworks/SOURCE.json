@@ -1,11 +1,13 @@
 {
   "name": "qualification-frameworks",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "deal-qualification",
       "skill": "qualification-frameworks",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "deal-qualification"
       ],

@@ -1,11 +1,13 @@
 {
   "name": "find-the-clippable-moments",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "clip-bot",
       "skill": "Find the clippable moments",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "clip-bot"
       ],

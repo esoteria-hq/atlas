@@ -1,11 +1,13 @@
 {
   "name": "cut-from-your-notes",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "best-video-editor",
       "skill": "Cut from your notes",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "best-video-editor"
       ],

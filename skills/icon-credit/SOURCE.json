@@ -1,0 +1,22 @@
+{
+  "name": "icon-credit",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "pfp-bot",
+      "skill": "icon-credit",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "pfp-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "bb68a9c7849c74eb4194c28da56248551add4cc4e90afab73bce4dea35654a02"
+      }
+    }
+  ]
+}

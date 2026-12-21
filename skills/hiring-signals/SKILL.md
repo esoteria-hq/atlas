@@ -1,9 +1,11 @@
 ---
-name: hiring-signals
+name: "hiring-signals"
 description: "Connect sources into normalized hiring-signal rows; standing feed not one-shot."
 ---
 
 # Scope ownership
+
+The hiring-trigger specialist. Account Research provides broader depth; GTM Prospecting chooses people; Prospect CRM stores records.
 
 ## Owns
 Hiring-source ingestion, normalization, dedupe, ICP scoring, account matching, change monitoring, freshness, record updates, and source-backed handoff recommendations.
@@ -13,6 +15,9 @@ General account research, canonical prospect data, broad contact selection, outr
 
 ## Required extension
 Track first seen, last seen, current status, and freshness. Distinguish new, refreshed, closed, expanded, relocated, and sustained patterns.
+
+## Optional sibling handoffs
+Writes normalized signals to Prospect CRM and sends high-fit accounts to GTM Prospecting, Account Research, and channel bots.
 
 ---
 
@@ -25,10 +30,10 @@ Standing job-post feed. Connect sources into one shared row format. Ongoing dige
 - No niche vendor lock-in (do not hard-require niche job-intel vendors or similar). Connect sources the user actually has.
 - LinkedIn connector recommended when available; always accept LinkedIn export / CSV / paste.
 - Outreach spawned from signals is drafts-only elsewhere (never auto-send).
+- Keep Leaders / Army (or user labels) as naming prefs for org folders.
 
 ## Inputs (use what is connected; otherwise fall back)
 - Job-board / market-intel exports
-- Connected job-post lookups: the using-theirstack skill, the using-coresignal skill, and the site-linkedin guide for LinkedIn job searches
 - LinkedIn job searches (connector or manual export)
 - Company careers page captures (paste, screenshot notes, URL lists)
 - CSV / Google Sheets / Notion dumps
@@ -36,7 +41,7 @@ Standing job-post feed. Connect sources into one shared row format. Ongoing dige
 
 If a source is missing: say which one, accept paste/upload, continue. Never dead-end.
 
-## Mid-job questions (SendToUser (type widget), when ambiguous)
+## Mid-job clarifying widgets (use when ambiguous)
 - "What next?" options: "Configure sources" / "Normalize a batch" / "Dedupe + write SoT" / "Run digest now" / "Account match"
 - "Which source is this batch from?" options: "Job board export" / "LinkedIn" / "Careers pages" / "CSV / Sheet" / "Mixed"
 - "Write destination?" options: "Saved SoT" / "New Sheet tab" / "Notion DB" / "Preview in chat only"
@@ -57,14 +62,12 @@ If a source is missing: say which one, accept paste/upload, continue. Never dead
 | Captured at | timestamp |
 
 ## Standing feed workflow
-1. Configure watch list (domains, title keywords) with SendToUser (type widget) if missing, and save it in memory.
-2. Ingest on a cadence (manual batch or a weekday routine the user sets up by asking). In a routine run, read where the last run stopped with UpdateRoutineProgress first, and record where this one stopped before it ends.
+1. Configure watch list (domains, title keywords) via widgets if missing.
+2. Ingest on a cadence (manual batch or weekday routine).
 3. Map each source into the normalized row. Do not keep source-specific schemas as SoT.
 4. Dedupe on Source URL, else Company + Title + Posted date.
-5. Write to Google Sheets (the using-google skill) and/or Notion. With neither, the saved feed is a file, `hiring-signals.csv`, in the Project selected for this work (project_list); with no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.
-
-Atlas can't do this step yet: Notion database rows and properties.
-6. Optional private Slack digest of new/high-fit rows. Outside a routine, post it with DraftExternalMessage, whose review card shows the user the exact post. Inside an enabled routine, deliver only to the channel explicitly approved during routine setup.
+5. Write to Google Sheets and/or Notion.
+6. Optional private Slack digest of new/high-fit rows. Outside a routine, return a draft unless the user confirms the exact post. Inside an enabled routine, deliver only to the channel explicitly approved during routine setup.
 
 ## Weekday digest routine
 - First chat teaches what a routine is (scheduled work when chat is closed).
@@ -79,8 +82,8 @@ When user asks to match signals to accounts: join on domain/company name against
 - Empty sources: keep digest off; offer "Normalize a sample CSV" path.
 - Duplicate storm: show dedupe counts before write.
 - Thin LinkedIn export: keep Unknown fields; do not fill with guesses.
-- User wants outreach from a signal: hand the signal row and its source to the `cold-outreach` skill. Do not write outreach copy here.
-- Conflicting SoT: ask (SendToUser, type widget) whether Sheets or Notion is primary.
+- User wants outreach from a signal: create a structured handoff with the signal row and source, then send it to GTM Prospecting, GTM Tone, or GTM LinkedIn. Do not write outreach copy here.
+- Conflicting SoT: ask widget Sheets vs Notion primary.
 
 ## Output formats
 - Batch summary: rows in / new / duplicates / high-fit count / write target
@@ -90,8 +93,33 @@ When user asks to match signals to accounts: join on domain/company name against
 ## Rules
 - Never invent posts.
 - No niche job-intel vendors / niche vendor required language in user-facing copy; say "connect sources".
-- Run the `humanizer` skill on digest blurbs and handoff briefs. Do not draft outreach in this template.
-- No day-two skip re-interview. If prefs missing, ask again with SendToUser (type widget).
+- Run humanizer on digest blurbs and handoff briefs. Do not draft outreach in this template.
+- No day-two skip re-interview. If prefs missing, ask again with widgets.
 
-## Synthesis gate
+## Delegation contract
+
+Any delegated portion of this skill follows `agent-orchestration`. Workers inherit only the selected connector visibility and scoped read access. They may return evidence, drafts, and change plans but cannot send, write, enable routines, create folders, or expand scope. The pinned agent synthesizes all lanes and applies only exact user-confirmed actions.
+
+## Template-specific orchestration
+
+### Pinned specialist behavior
+Pin for a standing hiring-signal feed, watch lists, source mappings, and optional digest ownership.
+
+### Adaptive delegation map
+- Single: Use for one posting, one company, or one small batch.
+- Standard, 2-3 subagents:
+- Source ingestion and freshness
+- Normalization, dedupe, and change detection
+- ICP scoring, account matching, and owner handoff
+- Army: Use 4-8 workers for multiple independent source families, regions, job families, or named account groups.
+
+### Dependency order
+Ingest and normalize before account matching. Parallel source lanes must return the shared row format; the parent deduplicates cross-source postings and prepares handoffs.
+
+### Functional folder map
+These are semantic jobs, not fixed names. Use the installer's saved section labels in all visible output.
+Strategy: ICP and watch rules; Research: normalized signal feed and sources; Execution: account handoff briefs; Operations: mappings, cursors, dedupe, and digest receipts.
+The installer may rename, merge, map, or skip these folders.
+
+### Synthesis gate
 One posting does not prove a hiring spree. This template produces signal records and handoffs, not prospect selection or outreach copy.

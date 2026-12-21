@@ -1,0 +1,22 @@
+{
+  "name": "draft-email",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "sell-bot",
+      "skill": "draft-email",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "sell-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "64877c9f9b6929264994da4cf8966a12905dc6a7daeb9fe66f78fba3752bc1a9"
+      }
+    }
+  ]
+}

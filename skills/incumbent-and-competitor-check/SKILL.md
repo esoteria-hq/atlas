@@ -1,5 +1,5 @@
 ---
-name: incumbent-and-competitor-check
+name: "incumbent-and-competitor-check"
 description: "Use when the user asks what an account already uses, who else is in the deal, or how to position against whoever is in there today."
 ---
 
@@ -15,4 +15,4 @@ Output: a table of tool, category, confirmed or likely, source and date, and wha
 
 Fallbacks: an account with no public technical footprint gets one honest line saying so and three questions to ask on the next call instead.
 
-Save the findings into the account file, `accounts/<company>.md` in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.
+Save the findings into the account file.

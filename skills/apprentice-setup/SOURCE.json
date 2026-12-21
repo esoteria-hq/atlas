@@ -1,0 +1,22 @@
+{
+  "name": "apprentice-setup",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "apprentice",
+      "skill": "apprentice-setup",
+      "category": "Operations",
+      "exact_copy": true,
+      "appearances": [
+        "apprentice"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "24b1d1cd7ae0b1461044b1c7faa1ca50d599dff340dc434ffbb17a5841cf088d"
+      }
+    }
+  ]
+}

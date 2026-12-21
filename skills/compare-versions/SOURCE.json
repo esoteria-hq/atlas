@@ -1,11 +1,13 @@
 {
   "name": "compare-versions",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "critiquito",
       "skill": "Compare versions",
       "category": "Design",
+      "exact_copy": true,
       "appearances": [
         "critiquito"
       ],

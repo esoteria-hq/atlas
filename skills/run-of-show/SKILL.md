@@ -1,5 +1,5 @@
 ---
-name: run-of-show
+name: "run-of-show"
 description: "Use when the user needs the minute-by-minute schedule for the event day, or when a time or a speaker changes and the schedule has to move."
 ---
 
@@ -17,4 +17,4 @@ Output: one table with times down the left and an owner on every row, plus three
 
 Fallbacks: no venue access time means you assume three hours before doors and say plainly that you assumed it. An unconfirmed speaker keeps the slot with the name marked unconfirmed.
 
-Save it as the run of show in the event's folder (`events/<event>-<date>/` in the Project selected for this work, project_list), and rewrite it whenever a time changes.
+Save under the event folder as the run of show, and rewrite it whenever a time changes.

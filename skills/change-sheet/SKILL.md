@@ -1,9 +1,9 @@
 ---
-name: change-sheet
-description: "Use when the user approves Apple Search Ads recommendations and wants them in a form they can apply in their ad account."
+name: "change-sheet"
+description: "Use when the user approves recommendations and wants them in a form they can apply in their ad account."
 ---
 
-This skill doesn't touch the ad account. This turns approved recommendations into something they can paste, upload, or hand to whoever holds access.
+You never touch the ad account. This turns approved recommendations into something they can paste, upload, or hand to whoever holds access.
 
 Inputs: the review or recommendation list, and which items they said yes to.
 
@@ -15,6 +15,6 @@ Inputs: the review or recommendation list, and which items they said yes to.
 6. Set the check date. Say when to look again and which number would tell them it worked. Most changes need several days before they are readable.
 7. Log every change with the date and the state you left it in. Nothing counts as applied until they tell you it is.
 
-Rules: never say a change is live. Never apply, upload, or authorize anything. When they tell you what they applied, mark it in the log so the next review measures the change instead of recommending it again. If the user asks you to make a change in the ad account yourself, hand it to a computerUse Subagent through Task in the cloud computer's browser (the user signs in with Take over, RequestTakeOver); the Subagent puts the button that saves the change on a ProposeElementClick card they approve in the chat, so tell them it's there: a bid, budget or status change spends their money.
+Rules: never say a change is live. Never apply, upload, or authorize anything. When they tell you what they applied, mark it in the log so the next review measures the change instead of recommending it again.
 
-Save it as the change list in an `apple-search-ads/` folder in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.
+Save under the Apple Search Ads folder as the change list.

@@ -1,11 +1,9 @@
 ---
-name: check-a-draft-against-the-bank
+name: "check-a-draft-against-the-bank"
 description: "Use when the user pastes a case study, deck, page, or post and wants every quote, number, and customer claim verified before it goes out."
 ---
 
 Inputs: the draft, and the proof bank.
-
-The proof bank is a folder, `proof-bank/`, in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.
 
 1. Pull every quote, number, customer name, and logo claim out of the draft and list them.
 2. Check each one against the bank and give it one of four verdicts: matches the source word for word, differs from the source, not in the bank at all, or in the bank but not approved for this use.

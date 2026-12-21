@@ -1,5 +1,5 @@
 ---
-name: role-market-read
+name: "role-market-read"
 description: "Use when the user asks how hard this search will be, where these people are, what the role pays, or whether the bar is realistic."
 ---
 
@@ -16,5 +16,3 @@ Inputs: the scorecard, the batches sourced so far, and public job postings for t
 Too few batches to say anything real? Say that and give the read after the next one instead of guessing.
 
 Save under the search folder.
-
-The search folder is a folder, `search/`, in the Project selected for this work (project_list), holding the scorecard, the shortlist and the pipeline list. With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

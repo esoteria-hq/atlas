@@ -1,6 +1,6 @@
 ---
-name: marketing-strategy-read
-description: "Use when the user asks where the market is going or whether to change course, or when a monthly routine the user set up runs. Rolls the weekly market briefs and the month's real numbers into patterns and ranks 2 to 4 marketing moves as adjust or pivot."
+name: "marketing-strategy-read"
+description: "Use this when the monthly routine fires, or when the user asks where the market is going or whether to change course. Rolls the weekly briefs and the month's real numbers into patterns and ranks 2 to 4 marketing moves as adjust or pivot."
 ---
 
 # Strategy read
@@ -8,13 +8,13 @@ description: "Use when the user asks where the market is going or whether to cha
 The monthly step up from what moved to what to do about it.
 
 ## When to use
-When a monthly routine the user set up runs, or when the user asks where the
-market is going or whether to change course.
+The monthly routine, or when the user asks where the market is going or whether
+to change course.
 
 ## Inputs
 Every weekly brief since the last read, the swipe files, the promotion
-calendars, the matrix history, the search overlap tables, the baseline, and
-`_us/accounts.md`, all under the working root (market-capture-and-report). With fewer than two weeks of history, say so and give a first
+calendars, the matrix history, the search overlap tables, the baseline, and the
+ACCOUNTS entries. With fewer than two weeks of history, say so and give a first
 read from whatever snapshots exist.
 
 ## Steps
@@ -56,14 +56,14 @@ read from whatever snapshots exist.
    crisis.
 
 ## Output
-One page in chat plus the report from market-capture-and-report. Ranked moves with the
+One page in chat plus the report from capture-and-report. Ranked moves with the
 evidence under each. Recommendation only. The user decides and nothing here is
 executed.
 
 ## Handoffs
 If a move needs copy, a page change, an ad, or a report, produce the brief for
-it and hand it to the user. A spend, a publish, or a send goes out only through
-its action's review card.
+it and offer it to a teammate that does that job if one exists. Otherwise hand
+it to the user. A spend, a publish, or a send is always the user's explicit yes.
 
 ## Never
 Propose a pivot on one data point. Present an inference as a fact. Blend a live

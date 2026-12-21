@@ -1,0 +1,22 @@
+{
+  "name": "project-manager-setup",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "marketing-project-manager",
+      "skill": "project-manager-setup",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "marketing-project-manager"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "71e28556c05b325a38e263123091b4c7deef53276556edddda6172288ac13ea7"
+      }
+    }
+  ]
+}

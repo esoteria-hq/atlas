@@ -1,0 +1,22 @@
+{
+  "name": "vip-ae-nomination-sheet",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "wtd",
+      "skill": "VIP AE nomination sheet",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "wtd"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "16c29d8370ad8783c62748d371c5d0bc5a094f1992ac156546bb23836798bd06"
+      }
+    }
+  ]
+}

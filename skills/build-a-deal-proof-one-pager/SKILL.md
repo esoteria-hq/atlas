@@ -1,5 +1,5 @@
 ---
-name: build-a-deal-proof-one-pager
+name: "build-a-deal-proof-one-pager"
 description: "Use when the user needs the proof for one prospect, segment, or set of objections assembled onto a single page they can send, present, or leave behind."
 ---
 
@@ -17,5 +17,3 @@ Output: the one-pager, the attribution list, and the objections still unanswered
 Fallbacks: no matching customer means say so and offer the adjacent segment. Never present a mismatched logo as a match. An empty bank means run intake on one call first.
 
 Save under the proof bank folder.
-
-The proof bank is a folder, `proof-bank/`, in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

@@ -1,11 +1,13 @@
 {
   "name": "pitch-deck-coach-modes",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "pitch-deck-coach",
       "skill": "pdc-modes",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "pitch-deck-coach"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "e99ed22228900d26ec678dd0f1a1d38bc90461c730fb84ab416fe77825654771"
+        "SKILL.md": "7120588a727244a18b321583670b25081127df003427ca019d92f2c9c5f3505e"
       }
     }
   ]

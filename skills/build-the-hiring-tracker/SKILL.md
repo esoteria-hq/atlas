@@ -1,13 +1,10 @@
 ---
-name: build-the-hiring-tracker
+name: "build-the-hiring-tracker"
 description: "Use when the user first hands over roles, candidates, or scheduled loops, or when their source list changed and the tracker needs rebuilding."
 ---
 
 Inputs: a pasted list, an applicant tracking export from Greenhouse, Lever, Ashby, or Workday, a spreadsheet, a CSV, a shared sheet link, or forwarded candidate mail. Any one of them is enough to start.
 
-With Ashby or Greenhouse connected (a hosted connector: SearchAppActions with app=ashby or app=greenhouse, then RunAppAction; the using-hosted-mcp-productivity skill), read the roles, candidates and scheduled interviews there instead of an export, and write nothing back.
-
-Atlas can't do this step yet: connectors switched off in this build.
 Steps:
 1. Read what they gave you and say which columns you found before changing anything.
 2. Map their columns onto three lists:
@@ -25,5 +22,3 @@ Output: the tracker written to disk, a count of rows added and updated, the rows
 With no source at all, ask for five example rows and build from those.
 
 Save under the hiring folder as roles.csv, candidates.csv, and loops.csv.
-
-The hiring folder is a folder, `hiring/`, in the Project selected for this work (project_list), holding the tracker and everything this skill saves. With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

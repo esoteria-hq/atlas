@@ -1,11 +1,13 @@
 {
   "name": "launch-check-in",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "marketing-project-manager",
       "skill": "check-in",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "marketing-project-manager"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "370fd57e2ef90b0be452c6628ecb33e1161e423b882266b332ca492a2ab64981"
+        "SKILL.md": "6846830bb97c10a13d713e8c2e7e9fb4939dbe5fab4554d81540c037f7258b38"
       }
     }
   ]
