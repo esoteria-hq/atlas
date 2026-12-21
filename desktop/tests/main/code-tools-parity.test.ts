@@ -38,6 +38,7 @@ function git(cwd: string, args: string[]): string {
 function initRepo(dir: string): void {
   mkdirSync(dir, { recursive: true });
   git(dir, ["init", "-q", "-b", "main"]);
+  git(dir, ["config", "core.autocrlf", "false"]);
   writeFileSync(join(dir, "app.ts"), "export const value = 1;\n", "utf8");
   git(dir, ["add", "-A"]);
   git(dir, ["commit", "-q", "-m", "initial"]);

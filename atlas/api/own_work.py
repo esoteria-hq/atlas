@@ -250,7 +250,7 @@ def _services(engine: Engine) -> list[Concern]:
         Concern("providers", needs=("database",), close=using.providers.aclose),
         Concern("rolodex_followers", needs=("database",), close=engine.followers.aclose),
         Concern("desk", needs=("providers", "cloud_computer", "rolodex_followers")),
-        Concern("ssh_nodes", close=engine.close_ssh_nodes),
+        Concern("ssh_nodes", needs=("database",), close=engine.close_ssh_nodes),
         Concern("your_voice_learning", needs=("providers",), close=engine.voice.aclose),
         Concern(
             "agent",
