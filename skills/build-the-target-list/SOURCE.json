@@ -1,0 +1,22 @@
+{
+  "name": "build-the-target-list",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "pg",
+      "skill": "Build the target list",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "pg"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c451c451699e40f2760d9dd9ef5d7dc8e776fd5c451a9fdea1f96c70f4cb9c9e"
+      }
+    }
+  ]
+}

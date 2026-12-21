@@ -1,0 +1,22 @@
+{
+  "name": "qa-setup",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "startup-qa-bot",
+      "skill": "qa-setup",
+      "category": "Product",
+      "exact_copy": true,
+      "appearances": [
+        "startup-qa-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "5d2953fd71da45d62654b08522b7681b656de7fe446eaf4f997faf5ccf246f0a"
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "stalk-setup",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "stalk-bot",
+      "skill": "stalk-setup",
+      "category": "Product",
+      "exact_copy": true,
+      "appearances": [
+        "stalk-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "84720138c7a132c0997147af6df731b30b775eeffef10ca2feb87885943b7550"
+      }
+    }
+  ]
+}

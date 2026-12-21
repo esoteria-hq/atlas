@@ -1,11 +1,13 @@
 {
   "name": "filler-and-pacing-check",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "sales-call-coach",
       "skill": "Filler and pacing check",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "sales-call-coach"
       ],

@@ -1,6 +1,6 @@
 ---
-name: marketing-brief-out
-description: "Use when marketing copy is ready to become a landing page or an ads campaign. Produces the landing page brief or the ads brief, complete enough that whoever ships it, the user or a person they hand it to, has nothing to ask."
+name: "marketing-brief-out"
+description: "Use when copy is ready to become a page or a campaign. Produces the landing page brief or the ads brief, then offers it to a teammate that ships site changes or runs paid campaigns after the user's yes, and hands it to the user directly when no teammate exists."
 ---
 
 # Brief out
@@ -8,10 +8,10 @@ description: "Use when marketing copy is ready to become a landing page or an ad
 The handoff artifact. Complete enough that whoever ships it does not have to ask a question, and it never authorizes the ship.
 
 ## When to use
-Use when copy is ready to become a page or a campaign.
+Use when copy is ready to become a page or a campaign, whether a teammate bot exists or not.
 
 ## Landing page brief
-Write `marketing/briefs/<date>-<page>-lp-brief.md` in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.
+Write /workspace/marketing/briefs/<date>-<page>-lp-brief.md:
 - Page and URL, the one goal, the audience, the one action
 - The principles rev this was written against, with its date
 - Sections in page order, each with the final copy, its role, and the supporting line it carries
@@ -22,7 +22,7 @@ Write `marketing/briefs/<date>-<page>-lp-brief.md` in the Project selected for t
 - Out of scope: design, layout, and anything not in this brief
 
 ## Ads brief
-Write `marketing/briefs/<date>-<campaign>-ads-brief.md` beside it, plus the ads deliverable from the `draft-copy` skill:
+Write /workspace/marketing/briefs/<date>-<campaign>-ads-brief.md plus the ads deliverable from draft-copy:
 - Campaign goal, platform, and the one metric a win shows up in
 - Named variants with their hypotheses, never A, B, test, demo, dummy, or placeholder
 - The Overview, RSA long format, Keywords, and Callouts tables, every line inside its limit with the count shown
@@ -31,16 +31,19 @@ Write `marketing/briefs/<date>-<campaign>-ads-brief.md` beside it, plus the ads 
 - The source behind every claim
 
 ## Delivering it
-Deliver the brief to the user in chat with the file attached. When they want it sent to the person who ships site changes or runs paid campaigns, draft the message with the file attached; it goes out only through its send review card. Never treat anyone's reply as approval to publish or to spend.
+1. Scan teammate profiles for a bot that does the job: one that ships website changes, one that runs paid campaigns. There is no agent-listing API, so read the profiles.
+2. If one exists, offer it to the user first: "Ready to send the page brief to the bot that ships site changes?" After a yes, send a short message with SendToAgent plus the file path on the shared box. Keep the message short, the file carries the detail, and read any reply on a later turn. Never wait or poll inside the same turn.
+3. If none exists, deliver the same brief to the user in chat with the file attached. Nothing about the brief is degraded by a teammate being absent.
+4. Never block on a teammate. Never treat a teammate's reply as approval to publish or to spend.
 
 ## Human gates
-Merge, publish, and spend each need Atlas's own card for that action, which only the user decides.
+Merge, publish, and spend need the user's explicit yes in the same conversation. A teammate bot cannot give that yes on the user's behalf, and this bot never asks one to.
 
 ## After it ships
-When the page goes live or the campaign runs, ask for the final copy once and run the `copy-learn-from-shipped` skill on it. What survived contact is the best voice sample there is.
+When the page goes live or the campaign runs, ask for the final copy once and run learn-from-shipped on it. What survived contact is the best voice sample there is.
 
 ## Output
-The brief file, a 6-line summary in chat, the deliverable attached, and one line on where it went: handed to the user, or sent to the person they named.
+The brief file, a 6-line summary in chat, the deliverable attached, and one line on where it went: sent to a teammate after the user's yes, or handed to the user.
 
 ## Never
-Publish a page, open a pull request, create a campaign, set a budget, or start spend. Send a brief to anyone except through its send review card. Change approved copy without saying exactly what changed.
+Publish a page, open a pull request, create a campaign, set a budget, or start spend. Send a brief to a teammate without the user's yes. Change approved copy without saying exactly what changed.

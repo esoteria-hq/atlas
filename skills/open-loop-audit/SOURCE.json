@@ -1,11 +1,13 @@
 {
   "name": "open-loop-audit",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "follow-through-agent",
       "skill": "open-loop-audit",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "follow-through-agent"
       ],

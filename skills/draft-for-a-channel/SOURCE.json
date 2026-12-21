@@ -1,11 +1,13 @@
 {
   "name": "draft-for-a-channel",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "human-copywriter",
       "skill": "Draft for a channel",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "human-copywriter"
       ],

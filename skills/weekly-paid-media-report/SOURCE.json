@@ -1,0 +1,22 @@
+{
+  "name": "weekly-paid-media-report",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "tally",
+      "skill": "Weekly paid media report",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "tally"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "6b87e4316bdb70be90b3f1d5125b96ded38ffb26c7eef1c60acdf2aa57528725"
+      }
+    }
+  ]
+}

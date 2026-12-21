@@ -1,0 +1,22 @@
+{
+  "name": "project-planning",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "tech-demos",
+      "skill": "Project planning",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "tech-demos"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "a5ed908e198e73683e86535b10ccf6d8139fb1a7253753dcb02aee99766d6c6d"
+      }
+    }
+  ]
+}

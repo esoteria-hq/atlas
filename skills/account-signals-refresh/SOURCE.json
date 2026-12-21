@@ -1,11 +1,13 @@
 {
   "name": "account-signals-refresh",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "account-book",
       "skill": "Account signals refresh",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "account-book"
       ],

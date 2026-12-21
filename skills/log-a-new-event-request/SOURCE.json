@@ -1,11 +1,13 @@
 {
   "name": "log-a-new-event-request",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "event-request-desk",
       "skill": "Log a new event request",
       "category": "Operations",
+      "exact_copy": true,
       "appearances": [
         "event-request-desk"
       ],

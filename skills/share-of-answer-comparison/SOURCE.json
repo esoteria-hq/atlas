@@ -1,11 +1,13 @@
 {
   "name": "share-of-answer-comparison",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "ai-search-visibility",
       "skill": "Share of answer comparison",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "ai-search-visibility"
       ],

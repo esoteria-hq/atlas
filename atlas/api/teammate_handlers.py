@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from datetime import datetime
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
+from atlas.api import routines as rpc_routines
 from atlas.api import teammate_kickstart
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.teammates import (
@@ -14,6 +17,8 @@ from atlas.api.contracts.teammates import (
     TeammateAttentionResult,
     TeammateChangedPayload,
     TeammateConnectAttention,
+    TeammateCreateFromTemplateParams,
+    TeammateCreateFromTemplateResult,
     TeammateCreateParams,
     TeammateCreateResult,
     TeammateDeleteParams,
@@ -37,7 +42,20 @@ from atlas.api.contracts.teammates import (
     TeammateResetResult,
     TeammateSetPrimaryParams,
     TeammateSetPrimaryResult,
+    TeammateSkillsParams,
+    TeammateSkillsResult,
+    TeammateSkillView,
     TeammateStuckRoutineAttention,
+    TeammateTemplateDetailView,
+    TeammateTemplateGetParams,
+    TeammateTemplateGetResult,
+    TeammateTemplateMemoryView,
+    TeammateTemplatePluginView,
+    TeammateTemplateRoutineView,
+    TeammateTemplateSkillView,
+    TeammateTemplatesParams,
+    TeammateTemplatesResult,
+    TeammateTemplateSummaryView,
     TeammateUpdateParams,
     TeammateUpdateResult,
     TeammateView,
@@ -45,11 +63,21 @@ from atlas.api.contracts.teammates import (
 from atlas.api.method_answers import after_the_answer, rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.harness import frozen_prompt
+from atlas.marketplace_templates import TemplateSummary, load_catalog, load_template
+from atlas.marketplace_templates.plugins import resolve_plugins
 from atlas.memory.credentials import holds_a_credential
 from atlas.memory.threats import first_threat_message
-from atlas.store import teammate_attention, teammate_memories, teammates, vault
+from atlas.proactive.schedules import clock_zone
+from atlas.skills import teammate_skills
+from atlas.store import routines, teammate_attention, teammate_memories, teammates, vault
 from atlas.store.chat_options import UNSET
-from atlas.store.teammate_memories import FactSource, MemoryEdit, TeammateMemory
+from atlas.store.teammate_memories import (
+    MAX_TEMPLATE_FACT_CHARS,
+    FactSource,
+    MemoryEdit,
+    MemoryKind,
+    TeammateMemory,
+)
 from atlas.store.teammates import (
     Teammate,
     TeammateCreateOptions,
@@ -61,14 +89,30 @@ if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
 
 
+@dataclass(frozen=True)
+class _TeammateMetrics:
+    mem_counts: dict[str, int]
+    routine_counts: dict[str, int]
+    skill_counts: dict[str, int]
+    statuses: dict[str, TeammateStatus]
+
+
+def _load_metrics(database: Any) -> _TeammateMetrics:
+    mem_counts, routine_counts = teammates.counts_by_teammate(database)
+    return _TeammateMetrics(
+        mem_counts=mem_counts,
+        routine_counts=routine_counts,
+        skill_counts=teammate_skills.count_by_teammate(),
+        statuses=teammates.status_by_teammate(database),
+    )
+
+
 def _view(
     connection: RpcConnection,
     member: Teammate,
-    mem_counts: dict[str, int],
-    routine_counts: dict[str, int],
-    statuses: dict[str, TeammateStatus],
+    metrics: _TeammateMetrics,
 ) -> TeammateView:
-    status = statuses.get(member.id, TeammateStatus())
+    status = metrics.statuses.get(member.id, TeammateStatus())
     live = connection.sessions.get(member.session_id)
     return TeammateView(
         id=member.id,
@@ -86,8 +130,10 @@ def _view(
         created_by_teammate_id=member.created_by_teammate_id,
         created_at=member.created_at,
         updated_at=member.updated_at,
-        memory_count=mem_counts.get(member.id, 0),
-        routine_count=routine_counts.get(member.id, 0),
+        memory_count=metrics.mem_counts.get(member.id, 0),
+        routine_count=metrics.routine_counts.get(member.id, 0),
+        skill_count=metrics.skill_counts.get(member.id, 0),
+        template_slug=member.template_slug,
         working=status.working or (live is not None and live.running),
         waiting_count=status.waiting_count,
         last_activity_at=status.last_activity_at,
@@ -95,9 +141,7 @@ def _view(
 
 
 def _single_view(connection: RpcConnection, member: Teammate) -> TeammateView:
-    mem_counts, routine_counts = teammates.counts_by_teammate(connection.database)
-    statuses = teammates.status_by_teammate(connection.database)
-    return _view(connection, member, mem_counts, routine_counts, statuses)
+    return _view(connection, member, _load_metrics(connection.database))
 
 
 def _broadcast_changed(connection: RpcConnection, teammate_id: str | None) -> None:
@@ -147,13 +191,8 @@ async def _teammate_list(
 ) -> TeammateListResult:
     teammates.ensure_primary(connection.database, now=connection.now())
     listed = teammates.list_teammates(connection.database, include_hidden=params.include_hidden)
-    mem_counts, routine_counts = teammates.counts_by_teammate(connection.database)
-    statuses = teammates.status_by_teammate(connection.database)
-    return TeammateListResult(
-        teammates=[
-            _view(connection, member, mem_counts, routine_counts, statuses) for member in listed
-        ]
-    )
+    metrics = _load_metrics(connection.database)
+    return TeammateListResult(teammates=[_view(connection, member, metrics) for member in listed])
 
 
 async def _teammate_get(connection: RpcConnection, params: TeammateGetParams) -> TeammateGetResult:
@@ -458,6 +497,217 @@ async def _teammate_attention(
     return TeammateAttentionResult(items=[_attention_view(item) for item in items])
 
 
+def _template_summary_view(
+    connection: RpcConnection, summary: TemplateSummary
+) -> TeammateTemplateSummaryView:
+    resolved = resolve_plugins(
+        connection.database,
+        [
+            {"pluginId": p.plugin_id, "name": p.name, "description": p.description}
+            for p in summary.plugins
+        ],
+    )
+    return TeammateTemplateSummaryView(
+        slug=summary.slug,
+        name=summary.name,
+        title=summary.title,
+        description=summary.description,
+        avatar_color=summary.avatar_color,
+        avatar_shape=summary.avatar_shape,
+        category=summary.category,
+        categories=list(summary.categories),
+        creator_name=summary.creator_name,
+        creator_handle=summary.creator_handle,
+        memory_count=summary.memory_count,
+        skill_count=summary.skill_count,
+        routine_count=summary.routine_count,
+        plugin_count=summary.plugin_count,
+        getting_started_skill=summary.getting_started_skill,
+        plugins=[
+            TeammateTemplatePluginView(
+                plugin_id=p.plugin_id,
+                name=p.name,
+                description=p.description,
+                status=p.status,
+                atlas_connector_id=p.atlas_connector_id,
+                atlas_connector_name=p.atlas_connector_name,
+            )
+            for p in resolved
+        ],
+    )
+
+
+def _template_memory_time(created_at: str | None, fallback: float) -> float:
+    if not created_at:
+        return fallback
+    try:
+        return datetime.fromisoformat(created_at.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return fallback
+
+
+def _template_label(summary: TemplateSummary) -> str:
+    for cat in summary.categories:
+        if cat != "From Grok Bot Team":
+            return cat
+    return summary.category or summary.title
+
+
+async def _teammate_templates(
+    connection: RpcConnection, _: TeammateTemplatesParams
+) -> TeammateTemplatesResult:
+    catalog = load_catalog()
+    return TeammateTemplatesResult(
+        categories=list(catalog.categories),
+        templates=[_template_summary_view(connection, item) for item in catalog.templates],
+    )
+
+
+async def _teammate_template_get(
+    connection: RpcConnection, params: TeammateTemplateGetParams
+) -> TeammateTemplateGetResult:
+    detail = load_template(params.slug)
+    if detail is None:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, f"No teammate template {params.slug!r}.")
+    return TeammateTemplateGetResult(
+        template=TeammateTemplateDetailView(
+            summary=_template_summary_view(connection, detail.summary),
+            memories=[
+                TeammateTemplateMemoryView(kind=m.kind, content=m.content, created_at=m.created_at)
+                for m in detail.memories
+            ],
+            skills=[
+                TeammateTemplateSkillView(
+                    name=s.name,
+                    slug=s.slug,
+                    bundled_slug=s.bundled_slug,
+                    description=s.description,
+                    content=s.content,
+                )
+                for s in detail.skills
+            ],
+            routines=[
+                TeammateTemplateRoutineView(
+                    slug=r.slug,
+                    name=r.name,
+                    description=r.description,
+                    content=r.content,
+                )
+                for r in detail.routines
+            ],
+        )
+    )
+
+
+async def _teammate_create_from_template(
+    connection: RpcConnection, params: TeammateCreateFromTemplateParams
+) -> TeammateCreateFromTemplateResult:
+    detail = load_template(params.slug)
+    if detail is None:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, f"No teammate template {params.slug!r}.")
+    now = connection.now()
+    teammates.ensure_primary(connection.database, now=now)
+    summary = detail.summary
+    try:
+        created = teammates.create_teammate(
+            connection.database,
+            TeammateCreateOptions(
+                name=summary.name,
+                label=_template_label(summary),
+                description=summary.description,
+                avatar_color=summary.avatar_color,
+                avatar_shape=summary.avatar_shape,
+                template_slug=summary.slug,
+            ),
+            now=now,
+        )
+    except ValueError as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
+
+    for item in detail.memories:
+        if not item.content.strip():
+            continue
+        kind: MemoryKind = "profile" if item.kind == "profile" else "journal"
+        learned_at = _template_memory_time(item.created_at, now)
+        teammate_memories.write_fact(
+            connection.database,
+            created.id,
+            item.content,
+            now=learned_at,
+            source=FactSource(
+                kind=kind,
+                source_session_id=created.session_id,
+                max_chars=MAX_TEMPLATE_FACT_CHARS,
+                preserve_newlines=True,
+            ),
+        )
+
+    for skill in detail.skills:
+        teammate_skills.save_skill(
+            created.id,
+            name=skill.name,
+            slug=skill.slug,
+            description=skill.description,
+            content=skill.content,
+        )
+
+    zone = clock_zone(None)
+    for routine in detail.routines:
+        saved = routines.save(
+            connection.database,
+            routine_id=None,
+            name=routine.name,
+            instruction=routine.content,
+            schedule=None,
+            timezone=zone,
+            enabled=False,
+            next_at=None,
+            now=now,
+            trigger_json="{}",
+            follows_rep=True,
+            description=routine.description or None,
+        )
+        routines.bind_teammate(connection.database, saved.id, created.id, created.session_id)
+        rpc_routines.settle_memory(connection.database, saved)
+
+    if params.kickstart:
+        teammate_kickstart.kickstart_from_template(
+            teammate_kickstart.KickstartServices(
+                agent=connection.agent,
+                database=connection.database,
+                live_sessions=connection.sessions,
+            ),
+            created,
+            detail,
+            now=now,
+        )
+
+    _broadcast_changed(connection, created.id)
+    if detail.routines:
+        after_the_answer(partial(connection.sessions.invalidate_pages, "routines"))
+    return TeammateCreateFromTemplateResult(teammate=_single_view(connection, created))
+
+
+async def _teammate_skills(
+    connection: RpcConnection, params: TeammateSkillsParams
+) -> TeammateSkillsResult:
+    found = teammates.get_teammate(connection.database, params.id)
+    if found is None:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, f"No teammate {params.id!r}.")
+    items = teammate_skills.list_skills(found.id)
+    return TeammateSkillsResult(
+        skills=[
+            TeammateSkillView(
+                slug=s.slug,
+                name=s.name,
+                description=s.description,
+                content=s.content,
+            )
+            for s in items
+        ]
+    )
+
+
 TEAMMATE_ANSWERS = (
     rpc(
         "teammate.list",
@@ -469,6 +719,29 @@ TEAMMATE_ANSWERS = (
         "teammate.create",
         _teammate_create,
         "Create a new persistent Teammate with its own dedicated conversation session.",
+    ),
+    rpc(
+        "teammate.templates",
+        _teammate_templates,
+        "List marketplace Teammate templates with live Atlas connector availability.",
+    ),
+    rpc(
+        "teammate.template_get",
+        _teammate_template_get,
+        "Fetch one marketplace Teammate template with its full memories, skills, and routines.",
+    ),
+    rpc(
+        "teammate.create_from_template",
+        _teammate_create_from_template,
+        (
+            "Install a marketplace Teammate template with all verbatim memories, skills, paused"
+            " routines, and getting-started setup chat."
+        ),
+    ),
+    rpc(
+        "teammate.skills",
+        _teammate_skills,
+        "List the private skills saved for an active Teammate.",
     ),
     rpc(
         "teammate.update",

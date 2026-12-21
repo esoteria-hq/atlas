@@ -1,11 +1,13 @@
 {
   "name": "sync-to-notion-linear-and-slack",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "office-ops-desk",
       "skill": "Sync to Notion, Linear, and Slack",
       "category": "Operations",
+      "exact_copy": true,
       "appearances": [
         "office-ops-desk"
       ],

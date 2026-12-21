@@ -1,11 +1,13 @@
 {
   "name": "role-market-read",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "sherlock",
       "skill": "Role market read",
       "category": "Recruiting & People",
+      "exact_copy": true,
       "appearances": [
         "sherlock"
       ],

@@ -1,11 +1,13 @@
 {
   "name": "crm-update-proposal",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "call-follow-ups",
       "skill": "crm-update-proposal",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "call-follow-ups"
       ],

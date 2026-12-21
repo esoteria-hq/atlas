@@ -1,5 +1,5 @@
 ---
-name: event-spend-and-yes-rate
+name: "event-spend-and-yes-rate"
 description: "Use when the user asks what they have spent on events, what they said yes to, how the period is tracking against the cap or budget, or wants a recap before a budget conversation."
 ---
 
@@ -16,8 +16,6 @@ Steps:
 
 Output: a short table of the numbers, then three lines of read on what they mean. Under 250 words unless the user asks for the full row list.
 
-Fallbacks: with Google Sheets connected, offer to push the table there (SearchGoogleMethods, then RunGoogleMethod; the using-google skill). Hex is a hosted connector Atlas switches off in this build, so it isn't a destination yet. Without Sheets, the recap lives in the chat and in the event desk folder. Never present an estimate as an invoice, and say plainly when a cost was never named on the original ask.
+Fallbacks: with Hex or Google Sheets connected, offer to push the table there. Without either, the recap lives in the chat and in the event desk folder. Never present an estimate as an invoice, and say plainly when a cost was never named on the original ask.
 
 Save the recap with today's date in the event desk folder.
-
-The event desk folder is a folder, `event-desk/`, in the Project selected for this work (project_list), holding the queue, the rubric, drafts and recaps. With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

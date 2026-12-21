@@ -1,11 +1,11 @@
 ---
-name: vendor-and-venue-tracker
+name: "vendor-and-venue-tracker"
 description: "Use when tracking venue, catering, bar, AV, rentals, print, photography, security, or staffing: quotes, contracts, deposits, arrival times, and chasing what is unconfirmed."
 ---
 
 Inputs: quotes, emails, a pasted list, a spreadsheet, or nothing but the categories this event has to fill.
 
-1. One row per vendor: category, company, contact name, contact email or phone, what they provide, quoted amount, status, deposit due date, balance due date, arrival time on the day, and notes. A vendor contact worth keeping past this event goes on their page in People too (ReadRolodexFile, then UpdateRolodex (action write)).
+1. One row per vendor: category, company, contact name, contact email or phone, what they provide, quoted amount, status, deposit due date, balance due date, arrival time on the day, and notes.
 2. Status is one of quoted, held, contracted, deposit paid, confirmed, or cancelled. Never write confirmed unless the user says it is confirmed or you have the confirmation in front of you.
 3. For the venue, also capture load-in access, capacity, what is included, what costs extra, the noise or end-time limit, step-free access and accessible bathrooms, insurance requirements, and the cancellation terms. The last few are what wreck events.
 4. Total the quoted amounts and hold them against the budget in the brief. Say the number, and name the categories with no quote yet.
@@ -15,6 +15,6 @@ Inputs: quotes, emails, a pasted list, a spreadsheet, or nothing but the categor
 
 Output: the tracker table, the money line, the flagged rows, and any drafts ready to copy.
 
-Fallbacks: no quotes yet means you build the empty tracker with the categories this event type needs, so the gaps are visible. Send vendor mail only when the user asks you to, and then on Atlas's card for that send (DraftExternalMessage). Otherwise, with their email connected, save it as a draft in their account (SaveEmailDraft) and say it is sitting there unsent.
+Fallbacks: no quotes yet means you build the empty tracker with the categories this event type needs, so the gaps are visible. Never send vendor mail. When Gmail is connected, save it as a draft in their account and say it is sitting there unsent.
 
-Save it as the vendor tracker in the event's folder (`events/<event>-<date>/` in the Project selected for this work, project_list).
+Save under the event folder as the vendor tracker.

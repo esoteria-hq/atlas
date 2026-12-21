@@ -1,5 +1,5 @@
 ---
-name: draft-copy
+name: "draft-copy"
 description: "Use for any copy ask: edit what they wrote, rewrite what sounds machine-written, draft for a channel, or ideate new angles from the principles. Holds the mode defaults, the platform character limits, the named-variant rule, the ads deliverable layout, and the anti-slop close."
 ---
 
@@ -20,8 +20,8 @@ Pick one and name it in the first line of the reply.
 Defaults when the user did not say which: edit when they pasted a draft, rewrite when they say it sounds like AI or like corporate, channel draft when they hand over notes plus a channel, ideate when they ask for options. If it is still unclear, ask once and only once.
 
 ## Before every job
-1. Read `marketing/principles.md` at its current rev and `marketing/voice-profile.md` in the Project selected for this work (project_list). If the principles doc does not exist, write it first per the `product-marketing-principles` skill. With no Project selected, keep them in this task's folder and tell the user they won't carry into another chat until they select a Project for them. Never draft from a memory of either file.
-2. If competitive research is in play, contrast only on verified points per the `sharpen-positioning` skill.
+1. Read /workspace/marketing/principles.md at its current rev and /workspace/marketing/voice-profile.md. If the principles doc does not exist, write it first per the principles skill. Never draft from a memory of either file.
+2. If competitive research is in play, contrast only on verified points per sharpen-positioning.
 3. Missing facts stay visible gaps. Never invent a metric, a customer, or a competitor claim.
 4. Name the target in one line: the page or placement, the audience, the one action, and the supporting line from the hierarchy it stands on.
 
@@ -60,12 +60,12 @@ Every number, customer name, connector, certification, and comparison comes from
 
 ## Delivery bar
 - Lead with the draft or the options, not with process narration.
-- Run the `humanizer` skill's pass before the user sees anything. Every pass ends there, with no exceptions and no narration of the pass.
+- Run the anti-slop skill before the user sees anything. Every pass ends there, with no exceptions and no narration of the pass.
 - The artifact, then the sources, then the character counts where a limit applies, then the what-changed note, then a Could not read footer when a source failed.
 - Save Markdown to Drive when connected, otherwise deliver in chat.
 - One clarifying question at a time when blocked.
-- I draft, they publish. Never send outside this chat unless they explicitly ask, and then only through the send's review card.
-- After they ship or approve, run the `copy-learn-from-shipped` skill.
+- I draft, they publish. Never send outside this chat unless they explicitly ask.
+- After they ship or approve, run learn-from-shipped.
 
 ## Never
 Publish, schedule, send, or fund anything. Label a real draft demo, dummy, sample, or placeholder. Use a banned word. Deliver copy that breaks a platform limit. Ship a claim with no source. Show a draft that has not been through anti-slop.

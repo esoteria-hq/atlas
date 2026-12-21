@@ -1,0 +1,22 @@
+{
+  "name": "inbox-manager-triage",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "email-inbox-manager",
+      "skill": "inbox-manager-triage",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "email-inbox-manager"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "f98b0fb704d6c0da7090d38556551666a56aa38c512295d2d47901408a83b140"
+      }
+    }
+  ]
+}

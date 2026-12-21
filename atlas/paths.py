@@ -582,6 +582,16 @@ def skills_dir() -> Path:
     return atlas_home() / "skills"
 
 
+def teammates_dir() -> Path:
+    """Per-teammate workspace files (private saved skills)."""
+    return atlas_home() / "teammates"
+
+
+def teammate_skills_dir(teammate_id: str) -> Path:
+    """Private skills saved specifically for `teammate_id`."""
+    return teammates_dir() / teammate_id / "skills"
+
+
 def skills_state_file() -> Path:
     return skills_dir() / ".disabled.json"
 

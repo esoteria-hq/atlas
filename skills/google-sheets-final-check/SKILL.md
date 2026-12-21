@@ -1,5 +1,5 @@
 ---
-name: google-sheets-final-check
+name: "google-sheets-final-check"
 description: "Mandatory live re-read QA after any Google Sheets write, before telling the operator it is done."
 ---
 
@@ -8,7 +8,7 @@ description: "Mandatory live re-read QA after any Google Sheets write, before te
 After EVERY Google Sheets mutation (values, format, layout), do this BEFORE messaging the user that it is done. Write-ack alone is never done.
 
 ## Live re-read (required)
-1. Read back (RunGoogleMethod with the Sheets values get or batchGet method) the visible header, KPI block, first ~15 data rows, and a sample near the end of each list.
+1. `get_values` the visible header, KPI block, first ~15 data rows, and a sample near the end of each list.
 2. Count rows in each delivered list (COUNTA or a count of non-empty key column). Counts must match the brief exactly.
 3. Reconcile rollups (owner totals, KPI cards) to those row counts.
 

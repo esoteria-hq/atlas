@@ -1,0 +1,22 @@
+{
+  "name": "anti-slop",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "product-marketer",
+      "skill": "anti-slop",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "product-marketer"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c30ca993e397469f8790a7e85a7ffe9f351ae21e2a872b8b54d0347e8f9d3a20"
+      }
+    }
+  ]
+}

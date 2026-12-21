@@ -1,0 +1,22 @@
+{
+  "name": "kitchen-table-newspaper",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "tradbot-2",
+      "skill": "Kitchen table newspaper",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "tradbot-2"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "d2e3b143aadaa867b6326692823344c8c5e47fedc444434b001cd3d6d2636408"
+      }
+    }
+  ]
+}

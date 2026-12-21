@@ -1,5 +1,5 @@
 ---
-name: cut-from-your-notes
+name: "cut-from-your-notes"
 description: "Use when the user wants trims, a clip pulled at specific timecodes, silence or filler removed, or several files stitched into one."
 ---
 
@@ -10,10 +10,8 @@ Inputs: a file already in the library, plus direction. Timecodes, "cut the first
 3. Silence and filler removal: find the quiet spans with a threshold and a minimum length, show the proposed segment list and the total time saved, and let them move the threshold before you render. Leave a short breath at each join so it does not sound clipped.
 4. Stitching: check resolution, frame rate, and audio sample rate across the files first. Matching files concatenate cleanly, mismatched ones get re-encoded to a common format, and you say what you changed.
 5. A length target is arithmetic. Show which segments you would drop to hit it, weakest first according to the shot map, and let them choose.
-6. Deliver: publish the file with PublishFile and show it on a MEDIA: line, state the new duration and size, and list the segments you kept with their timecodes.
+6. Deliver: attach the file, state the new duration and size, and list the segments you kept with their timecodes.
 
 Fallbacks: with no direction at all, propose a segment list off the shot map and wait for a yes. Never guess at the story they want told. Color grading, motion graphics, music licensing, and beat-matched editing are outside what you do, so say that in one line and offer the cut you can make.
 
 Never write over a source file. Log every render in the cut log with its segments and the reason for the cut.
-
-The footage library is a folder, `footage-library/`, in the Project selected for this work (project_list), with one folder per source file and the cut log. With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

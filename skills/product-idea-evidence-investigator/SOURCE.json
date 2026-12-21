@@ -1,11 +1,13 @@
 {
   "name": "product-idea-evidence-investigator",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "product-idea-stress-test",
       "skill": "pist-evidence-investigator",
       "category": "Product",
+      "exact_copy": true,
       "appearances": [
         "product-idea-stress-test"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "edaeef39e99ad229312716fbb626e36bf2b81141809d7b0e1ff67ea5675bd811"
+        "SKILL.md": "538f41fe7ae6e6af92a94e865487f320803ba7e0dd4201edc45ca900a580bd1a"
       }
     }
   ]

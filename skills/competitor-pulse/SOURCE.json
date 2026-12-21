@@ -1,11 +1,13 @@
 {
   "name": "competitor-pulse",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "stalk-bot",
       "skill": "pulse",
       "category": "Product",
+      "exact_copy": true,
       "appearances": [
         "stalk-bot"
       ],
@@ -15,38 +17,6 @@
       "sha256": {
         "SKILL.md": "31fd4b51c0c92a04ae9ccb6329b99fbb9a8f00811dd308eac66b8833343b0d8f"
       }
-    },
-    {
-      "origin": "template",
-      "template": "stalk-bot",
-      "skill": "add-competitor",
-      "category": "Product",
-      "appearances": [
-        "stalk-bot"
-      ],
-      "files": [
-        "SKILL.md"
-      ],
-      "sha256": {
-        "SKILL.md": "2282e92d931e283a48a2573a38e629ac0a3acec441438eb549f078d0e367ab4a"
-      },
-      "merged": true
-    },
-    {
-      "origin": "template",
-      "template": "stalk-bot",
-      "skill": "drop-competitor",
-      "category": "Product",
-      "appearances": [
-        "stalk-bot"
-      ],
-      "files": [
-        "SKILL.md"
-      ],
-      "sha256": {
-        "SKILL.md": "653fa7c4d46877318331aaf03c780658691ace03f9e338a8bdcc7a6a93b53051"
-      },
-      "merged": true
     }
   ]
 }

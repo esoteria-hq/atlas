@@ -1,0 +1,22 @@
+{
+  "name": "marketing-project-manager--html-report",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "marketing-project-manager",
+      "skill": "html-report",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "marketing-project-manager"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "7c9254de9a8a38b0ba2da4357116ac92bffc5dd46d37378cce6da3a29cc89161"
+      }
+    }
+  ]
+}

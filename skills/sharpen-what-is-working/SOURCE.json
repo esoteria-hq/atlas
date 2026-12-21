@@ -1,0 +1,22 @@
+{
+  "name": "sharpen-what-is-working",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "pg",
+      "skill": "Sharpen what is working",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "pg"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "14f9d8bc238bce9990d8e3a91813010f11a5261d0e8d4887d0b49b1de63794f0"
+      }
+    }
+  ]
+}

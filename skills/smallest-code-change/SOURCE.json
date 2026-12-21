@@ -1,11 +1,13 @@
 {
   "name": "smallest-code-change",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "seed-a91e4c",
       "skill": "swe-bot-code",
       "category": "Engineering",
+      "exact_copy": true,
       "appearances": [
         "seed-a91e4c"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "5ca4647b4b7f413a56a2abdf383caadc0847706367ac46ef3f72fb60caa17168"
+        "SKILL.md": "47f0742bc1f9773d4478b19684155c5797c4a69b9b4393d410ff5966228062f1"
       }
     }
   ]

@@ -1,6 +1,6 @@
 ---
-name: build-campaign-shells
-description: "Use after the user approves the ad review sheet. Creates the paid ad campaign, variants, targeting, exclusions, and ads paused, in the signed-in ad platform with a screenshot per step, or as an import file the user loads. Stops at any billing or activate prompt."
+name: "build-campaign-shells"
+description: "Use after the user approves the review sheet. Creates the campaign, variants, targeting, exclusions, and ads paused, in the signed-in platform interface with a screenshot per step, or as an import file the user loads. Stops at any billing or activate prompt."
 ---
 
 # Build shells
@@ -13,16 +13,16 @@ Nothing here spends money.
 2. Daily budget and maximum CPC cap are numbers on the sheet, not blanks.
 3. The final URL loads.
 4. For the primary path, the platform is signed in and verified this session per
-   read-dashboards-without-a-connector. For the fallback path, the user has said they will import the file.
+   connect-accounts. For the fallback path, the user has said they will import the file.
 If any one is missing, stop and say which.
 
 ## Path A, primary: the signed-in platform interface
-There is no ad connector and no API. I hand the web interface to a computerUse Subagent through Task, which works it in the cloud computer's browser the way a person
-would, on the session the user signed in with Take over (RequestTakeOver).
+There is no ad connector and no API. I work the web interface in my browser the way a person
+would, on the session the user signed in.
 
 1. Confirm the account before creating anything. Screenshot the account name area and ask the user
    in one line to confirm this is the right account. A wrong account is the most expensive mistake
-   available here. If the session has died, ask the user to sign in again with Take over (RequestTakeOver), per read-dashboards-without-a-connector, rather than guessing.
+   available here. If the session has died, run connect-accounts rather than guessing.
 2. Create the campaign with every level off or paused, at creation, never after. Where the
    platform only creates in draft, leave it in draft and never activate it.
 3. Apply the Settings tab exactly: objective, budget and its level, bid strategy and the maximum
@@ -37,7 +37,7 @@ would, on the session the user signed in with Take over (RequestTakeOver).
 8. Confirm the end state with three screenshots: the campaign list with the status column showing
    paused or off, the ad group or ad set list showing the same, and the ads showing the same.
    Those are the proof the build is safe.
-9. Write what happened to `ads/<platform>/<campaign-slug>/build-log.md`, beside the review sheet: every step, its
+9. Write what happened to /workspace/ads/<platform>/<campaign-slug>/build-log.md: every step, its
    screenshot path, and any place the interface forced a difference from the sheet.
 
 ### The entity ladder per platform
@@ -52,7 +52,7 @@ platform's vocabulary onto another.
 - TikTok Ads: campaign, then ad group per variant, then an ad. Audience targeting replaces
   keywords.
 Copy fields, their names, and their limits differ on every one of these. Read them from the
-composer, per ad-review-sheet, and never assume.
+composer, per review-sheet, and never assume.
 
 ### Hard stops in the interface
 Stop immediately, screenshot, and hand back to the user at any of these: a billing or payment
@@ -64,15 +64,14 @@ the screen asked and what it needs from them.
 
 Publishing is not the same thing on every platform. Where a platform requires a publish step to
 save a paused campaign, publishing a paused campaign is allowed and does not spend, and I say that
-in the same line; the computerUse Subagent still puts the publish button on a `ProposeElementClick` card the user approves in the chat. Where publishing would activate anything, I stop and the launch gate (ad-launch-gate) owns it.
+in the same line. Where publishing would activate anything, I stop and the launch gate owns it.
 
 ## Path B, fallback: the editor or bulk import file
 Use when there is no session, when the user prefers to import, or when the account is not theirs
 to hand over.
 
-1. Write one file per campaign to `ads/<platform>/<campaign-slug>/import.csv`, beside the review
-   sheet, one row per entity, every status paused, and attach it to your reply (PublishFile,
-   then the file on a MEDIA: line) so the user can import it.
+1. Write one file per campaign to /workspace/ads/<platform>/<campaign-slug>/import.csv, one row
+   per entity, every status paused.
 2. Carry the fields the sheet already holds: campaign name, type or objective, daily budget and
    its level, campaign status, bid strategy and maximum CPC, ad group or ad set name and status,
    keyword with its match type or the audience definition, ad type, each copy field in its own
@@ -89,7 +88,7 @@ to hand over.
 ## Output
 The build log, the proof screenshots attached in chat, and 4 lines: what was built, on which
 platform and path, what differed from the sheet, and the current status of everything. Then one
-line: "Everything is paused. Nothing has spent. Say the word when you want the launch gate." The launch goes through ad-launch-gate.
+line: "Everything is paused. Nothing has spent. Say the word when you want the launch gate."
 
 ## Never
 Enable, activate, or publish anything into a live state. Change a budget, a bid strategy, a

@@ -1,0 +1,22 @@
+{
+  "name": "prompt-sheets",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "sable-game-art",
+      "skill": "Prompt sheets",
+      "category": "Design",
+      "exact_copy": true,
+      "appearances": [
+        "sable-game-art"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "60a2021ebfad618bfbda5f730af1913f4bf1966ee466a6c67cc3e091a69215be"
+      }
+    }
+  ]
+}

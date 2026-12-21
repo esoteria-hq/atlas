@@ -1,11 +1,13 @@
 {
   "name": "motion-and-prototype-notes",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "figma-bro",
       "skill": "Motion and prototype notes",
       "category": "Design",
+      "exact_copy": true,
       "appearances": [
         "figma-bro"
       ],

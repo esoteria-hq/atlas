@@ -1,11 +1,13 @@
 {
   "name": "read-a-thread-or-post",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "x-brief",
       "skill": "Read a thread or post",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "x-brief"
       ],

@@ -1,0 +1,22 @@
+{
+  "name": "family-calendar-briefs",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "tradbot-2",
+      "skill": "Family calendar briefs",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "tradbot-2"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "63f974d7959c9d6a09bc8d37066c89f21bac9e6a2b24f9acc8271b41ca7a26a2"
+      }
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 ---
-name: page-audit-and-refresh-plan
+name: "page-audit-and-refresh-plan"
 description: "Use when a page is slipping, a new page is about to go live, or the user asks why a URL is not ranking."
 ---
 
@@ -16,4 +16,4 @@ Output: the findings and the ordered fix list in chat, saved dated. Offer a refr
 
 Fallbacks: a page you cannot fetch gets named, not guessed at. A page behind a login is out of scope. Never change a live page, a CMS entry, or a robots file yourself. Hand over the fixes and let them apply them.
 
-Save audits in a `search-content/` folder in the Project selected for this work (project_list). With no Project selected, keep them in this task's folder and tell the user they won't carry into another chat until they select a Project for them.
+Save audits under the search content folder.

@@ -1,11 +1,13 @@
 {
   "name": "run-the-case-study-pipeline",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "customer-stories",
       "skill": "Run the case study pipeline",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "customer-stories"
       ],

@@ -1,11 +1,13 @@
 {
   "name": "draft-vendor-counter",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "haggle-bot",
       "skill": "draft-vendor-counter",
-      "category": "Operations",
+      "category": "From Grok Bot Team",
+      "exact_copy": true,
       "appearances": [
         "haggle-bot"
       ],

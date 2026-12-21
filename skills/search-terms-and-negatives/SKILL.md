@@ -1,5 +1,5 @@
 ---
-name: search-terms-and-negatives
+name: "search-terms-and-negatives"
 description: "Use when the user wants to cut wasted search spend, harvest new keywords, or build a negative keyword list on Apple Search Ads."
 ---
 
@@ -19,4 +19,4 @@ Output: an add list, a negative list, and a bid change list, each line carrying 
 
 Rules: never negate a brand term without asking. Never harvest a term you cannot see in the export. Mark anything with only a few taps as too early to judge. A broad negative can silently kill a converting query, so name what else each broad negative would block.
 
-Save the lists with the review date in an `apple-search-ads/` folder in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.
+Save under the Apple Search Ads folder with the review date.

@@ -1,11 +1,13 @@
 {
   "name": "pitch-deck-coach",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "pitch-deck-coach",
       "skill": "Pitch Deck Coach",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "pitch-deck-coach"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "6cc09c0a3f0b841f87172478a5cb6f424a950a1f6180054047c6abde1f4635ca"
+        "SKILL.md": "5be1bb7c3ca7e4d6d7e9f1daa520f67832aaf69a5b80a656545ea2cc925c0dcc"
       }
     }
   ]

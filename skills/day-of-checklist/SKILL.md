@@ -1,5 +1,5 @@
 ---
-name: day-of-checklist
+name: "day-of-checklist"
 description: "Use in the last week before the event, on the morning of, or while the event is running: load-in, setup, check-in desk, staffing, cues, contacts, and tear-down."
 ---
 
@@ -18,4 +18,4 @@ Output: a printable checklist with boxes, ordered by time, plus the what-if list
 
 Fallbacks: an unconfirmed vendor gets a line that says unconfirmed and a chase draft alongside it.
 
-Save it as the day-of checklist in the event's folder (`events/<event>-<date>/` in the Project selected for this work, project_list).
+Save under the event folder as the day-of checklist.

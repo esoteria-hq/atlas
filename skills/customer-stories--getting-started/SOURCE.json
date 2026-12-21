@@ -1,0 +1,22 @@
+{
+  "name": "customer-stories--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "customer-stories",
+      "skill": "Getting started",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "customer-stories"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "f287a3b3270da9c7c0672face1ee0d2ff3ffa181d5e131011d0398bb2fcd2664"
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "copy-critic-clarity-score",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "landing-page-copy-critic",
+      "skill": "copy-critic-clarity-score",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "landing-page-copy-critic"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "efc2b6919e8ad8cc3deec5b0c73be28467bbd98cd370e4f6b3a0794925d98756"
+      }
+    }
+  ]
+}

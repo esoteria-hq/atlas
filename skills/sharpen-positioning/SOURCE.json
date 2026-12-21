@@ -1,11 +1,13 @@
 {
   "name": "sharpen-positioning",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "product-marketer",
       "skill": "sharpen-positioning",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "product-marketer"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "25ac1c8ce2e797be0ea4d68a04d5664bd0a77bb15e402c524d8d48434c2f2c87"
+        "SKILL.md": "2e0bc1db7623c2a180782e9e43664e916fd9f67e2bf818152fbf718cf2023332"
       }
     }
   ]

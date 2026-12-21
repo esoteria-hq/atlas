@@ -1,11 +1,13 @@
 {
   "name": "build-the-recap-deck",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "echo",
       "skill": "Build the recap deck",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "echo"
       ],
@@ -15,22 +17,6 @@
       "sha256": {
         "SKILL.md": "a594e359ec593485c0f8cef26f2fab858b2b83cd6e51357e65776bf9ad3df280"
       }
-    },
-    {
-      "origin": "template",
-      "template": "echo",
-      "skill": "Share the approved recap",
-      "category": "Sales",
-      "appearances": [
-        "echo"
-      ],
-      "files": [
-        "SKILL.md"
-      ],
-      "sha256": {
-        "SKILL.md": "0fd31b072126c05bf4da3ed4014706f408c8614e225eb680115c458d3502fc6d"
-      },
-      "merged": true
     }
   ]
 }

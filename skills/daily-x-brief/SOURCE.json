@@ -1,11 +1,13 @@
 {
   "name": "daily-x-brief",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "x-brief",
       "skill": "Daily X brief",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "x-brief"
       ],

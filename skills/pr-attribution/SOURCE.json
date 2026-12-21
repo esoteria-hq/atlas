@@ -1,11 +1,13 @@
 {
   "name": "pr-attribution",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "engineering-lead",
       "skill": "engineering-lead-pr-attribution",
       "category": "Engineering",
+      "exact_copy": true,
       "appearances": [
         "engineering-lead"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "cbcd3ef69ac016b44e7f111d16d7f493bcfc88da0428416f44ff4fb20d3ec4af"
+        "SKILL.md": "73b94a4ded8b99092d2a976c6bd83b04cd451d9a33330acf282fede53a3612d1"
       }
     }
   ]

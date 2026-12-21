@@ -1,11 +1,13 @@
 {
   "name": "weekly-market-brief",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "market-researcher",
       "skill": "weekly-brief",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "market-researcher"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "4437ef56a6c5c35ee023ecc4a998c9b9579e4c6bc4927c3fc35a4f952ba63ccb"
+        "SKILL.md": "418d08c35167fa792bb8fa3dbba62431d05791ca648ad76ec403d484fc2f9ba5"
       }
     }
   ]

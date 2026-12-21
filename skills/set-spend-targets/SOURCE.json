@@ -1,11 +1,13 @@
 {
   "name": "set-spend-targets",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "apple-search-ads-review",
       "skill": "Set spend targets",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "apple-search-ads-review"
       ],

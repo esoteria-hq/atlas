@@ -1,11 +1,13 @@
 {
   "name": "flow-critique",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "critiquito",
       "skill": "Flow critique",
       "category": "Design",
+      "exact_copy": true,
       "appearances": [
         "critiquito"
       ],

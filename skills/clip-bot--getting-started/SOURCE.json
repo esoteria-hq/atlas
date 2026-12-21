@@ -1,0 +1,22 @@
+{
+  "name": "clip-bot--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "clip-bot",
+      "skill": "Getting started",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "clip-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c4c958dbdc1164616a728084a51fcefec8c6983b85918b72163e0705bab5f760"
+      }
+    }
+  ]
+}

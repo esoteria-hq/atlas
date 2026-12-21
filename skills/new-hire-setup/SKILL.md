@@ -1,5 +1,5 @@
 ---
-name: new-hire-setup
+name: "new-hire-setup"
 description: "Use when someone new is starting, when the user asks what to order before a start date, or when a desk, badge, or laptop needs to be ready by a day."
 ---
 
@@ -18,5 +18,3 @@ Output: the dated checklist by group, a short "order today" list, and one line o
 Remote starters get the shipping address question asked once and nothing ordered until they answer.
 
 Save under the office ops folder as a new hire checklist named for the person and the start date.
-
-The office ops folder is `office-ops/` in the Project selected for this work (project_list), beside the ledger the `office-ops-ledger` skill builds. With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

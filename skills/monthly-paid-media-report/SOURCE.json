@@ -1,0 +1,22 @@
+{
+  "name": "monthly-paid-media-report",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "tally",
+      "skill": "Monthly paid media report",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "tally"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c95f18c0d0fbf28aa0211fbfb2907a52c5b6d03f00c609df5ed0f238fd5a6297"
+      }
+    }
+  ]
+}

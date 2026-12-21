@@ -1,11 +1,13 @@
 {
   "name": "video-cut-and-render",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "video-editor",
       "skill": "cut-and-render",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "video-editor"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "53af75f98043baac700e2f7b0167a7d8a9dbe591bfd9fd9258f2e5bd898aa7a5"
+        "SKILL.md": "943d8fb2524b9a359f02bc7557b41d98f32ae855a8720c4375336ecea66d82d2"
       }
     }
   ]

@@ -1,0 +1,22 @@
+{
+  "name": "sprite-sheet-toolkit",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "sable-game-art",
+      "skill": "Sprite sheet toolkit",
+      "category": "Design",
+      "exact_copy": true,
+      "appearances": [
+        "sable-game-art"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "9540807cf5c1afa0b3e5d590a6b84188a816b2b53a777597b3bcb80a8bf0d5ec"
+      }
+    }
+  ]
+}

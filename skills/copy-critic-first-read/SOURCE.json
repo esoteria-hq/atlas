@@ -1,0 +1,22 @@
+{
+  "name": "copy-critic-first-read",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "landing-page-copy-critic",
+      "skill": "copy-critic-first-read",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "landing-page-copy-critic"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "51063d3c676b24048440d8c39a586f0a9a50512bef0aa617d2fcb4190faa5ec1"
+      }
+    }
+  ]
+}

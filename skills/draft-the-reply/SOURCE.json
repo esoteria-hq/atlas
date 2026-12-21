@@ -1,11 +1,13 @@
 {
   "name": "draft-the-reply",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "event-request-desk",
       "skill": "Draft the reply",
       "category": "Operations",
+      "exact_copy": true,
       "appearances": [
         "event-request-desk"
       ],

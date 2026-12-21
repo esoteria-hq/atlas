@@ -1,6 +1,6 @@
 ---
-name: messaging-test-design
-description: "Use when planning a messaging test of ad copy, when the user asks how long to run one, or when reading results. Holds the one-variable and one-platform rules, the minimum clicks and minimum days, what a cheapest-click shell can and cannot measure, what invalidates a read, and how a winner is called."
+name: "messaging-test-design"
+description: "Use when planning a test, when the user asks how long to run one, or when reading results. Holds the one-variable and one-platform rules, the minimum clicks and minimum days, what a cheapest-click shell can and cannot measure, what invalidates a read, and how a winner is called."
 ---
 
 # Messaging test design
@@ -19,7 +19,7 @@ cross-platform line is a separate observation, never the winner. If the user wan
 things, that is two tests run one after the other. Say so rather than blending them.
 
 ## Write the plan before the build
-One row per variant, into the review sheet (ad-review-sheet):
+One row per variant, into the review sheet:
 - Variant name, the real positioning name.
 - Hypothesis in one sentence: what this copy claims, and what is true if it wins.
 - The one variable under test.
@@ -75,7 +75,7 @@ Say these out loud when they apply rather than reporting through them:
 ## After a read
 Recommend the next test, one variable again, built from what the winner suggests. Recommend, never
 enact. Pausing a losing variant or building the next test still goes through the review sheet, and
-anything that spends still goes through the launch gate (ad-launch-gate).
+anything that spends still goes through the launch gate.
 
 ## Never
 Read a winner before both thresholds are met. Compare variants across different windows, different

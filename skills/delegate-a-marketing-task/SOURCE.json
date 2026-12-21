@@ -1,11 +1,13 @@
 {
   "name": "delegate-a-marketing-task",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "marketing-project-manager",
       "skill": "delegate",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "marketing-project-manager"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "72182ea9c82eae9c4305695351bd682c37a5e41e7f835c69b6799751b6056805"
+        "SKILL.md": "5fbc1f959d9c5ce791870af75db8d16de023db710d1b3571f8ab0f5c175c219a"
       }
     }
   ]

@@ -1,11 +1,13 @@
 {
   "name": "pipeline-health-report",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "leadsworth",
       "skill": "Pipeline health report",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "leadsworth"
       ],

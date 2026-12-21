@@ -1,0 +1,22 @@
+{
+  "name": "connect-matic",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "home-robots",
+      "skill": "Connect Matic",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "home-robots"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "7f03d7aad8fc38fc73a3acc5015badf6f4b6c6f26988807cc0603d50a981d79e"
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "comms-source-of-truth",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "wtd",
+      "skill": "Comms source of truth",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "wtd"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "25e71c7ab5d307d926c8f03918c6eaac1e621359a816e3eaf4bdb6802c59cd59"
+      }
+    }
+  ]
+}

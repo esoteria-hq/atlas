@@ -1,11 +1,13 @@
 {
   "name": "screenshot-cleanup-for-docs",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "image-gen-bot",
       "skill": "Screenshot cleanup for docs",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "image-gen-bot"
       ],

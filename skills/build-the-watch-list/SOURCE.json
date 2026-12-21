@@ -1,11 +1,13 @@
 {
   "name": "build-the-watch-list",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "competitor-watching",
       "skill": "Build the watch list",
       "category": "Product",
+      "exact_copy": true,
       "appearances": [
         "competitor-watching"
       ],

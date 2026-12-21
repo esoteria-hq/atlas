@@ -1,5 +1,5 @@
 ---
-name: write-a-case-study
+name: "write-a-case-study"
 description: "Use when the user wants a full customer case study or success story written from notes, a transcript, or what is already in the proof bank."
 ---
 
@@ -18,5 +18,3 @@ Output: the draft in chat, 400 to 700 words, plus the gap list and the approval 
 Fallbacks: one thin source means write the 150 word version and say what a second call would add. No named customer means write it anonymized around the segment and the numbers.
 
 Save under the proof bank folder, dated, one file per customer.
-
-The proof bank is a folder, `proof-bank/`, in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

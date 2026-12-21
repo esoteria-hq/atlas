@@ -1,0 +1,22 @@
+{
+  "name": "hyperframes-authoring",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "hyperframes-video-studio",
+      "skill": "hyperframes-authoring",
+      "category": "Design",
+      "exact_copy": true,
+      "appearances": [
+        "hyperframes-video-studio"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "efa16a217bb53617619ac6144387d26073e6a638a5fc7fa544b382af7e791c09"
+      }
+    }
+  ]
+}

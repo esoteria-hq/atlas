@@ -1,0 +1,22 @@
+{
+  "name": "distro-scripts",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "distro-bot",
+      "skill": "distro-scripts",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "distro-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "0c732f0a2b302fa1c4966a6ceb0b234f6eaed01849435f12c8ec7dafa94e0c07"
+      }
+    }
+  ]
+}

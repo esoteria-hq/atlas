@@ -1,0 +1,22 @@
+{
+  "name": "pilot-test-activate",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "alfred",
+      "skill": "Pilot, Test & Activate",
+      "category": "Operations",
+      "exact_copy": true,
+      "appearances": [
+        "alfred"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "a886410a1d6b9ed5459a3b1d85389ff27b8b8372855fa8dc9ad26d0db159fd50"
+      }
+    }
+  ]
+}

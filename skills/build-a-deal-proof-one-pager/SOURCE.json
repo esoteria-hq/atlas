@@ -1,11 +1,13 @@
 {
   "name": "build-a-deal-proof-one-pager",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "customer-stories",
       "skill": "Build a deal proof one-pager",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "customer-stories"
       ],

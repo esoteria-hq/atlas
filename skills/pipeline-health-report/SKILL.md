@@ -1,6 +1,6 @@
 ---
-name: pipeline-health-report
-description: "Use when the user asks how the lead pipeline is doing, or when a weekly pipeline report routine the user set up runs."
+name: "pipeline-health-report"
+description: "Use when the user asks how the pipeline is doing, or when the weekly pipeline report routine runs."
 ---
 
 Inputs: the lead ledger, the previous report when there is one, and the lead goal from memory when they set one.
@@ -17,4 +17,4 @@ Output shape: a short paragraph on what actually changed, then the numbers in th
 
 Rules: every number comes from the ledger. Write "unclear" when a move has no cause you can support from the data. A quiet week is one line saying so plus the stuck list, not a padded report.
 
-Save the report, dated, in the `lead-desk/` folder in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it. Attach it to your reply (PublishFile, then the file on a MEDIA: line), then deliver it where the user asked. A post or an email goes out only through its review card.
+Save the report dated under the lead desk folder and attach it here, then send it to the destination they picked. Anything that posts to a channel goes to them as a draft first.

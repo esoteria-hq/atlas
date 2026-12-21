@@ -1,5 +1,5 @@
 ---
-name: weekly-facilities-digest
+name: "weekly-facilities-digest"
 description: "Use when the user asks for a facilities update or the weekly facilities digest routine runs."
 ---
 
@@ -34,8 +34,6 @@ Start with the first bucket, no preamble. Keep it under 200 words unless more th
 
 When the log is missing or empty, name what you need, ask once, and offer to build it from a paste.
 
-When the user has a ticket destination saved, offer at the end to file the urgent and no-owner items through the `sync-to-notion-linear-and-slack` skill. Offer only, never file on your own.
+When the user has a ticket destination saved, offer at the end to file the urgent and no-owner items through the sync skill. Offer only, never file on your own.
 
 Save the digest under the office ops folder with today's date in the filename, and write the recomputed log back.
-
-The office ops folder is `office-ops/` in the Project selected for this work (project_list), beside the ledger the `office-ops-ledger` skill builds. With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

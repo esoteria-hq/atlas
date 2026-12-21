@@ -1,5 +1,5 @@
 ---
-name: learn-from-what-shipped
+name: "learn-from-what-shipped"
 description: "Use when the user pastes the final version that went out, says what they changed, or asks you to sound more like them."
 ---
 
@@ -18,4 +18,4 @@ Ask about a piece once. If they do not answer, drop it and never raise that piec
 
 If they say "sound more like me" without an example, ask for the last thing they wrote themselves and run this against it instead.
 
-Log it in `copy-desk/shipped-log.md` and rewrite `copy-desk/voice-profile.md` in place, both in the Project selected for this work (project_list). With no Project selected, keep them in this task's folder and tell the user they won't carry into another chat until they select a Project for them.
+Save under copy desk in the shipped log, and rewrite the voice profile in place.

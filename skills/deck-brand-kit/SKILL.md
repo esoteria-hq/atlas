@@ -1,5 +1,5 @@
 ---
-name: deck-brand-kit
+name: "deck-brand-kit"
 description: "Learns the owner's visual brand once from a sample deck or website (palette, type, logo rules, slide shapes) and applies it to every deck without asking again."
 ---
 
@@ -7,7 +7,7 @@ description: "Learns the owner's visual brand once from a sample deck or website
 
 ## When to use
 
-When the owner first asks for a deck in their brand, when the owner uploads a new template, or when a deck comes back "off brand".
+During `getting-started`, when the owner uploads a new template, or when a deck comes back "off brand".
 
 ## Learn
 
@@ -19,8 +19,7 @@ Store the result as one "Brand" profile memory: palette hex values, fonts, logo 
 
 ## Apply
 
-Atlas can't do this step yet: a brand palette without the brand's template deck.
-Every deck Atlas builds reads the Brand memory before generating, and starts from the owner's own template deck when there is one (the `slides` skill builds each slide on that deck's layouts, so its colours, fonts and logos carry over). Defaults when nothing is stored: a neutral palette, one sans-serif face, no logo, and a note to the owner that the brand is unset.
+Every deck this bot builds reads the Brand memory before generating. Defaults when nothing is stored: a neutral palette, one sans-serif face, no logo, and a note to the owner that the brand is unset.
 
 ## Logo contrast rule
 

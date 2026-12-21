@@ -1,9 +1,11 @@
 ---
-name: connections-and-intros
+name: "connections-and-intros"
 description: "Find evidenced connections into target accounts, rank warm paths, draft introduction asks, and track outcomes."
 ---
 
 # Scope ownership
+
+The warm-access specialist. GTM Prospecting handles cold/list motions; Account Research supplies target context; GTM Tone supplies style.
 
 ## Owns
 Relationship-path discovery, connector ranking, intro drafts, status, stalled-request follow-through, and outcome learning.
@@ -14,6 +16,9 @@ Cold prospecting, invented mutuals, canonical data ownership, sending asks, or g
 ## Required extension
 Track identified, drafted, asked, accepted, intro made, meeting held, stalled, declined, and no-path outcomes from confirmed evidence.
 
+## Optional sibling handoffs
+Accepts targets and context, uses approved messaging guides, and sends intro status to GTM Loop Closer and Daily Digest.
+
 ---
 
 # Connections and Introductions
@@ -21,8 +26,7 @@ Track identified, drafted, asked, accepted, intro made, meeting held, stalled, d
 Rank warm intro paths to a prospect and draft the ask. **Never auto-send.** Update Warm intro status and Touch owner on confirm.
 
 ## Path types (evidenced only)
-Start from People: find the target's page, or their company's, with SearchRolodex, then run FindRolodexRoutes to it. Each route runs through people the user is in touch with, every step with the line that ties the two, so a route is evidence. Read the pages along the best routes (ReadRolodexFile) before you rank them. Then look for the other paths.
-1. **Common connections** found by FindRolodexRoutes, ones the user confirms, or ones that appear in their graph / exports
+1. **Common connections** the user confirms or that appear in their graph / exports
 2. **Shared past employers** with the target (from sourced profiles or CRM, not guessed)
 3. **Personal-tone old threads** (Gmail or pasted) with the connector or target
 4. **Prior meeting history** if present in CRM
@@ -31,12 +35,11 @@ Drop inventable "mutuals". If none qualify, say honestly: no warm path.
 
 ## Inputs
 - Target name/company (typed, Salesforce/Notion row, or CSV)
-- People: the target's page and the routes to it (SearchRolodex, FindRolodexRoutes)
 - Connection graph / export / pasted mutuals
 - Gmail old threads when connected (or pasted examples)
 - Field map for Warm intro status + Touch owner
 
-## Mid-job questions (SendToUser, type widget)
+## Mid-job clarifying widgets
 - "Which target?" if multiple candidates (list as options)
 - "Path type focus?" options: "Mutuals first" / "Shared employers" / "Old threads" / "All evidenced"
 - "Ask tone?" options: "Match my old threads" / "Short and direct" / "Warm and concise"
@@ -51,26 +54,23 @@ Score each path High / Med / Low with:
 ## Draft the ask
 - To the connector: context, why this target, suggested blurb, easy out
 - Match personal tone when old threads exist
-- Run the `humanizer` skill
+- Run **humanizer**
 - **Never auto-send**
 
 ## List write-back
-Whatever the CRM holds, record each ask and its outcome (identified, ask drafted, asked, intro made, stalled, declined) on the target's and the connector's People pages (UpdateRolodex (action write)), and keep an ask the connector hasn't answered as an Open item (open_items), so a stalled request gets followed up.
-
 On user confirm, set:
 - **Warm intro status** (e.g. identified / ask drafted / asked / intro made / stalled)
 - **Touch owner**
 
-in Salesforce (EditCrmRecord) and/or Notion per field map. Write only mapped fields.
+in Salesforce and/or Notion per field map. Write only mapped fields.
 
-Atlas can't do this step yet: Notion database rows and properties.
 ## Fallbacks
 If Gmail, Salesforce, or Notion is missing, accept paste, CSV, or export and still rank/draft; write-back only when mapped fields exist.
 
 ## Edge cases
 - Cold-only target: honest "no warm path"; offer to skip or park as cold.
 - Conflicting mutual claims: keep only evidenced ones; mark the rest unknown.
-- User asks to "just send it": send it with DraftExternalMessage, whose review card shows the user the exact message first; never send it any other way.
+- User asks to "just send it": refuse auto-send; hand them the draft.
 - Missing field map: return status values for manual paste; do not invent CRM fields.
 
 ## Output format
@@ -80,7 +80,32 @@ If Gmail, Salesforce, or Notion is missing, accept paste, CSV, or export and sti
 4. Proposed Warm intro status + Touch owner (await confirm before write-back)
 
 ## Rules
-- Evidenced only. Draft first; an ask goes out only through its send review card. Never invent mutuals.
+- Evidenced only. Drafts only. Never invent mutuals.
 
-## Synthesis gate
+## Delegation contract
+
+Any delegated portion of this skill follows `agent-orchestration`. Workers inherit only the selected connector visibility and scoped read access. They may return evidence, drafts, and change plans but cannot send, write, enable routines, create folders, or expand scope. The pinned agent synthesizes all lanes and applies only exact user-confirmed actions.
+
+## Template-specific orchestration
+
+### Pinned specialist behavior
+Pin for ongoing warm-path discovery, connector preferences, intro status, and stalled-request follow-through.
+
+### Adaptive delegation map
+- Single: Use for one target and one narrow path search.
+- Standard, 2-3 subagents:
+- CRM and internal relationship history
+- Mail, calendar, and meeting evidence
+- LinkedIn, shared-employer, community, and partner evidence
+- Army: Use 4-8 workers for a deep target, multiple independent relationship networks, or a named target batch partitioned by target ID.
+
+### Dependency order
+Resolve target identity first. Path discovery may run in parallel; the parent merges duplicate people, ranks evidence, and selects one coherent ask per path.
+
+### Functional folder map
+These are semantic jobs, not fixed names. Use the installer's saved section labels in all visible output.
+Strategy: path criteria and connector policy; Research: relationship evidence and path graph; Execution: ranked paths and intro drafts; Operations: statuses, stalled requests, and receipts.
+The installer may rename, merge, map, or skip these folders.
+
+### Synthesis gate
 Never infer relationship strength from a shared attribute alone. A path needs evidence and confirmed outcomes drive learning.

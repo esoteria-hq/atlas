@@ -1,11 +1,13 @@
 {
   "name": "change-sheet",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "apple-search-ads-review",
       "skill": "Change sheet",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "apple-search-ads-review"
       ],

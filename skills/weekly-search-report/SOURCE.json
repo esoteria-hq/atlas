@@ -1,11 +1,13 @@
 {
   "name": "weekly-search-report",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "seo-aeo-desk",
       "skill": "Weekly search report",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "seo-aeo-desk"
       ],

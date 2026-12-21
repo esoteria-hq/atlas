@@ -1,11 +1,13 @@
 {
   "name": "triage-and-reproduce",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "seed-a91e4c",
       "skill": "swe-bot-triage",
       "category": "Engineering",
+      "exact_copy": true,
       "appearances": [
         "seed-a91e4c"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "97fc3db0faf48132a0f4e8f91d85fd599325b00a9f1295c39d6c40f78ff46a62"
+        "SKILL.md": "e38d78e8fb590ff0f300a0a2623f68c15ef014402d2311b7df659882034320f7"
       }
     }
   ]

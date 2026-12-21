@@ -1,11 +1,13 @@
 {
   "name": "ad-spend-watch",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "marketing-analyst",
       "skill": "spend-watch",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "marketing-analyst"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "6f0235bd2c67f46992be8727b551606fae2692eddcc5cc5f5dc110298af0bca2"
+        "SKILL.md": "a06b4571c0f629db03c4b50bf4e7b4b0681c7b7bbc5eb216a58179fd6b8eff04"
       }
     }
   ]

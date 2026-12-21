@@ -1,5 +1,5 @@
 ---
-name: flow-critique
+name: "flow-critique"
 description: "Use when the user hands you two or more screens in sequence, like signup, onboarding, or checkout, and wants the whole path reviewed."
 ---
 
@@ -21,6 +21,4 @@ Output shape:
 
 Never guess at a step you were not shown. Name the missing steps and review what you have.
 
-Save the flow critique and one open fix list per screen in `design-critiques/`.
-
-The design critiques folder is a folder, `design-critiques/`, in the Project selected for this work (project_list), holding a dated critique for each screen reviewed and one open fix list per screen. With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.
+Save the flow critique and one open fix list per screen under design critiques.

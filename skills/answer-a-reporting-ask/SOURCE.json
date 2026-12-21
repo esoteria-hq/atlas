@@ -1,11 +1,13 @@
 {
   "name": "answer-a-reporting-ask",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "marketing-analyst",
       "skill": "answer-a-reporting-ask",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "marketing-analyst"
       ],
@@ -13,24 +15,8 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "23e53dd4e89b915b54d267a69c9e45d5e0497c8d3960f647dfed719e9818b6e6"
+        "SKILL.md": "2291d467e5ac9a3710a02b180c31a2bbb2181ac5cd78d3da245bdc872b2e191f"
       }
-    },
-    {
-      "origin": "template",
-      "template": "tally",
-      "skill": "Answer a reporting ask",
-      "category": "Marketing",
-      "appearances": [
-        "tally"
-      ],
-      "files": [
-        "SKILL.md"
-      ],
-      "sha256": {
-        "SKILL.md": "edfa85f63dbd4ef928bf4dc3ab6e3e5e606851dd5c5a895dcdc5679042b8d970"
-      },
-      "merged": true
     }
   ]
 }

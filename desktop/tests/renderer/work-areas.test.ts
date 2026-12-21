@@ -187,7 +187,6 @@ describe("area names come from the table alone", () => {
   const ALLOWED = [
     "app/work/areas.ts",
     "app/connectors/connector-categories.ts",
-    "app/plugins/teammate-templates.ts",
     "api/engine-connectors.ts",
   ];
   const RENDERER = join(__dirname, "..", "..", "src", "renderer");

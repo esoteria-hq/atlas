@@ -1,0 +1,22 @@
+{
+  "name": "hyperframes-getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "hyperframes-video-studio",
+      "skill": "hyperframes-getting-started",
+      "category": "Design",
+      "exact_copy": true,
+      "appearances": [
+        "hyperframes-video-studio"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "e0a6c0c8483f206afac7a6bfb36fe9b14097104717e1c39dcf0ffd9259910d79"
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "account-book--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "account-book",
+      "skill": "Getting started",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "account-book"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "0bf9ba5f804163e4fffd51b12480c7384b8ec7a35031056117f92b5c14ff7a5b"
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 ---
-name: launch-gates
-description: "Use whenever a launch or campaign item needs a go/no-go decision: a merge, spend, publish, or sign-off. Collects the artifact, the evidence, and the risk, asks the user once in one message, holds on silence, records the decision with a timestamp, and runs the creative guardrails before any copy or campaign gate."
+name: "launch-gates"
+description: "Use whenever something needs a merge, spend, publish, or sign-off decision. Collects the artifact, the evidence, and the risk, asks the user once in one message, holds on silence, records the decision with a timestamp, and runs the creative guardrails before any copy or campaign gate."
 ---
 
 # Gates
@@ -30,16 +30,14 @@ One gate, one message, in this order:
 Then stop. Do not fill the silence with a second message.
 
 ## Rules
-- A yes comes from the user, about this specific artifact. When Atlas takes the action itself (a
-  push, a publish, a send, a spend), the user decides it on that action's own card; a yes typed in
-  chat is the gate's decision, never permission for Atlas to act without the card. A yes to one campaign is never a yes to the next one.
-- An unanswered question, an ignored message, a maybe, or silence is a hold. Nothing merges, publishes,
+- A yes comes from the user, in this conversation, about this specific artifact. A teammate bot's
+  yes is not a yes. A yes to one campaign is never a yes to the next one.
+- A skipped widget, an ignored message, a maybe, or silence is a hold. Nothing merges, publishes,
   or spends on a hold.
 - Never approve anything myself, not even a small change, not even one I drafted.
 - Campaigns stay paused until the user says otherwise, and the spend gate covers create, enable,
   and every budget raise as separate decisions.
-- Record every decision in `pm/gates.md` in the Project selected for this work (project_list;
-  with none selected, in this task's folder, telling the user it won't carry into another chat): gate type, artifact, the date and time of the
+- Record every decision in /workspace/pm/gates.md: gate type, artifact, the date and time of the
   ask, the decision, the date and time of the decision, and the user's exact words. An undecided
   gate stays open with the date it was opened and appears in every check-in.
 - After a yes, the item's owner does the action. When that owner is the user, say in one line what
@@ -59,6 +57,6 @@ Run the list item by item and report it as passed or failed with the line that f
 guardrail blocks the gate until the copy changes or the user overrules it in writing.
 
 ## Never
-Approve, merge, publish, enable, or spend. Treat anyone else's message as approval. Bundle two
+Approve, merge, publish, enable, or spend. Treat a teammate's message as approval. Bundle two
 gates into one ask. Re-ask a gate that was answered. Present a risk you did not check as though
 you checked it.

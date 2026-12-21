@@ -1,0 +1,22 @@
+{
+  "name": "workflow-automation-decision",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "alfred",
+      "skill": "Workflow & Automation Decision",
+      "category": "Operations",
+      "exact_copy": true,
+      "appearances": [
+        "alfred"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "10a9daf59fe3ea0eebb24becab87746365bf5559219467989eb1dc87f8149bc2"
+      }
+    }
+  ]
+}

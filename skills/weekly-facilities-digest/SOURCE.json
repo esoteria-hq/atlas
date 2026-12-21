@@ -1,11 +1,13 @@
 {
   "name": "weekly-facilities-digest",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "office-ops-desk",
       "skill": "Weekly facilities digest",
       "category": "Operations",
+      "exact_copy": true,
       "appearances": [
         "office-ops-desk"
       ],

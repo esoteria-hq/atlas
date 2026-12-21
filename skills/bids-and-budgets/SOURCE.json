@@ -1,11 +1,13 @@
 {
   "name": "bids-and-budgets",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "apple-search-ads-review",
       "skill": "Bids and budgets",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "apple-search-ads-review"
       ],

@@ -1,0 +1,22 @@
+{
+  "name": "outbound-voice",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "sequencer",
+      "skill": "outbound-voice",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "sequencer"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "3376d20e966d16fd8cabebb1684296124bbbf47f6e0d345a426141cb32f85d1b"
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "sequencer-core",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "sequencer",
+      "skill": "sequencer-core",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "sequencer"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "b2d68a4445dd3dbf665606e1da09e27d8287315366845c5144acd47812757d43"
+      }
+    }
+  ]
+}

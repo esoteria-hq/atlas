@@ -1,0 +1,22 @@
+{
+  "name": "x-brief--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "x-brief",
+      "skill": "Getting started",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "x-brief"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "969d7163b8579f02208a2fca0ba4d50efa72a64bbcd824a24051b04c3b5822b0"
+      }
+    }
+  ]
+}

@@ -1,11 +1,13 @@
 {
   "name": "merge-duplicate-leads",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "leadsworth",
       "skill": "Merge duplicate leads",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "leadsworth"
       ],

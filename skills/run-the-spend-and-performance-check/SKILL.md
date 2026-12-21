@@ -1,6 +1,6 @@
 ---
-name: run-the-spend-and-performance-check
-description: "Use when the user asks whether anything is off in their ad spend or ad performance, right after new numbers land, or when a daily check routine the user set up runs."
+name: "run-the-spend-and-performance-check"
+description: "Use when the user asks whether anything is off, right after new numbers land, or when the daily check routine runs."
 ---
 
 Inputs: the threshold set, the numbers ledger, and the plan behind each account.
@@ -29,6 +29,6 @@ Too small to judge
 
 Everything inside the lines gets one sentence saying so and the date of your next check. Never pad a check to look busy.
 
-Take any urgent breach you cannot explain to diagnose-what-broke in the same reply. When they say yes to a change, go to write-the-fix-list.
+Hand any urgent breach you cannot explain to the diagnosis skill in the same reply. When they say yes to a change, go to the fix list skill.
 
-Save the check, dated, in an `ad-spend-watch/` folder in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.
+Save the check dated under ad spend watch.

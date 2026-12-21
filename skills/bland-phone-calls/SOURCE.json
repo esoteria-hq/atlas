@@ -1,0 +1,22 @@
+{
+  "name": "bland-phone-calls",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "dial-bot",
+      "skill": "Bland phone calls",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "dial-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "cfd4a6c43a817adcefe8f19148e28c5eea0d175eace48d9e5dc5497b40fb6e4a"
+      }
+    }
+  ]
+}

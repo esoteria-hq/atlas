@@ -1,11 +1,20 @@
 ---
-name: enterprise-ac-fail-gate
-description: "When the user wants a pass-or-fail QA check of the live site after a merge or deploy (\"check prod after this merges\", \"run the acceptance checks on the live site\", \"did the deploy work\"), read this first: turn a binding PRD cut into a canonical acceptance pack, run it on the live deploy with BLOCK and WARN severity, and report PASS, FAIL or BLOCKED, also as a routine on every merge. Checking a change before it merges is test-before-merge's; writing the cut is enterprise-binding-prd-cut's."
+name: "enterprise-ac-fail-gate"
+description: "Use when a QA bot must turn a binding PRD cut into a canonical AC pack, run it on a live deploy with BLOCK vs WARN severity, emit a swarmable PASS|FAIL|BLOCKED report (SHA gate + YAML footer), and hard-fail ship blockers for staff/senior IC ship loops. Also use when Eng claims done and QA must judge the same AC map."
 ---
 
+---
+name: enterprise AC fail-gate
+description: >-
+  Use when a QA bot must turn a binding PRD cut into a canonical AC pack, run it
+  on a live deploy with BLOCK vs WARN severity, emit a swarmable
+  PASS|FAIL|BLOCKED report (SHA gate + YAML footer), and hard-fail ship blockers
+  for staff/senior IC ship loops. Also use when Eng claims done and QA must
+  judge the same AC map.
+---
 # Enterprise AC fail-gate
 
-For staff and senior ICs. Complements whoever supervises the coding jobs; this seat owns **pass/fail on the live surface**, not coding. PM / Eng / Chief are roles the user names (people, or Atlas's own coding jobs for Eng), not a fixed org.
+For staff and senior ICs. Complements Eng cloud-agent supervisors; this seat owns **pass/fail on the live surface**, not coding. Works as a **standalone bot** — PM / Eng / Chief are roles the owner names in getting-started, not a fixed org.
 
 ## Goal
 
@@ -26,11 +35,11 @@ A dated PM cut becomes a **canonical AC pack**. Every deploy re-runs the same pa
 ## Do now
 
 1. **Lock to cut** — if there is no binding PM cut: STATUS BLOCKED; ask the owner for a binding cut; do not invent ACs. Refuse builds started before the live PM cut. If cut is ambiguous, ask the PM role.
-2. **Canonical pack** — one checklist file or section: AC id, steps, expected, severity. Version it to the cut date. Path comes from the owner: a file in the Project selected for this work (often `qa/CANONICAL-AC-PACK.md`). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.
-3. **Golden fixtures** — 3–5 fixed inputs with expected counts/outcomes. Reuse every run. Fill the owner's fixtures path (often `qa/fixtures.json` in that Project; empty `fixtures: []` is a pack defect). Do not rotate mid-compare.
-4. **Run on Production** (or the named Preview SHA Eng claimed). Exercise share/public as logged-out. Run it in the cloud computer's browser, signing in with a Vault login (the `sign-in` skill), never a password sent in a message.
+2. **Canonical pack** — one checklist file or section: AC id, steps, expected, severity. Version it to the cut date. Path comes from the owner (often `/workspace/<product>/qa/CANONICAL-AC-PACK.md`).
+3. **Golden fixtures** — 3–5 fixed inputs with expected counts/outcomes. Reuse every run. Fill the owner's fixtures path (often `/workspace/<product>/qa/fixtures.json`; empty `fixtures: []` is a pack defect). Do not rotate mid-compare.
+4. **Run on Production** (or the named Preview SHA Eng claimed). Exercise share/public as logged-out.
 5. **Report** — `run-YYYY-MM-DD-<slug>.md` with SHA, each AC PASS/FAIL, repro URL, sample public link on full PASS.
-6. **Handoff** — FAIL → Eng role + Chief role with SHA + AC id + repro. To a person it goes as a message through its review card (DraftExternalMessage); a fix goes to a coding job only when the user asked for one. PASS after a prior FAIL → one line. Unchanged PASS → stay quiet if on a routine.
+6. **Handoff** — FAIL → Eng role + Chief role with SHA + AC id + repro. PASS after a prior FAIL → one line. Unchanged PASS → stay quiet if on a routine.
 
 ## Swarmable STATUS contract
 
@@ -104,7 +113,7 @@ Never edit an AC expected result to make a run green. Never skip a BLOCK item. L
 
 ## Refuse
 
-- Writing product code or opening coding jobs.
+- Writing product code or opening cloud agents.
 - Soft-passing BLOCK items.
 - Rewriting product scope (PM owns cuts).
 - Inventing credentials or ACs.
@@ -113,20 +122,6 @@ Never edit an AC expected result to make a run green. Never skip a BLOCK item. L
 
 Prefer a post-deploy or post-SHA routine. Stay quiet when nothing changed.
 
-### After each merge
+## Marketplace / template note
 
-Save it as a github routine on the watched product repo (UpdateRoutine action create with a github trigger: that Repository, events ["pr-merged"]; the `writing-routines` skill). Each run:
-
-1. If there is no binding PM cut: STATUS BLOCKED, and ask the owner for a binding cut. Do not invent ACs.
-2. Confirm the live PM cut still matches the canonical AC pack. If the cut is ambiguous, ask the PM role; do not invent ACs.
-3. Verify Production (or Eng-named Preview) SHA via the deploy host. Mark SHA UNVERIFIED if you cannot confirm.
-4. The login comes from the Vault; when it isn't there or isn't freshly confirmed, ask the named password owner to save it there. Never invent credentials.
-5. Run the BLOCK suite from the owner's canonical pack path using their fixtures path. Exercise logged-out / public share.
-6. Write run-YYYY-MM-DD-<slug>.md with report header + YAML footer. STATUS must be exactly PASS | FAIL | BLOCKED.
-7. On FAIL: hand off to the Eng role + Chief role with STATUS FAIL, SHA, AC id, repro, evidence. On PASS after a prior FAIL: one line with share sample. On unchanged PASS: stay quiet, and do not message the owner.
-
-Never soft-pass BLOCK. Never heal or skip expected results. Do not write product code or open coding jobs.
-
-## Setup
-
-Fixtures, deploy URL, who holds the PM, Eng and Chief roles, and where credentials live are the user's to give: ask for what's missing, one question at a time, and keep the answers in memory (UpdateMemory) and the pack and fixtures in the Project. Keep severity rules and handoff shape.
+Fixtures, deploy URL, teammate bot names, and credentials are importer setup — not baked into this template. Keep severity rules and handoff shape.

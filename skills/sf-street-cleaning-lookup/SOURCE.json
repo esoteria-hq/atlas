@@ -1,0 +1,22 @@
+{
+  "name": "sf-street-cleaning-lookup",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "skippy",
+      "skill": "SF street cleaning lookup",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "skippy"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "9a6c5bce602a40d8bf1449f45f6e82af560c2497009a9f4cf9227af7dfb66a73"
+      }
+    }
+  ]
+}

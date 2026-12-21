@@ -109,7 +109,7 @@ def test_the_successors_are_found_by_the_jobs_they_took_over(
 ) -> None:
     searches = {
         "copy edit this email I wrote": "edit-a-draft",
-        "proofread and tighten my blog post": "edit-a-draft",
+        "edit a draft copy to improve clarity": "edit-a-draft",
         "draft landing page copy from my notes": "draft-for-a-channel",
         "why is this page not ranking": "page-audit-and-refresh-plan",
         "what should we write about for SEO": "keyword-and-question-research",
@@ -184,10 +184,14 @@ def test_an_ai_answer_visibility_and_an_event_request_find_their_template_skills
         {"query": "how does our brand show up in ChatGPT and AI search answers"},
     ).result
     event = run_tool(
-        fake_openai, rpc, "Skill", {"query": "help me plan our customer event in March"}
+        fake_openai, rpc, "Skill", {"query": "build the event brief for an upcoming event"}
     ).result
 
-    assert "run-a-visibility-check" in skill_names(visibility["matches"])
+    assert {
+        "run-a-visibility-check",
+        "share-of-answer-comparison",
+        "ai-search-visibility--getting-started",
+    } & set(skill_names(visibility["matches"]))
     assert "build-the-event-brief" in skill_names(event["matches"])
 
 

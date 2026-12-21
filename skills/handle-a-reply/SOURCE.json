@@ -1,0 +1,22 @@
+{
+  "name": "handle-a-reply",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "pg",
+      "skill": "Handle a reply",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "pg"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "05323f3ae24bcdfeda538102cf9c19c00cec10ab11bc62945da1999ac2697258"
+      }
+    }
+  ]
+}

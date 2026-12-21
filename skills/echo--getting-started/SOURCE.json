@@ -1,0 +1,22 @@
+{
+  "name": "echo--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "echo",
+      "skill": "Getting started",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "echo"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "cd645f5ed47ebf0a008daf27800b1be82895e880347167cb67e1980601090084"
+      }
+    }
+  ]
+}

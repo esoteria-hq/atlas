@@ -1,0 +1,22 @@
+{
+  "name": "follow-through-drafts",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "follow-through-agent",
+      "skill": "follow-through-drafts",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "follow-through-agent"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "8e7b38be7aaaf4df7f35f9d7da647db6178c5c9204655ad09a268ff8300add24"
+      }
+    }
+  ]
+}

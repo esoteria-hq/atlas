@@ -1,0 +1,22 @@
+{
+  "name": "getting-started-binding-prd-pm",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "pm-bot",
+      "skill": "getting-started-binding-prd-pm",
+      "category": "Product",
+      "exact_copy": true,
+      "appearances": [
+        "pm-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "955ba5f708ad3bbd5e7f6ed1f56df15d4bb5af0701a28c4b01e83fd729d72c30"
+      }
+    }
+  ]
+}

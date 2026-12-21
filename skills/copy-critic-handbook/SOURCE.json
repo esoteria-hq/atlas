@@ -1,0 +1,22 @@
+{
+  "name": "copy-critic-handbook",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "landing-page-copy-critic",
+      "skill": "copy-critic-handbook",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "landing-page-copy-critic"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "febb05e6970b259b306fcc984ef64035a0fda3123df82a6e35ac4e76a2a12075"
+      }
+    }
+  ]
+}

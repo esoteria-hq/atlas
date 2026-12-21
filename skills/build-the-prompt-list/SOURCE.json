@@ -1,11 +1,13 @@
 {
   "name": "build-the-prompt-list",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "ai-search-visibility",
       "skill": "Build the prompt list",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "ai-search-visibility"
       ],

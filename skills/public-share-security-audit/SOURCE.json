@@ -1,0 +1,22 @@
+{
+  "name": "public-share-security-audit",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "alfred",
+      "skill": "Public Share & Security Audit",
+      "category": "Operations",
+      "exact_copy": true,
+      "appearances": [
+        "alfred"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "3486aa274253a9a6e261d0a869d7b2e2f78c3eb216e45b7a59807c6daf24479c"
+      }
+    }
+  ]
+}

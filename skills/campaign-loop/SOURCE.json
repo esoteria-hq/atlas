@@ -1,0 +1,22 @@
+{
+  "name": "campaign-loop",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "distro-bot",
+      "skill": "campaign-loop",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "distro-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4cca7d7a1aa7d0aaaa53d5a1d1a5488ea4057d71581e55a8610e0d14fe4b9614"
+      }
+    }
+  ]
+}

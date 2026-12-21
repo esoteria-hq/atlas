@@ -1,13 +1,11 @@
 ---
-name: product-rundown
-description: "Use after a product walk: sort what shipped, got unshipped, broke, and needs a product decision, deliver the rundown with copy-ready bug reports, and record the user's calls."
+name: "product-rundown"
+description: "Use after a product walk: sort shipped, unshipped, broke, and decisions, send the rundown, hand bugs to the bug-triage teammate, and record the user's calls."
 ---
 
 # product-rundown
 
 Sort the walk and deliver the daily rundown. Runs after product-walk.
-
-qa.py is the helper of the `product-walk` skill (scripts/qa.sh): load that skill with Skill first. Run every `qa.py <command> <arguments>` below with RunSkillHelper: name product-walk, entrypoint scripts/qa.sh, and the command and its arguments as arguments. scripts/qa.sh runs scripts/qa.py with its state in ~/startup-qa on the cloud computer, so the settings, surface map, findings and decisions carry from one walk to the next.
 
 ## Sort
 
@@ -19,12 +17,13 @@ Record each with qa.py find <shipped|unshipped|broke|decision> "<title>" --surfa
 
 ## Deliver
 
-qa.py rundown writes report.md in the run folder and prints the message. Make it your reply unchanged, and attach report.md (PublishFile, then the file on a MEDIA: line) unless the day was quiet.
+qa.py rundown writes report.md in the run folder and prints the message. Send it unchanged as one SendToUser text, then report.md as an attachment unless the day was quiet.
 
 ## Hand-offs
 
-Bugs: the bug lines are copy-ready for the user: title, repro steps, expected and actual, where, when, and what the shot shows. When the user has filed one, qa.py sent <id>.
+Bugs: with settings.triage set, send each bug in handoff to that teammate with SendToAgent, priority true: title, repro steps, expected and actual, where, when, and what the shot shows, since my files don't travel. Then qa.py sent <id>. No teammate: the bug lines are copy-ready for the user.
 Calls: only the user decides. When they make one, qa.py decide <id> "<their call>", and say it won't come up again.
+Shipped: if they have a sales or marketing teammate, offer once to send it what shipped, by role, so it only sells what's live.
 
 ## Never
 

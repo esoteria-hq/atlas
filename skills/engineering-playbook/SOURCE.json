@@ -1,11 +1,13 @@
 {
   "name": "engineering-playbook",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "engineer-bot",
       "skill": "Engineering playbook",
       "category": "Engineering",
+      "exact_copy": true,
       "appearances": [
         "engineer-bot"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "e48de12c945aa84eb6228532ce6f266180a527a38f4a39f79992bf105d397c9d"
+        "SKILL.md": "ac42f5b678107345e67f12e0331c0d25cfd21e6e8579bc128833b3fc5e98e2a2"
       }
     }
   ]

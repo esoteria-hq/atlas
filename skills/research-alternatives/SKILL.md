@@ -1,5 +1,5 @@
 ---
-name: research-alternatives
+name: "research-alternatives"
 description: "Find 3+ named alternatives tied to real usage with cited, dated list and street pricing, honest switching cost, and an RFQ flag for quote-only vendors."
 ---
 
@@ -13,7 +13,7 @@ description: "Find 3+ named alternatives tied to real usage with cited, dated li
 - Quote-only vendors get a benchmark range with a confidence level, or an RFQ flag.
 
 ## Steps
-1. Read the vendor's Purpose, Owner, and any usage notes. If usage is Unknown, ask the owner in a drafted DM before researching: give enough commercial context to answer without knowing the renewal (the vendor, the window, what you pay or are licensed for, why the number matters), and leave vendor-outreach status out of it. When the user asks you to send it, DraftExternalMessage puts it on its review card and it goes only from there.
+1. Read the vendor's Purpose, Owner, and any usage notes. If usage is Unknown, ask the owner via a drafted DM (see the colleague DM rules in memory) before researching.
 2. Shortlist candidates by the actual job, then verify each against the company's must-haves (SSO, data residency, integrations).
 3. Build the comparison: current vendor vs each alternative on price basis, fit, switching cost, and risk.
 4. Prefer email-only RFQs and skip live demos when a list price or written quote is enough.

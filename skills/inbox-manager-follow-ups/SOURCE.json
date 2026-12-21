@@ -1,0 +1,22 @@
+{
+  "name": "inbox-manager-follow-ups",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "email-inbox-manager",
+      "skill": "inbox-manager-follow-ups",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "email-inbox-manager"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "6f7b91dfc250d8292d08403a1950c98db30606546afae141319f2d6ea82f5ab5"
+      }
+    }
+  ]
+}

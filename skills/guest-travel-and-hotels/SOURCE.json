@@ -1,11 +1,13 @@
 {
   "name": "guest-travel-and-hotels",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "event-producer",
       "skill": "Guest travel and hotels",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "event-producer"
       ],

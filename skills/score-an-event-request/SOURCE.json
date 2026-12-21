@@ -1,11 +1,13 @@
 {
   "name": "score-an-event-request",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "event-request-desk",
       "skill": "Score an event request",
       "category": "Operations",
+      "exact_copy": true,
       "appearances": [
         "event-request-desk"
       ],

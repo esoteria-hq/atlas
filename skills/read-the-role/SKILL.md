@@ -1,5 +1,5 @@
 ---
-name: read-the-role
+name: "read-the-role"
 description: "Use when the user pastes or links a job description, names a role they are filling, or wants the bar for the search tightened."
 ---
 
@@ -19,5 +19,3 @@ Output: the scorecard with must-haves, nice-to-haves, disqualifiers, target comp
 No job description? Ask four questions: the title, what they own in year one, the two things that would make you say no, and whether there is anyone whose work is the benchmark. Build from that and say plainly it is a draft.
 
 Save under the search folder.
-
-The search folder is a folder, `search/`, in the Project selected for this work (project_list), holding the scorecard, the shortlist and the pipeline list. With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

@@ -1,11 +1,13 @@
 {
   "name": "build-the-hiring-tracker",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "mr-toms",
       "skill": "Build the hiring tracker",
       "category": "Recruiting & People",
+      "exact_copy": true,
       "appearances": [
         "mr-toms"
       ],

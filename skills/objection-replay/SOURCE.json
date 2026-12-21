@@ -1,11 +1,13 @@
 {
   "name": "objection-replay",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "sales-call-coach",
       "skill": "Objection replay",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "sales-call-coach"
       ],

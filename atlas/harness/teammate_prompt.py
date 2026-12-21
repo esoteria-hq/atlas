@@ -5,9 +5,11 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Sequence
 
+from atlas.marketplace_templates import ATLAS_TERMS_NOTE
 from atlas.source_evidence import context_of
 from atlas.store import routines, sessions, teammate_memories, teammates
 from atlas.store.sessions import Message
+from atlas.tools.registry import list_teammate_skills
 
 _OPEN = "<teammate_identity>"
 _CLOSE = "</teammate_identity>"
@@ -79,6 +81,40 @@ def _roster_line(member: teammates.Teammate, current_id: str) -> str:
     return f"- {member.name} [{member.id}]{label}{tag_text}{summary}"
 
 
+def _own_skills_section(teammate_id: str) -> str:
+    own_skills = list_teammate_skills(teammate_id)
+    if not own_skills:
+        return ""
+    lines = [
+        f"- {skill.name} (slug: {skill.slug}): {_one_line(skill.description)}"
+        for skill in own_skills
+    ]
+    return "## Your skills\nLoad any of your skills with Skill using its slug.\n" + "\n".join(lines)
+
+
+def _routines_section(database: sqlite3.Connection, teammate_id: str) -> str:
+    own_routines = routines.of_teammate(database, teammate_id)
+    if not own_routines:
+        return ""
+    return "## Your routines\n" + "\n".join(_routine_summary(each) for each in own_routines)
+
+
+def _roster_section(database: sqlite3.Connection, current_id: str) -> str:
+    roster = teammates.list_teammates(database, include_hidden=False)
+    if not roster:
+        return ""
+    return "## Team roster\n" + "\n".join(_roster_line(each, current_id) for each in roster)
+
+
+def _header_line(member: teammates.Teammate) -> str:
+    role_bits = [member.name]
+    if member.label:
+        role_bits.append(f"({member.label})")
+    if member.is_primary:
+        role_bits.append("[Primary teammate]")
+    return f"You are {' '.join(role_bits)} (id: {member.id})."
+
+
 def teammate_block(database: sqlite3.Connection, session_id: str) -> str:
     """Render `<teammate_identity>` for a Teammate's persistent session; `""` for `direct_chat`
     or non-teammate sessions."""
@@ -89,37 +125,26 @@ def teammate_block(database: sqlite3.Connection, session_id: str) -> str:
     if member is None:
         return ""
 
-    role_bits = [member.name]
-    if member.label:
-        role_bits.append(f"({member.label})")
-    if member.is_primary:
-        role_bits.append("[Primary teammate]")
-    sections: list[str] = [f"You are {' '.join(role_bits)} (id: {member.id})."]
-
-    if member.description:
-        sections.append(f"## Standing instructions\n{member.description}")
-
-    own_memory = teammate_memories.prompt_block(database, member.id)
-    if own_memory:
-        sections.append(own_memory)
-
-    own_routines = routines.of_teammate(database, member.id)
-    if own_routines:
-        routine_lines = [_routine_summary(each) for each in own_routines]
-        sections.append("## Your routines\n" + "\n".join(routine_lines))
-
-    roster = teammates.list_teammates(database, include_hidden=False)
-    if roster:
-        roster_lines = [_roster_line(each, member.id) for each in roster]
-        sections.append("## Team roster\n" + "\n".join(roster_lines))
-
-    sections.append(_TWO_TIER_GUIDANCE)
     tools_guidance = (
         f"{_TEAMMATE_TOOLS_GUIDANCE}\n{_PRIMARY_TEAMMATE_TOOLS_GUIDANCE}"
         if member.is_primary
         else _TEAMMATE_TOOLS_GUIDANCE
     )
-    sections.append(tools_guidance)
+    sections = [
+        part
+        for part in (
+            _header_line(member),
+            f"## Standing instructions\n{member.description}" if member.description else "",
+            ATLAS_TERMS_NOTE if member.template_slug else "",
+            teammate_memories.prompt_block(database, member.id),
+            _own_skills_section(member.id),
+            _routines_section(database, member.id),
+            _roster_section(database, member.id),
+            _TWO_TIER_GUIDANCE,
+            tools_guidance,
+        )
+        if part
+    ]
     return "\n".join([_OPEN, "\n\n".join(sections), _CLOSE])
 
 

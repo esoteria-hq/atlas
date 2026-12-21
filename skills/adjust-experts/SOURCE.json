@@ -1,0 +1,22 @@
+{
+  "name": "adjust-experts",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "import-bot",
+      "skill": "adjust-experts",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "import-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "431ff3ddc4c51526815fda87b0df1dfde66a541716184cddf0517ddd0bea9030"
+      }
+    }
+  ]
+}

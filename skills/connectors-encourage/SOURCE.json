@@ -1,0 +1,22 @@
+{
+  "name": "connectors-encourage",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "import-bot",
+      "skill": "connectors-encourage",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "import-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "e684f0efe9edb3cfd2a77ed15de91b85909c335ade8f9f7eab862e2ccca0d931"
+      }
+    }
+  ]
+}

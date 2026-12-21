@@ -1,0 +1,22 @@
+{
+  "name": "video-format-music-video",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "video-director",
+      "skill": "video-format-music-video",
+      "category": "Product",
+      "exact_copy": true,
+      "appearances": [
+        "video-director"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "f3a4fe5b3115ebc45993324cabdef63637bee176b030f23430dd79e1df1f8447"
+      }
+    }
+  ]
+}

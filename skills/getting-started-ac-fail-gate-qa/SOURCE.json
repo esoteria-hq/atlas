@@ -1,0 +1,22 @@
+{
+  "name": "getting-started-ac-fail-gate-qa",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "qa-bot",
+      "skill": "getting-started-ac-fail-gate-qa",
+      "category": "Engineering",
+      "exact_copy": true,
+      "appearances": [
+        "qa-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "2ac3f7b2e8b675c0c0a15d33f03b4f2b14a7c40c5ff49e4ddff9d4ddc31b4f60"
+      }
+    }
+  ]
+}

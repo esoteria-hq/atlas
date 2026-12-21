@@ -1,11 +1,13 @@
 {
   "name": "short-clips-from-a-long-video",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "best-video-editor",
       "skill": "Short clips from a long video",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "best-video-editor"
       ],

@@ -1,0 +1,22 @@
+{
+  "name": "what-moved-and-why",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "tally",
+      "skill": "What moved and why",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "tally"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "d660c1e10a26266b2b7448afdc31500b857fc34ca339bc47375ddfb941301c8e"
+      }
+    }
+  ]
+}

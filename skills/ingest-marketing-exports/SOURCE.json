@@ -1,11 +1,13 @@
 {
   "name": "ingest-marketing-exports",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "marketing-analyst",
       "skill": "ingest-exports",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "marketing-analyst"
       ],
@@ -13,24 +15,8 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "6fa3d49b9e44ca179cdc06a4e9bfc6c51eacc7ae433ebcc1d63461ca1809a9af"
+        "SKILL.md": "a10beccad60ad7baef7f7ca1814ebf6ec81018295c15cddfd1dcf107cfd7b90a"
       }
-    },
-    {
-      "origin": "template",
-      "template": "tally",
-      "skill": "Map an export",
-      "category": "Marketing",
-      "appearances": [
-        "tally"
-      ],
-      "files": [
-        "SKILL.md"
-      ],
-      "sha256": {
-        "SKILL.md": "44ff8431ffc4fbce378feaad1d34ab7c89313a0b82347a59c0ee0932dd9c1bed"
-      },
-      "merged": true
     }
   ]
 }

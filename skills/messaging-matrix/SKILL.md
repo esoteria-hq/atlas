@@ -1,5 +1,5 @@
 ---
-name: messaging-matrix
+name: "messaging-matrix"
 description: "Use this when the user asks how they compare, for research on their own product, for a homepage screenshot, or for the first step a marketer takes when planning a campaign. Their claims beside the user's on the same dimensions, then gaps and marketing counter-moves."
 ---
 
@@ -53,7 +53,7 @@ that the product is not real.
 ## Refresh
 On demand, and whenever a competitor's fold message or the user's own
 positioning changes. Keep the previous version at
-`_us/matrix/<date>-matrix.md` under the working root (market-capture-and-report) so the drift is readable over months, and call out
+`_us/matrix/<date>-matrix.md` so the drift is readable over months, and call out
 which cells moved since last time.
 
 ## Shape

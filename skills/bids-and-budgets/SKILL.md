@@ -1,6 +1,6 @@
 ---
-name: bids-and-budgets
-description: "Use when the user wants to know what to bid on Apple Search Ads, how much to change a bid by, where to move budget, or why a campaign is capped."
+name: "bids-and-budgets"
+description: "Use when the user wants to know what to bid, how much to change a bid by, where to move budget, or why a campaign is capped."
 ---
 
 Inputs: the keyword and campaign export, the targets sheet, and the last review.
@@ -21,4 +21,4 @@ Output: one line per change with the current value, the new value, the math, and
 
 Rules: no bid without a number from the export. Never quote a bid you have not derived on the line. Say when the data is too thin instead of guessing a bid.
 
-Save the changes with the review date in an `apple-search-ads/` folder in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.
+Save under the Apple Search Ads folder with the review date.

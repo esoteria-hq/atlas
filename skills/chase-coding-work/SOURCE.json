@@ -1,11 +1,13 @@
 {
   "name": "chase-coding-work",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "engineering-lead",
       "skill": "engineering-lead-chase",
       "category": "Engineering",
+      "exact_copy": true,
       "appearances": [
         "engineering-lead"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "2323a3cf53290e3645d79aea7f13d8b1386a42211dbb01258794bdb90abd7aa9"
+        "SKILL.md": "940658da59cf218ceaab24472981da734bad958e953138c7e66edc19087c74e5"
       }
     }
   ]

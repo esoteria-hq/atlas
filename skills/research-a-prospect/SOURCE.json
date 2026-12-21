@@ -1,0 +1,22 @@
+{
+  "name": "research-a-prospect",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "pg",
+      "skill": "Research a prospect",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "pg"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "af3e9e7b547783004af856471b058bd1be4a04dd888e5e9b35282fac1b9ce390"
+      }
+    }
+  ]
+}

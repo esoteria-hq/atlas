@@ -1,0 +1,22 @@
+{
+  "name": "connect-a-tool-or-change-the-source",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "leadsworth",
+      "skill": "Connect a tool or change the source",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "leadsworth"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "ead7bf388ac7f623046730517c4cea1f56590c4d63decc03343ae2f5b63b3861"
+      }
+    }
+  ]
+}

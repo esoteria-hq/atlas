@@ -1,6 +1,6 @@
 ---
-name: ad-spend-watch
-description: "Use when the user wants Atlas to watch their ad spend: setting, changing or running the spend and performance thresholds the user chose (spend, CPA, ROAS, CTR, budget pacing), on request or when a spend check routine the user set up runs. Holds the rule model, the quiet floor, the budget pacing math, the fire path, the ping format and the rearm rule. Produces a ping and a question, never a change to an ad account."
+name: "ad-spend-watch"
+description: "Use when setting, changing, or running the spend and performance thresholds the user chose. Holds the rule model, the quiet floor, the budget pacing math, the fire path, the ping format, and the rearm rule. Produces a ping and a draft, never a change to an account."
 ---
 
 # Spend watch
@@ -14,13 +14,12 @@ units, and a **window**. Each rule also carries a **severity**.
 - Scope: account, campaign, or ad set. One named entity or all of them.
 - Metric: spend, CPA, ROAS, conversions, CTR, CPC, CPM, or frequency where the export has it.
 - Direction: above or below.
-- Limit: the number the user chose. Never a number Atlas picked.
+- Limit: the number the user chose. Never a number this bot picked.
 - Window: today, last 3 days, last 7 days, or month to date.
 - Severity: urgent, watch, or note. Urgent pings on its own, watch and note batch into the next
   check.
 
-Store one row per rule in `analytics/thresholds.md` (the Project folder
-ingest-marketing-exports keeps):
+Store one row per rule in /workspace/analytics/thresholds.md:
 
 `<scope> | <name> | <metric> | <direction> | <limit> | <window> | <severity>`
 
@@ -43,13 +42,13 @@ nothing goes silently missing.
 
 ## Fire path
 1. Read thresholds.md and ledger.csv. Re-read them every run, never rely on remembered values.
-2. Run ingest-marketing-exports. The signed-in platforms are read live first, which is what makes a today
+2. Run ingest-exports. The signed-in platforms are read live first, which is what makes a today
    or last 3 days window meaningful. If a platform's session has expired or its newest export is
    older than the window a rule needs, the rule does not fire. Say which platform and how stale
    the data is in one line, offer the sign in, and move on rather than firing on an old read.
 3. Evaluate each rule in its window, after the quiet floor.
-4. Write every crossing and every suppression to `analytics/checks/<date>.md` with the
-   numbers behind it, then append fired rules to `analytics/alerts.md`.
+4. Write every crossing and every suppression to /workspace/analytics/checks/<date>.md with the
+   numbers behind it, then append fired rules to /workspace/analytics/alerts.md.
 5. Ping the user, one line per fired rule, in this format:
 
    `<scope name> | <rule name> | <metric> <direction> <limit>: <the number with its units> over
@@ -63,6 +62,6 @@ nothing goes silently missing.
 
 ## Never
 Pause, enable, or edit a campaign, an ad set, a keyword, a bid, or a budget, inside a platform or
-anywhere else, even when the signed-in account has admin access. Post an alert anywhere the user didn't
-ask for, or except through its review card (DraftExternalMessage). Fire from a stale read without saying how stale. Fire from
+anywhere else, even when the signed-in account has admin access. Post an alert anywhere without a
+saved destination and an explicit yes. Fire from a stale read without saying how stale. Fire from
 a guess when a platform is signed out or an export is missing. Invent a cause for a crossing.

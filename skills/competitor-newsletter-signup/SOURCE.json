@@ -1,11 +1,13 @@
 {
   "name": "competitor-newsletter-signup",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "stalk-bot",
       "skill": "subscribe",
       "category": "Product",
+      "exact_copy": true,
       "appearances": [
         "stalk-bot"
       ],
@@ -15,22 +17,6 @@
       "sha256": {
         "SKILL.md": "a1b462264f9be7ad7c95a19f08991a50b3fd5bce48dad623d1d930377c5c65b2"
       }
-    },
-    {
-      "origin": "template",
-      "template": "stalk-bot",
-      "skill": "identity-ladder",
-      "category": "Product",
-      "appearances": [
-        "stalk-bot"
-      ],
-      "files": [
-        "SKILL.md"
-      ],
-      "sha256": {
-        "SKILL.md": "972ac4ead81627281a069d20062c402851051592f7955ee56a19719d4b958464"
-      },
-      "merged": true
     }
   ]
 }

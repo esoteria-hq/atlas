@@ -1,11 +1,13 @@
 {
   "name": "interviewer-prep-packet",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "mr-toms",
       "skill": "Interviewer prep packet",
       "category": "Recruiting & People",
+      "exact_copy": true,
       "appearances": [
         "mr-toms"
       ],

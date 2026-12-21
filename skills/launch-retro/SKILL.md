@@ -1,6 +1,6 @@
 ---
-name: launch-retro
-description: "Use after a launch date, or when the user calls a launch or campaign done, for a launch retro or post-mortem: what shipped, what slipped and by how many days, how long each go/no-go gate waited, planned date against actual, and one lesson per workstream tied to a real item."
+name: "launch-retro"
+description: "Use after the launch date, or when the user calls the campaign done. Reports what shipped, what slipped and by how many days, how long each gate waited, planned date against actual, and one lesson per workstream tied to a real item."
 ---
 
 # Retro
@@ -8,7 +8,7 @@ description: "Use after a launch date, or when the user calls a launch or campai
 Run after the date, or when the user calls the campaign done.
 
 ## Steps
-1. Read `pm/plan.md`, `pm/items.md`, `pm/gates.md` and every `pm/checkins/` folder since the plan was written, in the Project selected for this work (project_list). With no Project selected, use this task's folder and tell the user the retro won't carry into another chat until they select a Project for it.
+1. Read plan.md, items.md, gates.md, and every check-in folder since the plan was written.
 2. Shipped: every item that reached done, with its artifact, the date it landed, and the date it
    was due. One line each, with the link and the screenshot where one exists.
 3. Slipped: every item that missed its date or never landed, the days late, and the reason from
@@ -20,7 +20,7 @@ Run after the date, or when the user calls the campaign done.
 6. One lesson per workstream. A lesson is a change to how the next launch runs, tied to something
    that actually happened here, with the item id. Not a platitude, not praise, and never aimed at
    a person.
-7. Write `pm/retro.md` beside them and build the report per the html-report skill.
+7. Write /workspace/pm/retro.md and build the report per html-report.
 
 ## Output
 Six lines in chat: what shipped, what slipped, planned date against actual, the gate that cost the

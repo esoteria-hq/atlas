@@ -1,0 +1,22 @@
+{
+  "name": "credit-card-max",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "credit-card-max",
+      "skill": "credit-card-max",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "credit-card-max"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "a8fe672a6bb5fd273f8666feec2cbb3d96960eabd23183ba71bb0b35a9dad53c"
+      }
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 ---
-name: account-tiering
+name: "account-tiering"
 description: "Scores and tiers accounts inside each motion using weighted signal dimensions the owner can see and tune, so the weekly list is defensible."
 ---
 
@@ -11,7 +11,7 @@ After `signal-scan`, or when the owner asks to tier or prioritize a set of accou
 
 ## Dimensions and default weights
 
-Score each account 0 to 3 on every dimension, multiply by the weight, sum. Weights live in Atlas's memory (memory) as "Tiering weights", saved when the owner changes them; the defaults are:
+Score each account 0 to 3 on every dimension, multiply by the weight, sum. Weights live in memory as "Tiering weights"; the defaults are:
 
 - Product traction (weight 3): signups, activation, usage trend on corporate domains.
 - Hiring and initiatives (weight 3): job posts in our category, public programs that match the POV, an initiative the account announced in its own posts.

@@ -1,0 +1,22 @@
+{
+  "name": "routines-roster",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "import-bot",
+      "skill": "routines-roster",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "import-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "8dcd7470e0e8c80ee7dc528380b49fe71c473e45b505c1d0603b02b5aff4d3b4"
+      }
+    }
+  ]
+}

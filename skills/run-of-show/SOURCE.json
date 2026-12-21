@@ -1,11 +1,13 @@
 {
   "name": "run-of-show",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "event-producer",
       "skill": "Run of show",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "event-producer"
       ],

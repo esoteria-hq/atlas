@@ -1,0 +1,22 @@
+{
+  "name": "market-researcher-setup",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "market-researcher",
+      "skill": "market-researcher-setup",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "market-researcher"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "ef03d92ea03d5f3e992aedaa197221171734a3e680cd329949e6ad2261945a87"
+      }
+    }
+  ]
+}

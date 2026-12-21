@@ -1,0 +1,22 @@
+{
+  "name": "weekly-prospecting-recap",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "pg",
+      "skill": "Weekly prospecting recap",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "pg"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "03f399d374bdc2202b3d72c4e4a4778c51a7eab896a1826bb759e7199728c757"
+      }
+    }
+  ]
+}

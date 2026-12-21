@@ -124,6 +124,8 @@ extend-exclude = [
   "skills/houseplant-care-card/scripts",
   "skills/private-houseplant-journal/scripts",
   "skills/product-walk/scripts/qa.py",
+  # Verbatim marketplace template skills keep Grok's own Markdown and code blocks untouched.
+  "skills/**/SKILL.md",
 ]
 
 [tool.ruff.lint]
@@ -265,7 +267,7 @@ layers = [
     # What reads over the store and the user's connections; these may import each other: a run's
     # Trace as text and JSON, the debug report the API builds from it, and whether the profile
     # holds what only its Vault key opens.
-    """connections : debug_report : devices : mail_times : published_results : sign_in_mail : \
+    """connections : debug_report : devices : mail_times : marketplace_templates : published_results : sign_in_mail : \
     strict_json : trace_view : vault_key_needed""",
     # The profile's database (the store) and the provider clients, neither importing the other.
     "integrations | store",

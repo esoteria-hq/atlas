@@ -1,0 +1,22 @@
+{
+  "name": "connect-navimow",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "home-robots",
+      "skill": "Connect Navimow",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "home-robots"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "f73db51e8ae7c4dab834eb6edee9a459cf0caad22d1c99ceea9e70e35a55278e"
+      }
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 ---
-name: short-clips-from-a-long-video
+name: "short-clips-from-a-long-video"
 description: "Use when the user wants short clips pulled out of a longer video, a highlight set, or teasers for social."
 ---
 
@@ -12,8 +12,6 @@ Inputs: a long file with a transcript and a shot map, plus the platform and the 
 5. Name every clip so the moment is findable again: a plain label plus its start timecode in the source.
 6. Deliver the clips together with a one-line index: clip, runtime, and the quoted hook.
 
-Fallbacks: no transcript means you make one first with the `captions-and-transcript` skill, it takes a minute and everything else depends on it. A file with no speech gets candidates off the shot map and the stills instead, and you say the picks are visual.
-
- A moment that runs past the platform limit gets shown at both lengths rather than quietly trimmed.
+Fallbacks: no transcript means you make one first, it takes a minute and everything else depends on it. A file with no speech gets candidates off the shot map and the stills instead, and you say the picks are visual. A moment that runs past the platform limit gets shown at both lengths rather than quietly trimmed.
 
 Never claim a clip will perform or go viral. Never stitch words from two parts of the video into one sentence, and never move a quote out of the context that makes it true.

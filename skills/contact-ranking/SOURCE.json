@@ -1,11 +1,13 @@
 {
   "name": "contact-ranking",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "signal-prospector",
       "skill": "contact-ranking",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "signal-prospector"
       ],

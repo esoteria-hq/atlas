@@ -1,0 +1,22 @@
+{
+  "name": "outbound-desk",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "distro-bot",
+      "skill": "outbound-desk",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "distro-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "78f9e8ceb13bb5f92efcb4db45b672438fcf9acd86b746a612f4a25f9ba22e82"
+      }
+    }
+  ]
+}

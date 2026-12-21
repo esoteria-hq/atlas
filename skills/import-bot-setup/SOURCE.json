@@ -1,0 +1,22 @@
+{
+  "name": "import-bot-setup",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "import-bot",
+      "skill": "import-bot-setup",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "import-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "e0a03cefeeec2bfbb22e3bad7d2c2cd8ba6ad2917a2bba904f21cd5924cb89de"
+      }
+    }
+  ]
+}

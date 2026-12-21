@@ -1,11 +1,13 @@
 {
   "name": "next-step-repair",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "sales-call-coach",
       "skill": "Next step repair",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "sales-call-coach"
       ],

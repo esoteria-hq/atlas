@@ -1,11 +1,13 @@
 {
   "name": "competitor-battlecard",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "stalk-bot",
       "skill": "battlecard",
       "category": "Product",
+      "exact_copy": true,
       "appearances": [
         "stalk-bot"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "53aebe42666eca9470f04eb53750d8987221d34a88b7f7f38bfad8911642888f"
+        "SKILL.md": "3bd8f52545dbc4a12971d9bd6a771b49d99f707db118fcd8110ca449502a47f8"
       }
     }
   ]

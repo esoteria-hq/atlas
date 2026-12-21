@@ -1,0 +1,22 @@
+{
+  "name": "competitor-watching--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "competitor-watching",
+      "skill": "Getting started",
+      "category": "Product",
+      "exact_copy": true,
+      "appearances": [
+        "competitor-watching"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "b38fc856a81e3f658ffc76c03b9646bf08a023b54b444fa4e8d41e1ce17c0653"
+      }
+    }
+  ]
+}

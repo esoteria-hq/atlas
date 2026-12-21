@@ -1,0 +1,22 @@
+{
+  "name": "last30days",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "last30days",
+      "skill": "last30days",
+      "category": "Product",
+      "exact_copy": true,
+      "appearances": [
+        "last30days"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "3d92bcb6f1d13338b562edeb29b373f73ca64cd9b5a8fefe280441e38f56e786"
+      }
+    }
+  ]
+}

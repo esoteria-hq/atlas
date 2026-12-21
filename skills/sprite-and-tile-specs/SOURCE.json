@@ -1,0 +1,22 @@
+{
+  "name": "sprite-and-tile-specs",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "sable-game-art",
+      "skill": "Sprite and tile specs",
+      "category": "Design",
+      "exact_copy": true,
+      "appearances": [
+        "sable-game-art"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "f39805d1dcba7b844fd19198816feeb99f9a2d1b9cb56f3c9cf7b51c291079af"
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "ad-creative",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "distro-bot",
+      "skill": "ad-creative",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "distro-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "59ef0bfa4b9d274377d3cebec1630caf29bd3093c6b26f354d264c9f4ca4de30"
+      }
+    }
+  ]
+}

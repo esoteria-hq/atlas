@@ -1,11 +1,13 @@
 {
   "name": "transcribe-a-recording",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "clip-bot",
       "skill": "Transcribe a recording",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "clip-bot"
       ],

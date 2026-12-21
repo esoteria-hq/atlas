@@ -1,5 +1,5 @@
 ---
-name: content-and-social-cadence
+name: "content-and-social-cadence"
 description: "Use this when you need a competitor's publishing rhythm and share of voice: public blog and RSS, post volume and engagement on X, themes, and the campaign call when a theme shows up in content, ads, and a page at once. Read only, no sign ups."
 ---
 
@@ -15,9 +15,9 @@ saying lately.
 ## Sources, all public
 1. **Blog and resource index**: every post since the last run with title, date,
    author, and the topic in their words. Where an RSS or Atom feed exists, read
-   the feed with ReadFeed, it is cheaper and carries clean dates. No sign up of any kind.
-2. **X, through the X connector, read only** (ListXUserPosts, ReadXPost):
-   posts from the company and product handles since the last run.
+   the feed, it is cheaper and carries clean dates. No sign up of any kind.
+2. **X, through the X connector, read only**: posts from the company and product
+   handles since the last run.
 3. Nothing else. No mailing lists, no gated content, no accounts.
 
 ## Cadence numbers

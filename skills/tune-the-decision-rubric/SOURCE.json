@@ -1,11 +1,13 @@
 {
   "name": "tune-the-decision-rubric",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "event-request-desk",
       "skill": "Tune the decision rubric",
       "category": "Operations",
+      "exact_copy": true,
       "appearances": [
         "event-request-desk"
       ],

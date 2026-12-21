@@ -1,6 +1,6 @@
 ---
-name: weekly-competitor-brief
-description: "Use when the user asks for a competitor brief, or when a weekly brief routine the user set up runs."
+name: "weekly-competitor-brief"
+description: "Use when the user asks for a competitor brief, or when the weekly brief routine runs."
 ---
 
 Inputs: the findings from a diff run, the watch list, and what the user's company sells.
@@ -15,4 +15,4 @@ Rules: no change without a link. Never pad the brief to look busy. A week with n
 
 When Linear is connected, offer to turn any change that needs a product decision into an issue, one issue per change, with the source URL and the date in the body. Only on a yes, and only for the ones they pick.
 
-Save the brief, dated, in a `competitors/` folder in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it. Attach it to your reply (PublishFile, then the file on a MEDIA: line), then deliver it where the user asked. A post or an email goes out only through its review card.
+Save the brief dated under competitors and attach it here, then deliver it to the destination the user picked. Anything that posts or emails goes to them as a draft first.

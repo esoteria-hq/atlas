@@ -1,21 +1,21 @@
 {
   "name": "private-houseplant-journal",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "flora",
       "skill": "Private houseplant journal",
       "category": "Personal",
+      "exact_copy": true,
       "appearances": [
         "flora"
       ],
       "files": [
-        "SKILL.md",
-        "scripts/generate_journal.py"
+        "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "047eaff344b38b1a7531370d690bb8a47c5912c341176bd9111d9b5b510e96dc",
-        "scripts/generate_journal.py": "80dc11319ced2955ae68bdc477498cf31911a72b2d2370a7a989082cf8d2148a"
+        "SKILL.md": "b4857c9c6b0d2f0f4e90404372fa25a9ec8aa00108365fc3a9528315db4f958d"
       }
     }
   ]

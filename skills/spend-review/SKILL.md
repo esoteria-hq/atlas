@@ -1,6 +1,6 @@
 ---
-name: spend-review
-description: "Use when the user hands over a fresh Apple Search Ads export, asks how their ad spend is tracking against target cost per install, or when a spend check routine the user set up runs."
+name: "spend-review"
+description: "Use when the user hands over a fresh Apple Search Ads export, asks how spend is tracking against target, or when the weekday spend check routine runs."
 ---
 
 Inputs: the newest export, the targets sheet, and the last review.
@@ -20,4 +20,4 @@ Inputs: the newest export, the targets sheet, and the last review.
 
 Rules: a handful of installs proves nothing, so say when a row is too thin to judge and name the range you would want instead. Never invent a metric that is not in the export.
 
-Save the export and the dated review in an `apple-search-ads/` folder in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it. Then attach the review to your reply (PublishFile, then the file on a MEDIA: line).
+Save the export and the dated review under the Apple Search Ads folder, then attach the review.

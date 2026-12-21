@@ -1,0 +1,22 @@
+{
+  "name": "take-selfie",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "pfp-bot",
+      "skill": "take-selfie",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "pfp-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "ef020c0c3fc0f582450d79ebef93669e04127130cc0bb204233843ce3648ba77"
+      }
+    }
+  ]
+}

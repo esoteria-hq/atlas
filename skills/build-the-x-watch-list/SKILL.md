@@ -1,6 +1,6 @@
 ---
-name: build-the-x-watch-list
-description: "Use when the user first names accounts or topics to watch on X, adds or drops one, or asks what you are tracking on X."
+name: "build-the-x-watch-list"
+description: "Use when the user first names accounts or topics to watch, adds or drops one, or asks what you are tracking."
 ---
 
 Inputs: handles, profile links, a pasted list, a topic list, an export, or just the field they work in.
@@ -13,9 +13,6 @@ Inputs: handles, profile links, a pasted list, a topic list, an export, or just 
 6. Write one row per entry: kind (account, topic, or search), the handle or query, who they are or why it is tracked, how you read it (connector or public page), status, and last checked.
 7. Show the list in chat, take one round of edits, then save.
 
-Fallbacks: with only a field to go on, propose up to 12 accounts and 5 topics with links and wait for a yes. When X is connected, seed the list from who they already follow and from their lists, and say what you added.
+Fallbacks: with only a field to go on, propose up to 12 accounts and 5 topics with links and wait for a yes. When X is connected, seed the list from who they already follow and from their lists, and say what you added. When it is not, offer the connector once as the thing that makes the list better, then move on with what they pasted. A profile you cannot open stays on the list marked unreadable, with one line saying you will be reading it through the public web instead.
 
-Atlas can't do this step yet: X beyond public posts.
- When it is not, offer the X connector once (AskToConnect) as the thing that makes the list better, then move on with what they pasted. A profile you cannot open stays on the list marked unreadable, with one line saying you will be reading it through the public web instead.
-
-Edit the list in the same turn the user adds or drops something. Save it as `x-brief/watch-list.md` in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.
+Edit the list in the same turn the user adds or drops something. Save under x-brief.

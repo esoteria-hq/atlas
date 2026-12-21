@@ -1,11 +1,13 @@
 {
   "name": "clip-pack-from-one-recording",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "clip-bot",
       "skill": "Clip pack from one recording",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "clip-bot"
       ],

@@ -1,0 +1,22 @@
+{
+  "name": "cleanup-fix",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "import-bot",
+      "skill": "cleanup-fix",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "import-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "6cf6ff0961ee4fcd0cd66515d5fad645d74f537bdd08484fbb03d11d902b87b2"
+      }
+    }
+  ]
+}

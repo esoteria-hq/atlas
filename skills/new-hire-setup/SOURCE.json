@@ -1,11 +1,13 @@
 {
   "name": "new-hire-setup",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "office-ops-desk",
       "skill": "New hire setup",
       "category": "Operations",
+      "exact_copy": true,
       "appearances": [
         "office-ops-desk"
       ],

@@ -1,0 +1,22 @@
+{
+  "name": "project-folders",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "import-bot",
+      "skill": "project-folders",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "import-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "91cc362e631f5c88a3184b15b87d1141b938220bf61088dc1f4ea1959612cabb"
+      }
+    }
+  ]
+}

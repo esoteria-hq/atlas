@@ -1,5 +1,5 @@
 ---
-name: next-steps-note
+name: "next-steps-note"
 description: "Writes the 50-word next-steps note for the CRM in the team's format: current state, next step with owner and date, risk, solution."
 ---
 
@@ -19,7 +19,7 @@ If the owner's team uses a different shape (MEDDPICC fields, a "Why now" line, a
 
 ## Steps
 
-1. Take the call read from the `meeting-write-up` skill (or produce it if running alone).
+1. Take the call read from `recap-email` (or produce it if running alone).
 2. Current state in plain language: where the deal stands after this call, not what happened on the call.
 3. Next step: one concrete action, one owner, one date. "Schedule technical review with platform team, Dana to send invite by Sep 15" is right. "Follow up" is not.
 4. Risk: name the specific blocker (budget cycle, missing economic buyer, competitor in evaluation). Not "timing".

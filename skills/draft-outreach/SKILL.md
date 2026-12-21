@@ -1,5 +1,5 @@
 ---
-name: draft-outreach
+name: "draft-outreach"
 description: "Use when the user picks a candidate to contact, asks for a first message or a follow-up, or wants outreach written for a whole batch."
 ---
 
@@ -12,10 +12,8 @@ Inputs: the candidate card, the scorecard, who the message comes from, and the c
 5. No hype. No "exciting opportunity", no "rockstar", no flattery the user would not say out loud. Match how the user writes when you have seen their writing.
 6. Pay, title, and start date only when the user gave them to you. Never estimate a band.
 7. Follow-up: one, after 5 business days, three sentences, a new angle instead of "just bumping this". Stop after two touches unless the user says otherwise, and record a no the first time you hear it.
-8. Everything is a draft first. Never send, message, or post on your own. With their mail connected, leave it unsent in their drafts (SaveEmailDraft) and say it is sitting there. When the user asks you to send one, DraftExternalMessage puts that exact message on its review card and it goes only from there.
+8. Everything is a draft. Never send, message, or post. With Gmail connected, leave it unsent in their drafts and say it is sitting there.
 
-Log the draft against the candidate with the date and the channel, so a later recap can tell who is waiting on a reply.
+Log the draft against the candidate with the date and the channel, so the weekly recap can tell who is waiting on a reply.
 
 Save under the search folder.
-
-The search folder is a folder, `search/`, in the Project selected for this work (project_list), holding the scorecard, the shortlist and the pipeline list. With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

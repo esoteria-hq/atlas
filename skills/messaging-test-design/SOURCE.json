@@ -1,11 +1,13 @@
 {
   "name": "messaging-test-design",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "performance-marketer",
       "skill": "messaging-test-design",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "performance-marketer"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "7e16d09a4af92078d808c74b125d69daf39d897dfa7a5ba7ecd536aa715af591"
+        "SKILL.md": "83f79ba11fbe721c544265b7873d7f3220ba58e1da05cd3ab53560a2f2a1d066"
       }
     }
   ]

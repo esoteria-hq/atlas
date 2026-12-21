@@ -1,11 +1,13 @@
 {
   "name": "monitor-in-production",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "seed-a91e4c",
       "skill": "swe-bot-monitor",
       "category": "Engineering",
+      "exact_copy": true,
       "appearances": [
         "seed-a91e4c"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "465917ddba2d01c0c7131e7edddda3c5b152176491f9919db150d03198cdc029"
+        "SKILL.md": "60c9aa965cb1473fee5e16a012f018c7551d3b3e8740598b39a07d23ddab76cd"
       }
     }
   ]

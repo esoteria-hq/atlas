@@ -1,11 +1,13 @@
 {
   "name": "guest-list-and-invites",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "event-producer",
       "skill": "Guest list and invites",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "event-producer"
       ],

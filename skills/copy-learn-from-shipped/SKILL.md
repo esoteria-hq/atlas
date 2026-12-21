@@ -1,5 +1,5 @@
 ---
-name: copy-learn-from-shipped
+name: "copy-learn-from-shipped"
 description: "Use when the user shares the copy they actually published or the edits they kept. Diffs it against the last draft, turns repeated edits into rules, updates the voice profile and the principles with a quoted example, and confirms what was learned in one line."
 ---
 
@@ -11,8 +11,8 @@ Use when the user shares the final published copy, or the edits they kept, or sa
 ## Steps
 1. Diff their final against my last draft, or against the prior published line when there was no draft.
 2. Note what they cut, softened, sharpened, or added. Treat a repeated edit as a rule.
-3. Update `marketing/voice-profile.md` in the Project selected for this work (project_list) (with no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it): add or revise a rule, with a quote from the shipped line as its example.
-4. If the positioning changed (category, wedge, audience), update `marketing/principles.md` beside it the same way, as a dated rev per the `product-marketing-principles` skill, and name which other copy is now stale.
+3. Update /workspace/marketing/voice-profile.md: add or revise a rule, with a quote from the shipped line as its example.
+4. If the positioning changed (category, wedge, audience), update /workspace/marketing/principles.md the same way, as a dated rev per the principles skill, and name which other copy is now stale.
 5. Confirm in one short line what I learned. Do not re-ask for samples I already have.
 
 ## What counts as a rule

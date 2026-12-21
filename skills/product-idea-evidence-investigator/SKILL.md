@@ -1,11 +1,21 @@
 ---
-name: product-idea-evidence-investigator
-description: "Use while stress-testing a product or startup idea, when outside evidence would change a named claim or hypothesis: graded evidence for and against it (A to E), competitors, substitutes and doing nothing, prior attempts, pricing and disconfirmation. Not for the opening question or the overall verdict."
+name: "product-idea-evidence-investigator"
+description: "Use this when Product Idea Stress Test has already selected this skill because external evidence would materially improve a named claim, hypothesis, competitor or substitute analysis, prior-attempt search, pricing analysis, or disconfirmation. Do not use merely because a product idea was provided. Do not use for the opening line, empty chat, unresolved founder branches, Method or Preference material, or to issue the overall verdict."
 ---
 
-# Product Idea Evidence Investigator
+---
+name: pist-evidence-investigator
+description: >-
+  Use this when Product Idea Stress Test has already selected this skill because
+  external evidence would materially improve a named claim, hypothesis,
+  competitor or substitute analysis, prior-attempt search, pricing analysis, or
+  disconfirmation. Do not use merely because a product idea was provided. Do not
+  use for the opening line, empty chat, unresolved founder branches, Method or
+  Preference material, or to issue the overall verdict.
+---
+# PIST Evidence Investigator
 
-Subordinate module. Produce graded evidence packets. Do not interpret the founder's thesis, name the Bottleneck Belief, set opportunity attractiveness, set evidence confidence for the idea, issue capital allocation, or issue an overall verdict. Methodology, below, means the product idea stress test this skill serves: the overall analysis of the idea in this conversation, which owns those and decides whether this skill runs.
+Subordinate module. Produce graded evidence packets. Do not interpret the founder's thesis, name the Bottleneck Belief, set opportunity attractiveness, set evidence confidence for the idea, issue capital allocation, or issue an overall verdict. methodology.md owns those. Methodology decides whether this skill runs.
 
 ## Trigger
 
@@ -57,10 +67,10 @@ If methodology did not name a hypothesis, stop and return the work.
 7. Grade each item A through E. Multiple weak sources stay that grade.
 8. Label analogs Direct precedent, Close analog, or Adjacent analog. Similarities and differences before any inference. One company's outcome is not another's fate.
 9. Absence of public evidence is not evidence of absence.
-10. Tool fallback: use ordinary web search or page fetch (WebSearch, WebFetch). If a plugin or CLI is missing, skip it and continue. Do not fail the Stress Test. Record UNKNOWN for searches you could not run.
+10. Tool fallback: use ordinary web search or page fetch. If a plugin or CLI is missing, skip it and continue. Do not fail the Stress Test. Record UNKNOWN for searches you could not run.
 11. Stop when more searching is unlikely to change the next decision. Quick: 1-3 targeted lookups, packets only, never a report. Deep: until diminishing returns, still packets.
 
-Do not run a wide research sweep or a named framework stack unless methodology asked and Quick is not in play. Do not name-drop frameworks.
+Do not run last30days, deep-research, or a named framework stack unless methodology asked and Quick is not in play. Do not name-drop frameworks.
 
 ## Output contract
 

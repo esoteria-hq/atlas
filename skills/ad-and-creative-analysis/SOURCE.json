@@ -1,11 +1,13 @@
 {
   "name": "ad-and-creative-analysis",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "market-researcher",
       "skill": "ad-and-creative-analysis",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "market-researcher"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "4069458be88463c60dcb03b4db38ec2e5b3b6ef5176b468b1c79ea40af35cd02"
+        "SKILL.md": "c2c3ea48eebf748ac2407dbf66dc8f64aa78b69801abf6d3cddcba6efb4147e9"
       }
     }
   ]

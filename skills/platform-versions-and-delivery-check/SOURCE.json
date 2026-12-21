@@ -1,11 +1,13 @@
 {
   "name": "platform-versions-and-delivery-check",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "best-video-editor",
       "skill": "Platform versions and delivery check",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "best-video-editor"
       ],

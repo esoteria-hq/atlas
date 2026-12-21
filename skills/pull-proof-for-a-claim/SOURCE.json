@@ -1,11 +1,13 @@
 {
   "name": "pull-proof-for-a-claim",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "customer-stories",
       "skill": "Pull proof for a claim",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "customer-stories"
       ],

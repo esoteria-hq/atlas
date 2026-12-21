@@ -1,6 +1,6 @@
 ---
-name: read-an-ad-platform-export
-description: "Use when the user pastes ad numbers, uploads a CSV, shares a sheet, or forwards the report an ad platform emailed them."
+name: "read-an-ad-platform-export"
+description: "Use when the user pastes numbers, uploads a CSV, shares a sheet, or forwards the report an ad platform emailed them."
 ---
 
 Inputs: a CSV or spreadsheet export, a pasted table, a screenshot of the platform's table, a shared sheet, or the platform's emailed report. Any one of them is enough to start.
@@ -17,4 +17,4 @@ A screenshot gets read for the columns you can see, with one line naming what is
 
 The moment the rows land, run the check in the same reply. Do not load numbers and stop.
 
-Save the numbers ledger in an `ad-spend-watch/` folder in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.
+Save under ad spend watch.

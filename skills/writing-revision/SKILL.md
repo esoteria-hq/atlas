@@ -1,8 +1,17 @@
 ---
-name: writing-revision
+name: "writing-revision"
 description: "Draft or revise any kind of writing so it is clearer, better structured, and more effective for its audience. Use for essays, emails, memos, articles, narratives, speeches, social posts, marketing copy, personal writing, documentation, technical writing, reports, proposals, and mixed-format prose while preserving meaning and facts."
 ---
 
+---
+name: Writing revision
+description: >-
+  Draft or revise any kind of writing so it is clearer, better structured, and
+  more effective for its audience. Use for essays, emails, memos, articles,
+  narratives, speeches, social posts, marketing copy, personal writing,
+  documentation, technical writing, reports, proposals, and mixed-format prose
+  while preserving meaning and facts.
+---
 Use this skill to improve any kind of writing while preserving the writer's intent, factual claims, audience fit, and useful voice.
 
 ## Workflow

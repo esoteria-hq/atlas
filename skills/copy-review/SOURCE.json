@@ -1,11 +1,13 @@
 {
   "name": "copy-review",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "product-marketer",
       "skill": "copy-review",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "product-marketer"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "f387d55cbfe3da56cf4daec46a78f5b52119be07e808731003199225973e1f12"
+        "SKILL.md": "e713bec04a5e71046fbdc1507257760bc66ad24713c48a1ca68a6980ba00f1bd"
       }
     }
   ]

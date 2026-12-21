@@ -1,0 +1,22 @@
+{
+  "name": "expert-packet",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "import-bot",
+      "skill": "expert-packet",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "import-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "175f5cba5303f05d03ae5e4d2c5acfb343fe1022bb27c70994f6799ae4d88701"
+      }
+    }
+  ]
+}

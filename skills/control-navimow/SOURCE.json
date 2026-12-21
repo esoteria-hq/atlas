@@ -1,0 +1,22 @@
+{
+  "name": "control-navimow",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "home-robots",
+      "skill": "Control Navimow",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "home-robots"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "19d772d50695ecfab7d3a13d61ee6cf744f1c6e3699a7a4ca1a81e23501249be"
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "seo-aeo-desk--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "seo-aeo-desk",
+      "skill": "Getting started",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "seo-aeo-desk"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "38c91b079494fd5a515a509158acf83eabfbdfc626f3fe52cba924cd8c1d5cb4"
+      }
+    }
+  ]
+}

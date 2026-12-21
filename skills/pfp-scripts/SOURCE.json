@@ -1,0 +1,22 @@
+{
+  "name": "pfp-scripts",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "pfp-bot",
+      "skill": "pfp-scripts",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "pfp-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "edfda5c78409236186294974332ac98a1fbdbeafabb05cec04ffc204713ce40a"
+      }
+    }
+  ]
+}

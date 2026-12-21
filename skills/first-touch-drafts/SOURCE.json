@@ -1,0 +1,22 @@
+{
+  "name": "first-touch-drafts",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "signal-prospector",
+      "skill": "first-touch-drafts",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "signal-prospector"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "42d9f96cde1bfa81862059092b734028f65a6ecdecf25169e3d1f78415ca82b8"
+      }
+    }
+  ]
+}

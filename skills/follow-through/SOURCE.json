@@ -1,0 +1,22 @@
+{
+  "name": "follow-through",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "sell-bot",
+      "skill": "follow-through",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "sell-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "78361f0416f5fab256830721ddc2ae2861e03e818bea7a0b9ac6c789af80e415"
+      }
+    }
+  ]
+}

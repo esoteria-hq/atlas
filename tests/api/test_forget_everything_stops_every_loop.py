@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 import atlas
 from atlas.api.own_work import ALL_OWN_WORK
+from atlas.one_off_tasks import GOES_ON_THROUGH_FORGET
 from atlas.store import forget_everything
 from atlas.store.forgetting import Forgetting, Phase, Step
 from atlas.store.rolodex_pages import Change, write
@@ -49,6 +50,7 @@ ALLOWED = {
     ("api/ws.py", "_answer_into"),
     ("api/auth.py", "OpenSockets.carry.<locals>.close_once_ended"),
 }
+ALLOWED_ONE_OFFS = {f"one-off {kind}" for kind in GOES_ON_THROUGH_FORGET}
 
 
 @pytest.fixture
@@ -95,6 +97,10 @@ def running(monkeypatch: pytest.MonkeyPatch) -> list[str]:
             if code is None or not code.co_filename.startswith(ENGINE):
                 continue
             where = str(Path(code.co_filename).relative_to(ENGINE))
+            if (where, code.co_qualname) == ("one_off_tasks.py", "_run") and (
+                task.get_name() in ALLOWED_ONE_OFFS
+            ):
+                continue
             if (where, code.co_qualname) not in ALLOWED:
                 alive.append(f"{code.co_qualname} ({code.co_filename}:{code.co_firstlineno})")
 

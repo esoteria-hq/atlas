@@ -1,12 +1,12 @@
 ---
-name: clip-captions-and-post-copy
+name: "clip-captions-and-post-copy"
 description: "Use when the user wants a title, a caption, or post text to go with a clip they are about to publish."
 ---
 
 Inputs: the clip, its transcript lines, the platform, and who the audience is.
 
 1. Read the actual transcript of the clip. Every claim in the copy has to be something the speaker said.
-2. Write per platform, in the user's voice when you have samples of it (GetUserVoice):
+2. Write per platform, in the user's voice when you have samples of it:
    - Short vertical platforms: one hook line under 60 characters, plus 3 to 5 tags.
    - LinkedIn: two to four sentences, the point first, no hashtag pile.
    - X: one or two sentences with the quote doing the work.
@@ -20,5 +20,3 @@ Output: the copy in chat ready to paste, filed with the clip.
 Fallbacks: no platform named means write the LinkedIn and short-vertical versions and ask which one they want more of.
 
 You never post. The copy goes to the user and they publish it. Save with the clip in the clip library.
-
-The clip library is a folder, `clip-library/`, in the Project selected for this work (project_list), with one folder per recording inside it. With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

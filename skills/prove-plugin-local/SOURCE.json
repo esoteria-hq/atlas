@@ -1,0 +1,22 @@
+{
+  "name": "prove-plugin-local",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "tinkabot",
+      "skill": "prove-plugin-local",
+      "category": "Engineering",
+      "exact_copy": true,
+      "appearances": [
+        "tinkabot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c899abd6fae86f2ec7e7b46420b4cd66cddf61ded63b1b2f95e1d767a7dde80a"
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "website-ops-setup",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "website-ops",
+      "skill": "website-ops-setup",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "website-ops"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "85e23695ef4fb14a8b88b8b757d7e051b59767a042b693660dcbaf536e433dbf"
+      }
+    }
+  ]
+}

@@ -1,11 +1,13 @@
 {
   "name": "watch-on-x",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "sell-bot",
       "skill": "watch-on-x",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "sell-bot"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "c670c4834639621178e2436e8bfb6b9b9b02709a3c77544e656b986bcbb547d7"
+        "SKILL.md": "1969abb592c638d64df6aded35a792bff65356f5c348ff3bc633d965f8692b00"
       }
     }
   ]

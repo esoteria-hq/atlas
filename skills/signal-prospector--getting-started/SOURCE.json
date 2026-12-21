@@ -1,0 +1,22 @@
+{
+  "name": "signal-prospector--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "signal-prospector",
+      "skill": "getting-started",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "signal-prospector"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "0695257895fe3412f694c20462633b507f05fea2857be986fe620bd3ffafe4f0"
+      }
+    }
+  ]
+}

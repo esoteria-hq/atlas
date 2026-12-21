@@ -1,11 +1,13 @@
 {
   "name": "marketing-brief-out",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "product-marketer",
       "skill": "brief-out",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "product-marketer"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "683ec7d29f401d9e37cd89b294c40e7073ca458cd9bb857bb9d0e8168be88365"
+        "SKILL.md": "fe8acc908be41be1c0268277d1b603e68344c19b1101c18bfc7b236d69e81530"
       }
     }
   ]

@@ -12,6 +12,7 @@ from typing import Any
 from atlas import config
 from atlas.memory import forget as memory_forget
 from atlas.model_settings import Effort
+from atlas.skills import teammate_skills
 from atlas.store import sessions
 from atlas.store.chat_options import UNSET, ChatOptions, Unset
 from atlas.store.db import transaction
@@ -25,7 +26,7 @@ DEFAULT_AVATAR_SHAPE = "circle"
 _COLUMNS = (
     "id, name, label, description, avatar_color, avatar_shape, is_primary, hidden, pinned,"
     " session_id, model_override, effort_override, created_by_teammate_id, created_at,"
-    " updated_at, deleted"
+    " updated_at, deleted, template_slug"
 )
 
 
@@ -49,6 +50,7 @@ class Teammate:
     created_at: float
     updated_at: float
     deleted: bool
+    template_slug: str | None = None
 
 
 @dataclass(frozen=True)
@@ -73,6 +75,7 @@ class TeammateCreateOptions:
     model_override: str | None = None
     effort_override: Effort | None = None
     created_by_teammate_id: str | None = None
+    template_slug: str | None = None
 
 
 @dataclass(frozen=True)
@@ -108,6 +111,7 @@ def _from_row(row: tuple[Any, ...]) -> Teammate:
         created_at=float(row[13]),
         updated_at=float(row[14]),
         deleted=bool(row[15]),
+        template_slug=str(row[16]) if len(row) > 16 and row[16] is not None else None,
     )
 
 
@@ -212,8 +216,8 @@ def create_teammate(
             "INSERT INTO teammates ("
             "id, name, label, description, avatar_color, avatar_shape, is_primary, hidden,"
             " pinned, session_id, model_override, effort_override, created_by_teammate_id,"
-            " created_at, updated_at, deleted"
-            ") VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, 0)",
+            " created_at, updated_at, deleted, template_slug"
+            ") VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, 0, ?)",
             (
                 teammate_id,
                 name,
@@ -228,6 +232,7 @@ def create_teammate(
                 options.created_by_teammate_id,
                 now,
                 now,
+                options.template_slug,
             ),
         )
     created = get_teammate(database, teammate_id)
@@ -435,6 +440,7 @@ def delete_teammate(database: sqlite3.Connection, teammate_id: str, *, now: floa
             (teammate_id,),
         )
     memory_forget.forget_by_teammate(teammate_id, now=now)
+    teammate_skills.delete_all(teammate_id)
 
 
 def counts_by_teammate(database: sqlite3.Connection) -> tuple[dict[str, int], dict[str, int]]:

@@ -1,0 +1,22 @@
+{
+  "name": "pipeline-pulse",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "pipeline-health-and-forecast",
+      "skill": "pipeline-pulse",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "pipeline-health-and-forecast"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "fd4850b73eab50647973fd8fe3a0976c7efe351203da79329df91b6c3af80dcc"
+      }
+    }
+  ]
+}

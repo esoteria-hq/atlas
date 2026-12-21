@@ -1,11 +1,13 @@
 {
   "name": "test-before-merge",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "seed-a91e4c",
       "skill": "swe-bot-test",
       "category": "Engineering",
+      "exact_copy": true,
       "appearances": [
         "seed-a91e4c"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "e74ca68b676ad0b94a80b52e12ce2f3c5180612641003b1cfd4cf10260eed2b0"
+        "SKILL.md": "d75cc642b57b9d8ebe6a63609dbf4dabb2e4a2d0e10039164f97dc3e73373a15"
       }
     }
   ]

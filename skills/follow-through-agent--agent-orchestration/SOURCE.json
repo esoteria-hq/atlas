@@ -1,0 +1,22 @@
+{
+  "name": "follow-through-agent--agent-orchestration",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "follow-through-agent",
+      "skill": "agent-orchestration",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "follow-through-agent"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "0d3287931d99f731ff6af35d2766da8f72cfb2fb43cafda85d071b318e61697b"
+      }
+    }
+  ]
+}

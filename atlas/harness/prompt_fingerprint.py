@@ -25,6 +25,7 @@ SOURCES: tuple[str, ...] = (
     "atlas.harness.proactivity_section",
     "atlas.harness.chat_instructions",
     "atlas.harness.teammate_prompt",
+    "atlas.marketplace_templates",
     "atlas.harness.code_prompt",
     "atlas.harness.slim_chat_prompt",
     "atlas.harness.computer_sections",

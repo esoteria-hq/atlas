@@ -1,11 +1,13 @@
 {
   "name": "check-budget-pace",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "fuse",
       "skill": "Check budget pace",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "fuse"
       ],

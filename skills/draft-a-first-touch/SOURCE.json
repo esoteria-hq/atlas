@@ -1,0 +1,22 @@
+{
+  "name": "draft-a-first-touch",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "pg",
+      "skill": "Draft a first touch",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "pg"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "7619df6ef27e1e8117e647c3894fd87d4f2c6536121fdc9e115f43f7e39f13a8"
+      }
+    }
+  ]
+}

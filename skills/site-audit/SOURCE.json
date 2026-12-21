@@ -1,11 +1,13 @@
 {
   "name": "site-audit",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "website-ops",
       "skill": "site-audit",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "website-ops"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "8c538879769bd20c7b02d5220a1ba19146de98fef2b820fece41a9b9c0cf17c9"
+        "SKILL.md": "81dcef8fb62c2949107a8356fc0dd655e266aac8852fb5e7f35935c9d0a32162"
       }
     }
   ],

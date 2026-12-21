@@ -1,0 +1,22 @@
+{
+  "name": "collect-accounts",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "import-bot",
+      "skill": "collect-accounts",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "import-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "888df4b1e2409d549f9f4858c1459807f54b7cbce944c5d0a7d4ff54ac877297"
+      }
+    }
+  ]
+}

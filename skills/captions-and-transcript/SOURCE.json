@@ -1,11 +1,13 @@
 {
   "name": "captions-and-transcript",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "best-video-editor",
       "skill": "Captions and transcript",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "best-video-editor"
       ],

@@ -1,0 +1,22 @@
+{
+  "name": "haggle-setup",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "haggle-bot",
+      "skill": "haggle-setup",
+      "category": "From Grok Bot Team",
+      "exact_copy": true,
+      "appearances": [
+        "haggle-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "0b4ebb099a459be84f543bac9e9d744d9dbdd9a645be8b0e4c9faa97a0716d96"
+      }
+    }
+  ]
+}
