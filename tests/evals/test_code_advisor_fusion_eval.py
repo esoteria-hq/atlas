@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from evals.code_advisor_fusion.run import (
+    TaskMetrics,
     format_comparison_markdown,
     run_suite,
     summarize_mode,
@@ -50,3 +51,38 @@ async def test_code_advisor_fusion_eval_dry_run_compares_single_and_fusion() -> 
     assert "Fusion delta:" in report
     assert subset[0].task_id in report
     assert subset[1].task_id in report
+
+
+def test_summarize_mode_uses_total_sent_input_for_cache_hit_pct() -> None:
+    metrics = [
+        TaskMetrics(
+            task_id="t1",
+            category="parser",
+            mode="single",
+            passed=True,
+            writer_model="gpt-6-luna",
+            advisor_model=None,
+            advisor_effort="",
+            cost_usd=0.005,
+            input_tokens=10_000,
+            cached_input_tokens=8_500,
+            cache_hit_pct=85.0,
+            tool_calls=6,
+            advisor_calls=0,
+            advisor_phases={"plan": 0, "working": 0, "verify": 0},
+            elapsed_s=12.0,
+            verifier_tail="1 passed",
+            uncached_input_tokens=500,
+            cache_write_tokens=1_000,
+            output_tokens=1_200,
+            reasoning_tokens=800,
+            model_calls=4,
+            tool_errors=1,
+        )
+    ]
+    summary = summarize_mode("single", metrics)
+    assert summary.cache_hit_pct == 85.0
+    assert summary.avg_input_tokens == 10_000
+    assert summary.avg_output_tokens == 1_200
+    assert summary.avg_model_calls == 4.0
+    assert summary.total_tool_errors == 1

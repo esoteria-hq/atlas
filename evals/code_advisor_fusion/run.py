@@ -10,6 +10,7 @@ import argparse
 import asyncio
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import time
@@ -20,7 +21,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal, cast
 
-from atlas import config
+from atlas import config, paths
 from atlas.harness.agent import Agent
 from atlas.harness.events import ToolComplete, ToolStart
 from atlas.harness.openai_transport import client_from_config
@@ -38,6 +39,8 @@ from evals.code_advisor_fusion.tasks import (
 from evals.runner import vault_key
 
 type RunMode = Literal["single", "fusion"]
+_SCRIPT_PATH = str(Path(__file__).resolve())
+_REPO_ROOT = str(Path(__file__).resolve().parents[2])
 
 
 @dataclass(frozen=True)
@@ -60,6 +63,12 @@ class TaskMetrics:
     advisor_phases: dict[str, int]
     elapsed_s: float
     verifier_tail: str
+    uncached_input_tokens: int = 0
+    cache_write_tokens: int = 0
+    output_tokens: int = 0
+    reasoning_tokens: int = 0
+    model_calls: int = 0
+    tool_errors: int = 0
 
 
 @dataclass(frozen=True)
@@ -75,10 +84,14 @@ class ModeSummary:
     cache_hit_pct: float
     avg_elapsed_s: float
     advisor_calls: int
+    avg_input_tokens: int = 0
+    avg_output_tokens: int = 0
+    avg_model_calls: float = 0.0
+    total_tool_errors: int = 0
 
 
 def summarize_mode(mode: RunMode, results: Sequence[TaskMetrics]) -> ModeSummary:
-    """Compute aggregate pass rate, cost, cache hit %, and timing for `results`."""
+    """Compute aggregate pass rate, cost, tokens, cache hit %, errors, and timing for `results`."""
     count = len(results)
     if count == 0:
         return ModeSummary(mode, 0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0)
@@ -86,6 +99,9 @@ def summarize_mode(mode: RunMode, results: Sequence[TaskMetrics]) -> ModeSummary
     total_cost = sum(item.cost_usd for item in results)
     total_in = sum(item.input_tokens for item in results)
     total_cached = sum(item.cached_input_tokens for item in results)
+    total_out = sum(item.output_tokens for item in results)
+    total_calls = sum(item.model_calls for item in results)
+    total_errors = sum(item.tool_errors for item in results)
     total_elapsed = sum(item.elapsed_s for item in results)
     total_advisor = sum(item.advisor_calls for item in results)
     return ModeSummary(
@@ -93,11 +109,15 @@ def summarize_mode(mode: RunMode, results: Sequence[TaskMetrics]) -> ModeSummary
         tasks=count,
         passed=passed,
         pass_rate_pct=round((passed / count) * 100.0, 1),
-        avg_cost_usd=round(total_cost / count, 4),
-        total_cost_usd=round(total_cost, 4),
+        avg_cost_usd=round(total_cost / count, 5),
+        total_cost_usd=round(total_cost, 5),
         cache_hit_pct=round((total_cached / total_in) * 100.0, 1) if total_in else 0.0,
         avg_elapsed_s=round(total_elapsed / count, 2),
         advisor_calls=total_advisor,
+        avg_input_tokens=round(total_in / count),
+        avg_output_tokens=round(total_out / count),
+        avg_model_calls=round(total_calls / count, 1),
+        total_tool_errors=total_errors,
     )
 
 
@@ -114,66 +134,116 @@ def format_comparison_markdown(
         summaries.append(summarize_mode("fusion", fusion_results))
 
     lines.append(
-        "| Mode | Pass rate | Passed | Avg cost ($) | Cache hit % | Avg time (s) | Advisor calls |"
+        "| Mode | Pass rate | Passed | Avg cost ($) | Avg in tok | Avg out tok "
+        "| Cache hit % | Avg calls | Tool errs | Avg time (s) | Advisor calls |"
     )
-    lines.append("| --- | ---: | ---: | ---: | ---: | ---: | ---: |")
+    lines.append("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
     for s in summaries:
         lines.append(
             f"| `{s.mode}` | {s.pass_rate_pct:.1f}% | {s.passed}/{s.tasks} | "
-            f"${s.avg_cost_usd:.4f} | {s.cache_hit_pct:.1f}% | {s.avg_elapsed_s:.2f} | "
-            f"{s.advisor_calls} |"
+            f"${s.avg_cost_usd:.5f} | {s.avg_input_tokens:,} | {s.avg_output_tokens:,} | "
+            f"{s.cache_hit_pct:.1f}% | {s.avg_model_calls:.1f} | {s.total_tool_errors} | "
+            f"{s.avg_elapsed_s:.2f} | {s.advisor_calls} |"
         )
 
     if single_results and fusion_results:
         s_sum = summaries[0]
         f_sum = summaries[1]
         delta_pp = round(f_sum.pass_rate_pct - s_sum.pass_rate_pct, 1)
-        delta_cost = round(f_sum.avg_cost_usd - s_sum.avg_cost_usd, 4)
+        delta_cost = round(f_sum.avg_cost_usd - s_sum.avg_cost_usd, 5)
         sign_pp = "+" if delta_pp >= 0 else ""
         sign_cost = "+" if delta_cost >= 0 else ""
         lines.extend(
             [
                 "",
                 f"**Fusion delta:** {sign_pp}{delta_pp:.1f} pp pass rate, "
-                f"{sign_cost}${delta_cost:.4f} avg cost/task.",
+                f"{sign_cost}${delta_cost:.5f} avg cost/task.",
             ]
         )
 
     lines.extend(["", "## Per-task breakdown", ""])
     lines.append(
-        "| Task | Category | Mode | Pass | Cost ($) | Cache % | Advisor calls | Time (s) |"
+        "| Task | Category | Mode | Pass | Cost ($) | In tok | Out tok "
+        "| Cache % | Calls | Tool errs | Advisor | Time (s) |"
     )
-    lines.append("| --- | --- | --- | --- | ---: | ---: | ---: | ---: |")
+    lines.append(
+        "| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"
+    )
     for item in [*single_results, *fusion_results]:
         verdict = "PASS" if item.passed else "FAIL"
         lines.append(
             f"| `{item.task_id}` | {item.category} | `{item.mode}` | {verdict} | "
-            f"${item.cost_usd:.4f} | {item.cache_hit_pct:.1f}% | {item.advisor_calls} | "
-            f"{item.elapsed_s:.2f} |"
+            f"${item.cost_usd:.5f} | {item.input_tokens:,} | {item.output_tokens:,} | "
+            f"{item.cache_hit_pct:.1f}% | {item.model_calls} | {item.tool_errors} | "
+            f"{item.advisor_calls} | {item.elapsed_s:.2f} |"
         )
     return "\n".join(lines) + "\n"
 
 
-def _usage_totals(connection: object, session_id: str) -> tuple[float, int, int]:
+@dataclass(frozen=True)
+class _UsageTotals:
+    cost_usd: float
+    uncached_input_tokens: int
+    cached_tokens: int
+    cache_write_tokens: int
+    output_tokens: int
+    reasoning_tokens: int
+    model_calls: int
+
+    @property
+    def total_input_tokens(self) -> int:
+        return self.uncached_input_tokens + self.cached_tokens + self.cache_write_tokens
+
+
+def _usage_totals(connection: object, session_id: str) -> _UsageTotals:
     import sqlite3
 
     db = cast(sqlite3.Connection, connection)
     row = db.execute(
         "SELECT COALESCE(SUM(cost_usd), 0.0), COALESCE(SUM(input_tokens), 0), "
-        "COALESCE(SUM(cached_tokens), 0) FROM usage WHERE session_id = ?",
+        "COALESCE(SUM(cached_tokens), 0), COALESCE(SUM(cache_write_tokens), 0), "
+        "COALESCE(SUM(output_tokens), 0), COALESCE(SUM(reasoning_tokens), 0), "
+        "COUNT(*) FROM usage WHERE session_id = ?",
         (session_id,),
     ).fetchone()
     if row is None:
-        return 0.0, 0, 0
-    return float(row[0]), int(row[1]), int(row[2])
+        return _UsageTotals(0.0, 0, 0, 0, 0, 0, 0)
+    return _UsageTotals(
+        cost_usd=float(row[0]),
+        uncached_input_tokens=int(row[1]),
+        cached_tokens=int(row[2]),
+        cache_write_tokens=int(row[3]),
+        output_tokens=int(row[4]),
+        reasoning_tokens=int(row[5]),
+        model_calls=int(row[6]),
+    )
+
+
+def _seed_api_keys_from_keys_env() -> None:
+    """Populate missing provider API keys from `~/.atlas/keys.env` before swapping `ATLAS_HOME`."""
+    key_file = paths.atlas_home() / "keys.env"
+    if not key_file.is_file():
+        return
+    try:
+        lines = key_file.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        name, _, value = line.partition("=")
+        key = name.strip()
+        val = value.strip().strip('"').strip("'")
+        if key and val and not os.environ.get(key):
+            os.environ[key] = val
 
 
 @dataclass(frozen=True)
 class _RunTurnStats:
-    cost_usd: float
-    input_tokens: int
-    cached_tokens: int
+    usage: _UsageTotals
     tool_calls: int
+    tool_errors: int
     advisor_calls: int
     advisor_phases: dict[str, int]
 
@@ -221,6 +291,7 @@ async def _execute_code_turn(
         else client_from_config(writer_model)
     )
     tool_calls = 0
+    tool_errors = 0
     advisor_calls = 0
     advisor_phases: dict[str, int] = {"plan": 0, "working": 0, "verify": 0}
     with closing(connect()) as connection:
@@ -272,15 +343,14 @@ async def _execute_code_turn(
                     phase = str(event.arguments.get("phase") or "")
                     if phase in advisor_phases:
                         advisor_phases[phase] += 1
-            elif isinstance(event, ToolComplete):
-                pass
+            elif isinstance(event, ToolComplete) and not event.ok:
+                tool_errors += 1
         await agent.aclose()
-        cost_usd, input_tokens, cached_tokens = _usage_totals(connection, session_id)
+        usage = _usage_totals(connection, session_id)
     return _RunTurnStats(
-        cost_usd=cost_usd,
-        input_tokens=input_tokens,
-        cached_tokens=cached_tokens,
+        usage=usage,
         tool_calls=tool_calls,
+        tool_errors=tool_errors,
         advisor_calls=advisor_calls,
         advisor_phases=advisor_phases,
     )
@@ -299,6 +369,8 @@ async def run_one_task(
     """Execute `task` inside an isolated throwaway profile and git repo, then run hidden tests."""
     started = time.monotonic()
     effective_advisor = advisor_model if mode == "fusion" else None
+    if not dry_run:
+        _seed_api_keys_from_keys_env()
     previous_home = os.environ.get("ATLAS_HOME")
     previous_vault = os.environ.get("ATLAS_VAULT_KEY")
     cleared_keys: dict[str, str] = {}
@@ -338,9 +410,9 @@ async def run_one_task(
             os.environ.update(cleared_keys)
 
     elapsed = round(time.monotonic() - started, 2)
-    cache_pct = (
-        round((stats.cached_tokens / stats.input_tokens) * 100.0, 1) if stats.input_tokens else 0.0
-    )
+    usage = stats.usage
+    total_input = usage.total_input_tokens
+    cache_pct = round((usage.cached_tokens / total_input) * 100.0, 1) if total_input else 0.0
     tail = "\n".join(verifier_out.splitlines()[-6:])
     return TaskMetrics(
         task_id=task.task_id,
@@ -350,16 +422,65 @@ async def run_one_task(
         writer_model=writer_model,
         advisor_model=effective_advisor,
         advisor_effort=advisor_effort if effective_advisor else "",
-        cost_usd=round(stats.cost_usd, 6),
-        input_tokens=stats.input_tokens,
-        cached_input_tokens=stats.cached_tokens,
+        cost_usd=round(usage.cost_usd, 6),
+        input_tokens=total_input,
+        cached_input_tokens=usage.cached_tokens,
         cache_hit_pct=cache_pct,
         tool_calls=stats.tool_calls,
         advisor_calls=stats.advisor_calls,
         advisor_phases=stats.advisor_phases,
         elapsed_s=elapsed,
         verifier_tail=tail,
+        uncached_input_tokens=usage.uncached_input_tokens,
+        cache_write_tokens=usage.cache_write_tokens,
+        output_tokens=usage.output_tokens,
+        reasoning_tokens=usage.reasoning_tokens,
+        model_calls=usage.model_calls,
+        tool_errors=stats.tool_errors,
     )
+
+
+async def _run_task_subprocess(
+    task: CodingTask,
+    *,
+    mode: RunMode,
+    writer_model: str,
+    advisor_model: str,
+    advisor_effort: CodeAdvisorEffort,
+    step_budget: int,
+    dry_run: bool,
+) -> TaskMetrics:
+    cmd = [
+        sys.executable,
+        _SCRIPT_PATH,
+        "--worker-task",
+        task.task_id,
+        "--mode",
+        mode,
+        "--writer-model",
+        writer_model,
+        "--advisor-model",
+        advisor_model,
+        "--advisor-effort",
+        advisor_effort,
+        "--step-budget",
+        str(step_budget),
+    ]
+    if dry_run:
+        cmd.append("--dry-run")
+    proc = await asyncio.create_subprocess_exec(
+        *cmd,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+        env={**os.environ, "PYTHONPATH": _REPO_ROOT},
+    )
+    stdout_bytes, stderr_bytes = await proc.communicate()
+    if proc.returncode != 0:
+        err = stderr_bytes.decode("utf-8", errors="replace").strip()
+        raise subprocess.CalledProcessError(proc.returncode or 1, cmd, stderr=err)
+    lines = [ln for ln in stdout_bytes.decode("utf-8", errors="replace").splitlines() if ln.strip()]
+    data = json.loads(lines[-1])
+    return TaskMetrics(**data)
 
 
 async def run_suite(
@@ -371,14 +492,19 @@ async def run_suite(
     advisor_effort: CodeAdvisorEffort,
     step_budget: int = 40,
     dry_run: bool = False,
+    concurrency: int = 1,
 ) -> tuple[list[TaskMetrics], list[TaskMetrics]]:
     """Run all selected `tasks` in `single`, `fusion`, or both (`compare`) modes."""
     single_out: list[TaskMetrics] = []
     fusion_out: list[TaskMetrics] = []
     modes: tuple[RunMode, ...] = ("single", "fusion") if mode == "compare" else (mode,)
-    for run_mode in modes:
-        for task in tasks:
-            result = await run_one_task(
+    jobs: list[tuple[RunMode, CodingTask]] = [
+        (run_mode, task) for run_mode in modes for task in tasks
+    ]
+
+    if concurrency <= 1:
+        results = [
+            await run_one_task(
                 task,
                 mode=run_mode,
                 writer_model=writer_model,
@@ -387,10 +513,30 @@ async def run_suite(
                 step_budget=step_budget,
                 dry_run=dry_run,
             )
-            if run_mode == "single":
-                single_out.append(result)
-            else:
-                fusion_out.append(result)
+            for run_mode, task in jobs
+        ]
+    else:
+        sem = asyncio.Semaphore(concurrency)
+
+        async def _bounded(run_mode: RunMode, task: CodingTask) -> TaskMetrics:
+            async with sem:
+                return await _run_task_subprocess(
+                    task,
+                    mode=run_mode,
+                    writer_model=writer_model,
+                    advisor_model=advisor_model,
+                    advisor_effort=advisor_effort,
+                    step_budget=step_budget,
+                    dry_run=dry_run,
+                )
+
+        results = list(await asyncio.gather(*(_bounded(m, t) for m, t in jobs)))
+
+    for result in results:
+        if result.mode == "single":
+            single_out.append(result)
+        else:
+            fusion_out.append(result)
     return single_out, fusion_out
 
 
@@ -406,13 +552,57 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--step-budget", type=int, default=40)
     parser.add_argument("--tasks", default="", help="Comma-separated task ids (default: all)")
+    parser.add_argument("--concurrency", type=int, default=1, help="Parallel worker processes")
+    parser.add_argument("--worker-task", default="", help=argparse.SUPPRESS)
     parser.add_argument("--dry-run", action="store_true", help="Run offline on FakeOpenAI ($0)")
     parser.add_argument("--save", action="store_true", help="Write JSON and Markdown into results/")
     return parser.parse_args(argv)
 
 
+def _save_report(
+    args: argparse.Namespace,
+    single_out: Sequence[TaskMetrics],
+    fusion_out: Sequence[TaskMetrics],
+    report: str,
+) -> None:
+    results_dir = Path(__file__).parent / "results"
+    results_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+    tag = f"{stamp}-{args.mode}{'-dry' if args.dry_run else ''}"
+    payload = {
+        "timestamp_utc": stamp,
+        "mode": args.mode,
+        "writer_model": args.writer_model,
+        "advisor_model": args.advisor_model,
+        "advisor_effort": args.advisor_effort,
+        "dry_run": args.dry_run,
+        "single": [asdict(item) for item in single_out],
+        "fusion": [asdict(item) for item in fusion_out],
+    }
+    (results_dir / f"{tag}.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    (results_dir / f"{tag}.md").write_text(report, encoding="utf-8")
+    print(f"Saved results to {results_dir / tag}.{{json,md}}")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parse_args(argv)
+    if args.worker_task:
+        task = TASKS_BY_ID[args.worker_task]
+        run_mode: RunMode = "single" if args.mode == "single" else "fusion"
+        metric = asyncio.run(
+            run_one_task(
+                task,
+                mode=run_mode,
+                writer_model=args.writer_model,
+                advisor_model=args.advisor_model,
+                advisor_effort=cast(CodeAdvisorEffort, args.advisor_effort),
+                step_budget=args.step_budget,
+                dry_run=args.dry_run,
+            )
+        )
+        print(json.dumps(asdict(metric)))
+        return 0
+
     if args.tasks.strip():
         selected: list[CodingTask] = []
         for raw_id in args.tasks.split(","):
@@ -433,31 +623,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             advisor_effort=cast(CodeAdvisorEffort, args.advisor_effort),
             step_budget=args.step_budget,
             dry_run=args.dry_run,
+            concurrency=max(1, args.concurrency),
         )
     )
     report = format_comparison_markdown(single_out, fusion_out)
     print(report)
-
     if args.save:
-        results_dir = Path(__file__).parent / "results"
-        results_dir.mkdir(parents=True, exist_ok=True)
-        stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
-        tag = f"{stamp}-{args.mode}{'-dry' if args.dry_run else ''}"
-        payload = {
-            "timestamp_utc": stamp,
-            "mode": args.mode,
-            "writer_model": args.writer_model,
-            "advisor_model": args.advisor_model,
-            "advisor_effort": args.advisor_effort,
-            "dry_run": args.dry_run,
-            "single": [asdict(item) for item in single_out],
-            "fusion": [asdict(item) for item in fusion_out],
-        }
-        (results_dir / f"{tag}.json").write_text(
-            json.dumps(payload, indent=2) + "\n", encoding="utf-8"
-        )
-        (results_dir / f"{tag}.md").write_text(report, encoding="utf-8")
-        print(f"Saved results to {results_dir / tag}.{{json,md}}")
+        _save_report(args, single_out, fusion_out, report)
     return 0
 
 
