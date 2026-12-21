@@ -15,6 +15,7 @@ from atlas.store.db import transaction
 type MemoryKind = Literal["profile", "journal"]
 
 MAX_FACT_CHARS = 500
+MAX_TEMPLATE_FACT_CHARS = 16_384
 MAX_PROFILE_ENTRIES = 100
 
 _COLUMNS = "id, teammate_id, kind, fact, learned_at, source_session_id"
@@ -42,6 +43,8 @@ class FactSource:
 
     kind: MemoryKind = "profile"
     source_session_id: str | None = None
+    max_chars: int = MAX_FACT_CHARS
+    preserve_newlines: bool = False
 
 
 DEFAULT_FACT_SOURCE = FactSource()
@@ -75,11 +78,13 @@ def _from_row(row: tuple[Any, ...]) -> TeammateMemory:
     )
 
 
-def _clean_fact(raw: str) -> str:
-    cleaned = " ".join(raw.split())
+def _clean_fact(
+    raw: str, *, max_chars: int = MAX_FACT_CHARS, preserve_newlines: bool = False
+) -> str:
+    cleaned = raw.strip() if preserve_newlines else " ".join(raw.split())
     if not cleaned:
         raise ValueError("Memory fact cannot be empty.")
-    return cleaned[:MAX_FACT_CHARS].rstrip()
+    return cleaned[:max_chars].rstrip()
 
 
 def _normalized(text: str) -> str:
@@ -95,8 +100,12 @@ def write_fact(
     source: FactSource = DEFAULT_FACT_SOURCE,
 ) -> TeammateMemory:
     """Save a fact into a Teammate's profile or journal. Dedupes case-insensitively per
-    `(teammate_id, kind)`, caps facts at 500 chars, and caps profile memory at 100 entries."""
-    cleaned = _clean_fact(fact)
+    `(teammate_id, kind)`, caps facts at `source.max_chars` (default 500; template imports allow
+    verbatim multi-line instructions up to `MAX_TEMPLATE_FACT_CHARS`), and caps profile memory at
+    100 entries."""
+    cleaned = _clean_fact(
+        fact, max_chars=source.max_chars, preserve_newlines=source.preserve_newlines
+    )
     existing_rows = database.execute(
         f"SELECT {_COLUMNS} FROM teammate_memories"
         " WHERE teammate_id = ? AND kind = ? AND deleted = 0",
