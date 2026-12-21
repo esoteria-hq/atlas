@@ -332,6 +332,7 @@ async def once(
     database: sqlite3.Connection | None,
     *,
     side_pool: "SideCallPool | None" = None,
+    model_override: str | None = None,
 ) -> "ModelReply":
     """The call's reply from Claude (`claude_once`), `body` its Responses API call, signed in as
     `database`'s Settings chose (`signed_in_with`). Raises YourKeyNeeded, saying what to install,
@@ -353,7 +354,7 @@ async def once(
         waterfall_store.subscription_for(database, "claude") if database is not None else None
     )
     chosen_model = chosen_sub.model if chosen_sub else None
-    model = claude_side_model(request, chosen_model)
+    model = model_override or claude_side_model(request, chosen_model)
     return await claude_once.reply_to(
         request,
         body,

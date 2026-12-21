@@ -16,8 +16,17 @@ from atlas.api.contracts.code_tools import (
 from atlas.api.contracts.request_keys import Keyed
 
 type CodeEffort = Literal["low", "medium", "high"]
+type CodeAdvisorEffort = Literal["low", "medium", "high", "xhigh", "max"]
 type CodeGrantScope = Literal["tool", "shell_prefix", "unsandboxed_denied"]
 type CodeHarnessKind = Literal["atlas", "claude_code", "codex", "pi", "acp"]
+type CodeModelSource = Literal[
+    "subscription_claude",
+    "subscription_chatgpt",
+    "saved_key",
+    "api_key",
+    "profile_default",
+]
+type CodeModelFamily = Literal["claude", "openai", "gemini", "deepseek", "kimi", "other"]
 
 
 class CodeSessionView(BaseModel):
@@ -28,10 +37,13 @@ class CodeSessionView(BaseModel):
     session_id: str
     workspace_root: str
     device_id: str | None = None
+    device_name: str = ""
     branch: str = ""
     repo: str = ""
     approval_mode: CodeApprovalMode = "ask"
     advisor_model: str | None = None
+    advisor_effort: CodeAdvisorEffort | None = None
+    suggested_advisor_model: str | None = None
     model_override: str | None = None
     effort_override: CodeEffort | None = None
     step_budget: int = 90
@@ -51,7 +63,8 @@ class CodeSessionCreateParams(Keyed):
     session_id: str | None = Field(default=None, min_length=1, max_length=120)
     device_id: str | None = Field(default=None, min_length=1, max_length=120)
     approval_mode: CodeApprovalMode = "ask"
-    advisor_model: str | None = Field(default=None, min_length=1, max_length=120)
+    advisor_model: str | None = Field(default="auto", min_length=1, max_length=120)
+    advisor_effort: CodeAdvisorEffort | None = None
     model_override: str | None = Field(default=None, min_length=1, max_length=120)
     step_budget: Annotated[int, Field(ge=1, le=500)] = 90
     harness: Annotated[str, Field(min_length=1, max_length=64)] = "atlas"
@@ -107,12 +120,16 @@ class CodeSessionUpdateParams(Keyed):
     approval_mode: CodeApprovalMode | None = None
     advisor_model: str | None = Field(default=None, max_length=120)
     clear_advisor_model: bool = False
+    advisor_effort: CodeAdvisorEffort | None = None
+    clear_advisor_effort: bool = False
     model_override: str | None = Field(default=None, max_length=120)
     clear_model_override: bool = False
     effort_override: CodeEffort | None = None
     clear_effort_override: bool = False
     step_budget: Annotated[int, Field(ge=1, le=500)] | None = None
     workspace_root: str | None = Field(default=None, min_length=1)
+    device_id: str | None = Field(default=None, min_length=1, max_length=120)
+    clear_device_id: bool = False
     harness: str | None = Field(default=None, min_length=1, max_length=64)
 
 
@@ -189,6 +206,7 @@ class CodeSessionGitActionParams(Keyed):
     title: str | None = None
     body: str | None = None
     draft: bool = False
+    patch: str | None = None
 
 
 class CodeGitReposParams(BaseModel):
@@ -405,7 +423,42 @@ class CodeSessionHarnessesResult(BaseModel):
     harnesses: list[CodeHarnessChoice] = Field(default_factory=list[CodeHarnessChoice])
 
 
+class CodeModelChoice(BaseModel):
+    """One selectable writer or reviewer model backed by a connected subscription, saved key,
+    configured API key, or profile default."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    label: str
+    family: CodeModelFamily
+    source: CodeModelSource
+    source_label: str
+    is_default: bool = False
+
+
+class CodeSessionModelsParams(BaseModel):
+    """List models currently available to run as writer or reviewer in an Atlas Code session."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str | None = Field(default=None, min_length=1)
+
+
+class CodeSessionModelsResult(BaseModel):
+    """Selectable writer and reviewer models plus the active default and suggested Fusion critic."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    default_model: str
+    default_label: str
+    default_source_label: str
+    suggested_advisor_model: str
+    models: list[CodeModelChoice] = Field(default_factory=list[CodeModelChoice])
+
+
 __all__ = [
+    "CodeAdvisorEffort",
     "CodeEffort",
     "CodeGitActionResult",
     "CodeGitDiffResult",
@@ -417,6 +470,9 @@ __all__ = [
     "CodeGrantScope",
     "CodeHarnessChoice",
     "CodeHarnessKind",
+    "CodeModelChoice",
+    "CodeModelFamily",
+    "CodeModelSource",
     "CodeSessionCheckpointsParams",
     "CodeSessionCheckpointsResult",
     "CodeSessionCreateParams",
@@ -437,6 +493,8 @@ __all__ = [
     "CodeSessionHarnessesResult",
     "CodeSessionListParams",
     "CodeSessionListResult",
+    "CodeSessionModelsParams",
+    "CodeSessionModelsResult",
     "CodeSessionRestoreCheckpointParams",
     "CodeSessionRestoreCheckpointResult",
     "CodeSessionRunCommandParams",

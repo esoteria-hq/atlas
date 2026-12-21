@@ -19,6 +19,7 @@ from atlas.api.card_value import CARD_VALUE_ANSWERS
 from atlas.api.cart_handlers import CART_ANSWERS
 from atlas.api.cloud_secret_handlers import CLOUD_SECRET_ANSWERS
 from atlas.api.code_git_handlers import CODE_GIT_ANSWERS
+from atlas.api.code_import_handlers import CODE_IMPORT_ANSWERS
 from atlas.api.code_session_handlers import CODE_SESSION_ANSWERS
 from atlas.api.coding_harness_handlers import CODING_HARNESS_ANSWERS
 from atlas.api.coding_job_actions import CODING_JOB_ACTION_ANSWERS
@@ -90,6 +91,7 @@ from atlas.api.shares import SHARE_ANSWERS
 from atlas.api.skills import SKILL_ANSWERS
 from atlas.api.source_handlers import SOURCE_ANSWERS
 from atlas.api.speech_handlers import SPEECH_ANSWERS
+from atlas.api.ssh_device_handlers import CODE_DEVICE_ANSWERS
 from atlas.api.suggestion_events import SUGGESTION_EVENT_ANSWERS
 from atlas.api.sync_handlers import SYNC_ANSWERS
 from atlas.api.task_methods import TASK_ANSWERS
@@ -125,6 +127,8 @@ AREA_ANSWERS = (
     *CODING_HARNESS_ANSWERS,
     *CODE_SESSION_ANSWERS,
     *CODE_GIT_ANSWERS,
+    *CODE_IMPORT_ANSWERS,
+    *CODE_DEVICE_ANSWERS,
     *MODEL_KEY_ANSWERS,
     *WEB_SEARCH_ANSWERS,
     *IMAGE_ANSWERS,

@@ -97,38 +97,47 @@ class TodoWriteParams(BaseModel):
     )
 
 
+_TODO_SCHEMA = schema_from_model(
+    "Your task queue: the durable list of everything the user has asked for in this"
+    " task, across all your parallel streams of work.\n\n"
+    "When to use:\n"
+    "- The moment a request arrives, record it as a todo before dispatching or starting"
+    " it.\n"
+    "- Update statuses in real time: in_progress when its work starts, completed the"
+    " moment its result is delivered to the user, cancelled when the user drops it or"
+    " changes their mind.\n"
+    "- On every wake (a user message or a finished background task), reconcile the list"
+    " first: what's running, what landed, what to dispatch next.\n\n"
+    "States and parallelism:\n"
+    "- pending: not yet started. in_progress: actively being worked, by you or a"
+    " background worker. blocked: waiting on something only the user or someone else"
+    " can give. completed: result delivered to the user. cancelled: no longer needed.\n"
+    "- SEVERAL todos are normally in_progress at once, one per independent stream"
+    " running in parallel (each dispatched worker, plus at most one thing you are doing"
+    " inline). Never serialize independent streams just to keep a single one"
+    " in_progress.\n"
+    "- Keep the list current rather than perfect: cancel stale items instead of leaving"
+    " them pending, and prune long-finished ones when the list gets noisy.\n\n"
+    "Skip it for purely conversational replies and trivial one-step lookups you answer"
+    " inline immediately. Check actual results before marking completed, and explain"
+    " reopening completed or cancelled work in its note. The user reads each item: write"
+    " it for them, never naming a tool. A list grants no permission and is not proof of"
+    " completion; it holds at most 200 items. Returns the list as saved; the task note"
+    " shows its active items on every turn.",
+    TodoWriteParams,
+)
+_CODE_TODO_SCHEMA = schema_from_model(
+    "Update the durable to-do list for long multi-stage coding work (4+ independent milestones). "
+    "Skip for focused bug fixes and small features. Pass merge=true to update items by id or "
+    "merge=false to replace the list.",
+    TodoWriteParams,
+)
+
 register(
     _TOOL,
-    schema_from_model(
-        "Your task queue: the durable list of everything the user has asked for in this"
-        " task, across all your parallel streams of work.\n\n"
-        "When to use:\n"
-        "- The moment a request arrives, record it as a todo before dispatching or starting"
-        " it.\n"
-        "- Update statuses in real time: in_progress when its work starts, completed the"
-        " moment its result is delivered to the user, cancelled when the user drops it or"
-        " changes their mind.\n"
-        "- On every wake (a user message or a finished background task), reconcile the list"
-        " first: what's running, what landed, what to dispatch next.\n\n"
-        "States and parallelism:\n"
-        "- pending: not yet started. in_progress: actively being worked, by you or a"
-        " background worker. blocked: waiting on something only the user or someone else"
-        " can give. completed: result delivered to the user. cancelled: no longer needed.\n"
-        "- SEVERAL todos are normally in_progress at once, one per independent stream"
-        " running in parallel (each dispatched worker, plus at most one thing you are doing"
-        " inline). Never serialize independent streams just to keep a single one"
-        " in_progress.\n"
-        "- Keep the list current rather than perfect: cancel stale items instead of leaving"
-        " them pending, and prune long-finished ones when the list gets noisy.\n\n"
-        "Skip it for purely conversational replies and trivial one-step lookups you answer"
-        " inline immediately. Check actual results before marking completed, and explain"
-        " reopening completed or cancelled work in its note. The user reads each item: write"
-        " it for them, never naming a tool. A list grants no permission and is not proof of"
-        " completion; it holds at most 200 items. Returns the list as saved; the task note"
-        " shows its active items on every turn.",
-        TodoWriteParams,
-    ),
+    _TODO_SCHEMA,
     todo_write,
+    in_toolset=lambda toolset: _CODE_TODO_SCHEMA if toolset == "code" else _TODO_SCHEMA,
     namespace="atlas",
     step=Step(("update", "the to-do list"), about=step_words.todos),
     in_a_run=InARun(progress=True, keeps_records=True),

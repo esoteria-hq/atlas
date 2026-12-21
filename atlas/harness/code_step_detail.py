@@ -137,7 +137,12 @@ def _advisor(parsed: JsonObject) -> JsonObject:
     guidance = _head(_text(parsed, "guidance"))
     if guidance is None:
         return {}
-    return {"output": guidance, "advisor_model": _text(parsed, "model")}
+    return {
+        "output": guidance,
+        "advisor_model": _text(parsed, "model"),
+        "advisor_effort": _text(parsed, "effort"),
+        "advisor_phase": _text(parsed, "phase"),
+    }
 
 
 def _read(parsed: JsonObject) -> JsonObject:

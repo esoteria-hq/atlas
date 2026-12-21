@@ -271,6 +271,7 @@ def test_code_git_action_rpc_forwards_new_params_to_remote_device(
                 "title": "Ship it",
                 "body": "Ready",
                 "draft": True,
+                "patch": None,
             },
         )
     ]

@@ -1,0 +1,101 @@
+"""Tests for `code_session.models` RPC and model catalog discovery across connected subscriptions,
+saved keys, configured API keys, and session-scoped Fusion advisor suggestions."""
+
+from __future__ import annotations
+
+from contextlib import closing
+from datetime import UTC, datetime
+from pathlib import Path
+from unittest.mock import patch
+
+from pydantic import SecretStr
+
+from atlas.api.code_models import list_code_models
+from atlas.store import code_sessions, model_keys, subscription_waterfall
+from atlas.store.code_sessions import CodeSession
+from atlas.store.db import connect
+from atlas.store.sessions import create_session
+from tests.api.rpc import Rpc
+
+NOW = datetime(2026, 12, 20, 20, 30, tzinfo=UTC)
+
+
+def test_list_code_models_combines_dual_subscriptions_saved_keys_and_env_keys(
+    tmp_path: Path,
+) -> None:
+    with closing(connect()) as db:
+        model_keys.choose_subscription(
+            db, "chatgpt", sign_in="program", model="gpt-5.4", now=NOW.timestamp()
+        )
+        subscription_waterfall.save_backup(
+            db,
+            subscription_waterfall.SubscriptionSpec(
+                name="claude", sign_in="program", model="claude-opus-5-5"
+            ),
+            now=NOW.timestamp() + 1,
+        )
+        model_keys.save(
+            db,
+            "deepseek",
+            "deepseek-v4-pro",
+            SecretStr("sk-deepseek-test-1234567890"),
+            now=NOW.timestamp() + 2,
+            keep_subscription=True,
+        )
+
+        secrets = {"GEMINI_API_KEY": "test-gemini-key"}
+        result = list_code_models(db, secret_lookup=lambda key: secrets.get(key, ""))
+
+        assert result.default_model == "gpt-5.4"
+        assert result.default_label == "GPT-5.4"
+        assert result.default_source_label == "ChatGPT plan"
+        assert result.suggested_advisor_model == "claude-opus-5-5"
+
+        by_id = {m.id: m for m in result.models}
+        assert by_id["gpt-5.4"].source == "subscription_chatgpt"
+        assert by_id["gpt-5.4"].source_label == "ChatGPT plan"
+        assert by_id["gpt-5.4"].is_default is True
+
+        assert by_id["claude-opus-5-5"].source == "subscription_claude"
+        assert by_id["claude-opus-5-5"].source_label == "Claude plan"
+        assert by_id["claude-opus-5-5"].family == "claude"
+
+        assert by_id["deepseek-v4-pro"].source == "saved_key"
+        assert by_id["deepseek-v4-pro"].source_label == "DeepSeek key"
+
+        assert by_id["gemini-4-hydrogen"].source == "api_key"
+        assert by_id["gemini-4-hydrogen"].source_label == "Gemini API"
+
+        # Session-scoped override flips the suggested Fusion advisor cross-family!
+        create_session(
+            db, "code-s1", source="chat", model="gpt-5.4", now=NOW.timestamp(), surface="code"
+        )
+        code_sessions.upsert(
+            db,
+            CodeSession(
+                session_id="code-s1",
+                workspace_root=str(tmp_path),
+                branch="main",
+                repo="acme/app",
+                approval_mode="ask",
+                model_override="claude-opus-5-5",
+                updated_at=NOW.timestamp(),
+            ),
+        )
+        scoped = list_code_models(
+            db, session_id="code-s1", secret_lookup=lambda key: secrets.get(key, "")
+        )
+        assert scoped.suggested_advisor_model == "gpt-5.4"
+
+
+def test_ws_code_session_models_rpc(rpc: Rpc) -> None:
+    def _secret(key: str) -> str:
+        return "sk-test" if key in {"ANTHROPIC_API_KEY", "OPENAI_API_KEY"} else ""
+
+    with patch("atlas.api.code_models.config.secret", side_effect=_secret):
+        res = rpc.call("code_session.models", {})
+    assert res["default_model"]
+    ids = {item["id"] for item in res["models"]}
+    assert "claude-opus-5-5" in ids
+    assert "gpt-6-luna" in ids
+    assert res["suggested_advisor_model"]

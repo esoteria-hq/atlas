@@ -188,10 +188,30 @@ class CodingWireLookup(Protocol):
     def __call__(self, *, messages: bool) -> ModelWire | NoModel: ...
 
 
+type CodeAdvisorPhase = Literal["plan", "working", "verify"]
+
+
+@dataclass(frozen=True)
+class CodeAdvisorReply:
+    """Structured guidance and provenance returned by the read-only `CodeAdvisor` critic."""
+
+    guidance: str
+    model: str = ""
+    effort: str = ""
+    phase: CodeAdvisorPhase | None = None
+    cross_family: bool = False
+
+
 class CodeAdvisorPort(Protocol):
     """Consults a read-only reviewer model on the current Atlas Code session."""
 
-    def __call__(self, question: str, *, context_note: str = "") -> Awaitable[str]: ...
+    def __call__(
+        self,
+        question: str,
+        *,
+        context_note: str = "",
+        phase: CodeAdvisorPhase | None = None,
+    ) -> Awaitable[CodeAdvisorReply | str]: ...
 
 
 class VoiceChannelDeliver(Protocol):

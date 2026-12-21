@@ -4,12 +4,15 @@ automatic advisor loop-breaker escalation, and pre-compaction transcript archivi
 
 import json
 import logging
+import re
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
+from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Protocol, cast
 
 from atlas.config import ReasoningSummary, execution_policy
+from atlas.files_computer import ENGINE_MACHINE_ID
 from atlas.harness import code_advisor, guide_reminders, proactive_research, silence_reminders
 from atlas.harness.budget import Budget, Closing
 from atlas.harness.checkpoint_call import closing_kind
@@ -19,13 +22,21 @@ from atlas.harness.code_advisor import (
     CodeAdvisorCallable,
 )
 from atlas.harness.loop_guards import REFUSED_STEP
-from atlas.harness.openai_transport import ModelReply
+from atlas.harness.openai_transport import ModelReply, OpenAITransport
 from atlas.model_settings import Effort
 from atlas.store import code_checkpoints, code_sessions, tasks
 from atlas.store.code_checkpoints import CodeTurnCheckpoint, NewCheckpoint
-from atlas.store.sessions import Message, StoredMessage, active_history
+from atlas.store.sessions import Message, StoredMessage, ToolCall, active_history
 from atlas.text_security import redact
-from atlas.tools.registry import AUDIO_TYPES, VIDEO_TYPES, snapshot_workspace
+from atlas.tools.registry import (
+    AUDIO_TYPES,
+    VIDEO_TYPES,
+    CodeAdvisorReply,
+    DeviceLine,
+)
+from atlas.tools.registry import (
+    code_checkpoints as _code_checkpoints,
+)
 
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
@@ -41,6 +52,8 @@ TRUNCATED_RESPONSE_NUDGE = (
     "cleanly from where you stopped without repeating earlier text."
 )
 _TRANSCRIPTS_SUBDIR = Path(".atlas-code") / "transcripts"
+_TREE_SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+_REMOTE_PARITY_TIMEOUT_S = 15.0
 
 
 def _is_code_run(run: "RunContext") -> bool:
@@ -127,7 +140,7 @@ def _capture_turn_checkpoint(
     ):
         return None
     try:
-        tree_sha = snapshot_workspace(session.workspace_root)
+        tree_sha = _code_checkpoints.snapshot_workspace(session.workspace_root)
         if tree_sha is None:
             return None
         turn_index = code_checkpoints.next_turn_index(connection, session_id)
@@ -139,6 +152,60 @@ def _capture_turn_checkpoint(
         )
     except Exception:
         logger.warning("code turn checkpoint failed session=%s", session_id, exc_info=True)
+        return None
+
+
+async def capture_remote_turn_checkpoint(
+    connection: sqlite3.Connection,
+    devices: DeviceLine | None,
+    task: tasks.Task,
+) -> CodeTurnCheckpoint | None:
+    """Snapshot a remote non-plan Atlas Code workspace before a fresh top-level turn."""
+    if (
+        devices is None
+        or task.parent_id is not None
+        or task.subagent_type is not None
+        or task.iterations != 0
+    ):
+        return None
+    session = code_sessions.get(connection, task.session_id)
+    if (
+        session is None
+        or session.device_id is None
+        or session.device_id == ENGINE_MACHINE_ID
+        or session.approval_mode == "plan"
+        or not session.workspace_root
+    ):
+        return None
+    try:
+        answered = await devices.ask(
+            "mac_commands",
+            "code.checkpoint_snapshot",
+            {"workspace": session.workspace_root},
+            within_s=_REMOTE_PARITY_TIMEOUT_S,
+            device_id=session.device_id,
+        )
+        result = getattr(answered, "result", answered)
+        raw_sha = (
+            cast(Mapping[str, object], result).get("tree_sha")
+            if isinstance(result, Mapping)
+            else None
+        )
+        if not isinstance(raw_sha, str) or not _TREE_SHA_RE.fullmatch(raw_sha.strip()):
+            return None
+        turn_index = code_checkpoints.next_turn_index(connection, task.session_id)
+        return code_checkpoints.record(
+            connection,
+            task.session_id,
+            NewCheckpoint(
+                turn_index=turn_index,
+                tree_sha=raw_sha.strip(),
+                label=_checkpoint_label(task.instruction),
+            ),
+            now=task.updated_at,
+        )
+    except Exception:  # noqa: BLE001 - a remote checkpoint failure never blocks the turn
+        logger.warning("remote code turn checkpoint failed session=%s", task.session_id)
         return None
 
 
@@ -163,6 +230,35 @@ def turn_settings(
         "auto" if task.toolset == "code" or session is not None else default_summary
     )
     return summary, session.step_budget if session is not None else None
+
+
+class _ModelTransportLookup(Protocol):
+    def __call__(self, model: str, *, model_override: str | None = None) -> OpenAITransport: ...
+
+
+def _advisor_transport(lookup: _ModelTransportLookup) -> Callable[[str], OpenAITransport]:
+    """Resolve advisor transports across both `config/models.yaml` APIs and user-key/subscription
+    model overrides."""
+
+    def _resolve(model: str) -> OpenAITransport:
+        try:
+            return lookup(model)
+        except ValueError:
+            return lookup(model, model_override=model)
+
+    return _resolve
+
+
+def build_advisor(
+    connection: sqlite3.Connection,
+    lookup: _ModelTransportLookup,
+    fallback: OpenAITransport,
+    clock: Callable[[], datetime],
+    *,
+    devices: DeviceLine | None = None,
+) -> AdvisorRuntime:
+    """Build the session `AdvisorRuntime` with transport lookup and optional remote device line."""
+    return AdvisorRuntime(connection, _advisor_transport(lookup), fallback, clock, devices=devices)
 
 
 def advisor_for_task(runtime: AdvisorRuntime, task: tasks.Task) -> CodeAdvisorCallable | None:
@@ -256,10 +352,19 @@ async def maybe_escalate_to_advisor(
         "What should I do differently to finish this task?"
     )
     try:
-        advice = await advisor(question, context_note=f"Loop-breaker diagnosis: {reason}")
+        advice_result = await advisor(
+            question,
+            context_note=f"Loop-breaker diagnosis: {reason}",
+            phase="working",
+        )
     except Exception:
         logger.warning("automatic code advisor escalation failed", exc_info=True)
         return False
+    advice = (
+        advice_result.guidance
+        if isinstance(advice_result, CodeAdvisorReply)
+        else str(advice_result)
+    )
     cleaned = advice.strip()
     if not cleaned:
         return False
@@ -284,6 +389,19 @@ async def maybe_escalate_round(
         reason=reason,
         already_escalated=False,
     )
+
+
+def detect_call_loop_trip(run: "RunContext", call: ToolCall) -> str | None:
+    """Detect a loop-guard refusal or warning on one finished tool call (for subscription runs)."""
+    for stored in reversed(active_history(run.connection, run.session_id)):
+        if stored.message.role == "tool" and stored.message.tool_call_id == call.call_id:
+            if reason := _trip_reason(stored.message):
+                return reason
+            break
+    verdict = run.guard.policy_tracker.last_verdict
+    if verdict.action != "continue" and verdict.reminder:
+        return verdict.reminder
+    return None
 
 
 def _detect_loop_trip(run: "RunContext", reply: ModelReply) -> tuple[str, str] | None:
@@ -359,6 +477,52 @@ def archive_compacted_segment(
         return _write_segment_file(Path(session.workspace_root).resolve(), messages)
     except OSError:
         logger.warning("pre-compaction transcript archive failed session=%s", session_id)
+        return None
+
+
+def is_remote_code_session(connection: sqlite3.Connection, session_id: str) -> bool:
+    """Whether `session_id` is an Atlas Code session bound to a remote device workspace."""
+    session = code_sessions.get(connection, session_id)
+    return (
+        session is not None
+        and session.device_id is not None
+        and session.device_id != ENGINE_MACHINE_ID
+        and bool(session.workspace_root)
+    )
+
+
+async def archive_compacted_segment_async(
+    connection: sqlite3.Connection,
+    session_id: str,
+    messages: Sequence[StoredMessage],
+    *,
+    devices: DeviceLine | None = None,
+) -> str | None:
+    """Write dropped messages as sequential UTF-8 JSONL in a local or remote Code workspace."""
+    session = code_sessions.get(connection, session_id) if messages else None
+    if session is None or not session.workspace_root:
+        return None
+    if session.device_id is None or session.device_id == ENGINE_MACHINE_ID:
+        return archive_compacted_segment(connection, session_id, messages)
+    if devices is None:
+        return None
+    lines = [json.dumps(_archive_record(stored), ensure_ascii=False) for stored in messages]
+    try:
+        answered = await devices.ask(
+            "mac_commands",
+            "code.archive_segment",
+            {"workspace": session.workspace_root, "lines": lines},
+            within_s=_REMOTE_PARITY_TIMEOUT_S,
+            device_id=session.device_id,
+            changes=True,
+        )
+        result = getattr(answered, "result", answered)
+        raw_path = (
+            cast(Mapping[str, object], result).get("path") if isinstance(result, Mapping) else None
+        )
+        return raw_path.strip() if isinstance(raw_path, str) and raw_path.strip() else None
+    except Exception:  # noqa: BLE001 - a remote archive failure never blocks compaction
+        logger.warning("remote pre-compaction transcript archive failed session=%s", session_id)
         return None
 
 

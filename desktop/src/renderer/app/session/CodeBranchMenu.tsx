@@ -23,6 +23,45 @@ export function Check({ on }: { on: boolean }): ReactNode {
   return on ? <Icon name="check" size="xs" /> : <span className="w-[13px]" aria-hidden />;
 }
 
+export function MenuShell({
+  label,
+  trigger,
+  align = "start",
+  className,
+  onOpenChange,
+  children,
+}: {
+  label: string;
+  trigger: ReactNode;
+  align?: "start" | "end";
+  className?: string;
+  onOpenChange?: (open: boolean) => void;
+  children: (close: () => void) => ReactNode;
+}): ReactNode {
+  const [open, setOpen] = useState(false);
+  const toggle = (next: boolean) => {
+    setOpen(next);
+    onOpenChange?.(next);
+  };
+  return (
+    <DropdownMenu open={open} onOpenChange={toggle}>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="picker" aria-label={label} className={className}>
+          {trigger}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        aria-label={label}
+        align={align}
+        collisionPadding={16}
+        className="max-h-[min(var(--radix-dropdown-menu-content-available-height,460px),460px)] min-w-[264px] max-w-[332px] overflow-y-auto"
+      >
+        {children(() => toggle(false))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 /** A line to type into inside a menu: Enter or the key takes it. Typing never reaches the menu's
  * own letter search. */
 export function MenuField({

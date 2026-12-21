@@ -2,6 +2,9 @@
 // operations (`code_git.*`).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
+  CodeDeviceConnectSshParams,
+  CodeDeviceCreateNodeCommandParams,
+  CodeDeviceDisconnectSshParams,
   CodeSessionCreateParams,
   CodeSessionGitActionParams,
   CodeSessionGrantParams,
@@ -19,7 +22,9 @@ const CODE_GIT_DIFF_KEY = (sessionId: string | null, path: string | null, staged
   ["code_git.diff", sessionId ?? "", path ?? "", staged] as const;
 const CODE_GIT_WORKTREES_KEY = (sessionId: string | null) =>
   ["code_git.worktrees", sessionId ?? ""] as const;
-const CODE_GIT_REPOS_KEY = (root: string | null) => ["code_git.repos", root ?? ""] as const;
+const CODE_GIT_REPOS_KEY = (root: string | null, deviceId: string | null = null) =>
+  ["code_git.repos", root ?? "", deviceId ?? ""] as const;
+const CODE_DEVICES_KEY = ["code_device.list"] as const;
 
 export function useCodeSession(sessionId: string | null) {
   const engine = useEngine();
@@ -88,19 +93,78 @@ export function useCodeGitWorktrees(sessionId: string | null, enabled = true) {
   });
 }
 
-export function useCodeGitRepos(root: string | null = null, enabled = true) {
+export function useCodeGitRepos(
+  root: string | null = null,
+  enabled = true,
+  deviceId: string | null = null,
+) {
   const engine = useEngine();
   return useQuery({
-    queryKey: CODE_GIT_REPOS_KEY(root),
+    queryKey: CODE_GIT_REPOS_KEY(root, deviceId),
     queryFn: async () => {
       const result = await engine.request("code_git.repos", {
         ...(root ? { root } : {}),
+        ...(deviceId ? { device_id: deviceId } : {}),
         limit: 50,
       });
       return result.repos;
     },
     enabled,
     staleTime: 30_000,
+  });
+}
+
+/** Connected Atlas Code machines, imported `~/.ssh/config` hosts, and manual pairing hint. */
+export function useCodeDevices(enabled = true) {
+  const engine = useEngine();
+  return useQuery({
+    queryKey: CODE_DEVICES_KEY,
+    queryFn: async () => {
+      const result = await engine.request("code_device.list", {});
+      return {
+        devices: result.devices ?? [],
+        ssh_hosts: result.ssh_hosts ?? [],
+        manual_command: result.manual_command ?? "",
+      };
+    },
+    enabled,
+    staleTime: 10_000,
+  });
+}
+
+/** Connect an SSH host via reverse tunnel and headless `atlas node` worker. */
+export function useConnectSshDevice() {
+  const engine = useEngine();
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: (params: Omit<CodeDeviceConnectSshParams, "request_key">) =>
+      engine.once("code_device.connect_ssh", params),
+    onSuccess: () => {
+      void queries.invalidateQueries({ queryKey: CODE_DEVICES_KEY });
+      void queries.invalidateQueries({ queryKey: ["code_git.repos"] });
+    },
+  });
+}
+
+/** Disconnect a managed SSH tunnel and stop its remote `atlas node` worker. */
+export function useDisconnectSshDevice() {
+  const engine = useEngine();
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: (params: Omit<CodeDeviceDisconnectSshParams, "request_key">) =>
+      engine.once("code_device.disconnect_ssh", params),
+    onSuccess: () => {
+      void queries.invalidateQueries({ queryKey: CODE_DEVICES_KEY });
+    },
+  });
+}
+
+/** Mint a dedicated per-device token and copyable `atlas node` command for manual pairing. */
+export function useCreateNodeCommand() {
+  const engine = useEngine();
+  return useMutation({
+    mutationFn: (params: Omit<CodeDeviceCreateNodeCommandParams, "request_key">) =>
+      engine.once("code_device.create_node_command", params),
   });
 }
 
@@ -115,7 +179,7 @@ export function useCodeSessionCreate() {
         queries.setQueryData(CODE_SESSION_KEY(res.session.session_id), res.session);
       }
       void queries.invalidateQueries({ queryKey: CODE_SESSION_LIST_KEY });
-      void queries.invalidateQueries({ queryKey: CODE_GIT_REPOS_KEY(null) });
+      void queries.invalidateQueries({ queryKey: ["code_git.repos"] });
     },
   });
 }
@@ -132,6 +196,7 @@ export function useCodeSessionUpdate() {
         queries.setQueryData(CODE_SESSION_KEY(sid), res.session);
         void queries.invalidateQueries({ queryKey: CODE_GIT_STATUS_KEY(sid) });
         void queries.invalidateQueries({ queryKey: CODE_GIT_WORKTREES_KEY(sid) });
+        void queries.invalidateQueries({ queryKey: CODE_SESSION_MODELS_KEY(sid) });
       }
       void queries.invalidateQueries({ queryKey: CODE_SESSION_LIST_KEY });
     },
@@ -178,6 +243,8 @@ const CODE_SESSION_CHECKPOINTS_KEY = (sessionId: string | null) =>
   ["code_session.checkpoints", sessionId ?? ""] as const;
 const CODE_SESSION_HARNESSES_KEY = (sessionId: string | null) =>
   ["code_session.harnesses", sessionId ?? ""] as const;
+const CODE_SESSION_MODELS_KEY = (sessionId: string | null) =>
+  ["code_session.models", sessionId ?? ""] as const;
 
 /** The workspace's tracked and untracked file paths, for `@file` autocomplete in the box. */
 export function useCodeWorkspaceFiles(sessionId: string | null, enabled = true) {
@@ -265,5 +332,19 @@ export function useCodeHarnesses(sessionId: string | null, enabled = true) {
     },
     enabled,
     staleTime: 30_000,
+  });
+}
+
+/** Selectable writer and reviewer models from connected subscriptions, saved keys, and API keys. */
+export function useCodeModels(sessionId: string | null, enabled = true) {
+  const engine = useEngine();
+  return useQuery({
+    queryKey: CODE_SESSION_MODELS_KEY(sessionId),
+    queryFn: () =>
+      engine.request("code_session.models", {
+        ...(sessionId ? { session_id: sessionId } : {}),
+      }),
+    enabled,
+    staleTime: 15_000,
   });
 }

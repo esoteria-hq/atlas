@@ -24,6 +24,7 @@ from atlas.store.run_kind import RunKind as RunKind
 from atlas.text_security import redact
 from atlas.tool_names import USERS_MAC, current_name, current_names, current_tool_call
 from atlas.tools import attachment_claims
+from atlas.tools import code_checkpoints as code_checkpoints  # for the harness
 from atlas.tools import code_worktree_tasks as code_worktree_tasks  # for the harness
 from atlas.tools.action_decision.decision import Held, RunsNow, WaitsOnCard
 from atlas.tools.action_decision.scope import within_scope as within_scope
@@ -48,7 +49,6 @@ from atlas.tools.card_claims import waits_on_its_card as waits_on_its_card
 from atlas.tools.card_headings import give_heading
 from atlas.tools.catalog_hints import ATLAS_TOOLS_FIRST as ATLAS_TOOLS_FIRST
 from atlas.tools.catalog_hints import CATALOG_HINTS as CATALOG_HINTS
-from atlas.tools.code_checkpoints import snapshot_workspace as snapshot_workspace  # for the harness
 from atlas.tools.code_skills import format_skill_index as format_skill_index  # for the harness
 from atlas.tools.coding_job_mentions import job_words_refused as job_words_refused
 from atlas.tools.coding_job_mentions import jobs_worked_on as jobs_worked_on
@@ -156,6 +156,8 @@ from atlas.tools.tool_context import Authorizer as Authorizer
 from atlas.tools.tool_context import AutoReviewer as AutoReviewer
 from atlas.tools.tool_context import CardDesk as CardDesk
 from atlas.tools.tool_context import CatalogContext as CatalogContext
+from atlas.tools.tool_context import CodeAdvisorPhase as CodeAdvisorPhase
+from atlas.tools.tool_context import CodeAdvisorReply as CodeAdvisorReply
 from atlas.tools.tool_context import DecisionContext as DecisionContext
 from atlas.tools.tool_context import Delegator as Delegator
 from atlas.tools.tool_context import DispatchedCall as DispatchedCall
@@ -171,7 +173,6 @@ from atlas.tools.tool_context import ServiceContext as ServiceContext
 from atlas.tools.tool_context import StepWaiting as StepWaiting
 from atlas.tools.tool_context import Targeted as Targeted
 from atlas.tools.tool_context import ToolContext as ToolContext
-from atlas.tools.tool_context import VoiceChannelDeliver as VoiceChannelDeliver
 from atlas.tools.tool_context import review_failed as review_failed
 from atlas.tools.tool_effects import only_reads as only_reads
 from atlas.tools.tool_effects import parallel_safe as parallel_safe
@@ -784,14 +785,13 @@ async def invoke_reviewed(name: str, arguments: JsonObject, context: ToolContext
     from atlas.store.approvals import find_card
 
     card = find_card(context.database, context.action.reviewed_card_id or "")
-    matches = (
-        card is not None
-        and card.status == "sending"
-        and card.kind in ("tool.action", AUTO_REVIEW_CARD)
-        and card.payload["tool"] == name
-        and card.payload["arguments"] == arguments
-    )
-    if not matches:
+    if (
+        card is None
+        or card.status != "sending"
+        or card.kind not in ("tool.action", AUTO_REVIEW_CARD)
+        or card.payload["tool"] != name
+        or card.payload["arguments"] != arguments
+    ):
         return tool_error("This call does not match an approved action card.")
     now, called = current_tool_call(name, arguments)
     if isinstance(given := on_the_users_mac(called, context), str):

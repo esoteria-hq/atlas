@@ -264,7 +264,12 @@ async def test_agent_hydrates_remote_code_prompt_once(fake_openai: FakeOpenAI) -
         call_count = len(devices.calls)
         run2 = agent.run(session_id, "Follow up", trigger="chat", toolset="code", surface="code")
         _ = [event async for event in run2.events]
-        assert len(devices.calls) == call_count
+        prompt_hydrations = [
+            call
+            for call in devices.calls[call_count:]
+            if call[1] in ("code.git_context", "code.skills")
+        ]
+        assert prompt_hydrations == []
         await agent.aclose()
 
 

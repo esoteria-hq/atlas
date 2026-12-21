@@ -334,7 +334,12 @@ async def test_a_code_run_streams_output_detail_and_thinking_live_and_in_history
     assert details["CodeWrite"] is not None
     assert details["CodeWrite"]["created"] is True
     assert details["CodeGrep"] == {"kind": "search", "match_count": 1}
-    assert details["CodeAdvisor"] == {"kind": "advisor", "output": "Looks complete."}
+    assert details["CodeAdvisor"] == {
+        "kind": "advisor",
+        "output": "Looks complete.",
+        "advisor_model": "gpt-5.6-luna",
+        "advisor_effort": "max",
+    }
 
     output_frames = [frame for frame in published if frame.type == "tool.output_delta"]
     assert [frame.payload["chunk"] for frame in output_frames] == ["alpha\nbeta\n"]

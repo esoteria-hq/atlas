@@ -2,7 +2,7 @@
 
 import asyncio
 import sqlite3
-from collections.abc import AsyncGenerator, Callable, Collection
+from collections.abc import AsyncGenerator, Awaitable, Callable, Collection
 from contextlib import asynccontextmanager
 from dataclasses import replace
 
@@ -59,6 +59,7 @@ from atlas.api.routine_controls import run as _run_control
 from atlas.api.shares import add_share_routes
 from atlas.api.sign_in_name import RemembersSignInName
 from atlas.api.sign_ins import SignIns
+from atlas.api.ssh_nodes import SshNodeManager
 from atlas.api.teaching_processor import TeachingProcessor
 from atlas.api.voice_call_ws import VoiceCallRuntime, add_voice_call_routes
 from atlas.api.wake_queue import WakeQueue
@@ -183,49 +184,57 @@ def create_app(
     broker = route_broker or route_broker_from_config()
     instant = InstantSources(using, broker, one_offs) if observe_sources else None
     side, write_ups = _side_work(using, bg, lm, run_briefs, one_offs)
-    engine = _build_engine(
-        (loops, using, agent, sessions, devices, desk, voice, recordings, teaching),
-        (web, side, bg, lm, write_ups, instant, discover_mail, decider, restart_within, followers),
-        (link_name, broker, one_offs, local, look_every),
+    ssh_nodes = SshNodeManager()
+    engine = _engine(
+        (loops, using, agent, sessions, devices, desk),
+        (voice, recordings, teaching, side, bg, lm, write_ups),
+        (web, instant, discover_mail, decider, restart_within, followers, link_name, local),
+        (broker, one_offs, look_every),
+        close_ssh_nodes=ssh_nodes.stop_all,
     )
-    app = _app(EngineWork(loops, concerns(engine, own_work, systemd), clock, wake=engine.wake))
-    surface = (speech_to_text, mac_tunnel, mac_route_timing, profile, transport)
-    hooks = (observe_sources, broker, one_offs)
-    accounts = _mount_routes(app, engine, surface, hooks, voice_call=voice_call)
+    app = _app(
+        EngineWork(loops, concerns(engine, own_work, systemd), clock, wake=engine.wake),
+        ssh_nodes=ssh_nodes,
+    )
+    accounts = _mount_routes(
+        app,
+        engine,
+        (speech_to_text, mac_tunnel, mac_route_timing, profile, transport),
+        (observe_sources, broker, one_offs, ssh_nodes),
+        voice_call=voice_call,
+    )
     return app
 
 
-def _build_engine(
-    core: tuple[
-        BackgroundLoops,
-        Using,
-        Agent,
-        LiveSessions,
-        Devices,
-        ApprovalDesk,
+def _engine(
+    core: tuple[BackgroundLoops, Using, Agent, LiveSessions, Devices, ApprovalDesk],
+    side_work: tuple[
         YourVoice,
         RecordingProcessor,
         TeachingProcessor,
-    ],
-    services: tuple[
-        Tavily | None,
         SideModel,
         openai_transport.OpenAITransport,
         config.LanguageModelConfig,
         WriteUpReader | None,
+    ],
+    rest: tuple[
+        Tavily | None,
         InstantSources | None,
         bool,
         Decider | None,
         float,
         RolodexFollowers,
+        str,
+        LocalModels,
     ],
-    runtime: tuple[str, RouteBroker, OneOffTasks, LocalModels, float],
+    runtime: tuple[RouteBroker, OneOffTasks, float],
+    *,
+    close_ssh_nodes: Callable[[], Awaitable[None]] | None = None,
 ) -> Engine:
-    loops, using, agent, sessions, devices, desk, voice, recordings, teaching = core
-    web, side, bg, lm, write_ups, instant, discover_mail, decider, restart_within, followers = (
-        services
-    )
-    link_name, broker, one_offs, local, look_every = runtime
+    loops, using, agent, sessions, devices, desk = core
+    voice, recordings, teaching, side, bg, lm, write_ups = side_work
+    web, instant, discover_mail, decider, restart_within, followers, link_name, local = rest
+    broker, one_offs, look_every = runtime
     connection, clock = using.database, using.clock
     jobs = _engine_jobs(using, desk, sessions, side, look_every=look_every)
     sign_ins = _sign_ins(using, link_name, voice, instant, sessions, agent, desk, one_offs)
@@ -257,6 +266,7 @@ def _build_engine(
         local,
         relay_broker=relay,
         wake=WakeQueue(connection, clock),
+        close_ssh_nodes=close_ssh_nodes,
     )
 
 
@@ -296,11 +306,11 @@ def _mount_routes(
         str,
         openai_transport.OpenAITransport,
     ],
-    hooks: tuple[bool, RouteBroker, OneOffTasks],
+    hooks: tuple[bool, RouteBroker, OneOffTasks, SshNodeManager],
     voice_call: tuple[VoiceCallModel | None, TtsStreamFn | None] = (None, None),
 ) -> Accounts:
     speech_to_text, mac_tunnel, mac_route_timing, profile, transport = surface
-    observe_sources, broker, one_offs = hooks
+    observe_sources, broker, one_offs, ssh_nodes = hooks
     voice_call_model, voice_call_tts = voice_call
     using, clock = engine.using, engine.using.clock
     voice_calls = VoiceCallRegistry()
@@ -325,7 +335,7 @@ def _mount_routes(
         engine.devices,
         mac_route_timing,
     )
-    accounts = _accounts(app, engine.sign_ins, engine.side, engine, transport)
+    accounts = _accounts(app, engine.sign_ins, engine.side, engine, (transport, ssh_nodes))
     add_model_relay_routes(
         app, using.database, transport, engine.language_model.effort.run, profile, clock
     )
@@ -479,8 +489,9 @@ def _accounts(
     sign_ins: SignIns,
     rolodex: SideModel,
     engine: Engine,
-    transport: openai_transport.OpenAITransport,
+    runtime: tuple[openai_transport.OpenAITransport, SshNodeManager],
 ) -> Accounts:
+    transport, ssh_nodes = runtime
     using, instant, hosted = engine.using, engine.instant, engine.hosted
     source_routes(app, using, instant)
     app.add_middleware(RemembersSignInName, database=using.database)
@@ -512,10 +523,11 @@ def _accounts(
         embedding_downloads=engine.embedding_downloads,
         tts_downloads=engine.tts_downloads,
         coding_wire=transport.coding_wire,
+        ssh_nodes=ssh_nodes,
     )
 
 
-def _app(work: EngineWork) -> FastAPI:
+def _app(work: EngineWork, *, ssh_nodes: SshNodeManager) -> FastAPI:
     app = FastAPI(
         title="Atlas",
         lifespan=_lifetime(work),
@@ -525,6 +537,7 @@ def _app(work: EngineWork) -> FastAPI:
         exception_handlers={RequestValidationError: refused_input},
     )
     app.state.engine_work = work
+    app.state.ssh_nodes = ssh_nodes
     app.add_middleware(HttpCompressionMiddleware)
     return app
 

@@ -187,6 +187,7 @@ async def _run_action(
                     title=params.title,
                     body=params.body,
                     draft=params.draft,
+                    patch=params.patch,
                 ),
             )
         )
@@ -201,6 +202,7 @@ async def _run_action(
         title=params.title,
         body=params.body,
         draft=params.draft,
+        patch=params.patch,
     )
     return await ask_device(connection, device, asked, CodeGitActionResult)
 
@@ -313,9 +315,9 @@ CODE_GIT_ANSWERS = (
         "code_git.action",
         action,
         (
-            "Run one explicit git action the user pressed (stage, unstage, revert, commit,"
-            " create_branch, checkout, worktree_create, worktree_remove, push, create_pr)"
-            " in an Atlas Code workspace."
+            "Run one explicit git action the user pressed (stage, unstage, revert, revert_hunk,"
+            " commit, create_branch, checkout, worktree_create, worktree_remove, merge_worktree,"
+            " push, create_pr) in an Atlas Code workspace."
         ),
     ),
     rpc(

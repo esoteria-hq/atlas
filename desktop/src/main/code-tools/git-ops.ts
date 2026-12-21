@@ -26,6 +26,7 @@ import type {
   CodeGitWorktreesResult,
 } from "../../contract/generated";
 import { type DeviceHandlers, DeviceRefused } from "../device/asks";
+import { mergeWorktree, revertHunk } from "./git-hunk-merge";
 import { resolveWorkspacePath, resolveWorkspaceRoot } from "./workspace";
 
 const MAX_DIFF_CHARS = 200_000;
@@ -676,6 +677,25 @@ async function gitAction(
   config: GitOpsConfig,
 ): Promise<ExtendedGitActionResult> {
   const [root, git] = await repoGit(params.workspace, config);
+  if (params.action === "revert_hunk" || params.action === "merge_worktree") {
+    const deps = {
+      root,
+      git,
+      gitFor: (dir: string) => gitIn(dir, config.env),
+      env: config.env,
+      offLimits: config.offLimits,
+      parseWorktrees,
+      validBranch,
+      currentBranch,
+      headSha,
+      failure,
+    };
+    const outcome =
+      params.action === "revert_hunk"
+        ? await revertHunk(deps, params.patch ?? null)
+        : await mergeWorktree(deps, params.branch, params.worktree_path);
+    return { ...outcome, action: params.action };
+  }
   if (params.action === "worktree_create") return worktreeCreate(root, git, params, config);
   if (params.action === "worktree_remove") return worktreeRemove(git, params);
   if (params.action === "push") return gitPush(git, params);

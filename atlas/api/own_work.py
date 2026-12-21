@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import sqlite3
-from collections.abc import Callable, Collection
+from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass, field, replace
 from typing import Literal, get_args
 
@@ -168,6 +168,7 @@ class Engine:
     tts_downloads: LocalTtsDownloads = field(default_factory=LocalTtsDownloads)
     relay_broker: RelayBroker | None = None
     wake: WakeQueue | None = None
+    close_ssh_nodes: Callable[[], Awaitable[None]] | None = None
 
 
 # The service every piece of the engine's own work needs: its one-off tasks, which need in turn
@@ -248,10 +249,8 @@ def _services(engine: Engine) -> list[Concern]:
         ),
         Concern("providers", needs=("database",), close=using.providers.aclose),
         Concern("rolodex_followers", needs=("database",), close=engine.followers.aclose),
-        Concern(
-            "desk",
-            needs=("providers", "cloud_computer", "rolodex_followers"),
-        ),
+        Concern("desk", needs=("providers", "cloud_computer", "rolodex_followers")),
+        Concern("ssh_nodes", needs=("database",), close=engine.close_ssh_nodes),
         Concern("your_voice_learning", needs=("providers",), close=engine.voice.aclose),
         Concern(
             "agent",

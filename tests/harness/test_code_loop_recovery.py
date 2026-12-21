@@ -230,12 +230,17 @@ async def test_maybe_escalate_to_advisor_injects_diagnosis_and_handles_edge_case
     workspace.mkdir()
     asked: list[tuple[str, str]] = []
 
-    async def fake_advisor(question: str, *, context_note: str = "") -> str:
+    async def fake_advisor(
+        question: str, *, context_note: str = "", phase: str | None = None
+    ) -> str:
+        assert phase == "working"
         asked.append((question, context_note))
         return "Try inspecting the failing import path before editing again."
 
-    async def failing_advisor(_question: str, *, context_note: str = "") -> str:
-        del context_note
+    async def failing_advisor(
+        _question: str, *, context_note: str = "", phase: str | None = None
+    ) -> str:
+        del context_note, phase
         raise RuntimeError("advisor backend unreachable")
 
     with closing(connect()) as connection:
@@ -299,8 +304,10 @@ async def test_maybe_escalate_round_detects_loop_guard_refusal_and_notes(
     workspace.mkdir()
     calls: list[str] = []
 
-    async def fake_advisor(question: str, *, context_note: str = "") -> str:
-        del context_note
+    async def fake_advisor(
+        question: str, *, context_note: str = "", phase: str | None = None
+    ) -> str:
+        del context_note, phase
         calls.append(question)
         return "Run pytest on a single module to isolate the failure."
 

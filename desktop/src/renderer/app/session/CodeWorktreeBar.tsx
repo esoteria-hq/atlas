@@ -10,6 +10,7 @@ import { useModKey } from "../../lib/use-window-key";
 import { cn } from "../../lib/utils";
 import { type CodeWorkspaceTab, SidePaneContext, type SidePaneState } from "../../store/side-pane";
 import { BarLine } from "../shell/TopBar";
+import { MergeWorktreeControl } from "./CodeWorkspaceActions";
 
 const NO_PANE = atom<SidePaneState>({ bySession: {} });
 
@@ -71,6 +72,7 @@ export function CodeWorktreeBar({
       </h1>
       <div aria-hidden="true" className="drag mx-2 min-w-[16px] flex-1 self-stretch" />
       <BarLine />
+      <MergeWorktreeControl sessionId={sessionId} />
       <button
         type="button"
         data-raw="tile"

@@ -205,6 +205,8 @@ class CodeAdvisorDetail(BaseModel):
     kind: Literal["advisor"] = "advisor"
     output: str = ""
     advisor_model: str = ""
+    advisor_effort: str = ""
+    advisor_phase: str = ""
 
 
 class CodeReadDetail(BaseModel):

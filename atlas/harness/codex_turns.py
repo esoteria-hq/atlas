@@ -26,6 +26,7 @@ from atlas.harness import (
     subscription_choice,
     warm_chat_sessions,
 )
+from atlas.harness import subscription_turn_common as sub_common
 from atlas.harness.after_step import hands_over
 from atlas.harness.call_so_far import SoFar
 from atlas.harness.claude_history import PromptPart, first_message, follow_up
@@ -58,17 +59,6 @@ from atlas.harness.events import MessageComplete, RunEvent, RunFailure, ToolComp
 from atlas.harness.loop import compress_due, deliver_reply, refresh_turn_skills, wrap_up
 from atlas.harness.model_errors import PlanLimitFailover
 from atlas.harness.openai_transport import ModelRequest
-from atlas.harness.subscription_turn_common import (
-    ParkState,
-    can_park_warm,
-    chosen_subscription_model,
-    pre_step_abort,
-    prepare_redirect,
-    record_run_usage,
-    save_assistant_message,
-    steps_left,
-    stored_tool_result,
-)
 from atlas.harness.tool_call import tool_start
 from atlas.harness.tool_step import run_tool
 from atlas.harness.warm_chat_sessions import (
@@ -95,7 +85,6 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-_OPENING = "The chat so far, from Atlas's record. Call one tool at a time."
 _DRAIN_SECONDS = 2.0
 NOT_ATLAS = "Only Atlas's tools work here: use the tools you were given."
 __all__ = [
@@ -140,7 +129,7 @@ async def codex_turns(
         conversation_notes.write(run, grace=False)
         run.relevant_skills = ""
         sync_instruction_revision(run)
-        spent = steps_left(run) <= 0
+        spent = sub_common.steps_left(run) <= 0
         if not spent:
             policy = _TurnPolicy(allow_failover=allow_failover, use_standby=use_standby)
             turn = _Turn(run, offered, total, codex, policy)
@@ -200,7 +189,8 @@ class _Turn:
         self._thread = ""
         self._turn = ""
         self._words = ""
-        self._chosen_model = chosen_subscription_model(run, "chatgpt")
+        self._chosen_model = sub_common.chosen_subscription_model(run, "chatgpt")
+        self._code = sub_common.SubscriptionCodeState()
         self._model = codex_program.model(self._chosen_model)
         self._usage: list[Usage] = []
         self._error: str | None = None
@@ -249,8 +239,11 @@ class _Turn:
                         break
                     if not self._completed and not await self._interrupt_and_drain():
                         break
-                    redirect = await prepare_redirect(
-                        self._run, self._offered, self._so_far(), self.total, request
+                    redirect = await sub_common.prepare_redirect(
+                        self._run,
+                        self._offered,
+                        request,
+                        sub_common.RedirectInput(self._so_far(), self.total, self._code),
                     )
                     for event in redirect.events:
                         yield event
@@ -431,8 +424,8 @@ class _Turn:
         return True
 
     def _can_park(self, ending: MessageComplete) -> bool:
-        state = ParkState(self.spent, self._error is not None, self._handed_over)
-        return can_park_warm(self._run, ending, state)
+        state = sub_common.ParkState(self.spent, self._error is not None, self._handed_over)
+        return sub_common.can_park_warm(self._run, ending, state)
 
     def _note_auth_hold(self, words: str) -> None:
         model_holds.noted(
@@ -471,7 +464,9 @@ class _Turn:
         )
         if note := codex_program.version_note(codex.version):
             logger.warning("%s", note)
-        parts = first_message(cast(list[JsonObject], body["input"]), _OPENING)
+        parts = first_message(
+            cast(list[JsonObject], body["input"]), sub_common.codex_opening(self._run)
+        )
         await self._start_turn(parts)
 
     async def _start_turn(self, parts: Sequence[PromptPart]) -> None:
@@ -644,7 +639,7 @@ class _Turn:
 
     async def _step(self, call: ToolCall) -> AsyncGenerator[RunEvent]:
         run = self._run
-        if steps_left(run) <= 0:
+        if sub_common.steps_left(run) <= 0:
             self.spent = self._ended = True
             return
         before, to_type = deliver_reply(run, self._words)
@@ -652,7 +647,7 @@ class _Turn:
             yield self._end(MessageComplete("interrupted", "", usage=self.total))
             return
         self._words = ""
-        if aborted := pre_step_abort(run, call, self._so_far(), self.total):
+        if aborted := sub_common.pre_step_abort(run, call, self._so_far(), self.total):
             self._ended = True
             for event in aborted:
                 yield event
@@ -663,6 +658,7 @@ class _Turn:
             yield event
             if isinstance(event, ToolComplete):
                 done = event
+        await sub_common.after_subscription_code_step(run, call, self._code)
         for event in self._after(call, done, before, to_type=to_type):
             yield event
 
@@ -748,7 +744,7 @@ class _Turn:
                 self._note_auth_hold(said)
             logger.warning("Codex's turn failed: %s %s", status, err)
             return [self._failed(said, why, retryable=(why == "model_busy"))]
-        if self._run.control.has_corrections and not self._run.control.stop_requested:
+        if sub_common.should_redirect_on_finish(self._run, words, self._code):
             self._redirected = True
             self._ended = True
             return []
@@ -757,15 +753,16 @@ class _Turn:
         return [self._end(answered)]
 
     def _save(self, message: stored.Message) -> bool:
-        return save_assistant_message(self._run, message, self._model, self._record_left)
+        return sub_common.save_assistant_message(self._run, message, self._model, self._record_left)
 
     def _record_left(self, message_id: int | None = None) -> None:
         taken, self._usage = self._usage, []
         for usage in taken:
-            self.total += record_run_usage(self._run, self._model, usage, message_id)
+            self.total += sub_common.record_run_usage(self._run, self._model, usage, message_id)
 
     def _result(self, call: ToolCall) -> str:
-        return stored_tool_result(self._run, call, "Not run: the turn ended.")
+        text = sub_common.stored_tool_result(self._run, call, "Not run: the turn ended.")
+        return sub_common.consume_code_note(text, self._code)
 
     def _end(self, ending: MessageComplete) -> MessageComplete:
         self._ended = True

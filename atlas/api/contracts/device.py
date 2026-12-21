@@ -140,6 +140,7 @@ type DeviceConnector = Literal[
     "mac_glances",
 ]
 type DevicePlatform = Literal["macos", "windows", "linux"]
+type DeviceKind = Literal["desktop", "node"]
 # One of the folders Files reads on a Mac: Desktop, Documents, Downloads and iCloud Drive.
 type FilesFolder = Literal["desktop", "documents", "downloads", "icloud_drive"]
 
@@ -180,6 +181,7 @@ class DeviceHello(BaseModel):
             "known)."
         ),
     )
+    kind: DeviceKind = "desktop"
 
 
 class DeviceConnectors(BaseModel):

@@ -36,6 +36,7 @@ const switchRailMode = async (user: ReturnType<typeof userEvent.setup>, mode: "C
 function codeEngine(badges: Record<string, CodeSessionBadge>, bound: CodeSessionView[] = []) {
   const engine = new FakeEngine();
   const created: string[] = [];
+  const createdParams: { workspace_root: string; device_id?: string | null }[] = [];
   engine.handlers["session.list"] = (_params, { answer }) =>
     answer({
       sessions: engine.stored
@@ -46,19 +47,24 @@ function codeEngine(badges: Record<string, CodeSessionBadge>, bound: CodeSession
   engine.handlers["code_session.create"] = (params, { answer }) => {
     const id = `code-new-${created.length + 1}`;
     created.push(params.workspace_root);
+    createdParams.push({
+      workspace_root: params.workspace_root,
+      ...(params.device_id !== undefined ? { device_id: params.device_id } : {}),
+    });
     engine.stored.session(id);
     badges[id] = { workspace: params.workspace_root, branch: "atlas/new" };
     answer({
       session: {
         session_id: id,
         workspace_root: params.workspace_root,
+        device_id: params.device_id ?? null,
         branch: "atlas/new",
         approval_mode: "ask",
       },
       epoch: "fake-epoch",
     });
   };
-  return { engine, created };
+  return { engine, created, createdParams };
 }
 
 describe("the rail's Code section", () => {
@@ -188,6 +194,112 @@ describe("the rail's Code section", () => {
     await user.click(within(codeSection()).getByRole("button", { name: "Open" }));
 
     await waitFor(() => expect(created).toEqual([SITE]));
+  });
+
+  it("separates repos by machine, shows a remote machine badge, and passes device_id on + and RepoPicker", async () => {
+    const REMOTE_ATLAS = "/srv/src/atlas";
+    const { engine, createdParams } = codeEngine(
+      {
+        "code-local": { workspace: ATLAS, branch: "main" },
+        "code-remote": { workspace: REMOTE_ATLAS, branch: "gpu-dev" },
+      },
+      [
+        {
+          session_id: "code-local",
+          workspace_root: ATLAS,
+          repo: "esoteria-hq/atlas",
+          branch: "main",
+          approval_mode: "ask",
+        },
+        {
+          session_id: "code-remote",
+          workspace_root: REMOTE_ATLAS,
+          repo: "esoteria-hq/atlas",
+          branch: "gpu-dev",
+          device_id: "dev-gpu",
+          device_name: "gpu-box",
+          approval_mode: "ask",
+        },
+      ],
+    );
+    engine.handlers["code_device.list"] = (_params, { answer }) =>
+      answer({
+        devices: [
+          {
+            device_id: null,
+            name: "This computer",
+            platform: "macos",
+            kind: "local",
+            online: true,
+          },
+          {
+            device_id: "dev-gpu",
+            name: "gpu-box",
+            platform: "linux",
+            kind: "ssh",
+            online: true,
+            ssh_host: "gpu-box",
+          },
+        ],
+        ssh_hosts: [],
+      });
+    engine.handlers["code_git.repos"] = (params, { answer }) => {
+      if (params.device_id === "dev-gpu") {
+        answer({
+          repos: [{ name: "trainer", path: "/srv/trainer", branch: "main", device_id: "dev-gpu" }],
+        });
+        return;
+      }
+      answer({ repos: [{ name: "local-repo", path: "/Users/dev/local-repo", branch: "main" }] });
+    };
+    engine.seed("code-local", [["rep", "Local task"]], "Local task");
+    engine.seed("code-remote", [["rep", "Remote task"]], "Remote task");
+    const { user } = await openSessionPage(engine);
+    await switchRailMode(user, "Code");
+
+    const localGroup = await waitFor(() => {
+      const el = codeGroup().querySelector<HTMLElement>('[data-rail-repo="esoteria-hq/atlas"]');
+      expect(el).not.toBeNull();
+      return el as HTMLElement;
+    });
+    const remoteGroup = await waitFor(() => {
+      const el = codeGroup().querySelector<HTMLElement>(
+        '[data-rail-repo="dev-gpu::esoteria-hq/atlas"]',
+      );
+      expect(el).not.toBeNull();
+      return el as HTMLElement;
+    });
+
+    expect(within(localGroup).getByRole("button", { name: "Local task" })).toBeInTheDocument();
+    expect(within(localGroup).queryByText("gpu-box")).toBeNull();
+    expect(within(remoteGroup).getByRole("button", { name: "Remote task" })).toBeInTheDocument();
+    expect(within(remoteGroup).getByText("gpu-box")).toBeInTheDocument();
+
+    // Clicking + on the remote repo passes device_id to code_session.create.
+    await user.click(
+      within(remoteGroup).getByRole("button", { name: "New coding thread in atlas" }),
+    );
+    await waitFor(() =>
+      expect(createdParams.at(-1)).toEqual({
+        workspace_root: REMOTE_ATLAS,
+        device_id: "dev-gpu",
+      }),
+    );
+
+    // Opening the + RepoPicker and switching to gpu-box queries remote repos and creates
+    // on dev-gpu.
+    await user.click(within(codeSection()).getByRole("button", { name: "Attach a repository" }));
+    await user.click(within(codeSection()).getByRole("button", { name: "Machine" }));
+    await user.click(await screen.findByRole("menuitem", { name: /gpu-box/ }));
+
+    const trainerBtn = await within(codeSection()).findByRole("button", { name: /trainer/ });
+    await user.click(trainerBtn);
+    await waitFor(() =>
+      expect(createdParams.at(-1)).toEqual({
+        workspace_root: "/srv/trainer",
+        device_id: "dev-gpu",
+      }),
+    );
   });
 });
 

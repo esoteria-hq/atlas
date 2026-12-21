@@ -6,6 +6,12 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from atlas.api.contracts.code_remote_ops import (
+    CODE_REMOTE_PARITY_METHODS,
+    CodeRemoteParityMethod,
+    CodeRemoteParityParams,
+    CodeRemoteParityResult,
+)
 from atlas.api.contracts.registry_types import MethodContract
 
 type CodeApprovalMode = Literal["plan", "ask", "auto"]
@@ -97,6 +103,7 @@ class CodeEditResult(BaseModel):
     removed: int
     strategy: CodeEditStrategy
     diagnostics: list[CodeDiagnostic] = Field(default_factory=list[CodeDiagnostic])
+    updated_lines: str | None = None
 
 
 class CodeWriteParams(BaseModel):
@@ -261,11 +268,13 @@ type CodeGitActionKind = Literal[
     "stage",
     "unstage",
     "revert",
+    "revert_hunk",
     "commit",
     "create_branch",
     "checkout",
     "worktree_create",
     "worktree_remove",
+    "merge_worktree",
     "push",
     "create_pr",
 ]
@@ -375,6 +384,7 @@ class CodeGitActionParams(BaseModel):
     title: str | None = None
     body: str | None = None
     draft: bool = False
+    patch: str | None = None
 
 
 class CodeGitActionResult(BaseModel):
@@ -468,7 +478,7 @@ class CodeSkillsResult(BaseModel):
     truncated: bool = False
 
 
-type CodeDeviceMethod = Literal[
+type CoreCodeDeviceMethod = Literal[
     "code.read",
     "code.edit",
     "code.write",
@@ -485,6 +495,7 @@ type CodeDeviceMethod = Literal[
     "code.script",
     "code.skills",
 ]
+type CodeDeviceMethod = CoreCodeDeviceMethod | CodeRemoteParityMethod
 type CodeDeviceParams = (
     CodeReadParams
     | CodeEditParams
@@ -501,6 +512,7 @@ type CodeDeviceParams = (
     | CodeGitActionParams
     | CodeScriptParams
     | CodeSkillsParams
+    | CodeRemoteParityParams
 )
 type CodeDeviceResult = (
     CodeReadResult
@@ -517,6 +529,7 @@ type CodeDeviceResult = (
     | CodeGitActionResult
     | CodeScriptResult
     | CodeSkillsResult
+    | CodeRemoteParityResult
 )
 
 
@@ -598,8 +611,9 @@ CODE_DEVICE_METHODS: tuple[MethodContract[Any, Any], ...] = (
         "code.git_action",
         CodeGitActionParams,
         CodeGitActionResult,
-        "Run an explicit user-triggered git action (stage, unstage, revert, commit, branch,"
-        " checkout) inside an Atlas Code workspace.",
+        "Run an explicit user-triggered git action (stage, unstage, revert, revert_hunk, commit,"
+        " branch, checkout, worktree_create, worktree_remove, merge_worktree, push, create_pr)"
+        " inside an Atlas Code workspace.",
     ),
     MethodContract(
         "code.script",
@@ -613,4 +627,5 @@ CODE_DEVICE_METHODS: tuple[MethodContract[Any, Any], ...] = (
         CodeSkillsResult,
         "Discover or read hierarchical workspace coding skills on a connected desktop.",
     ),
+    *CODE_REMOTE_PARITY_METHODS,
 )

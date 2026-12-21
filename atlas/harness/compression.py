@@ -58,7 +58,7 @@ from atlas.store.sessions import (
 )
 from atlas.store.usage import last_model_call, record_usage
 from atlas.text_security import redact
-from atlas.tools.registry import available_skill_names, from_others
+from atlas.tools.registry import DeviceLine, available_skill_names, from_others
 
 logger = logging.getLogger(__name__)
 
@@ -138,6 +138,7 @@ class PreparedCompaction:
     reply: ModelReply
     boundary: str
     started: float
+    archived_path: str | None = None
 
 
 class Compressor:
@@ -152,6 +153,7 @@ class Compressor:
         effort: Effort,
         clock: Callable[[], datetime],
         rebuild_prompt: PromptBuilder,
+        devices: DeviceLine | None = None,
     ) -> None:
         self._connection = connection
         self._transport = transport
@@ -159,6 +161,7 @@ class Compressor:
         self._effort: Effort = effort
         self._clock = clock
         self._rebuild_prompt = rebuild_prompt
+        self._devices = devices
 
     def plan(
         self, session_id: str, *, overflowed: bool = False, request: ModelRequest | None = None
@@ -252,7 +255,18 @@ class Compressor:
         except ModelError:
             self._diagnostic(boundary, "rejected", started)
             raise
-        return PreparedCompaction(plan, reply, boundary, started)
+        archived_path: str | None = None
+        if (
+            self._devices is not None
+            and not reply.truncated
+            and not reply.tool_calls
+            and reply.text.strip()
+            and code_run.is_remote_code_session(self._connection, session_id)
+        ):
+            archived_path = await code_run.archive_compacted_segment_async(
+                self._connection, session_id, plan.compacted, devices=self._devices
+            )
+        return PreparedCompaction(plan, reply, boundary, started, archived_path=archived_path)
 
     def apply_prepared(self, session_id: str, prepared: PreparedCompaction) -> Compaction | None:
         """Rewrite the session with a prepared summary: in one transaction the plan's messages and
@@ -299,8 +313,9 @@ class Compressor:
         except ModelError:
             self._diagnostic(boundary, "rejected", started)
             raise
-        if archived := code_run.archive_compacted_segment(
-            self._connection, session_id, plan.compacted
+        if archived := (
+            prepared.archived_path
+            or code_run.archive_compacted_segment(self._connection, session_id, plan.compacted)
         ):
             body += (
                 f"\nFull pre-compaction transcript archived at {archived} "
