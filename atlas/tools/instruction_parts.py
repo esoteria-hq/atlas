@@ -158,77 +158,16 @@ def skill_catalog_prompt(
     connected: Collection[str] = (),
 ) -> str:
     """The Skills section: when to load a skill, the rules naming a skill to load first, the opening
-    line, then one line per core, connected-app, or user skill (omitting `site-*` playbooks and
-    secondary bundled templates, which remain searchable via `Skill`)."""
+    line, then one line per listed skill (`skill_line`; a name two skills share, by id), held to
+    `LIST_SHARE` of `model`'s context window (`skill_list`)."""
     if "Skill" not in tool_names:
         return ""
-    return _compact_skill_catalog_prompt(
-        tool_names, model=model, subagent=subagent, connected=connected
-    )
-
-
-def _skill_room(model: str) -> int:
-    from atlas import audio_models, video_models
-    from atlas.config import model_input_budget
-
-    try:
-        budget = (
-            video_models.input_budget(model)
-            or audio_models.input_budget(model)
-            or model_input_budget(model)
-        )
-    except ValueError:
-        budget = 200_000
-    return int(budget * LIST_SHARE) * 4
-
-
-def _included_in_static_list(
-    skill: dict[str, Any], *, keep_names: Collection[str], connected_app_skills: Collection[str]
-) -> bool:
-    """Keep core skills, connected-app guides/skills, and user skills; hide `site-*` playbooks
-    and secondary bundled skills (still searchable via `Skill`)."""
-    name = str(skill.get("name") or "")
-    if name.startswith("site-"):
-        return False
-    return name in keep_names or name in connected_app_skills or skill.get("origin") != "bundled"
-
-
-def _compact_skill_catalog_prompt(
-    tool_names: Collection[str],
-    *,
-    model: str,
-    subagent: bool,
-    connected: Collection[str],
-) -> str:
-    from atlas.skills.catalog import catalog, metadata_entries
-    from atlas.tools.skill_guides import (
-        connector_guides,
-        connector_skills,
-        core_skills,
-        cut_first,
-        listed,
-    )
-
-    avail: list[dict[str, Any]] = [
-        skill
-        for skill in metadata_entries(listed(catalog(frozenset(tool_names)), connected))
-        if subagent or not skill.get("subagent_only")
-    ]
-    if not avail:
+    found = _listed_skills(tool_names, model=model, subagent=subagent, connected=connected)
+    if found is None:
         return ""
-    app_skills = set(connector_guides()) | set(connector_skills())
-    keep_names = CHAT_LOAD_FIRST | core_skills()
-    always = [
-        skill
-        for skill in avail
-        if _included_in_static_list(skill, keep_names=keep_names, connected_app_skills=app_skills)
-    ]
-    lines = skill_list(always, room=_skill_room(model), cut_first_names=cut_first())
-    if not lines:
-        return ""
-    rules = _load_first(avail, tool_names, subagent=subagent)
-    tail = [OMITTED] if len(always) < len(avail) and lines[-1] not in (SHORTENED, OMITTED) else []
-    return "\n".join([_SKILLS, *rules, _OPENING, *lines, *tail])
+    skills, lines = found
+    rules = _load_first(skills, tool_names, subagent=subagent)
+    return "\n".join([_SKILLS, *rules, _OPENING, *lines])
 
 
 def agent_skills_block(
@@ -239,20 +178,36 @@ def agent_skills_block(
     with_rules: bool = True,
     compact: bool = False,
 ) -> str:
-    """v2's <agent_skills>: the opening line, then core skills, connected-app guides, and user
-    skills (omitting `site-*` playbooks and secondary bundled templates, which remain searchable
-    via `Skill`)."""
+    """v2's <agent_skills>: the opening line, then either the compact core-and-guides block when
+    semantic skill retrieval is active (`RETRIEVED_PER_TURN`) or `compact` is requested, or the
+    full static skill list."""
     if "Skill" not in tool_names:
         return ""
     from atlas import config_embeddings
+
+    if compact or config_embeddings.active_embedding_model() is not None:
+        return _compact_agent_skills(
+            tool_names, connected=connected, with_rules=with_rules, include_core=not compact
+        )
+    lines = _listed_skills(tool_names, model=model, subagent=False, connected=connected)
+    if lines is None:
+        return ""
+    skills, listed = lines
+    first, rest = _OPENING.split("\n", 1)
+    rules = [CONNECTOR_GUIDES, *_load_first(skills, tool_names, chat=True)] if with_rules else []
+    nudge = [UNLISTED_TEMPLATES] if listed and listed[-1] not in (SHORTENED, OMITTED) else []
+    return "\n".join([AGENT_SKILLS, first, *rules, "", rest, *listed, *nudge, "</agent_skills>"])
+
+
+def _compact_agent_skills(
+    tool_names: Collection[str],
+    *,
+    connected: Collection[str],
+    with_rules: bool,
+    include_core: bool = True,
+) -> str:
     from atlas.skills.catalog import catalog, metadata_entries
-    from atlas.tools.skill_guides import (
-        connector_guides,
-        connector_skills,
-        core_skills,
-        cut_first,
-        listed,
-    )
+    from atlas.tools.skill_guides import connector_guides, core_skills, listed
 
     avail: list[dict[str, Any]] = [
         skill
@@ -261,30 +216,22 @@ def agent_skills_block(
     ]
     if not avail:
         return ""
-    semantic = compact or config_embeddings.active_embedding_model() is not None
-    include_core = not compact
-    app_skills = set(connector_guides()) | set(connector_skills())
+    guides = set(connector_guides().keys())
     keep_names: frozenset[str] = (
         CHAT_LOAD_FIRST | core_skills() if include_core else CHAT_LOAD_FIRST
     )
     always = [
         skill
         for skill in avail
-        if _included_in_static_list(skill, keep_names=keep_names, connected_app_skills=app_skills)
+        if skill.get("name") in keep_names
+        or skill.get("name") in guides
+        or skill.get("origin") != "bundled"
     ]
-    room = (28_000 if include_core else 20_000) if semantic else _skill_room(model)
-    always_lines = skill_list(always, room=room, cut_first_names=cut_first())
-    if not always_lines:
-        return ""
-    first, rest = _OPENING.split("\n", 1)
+    always_lines = skill_list(always, room=28_000 if include_core else 20_000)
+    first, _ = _OPENING.split("\n", 1)
     rules = [CONNECTOR_GUIDES, *_load_first(avail, tool_names, chat=True)] if with_rules else []
-    if semantic:
-        return "\n".join(
-            [AGENT_SKILLS, first, *rules, "", RETRIEVED_PER_TURN, *always_lines, "</agent_skills>"]
-        )
-    nudge = [UNLISTED_TEMPLATES] if always_lines[-1] not in (SHORTENED, OMITTED) else []
     return "\n".join(
-        [AGENT_SKILLS, first, *rules, "", rest, *always_lines, *nudge, "</agent_skills>"]
+        [AGENT_SKILLS, first, *rules, "", RETRIEVED_PER_TURN, *always_lines, "</agent_skills>"]
     )
 
 
@@ -521,24 +468,24 @@ def skill_list_changes(
 ) -> tuple[list[str], list[str]]:
     """The live skills' lines that the frozen prompt's Skills section doesn't list, as it would list
     them, and the names it lists that are gone."""
-    from atlas.tools.skill_guides import connector_guides, connector_skills, core_skills
-
     frozen = frozen_skill_lines(frozen_prompt)
     left_out = OMITTED in frozen_prompt
     retrieved = RETRIEVED_PER_TURN in frozen_prompt
-    app_skills = set(connector_guides()) | set(connector_skills())
-    keep_names = CHAT_LOAD_FIRST if retrieved else CHAT_LOAD_FIRST | core_skills()
+    guides: Collection[str] = ()
+    if retrieved:
+        from atlas.tools.skill_guides import connector_guides
+
+        guides = connector_guides()
     added: list[str] = []
     for skill in live:
         key = next((k for k in (skill.get("id"), skill.get("name")) if k in frozen), None)
         if key is None:
             if skill.get("subagent_only"):
                 continue
-            if not _included_in_static_list(
-                skill, keep_names=keep_names, connected_app_skills=app_skills
-            ):
-                continue
-            if not left_out or skill.get("origin") == "bundled":
+            if retrieved:
+                if skill.get("origin") != "bundled" or skill.get("name") in guides:
+                    added.append(skill_line(skill))
+            elif not left_out or skill.get("origin") == "bundled":
                 added.append(skill_line(skill))
             continue
         _, _, described = frozen[key].partition(": ")

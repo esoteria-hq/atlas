@@ -1,10 +1,9 @@
-"""Tests for default token-efficiency behavior across prompts, skills, tools, and results."""
+"""Tests for default token-efficiency behavior across prompts, tools, and results."""
 
 from datetime import UTC, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from atlas import config
 from atlas.harness import (
     chat_instructions,
     chat_sections,
@@ -13,7 +12,7 @@ from atlas.harness import (
     session_context,
 )
 from atlas.source_evidence import FROM_OTHERS, tool_result
-from atlas.tools import code_local_exec, discovery, instruction_parts, line_pages
+from atlas.tools import code_local_exec, line_pages
 from atlas.tools.registry import RunKind
 
 
@@ -25,51 +24,6 @@ def test_subscription_openings_encourage_parallel_reads_by_default() -> None:
     assert "Call one tool at a time." not in codex_opening
     assert "in parallel" in str(claude_opening[0])
     assert "in parallel" in codex_opening
-
-
-def test_skills_catalog_drops_site_guides_by_default(isolated_home: Path) -> None:
-    del isolated_home
-    tool_names = frozenset({"Skill", "OpenUrl", "Read", "SendToUser"})
-    block = instruction_parts.agent_skills_block(tool_names, model="deepseek-flash")
-    coord = instruction_parts.skill_catalog_prompt(tool_names, model="deepseek-flash")
-
-    assert "site-marriott" not in block
-    assert "site-marriott" not in coord
-
-
-def test_eager_tools_keep_prompt_referenced_tools_and_offload_unused_tools(
-    isolated_home: Path,
-) -> None:
-    del isolated_home
-    assert not config.has_cloud_computer()
-    eager_chat = discovery.defined("chat") - discovery.withheld_without_cloud_computer("chat")
-
-    # Prompt-referenced tools stay eager (matching Grok Bot PR #166).
-    for kept in (
-        "SendToUser",
-        "ReactToMessage",
-        "DraftExternalMessage",
-        "RecallMemory",
-        "UpdateMemory",
-        "UpdateRoutine",
-        "Read",
-        "Skill",
-        "Task",
-    ):
-        assert kept in eager_chat, kept
-
-    # News tools, UpdateOpenItems, and cloud-computer-only Shell/Screenshot are offloaded.
-    for offloaded in (
-        "Shell",
-        "Screenshot",
-        "UpdateOpenItems",
-        "SearchHackerNews",
-        "ListHackerNewsStories",
-        "SearchReddit",
-        "ListSubredditPosts",
-        "ReadFeed",
-    ):
-        assert offloaded not in eager_chat, offloaded
 
 
 def test_tool_results_are_compact_by_default_while_preserving_security_markers(
@@ -92,10 +46,12 @@ def test_tool_results_are_compact_by_default_while_preserving_security_markers(
     write_new = code_local_exec.write_file(tmp_path, "new.txt", content="a\nb\nc\n")
     write_edit = code_local_exec.write_file(tmp_path, "new.txt", content="a\nB\nc\n")
 
-    assert '"authority":"evidence"' in own_env
+    assert '"authority": "evidence"' in own_env
+    assert '"tool": "Read"' in own_env
+    assert '"call_id"' not in own_env
+    assert '"format"' not in own_env
     assert '"references"' not in own_env
-    assert ", " not in own_env
-    assert f'"untrusted":"{FROM_OTHERS}"' in untrusted_env
+    assert f'"untrusted": "{FROM_OTHERS}"' in untrusted_env
 
     lines = str(read_out["content"]).splitlines()
     assert lines[0].startswith("1|")

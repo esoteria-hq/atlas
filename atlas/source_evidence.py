@@ -143,9 +143,8 @@ def _wrap(
     )
     refs = source_values(references)
     if compact:
-        source: dict[str, object] = {"authority": "evidence"}
+        source: dict[str, object] = {"authority": "evidence", "tool": tool}
         if wrapped:
-            source["tool"] = tool
             source["call_id"] = call_id
             source["format"] = "wrapped"
         if refs:
@@ -165,9 +164,4 @@ def _wrap(
         {"result": cast(object, result)} if wrapped else cast(dict[str, object], result)
     )
     told = {"atlas_news": list(news)} if news else {}
-    separators = (",", ":") if compact else None
-    return redact(
-        json.dumps(
-            {**payload, "atlas_source": source, **told}, ensure_ascii=False, separators=separators
-        )
-    )
+    return redact(json.dumps({**payload, "atlas_source": source, **told}, ensure_ascii=False))

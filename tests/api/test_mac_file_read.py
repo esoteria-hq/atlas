@@ -91,7 +91,12 @@ def test_typescript_is_read_by_its_ending_though_the_computer_guesses_it_is_vide
         mac.answer(mac.next_ask(), whole)
         rpc.events_until_complete()
 
-    numbered = [f"{n}|{line}" for n, line in enumerate(content.decode().splitlines(), 1)]
+    lines = content.decode().splitlines()
+    last = len(lines)
+    numbered = [
+        f"{n}|{line}" if n in (1, last) or n % 10 == 0 else f"|{line}"
+        for n, line in enumerate(lines, 1)
+    ]
     assert tool_output(fake_openai)["content"] == "\n".join(numbered)
 
 

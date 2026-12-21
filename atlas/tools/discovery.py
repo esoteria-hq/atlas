@@ -106,12 +106,14 @@ CHAT_ALWAYS_SENT = frozenset(
         "SearchRolodex",
         "ReadRolodexFile",
         "UpdateRolodex",
+        "UpdateOpenItems",
         "SearchEmailThreads",
         "ReadEmailThread",
         "ListCalendarEvents",
         "DraftExternalMessage",
         "WebSearch",
         "WebFetch",
+        *NEWS_TOOLS,
     }
 )
 # A small model calls a tool by its name, never through CallDynamicTool
@@ -293,40 +295,36 @@ def defined(toolset: str, size: PromptSize = "full") -> frozenset[str]:
     chat's or Compose press's always-sent tools (its core ones on the slim prompt), Atlas Code's
     direct toolset, or `CORE` (or `SLIM_BACKGROUND_CORE` on a local model server) plus the run's
     own additions."""
-    fixed: dict[str, frozenset[str]] = {
-        "chat": SLIM_CHAT_SENT if size == "slim" else CHAT_ALWAYS_SENT,
-        "direct_chat": SLIM_DIRECT_CHAT_SENT if size == "slim" else DIRECT_CHAT_ALWAYS_SENT,
-        "code": _CODE_TOOLS,
-        "compose": SLIM_COMPOSE_SENT if size == "slim" else COMPOSE_ALWAYS_SENT,
-    }
-    if toolset in fixed:
-        return fixed[toolset]
+    if toolset == "chat":
+        return SLIM_CHAT_SENT if size == "slim" else CHAT_ALWAYS_SENT
+    if toolset == "direct_chat":
+        return SLIM_DIRECT_CHAT_SENT if size == "slim" else DIRECT_CHAT_ALWAYS_SENT
+    if toolset == "code":
+        return _CODE_TOOLS
+    if toolset == "compose":
+        return SLIM_COMPOSE_SENT if size == "slim" else COMPOSE_ALWAYS_SENT
     base = SLIM_BACKGROUND_CORE if size == "slim" else CORE
     return base | _ADDED.get(toolset, frozenset())
 
 
 def sent_while_served(toolset: str) -> frozenset[str]:
-    """The defined tools a kind of run sends only while the user's connections serve them."""
-    del toolset
-    return frozenset()
+    """The defined tools a kind of run sends only while the user's connections serve them: a chat's
+    news tools. One that can't run is left to the catalog rather than sent to fail, as the catalog
+    lists an app's tools only while a connection serves them."""
+    return NEWS_TOOLS if toolset in {"chat", "direct_chat"} else frozenset()
 
 
-# Without a cloud computer, SearchFiles only reaches saved/ and notepad/, and Shell / Screenshot
-# have no cloud computer to act on. Leaving them in the catalog keeps every request lean while
-# preserving discoverability via GetDynamicTools/CallDynamicTool.
+# Without a cloud computer, SearchFiles only reaches saved/ and notepad/. Leaving it in namespace
+# "atlas" instead of eagerly defining it for child subagents prevents models from mistaking it for
+# Google Drive or OneDrive search (SearchConnectedFiles).
 CLOUD_COMPUTER_ONLY_EAGER = frozenset({"SearchFiles"})
-_CLOUD_COMPUTER_EAGER = frozenset({"Shell", "Screenshot"})
 
 
 def withheld_without_cloud_computer(toolset: str) -> frozenset[str]:
     """The defined tools a kind of run sends eagerly only while a cloud computer is configured,
     leaving them discoverable in the catalog otherwise."""
-    if config.has_cloud_computer():
-        return frozenset()
-    if toolset == "child":
-        return CLOUD_COMPUTER_ONLY_EAGER | _CLOUD_COMPUTER_EAGER
-    if toolset in {"chat", "direct_chat"}:
-        return _CLOUD_COMPUTER_EAGER
+    if toolset == "child" and not config.has_cloud_computer():
+        return CLOUD_COMPUTER_ONLY_EAGER
     return frozenset()
 
 
@@ -690,8 +688,8 @@ SCHEMAS: dict[str, JsonObject] = {
         " CallDynamicTool.\n\n"
         'First-party Atlas tools: the namespace "atlas" lists Atlas\'s own tools available on'
         " demand, and one namespace per app (google, microsoft, slack, notion, linear, figma,"
-        " github, instantly, finance, calendar, mac, email, apps, cloud-computer) plus research"
-        " list the rest. Discover their schemas here, then invoke them via"
+        " github, instantly, finance, calendar, mac, email, apps, cloud-computer), research"
+        " and atlas-data list the rest. Discover their schemas here, then invoke them via"
         " CallDynamicTool; they run natively with their own approvals and rendering.\n\n"
         'Connector authentication: a namespace whose namespaceStatus is "needsAuth" stays'
         " unusable until the user reconnects it. Ask the user to reconnect it in Connectors"

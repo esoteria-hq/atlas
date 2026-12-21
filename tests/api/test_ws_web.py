@@ -266,7 +266,7 @@ def test_read_file_reads_the_middle_a_long_page_left_out(
         "path": path,
         "content": (
             "1000|Line 1000: revenue grew in region 1000.\n"
-            "1001|Line 1001: revenue grew in region 1001.\n"
+            "|Line 1001: revenue grew in region 1001.\n"
             "1002|Line 1002: revenue grew in region 1002."
         ),
         "total_lines": 2000,

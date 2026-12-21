@@ -130,7 +130,8 @@ def test_steps_left_honors_code_max_iterations_and_codex_opening(tmp_path: Path)
         assert "Call one tool at a time" not in sub_common.codex_opening(code_ctx)
 
         chat_ctx = _make_run_context(connection, tmp_path, kind="chat", max_iterations=None)
-        assert "Call one tool at a time" in sub_common.codex_opening(chat_ctx)
+        assert "Batch independent read tool calls in parallel" in sub_common.codex_opening(chat_ctx)
+        assert "Call one tool at a time" not in sub_common.codex_opening(chat_ctx)
 
 
 async def test_subscription_code_budget_warning_and_advisor_loop_breaker(tmp_path: Path) -> None:

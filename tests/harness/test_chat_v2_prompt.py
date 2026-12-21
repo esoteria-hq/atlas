@@ -431,8 +431,9 @@ def test_the_per_turn_blocks_are_filled_for_the_user() -> None:
     time = text.partition("## Time\n")[2].partition("\n\n")[0]
     assert time.startswith("The user lives in Europe/Berlin")
     assert time.endswith("The current date and time are on the [Now: …] line of each message.")
-    assert session_context.split(text)[1].split("\n\n")[2] == (
+    assert (
         "Conversation started: Monday, November 02, 2026 (Europe/Berlin, CET, UTC+01:00)."
+        in session_context.split(text)[1].split("\n\n")
     )
     assert "<task>" not in text and "<automation_status>\n" not in text
     assert "Shell starts in this task's folder, ~/chats/Acme renewal/, in /data/home" in text

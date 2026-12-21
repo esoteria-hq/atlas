@@ -2,6 +2,7 @@
 (`task_sources`), all of one model response's results sharing TURN_CHARS; its step recorded as
 done, or as uncertain, which pauses the task to be reconciled."""
 
+import json
 import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -89,6 +90,16 @@ def save_result(
     _record_result(run, call, outcome, result)
 
 
+def _is_json_payload(text: str) -> bool:
+    stripped = text.lstrip()
+    if not stripped or stripped[0] not in "{[":
+        return False
+    try:
+        return isinstance(json.loads(stripped), (dict, list))
+    except (ValueError, RecursionError):
+        return False
+
+
 def _bounded_result(
     run: "RunContext",
     call: ToolCall,
@@ -103,9 +114,16 @@ def _bounded_result(
         available = run.tool_context.catalog.offered if offered is None else offered
         can_read = "Read" in available
         can_search = can_read and "SearchFiles" in available
+        # Structured JSON tools self-bound below SOURCE_BYTES and callers parse them as JSON;
+        # raw plain-text outputs spill earlier at TOOL_SOURCE_BYTES. Both use compact previews.
+        max_bytes = (
+            task_sources.SOURCE_BYTES
+            if _is_json_payload(outcome.output)
+            else task_sources.TOOL_SOURCE_BYTES
+        )
         budget = (
             SpillBudget(
-                max_bytes=task_sources.TOOL_SOURCE_BYTES,
+                max_bytes=max_bytes,
                 head_bytes=task_sources.TOOL_HEAD_BYTES,
                 tail_bytes=task_sources.TOOL_TAIL_BYTES,
                 can_read=True,

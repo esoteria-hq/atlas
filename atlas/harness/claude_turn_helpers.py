@@ -81,7 +81,7 @@ class ClaudeClient(Protocol):
     def receive_response(self) -> AsyncIterator[Message]: ...
 
 
-def claude_mcp_tools(
+def _claude_mcp_tools(
     raw_tools: object,
     handler_for: Callable[[str], Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]],
 ) -> list[SdkMcpTool[Any]]:
@@ -120,7 +120,7 @@ def build_agent_options(
     spec: ClaudeOptionsSpec,
 ) -> ClaudeAgentOptions:
     """Build `ClaudeAgentOptions` with read-only MCP annotations enabled."""
-    tools = claude_mcp_tools(run.tools, bridge.handler)
+    tools = _claude_mcp_tools(run.tools, bridge.handler)
     return ClaudeAgentOptions(
         model=spec.chosen_model,
         effort=claude_effort(run.effort),

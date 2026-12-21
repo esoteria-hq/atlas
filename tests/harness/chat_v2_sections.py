@@ -18,7 +18,6 @@ V2_SECTIONS = [
     "## Untrusted content",
     "## Delegating and multitasking",
     "## Internal details",
-    "## Time",
     "## Memory",
     "## People and companies",
     "## Where things go",
@@ -26,6 +25,7 @@ V2_SECTIONS = [
     "## Skills",
     "## Your cloud computer",
     "## Your cloud computer's desktop",
+    "## Time",
 ]
 
 OLD = [

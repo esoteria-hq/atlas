@@ -155,8 +155,7 @@ ON_THE_CLOUD_COMPUTER = frozenset(
 )
 
 
-# Chat keeps prompt-referenced tools eager (matching Grok Bot PR #166) and leaves news tools,
-# UpdateOpenItems, and cloud-computer-only Shell/Screenshot discoverable via GetDynamicTools.
+# A chat sends its news tools itself (docs/adr/2026-11-07-a-chat-sends-its-news-tools.md).
 CHAT_ALWAYS_SENT = {
     "SendToUser",
     "ReactToMessage",
@@ -173,48 +172,47 @@ CHAT_ALWAYS_SENT = {
     "SearchRolodex",
     "ReadRolodexFile",
     "UpdateRolodex",
+    "UpdateOpenItems",
     "SearchEmailThreads",
     "ReadEmailThread",
     "ListCalendarEvents",
     "DraftExternalMessage",
     "WebSearch",
     "WebFetch",
+    "ReadFeed",
+    "SearchReddit",
+    "ListSubredditPosts",
 }
 
 
 HACKER_NEWS = {"SearchHackerNews", "ListHackerNewsStories"}
 
 
-def test_a_chat_defines_exactly_the_21_always_sent_tools(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_chat_defines_exactly_the_27_always_sent_tools(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("TAVILY_API_KEY", "test-key")
 
     tools, _ = assemble_tools("chat")
 
-    assert len(tools) == 21
-    assert {tool["name"] for tool in tools} == CHAT_ALWAYS_SENT
+    # Hacker News starts on (docs/adr/2026-11-07-hacker-news-starts-on.md).
+    assert len(tools) == 27
+    assert {tool["name"] for tool in tools} == CHAT_ALWAYS_SENT | HACKER_NEWS
 
 
-def test_a_chat_keeps_hacker_news_story_tools_discoverable_until_switched_off() -> None:
-    tools, catalog = assemble_tools("chat")
-    assert {tool["name"] for tool in tools} == CHAT_ALWAYS_SENT
-    assert {tool["name"] for tool in catalog} >= HACKER_NEWS
+def test_a_chat_sends_hacker_news_story_tools_until_it_is_switched_off() -> None:
+    assert {tool["name"] for tool in assemble_tools("chat")[0]} == CHAT_ALWAYS_SENT | HACKER_NEWS
 
     config.save_public_research("hacker_news", False)
 
-    tools, catalog = assemble_tools("chat")
-    assert {tool["name"] for tool in tools} == CHAT_ALWAYS_SENT
-    assert not (HACKER_NEWS & {tool["name"] for tool in catalog})
+    assert {tool["name"] for tool in assemble_tools("chat")[0]} == CHAT_ALWAYS_SENT
 
 
-def test_a_chat_without_a_cloud_computer_withholds_screenshot_and_shell_to_catalog(
+def test_a_chat_without_a_cloud_computer_still_sends_its_screenshot_and_shell(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(config, "has_cloud_computer", lambda: False)
     monkeypatch.setenv("TAVILY_API_KEY", "test-key")
 
-    tools, catalog = assemble_tools("chat")
-    assert {tool["name"] for tool in tools} == CHAT_ALWAYS_SENT - {"Shell", "Screenshot"}
-    assert {"Shell", "Screenshot"} <= {tool["name"] for tool in catalog}
+    assert {tool["name"] for tool in assemble_tools("chat")[0]} == CHAT_ALWAYS_SENT | HACKER_NEWS
 
 
 def test_a_login_cards_sign_in_defines_its_whole_toolset_with_nothing_to_find(
