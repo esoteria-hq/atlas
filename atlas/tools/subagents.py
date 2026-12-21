@@ -657,11 +657,42 @@ def _start_params(types: Mapping[SubagentType, str]) -> type[BaseModel]:
     return TaskParams
 
 
+def _code_start_params(types: Mapping[SubagentType, str]) -> type[BaseModel]:
+    enum_values: list[JsonValue] = list(types)
+
+    class CodeTaskParams(BaseModel):
+        description: str = Field(description="Short distinct title for the Subagent.")
+        prompt: str = Field(description="Task assignment and what to report back.")
+        subagent_type: str = Field(
+            description=f"Subagent type: {', '.join(types)}.",
+            json_schema_extra={"enum": enum_values},
+        )
+        isolated_worktree: bool | None = Field(
+            default=None, description="True gives an isolated git worktree for parallel edits."
+        )
+        resume: str | None = Field(default=None, description="Completed Subagent ID to resume.")
+        run_in_background: bool | None = Field(
+            default=None, description="Default true (notified when done); false waits."
+        )
+        verification_criteria: str | None = Field(
+            default=None, description="Optional concrete checks/tests to run before finishing."
+        )
+
+    return CodeTaskParams
+
+
 @lru_cache(maxsize=64)
 def _cached_start_schema(
-    entries: tuple[tuple[SubagentType, str], ...], *, listed: bool
+    entries: tuple[tuple[SubagentType, str], ...], *, listed: bool, code: bool = False
 ) -> JsonObject:
     types = dict(entries)
+    if code:
+        return schema_from_model(
+            "Start a coding Subagent for parallel repository work and receive its final report.\n"
+            + "\n".join(f"- {name}: {text}" for name, text in types.items())
+            + "\nBackground Subagents notify you automatically on completion; do not poll.",
+            _code_start_params(types),
+        )
     return schema_from_model(
         "Start a Subagent: a separate agent that works on one task and reports back to you.\n"
         "- It cannot see this conversation or the user. Its prompt must be self-contained: the "
@@ -685,8 +716,10 @@ def _cached_start_schema(
     )
 
 
-def _start_schema(types: Mapping[SubagentType, str], *, listed: bool = True) -> JsonObject:
-    return _cached_start_schema(tuple(types.items()), listed=listed)
+def _start_schema(
+    types: Mapping[SubagentType, str], *, listed: bool = True, code: bool = False
+) -> JsonObject:
+    return _cached_start_schema(tuple(types.items()), listed=listed, code=code)
 
 
 async def _start(args: JsonObject, context: ToolContext) -> str:
@@ -702,8 +735,10 @@ register(
     "Task",
     _start_schema(OFFERED_TYPES),
     _start,
-    in_toolset=lambda toolset: _start_schema(offered_in(toolset), listed=toolset != "chat"),
-    in_slim=lambda toolset: _start_schema(offered_in(toolset), listed=True),
+    in_toolset=lambda toolset: _start_schema(
+        offered_in(toolset), listed=toolset != "chat", code=toolset == "code"
+    ),
+    in_slim=lambda toolset: _start_schema(offered_in(toolset), listed=True, code=toolset == "code"),
     namespace="atlas",
     step=("hand", "part of this to another Atlas"),
     status=_started_status,

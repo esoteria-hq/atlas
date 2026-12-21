@@ -85,18 +85,6 @@ _ADVISOR_PAIRING_ACTIVE = (
     "with the reviewer, surface the conflict in one tie-breaker `CodeAdvisor` call before replying."
 )
 
-_ADVISOR_PAIRING_OPTIONAL = (
-    "# Advisor pairing\n"
-    "You have `CodeAdvisor`, a read-only senior reviewer model with visibility into this "
-    "session and live workspace diff. Consult it at three checkpoints when you want a second "
-    "opinion:\n"
-    "- Planner: before complex or multi-file changes (`phase='plan'`), share your proposed "
-    "approach and ask for architectural risks or edge cases.\n"
-    "- Working advisor: when blocked or uncertain (`phase='working'`), ask for a fresh diagnosis.\n"
-    "- Final Verifier: before delivering high-stakes changes (`phase='verify'`), ask it to "
-    "review your diff summary and verification coverage."
-)
-
 _OUTPUT_DISCIPLINE = (
     "# Output discipline\n"
     "- Reply directly in clear, concise Markdown prose.\n"
@@ -253,11 +241,9 @@ def build_code_prompt(prompt_input: CodePromptInput) -> str:
     if plan_only:
         editing_lines.append(f"- {_READONLY_NOTICE}")
     editing = "\n".join(editing_lines)
-    advisor_active = code_session is not None and bool(code_session.advisor_model)
+    advisor_active = code_session is not None and bool((code_session.advisor_model or "").strip())
     advisor_section = (
-        (_ADVISOR_PAIRING_ACTIVE if advisor_active else _ADVISOR_PAIRING_OPTIONAL)
-        if CODE_ADVISOR_TOOL in names
-        else ""
+        _ADVISOR_PAIRING_ACTIVE if advisor_active and CODE_ADVISOR_TOOL in names else ""
     )
     stable = [
         _IDENTITY,

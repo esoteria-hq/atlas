@@ -111,6 +111,7 @@ def test_code_surface_builds_lean_coding_prompt_with_workspace_and_agents_md(
         branch="feat/harness",
         repo="acme/widget",
         approval_mode="ask",
+        advisor_model="gpt-5.6-luna",
     )
 
     prompt = build_system_prompt(
@@ -547,7 +548,7 @@ async def test_loop_guard_appends_code_advisor_escalation_note(
     fake_openai.reply("Stopped repeating and ready to consult CodeAdvisor.")
 
     with closing(connect()) as connection:
-        _setup_code_session(connection, "code-loop-1", tmp_path)
+        _setup_code_session(connection, "code-loop-1", tmp_path, advisor_model="gpt-5.6-luna")
         agent = Agent(
             connection,
             fake_openai.client(),
