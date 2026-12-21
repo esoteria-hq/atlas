@@ -179,8 +179,9 @@ export function SignedOut() {
   const [step, setStep] = useState<Step>(null);
   const [cloudSignIn, setCloudSignIn] = useState(false);
   const [firstKey] = useState(focusOnShow);
-  const activeShown: Shown =
-    shown === "welcome-get-started" && cloudSignIn ? "welcome-sign-in" : shown;
+  const canSwitchToCloud =
+    (shown === "welcome-get-started" || shown === "signed-out-here") && canRunHere;
+  const activeShown: Shown = canSwitchToCloud && cloudSignIn ? "welcome-sign-in" : shown;
 
   const signInHere = async () => {
     setStep("signing-in-here");
@@ -235,11 +236,11 @@ export function SignedOut() {
         </span>
       )}
       <h1 className="m-0 font-display text-page font-normal">
-        {never
-          ? cloudSignIn && canRunHere
-            ? "Sign in to Atlas Cloud"
-            : "Welcome to Atlas"
-          : "This computer is signed out."}
+        {cloudSignIn && canSwitchToCloud
+          ? "Sign in to Atlas Cloud"
+          : never
+            ? "Welcome to Atlas"
+            : "This computer is signed out."}
       </h1>
       <p className="m-0 max-w-[52ch] text-body text-ink-2">{leadOf(activeShown, elsewhere)}</p>
       {notForgotten.length > 0 && <NotForgottenNote left={notForgotten} />}
@@ -313,24 +314,48 @@ export function SignedOut() {
             yet.
           </p>
           {canRunHere && (
-            <Button variant="quiet" onClick={() => setCloudSignIn(false)}>
+            <Button
+              variant="quiet"
+              onClick={() => {
+                setStep(null);
+                setCloudSignIn(false);
+              }}
+            >
               Back
             </Button>
           )}
         </>
       ) : activeShown === "signed-out-here" ? (
-        <div className="flex gap-2">
-          <Button
-            variant="primary"
-            ref={firstKey}
-            disabled={signingOut}
-            onClick={() => void signInHere()}
-          >
-            Sign in on this {deviceWord()}
-          </Button>
-          <Button variant="quiet" onClick={() => void check()}>
-            Check again
-          </Button>
+        <div className="flex flex-col items-center gap-4">
+          <div className="flex gap-2">
+            <Button
+              variant="primary"
+              ref={firstKey}
+              disabled={signingOut}
+              onClick={() => void signInHere()}
+            >
+              Sign in on this {deviceWord()}
+            </Button>
+            <Button variant="quiet" onClick={() => void check()}>
+              Check again
+            </Button>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            {canRunHere && (
+              <p className="m-0 text-faint text-ink-3">
+                Want Atlas 24/7 in the cloud?{" "}
+                <Button variant="link" onClick={() => setCloudSignIn(true)}>
+                  Sign in to Atlas Cloud
+                </Button>
+              </p>
+            )}
+            <p className="m-0 text-faint text-ink-3">
+              Atlas already runs on another computer?{" "}
+              <Button variant="link" onClick={() => navigator.go("connectElsewhere")}>
+                Connect to it
+              </Button>
+            </p>
+          </div>
         </div>
       ) : activeShown === "signed-out-elsewhere" ? (
         <div className="flex w-full max-w-[460px] flex-col items-center gap-3">

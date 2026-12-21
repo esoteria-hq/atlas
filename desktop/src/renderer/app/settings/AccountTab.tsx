@@ -1,10 +1,14 @@
 // Settings' Account: who is signed in, their devices, Sign out, and Delete my account.
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/SettingsAccount.tsx.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type KeyboardEvent, useState } from "react";
+import { type KeyboardEvent, useId, useState } from "react";
 import type { BrowserAlertsBridge } from "../../../preload/bridge";
+import { type LocalProfileSummary, MAX_PROFILE_NAME } from "../../../shared/local-profiles";
 import { useAccountApi } from "../../api/engine-account";
-import { useMailAccount } from "../../api/mail";
+import { LOCAL_PROFILES_KEY, useLocalProfiles } from "../../api/local-profiles";
+import { type ConnectedMailAccount, type MailProvider, useMailAccount } from "../../api/mail";
+import { connectorId } from "../../api/connectors";
+import { useConnectorsApi } from "../../api/engine-connectors";
 import { useAccountView, usePlan } from "../../api/plan";
 import { REP_KEY, useRep } from "../../api/rep";
 import {
@@ -28,6 +32,7 @@ import { nextFrame } from "../../lib/timers";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { useOffline } from "../../store/reach";
+import { forgetTyped } from "../../store/sign-out";
 import { type ThemeChoice, useTheme } from "../../store/theme";
 import { SourceMonitoring } from "../connectors";
 import { accountInitials } from "../rolodex";
@@ -35,6 +40,7 @@ import { SettingsFrame } from "./SettingsFrame";
 import {
   BOX,
   Confirm,
+  FIELD,
   Group,
   NOT_ANSWERED,
   notSaved,
@@ -48,6 +54,11 @@ import {
 } from "./settings-parts";
 
 const MAX_NAME = 60;
+
+const MAIL_PROVIDER_NAME: Readonly<Record<MailProvider, string>> = {
+  google: "Google",
+  microsoft: "Microsoft",
+};
 
 const THEME_OPTIONS: readonly { value: ThemeChoice; label: string }[] = [
   { value: "system", label: "System" },
@@ -77,23 +88,64 @@ function Appearance() {
 
 export function AccountTab() {
   const name = useRep().data?.name?.trim() ?? "";
-  const mailbox = useMailAccount().data?.account;
+  const mailAccount = useMailAccount().data ?? null;
+  const mailbox = mailAccount?.account;
   const signedUpAs = useAccountView().data?.email;
   const email = mailbox ?? signedUpAs ?? null;
   const changes = useSettings().data != null;
   const offline = useOffline();
+  const selfHosted = useSelfHosted();
+  const here = useEngineHere();
+  const place = useQuery({ ...atlasPlaceQuery(), enabled: selfHosted && here === false }).data;
+  const elsewhere = place?.on === "another-computer" ? place : null;
+  const localDesktop = selfHosted && !onTheWeb();
+  const localProfiles = useLocalProfiles(localDesktop && here === true).data ?? null;
+  const activeProfile = localProfiles?.supported
+    ? (localProfiles.profiles.find((p) => p.active) ?? null)
+    : null;
+  const showProfileLabel =
+    activeProfile !== null &&
+    ((localProfiles?.profiles.length ?? 0) > 1 || activeProfile.name !== "Default");
+  const localSubtitle = localDesktop
+    ? here === false
+      ? `Atlas on ${elsewhere?.computer ?? "another computer"}`
+      : showProfileLabel
+        ? `${activeProfile.name} profile · Local Atlas on this ${deviceWord()}`
+        : `Local Atlas on this ${deviceWord()}`
+    : null;
+  const navigator = useNavigator();
   const browserAlerts = window.atlas.browserAlerts;
   return (
     <SettingsFrame tab="account">
       <section aria-label="You" className={cn(BOX, "overflow-hidden")}>
-        <ProfileHeader key={name} name={name} email={email} fixed={!changes} />
+        <ProfileHeader
+          key={name}
+          name={name}
+          email={localDesktop ? null : email}
+          subtitle={localSubtitle}
+          initialsEmail={email}
+          fixed={!changes}
+        />
+        {localDesktop && mailAccount && <ConnectedMailRow mail={mailAccount} />}
       </section>
       {browserAlerts && <BrowserAlerts alerts={browserAlerts} />}
       <Appearance />
+      {localDesktop && localProfiles?.supported && (
+        <LocalProfilesSection profiles={localProfiles.profiles} />
+      )}
       <Devices />
       {onTheWeb() && <MacAppLine />}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {changes && <SignOut />}
+        {changes && <SignOut mailAccount={mailAccount} />}
+        {changes && localDesktop && mailAccount && (
+          <span className="text-faint text-ink-3">
+            To sign out of {MAIL_PROVIDER_NAME[mailAccount.provider]}, use{" "}
+            <Button variant="link" onClick={() => navigator.go("connectors")}>
+              Connectors
+            </Button>
+            .
+          </span>
+        )}
         <DeleteAccountLink />
       </div>
       {changes && offline && <OffNote waits="Renaming and signing out wait" />}
@@ -101,13 +153,186 @@ export function AccountTab() {
   );
 }
 
+function ConnectedMailRow({ mail }: { mail: ConnectedMailAccount }) {
+  const navigator = useNavigator();
+  const provider = MAIL_PROVIDER_NAME[mail.provider];
+  return (
+    <div className="flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+      <span className="flex min-w-[180px] flex-1 flex-col gap-0.5">
+        <b className="text-body font-medium text-ink">Connected email</b>
+        <span className="truncate text-faint text-ink-3">
+          {mail.account} ({provider}) &middot; managed separately from Atlas sign-out
+        </span>
+      </span>
+      <Button size="sm" onClick={() => navigator.go("connectors")}>
+        Manage in Connectors
+      </Button>
+    </div>
+  );
+}
+
+function profileInitial(name: string): string {
+  const first = [...name.trim()][0];
+  return first ? first.toUpperCase() : "P";
+}
+
+function LocalProfilesSection({ profiles }: { profiles: readonly LocalProfileSummary[] }) {
+  const queries = useQueryClient();
+  const [adding, setAdding] = useState(false);
+  const [draftName, setDraftName] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [switchingId, setSwitchingId] = useState<string | null>(null);
+  const busy = creating || switchingId !== null;
+  const bridge = window.atlas.localProfiles;
+
+  const createProfile = async () => {
+    if (!bridge) return;
+    const trimmed = draftName.trim();
+    if (!trimmed) return;
+    setCreating(true);
+    const created = await attempt(bridge.create(trimmed));
+    setCreating(false);
+    if (!created.ok) {
+      toast("Atlas could not create that profile.");
+      return;
+    }
+    if (!created.value.ok) {
+      toast(created.value.reason);
+      return;
+    }
+    setDraftName("");
+    setAdding(false);
+    await queries.invalidateQueries({ queryKey: LOCAL_PROFILES_KEY });
+    toast(`Created ${created.value.profile.name}. Press Switch to open it.`);
+  };
+
+  const switchProfile = async (profile: LocalProfileSummary) => {
+    if (!bridge) return;
+    setSwitchingId(profile.id);
+    const switched = await attempt(bridge.switchTo(profile.id));
+    if (!switched.ok || !switched.value.ok) {
+      setSwitchingId(null);
+      toast(
+        switched.ok && !switched.value.ok
+          ? switched.value.reason
+          : `Atlas could not switch to ${profile.name}.`,
+      );
+      return;
+    }
+    await attempt(forgetTyped());
+    const reopened = await attempt(window.atlas.signIn.reopen());
+    if (!reopened.ok) {
+      setSwitchingId(null);
+      toast(`Switched to ${profile.name}. Restart Atlas to open it.`);
+    }
+  };
+
+  return (
+    <Group
+      title={`Profiles on this ${deviceWord()}`}
+      anchor="local-profiles"
+      action={
+        !adding && (
+          <Button size="sm" disabled={busy} onClick={() => setAdding(true)}>
+            New profile
+          </Button>
+        )
+      }
+    >
+      <div className={BOX}>
+        {profiles.map((profile) => (
+          <div
+            key={profile.id}
+            className="flex min-h-[54px] flex-wrap items-center gap-x-3.5 gap-y-2 px-4 py-3"
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                "grid size-8 flex-none place-items-center rounded-full text-faint font-bold",
+                profile.active ? "bg-ink text-paper-2" : "bg-paper-3 text-ink-2",
+              )}
+            >
+              {profileInitial(profile.name)}
+            </span>
+            <span className="flex min-w-[160px] flex-1 flex-col gap-0.5">
+              <b className="text-body font-medium text-ink">{profile.name}</b>
+              <span className="text-faint text-ink-3">
+                {profile.isDefault
+                  ? `Default profile on this ${deviceWord()}`
+                  : `Separate local workspace on this ${deviceWord()}`}
+              </span>
+            </span>
+            {profile.active ? (
+              <StatusDot tone="ok">Active</StatusDot>
+            ) : (
+              <Button
+                size="sm"
+                aria-label={`Switch to ${profile.name}`}
+                disabled={busy}
+                onClick={() => void switchProfile(profile)}
+              >
+                {switchingId === profile.id ? "Switching" : "Switch"}
+              </Button>
+            )}
+          </div>
+        ))}
+        {adding && (
+          <div className="flex flex-wrap items-center gap-2 px-4 py-3">
+            <input
+              aria-label="Profile name"
+              placeholder="e.g. Work or Personal"
+              maxLength={MAX_PROFILE_NAME}
+              value={draftName}
+              disabled={creating}
+              onChange={(event) => setDraftName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  void createProfile();
+                } else if (event.key === "Escape") {
+                  event.preventDefault();
+                  setAdding(false);
+                  setDraftName("");
+                }
+              }}
+              className={cn(FIELD, "min-w-[180px] flex-1")}
+            />
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={creating || !draftName.trim()}
+              onClick={() => void createProfile()}
+            >
+              {creating ? "Creating" : "Create"}
+            </Button>
+            <Button
+              size="sm"
+              disabled={creating}
+              onClick={() => {
+                setAdding(false);
+                setDraftName("");
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        )}
+      </div>
+    </Group>
+  );
+}
+
 function ProfileHeader({
   name,
   email,
+  subtitle,
+  initialsEmail,
   fixed,
 }: {
   name: string;
   email: string | null;
+  subtitle?: string | null;
+  initialsEmail?: string | null;
   fixed: boolean;
 }) {
   const account = useAccountApi();
@@ -142,13 +367,14 @@ function ProfileHeader({
       nextFrame(() => input.blur());
     }
   };
+  const line = subtitle ?? email;
   return (
     <div data-ui-anchor="name" className="flex flex-wrap items-center gap-3.5 px-4 py-3.5">
       <span
         aria-hidden="true"
         className="grid size-11 flex-none place-items-center rounded-full bg-paper-3 text-body font-bold text-ink-2"
       >
-        {accountInitials(name, email)}
+        {accountInitials(name, initialsEmail ?? email)}
       </span>
       <span className="flex min-w-[180px] flex-1 flex-col gap-0.5">
         <span className="flex items-center gap-2">
@@ -171,7 +397,7 @@ function ProfileHeader({
             </span>
           )}
         </span>
-        {email && <span className="truncate text-meta text-ink-3">{email}</span>}
+        {line && <span className="truncate text-meta text-ink-3">{line}</span>}
       </span>
     </div>
   );
@@ -370,8 +596,26 @@ function selfHostedSignOutWords({
   ];
 }
 
-function SignOut() {
+async function disconnectConnectedMail(
+  connectorsApi: ReturnType<typeof useConnectorsApi>,
+  mailAccount: ConnectedMailAccount,
+): Promise<void> {
+  const { connectors } = await connectorsApi.connectors();
+  const target = mailAccount.account.toLowerCase();
+  const matching = connectors.filter(
+    (c) =>
+      (c.status === "on" || c.status === "need") &&
+      connectorId(c) === mailAccount.provider &&
+      (!c.identity?.account || c.identity.account.toLowerCase() === target),
+  );
+  for (const connection of matching) {
+    await connectorsApi.disconnect(connection.id, "keep");
+  }
+}
+
+function SignOut({ mailAccount }: { mailAccount: ConnectedMailAccount | null }) {
   const accountApi = useAccountApi();
+  const connectorsApi = useConnectorsApi();
   const navigator = useNavigator();
   const offline = useOffline();
   const account = useAccountView();
@@ -382,22 +626,46 @@ function SignOut() {
   const elsewhere = place?.on === "another-computer" ? place : null;
   const signsInHere = useSignsInHere(selfHosted && here === true);
   const everyComputer = account.isSuccess && account.data === null;
+  const localDesktop = selfHosted && !onTheWeb();
   const [asking, setAsking] = useState(false);
+  const [disconnectMail, setDisconnectMail] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const disconnectId = useId();
+  const mailProviderName = mailAccount ? MAIL_PROVIDER_NAME[mailAccount.provider] : null;
+  const closeAsk = () => {
+    setAsking(false);
+    setDisconnectMail(false);
+  };
   const signOut = async () => {
     setLeaving(true);
-    try {
-      await accountApi.signOut();
-      navigator.go("signedOut");
-    } catch {
+    if (localDesktop && mailAccount && disconnectMail) {
+      const disconnected = await attempt(disconnectConnectedMail(connectorsApi, mailAccount));
+      if (!disconnected.ok) {
+        toast(
+          `Atlas could not disconnect ${MAIL_PROVIDER_NAME[mailAccount.provider]}. Nothing changed.`,
+        );
+        setLeaving(false);
+        return;
+      }
+    }
+    const left = await attempt(accountApi.signOut());
+    if (!left.ok) {
       toast("Atlas could not sign you out. Nothing changed.");
       setLeaving(false);
+      return;
     }
+    navigator.go("signedOut");
   };
   return (
     <>
       <span data-ui-anchor="sign-out" className="flex">
-        <SignOutKey disabled={offline} onClick={() => setAsking(true)} />
+        <SignOutKey
+          disabled={offline}
+          onClick={() => {
+            setDisconnectMail(false);
+            setAsking(true);
+          }}
+        />
       </span>
       {asking && (
         <Confirm
@@ -407,18 +675,41 @@ function SignOut() {
           going="Signing out"
           busy={leaving}
           offline={offline}
-          onKeep={() => setAsking(false)}
+          onKeep={closeAsk}
           onGo={() => void signOut()}
         >
-          {selfHosted && !onTheWeb() ? (
-            selfHostedSignOutWords({
-              elsewhere: here === false ? (elsewhere?.computer ?? "the other computer") : null,
-              signsInHere: signsInHere === true,
-            }).map((line) => (
-              <p key={line} className="m-0 text-body">
-                {line}
-              </p>
-            ))
+          {localDesktop ? (
+            <>
+              {selfHostedSignOutWords({
+                elsewhere: here === false ? (elsewhere?.computer ?? "the other computer") : null,
+                signsInHere: signsInHere === true,
+              }).map((line) => (
+                <p key={line} className="m-0 text-body">
+                  {line}
+                </p>
+              ))}
+              {mailAccount && mailProviderName && (
+                <div className="flex items-start gap-2.5 rounded-paper bg-paper-3 px-3.5 py-2.5 text-body text-ink">
+                  <input
+                    id={disconnectId}
+                    type="checkbox"
+                    checked={disconnectMail}
+                    disabled={leaving || offline}
+                    onChange={(event) => setDisconnectMail(event.target.checked)}
+                    className="mt-1 size-4 flex-none accent-ink"
+                  />
+                  <div className="flex flex-col gap-0.5">
+                    <label htmlFor={disconnectId} className="cursor-pointer font-medium text-ink">
+                      Also disconnect {mailProviderName} ({mailAccount.account})
+                    </label>
+                    <span className="text-faint text-ink-3">
+                      Leave unchecked to keep {mailProviderName} connected when you come back. Check
+                      to revoke {mailProviderName} access now.
+                    </span>
+                  </div>
+                </div>
+              )}
+            </>
           ) : (
             <p className="m-0 text-body">
               {onTheWeb()

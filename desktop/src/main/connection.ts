@@ -85,7 +85,9 @@ function readClientFile(path: string): Record<string, unknown> | null {
   return isRecord(raw) ? raw : null;
 }
 
-export const CLIENT_FILE = join(atlasHome(), "client.json");
+export const clientFileIn = (dir: string): string => join(dir, "client.json");
+
+export const CLIENT_FILE = clientFileIn(atlasHome());
 
 export const DEFAULT_SERVER_URL = "https://atlas.esoteria.ai";
 
@@ -231,6 +233,20 @@ export function restoreThisComputer(path = CLIENT_FILE, herePath = CLIENT_HERE_F
   connectionCache.delete(path);
   connectionCache.delete(herePath);
   return true;
+}
+
+/** Replaces `path` atomically with `next`, clearing `readConnection`'s cache for `path`. */
+export function replaceConnectionFile(next: Connection, path = CLIENT_FILE): void {
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  const payload: Record<string, unknown> = {
+    server_url: next.serverUrl,
+    ...(next.token ? { token: next.token } : {}),
+    ...(next.selfHosted ? { self_hosted: true } : {}),
+  };
+  writeFileSync(path + ".next", JSON.stringify(payload, null, 2), { mode: 0o600 });
+  chmodSync(path + ".next", 0o600);
+  renameSync(path + ".next", path);
+  connectionCache.delete(path);
 }
 
 /** Sign this computer out: client.json keeps its server but loses its token, so every request
