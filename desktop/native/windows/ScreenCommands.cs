@@ -210,7 +210,7 @@ internal static class ScreenCommands
         if (atlasRects.Count == 0) return [];
         if (atlasPid is null || atlasPid <= 0) return atlasRects;
         var windows = new List<OnScreenWindow>();
-        AppWin32.EnumWindows((hwnd, _) =>
+        AppWin32.EnumWindows((hwnd, _lParam) =>
         {
             if (!Win32.IsWindowVisible(hwnd) || Win32.IsIconic(hwnd) || AppWin32.Cloaked(hwnd) != 0)
                 return true;
@@ -222,7 +222,7 @@ internal static class ScreenCommands
             byte alpha = 255;
             var exStyle = AppWin32.GetWindowLong(hwnd, ScreenNative.GWL_EXSTYLE);
             if ((exStyle & ScreenNative.WS_EX_LAYERED) != 0
-                && ScreenNative.GetLayeredWindowAttributes(hwnd, out _, out var layeredAlpha, out var flags)
+                && ScreenNative.GetLayeredWindowAttributes(hwnd, out uint _, out var layeredAlpha, out var flags)
                 && (flags & ScreenNative.LWA_ALPHA) != 0)
             {
                 alpha = layeredAlpha;
