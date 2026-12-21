@@ -49,6 +49,7 @@ from atlas.harness import (
     subscription_choice,
     warm_chat_sessions,
 )
+from atlas.harness import subscription_turn_common as sub_common
 from atlas.harness.after_step import hands_over
 from atlas.harness.call_so_far import SoFar
 from atlas.harness.claude_history import (
@@ -66,17 +67,6 @@ from atlas.harness.events import MessageComplete, RunEvent, RunFailure, ToolComp
 from atlas.harness.loop import compress_due, deliver_reply, refresh_turn_skills, wrap_up
 from atlas.harness.model_errors import PlanLimitFailover
 from atlas.harness.openai_transport import ModelRequest
-from atlas.harness.subscription_turn_common import (
-    ParkState,
-    can_park_warm,
-    chosen_subscription_model,
-    pre_step_abort,
-    prepare_redirect,
-    record_run_usage,
-    save_assistant_message,
-    steps_left,
-    stored_tool_result,
-)
 from atlas.harness.tool_call import tool_start
 from atlas.harness.tool_step import run_tool
 from atlas.harness.warm_chat_sessions import ClaudeSessionBridge, ClaudeWarmKey, WarmClaudeSession
@@ -179,7 +169,7 @@ async def claude_turns(
         conversation_notes.write(run, grace=False)
         run.relevant_skills = ""
         sync_instruction_revision(run)
-        spent = (left := steps_left(run)) <= 0
+        spent = (left := sub_common.steps_left(run)) <= 0
         if not spent:
             spec = _TurnSpec(offered, total, claude, left, allow_failover=allow_failover)
             turn = _Turn(run, spec)
@@ -250,7 +240,8 @@ class _Turn:
         self._sign_in: claude_subscription.ClaudeSignIn = claude_subscription.signed_in_with(
             run.connection
         )
-        self._chosen_model = chosen_subscription_model(run, "claude")
+        self._chosen_model = sub_common.chosen_subscription_model(run, "claude")
+        self._code = sub_common.SubscriptionCodeState()
         self._resets_at: float | None = None
         self._can_take_warm = warm_chat_sessions.can_take(run)
         self._reused_warm = False
@@ -311,8 +302,11 @@ class _Turn:
                     for asked in self._asked:
                         if not asked.answer.done():
                             asked.answer.set_result(_NOT_ANSWERED)
-                redirect = await prepare_redirect(
-                    self._run, self._offered, self._so_far(), self.total, request
+                redirect = await sub_common.prepare_redirect(
+                    self._run,
+                    self._offered,
+                    request,
+                    sub_common.RedirectInput(self._so_far(), self.total, self._code),
                 )
                 for event in redirect.events:
                     yield event
@@ -425,8 +419,8 @@ class _Turn:
         ending: MessageComplete,
         request: Callable[[], ModelRequest],
     ) -> bool:
-        state = ParkState(self.spent, self._error is not None, self._handed_over)
-        if not can_park_warm(self._run, ending, state):
+        state = sub_common.ParkState(self.spent, self._error is not None, self._handed_over)
+        if not sub_common.can_park_warm(self._run, ending, state):
             return False
         settled = (
             await self._drain(
@@ -598,7 +592,7 @@ class _Turn:
 
     async def _step(self, asked: _Asked) -> AsyncGenerator[RunEvent]:
         run, call = self._run, asked.call
-        if steps_left(run) <= 0:
+        if sub_common.steps_left(run) <= 0:
             self.spent = self._ended = True
             return
         self._saw_activity = True
@@ -607,7 +601,7 @@ class _Turn:
             yield self._end(MessageComplete("interrupted", "", usage=self.total))
             return
         self._words = ""
-        if aborted := pre_step_abort(run, call, self._so_far(), self.total):
+        if aborted := sub_common.pre_step_abort(run, call, self._so_far(), self.total):
             self._ended = True
             for event in aborted:
                 yield event
@@ -618,6 +612,7 @@ class _Turn:
             yield event
             if isinstance(event, ToolComplete):
                 done = event
+        await sub_common.after_subscription_code_step(run, call, self._code)
         for event in self._after(asked, done, before, to_type=to_type):
             yield event
 
@@ -676,7 +671,7 @@ class _Turn:
         self._record_left()
         if result is not None and result.subtype == "error_max_turns":
             self._ended = True
-            self.spent = not (self._reused_warm and steps_left(self._run) > 0)
+            self.spent = not (self._reused_warm and sub_common.steps_left(self._run) > 0)
             return []
         failed = result is not None and result.is_error
         if self._error in ("rate_limit", "billing_error"):
@@ -719,7 +714,7 @@ class _Turn:
                 "Claude's turn failed: %s %s", result.subtype if result else "", self._error
             )
             return [self._failed(said, why)]
-        if self._run.control.has_corrections and not self._run.control.stop_requested:
+        if sub_common.should_redirect_on_finish(self._run, words, self._code):
             self._redirected = True
             self._response_done = True
             self._ended = True
@@ -728,15 +723,18 @@ class _Turn:
         return [self._end(answered)]
 
     def _save(self, message: stored.Message) -> bool:
-        return save_assistant_message(self._run, message, self._model, self._record_left)
+        return sub_common.save_assistant_message(self._run, message, self._model, self._record_left)
 
     def _record_left(self, message_id: int | None = None) -> None:
         for key in [key for key in self._usage if key not in self._recorded]:
-            self.total += record_run_usage(self._run, self._model, self._usage[key], message_id)
+            self.total += sub_common.record_run_usage(
+                self._run, self._model, self._usage[key], message_id
+            )
             self._recorded.add(key)
 
     def _result(self, call: ToolCall) -> str:
-        return stored_tool_result(self._run, call, _NOT_ANSWERED)
+        text = sub_common.stored_tool_result(self._run, call, _NOT_ANSWERED)
+        return sub_common.consume_code_note(text, self._code)
 
     def _end(self, ending: MessageComplete) -> MessageComplete:
         self._ended = True

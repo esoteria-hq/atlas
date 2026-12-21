@@ -14,12 +14,19 @@ export type CodeSessionMethods =
   | "code_session.restore_checkpoint"
   | "code_session.grant"
   | "code_session.harnesses"
+  | "code_session.models"
   | "code_git.status"
   | "code_git.diff"
   | "code_git.worktrees"
   | "code_git.action"
   | "code_git.files"
-  | "code_git.repos";
+  | "code_git.repos"
+  | "code_import.scan"
+  | "code_import.apply"
+  | "code_device.list"
+  | "code_device.connect_ssh"
+  | "code_device.disconnect_ssh"
+  | "code_device.create_node_command";
 
 const NOT_MOCKED = { code: -32000, message: "Not mocked in unit test." };
 
@@ -68,10 +75,66 @@ export const codeSessionHandlers: { [M in CodeSessionMethods]: Handler<M> } = {
     answer({
       harnesses: [{ id: "atlas", name: "Atlas Code", kind: "atlas", installed: true }],
     }),
+  "code_session.models": (_params, { answer }) =>
+    answer({
+      default_model: "gpt-6-luna",
+      default_label: "GPT-6 Luna",
+      default_source_label: "Profile default",
+      suggested_advisor_model: "claude-opus-5-5",
+      models: [
+        {
+          id: "gpt-6-luna",
+          label: "GPT-6 Luna",
+          family: "openai",
+          source: "profile_default",
+          source_label: "Profile default",
+          is_default: true,
+        },
+      ],
+    }),
   "code_git.status": (params, { answer }) => answer({ root: params.workspace_root ?? "" }),
   "code_git.diff": (params, { answer }) => answer({ root: params.workspace_root ?? "", diff: "" }),
   "code_git.worktrees": (params, { answer }) => answer({ root: params.workspace_root ?? "" }),
   "code_git.action": (_params, { refuse }) => refuse(NOT_MOCKED),
   "code_git.files": (_params, { answer }) => answer({ files: [], truncated: false }),
   "code_git.repos": (_params, { answer }) => answer({ repos: [] }),
+  "code_import.scan": (_params, { answer }) => answer({ mcp_servers: [], skills: [], chats: [] }),
+  "code_import.apply": (_params, { answer }) =>
+    answer({
+      imported: { mcp_servers: 0, skills: 0, chats: 0 },
+      skipped: { mcp_servers: 0, skills: 0, chats: 0 },
+      errors: [],
+    }),
+  "code_device.list": (_params, { answer }) =>
+    answer({
+      devices: [
+        {
+          device_id: null,
+          name: "This computer",
+          platform: "macos",
+          kind: "local",
+          online: true,
+        },
+      ],
+      ssh_hosts: [],
+      manual_command: "atlas connect --new --name <machine> --ssh",
+    }),
+  "code_device.connect_ssh": (params, { answer }) =>
+    answer({
+      device: {
+        device_id: `ssh-${params.host}`,
+        name: params.name ?? params.host,
+        platform: "linux",
+        kind: "ssh",
+        online: true,
+        ssh_host: params.host,
+      },
+    }),
+  "code_device.disconnect_ssh": (_params, { answer }) => answer({ disconnected: true }),
+  "code_device.create_node_command": (params, { answer }) =>
+    answer({
+      command: `ATLAS_NODE_TOKEN=test atlas node --name ${params.name}`,
+      token_id: "tok-fake",
+      server_url: "http://127.0.0.1:8700",
+    }),
 };

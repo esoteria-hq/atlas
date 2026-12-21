@@ -256,12 +256,34 @@ def _user_computer_use(*, cloud_computer: bool, browser: bool) -> str:
     return OFFERED_TYPES["userComputerUse"].replace(_USER_COMPUTER_CLOUD_PLACEMENT, placement)
 
 
+CODE_SUBAGENT_DESC: dict[str, str] = {
+    "CheckSubagent": "Check a background Subagent's status/result (omit id to list all).",
+    "MessageSubagent": "Send a course-correction message to a running background Subagent.",
+    "StopSubagent": "Abort a running Subagent by subagent_id, or pass all=true to stop all.",
+}
+
+_CODE_OFFERED_TYPES: dict[SubagentType, str] = {
+    "executor": (
+        "Background coding Subagent with Atlas Code tools (CodeRead, CodeEdit, CodeWrite, "
+        "CodeGrep, CodeGlob, CodeShell, CodeScript, CodeSkill). Starts fresh; pass a "
+        "self-contained prompt and `isolated_worktree=true` for parallel independent edits."
+    ),
+    "clone": (
+        "Cache-sharing coding Subagent forked from this conversation with its full history and "
+        "prompt-cache prefix. Pass a concise assignment and what to report back; pass "
+        "`isolated_worktree=true` for parallel independent edits."
+    ),
+}
+
+
 def offered_in(toolset: str) -> dict[SubagentType, str]:
-    """The types a run of `toolset` may start, with what each is for: proactive/wake-up runs add
-    `proactiveResearcher`; other runs exclude `ONLY_IN_PROACTIVE`, keep `ONLY_IN_CHAT` in the
-    user's chat alone, the video types only once their model has its key, listenAudio whenever
-    Atlas can transcribe audio or has an active Audio model, and computerUse only while the
-    profile has a browser for it to drive (its cloud computer's, or Atlas's Chrome)."""
+    """The types a run of `toolset` may start, with what each is for: Atlas Code runs get only
+    coding `executor` and `clone`; proactive/wake-up runs add `proactiveResearcher`; other runs
+    exclude `ONLY_IN_PROACTIVE`, keep `ONLY_IN_CHAT` in the user's chat alone, the video types
+    only once their model has its key, listenAudio whenever Atlas can transcribe audio or has an
+    active Audio model, and computerUse only while the profile has a browser for it to drive."""
+    if toolset == "code":
+        return dict(_CODE_OFFERED_TYPES)
     videos, audio = watches_videos(), listens_to_audio()
     computer, browser = has_cloud_computer(), has_browser()
     said: dict[SubagentType, str] = {

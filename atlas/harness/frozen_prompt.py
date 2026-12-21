@@ -158,6 +158,10 @@ def on_the_line(
         tools, catalog = without_quiet(tools), without_quiet(catalog)
     names = capability_names(tools, catalog)
     away = off_the_line(names, run.services.devices, asked=run.asked_by_the_user)
+    if run.run.kind.name == "code" and "CodeAdvisor" in names:
+        session = code_sessions.get(run.database, run.session_id)
+        if session is None or not (session.advisor_model or "").strip():
+            away = away | frozenset({"CodeAdvisor"})
     if not away:
         return tools, replace(run, catalog=replace(run.catalog, tool_catalog=catalog))
     left_out = tuple(tool for tool in [*tools, *catalog] if tool["name"] in away)

@@ -482,7 +482,7 @@ describe("an Atlas Code thread", () => {
     expect(group.querySelectorAll("[data-code-script]")).toHaveLength(2);
   });
 
-  it("sets the reviewer's check apart with its model and review", () => {
+  it("sets the reviewer's check apart with its model, effort, phase, and review", () => {
     renderThread(
       [
         prompt("Review it"),
@@ -494,7 +494,9 @@ describe("an Atlas Code thread", () => {
             {
               detail: {
                 kind: "advisor",
-                advisor_model: "gpt-5-pro",
+                advisor_model: "claude-opus-5-5",
+                advisor_effort: "max",
+                advisor_phase: "verify",
                 output: "Looks right. **Add a test** for the empty case.",
               },
             },
@@ -506,8 +508,9 @@ describe("an Atlas Code thread", () => {
     );
 
     const advisor = screen.getByRole("region", { name: "Reviewer" });
-    expect(advisor).toHaveTextContent("gpt-5-pro");
-    expect(advisor).toHaveTextContent("Read-only check");
+    expect(advisor).toHaveTextContent("claude-opus-5-5");
+    expect(advisor).toHaveTextContent("max");
+    expect(advisor).toHaveTextContent("Final verification");
     expect(within(advisor).getByText("Add a test").tagName).toBe("STRONG");
     expect(log().querySelector("[data-code-step]")).toHaveTextContent("Updated the plan· 3 items");
   });

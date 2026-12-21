@@ -34,8 +34,15 @@ _EDITING_DISCIPLINE = (
     "# Editing discipline\n"
     "- Prefer `CodeRead`, `CodeEdit`, `CodeWrite`, `CodeGrep`, and `CodeGlob` over shell "
     "commands for reading, searching, and editing files.\n"
+    "- Issue independent `CodeRead`, `CodeGrep`, and `CodeGlob` calls in parallel in the same "
+    "turn instead of one file per turn.\n"
     "- Read files before editing them and use the exact `<line>:<hash>` anchors returned by "
-    "`CodeRead` when calling `CodeEdit`.\n"
+    "`CodeRead` or `CodeEdit`'s `updated_lines` when calling `CodeEdit`.\n"
+    "- Batch all edits to a file into one `CodeEdit` call (multiple `edits` entries), or use "
+    "`CodeWrite` when rewriting most of a short file; do not re-read a file right after editing "
+    "it when the diff and `updated_lines` already show the changed region.\n"
+    "- Skip `TodoWrite` on focused bug fixes and small features; use it only for long multi-stage "
+    "tasks with 4+ independent milestones.\n"
     "- Keep changes surgical, preserve surrounding style and invariants, and avoid unrelated "
     "refactors."
 )
@@ -55,7 +62,8 @@ _SHELL_AND_VERIFICATION = (
     "- `CodeShell` runs sandboxed by default; keep commands focused and non-destructive.\n"
     "- Sandboxed `CodeShell` runs offline with a read-only `$HOME` and writable workspace + "
     "`/tmp`; prefer local test runners and offline flags rather than downloading packages.\n"
-    "- Run focused tests, typechecks, and linters to verify your changes before finishing.\n"
+    "- Run one focused test, typecheck, or lint pass (for example `pytest -q`) after your edits "
+    "rather than repeated exploratory shell commands.\n"
     "- Report exact command outcomes and never fabricate or guess test results."
 )
 
@@ -70,16 +78,20 @@ _CODE_MODE = (
     "operations on one or two files."
 )
 
-_ADVISOR_PAIRING = (
-    "# Advisor pairing\n"
-    "You have `CodeAdvisor`, a read-only senior reviewer model with visibility into this "
-    "session. Consult it at three checkpoints:\n"
-    "- Planner: before complex or multi-file changes, share your proposed approach and ask for "
-    "architectural risks or edge cases.\n"
-    "- Working advisor: when blocked, uncertain between approaches, or stuck on unexpected "
-    "failures, ask for a fresh diagnosis before spinning.\n"
-    "- Final Verifier: before delivering high-stakes or non-trivial changes, ask it to review "
-    "your diff summary and verification coverage."
+_ADVISOR_PAIRING_ACTIVE = (
+    "# Advisor pairing (`CodeAdvisor`)\n"
+    "You have `CodeAdvisor`, a read-only senior critic model that automatically receives the full "
+    "session transcript, repository instructions, and the live working-tree `git diff`. Read the "
+    "relevant files before consulting it, and use this three-phase cadence:\n"
+    "- Planner: on multi-file or architectural work (skip on small focused fixes), call "
+    "`CodeAdvisor` (`phase='plan'`) after reading the files to catch edge cases and invariants.\n"
+    "- Working advisor: call `CodeAdvisor` (`phase='working'`) when blocked, uncertain between "
+    "approaches, or after unexpected test failures.\n"
+    "- Final Verifier: before finishing a non-trivial change, call `CodeAdvisor` "
+    "(`phase='verify'`) once with your concise summary and exact test/check results (the live diff "
+    "is attached automatically). Give the critique serious weight; if observed test/file evidence "
+    "conflicts with the reviewer, surface the conflict in one tie-breaker `CodeAdvisor` call "
+    "before replying."
 )
 
 _OUTPUT_DISCIPLINE = (
@@ -238,12 +250,16 @@ def build_code_prompt(prompt_input: CodePromptInput) -> str:
     if plan_only:
         editing_lines.append(f"- {_READONLY_NOTICE}")
     editing = "\n".join(editing_lines)
+    advisor_active = code_session is not None and bool((code_session.advisor_model or "").strip())
+    advisor_section = (
+        _ADVISOR_PAIRING_ACTIVE if advisor_active and CODE_ADVISOR_TOOL in names else ""
+    )
     stable = [
         _IDENTITY,
         editing,
         _CODE_MODE if CODE_SCRIPT_TOOL in names else "",
         _SHELL_AND_VERIFICATION,
-        _ADVISOR_PAIRING if CODE_ADVISOR_TOOL in names else "",
+        advisor_section,
         _OUTPUT_DISCIPLINE,
     ]
     context = [

@@ -84,6 +84,7 @@ SERVICES = [
     "providers",
     "rolodex_followers",
     "desk",
+    "ssh_nodes",
     "your_voice_learning",
     "agent",
     "task_leases",

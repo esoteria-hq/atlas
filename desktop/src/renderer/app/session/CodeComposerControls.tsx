@@ -1,36 +1,30 @@
 // Atlas Code's calm composer controls: model/effort, approval, reviewer, context usage ring,
 // and the quiet under-composer line with branch and workspace pickers.
-import { useQuery } from "@tanstack/react-query";
-import { memo, type ReactNode, useState } from "react";
+import { type ReactNode, useState } from "react";
 import type {
   CodeApprovalMode,
-  CodeEffort,
   CodeHarnessChoice,
   CodeSessionView,
 } from "../../../contract/generated";
 import { reason } from "../../api";
-import {
-  useCodeGitAction,
-  useCodeGitRepos,
-  useCodeHarnesses,
-  useCodeSessionUpdate,
-} from "../../api/code-sessions";
+import { useCodeGitAction, useCodeHarnesses, useCodeSessionUpdate } from "../../api/code-sessions";
 import { useEngine } from "../../api/engine-context";
-import { modelKeyQuery } from "../../api/model-key";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
-import { Button } from "../../components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { cn } from "../../lib/utils";
-import { BranchMenu, baseName, Check, type CodeSessionPatch, MenuField } from "./CodeBranchMenu";
+import { attempt } from "../../lib/attempt";
+import { BranchMenu, Check, type CodeSessionPatch, MenuShell } from "./CodeBranchMenu";
+import { CodeMachineMenu } from "./CodeMachineMenu";
+import { ModelEffortPicker } from "./CodeModelPicker";
+import { AttachRepoButton, RepoMenu } from "./CodeRepoMenu";
+
+export { AttachRepoButton };
 
 type Approval = { mode: CodeApprovalMode; label: string; says: string };
 const ASK: Approval = { mode: "ask", label: "Ask", says: "Ask: approve edits & mutating commands" };
@@ -39,14 +33,6 @@ const APPROVALS: readonly Approval[] = [
   ASK,
   { mode: "auto", label: "Auto", says: "Auto: run sandboxed edits & commands" },
 ];
-
-const EFFORTS: readonly { effort: CodeEffort; label: string }[] = [
-  { effort: "low", label: "Low" },
-  { effort: "medium", label: "Medium" },
-  { effort: "high", label: "High" },
-];
-
-const DEFAULT_VALUE = "__default__";
 
 const HARNESS_NAMES: Record<string, string> = {
   atlas: "Atlas Code",
@@ -68,15 +54,6 @@ const installHint = (entry: CodeHarnessChoice): string | undefined => {
   if (entry.installed !== false) return undefined;
   const cmd = entry.command?.trim() || entry.id;
   return `Install \`${cmd}\` to use ${entry.name}`;
-};
-
-const shortRepoName = (codeSession: CodeSessionView): string => {
-  const clean = (codeSession.repo ?? "").trim().replace(/\.git$/, "");
-  if (clean) {
-    const parts = clean.split("/").filter(Boolean);
-    return parts.at(-1) ?? clean;
-  }
-  return baseName(codeSession.workspace_root);
 };
 
 /** What the code controls do to the engine: the one place update and git actions are called. */
@@ -107,45 +84,6 @@ export function useCodeSessionControls(
     },
     onDetach: () => onDetach?.(),
   };
-}
-
-function MenuShell({
-  label,
-  trigger,
-  align = "start",
-  className,
-  onOpenChange,
-  children,
-}: {
-  label: string;
-  trigger: ReactNode;
-  align?: "start" | "end";
-  className?: string;
-  onOpenChange?: (open: boolean) => void;
-  children: (close: () => void) => ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
-  const toggle = (next: boolean) => {
-    setOpen(next);
-    onOpenChange?.(next);
-  };
-  return (
-    <DropdownMenu open={open} onOpenChange={toggle}>
-      <DropdownMenuTrigger asChild>
-        <Button type="button" variant="picker" aria-label={label} className={className}>
-          {trigger}
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        aria-label={label}
-        align={align}
-        collisionPadding={12}
-        className="max-h-[min(380px,calc(100vh-100px))] min-w-[240px] max-w-[320px] overflow-y-auto"
-      >
-        {children(() => toggle(false))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
 }
 
 /** A tiny ring of how much of the model's context the chat has used. */
@@ -184,139 +122,6 @@ function UsageRing({ percent }: { percent: number }) {
       </svg>
       <span>{shown}%</span>
     </span>
-  );
-}
-
-/** Combined model, effort, and optional reviewer picker aligned on the right of the composer. */
-function ModelEffortPicker({
-  codeSession,
-  showReviewer,
-  onUpdate,
-}: {
-  codeSession: CodeSessionView;
-  showReviewer: boolean;
-  onUpdate: (patch: CodeSessionPatch) => void;
-}) {
-  const key = useQuery(modelKeyQuery(useEngine())).data;
-  const fallback = key?.model ?? null;
-  const override = codeSession.model_override || null;
-  const effort = codeSession.effort_override ?? null;
-  const advisor = codeSession.advisor_model || null;
-  const effortLabel = EFFORTS.find((item) => item.effort === effort)?.label ?? null;
-  const modelLabel = override ?? "Default";
-  const triggerText = effortLabel ? `${modelLabel} · ${effortLabel}` : modelLabel;
-
-  return (
-    <MenuShell
-      label="Model and effort"
-      align="end"
-      trigger={
-        <>
-          <span className="truncate">{triggerText}</span>
-          <Icon name="down" size="xs" />
-        </>
-      }
-      className="max-w-[220px]"
-    >
-      {(close) => (
-        <>
-          <DropdownMenuItem variant="quiet" disabled>
-            Model
-          </DropdownMenuItem>
-          <DropdownMenuRadioGroup
-            value={override ?? DEFAULT_VALUE}
-            onValueChange={(value) => {
-              if (value === DEFAULT_VALUE) onUpdate({ clear_model_override: true });
-              else onUpdate({ model_override: value });
-              close();
-            }}
-          >
-            <DropdownMenuRadioItem value={DEFAULT_VALUE}>
-              <span className="truncate">Default: {fallback ?? "Profile default"}</span>
-            </DropdownMenuRadioItem>
-            {override && (
-              <DropdownMenuRadioItem value={override}>
-                <span className="truncate">{override}</span>
-              </DropdownMenuRadioItem>
-            )}
-          </DropdownMenuRadioGroup>
-          <MenuField
-            label="Model name"
-            placeholder="Use another model"
-            action="Use"
-            onTake={(model) => {
-              onUpdate({ model_override: model });
-              close();
-            }}
-          />
-          <DropdownMenuSeparator />
-          <DropdownMenuItem variant="quiet" disabled>
-            Effort
-          </DropdownMenuItem>
-          <DropdownMenuRadioGroup
-            value={effort ?? DEFAULT_VALUE}
-            onValueChange={(value) => {
-              if (value === DEFAULT_VALUE) {
-                onUpdate({ clear_effort_override: true });
-              } else {
-                const picked = EFFORTS.find((item) => item.effort === value);
-                if (picked) onUpdate({ effort_override: picked.effort });
-              }
-              close();
-            }}
-          >
-            <DropdownMenuRadioItem value={DEFAULT_VALUE}>Default</DropdownMenuRadioItem>
-            {EFFORTS.map((item) => (
-              <DropdownMenuRadioItem key={item.effort} value={item.effort}>
-                {item.label}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-          {showReviewer && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem variant="quiet" disabled>
-                Reviewer
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => {
-                  onUpdate({ clear_advisor_model: true });
-                  close();
-                }}
-              >
-                <Check on={advisor === null} />
-                Off
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={fallback === null}
-                onSelect={() => {
-                  if (fallback) onUpdate({ advisor_model: fallback });
-                  close();
-                }}
-              >
-                <Check on={advisor !== null && advisor === fallback} />
-                <span className="truncate">On{fallback ? `: ${fallback}` : ""}</span>
-              </DropdownMenuItem>
-              {advisor && advisor !== fallback && (
-                <DropdownMenuItem variant="quiet" disabled>
-                  <Check on />
-                  <span className="truncate">{advisor}</span>
-                </DropdownMenuItem>
-              )}
-              <MenuField
-                label="Reviewer model"
-                placeholder="Review with another model"
-                action="Use"
-                onTake={(model) => {
-                  onUpdate({ advisor_model: model });
-                  close();
-                }}
-              />
-            </>
-          )}
-        </>
-      )}
-    </MenuShell>
   );
 }
 
@@ -393,8 +198,8 @@ export function CodeComposerInnerControls({
   );
 }
 
-/** Quiet borderless line directly beneath the code composer: repo and branch pickers on the left,
- * coding harness picker on the right. */
+/** Quiet borderless line directly beneath the code composer: machine, repo, and branch pickers
+ * on the left, coding harness picker on the right. */
 export function CodeUnderComposerLine({
   codeSession,
   sessionId,
@@ -408,13 +213,89 @@ export function CodeUnderComposerLine({
   onSwitchBranch: (branch: string, create?: boolean) => void;
   onDetach: () => void;
 }): ReactNode {
+  const engine = useEngine();
+  const [switchingMachine, setSwitchingMachine] = useState(false);
+  const [pendingTarget, setPendingTarget] = useState<{
+    forSessionId: string;
+    forSessionDevice: string | null;
+    deviceId: string | null;
+    deviceName: string;
+  } | null>(null);
+
+  const sessionDeviceId = codeSession.device_id ?? null;
+  const activePending =
+    pendingTarget &&
+    pendingTarget.forSessionId === sessionId &&
+    pendingTarget.forSessionDevice === sessionDeviceId
+      ? pendingTarget
+      : null;
+  const effectiveDeviceId = activePending ? activePending.deviceId : sessionDeviceId;
+  const effectiveDeviceName = activePending
+    ? activePending.deviceName
+    : (codeSession.device_name ?? null);
+
+  const handleSelectDevice = async (nextDeviceId: string | null, nextDeviceName: string) => {
+    if (nextDeviceId === effectiveDeviceId) return;
+    if (nextDeviceId === sessionDeviceId) {
+      setPendingTarget(null);
+      return;
+    }
+    setSwitchingMachine(true);
+    const outcome = await attempt(
+      engine.request("code_git.repos", {
+        ...(nextDeviceId ? { device_id: nextDeviceId } : {}),
+        limit: 10,
+      }),
+    );
+    setSwitchingMachine(false);
+    if (!outcome.ok) {
+      setPendingTarget({
+        forSessionId: sessionId,
+        forSessionDevice: sessionDeviceId,
+        deviceId: nextDeviceId,
+        deviceName: nextDeviceName,
+      });
+      toast(`Couldn't list repos on ${nextDeviceName}: ${reason(outcome.error)}`);
+      return;
+    }
+    const first = outcome.value.repos[0];
+    if (first) {
+      setPendingTarget(null);
+      onUpdate({
+        ...(nextDeviceId ? { device_id: nextDeviceId } : { clear_device_id: true }),
+        workspace_root: first.path,
+      });
+    } else {
+      setPendingTarget({
+        forSessionId: sessionId,
+        forSessionDevice: sessionDeviceId,
+        deviceId: nextDeviceId,
+        deviceName: nextDeviceName,
+      });
+      toast(`Switched to ${nextDeviceName}. Enter a workspace path in Workspace.`);
+    }
+  };
+
   return (
     <div
       data-code-under-line=""
       className="mt-2 flex items-center justify-between gap-2 px-1.5 text-faint text-ink-3"
     >
       <div className="flex min-w-0 items-center gap-1">
-        <RepoMenu codeSession={codeSession} onUpdate={onUpdate} onDetach={onDetach} />
+        <CodeMachineMenu
+          deviceId={effectiveDeviceId}
+          deviceName={effectiveDeviceName}
+          disabled={switchingMachine}
+          onSelectDevice={(nextId, nextName) => void handleSelectDevice(nextId, nextName)}
+        />
+        <RepoMenu
+          codeSession={codeSession}
+          targetDeviceId={effectiveDeviceId}
+          pendingDeviceChange={activePending !== null}
+          onClearPending={() => setPendingTarget(null)}
+          onUpdate={onUpdate}
+          onDetach={onDetach}
+        />
         <BranchMenu
           codeSession={codeSession}
           sessionId={sessionId}
@@ -509,120 +390,3 @@ function HarnessMenu({
     </MenuShell>
   );
 }
-
-function RepoMenu({
-  codeSession,
-  onUpdate,
-  onDetach,
-}: {
-  codeSession: CodeSessionView;
-  onUpdate: (patch: CodeSessionPatch) => void;
-  onDetach: () => void;
-}): ReactNode {
-  const repos = useCodeGitRepos(null).data ?? [];
-  const root = codeSession.workspace_root;
-  return (
-    <MenuShell
-      label="Workspace"
-      trigger={
-        <>
-          <Icon name="folder" size="xs" />
-          <span className="truncate" title={root}>
-            {shortRepoName(codeSession)}
-          </span>
-          <Icon name="down" size="xs" />
-        </>
-      }
-      className="max-w-[180px]"
-    >
-      {(close) => (
-        <>
-          {repos.map((repo) => (
-            <DropdownMenuItem
-              key={repo.path}
-              onSelect={() => {
-                onUpdate({ workspace_root: repo.path });
-                close();
-              }}
-            >
-              <Check on={repo.path === root} />
-              <span className="min-w-0 flex-1 truncate" title={repo.path}>
-                {repo.name}
-              </span>
-              {repo.branch && <span className="text-faint text-ink-3">{repo.branch}</span>}
-            </DropdownMenuItem>
-          ))}
-          {repos.length > 0 && <DropdownMenuSeparator />}
-          <MenuField
-            label="Workspace path"
-            placeholder="/path/to/repo"
-            action="Switch"
-            onTake={(path) => {
-              onUpdate({ workspace_root: path });
-              close();
-            }}
-          />
-          <DropdownMenuSeparator />
-          <DropdownMenuItem variant="quiet" onSelect={onDetach}>
-            Detach repo
-          </DropdownMenuItem>
-        </>
-      )}
-    </MenuShell>
-  );
-}
-
-/** Attach a repo from any chat: a recent one, or a typed path. */
-export const AttachRepoButton = memo(function AttachRepoButton({
-  onAttach,
-  compact = false,
-}: {
-  onAttach: (workspaceRoot: string) => void;
-  compact?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const repos = useCodeGitRepos(null, open).data ?? [];
-  const attach = (path: string) => {
-    setOpen(false);
-    onAttach(path);
-  };
-  return (
-    <span className="shrink-0 text-ink-3">
-      <DropdownMenu open={open} onOpenChange={setOpen}>
-        <DropdownMenuTrigger asChild>
-          <Button
-            type="button"
-            variant="picker"
-            aria-label="Attach repo"
-            className={cn("shrink-0", !compact && "max-w-[240px]")}
-          >
-            <Icon name="folder" size="xs" />
-            Attach repo
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          aria-label="Attach repo"
-          align="end"
-          className="min-w-[260px] max-w-[320px]"
-        >
-          {repos.map((repo) => (
-            <DropdownMenuItem key={repo.path} onSelect={() => attach(repo.path)}>
-              <Icon name="folder" size="s" />
-              <span className="min-w-0 flex-1 truncate" title={repo.path}>
-                {repo.name}
-              </span>
-              {repo.branch && <span className="text-faint text-ink-3">{repo.branch}</span>}
-            </DropdownMenuItem>
-          ))}
-          {repos.length > 0 && <DropdownMenuSeparator />}
-          <MenuField
-            label="Repo path"
-            placeholder="/path/to/repo"
-            action="Attach"
-            onTake={attach}
-          />
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </span>
-  );
-});

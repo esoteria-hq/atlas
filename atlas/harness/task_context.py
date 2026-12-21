@@ -152,7 +152,11 @@ def instructions(
         **_arrived_with(database, current, zone),
     }
     line = capability_line(tool_names, context) if context else ""
-    policy = KEEP_WORKING if terms_in_prompt else f"{KEEP_WORKING} {TASK_NOTE_TERMS}"
+    policy = (
+        KEEP_WORKING
+        if terms_in_prompt or current.toolset == "code"
+        else f"{KEEP_WORKING} {TASK_NOTE_TERMS}"
+    )
     head = TASK_CONTEXT_MARKER + policy + "\n" + (line.strip() + "\n" if line.strip() else "")
     fitted = _fitted(saving, state, len(head))
     if evidence is None:

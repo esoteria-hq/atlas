@@ -242,9 +242,9 @@ layers = [
     "cli",
     # What the CLI runs or sets up, each on its own: its commands and the engine's log lines.
     """attention_command | cache_report | challenges_command | cloud_computer_docker | \
-    cloud_computer_smolvm | connect_command | cost_report | \
+    cloud_computer_smolvm | code_cli | connect_command | cost_report | \
     doctor_command | graph_event_setup | langfuse_check | log_lines | \
-    model_balance | model_command | playbooks_command | prompt_command | relay_command | rerun_command | \
+    model_balance | model_command | node | playbooks_command | prompt_command | relay_command | rerun_command | \
     service_command | slack_event_setup | trace_command | transfer_command""",
     # What those commands share: Reruns, Trace reads and setting up an app's events.
     """linear_event_setup : rerun : rerun_run : trace_listing : trace_misses : trace_proactive : \
@@ -308,7 +308,7 @@ layers = [
     pictures : qr_sign_in : \
     reading_settings : \
     sales_access : sealed_commands : server_disk : smolvm_runtime : speech_models : \
-    sign_in_return : slack_event_signing : source_event_route : source_refs : \
+    sign_in_return : slack_event_signing : source_event_route : source_refs : ssh_hosts : \
     tailscale_network : \
     time_zones : tool_names : tts_models : units : user_feedback : vault_passwords : vault_totp : versions : web_bot_auth : \
     web_origins : work_areas : workspace""",

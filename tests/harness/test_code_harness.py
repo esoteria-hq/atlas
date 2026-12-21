@@ -111,6 +111,7 @@ def test_code_surface_builds_lean_coding_prompt_with_workspace_and_agents_md(
         branch="feat/harness",
         repo="acme/widget",
         approval_mode="ask",
+        advisor_model="gpt-5.6-luna",
     )
 
     prompt = build_system_prompt(
@@ -315,7 +316,9 @@ async def test_ask_code_advisor_sends_transcript_digest_readonly_to_advisor_mode
             context_note="Fails when an interleaved user turn appears.",
         )
 
-    assert "atomic boundary guard" in advice
+    assert "atomic boundary guard" in advice.guidance
+    assert advice.model == "gpt-5.6-luna"
+    assert advice.effort == "max"
     assert len(fake_openai.requests) == 1
     req = fake_openai.requests[0]
     assert req["model"] == "gpt-5.6-luna"
@@ -357,7 +360,7 @@ async def test_ask_code_advisor_handles_unavailable_model_and_errors_cleanly(
             "code-advisor-err",
             "Should I refactor this?",
         )
-        assert "unknown-nonexistent-model" in missing_msg
+        assert "unknown-nonexistent-model" in missing_msg.guidance
 
         code_sessions.set_advisor_model(
             connection, "code-advisor-err", None, now=NOW.timestamp() + 1
@@ -367,7 +370,7 @@ async def test_ask_code_advisor_handles_unavailable_model_and_errors_cleanly(
             "code-advisor-err",
             "Should I refactor this?",
         )
-        assert "unavailable" in api_err_msg.lower()
+        assert "unavailable" in api_err_msg.guidance.lower()
 
 
 async def test_step_budget_warning_and_clean_no_tools_wrapup(
@@ -545,7 +548,7 @@ async def test_loop_guard_appends_code_advisor_escalation_note(
     fake_openai.reply("Stopped repeating and ready to consult CodeAdvisor.")
 
     with closing(connect()) as connection:
-        _setup_code_session(connection, "code-loop-1", tmp_path)
+        _setup_code_session(connection, "code-loop-1", tmp_path, advisor_model="gpt-5.6-luna")
         agent = Agent(
             connection,
             fake_openai.client(),

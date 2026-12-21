@@ -145,7 +145,7 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["app/screen/page-view.ts", "if (!viewOnly) field.focus({ preventScroll: true });", PRESS],
   ["app/session/CodeBrowserTab.tsx", 'if (box?.put(text, "Browser preview")) box.focus();', PRESS],
   [
-    "app/session/CodeWorkspacePane.tsx",
+    "app/session/CodeDiffViewer.tsx",
     'else if (box?.put(text, path ? `Note on ${path}` : "Review note")) box.focus();',
     PRESS,
   ],

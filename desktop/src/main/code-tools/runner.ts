@@ -1,9 +1,10 @@
-// Atlas Code sandboxed workspace tool runner composing file, search, shell, git, script, and
-// skill handlers for all 15 `code.*` device methods.
+// Atlas Code sandboxed workspace tool runner composing file, search, shell, git, script,
+// skill, and remote-parity handlers for all 21 `code.*` device methods.
 import type { JobBox } from "../coding-jobs/job-box";
 import type { DeviceHandlers } from "../device/asks";
 import { createFileOps } from "./file-ops";
 import { createGitOps } from "./git-ops";
+import { createParityOps } from "./parity-ops";
 import { createScriptOps } from "./script-ops";
 import { createSearchOps } from "./search-ops";
 import { createShellOps } from "./shell-ops";
@@ -28,6 +29,12 @@ export type CodeToolHandlers = Pick<
   | "code.git_action"
   | "code.script"
   | "code.skills"
+  | "code.checkpoint_snapshot"
+  | "code.checkpoint_restore"
+  | "code.diff_snapshot"
+  | "code.archive_segment"
+  | "code.worktree_create"
+  | "code.worktree_finalize"
 >;
 
 export interface CodeToolsOptions {
@@ -82,6 +89,7 @@ export function localCodeTools(ports: CodeToolsPorts): LocalCodeTools {
   });
 
   const gitHandlers = createGitOps({ env: ports.env, offLimits: ports.offLimits });
+  const parityHandlers = createParityOps({ env: ports.env, offLimits: ports.offLimits });
   const skillsHandlers = createSkillsOps({ offLimits: ports.offLimits });
   const scriptOps = createScriptOps({
     env: ports.env,
@@ -104,6 +112,7 @@ export function localCodeTools(ports: CodeToolsPorts): LocalCodeTools {
       ...gitHandlers,
       ...skillsHandlers,
       ...scriptOps.handlers,
+      ...parityHandlers,
     },
     busy: () => shellOps.busy() || scriptOps.busy(),
     stopAll: () => {

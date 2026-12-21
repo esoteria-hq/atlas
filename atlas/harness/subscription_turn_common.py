@@ -9,11 +9,13 @@ from typing import TYPE_CHECKING, cast
 from atlas.config import execution_policy
 from atlas.harness import (
     claude_history,
+    code_run,
     conversation_notes,
     stopped_calls,
     task_endings,
     warm_chat_sessions,
 )
+from atlas.harness.budget import Budget
 from atlas.harness.call_so_far import SoFar, safe_call
 from atlas.harness.claude_history import PromptPart
 from atlas.harness.corrections import sync_instruction_revision, take_corrections
@@ -111,6 +113,13 @@ def can_park_warm(run: RunContext, ending: MessageComplete, state: ParkState) ->
 
 
 @dataclass(frozen=True)
+class RedirectInput:
+    so_far: SoFar
+    total: Usage
+    code_state: SubscriptionCodeState | None = None
+
+
+@dataclass(frozen=True)
 class RedirectStep:
     events: list[RunEvent]
     ending: MessageComplete | None = None
@@ -121,15 +130,14 @@ class RedirectStep:
 async def prepare_redirect(
     run: RunContext,
     offered: frozenset[str],
-    so_far: SoFar,
-    total: Usage,
     request: Callable[[], ModelRequest],
+    state: RedirectInput,
 ) -> RedirectStep:
     """Handle stop/compaction/budget/follow-up between mid-turn redirect rounds."""
     if run.control.stop_requested:
         events: list[RunEvent] = []
         ending: MessageComplete | None = None
-        for event in stopped_calls.stop(run, so_far, total):
+        for event in stopped_calls.stop(run, state.so_far, state.total):
             if isinstance(event, MessageComplete):
                 ending = event
             else:
@@ -140,14 +148,130 @@ async def prepare_redirect(
         return RedirectStep(compacted)
     if steps_left(run) <= 0:
         return RedirectStep([], spent=True)
+    if state.code_state is not None and state.code_state.empty_retry is not None:
+        retry = state.code_state.empty_retry
+        state.code_state.empty_retry = None
+        return RedirectStep([], follow_up=retry)
     taken, follow = await _next_follow_up(run, offered, request)
     return RedirectStep(list(taken), follow_up=follow)
+
+
+_CODEX_CHAT_OPENING = "The chat so far, from Atlas's record. Call one tool at a time."
+_CODEX_CODE_OPENING = (
+    "The chat so far, from Atlas's record. Batch multi-file reads or searches via CodeScript "
+    "or parallel read-only tool calls when helpful."
+)
+
+
+@dataclass
+class SubscriptionCodeState:
+    """Per-turn Atlas Code safety-net state shared by Claude and Codex subscription loops."""
+
+    budget_warned: bool = False
+    advisor_escalated: bool = False
+    empty_nudged: bool = False
+    had_tools: bool = False
+    pending_note: str = ""
+    empty_retry: tuple[PromptPart, ...] | None = None
+
+
+def codex_opening(run: RunContext) -> str:
+    """Return the opening prompt hint for a Codex subscription thread."""
+    if run.tool_context.run.kind.name == "code":
+        return _CODEX_CODE_OPENING
+    return _CODEX_CHAT_OPENING
+
+
+async def after_subscription_code_step(
+    run: RunContext,
+    call: ToolCall,
+    state: SubscriptionCodeState,
+) -> None:
+    """Apply Atlas Code step-budget countdown and automatic CodeAdvisor loop-breaker escalation
+    on Claude and Codex subscription runs."""
+    if run.tool_context.run.kind.name != "code":
+        return
+    state.had_tools = True
+    notes: list[str] = []
+    if not state.budget_warned:
+        task = run.tool_context.run_state.task
+        current = tasks.find(run.connection, task.id) if task else None
+        limit = (
+            run.max_iterations if run.max_iterations is not None else execution_policy().iterations
+        )
+        budget = Budget(max_iterations=limit, spent=current.iterations if current else 0)
+        if warning := budget.code_warning():
+            state.budget_warned = True
+            notes.append(warning)
+    if not state.advisor_escalated and call.name != "CodeAdvisor":
+        reason = code_run.detect_call_loop_trip(run, call)
+        if reason:
+            before_reminder = run.reminder
+            escalated = await code_run.maybe_escalate_to_advisor(
+                run,
+                tripped_tool=call.name,
+                reason=reason,
+                already_escalated=False,
+            )
+            if escalated:
+                state.advisor_escalated = True
+                added = (
+                    run.reminder.removeprefix(before_reminder).strip()
+                    if before_reminder
+                    else run.reminder.strip()
+                )
+                if added:
+                    notes.append(added)
+    if notes:
+        state.pending_note = "\n\n".join(notes)
+
+
+def consume_code_note(result_text: str, state: SubscriptionCodeState) -> str:
+    """Attach any pending Atlas Code reminder (budget warning or advisor diagnosis) to a
+    subscription tool result so the model sees it on the very next turn."""
+    note = state.pending_note
+    if not note:
+        return result_text
+    state.pending_note = ""
+    return f"{result_text}\n\n[Atlas note]\n{note}"
+
+
+def _maybe_empty_code_retry(
+    run: RunContext,
+    words: str,
+    state: SubscriptionCodeState,
+) -> bool:
+    """Queue a single corrective follow-up when a `code` subscription turn finishes empty with
+    no tool calls."""
+    if (
+        run.tool_context.run.kind.name != "code"
+        or state.empty_nudged
+        or state.had_tools
+        or words.strip()
+    ):
+        return False
+    state.empty_nudged = True
+    state.empty_retry = (code_run.EMPTY_RESPONSE_NUDGE,)
+    return True
+
+
+def should_redirect_on_finish(
+    run: RunContext,
+    words: str,
+    state: SubscriptionCodeState,
+) -> bool:
+    """Return True if a completed subscription turn should redirect for pending user corrections
+    or a single corrective retry after an empty `code` turn."""
+    if run.control.has_corrections and not run.control.stop_requested:
+        return True
+    return _maybe_empty_code_retry(run, words, state)
 
 
 def steps_left(run: RunContext) -> int:
     task = run.tool_context.run_state.task
     spent = tasks.find(run.connection, task.id) if task else None
-    return execution_policy().iterations - (spent.iterations if spent else 0)
+    limit = run.max_iterations if run.max_iterations is not None else execution_policy().iterations
+    return limit - (spent.iterations if spent else 0)
 
 
 async def _next_follow_up(

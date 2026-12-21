@@ -47,6 +47,7 @@ from atlas.tools.registry import (
     ONLY_IN_CHAT,
     USERS_APPS,
     VIDEO_TYPES,
+    DeviceLine,
     JsonObject,
     SubagentType,
     ToolContext,
@@ -94,8 +95,14 @@ class Delegations:
         stop: Callable[[str], None],
         steer: Callable[[str, str], Correction | None],
     ) -> None:
-        self.database, self.start, self.now, self.stop = database, start, now, stop
-        self.steer = steer
+        self.database, self.start, self.now, self.stop, self.steer = (
+            database,
+            start,
+            now,
+            stop,
+            steer,
+        )
+        self.devices: DeviceLine | None = None
 
     async def invoke(self, name: str, args: JsonObject, context: ToolContext) -> str:
         parent = context.run_state.task
@@ -164,7 +171,8 @@ class Delegations:
             subagent_reports.mark_reported(
                 self.database, [c.id for c in shown if tasks.terminal(c)]
             )
-        return json.dumps({"children": [self._view(parent, c, steps=checked) for c in shown]})
+        views = [await self._view_async(parent, c, steps=checked) for c in shown]
+        return json.dumps({"children": views})
 
     def _permitted(
         self, subagent_type: SubagentType, readonly: bool, parent: tasks.Task, context: ToolContext
@@ -275,7 +283,7 @@ class Delegations:
         permitted = self._permitted(subagent_type, readonly, parent, context)
         lacks = _lacks(prompt, subagent_type, readonly, context.catalog.offered - permitted)
         if previous:
-            return json.dumps(self._view(parent, previous))
+            return json.dumps(await self._view_async(parent, previous))
         if resumed is None and _child_sessions(children) >= policy.children_per_task:
             return tool_error("This task has reached its child limit; use existing child results.")
         queued = task_counts.ready(self.database)
@@ -335,7 +343,9 @@ class Delegations:
         prompt: str,
         call_id: str,
     ) -> tuple[str, str | None] | str:
-        prepared = await code_worktree_delegation.prepare_code_child(self.database, request)
+        prepared = await code_worktree_delegation.prepare_code_child(
+            self.database, request, devices=self.devices
+        )
         if prepared.error is not None:
             return prepared.error
         instructions = request.instructions
@@ -389,12 +399,11 @@ class Delegations:
                 }
             )
         subagent_reports.mark_reported(self.database, [child.id])
+        view = await self._view_async(parent, child)
         if child.status in TASKS.group("not_done"):
             said = "was stopped" if child.status == "stopped" else "failed"
-            return tool_error(
-                f"The Subagent {said} before it finished.", **self._view(parent, child), **lacks
-            )
-        return json.dumps({**self._view(parent, child), **lacks})
+            return tool_error(f"The Subagent {said} before it finished.", **view, **lacks)
+        return json.dumps({**view, **lacks})
 
     def _past_a_stop(self, parent: tasks.Task, prompt: str) -> str | None:
         if parent.parent_id or not kind_of(parent.toolset, parent.subagent_type).users_chat:
@@ -495,6 +504,15 @@ class Delegations:
                     await asyncio.wait_for(woke.wait(), timeout=min(0.2, remaining))
         finally:
             unsubscribe()
+
+    async def _view_async(
+        self, parent: tasks.Task, child: tasks.Task, *, steps: bool = False
+    ) -> JsonObject:
+        if tasks.terminal(child):
+            await code_worktree_delegation.finalize_remote_worktree(
+                self.database, child, devices=self.devices
+            )
+        return self._view(parent, child, steps=steps)
 
     def _view(self, parent: tasks.Task, child: tasks.Task, *, steps: bool = False) -> JsonObject:
         references = task_sources.references(self.database, child)
