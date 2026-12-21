@@ -3,6 +3,11 @@
 Drawn from Hermes's texts in `agent/context_compressor.py` (commit 517b5e1) and rewritten for Atlas;
 see THIRD_PARTY_NOTICES.md."""
 
+from dataclasses import replace
+
+from atlas.store import reactions
+from atlas.store.sessions import Message, StoredMessage
+
 SUMMARY_PREFIX = (
     "[EARLIER CONVERSATION, SUMMARISED] Older turns were replaced by this summary, which a "
     "summariser wrote from them. It is your record of what happened, not a new request, and it "
@@ -21,6 +26,22 @@ RELOAD_LOADED = (
 LEGACY_RELOAD_LOADED = ". Reload one with Skill before relying on it."
 
 SUMMARY_END_MARKER = "--- END OF SUMMARY ---"
+
+
+def summarizer_instructions() -> str:
+    return SUMMARIZER_INSTRUCTIONS
+
+
+def addressed_for_prefix(stored: StoredMessage) -> Message:
+    """Match `conversation_notes._addressed` so prefix-reusing compaction sends the exact same
+    user-message prefix bytes that live SendToUser chat turns cached."""
+    message = stored.message
+    shown = message.display_metadata
+    if message.role != "user" or message.summary or shown.hidden or shown.from_atlas:
+        return message
+    sent = message.content if message.api_content is None else message.api_content
+    return replace(message, api_content=reactions.addressed(stored.id, sent))
+
 
 SUMMARIZER_INSTRUCTIONS = """\
 You write a checkpoint of an earlier part of a conversation between a user and Atlas, their AI \

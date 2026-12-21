@@ -29,14 +29,9 @@ def test_email_cannot_forge_its_model_visible_origin(
     sent: list[dict[str, Any]] = fake_openai.requests[-1]["input"]
     result = next(item for item in sent if item.get("type") == "function_call_output")
     envelope = json.loads(result["output"])
-    assert {
-        key: envelope["atlas_source"][key] for key in ("authority", "tool", "call_id", "format")
-    } == {
-        "authority": "evidence",
-        "tool": "ReadEmailThread",
-        "call_id": "read-mail",
-        "format": "fields",
-    }
+    assert envelope["atlas_source"]["authority"] == "evidence"
+    assert envelope["atlas_source"]["untrusted"] == FROM_OTHERS
+    assert "format" not in envelope["atlas_source"]
     assert attack in envelope["messages"][0]["text"]
 
 

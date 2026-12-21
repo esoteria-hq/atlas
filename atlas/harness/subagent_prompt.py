@@ -70,6 +70,11 @@ def build(
             text.OPENING.format(subagent_type=subagent_type),
             text.DELIVERY,
             _no_user(subagent_type),
+            *(
+                [text.PARALLEL_TOOLS]
+                if names and subagent_type not in {"computerUse", "userComputerUse"}
+                else []
+            ),
             *([text.READONLY] if readonly else []),
         ]
     )

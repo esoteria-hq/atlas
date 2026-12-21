@@ -1,10 +1,35 @@
-"""Coverage-aware historical samples and exact redacted source anchors for summaries."""
+"""Coverage-aware historical samples, prefix projection, and redacted source anchors."""
 
 import re
 from collections.abc import Sequence
 
-from atlas.store.sessions import StoredMessage
+from atlas.harness.compression_text import addressed_for_prefix
+from atlas.harness.messages import well_formed
+from atlas.harness.tool_disclosure import apply_disclosures
+from atlas.store.sessions import JsonObject, Message, StoredMessage
 from atlas.text_security import redact
+from atlas.tools.registry import SEND_TO_USER
+
+
+def prefix_messages(
+    raw_stored: Sequence[StoredMessage],
+    *,
+    tools: Sequence[JsonObject],
+    catalog: Sequence[JsonObject],
+) -> list[Message]:
+    """Project `raw_stored` to match the live run's cached prefix bytes (addressed user turns and
+    tool-disclosure placeholders)."""
+    speaks = any(tool.get("name") == SEND_TO_USER for tool in tools)
+    projected = well_formed(
+        [addressed_for_prefix(stored) if speaks else stored.message for stored in raw_stored]
+    )
+    if catalog:
+        return apply_disclosures(
+            projected,
+            catalog=catalog,
+            eager_names={str(tool["name"]) for tool in tools if isinstance(tool.get("name"), str)},
+        )
+    return projected
 
 
 def sample(records: Sequence[str], budget: int) -> str:

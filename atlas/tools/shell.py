@@ -318,9 +318,16 @@ async def await_shell(args: JsonObject, context: ToolContext) -> str:
     return json.dumps(result, ensure_ascii=False)
 
 
+_ANSI_ESCAPE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))")
+
+
+def _clean_output(raw: str) -> str:
+    return _ANSI_ESCAPE.sub("", raw) if "\x1b" in raw else raw
+
+
 def _status_result(context: ToolContext, shell_id: str, status: JsonObject) -> JsonObject:
     running = status.get("status") == "running"
-    raw = str(status.get("output") or "")
+    raw = _clean_output(str(status.get("output") or ""))
     extra: JsonObject = {}
     if len(raw) > OUTPUT_CHARS:
         output = raw[-OUTPUT_CHARS:]
@@ -355,9 +362,10 @@ def _command_result(
         happened = ": stopped"
     else:
         happened = f" (exit {ran.exit_code})"
-    result: JsonObject = {"exit_code": ran.exit_code, "output": ran.output}
-    if len(ran.output) > OUTPUT_CHARS:
-        shown = kept(context, f"shell {command}", ran.output, OUTPUT_CHARS)
+    clean = _clean_output(ran.output)
+    result: JsonObject = {"exit_code": ran.exit_code, "output": clean}
+    if len(clean) > OUTPUT_CHARS:
+        shown = kept(context, f"shell {command}", clean, OUTPUT_CHARS)
         result |= {"output": shown.text, **shown.saved}
     if ran.cut:
         note = result.get("note")

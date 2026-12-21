@@ -17,6 +17,7 @@ import httpx2
 
 from atlas import config
 from atlas.config import Effort
+from atlas.harness.fast_side_calls import reasoning_headroom
 from atlas.harness.model_call_limits import Heard, Limits
 from atlas.harness.model_errors import (
     ContextOverflow,
@@ -287,9 +288,8 @@ class GenerateContentTransport:
         sent = contents_request(
             self._shape.responses_body(request), effort=chosen_effort, summaries=summaries
         )
-        if input_tokens(request) > self.usable_tokens(
-            request.answer_tokens, REASONING_HEADROOM_TOKENS
-        ):
+        headroom = reasoning_headroom(chosen_effort or "none", REASONING_HEADROOM_TOKENS)
+        if input_tokens(request) > self.usable_tokens(request.answer_tokens, headroom):
             raise InputTooLarge(_TOO_LONG_FOR_USER)
         limits = Limits.of(config.execution_policy(), quiet_thinking=True)
         reservation = allowances.reserve(

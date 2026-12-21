@@ -161,6 +161,8 @@ def test_anchors_attach_after_tool_batch_and_never_split_or_duplicate() -> None:
     assert len(projected[5].notes) == 1
     assert "ListCanvases" in projected[5].notes[0].trusted
     assert "ListRolodexHistory" not in projected[5].notes[0].trusted
+    assert '"parameters":' not in projected[5].notes[0].trusted
+    assert "List saved canvases." not in projected[5].notes[0].trusted
 
 
 def test_truncated_search_and_error_results_do_not_trigger_disclosure() -> None:

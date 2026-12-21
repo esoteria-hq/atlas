@@ -7,17 +7,11 @@ import json
 import logging
 import uuid
 from collections import defaultdict, deque
-from collections.abc import (
-    AsyncGenerator,
-    AsyncIterable,
-    AsyncIterator,
-    Callable,
-)
+from collections.abc import AsyncGenerator, Callable
 from contextlib import aclosing, suppress
 from dataclasses import dataclass
 from pathlib import Path
-from types import TracebackType
-from typing import TYPE_CHECKING, Any, Protocol, Self, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from claude_agent_sdk import (
     AssistantMessage,
@@ -25,15 +19,12 @@ from claude_agent_sdk import (
     ClaudeSDKClient,
     ClaudeSDKError,
     CLINotFoundError,
-    HookMatcher,
     Message,
     RateLimitEvent,
     ResultMessage,
-    SdkMcpTool,
     SystemMessage,
     TextBlock,
     ToolUseBlock,
-    create_sdk_mcp_server,
 )
 from claude_agent_sdk.types import HookContext, HookInput, HookJSONOutput
 
@@ -44,7 +35,6 @@ from atlas.harness import (
     claude_subscription,
     conversation_notes,
     early_wake,
-    plan_limit,
     stopped_calls,
     subscription_choice,
     warm_chat_sessions,
@@ -57,16 +47,42 @@ from atlas.harness.claude_history import (
     PromptPart,
     argument_key,
     function_tools,
-    tool_schema,
 )
 from atlas.harness.claude_history import claude_effort as claude_effort
 from atlas.harness.claude_history import usage_of as usage_of
+from atlas.harness.claude_turn_helpers import (
+    AT_ITS_LIMIT as AT_ITS_LIMIT,
+)
+from atlas.harness.claude_turn_helpers import (
+    NOT_FINISHED as NOT_FINISHED,
+)
+from atlas.harness.claude_turn_helpers import (
+    NOT_SIGNED_IN as NOT_SIGNED_IN,
+)
+from atlas.harness.claude_turn_helpers import (
+    ClaudeClient as ClaudeClient,
+)
+from atlas.harness.claude_turn_helpers import (
+    ClaudeOptionsSpec,
+    FinishContext,
+    build_agent_options,
+    classify_finished,
+)
+from atlas.harness.claude_turn_helpers import (
+    failure as failure,
+)
 from atlas.harness.control import CallCancelled
 from atlas.harness.corrections import sync_instruction_revision, take_corrections
 from atlas.harness.events import MessageComplete, RunEvent, RunFailure, ToolComplete
 from atlas.harness.loop import compress_due, deliver_reply, refresh_turn_skills, wrap_up
 from atlas.harness.model_errors import PlanLimitFailover
 from atlas.harness.openai_transport import ModelRequest
+from atlas.harness.subscription_parallel import (
+    ParallelWave,
+    WaveDone,
+    WaveEvent,
+    poll_wave_and_queue,
+)
 from atlas.harness.tool_call import tool_start
 from atlas.harness.tool_step import run_tool
 from atlas.harness.warm_chat_sessions import ClaudeSessionBridge, ClaudeWarmKey, WarmClaudeSession
@@ -84,46 +100,6 @@ logger = logging.getLogger(__name__)
 NOT_ATLAS = "Only Atlas's tools work here: use the mcp__atlas__ tools you were given."
 _NOT_ANSWERED = "Not run: the turn ended."
 _DRAIN_SECONDS = 2.0
-
-NOT_SIGNED_IN = (
-    "Atlas can't use your Claude subscription: Claude Code isn't signed in. Run `claude` once to"
-    " sign in, or choose another in Settings › Language."
-)
-AT_ITS_LIMIT = (
-    "Your Claude plan has reached its usage limit for now. Send this again once it resets."
-)
-NOT_FINISHED = "Claude stopped before it finished this turn. Send it again."
-_FAILURES: dict[str, tuple[str, RunFailure]] = {
-    "authentication_failed": (NOT_SIGNED_IN, "your_key"),
-    "billing_error": (AT_ITS_LIMIT, "model_busy"),
-    "rate_limit": (AT_ITS_LIMIT, "model_busy"),
-}
-
-
-def failure(error: str | None, sign_in: claude_subscription.ClaudeSignIn) -> tuple[str, RunFailure]:
-    """What the user reads when Claude's turn failed as its `error` says, signed in as `sign_in`
-    says, and whose it is to fix (`subscription_choice.failure`)."""
-    return subscription_choice.failure("claude", _FAILURES, error, sign_in, NOT_FINISHED)
-
-
-class ClaudeClient(Protocol):
-    """What the runner needs of the SDK's `ClaudeSDKClient`: a session it opens and closes, the
-    first message sent, and the messages of the turn that answers it."""
-
-    async def __aenter__(self) -> Self: ...
-
-    async def __aexit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc_val: BaseException | None,
-        exc_tb: TracebackType | None,
-    ) -> bool | None: ...
-
-    async def query(self, prompt: str | AsyncIterable[dict[str, Any]]) -> None: ...
-
-    async def interrupt(self) -> None: ...
-
-    def receive_response(self) -> AsyncIterator[Message]: ...
 
 
 type Connect = Callable[[ClaudeAgentOptions], ClaudeClient]
@@ -225,6 +201,7 @@ class _Turn:
         self.spent = False
         self._names = {str(tool["name"]) for tool in function_tools(run.tools)}
         self._queue: asyncio.Queue[Message | _Asked | _Over] = asyncio.Queue()
+        self._wave: ParallelWave[_Asked] = ParallelWave()
         self._ids: defaultdict[tuple[str, str], deque[str]] = defaultdict(deque)
         self._seen: set[str] = set()
         self._early: dict[str, _Asked] = {}
@@ -246,6 +223,7 @@ class _Turn:
         self._can_take_warm = warm_chat_sessions.can_take(run)
         self._reused_warm = False
         self._ended = False
+        self._over = False
         self._redirected = False
         self._response_done = False
         self._draining = False
@@ -470,6 +448,7 @@ class _Turn:
 
     def _reset_for_follow_up(self) -> None:
         self._ended = False
+        self._over = False
         self._redirected = False
         self._response_done = False
         self._words = ""
@@ -481,26 +460,9 @@ class _Turn:
 
         control = self._run.control
         limits = Limits.of(config.execution_policy(), quiet_thinking=True)
-        wait = limits.first_token
         try:
-            while not self._ended:
-                if control.has_corrections and not control.stop_requested:
-                    self._words = ""
-                    self._redirected = True
-                    return
-                item: Message | _Asked | _Over | None = None
-                async with aclosing(
-                    control.model_call(self._one_item(wait), cut_when_stuck=True)
-                ) as items:
-                    async for got in items:
-                        item = got
-                if item is None:
-                    return
-                wait = limits.longest
-                async for event in self._took(item):
-                    yield event
-                if isinstance(item, _Over):
-                    return
+            async for event in self._drive_steps(control, limits.first_token, limits.longest):
+                yield event
         except CallCancelled:
             if control.stop_requested:
                 self._ended = True
@@ -509,6 +471,50 @@ class _Turn:
             else:
                 self._words = ""
                 self._redirected = True
+        finally:
+            await self._wave.cancel_all()
+
+    async def _drive_steps(
+        self, control: Any, first_wait: float, longest_wait: float
+    ) -> AsyncGenerator[RunEvent]:
+        wait = first_wait
+        while not self._ended and not self._over:
+            if control.has_corrections and not control.stop_requested:
+                async for event in self._drain_wave():
+                    yield event
+                if not self._ended:
+                    self._words = ""
+                    self._redirected = True
+                return
+            if self._wave.active:
+                async for event in self._poll_active_wave():
+                    yield event
+            else:
+                item = await self._next_idle_item(control, wait)
+                if item is None:
+                    return
+                async for event in self._took(item):
+                    yield event
+                self._over = isinstance(item, _Over)
+            wait = longest_wait
+
+    async def _next_idle_item(self, control: Any, wait: float) -> Message | _Asked | _Over | None:
+        item: Message | _Asked | _Over | None = None
+        async with aclosing(control.model_call(self._one_item(wait), cut_when_stuck=True)) as items:
+            async for got in items:
+                item = got
+        return item
+
+    async def _poll_active_wave(self) -> AsyncGenerator[RunEvent]:
+        wave_item, queue_item = await poll_wave_and_queue(self._queue, self._wave)
+        if wave_item is not None:
+            async for event in self._took_wave(wave_item):
+                yield event
+        if queue_item is not None and not self._ended:
+            async for event in self._took(queue_item):
+                yield event
+            if isinstance(queue_item, _Over):
+                self._over = True
 
     async def _one_item(self, wait: float) -> AsyncGenerator[Message | _Asked | _Over]:
         async with asyncio.timeout(wait):
@@ -534,10 +540,10 @@ class _Turn:
                     if isinstance(block, ToolUseBlock) and (
                         early := self._early.pop(block.id, None)
                     ):
-                        async for event in self._step(early):
+                        async for event in self._dispatch_asked(early):
                             yield event
             case _Asked(call=call) if call.call_id in self._seen or not item.hooked:
-                async for event in self._step(item):
+                async for event in self._dispatch_asked(item):
                     yield event
             case _Asked(call=call):
                 self._early[call.call_id] = item
@@ -557,18 +563,88 @@ class _Turn:
             case RateLimitEvent(rate_limit_info=limit) if limit.status == "rejected":
                 self._resets_at = limit.resets_at
             case ResultMessage():
-                for event in self._finished(item):
+                async for event in self._drain_wave():
                     yield event
+                if not self._ended:
+                    for event in self._finished(item):
+                        yield event
             case _Over(error=error):
+                async for event in self._drain_wave():
+                    yield event
+                if self._ended:
+                    return
                 if error is not None:
                     self._broke = True
                     logger.warning("the Claude session broke: %s", type(error).__name__)
                     yield self._failed(NOT_FINISHED, "other")
-                elif not self._ended:
+                else:
                     for event in self._finished(None):
                         yield event
             case _:
                 pass
+
+    async def _took_wave(
+        self, event: WaveEvent[_Asked] | WaveDone[_Asked]
+    ) -> AsyncGenerator[RunEvent]:
+        if isinstance(event, WaveEvent):
+            yield event.event
+            return
+        if event.error is not None:
+            await self._wave.cancel_all()
+            raise event.error
+        await sub_common.after_subscription_code_step(self._run, event.item.call, self._code)
+        for out in self._after(event.item, event.done, event.before, to_type=event.to_type):
+            yield out
+        if self._ended:
+            await self._wave.cancel_all()
+
+    async def _drain_wave(self) -> AsyncGenerator[RunEvent]:
+        while self._wave.active and not self._ended:
+            async for out in self._took_wave(await self._wave.next_event()):
+                yield out
+
+    async def _dispatch_asked(self, asked: _Asked) -> AsyncGenerator[RunEvent]:
+        if not self._wave.can_join(asked.call):
+            async for event in self._drain_wave():
+                yield event
+            if self._ended:
+                return
+        in_wave = self._wave.can_join(asked.call)
+        run, call = self._run, asked.call
+        if sub_common.steps_left(run) <= 0:
+            self.spent = self._ended = True
+            return
+        self._saw_activity = True
+        before, to_type = deliver_reply(run, self._words)
+        if not self._save(stored.Message("assistant", before, tool_calls=[call])):
+            yield self._end(MessageComplete("interrupted", "", usage=self.total))
+            return
+        self._words = ""
+        if aborted := sub_common.pre_step_abort(run, call, self._so_far(), self.total):
+            self._ended = True
+            for event in aborted:
+                yield event
+            return
+        yield tool_start(call, at=run.now())
+        if in_wave:
+            self._wave.start(
+                asked, call, run_tool(run, call, self._offered), before=before, to_type=to_type
+            )
+            return
+        async for event in self._run_sequential(asked, before, to_type=to_type):
+            yield event
+
+    async def _run_sequential(
+        self, asked: _Asked, before: str, *, to_type: bool | None
+    ) -> AsyncGenerator[RunEvent]:
+        done: ToolComplete | None = None
+        async for event in run_tool(self._run, asked.call, self._offered):
+            yield event
+            if isinstance(event, ToolComplete):
+                done = event
+        await sub_common.after_subscription_code_step(self._run, asked.call, self._code)
+        for event in self._after(asked, done, before, to_type=to_type):
+            yield event
 
     def _said(self, message: AssistantMessage) -> None:
         self._saw_activity = True
@@ -589,32 +665,6 @@ class _Turn:
                 self._words += block.text
             elif isinstance(block, ToolUseBlock):
                 self._seen.add(block.id)
-
-    async def _step(self, asked: _Asked) -> AsyncGenerator[RunEvent]:
-        run, call = self._run, asked.call
-        if sub_common.steps_left(run) <= 0:
-            self.spent = self._ended = True
-            return
-        self._saw_activity = True
-        before, to_type = deliver_reply(run, self._words)
-        if not self._save(stored.Message("assistant", before, tool_calls=[call])):
-            yield self._end(MessageComplete("interrupted", "", usage=self.total))
-            return
-        self._words = ""
-        if aborted := sub_common.pre_step_abort(run, call, self._so_far(), self.total):
-            self._ended = True
-            for event in aborted:
-                yield event
-            return
-        done: ToolComplete | None = None
-        yield tool_start(call, at=run.now())
-        async for event in run_tool(run, call, self._offered):
-            yield event
-            if isinstance(event, ToolComplete):
-                done = event
-        await sub_common.after_subscription_code_step(run, call, self._code)
-        for event in self._after(asked, done, before, to_type=to_type):
-            yield event
 
     def _after(
         self, asked: _Asked, done: ToolComplete | None, before: str, *, to_type: bool | None
@@ -669,58 +719,30 @@ class _Turn:
         if words.strip() and not self._save(stored.Message("assistant", words)):
             return [self._end(MessageComplete("interrupted", "", usage=self.total))]
         self._record_left()
-        if result is not None and result.subtype == "error_max_turns":
+        ctx = FinishContext(
+            error=self._error,
+            sign_in=self._sign_in,
+            resets_at=self._resets_at,
+            allow_failover=self._allow_failover,
+            reused_warm=self._reused_warm,
+            total=self.total,
+            at_its_limit=AT_ITS_LIMIT,
+            failure_for=failure,
+            code_state=self._code,
+        )
+        try:
+            decision = classify_finished(self._run, result, words, to_type=to_type, ctx=ctx)
+        except PlanLimitFailover:
             self._ended = True
-            self.spent = not (self._reused_warm and sub_common.steps_left(self._run) > 0)
-            return []
-        failed = result is not None and result.is_error
-        if self._error in ("rate_limit", "billing_error"):
-            waterfall_store.record_cooldown(
-                self._run.connection,
-                "claude",
-                now=self._run.now(),
-                resets_at=self._resets_at,
-                reason=self._error,
-            )
-            if self._allow_failover:
-                self._ended = True
-                raise PlanLimitFailover("claude", self._resets_at, self.total)
-            model_holds.noted(
-                self._run.connection,
-                AT_ITS_LIMIT,
-                cause="claude plan limit",
-                now=self._run.now(),
-                raises=True,
-                kind="plan_limit",
-                resets_at=self._resets_at,
-            )
-            if self._error == "rate_limit" and (
-                waiting := plan_limit.waits(self._run, self.total, self._resets_at)
-            ):
-                logger.info("Claude's plan is at its usage limit until %s", self._resets_at)
-                return [self._end(waiting)]
-        if failed or self._error is not None:
-            said, why = failure(self._error, self._sign_in)
-            if why == "your_key":
-                model_holds.noted(
-                    self._run.connection,
-                    said,
-                    cause="claude sign-in",
-                    now=self._run.now(),
-                    raises=True,
-                    kind="subscription_auth",
-                )
-            logger.warning(
-                "Claude's turn failed: %s %s", result.subtype if result else "", self._error
-            )
-            return [self._failed(said, why)]
-        if sub_common.should_redirect_on_finish(self._run, words, self._code):
-            self._redirected = True
+            raise
+        if decision.ending is not None:
+            return [self._end(decision.ending)]
+        self._ended = True
+        self.spent = decision.spent
+        self._redirected = decision.redirected
+        if decision.response_done:
             self._response_done = True
-            self._ended = True
-            return []
-        answered = MessageComplete("complete", words, usage=self.total, to_type=to_type)
-        return [self._end(answered)]
+        return []
 
     def _save(self, message: stored.Message) -> bool:
         return sub_common.save_assistant_message(self._run, message, self._model, self._record_left)
@@ -748,31 +770,8 @@ class _Turn:
         return SoFar(self._model, text=words)
 
     def _options(self, instructions: Path, bridge: ClaudeSessionBridge) -> ClaudeAgentOptions:
-        tools = [
-            SdkMcpTool(
-                name=str(tool["name"]),
-                description=str(tool.get("description") or ""),
-                input_schema=tool_schema(tool.get("parameters")),
-                handler=bridge.handler(str(tool["name"])),
-            )
-            for tool in function_tools(self._run.tools)
-        ]
-        return ClaudeAgentOptions(
-            model=self._chosen_model,
-            effort=claude_effort(self._run.effort),
-            system_prompt={"type": "file", "path": str(instructions)},
-            mcp_servers={"atlas": create_sdk_mcp_server("atlas", tools=tools)},
-            tools=[],
-            strict_mcp_config=True,
-            setting_sources=[],
-            can_use_tool=bridge.may_use,
-            hooks={"PreToolUse": [HookMatcher(hooks=[bridge.pre_tool_use])]},
-            max_turns=None if self._run.tool_context.run.kind.own_conversation else self._step_cap,
-            env=claude_subscription.environment(self._sign_in),
-            extra_args={"no-session-persistence": None},
-            cwd=paths.atlas_home(),
-            cli_path=self._claude,
-        )
+        spec = ClaudeOptionsSpec(self._chosen_model, self._step_cap, self._sign_in, self._claude)
+        return build_agent_options(self._run, instructions, bridge, spec)
 
     async def handle_tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         if self._draining:

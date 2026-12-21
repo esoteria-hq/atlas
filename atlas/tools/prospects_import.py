@@ -138,9 +138,11 @@ def _file_rows(tool: str, arguments: JsonObject, result: JsonObject) -> list[Jso
         if result.get("total_lines") != len(lines):
             raise ValueError("The supplied CSV read is incomplete.")
         raw: list[str] = []
+        last = len(lines)
         for index, line in enumerate(lines, 1):
             prefix, separator, value = line.partition("|")
-            if not separator or prefix != str(index):
+            expected = str(index) if index in (1, last) or index % 10 == 0 else ""
+            if not separator or prefix not in (str(index), expected):
                 raise ValueError("The observed file line identities are incomplete.")
             raw.append(value)
         text = "\n".join(raw)

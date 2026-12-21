@@ -97,7 +97,12 @@ def find_anchors(
 
 
 def _format_disclosure(disclosures: Sequence[ToolDisclosure]) -> str:
-    """Render disclosed tool schemas into a deterministic developer-note block."""
+    """Render disclosed tool schemas into a deterministic developer-note block.
+
+    Tools unlocked via `Skill` carry only names in the tool result, so their full schemas are
+    emitted here. Tools returned by `GetDynamicTools` already include full `description` and
+    `parameters` in the immediately preceding tool result, so only a one-line direct-invocation
+    hint is emitted to avoid doubling schema tokens in history."""
     lines = [
         DISCLOSURE_OPEN.rstrip("\n"),
         (
@@ -107,6 +112,12 @@ def _format_disclosure(disclosures: Sequence[ToolDisclosure]) -> str:
         ),
     ]
     for item in disclosures:
+        if item.source == "discovery":
+            lines.append(
+                f"- {item.name} (namespace {item.namespace}): schema returned above;"
+                " call directly by name."
+            )
+            continue
         entry: JsonObject = {
             "name": item.name,
             "namespace": item.namespace,

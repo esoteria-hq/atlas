@@ -14,7 +14,7 @@ from atlas.vault_entries import ContactDetails
 from tests.api.google_accounts import connect_google
 from tests.api.rpc import Rpc
 from tests.fakes.fake_google import FakeGoogle
-from tests.fakes.fake_openai import FakeOpenAI, ToolCall
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall, prompt_sent
 
 SECOND = "dana.home.example@gmail.com"
 
@@ -47,7 +47,7 @@ def test_a_chat_is_told_the_users_own_addresses_and_no_one_elses(
     rpc.submit(session, f"Who is {SECOND}?")
 
     [asked] = [r for r in fake_openai.requests if f"Who is {SECOND}?" in json.dumps(r["input"])]
-    prompt = str(asked["instructions"])
+    prompt = prompt_sent(asked)
     user = next(line for line in prompt.splitlines() if "Their own email addresses" in line)
     assert "dana@example.com" in user and SECOND in user
     assert "asha@example.com" not in prompt

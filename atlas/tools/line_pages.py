@@ -41,10 +41,14 @@ def numbered(
     (None: all of them): the read's result, saying where to read on."""
     if first > total:
         return {"error": f"offset {first} is past the end: {path} has {total:,} lines."}
+    last_in_slice = first + len(lines) - 1
     shown: list[str] = []
     used = 0
     for number, line in enumerate(lines, start=first):
-        numbered_line = f"{number}|{line}"
+        if number != first and number != last_in_slice and number % 10 != 0:
+            numbered_line = f"|{line}"
+        else:
+            numbered_line = f"{number}|{line}"
         if shown and chars is not None and used + len(numbered_line) + 1 > chars:
             break
         shown.append(numbered_line)

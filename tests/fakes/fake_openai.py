@@ -162,7 +162,7 @@ def conversation(body: Json) -> list[Json]:
                 fields = cast(Json, envelope)
                 result: Any = (
                     fields["result"]
-                    if fields["atlas_source"]["format"] == "wrapped"
+                    if fields["atlas_source"].get("format") == "wrapped"
                     else {key: value for key, value in fields.items() if key != "atlas_source"}
                 )
                 output = (

@@ -241,6 +241,8 @@ class CodeShellStopResult(BaseModel):
     stopped: bool
     output: str = ""
     exit_code: int | None = None
+    truncated: bool = False
+    spilled_path: str | None = None
 
 
 class CodeGitContextParams(BaseModel):

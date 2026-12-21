@@ -105,7 +105,8 @@ MODEL_ENTRY: JsonObject = {
     "input_modalities": ["text", "image"],
     "supports_search_tool": False,
     "supports_experimental_context": False,
-    "use_responses_lite": True,
+    "use_responses_lite": False,
+    "supports_parallel_tool_calls": True,
     "supports_reasoning_effort_updates": True,
     "node_repl_auto_review_required": True,
     "node_repl_disabled": True,
@@ -295,7 +296,6 @@ _SAFE_CATALOG_FIELDS = (
     "default_verbosity",
     "supports_image_detail_original",
     "supports_reasoning_effort_updates",
-    "use_responses_lite",
     "truncation_policy",
 )
 

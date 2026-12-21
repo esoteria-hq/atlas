@@ -351,7 +351,12 @@ async def _execute_code_edit(
             code_local_exec.edit_file, session.workspace_root, path, request
         )
     except HashlineMismatchError as err:
-        return tool_error(str(err), code="hashline_mismatch", snippets=err.snippets)
+        detail = "; ".join(err.mismatches)
+        return tool_error(
+            f"Hashline mismatch ({detail}). Retry using the fresh lines in `snippets`.",
+            code="hashline_mismatch",
+            snippets=err.snippets,
+        )
     except (
         WorkspaceBoundaryError,
         FileNotFoundError,

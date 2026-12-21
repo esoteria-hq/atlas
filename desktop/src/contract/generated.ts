@@ -4166,6 +4166,8 @@ export interface CodeShellStopResult {
   stopped: boolean;
   output?: string;
   exit_code?: number | null;
+  truncated?: boolean;
+  spilled_path?: string | null;
 }
 
 /** Inspect workspace git metadata and repo instruction files (`AGENTS.md`, `CLAUDE.md`). */

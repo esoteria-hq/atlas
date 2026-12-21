@@ -688,8 +688,8 @@ SCHEMAS: dict[str, JsonObject] = {
         " CallDynamicTool.\n\n"
         'First-party Atlas tools: the namespace "atlas" lists Atlas\'s own tools available on'
         " demand, and one namespace per app (google, microsoft, slack, notion, linear, figma,"
-        " github, instantly, finance, calendar, mac, email, apps, cloud-computer), research"
-        " and atlas-data list the rest. Discover their schemas here, then invoke them via"
+        " github, instantly, finance, calendar, mac, email, apps, cloud-computer) plus research"
+        " list the rest. Discover their schemas here, then invoke them via"
         " CallDynamicTool; they run natively with their own approvals and rendering.\n\n"
         'Connector authentication: a namespace whose namespaceStatus is "needsAuth" stays'
         " unusable until the user reconnects it. Ask the user to reconnect it in Connectors"

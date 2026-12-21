@@ -15,6 +15,7 @@ import anthropic
 
 from atlas import config
 from atlas.config import Effort
+from atlas.harness.fast_side_calls import reasoning_headroom
 from atlas.harness.model_call_limits import Heard, Limits
 from atlas.harness.model_errors import (
     ContextOverflow,
@@ -94,13 +95,16 @@ def messages_request(
     """The Messages API request saying what the Responses API body `body` says: its instructions
     as the system prompt, its input as alternating turns (developer notes as the user's, each
     turn's tool results first), its tools, its JSON format and effort, with the prompt cached."""
+    turns = _turns(cast(list[JsonObject], body["input"]), failed_calls)
+    if openrouter and turns:
+        _mark_last_block_ephemeral(turns)
     request: dict[str, Any] = {
         "model": body["model"],
         "max_tokens": body["max_output_tokens"],
         "system": [
             {"type": "text", "text": body["instructions"], "cache_control": {"type": "ephemeral"}}
         ],
-        "messages": _turns(cast(list[JsonObject], body["input"]), failed_calls),
+        "messages": turns,
         "cache_control": {"type": "ephemeral"},
     }
     output_config: dict[str, Any] = {}
@@ -159,6 +163,12 @@ def _turns(items: list[JsonObject], failed_calls: Collection[str] = ()) -> list[
     if turns and turns[0]["role"] != "user":
         turns.insert(0, {"role": "user", "content": [{"type": "text", "text": "(continued)"}]})
     return turns
+
+
+def _mark_last_block_ephemeral(turns: list[JsonObject]) -> None:
+    content = turns[-1].get("content")
+    if isinstance(content, list) and content and isinstance(content[-1], dict):
+        content[-1] = {**content[-1], "cache_control": {"type": "ephemeral"}}
 
 
 def _blocks(item: JsonObject, failed_calls: Collection[str] = ()) -> list[tuple[str, JsonObject]]:
@@ -311,10 +321,13 @@ class MessagesTransport:
             summaries=request.reasoning_summary != "none",
             failed_calls=_failed_calls(request),
         )
+        if self._openrouter and sent["messages"]:
+            _mark_last_block_ephemeral(cast(list[JsonObject], sent["messages"]))
         policy = config.execution_policy()
         limits = Limits.of(policy, quiet_thinking=True)
         tokens = input_tokens(request)
-        if tokens > self.usable_tokens(request.answer_tokens, REASONING_HEADROOM_TOKENS):
+        headroom = reasoning_headroom(chosen_effort or "none", REASONING_HEADROOM_TOKENS)
+        if tokens > self.usable_tokens(request.answer_tokens, headroom):
             raise InputTooLarge(_TOO_LONG_FOR_USER)
         reservation = allowances.reserve(
             0.0, profile=allowances.of_profile(self._database, self._clock)

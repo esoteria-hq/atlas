@@ -87,6 +87,28 @@ def test_the_relay_passes_the_messages_api_through_on_the_users_key_at_no_cost(
     assert [tuple(row) for row in traced] == [("coding_job", "answered")]
 
 
+def test_the_relay_forwards_messages_cache_control_and_output_config(
+    browser: TestClient,
+    claude_key: FakeProviders,
+    database: sqlite3.Connection,
+    job_task: tasks.Task,
+) -> None:
+    token = coding_job_tokens.mint(database, job_id="job-cache", task_id=job_task.id, now=NOW)
+    claude_key.reply("Cached.")
+
+    answer = _messages(
+        browser,
+        token,
+        cache_control={"type": "ephemeral"},
+        output_config={"effort": "medium"},
+    )
+
+    assert answer.status_code == 200, answer.text
+    _, sent = claude_key.requests[-1]
+    assert sent["cache_control"] == {"type": "ephemeral"}
+    assert sent["output_config"] == {"effort": "medium"}
+
+
 @pytest.mark.parametrize(
     "tool",
     [

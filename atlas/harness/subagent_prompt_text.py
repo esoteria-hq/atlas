@@ -44,6 +44,7 @@ NO_USER = (
     "work and report what you found or did."
 )
 READONLY = "Operate in readonly mode: do not modify anything."
+PARALLEL_TOOLS = "You can call multiple independent read tools in parallel in one turn."
 IRREVERSIBLE = (
     "## Irreversible and externally visible actions\n"
     "These need the user's explicit approval: sending an email, Slack message, text, or chat "

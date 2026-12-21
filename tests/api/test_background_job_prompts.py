@@ -78,8 +78,8 @@ def test_the_rolodex_reading_keeps_its_rules_under_v2s(rpc: Rpc, fake_openai: Fa
 
     _v2_and_no_soul(instructions)
     for rule in [
-        "Read RULES.md first and follow it",
-        "Then read log.md to find where the last reading ended.",
+        "Read RULES.md and log.md together",
+        "log.md shows where the last reading ended.",
         "Read every email thread and meeting it lists for a person, in full",
         "Search the pages with SearchRolodex before making one",
         "change it with UpdateRolodex from the version you read",

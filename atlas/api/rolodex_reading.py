@@ -64,12 +64,14 @@ _TOUCHES_EVERY = timedelta(minutes=10)
 # folder in turn.
 _FOLDERS_SETTLE = timedelta(minutes=1)
 _PEOPLE_WORDS = (
-    "Read each of these people as RULES.md says (Reading a person), one at a time: every email"
+    "Work through these people as RULES.md says (Reading a person) in small batches you can"
+    " finish, batching independent reads together. For each person in a batch, read every email"
     " thread listed for them, in full, with ReadEmailThread (the thread id, in the account"
-    " named), and their meetings; then give them a page, or a `not kept | <address>: <why>`"
-    " heading with UpdateRolodex (action log), before the next person. An address that is the"
-    " user's own (a second address of theirs, mail they sent themselves) gets an"
-    " `own | <address>: <why>` heading instead: Atlas then treats it as the user's everywhere."
+    " named), and their meetings before deciding; then write that batch's pages, or a"
+    " `not kept | <address>: <why>` heading with UpdateRolodex (action log), before the next"
+    " batch. An address that is the user's own (a second address of theirs, mail they sent"
+    " themselves) gets an `own | <address>: <why>` heading instead: Atlas then treats it as the"
+    " user's everywhere."
 )
 _MAIL_YEARS, _DOCUMENT_YEARS = 3, 5
 _MAC_FILES, _IMESSAGE = "mac_files", "imessage"

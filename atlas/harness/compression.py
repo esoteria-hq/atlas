@@ -24,11 +24,11 @@ from atlas.harness.compression_text import (
     LOADED_SKILLS,
     RELOAD_LOADED,
     SOURCE_LINES,
-    SUMMARIZER_INSTRUCTIONS,
     SUMMARY_END_MARKER,
     SUMMARY_PREFIX,
     SUMMARY_TARGET,
     UPDATED_SUMMARY_REQUEST,
+    summarizer_instructions,
 )
 from atlas.harness.openai_transport import (
     ContextOverflow,
@@ -41,13 +41,18 @@ from atlas.harness.openai_transport import (
 from atlas.harness.prune import pruned, saves_chars
 from atlas.harness.request_size import input_tokens
 from atlas.harness.skill_loads import skill_loads
-from atlas.harness.summary_sources import anchors, sample
+from atlas.harness.summary_sources import anchors, prefix_messages, sample
 from atlas.source_evidence import tool_result
 from atlas.source_refs import merged_sources
 from atlas.store import task_directions, tasks
 from atlas.store.chat_lifecycles import CompactionOutcome
 from atlas.store.db import transaction
-from atlas.store.frozen_prompts import freeze_system_prompt, frozen_system_prompt, frozen_tools
+from atlas.store.frozen_prompts import (
+    freeze_system_prompt,
+    frozen_system_prompt,
+    frozen_tool_catalog,
+    frozen_tools,
+)
 from atlas.store.sessions import (
     Message,
     StoredMessage,
@@ -543,21 +548,25 @@ class Compressor:
             return await self._summarize(plan)
         current = _current_task(plan.revision, 8_000)
         asked = PREFIX_SUMMARY_REQUEST.format(
-            rules=SUMMARIZER_INSTRUCTIONS,
+            rules=summarizer_instructions(),
             current=current,
             target=self._summary_target(plan),
             last=plan.compacted[-1].id,
         )
+        tools = frozen_tools(self._connection, session_id)
+        raw_stored = [
+            *([plan.previous_summary] if plan.previous_summary else []),
+            *plan.compacted,
+        ]
+        projected = prefix_messages(
+            raw_stored, tools=tools, catalog=frozen_tool_catalog(self._connection, session_id)
+        )
         request = ModelRequest(
             prompt,
-            [
-                *([plan.previous_summary.message] if plan.previous_summary else []),
-                *(stored.message for stored in plan.compacted),
-                Message("user", asked),
-            ],
+            [*projected, Message("user", asked)],
             self._effort,
             SUMMARY_ANSWER_TOKENS,
-            frozen_tools(self._connection, session_id),
+            tools,
             cache_scope=session_id,
             runs_own=False,
             calls_allowed=False,
@@ -568,10 +577,11 @@ class Compressor:
             return await self._summarize(plan)
 
     async def _summarize(self, plan: CompressionPlan) -> ModelReply:
+        instructions = summarizer_instructions()
         capacity = self._transport.usable_tokens(SUMMARY_ANSWER_TOKENS, 16_000)
         room = min(
             SUMMARY_INPUT_CHARS,
-            max(1_000, capacity * 4 - len(SUMMARIZER_INSTRUCTIONS.encode()) - 4_000),
+            max(1_000, capacity * 4 - len(instructions.encode()) - 4_000),
         )
         current = _current_task(plan.revision, room // 8)
         previous = redact(plan.previous_summary.message.content) if plan.previous_summary else ""
@@ -590,7 +600,7 @@ class Compressor:
             asked = UPDATED_SUMMARY_REQUEST.format(current=current, previous=previous, turns=turns)
         asked += "\n\n" + self._summary_target(plan)
         request = ModelRequest(
-            SUMMARIZER_INSTRUCTIONS,
+            instructions,
             [Message("user", asked)],
             self._effort,
             SUMMARY_ANSWER_TOKENS,

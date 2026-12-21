@@ -112,7 +112,23 @@ class Connection:
     def __init__(self, server: AppServer) -> None:
         self._server = server
         self._ids = itertools.count(1)
-        self._waiting: deque[JsonObject] = deque()
+        self._waiting: deque[JsonObject | None] = deque()
+        self._reading: asyncio.Task[JsonObject | None] | None = None
+
+    async def _receive(self) -> JsonObject | None:
+        if self._reading is not None:
+            task, self._reading = self._reading, None
+            return await task
+        return await self._server.receive()
+
+    async def cancel_pending(self) -> None:
+        """Cancel any buffered receive task before closing the connection."""
+        if self._reading is None:
+            return
+        task, self._reading = self._reading, None
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
 
     async def request(self, method: str, params: JsonObject) -> JsonObject:
         """Codex's answer to `method`; the messages before it wait for `next`. Raises CodexBroke
@@ -120,7 +136,7 @@ class Connection:
         asked = next(self._ids)
         await self._server.send({"jsonrpc": "2.0", "id": asked, "method": method, "params": params})
         while True:
-            message = await self._server.receive()
+            message = await self._receive()
             if message is None:
                 raise CodexBroke(f"Codex ended before it answered {method}")
             if message.get("id") == asked and "method" not in message:
@@ -154,12 +170,35 @@ class Connection:
         """True when unsolicited notifications or server requests remain buffered."""
         return bool(self._waiting)
 
+    def push_back(self, message: JsonObject | None) -> None:
+        """Put a peeked notification or EOF marker back at the head of the queue."""
+        self._waiting.appendleft(message)
+
     async def next(self) -> JsonObject | None:
         """The next notification or request from Codex, in order; None once it has ended."""
         while True:
-            message = self._waiting.popleft() if self._waiting else await self._server.receive()
+            message = self._waiting.popleft() if self._waiting else await self._receive()
             if message is None or "method" in message:
                 return message
+
+    async def next_within(self, wait: float) -> tuple[bool, JsonObject | None]:
+        """Wait up to `wait` seconds for the next notification or request without dropping
+        the pending read on timeout."""
+        while True:
+            if self._waiting:
+                message = self._waiting.popleft()
+                if message is None or "method" in message:
+                    return True, message
+                continue
+            if self._reading is None:
+                self._reading = asyncio.create_task(self._server.receive())
+            done, _ = await asyncio.wait({self._reading}, timeout=wait)
+            if not done:
+                return False, None
+            task, self._reading = self._reading, None
+            message = task.result()
+            if message is None or "method" in message:
+                return True, message
 
 
 def _said(error: object) -> str:

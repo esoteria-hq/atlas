@@ -5,6 +5,7 @@ import hashlib
 import logging
 import re
 import sqlite3
+from dataclasses import dataclass
 
 from atlas.source_refs import (
     MAX_REFS,
@@ -23,23 +24,68 @@ logger = logging.getLogger(__name__)
 
 SOURCE_BYTES = 40_000
 _HEAD_BYTES, _TAIL_BYTES = 20_000, 4_000
+TOOL_SOURCE_BYTES = 16_000
+TOOL_HEAD_BYTES, TOOL_TAIL_BYTES = 6_000, 2_000
 READ_CHARS = 32_000
 REPORT_CHARS = 12_000
+
+
+@dataclass(frozen=True)
+class TaskSource:
+    """Where a bounded or previewed source belongs and when it was saved."""
+
+    database: sqlite3.Connection
+    task: tasks.Task
+    label: str
+    now: float
+
+
+@dataclass(frozen=True)
+class SpillBudget:
+    """Byte limits and saved-file reading capabilities for bounding one source."""
+
+    max_bytes: int = SOURCE_BYTES
+    head_bytes: int = _HEAD_BYTES
+    tail_bytes: int = _TAIL_BYTES
+    can_read: bool = True
+    can_search: bool = True
+
+
+DEFAULT_BUDGET = SpillBudget()
+
+
+def bounded_with(source: TaskSource, text: str, *, budget: SpillBudget = DEFAULT_BUDGET) -> str:
+    """Keep sources over `budget.max_bytes` durably; return a bounded head/tail reference copy."""
+    if len(text.encode()) <= budget.max_bytes:
+        return text
+    text = redact(text)
+    head = _chars_within(text, budget.head_bytes)
+    tail = _chars_within(text[::-1], budget.tail_bytes)
+    return _reference(source, text, head=head, tail=tail, budget=budget)
 
 
 def bounded(
     database: sqlite3.Connection, task: tasks.Task, label: str, text: str, *, now: float
 ) -> str:
     """Keep sources over SOURCE_BYTES durably; return a bounded head/tail reference copy."""
-    if len(text.encode()) <= SOURCE_BYTES:
-        return text
-    text = redact(text)
-    head, tail = _chars_within(text, _HEAD_BYTES), _chars_within(text[::-1], _TAIL_BYTES)
-    return _reference(database, task, label, text, now=now, head=head, tail=tail)
+    return bounded_with(TaskSource(database, task, label, now), text)
 
 
 def _chars_within(text: str, size: int) -> int:
     return len(text.encode()[:size].decode(errors="ignore"))
+
+
+def preview_with(
+    source: TaskSource,
+    text: str,
+    *,
+    room: int,
+    budget: SpillBudget = DEFAULT_BUDGET,
+) -> str:
+    """A short start and end of `text` within `room` characters, the whole of it saved; with too
+    little room for a start and end, only where it is saved."""
+    head, tail = (4_000, 1_000) if room >= 6_000 else (0, 0)
+    return _reference(source, redact(text), head=head, tail=tail, budget=budget)
 
 
 def preview(
@@ -53,8 +99,7 @@ def preview(
 ) -> str:
     """A short start and end of `text` within `room` characters, the whole of it saved; with too
     little room for a start and end, only where it is saved."""
-    head, tail = (4_000, 1_000) if room >= 6_000 else (0, 0)
-    return _reference(database, task, label, redact(text), now=now, head=head, tail=tail)
+    return preview_with(TaskSource(database, task, label, now), text, room=room)
 
 
 def report(
@@ -64,7 +109,13 @@ def report(
     text kept durably for ReadRetainedSource when it is longer."""
     if len(text) <= REPORT_CHARS:
         return text
-    return _reference(database, task, label, redact(text), now=now, head=9_000, tail=2_500)
+    return _reference(
+        TaskSource(database, task, label, now),
+        redact(text),
+        head=9_000,
+        tail=2_500,
+        budget=DEFAULT_BUDGET,
+    )
 
 
 def references(database: sqlite3.Connection, task: tasks.Task) -> tuple[SourceRef, ...]:
@@ -80,39 +131,49 @@ def references(database: sqlite3.Connection, task: tasks.Task) -> tuple[SourceRe
     return merged_sources(groups)
 
 
+def _reading_hint(offset: int | None, *, can_read: bool, can_search: bool) -> str:
+    if not can_read:
+        return "."
+    if offset is None:
+        search = " and SearchFiles finds words in it" if can_search else ""
+        return f"; Read reads any part{search}."
+    search = ", and SearchFiles finds words in it" if can_search else ""
+    return f"; Read with offset {offset} reads on from where the start stops{search}."
+
+
 def _reference(
-    database: sqlite3.Connection,
-    task: tasks.Task,
-    label: str,
+    source: TaskSource,
     text: str,
     *,
-    now: float,
     head: int,
     tail: int,
+    budget: SpillBudget,
 ) -> str:
     try:
-        saved = saved_results.save(task.session_id, label, text, now=now)
+        saved = saved_results.save(source.task.session_id, source.label, text, now=source.now)
     except OSError:
-        logger.exception("couldn't save %s; retained in the database instead", label)
-        return _retained(database, task, label, text, now=now, head=head, tail=tail)
+        logger.exception("couldn't save %s; retained in the database instead", source.label)
+        return _retained(source, text, head=head, tail=tail, can_read=budget.can_read)
     path = saved_results.saved_path(saved.name)
     size = f"{len(text):,} characters, {len(saved.lines):,} lines"
-    header = f"[Saved result: {label}; {path}; {size}."
+    header = f"[Saved result: {source.label}; {path}; {size}."
     if not head:
-        reading = "Read reads any part and SearchFiles finds words in it.]"
-        return f"{header} None of it is shown here; {reading}"
+        reading = _reading_hint(None, can_read=budget.can_read, can_search=budget.can_search)
+        return f"{header} None of it is shown here{reading}]"
     shown = lines_within(saved.lines, head)
     rest = "\n".join(saved.lines[shown:])
     if len(rest) <= tail:
         return f"{header}]\n" + "\n".join(saved.lines)
-    reading = (
-        f"Read with offset {shown + 1} reads on from where the start stops,"
-        " and SearchFiles finds words in it.]"
+    reading = _reading_hint(shown + 1, can_read=budget.can_read, can_search=budget.can_search)
+    middle = (
+        f"\n[Middle left out; read it from {path}]\n"
+        if budget.can_read
+        else "\n[Middle left out]\n"
     )
     return (
-        f"{header} Only the start and the end are below; {reading}\n"
+        f"{header} Only the start and the end are below{reading}]\n"
         + "\n".join(saved.lines[:shown])
-        + f"\n[Middle left out; read it from {path}]\n"
+        + middle
         + (rest[-tail:] if tail else "")
     )
 
@@ -129,32 +190,46 @@ def lines_within(lines: tuple[str, ...], chars: int) -> int:
 
 
 def _retained(
-    database: sqlite3.Connection,
-    task: tasks.Task,
-    label: str,
+    source: TaskSource,
     text: str,
     *,
-    now: float,
     head: int,
     tail: int,
+    can_read: bool = True,
 ) -> str:
     source_id = hashlib.sha256(
-        (task.id + label + text + sources_json(current_sources())).encode()
+        (source.task.id + source.label + text + sources_json(current_sources())).encode()
     ).hexdigest()
-    with transaction(database):
-        database.execute(
+    with transaction(source.database):
+        source.database.execute(
             "INSERT OR IGNORE INTO task_sources (id,task_id,label,content,created_at,source_refs) "
             "VALUES (?,?,?,?,?,?)",
-            (source_id, task.id, label, text, now, sources_json(current_sources())),
+            (
+                source_id,
+                source.task.id,
+                source.label,
+                text,
+                source.now,
+                sources_json(current_sources()),
+            ),
         )
-    header = f"[Saved result: {label}; source_id={source_id}; {len(text)} characters."
-    reading = f"Read with path {saved_results.saved_path(source_id)} reads any part.]"
+    header = f"[Saved result: {source.label}; source_id={source_id}; {len(text)} characters."
+    reading = (
+        f"; Read with path {saved_results.saved_path(source_id)} reads any part.]"
+        if can_read
+        else ".]"
+    )
     if not head:
-        return f"{header} None of it is shown here; {reading}"
+        return f"{header} None of it is shown here{reading}"
+    middle = (
+        f"\n[Middle left out; read it from {saved_results.saved_path(source_id)}]\n"
+        if can_read
+        else "\n[Middle left out]\n"
+    )
     return (
-        f"{header} Only the start and the end are below; {reading}\n"
+        f"{header} Only the start and the end are below{reading}\n"
         + text[:head]
-        + f"\n[Middle left out; read it from {saved_results.saved_path(source_id)}]\n"
+        + middle
         + (text[-tail:] if tail else "")
     )
 

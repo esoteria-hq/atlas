@@ -73,6 +73,8 @@ _MESSAGES_PASSED = (
     "top_k",
     "stop_sequences",
     "thinking",
+    "cache_control",
+    "output_config",
 )
 # What a plain tool may say on the Messages API: the coding agent's own, nothing the provider runs
 # (its web search, code execution or MCP servers).

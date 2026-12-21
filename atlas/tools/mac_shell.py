@@ -3,6 +3,7 @@ user's own computer, a Mac or a Windows PC, run as the user over `mac_commands` 
 `.check`, `.stop`) (docs/adr/2026-11-02-atlas-runs-commands-that-change-the-users-computer.md)."""
 
 import json
+import re
 
 from pydantic import BaseModel, Field
 
@@ -174,8 +175,12 @@ async def stop_computer_command(args: JsonObject, context: ToolContext) -> str:
     )
 
 
+_ANSI_ESCAPE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))")
+
+
 def _shown(context: ToolContext, label: str, ran: JsonObject) -> JsonObject:
-    output = str(ran["output"])
+    raw = str(ran["output"])
+    output = _ANSI_ESCAPE.sub("", raw) if "\x1b" in raw else raw
     shown: JsonObject = {
         "exit_code": ran["exit_code"],
         "running": ran["running"],

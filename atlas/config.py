@@ -66,6 +66,7 @@ from atlas.config_decision import DECISION_PROVIDERS as DECISION_PROVIDERS
 from atlas.config_decision import DecisionModel as DecisionModel
 from atlas.config_decision import DecisionProvider as DecisionProvider
 from atlas.config_decision import decision_model as decision_model
+from atlas.config_file import TOKEN_TRIALS as TOKEN_TRIALS
 from atlas.config_file import load as _load
 from atlas.config_file import section as _section
 from atlas.config_proactivity import AttentionBudgetSettings as AttentionBudgetSettings
@@ -649,13 +650,6 @@ class ExecutionPolicy(BaseModel):
     queued_tasks: int = Field(default=100, ge=1, le=1000)
     hourly_spend_cap_usd: float | None = Field(default=None, gt=0, le=10_000)
     daily_spend_cap_usd: float | None = Field(default=None, gt=0, le=100_000)
-
-
-# Changes to what the model is sent, each off until config.yaml's `token_trials:` switches it on.
-TOKEN_TRIALS = (
-    "task_note_definitions_in_prompt",
-    "browser_history_compaction",
-)
 
 
 def token_trials() -> frozenset[str]:

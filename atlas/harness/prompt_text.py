@@ -301,7 +301,7 @@ ROUTE_FITS_THE_QUESTION = (
 FINDING_TOOLS = (
     "# Finding tools\n"
     "Some tools are defined here; others are discoverable, grouped into namespaces (atlas for "
-    "Atlas's own, one per app, research, atlas-data and one per connector). Use "
+    "Atlas's own, one per app, research, and one per connector). Use "
     "GetDynamicTools to find an operation (by namespace, or a pattern over tool names) and to "
     "load a known tool's instructions and parameters, and CallDynamicTool to run it by its "
     "namespace and toolName. A tool named in these instructions can be looked up directly, "

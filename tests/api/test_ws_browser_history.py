@@ -99,7 +99,6 @@ def test_old_browser_observations_compact_only_in_the_pilot_and_keep_readable_or
     )
     source = json.loads(raw["output"])["atlas_source"]
     assert source["authority"] == "evidence" and source["tool"] == "OpenUrl"
-    assert source["call_id"] == "read-0"
     _resumed(
         fake_openai,
         rpc,
