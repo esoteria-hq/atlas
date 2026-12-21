@@ -412,6 +412,9 @@ export function DisconnectSheet({
         </p>
       )}
       <p className="m-0 text-faint text-ink-3">
+        Atlas stays signed in with your chats and other apps.
+      </p>
+      <p className="m-0 text-faint text-ink-3">
         Its sign-in or key is deleted from Atlas at once; connecting it again means signing in or
         adding the key again.
       </p>
