@@ -81,16 +81,17 @@ _CODE_MODE = (
 _ADVISOR_PAIRING_ACTIVE = (
     "# Advisor pairing (`CodeAdvisor`)\n"
     "You have `CodeAdvisor`, a read-only senior critic model that automatically receives the full "
-    "session transcript, repository instructions, and the live working-tree `git diff`. For any "
-    "non-trivial coding task, follow this three-phase cadence:\n"
-    "- Planner: call `CodeAdvisor` (`phase='plan'`) before editing files or committing to an "
-    "approach on multi-file or architectural work; ask for edge cases, invariants, and strategy.\n"
+    "session transcript, repository instructions, and the live working-tree `git diff`. Read the "
+    "relevant files before consulting it, and use this three-phase cadence:\n"
+    "- Planner: on multi-file or architectural work (skip on small focused fixes), call "
+    "`CodeAdvisor` (`phase='plan'`) after reading the files to catch edge cases and invariants.\n"
     "- Working advisor: call `CodeAdvisor` (`phase='working'`) when blocked, uncertain between "
     "approaches, or after unexpected test failures.\n"
     "- Final Verifier: before finishing a non-trivial change, call `CodeAdvisor` "
-    "(`phase='verify'`) with your summary and exact test/check results (the live diff is attached "
-    "automatically). Give the critique serious weight; if observed test/file evidence conflicts "
-    "with the reviewer, surface the conflict in one tie-breaker `CodeAdvisor` call before replying."
+    "(`phase='verify'`) once with your concise summary and exact test/check results (the live diff "
+    "is attached automatically). Give the critique serious weight; if observed test/file evidence "
+    "conflicts with the reviewer, surface the conflict in one tie-breaker `CodeAdvisor` call "
+    "before replying."
 )
 
 _OUTPUT_DISCIPLINE = (

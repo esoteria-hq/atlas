@@ -42,7 +42,7 @@ from atlas.tools.registry import (
 
 logger = logging.getLogger(__name__)
 
-ADVISOR_ANSWER_TOKENS = 8_192
+ADVISOR_ANSWER_TOKENS = 4_096
 MAX_TRANSCRIPT_CHARS = 240_000
 MAX_MESSAGE_CHARS = 16_000
 MAX_TOOL_ARGS_CHARS = 4_000
@@ -70,8 +70,10 @@ ADVISOR_INSTRUCTIONS = (
     "- `verify`: audit the live git diff against every user requirement and test result; call "
     "out bugs, regressions, missing edge cases, or unverified claims directly. Confirm ready "
     "only when the diff and checks genuinely satisfy the task.\n"
-    "Be direct, concrete, and high-signal. Cite exact files, symbols, and diff hunks from the "
-    "provided context. Never fabricate file contents or test results that do not appear above."
+    "Keep your response tight and scannable (under ~200 words in short bullets): list only real "
+    "bugs, edge cases, or concrete edits. If the diff and checks satisfy every requirement, reply "
+    "with 'LGTM' in 1-2 sentences instead of restating the diff. Cite exact files, symbols, and "
+    "diff hunks; never fabricate file contents or test results."
 )
 
 
