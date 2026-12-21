@@ -6,11 +6,13 @@ import { type Section, TAKEOVERS } from "./nav-places";
 export interface NavOpts {
   id?: string;
   tab?: string;
+  message?: string;
 }
 
 interface NavContext {
   id: string | null;
   tab: string | null;
+  message: string | null;
   view: Readonly<Record<string, string>> | null;
 }
 
@@ -25,14 +27,25 @@ export interface NavState extends NavEntry {
   forward: NavEntry[];
 }
 
-const BLANK: NavContext = { id: null, tab: null, view: null };
+const BLANK: NavContext = { id: null, tab: null, message: null, view: null };
 
 function contextOf(opts?: NavOpts): NavContext {
-  return { id: opts?.id ?? null, tab: opts?.tab ?? null, view: null };
+  return {
+    id: opts?.id ?? null,
+    tab: opts?.tab ?? null,
+    message: opts?.message ?? null,
+    view: null,
+  };
 }
 
 function entryOf(state: NavState): NavEntry {
-  return { section: state.section, id: state.id, tab: state.tab, view: state.view };
+  return {
+    section: state.section,
+    id: state.id,
+    tab: state.tab,
+    message: state.message,
+    view: state.view,
+  };
 }
 
 export function navInit(section: Section, opts?: NavOpts): NavState {
@@ -41,7 +54,12 @@ export function navInit(section: Section, opts?: NavOpts): NavState {
 
 export function navigate(state: NavState, next: Section, opts?: NavOpts): NavState {
   const context = contextOf(opts);
-  if (next === state.section && context.id === state.id && context.tab === state.tab) {
+  if (
+    next === state.section &&
+    context.id === state.id &&
+    context.tab === state.tab &&
+    context.message === state.message
+  ) {
     return { ...state, ...context, opened: state.opened + 1 };
   }
   return {

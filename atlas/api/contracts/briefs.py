@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.api.contracts.request_keys import Keyed
+from atlas.api.contracts.teammates import PrimaryDeliveryLink
 from atlas.config import BriefLead
 from atlas.store.brief_notes import BriefMeetings
 from atlas.work_areas import WorkArea
@@ -106,6 +107,13 @@ class DocumentSummary(BriefWire):
         ),
     )
     more_sources: int = 0
+    primary_delivery: PrimaryDeliveryLink | None = Field(
+        default=None,
+        description=(
+            "The Primary teammate chat message that delivered this brief, when surfaced into "
+            "Primary's persistent chat; null otherwise."
+        ),
+    )
 
 
 class Document(DocumentSummary):

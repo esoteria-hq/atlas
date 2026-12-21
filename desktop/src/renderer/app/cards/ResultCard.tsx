@@ -55,6 +55,13 @@ export function ResultCard({ work, bare = false }: { work: ExecutionCard; bare?:
   const words = resultWords(work);
   const tag = <WorkCategoryTag work={work} />;
   const openChat = () => {
+    if (work.primary_delivery) {
+      nav.go("session", {
+        id: work.primary_delivery.session_id,
+        message: `s${work.primary_delivery.message_id}`,
+      });
+      return;
+    }
     if (work.chat_session_id) {
       nav.go("session", { id: work.chat_session_id });
       return;
@@ -111,7 +118,9 @@ export function ResultCard({ work, bare = false }: { work: ExecutionCard; bare?:
             Open in Make
           </Button>
         )}
-        {work.chat_session_id ? (
+        {work.primary_delivery ? (
+          <CardMainKey onClick={openChat}>Open in Primary</CardMainKey>
+        ) : work.chat_session_id ? (
           <CardMainKey onClick={openChat}>Open chat</CardMainKey>
         ) : (
           !answering &&

@@ -161,6 +161,8 @@ GOES_WITH_IT = frozenset(
         "routine_stuck.task_id",
         "watched_stuck_cards.task_id",
         "status_cards.task_id",
+        "primary_deliveries.task_id",
+        "primary_deliveries.session_id",
         "attribution_events.run_id",
         "attribution_events.session_id",
         "auto_review_blocks.session_id",

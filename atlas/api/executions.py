@@ -42,6 +42,7 @@ from atlas.api.contracts.message_files import MessageFileView
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.stored_sessions import AttachedCard, HistoryMessage
 from atlas.api.contracts.tasks import TaskView
+from atlas.api.contracts.teammates import PrimaryDeliveryLink
 from atlas.api.contracts.worth import Worth, WorthEstimate
 from atlas.api.execution_reads import Reads, ViewBatch, Work
 from atlas.api.history import history_messages
@@ -359,6 +360,15 @@ def _view(connection: Connection, data: _CardViewInput) -> ExecutionCard:
         followups=[_batch_task_view(database, t, card, reads, batch) for t in data.shown_followups],
         followups_left_out=len(work.followups) - len(data.shown_followups),
         chat_session_id=chat_session_id,
+        primary_delivery=(
+            PrimaryDeliveryLink(
+                teammate_id=delivery.teammate_id,
+                session_id=delivery.session_id,
+                message_id=delivery.message_id,
+            )
+            if (delivery := batch.primary_deliveries.get(card.task_id)) is not None
+            else None
+        ),
         discussion=discussion,
         discussion_left_out=left_out,
     )

@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { cn } from "../../lib/utils";
 import { prefersReducedMotion } from "../../lib/reduced-motion";
 import { nextFrame } from "../../lib/timers";
+import { useMessageJump } from "../../lib/use-message-jump";
 import { READ_COLUMN } from "../../components/page";
 import { OutOfDateNote } from "../../components/out-of-date";
 import { useShownReach } from "../../store/reach";
@@ -205,6 +206,17 @@ export function SessionPage() {
     setQuotedIn({ in: sessionId, at: quote });
     boxHandles.focus();
   };
+  const highlightedMessageId = useMessageJump({
+    containerRef: messagesColumn,
+    targetMessage: nav.message,
+    sessionId: state.sessionId,
+    namedSessionId: named,
+    opened,
+    opening: state.opening,
+    messageCount: state.messages.length,
+    hasOlder: state.older !== null,
+    showOlder: () => void chat.showOlder(),
+  });
   const jumpToQuote = (messageId: string) => {
     const target = messagesColumn.current?.querySelector<HTMLElement>(
       `article[data-message="${CSS.escape(messageId)}"]`,
@@ -400,6 +412,7 @@ export function SessionPage() {
                       chatMode={state.chatMode}
                       codeSession={codeSession}
                       teammate={teammate}
+                      highlightedMessageId={highlightedMessageId}
                       messages={state.messages}
                       opening={state.opening || Boolean(named && state.sessionId !== named)}
                       hasOlder={state.older !== null}

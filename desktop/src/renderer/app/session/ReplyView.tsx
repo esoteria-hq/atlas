@@ -59,6 +59,7 @@ export function ReplyView({
   onQuote,
   plan,
   asks,
+  highlighted = false,
 }: {
   reply: Reply;
   newest: boolean;
@@ -73,6 +74,7 @@ export function ReplyView({
   rating: Rating | null;
   askAgain: AskAgain | null;
   onQuote?: ((quote: QuotedReply) => void) | undefined;
+  highlighted?: boolean | undefined;
 }) {
   const streaming = reply.status === "streaming";
   const words = wordsOf(reply);
@@ -100,6 +102,7 @@ export function ReplyView({
       ref={articleRef}
       data-role="atlas"
       data-message={reply.id}
+      data-highlighted={highlighted ? "true" : undefined}
       {...place}
       className="group/answer flex min-w-0 flex-col gap-2.5 text-[0.875rem] leading-[1.55]"
     >
@@ -337,7 +340,7 @@ function SentMessageView({
         {said && (
           <div
             data-message="atlas"
-            className="flex min-w-0 flex-col gap-2 rounded-[16px_16px_16px_6px] bg-bubble-atlas px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--color-bubble-atlas-edge)]"
+            className="flex min-w-0 flex-col gap-2 rounded-[16px_16px_16px_6px] bg-bubble-atlas px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--color-bubble-atlas-edge)] transition-shadow group-data-[highlighted=true]/answer:ring-2 group-data-[highlighted=true]/answer:ring-grow-line/70 group-data-[highlighted=true]/answer:ring-offset-2 group-data-[highlighted=true]/answer:ring-offset-paper"
           >
             {said}
           </div>

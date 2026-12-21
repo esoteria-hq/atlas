@@ -206,6 +206,7 @@ TABLE_RETENTION: dict[str, RetentionKind] = _build_table_retention(
         connector_result_sources execution_answers execution_attention execution_cards
         execution_followups execution_input_files login_cards mac_shell_jobs
         message_notes model_request_estimates notepad_reads onepassword_login_requests
+        primary_deliveries
         question_attention reconnect_waits requested_actions routine_progress routine_retries
         routine_run_changes routine_run_starts saved_login_rows secret_requests
         secure_forms sent_messages status_cards stuck_cards task_authority

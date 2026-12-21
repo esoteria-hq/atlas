@@ -32,6 +32,9 @@ from atlas.store import (
     working_day,
 )
 from atlas.store import (
+    primary_deliveries as primary_deliveries_store,
+)
+from atlas.store import (
     secure_forms as secure_forms_store,
 )
 from atlas.store.display_metadata import DisplayMetadata, display_of
@@ -105,6 +108,7 @@ class ViewBatch:
     session_sources: dict[str, sessions.Source]
     discussions: dict[str, tuple[list[HistoryMessage], int]] | None
     listed_params: ExecutionListParams | None
+    primary_deliveries: dict[str, primary_deliveries_store.PrimaryDelivery]
 
 
 def _root_id(task: tasks.Task, by_id: dict[str, tasks.Task], cache: dict[str, str]) -> str:
@@ -620,6 +624,7 @@ def load_view_batch(
         session_sources,
         discussions,
         listed_params,
+        primary_deliveries_store.for_tasks(database, task_ids),
     )
 
 
