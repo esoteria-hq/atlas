@@ -415,4 +415,78 @@ describe("a self-hosted Atlas", () => {
       within(confirm).getByText("Atlas stays signed in with your chats and other apps."),
     ).toBeVisible();
   });
+
+  it("manages local profiles inside Settings Account without adding anything to the main sidebar", async () => {
+    const profiles: {
+      id: string;
+      name: string;
+      active: boolean;
+      isDefault: boolean;
+      port: number | null;
+    }[] = [{ id: "default", name: "Default", active: true, isDefault: true, port: null }];
+    let activeId = "default";
+    const switched: string[] = [];
+    const reopen = vi.fn(async () => undefined);
+    const localProfilesBridge: NonNullable<AtlasBridge["localProfiles"]> = {
+      list: async () => ({
+        supported: true,
+        activeId,
+        profiles: profiles.map((p) => ({ ...p, active: p.id === activeId })),
+      }),
+      create: async (name) => {
+        const next = {
+          id: name.toLowerCase(),
+          name,
+          active: false,
+          isDefault: false,
+          port: 8701,
+        };
+        profiles.push(next);
+        return { ok: true, profile: next };
+      },
+      rename: async (id, name) => {
+        const found = profiles.find((p) => p.id === id);
+        if (!found) return { ok: false, reason: "Not found" };
+        found.name = name;
+        return { ok: true, profile: { ...found } };
+      },
+      switchTo: async (id) => {
+        activeId = id;
+        switched.push(id);
+        const found = profiles.find((p) => p.id === id);
+        if (!found) return { ok: false, reason: "Not found" };
+        return { ok: true, profile: { ...found, active: true } };
+      },
+    };
+    const { user } = await openMainWindow({
+      engine: new FakeEngine(),
+      server: OWN_ENGINE,
+      bridge: {
+        localProfiles: localProfilesBridge,
+        signIn: {
+          check: async () => "signed-in",
+          start: async () => "cancelled",
+          cancel: async () => undefined,
+          signOut: async () => undefined,
+          forget: async () => [],
+          reopen,
+        },
+      },
+    });
+    expect(within(rail()).queryByRole("button", { name: /Profiles/i })).not.toBeInTheDocument();
+
+    await railTo(user, "Settings");
+    const section = await screen.findByRole("region", { name: "Profiles on this Mac" });
+    expect(within(section).getByText("Default")).toBeVisible();
+
+    await user.click(within(section).getByRole("button", { name: "New profile" }));
+    await user.type(within(section).getByRole("textbox", { name: "Profile name" }), "Personal");
+    await user.click(within(section).getByRole("button", { name: "Create" }));
+
+    await waitFor(() => expect(within(section).getByText("Personal")).toBeVisible());
+    await user.click(within(section).getByRole("button", { name: "Switch to Personal" }));
+
+    await waitFor(() => expect(reopen).toHaveBeenCalledTimes(1));
+    expect(switched).toEqual(["personal"]);
+  });
 });

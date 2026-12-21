@@ -91,6 +91,7 @@ import { answerCanvases } from "./canvas-pdf";
 import { answerPages, SEALED_SCHEME, SealedPages } from "./sealed-pages";
 import { answerSignIn, answerSignOut, SignInState } from "./sign-in";
 import { answerSelfHosting, offerEsoteriaAppsOver } from "./self-hosting";
+import { startLocalProfiles } from "./local-profiles";
 import { answerWhereAtlasRuns } from "./where-atlas-runs";
 import { createTray, type TrayPorts, type TrayState, voiceItems } from "./tray";
 import { pressesTaught, readKeyChoices, readSounds, writeKeyChoices } from "./desktop-state";
@@ -102,7 +103,7 @@ import { installedStamp, startUpdates } from "./update-runtime";
 import { writeStoredOnQuit } from "./stored-on-quit";
 import { guardStartup } from "./startup-window";
 import { tellOnWake } from "./wake";
-import { forgetCrashReports, startCrashReports } from "./crash-reports";
+import { forgetCrashReports, startCrashReports, whenAProcessDies } from "./crash-reports";
 import {
   nativeDialogs,
   outcomeWords,
@@ -184,7 +185,7 @@ function startAtlas(): void {
     const stopCrashReports = startCrashReports({
       dir: app.getPath("crashDumps"),
       server: readConnection,
-      onGone: whenAProcessDies,
+      onGone: whenAProcessDies(app),
     });
     const needs = createNeeds({
       act: (act) => sendToMainWindow(alertsEdge.part.onNeedsAct, act),
@@ -204,10 +205,11 @@ function startAtlas(): void {
       mainWindowPage,
     );
     answerConnection();
+    const profiles = await startLocalProfiles();
     answerWhereAtlasRuns();
     answerPageCopy();
     answerSignIn(signIn);
-    const selfHosting = answerSelfHosting();
+    const selfHosting = answerSelfHosting(profiles);
     followWindowSocket(signIn);
     const downloads = () => app.getPath("downloads");
     answerFiles(downloads);
@@ -289,6 +291,8 @@ function startAtlas(): void {
       deviceLine,
       updates,
       sendMeetings: sendMeetingsBeforeSignOut,
+      onSignedOut: () => profiles.syncSignedOutToken(),
+      onReopen: () => profiles.markRelaunching(),
       forget: {
         glances: async () => {
           started.glances?.stop();
@@ -412,20 +416,6 @@ function startAtlas(): void {
     console.error(`[main] Atlas couldn't start: ${described(error)}`);
     startup.threw(error);
   });
-}
-
-function whenAProcessDies(listener: () => void): () => void {
-  const on = (reason: string) => {
-    if (reason !== "clean-exit") listener();
-  };
-  const child = (_e: unknown, d: Electron.Details) => on(d.reason);
-  const page = (_e: unknown, _p: unknown, d: Electron.RenderProcessGoneDetails) => on(d.reason);
-  app.on("child-process-gone", child);
-  app.on("render-process-gone", page);
-  return () => {
-    app.off("child-process-gone", child);
-    app.off("render-process-gone", page);
-  };
 }
 
 interface VoiceRuntime {

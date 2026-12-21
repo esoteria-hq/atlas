@@ -3,7 +3,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type KeyboardEvent, useId, useState } from "react";
 import type { BrowserAlertsBridge } from "../../../preload/bridge";
+import { type LocalProfileSummary, MAX_PROFILE_NAME } from "../../../shared/local-profiles";
 import { useAccountApi } from "../../api/engine-account";
+import { LOCAL_PROFILES_KEY, useLocalProfiles } from "../../api/local-profiles";
 import { type ConnectedMailAccount, type MailProvider, useMailAccount } from "../../api/mail";
 import { connectorId } from "../../api/connectors";
 import { useConnectorsApi } from "../../api/engine-connectors";
@@ -30,6 +32,7 @@ import { nextFrame } from "../../lib/timers";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { useOffline } from "../../store/reach";
+import { forgetTyped } from "../../store/sign-out";
 import { type ThemeChoice, useTheme } from "../../store/theme";
 import { SourceMonitoring } from "../connectors";
 import { accountInitials } from "../rolodex";
@@ -37,6 +40,7 @@ import { SettingsFrame } from "./SettingsFrame";
 import {
   BOX,
   Confirm,
+  FIELD,
   Group,
   NOT_ANSWERED,
   notSaved,
@@ -95,10 +99,19 @@ export function AccountTab() {
   const place = useQuery({ ...atlasPlaceQuery(), enabled: selfHosted && here === false }).data;
   const elsewhere = place?.on === "another-computer" ? place : null;
   const localDesktop = selfHosted && !onTheWeb();
+  const localProfiles = useLocalProfiles(localDesktop && here === true).data ?? null;
+  const activeProfile = localProfiles?.supported
+    ? (localProfiles.profiles.find((p) => p.active) ?? null)
+    : null;
+  const showProfileLabel =
+    activeProfile !== null &&
+    ((localProfiles?.profiles.length ?? 0) > 1 || activeProfile.name !== "Default");
   const localSubtitle = localDesktop
     ? here === false
       ? `Atlas on ${elsewhere?.computer ?? "another computer"}`
-      : `Local Atlas on this ${deviceWord()}`
+      : showProfileLabel
+        ? `${activeProfile.name} profile · Local Atlas on this ${deviceWord()}`
+        : `Local Atlas on this ${deviceWord()}`
     : null;
   const navigator = useNavigator();
   const browserAlerts = window.atlas.browserAlerts;
@@ -117,6 +130,9 @@ export function AccountTab() {
       </section>
       {browserAlerts && <BrowserAlerts alerts={browserAlerts} />}
       <Appearance />
+      {localDesktop && localProfiles?.supported && (
+        <LocalProfilesSection profiles={localProfiles.profiles} />
+      )}
       <Devices />
       {onTheWeb() && <MacAppLine />}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -152,6 +168,157 @@ function ConnectedMailRow({ mail }: { mail: ConnectedMailAccount }) {
         Manage in Connectors
       </Button>
     </div>
+  );
+}
+
+function profileInitial(name: string): string {
+  const first = [...name.trim()][0];
+  return first ? first.toUpperCase() : "P";
+}
+
+function LocalProfilesSection({ profiles }: { profiles: readonly LocalProfileSummary[] }) {
+  const queries = useQueryClient();
+  const [adding, setAdding] = useState(false);
+  const [draftName, setDraftName] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [switchingId, setSwitchingId] = useState<string | null>(null);
+  const busy = creating || switchingId !== null;
+  const bridge = window.atlas.localProfiles;
+
+  const createProfile = async () => {
+    if (!bridge) return;
+    const trimmed = draftName.trim();
+    if (!trimmed) return;
+    setCreating(true);
+    const created = await attempt(bridge.create(trimmed));
+    setCreating(false);
+    if (!created.ok) {
+      toast("Atlas could not create that profile.");
+      return;
+    }
+    if (!created.value.ok) {
+      toast(created.value.reason);
+      return;
+    }
+    setDraftName("");
+    setAdding(false);
+    await queries.invalidateQueries({ queryKey: LOCAL_PROFILES_KEY });
+    toast(`Created ${created.value.profile.name}. Press Switch to open it.`);
+  };
+
+  const switchProfile = async (profile: LocalProfileSummary) => {
+    if (!bridge) return;
+    setSwitchingId(profile.id);
+    const switched = await attempt(bridge.switchTo(profile.id));
+    if (!switched.ok || !switched.value.ok) {
+      setSwitchingId(null);
+      toast(
+        switched.ok && !switched.value.ok
+          ? switched.value.reason
+          : `Atlas could not switch to ${profile.name}.`,
+      );
+      return;
+    }
+    await attempt(forgetTyped());
+    const reopened = await attempt(window.atlas.signIn.reopen());
+    if (!reopened.ok) {
+      setSwitchingId(null);
+      toast(`Switched to ${profile.name}. Restart Atlas to open it.`);
+    }
+  };
+
+  return (
+    <Group
+      title={`Profiles on this ${deviceWord()}`}
+      anchor="local-profiles"
+      action={
+        !adding && (
+          <Button size="sm" disabled={busy} onClick={() => setAdding(true)}>
+            New profile
+          </Button>
+        )
+      }
+    >
+      <div className={BOX}>
+        {profiles.map((profile) => (
+          <div
+            key={profile.id}
+            className="flex min-h-[54px] flex-wrap items-center gap-x-3.5 gap-y-2 px-4 py-3"
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                "grid size-8 flex-none place-items-center rounded-full text-faint font-bold",
+                profile.active ? "bg-ink text-paper-2" : "bg-paper-3 text-ink-2",
+              )}
+            >
+              {profileInitial(profile.name)}
+            </span>
+            <span className="flex min-w-[160px] flex-1 flex-col gap-0.5">
+              <b className="text-body font-medium text-ink">{profile.name}</b>
+              <span className="text-faint text-ink-3">
+                {profile.isDefault
+                  ? `Default profile on this ${deviceWord()}`
+                  : `Separate local workspace on this ${deviceWord()}`}
+              </span>
+            </span>
+            {profile.active ? (
+              <StatusDot tone="ok">Active</StatusDot>
+            ) : (
+              <Button
+                size="sm"
+                aria-label={`Switch to ${profile.name}`}
+                disabled={busy}
+                onClick={() => void switchProfile(profile)}
+              >
+                {switchingId === profile.id ? "Switching" : "Switch"}
+              </Button>
+            )}
+          </div>
+        ))}
+        {adding && (
+          <div className="flex flex-wrap items-center gap-2 px-4 py-3">
+            <input
+              aria-label="Profile name"
+              placeholder="e.g. Work or Personal"
+              maxLength={MAX_PROFILE_NAME}
+              value={draftName}
+              disabled={creating}
+              onChange={(event) => setDraftName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  void createProfile();
+                } else if (event.key === "Escape") {
+                  event.preventDefault();
+                  setAdding(false);
+                  setDraftName("");
+                }
+              }}
+              className={cn(FIELD, "min-w-[180px] flex-1")}
+            />
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={creating || !draftName.trim()}
+              onClick={() => void createProfile()}
+            >
+              {creating ? "Creating" : "Create"}
+            </Button>
+            <Button
+              size="sm"
+              disabled={creating}
+              onClick={() => {
+                setAdding(false);
+                setDraftName("");
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        )}
+      </div>
+    </Group>
   );
 }
 

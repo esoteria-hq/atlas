@@ -340,6 +340,8 @@ export function answerSignOut({
   updates,
   sendMeetings,
   forget,
+  onSignedOut,
+  onReopen,
 }: {
   deviceLine: Promise<Pick<StartedDeviceLine, "stop">>;
   updates: { state(): { phase: string }; installOnItsOwn(): Promise<string | null> };
@@ -348,6 +350,10 @@ export function answerSignOut({
   sendMeetings: () => Promise<void>;
   /** Deletes each part of what this computer kept of the user signing out. */
   forget: Readonly<Record<NotForgotten, () => Promise<void>>>;
+  /** Called after local sign-out clears client.json's token. */
+  onSignedOut?: () => void;
+  /** Called right before the app relaunches itself. */
+  onReopen?: () => void;
 }): void {
   answer(signInEdge, {
     signOut: async () => {
@@ -364,6 +370,7 @@ export function answerSignOut({
       // This computer's own key belongs to its own Atlas and every computer `atlas connect` set up
       // with it, so only this app's copy goes, and those computers stay signed in.
       forgetToken(CLIENT_HERE_FILE);
+      onSignedOut?.();
     },
     forget: async () => {
       const failed: [NotForgotten, unknown][] = [];
@@ -375,6 +382,7 @@ export function answerSignOut({
       return failed.map(([part]) => part);
     },
     reopen: async () => {
+      onReopen?.();
       if (updates.state().phase === "ready" && (await updates.installOnItsOwn()) === null) return;
       const args = process.argv.slice(1).filter((arg) => arg !== OPENED_AT_LOGIN);
       if (!reopenAppImage(process.env, process.execPath, args, process.pid)) app.relaunch({ args });

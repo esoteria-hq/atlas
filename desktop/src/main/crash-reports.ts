@@ -110,3 +110,33 @@ export function startCrashReports({
     for (const timer of timers) clearTimeout(timer);
   };
 }
+
+interface ProcessDeathSource {
+  on(event: "child-process-gone", listener: (e: unknown, d: { reason: string }) => void): unknown;
+  on(
+    event: "render-process-gone",
+    listener: (e: unknown, p: unknown, d: { reason: string }) => void,
+  ): unknown;
+  off(event: "child-process-gone", listener: (e: unknown, d: { reason: string }) => void): unknown;
+  off(
+    event: "render-process-gone",
+    listener: (e: unknown, p: unknown, d: { reason: string }) => void,
+  ): unknown;
+}
+
+/** Subscribes `listener` to unexpected Electron child or renderer process exits. */
+export function whenAProcessDies(source: ProcessDeathSource): (listener: () => void) => () => void {
+  return (listener) => {
+    const on = (reason: string) => {
+      if (reason !== "clean-exit") listener();
+    };
+    const child = (_e: unknown, d: { reason: string }) => on(d.reason);
+    const page = (_e: unknown, _p: unknown, d: { reason: string }) => on(d.reason);
+    source.on("child-process-gone", child);
+    source.on("render-process-gone", page);
+    return () => {
+      source.off("child-process-gone", child);
+      source.off("render-process-gone", page);
+    };
+  };
+}

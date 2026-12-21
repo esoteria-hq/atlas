@@ -28,6 +28,7 @@ import { offerEsoteriaApps, readEsoteriaApps } from "./esoteria-apps";
 import { installer, installerPath } from "./installer";
 import { download, installPlanProgram } from "./plan-installs";
 import { planPrograms } from "./plan-programs";
+import { isInstalledProfileUrl, type LocalProfilesManager } from "../local-profiles";
 import { signInHere } from "./sign-in-here";
 import { checkSignIn } from "../sign-in";
 
@@ -94,7 +95,7 @@ export interface SelfHosting {
   ): void;
 }
 
-export function answerSelfHosting(): SelfHosting {
+export function answerSelfHosting(profiles?: LocalProfilesManager): SelfHosting {
   const home = homedir();
   let login: Promise<Environment> | null = null;
   const environment = async (): Promise<Environment> => {
@@ -183,21 +184,31 @@ export function answerSelfHosting(): SelfHosting {
     platform: process.platform,
     connection: () => readConnection(),
     installDir: async () => installDirOf(await environment(), home, process.platform),
-    installedHere: (installDir) => installedHere({ clientFile: CLIENT_FILE, installDir }),
-    profileHasKey: () => existsSync(join(atlasHome(), "token.sha256")),
+    installedHere: (installDir) =>
+      installedHere({ clientFile: CLIENT_FILE, installDir }) ||
+      (profiles !== undefined &&
+        isInstalledProfileUrl(readConnection()?.serverUrl ?? "", installDir, profiles)),
+    profileHasKey: () => {
+      const dir = profiles?.activeProfileTarget()?.dir ?? atlasHome();
+      return existsSync(join(dir, "token.sha256"));
+    },
     check: (connection) => checkSignIn(connection),
     run: async (program, args) => {
-      const env = { ...(await environment()), PYTHONUTF8: "1" };
-      return new Promise((resolve) => {
+      const target = profiles?.activeProfileTarget() ?? null;
+      const dir = target?.dir ?? atlasHome();
+      const env = { ...(await environment()), ATLAS_HOME: dir, PYTHONUTF8: "1" };
+      const code = await new Promise<number | null>((resolve) => {
         const child = spawn(program, [...args], {
           env,
-          cwd: atlasHome(),
+          cwd: dir,
           stdio: "ignore",
           windowsHide: true,
         });
         child.on("error", () => resolve(null));
         child.on("close", resolve);
       });
+      if (code === 0 && target && profiles) profiles.syncSignedInClient();
+      return code;
     },
   });
 
@@ -258,6 +269,7 @@ export function answerSelfHosting(): SelfHosting {
       lastPrewarmCommit = null;
       setUp.stopAll();
       plans.stopAll();
+      void profiles?.stopOnQuit();
     },
     startEngineUpdates: (busy, deviceLine, keysEngine, signIn, updates) => {
       const sync = () => {

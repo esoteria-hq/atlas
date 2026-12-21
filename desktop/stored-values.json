@@ -297,6 +297,18 @@
       "in": "file",
       "owner": "src/main/device/index.ts",
       "what": "Electron's app data: coding-agent/, the OpenCode program for coding jobs on this Mac, downloaded once per version and checked, every other version's download deleted once the pinned one is in place, written only through installedOpenCode (coding-jobs/opencode-install.ts)."
+    },
+    {
+      "key": "profiles.json",
+      "in": "file",
+      "owner": "src/main/local-profiles.ts",
+      "what": "~/.atlas: the local profiles registry on this computer (active profile id, default profile name, and each custom profile's id, name and localhost port)."
+    },
+    {
+      "key": "profiles",
+      "in": "file",
+      "owner": "src/main/local-profiles.ts",
+      "what": "~/.atlas/profiles/<id>/: isolated local profile data folders on this computer (each with its own keys.env, client.json, database and engine pid) plus default-client.json while another local profile is active."
     }
   ]
 }
