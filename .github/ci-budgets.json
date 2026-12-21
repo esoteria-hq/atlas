@@ -111,14 +111,14 @@
     },
     "desktop format": 1,
     "desktop lint": {
-      "budget": 18,
+      "budget": 25,
       "target": 1,
-      "why": "CPU: bun lint over the desktop, 3.8-4.3 s over Blacksmith's runs (1.2 s on the clock), 8.8 s on our own machine, whose slot runs it on 12 threads (PR #676, 30 Nov)"
+      "why": "CPU: bun lint over 2,508 desktop files, 12.4 s on normal 4-core runners and 18.4-19.2 s on half-speed GitHub runners (PR #539 runs 50742326731 and 50747627781, 21 Dec)"
     },
     "desktop types": {
-      "budget": 13,
+      "budget": 20,
       "target": 5,
-      "why": "CPU: 2.6-3.1 s over Blacksmith's runs (0.7-0.8 s on the clock), 6.3 s on our own machine's 12 threads (PR #676, 30 Nov)"
+      "why": "CPU: bun check over 3,651 desktop files across 3 projects, 7.9 s on normal 4-core runners and 13.0-13.7 s on half-speed GitHub runners (PR #539 runs 50742326731, 50743943630, 50749620766, 21 Dec)"
     }
   },
   "unbudgeted": {
