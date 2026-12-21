@@ -1,5 +1,5 @@
-// Persistent Team section in the left rail: clean names only, live working dot, waiting badge,
-// context menu, hidden disclosure, and New Teammate trigger.
+// Persistent Team section in the left rail: clean names only, revolving working spinner,
+// unread dot, waiting badge, context menu, hidden disclosure, and New Teammate trigger.
 import { useStore } from "@nanostores/react";
 import { useState } from "react";
 import type { TeammateView } from "../../../contract/generated";
@@ -210,12 +210,7 @@ function TeammateRow({
             muted && "opacity-65",
           )}
         >
-          <TeammateAvatar
-            name={teammate.name}
-            color={teammate.avatar_color}
-            size="sm"
-            working={Boolean(teammate.working)}
-          />
+          <TeammateAvatar name={teammate.name} color={teammate.avatar_color} size="sm" />
           <span className="min-w-0 flex-1 truncate">
             {teammate.pinned && (
               <span aria-hidden="true" className="mr-1 text-ink-3">
@@ -224,20 +219,12 @@ function TeammateRow({
             )}
             {teammate.name}
           </span>
-          {waiting > 0 ? (
-            <span className="flex-none group-hover/row:hidden">
-              <RailCount tone="ink">{waiting}</RailCount>
-            </span>
-          ) : (
-            unread &&
-            !current && (
-              <span
-                data-teammate-unread=""
-                aria-hidden="true"
-                className="mr-1 size-2 flex-none rounded-full bg-grow group-hover/row:hidden"
-              />
-            )
-          )}
+          <TeammateRowStatus
+            working={Boolean(teammate.working)}
+            waiting={waiting}
+            unread={unread && !current}
+            hideOnHover
+          />
         </button>
       )}
       {!renaming && (
@@ -398,29 +385,61 @@ function FoldedTeam({
               onSelect={() => onOpen(member)}
               className="min-w-0"
             >
-              <TeammateAvatar
-                name={member.name}
-                color={member.avatar_color}
-                size="xs"
-                working={Boolean(member.working)}
-              />
+              <TeammateAvatar name={member.name} color={member.avatar_color} size="xs" />
               <span className="min-w-0 flex-1 truncate">{member.name}</span>
-              {(member.waiting_count ?? 0) > 0 ? (
-                <RailCount tone="ink">{member.waiting_count ?? 0}</RailCount>
-              ) : (
-                member.session_id !== here &&
-                isUnread?.(member.session_id) && (
-                  <span
-                    data-teammate-unread=""
-                    aria-hidden="true"
-                    className="size-2 flex-none rounded-full bg-grow"
-                  />
-                )
-              )}
+              <TeammateRowStatus
+                working={Boolean(member.working)}
+                waiting={member.waiting_count ?? 0}
+                unread={member.session_id !== here && (isUnread?.(member.session_id) ?? false)}
+              />
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
+  );
+}
+
+function TeammateRowStatus({
+  working,
+  waiting,
+  unread,
+  hideOnHover = false,
+}: {
+  working: boolean;
+  waiting: number;
+  unread: boolean;
+  hideOnHover?: boolean | undefined;
+}) {
+  if (!working && waiting === 0 && !unread) return null;
+  if (working || waiting > 0) {
+    return (
+      <span
+        className={cn(
+          "inline-flex flex-none items-center gap-1.5",
+          waiting === 0 && "mr-0.5",
+          hideOnHover && "group-hover/row:hidden",
+        )}
+      >
+        {working && (
+          <span
+            data-teammate-working=""
+            aria-hidden="true"
+            className="size-3 flex-none animate-spin rounded-full border-[1.5px] border-hair border-t-ink-2 motion-reduce:animate-none"
+          />
+        )}
+        {waiting > 0 && <RailCount tone="ink">{waiting}</RailCount>}
+      </span>
+    );
+  }
+  return (
+    <span
+      data-teammate-unread=""
+      aria-hidden="true"
+      className={cn(
+        "mr-1 size-1.5 flex-none rounded-full bg-grow",
+        hideOnHover && "group-hover/row:hidden",
+      )}
+    />
   );
 }
