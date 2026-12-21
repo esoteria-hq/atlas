@@ -8,6 +8,11 @@ enum AppState {
     private static let maxDepth = 40
     private static let maxText = 200
     private static let walkTime: TimeInterval = 2.0
+    private static let enhancedWait: TimeInterval = 0.25
+    private static let enhancedPoll: TimeInterval = 0.025
+    private static let chromeSubroles: Set<String> = [
+        "AXCloseButton", "AXMinimizeButton", "AXFullScreenButton", "AXZoomButton",
+    ]
     private static let layout: Set<String> = [
         "AXGroup", "AXUnknown", "AXSplitGroup", "AXLayoutArea", "AXLayoutItem", "AXScrollArea",
         "AXCell", "AXColumn", "AXList",
@@ -28,11 +33,25 @@ enum AppState {
         // Electron builds its tree only when asked; Chromium and Cocoa ignore the attribute.
         AXUIElementSetAttributeValue(appElement, "AXManualAccessibility" as CFString, kCFBooleanTrue)
         let window = try AppWindow.resolve(pid: pid, id: id)
-        let roots: [(element: AXUIElement, inMenu: Bool)] =
-            [(window.element, false)]
-            + (menus ? [Accessibility.element(appElement, kAXMenuBarAttribute)].compactMap { $0 }.map { ($0, true) } : [])
-        var walk = Walk(window: window, deadline: Date().addingTimeInterval(walkTime))
-        for root in roots { walk.visit(root.element, parent: nil, depth: 0, inMenu: root.inMenu) }
+        var walk = walkWindow(window)
+        if isHollowTree(walk.listed) {
+            // CEF/Chromium apps (e.g. Spotify) ignore AXManualAccessibility and only populate
+            // their DOM accessibility tree once AXEnhancedUserInterface is enabled.
+            AXUIElementSetAttributeValue(
+                appElement, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+            let retryDeadline = Date().addingTimeInterval(enhancedWait)
+            while Date() < retryDeadline {
+                Thread.sleep(forTimeInterval: enhancedPoll)
+                let retried = walkWindow(window)
+                if !isHollowTree(retried.listed) {
+                    walk = retried
+                    break
+                }
+            }
+        }
+        if menus, let menuBar = Accessibility.element(appElement, kAXMenuBarAttribute) {
+            walk.visit(menuBar, parent: nil, depth: 0, inMenu: true)
+        }
         let snapshot = AppSnapshots.save(pid: pid, elements: walk.handles)
         var reply: [String: Any] = [
             "ok": true, "app": AppTarget.describe(app), "window": window.described,
@@ -45,6 +64,23 @@ enum AppState {
             reply["focused"] = index
         }
         return reply
+    }
+
+    private static func walkWindow(_ window: AppWindow) -> Walk {
+        var walk = Walk(window: window, deadline: Date().addingTimeInterval(walkTime))
+        walk.visit(window.element, parent: nil, depth: 0, inMenu: false)
+        return walk
+    }
+
+    private static func isHollowTree(_ elements: [[String: Any]]) -> Bool {
+        !elements.contains { element in
+            let role = element["role"] as? String ?? "AXUnknown"
+            let subrole = element["subrole"] as? String ?? ""
+            if role == kAXWindowRole || layout.contains(role) || chromeSubroles.contains(subrole) {
+                return false
+            }
+            return true
+        }
     }
 
     private struct Walk {
