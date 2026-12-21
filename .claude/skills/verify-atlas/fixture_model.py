@@ -68,7 +68,40 @@ def scripted_model() -> FakeOpenAI:
     for day, words in GUEST_ASKS.items():
         said = ToolCall("SendToUser", {"content": words, "end_turn": True})
         model.fallback_reply(said, when=_asks(day))
+    model.fallback_reply(
+        ToolCall(
+            "SendToUser",
+            {
+                "content": (
+                    "I flagged a proactive update for you from Atlas's background check. "
+                    "Let me know if you want me to follow up."
+                ),
+                "end_turn": True,
+            },
+        ),
+        when=_primary_proactivity_delivery,
+    )
+    model.fallback_reply(
+        ToolCall(
+            "SendToUser",
+            {
+                "content": (
+                    "Globex renewed for another year. Nothing new was asked; "
+                    "the renewal stands as it was."
+                ),
+                "end_turn": True,
+            },
+        ),
+        when=lambda body: (
+            _primary_proactivity_delivery(body)
+            and "Globex renewed for another year" in _last_user_words(body)
+        ),
+    )
     return model
+
+
+def _primary_proactivity_delivery(body: dict[str, Any]) -> bool:
+    return "[BackgroundTaskCompletion] Atlas surfaced a " in _last_user_words(body)
 
 
 def _last_user_words(body: dict[str, Any]) -> str:

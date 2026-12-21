@@ -27,6 +27,16 @@ class MessageHandoffView(BaseModel):
     hop_count: int = 0
 
 
+class PrimaryDeliveryLink(BaseModel):
+    """Link from a Home card or brief to the Primary teammate message that delivered it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    teammate_id: str
+    session_id: str
+    message_id: int
+
+
 class TeammateView(BaseModel):
     """One persistent Teammate as the desktop roster and settings show it."""
 

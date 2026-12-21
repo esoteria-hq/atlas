@@ -13,6 +13,7 @@ from atlas.api.contracts.request_keys import Keyed
 from atlas.api.contracts.secure_forms import SecureForm
 from atlas.api.contracts.stored_sessions import HistoryMessage
 from atlas.api.contracts.tasks import TaskView
+from atlas.api.contracts.teammates import PrimaryDeliveryLink
 from atlas.api.contracts.worth import ProductivityCategory, Worth, WorthEstimate
 from atlas.work_areas import WorkArea
 
@@ -314,6 +315,13 @@ class ExecutionCard(BaseModel):
         description=(
             "The chat session started from this card (Ask Atlas), when it is a real chat; "
             "null before the user asks or for a legacy inline discussion."
+        ),
+    )
+    primary_delivery: PrimaryDeliveryLink | None = Field(
+        default=None,
+        description=(
+            "The Primary teammate chat message that delivered this card, when surfaced into "
+            "Primary's persistent chat; null before delivery or for specialist-owned work."
         ),
     )
 

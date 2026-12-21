@@ -211,6 +211,7 @@ _QUERIES: dict[str, str] = {
     ),
     # Cards
     "execution_cards": "SELECT * FROM execution_cards",
+    "primary_deliveries": "SELECT task_id, session_id, message_id FROM primary_deliveries",
     "execution_answers": "SELECT * FROM execution_answers",
     "execution_input_files": (
         "SELECT f.task_id, f.question_id, f.file_id, m.message_id, m.digest, m.name, m.size"
@@ -413,6 +414,7 @@ _PAGE_KEYS: dict[ChangedPage, tuple[str, ...]] = {
         "doc_versions",
         "drive_files",
         "execution_cards",
+        "primary_deliveries",
         "execution_followups",
         "routine_runs",
         "routines",
@@ -449,6 +451,7 @@ _PAGE_KEYS: dict[ChangedPage, tuple[str, ...]] = {
     ),
     "cards": (
         "execution_cards",
+        "primary_deliveries",
         "execution_answers",
         "execution_input_files",
         "stuck_cards",

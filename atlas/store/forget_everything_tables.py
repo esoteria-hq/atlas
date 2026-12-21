@@ -60,6 +60,7 @@ TABLES: dict[str, Fate] = {
     "chat_messages_fts": GoesWith("messages"),
     "messages_fts": GoesWith("messages"),
     "status_cards": GoesWith("execution_cards"),
+    "primary_deliveries": GoesWith("execution_cards"),
     "card_useful_until": GoesWith("execution_cards"),
     "spoken_approval_confirms": GoesWith("approvals"),
     "spoken_approval_counts": NoWords("confirmed spoken approvals per kind, which never reset"),
