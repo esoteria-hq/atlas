@@ -22,6 +22,7 @@ const summary = (d: WireDocument): DocSummary => {
     ...(d.file_id ? { file: d.file_id } : {}),
     ...(d.session_id ? { session: d.session_id } : {}),
     ...(d.page ? { page: true } : {}),
+    ...(d.primary_delivery ? { primaryDelivery: d.primary_delivery } : {}),
   };
   return {
     id: d.id,

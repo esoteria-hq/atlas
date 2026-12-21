@@ -182,6 +182,7 @@ const NAMED: readonly (readonly [string, string, string])[] = [
   ["lib/starting-scroll.ts", "if (given?.isConnected) bringIntoView(given);", START],
   ["lib/starting-scroll.ts", "pane.scrollTop = top;", START],
   ["lib/starting-scroll.ts", "pane.scrollTop = top;", START],
+  ["lib/use-message-jump.ts", "target.scrollIntoView({", WITHIN],
   ["lib/use-scroll-away.ts", "else pane.scrollTop = pane.scrollHeight;", WITHIN],
   ["lib/use-scroll-away.ts", "pane.scrollTo({", WITHIN],
 ];

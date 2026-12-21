@@ -65,6 +65,7 @@ export function SessionMessages({
   hasAttachedCard = false,
   codeSession = null,
   teammate = null,
+  highlightedMessageId = null,
   children,
 }: {
   sessionId?: string | null;
@@ -88,6 +89,7 @@ export function SessionMessages({
   statusLine?: string | null;
   statusNote?: string | null;
   hasAttachedCard?: boolean;
+  highlightedMessageId?: string | null;
   /** An Atlas Code session: its prompts and replies are drawn full width, without bubbles. */
   codeSession?: CodeSessionView | null;
   /** The persistent Teammate owning this session, when any. */
@@ -175,6 +177,7 @@ export function SessionMessages({
             newest: message === last,
             litGroup,
             onGroup,
+            highlighted: highlightedMessageId === message.id,
             working: message === last && working,
             stopping: message === last && stopping,
             statusLine,

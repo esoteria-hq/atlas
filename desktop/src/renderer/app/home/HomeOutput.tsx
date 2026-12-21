@@ -3,14 +3,21 @@ import { useStore } from "@nanostores/react";
 import { atom } from "nanostores";
 import { useEffect, useState } from "react";
 import { type DocSummary, useDocuments } from "../../api/documents";
+import { useDocumentsApi } from "../../api/engine-documents";
 import { isUrgentAlert, resultsOf, useExecutionCards } from "../../api/executions";
 import { useHomeResults, useResultsShown, useTodayRecords } from "../../api/home-results";
 import { needCounts, useNeeds } from "../../api/needs";
+import { useTeammates } from "../../api/teammates";
 import type { TrailEntry } from "../../api/trail";
 import { useNavigator } from "../../store/nav";
 import { $target, dropRow, pickRow } from "../../store/voice";
 import { findingRead, foundToday, readFinding } from "../../store/found-today";
-import type { ExecutionCard, SeenCard } from "../../../contract/generated";
+import type {
+  ExecutionCard,
+  PrimaryDeliveryLink,
+  SeenCard,
+  TeammateView,
+} from "../../../contract/generated";
 import { useDiscoveryVisibility } from "../../api/first-discovery";
 import { aboutWords } from "../../components/card-frame";
 import type { IconName } from "../../components/icon";
@@ -30,6 +37,7 @@ import { HomeResult, ownWordsMarked } from "./HomeResult";
 import { homeByWords } from "./result-words";
 import { docIcon, headingOf, kindName, titleLook, topLine, unreadName } from "../documents";
 import { CategoryTag, WorkCategoryTag } from "../approvals";
+import { TeammateAvatar } from "../teammates/TeammateAvatar";
 import { iconOf, isNoCardResult } from "../trail";
 
 type OutputLine =
@@ -53,6 +61,9 @@ const SINCE_LAST = 5;
 export function HomeOutput() {
   const navigator = useNavigator();
   const documents = useDocuments();
+  const documentsApi = useDocumentsApi();
+  const { data: teammates = [] } = useTeammates({ includeHidden: true });
+  const primaryTeammate = teammates.find((member) => member.is_primary) ?? null;
   const now = useNow(60_000);
   const timeZone = useTimeZone();
   const zone = timeZone.data?.name;
@@ -162,7 +173,21 @@ export function HomeOutput() {
       />
     );
   if (count === 0) return null;
-  const open = (doc: DocSummary) => navigator.go("documents", { id: doc.id });
+  const openPrimary = (delivery: PrimaryDeliveryLink) => {
+    navigator.go("session", {
+      id: delivery.session_id,
+      message: `s${delivery.message_id}`,
+    });
+  };
+  const openDoc = (doc: DocSummary) => {
+    const delivery = doc.attachment?.primaryDelivery;
+    if (delivery) {
+      if (doc.readAt === null) void documentsApi.markDocumentRead(doc.id).catch(() => undefined);
+      openPrimary(delivery);
+      return;
+    }
+    navigator.go("documents", { id: doc.id });
+  };
   const toggle = (key: string) => () => {
     if (opened !== key) {
       pickRow(key);
@@ -186,7 +211,9 @@ export function HomeOutput() {
     >
       {(brief || rows.length > 0) && (
         <HomeRows>
-          {brief && <BriefRow brief={brief} onRead={() => open(brief)} />}
+          {brief && (
+            <BriefRow brief={brief} primary={primaryTeammate} onRead={() => openDoc(brief)} />
+          )}
           {rows.map((line) => {
             const key = keyOf(line);
             switch (line.kind) {
@@ -196,12 +223,21 @@ export function HomeOutput() {
                     key={key}
                     rowKey={key}
                     work={line.work}
+                    primary={primaryTeammate}
                     open={opened === key}
                     onToggle={toggle(key)}
+                    onJumpPrimary={openPrimary}
                   />
                 );
               case "wrote":
-                return <Wrote key={key} doc={line.doc} onOpen={() => open(line.doc)} />;
+                return (
+                  <Wrote
+                    key={key}
+                    doc={line.doc}
+                    primary={primaryTeammate}
+                    onOpen={() => openDoc(line.doc)}
+                  />
+                );
               case "did":
                 return (
                   <Did
@@ -264,17 +300,41 @@ function docEnd(doc: DocSummary, at: string, pinned = false) {
   );
 }
 
-function Wrote({ doc, onOpen }: { doc: DocSummary; onOpen: () => void }) {
+function Wrote({
+  doc,
+  primary,
+  onOpen,
+}: {
+  doc: DocSummary;
+  primary: TeammateView | null;
+  onOpen: () => void;
+}) {
   const read = doc.readAt !== null;
   const at = clockIn(new Date(doc.at), useRepZone());
+  const inPrimary = Boolean(doc.attachment?.primaryDelivery);
   return (
     <HomeRow
-      icon={docIcon(doc)}
+      {...(inPrimary
+        ? {
+            lead: (
+              <TeammateAvatar
+                name={primary?.name ?? "Primary"}
+                color={primary?.avatar_color}
+                size="xs"
+              />
+            ),
+          }
+        : { icon: docIcon(doc) })}
       title={<span className={read ? titleLook(read) : undefined}>{headingOf(doc)}</span>}
       line={doc.line || undefined}
       end={docEnd(doc, at)}
       label={unreadName(headingOf(doc), !read)}
-      description={["Wrote", doc.line ? kindName(doc) : null, doc.line || topLine(doc), at]
+      description={[
+        inPrimary ? (primary?.name ?? "Primary") : "Wrote",
+        doc.line ? kindName(doc) : null,
+        doc.line || topLine(doc),
+        at,
+      ]
         .filter(Boolean)
         .join(", ")}
       onOpen={onOpen}
@@ -347,20 +407,66 @@ function Did({
   );
 }
 
-function BriefRow({ brief, onRead }: { brief: DocSummary; onRead: () => void }) {
+function BriefRow({
+  brief,
+  primary,
+  onRead,
+}: {
+  brief: DocSummary;
+  primary: TeammateView | null;
+  onRead: () => void;
+}) {
   const at = clockIn(new Date(brief.at), useRepZone());
+  const inPrimary = Boolean(brief.attachment?.primaryDelivery);
   return (
     <HomeRow
-      icon={docIcon(brief)}
+      {...(inPrimary
+        ? {
+            lead: (
+              <TeammateAvatar
+                name={primary?.name ?? "Primary"}
+                color={primary?.avatar_color}
+                size="xs"
+              />
+            ),
+          }
+        : { icon: docIcon(brief) })}
       unread
       title={headingOf(brief)}
       line={brief.line || undefined}
       end={docEnd(brief, at, true)}
       label={unreadName(headingOf(brief), true)}
-      description={[kindName(brief), brief.line, at].filter(Boolean).join(", ")}
+      description={[
+        inPrimary ? (primary?.name ?? "Primary") : null,
+        kindName(brief),
+        brief.line,
+        at,
+      ]
+        .filter(Boolean)
+        .join(", ")}
       onOpen={onRead}
       listKey={`wrote:${brief.id}`}
     />
+  );
+}
+
+function primarySummaryLine(communication: string | null | undefined): string | undefined {
+  if (!communication) return undefined;
+  const collapsed = communication.replace(/\s+/g, " ").trim();
+  if (!collapsed) return undefined;
+  return collapsed.length > 140 ? `${collapsed.slice(0, 139).trimEnd()}…` : collapsed;
+}
+
+function primaryBadgeEnd(name: string, at: string) {
+  return (
+    <span className="grid items-center justify-items-end">
+      <span className="col-start-1 row-start-1 rounded-full bg-paper-2 px-2 py-0.5 text-faint font-medium whitespace-nowrap text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair)] transition-opacity group-hover:opacity-0 group-focus-visible:opacity-0">
+        {name}
+      </span>
+      <span className="col-start-1 row-start-1 tabular-nums opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+        {at}
+      </span>
+    </span>
   );
 }
 
@@ -377,19 +483,55 @@ function findingIcon(work: ExecutionCard): IconName {
 function Finding({
   rowKey,
   work,
+  primary,
   open,
   onToggle,
+  onJumpPrimary,
 }: {
   rowKey: string;
   work: ExecutionCard;
+  primary: TeammateView | null;
   open: boolean;
   onToggle: () => void;
+  onJumpPrimary: (delivery: PrimaryDeliveryLink) => void;
 }) {
   const seen = useDiscoveryVisibility<HTMLSpanElement>(work.id);
   const lit = useStore($target) === rowKey;
   const zone = useRepZone();
-  const read = findingRead(work.id, zone) && !open;
+  const delivery = work.primary_delivery ?? null;
+  const read = findingRead(work.id, zone) && (delivery !== null || !open);
   const at = clockIn(work.scheduled_at * 1000, zone);
+  const primaryName = primary?.name ?? "Primary";
+  if (delivery !== null) {
+    const summary = primarySummaryLine(work.communication) ?? aboutWords(work) ?? undefined;
+    return (
+      <HomeRow
+        lead={<TeammateAvatar name={primaryName} color={primary?.avatar_color} size="xs" />}
+        title={
+          <span ref={seen} className={read ? "font-normal text-ink-2" : undefined}>
+            {work.title}
+          </span>
+        }
+        line={summary}
+        end={
+          <>
+            {primaryBadgeEnd(primaryName, at)}
+            <WorkCategoryTag work={work} figureOnly />
+          </>
+        }
+        label={newName(work.title, !read)}
+        description={[primaryName, aboutWords(work), at].filter(Boolean).join(", ")}
+        onOpen={() => {
+          readFinding(work.id, zone);
+          onJumpPrimary(delivery);
+        }}
+        listKey={rowKey}
+        card={rowKey}
+        lit={lit}
+        seen={[{ card_id: work.id, card: "atlas" }]}
+      />
+    );
+  }
   return (
     <HomeRow
       icon={findingIcon(work)}
