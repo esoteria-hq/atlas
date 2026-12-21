@@ -326,6 +326,7 @@ struct X11Client::Impl {
 
   // Cached atoms
   XAtom net_client_list = 0;
+  XAtom net_client_list_stacking = 0;
   XAtom net_active_window = 0;
   XAtom net_wm_pid = 0;
   XAtom net_wm_name = 0;
@@ -632,6 +633,7 @@ std::string X11Client::connect_locked() {
 
   auto atom = [this](const char* name) { return impl_->XInternAtom(impl_->dpy, name, 0); };
   impl_->net_client_list = atom("_NET_CLIENT_LIST");
+  impl_->net_client_list_stacking = atom("_NET_CLIENT_LIST_STACKING");
   impl_->net_active_window = atom("_NET_ACTIVE_WINDOW");
   impl_->net_wm_pid = atom("_NET_WM_PID");
   impl_->net_wm_name = atom("_NET_WM_NAME");
@@ -875,6 +877,73 @@ std::vector<X11AppInfo> X11Client::list_apps() {
     apps.push_back(std::move(app));
   }
   return apps;
+}
+
+std::vector<X11StackWindow> X11Client::on_screen_windows_front_to_back() {
+  std::lock_guard<std::mutex> lk(mu_);
+  if (!connect_locked().empty()) return {};
+
+  auto current_desktop = impl_->get_cardinal(impl_->root, impl_->net_current_desktop);
+  // _NET_CLIENT_LIST_STACKING and XQueryTree both return windows bottom-to-top.
+  auto stacking = impl_->get_window_list(impl_->root, impl_->net_client_list_stacking);
+  if (stacking.empty()) {
+    XWindow r = 0, parent = 0;
+    XWindow* children = nullptr;
+    unsigned int nchildren = 0;
+    if (impl_->XQueryTree(impl_->dpy, impl_->root, &r, &parent, &children, &nchildren) &&
+        children) {
+      for (unsigned int i = 0; i < nchildren; ++i) {
+        XWindow client = impl_->find_client_in_subtree(children[i], 0);
+        if (client != 0) stacking.push_back(client);
+      }
+      impl_->XFree(children);
+    }
+  }
+
+  std::vector<X11StackWindow> front_to_back;
+  for (auto it = stacking.rbegin(); it != stacking.rend(); ++it) {
+    XWindow w = *it;
+    auto pid_opt = impl_->get_cardinal(w, impl_->net_wm_pid);
+    if (!pid_opt || *pid_opt <= 0) continue;
+    int pid = static_cast<int>(*pid_opt);
+    if (!pid_is_running(pid)) continue;
+
+    auto wtypes = impl_->get_atoms(w, impl_->net_wm_window_type);
+    bool skip_type = false;
+    for (XAtom t : wtypes) {
+      if (t == impl_->net_wm_window_type_desktop || t == impl_->net_wm_window_type_dock) {
+        skip_type = true;
+      }
+    }
+    if (skip_type) continue;
+
+    XWindowAttributes attr{};
+    g_x11_error_code.store(0, std::memory_order_relaxed);
+    if (!impl_->XGetWindowAttributes(impl_->dpy, w, &attr) || g_x11_error_code.load() != 0) {
+      continue;
+    }
+    if (attr.map_state != kIsViewable || attr.width <= 0 || attr.height <= 0) continue;
+
+    bool hidden = false;
+    auto states = impl_->get_atoms(w, impl_->net_wm_state);
+    for (XAtom st : states) {
+      if (st == impl_->net_wm_state_hidden) hidden = true;
+    }
+    if (hidden) continue;
+    if (current_desktop.has_value()) {
+      auto win_desk = impl_->get_cardinal(w, impl_->net_wm_desktop);
+      if (win_desk.has_value() && *win_desk != *current_desktop &&
+          static_cast<uint32_t>(*win_desk) != 0xFFFFFFFFu) {
+        continue;
+      }
+    }
+
+    int gx = 0, gy = 0;
+    XWindow child = 0;
+    impl_->XTranslateCoordinates(impl_->dpy, w, impl_->root, 0, 0, &gx, &gy, &child);
+    front_to_back.push_back(X11StackWindow{pid, Rect{gx, gy, attr.width, attr.height}});
+  }
+  return front_to_back;
 }
 
 std::optional<X11AppInfo> X11Client::frontmost_app() {

@@ -11,6 +11,7 @@
 #include "../jpeg_enc.hpp"
 #include "../json.hpp"
 #include "../keys.hpp"
+#include "../screen_rects.hpp"
 #include "../worker.hpp"
 
 namespace {
@@ -184,6 +185,34 @@ void test_pid_worker_timeouts() {
   check(recovered.get("ok")->b == true, "PID 100 recovers once hung worker exits");
 }
 
+void test_exposed_atlas_rects() {
+  using atlas::exposed_atlas_rects;
+  using atlas::Rect;
+  using atlas::X11StackWindow;
+
+  const Rect atlas_win{100, 50, 800, 600};
+  const Rect spotify_front{0, 0, 1200, 800};
+
+  // Fully covered by a foreground app -> nothing masked.
+  auto fully_covered = exposed_atlas_rects(
+      {atlas_win}, 42, {X11StackWindow{99, spotify_front}, X11StackWindow{42, atlas_win}});
+  check(fully_covered.empty(), "z-order subtraction clears Atlas rect covered by foreground app");
+
+  // Partially covered on the left -> only the exposed right strip stays masked.
+  auto partial = exposed_atlas_rects(
+      {atlas_win}, 42,
+      {X11StackWindow{99, Rect{0, 0, 500, 800}}, X11StackWindow{42, atlas_win}});
+  check(partial.size() == 1 && partial[0].x == 500 && partial[0].width == 400 &&
+            partial[0].y == 50 && partial[0].height == 600,
+        "z-order subtraction leaves only exposed Atlas corner");
+
+  // No atlas_pid or unmatched rect -> fails closed to original rect.
+  auto no_pid = exposed_atlas_rects({atlas_win}, std::nullopt, {X11StackWindow{99, spotify_front}});
+  check(no_pid.size() == 1 && no_pid[0].x == 100, "missing atlas_pid fails closed");
+  auto unmatched = exposed_atlas_rects({atlas_win}, 42, {X11StackWindow{99, spotify_front}});
+  check(unmatched.size() == 1 && unmatched[0].x == 100, "unmatched Atlas rect fails closed");
+}
+
 }  // namespace
 
 int main() {
@@ -191,6 +220,7 @@ int main() {
   test_keys();
   test_canvas_and_jpeg();
   test_pid_worker_timeouts();
+  test_exposed_atlas_rects();
   std::cout << "All " << g_passed << " Linux helper unit tests passed.\n";
   return 0;
 }
