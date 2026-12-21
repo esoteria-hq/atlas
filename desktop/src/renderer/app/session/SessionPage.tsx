@@ -60,7 +60,7 @@ import { ViewKeeperContext } from "../views/view-keeper";
 import { CartDrawer } from "./CartDrawer";
 import { CartHeaderButton } from "./CartHeaderButton";
 import { CodeHomeHero, CodeStarters, DirectNewChatFrame } from "./new-chat-invite";
-import { VoiceCallComposerDock } from "../voice/VoiceCallDock";
+import { useSessionVoiceAction, VoiceCallComposerDock } from "../voice/VoiceCallDock";
 import { forwardTypedNoteToVoiceCall } from "../../store/voice-call";
 
 export function SessionPage() {
@@ -283,14 +283,14 @@ export function SessionPage() {
     return res.value.session_id;
   };
 
+  const voiceAction = useSessionVoiceAction({
+    sessionId,
+    teammate,
+    ensureSession: ensureVoiceSession,
+  });
+
   const voiceDock = !isCodeSession ? (
-    <VoiceCallComposerDock
-      sessionId={sessionId}
-      teammate={teammate}
-      centered={centeredNewChat}
-      disabled={!canCompose}
-      ensureSession={ensureVoiceSession}
-    />
+    <VoiceCallComposerDock sessionId={sessionId} centered={centeredNewChat} />
   ) : null;
 
   const composer = (
@@ -324,8 +324,17 @@ export function SessionPage() {
       onJumpToQuote={jumpToQuote}
       quiet={chatHidden && waiting > 0}
       placeholder={
-        holdsWork ? SAY_WHAT_TO_CHANGE : teammate ? `Message ${teammate.name}…` : undefined
+        holdsWork
+          ? SAY_WHAT_TO_CHANGE
+          : voiceAction.active
+            ? teammate
+              ? `Type a note while talking to ${teammate.name}…`
+              : "Type a note while talking live…"
+            : teammate
+              ? `Message ${teammate.name}…`
+              : undefined
       }
+      voiceCall={isCodeSession ? undefined : voiceAction}
       codeSession={codeSession}
       usagePercent={usagePercent}
       contextUsage={contextUsage}

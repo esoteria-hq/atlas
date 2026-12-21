@@ -1,12 +1,13 @@
-// Minimal voice chat UI tests: composer-docked controls, upward settings popover, floating pill,
-// zero captions/transcript wording, and subtle post-session receipt.
+// Voice chat UI tests: morphing Send/Voice button, idle-empty dock, live bar + upward popover,
+// floating pill when navigating away, zero captions/transcript wording, and quiet receipt.
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { SpeechView, TeammateView } from "../../src/contract/generated";
+import type { SpeechView } from "../../src/contract/generated";
 import type { EngineClient } from "../../src/shared/engine-client";
 import { EngineContext } from "../../src/renderer/api/engine-context";
+import { SendKey } from "../../src/renderer/app/session/composer-controls";
 import {
   VoiceCallComposerDock,
   VoiceCallFloatingPill,
@@ -50,23 +51,6 @@ const SPEECH_DATA: SpeechView = {
   },
 };
 
-const TEAMMATE: TeammateView = {
-  id: "tm-priya",
-  name: "Priya Ops",
-  label: "Ops",
-  description: "Follows up on open deals",
-  session_id: "sess-priya",
-  avatar_color: "teal",
-  avatar_shape: "circle",
-  is_primary: false,
-  pinned: false,
-  hidden: false,
-  working: false,
-  waiting_count: 0,
-  created_at: 1_700_000_000,
-  updated_at: 1_700_000_000,
-};
-
 function fakeEngine(): EngineClient {
   return {
     request: vi.fn(async (method: string) => {
@@ -102,36 +86,63 @@ afterEach(() => {
   resetVoiceCallStore();
 });
 
-describe("VoiceCallComposerDock", () => {
-  it("shows Talk to <Name> on Teammates and Talk live on Normal Chats with zero transcript wording", () => {
-    const { rerender, container } = renderWithProviders(
-      <VoiceCallComposerDock
-        sessionId="sess-priya"
-        teammate={TEAMMATE}
-        ensureSession={async () => "sess-priya"}
+describe("SendKey voice morph", () => {
+  it("shows the dark circular Voice button when empty and morphs to Send + subtle voice switch when typing", () => {
+    const onToggle = vi.fn();
+    const { rerender, container } = render(
+      <SendKey
+        canStop={false}
+        stopping={false}
+        disabled={false}
+        ready={false}
+        onStop={vi.fn()}
+        voiceCall={{
+          label: "Talk to Priya Ops",
+          active: false,
+          starting: false,
+          onToggle,
+        }}
       />,
     );
 
-    expect(screen.getByRole("button", { name: "Talk to Priya Ops" })).toBeTruthy();
-    expect(container.textContent?.toLowerCase()).not.toContain("transcript");
-    expect(container.textContent?.toLowerCase()).not.toContain("caption");
+    // Empty input: primary circular button is Voice Chat (no Send button).
+    const startBtn = screen.getByRole("button", { name: "Talk to Priya Ops" });
+    expect(startBtn).toHaveAttribute("data-variant", "primary");
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+    fireEvent.click(startBtn);
+    expect(onToggle).toHaveBeenCalledTimes(1);
 
+    // Typing input: morphs to primary Send button + subtle faint voice switch beside it.
     rerender(
-      <QueryClientProvider client={new QueryClient()}>
-        <EngineContext value={fakeEngine()}>
-          <NavigatorContext value={createNavigator("session")}>
-            <VoiceCallComposerDock
-              sessionId={null}
-              teammate={null}
-              centered
-              ensureSession={async () => "sess-direct"}
-            />
-          </NavigatorContext>
-        </EngineContext>
-      </QueryClientProvider>,
+      <SendKey
+        canStop={false}
+        stopping={false}
+        disabled={false}
+        ready
+        onStop={vi.fn()}
+        voiceCall={{
+          label: "Talk to Priya Ops",
+          active: false,
+          starting: false,
+          onToggle,
+        }}
+      />,
     );
 
-    expect(screen.getByRole("button", { name: "Talk live" })).toBeTruthy();
+    const sendBtn = screen.getByRole("button", { name: "Send" });
+    expect(sendBtn).toHaveAttribute("data-variant", "primary");
+    expect(sendBtn).toHaveAttribute("type", "submit");
+    const subtleSwitch = container.querySelector("[data-voice-call-switch]");
+    expect(subtleSwitch).toBeTruthy();
+    if (subtleSwitch) fireEvent.click(subtleSwitch);
+    expect(onToggle).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("VoiceCallComposerDock", () => {
+  it("renders nothing above the composer while idle", () => {
+    const { container } = renderWithProviders(<VoiceCallComposerDock sessionId="sess-priya" />);
+    expect(container.innerHTML).toBe("");
   });
 
   it("renders the compact dark live bar with upward Voice settings popover and no captions", () => {
@@ -158,13 +169,7 @@ describe("VoiceCallComposerDock", () => {
       receipts: {},
     });
 
-    const { container } = renderWithProviders(
-      <VoiceCallComposerDock
-        sessionId="sess-priya"
-        teammate={TEAMMATE}
-        ensureSession={async () => "sess-priya"}
-      />,
-    );
+    const { container } = renderWithProviders(<VoiceCallComposerDock sessionId="sess-priya" />);
 
     expect(container.querySelector("[data-voice-call-bar]")).toBeTruthy();
     expect(screen.getByText("Priya Ops")).toBeTruthy();
@@ -173,10 +178,8 @@ describe("VoiceCallComposerDock", () => {
     expect(container.textContent?.toLowerCase()).not.toContain("transcript");
     expect(container.textContent?.toLowerCase()).not.toContain("caption");
 
-    // Open upward Voice settings popover.
     fireEvent.click(screen.getByRole("button", { name: "Voice" }));
-    const dialog = screen.getByRole("dialog", { name: "Voice settings" });
-    expect(dialog).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Voice settings" })).toBeTruthy();
     expect(screen.getByText("Local · Free")).toBeTruthy();
     expect(screen.getByRole("button", { name: "1.25x" })).toBeTruthy();
     expect(screen.getByLabelText("Voice")).toBeTruthy();
@@ -197,13 +200,7 @@ describe("VoiceCallComposerDock", () => {
       },
     });
 
-    const { container } = renderWithProviders(
-      <VoiceCallComposerDock
-        sessionId="sess-priya"
-        teammate={TEAMMATE}
-        ensureSession={async () => "sess-priya"}
-      />,
-    );
+    const { container } = renderWithProviders(<VoiceCallComposerDock sessionId="sess-priya" />);
 
     expect(screen.getByText("Voice chat with Priya Ops · 2m 18s")).toBeTruthy();
     expect(container.textContent?.toLowerCase()).not.toContain("transcript");
@@ -243,17 +240,14 @@ describe("VoiceCallFloatingPill", () => {
       initialId: "sess-priya",
     });
 
-    // Hidden while viewing the active session.
     expect(screen.queryByLabelText("Active voice chat with Priya Ops")).toBeNull();
 
-    // Navigate away to Needs you -> floating pill appears!
     act(() => {
       navigator.go("approvals");
     });
     expect(screen.getByLabelText("Active voice chat with Priya Ops")).toBeTruthy();
     expect(screen.getByText("00:40")).toBeTruthy();
 
-    // Clicking Return jumps straight back to Priya Ops's session and hides the pill.
     fireEvent.click(screen.getByRole("button", { name: "Return" }));
     expect(navigator.$nav.get().section).toBe("session");
     expect(navigator.$nav.get().id).toBe("sess-priya");

@@ -31,6 +31,7 @@ import {
   updateVoiceCallSettings,
 } from "../../store/voice-call";
 import { TeammateAvatar } from "../teammates/TeammateAvatar";
+import type { ComposerVoiceAction } from "../session/composer-controls";
 
 const FALLBACK_LANGUAGES: readonly SpeechLanguageOption[] = [{ code: "auto", name: "Auto-detect" }];
 
@@ -292,42 +293,37 @@ function VoiceSettingsPopover({
   );
 }
 
-/** Voice chat trigger or live control bar docked directly above the chat composer. */
-export function VoiceCallComposerDock({
+/** Controller wired into the composer's morphing Send/Voice button. */
+export function useSessionVoiceAction({
   sessionId,
   teammate,
-  centered = false,
-  disabled = false,
   ensureSession,
 }: {
   sessionId: string | null;
   teammate: TeammateView | null;
-  centered?: boolean | undefined;
-  disabled?: boolean | undefined;
   ensureSession: () => Promise<string | null>;
-}) {
+}): ComposerVoiceAction {
   const engine = useEngine();
   const voiceState = useStore($voiceCall);
   const speech = useQuery(speechQuery(engine)).data;
   const [starting, setStarting] = useState(false);
-  const [settingsForCallId, setSettingsForCallId] = useState<string | null>(null);
 
-  const activeHere =
-    voiceState.active && sessionId && voiceState.active.sessionId === sessionId
-      ? voiceState.active
-      : null;
-  const receipt = sessionId ? (voiceState.receipts[sessionId] ?? null) : null;
-  const settingsOpen = activeHere !== null && settingsForCallId === activeHere.callId;
-
-  const startLabel = teammate ? `Talk to ${teammate.name}` : "Talk live";
+  const active = Boolean(
+    voiceState.active && sessionId && voiceState.active.sessionId === sessionId,
+  );
+  const label = teammate ? `Talk to ${teammate.name}` : "Talk live";
   const agentName = teammate?.name ?? "Atlas";
 
-  const handleStart = async () => {
-    if (starting || disabled) return;
+  const onToggle = () => {
+    if (starting) return;
+    if (active) {
+      void endVoiceCall();
+      return;
+    }
     setStarting(true);
     const preferredVoice = speech?.tts?.voice || speech?.voice || undefined;
     const preferredLanguage = speech?.language || "auto";
-    const res = await attempt(
+    void attempt(
       startVoiceCall({
         engine,
         sessionId,
@@ -338,12 +334,36 @@ export function VoiceCallComposerDock({
         voice: preferredVoice,
         language: preferredLanguage,
       }),
-    );
-    setStarting(false);
-    if (!res.ok) {
-      toast(res.error instanceof Error ? res.error.message : "Could not start live voice chat.");
-    }
+    ).then((res) => {
+      setStarting(false);
+      if (!res.ok) {
+        toast(res.error instanceof Error ? res.error.message : "Could not start live voice chat.");
+      }
+    });
   };
+
+  return { label, active, starting, onToggle };
+}
+
+/** Live voice bar or post-session receipt docked above the composer (empty when idle). */
+export function VoiceCallComposerDock({
+  sessionId,
+  centered = false,
+}: {
+  sessionId: string | null;
+  centered?: boolean | undefined;
+}) {
+  const engine = useEngine();
+  const voiceState = useStore($voiceCall);
+  const speech = useQuery(speechQuery(engine)).data;
+  const [settingsForCallId, setSettingsForCallId] = useState<string | null>(null);
+
+  const activeHere =
+    voiceState.active && sessionId && voiceState.active.sessionId === sessionId
+      ? voiceState.active
+      : null;
+  const receipt = sessionId ? (voiceState.receipts[sessionId] ?? null) : null;
+  const settingsOpen = activeHere !== null && settingsForCallId === activeHere.callId;
 
   const wrapperClass = centered ? "mb-2.5 w-full" : cn(READ_COLUMN, "mt-2 -mb-1");
 
@@ -448,43 +468,29 @@ export function VoiceCallComposerDock({
     );
   }
 
-  return (
-    <div className={cn(wrapperClass, "flex items-center justify-between gap-2")}>
-      {receipt && sessionId ? (
-        <div
-          data-voice-call-receipt=""
-          className="flex min-w-0 items-center gap-1.5 rounded-full bg-paper px-2.5 py-1 text-faint text-ink-2 shadow-line"
-        >
-          <Icon name="wave" size="xs" className="flex-none text-ink-3" />
-          <span className="truncate">
-            Voice chat with {receipt.agentName} · {formatReceiptDuration(receipt.durationMs)}
-          </span>
-          <Button
-            type="button"
-            variant="faint"
-            size="icon-xs"
-            aria-label="Dismiss voice chat notice"
-            onClick={() => dismissVoiceCallReceipt(sessionId)}
-            className="-mr-1"
-          >
-            <Icon name="x" size="xs" />
-          </Button>
-        </div>
-      ) : (
-        <span />
-      )}
+  if (!receipt || !sessionId) return null;
 
-      <Button
-        type="button"
-        variant="quiet"
-        size="sm"
-        disabled={disabled || starting}
-        data-voice-call-start=""
-        onClick={() => void handleStart()}
+  return (
+    <div className={cn(wrapperClass, "flex items-center justify-start")}>
+      <div
+        data-voice-call-receipt=""
+        className="flex min-w-0 items-center gap-1.5 rounded-full bg-paper px-2.5 py-1 text-faint text-ink-2 shadow-line"
       >
-        <Icon name="wave" size="xs" />
-        {starting ? "Connecting…" : startLabel}
-      </Button>
+        <Icon name="wave" size="xs" className="flex-none text-ink-3" />
+        <span className="truncate">
+          Voice chat with {receipt.agentName} · {formatReceiptDuration(receipt.durationMs)}
+        </span>
+        <Button
+          type="button"
+          variant="faint"
+          size="icon-xs"
+          aria-label="Dismiss voice chat notice"
+          onClick={() => dismissVoiceCallReceipt(sessionId)}
+          className="-mr-1"
+        >
+          <Icon name="x" size="xs" />
+        </Button>
+      </div>
     </div>
   );
 }

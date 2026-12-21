@@ -356,7 +356,7 @@ it("Stop gives up a first message whose new chat Atlas hasn't opened yet", async
   expect(
     await within(sessionLog()).findByText("You stopped this before Atlas answered."),
   ).toBeVisible();
-  expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Talk live" })).toBeInTheDocument();
   await wait(31_000);
   await engineDoes(() => held.splice(0).forEach((answer) => answer()));
   expect(chatKeys(engine)).toHaveLength(1);
@@ -470,7 +470,7 @@ it("a stopped new chat never takes another chat's running work as its own", asyn
     await within(sessionLog()).findByText("You stopped this before Atlas answered."),
   ).toBeVisible();
   await wait(1_500);
-  expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Talk live" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Stop" })).not.toBeInTheDocument();
   const sessionless = engine.requests.filter(({ method, params }) => {
     const read = params as RpcMethods["task.list"]["params"];
