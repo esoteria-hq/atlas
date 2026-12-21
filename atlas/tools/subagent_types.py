@@ -256,6 +256,12 @@ def _user_computer_use(*, cloud_computer: bool, browser: bool) -> str:
     return OFFERED_TYPES["userComputerUse"].replace(_USER_COMPUTER_CLOUD_PLACEMENT, placement)
 
 
+CODE_SUBAGENT_DESC: dict[str, str] = {
+    "CheckSubagent": "Check a background Subagent's status/result (omit id to list all).",
+    "MessageSubagent": "Send a course-correction message to a running background Subagent.",
+    "StopSubagent": "Abort a running Subagent by subagent_id, or pass all=true to stop all.",
+}
+
 _CODE_OFFERED_TYPES: dict[SubagentType, str] = {
     "executor": (
         "Background coding Subagent with Atlas Code tools (CodeRead, CodeEdit, CodeWrite, "

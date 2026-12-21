@@ -35,68 +35,47 @@ _DEFAULT_SCRIPT_SECONDS = 60
 _MAX_SCRIPT_SECONDS = 240
 _DEVICE_ANSWER_BUFFER_S = 15.0
 
-CODE_SCRIPT_TS_SURFACE = """\
-declare const tools: {
-  read(path: string, opts?: { start_line?: number; limit?: number }): Promise<{
-    path: string; content: string; total_lines: number; start_line: number; end_line: number;
-    truncated: boolean; binary: boolean;
-  }>;
-  grep(pattern: string, opts?: {
-    path?: string; glob?: string; fixed_strings?: boolean; case_sensitive?: boolean;
-    max_matches?: number;
-  }): Promise<{
-    matches: Array<{ path: string; line: number; hash: string; text: string }>;
-    total_matches: number; truncated: boolean;
-  }>;
-  glob(pattern?: string | null, opts?: { path?: string; limit?: number }): Promise<{
-    files: string[]; total_files: number; truncated: boolean;
-  }>;
-  edit(path: string, opts: {
-    edits?: Array<{
-      op: "replace" | "insert_after" | "delete"; start_ref: string; end_ref?: string | null;
-      content?: string;
-    }>;
-    old_string?: string; new_string?: string; replace_all?: boolean;
-  }): Promise<{ path: string; diff: string; added: number; removed: number; strategy: string }>;
-  write(path: string, content: string): Promise<{
-    path: string; diff: string; added: number; removed: number; created: boolean;
-  }>;
-  shell(command: string, opts?: { cwd?: string; seconds?: number }): Promise<{
-    exit_code: number | null; output: string; timed_out: boolean; truncated: boolean;
-  }>;
-  gitContext(): Promise<{
-    root: string; branch: string | null; head: string | null; dirty: boolean;
-    status_summary: string; instruction_files: Record<string, string>;
-  }>;
-  webSearch(query: string, opts?: { max_results?: number }): Promise<Record<string, unknown>>;
-  webFetch(url: string): Promise<Record<string, unknown>>;
-};
-// Every method on `tools` is also bound at top level (`read(...)` or `tools.read(...)`)."""
+CODE_SCRIPT_TS_SURFACE = (
+    "declare const tools: {\n"
+    "  read(path: string, opts?: {start_line?: number; limit?: number}): "
+    "Promise<{path: string; content: string; total_lines: number; truncated: boolean}>;\n"
+    "  grep(pattern: string, opts?: {path?: string; glob?: string; fixed_strings?: boolean; "
+    "case_sensitive?: boolean; max_matches?: number}): "
+    "Promise<{matches: Array<{path: string; line: number; hash: string; text: string}>; "
+    "total_matches: number}>;\n"
+    "  glob(pattern?: string | null, opts?: {path?: string; limit?: number}): "
+    "Promise<{files: string[]; total_files: number}>;\n"
+    "  edit(path: string, opts: {edits?: Array<{op: 'replace'|'insert_after'|'delete'; "
+    "start_ref: string; end_ref?: string|null; content?: string}>; "
+    "old_string?: string; new_string?: string; replace_all?: boolean}): "
+    "Promise<{path: string; diff: string; added: number; removed: number}>;\n"
+    "  write(path: string, content: string): "
+    "Promise<{path: string; diff: string; added: number; removed: number}>;\n"
+    "  shell(command: string, opts?: {cwd?: string; seconds?: number}): "
+    "Promise<{exit_code: number|null; output: string; timed_out: boolean}>;\n"
+    "  gitContext(): Promise<{root: string; branch: string|null; head: string|null; "
+    "dirty: boolean; status_summary: string; instruction_files: Record<string, string>}>;\n"
+    "  webSearch(query: string, opts?: {max_results?: number}): Promise<Record<string, unknown>>;\n"
+    "  webFetch(url: string): Promise<Record<string, unknown>>;\n"
+    "};"
+)
 
 
 class CodeScriptToolParams(BaseModel):
     code: str = Field(
-        description=(
-            "Async JavaScript body to execute in the sandbox. Available async bindings (both "
-            "top-level and via `tools.<name>`): `read`, `grep`, `glob`, `edit`, `write`, "
-            "`shell`, `gitContext`, `webSearch`, `webFetch`, plus `console.log(...)`. Use "
-            "`return <value>` to return distilled output."
-        )
+        description="Async JS body (top-level or `tools.<name>` bindings + `console.log`). "
+        "Use `return <value>` to return distilled output."
     )
     allow_mutations: bool = Field(
         default=False,
-        description=(
-            "When false (default), the script is strictly read-only (`edit`, `write`, and "
-            "mutating `shell` commands throw). Set true to allow workspace mutations."
-        ),
+        description="False (default) is read-only; true allows edit/write/mutating shell.",
     )
     seconds: int = Field(
         default=_DEFAULT_SCRIPT_SECONDS,
         ge=1,
         le=_MAX_SCRIPT_SECONDS,
         description=(
-            f"Execution timeout in seconds (default {_DEFAULT_SCRIPT_SECONDS}, "
-            f"at most {_MAX_SCRIPT_SECONDS})."
+            f"Timeout in seconds (default {_DEFAULT_SCRIPT_SECONDS}, max {_MAX_SCRIPT_SECONDS})."
         ),
     )
 
@@ -240,15 +219,9 @@ async def code_script(args: JsonObject, context: ToolContext) -> str:
 register(
     "CodeScript",
     schema_from_model(
-        "Run a sandboxed JavaScript Code Mode script that batches multiple workspace reads, "
-        "searches, globs, git context checks, web lookups, edits, writes, and shell commands in "
-        "a single step. Not for single simple file reads, searches, or edits where `CodeRead`, "
-        "`CodeGrep`, `CodeGlob`, `CodeEdit`, or `CodeWrite` suffice on their own. Inside the "
-        "script, `read`, `grep`, `glob`, and `shell` receive full "
-        "untruncated data so you can filter, join, count, or transform results in code and return "
-        "only the distilled answer. Read-only scripts (`allow_mutations=false`, default) run "
-        "without approval; mutating scripts (`allow_mutations=true`) follow the session's "
-        "approval mode.\n\n"
+        "Run a sandboxed async JS script batching multi-file reads, searches, edits, or shell "
+        "checks in one step so full untruncated data stays in script memory and only distilled "
+        "results enter context. Prefer CodeRead/CodeEdit/CodeGrep/CodeGlob for 1-2 simple calls.\n"
         f"```ts\n{CODE_SCRIPT_TS_SURFACE}\n```",
         CodeScriptToolParams,
     ),
