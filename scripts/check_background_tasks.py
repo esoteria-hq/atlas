@@ -64,6 +64,21 @@ EXCEPTIONS: dict[tuple[str, str], tuple[int, str]] = {
         1,
         "the reader of one speech stream",
     ),
+    # docs/adr/2026-12-07-settings-speech-chooses-how-atlas-hears-the-user.md
+    ("atlas/voice/local_realtime.py", "LocalRealtimeStream.__init__"): (
+        1,
+        "the reader of one local realtime speech stream",
+    ),
+    # docs/adr/2026-12-13-atlas-speaks-voice-memos-locally-by-default.md
+    ("atlas/voice/call_session.py", "VoiceCallSession._schedule_turn"): (
+        1,
+        "one live voice call's active assistant turn, cancelled on barge-in or close",
+    ),
+    # docs/adr/2026-12-13-atlas-speaks-voice-memos-locally-by-default.md
+    ("atlas/voice/call_session.py", "VoiceCallSession._stream_one_round"): (
+        1,
+        _AWAITED,
+    ),
     # A take heard while it is spoken, on this computer or by the cloud service the user chose
     # (docs/adr/2026-12-07-settings-speech-chooses-how-atlas-hears-the-user.md).
     ("atlas/voice/whole_takes.py", "WholeTakeStream.__init__"): (

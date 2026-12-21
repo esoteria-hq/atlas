@@ -159,6 +159,7 @@ function WorkBox({ disabled }: { disabled: boolean }) {
     text: words,
     setText: setWords,
     disabled: disabled || busy,
+    fieldRef: field,
   });
   const ready =
     !disabled &&
@@ -204,7 +205,9 @@ function WorkBox({ disabled }: { disabled: boolean }) {
         ref={field}
         aria-label={WORK.boxName}
         data-search-field=""
-        placeholder={dictate.listening ? "Listening…" : placeholder}
+        placeholder={
+          dictate.listening ? (dictate.warming ? "Warming up speech…" : "Listening…") : placeholder
+        }
         disabled={disabled}
         dir="auto"
         value={words}

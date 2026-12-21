@@ -25,16 +25,18 @@ from atlas.voice.stt import (
 # 16 kHz mono PCM16, two bytes a sample.
 A_SECOND = 32_000
 LOOK_EVERY = A_SECOND
+# Once the voice detector sees speech, check for first words after 0.5 s instead of waiting 1.0 s.
+FIRST_LOOK_EVERY = A_SECOND // 2
 # Each look hears from this far before where the last one ended: a word cut there is heard whole.
 LOOK_BACK = A_SECOND
 PART = 20 * A_SECOND
 # Looks go on until the first part is heard: a tapped press waits 12 s after its tone for words.
 LOOK_UNTIL = PART
 PAUSE_WITHIN = 4 * A_SECOND
-# Overlap ASR while speaking on local models: every 0.4 s when rounds finish fast (GPU/Metal),
-# or once the detector confirms a quiet tail on slower hardware (CPU).
+# Overlap ASR while speaking: sequential rounds pace themselves to max(speculate_every, round time)
+# so slower hardware streams at its own sustainable cadence instead of shutting off permanently.
 SPECULATE_EVERY = A_SECOND * 2 // 5
-FAST_ROUND_S = 0.35
+CLOUD_SPECULATE_EVERY = A_SECOND * 6 // 5
 _OFFLOAD_VAD_BYTES = A_SECOND // 2
 _FRAME = A_SECOND // 20
 
@@ -68,6 +70,7 @@ class WholeTakeStream:
         finish_within: float = FINISH_WITHIN,
         on_close: Callable[[], Awaitable[None]] | None = None,
         speculate: bool = False,
+        speculate_every: int = SPECULATE_EVERY,
     ) -> None:
         self._hear_with = hear
         self._on_partial = on_partial
@@ -80,6 +83,7 @@ class WholeTakeStream:
         self._finish_within = finish_within
         self._on_close = on_close
         self._speculate = speculate
+        self._speculate_every = speculate_every
         self._began = time.monotonic()  # real clock: measures how long a take lasted
         self._audio = bytearray()
         self._parts: list[str] = []
@@ -176,10 +180,16 @@ class WholeTakeStream:
                 await self._more.wait()
                 self._more.clear()
                 heard = len(self._audio)
+                look_every = (
+                    FIRST_LOOK_EVERY
+                    if self._voices.checked
+                    and self._voices.found(max(0, self._looked_at - LOOK_BACK), heard)
+                    else LOOK_EVERY
+                )
                 if (
                     not self._first_words
                     and heard <= LOOK_UNTIL
-                    and heard - self._looked_at >= LOOK_EVERY
+                    and heard - self._looked_at >= look_every
                 ):
                     await self._look_for_first_words()
                 elif heard - self._heard_to >= PART:
@@ -207,9 +217,7 @@ class WholeTakeStream:
         # instead of waiting out the cadence interval.
         if self._voices.has_quiet_tail(heard):
             return True
-        return heard - covered >= SPECULATE_EVERY and (
-            self._round is None or self._round.elapsed <= FAST_ROUND_S
-        )
+        return heard - covered >= self._speculate_every
 
     async def _say_heard(self) -> None:
         """Until the first words, how far the take was heard with nothing left to make out, when

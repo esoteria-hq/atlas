@@ -8,17 +8,22 @@ import wave
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
+from typing import NoReturn
 
 import numpy as np
+from websockets.exceptions import WebSocketException
 
+from atlas import speech_models
+from atlas.config_voice import explicit_speech_model, voice_keyterms, voice_language
 from atlas.listened import Listened, Listening, log_listened
 from atlas.local_models import Installed, LocalModels, on_disk
-from atlas.speech_models import VOICE_DETECTOR, LocalModel
-from atlas.voice import local_server, voice_detector
+from atlas.speech_models import VOICE_DETECTOR, LocalModel, LocalSpeechModel
+from atlas.voice import local_realtime, local_server, voice_detector
 from atlas.voice.stt import (
     FINISH_WITHIN,
     OnChecked,
     OnPartial,
+    SpeechStream,
     SpeechToTextBroken,
     SpeechToTextDownloadFailed,
     SpeechToTextPreparing,
@@ -52,18 +57,33 @@ class LocalStt:
         on_checked: OnChecked | None = None,
         kind: Listening = "dictation",
         take_id: str | None = None,
-    ) -> WholeTakeStream:
+    ) -> SpeechStream:
         """The take, opened at once when the model is on disk, with the voice detector when it is
-        there and loads (otherwise heard whole, and a missing detector asked for). Otherwise it
-        leaves its line and raises SpeechToTextPreparing while the model is downloading or this
-        press starts its download (the engine's next look, within seconds, fetches it, even after a
-        failure), or SpeechToTextUnavailable when its download failed and its retry waits, or this
-        computer can't run it: SpeechToTextBroken when it came out wrong even after a press's extra
-        try, SpeechToTextDownloadFailed when its last try failed otherwise (no connection)."""
-        installed = on_disk(self._model)
-        if installed is not None:
+        there and loads (otherwise heard whole, and a missing detector asked for). Streaming-capable
+        models (Nemotron) stream natively over `nemo-speech serve`'s realtime WebSocket; offline
+        models (Parakeet) or CLI-only runtimes use `WholeTakeStream`. When the automatic default
+        model is not yet downloaded but another local speech model is already on disk, this take
+        uses that installed model while triggering the default's download in the background."""
+        resolved = self._resolve_installed()
+        if resolved is not None:
+            model, installed = resolved
             voices = voice_detector.Voices(self._detector(installed))
-            model = self._model
+            realtime = await self._open_realtime(
+                installed,
+                model,
+                local_realtime.RealtimeConfig(
+                    by=model.name,
+                    on_partial=on_partial,
+                    voices=voices,
+                    on_checked=on_checked,
+                    kind=kind,
+                    take_id=take_id,
+                    language=voice_language(),
+                    keyterms=voice_keyterms(),
+                ),
+            )
+            if realtime is not None:
+                return realtime
 
             async def hear(pcm: bytes) -> str:
                 return await _transcribe(installed, model, _with_short_pauses(pcm))
@@ -80,6 +100,48 @@ class LocalStt:
                 finish_within=FINISH_WITHIN,
                 speculate=True,
             )
+        self._raise_unavailable(kind, take_id)
+
+    def _resolve_installed(self) -> tuple[LocalModel, Installed] | None:
+        model = self._model
+        if (installed := on_disk(model)) is not None:
+            return model, installed
+        if model != speech_models.DEFAULT or explicit_speech_model() is not None:
+            return None
+        if self._models.state(model) in ("missing", "failed"):
+            self._models.want(model, self._clock().timestamp())
+        for fallback in speech_models.LOCAL:
+            if fallback != model and (ready := on_disk(fallback)) is not None:
+                return fallback, ready
+        return None
+
+    async def _open_realtime(
+        self,
+        installed: Installed,
+        model: LocalModel,
+        config: local_realtime.RealtimeConfig,
+    ) -> local_realtime.LocalRealtimeStream | None:
+        if not (isinstance(model, LocalSpeechModel) and model.streaming):
+            return None
+        realtime_url = await local_server.default_server().realtime_url(installed, model)
+        if realtime_url is None:
+            return None
+        try:
+            return await local_realtime.open_realtime(realtime_url, config)
+        except (
+            local_realtime.StreamingUnsupported,
+            OSError,
+            TimeoutError,
+            WebSocketException,
+        ) as error:
+            logger.info(
+                "Local realtime streaming unavailable for %s (%s); using whole-take",
+                model.name,
+                type(error).__name__,
+            )
+            return None
+
+    def _raise_unavailable(self, kind: Listening, take_id: str | None) -> NoReturn:
         state = self._models.state(self._model)
         now = self._clock().timestamp()
         asked = state in ("missing", "failed") and self._models.want(self._model, now)

@@ -201,6 +201,7 @@ class SendToUserParams(BaseModel):
             "memo rules in your instructions."
         ),
     )
+    channel: str | None = Field(default=None, description="Optional voice:<call_id> target.")
     end_turn: bool | None = Field(
         default=None, description="True ends the turn once this send succeeds."
     )
@@ -231,6 +232,26 @@ SCHEMA: JsonObject = schema_from_model(
 )
 
 
+def _deliver_voice_channel(
+    channel: str, content: str, *, end_turn: bool, context: ToolContext
+) -> str:
+    if context.run_state.task is not None and context.run_state.task.parent_id is not None:
+        return tool_error(
+            f"Only the main agent speaks on the user's voice call, so nothing was said on "
+            f"{channel}. Put it in writing with SendToUser and no channel."
+        )
+    deliver = context.services.deliver_voice_channel
+    if deliver is None:
+        return tool_error(
+            f"The voice call at {channel} is closed, so nobody heard that. Put "
+            "anything still owed in writing with SendToUser and no channel."
+        )
+    if refused := deliver(context.session_id, channel, content):
+        return tool_error(refused)
+    ended = {"turn": "ended"} if end_turn else {}
+    return json.dumps({"sent": True, "channel": channel, **ended})
+
+
 async def send_to_user(args: JsonObject, context: ToolContext) -> str:
     message = read_sent(args)
     if isinstance(message, str):
@@ -239,6 +260,10 @@ async def send_to_user(args: JsonObject, context: ToolContext) -> str:
         if asked_already(context):
             return tool_error(ONE_AT_A_TIME)
         return json.dumps({"message": ASKED, "turn": "ended"})
+    if message.channel is not None:
+        return _deliver_voice_channel(
+            message.channel, message.content, end_turn=message.end_turn, context=context
+        )
     if _is_audio(message.attachment) and voice_memo_sent(context):
         return tool_error(AUDIO_AFTER_VOICE_MEMO)
     if message.type == "text" and _repeats_this_turn(context, message.content):

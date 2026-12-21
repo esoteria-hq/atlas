@@ -10,6 +10,8 @@ from atlas.speech_models import (
     GROQ_WHISPER,
     LOCAL,
     LOCAL_MODELS,
+    NEMOTRON_ENGLISH,
+    NEMOTRON_MULTILINGUAL,
     PARAKEET_V2,
     PARAKEET_V3,
     VOICE_DETECTOR,
@@ -35,7 +37,11 @@ def test_a_chosen_model_is_read_back_and_the_users_other_voice_settings_stay() -
 def test_every_choice_is_found_by_its_own_id_and_the_default_runs_here() -> None:
     assert len({model.id for model in CHOICES}) == len(CHOICES)
     assert all(choice(model.id) is model for model in CHOICES)
-    assert CHOICES[0] == PARAKEET_V3
+    assert CHOICES[0] == NEMOTRON_MULTILINGUAL
+    assert NEMOTRON_MULTILINGUAL.streaming is True
+    assert NEMOTRON_ENGLISH.streaming is True
+    assert PARAKEET_V3.streaming is False
+    assert PARAKEET_V2.streaming is False
     assert VOICE_DETECTOR in LOCAL_MODELS
 
 

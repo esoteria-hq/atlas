@@ -18,6 +18,7 @@ import { SendFeedbackDialog } from "../settings/SendFeedbackDialog";
 import { NewTeammateDialog } from "../teammates/NewTeammateDialog";
 import { CrashBoundary } from "../../components/crash";
 import { ToastHost } from "../../components/toast";
+import { VoiceCallFloatingPill } from "../voice/VoiceCallDock";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { KEEPS_ITS_PLACE, TAKEOVERS } from "./nav";
@@ -105,6 +106,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
         {page}
         <ToastHost />
+        <VoiceCallFloatingPill />
         <HeardStatus />
       </div>
     );
@@ -178,6 +180,7 @@ export function Shell({ children }: { children: ReactNode }) {
           {page}
         </main>
         <ToastHost />
+        <VoiceCallFloatingPill />
         <HeardStatus />
       </div>
     </div>

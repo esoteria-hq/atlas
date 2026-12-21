@@ -3,6 +3,7 @@
 `mip_opt_out`, so Deepgram never trains on what Atlas says, and costs its list price per
 character."""
 
+from collections.abc import AsyncIterator
 from decimal import Decimal
 
 import httpx
@@ -14,6 +15,8 @@ SPEAK_URL = "https://api.deepgram.com/v1/speak"
 # Deepgram refuses more than this many characters a request (413).
 MOST_CHARACTERS = 2_000
 MEDIA_TYPE = "audio/mpeg"
+PCM_SAMPLE_RATE = 24_000
+_PCM_CHUNK_BYTES = 4_800  # 100 ms of 24 kHz mono Int16 PCM
 # Aura-2's pay-as-you-go list price on deepgram.com/pricing: $0.030 per 1,000 characters.
 _PRICE_PER_CHARACTER = Decimal("0.030") / 1_000
 _TIMEOUT = httpx.Timeout(60.0, connect=10.0)
@@ -84,6 +87,69 @@ async def speak(text: str, voice: str) -> bytes:
             _NO_ANSWER, billed=True, status=response.status_code, detail="an empty answer"
         )
     return response.content
+
+
+async def speak_pcm_stream(
+    text: str,
+    voice: str,
+    *,
+    sample_rate: int = PCM_SAMPLE_RATE,
+) -> AsyncIterator[bytes]:
+    """Stream raw linear16 mono PCM bytes from Deepgram Aura-2 Speak API."""
+    key = provider_keys.value(KEY_NAME)
+    if key is None:
+        raise SpeakFailed("Atlas can't speak here: its Deepgram voice isn't set up on the server.")
+    if not text.strip() or len(text) > MOST_CHARACTERS:
+        raise SpeakFailed(f"A stretch of speech is 1 to {MOST_CHARACTERS} characters.")
+    params = {
+        "model": voice,
+        "encoding": "linear16",
+        "sample_rate": str(sample_rate),
+        "container": "none",
+        "mip_opt_out": "true",
+    }
+    try:
+        async with (
+            http_client() as http,
+            http.stream(
+                "POST",
+                SPEAK_URL,
+                params=params,
+                headers={"Authorization": f"Token {key}"},
+                json={"text": text},
+            ) as response,
+        ):
+            if response.is_error:
+                await response.aread()
+                raise SpeakFailed(
+                    _refusal(response.status_code),
+                    status=response.status_code,
+                    detail=refusal_words(response),
+                )
+            carry = b""
+            got_any = False
+            async for chunk in response.aiter_bytes(_PCM_CHUNK_BYTES):
+                if not chunk:
+                    continue
+                data = carry + chunk
+                usable = len(data) - (len(data) % 2)
+                carry = data[usable:]
+                if usable > 0:
+                    got_any = True
+                    yield data[:usable]
+            if not got_any:
+                raise SpeakFailed(
+                    _NO_ANSWER,
+                    billed=True,
+                    status=response.status_code,
+                    detail="an empty answer",
+                )
+    except SpeakFailed:
+        raise
+    except httpx.HTTPError as error:
+        raise SpeakFailed(
+            _NO_ANSWER, billed=True, detail=f"{type(error).__name__}: {error}"
+        ) from error
 
 
 _NO_ANSWER = "Atlas's voice didn't answer, so the memo couldn't be played. Try again soon."

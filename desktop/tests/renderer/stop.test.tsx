@@ -30,7 +30,7 @@ describe("stop", () => {
 
     await user.click(screen.getByRole("button", { name: "Stop" }));
 
-    await waitFor(() => expect(button("Send")).toBeInTheDocument());
+    await waitFor(() => expect(button("Talk live")).toBeInTheDocument());
     expect(button("Stop")).not.toBeInTheDocument();
     expect(sessionCalls(engine)).toEqual(["session.create", "prompt.submit", "session.interrupt"]);
     expect(said()).toEqual([
@@ -77,7 +77,7 @@ describe("stop", () => {
     const stopped = await engine.nextRun();
     await engineDoes(() => stopped.delta("Acme renews "));
     await user.click(screen.getByRole("button", { name: "Stop" }));
-    await waitFor(() => expect(button("Send")).toBeInTheDocument());
+    await waitFor(() => expect(button("Talk live")).toBeInTheDocument());
 
     await user.type(messageBox(), "Just the date{Enter}");
     const run = await engine.nextRun();
@@ -99,7 +99,7 @@ describe("stop", () => {
     const run = await engine.nextRun();
     await engineDoes(() => run.delta("Acme renews "));
     await user.click(screen.getByRole("button", { name: "Stop" }));
-    await waitFor(() => expect(button("Send")).toBeInTheDocument());
+    await waitFor(() => expect(button("Talk live")).toBeInTheDocument());
     await engineDoes(() => engine.title(run.sessionId, "When does Acme renew?"));
 
     await user.click(

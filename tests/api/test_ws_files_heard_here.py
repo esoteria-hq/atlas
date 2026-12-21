@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from atlas import local_models, paths
-from atlas.speech_models import PARAKEET_V3, SPEAKER_LABELS
+from atlas.speech_models import NEMOTRON_MULTILINGUAL, SPEAKER_LABELS
 from tests.api.message_uploads import upload
 from tests.api.rpc import Rpc
 from tests.api.test_ws_message_files import send
@@ -35,7 +35,7 @@ def app_options(monkeypatch: pytest.MonkeyPatch, chosen_model: str | None) -> di
         paths.config_file().write_text(f"voice:\n  speech_model: {chosen_model}\n")
     place = local_models.location()
     fake_speech_runtime.install(place.executable)
-    for model in (PARAKEET_V3, SPEAKER_LABELS):
+    for model in (NEMOTRON_MULTILINGUAL, SPEAKER_LABELS):
         with place.weights(model).open("wb") as weights:
             weights.truncate(model.weights.size)
     return {}

@@ -61,6 +61,7 @@ from atlas.api.sign_in_name import RemembersSignInName
 from atlas.api.sign_ins import SignIns
 from atlas.api.ssh_nodes import SshNodeManager
 from atlas.api.teaching_processor import TeachingProcessor
+from atlas.api.voice_call_ws import VoiceCallRuntime, add_voice_call_routes
 from atlas.api.wake_queue import WakeQueue
 from atlas.api.write_up_parts import WriteUpReader
 from atlas.api.ws import Accounts, websocket_router
@@ -107,7 +108,9 @@ from atlas.tools.action_review import execute as execute_reviewed
 from atlas.tools.action_review import prepare as prepare_review
 from atlas.tools.registry import Delegator, JsonObject, ToolContext
 from atlas.tools.tool_context import DecisionContext, ServiceContext
-from atlas.voice.chosen_speech import ChosenFiles, ChosenMeetings
+from atlas.voice.call_bridge import VoiceCallRegistry
+from atlas.voice.call_session import TtsStreamFn, VoiceCallModel
+from atlas.voice.chosen_speech import ChosenFiles, ChosenMeetings, ChosenSpeech
 from atlas.voice.meeting_stt import MeetingTranscriber
 from atlas.voice.stt import SpeechToText
 from atlas.your_voice.learn import YourVoice
@@ -139,6 +142,7 @@ def create_app(
     mac_route_timing: MacRouteTiming | None = None,
     restart_within: float = engine_stop.WAIT_FOR_STEPS,
     systemd: Systemd | None = None,
+    voice_call: tuple[VoiceCallModel | None, TtsStreamFn | None] = (None, None),
 ) -> FastAPI:
     """Build a migrated profile API; configuration supplies missing collaborators (`decider`, the
     Decision model). With `observe_sources`, each app that tells Atlas of a change is set up through
@@ -197,6 +201,7 @@ def create_app(
         engine,
         (speech_to_text, mac_tunnel, mac_route_timing, profile, transport),
         (observe_sources, broker, one_offs, ssh_nodes),
+        voice_call=voice_call,
     )
     return app
 
@@ -231,6 +236,10 @@ def _engine(
     web, instant, discover_mail, decider, restart_within, followers, link_name, local = rest
     broker, one_offs, look_every = runtime
     connection, clock = using.database, using.clock
+    jobs = _engine_jobs(using, desk, sessions, side, look_every=look_every)
+    sign_ins = _sign_ins(using, link_name, voice, instant, sessions, agent, desk, one_offs)
+    hosted = HostedMcp(connection, using.providers, clock, link_name)
+    relay = broker if isinstance(broker, RelayBroker) else None
     return Engine(
         loops,
         using,
@@ -241,7 +250,7 @@ def _engine(
         voice,
         recordings,
         teaching,
-        _engine_jobs(using, desk, sessions, side, look_every=look_every),
+        jobs,
         web,
         side,
         bg,
@@ -252,10 +261,10 @@ def _engine(
         decider,
         restart_within,
         followers,
-        HostedMcp(connection, using.providers, clock, link_name),
-        _sign_ins(using, link_name, voice, instant, sessions, agent, desk, one_offs),
+        hosted,
+        sign_ins,
         local,
-        relay_broker=broker if isinstance(broker, RelayBroker) else None,
+        relay_broker=relay,
         wake=WakeQueue(connection, clock),
         close_ssh_nodes=close_ssh_nodes,
     )
@@ -298,10 +307,14 @@ def _mount_routes(
         openai_transport.OpenAITransport,
     ],
     hooks: tuple[bool, RouteBroker, OneOffTasks, SshNodeManager],
+    voice_call: tuple[VoiceCallModel | None, TtsStreamFn | None] = (None, None),
 ) -> Accounts:
     speech_to_text, mac_tunnel, mac_route_timing, profile, transport = surface
     observe_sources, broker, one_offs, ssh_nodes = hooks
+    voice_call_model, voice_call_tts = voice_call
     using, clock = engine.using, engine.using.clock
+    voice_calls = VoiceCallRegistry()
+    engine.agent.deliver_voice_channel = voice_calls.deliver
     heard = device_bootstrap.listener(using, _not_listening) if observe_sources else _not_listening
     http_routes(
         app,
@@ -339,6 +352,21 @@ def _mount_routes(
         engine.loops,
     )
     app.include_router(websocket_router(*socket))
+    add_voice_call_routes(
+        app,
+        VoiceCallRuntime(
+            database=using.database,
+            agent=engine.agent,
+            sessions=engine.sessions,
+            speech_to_text=speech_to_text
+            or ChosenSpeech(engine.speech_downloads, clock, using.database),
+            model=voice_call_model or transport,
+            registry=voice_calls,
+            tts_downloads=engine.tts_downloads,
+            clock=clock,
+            tts_stream=voice_call_tts,
+        ),
+    )
     if isinstance(broker, RelayBroker):
         _attach_relay_forwarder(app, broker, engine.instant, one_offs)
     return accounts

@@ -1,6 +1,7 @@
 """OpenAI-compatible local TTS server client (such as Voicebox, Qwen3-TTS, or Kokoro-FastAPI):
 probes and speaks through `POST /v1/audio/speech`."""
 
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 
 import httpx
@@ -9,6 +10,7 @@ from atlas.model_providers import AddressRefused, server_address
 
 _CHECK_TIMEOUT = 20.0
 _SPEAK_TIMEOUT = 60.0
+_STREAM_CHUNK_BYTES = 4_800  # 100 ms of 24 kHz mono Int16 PCM
 
 
 @dataclass(frozen=True)
@@ -172,3 +174,114 @@ async def speak(
             status=response.status_code,
         )
     return response.content, media_type
+
+
+def _is_raw_pcm(content_type: str) -> bool:
+    cleaned = content_type.split(";")[0].strip().lower()
+    return cleaned in ("audio/pcm", "audio/l16", "application/octet-stream", "")
+
+
+def _decode_to_pcm24(body: bytes) -> bytes:
+    """Decode WAV/MP3/OGG audio returned by a TTS server into 24 kHz mono Int16 PCM."""
+    import io
+    from typing import Any, cast
+
+    import av
+
+    resampler = av.AudioResampler(format="s16", layout="mono", rate=24_000)
+    out = bytearray()
+    with cast(Any, av.open(io.BytesIO(body))) as container:
+        for frame in container.decode(audio=0):
+            for resampled in resampler.resample(frame):
+                out.extend(bytes(resampled.planes[0]))
+        for resampled in resampler.resample(None):
+            out.extend(bytes(resampled.planes[0]))
+    return bytes(out)
+
+
+@dataclass(frozen=True)
+class TtsServerStreamRequest:
+    """Parameters for one streaming PCM request against a local OpenAI-compatible TTS server."""
+
+    address: str
+    model: str
+    voice: str
+    key: str | None = None
+    speed: float = 1.0
+
+
+async def _raise_stream_error(response: httpx.Response) -> None:
+    if response.status_code in (401, 403):
+        raise TtsServerFailed(
+            "Your local TTS server refused its API key.",
+            status=response.status_code,
+        )
+    if response.is_error:
+        detail = (await response.aread()).decode("utf-8", errors="replace")[:300]
+        raise TtsServerFailed(
+            f"Your local TTS server answered HTTP {response.status_code}.",
+            status=response.status_code,
+            detail=detail,
+        )
+
+
+async def _iter_aligned_pcm(response: httpx.Response) -> AsyncIterator[bytes]:
+    carry = b""
+    got_any = False
+    async for chunk in response.aiter_bytes(_STREAM_CHUNK_BYTES):
+        if not chunk:
+            continue
+        data = carry + chunk
+        usable = len(data) - (len(data) % 2)
+        carry = data[usable:]
+        if usable > 0:
+            got_any = True
+            yield data[:usable]
+    if not got_any:
+        raise TtsServerFailed(
+            "Your local TTS server returned no usable audio.",
+            status=response.status_code,
+        )
+
+
+async def speak_pcm_stream(text: str, req: TtsServerStreamRequest) -> AsyncIterator[bytes]:
+    """Stream 24 kHz mono Int16 PCM from an OpenAI-compatible local TTS server."""
+    try:
+        normalized = server_address(req.address).url
+    except AddressRefused as refused:
+        raise TtsServerFailed(str(refused)) from refused
+    payload = {
+        "model": req.model,
+        "input": text,
+        "voice": req.voice,
+        "response_format": "pcm",
+        "speed": max(0.5, min(2.0, float(req.speed))),
+    }
+    try:
+        async with (
+            http_client(timeout=_SPEAK_TIMEOUT) as client,
+            client.stream(
+                "POST", _speech_url(normalized), json=payload, headers=_headers(req.key)
+            ) as response,
+        ):
+            await _raise_stream_error(response)
+            if _is_raw_pcm(response.headers.get("content-type", "")):
+                async for frame in _iter_aligned_pcm(response):
+                    yield frame
+                return
+            body = await response.aread()
+            if not body:
+                raise TtsServerFailed(
+                    "Your local TTS server returned no usable audio.",
+                    status=response.status_code,
+                )
+            pcm = _decode_to_pcm24(body)
+            for offset in range(0, len(pcm), _STREAM_CHUNK_BYTES):
+                yield pcm[offset : offset + _STREAM_CHUNK_BYTES]
+    except TtsServerFailed:
+        raise
+    except httpx.HTTPError as error:
+        raise TtsServerFailed(
+            "Atlas couldn't reach your local TTS server. Check that it is running.",
+            detail=f"{type(error).__name__}: {error}",
+        ) from error

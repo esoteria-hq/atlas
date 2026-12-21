@@ -31,7 +31,7 @@ function enableUsageRing(engine: FakeEngine) {
   };
 }
 
-function assertRightClusterOrder(toolbar: HTMLElement, sendName: "Start" | "Send") {
+function assertRightClusterOrder(toolbar: HTMLElement, sendName: "Start" | "Send" | "Talk live") {
   const attach = within(toolbar).getByRole("button", { name: "Attach a file" });
   const modelPicker = within(toolbar).getByRole("button", { name: "Choose model" });
   const usage = within(toolbar).getByRole("button", { name: "Usage" });
@@ -80,7 +80,7 @@ describe("direct chat composer model picker placement", () => {
       within(node).getByRole("button", { name: "Usage" });
       return node;
     });
-    assertRightClusterOrder(sessionToolbar, "Send");
+    assertRightClusterOrder(sessionToolbar, "Talk live");
 
     await user.click(within(sessionToolbar).getByRole("button", { name: "Choose model" }));
     const sessionDialog = await screen.findByRole("dialog", { name: "Model and reasoning effort" });

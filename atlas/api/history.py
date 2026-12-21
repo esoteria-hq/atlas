@@ -197,7 +197,7 @@ def history_messages(
                     call_id = message.tool_call_id or ""
                     send = sends.pop(call_id, None)
                     message_sent = read_sent(send) if send is not None and result.ok else None
-                    if isinstance(message_sent, SentMessage):
+                    if isinstance(message_sent, SentMessage) and message_sent.channel is None:
                         result_said = parse_arguments(message.content) or {}
                         message_sent = as_sent(message_sent, result_said)
                         if message_sent.cards:

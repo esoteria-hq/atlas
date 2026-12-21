@@ -13,7 +13,7 @@ from atlas.api import own_work
 from atlas.api.app import create_app
 from atlas.devices.devices import ENGINE_DEVICE_ID
 from atlas.local_models import LocalModels
-from atlas.speech_models import PARAKEET_V3, SPEAKER_LABELS, VOICE_DETECTOR, LocalModel
+from atlas.speech_models import NEMOTRON_MULTILINGUAL, SPEAKER_LABELS, VOICE_DETECTOR, LocalModel
 from atlas.voice import local_stt
 from tests.api.fake_mac import mac_on_the_line
 from tests.api.rep_client import rep_client
@@ -65,7 +65,7 @@ def test_the_engines_own_device_alone_starts_no_download_and_an_app_does(
         until(lambda: len(looked) >= attached + 3)
         assert fetched == []
         with mac_on_the_line(client, device_id="mac-1"):
-            expected = {PARAKEET_V3.id, VOICE_DETECTOR.id, SPEAKER_LABELS.id}
+            expected = {NEMOTRON_MULTILINGUAL.id, VOICE_DETECTOR.id, SPEAKER_LABELS.id}
             until(lambda: set(fetched) == expected)
 
 
@@ -101,7 +101,7 @@ def test_the_engine_hears_its_model_once_before_the_first_press(
     until(lambda: bool(warmed))
     after = len(looked)
     until(lambda: len(looked) >= after + 6)
-    assert warmed == [PARAKEET_V3.id]
+    assert warmed == [NEMOTRON_MULTILINGUAL.id]
 
 
 def test_with_deepgram_chosen_a_downloads_partial_file_is_cleared(
@@ -112,7 +112,7 @@ def test_with_deepgram_chosen_a_downloads_partial_file_is_cleared(
     paths.config_file().write_text("voice:\n  speech_model: deepgram-nova-3\n")
     folder = paths.local_models_dir()
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"{PARAKEET_V3.weights.name}.partial").write_bytes(b"par")
+    (folder / f"{NEMOTRON_MULTILINGUAL.weights.name}.partial").write_bytes(b"par")
 
     with rep_client(create_app(run_briefs=False, own_work=frozenset({"local_models"}))):
         pass
@@ -127,7 +127,7 @@ def test_with_deepgram_for_dictate_alone_the_meetings_partial_file_is_kept(
     monkeypatch.setenv("DEEPGRAM_API_KEY", "dg-test")
     folder = paths.local_models_dir()
     folder.mkdir(parents=True, exist_ok=True)
-    partial = folder / f"{PARAKEET_V3.weights.name}.partial"
+    partial = folder / f"{NEMOTRON_MULTILINGUAL.weights.name}.partial"
     partial.write_bytes(b"par")
 
     with rep_client(create_app(run_briefs=False, own_work=frozenset({"local_models"}))):

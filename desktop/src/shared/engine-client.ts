@@ -507,6 +507,17 @@ export class EngineClient {
     };
   }
 
+  /** Where live two-way voice chat opens: the engine's /voice/call, with the user's token riding
+   * as a subprotocol on desktop (or cookie auth on self-hosted web). */
+  async voiceCallSocket(): Promise<{ url: string; protocols: string[] } | null> {
+    const address = await this.address().catch(() => null);
+    if (!address) return null;
+    return {
+      url: address.url.replace(/\/ws$/, "/voice/call"),
+      protocols: clientProtocols(address.token),
+    };
+  }
+
   /** A followed session whose missed events can't be replayed: whoever shows it reloads it. */
   onStale(listener: (sessionId: string) => void): () => void {
     this.staleListeners.add(listener);

@@ -33,7 +33,7 @@ import {
 } from "./CodeComposerControls";
 import { AttachKey, FileChips, FileDrop, useMessageFiles } from "./ComposerFiles";
 import { type ChatContextUsage, ComposerUsageRing } from "./ComposerUsageRing";
-import { SendKey } from "./composer-controls";
+import { type ComposerVoiceAction, SendKey } from "./composer-controls";
 import { matchOnePasswordMention, OnePasswordMention } from "./OnePasswordMention";
 import { DictateKey, handleDictateKeyDown, useInlineDictate } from "../../components/voice-keys";
 import type { BoxHandle, BoxHandles } from "./box-handle";
@@ -88,6 +88,7 @@ export function Composer({
   modelOverride = null,
   effortOverride = null,
   onModelChange,
+  voiceCall,
 }: {
   sessionId: string | null;
   opened: number;
@@ -119,6 +120,7 @@ export function Composer({
   effortOverride?: Effort | null | undefined;
   onModelChange?:
     ((modelOverride: string | null, effortOverride: Effort | null) => void) | undefined;
+  voiceCall?: ComposerVoiceAction | undefined;
 }) {
   const [text, setText] = useUnsent(unsent, sessionId);
   const [caretState, setCaretState] = useState<{ session: string | null; pos: number }>({
@@ -291,6 +293,7 @@ export function Composer({
       setCaretState({ session: sessionId, pos: next.length });
     },
     disabled: !canSend,
+    fieldRef: field,
   });
 
   const submit = async (event: FormEvent) => {
@@ -347,6 +350,7 @@ export function Composer({
       disabled={!canSend || handOver.busy}
       ready={inTheBox || dictate.listening}
       onStop={onStop}
+      voiceCall={codeSession ? undefined : voiceCall}
     />
   );
   const promptField = (
@@ -358,7 +362,9 @@ export function Composer({
       aria-haspopup={mentionOpen || emojiOpen || codeOpen ? "listbox" : undefined}
       placeholder={
         dictate.listening
-          ? "Listening…"
+          ? dictate.warming
+            ? "Warming up speech…"
+            : "Listening…"
           : (placeholder ??
             (codeSession
               ? "Ask Atlas Code to read, edit, test, or review… (@file, /skill)"

@@ -1,7 +1,7 @@
 // Desktop inline dictation over the active engine's /voice/dictate WebSocket: captures 16 kHz mono
 // PCM16 chunks via pcm-capture.js, streams live transcript.partial updates into the composer, and
 // returns the final transcript on stop.
-import { FINAL_TEXT_WITHIN_MS } from "../../contract/generated";
+import { FINAL_TEXT_WITHIN_MS, type VoiceStatus } from "../../contract/generated";
 import { DEFAULT_AUDIO, recordingMicrophones } from "../../shared/audio-preferences";
 import type { EngineClient } from "../../shared/engine-client";
 import { isRecord, readJson } from "../../shared/narrow";
@@ -22,6 +22,7 @@ interface InlineDictateTake {
 interface InlineDictateCallbacks {
   onPartial?: ((text: string) => void) | undefined;
   onLevel?: ((level: number) => void) | undefined;
+  onStatus?: ((status: VoiceStatus["status"]) => void) | undefined;
   onError?: ((message: string) => void) | undefined;
 }
 
@@ -87,8 +88,10 @@ export async function startInlineDictate(
     socket.onmessage = (message: MessageEvent<string>) => {
       const event = readJson(message.data);
       if (!isRecord(event)) return;
-      const { type, text, code } = event;
-      if (type === "transcript.partial") {
+      const { type, text, code, status } = event;
+      if (type === "status" && (status === "warming" || status === "listening")) {
+        if (!closing && !settled) callbacks.onStatus?.(status);
+      } else if (type === "transcript.partial") {
         if (closing && !settled) resetFinalWait();
         if (typeof text === "string" && text.trim() && !closing && !settled)
           callbacks.onPartial?.(text);
@@ -175,6 +178,7 @@ class InlineMicrophone {
   private constructor(
     private readonly context: AudioContext,
     private readonly stream: MediaStream,
+    private readonly source: MediaStreamAudioSourceNode,
     private readonly capture: AudioWorkletNode,
     private readonly chunker: Pcm16Chunker,
     private readonly onLevel: ((level: number) => void) | undefined,
@@ -208,9 +212,10 @@ class InlineMicrophone {
       await context.audioWorklet.addModule("./pcm-capture.js");
       const capture = new AudioWorkletNode(context, "pcm-capture");
       const chunker = new Pcm16Chunker(send);
-      const instance = new InlineMicrophone(context, stream, capture, chunker, onLevel);
+      const source = context.createMediaStreamSource(stream);
+      const instance = new InlineMicrophone(context, stream, source, capture, chunker, onLevel);
       capture.port.postMessage({ kind: "start", takeId: "inline" });
-      context.createMediaStreamSource(stream).connect(capture);
+      source.connect(capture);
       return instance;
     } catch (error) {
       for (const track of stream.getTracks()) track.stop();
@@ -244,6 +249,8 @@ class InlineMicrophone {
     this.closed = true;
     this.onDrained = null;
     if (flush) this.chunker.flush();
+    this.source.disconnect?.();
+    this.capture.disconnect?.();
     for (const track of this.stream.getTracks()) track.stop();
     void this.context.close();
     this.onLevel?.(0);

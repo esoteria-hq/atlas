@@ -31,7 +31,7 @@ from atlas.voice.bleed import RATE
 from atlas.voice.local_meeting_stt import NO_SOUND, NoSound, Unreadable, kept, mono, split_channels
 from atlas.voice.meeting_stt import Json, MeetingTranscript, turns_from_words
 from atlas.voice.stt import OnChecked, OnPartial, SpeechKeyRefused, SpeechToTextUnavailable
-from atlas.voice.whole_takes import WholeTakeStream, pause
+from atlas.voice.whole_takes import CLOUD_SPECULATE_EVERY, WholeTakeStream, pause
 
 logger = logging.getLogger(__name__)
 
@@ -146,6 +146,8 @@ class CloudStt:
             take_id=take_id,
             voices=voices,
             on_checked=on_checked,
+            speculate=True,
+            speculate_every=CLOUD_SPECULATE_EVERY,
         )
 
 

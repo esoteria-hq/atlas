@@ -17,7 +17,13 @@ import pytest
 
 from atlas import local_models, paths, speech_models
 from atlas.config_voice import speech_model
-from atlas.speech_models import GROQ_WHISPER, PARAKEET_V2, PARAKEET_V3, CloudModel, Pinned
+from atlas.speech_models import (
+    GROQ_WHISPER,
+    NEMOTRON_MULTILINGUAL,
+    PARAKEET_V2,
+    CloudModel,
+    Pinned,
+)
 from atlas.voice import cloud_speech
 from atlas.voice.cloud_speech import KeyCheck
 from tests.api.rpc import Rpc, RpcError
@@ -55,12 +61,12 @@ def test_settings_lists_the_local_models_and_the_cloud_services_with_the_default
     monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
     view = rpc.call("speech.get", {})
 
-    assert view["chosen"] == "parakeet-tdt-0.6b-v3"
+    assert view["chosen"] == "nemotron-3.5-asr-streaming-0.6b"
     assert [model["name"] for model in view["local"]] == [
+        "Nemotron multilingual",
         "Parakeet v3",
         "Parakeet v2",
         "Nemotron English",
-        "Nemotron multilingual",
     ]
     assert _local(view, "parakeet-tdt-0.6b-v2") | {"state": "missing"} == {
         "id": "parakeet-tdt-0.6b-v2",
@@ -113,10 +119,10 @@ def test_saving_a_deepgram_key_keeps_the_local_default_chosen_even_after_restart
 ) -> None:
     monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
     kept = rpc.call("speech.save_key", {"provider": "deepgram", "key": KEY})
-    assert kept["works"] and kept["speech"]["chosen"] == PARAKEET_V3.id
+    assert kept["works"] and kept["speech"]["chosen"] == NEMOTRON_MULTILINGUAL.id
 
     monkeypatch.setenv("DEEPGRAM_API_KEY", KEY)
-    assert speech_model() == PARAKEET_V3
+    assert speech_model() == NEMOTRON_MULTILINGUAL
 
 
 def test_a_cloud_choice_needs_its_key_and_removing_the_key_goes_back_to_the_default(
@@ -132,7 +138,7 @@ def test_a_cloud_choice_needs_its_key_and_removing_the_key_goes_back_to_the_defa
     assert "speech_model" in paths.config_file().read_text()
 
     after = rpc.call("speech.remove_key", {"provider": "groq"})
-    assert after["chosen"] == "parakeet-tdt-0.6b-v3"
+    assert after["chosen"] == "nemotron-3.5-asr-streaming-0.6b"
     assert _provider(after, "groq")["key_from"] is None
     assert "GROQ_API_KEY" not in paths.key_file().read_text()
 

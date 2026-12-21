@@ -50,12 +50,16 @@ export interface VoiceTake<T> {
   cancel(): void;
 }
 
+/** Startup readiness state emitted on `/voice/dictate` when local speech warms up. */
+export type VoiceStatusKind = "warming" | "listening";
+
 /** The website's own voice; the desktop's is main's (the keys and the capsule). */
 export interface VoiceBridge {
   /** Listens until `stop`: the words said, to type into the box. */
   dictate(
     onLevel?: (level: number) => void,
     onPartial?: (text: string) => void,
+    onStatus?: (status: VoiceStatusKind) => void,
   ): Promise<VoiceTake<string>>;
   /** Listens until `stop`, then the window works the page with the words (compose.onHeard):
    * what they did. */

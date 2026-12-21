@@ -26,6 +26,7 @@ from atlas.local_models import LocalModels
 from atlas.speech_models import (
     DEEPGRAM_NOVA_3,
     GROQ_WHISPER,
+    NEMOTRON_MULTILINGUAL,
     OPENAI_TRANSCRIBE,
     PARAKEET_V3,
     SPEAKER_LABELS,
@@ -259,13 +260,16 @@ def test_local_stt_warms_before_speaker_labels_and_rewarms_when_vad_arrives(
     with TestClient(app):
         try:
             until(lambda: speaker_entered.is_set())
-            assert warmed == [(PARAKEET_V3.id, False)], (
+            assert warmed == [(NEMOTRON_MULTILINGUAL.id, False)], (
                 f"expected warm_up before SPEAKER_LABELS finished, got {warmed}"
             )
             vad_ready = True
             release_speaker.set()
             until(lambda: len(warmed) >= 2)
-            assert warmed[:2] == [(PARAKEET_V3.id, False), (PARAKEET_V3.id, True)]
+            assert warmed[:2] == [
+                (NEMOTRON_MULTILINGUAL.id, False),
+                (NEMOTRON_MULTILINGUAL.id, True),
+            ]
         finally:
             release_speaker.set()
 
@@ -582,7 +586,7 @@ async def test_cloud_stt_pools_one_http_client_across_takes_and_closes_on_shutdo
         await stream2.send(spoken[:32_000])
         assert await stream2.finish() == "hello"
 
-        assert len(seen_clients) == 3
+        assert len(seen_clients) >= 3
         assert seen_clients[0] is not None
         assert all(client is seen_clients[0] for client in seen_clients)
         assert not seen_clients[0].is_closed

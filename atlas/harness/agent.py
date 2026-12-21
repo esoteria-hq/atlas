@@ -111,13 +111,13 @@ def _execution_watch(
     return check, subscribe(connection, lambda: writes.add(1))
 
 
-def _no_listener(_session_id: str, _title: str) -> None:
-    pass
+def _no_listener(_session_id: str, _title: str) -> None: ...
 
 
 class Agent:
-    """Runs the agent for one profile: every run's model calls go through `openai`. Without a client
-    (no key for the model's API on the server) each run ends with status "error" saying so."""
+    """Runs the agent for one profile; without a client, every run ends with status "error"."""
+
+    deliver_voice_channel: abc.Callable[[str, str, str], str | None] | None = None
 
     def __init__(
         self,
@@ -603,6 +603,7 @@ class Agent:
                 devices=self._devices,
                 coding_wire=self._transport.coding_wire,
                 ask_advisor=code_run.advisor_for_task(self._advisor, task),
+                deliver_voice_channel=self.deliver_voice_channel,
             ),
             run_state=tools_reg.RunContext(
                 trigger=task.trigger, stopped=control.stopped, task=task

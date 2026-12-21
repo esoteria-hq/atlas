@@ -3,6 +3,7 @@
 import { useStore } from "@nanostores/react";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "../../lib/utils";
+import { attempt } from "../../lib/attempt";
 import { prefersReducedMotion } from "../../lib/reduced-motion";
 import { nextFrame } from "../../lib/timers";
 import { useMessageJump } from "../../lib/use-message-jump";
@@ -61,6 +62,8 @@ import { ViewKeeperContext } from "../views/view-keeper";
 import { CartDrawer } from "./CartDrawer";
 import { CartHeaderButton } from "./CartHeaderButton";
 import { CodeHomeHero, CodeStarters, DirectNewChatFrame } from "./new-chat-invite";
+import { useSessionVoiceAction, VoiceCallComposerDock } from "../voice/VoiceCallDock";
+import { forwardTypedNoteToVoiceCall } from "../../store/voice-call";
 
 export function SessionPage() {
   const { chat, sessions, unsent } = useChatStores();
@@ -271,6 +274,39 @@ export function SessionPage() {
     isCodeSession && !state.opening && state.messages.length === 0 && !chatHidden;
   const browserLive = onComputerNow || hasLocalServerUrl(state.messages);
 
+  const ensureVoiceSession = async (): Promise<string | null> => {
+    if (sessionId) return sessionId;
+    const res = await attempt(
+      engine.once(
+        "session.create",
+        {
+          chat_mode: state.chatMode,
+          ...(state.modelOverride ? { model_override: state.modelOverride } : {}),
+          ...(state.effortOverride ? { effort_override: state.effortOverride } : {}),
+        },
+        { fresh: true },
+      ),
+    );
+    if (!res.ok) {
+      toast(reason(res.error));
+      return null;
+    }
+    sessions.refresh();
+    chat.open(res.value.session_id);
+    navigator.settle(res.value.session_id);
+    return res.value.session_id;
+  };
+
+  const voiceAction = useSessionVoiceAction({
+    sessionId,
+    teammate,
+    ensureSession: ensureVoiceSession,
+  });
+
+  const voiceDock = !isCodeSession ? (
+    <VoiceCallComposerDock sessionId={sessionId} centered={centeredNewChat} />
+  ) : null;
+
   const composer = (
     <Composer
       sessionId={sessionId}
@@ -287,6 +323,7 @@ export function SessionPage() {
         if (sent) {
           clearOpenedUnreadMark(sessionId);
           views.clearFoot();
+          if (sessionId && text.trim()) forwardTypedNoteToVoiceCall(sessionId, text);
         }
         return sent;
       }}
@@ -302,8 +339,17 @@ export function SessionPage() {
       onJumpToQuote={jumpToQuote}
       quiet={chatHidden && waiting > 0}
       placeholder={
-        holdsWork ? SAY_WHAT_TO_CHANGE : teammate ? `Message ${teammate.name}…` : undefined
+        holdsWork
+          ? SAY_WHAT_TO_CHANGE
+          : voiceAction.active
+            ? teammate
+              ? `Type a note while talking to ${teammate.name}…`
+              : "Type a note while talking live…"
+            : teammate
+              ? `Message ${teammate.name}…`
+              : undefined
       }
+      voiceCall={isCodeSession ? undefined : voiceAction}
       codeSession={codeSession}
       usagePercent={usagePercent}
       contextUsage={contextUsage}
@@ -484,7 +530,14 @@ export function SessionPage() {
                     </SessionMessages>
                   }
                   announcer={<Announcer messages={state.messages} />}
-                  composer={!chatHidden && composer}
+                  composer={
+                    !chatHidden && (
+                      <div className="w-full">
+                        {voiceDock}
+                        {composer}
+                      </div>
+                    )
+                  }
                 />
               )}
               <CartDrawer

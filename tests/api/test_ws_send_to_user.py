@@ -565,6 +565,7 @@ def test_the_chat_is_told_how_a_turn_works_and_given_send_to_user(
         "cards",
         "coding_jobs",
         "voice_memo",
+        "channel",
         "end_turn",
     }
     assert all(properties[name].get("description") for name in properties)

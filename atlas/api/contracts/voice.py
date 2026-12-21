@@ -60,6 +60,18 @@ type DictateFrame = Annotated[
 ]
 
 
+type VoiceStatusKind = Literal["warming", "listening"]
+
+
+class VoiceStatus(BaseModel):
+    """Startup readiness update sent when opening speech recognition takes noticeable time."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["status"] = "status"
+    status: VoiceStatusKind
+
+
 class TranscriptPartial(BaseModel):
     """The take's running text so far."""
 
@@ -123,4 +135,4 @@ class VoiceError(BaseModel):
     )
 
 
-type DictateEvent = TranscriptPartial | TranscriptFinal | VoiceError
+type DictateEvent = VoiceStatus | TranscriptPartial | TranscriptFinal | VoiceError

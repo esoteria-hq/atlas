@@ -42,6 +42,7 @@ class LocalSpeechModel(LocalModel):
     languages: Languages
     # The languages in the user's words, for Settings: "English", "25 European languages".
     languages_said: str
+    streaming: bool = False
 
 
 # The cloud services the user may bring a key to, by the id Atlas knows each by.
@@ -144,6 +145,7 @@ NEMOTRON_ENGLISH = LocalSpeechModel(
     ),
     "english",
     "English",
+    streaming=True,
 )
 # Hears 40 and more languages, Hindi and Japanese among them, which Parakeet v3 doesn't.
 NEMOTRON_MULTILINGUAL = LocalSpeechModel(
@@ -158,6 +160,7 @@ NEMOTRON_MULTILINGUAL = LocalSpeechModel(
     ),
     "multilingual",
     "40 and more languages",
+    streaming=True,
 )
 SPEAKER_LABELS = LocalModel(
     "nemotron-3-diarization",
@@ -184,10 +187,10 @@ VOICE_DETECTOR = LocalModel(
     ),
 )
 LOCAL: tuple[LocalSpeechModel, ...] = (
+    NEMOTRON_MULTILINGUAL,
     PARAKEET_V3,
     PARAKEET_V2,
     NEMOTRON_ENGLISH,
-    NEMOTRON_MULTILINGUAL,
 )
 # Every model a local feature downloads: a stopped download of any of them is gone on from.
 LOCAL_MODELS: tuple[LocalModel, ...] = (*LOCAL, VOICE_DETECTOR, SPEAKER_LABELS)

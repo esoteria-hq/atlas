@@ -32,7 +32,7 @@ def test_windows_falls_back_to_deepgram_then_openai_automatically(
     monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
 
-    assert speech_keys.active_speech_model() == speech_models.PARAKEET_V3
+    assert speech_keys.active_speech_model() == speech_models.NEMOTRON_MULTILINGUAL
 
     monkeypatch.setenv("OPENAI_API_KEY", "sk-openai-test")
     assert speech_keys.active_speech_model() == speech_models.OPENAI_TRANSCRIBE

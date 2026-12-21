@@ -25,6 +25,7 @@ from atlas.api.contracts.voice import (
     TranscriptPartial,
     VoiceError,
     VoiceErrorCode,
+    VoiceStatus,
 )
 from atlas.harness.agent import Clock
 from atlas.listened import Listening
@@ -44,6 +45,9 @@ from atlas.voice.stt import (
 _frames: TypeAdapter[DictateFrame] = TypeAdapter(DictateFrame)
 PCM16_BYTES_PER_MS = 32  # 16 kHz mono, two bytes a sample
 OUTCOME_WAIT_S = 10
+# Emit `status: warming` only when opening the speech backend takes longer than this threshold so
+# already-warm takes send zero extra frames on the wire.
+WARMING_AFTER_S = 0.25
 
 
 class _BadFrame(Exception):
@@ -232,10 +236,12 @@ class _PendingAudio:
 async def _race[T, U](
     work: Coroutine[Any, Any, T] | asyncio.Task[T],
     watching: Coroutine[Any, Any, U] | asyncio.Task[U],
+    *,
+    wait_for: float | None = None,
 ) -> tuple[asyncio.Task[T], asyncio.Task[U]]:
     primary = asyncio.ensure_future(work)
     secondary = asyncio.ensure_future(watching)
-    await asyncio.wait([primary, secondary], return_when=asyncio.FIRST_COMPLETED)
+    await asyncio.wait([primary, secondary], timeout=wait_for, return_when=asyncio.FIRST_COMPLETED)
     return primary, secondary
 
 
@@ -259,29 +265,52 @@ def _consume_pending(message: MutableMapping[str, Any], pending: _PendingAudio) 
     raise _BadFrame
 
 
+async def _send_status(socket: WebSocket, status: str) -> None:
+    frame = VoiceStatus(status="warming" if status == "warming" else "listening").model_dump_json()
+    with suppress(WebSocketDisconnect):
+        await socket.send_text(frame)
+
+
+async def _cancel_opening(opening_task: asyncio.Task[SpeechStream]) -> None:
+    opening_task.cancel()
+    await asyncio.wait([opening_task])
+    if not opening_task.cancelled() and opening_task.exception() is None:
+        await opening_task.result().close()
+
+
 async def _open_unless_cancelled(
     socket: WebSocket, opening_coro: Coroutine[Any, Any, SpeechStream]
 ) -> tuple[SpeechStream, _PendingAudio, asyncio.Task[MutableMapping[str, Any]] | None]:
-    """Open the speech stream while buffering audio and cancelling immediately on Esc/disconnect."""
+    """Open the speech stream while buffering audio and cancelling immediately on Esc/disconnect.
+    Emits `status: warming` if opening exceeds `WARMING_AFTER_S`, then `status: listening`."""
     pending = _PendingAudio()
     opening: Coroutine[Any, Any, SpeechStream] | asyncio.Task[SpeechStream] = opening_coro
     receiving: (
         Coroutine[Any, Any, MutableMapping[str, Any]] | asyncio.Task[MutableMapping[str, Any]]
     ) = socket.receive()
+    started = time.monotonic()  # real clock: measures startup warming threshold
+    warned = False
     while True:
-        opening_task, recv_task = await _race(opening, receiving)
-        opening = opening_task
+        elapsed = time.monotonic() - started  # real clock: measures startup warming threshold
+        wait_for = None if warned else max(0.0, WARMING_AFTER_S - elapsed)
+        opening_task, recv_task = await _race(opening, receiving, wait_for=wait_for)
+        opening, receiving = opening_task, recv_task
+        if not opening_task.done() and not recv_task.done():
+            warned = True
+            if not pending.stopped:
+                await _send_status(socket, "warming")
+            continue
         if recv_task.done():
             try:
                 _consume_pending(recv_task.result(), pending)
             except BaseException:
-                opening_task.cancel()
-                await asyncio.wait([opening_task])
-                if not opening_task.cancelled() and opening_task.exception() is None:
-                    await opening_task.result().close()
+                await _cancel_opening(opening_task)
                 raise
             if opening_task.done():
-                return opening_task.result(), pending, None
+                stream = opening_task.result()
+                if warned and not pending.stopped:
+                    await _send_status(socket, "listening")
+                return stream, pending, None
             receiving = socket.receive()
             continue
         try:
@@ -289,6 +318,8 @@ async def _open_unless_cancelled(
         except BaseException:
             await _cancel_task(recv_task)
             raise
+        if warned and not pending.stopped:
+            await _send_status(socket, "listening")
         return stream, pending, recv_task
 
 

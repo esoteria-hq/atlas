@@ -20,9 +20,11 @@ const CLASSES_WHILE_WORKING: Record<string, string> = {
     "the step spinner while Atlas's code tool step is running",
   "renderer/app/rolodex/RolodexPage.tsx": "the Rolodex's rows while they load",
   "renderer/app/teammates/RailTeam.tsx":
-    "the teammate's working spinner while that teammate is actively running",
+    "the teammate's working spinner or live voice dot while that teammate is actively running or on a live voice chat",
   "renderer/app/teammates/TeammateAvatar.tsx":
     "the teammate's working dot while that teammate is actively running",
+  "renderer/app/voice/VoiceCallDock.tsx":
+    "the live voice dot in the active voice bar while unmuted on a live voice chat",
 };
 
 const FIX =

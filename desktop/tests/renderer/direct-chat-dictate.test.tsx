@@ -13,6 +13,7 @@ interface FakeSocketHarness {
   trackStop: ReturnType<typeof vi.fn>;
   workletPostMessage: ReturnType<typeof vi.fn>;
   emitPartial: (text: string) => void;
+  emitStatus: (status: "warming" | "listening") => void;
   emitError: (code: string) => void;
   restore: () => void;
 }
@@ -130,6 +131,13 @@ function installDictateHarness(finalText = "Send the Q4 deck"): FakeSocketHarnes
       act(() => {
         sockets.at(-1)?.onmessage?.({
           data: JSON.stringify({ type: "transcript.partial", text }),
+        });
+      });
+    },
+    emitStatus: (status: "warming" | "listening") => {
+      act(() => {
+        sockets.at(-1)?.onmessage?.({
+          data: JSON.stringify({ type: "status", status }),
         });
       });
     },
@@ -259,6 +267,34 @@ describe("direct chat inline dictation", () => {
       );
       expect(box).toHaveValue("Keep me");
       expect(statuses()).toContain("Your speech key didn't work.");
+    } finally {
+      harness.restore();
+    }
+  });
+
+  it("shows Warming… while the local speech server boots and resumes ticking when listening", async () => {
+    const engine = new FakeEngine();
+    const { user } = await openMainWindow({ engine });
+    const harness = installDictateHarness("Warmed up words.");
+
+    try {
+      const box = screen.getByRole("textbox", { name: "Ask Atlas" });
+      await user.click(screen.getByRole("button", { name: "Talk" }));
+      const stopBtn = await screen.findByRole("button", { name: "Stop and type it in" });
+
+      harness.emitStatus("warming");
+      expect(stopBtn).toHaveTextContent("Warming…");
+      expect(box).toHaveAttribute("placeholder", "Warming up speech…");
+
+      harness.emitStatus("listening");
+      expect(stopBtn).toHaveTextContent("0:00");
+      expect(box).toHaveAttribute("placeholder", "Listening…");
+
+      harness.emitPartial("Warmed up");
+      expect(box).toHaveValue("Warmed up");
+
+      await user.click(stopBtn);
+      await waitFor(() => expect(box).toHaveValue("Warmed up words."));
     } finally {
       harness.restore();
     }

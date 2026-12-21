@@ -63,7 +63,7 @@ describe("a chat's turn state", () => {
     await engineDoes(() => sayTurn(engine, run.sessionId, { state: "idle", ended: "stopped" }));
     expect(button("Stopping")).not.toBeInTheDocument();
     expect(button("Stop")).not.toBeInTheDocument();
-    expect(button("Send")).toBeInTheDocument();
+    expect(button("Talk live")).toBeInTheDocument();
   });
 
   it("a turn waiting on a card shows waiting: no moving orb and no Stop key", async () => {
@@ -76,7 +76,7 @@ describe("a chat's turn state", () => {
 
     expect(working()).not.toBeInTheDocument();
     expect(button("Stop")).not.toBeInTheDocument();
-    expect(button("Send")).toBeInTheDocument();
+    expect(button("Talk live")).toBeInTheDocument();
   });
 
   it("a chat opened again shows the turn the engine says: at work between its runs", async () => {
@@ -118,7 +118,7 @@ describe("a chat's turn state", () => {
     await wait(1_000);
 
     expect(button("Stop")).not.toBeInTheDocument();
-    expect(button("Send")).toBeInTheDocument();
+    expect(button("Talk live")).toBeInTheDocument();
     expect(working()).not.toBeInTheDocument();
   });
 

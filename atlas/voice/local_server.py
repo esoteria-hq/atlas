@@ -102,6 +102,17 @@ class _LocalSpeechServer:
             await self._stop_locked()
             return await self._start_locked(key, stamp)
 
+    async def realtime_url(self, installed: Installed, model: LocalModel) -> str | None:
+        """WebSocket URL for `nemo-speech serve`'s native realtime ASR endpoint, or None when the
+        installed binary is CLI-only."""
+        if not await self.ensure(installed, model):
+            return None
+        url = self._url
+        if url is None:
+            return None
+        ws_base = url.replace("http://", "ws://", 1).replace("https://", "wss://", 1)
+        return f"{ws_base}/v1/audio/transcriptions/realtime"
+
     async def transcribe(self, installed: Installed, model: LocalModel, pcm: bytes) -> str | None:
         """Transcribe `pcm` through the warm resident server, or return None if the executable is
         CLI-only and the caller should run `transcribe` directly."""
