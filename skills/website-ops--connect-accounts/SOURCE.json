@@ -1,0 +1,22 @@
+{
+  "name": "website-ops--connect-accounts",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "website-ops",
+      "skill": "connect-accounts",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "website-ops"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "51ef32152b70ce63e0687db05672fd08f520b44d65b7092d67c43dbbe3b291fd"
+      }
+    }
+  ]
+}

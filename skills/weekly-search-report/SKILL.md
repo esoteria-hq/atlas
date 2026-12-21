@@ -1,9 +1,9 @@
 ---
-name: weekly-search-report
-description: "Use when the user asks how their pages are doing in Google search (clicks, impressions, positions, queries from Search Console), or when a weekly search report routine they set up runs."
+name: "weekly-search-report"
+description: "Use when the user asks how their pages are doing in search, or when the weekly search report routine runs."
 ---
 
-Inputs: Search Console for their property, read in the cloud computer's browser once the user signs in there (Take over, RequestTakeOver), a pasted or uploaded Search Console export otherwise, the ideas board, and the last saved report.
+Inputs: Search Console for their property when connected, a pasted or uploaded Search Console export otherwise, the ideas board, and the last saved report.
 
 1. Pull the last 7 days and the 7 before that: clicks, impressions, average position, top queries, top pages.
 2. Save this run before you analyze it. The next report compares against this copy.
@@ -14,8 +14,8 @@ Inputs: Search Console for their property, read in the cloud computer's browser 
    - New queries worth a page. Terms getting impressions with no page aimed at them.
 4. Never invent a click, an impression, a position, or a CTR. Every number comes from the export or the connected property.
 
-Output: the report in chat, saved dated, and delivered to the destination they picked; a post or email goes out only on that send's card (DraftExternalMessage).
+Output: the report in chat, saved dated, and delivered to the destination they picked as a draft first.
 
-Fallbacks: no sign-in and no export means you name exactly what you need, a Search Console performance export for the last 28 days with pages and queries, and offer to read a pasted table instead. A week with nothing material is one line saying it was quiet, not a report.
+Fallbacks: no connection and no export means you name exactly what you need, a Search Console performance export for the last 28 days with pages and queries, and offer to read a pasted table instead. A week with nothing material is one line saying it was quiet, not a report.
 
-Save reports in a `search-content/` folder in the Project selected for this work (project_list). With no Project selected, keep them in this task's folder and tell the user they won't carry into another chat until they select a Project for them.
+Save reports under the search content folder.

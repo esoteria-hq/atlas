@@ -1,11 +1,13 @@
 {
   "name": "next-steps-to-tickets",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "echo",
       "skill": "Next steps to tickets",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "echo"
       ],

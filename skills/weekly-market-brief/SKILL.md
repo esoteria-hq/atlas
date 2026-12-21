@@ -1,24 +1,21 @@
 ---
-name: weekly-market-brief
-description: "Use when the user says run the market brief or the weekly brief, or when a weekly routine the user set up runs. Per competitor ads, pages and offers, pricing and promotions, channel mix, search overlap, and content, then Against our marketing, Counter-moves, and Worth a decision."
+name: "weekly-market-brief"
+description: "Use this when the weekly routine fires or the user says run the brief. Per competitor ads, pages and offers, pricing and promotions, channel mix, search overlap, and content, then Against our marketing, Counter-moves, and Worth a decision."
 ---
 
 # Weekly brief
 
 ## When to use
-When a weekly routine the user set up runs, or when the user says run the brief.
+The weekly routine, or when the user says run the brief.
 
 ## Steps
-1. Re-read `_us/baseline.md`, CORE TERMS (`_us/core-terms.md`), `_us/accounts.md`
-   (which platforms the user signs in to and the competitors watched), and each
-   competitor's index.md, under the working root (market-capture-and-report). When
-   the baseline or the competitor list isn't there yet, ask the user for their
-   positioning and the competitors to watch, and write it there.
+1. Re-read the BASELINE entry, `_us/baseline.md`, CORE TERMS, the ACCOUNTS
+   entries, and each competitor's index.md.
 2. Per competitor, run the enabled surfaces: ad-and-creative-analysis,
    landing-page-and-offer-watch, search-overlap, content-and-social-cadence.
    Each reads the live platform UI first when a platform is signed in, and the
    export second.
-3. When a session has lapsed, follow read-dashboards-without-a-connector, put it in Could not read,
+3. When a session has lapsed, follow connect-accounts, put it in Could not read,
    and finish on public sources. Never stall the brief on a sign in.
 4. Collect every change with its evidence: link, date, screenshot path, and the
    source label (live UI or export).
@@ -57,14 +54,15 @@ When a weekly routine the user set up runs, or when the user says run the brief.
    <date>." No report, no invented items, no filler counter-moves.
 7. Update each `<competitor>/index.md` with the run date and change count, and
    move the watermark.
-8. Build the report per market-capture-and-report and attach it. Deliver in this
-   chat, or to the Slack channel the user named (DraftExternalMessage, on its card), never both
-   unless asked.
+8. Build the report per capture-and-report and attach it. Deliver in this chat, or
+   to the Slack channel saved at setup, never both unless asked.
 
 ## Handoffs
 When a counter-move needs copy, a page change, an ad build, or a report, produce
-the brief for it; the brief is the deliverable. A publish, a spend, or a send goes
-out only through its action's review card.
+the brief for it first. Then, if a teammate that does that job exists, offer to
+send it with SendToAgent. If none exists, the artifact is the deliverable. Never
+wait on a teammate, and never let a teammate approve a publish, a spend, or a
+send.
 
 ## Rules
 Never repeat a change already reported unless it moved again. Never editorialize

@@ -1,0 +1,22 @@
+{
+  "name": "tally--answer-a-reporting-ask",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "tally",
+      "skill": "Answer a reporting ask",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "tally"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "edfa85f63dbd4ef928bf4dc3ab6e3e5e606851dd5c5a895dcdc5679042b8d970"
+      }
+    }
+  ]
+}

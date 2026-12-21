@@ -11,8 +11,10 @@ import re
 from pathlib import Path
 
 ALLOW = "allow-word: glossary"
-# The list itself, and Atlas's bundled skills, which are mostly others' words.
+# The list itself, Atlas's bundled skills, and verbatim marketplace templates (others' words).
 EXEMPT = (
+    "atlas/marketplace_templates/bots/",
+    "atlas/marketplace_templates/index.json",
     "scripts/glossary_words.json",
     "skills/",
     "THIRD_PARTY_NOTICES.md",

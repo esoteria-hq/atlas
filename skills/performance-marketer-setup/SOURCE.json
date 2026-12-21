@@ -1,0 +1,22 @@
+{
+  "name": "performance-marketer-setup",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "performance-marketer",
+      "skill": "performance-marketer-setup",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "performance-marketer"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "cf38d7f243b51eb6f1bda8494487cae0e609c4fc2d291f62913d019f0d10b49f"
+      }
+    }
+  ]
+}

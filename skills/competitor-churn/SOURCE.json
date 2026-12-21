@@ -1,11 +1,13 @@
 {
   "name": "competitor-churn",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "stalk-bot",
       "skill": "competitor-churn",
       "category": "Product",
+      "exact_copy": true,
       "appearances": [
         "stalk-bot"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "60ca2c1beac9c080e34d4c26610a2841e7a6b4a96c5ca3c673b6b829aae09a2b"
+        "SKILL.md": "7e6353f7afb5f27abf15ffe60a9b81369d2c61652aebdc8e53d1039ee23cdba1"
       }
     }
   ]

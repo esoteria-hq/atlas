@@ -1,0 +1,22 @@
+{
+  "name": "map-an-export",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "tally",
+      "skill": "Map an export",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "tally"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "44ff8431ffc4fbce378feaad1d34ab7c89313a0b82347a59c0ee0932dd9c1bed"
+      }
+    }
+  ]
+}

@@ -1,11 +1,13 @@
 {
   "name": "pitch-deck-coach-workspace",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "pitch-deck-coach",
       "skill": "pdc-workspace",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "pitch-deck-coach"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "a7430effa80c709801ff2c864e99f1c04c4decc71100df28cd2aa33b3e81693f"
+        "SKILL.md": "8e330695079b6e75bfd74ae8cc85805161934ebde5c8b8f0e300c9ec017ae35c"
       }
     }
   ]

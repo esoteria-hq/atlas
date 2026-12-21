@@ -1,18 +1,15 @@
 {
   "name": "humanizer",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "follow-through-agent",
       "skill": "humanizer",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
-        "follow-through-agent",
-        "account-research",
-        "hiring-activity-monitor",
-        "pipeline-health-and-forecast",
-        "prospector",
-        "warm-intro-finder"
+        "follow-through-agent"
       ],
       "files": [
         "SKILL.md"
@@ -20,70 +17,6 @@
       "sha256": {
         "SKILL.md": "3c56ce73a783c194868b430cb16c8c9390017e0f77736638448148e302461ef6"
       }
-    },
-    {
-      "origin": "template",
-      "template": "sequencer",
-      "skill": "humanizer",
-      "category": "Sales",
-      "appearances": [
-        "sequencer"
-      ],
-      "files": [
-        "SKILL.md"
-      ],
-      "sha256": {
-        "SKILL.md": "920a304f292504187537657e2eb7f5ced856e6880d64bd9dc02a92b0f85d5c01"
-      },
-      "merged": true
-    },
-    {
-      "origin": "template",
-      "template": "product-marketer",
-      "skill": "anti-slop",
-      "category": "Marketing",
-      "appearances": [
-        "product-marketer"
-      ],
-      "files": [
-        "SKILL.md"
-      ],
-      "sha256": {
-        "SKILL.md": "ae4db79cd802d50ee35ef898ecb3bda840b7c28faa3be591052f315e0a39847d"
-      },
-      "merged": true
-    },
-    {
-      "origin": "template",
-      "template": "webby",
-      "skill": "Strip AI-isms",
-      "category": "Personal",
-      "appearances": [
-        "webby"
-      ],
-      "files": [
-        "SKILL.md"
-      ],
-      "sha256": {
-        "SKILL.md": "6e33f0d841cdfa83d0232a3d28a06cd500fae5d25a55f29e4718033a5ae400ec"
-      },
-      "merged": true
-    },
-    {
-      "origin": "template",
-      "template": "human-copywriter",
-      "skill": "Anti-slop pass",
-      "category": "Marketing",
-      "appearances": [
-        "human-copywriter"
-      ],
-      "files": [
-        "SKILL.md"
-      ],
-      "sha256": {
-        "SKILL.md": "5ca047a831b47fb45937a5fa9de93fdcb4a91ddef7a5d107b956df54bd4df224"
-      },
-      "merged": true
     }
   ],
   "replaces": [

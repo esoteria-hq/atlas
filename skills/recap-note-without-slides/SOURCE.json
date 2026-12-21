@@ -1,0 +1,22 @@
+{
+  "name": "recap-note-without-slides",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "echo",
+      "skill": "Recap note without slides",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "echo"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "17b067606aff048f3381bd2c2427cdefdc3f542991c6c374d8c5c22c7cbf5ff0"
+      }
+    }
+  ]
+}

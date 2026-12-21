@@ -1,0 +1,22 @@
+{
+  "name": "pptx-compat",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "ebr-value-deck-builder",
+      "skill": "pptx-compat",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "ebr-value-deck-builder"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4b808c58544f98d01d8de317e7e810e829a407cd18792fed1cf9c720bd051ae9"
+      }
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 ---
-name: testimonials-and-pull-quotes
+name: "testimonials-and-pull-quotes"
 description: "Use when the user needs a short testimonial, a pull quote, a review snippet, or a social proof line from something a customer already said."
 ---
 
@@ -17,5 +17,3 @@ Output: the three options, the original underneath, the attribution line, and th
 Fallbacks: a source that is someone else summarizing the customer is not quotable. It can support a claim in your own words, it cannot go inside quote marks. Say that plainly rather than tidying it into a quote.
 
 Save under the proof bank folder.
-
-The proof bank is a folder, `proof-bank/`, in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

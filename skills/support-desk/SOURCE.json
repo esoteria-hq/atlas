@@ -1,0 +1,22 @@
+{
+  "name": "support-desk",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "sell-bot",
+      "skill": "support-desk",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "sell-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "b485a0707e3c999138b1e3e1aa603aa578f876e7130248df9aa5ea72c99d08a7"
+      }
+    }
+  ]
+}

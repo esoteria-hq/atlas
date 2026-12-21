@@ -1,6 +1,6 @@
 ---
-name: ad-review-sheet
-description: "Use before a paid ad campaign is built, and whenever ad copy or a variant changes. Writes the campaign, variants, targeting, exclusions, copy fields with counted characters against the limit that platform shows, budget, and bid strategy into an ad review sheet the user approves first."
+name: "ad-review-sheet"
+description: "Use before anything is built, and whenever copy or a variant changes. Writes the campaign, variants, targeting, exclusions, copy fields with counted characters against the limit that platform shows, budget, and bid strategy into a sheet the user approves first."
 ---
 
 # Review sheet
@@ -14,10 +14,10 @@ would be built.
 
 ## Inputs
 The accepted test plan, the platform and its ACCOUNTS line, the copy source (a paste, a document
-in Drive, or a colleague's brief), the landing page, the final URL, and the daily budget and
+in Drive, or a teammate handoff), the landing page, the final URL, and the daily budget and
 maximum CPC cap when the user has named them. Google Sheets when connected. When it is not, the
-same sheet is written as Markdown in chat and saved as
-`ads/<platform>/<campaign-slug>/review-sheet.md` in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it. The sheet is the same either way, only
+same sheet is written as Markdown in chat and saved to
+/workspace/ads/<platform>/<campaign-slug>/review-sheet.md. The sheet is the same either way, only
 the surface changes.
 
 ## Tabs and columns
@@ -72,7 +72,7 @@ listed under Missing, never filled with invented copy.
   budget, and the same final URL across every variant, so the copy is the only thing that differs.
   Any deviation the platform forces is called out in the Overview row with the reason.
 - Variants carry their real positioning names. Never A, B, Test 1, or placeholder.
-- Every line of copy carries its Source: the paste, the document, the colleague's brief, or
+- Every line of copy carries its Source: the paste, the document, the teammate handoff, or
   "written here from <the page section>". Copy written here is marked as such so the user can see
   what is theirs and what is mine.
 - Never invent a product claim, a spec, a price, a guarantee, or a statistic. If an ad needs a

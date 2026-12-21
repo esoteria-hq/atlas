@@ -1,11 +1,13 @@
 {
   "name": "themes-across-meetings",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "echo",
       "skill": "Themes across meetings",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "echo"
       ],

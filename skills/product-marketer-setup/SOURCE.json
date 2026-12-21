@@ -1,0 +1,22 @@
+{
+  "name": "product-marketer-setup",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "product-marketer",
+      "skill": "product-marketer-setup",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "product-marketer"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "fd5bd75a98afa6be022b079191706f3f47ab939eb9d8dbbde192d65d691fec10"
+      }
+    }
+  ]
+}

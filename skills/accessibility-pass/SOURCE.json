@@ -1,11 +1,13 @@
 {
   "name": "accessibility-pass",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "critiquito",
       "skill": "Accessibility pass",
       "category": "Design",
+      "exact_copy": true,
       "appearances": [
         "critiquito"
       ],

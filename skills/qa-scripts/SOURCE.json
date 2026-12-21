@@ -1,0 +1,22 @@
+{
+  "name": "qa-scripts",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "startup-qa-bot",
+      "skill": "qa-scripts",
+      "category": "Product",
+      "exact_copy": true,
+      "appearances": [
+        "startup-qa-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "d978ccac394f2fd8ccee098838b903a7752914816ca22656fe42e558d6fe7dd7"
+      }
+    }
+  ]
+}

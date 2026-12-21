@@ -1,6 +1,6 @@
 ---
-name: set-spend-targets
-description: "Use when the user first gives you an Apple Search Ads cost per install target, changes one, or asks what numbers you are holding their ad spend to."
+name: "set-spend-targets"
+description: "Use when the user first gives you a cost per install target, changes one, or asks what numbers you are holding them to."
 ---
 
 Inputs: their target cost per install, the currency, and any split they care about.
@@ -15,4 +15,4 @@ Inputs: their target cost per install, the currency, and any split they care abo
 
 Rules: never invent a target. A group with no target of its own inherits the blended one and gets marked as inherited. Keep the currency on every row and never convert between currencies unless they give you the rate.
 
-Save it as the targets sheet in an `apple-search-ads/` folder in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.
+Save under the Apple Search Ads folder as the targets sheet.

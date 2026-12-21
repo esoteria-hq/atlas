@@ -1,0 +1,22 @@
+{
+  "name": "grok-cli-research-pass",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "researchy",
+      "skill": "Grok CLI research pass",
+      "category": "Engineering",
+      "exact_copy": true,
+      "appearances": [
+        "researchy"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c1afddc1ae900ccf27cfd1d6c614b7a3f539e2d4bac5db499e57bce4f7423210"
+      }
+    }
+  ]
+}

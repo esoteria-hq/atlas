@@ -1,0 +1,22 @@
+{
+  "name": "promise-tracker",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "call-follow-ups",
+      "skill": "promise-tracker",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "call-follow-ups"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "64ef1cc9f3aad2ddd48f42cf819746f230dca1e555fc1e3be6fbbb7e3af3c9e9"
+      }
+    }
+  ]
+}

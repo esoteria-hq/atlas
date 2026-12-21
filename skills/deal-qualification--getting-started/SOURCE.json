@@ -1,0 +1,22 @@
+{
+  "name": "deal-qualification--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "deal-qualification",
+      "skill": "getting-started",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "deal-qualification"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "653a973c08196013a3cc2b546c259718b7d3da0be5089201bb3c33336ffa9bc9"
+      }
+    }
+  ]
+}

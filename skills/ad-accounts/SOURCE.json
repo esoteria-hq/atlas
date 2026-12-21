@@ -1,0 +1,22 @@
+{
+  "name": "ad-accounts",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "distro-bot",
+      "skill": "ad-accounts",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "distro-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "f6192377299e1c528410f80d8939735247a697d89cd783b2264975b07490a463"
+      }
+    }
+  ]
+}

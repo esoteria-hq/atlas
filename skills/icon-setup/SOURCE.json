@@ -1,0 +1,22 @@
+{
+  "name": "icon-setup",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "pfp-bot",
+      "skill": "icon-setup",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "pfp-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "51fb98738bc375d9563d0bfcc18fce81394603d4e3abbd34fdce3d5c0495efbc"
+      }
+    }
+  ]
+}

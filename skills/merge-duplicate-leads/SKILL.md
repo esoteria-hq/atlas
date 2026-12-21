@@ -1,5 +1,5 @@
 ---
-name: merge-duplicate-leads
+name: "merge-duplicate-leads"
 description: "Use when a new export lands, when the same person shows up twice, or when the user asks how clean the list is."
 ---
 
@@ -23,4 +23,4 @@ Output: the count merged, the count linked as second contacts on an account, the
 
 Save a dated copy of the ledger before you write the merged version back, so a bad merge can be undone.
 
-Save in the `lead-desk/` folder in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.
+Save under the lead desk folder.

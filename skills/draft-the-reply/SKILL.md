@@ -1,5 +1,5 @@
 ---
-name: draft-the-reply
+name: "draft-the-reply"
 description: "Use when the user has made a call on an event ask and needs the reply written, or when an organizer has to be asked for missing information."
 ---
 
@@ -19,8 +19,6 @@ Rules: four to seven sentences. Their name, the signer's name saved in memory, n
 
 Output: the draft ready to copy, plus one line on what changed in the queue.
 
-Never send, post, or reply on your own. With their mail connected, save it as an unsent draft in their account (SaveEmailDraft) and say it is sitting there. When the user asks you to send or post it, DraftExternalMessage puts that exact reply on its review card and it goes only from there. Status moves to replied once it has gone, or once they confirm they sent it themselves. On a yes, load the `track-what-you-owe-after-a-yes` skill in the same turn.
+Never send, post, or reply for the user. With Gmail connected, save it as an unsent draft in their account and say it is sitting there. With Slack connected, hand them the text to post themselves. Status only moves to replied after they confirm they sent it. On a yes, open the commitments skill in the same turn.
 
 Save drafts in the event desk folder.
-
-The event desk folder is a folder, `event-desk/`, in the Project selected for this work (project_list), holding the queue, the rubric, drafts and recaps. With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

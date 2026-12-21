@@ -49,6 +49,8 @@ class TeammateView(BaseModel):
     updated_at: float
     memory_count: int = 0
     routine_count: int = 0
+    skill_count: int = 0
+    template_slug: str | None = None
     working: bool = False
     waiting_count: int = 0
     last_activity_at: float | None = None
@@ -347,3 +349,148 @@ class TeammateChangedPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     teammate_id: str | None = None
+
+
+type TemplatePluginStatus = Literal["connected", "needs_reconnect", "available", "unavailable"]
+
+
+class TeammateTemplatePluginView(BaseModel):
+    """One app/plugin declared by a marketplace teammate template and its Atlas availability."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    plugin_id: str
+    name: str
+    description: str
+    status: TemplatePluginStatus
+    atlas_connector_id: str | None = None
+    atlas_connector_name: str | None = None
+
+
+class TeammateTemplateSummaryView(BaseModel):
+    """Lightweight catalog entry for one marketplace teammate template."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    slug: str
+    name: str
+    title: str
+    description: str
+    avatar_color: str
+    avatar_shape: str
+    category: str | None = None
+    categories: list[str]
+    creator_name: str
+    creator_handle: str | None = None
+    memory_count: int
+    skill_count: int
+    routine_count: int
+    plugin_count: int
+    getting_started_skill: str | None = None
+    plugins: list[TeammateTemplatePluginView]
+
+
+type TemplateMemoryKind = Literal["profile", "log"]
+
+
+class TeammateTemplateMemoryView(BaseModel):
+    """One verbatim memory carried by a marketplace teammate template."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: TemplateMemoryKind | None = None
+    content: str
+    created_at: str | None = None
+
+
+class TeammateTemplateSkillView(BaseModel):
+    """One verbatim skill carried by a marketplace teammate template."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    slug: str
+    bundled_slug: str
+    description: str
+    content: str
+
+
+class TeammateTemplateRoutineView(BaseModel):
+    """One verbatim routine carried by a marketplace teammate template."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    slug: str
+    name: str
+    description: str
+    content: str
+
+
+class TeammateTemplateDetailView(BaseModel):
+    """Complete verbatim marketplace teammate template for inspection."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    summary: TeammateTemplateSummaryView
+    memories: list[TeammateTemplateMemoryView]
+    skills: list[TeammateTemplateSkillView]
+    routines: list[TeammateTemplateRoutineView]
+
+
+class TeammateTemplatesParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class TeammateTemplatesResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    categories: list[str]
+    templates: list[TeammateTemplateSummaryView]
+
+
+class TeammateTemplateGetParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    slug: str = Field(min_length=1, max_length=128)
+
+
+class TeammateTemplateGetResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    template: TeammateTemplateDetailView
+
+
+class TeammateCreateFromTemplateParams(Keyed):
+    model_config = ConfigDict(extra="forbid")
+
+    slug: str = Field(min_length=1, max_length=128)
+    kickstart: bool = True
+
+
+class TeammateCreateFromTemplateResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    teammate: TeammateView
+
+
+class TeammateSkillView(BaseModel):
+    """One private skill saved for an active Teammate."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    slug: str
+    name: str
+    description: str
+    content: str
+
+
+class TeammateSkillsParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(min_length=1, max_length=128)
+
+
+class TeammateSkillsResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    skills: list[TeammateSkillView]

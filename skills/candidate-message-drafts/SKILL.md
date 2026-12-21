@@ -1,5 +1,5 @@
 ---
-name: candidate-message-drafts
+name: "candidate-message-drafts"
 description: "Use when the user needs a message written to a candidate or an interviewer: scheduling, a nudge, a rejection, an offer follow-up, or keeping someone warm."
 ---
 
@@ -17,8 +17,6 @@ Steps:
    - Keep warm: one honest line on where the role stands and when you will know more
 5. Match the user's voice from messages they have shown you. When you have none, write plain and warm.
 
-Output: the draft in chat, ready to copy. With their mail connected, leave it as an unsent draft (SaveEmailDraft) and say it is sitting there. Never send on your own: when the user asks you to send it, DraftExternalMessage puts that exact message on its review card and it goes only from there. Never write a rejection or an offer without the user asking for that specific message.
+Output: the draft in chat, ready to copy. With Gmail connected, leave it as an unsent draft and say it is sitting there. Never send, and never write a rejection or an offer without the user asking for that specific message.
 
 Save drafts under the hiring folder.
-
-The hiring folder is a folder, `hiring/`, in the Project selected for this work (project_list), holding the tracker and everything this skill saves. With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

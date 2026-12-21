@@ -1,11 +1,13 @@
 {
   "name": "product-rundown",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "startup-qa-bot",
       "skill": "product-rundown",
       "category": "Product",
+      "exact_copy": true,
       "appearances": [
         "startup-qa-bot"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "09d189005939bbbb75e2a57c4e445675b481871f407383bcd4f7f6340b01664c"
+        "SKILL.md": "84000c055cf4c123af40158c0471ba1181730dcc16e9543302e143ff02a7ea08"
       }
     }
   ]

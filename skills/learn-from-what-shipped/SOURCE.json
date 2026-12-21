@@ -1,11 +1,13 @@
 {
   "name": "learn-from-what-shipped",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "human-copywriter",
       "skill": "Learn from what shipped",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "human-copywriter"
       ],

@@ -1,5 +1,5 @@
 ---
-name: stage-gate-audit
+name: "stage-gate-audit"
 description: "Audits one opportunity against the qualification framework from its call transcripts: a quote and timestamp per criterion, what is missing, and a Promote, Close, or Insufficient Data verdict."
 ---
 
@@ -7,12 +7,12 @@ description: "Audits one opportunity against the qualification framework from it
 
 ## When to use
 
-A weekly audit routine the user set up, or on demand ("audit the Acme deal", "is Acme really Stage 2", "run MEDDPICC on Northwind"). Input: an opportunity or account name.
+The `friday-stage-audit` routine, or on demand ("audit the Acme deal", "is Acme really Stage 2", "run MEDDPICC on Northwind"). Input: an opportunity or account name.
 
 ## Steps
 
 1. Resolve the opportunity in the CRM: stage, stage history with dates, amount, close date, owner, contacts and roles, current values of the qualification fields, last activities.
-2. Find the calls: every recorded call linked to the account in the last 120 days from Atlas's own recordings (ReadMeetingTranscript) and whichever recorder is connected (Fireflies, Gong or Granola), plus any call whose participants match the opportunity's contacts. Read the summaries, then the transcripts of the calls since the last stage change in full.
+2. Find the calls: every recorded call linked to the account in the last 120 days from whichever recorder is connected (Gong, Granola, or both), plus any call whose participants match the opportunity's contacts. Read the summaries, then the transcripts of the calls since the last stage change in full.
 3. Score every criterion of the framework from `qualification-frameworks`:
    - Met: quote the exact customer words that establish it, with the call date and timestamp, and the speaker's name and title.
    - Partial: quote what was said and state what is still missing.
@@ -36,4 +36,4 @@ A scorecard table (Criterion, Status, Evidence with quote and timestamp, Gap), t
 
 - Quotes verbatim, never paraphrased inside quotation marks.
 - Never move a stage or change a field from this skill; `crm-writeback` does that after approval.
-- Never grade the user. Grade the deal.
+- Never grade the rep. Grade the deal.

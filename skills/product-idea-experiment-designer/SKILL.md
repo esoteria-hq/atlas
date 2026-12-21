@@ -1,11 +1,20 @@
 ---
-name: product-idea-experiment-designer
-description: "Use while stress-testing a product or startup idea, once the one uncertainty most likely to change the decision (the Bottleneck Belief) is named: design the next experiment to test it, with candidate tests compared on information gain and precommitted upgrade, ambiguous and downgrade bands. Not for inventing the uncertainty or the overall verdict."
+name: "product-idea-experiment-designer"
+description: "Use this when Product Idea Stress Test has already named a Bottleneck Belief or equivalent primary uncertainty and has selected this skill because an experiment would help. The uncertainty is an input from methodology. Do not invent or replace it. Do not use for empty chat, unresolved clarifying questions, or to issue capital allocation or the overall verdict."
 ---
 
-# Product Idea Experiment Designer
+---
+name: pist-experiment-designer
+description: >-
+  Use this when Product Idea Stress Test has already named a Bottleneck Belief
+  or equivalent primary uncertainty and has selected this skill because an
+  experiment would help. The uncertainty is an input from methodology. Do not
+  invent or replace it. Do not use for empty chat, unresolved clarifying
+  questions, or to issue capital allocation or the overall verdict.
+---
+# PIST Experiment Designer
 
-Subordinate module. Design the next test of an uncertainty methodology already named. Methodology, below, means the product idea stress test this skill serves: the overall analysis of the idea in this conversation. Do not interpret the founder's thesis, rename the Bottleneck Belief, set attractiveness, set evidence confidence, issue capital allocation, or issue an overall verdict.
+Subordinate module. Design the next test of an uncertainty methodology already named. Do not interpret the founder's thesis, rename the Bottleneck Belief, set attractiveness, set evidence confidence, issue capital allocation, or issue an overall verdict.
 
 ## Trigger
 

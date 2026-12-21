@@ -1,0 +1,22 @@
+{
+  "name": "marketing-analyst-setup",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "marketing-analyst",
+      "skill": "marketing-analyst-setup",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "marketing-analyst"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "f627f10d75fe362698f3565e4c4a5c74522496920a389a9433b99aa29920fb30"
+      }
+    }
+  ]
+}

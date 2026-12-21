@@ -1,11 +1,13 @@
 {
   "name": "clip-captions-and-post-copy",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "clip-bot",
       "skill": "Clip captions and post copy",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "clip-bot"
       ],

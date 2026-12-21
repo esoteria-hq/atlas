@@ -1,0 +1,22 @@
+{
+  "name": "strip-ai-isms",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "webby",
+      "skill": "Strip AI-isms",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "webby"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "473eab897f67aa174959bb2650a7b6bc993f646d24f340ea9153d28fb16d5cd6"
+      }
+    }
+  ]
+}

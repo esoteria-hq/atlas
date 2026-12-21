@@ -1,11 +1,13 @@
 {
   "name": "draft-outreach",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "sherlock",
       "skill": "Draft outreach",
       "category": "Recruiting & People",
+      "exact_copy": true,
       "appearances": [
         "sherlock"
       ],

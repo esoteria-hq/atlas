@@ -1,0 +1,22 @@
+{
+  "name": "call-wrap",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "sell-bot",
+      "skill": "call-wrap",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "sell-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "ef01413b0f9cb240fef87de00a7d65bdfe98ef4c5f0bdde2d08de1b05edcc5f1"
+      }
+    }
+  ]
+}

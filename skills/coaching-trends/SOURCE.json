@@ -1,11 +1,13 @@
 {
   "name": "coaching-trends",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "sales-call-coach",
       "skill": "Coaching trends",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "sales-call-coach"
       ],

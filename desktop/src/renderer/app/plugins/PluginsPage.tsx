@@ -5,7 +5,7 @@ import { useConnectors } from "../../api/connectors";
 import { useCustomMcp } from "../../api/custom-mcp";
 import { useLocalConnectors } from "../../api/local-connectors";
 import { useSkills } from "../../api/skills";
-import { useTeammates } from "../../api/teammates";
+import { useTeammates, useTeammateTemplates } from "../../api/teammates";
 import { Icon } from "../../components/icon";
 import { Page, type Stat, Tabs, type TabSpec } from "../../components/page";
 import { Button } from "../../components/ui/button";
@@ -15,7 +15,6 @@ import { useScreenMeta } from "../shell/screen-meta";
 import { NewTeammateDialog } from "../teammates/NewTeammateDialog";
 import { isUserFacingSkill, NewSkillDrawer, SkillsTab } from "./SkillsTab";
 import { TeammatesTab } from "./TeammatesTab";
-import { TEAMMATE_TEMPLATES } from "./teammate-templates";
 
 export type PluginsTab = "teammates" | "skills" | "connectors";
 
@@ -34,6 +33,7 @@ export function PluginsPage() {
   const [newSkillOpen, setNewSkillOpen] = useState(false);
 
   const teammates = useTeammates({ includeHidden: false }).data ?? [];
+  const templateCount = useTeammateTemplates().data?.templates.length ?? 0;
   const skills = (useSkills().data ?? []).filter(isUserFacingSkill);
   const remoteConnectors = useConnectors().data?.connectors ?? [];
   const localConnectors = useLocalConnectors();
@@ -68,7 +68,7 @@ export function PluginsPage() {
     );
 
   const tabs: readonly TabSpec<PluginsTab>[] = [
-    { key: "teammates", label: "Teammates", count: TEAMMATE_TEMPLATES.length },
+    { key: "teammates", label: "Teammates", count: templateCount },
     { key: "skills", label: "Skills", count: skills.length },
     {
       key: "connectors",

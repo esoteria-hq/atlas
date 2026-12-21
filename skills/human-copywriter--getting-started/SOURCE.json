@@ -1,0 +1,22 @@
+{
+  "name": "human-copywriter--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "human-copywriter",
+      "skill": "Getting started",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "human-copywriter"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "9b55c2fd8af1b6588b5895c3dce93145a9281556d1055f7f00e4a814db7df25f"
+      }
+    }
+  ]
+}

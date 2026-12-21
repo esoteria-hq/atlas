@@ -1,0 +1,22 @@
+{
+  "name": "account-brief-before-a-call",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "account-book",
+      "skill": "Account brief before a call",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "account-book"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "8898766a50b631eac345433f54011fbaad17e596fade1d810e58238137aaea5a"
+      }
+    }
+  ]
+}

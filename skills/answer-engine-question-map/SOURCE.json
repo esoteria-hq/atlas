@@ -1,11 +1,13 @@
 {
   "name": "answer-engine-question-map",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "seo-aeo-desk",
       "skill": "Answer engine question map",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "seo-aeo-desk"
       ],

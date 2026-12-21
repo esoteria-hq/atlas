@@ -1,0 +1,22 @@
+{
+  "name": "collect-local",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "import-bot",
+      "skill": "collect-local",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "import-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "0690007ae527057b497cc8c4eced3156cf7f4be7b57c1829a937cca0c4cb884b"
+      }
+    }
+  ]
+}

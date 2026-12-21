@@ -1,5 +1,5 @@
 ---
-name: pricing-and-packaging-comparison
+name: "pricing-and-packaging-comparison"
 description: "Use when the user asks how their pricing compares, or after a competitor changes prices, plans, or limits."
 ---
 
@@ -13,4 +13,4 @@ Inputs: the pricing pages on the watch list, and the user's own pricing page whe
 
 Fallbacks: enterprise-only pricing gets a note, not a guess. A currency or region difference gets stated. A pricing page behind a login is out of scope.
 
-Save the comparison, dated and with the page dates inside it, in a `competitors/` folder in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it. Attach it to your reply (PublishFile, then the file on a MEDIA: line).
+Save the comparison dated under competitors with the page dates inside it, then attach it.

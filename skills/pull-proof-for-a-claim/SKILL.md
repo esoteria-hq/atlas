@@ -1,11 +1,9 @@
 ---
-name: pull-proof-for-a-claim
+name: "pull-proof-for-a-claim"
 description: "Use when the user needs the right quote, number, or customer example for a specific claim, slide, page, or objection they are handling."
 ---
 
 Inputs: the claim they want to support, who the audience is, and the proof bank.
-
-The proof bank is a folder, `proof-bank/`, in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.
 
 1. Make them state the claim in one sentence before you search. A vague ask gets a vague pull.
 2. Search the bank for quotes and numbers that support that exact claim. Rank by how directly each one supports it, then by how recent it is, then by how recognizable the customer is to this audience.

@@ -1,0 +1,22 @@
+{
+  "name": "pipeline-health-and-forecast--humanizer",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "pipeline-health-and-forecast",
+      "skill": "humanizer",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "pipeline-health-and-forecast"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "3c56ce73a783c194868b430cb16c8c9390017e0f77736638448148e302461ef6"
+      }
+    }
+  ]
+}

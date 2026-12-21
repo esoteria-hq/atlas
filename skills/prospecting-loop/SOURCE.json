@@ -1,0 +1,22 @@
+{
+  "name": "prospecting-loop",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "prospector",
+      "skill": "prospecting-loop",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "prospector"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "0c6306086361a57f8e9acae2d954093708ed2b77b8d8fd304e02fe0a33ce77c1"
+      }
+    }
+  ]
+}

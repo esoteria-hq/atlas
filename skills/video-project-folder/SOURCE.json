@@ -1,0 +1,22 @@
+{
+  "name": "video-project-folder",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "video-director",
+      "skill": "video-project-folder",
+      "category": "Product",
+      "exact_copy": true,
+      "appearances": [
+        "video-director"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "7c83eaf98c4eee3ef9505f6b1f6ad8f7e936dc9cf432d4f173694b8109d09e89"
+      }
+    }
+  ]
+}

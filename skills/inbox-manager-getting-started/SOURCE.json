@@ -1,0 +1,22 @@
+{
+  "name": "inbox-manager-getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "email-inbox-manager",
+      "skill": "inbox-manager-getting-started",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "email-inbox-manager"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "7a02e0f85514d3a941f98e70f59269898e7d1f0eb1be250aa1cdc6568988b1bd"
+      }
+    }
+  ]
+}

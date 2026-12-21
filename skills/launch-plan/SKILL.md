@@ -1,5 +1,5 @@
 ---
-name: launch-plan
+name: "launch-plan"
 description: "Use when building or changing the plan: turning a goal and a date into workstreams with a deliverable, an owner, a due date, a dependency, and the gate each one needs. Holds the backwards schedule, the critical path rule, the work item ledger format, and the plan file layout."
 ---
 
@@ -13,7 +13,7 @@ work items and the plan file disagree.
 
 ## Inputs
 The goal and the date from the user. Whatever the tracker, the shared drive folder, or a paste
-already contains. No connector is required. With nothing connected, the
+already contains. The teammate roles found. No connector is required. With nothing connected, the
 plan is built from what the user said and what the site shows.
 
 ## The five default workstreams
@@ -50,20 +50,29 @@ read.
    the two options that exist: move the date, or cut scope. Never quietly compress a gate.
 
 ## Work item ledger
-`pm/items.md` in the Project selected for this work (project_list), one line per item, newest change first. With no Project selected, keep the plan in this task's folder and tell the user it won't carry into another chat until they select a Project for it.
+/workspace/pm/items.md, one line per item, newest change first:
 
-`<id> | <workstream> | <deliverable in 8 words> | owner: <the user or a person they named> | due:
+`<id> | <workstream> | <deliverable in 8 words> | owner: <you or a teammate role> | due:
 <YYYY-MM-DD> | depends: <id or none> | gate: <merge, spend, sign-off, or none> | status: <not
 started, in progress, blocked, waiting on you, done> | artifact: <path, link, or none>`
 
-Rules: one owner per item, never two. One date per item, never a range. The owner is the user unless
-they named someone else for that job. Status blocked always names what it is blocked on and since
+Rules: one owner per item, never two. One date per item, never a range. The owner defaults to the
+user when no teammate does that job. Status blocked always names what it is blocked on and since
 when. An item cannot be done while its artifact is none.
 
 ## Plan file
-`pm/plan.md`, beside it, holds the goal in the user's words, the date, days remaining, the
+/workspace/pm/plan.md holds the goal in the user's words, the date, days remaining, the
 workstreams with their five fields, the critical path line, the gate calendar (which gate is
 expected on which date), and a dated changelog of every plan change with who asked for it.
+
+## State file
+/workspace/pm/state.md holds the setup state, one labeled line each: the current STATE pointer
+text on line one, then GOAL, PLAN, DESTINATION, TEAMMATES. The work items stay in items.md.
+Rewrite the PLAN line after every plan change: goal, date, workstream count, the next gate and
+its date, and the path to the file. Keep it under 480 characters. plan.md is the truth,
+state.md is the index, and memory holds one STATE pointer fact. When a plan change makes that
+pointer wrong, forget the old fact with its exact text, write the new one, and keep its exact
+text as the first line of state.md.
 
 ## Output
 The timeline in chat: one line per workstream with owner and date, the critical path in one line,

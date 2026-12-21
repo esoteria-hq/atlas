@@ -1,11 +1,13 @@
 {
   "name": "video-tools",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "video-editor",
       "skill": "video-tools",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "video-editor"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "5fd61ab6ad3f13817f213a5a339ee049ae4116c58374c3437a4c9a75861af5a2"
+        "SKILL.md": "77ebd46c99f0422370869b2878ec036cc37b00b47f50bff65a2b26233356101f"
       }
     }
   ]

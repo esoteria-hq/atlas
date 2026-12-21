@@ -1,0 +1,22 @@
+{
+  "name": "auto-discovery",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "sequencer",
+      "skill": "auto-discovery",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "sequencer"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "b1cd51d8c16365895129873e9a6b2ecd0f8ce8e4012525fd84f264caa12f0985"
+      }
+    }
+  ]
+}

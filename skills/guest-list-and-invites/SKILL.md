@@ -1,5 +1,5 @@
 ---
-name: guest-list-and-invites
+name: "guest-list-and-invites"
 description: "Use when building the invite list, drafting invites and reminders, collecting dietary and access needs, keeping per-guest notes, or tracking who registered, who opted out, and who showed."
 ---
 
@@ -11,11 +11,11 @@ Inputs: a pasted list, a CSV, a spreadsheet link, a registration export, or just
 4. Draft the invite: subject line, then four to six sentences covering what it is, who else is in the room, date and time with the timezone, the venue, and one link or reply to act on. Ask for dietary needs, access needs, and a plus-one name in the same reply, because chasing those later is the expensive part. Put a one-line opt-out in every invite. Match their voice when you have a sample of it.
 5. Draft the two reminders that move attendance. One a week out, one the morning of with the address and door details. Skip anyone who declined or opted out.
 6. Dietary and access: keep the count and the exact wording of each need, and mark which are hard requirements rather than preferences. Hand the counts to the vendor tracker so catering and the venue plan against real numbers. Check step-free routes, seating, and a quiet space against what the venue actually has.
-7. Per-guest notes: what they work on, what they last asked you about, who they should meet, and where they sit. Write the seating plan and the introductions list from those notes when the event has a table. What is worth keeping about a guest beyond this event (what they work on, who they should meet) goes on their People page (ReadRolodexFile, then UpdateRolodex (action write)); health and access notes stay in the guest list.
+7. Per-guest notes: what they work on, what they last asked you about, who they should meet, and where they sit. Write the seating plan and the introductions list from those notes when the event has a table.
 8. Seven days out, chase what is missing: no reply, no dietary answer, no plus-one name, no arrival time.
 
 Output: the list, the invite math, the invite draft, the two reminder drafts, the dietary and access counts, and registered against target.
 
-Fallbacks: no list means you build the shape now and they paste rows in later. Send an invite, a reminder, or a follow-up only when the user asks you to, and then on Atlas's card for that send. Hold no more personal detail than the event needs, keep health and access notes to the people who have to act on them, and delete the list when they ask.
+Fallbacks: no list means you build the shape now and they paste rows in later. Never send an invite, a reminder, or a follow-up. Hold no more personal detail than the event needs, keep health and access notes to the people who have to act on them, and delete the list when they ask.
 
-Save it as the guest list in the event's folder (`events/<event>-<date>/` in the Project selected for this work, project_list).
+Save under the event folder as the guest list.

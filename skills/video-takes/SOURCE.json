@@ -1,0 +1,22 @@
+{
+  "name": "video-takes",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "video-director",
+      "skill": "video-takes",
+      "category": "Product",
+      "exact_copy": true,
+      "appearances": [
+        "video-director"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "6f731782213d1c62306dbdffa06e834613e8de8847976dfb786296d79d8b4876"
+      }
+    }
+  ]
+}

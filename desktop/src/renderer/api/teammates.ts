@@ -7,6 +7,9 @@ import type {
   TeammateCreateParams,
   TeammateMemoryKind,
   TeammateMemoryView,
+  TeammateSkillView,
+  TeammateTemplateDetailView,
+  TeammateTemplatesResult,
   TeammateUpdateParams,
   TeammateView,
 } from "../../contract/generated";
@@ -16,10 +19,21 @@ import { followed } from "./followed-pages";
 import { ROUTINES_KEY } from "./routines";
 
 const TEAMMATES_KEY = ["teammates"] as const;
+const TEAMMATE_TEMPLATES_KEY = ["teammates", "templates"] as const;
 const TEAMMATE_ATTENTION_KEY = ["teammate-attention"] as const;
 const teammateKey = (id: string) => ["teammates", "one", id] as const;
 const teammateMemoriesKey = (id: string) => ["teammates", "memories", id] as const;
 const teammateRoutinesKey = (id: string) => ["teammates", "routines", id] as const;
+const teammateSkillsKey = (id: string) => ["teammates", "skills", id] as const;
+
+export function teammateTemplatesQuery(engine: EngineClient) {
+  return {
+    queryKey: TEAMMATE_TEMPLATES_KEY,
+    queryFn: async (): Promise<TeammateTemplatesResult> =>
+      await engine.request("teammate.templates", {}),
+    ...followed(["connections"]),
+  };
+}
 
 export function invalidateTeammates(queries: QueryClient, teammateId?: string | null): void {
   void queries.invalidateQueries({ queryKey: TEAMMATES_KEY });
@@ -29,6 +43,7 @@ export function invalidateTeammates(queries: QueryClient, teammateId?: string | 
     void queries.invalidateQueries({ queryKey: teammateKey(teammateId) });
     void queries.invalidateQueries({ queryKey: teammateMemoriesKey(teammateId) });
     void queries.invalidateQueries({ queryKey: teammateRoutinesKey(teammateId) });
+    void queries.invalidateQueries({ queryKey: teammateSkillsKey(teammateId) });
   }
 }
 
@@ -205,5 +220,46 @@ export function useDeleteTeammateMemory() {
     mutationFn: async (params: { teammate_id: string; memory_id: string }) =>
       answerOf(await engine.once("teammate.memory_delete", params)).deleted,
     onSuccess: (_deleted, vars) => invalidateTeammates(queries, vars.teammate_id),
+  });
+}
+
+export function useTeammateTemplates() {
+  const engine = useEngine();
+  return useQuery<TeammateTemplatesResult>(teammateTemplatesQuery(engine));
+}
+
+export function useTeammateTemplate(slug: string | null) {
+  const engine = useEngine();
+  return useQuery<TeammateTemplateDetailView | null>({
+    queryKey: ["teammates", "template", slug ?? "none"],
+    queryFn: async () => {
+      if (!slug) return null;
+      return (await engine.request("teammate.template_get", { slug })).template;
+    },
+    enabled: slug !== null,
+    staleTime: 60_000,
+  });
+}
+
+export function useCreateTeammateFromTemplate() {
+  const engine = useEngine();
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: async (params: { slug: string; kickstart?: boolean }) =>
+      answerOf(await engine.once("teammate.create_from_template", params)).teammate,
+    onSuccess: (created) => invalidateTeammates(queries, created.id),
+  });
+}
+
+export function useTeammateSkills(teammateId: string | null) {
+  const engine = useEngine();
+  return useQuery<TeammateSkillView[]>({
+    queryKey: teammateId ? teammateSkillsKey(teammateId) : ["teammates", "skills", "none"],
+    queryFn: async () => {
+      if (!teammateId) return [];
+      return (await engine.request("teammate.skills", { id: teammateId })).skills;
+    },
+    enabled: teammateId !== null,
+    staleTime: 15_000,
   });
 }

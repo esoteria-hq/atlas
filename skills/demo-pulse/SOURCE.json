@@ -1,0 +1,22 @@
+{
+  "name": "demo-pulse",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "stalk-bot",
+      "skill": "demo-pulse",
+      "category": "Product",
+      "exact_copy": true,
+      "appearances": [
+        "stalk-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "98bf27a67d58ebd7b75784fe5e0f3336f5fc5d18dc29351c8da556e0ad48cc10"
+      }
+    }
+  ]
+}

@@ -1,11 +1,13 @@
 {
   "name": "market-capture-and-report",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "market-researcher",
       "skill": "capture-and-report",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "market-researcher"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "bdbf79fef239be1dae1af9d12e8dd24661ed3685df5a519c662bc0bffd75429e"
+        "SKILL.md": "d3ff17f864c2512ecf22b3260f89780d89ee043a913aa061c14ac45dcbed3dfa"
       }
     }
   ]

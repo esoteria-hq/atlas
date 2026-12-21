@@ -1,0 +1,22 @@
+{
+  "name": "sherlock--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "sherlock",
+      "skill": "Getting started",
+      "category": "Recruiting & People",
+      "exact_copy": true,
+      "appearances": [
+        "sherlock"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "4695d4206d6c81bcf71cc84fe38fbf4db9fe17bbd203de9c9144500a7606ddd7"
+      }
+    }
+  ]
+}

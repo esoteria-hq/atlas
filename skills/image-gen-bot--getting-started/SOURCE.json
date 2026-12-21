@@ -1,0 +1,22 @@
+{
+  "name": "image-gen-bot--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "image-gen-bot",
+      "skill": "Getting started",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "image-gen-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "aaa06abe5e63785118a0259cee64087436b581de523156eee669d9096ba8860d"
+      }
+    }
+  ]
+}

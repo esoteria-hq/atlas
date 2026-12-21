@@ -1,0 +1,22 @@
+{
+  "name": "make-icon",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "pfp-bot",
+      "skill": "make-icon",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "pfp-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "fd4812d08b82c7d3e293f91e837c42a8315ed1c3588ac00954f57e7049bab736"
+      }
+    }
+  ]
+}

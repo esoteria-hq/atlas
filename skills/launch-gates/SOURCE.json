@@ -1,11 +1,13 @@
 {
   "name": "launch-gates",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "marketing-project-manager",
       "skill": "gates",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "marketing-project-manager"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "b62dd55598ca02e008eafd7fd59dbcbb32cdc80689fad28953268e766fa877a4"
+        "SKILL.md": "9fc60122800ac6fa762cf33652f6f0a2ffd6ce908de7792f14b0620103c82915"
       }
     }
   ]

@@ -3,6 +3,8 @@ import {
   type RpcMethods,
   type TeammateAttentionItem,
   type TeammateMemoryView,
+  type TeammateSkillView,
+  type TeammateTemplateDetailView,
   type TeammateView,
 } from "../../src/contract/generated";
 import type { Handler } from "./fake-approval-cards-engine";
@@ -27,12 +29,79 @@ export class FakeTeammates {
       updated_at: 0,
       memory_count: 0,
       routine_count: 0,
+      skill_count: 0,
+      template_slug: null,
       working: false,
       waiting_count: 0,
       last_activity_at: null,
     },
   ];
   memories = new Map<string, TeammateMemoryView[]>();
+  skills = new Map<string, TeammateSkillView[]>();
+  templates: TeammateTemplateDetailView[] = [
+    {
+      summary: {
+        slug: "sales-call-coach",
+        name: "Sales Call Coach",
+        title: "Sales Call Coach",
+        description:
+          "Scores discovery and demo calls, tracks buyer objections, and writes coaching notes.",
+        avatar_color: "blue",
+        avatar_shape: "dome",
+        category: "From Grok Bot Team",
+        categories: ["From Grok Bot Team", "Sales"],
+        creator_name: "Grok Bot Team",
+        creator_handle: null,
+        memory_count: 1,
+        skill_count: 2,
+        routine_count: 1,
+        plugin_count: 1,
+        getting_started_skill: "Getting started",
+        plugins: [
+          {
+            plugin_id: "5609",
+            name: "Granola",
+            description: "Read call transcripts.",
+            status: "available",
+            atlas_connector_id: "granola",
+            atlas_connector_name: "Granola",
+          },
+        ],
+      },
+      memories: [
+        {
+          kind: "profile",
+          content: "Score every discovery call honestly and track recurring objections.",
+          created_at: null,
+        },
+      ],
+      skills: [
+        {
+          name: "Getting started",
+          slug: "getting-started",
+          bundled_slug: "sales-call-coach--getting-started",
+          description: "Set up your coaching cadence.",
+          content: "Introduce yourself and ask which calls to review first.",
+        },
+        {
+          name: "Call scorecard",
+          slug: "call-scorecard",
+          bundled_slug: "call-scorecard",
+          description: "Score a sales call transcript.",
+          content: "Score discovery depth, next steps, and buyer objections.",
+        },
+      ],
+      routines: [
+        {
+          slug: "weekly-coaching-digest",
+          name: "Weekly coaching digest",
+          description: "Summarizes coaching trends each Friday.",
+          content: "Review this week's scored calls and highlight top trends.",
+        },
+      ],
+    },
+  ];
+  templateCategories: string[] = ["From Grok Bot Team", "Sales"];
   attention: TeammateAttentionItem[] = [];
   private nextId = 1;
 
@@ -93,6 +162,8 @@ export class FakeTeammates {
         updated_at: 0,
         memory_count: 0,
         routine_count: 0,
+        skill_count: 0,
+        template_slug: null,
         working: false,
         waiting_count: 0,
         last_activity_at: null,
@@ -221,6 +292,75 @@ export class FakeTeammates {
       this.memories.set(teammate_id, next);
       answer({ deleted });
     },
+    "teammate.templates": (_params, { answer }) =>
+      answer({
+        categories: this.templateCategories,
+        templates: this.templates.map((item) => item.summary),
+      }),
+    "teammate.template_get": ({ slug }, { answer, refuse }) => {
+      const found = this.templates.find((item) => item.summary.slug === slug);
+      if (!found) {
+        refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: `No template '${slug}'.` });
+        return;
+      }
+      answer({ template: found });
+    },
+    "teammate.create_from_template": ({ slug }, { answer, refuse }) => {
+      const found = this.templates.find((item) => item.summary.slug === slug);
+      if (!found) {
+        refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: `No template '${slug}'.` });
+        return;
+      }
+      const id = `tm_${this.nextId++}`;
+      const created: TeammateView = {
+        id,
+        name: found.summary.name,
+        label:
+          found.summary.categories.find((c) => c !== "From Grok Bot Team") ?? found.summary.title,
+        description: found.summary.description,
+        avatar_color: found.summary.avatar_color,
+        avatar_shape: found.summary.avatar_shape,
+        is_primary: false,
+        hidden: false,
+        pinned: false,
+        session_id: `session-${id}`,
+        model_override: null,
+        effort_override: null,
+        created_by_teammate_id: null,
+        created_at: 0,
+        updated_at: 0,
+        memory_count: found.memories.length,
+        routine_count: found.routines.length,
+        skill_count: found.skills.length,
+        template_slug: found.summary.slug,
+        working: false,
+        waiting_count: 0,
+        last_activity_at: null,
+      };
+      this.teammates.push(created);
+      this.memories.set(
+        id,
+        found.memories.map((m, i) => ({
+          id: `tmem_${this.nextId++}_${i}`,
+          teammate_id: id,
+          kind: m.kind === "profile" ? "profile" : "journal",
+          fact: m.content,
+          learned_at: 0,
+          source_session_id: created.session_id,
+        })),
+      );
+      this.skills.set(
+        id,
+        found.skills.map((s) => ({
+          slug: s.slug,
+          name: s.name,
+          description: s.description,
+          content: s.content,
+        })),
+      );
+      answer({ teammate: created });
+    },
+    "teammate.skills": ({ id }, { answer }) => answer({ skills: this.skills.get(id) ?? [] }),
     "teammate.attention": ({ teammate_id, include_hidden }, { answer }) => {
       const hiddenIds = new Set(this.teammates.filter((m) => m.hidden).map((m) => m.id));
       const items = this.attention.filter(

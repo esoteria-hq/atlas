@@ -1,11 +1,13 @@
 {
   "name": "schedule-an-interview-loop",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "mr-toms",
       "skill": "Schedule an interview loop",
       "category": "Recruiting & People",
+      "exact_copy": true,
       "appearances": [
         "mr-toms"
       ],

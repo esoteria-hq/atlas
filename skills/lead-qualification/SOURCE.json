@@ -1,11 +1,13 @@
 {
   "name": "lead-qualification",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "leadsworth",
       "skill": "Score and qualify leads",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "leadsworth"
       ],

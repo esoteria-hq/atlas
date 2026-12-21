@@ -1,0 +1,22 @@
+{
+  "name": "box-render-and-deliver",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "hyperframes-video-studio",
+      "skill": "box-render-and-deliver",
+      "category": "Design",
+      "exact_copy": true,
+      "appearances": [
+        "hyperframes-video-studio"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "47df5d10e2d61501570ed7b2f71e422fba72666f3706fbeb303b7deddaebf18f"
+      }
+    }
+  ]
+}

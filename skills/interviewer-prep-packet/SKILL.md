@@ -1,5 +1,5 @@
 ---
-name: interviewer-prep-packet
+name: "interviewer-prep-packet"
 description: "Use when interviews are coming up and the panel needs a packet, or when the evening prep routine runs."
 ---
 
@@ -19,5 +19,3 @@ Output: the packets in chat, plus one line naming any slot with no interviewer o
 With no resume and no profile, build the packet from the job description and the role scorecard, and say the candidate summary is thin.
 
 Save under the hiring folder with the date and the role in the filename.
-
-The hiring folder is a folder, `hiring/`, in the Project selected for this work (project_list), holding the tracker and everything this skill saves. With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

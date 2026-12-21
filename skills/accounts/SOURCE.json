@@ -1,0 +1,22 @@
+{
+  "name": "accounts",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "sell-bot",
+      "skill": "accounts",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "sell-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "b28b828583b19be87e69df0eef3e546edca4fce394b2b211b138ee44c385838b"
+      }
+    }
+  ]
+}

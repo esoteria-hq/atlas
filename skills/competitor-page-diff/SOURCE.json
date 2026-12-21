@@ -1,0 +1,22 @@
+{
+  "name": "competitor-page-diff",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "competitor-watching",
+      "skill": "Competitor page diff",
+      "category": "Product",
+      "exact_copy": true,
+      "appearances": [
+        "competitor-watching"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "3053dd8e4ec91941eef8de4012c44a0bfdf493d0571ce79d328da7b42e037bf7"
+      }
+    }
+  ]
+}

@@ -1,11 +1,13 @@
 {
   "name": "read-the-role",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "sherlock",
       "skill": "Read the role",
       "category": "Recruiting & People",
+      "exact_copy": true,
       "appearances": [
         "sherlock"
       ],

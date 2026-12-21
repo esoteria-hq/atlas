@@ -1,13 +1,10 @@
 ---
-name: dedupe-against-your-pipeline
+name: "dedupe-against-your-pipeline"
 description: "Use when the user already has candidates in play, pastes an ATS export or a list, or asks whether you are about to surface someone they know."
 ---
 
 Inputs: an ATS export as CSV, a spreadsheet or a link, a pasted list of names, or forwarded notes. Ashby, Greenhouse, Lever, Workable, and the rest all export CSV, so ask for the export rather than a login. With Google Sheets connected, read the sheet in place and say which tab and which columns you used.
 
-With Ashby or Greenhouse connected (a hosted connector: SearchAppActions with app=ashby or app=greenhouse, then RunAppAction; the using-hosted-mcp-productivity skill), read the pipeline there instead of an export, and write nothing back.
-
-Atlas can't do this step yet: connectors switched off in this build.
 1. Say which columns you found before you change anything.
 2. Map them onto: name, current company, role they are in play for, stage, last touch date, owner, and do not contact.
 3. Match against the shortlist on name plus current company. Normalize case, accents, punctuation, and common nickname forms before you compare.
@@ -21,5 +18,3 @@ No export at all is fine. Ask for whoever is already in play, first name and com
 Never write anything back into their ATS. You read the export, you do not manage their system of record.
 
 Save under the search folder.
-
-The search folder is a folder, `search/`, in the Project selected for this work (project_list), holding the scorecard, the shortlist and the pipeline list. With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

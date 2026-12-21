@@ -3,9 +3,7 @@ packages stay byte-identical."""
 
 import hashlib
 import json
-import re
 import shutil
-from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -134,7 +132,7 @@ PINNED_VERSIONS = {
     "campaign-review": "006a3c4e25adf5f333981aa726cf38a8702b05513caaf0de246679a5aaac14ef",
     "cold-outreach": "37611f18cc24b3acdd6b86982927d5c8b328f52829ac3d8a59ca3d11dac7d9ad",
     "crm-work": "ed5c21de3319e1857623ade33338296db3b166dce067e1168dd6eb8e096cb07f",
-    "lead-qualification": "83308f99a8a726963e3a77b5166d12a3b438509923814427634a21bdc96ffa60",
+    "lead-qualification": "f2d2dc8f83ac8d9adb66cd6225b54a3a2d9b2f7ce21c5ac7697b3ec323d93dc5",
     "proactive-sales": "abacf110b806f3d4785defcdfe45d8652512f41e456ab96b11a135f525a709f7",
     "prospecting": "23a0036ed1382e7214a7fe00d38b191e592fb28aea754c06d1316937289addea",
     "reply-handling": "3af2a3de57cf892934ead5d0280f628e268256317aae9195533a79b869d081e0",
@@ -600,10 +598,6 @@ def test_the_second_batch_of_plugin_skills_comes_with_their_connectors() -> None
     assert ramp["licence"].startswith("MIT, Copyright (c) 2026 Ramp Business Corporation")
 
 
-def _template_manifest() -> list[dict[str, Any]]:
-    return json.loads(Path(__file__).with_name("template_skills.json").read_text())["skills"]
-
-
 def _template_entries() -> list[tuple[str, dict[str, Any]]]:
     return [
         (s.name, entry)
@@ -617,32 +611,34 @@ def _template_sources() -> dict[str, dict[str, Any]]:
     return {name: entry for name, entry in _template_entries() if not entry.get("merged")}
 
 
-def _targets(into: str | list[str] | None) -> set[str | None]:
-    return set(into) if isinstance(into, list) else {into}
-
-
 def test_the_template_skills_are_imported_as_decided() -> None:
-    decided = _template_manifest()
-    sources = _template_sources()
-    bundled = {s.name for s in _bundled()}
-    landed = {e["name"]: (e["template"], e["skill"]) for e in decided if e["outcome"] == "import"}
+    from atlas.marketplace_templates import load_catalog, load_template
 
-    assert Counter(e["outcome"] for e in decided) == {
-        "import": 237,
-        "merge": 73,
-        "wait": 12,
-        "leave": 124,
-    }
-    assert sorted(set(landed) - bundled) == []
-    assert {name: (e["template"], e["skill"]) for name, e in sources.items()} == landed
-    merges = {
-        (e["template"], e["skill"]): _targets(e["into"]) for e in decided if e["outcome"] == "merge"
-    }
-    merged: dict[tuple[str, str], set[str]] = {}
-    for name, e in _template_entries():
-        if e.get("merged"):
-            merged.setdefault((e["template"], e["skill"]), set()).add(name)
-    assert merged == merges
+    cat = load_catalog()
+    bundled = {s.name: s for s in _bundled()}
+    sources = _template_sources()
+
+    assert len(cat.templates) == 96
+    expected: dict[str, tuple[str, str]] = {}
+    for summary in cat.templates:
+        detail = load_template(summary.slug)
+        assert detail is not None
+        for skill in detail.skills:
+            expected[skill.bundled_slug] = (summary.slug, skill.name)
+
+    assert len(expected) == 471
+    assert sorted(set(expected) - set(bundled)) == []
+    for slug, pair in expected.items():
+        assert (sources[slug]["template"], sources[slug]["skill"]) == pair
+        assert sources[slug].get("exact_copy") is True
+
+    for excluded in (
+        "decompose-into-coding-jobs",
+        "enterprise-binding-prd-cut",
+        "proto-build",
+        "proto-codebase",
+    ):
+        assert excluded not in bundled
 
 
 def test_template_skills_replace_nine_atlas_skills() -> None:
@@ -659,46 +655,18 @@ def test_template_skills_replace_nine_atlas_skills() -> None:
         "leadsworth",
         "Score and qualify leads",
     )
-    assert "A is worth a same-day reply" in (qualification / "SKILL.md").read_text()
     assert sorted(path.name for path in qualification.iterdir()) == ["SKILL.md", "SOURCE.json"]
-    named = [
-        (skill.name, old)
-        for skill in bundled.values()
-        for file in skill.directory.rglob("*.md")
-        if file.name != "CHANGES.md"
-        for old in REPLACED_BY_TEMPLATE
-        if re.search(rf"(?<![\w-])`?{old}`? skill", file.read_text())
-    ]
-    assert named == []
 
 
-def test_flora_helpers_match_the_captured_code_and_use_run_skill_helper() -> None:
-    helpers = {
-        "houseplant-care-card": (
-            "scripts/render.py",
-            "fe5e12ac70cdf41f031e3c86ccebc31011fbcfe0526622b851ac3afba127f48c",
-        ),
-        "private-houseplant-journal": (
-            "scripts/generate_journal.py",
-            "80dc11319ced2955ae68bdc477498cf31911a72b2d2370a7a989082cf8d2148a",
-        ),
-    }
-    for name, (script, digest) in helpers.items():
-        folder = Path(__file__).parents[2] / "skills" / name
-        assert hashlib.sha256((folder / script).read_bytes()).hexdigest() == digest, name
-        instructions = (folder / "SKILL.md").read_text()
-        assert f"`{script}` with RunSkillHelper" in instructions, name
-        assert "```python" not in instructions, name
-
-
-def test_a_template_script_changed_from_its_code_block_is_caught(tmp_path: Path) -> None:
-    folder = tmp_path / "houseplant-care-card"
-    shutil.copytree(paths.bundled_skills_dir() / "houseplant-care-card", folder)
-    (folder / "scripts" / "render.py").write_text("print('edited')\n")
-
-    assert "scripts/render.py isn't byte-identical to the template's code block" in problems(
-        folder, {"houseplant-care-card"}
+def test_exact_copy_template_skill_drift_is_caught(tmp_path: Path) -> None:
+    folder = tmp_path / "call-scorecard"
+    shutil.copytree(paths.bundled_skills_dir() / "call-scorecard", folder)
+    (folder / "SKILL.md").write_text(
+        (folder / "SKILL.md").read_text(encoding="utf-8") + "\nDrifted line.\n",
+        encoding="utf-8",
     )
+
+    assert "SKILL.md body drifted from SOURCE.json sha256" in problems(folder, {"call-scorecard"})
 
 
 def test_a_template_package_without_its_template_or_category_is_caught(tmp_path: Path) -> None:

@@ -1,25 +1,22 @@
 {
   "name": "product-walk",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "startup-qa-bot",
       "skill": "product-walk",
       "category": "Product",
+      "exact_copy": true,
       "appearances": [
         "startup-qa-bot"
       ],
       "files": [
-        "SKILL.md",
-        "scripts/qa.py"
+        "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "46b7b9471445120378b34f9f828587975d0161431425043c6b22e35b3e083e4b",
-        "scripts/qa.py": "f3f2716b62a0134b432eaaa1e9a43856a7d54be0a45e8fae8427c68a9a13606b"
-      },
-      "scripts_from": [
-        "qa-scripts"
-      ]
+        "SKILL.md": "075f62a01ec331bbb06acfebead3666faa3731a0e67d42adfe9fc108547aee63"
+      }
     }
   ]
 }

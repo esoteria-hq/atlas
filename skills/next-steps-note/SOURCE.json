@@ -1,11 +1,13 @@
 {
   "name": "next-steps-note",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "call-follow-ups",
       "skill": "next-steps-note",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "call-follow-ups"
       ],

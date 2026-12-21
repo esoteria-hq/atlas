@@ -1,0 +1,22 @@
+{
+  "name": "prospect-queue",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "sequencer",
+      "skill": "prospect-queue",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "sequencer"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "3c3ee7c6aebff9262895652c3bb533467d214949220d975b97344be7a0bcd99d"
+      }
+    }
+  ]
+}

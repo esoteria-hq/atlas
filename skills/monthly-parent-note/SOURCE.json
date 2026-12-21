@@ -1,0 +1,22 @@
+{
+  "name": "monthly-parent-note",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "tradbot-2",
+      "skill": "Monthly parent note",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "tradbot-2"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "b2cec426aba7f2d638392e92bc208e98a36266697469ae6eb7a513685e2c55a3"
+      }
+    }
+  ]
+}

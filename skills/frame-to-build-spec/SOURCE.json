@@ -1,11 +1,13 @@
 {
   "name": "frame-to-build-spec",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "figma-bro",
       "skill": "Frame to build spec",
       "category": "Design",
+      "exact_copy": true,
       "appearances": [
         "figma-bro"
       ],

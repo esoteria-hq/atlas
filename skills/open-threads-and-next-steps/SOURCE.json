@@ -1,0 +1,22 @@
+{
+  "name": "open-threads-and-next-steps",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "account-book",
+      "skill": "Open threads and next steps",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "account-book"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "b2713f24d9cb15ce166e1b86197214acf3949eb8f03ec5524a89f54644882059"
+      }
+    }
+  ]
+}

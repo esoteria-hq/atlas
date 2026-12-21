@@ -1,11 +1,13 @@
 {
   "name": "build-the-x-watch-list",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "x-brief",
       "skill": "Build the X watch list",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "x-brief"
       ],

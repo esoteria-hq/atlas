@@ -1,11 +1,13 @@
 {
   "name": "extra-recurring-checks",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "seo-aeo-desk",
       "skill": "Extra recurring checks",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "seo-aeo-desk"
       ],

@@ -1,11 +1,13 @@
 {
   "name": "ad-review-sheet",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "performance-marketer",
       "skill": "review-sheet",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "performance-marketer"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "44f9e51f4b119d20f7fdefa1aed0e816d10497866d0c430080f828f5e0570c60"
+        "SKILL.md": "cba0090872af43b8d0785f56ecfeaac6b9c841432d854c6e309fd5e5708ac405"
       }
     }
   ]

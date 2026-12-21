@@ -1,11 +1,13 @@
 {
   "name": "houseplant-weekly-collection-news",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "flora",
       "skill": "Houseplant weekly collection news",
       "category": "Personal",
+      "exact_copy": true,
       "appearances": [
         "flora"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "92625eb524097b277ec68a82b027ee749f91ae60d9a9174fb6048849d498b1ae"
+        "SKILL.md": "7c40cde327821b49a642fc6ae71bd5f9616c00ba82409f849b6374cc6038b14a"
       }
     }
   ]

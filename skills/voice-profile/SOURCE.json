@@ -1,0 +1,22 @@
+{
+  "name": "voice-profile",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "call-follow-ups",
+      "skill": "voice-profile",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "call-follow-ups"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "75f66d368c9f60c4d5e0dff3a2fbc1f7ff3bc21176147df70909a915e88a37c0"
+      }
+    }
+  ]
+}

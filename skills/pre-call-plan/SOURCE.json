@@ -1,11 +1,13 @@
 {
   "name": "pre-call-plan",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "sales-call-coach",
       "skill": "Pre-call plan",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "sales-call-coach"
       ],

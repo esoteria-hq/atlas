@@ -1,0 +1,22 @@
+{
+  "name": "2027-jumpstart-bot--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "2027-jumpstart-bot",
+      "skill": "getting-started",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "2027-jumpstart-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "8cd42416a1bb11fc371ab2abbaf9e0d8448b08072183f62ac49b06909b9afc2b"
+      }
+    }
+  ]
+}

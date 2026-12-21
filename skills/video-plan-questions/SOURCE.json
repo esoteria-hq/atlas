@@ -1,0 +1,22 @@
+{
+  "name": "video-plan-questions",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "video-director",
+      "skill": "video-plan-questions",
+      "category": "Product",
+      "exact_copy": true,
+      "appearances": [
+        "video-director"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "766c134a8d589dac126916914697c661d50ef5aac3415947cd4cbab71ecc6e75"
+      }
+    }
+  ]
+}

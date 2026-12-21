@@ -1,6 +1,6 @@
 ---
-name: post-event-recap
-description: "Use in the days after an event, or when a recap routine the user set up runs: attendance against target, spend against budget, what worked, and the follow-ups."
+name: "post-event-recap"
+description: "Use in the days after the event, or when the recap routine runs: attendance against target, spend against budget, what worked, and the follow-ups."
 ---
 
 Inputs: the guest list, the vendor tracker, the guest travel sheet, the measures set in the brief, and whatever the user tells you about how it went.
@@ -15,6 +15,6 @@ Inputs: the guest list, the vendor tracker, the guest travel sheet, the measures
 
 Output: the recap, plus the follow-up drafts ready to copy.
 
-Fallbacks: no attendance number means you run the recap on registrations and mark every figure that depends on it. A thank you, a follow-up, or a survey goes out only when the user asks, each on Atlas's card for that send.
+Fallbacks: no attendance number means you run the recap on registrations and mark every figure that depends on it. Never send a thank you, a follow-up, or a survey without a yes.
 
-Save it as the dated recap in the event's folder (`events/<event>-<date>/` in the Project selected for this work, project_list), and carry the show rate, the dietary counts, and the vendor notes forward so the next event starts smarter.
+Save under the event folder as the dated recap, and carry the show rate, the dietary counts, and the vendor notes forward so the next event starts smarter.

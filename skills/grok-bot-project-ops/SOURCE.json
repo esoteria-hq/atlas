@@ -1,0 +1,22 @@
+{
+  "name": "grok-bot-project-ops",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "projects-manager",
+      "skill": "Grok Bot project ops",
+      "category": "Engineering",
+      "exact_copy": true,
+      "appearances": [
+        "projects-manager"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "70f9db64595f0f1f47874a9764e5144610af9a65a48e7d878d0b5adfa0ba4e0b"
+      }
+    }
+  ]
+}

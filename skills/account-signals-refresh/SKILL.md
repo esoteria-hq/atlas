@@ -1,6 +1,6 @@
 ---
-name: account-signals-refresh
-description: "Use when the user asks what is new at one account, before briefing an account you have researched before, or when a weekly signals routine the user set up runs. It checks one account; a scan of every account at once is signal-scan."
+name: "account-signals-refresh"
+description: "Use when the user asks what is new at an account, before briefing an account you have researched before, or when the weekly signals routine runs."
 ---
 
 Inputs: the account list, each account file, and the date of the last check.
@@ -9,7 +9,7 @@ Default bar for what counts, used unless the user gave you their own: funding or
 
 1. Read the account file and the date of your last check. Never work out what is new from memory.
 2. Check each company's own newsroom, blog, and careers page first, then the open web for anything since that date.
-3. Save what you found with today's date before you write the summary. That is what the next check compares against. In a routine run, also record the check's date with UpdateRoutineProgress, which the next run reads first.
+3. Save what you found with today's date before you write the summary. That is what the next check compares against.
 4. Keep only what clears the bar. Date every item from the source's own date and say when a date is approximate.
 5. Write one line per signal: the account, what happened, the date, the source URL, and what it means for this deal in plain words.
 
@@ -17,4 +17,4 @@ Output: signals grouped by account, newest first, then one line naming the accou
 
 Fallbacks: an account with no public news in the window gets one quiet line, never a padded section. Paywalled coverage gets named as paywalled instead of summarized from its headline. A rumor stays a rumor and gets labeled as one.
 
-Save every signal dated into the account file, and say which part of the account plan a signal should change. The account files are `accounts/<company>.md` in the Project selected for this work (project_list). With no Project selected, keep them in this task's folder and tell the user they won't carry into another chat until they select a Project for them.
+Save every signal dated into the account file, and say which part of the account plan a signal should change.

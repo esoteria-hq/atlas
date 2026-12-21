@@ -1,5 +1,5 @@
 ---
-name: video-delivery-check
+name: "video-delivery-check"
 description: "Use before every delivery, or when the user asks to check a finished video for sync, glitches, and loudness."
 ---
 
@@ -13,12 +13,10 @@ Before every delivery, and when the user asks to check a finished video. For a v
 2. Full transcript diff: no repeated or missing lines, and captions match the speech.
 3. A/V sync measured at every cut.
 4. Frame checks before and after every cut for zoom jumps and glitches.
-
 5. Freeze and black checks, especially at the end (ffmpeg freezedetect and blackdetect).
 6. Re-check the best-take choices against all raw takes.
 7. Overlay timing and centering.
-
-8. Loudness against the targets in the `video-cut-and-render` skill.
+8. Loudness against the targets in cut-and-render.
 Verify every finding with extracted frames and audio before reporting it.
 
 ## Output

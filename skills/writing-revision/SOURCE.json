@@ -1,11 +1,13 @@
 {
   "name": "writing-revision",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "writing-bot",
       "skill": "Writing revision",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "writing-bot"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "abed32d4169fdd4ca18d2968debd7b6a289b6378ace18329b3f53433b2f4fa0e"
+        "SKILL.md": "f86bcd95b022875d7ba56c009b494b6e2679dcb636f2f10896c9f99f386060b4"
       }
     }
   ]

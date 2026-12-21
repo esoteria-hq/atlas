@@ -1,0 +1,22 @@
+{
+  "name": "resync",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "import-bot",
+      "skill": "resync",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "import-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "5e2f9f5a4b1dfbc9867dde7137a27ddccd36ee67337a066d1ec78d1f8f3c1bf4"
+      }
+    }
+  ]
+}

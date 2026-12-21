@@ -1,0 +1,22 @@
+{
+  "name": "conversation-to-action",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "follow-through-agent",
+      "skill": "conversation-to-action",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "follow-through-agent"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c01cc81d8c35ea15515829ef2754324733541e2f5b2e3ba407f013b5f01ae6e0"
+      }
+    }
+  ]
+}

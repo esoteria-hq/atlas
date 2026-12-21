@@ -1,0 +1,22 @@
+{
+  "name": "website-ops--evidence-media",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "website-ops",
+      "skill": "evidence-media",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "website-ops"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "90fd78523c7731ae225d458843e3e5eaff7f921ab027ed65f2106332dbd5e9e1"
+      }
+    }
+  ]
+}

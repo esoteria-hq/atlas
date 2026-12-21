@@ -1,11 +1,13 @@
 {
   "name": "dedupe-against-your-pipeline",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "sherlock",
       "skill": "Dedupe against your pipeline",
       "category": "Recruiting & People",
+      "exact_copy": true,
       "appearances": [
         "sherlock"
       ],

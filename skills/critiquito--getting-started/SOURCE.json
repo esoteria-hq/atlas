@@ -1,0 +1,22 @@
+{
+  "name": "critiquito--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "critiquito",
+      "skill": "Getting started",
+      "category": "Design",
+      "exact_copy": true,
+      "appearances": [
+        "critiquito"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "60b2acfcaba476067d49962c218a55c03d1327be2f8946806c6eb7cf7164357f"
+      }
+    }
+  ]
+}

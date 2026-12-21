@@ -1,11 +1,13 @@
 {
   "name": "pull-a-short-clip",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "image-gen-bot",
       "skill": "Pull a short clip",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "image-gen-bot"
       ],

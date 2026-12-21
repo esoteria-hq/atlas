@@ -1,5 +1,5 @@
 ---
-name: read-the-slide-template
+name: "read-the-slide-template"
 description: "Use when the user links, uploads, or describes the deck their recap should look like, or when they want to change the layout you have been copying."
 ---
 
@@ -16,5 +16,3 @@ Output: the template profile they confirmed, plus one example slide filled with 
 Fallbacks: a link you cannot open gets an ask for an export or a screenshot. A PDF is enough, you only need the shape. Figma, Google Slides, and Drive all work if connected, and none of them is required. Never restyle their deck and never add slides they did not ask for.
 
 Save the template profile under the recaps folder.
-
-The recaps folder is a folder, `recaps/`, in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

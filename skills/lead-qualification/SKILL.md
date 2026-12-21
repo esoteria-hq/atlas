@@ -1,9 +1,9 @@
 ---
-name: lead-qualification
+name: "lead-qualification"
 description: "Use when leads need a fit score and a tier, on intake or whenever the user asks which leads to work first."
 ---
 
-Inputs: the lead ledger, or the leads in hand (a pasted list, a file, a campaign's prospects), and the user's fit rules from memory. Their ideal customer and hard exclusions in the seller-context skill count as fit rules.
+Inputs: the lead ledger and the user's fit rules from memory.
 
 Default fit rules, used until they give you their own: a work email on a company domain, a title with budget or buying authority for what they sell, company size and industry inside the range they named, a country they sell into, and a source that has converted before.
 
@@ -18,4 +18,4 @@ Output: the scored ledger plus a ranked shortlist of the A leads with the reason
 
 When the user disagrees with a score, take the correction, update the fit rules in memory, and re-score the whole list instead of patching the one row.
 
-Save the scored ledger in a `lead-desk/` folder in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.
+Save the scored ledger under the lead desk folder.

@@ -1,11 +1,13 @@
 {
   "name": "share-the-shortlist",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "sherlock",
       "skill": "Share the shortlist",
       "category": "Recruiting & People",
+      "exact_copy": true,
       "appearances": [
         "sherlock"
       ],

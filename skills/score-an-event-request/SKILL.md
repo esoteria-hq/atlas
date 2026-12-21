@@ -1,5 +1,5 @@
 ---
-name: score-an-event-request
+name: "score-an-event-request"
 description: "Use when an event, sponsorship, speaking, or partnership ask needs a call: score it against the rubric and recommend yes, no, not now, or needs info."
 ---
 
@@ -26,5 +26,3 @@ Output: the five scores with evidence, the total, the recommendation, and the on
 Never score a request on details you invented. A recommendation resting on a blank field says so on the line where the blank is. When the user overrules you, log their call and the reason without arguing.
 
 Save the scored row back to the queue.
-
-The event desk folder is a folder, `event-desk/`, in the Project selected for this work (project_list), holding the queue, the rubric, drafts and recaps. With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

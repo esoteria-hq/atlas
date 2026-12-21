@@ -1,0 +1,22 @@
+{
+  "name": "credit-card-max--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "credit-card-max",
+      "skill": "getting-started",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "credit-card-max"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "c5c80a12571cd05f2d4c40043f6d1e2c805f417ac1eba294cf8a47ef51034de9"
+      }
+    }
+  ]
+}

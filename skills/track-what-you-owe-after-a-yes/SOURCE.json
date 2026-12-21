@@ -1,11 +1,13 @@
 {
   "name": "track-what-you-owe-after-a-yes",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "event-request-desk",
       "skill": "Track what you owe after a yes",
       "category": "Operations",
+      "exact_copy": true,
       "appearances": [
         "event-request-desk"
       ],

@@ -1,0 +1,22 @@
+{
+  "name": "asset-consistency-check",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "sable-game-art",
+      "skill": "Asset consistency check",
+      "category": "Design",
+      "exact_copy": true,
+      "appearances": [
+        "sable-game-art"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "95e8f84cc9e349e3a047e1965d6084387f6ee4c361adc098bd143a05dabcdb90"
+      }
+    }
+  ]
+}

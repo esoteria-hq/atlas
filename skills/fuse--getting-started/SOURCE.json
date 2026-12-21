@@ -1,0 +1,22 @@
+{
+  "name": "fuse--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "fuse",
+      "skill": "Getting started",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "fuse"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "27bdc4906320fd9a5b0a2d801db885d9581f3908c31e5be444a28c5727732159"
+      }
+    }
+  ]
+}

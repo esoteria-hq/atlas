@@ -1,0 +1,22 @@
+{
+  "name": "video-workflows",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "hyperframes-video-studio",
+      "skill": "video-workflows",
+      "category": "Design",
+      "exact_copy": true,
+      "appearances": [
+        "hyperframes-video-studio"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "cb85d90f86c3cc6c7a81959938f42aa416333af3a54619d81f91da36dbb21724"
+      }
+    }
+  ]
+}

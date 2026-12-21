@@ -29,9 +29,17 @@ const COLOR_MAP: Readonly<Record<string, TeammateColorId>> = {
   violet: "violet",
   ink: "graphite",
   slate: "graphite",
+  gray: "graphite",
+  black: "graphite",
   blue: "cobalt",
+  cyan: "sky",
+  green: "emerald",
+  yellow: "amber",
+  brown: "amber",
+  red: "crimson",
   rose: "crimson",
   coral: "crimson",
+  magenta: "orchid",
 };
 
 export function resolveAvatarColor(color?: string | null): TeammateColorId {

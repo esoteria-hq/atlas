@@ -1,11 +1,13 @@
 {
   "name": "component-library-audit",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "figma-bro",
       "skill": "Component library audit",
       "category": "Design",
+      "exact_copy": true,
       "appearances": [
         "figma-bro"
       ],

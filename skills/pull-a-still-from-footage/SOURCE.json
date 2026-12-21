@@ -1,11 +1,13 @@
 {
   "name": "pull-a-still-from-footage",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "image-gen-bot",
       "skill": "Pull a still from footage",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "image-gen-bot"
       ],

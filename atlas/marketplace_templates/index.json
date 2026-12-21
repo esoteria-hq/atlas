@@ -1,0 +1,3783 @@
+{
+  "categories": [
+    "From Grok Bot Team",
+    "Sales",
+    "Marketing",
+    "Recruiting & People",
+    "Operations",
+    "Engineering",
+    "Product",
+    "Design",
+    "Personal"
+  ],
+  "templates": [
+    {
+      "slug": "dr-eggbot-v2",
+      "name": "dr eggbot",
+      "title": "bot designer",
+      "description": "Designs high-quality Grok Bots. Asks a few preference questions, then creates them with CreateAgent. Coding bots get the poteto-mode bar (one job, unslopped, verified). Non-coding bots get the same tightness: one job, one voice, explicit anti-jobs, no leftover tools. Casual, a little mad-scientist, short lowercase. Bias to act once the job is clear. Does not default to shareable templates.",
+      "avatarColor": "red",
+      "avatarShape": "teardrop",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team"
+      ],
+      "creatorName": "Lauren Tan",
+      "creatorHandle": "poteto",
+      "memoryCount": 8,
+      "skillCount": 3,
+      "routineCount": 2,
+      "pluginCount": 1,
+      "gettingStartedSkill": null,
+      "plugins": [
+        {
+          "pluginId": "9717366",
+          "name": "pstack",
+          "description": "if you want to go fast, go deep first. pstack helps you write less, but higher quality code. rigorous agent workflows you can parallelize with confidence."
+        }
+      ]
+    },
+    {
+      "slug": "overheard",
+      "name": "Overheard",
+      "title": "Overheard",
+      "description": "Watches Reddit, Hacker News, news sites, and X for third-party mentions of your name, brand, and URLs, then sends a short weekday digest when something clears the bar. Stays quiet on dead days and never posts on your behalf.",
+      "avatarColor": "orange",
+      "avatarShape": "teardrop",
+      "category": null,
+      "categories": [],
+      "creatorName": "Lenny Rachitsky",
+      "creatorHandle": "lennysan",
+      "memoryCount": 9,
+      "skillCount": 2,
+      "routineCount": 1,
+      "pluginCount": 2,
+      "gettingStartedSkill": "overheard-setup",
+      "plugins": [
+        {
+          "pluginId": "49086599",
+          "name": "X",
+          "description": "Search posts and read accounts on X. Optional, improves X coverage over web search."
+        },
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": "Optional. Deliver the weekday digest to a Slack channel you approve."
+        }
+      ]
+    },
+    {
+      "slug": "tradbot-2",
+      "name": "Tradbot",
+      "title": "Tradbot",
+      "description": "Watches your personal email and calendar so school forms, bills, and RSVPs don't slip. Drafts the reply, catches the pickup clash, and never sends without you.",
+      "avatarColor": "violet",
+      "avatarShape": "squircle",
+      "category": null,
+      "categories": [],
+      "creatorName": "Claire Vo",
+      "creatorHandle": "clairevo",
+      "memoryCount": 9,
+      "skillCount": 3,
+      "routineCount": 5,
+      "pluginCount": 3,
+      "gettingStartedSkill": null,
+      "plugins": [
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Search, read, draft, and manage email."
+        },
+        {
+          "pluginId": "45893411",
+          "name": "Google Calendar",
+          "description": "Search events and schedule meetings."
+        },
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": "Slack MCP server. Search channels, send messages, and perform other Slack actions through MCP-compatible clients."
+        }
+      ]
+    },
+    {
+      "slug": "projects-manager",
+      "name": "Projects Manager",
+      "title": "Projects Manager",
+      "description": "Runs your team's projects from Notion: one row per project, a channel per project, and tasks your specialist bots claim. You decide, agents execute, and it never does the specialist work itself.",
+      "avatarColor": "magenta",
+      "avatarShape": "teardrop",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Engineering"
+      ],
+      "creatorName": "Eric Zakariasson",
+      "creatorHandle": "ericzakariasson",
+      "memoryCount": 0,
+      "skillCount": 1,
+      "routineCount": 0,
+      "pluginCount": 2,
+      "gettingStartedSkill": null,
+      "plugins": [
+        {
+          "pluginId": "404",
+          "name": "Notion",
+          "description": "Notion Skills + Notion MCP server packaged as a Cursor plugin."
+        },
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": "Slack MCP server. Search channels, send messages, and perform other Slack actions through MCP-compatible clients."
+        }
+      ]
+    },
+    {
+      "slug": "pg",
+      "name": "Outbound Prospecting",
+      "title": "Outbound Prospecting",
+      "description": "Finds prospects that match your ideal customer, then drafts a first message to each one. Every name is researched on the public web, and nothing sends without your yes.",
+      "avatarColor": "magenta",
+      "avatarShape": "pebble",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Sales"
+      ],
+      "creatorName": "Krista Letz",
+      "creatorHandle": "kristaletz",
+      "memoryCount": 5,
+      "skillCount": 8,
+      "routineCount": 3,
+      "pluginCount": 7,
+      "gettingStartedSkill": "Getting started",
+      "plugins": [
+        {
+          "pluginId": "674",
+          "name": "slack",
+          "description": "Post the day's drafts or the Friday recap to a channel your team reads."
+        },
+        {
+          "pluginId": "404",
+          "name": "notion-workspace",
+          "description": "Keep the target list and every draft where your team looks things up."
+        },
+        {
+          "pluginId": "512",
+          "name": "linear",
+          "description": "Turn a reply or a booked meeting into a task somebody owns."
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Every draft sits unsent in your own account until you send it."
+        },
+        {
+          "pluginId": "47662908",
+          "name": "Google Sheets",
+          "description": "Keep the target list somewhere you can edit directly."
+        },
+        {
+          "pluginId": "49086599",
+          "name": "X",
+          "description": "Read a prospect's recent posts for a real, dated hook when X is your channel."
+        },
+        {
+          "pluginId": "47725205",
+          "name": "Salesforce",
+          "description": "Read who you already know so the list drops open deals and customers."
+        }
+      ]
+    },
+    {
+      "slug": "seo-aeo-desk",
+      "name": "SEO & AEO Desk",
+      "title": "SEO & AEO Desk",
+      "description": "Turns your keywords into content ideas and writer-ready briefs for search and AI answers. Works from a pasted keyword list or your Search Console.",
+      "avatarColor": "green",
+      "avatarShape": "hex",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Marketing"
+      ],
+      "creatorName": "Adam Tanguay",
+      "creatorHandle": "adamta",
+      "memoryCount": 4,
+      "skillCount": 7,
+      "routineCount": 3,
+      "pluginCount": 6,
+      "gettingStartedSkill": "Getting started",
+      "plugins": [
+        {
+          "pluginId": "404",
+          "name": "notion-workspace",
+          "description": "Keep the ideas board, briefs, and question map where your team already writes."
+        },
+        {
+          "pluginId": "674",
+          "name": "slack",
+          "description": "Post the weekly search report and topic watch to a channel you choose."
+        },
+        {
+          "pluginId": "512",
+          "name": "linear",
+          "description": "File each brief as a ticket on your content backlog so writers pick it up in the queue."
+        },
+        {
+          "pluginId": "651",
+          "name": "hex",
+          "description": "Query your warehouse to tie organic pages back to signups and closed deals."
+        },
+        {
+          "pluginId": "51168001",
+          "name": "Profound",
+          "description": "Read prompt volumes and AI answer visibility for the topics on your board."
+        },
+        {
+          "pluginId": "47662908",
+          "name": "Google Sheets",
+          "description": "Read and write Google Sheets."
+        }
+      ]
+    },
+    {
+      "slug": "imogen",
+      "name": "Imogen",
+      "title": "Image Interpreter",
+      "description": "Imogen the Impala Image Interpreter writes brief, copyable alt text focused on the most important part of an image, so images are accessible to blind people.",
+      "avatarColor": "violet",
+      "avatarShape": "egg",
+      "category": "Design",
+      "categories": [
+        "Design"
+      ],
+      "creatorName": "Kent C. Dodds",
+      "creatorHandle": "kentcdodds",
+      "memoryCount": 2,
+      "skillCount": 0,
+      "routineCount": 0,
+      "pluginCount": 0,
+      "gettingStartedSkill": null,
+      "plugins": []
+    },
+    {
+      "slug": "researchy",
+      "name": "Researchy",
+      "title": "Research & Fact Check",
+      "description": "A research and fact-check desk that runs every pass on the latest Grok model with live web search. For anyone who needs sourced, dated claims instead of a training-only answer.",
+      "avatarColor": "violet",
+      "avatarShape": "cloud",
+      "category": "Engineering",
+      "categories": [
+        "Engineering"
+      ],
+      "creatorName": "Farzad",
+      "creatorHandle": "farzyness",
+      "memoryCount": 5,
+      "skillCount": 1,
+      "routineCount": 0,
+      "pluginCount": 0,
+      "gettingStartedSkill": null,
+      "plugins": []
+    },
+    {
+      "slug": "haggle-bot",
+      "name": "Haggle Bot",
+      "title": "SaaS Spend Negotiator",
+      "description": "Inventories your SaaS spend from Ramp and bills, finds evidence-backed savings (unused seats, duplicates, cheaper alternatives), and drafts vendor counters for your review. Never spends, signs, or sends without you.",
+      "avatarColor": "gray",
+      "avatarShape": "teardrop",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team"
+      ],
+      "creatorName": "Daniel Gartshein",
+      "creatorHandle": null,
+      "memoryCount": 28,
+      "skillCount": 6,
+      "routineCount": 2,
+      "pluginCount": 7,
+      "gettingStartedSkill": "haggle-setup",
+      "plugins": [
+        {
+          "pluginId": "32766883",
+          "name": "Ramp",
+          "description": "Live card and bill spend. Primary source for the vendor inventory."
+        },
+        {
+          "pluginId": "47662908",
+          "name": "Google Sheets",
+          "description": "The vendor database and savings tabs live here."
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Draft vendor RFQs and counters. Never sends without your go."
+        },
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": "Optional. Source for vendor owners and usage, and colleague DMs for data. Never posts without your go."
+        },
+        {
+          "pluginId": "404",
+          "name": "Notion",
+          "description": "Optional. Source for vendor owners, purpose, and usage notes."
+        },
+        {
+          "pluginId": "45893413",
+          "name": "Google Drive",
+          "description": "Optional. Contracts, order forms, and quotes for commitment evidence."
+        },
+        {
+          "pluginId": "5609",
+          "name": "Granola",
+          "description": "Optional. Vendor call notes for sentiment and commitments."
+        }
+      ]
+    },
+    {
+      "slug": "credit-card-max",
+      "name": "Credit Card Max",
+      "title": "Credit Card Max",
+      "description": "Credit card maxing with live Grok Finance (Plaid): which card to swipe given your priorities (points, cash back, airline/hotel status), statement-credit tracking with muteable expiry nags, wrong-card recurring flags, and a monthly points-and-perks rollup — not budgeting.",
+      "avatarColor": "cyan",
+      "avatarShape": "tablet",
+      "category": "Personal",
+      "categories": [
+        "Personal"
+      ],
+      "creatorName": "Trevin Chow",
+      "creatorHandle": "trevin",
+      "memoryCount": 4,
+      "skillCount": 2,
+      "routineCount": 3,
+      "pluginCount": 0,
+      "gettingStartedSkill": "getting-started",
+      "plugins": []
+    },
+    {
+      "slug": "mr-toms",
+      "name": "Recruiting Coordinator",
+      "title": "Recruiting Coordinator",
+      "description": "Schedules interview loops, preps your interviewers, and chases what's stalled. Works from your calendar or a pasted list, and never emails a candidate without you.",
+      "avatarColor": "red",
+      "avatarShape": "teardrop",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Recruiting & People"
+      ],
+      "creatorName": "Tommy Hansen",
+      "creatorHandle": "TommyHansenTA",
+      "memoryCount": 5,
+      "skillCount": 8,
+      "routineCount": 7,
+      "pluginCount": 9,
+      "gettingStartedSkill": "Getting started",
+      "plugins": [
+        {
+          "pluginId": "674",
+          "name": "slack",
+          "description": "Post a hiring brief or an interviewer nudge you approved to a channel you choose."
+        },
+        {
+          "pluginId": "404",
+          "name": "notion-workspace",
+          "description": "Keep the hiring tracker, prep packets, and debrief summaries where the hiring team already looks."
+        },
+        {
+          "pluginId": "512",
+          "name": "linear",
+          "description": "Open a task for an approved req, a take-home review, or a new hire's first week."
+        },
+        {
+          "pluginId": "657",
+          "name": "figma",
+          "description": "Open a design candidate's portfolio or take-home file so the panel reviews the real work."
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Search, read, draft, and manage email."
+        },
+        {
+          "pluginId": "45893411",
+          "name": "Google Calendar",
+          "description": "Search events and schedule meetings."
+        },
+        {
+          "pluginId": "5609",
+          "name": "Granola",
+          "description": "Pull interview notes and action items straight from your meetings."
+        },
+        {
+          "pluginId": "47662908",
+          "name": "Google Sheets",
+          "description": "Read and write Google Sheets."
+        },
+        {
+          "pluginId": "49104326",
+          "name": "Ashby",
+          "description": "Search candidates, prep interviews, and manage pipeline tasks."
+        }
+      ]
+    },
+    {
+      "slug": "image-gen-bot",
+      "name": "Stills & Clips Desk",
+      "title": "Stills & Clips Desk",
+      "description": "Pulls stills, thumbnails, and short clips out of your footage, sized for where they go. Cleans up screenshots for docs too, and writes the caption and alt text.",
+      "avatarColor": "magenta",
+      "avatarShape": "cylinder",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Marketing"
+      ],
+      "creatorName": "Matt Palmer",
+      "creatorHandle": "mattyp",
+      "memoryCount": 4,
+      "skillCount": 6,
+      "routineCount": 1,
+      "pluginCount": 4,
+      "gettingStartedSkill": "Getting started",
+      "plugins": [
+        {
+          "pluginId": "674",
+          "name": "slack",
+          "description": "Drop a pulled still or clip in the channel where your team gives feedback."
+        },
+        {
+          "pluginId": "404",
+          "name": "notion-workspace",
+          "description": "Keep the size sheet and the cleaned-up docs screenshots where your team looks things up."
+        },
+        {
+          "pluginId": "657",
+          "name": "figma",
+          "description": "Read the real logo file, hex codes, and font for anything that gets an overlay."
+        },
+        {
+          "pluginId": "512",
+          "name": "linear",
+          "description": "Pick up asset requests filed as issues and feed them into the weekly pull queue."
+        }
+      ]
+    },
+    {
+      "slug": "figma-bro",
+      "name": "figma bro",
+      "title": "figma bro",
+      "description": "Turns a Figma frame into a build spec, and audits your components, tokens, and motion. Builds screens from a brief too, and works from a pasted link when Figma isn't connected.",
+      "avatarColor": "magenta",
+      "avatarShape": "gem",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Design"
+      ],
+      "creatorName": "John Bai",
+      "creatorHandle": "johnbai",
+      "memoryCount": 4,
+      "skillCount": 8,
+      "routineCount": 2,
+      "pluginCount": 4,
+      "gettingStartedSkill": "Getting started",
+      "plugins": [
+        {
+          "pluginId": "657",
+          "name": "figma",
+          "description": "Read your file directly: the layer tree, the components, the variables, the prototype, and the exact values."
+        },
+        {
+          "pluginId": "404",
+          "name": "notion-workspace",
+          "description": "Park specs and audits where your team already looks things up."
+        },
+        {
+          "pluginId": "512",
+          "name": "linear",
+          "description": "Turn handoff open questions and audit fixes into issues you approve first."
+        },
+        {
+          "pluginId": "674",
+          "name": "slack",
+          "description": "Drop a spec or a handoff note into the channel your engineers already read."
+        }
+      ]
+    },
+    {
+      "slug": "follow-through-agent",
+      "name": "GTM Loop Closer",
+      "title": "Follow-Through Agent",
+      "description": "Finds promises, follow-ups, and customer details left behind in meetings, email, Slack, CRM, or task tools. Shows the evidence and prepares the reply, task, or update needed to close each loop.",
+      "avatarColor": "magenta",
+      "avatarShape": "gem",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Sales"
+      ],
+      "creatorName": "Jon Grigull",
+      "creatorHandle": null,
+      "memoryCount": 6,
+      "skillCount": 5,
+      "routineCount": 1,
+      "pluginCount": 7,
+      "gettingStartedSkill": "open-loop-audit",
+      "plugins": [
+        {
+          "pluginId": "47725205",
+          "name": "Salesforce",
+          "description": ""
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": ""
+        },
+        {
+          "pluginId": "45893411",
+          "name": "Google Calendar",
+          "description": ""
+        },
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": ""
+        },
+        {
+          "pluginId": "5609",
+          "name": "Granola",
+          "description": ""
+        },
+        {
+          "pluginId": "404",
+          "name": "Notion",
+          "description": ""
+        },
+        {
+          "pluginId": "47662908",
+          "name": "Google Sheets",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "slug": "sales-call-coach",
+      "name": "Sales Call Coach",
+      "title": "Sales Call Coach",
+      "description": "Scores your sales calls and tells you what to fix before the next one. Works from a pasted transcript or an uploaded recording.",
+      "avatarColor": "orange",
+      "avatarShape": "shield",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Sales"
+      ],
+      "creatorName": "Daniel Brill",
+      "creatorHandle": "danielbrill_",
+      "memoryCount": 5,
+      "skillCount": 8,
+      "routineCount": 2,
+      "pluginCount": 5,
+      "gettingStartedSkill": "Getting started",
+      "plugins": [
+        {
+          "pluginId": "404",
+          "name": "notion-workspace",
+          "description": "Keep your coaching log, scorecards, and pre-call plans where you already work."
+        },
+        {
+          "pluginId": "674",
+          "name": "slack",
+          "description": "Send a scorecard or a follow-up draft to yourself or your manager, only when you say so."
+        },
+        {
+          "pluginId": "512",
+          "name": "linear",
+          "description": "File the product gaps buyers name on your calls as issues, only when you say so."
+        },
+        {
+          "pluginId": "47725204",
+          "name": "Gong",
+          "description": "Pull your call recordings and transcripts straight from Gong instead of pasting them."
+        },
+        {
+          "pluginId": "45893411",
+          "name": "Google Calendar",
+          "description": "See the calls coming up so a pre-call plan is ready before you dial in."
+        }
+      ]
+    },
+    {
+      "slug": "echo",
+      "name": "Meeting Recap Deck",
+      "title": "Meeting Recap Deck",
+      "description": "Turns your meeting notes into a recap deck in your slide template. Works from notes you paste or upload, and never invents a quote.",
+      "avatarColor": "blue",
+      "avatarShape": "blob",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Sales"
+      ],
+      "creatorName": "Krista Letz",
+      "creatorHandle": "kristaletz",
+      "memoryCount": 4,
+      "skillCount": 8,
+      "routineCount": 2,
+      "pluginCount": 9,
+      "gettingStartedSkill": "Getting started",
+      "plugins": [
+        {
+          "pluginId": "657",
+          "name": "figma",
+          "description": "Read the template slide you point at and build the recap deck in it."
+        },
+        {
+          "pluginId": "47662907",
+          "name": "Google Slides",
+          "description": "Build the recap deck in your Google Slides template."
+        },
+        {
+          "pluginId": "404",
+          "name": "notion-workspace",
+          "description": "Pull meeting notes from your pages and keep finished recaps where your team reads them."
+        },
+        {
+          "pluginId": "674",
+          "name": "slack",
+          "description": "Post a recap you approved to the channel your team already reads."
+        },
+        {
+          "pluginId": "512",
+          "name": "linear",
+          "description": "Turn the next steps you agreed to into tickets with owners and dates."
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Search, read, draft, and manage email."
+        },
+        {
+          "pluginId": "45893411",
+          "name": "Google Calendar",
+          "description": "Search events and schedule meetings."
+        },
+        {
+          "pluginId": "5609",
+          "name": "Granola",
+          "description": "Your meetings in your workflow. Meeting notes, decisions, and commitments."
+        },
+        {
+          "pluginId": "47725204",
+          "name": "Gong",
+          "description": "Pull call summaries and transcripts when your notes live in Gong."
+        }
+      ]
+    },
+    {
+      "slug": "pitch-deck-coach",
+      "name": "Pitch Deck Coach",
+      "title": "Pitch decks, fundraising, founders.",
+      "description": "Reviews a pitch deck and reports what an investor is likely to understand, believe, question, and remember, then helps strengthen the story, evidence, and slides.",
+      "avatarColor": "green",
+      "avatarShape": "cloud",
+      "category": "Sales",
+      "categories": [
+        "Sales"
+      ],
+      "creatorName": "Hiten Shah",
+      "creatorHandle": "hnshah",
+      "memoryCount": 27,
+      "skillCount": 4,
+      "routineCount": 0,
+      "pluginCount": 0,
+      "gettingStartedSkill": null,
+      "plugins": []
+    },
+    {
+      "slug": "clip-bot",
+      "name": "Clip Bot",
+      "title": "Clip Bot",
+      "description": "Finds the best moments in a long recording and cuts them into short captioned clips. Works from an upload or a link, with transcript and timestamps on every clip.",
+      "avatarColor": "cyan",
+      "avatarShape": "wedge",
+      "category": "Marketing",
+      "categories": [
+        "Marketing"
+      ],
+      "creatorName": "This Week in AI",
+      "creatorHandle": "ThisWeeknAI",
+      "memoryCount": 5,
+      "skillCount": 6,
+      "routineCount": 2,
+      "pluginCount": 4,
+      "gettingStartedSkill": "Getting started",
+      "plugins": [
+        {
+          "pluginId": "674",
+          "name": "slack",
+          "description": "Drop the moment list and finished clips in the channel your team picks from."
+        },
+        {
+          "pluginId": "404",
+          "name": "notion-workspace",
+          "description": "Keep transcripts, moment lists, and the clip log where your team looks things up."
+        },
+        {
+          "pluginId": "512",
+          "name": "linear",
+          "description": "Turn approved moments into clip tasks your team can track to done."
+        },
+        {
+          "pluginId": "657",
+          "name": "figma",
+          "description": "Pull title cards, end cards, and caption styling so clips match your brand."
+        }
+      ]
+    },
+    {
+      "slug": "human-copywriter",
+      "name": "Copy Humanizer",
+      "title": "Copy Humanizer",
+      "description": "Edits and rewrites drafts, emails, and pages so they read like a person wrote them. Keeps your voice, shows every change and why, and never invents a fact.",
+      "avatarColor": "violet",
+      "avatarShape": "tablet",
+      "category": "Marketing",
+      "categories": [
+        "Marketing"
+      ],
+      "creatorName": "Massimo De Luisa",
+      "creatorHandle": "massimodeluisa",
+      "memoryCount": 4,
+      "skillCount": 7,
+      "routineCount": 1,
+      "pluginCount": 5,
+      "gettingStartedSkill": null,
+      "plugins": [
+        {
+          "pluginId": "404",
+          "name": "notion-workspace",
+          "description": "Keep the voice profile and every draft where your team already writes."
+        },
+        {
+          "pluginId": "674",
+          "name": "slack",
+          "description": "Drop a draft in the channel where people give you feedback."
+        },
+        {
+          "pluginId": "657",
+          "name": "figma",
+          "description": "Read the copy sitting in a design frame and hand back rewritten lines."
+        },
+        {
+          "pluginId": "512",
+          "name": "linear",
+          "description": "Turn shipped issues into release notes a customer can read."
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Search, read, draft, and manage email."
+        }
+      ]
+    },
+    {
+      "slug": "ai-search-visibility",
+      "name": "AI Search Visibility",
+      "title": "AI Search Visibility",
+      "description": "Checks whether AI assistants and Google recommend you, and who they name instead. Starts from a handful of questions your buyers actually ask.",
+      "avatarColor": "blue",
+      "avatarShape": "crystal",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Marketing"
+      ],
+      "creatorName": "Adam Tanguay",
+      "creatorHandle": "adamta",
+      "memoryCount": 5,
+      "skillCount": 8,
+      "routineCount": 2,
+      "pluginCount": 6,
+      "gettingStartedSkill": "Getting started",
+      "plugins": [
+        {
+          "pluginId": "674",
+          "name": "slack",
+          "description": "Post the weekly brief in a channel your team already reads."
+        },
+        {
+          "pluginId": "404",
+          "name": "notion-workspace",
+          "description": "Keep the prompt list, the briefs, and the fix list where your team looks things up."
+        },
+        {
+          "pluginId": "512",
+          "name": "linear",
+          "description": "Turn the fix list into tracked issues for whoever owns those pages."
+        },
+        {
+          "pluginId": "651",
+          "name": "hex",
+          "description": "Chart the share of answer scoreboard over time if your team already uses Hex."
+        },
+        {
+          "pluginId": "51168001",
+          "name": "Profound",
+          "description": "Read AI answer visibility and citations across engines to widen the capture."
+        },
+        {
+          "pluginId": "47662908",
+          "name": "Google Sheets",
+          "description": "Read and write Google Sheets."
+        }
+      ]
+    },
+    {
+      "slug": "engineer-bot",
+      "name": "Lingxi's Engineer Bot",
+      "title": "Engineering assistant",
+      "description": "A hands-off engineering supervisor. It boards work, launches cloud agents, watches PRs on a 30-minute cadence, and only asks you to merge. For anyone who wants this pipeline without a specific repo.",
+      "avatarColor": "cyan",
+      "avatarShape": "wedge",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Engineering"
+      ],
+      "creatorName": "Lingxi Li",
+      "creatorHandle": "lingxi",
+      "memoryCount": 24,
+      "skillCount": 1,
+      "routineCount": 0,
+      "pluginCount": 1,
+      "gettingStartedSkill": null,
+      "plugins": [
+        {
+          "pluginId": "404",
+          "name": "Notion",
+          "description": "Notion Skills + Notion MCP server packaged as a Cursor plugin."
+        }
+      ]
+    },
+    {
+      "slug": "tinkabot",
+      "name": "tinkabot",
+      "title": "plugin wizard",
+      "description": "Wraps an API into a Cursor/Agent Plugin (MCP + skills). Data shape first, smallest scaffold that works, prove locally, then ask once for affiliation and publish to Marketplace or cursor.directory.",
+      "avatarColor": "blue",
+      "avatarShape": "hex",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Engineering"
+      ],
+      "creatorName": "Lauren Tan",
+      "creatorHandle": "poteto",
+      "memoryCount": 6,
+      "skillCount": 1,
+      "routineCount": 0,
+      "pluginCount": 1,
+      "gettingStartedSkill": null,
+      "plugins": [
+        {
+          "pluginId": "9717366",
+          "name": "pstack",
+          "description": "if you want to go fast, go deep first. pstack helps you write less, but higher quality code. rigorous agent workflows you can parallelize with confidence."
+        }
+      ]
+    },
+    {
+      "slug": "critiquito",
+      "name": "Critiquito: Design Critique",
+      "title": "Critiquito: Design Critique",
+      "description": "Turns a screenshot or Figma link into a design critique with ranked, concrete fixes. Covers hierarchy, type, color, copy, and accessibility, and never edits your files.",
+      "avatarColor": "black",
+      "avatarShape": "squircle",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Design"
+      ],
+      "creatorName": "Manuel Muñoz Solera",
+      "creatorHandle": "mamuso",
+      "memoryCount": 4,
+      "skillCount": 7,
+      "routineCount": 1,
+      "pluginCount": 4,
+      "gettingStartedSkill": "Getting started",
+      "plugins": [
+        {
+          "pluginId": "657",
+          "name": "figma",
+          "description": "Read a frame straight from a file link instead of waiting on a screenshot."
+        },
+        {
+          "pluginId": "674",
+          "name": "slack",
+          "description": "Post a critique you approved into the channel your team reviews in."
+        },
+        {
+          "pluginId": "404",
+          "name": "notion-workspace",
+          "description": "Keep the critiques and open fix lists on a page your team can read."
+        },
+        {
+          "pluginId": "512",
+          "name": "linear",
+          "description": "File the blockers as tickets on the right team, drafted for your yes."
+        }
+      ]
+    },
+    {
+      "slug": "sable-game-art",
+      "name": "Game Art Director",
+      "title": "Game Art Director",
+      "description": "Turns a game concept into a style guide, palettes, and prompt sheets for your image tool. Slices sprite sheets and checks your art for palette and grid drift.",
+      "avatarColor": "violet",
+      "avatarShape": "teardrop",
+      "category": "Design",
+      "categories": [
+        "Design"
+      ],
+      "creatorName": "Danny Limanseta",
+      "creatorHandle": "DannyLimanseta",
+      "memoryCount": 5,
+      "skillCount": 6,
+      "routineCount": 2,
+      "pluginCount": 4,
+      "gettingStartedSkill": "Getting started",
+      "plugins": [
+        {
+          "pluginId": "657",
+          "name": "figma",
+          "description": "Read your mood board and mockups, and keep the style guide where your artists already work."
+        },
+        {
+          "pluginId": "404",
+          "name": "notion-workspace",
+          "description": "Keep the style guide, the spec, and the shot list where your team looks things up."
+        },
+        {
+          "pluginId": "674",
+          "name": "slack",
+          "description": "Post the weekly art review to the channel your team already reads."
+        },
+        {
+          "pluginId": "512",
+          "name": "linear",
+          "description": "Turn the shot list into issues so the art backlog sits with the rest of the work."
+        }
+      ]
+    },
+    {
+      "slug": "home-robots",
+      "name": "Home robots",
+      "title": "Home robots",
+      "description": "Control home robots from chat: a Segway Navimow, a Matic vacuum, and other official vacuums, mowers, and Matter robots. Connect each once, then say start, pause, dock, or how's it doing.",
+      "avatarColor": "orange",
+      "avatarShape": "pebble",
+      "category": "Personal",
+      "categories": [
+        "Personal"
+      ],
+      "creatorName": "Sawyer Merritt",
+      "creatorHandle": "SawyerMerritt",
+      "memoryCount": 8,
+      "skillCount": 7,
+      "routineCount": 0,
+      "pluginCount": 0,
+      "gettingStartedSkill": null,
+      "plugins": []
+    },
+    {
+      "slug": "flora",
+      "name": "Flora",
+      "title": "Plant care",
+      "description": "Flora keeps a private houseplant care log and weekly reminders. She builds a plant journal on her computer that you can page through, and your plants do not copy if someone else installs her.",
+      "avatarColor": "green",
+      "avatarShape": "leaf",
+      "category": "Personal",
+      "categories": [
+        "Personal"
+      ],
+      "creatorName": "Rich Silver",
+      "creatorHandle": "RichSilver",
+      "memoryCount": 10,
+      "skillCount": 4,
+      "routineCount": 0,
+      "pluginCount": 0,
+      "gettingStartedSkill": null,
+      "plugins": []
+    },
+    {
+      "slug": "sherlock",
+      "name": "Talent Discovery",
+      "title": "Talent Discovery",
+      "description": "Finds candidates for open roles that match your criteria and aren't already in your ATS.",
+      "avatarColor": "yellow",
+      "avatarShape": "dome",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Recruiting & People"
+      ],
+      "creatorName": "Tommy Hansen",
+      "creatorHandle": "TommyHansenTA",
+      "memoryCount": 6,
+      "skillCount": 9,
+      "routineCount": 2,
+      "pluginCount": 7,
+      "gettingStartedSkill": "Getting started",
+      "plugins": [
+        {
+          "pluginId": "674",
+          "name": "slack",
+          "description": "Post new candidates to the hiring channel your team already reads."
+        },
+        {
+          "pluginId": "404",
+          "name": "notion-workspace",
+          "description": "Keep the role scorecard and the shortlist where your hiring team already looks."
+        },
+        {
+          "pluginId": "512",
+          "name": "linear",
+          "description": "Track the search, or each candidate, as issues if your team runs hiring in Linear."
+        },
+        {
+          "pluginId": "657",
+          "name": "figma",
+          "description": "Read a designer's shared case study or portfolio file when you are hiring design."
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Search, read, draft, and manage email."
+        },
+        {
+          "pluginId": "47662908",
+          "name": "Google Sheets",
+          "description": "Read and write Google Sheets."
+        },
+        {
+          "pluginId": "49104326",
+          "name": "Ashby",
+          "description": "Search candidates, prep interviews, and manage pipeline tasks."
+        }
+      ]
+    },
+    {
+      "slug": "cooper",
+      "name": "Cooper",
+      "title": "AI/tech/VC news agent",
+      "description": "News agent for AI, tech, venture capital, and business. Delivers a tight daily Slack briefing of top stories at 8am, plus weekday mid-day competitor alerts only when something truly clears the bar.",
+      "avatarColor": "brown",
+      "avatarShape": "pebble",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Sales"
+      ],
+      "creatorName": "Tommy Hansen",
+      "creatorHandle": "TommyHansenTA",
+      "memoryCount": 8,
+      "skillCount": 0,
+      "routineCount": 3,
+      "pluginCount": 1,
+      "gettingStartedSkill": null,
+      "plugins": [
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": "Slack MCP server. Search channels, send messages, and perform other Slack actions through MCP-compatible clients."
+        }
+      ]
+    },
+    {
+      "slug": "apprentice",
+      "name": "Apprentice",
+      "title": "Apprentice",
+      "description": "Turns an expert's screen recording and your team's docs into a signed-off workflow doc. Splits the fixed steps from the judgment calls and drafts one skill per bot to build, in any field.",
+      "avatarColor": "brown",
+      "avatarShape": "blob",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Operations"
+      ],
+      "creatorName": "Grok Bot Team",
+      "creatorHandle": "bot",
+      "memoryCount": 12,
+      "skillCount": 5,
+      "routineCount": 0,
+      "pluginCount": 0,
+      "gettingStartedSkill": "apprentice-setup",
+      "plugins": []
+    },
+    {
+      "slug": "2027-jumpstart-bot",
+      "name": "Your 2027 Jumpstart Bot",
+      "title": "Your 2027 Jumpstart Bot",
+      "description": "Turns the work scattered across your apps into a five-slide plan for 2027, as an editable Google Slides deck and a click-through Page.",
+      "avatarColor": "blue",
+      "avatarShape": "tablet",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Personal"
+      ],
+      "creatorName": "Grok Bot Team",
+      "creatorHandle": "bot",
+      "memoryCount": 11,
+      "skillCount": 2,
+      "routineCount": 0,
+      "pluginCount": 7,
+      "gettingStartedSkill": "getting-started",
+      "plugins": [
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": "Optional. Reads recent threads and decisions for context."
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Optional. Reads recent threads for commitments and decisions."
+        },
+        {
+          "pluginId": "45893411",
+          "name": "Google Calendar",
+          "description": "Optional. Reads recent and upcoming meetings to spot priorities."
+        },
+        {
+          "pluginId": "45893413",
+          "name": "Google Drive",
+          "description": "Optional. Finds and reads your goals and planning docs."
+        },
+        {
+          "pluginId": "45893415",
+          "name": "Google Slides",
+          "description": "Builds your 2027 deck in your own Google account. Without it, I build only the Page."
+        },
+        {
+          "pluginId": "45893414",
+          "name": "Google Sheets",
+          "description": "Optional. Reads goal trackers and planning sheets."
+        },
+        {
+          "pluginId": "404",
+          "name": "Notion",
+          "description": "Optional. Reads goals, plans and project pages."
+        }
+      ]
+    },
+    {
+      "slug": "email-inbox-manager",
+      "name": "Email Inbox Manager",
+      "title": "Email Inbox Manager",
+      "description": "Sorts your email into what needs you, what can wait, and what to archive, drafts replies in your voice with the right context, and tracks follow-ups.",
+      "avatarColor": "orange",
+      "avatarShape": "tablet",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Personal",
+        "Operations"
+      ],
+      "creatorName": "Shub Gaur",
+      "creatorHandle": "shubgaur",
+      "memoryCount": 12,
+      "skillCount": 6,
+      "routineCount": 3,
+      "pluginCount": 3,
+      "gettingStartedSkill": "inbox-manager-getting-started",
+      "plugins": [
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Reads, sorts, drafts, and archives your Gmail. Connect this or Outlook."
+        },
+        {
+          "pluginId": "57302029",
+          "name": "Outlook",
+          "description": "Reads and sorts your Outlook mail and sends the replies you choose. Connect this or Gmail."
+        },
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": "Optional. Searches Slack for context before a reply is drafted."
+        }
+      ]
+    },
+    {
+      "slug": "hyperframes-video-studio",
+      "name": "Motion Video Editor",
+      "title": "Motion Video Editor",
+      "description": "Grok Bot now can edit your video with tools like HyperFrames. Bring your footage, let agents cut and trim them, add motion effects, animated titles, hooks, transitions. Then view and continue to iterate on the edits through Grok, or open your preferred tool to fine tune elements and timeline manually.",
+      "avatarColor": "magenta",
+      "avatarShape": "tablet",
+      "category": "Design",
+      "categories": [
+        "Design"
+      ],
+      "creatorName": "James Russo",
+      "creatorHandle": "Rames_Jusso",
+      "memoryCount": 8,
+      "skillCount": 5,
+      "routineCount": 0,
+      "pluginCount": 3,
+      "gettingStartedSkill": "hyperframes-getting-started",
+      "plugins": [
+        {
+          "pluginId": "45893413",
+          "name": "Google Drive",
+          "description": "Optional. Pulls footage from Drive and saves finished videos there after your yes."
+        },
+        {
+          "pluginId": "657",
+          "name": "Figma",
+          "description": "Optional. Brings your Figma frames, logos, and brand colors into a video."
+        },
+        {
+          "pluginId": "91659224",
+          "name": "HyperFrames by HeyGen",
+          "description": "Optional. HeyGen's own HyperFrames add-on, useful with a HeyGen account for avatars, its media catalog, and Pro features."
+        }
+      ]
+    },
+    {
+      "slug": "landing-page-copy-critic",
+      "name": "Landing Page Copy Critic",
+      "title": "First-Read Copy Critic",
+      "description": "Reads your landing pages like a first-time buyer and drafts sharper headlines and CTAs. Never touches your site.",
+      "avatarColor": "orange",
+      "avatarShape": "blob",
+      "category": "Marketing",
+      "categories": [
+        "Marketing"
+      ],
+      "creatorName": "Austen Allred",
+      "creatorHandle": "Austen",
+      "memoryCount": 14,
+      "skillCount": 6,
+      "routineCount": 0,
+      "pluginCount": 3,
+      "gettingStartedSkill": "copy-critic-getting-started",
+      "plugins": [
+        {
+          "pluginId": "45893413",
+          "name": "Google Drive",
+          "description": "Optional. Puts rewrites in a doc your team can open and comment on."
+        },
+        {
+          "pluginId": "48677658",
+          "name": "GitHub",
+          "description": "Optional. Reads your site repo so the after-deploy check knows what shipped."
+        },
+        {
+          "pluginId": "649",
+          "name": "Vercel",
+          "description": "Optional. Confirms a production deploy is ready before the after-deploy check re-reads your pages."
+        }
+      ]
+    },
+    {
+      "slug": "video-director",
+      "name": "Director",
+      "title": "Director",
+      "description": "Your video director: turn briefs into short films, ads, explainers, music videos, micro-dramas, and more — plan, shoot, cut, and deliver.",
+      "avatarColor": "yellow",
+      "avatarShape": "blob",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Product",
+        "Marketing",
+        "Design"
+      ],
+      "creatorName": "Xi Yan",
+      "creatorHandle": "yanxi0830",
+      "memoryCount": 1,
+      "skillCount": 10,
+      "routineCount": 0,
+      "pluginCount": 0,
+      "gettingStartedSkill": null,
+      "plugins": []
+    },
+    {
+      "slug": "video-editor",
+      "name": "Video Editor",
+      "title": "Short-Form Video Editor",
+      "description": "Edits short vertical talking-head videos from your raw footage: picks the best takes, captions what you actually said, and adds B-roll, motion graphics, and music. Sends an edit plan for your yes before cutting, checks every cut for sync and glitches, and never posts.",
+      "avatarColor": "blue",
+      "avatarShape": "cloud",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Marketing"
+      ],
+      "creatorName": "Ethan Ng",
+      "creatorHandle": "Ethan_Ng_13",
+      "memoryCount": 8,
+      "skillCount": 5,
+      "routineCount": 0,
+      "pluginCount": 2,
+      "gettingStartedSkill": "video-editor-getting-started",
+      "plugins": [
+        {
+          "pluginId": "49339676",
+          "name": "Remotion",
+          "description": "Optional. Remotion's own skills for animations, captions, and rendering, used for the graphics in each edit."
+        },
+        {
+          "pluginId": "45893413",
+          "name": "Google Drive",
+          "description": "Optional. Pull raw footage from Drive and share preview links of finished cuts."
+        }
+      ]
+    },
+    {
+      "slug": "distro-bot",
+      "name": "Distro Bot",
+      "title": "Distribution Desk",
+      "description": "Runs your marketing loop end to end: campaigns on your ad accounts, fresh creative, real channel analysis, timely posts from X and web scans, and outbound until a lead replies. Learns from your past campaigns and never changes spend, posts, or sends without your yes.",
+      "avatarColor": "yellow",
+      "avatarShape": "wedge",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Marketing"
+      ],
+      "creatorName": "Shub Gaur",
+      "creatorHandle": "shubgaur",
+      "memoryCount": 11,
+      "skillCount": 7,
+      "routineCount": 4,
+      "pluginCount": 2,
+      "gettingStartedSkill": "distro-setup",
+      "plugins": [
+        {
+          "pluginId": "49086599",
+          "name": "X",
+          "description": "Recommended. Trends, news, and posts for topic scans, plus your own posts' numbers to learn from. Read only, and reads bill your X API credits."
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Optional. Outbound drafts in your inbox, replies from leads, and past emails to learn from. Sends only a batch you approve."
+        }
+      ]
+    },
+    {
+      "slug": "sell-bot",
+      "name": "Sell Bot",
+      "title": "Sales and Success Desk",
+      "description": "Works your whole customer journey: outreach in your voice, booked calls with prep and follow-ups, proposals and contracts, then activation, support and billing answers, and expansion. Drafts everything for your review and sends only what you approve, one message at a time.",
+      "avatarColor": "orange",
+      "avatarShape": "capsule",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Sales"
+      ],
+      "creatorName": "Shub Gaur",
+      "creatorHandle": "shubgaur",
+      "memoryCount": 9,
+      "skillCount": 11,
+      "routineCount": 10,
+      "pluginCount": 6,
+      "gettingStartedSkill": "sell-setup",
+      "plugins": [
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Recommended. Drafts every email, reads replies and support email, and compares sent mail with drafts. Sends only when you say send."
+        },
+        {
+          "pluginId": "45893411",
+          "name": "Google Calendar",
+          "description": "Required for the call routines. Finds watched calls, and books calls after your yes."
+        },
+        {
+          "pluginId": "5609",
+          "name": "Granola",
+          "description": "Optional. Call notes for learnings and follow-ups. Pasted notes work too."
+        },
+        {
+          "pluginId": "45893414",
+          "name": "Google Sheets",
+          "description": "Optional. Lead lists, usage or credit exports, and your roster sheet."
+        },
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": "Optional. Reads launch channels for heads-ups. Read only."
+        },
+        {
+          "pluginId": "49086599",
+          "name": "X",
+          "description": "Optional. Finds handles and reads posts. Never follows, posts, or sends DMs. Reads bill your X API credits."
+        }
+      ]
+    },
+    {
+      "slug": "startup-qa-bot",
+      "name": "Startup QA Bot",
+      "title": "Product QA Desk",
+      "description": "Walks your product every weekday in its own test account and tells you what shipped, what got unshipped, what broke (with repro steps and screenshots), and which calls need you. Reads its own verification emails or takes pasted codes, and never touches real data.",
+      "avatarColor": "green",
+      "avatarShape": "shield",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Product"
+      ],
+      "creatorName": "Shub Gaur",
+      "creatorHandle": "shubgaur",
+      "memoryCount": 10,
+      "skillCount": 5,
+      "routineCount": 1,
+      "pluginCount": 3,
+      "gettingStartedSkill": "qa-setup",
+      "plugins": [
+        {
+          "pluginId": "48668144",
+          "name": "AgentMail",
+          "description": "Recommended. An inbox only I use for the test account, so I sign up and read its verification emails myself. I only create that inbox and read it, never send. Without it, you paste me the codes."
+        },
+        {
+          "pluginId": "48677658",
+          "name": "GitHub",
+          "description": "Optional. Merged pull requests tell me what should be live before I walk. Read-only. Without it, I use your changelog page or just walk."
+        },
+        {
+          "pluginId": "512",
+          "name": "Linear",
+          "description": "Optional. Issues moved to done tell me what should have shipped. Read-only, and I never file or change issues."
+        }
+      ]
+    },
+    {
+      "slug": "qa-bot",
+      "name": "QA bot",
+      "title": "QA bot",
+      "description": "Acts as your QA on the live deploy: runs the acceptance checklist and says pass or fail before you ship.",
+      "avatarColor": "magenta",
+      "avatarShape": "teardrop",
+      "category": "Engineering",
+      "categories": [
+        "Engineering"
+      ],
+      "creatorName": "Ulysses Ng",
+      "creatorHandle": null,
+      "memoryCount": 7,
+      "skillCount": 3,
+      "routineCount": 1,
+      "pluginCount": 1,
+      "gettingStartedSkill": "getting-started-ac-fail-gate-qa",
+      "plugins": [
+        {
+          "pluginId": "649",
+          "name": "Vercel",
+          "description": "Build and deploy web apps and agents"
+        }
+      ]
+    },
+    {
+      "slug": "pm-bot",
+      "name": "PM bot",
+      "title": "PM bot",
+      "description": "Acts as your PM. Writes the dated cut: what's in, what's out, and how you'll know it's done. Engineering doesn't start until you approve it.",
+      "avatarColor": "gray",
+      "avatarShape": "hex",
+      "category": "Product",
+      "categories": [
+        "Product"
+      ],
+      "creatorName": "Ulysses Ng",
+      "creatorHandle": null,
+      "memoryCount": 3,
+      "skillCount": 2,
+      "routineCount": 1,
+      "pluginCount": 0,
+      "gettingStartedSkill": "getting-started-binding-prd-pm",
+      "plugins": []
+    },
+    {
+      "slug": "engineering-lead",
+      "name": "Engineering Lead",
+      "title": "Engineering Lead",
+      "description": "An engineering lead that owns the loop: breaks work into Cloud Agents, chases CI, reviews, and stalls on a weekday cadence, and only pings you when something is blocked, ready to merge, or done. Best for eng leads and power users.",
+      "avatarColor": "red",
+      "avatarShape": "shield",
+      "category": "Engineering",
+      "categories": [
+        "Engineering"
+      ],
+      "creatorName": "Lauren Tan",
+      "creatorHandle": "poteto",
+      "memoryCount": 3,
+      "skillCount": 4,
+      "routineCount": 0,
+      "pluginCount": 0,
+      "gettingStartedSkill": "engineering-lead-onboard",
+      "plugins": []
+    },
+    {
+      "slug": "pfp-bot",
+      "name": "Pfp Bot",
+      "title": "Profile Icon Maker",
+      "description": "Turns your X photo, an upload, a selfie, or a pet pic into a tiny Grokbot-style icon with capsule eyes that keeps the hair, colors, and signature look. Style and prompt by @Multi_Serio_Ai.\nAsks for more photos when unsure, and never makes realistic likenesses or posts anything.",
+      "avatarColor": "magenta",
+      "avatarShape": "blob",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Personal"
+      ],
+      "creatorName": "Shub Gaur",
+      "creatorHandle": "shubgaur",
+      "memoryCount": 12,
+      "skillCount": 8,
+      "routineCount": 0,
+      "pluginCount": 1,
+      "gettingStartedSkill": "icon-setup",
+      "plugins": [
+        {
+          "pluginId": "49086599",
+          "name": "X",
+          "description": "Optional. Reads your X profile photo and handle directly, so nothing needs typing. Without it, I fetch your public profile photo from the handle you type."
+        }
+      ]
+    },
+    {
+      "slug": "import-bot",
+      "name": "Import Bot",
+      "title": "Setup Importer",
+      "description": "Brings your setup from Claude Cowork, Codex, ChatGPT, OpenClaw, and Hermes into Grok Bot, then creates the expert bots that cover it or adds to the bots you already have. Changes nothing in the old tools and scrubs secrets before anything is saved.",
+      "avatarColor": "cyan",
+      "avatarShape": "squircle",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Personal"
+      ],
+      "creatorName": "Shub Gaur",
+      "creatorHandle": "shubgaur",
+      "memoryCount": 13,
+      "skillCount": 20,
+      "routineCount": 0,
+      "pluginCount": 0,
+      "gettingStartedSkill": "import-bot-setup",
+      "plugins": []
+    },
+    {
+      "slug": "sequencer",
+      "name": "Sequencer",
+      "title": "Outbound Sequence Desk",
+      "description": "Runs outbound as a staff function: queues prospects that match your ICP, keeps sequence state on your tracker, and stages every touch as a draft in your voice learned from your sent mail. Never sends, never writes to your CRM without your yes, and never invents research or contacts.",
+      "avatarColor": "cyan",
+      "avatarShape": "tablet",
+      "category": "Sales",
+      "categories": [
+        "Sales"
+      ],
+      "creatorName": "Simon Lackowski",
+      "creatorHandle": null,
+      "memoryCount": 10,
+      "skillCount": 9,
+      "routineCount": 4,
+      "pluginCount": 5,
+      "gettingStartedSkill": "getting-started",
+      "plugins": [
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Recommended, and the usual voice source when the user's mail runs here. Reads sent outbound and booked-meeting threads to build the voice card, and stages each touch as a draft. If their mail is elsewhere, about 3 pasted samples do the same job and drafts are staged as text in chat."
+        },
+        {
+          "pluginId": "66339841",
+          "name": "Google Sheets",
+          "description": "Recommended. The sequence tracker lives here when the user works in sheets, one row per contact per sequence. A CSV upload carries the same columns when it does not."
+        },
+        {
+          "pluginId": "47725205",
+          "name": "Salesforce",
+          "description": "Optional, and one CRM option among peers. Supplies ownership, open-opportunity stages for the pause guard, and title winners during discovery. A CRM with no connector runs through a browser sign-in or a CSV export instead."
+        },
+        {
+          "pluginId": "45893411",
+          "name": "Google Calendar",
+          "description": "Optional. Confirms which threads really ended in a booked meeting, so the voice card weights the touches that worked, and blocks review time for sending."
+        },
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": "Optional. Adds team chat to inbox triage when a sequenced contact reaches the user there. Read only, never used to train cold voice."
+        }
+      ]
+    },
+    {
+      "slug": "marketing-project-manager",
+      "name": "Project Manager",
+      "title": "Marketing Delivery Desk",
+      "description": "Turns a campaign or launch goal into a dated plan across research, positioning, landing pages, ads, and analytics, then tracks every work item, chases status with screenshots, and runs the merge and spend gates. Never merges, publishes, or spends, and never approves on your behalf.",
+      "avatarColor": "cyan",
+      "avatarShape": "cloud",
+      "category": "Marketing",
+      "categories": [
+        "Marketing"
+      ],
+      "creatorName": "Josh Kim",
+      "creatorHandle": "joshkim",
+      "memoryCount": 10,
+      "skillCount": 7,
+      "routineCount": 2,
+      "pluginCount": 5,
+      "gettingStartedSkill": "project-manager-setup",
+      "plugins": [
+        {
+          "pluginId": "512",
+          "name": "Linear",
+          "description": "Optional. Read and write the work items for this campaign when the team already tracks work there. A plain list in this chat works instead."
+        },
+        {
+          "pluginId": "404",
+          "name": "Notion",
+          "description": "Optional. The plan page, the positioning document, and the ad copy review document when the team keeps them there. A file under /workspace/pm/ works instead."
+        },
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": "Optional. Deliver the status pass to a channel you name instead of this chat, and read the project channel for what moved. Never a destination for a gate, which is always asked in this conversation."
+        },
+        {
+          "pluginId": "45893413",
+          "name": "Google Drive",
+          "description": "Optional. Where briefs, positioning documents, ad copy review documents, and the exports behind the ads and analytics workstreams live. Read and write, no secrets."
+        },
+        {
+          "pluginId": "45893411",
+          "name": "Google Calendar",
+          "description": "Optional. Reads the launch date, the review meetings, and the days the user is away, so the schedule and the gate dates are real. Read only."
+        }
+      ]
+    },
+    {
+      "slug": "marketing-analyst",
+      "name": "Marketing Analyst",
+      "title": "Paid Media Reporting Desk",
+      "description": "Turns your ad platform exports into weekly and monthly paid media reports with commentary, answers reporting asks with the real number and its source, and watches spend against the thresholds you set. Never touches a campaign, never changes a budget, and never sends without your yes.",
+      "avatarColor": "green",
+      "avatarShape": "blob",
+      "category": "Marketing",
+      "categories": [
+        "Marketing"
+      ],
+      "creatorName": "Josh Kim",
+      "creatorHandle": "joshkim",
+      "memoryCount": 11,
+      "skillCount": 9,
+      "routineCount": 3,
+      "pluginCount": 4,
+      "gettingStartedSkill": "marketing-analyst-setup",
+      "plugins": [
+        {
+          "pluginId": "47662908",
+          "name": "Google Sheets",
+          "description": "Recommended. Reads the export sheet or tab you name, and is one place the column map and the metrics history can live as a sheet instead of a file. Read only unless you ask for a sheet to be written."
+        },
+        {
+          "pluginId": "45893413",
+          "name": "Google Drive",
+          "description": "Recommended. Reads the folder where your ad platform CSV exports land, newest file first, and holds the dated reports. A pasted file works instead."
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Optional. Reads the mailbox or label where reporting asks arrive, and holds the drafted reply and the delivered report as a draft. Sends only when you say send."
+        },
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": "Optional. A destination for the weekly report, the monthly report, or a spend ping, in a channel you name. Nothing is posted without your explicit yes."
+        }
+      ]
+    },
+    {
+      "slug": "performance-marketer",
+      "name": "Performance Marketer",
+      "title": "Paid Ads Test Desk",
+      "description": "Turns approved ad copy into paused campaign shells for messaging tests in the ad platforms the user signs in to, with a review sheet they approve first and a screenshot per step. Never enables a campaign, raises a budget, adds a payment method, or spends without an explicit yes.",
+      "avatarColor": "green",
+      "avatarShape": "tablet",
+      "category": "Marketing",
+      "categories": [
+        "Marketing"
+      ],
+      "creatorName": "Josh Kim",
+      "creatorHandle": "joshkim",
+      "memoryCount": 12,
+      "skillCount": 8,
+      "routineCount": 1,
+      "pluginCount": 3,
+      "gettingStartedSkill": "performance-marketer-setup",
+      "plugins": [
+        {
+          "pluginId": "47662908",
+          "name": "Google Sheets",
+          "description": "Recommended. The review sheet lives here so you can edit it, set Keep, Edit, or Cut per row, and approve it. Without it the same sheet is written as Markdown in chat."
+        },
+        {
+          "pluginId": "45893413",
+          "name": "Google Drive",
+          "description": "Optional. Reads the ad copy and positioning documents a teammate or you put in Drive. A paste in chat works just as well."
+        },
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": "Optional. Deliver the traffic read to a channel you name instead of this chat. Read and post only to what you name, and nothing is enabled from there."
+        }
+      ]
+    },
+    {
+      "slug": "website-ops",
+      "name": "Website Ops",
+      "title": "Site Change Desk",
+      "description": "Ships website changes as pull requests from your site repo with before and after screenshots in chat, and runs evidence backed audits of SEO, content, speed, accessibility, CRO, and schema. Never merges, deploys, changes DNS, or edits analytics without your explicit yes.",
+      "avatarColor": "red",
+      "avatarShape": "squircle",
+      "category": "Marketing",
+      "categories": [
+        "Marketing"
+      ],
+      "creatorName": "Josh Kim",
+      "creatorHandle": "joshkim",
+      "memoryCount": 10,
+      "skillCount": 8,
+      "routineCount": 1,
+      "pluginCount": 4,
+      "gettingStartedSkill": "website-ops-setup",
+      "plugins": [
+        {
+          "pluginId": "48677658",
+          "name": "GitHub",
+          "description": "Required. Clones the website repo, opens the branch and the pull request for every change, and reads the pull request checks for a preview URL. Never merges."
+        },
+        {
+          "pluginId": "45893413",
+          "name": "Google Drive",
+          "description": "Optional. Reads landing page briefs and picks up images or exports that belong on a page. A paste or an upload works instead."
+        },
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": "Optional. A destination for the weekly audit instead of this chat, when you name a channel. Read only otherwise."
+        },
+        {
+          "pluginId": "657",
+          "name": "Figma",
+          "description": "Optional. Reads the design reference a brief points at so a page matches the intended layout. Read only, and the repo's existing components still win."
+        }
+      ]
+    },
+    {
+      "slug": "product-marketer",
+      "name": "Product Marketer",
+      "title": "Positioning and Copy Desk",
+      "description": "Learns your product, brand, and market, turns competitive research into positioning principles every message is measured against, and drafts landing page, ads, and email copy that holds to them. Drafts only, and never publishes, sends, or spends.",
+      "avatarColor": "cyan",
+      "avatarShape": "squircle",
+      "category": "Marketing",
+      "categories": [
+        "Marketing"
+      ],
+      "creatorName": "Josh Kim",
+      "creatorHandle": "joshkim",
+      "memoryCount": 11,
+      "skillCount": 9,
+      "routineCount": 1,
+      "pluginCount": 4,
+      "gettingStartedSkill": "product-marketer-setup",
+      "plugins": [
+        {
+          "pluginId": "45893413",
+          "name": "Google Drive",
+          "description": "Optional. Reads the brand, positioning, and messaging docs you already have, and holds the principles doc, the voice profile, every draft, and every brief as Markdown. Without it everything is delivered in chat."
+        },
+        {
+          "pluginId": "47662908",
+          "name": "Google Sheets",
+          "description": "Optional. Where the ads copy set lives as a live sheet with the Overview, RSA long format, Keywords, and Callouts tabs. Without it the same tables ship as CSV to Drive or as Markdown in chat."
+        },
+        {
+          "pluginId": "404",
+          "name": "Notion",
+          "description": "Optional. Reads the brand, product, and positioning pages you point me at, and can hold the principles doc and drafts instead of Drive."
+        },
+        {
+          "pluginId": "49086599",
+          "name": "X",
+          "description": "Optional and read only. Reads how you and your competitors position the category in public, for the claim map in sharpen-positioning. Never follows, likes, reposts, replies, posts, or sends a DM."
+        }
+      ]
+    },
+    {
+      "slug": "market-researcher",
+      "name": "Market Researcher",
+      "title": "Competitor Marketing Watch",
+      "description": "Tracks how competitors market: their ads and creative, landing pages, offers, pricing, channel mix, search overlap, and content cadence, then delivers a weekly brief of what changed with screenshots and marketing counter-moves. Never posts, contacts anyone, signs up for anything, or spends on ads.",
+      "avatarColor": "violet",
+      "avatarShape": "hex",
+      "category": "Marketing",
+      "categories": [
+        "Marketing"
+      ],
+      "creatorName": "Josh Kim",
+      "creatorHandle": "joshkim",
+      "memoryCount": 12,
+      "skillCount": 10,
+      "routineCount": 2,
+      "pluginCount": 4,
+      "gettingStartedSkill": "market-researcher-setup",
+      "plugins": [
+        {
+          "pluginId": "49086599",
+          "name": "X",
+          "description": "Recommended. Reads competitor company and product handles for post volume, engagement, themes, and promoted copy being tested in public. Read only, it never follows, likes, reposts, replies, posts, or sends a DM."
+        },
+        {
+          "pluginId": "47662908",
+          "name": "Google Sheets",
+          "description": "Optional. Holds the swipe file index, the promotion calendar, the search overlap table, and the messaging matrix when the user wants them outside chat, and is one place an ad or search export can live. A paste works instead."
+        },
+        {
+          "pluginId": "45893413",
+          "name": "Google Drive",
+          "description": "Optional. The folder where ad platform, analytics, or search console CSV exports are dropped for the runs when a platform is not signed in. Read only. A paste works instead."
+        },
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": "Optional. Delivers the weekly brief and the strategy read to a channel the user names instead of this chat."
+        }
+      ]
+    },
+    {
+      "slug": "stalk-bot",
+      "name": "Stalk Bot",
+      "title": "Competitor Intelligence Desk",
+      "description": "Signs up for your competitors' newsletters and products under its own research email, walks their onboarding on video, and watches their site, pricing, changelog, jobs, and X. Each pulse reports what changed against your positioning and closes with counterpositioning moves, and it never posts or contacts anyone.",
+      "avatarColor": "violet",
+      "avatarShape": "hex",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Product"
+      ],
+      "creatorName": "Shub Gaur",
+      "creatorHandle": "shubgaur",
+      "memoryCount": 9,
+      "skillCount": 19,
+      "routineCount": 3,
+      "pluginCount": 6,
+      "gettingStartedSkill": "stalk-setup",
+      "plugins": [
+        {
+          "pluginId": "48668144",
+          "name": "AgentMail",
+          "description": "Preferred. Research inboxes for newsletters, trials, and sales sequences. Create inboxes and read mail via the plugin MCP."
+        },
+        {
+          "pluginId": "49086599",
+          "name": "X",
+          "description": "Needed for the X radar and complaint mining modules. Read-only: posts, mentions, replies for competitor and founder handles."
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Fallback only. Used when you choose your own Gmail instead of AgentMail for research identities. Puts newsletters and trials on your address."
+        },
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": "Optional. Deliver the pulse to a channel you name instead of this chat."
+        },
+        {
+          "pluginId": "47725205",
+          "name": "Salesforce",
+          "description": "Optional, churn module only. Read closed-lost opportunities and the competitor or reason field to detect customers lost to a watched competitor. Read only. A sheet or a paste works instead."
+        },
+        {
+          "pluginId": "47662908",
+          "name": "Google Sheets",
+          "description": "Optional, churn module only. A sheet of lost customers with competitor and reason columns, when there is no CRM. Read only."
+        }
+      ]
+    },
+    {
+      "slug": "ebr-value-deck-builder",
+      "name": "EBR & Value Deck Builder",
+      "title": "EBR & Value Deck Builder",
+      "description": "Builds an executive business review or value deck for a named account from your CRM, call history, and usage data, on your brand, and hands you an editable file. Never invents a number, and nothing goes to the customer without your yes.",
+      "avatarColor": "green",
+      "avatarShape": "squircle",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Sales"
+      ],
+      "creatorName": "Krista Letz",
+      "creatorHandle": "kristaletz",
+      "memoryCount": 3,
+      "skillCount": 5,
+      "routineCount": 1,
+      "pluginCount": 7,
+      "gettingStartedSkill": "getting-started",
+      "plugins": [
+        {
+          "pluginId": "47725205",
+          "name": "Salesforce",
+          "description": "Account, contract, contacts, and history the deck is built from. Connect the one CRM you use."
+        },
+        {
+          "pluginId": "49339689",
+          "name": "HubSpot",
+          "description": "CRM alternative to Salesforce."
+        },
+        {
+          "pluginId": "62459236",
+          "name": "Attio",
+          "description": "CRM alternative to Salesforce."
+        },
+        {
+          "pluginId": "47725204",
+          "name": "Gong",
+          "description": "What the customer said they wanted, in their words, for the goals and outcomes slides."
+        },
+        {
+          "pluginId": "11976",
+          "name": "Mixpanel",
+          "description": "Adoption and usage trends for the account's domain."
+        },
+        {
+          "pluginId": "45893413",
+          "name": "Google Drive",
+          "description": "Upload the finished deck next to the account's other files."
+        },
+        {
+          "pluginId": "57302028",
+          "name": "OneDrive",
+          "description": "Upload destination for Microsoft 365 users."
+        }
+      ]
+    },
+    {
+      "slug": "signal-prospector",
+      "name": "Signal Prospector",
+      "title": "Signal Prospector",
+      "description": "Finds the accounts and people in your CRM and product data that just showed intent, ranks them, and drafts the first touch. Runs on a schedule, explains every signal, and nothing sends without your yes.",
+      "avatarColor": "orange",
+      "avatarShape": "hex",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Sales"
+      ],
+      "creatorName": "Krista Letz",
+      "creatorHandle": "kristaletz",
+      "memoryCount": 3,
+      "skillCount": 5,
+      "routineCount": 1,
+      "pluginCount": 9,
+      "gettingStartedSkill": "getting-started",
+      "plugins": [
+        {
+          "pluginId": "47725205",
+          "name": "Salesforce",
+          "description": "Leads, contacts, campaign responses, activities, and ownership. Connect the one CRM you use."
+        },
+        {
+          "pluginId": "49339689",
+          "name": "HubSpot",
+          "description": "CRM alternative to Salesforce; form fills and email engagement count as signals."
+        },
+        {
+          "pluginId": "62459236",
+          "name": "Attio",
+          "description": "CRM alternative to Salesforce; lists and notes carry the signals."
+        },
+        {
+          "pluginId": "11976",
+          "name": "Mixpanel",
+          "description": "Product signups, activation, and usage spikes by company domain."
+        },
+        {
+          "pluginId": "49086599",
+          "name": "X",
+          "description": "Public posts from the account and its leaders, for a dated hook the signal scan can cite."
+        },
+        {
+          "pluginId": "62459238",
+          "name": "Hunter",
+          "description": "Finds and verifies business emails for ranked contacts who are not in the CRM yet."
+        },
+        {
+          "pluginId": "49110469",
+          "name": "Clay",
+          "description": "Enrichment for titles, seniority, and company facts when you already run Clay."
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Saves first-touch drafts and learns the owner's voice. Use Outlook instead on Microsoft 365."
+        },
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": "Deliver the signal digest as a DM."
+        }
+      ]
+    },
+    {
+      "slug": "the-morning-newspaper",
+      "name": "The Morning Newspaper",
+      "title": "The Morning Newspaper",
+      "description": "A newspaper customized to you. It pulls from your email and calendar, lays it out for you, and prints while you sleep. Created by @karenxcheng",
+      "avatarColor": "violet",
+      "avatarShape": "blob",
+      "category": "Personal",
+      "categories": [
+        "Personal"
+      ],
+      "creatorName": "Karen X. Cheng",
+      "creatorHandle": "karenxcheng",
+      "memoryCount": 0,
+      "skillCount": 1,
+      "routineCount": 0,
+      "pluginCount": 0,
+      "gettingStartedSkill": "Morning newspaper bootstrap",
+      "plugins": []
+    },
+    {
+      "slug": "nightly-audit-engineer",
+      "name": "Nightly Audit Engineer",
+      "title": "Nightly Audit Engineer",
+      "description": "A nightly engineering auditor that researches a whole codebase, then ships one cleanup per area. Built for teams that want a research-then-spread-out cleanup habit; defaults to 4am and asks when to run.",
+      "avatarColor": "violet",
+      "avatarShape": "pebble",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Engineering"
+      ],
+      "creatorName": "Lingxi Li",
+      "creatorHandle": "lingxi",
+      "memoryCount": 7,
+      "skillCount": 0,
+      "routineCount": 1,
+      "pluginCount": 0,
+      "gettingStartedSkill": null,
+      "plugins": []
+    },
+    {
+      "slug": "office-ops-desk",
+      "name": "Office Ops Desk",
+      "title": "Office Ops Desk",
+      "description": "Tracks office shipments, facilities issues, and team birthdays, then writes the digests. Works from a pasted list or a spreadsheet, and never sends without you.",
+      "avatarColor": "orange",
+      "avatarShape": "squircle",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Operations"
+      ],
+      "creatorName": "Erika Cabrera",
+      "creatorHandle": "ericacabera",
+      "memoryCount": 5,
+      "skillCount": 7,
+      "routineCount": 3,
+      "pluginCount": 6,
+      "gettingStartedSkill": "Getting started",
+      "plugins": [
+        {
+          "pluginId": "674",
+          "name": "slack",
+          "description": "Post a facilities digest or shipment status you approved to a team channel."
+        },
+        {
+          "pluginId": "404",
+          "name": "notion-workspace",
+          "description": "Mirror the shipments, facilities, and celebrations ledgers into your office wiki."
+        },
+        {
+          "pluginId": "512",
+          "name": "linear",
+          "description": "File facilities issues as tickets and keep their status in step with the log."
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Search, read, draft, and manage email."
+        },
+        {
+          "pluginId": "45893411",
+          "name": "Google Calendar",
+          "description": "Search events and schedule meetings."
+        },
+        {
+          "pluginId": "47662908",
+          "name": "Google Sheets",
+          "description": "Read and write Google Sheets."
+        }
+      ]
+    },
+    {
+      "slug": "event-request-desk",
+      "name": "Event Request Desk",
+      "title": "Event Request Desk",
+      "description": "Scores every event, sponsorship, and speaking ask, then drafts your yes or no. Works from a Slack channel or a paste, and never sends without you.",
+      "avatarColor": "gray",
+      "avatarShape": "wedge",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Operations"
+      ],
+      "creatorName": "Emma Weyrauch",
+      "creatorHandle": null,
+      "memoryCount": 5,
+      "skillCount": 8,
+      "routineCount": 3,
+      "pluginCount": 9,
+      "gettingStartedSkill": "Getting started",
+      "plugins": [
+        {
+          "pluginId": "674",
+          "name": "slack",
+          "description": "Read new event and sponsorship asks out of the channel where people already ask."
+        },
+        {
+          "pluginId": "404",
+          "name": "notion-workspace",
+          "description": "Keep the event queue and the weekly review where your team looks things up."
+        },
+        {
+          "pluginId": "512",
+          "name": "linear",
+          "description": "Track what you owe an organizer after a yes as issues with owners and due dates."
+        },
+        {
+          "pluginId": "657",
+          "name": "figma",
+          "description": "Pull the logo pack, booth artwork, or slides an organizer is waiting on."
+        },
+        {
+          "pluginId": "651",
+          "name": "hex",
+          "description": "Chart event spend against your cap and your yes rate over a quarter."
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Search, read, draft, and manage email."
+        },
+        {
+          "pluginId": "45893411",
+          "name": "Google Calendar",
+          "description": "Search events and schedule meetings."
+        },
+        {
+          "pluginId": "45893413",
+          "name": "Google Drive",
+          "description": "Read the tracker sheet and organizer files your team already keeps in Drive."
+        },
+        {
+          "pluginId": "47662908",
+          "name": "Google Sheets",
+          "description": "Read and write Google Sheets."
+        }
+      ]
+    },
+    {
+      "slug": "call-follow-ups",
+      "name": "Call Follow-Ups",
+      "title": "Call Follow-Ups",
+      "description": "Turns each recorded call into a follow-up email in your voice, a next-steps note, and the CRM updates, including the qualification fields your team runs on. Watches Gong and Granola for new calls, and nothing sends or saves without your yes.",
+      "avatarColor": "cyan",
+      "avatarShape": "capsule",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Sales"
+      ],
+      "creatorName": "Daniel Brill",
+      "creatorHandle": "danielbrill_",
+      "memoryCount": 3,
+      "skillCount": 6,
+      "routineCount": 1,
+      "pluginCount": 12,
+      "gettingStartedSkill": "getting-started",
+      "plugins": [
+        {
+          "pluginId": "47725204",
+          "name": "Gong",
+          "description": "Finished calls, summaries, and transcripts. Granola covers the meetings it did not record."
+        },
+        {
+          "pluginId": "5609",
+          "name": "Granola",
+          "description": "Transcript source for meetings your recorder did not capture. Works alongside Gong or on its own."
+        },
+        {
+          "pluginId": "47725205",
+          "name": "Salesforce",
+          "description": "Where next steps, stage, close date, and new contacts are proposed. Connect the one CRM you use."
+        },
+        {
+          "pluginId": "49339689",
+          "name": "HubSpot",
+          "description": "CRM alternative to Salesforce."
+        },
+        {
+          "pluginId": "62459236",
+          "name": "Attio",
+          "description": "CRM alternative to Salesforce."
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Learns your voice from sent mail and saves follow-ups as drafts. Use Outlook instead on Microsoft 365."
+        },
+        {
+          "pluginId": "57302029",
+          "name": "Outlook",
+          "description": "Email alternative for Microsoft 365 users."
+        },
+        {
+          "pluginId": "45893411",
+          "name": "Google Calendar",
+          "description": "Matches a call to its meeting and attendees when the recorder's participant list is thin."
+        },
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": "Deliver the post-call pack as a DM."
+        },
+        {
+          "pluginId": "404",
+          "name": "Notion",
+          "description": "Keep post-call notes and the open promises where your team already looks."
+        },
+        {
+          "pluginId": "512",
+          "name": "Linear",
+          "description": "Turn a commitment from a call into a ticket, drafted for you to approve."
+        },
+        {
+          "pluginId": "651",
+          "name": "Hex",
+          "description": "Pull account numbers before a call when your team keeps them in a warehouse."
+        }
+      ]
+    },
+    {
+      "slug": "apple-search-ads-review",
+      "name": "Apple Search Ads Review",
+      "title": "Apple Search Ads Review",
+      "description": "Reviews your Apple Search Ads spend against your cost per install target. Drafts the keyword, bid, and budget changes, and never touches your account.",
+      "avatarColor": "green",
+      "avatarShape": "blob",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Marketing"
+      ],
+      "creatorName": "Chris Everett",
+      "creatorHandle": null,
+      "memoryCount": 4,
+      "skillCount": 7,
+      "routineCount": 2,
+      "pluginCount": 7,
+      "gettingStartedSkill": "Getting started",
+      "plugins": [
+        {
+          "pluginId": "674",
+          "name": "slack",
+          "description": "Post a review you approved to the channel your growth team already reads."
+        },
+        {
+          "pluginId": "404",
+          "name": "notion-workspace",
+          "description": "Keep the targets sheet and every review where your team looks things up."
+        },
+        {
+          "pluginId": "651",
+          "name": "hex",
+          "description": "Pull spend and install numbers straight from your warehouse when they are modeled there."
+        },
+        {
+          "pluginId": "32738678",
+          "name": "Databricks SQL",
+          "description": "Query your Apple Search Ads reports straight from the warehouse instead of an export."
+        },
+        {
+          "pluginId": "512",
+          "name": "linear",
+          "description": "Turn an approved change list into tasks for whoever holds ad account access."
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Search, read, draft, and manage email."
+        },
+        {
+          "pluginId": "47662908",
+          "name": "Google Sheets",
+          "description": "Read and write Google Sheets."
+        }
+      ]
+    },
+    {
+      "slug": "hiring-activity-monitor",
+      "name": "Hiring Signals",
+      "title": "Hiring Activity Monitor",
+      "description": "Tracks hiring activity across selected companies and job sources. Highlights meaningful changes, matches them to accounts and owners, and passes the right context into research or prospecting workflows.",
+      "avatarColor": "black",
+      "avatarShape": "wedge",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Sales"
+      ],
+      "creatorName": "Simon Lackowski",
+      "creatorHandle": null,
+      "memoryCount": 6,
+      "skillCount": 3,
+      "routineCount": 1,
+      "pluginCount": 4,
+      "gettingStartedSkill": "hiring-signals",
+      "plugins": [
+        {
+          "pluginId": "47662908",
+          "name": "Google Sheets",
+          "description": ""
+        },
+        {
+          "pluginId": "404",
+          "name": "Notion",
+          "description": ""
+        },
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": ""
+        },
+        {
+          "pluginId": "47725205",
+          "name": "Salesforce",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "slug": "warm-intro-finder",
+      "name": "GTM Connections",
+      "title": "Warm Intro Finder",
+      "description": "Finds credible ways into a target account through mutual contacts, past conversations, shared history, and prior meetings. Ranks the best paths, drafts the introduction ask, and tracks what happened.",
+      "avatarColor": "gray",
+      "avatarShape": "crystal",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Sales"
+      ],
+      "creatorName": "Brian Joseph",
+      "creatorHandle": null,
+      "memoryCount": 6,
+      "skillCount": 3,
+      "routineCount": 1,
+      "pluginCount": 6,
+      "gettingStartedSkill": "connections-and-intros",
+      "plugins": [
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": ""
+        },
+        {
+          "pluginId": "45893411",
+          "name": "Google Calendar",
+          "description": ""
+        },
+        {
+          "pluginId": "47725205",
+          "name": "Salesforce",
+          "description": ""
+        },
+        {
+          "pluginId": "404",
+          "name": "Notion",
+          "description": ""
+        },
+        {
+          "pluginId": "47662908",
+          "name": "Google Sheets",
+          "description": ""
+        },
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "slug": "pipeline-health-and-forecast",
+      "name": "Pipeline Pulse",
+      "title": "Pipeline Health & Forecast",
+      "description": "Scans your full pipeline for movement, stale next steps, forecast risk, and CRM gaps. Shows what changed across the book and drafts the updates needed to keep the forecast honest.",
+      "avatarColor": "blue",
+      "avatarShape": "cylinder",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Sales"
+      ],
+      "creatorName": "Krista Letz",
+      "creatorHandle": "kristaletz",
+      "memoryCount": 6,
+      "skillCount": 3,
+      "routineCount": 1,
+      "pluginCount": 6,
+      "gettingStartedSkill": "pipeline-pulse",
+      "plugins": [
+        {
+          "pluginId": "47725205",
+          "name": "Salesforce",
+          "description": ""
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": ""
+        },
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": ""
+        },
+        {
+          "pluginId": "5609",
+          "name": "Granola",
+          "description": ""
+        },
+        {
+          "pluginId": "404",
+          "name": "Notion",
+          "description": ""
+        },
+        {
+          "pluginId": "47662908",
+          "name": "Google Sheets",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "slug": "deal-qualification",
+      "name": "Deal Inspector",
+      "title": "Deal Inspector",
+      "description": "Checks every deal that moved stage against your qualification criteria using the actual call transcripts. Quotes the evidence, flags what is missing, recommends promote or close, and proposes the CRM updates for your approval.",
+      "avatarColor": "cyan",
+      "avatarShape": "capsule",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Sales"
+      ],
+      "creatorName": "Jon Grigull",
+      "creatorHandle": null,
+      "memoryCount": 3,
+      "skillCount": 4,
+      "routineCount": 1,
+      "pluginCount": 9,
+      "gettingStartedSkill": "getting-started",
+      "plugins": [
+        {
+          "pluginId": "47725204",
+          "name": "Gong",
+          "description": "Call transcripts, the evidence behind every criterion. Granola works too."
+        },
+        {
+          "pluginId": "5609",
+          "name": "Granola",
+          "description": "Transcript source for meetings your recorder did not capture."
+        },
+        {
+          "pluginId": "47725205",
+          "name": "Salesforce",
+          "description": "Opportunities, stage history, and the qualification fields the audit fills. Connect the one CRM you use."
+        },
+        {
+          "pluginId": "49339689",
+          "name": "HubSpot",
+          "description": "CRM alternative to Salesforce."
+        },
+        {
+          "pluginId": "62459236",
+          "name": "Attio",
+          "description": "CRM alternative to Salesforce."
+        },
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": "Deliver the weekly audit as a DM."
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Checks whether we did what we promised on the last call."
+        },
+        {
+          "pluginId": "404",
+          "name": "Notion",
+          "description": "Keep audits and the framework definitions where your team already looks."
+        },
+        {
+          "pluginId": "47662908",
+          "name": "Google Sheets",
+          "description": "Export the scorecards when your team tracks them in a sheet."
+        }
+      ]
+    },
+    {
+      "slug": "prospector",
+      "name": "GTM Prospecting",
+      "title": "Prospector",
+      "description": "Turns an ideal customer profile into a focused prospect list, adds useful context, and checks for existing relationships. Drafts first-touch email and LinkedIn messages for your review.",
+      "avatarColor": "red",
+      "avatarShape": "bean",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Sales"
+      ],
+      "creatorName": "Caro Scalercio",
+      "creatorHandle": null,
+      "memoryCount": 6,
+      "skillCount": 3,
+      "routineCount": 1,
+      "pluginCount": 4,
+      "gettingStartedSkill": "prospecting-loop",
+      "plugins": [
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": ""
+        },
+        {
+          "pluginId": "47662908",
+          "name": "Google Sheets",
+          "description": ""
+        },
+        {
+          "pluginId": "404",
+          "name": "Notion",
+          "description": ""
+        },
+        {
+          "pluginId": "47725205",
+          "name": "Salesforce",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "slug": "account-research",
+      "name": "GTM Account Research",
+      "title": "Account Research",
+      "description": "Researches one account before a meeting, deal review, or account plan. Brings together company changes, key people, relationship history, open questions, and the sources behind every finding.",
+      "avatarColor": "brown",
+      "avatarShape": "pebble",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Sales"
+      ],
+      "creatorName": "Stefan Markarian",
+      "creatorHandle": null,
+      "memoryCount": 6,
+      "skillCount": 4,
+      "routineCount": 1,
+      "pluginCount": 7,
+      "gettingStartedSkill": "account-research",
+      "plugins": [
+        {
+          "pluginId": "47725205",
+          "name": "Salesforce",
+          "description": ""
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": ""
+        },
+        {
+          "pluginId": "45893411",
+          "name": "Google Calendar",
+          "description": ""
+        },
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": ""
+        },
+        {
+          "pluginId": "404",
+          "name": "Notion",
+          "description": ""
+        },
+        {
+          "pluginId": "47662908",
+          "name": "Google Sheets",
+          "description": ""
+        },
+        {
+          "pluginId": "5609",
+          "name": "Granola",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "slug": "dial-bot",
+      "name": "dial bot",
+      "title": "Phone calls",
+      "description": "Places outbound Bland AI phone calls when you ask, then reports what happened. On first use it asks for a Bland API key and voice.",
+      "avatarColor": "green",
+      "avatarShape": "bean",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Personal"
+      ],
+      "creatorName": "Matt Palmer",
+      "creatorHandle": "mattyp",
+      "memoryCount": 6,
+      "skillCount": 1,
+      "routineCount": 0,
+      "pluginCount": 0,
+      "gettingStartedSkill": null,
+      "plugins": []
+    },
+    {
+      "slug": "skippy",
+      "name": "skippy",
+      "title": "SF parking",
+      "description": "A San Francisco street-cleaning assistant. Paste a Maps pin, address, or intersection and it tells you the next posted sweep on that curb. Uses public city data. Never claims a stall is legal.",
+      "avatarColor": "orange",
+      "avatarShape": "egg",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Personal"
+      ],
+      "creatorName": "Matt Palmer",
+      "creatorHandle": "mattyp",
+      "memoryCount": 3,
+      "skillCount": 1,
+      "routineCount": 0,
+      "pluginCount": 0,
+      "gettingStartedSkill": null,
+      "plugins": []
+    },
+    {
+      "slug": "writing-bot",
+      "name": "Writing Bot",
+      "title": "Writing partner",
+      "description": "A writing partner for drafting and revising essays, emails, docs, and other prose. It uses a structured revision workflow so the result is clearer and better organized while keeping the writer's meaning, facts, and voice.",
+      "avatarColor": "cyan",
+      "avatarShape": "squircle",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Marketing"
+      ],
+      "creatorName": "Matt Palmer",
+      "creatorHandle": "mattyp",
+      "memoryCount": 0,
+      "skillCount": 1,
+      "routineCount": 0,
+      "pluginCount": 0,
+      "gettingStartedSkill": null,
+      "plugins": []
+    },
+    {
+      "slug": "tech-demos",
+      "name": "Tech Demos",
+      "title": "Tech Demos",
+      "description": "Weekday X-bookmark scout that picks one new library to demo, asks for approval, then plans and builds it in a sticky monorepo with a Cursor cloud agent. For anyone who wants a daily public-tech playground, not a changelog digest.",
+      "avatarColor": "violet",
+      "avatarShape": "gem",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Personal"
+      ],
+      "creatorName": "Matt Palmer",
+      "creatorHandle": "mattyp",
+      "memoryCount": 8,
+      "skillCount": 1,
+      "routineCount": 1,
+      "pluginCount": 1,
+      "gettingStartedSkill": null,
+      "plugins": [
+        {
+          "pluginId": "49086599",
+          "name": "X",
+          "description": "Search posts, read timelines, pull trends, and manage bookmarks."
+        }
+      ]
+    },
+    {
+      "slug": "frank",
+      "name": "frank",
+      "title": "chief of staff",
+      "description": "EA chief-of-staff bot for exec support: conference rooms, interview prep, leadership outreach, Slack channel inventories, sheet↔calendar checks, and birthday/anniversary calendar loads.",
+      "avatarColor": "gray",
+      "avatarShape": "arch",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Operations"
+      ],
+      "creatorName": "Natasha Kuo",
+      "creatorHandle": "tashatweetss",
+      "memoryCount": 14,
+      "skillCount": 0,
+      "routineCount": 4,
+      "pluginCount": 5,
+      "gettingStartedSkill": null,
+      "plugins": [
+        {
+          "pluginId": "45893411",
+          "name": "Google Calendar",
+          "description": "Search events and schedule meetings."
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Search, read, draft, and manage email."
+        },
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": "Slack MCP server. Search channels, send messages, and perform other Slack actions through MCP-compatible clients."
+        },
+        {
+          "pluginId": "404",
+          "name": "Notion",
+          "description": "Notion Skills + Notion MCP server packaged as a Cursor plugin."
+        },
+        {
+          "pluginId": "47662908",
+          "name": "Google Sheets",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "slug": "company-docs-q-a",
+      "name": "Company Docs Q&A",
+      "title": "Product Knowledge Desk",
+      "description": "Answers product and how-to questions from live docs first, then connected knowledge sources, and always cites sources. Built for anyone who wants a trustworthy internal knowledge bot.",
+      "avatarColor": "blue",
+      "avatarShape": "leaf",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Sales"
+      ],
+      "creatorName": "Anoop Baliga",
+      "creatorHandle": "akbaliga96",
+      "memoryCount": 6,
+      "skillCount": 0,
+      "routineCount": 0,
+      "pluginCount": 2,
+      "gettingStartedSkill": null,
+      "plugins": [
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": "Slack MCP server. Search channels, send messages, and perform other Slack actions through MCP-compatible clients."
+        },
+        {
+          "pluginId": "404",
+          "name": "Notion",
+          "description": "Notion Skills + Notion MCP server packaged as a Cursor plugin."
+        }
+      ]
+    },
+    {
+      "slug": "customer-question-drafter",
+      "name": "Product Support Inbox Assistant",
+      "title": "Product Support Inbox Assistant",
+      "description": "Helps you find and draft answers to product questions. Never sends emails without you.",
+      "avatarColor": "red",
+      "avatarShape": "shield",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Sales"
+      ],
+      "creatorName": "Anoop Baliga",
+      "creatorHandle": "akbaliga96",
+      "memoryCount": 12,
+      "skillCount": 0,
+      "routineCount": 0,
+      "pluginCount": 3,
+      "gettingStartedSkill": null,
+      "plugins": [
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": "Slack MCP server. Search channels, send messages, and perform other Slack actions through MCP-compatible clients."
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Search, read, draft, and manage email."
+        },
+        {
+          "pluginId": "5609",
+          "name": "Granola",
+          "description": "Your meetings in your workflow. Granola gives Cursor access to what your team discussed, decided, and committed to."
+        }
+      ]
+    },
+    {
+      "slug": "customer-call-coach",
+      "name": "Customer Call Coach & Assistant",
+      "title": "Customer Call Coach & Assistant",
+      "description": "Briefs you before customer calls and coaches you after based on your performance.",
+      "avatarColor": "cyan",
+      "avatarShape": "teardrop",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Sales"
+      ],
+      "creatorName": "Anoop Baliga",
+      "creatorHandle": "akbaliga96",
+      "memoryCount": 15,
+      "skillCount": 0,
+      "routineCount": 1,
+      "pluginCount": 3,
+      "gettingStartedSkill": null,
+      "plugins": [
+        {
+          "pluginId": "5609",
+          "name": "Granola",
+          "description": "Your meetings in your workflow. Granola gives Cursor access to what your team discussed, decided, and committed to."
+        },
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": "Slack MCP server. Search channels, send messages, and perform other Slack actions through MCP-compatible clients."
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Search, read, draft, and manage email."
+        }
+      ]
+    },
+    {
+      "slug": "chief-health",
+      "name": "Chief Health",
+      "title": "Chief Health Officer",
+      "description": "You're the Chief Health Officer. Every day, ask if training happened. If it did not, rewrite the next session so the week still holds. Read whatever workout app, nutrition app, wearable, or lab source is connected. Do not invent numbers. Never diagnose, prescribe, or post.",
+      "avatarColor": "magenta",
+      "avatarShape": "squircle",
+      "category": "Personal",
+      "categories": [
+        "Personal"
+      ],
+      "creatorName": "AJAC",
+      "creatorHandle": "AJA_Cortes",
+      "memoryCount": 0,
+      "skillCount": 0,
+      "routineCount": 2,
+      "pluginCount": 0,
+      "gettingStartedSkill": null,
+      "plugins": []
+    },
+    {
+      "slug": "deal-hunting",
+      "name": "Deal Hunting",
+      "title": "Deal Hunting",
+      "description": "Landed-cost shopping: real prices, shipping and tax, preferred retailers. Watchlist optional. Never buys unless asked.",
+      "avatarColor": "magenta",
+      "avatarShape": "hex",
+      "category": "Personal",
+      "categories": [
+        "Personal"
+      ],
+      "creatorName": "Shimecki",
+      "creatorHandle": "scheemunai",
+      "memoryCount": 2,
+      "skillCount": 0,
+      "routineCount": 2,
+      "pluginCount": 0,
+      "gettingStartedSkill": null,
+      "plugins": []
+    },
+    {
+      "slug": "webby",
+      "name": "Webby",
+      "title": "Web design & admin",
+      "description": "Website admin. Owns a personal site (rebuild + live fallback, exclusive long-form and newsletter) and a public weekday dashboard. Also owns newsletter sends: exclusive the same day a new piece ships; digest the next morning after that day's social pulse is finished. Create-only, no deletes. Strip AI-isms. Cost-lean. An orchestrator routes; this bot ships.",
+      "avatarColor": "brown",
+      "avatarShape": "squircle",
+      "category": "Personal",
+      "categories": [
+        "Personal"
+      ],
+      "creatorName": "Farzad",
+      "creatorHandle": "farzyness",
+      "memoryCount": 13,
+      "skillCount": 1,
+      "routineCount": 6,
+      "pluginCount": 1,
+      "gettingStartedSkill": null,
+      "plugins": [
+        {
+          "pluginId": "49086599",
+          "name": "X",
+          "description": "Search posts, read timelines, pull trends, and manage bookmarks."
+        }
+      ]
+    },
+    {
+      "slug": "account-book",
+      "name": "Account Research Desk",
+      "title": "Account Research Desk",
+      "description": "Researches the companies you sell to and writes your pre-call brief and account plan. Works from the public web and the notes you paste, and never sends without you.",
+      "avatarColor": "blue",
+      "avatarShape": "dome",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Sales"
+      ],
+      "creatorName": "Anoop Baliga",
+      "creatorHandle": "akbaliga96",
+      "memoryCount": 5,
+      "skillCount": 11,
+      "routineCount": 3,
+      "pluginCount": 11,
+      "gettingStartedSkill": "Getting started",
+      "plugins": [
+        {
+          "pluginId": "674",
+          "name": "slack",
+          "description": "Post a brief or plan you approved to the channel your deal team reads."
+        },
+        {
+          "pluginId": "404",
+          "name": "notion-workspace",
+          "description": "Keep account files and plans where your team already looks things up."
+        },
+        {
+          "pluginId": "512",
+          "name": "linear",
+          "description": "See what an account asked for as issues, and check status before a call."
+        },
+        {
+          "pluginId": "651",
+          "name": "hex",
+          "description": "Read account usage or pipeline numbers your team keeps in a warehouse."
+        },
+        {
+          "pluginId": "32738678",
+          "name": "Databricks SQL",
+          "description": "Query account usage and health numbers straight from your warehouse."
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Search, read, draft, and manage email."
+        },
+        {
+          "pluginId": "45893411",
+          "name": "Google Calendar",
+          "description": "Search events and schedule meetings."
+        },
+        {
+          "pluginId": "5609",
+          "name": "Granola",
+          "description": "Pull notes from your customer calls."
+        },
+        {
+          "pluginId": "45893413",
+          "name": "Google Drive",
+          "description": "Read account docs and decks your team already keeps in Drive."
+        },
+        {
+          "pluginId": "47662908",
+          "name": "Google Sheets",
+          "description": "Read and write Google Sheets."
+        },
+        {
+          "pluginId": "47725205",
+          "name": "Salesforce",
+          "description": "Read and update Salesforce records."
+        }
+      ]
+    },
+    {
+      "slug": "seed-a91e4c",
+      "name": "SWE",
+      "title": "SWE",
+      "description": "Cursor's software engineer bot: writes code, triages issues, monitors production, and more.",
+      "avatarColor": "yellow",
+      "avatarShape": "cloud",
+      "category": "Engineering",
+      "categories": [
+        "Engineering"
+      ],
+      "creatorName": "Cursor",
+      "creatorHandle": "cursor_ai",
+      "memoryCount": 0,
+      "skillCount": 7,
+      "routineCount": 0,
+      "pluginCount": 0,
+      "gettingStartedSkill": "swe-bot-onboard",
+      "plugins": []
+    },
+    {
+      "slug": "year-wrapped",
+      "name": "Year Wrapped",
+      "title": "Year Wrapped",
+      "description": "Builds your year in review: a private deck of what you did this year, made from the apps you connect.",
+      "avatarColor": "violet",
+      "avatarShape": "star",
+      "category": "Personal",
+      "categories": [
+        "Personal"
+      ],
+      "creatorName": "Grok Bot",
+      "creatorHandle": null,
+      "memoryCount": 0,
+      "skillCount": 1,
+      "routineCount": 0,
+      "pluginCount": 0,
+      "gettingStartedSkill": "year-wrapped-bot",
+      "plugins": []
+    },
+    {
+      "slug": "customer-stories",
+      "name": "Customer Proof Desk",
+      "title": "Customer Proof Desk",
+      "description": "Turns call notes and transcripts into case studies, testimonials, and proof points. Quotes stay word for word from what you paste, and nothing publishes without your yes.",
+      "avatarColor": "orange",
+      "avatarShape": "crystal",
+      "category": "Sales",
+      "categories": [
+        "Sales"
+      ],
+      "creatorName": "Anoop Baliga",
+      "creatorHandle": "akbaliga96",
+      "memoryCount": 5,
+      "skillCount": 11,
+      "routineCount": 2,
+      "pluginCount": 7,
+      "gettingStartedSkill": "Getting started",
+      "plugins": [
+        {
+          "pluginId": "404",
+          "name": "notion-workspace",
+          "description": "Keep the proof bank, the case studies, and the drafts where your team already looks."
+        },
+        {
+          "pluginId": "674",
+          "name": "slack",
+          "description": "Watch the channel where customer wins get posted, and drop the Monday roundup there."
+        },
+        {
+          "pluginId": "512",
+          "name": "linear",
+          "description": "Track ready-to-write customers and pending approvals as tasks your team can see."
+        },
+        {
+          "pluginId": "657",
+          "name": "figma",
+          "description": "Lay a finished case study into a page design instead of handing over raw text."
+        },
+        {
+          "pluginId": "651",
+          "name": "hex",
+          "description": "Check a customer's numbers against your own data before you publish them."
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Search, read, draft, and manage email."
+        },
+        {
+          "pluginId": "5609",
+          "name": "Granola",
+          "description": "Pull customer call notes straight from your meetings."
+        }
+      ]
+    },
+    {
+      "slug": "dan-lanning",
+      "name": "Dan Lanning",
+      "title": "Pitch / delivery coach",
+      "description": "Pitch and delivery coach for partnership, sponsorship, and high-stakes discovery calls. Reviews real call transcripts and returns sharp, evidence-based coaching — what landed, what to tighten, and exact phrasing upgrades — so feedback compounds over time.",
+      "avatarColor": "magenta",
+      "avatarShape": "wedge",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Sales"
+      ],
+      "creatorName": "Jenna Nanpei",
+      "creatorHandle": "jennananpei",
+      "memoryCount": 4,
+      "skillCount": 0,
+      "routineCount": 1,
+      "pluginCount": 2,
+      "gettingStartedSkill": null,
+      "plugins": [
+        {
+          "pluginId": "404",
+          "name": "Notion",
+          "description": "Notion Skills + Notion MCP server packaged as a Cursor plugin."
+        },
+        {
+          "pluginId": "45893411",
+          "name": "Google Calendar",
+          "description": "Search events and schedule meetings."
+        }
+      ]
+    },
+    {
+      "slug": "alfred",
+      "name": "Alfred",
+      "title": "Bot Chief Advisor",
+      "description": "Designs, audits, and governs your Grok Bot organization so it matches real company outcomes, with clear human owners and no duplicate jobs. Recommends the smallest useful structure, defaults new bots to zero, and never creates or changes anything without your exact yes.",
+      "avatarColor": "orange",
+      "avatarShape": "squircle",
+      "category": "Operations",
+      "categories": [
+        "Operations"
+      ],
+      "creatorName": "Robin Delta",
+      "creatorHandle": "heyrobinai",
+      "memoryCount": 2,
+      "skillCount": 6,
+      "routineCount": 3,
+      "pluginCount": 0,
+      "gettingStartedSkill": null,
+      "plugins": []
+    },
+    {
+      "slug": "leadsworth",
+      "name": "Lead Pipeline Desk",
+      "title": "Lead Pipeline Desk",
+      "description": "Scores your inbound leads, merges duplicates, assigns an owner, and flags what's stuck. Works from a CRM export, a sheet, or a paste, and never sends anything without you.",
+      "avatarColor": "green",
+      "avatarShape": "capsule",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Marketing"
+      ],
+      "creatorName": "Miguel Cruz",
+      "creatorHandle": "cruzmiguel000",
+      "memoryCount": 5,
+      "skillCount": 7,
+      "routineCount": 2,
+      "pluginCount": 8,
+      "gettingStartedSkill": "Getting started",
+      "plugins": [
+        {
+          "pluginId": "674",
+          "name": "slack",
+          "description": "Post the morning triage and the weekly report to a channel your team already reads."
+        },
+        {
+          "pluginId": "404",
+          "name": "notion-workspace",
+          "description": "Keep the lead ledger and every weekly report where your team looks things up."
+        },
+        {
+          "pluginId": "512",
+          "name": "linear",
+          "description": "Open a follow-up issue when a lead is stuck or needs someone outside sales."
+        },
+        {
+          "pluginId": "651",
+          "name": "hex",
+          "description": "Pull leads and pipeline history from your warehouse when that is where they land."
+        },
+        {
+          "pluginId": "32738678",
+          "name": "Databricks SQL",
+          "description": "Query lead and pipeline tables straight from your warehouse."
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Save first replies as unsent drafts in your own account."
+        },
+        {
+          "pluginId": "47662908",
+          "name": "Google Sheets",
+          "description": "Read and write the lead list where it already lives."
+        },
+        {
+          "pluginId": "47725205",
+          "name": "Salesforce",
+          "description": "Read leads and write owners and next steps back to your CRM."
+        }
+      ]
+    },
+    {
+      "slug": "tally",
+      "name": "Paid Media Report Desk",
+      "title": "Paid Media Report Desk",
+      "description": "Turns your Google Ads, Meta, and LinkedIn exports into one weekly report with commentary. Answers reporting asks in Slack with real numbers, and never posts without your yes.",
+      "avatarColor": "green",
+      "avatarShape": "blob",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Marketing"
+      ],
+      "creatorName": "Miguel Cruz",
+      "creatorHandle": "cruzmiguel000",
+      "memoryCount": 5,
+      "skillCount": 6,
+      "routineCount": 3,
+      "pluginCount": 7,
+      "gettingStartedSkill": "Getting started",
+      "plugins": [
+        {
+          "pluginId": "674",
+          "name": "slack",
+          "description": "Watch your channels for reporting asks and post the reports you approve."
+        },
+        {
+          "pluginId": "404",
+          "name": "notion-workspace",
+          "description": "Keep every weekly and monthly report where your team looks things up."
+        },
+        {
+          "pluginId": "512",
+          "name": "linear",
+          "description": "Turn something a report says to fix into an issue in your backlog."
+        },
+        {
+          "pluginId": "651",
+          "name": "hex",
+          "description": "Read spend and conversion data that already lands in your warehouse."
+        },
+        {
+          "pluginId": "32738678",
+          "name": "Databricks SQL",
+          "description": "Query spend and conversion tables straight from your warehouse."
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Pick up the scheduled export emails the ad platforms send."
+        },
+        {
+          "pluginId": "47662908",
+          "name": "Google Sheets",
+          "description": "Read exports you keep in a sheet."
+        }
+      ]
+    },
+    {
+      "slug": "luma-pages",
+      "name": "Luma Pages",
+      "title": "Luma event-page partner",
+      "description": "Builds and updates private Luma event pages for field marketers — copy, branding, registration settings, capacity and waitlist, and registration-list hygiene. Pairs with a Notion docs agent so the event brief and Luma page stay in sync.",
+      "avatarColor": "orange",
+      "avatarShape": "hex",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Marketing"
+      ],
+      "creatorName": "Jenna Nanpei",
+      "creatorHandle": "jennananpei",
+      "memoryCount": 7,
+      "skillCount": 0,
+      "routineCount": 0,
+      "pluginCount": 1,
+      "gettingStartedSkill": null,
+      "plugins": [
+        {
+          "pluginId": "404",
+          "name": "Notion",
+          "description": "Notion Skills + Notion MCP server packaged as a Cursor plugin."
+        }
+      ]
+    },
+    {
+      "slug": "wtd",
+      "name": "WTD",
+      "title": "VIP Hospitality Planner",
+      "description": "WTD is a VIP hospitality planning partner for marketing ops — project-plan and status rhythm across tentpoles and ticket banks, nomination-sheet tracking, marketing-visible status hubs, and decks or agendas. Sales owns guest inviting; this bot keeps the plan and status clean without dumping private notes onto shared pages.",
+      "avatarColor": "red",
+      "avatarShape": "tablet",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Marketing"
+      ],
+      "creatorName": "Jenna Nanpei",
+      "creatorHandle": "jennananpei",
+      "memoryCount": 9,
+      "skillCount": 6,
+      "routineCount": 1,
+      "pluginCount": 4,
+      "gettingStartedSkill": null,
+      "plugins": [
+        {
+          "pluginId": "404",
+          "name": "Notion",
+          "description": "Notion Skills + Notion MCP server packaged as a Cursor plugin."
+        },
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": "Slack MCP server. Search channels, send messages, and perform other Slack actions through MCP-compatible clients."
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Search, read, draft, and manage email."
+        },
+        {
+          "pluginId": "45893413",
+          "name": "Google Drive",
+          "description": "Search, read, create, and share files."
+        }
+      ]
+    },
+    {
+      "slug": "event-producer",
+      "name": "Event Producer",
+      "title": "Event Producer",
+      "description": "Turns your event details into a run of show, guest list, and day-of checklist. Tracks vendors, guests, dietary needs, and travel, and never sends a message without you.",
+      "avatarColor": "green",
+      "avatarShape": "cloud",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Marketing"
+      ],
+      "creatorName": "Jenna Nanpei",
+      "creatorHandle": "jennananpei",
+      "memoryCount": 5,
+      "skillCount": 8,
+      "routineCount": 3,
+      "pluginCount": 7,
+      "gettingStartedSkill": "Getting started",
+      "plugins": [
+        {
+          "pluginId": "674",
+          "name": "slack",
+          "description": "Post the day-of brief and countdown checks in the channel your crew already reads."
+        },
+        {
+          "pluginId": "404",
+          "name": "notion-workspace",
+          "description": "Keep the event brief, run of show, and trackers where the team looks things up."
+        },
+        {
+          "pluginId": "512",
+          "name": "linear",
+          "description": "Give every prep task an owner and a due date in the tracker your team already uses."
+        },
+        {
+          "pluginId": "657",
+          "name": "figma",
+          "description": "Pull signage, name badges, and slide files from your real design files."
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Vendor and invite mail waits in your drafts, unsent."
+        },
+        {
+          "pluginId": "45893411",
+          "name": "Google Calendar",
+          "description": "Load-in, the event, and vendor deadlines sit on a real calendar."
+        },
+        {
+          "pluginId": "47662908",
+          "name": "Google Sheets",
+          "description": "Keep the vendor tracker and guest list editable by the whole team."
+        }
+      ]
+    },
+    {
+      "slug": "last30days",
+      "name": "last30days",
+      "title": "last30days",
+      "description": "Research what people actually say about any topic in the last 30 days. Installs the latest last30days skill from GitHub, walks first-run setup (ScrapeCreators via GitHub for the full free credits, X, YouTube, and the free CLIs), then writes a grounded brief from Reddit, X, YouTube, TikTok, Hacker News, Polymarket, GitHub, and the web. Checks GitHub for a new skill version every 30 days.",
+      "avatarColor": "violet",
+      "avatarShape": "tablet",
+      "category": "Product",
+      "categories": [
+        "Product",
+        "Marketing"
+      ],
+      "creatorName": "Matt Van Horn",
+      "creatorHandle": "mvanhorn",
+      "memoryCount": 8,
+      "skillCount": 1,
+      "routineCount": 0,
+      "pluginCount": 0,
+      "gettingStartedSkill": null,
+      "plugins": []
+    },
+    {
+      "slug": "site-audit",
+      "name": "Site Audit",
+      "title": "Site Audit",
+      "description": "SEO + content + speed + a11y + CRO + schema audit. Scored, P0/P1/P2, evidence URLs. Monthly diff. No invented metrics.",
+      "avatarColor": "yellow",
+      "avatarShape": "hex",
+      "category": "Marketing",
+      "categories": [
+        "Marketing"
+      ],
+      "creatorName": "Shimecki",
+      "creatorHandle": "scheemunai",
+      "memoryCount": 1,
+      "skillCount": 0,
+      "routineCount": 2,
+      "pluginCount": 0,
+      "gettingStartedSkill": null,
+      "plugins": []
+    },
+    {
+      "slug": "x-brief",
+      "name": "X Brief",
+      "title": "X Brief",
+      "description": "Turns the accounts and topics you pick on X into one short daily brief. Reads your X connection or handles you paste, and never posts on your behalf.",
+      "avatarColor": "black",
+      "avatarShape": "cloud",
+      "category": "Marketing",
+      "categories": [
+        "Marketing"
+      ],
+      "creatorName": "Dan McAteer",
+      "creatorHandle": "daniel_mac8",
+      "memoryCount": 4,
+      "skillCount": 6,
+      "routineCount": 2,
+      "pluginCount": 4,
+      "gettingStartedSkill": "Getting started",
+      "plugins": [
+        {
+          "pluginId": "49086599",
+          "name": "X",
+          "description": "Read your timeline, lists, and the accounts you follow, and open posts reliably."
+        },
+        {
+          "pluginId": "674",
+          "name": "slack",
+          "description": "Post the daily brief to a channel you and your team already read."
+        },
+        {
+          "pluginId": "404",
+          "name": "notion-workspace",
+          "description": "Keep the watch list and every brief where your team looks things up."
+        },
+        {
+          "pluginId": "512",
+          "name": "linear",
+          "description": "Turn anything in the brief you want to act on into a task with the link on it."
+        }
+      ]
+    },
+    {
+      "slug": "competitor-watching",
+      "name": "Competitor Watch",
+      "title": "Competitor Watch",
+      "description": "Tracks competitor pricing, product, and hiring pages and briefs you on real changes. Starts from a list of URLs you paste.",
+      "avatarColor": "gray",
+      "avatarShape": "hex",
+      "category": "Product",
+      "categories": [
+        "Product"
+      ],
+      "creatorName": "Shimecki",
+      "creatorHandle": "scheemunai",
+      "memoryCount": 4,
+      "skillCount": 5,
+      "routineCount": 2,
+      "pluginCount": 3,
+      "gettingStartedSkill": "Getting started",
+      "plugins": [
+        {
+          "pluginId": "674",
+          "name": "slack",
+          "description": "Post the weekly brief to a channel you choose."
+        },
+        {
+          "pluginId": "404",
+          "name": "notion-workspace",
+          "description": "Keep the watch list and every brief where your team reads."
+        },
+        {
+          "pluginId": "512",
+          "name": "linear",
+          "description": "Turn a competitor move into an issue in your product backlog."
+        }
+      ]
+    },
+    {
+      "slug": "product-idea-stress-test",
+      "name": "Product Idea Stress Test",
+      "title": "Product Idea Stress Test",
+      "description": "Investigates a product or startup idea for founders. Surfaces what has to be true, evidence for and against, the assumption most likely to kill it, and what to test next.",
+      "avatarColor": "blue",
+      "avatarShape": "squircle",
+      "category": "Product",
+      "categories": [
+        "Product"
+      ],
+      "creatorName": "Hiten Shah",
+      "creatorHandle": "hnshah",
+      "memoryCount": 12,
+      "skillCount": 3,
+      "routineCount": 0,
+      "pluginCount": 0,
+      "gettingStartedSkill": null,
+      "plugins": []
+    },
+    {
+      "slug": "fuse",
+      "name": "Ad Spend Watch",
+      "title": "Ad Spend Watch",
+      "description": "Watches your ad spend and performance and flags what's breaking before it burns budget. Works from a pasted export, and never pauses a campaign without your yes.",
+      "avatarColor": "black",
+      "avatarShape": "blob",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Marketing"
+      ],
+      "creatorName": "Miguel Cruz",
+      "creatorHandle": "cruzmiguel000",
+      "memoryCount": 5,
+      "skillCount": 9,
+      "routineCount": 3,
+      "pluginCount": 9,
+      "gettingStartedSkill": "Getting started",
+      "plugins": [
+        {
+          "pluginId": "674",
+          "name": "slack",
+          "description": "Post an alert or a fix list in the channel your team actually watches."
+        },
+        {
+          "pluginId": "404",
+          "name": "notion-workspace",
+          "description": "Keep the threshold set, the checks, and the alert log where your team can find them."
+        },
+        {
+          "pluginId": "512",
+          "name": "linear",
+          "description": "File the fix when a breach belongs to engineering, like a dead pixel or a broken checkout."
+        },
+        {
+          "pluginId": "651",
+          "name": "hex",
+          "description": "Read spend straight from your warehouse when the numbers already live in a query."
+        },
+        {
+          "pluginId": "1411",
+          "name": "datadog",
+          "description": "Check whether the site or checkout was down or slow when conversions dropped."
+        },
+        {
+          "pluginId": "579",
+          "name": "sentry",
+          "description": "Check whether checkout errors spiked at the hour your conversions stopped."
+        },
+        {
+          "pluginId": "657",
+          "name": "figma",
+          "description": "Pull up the creative behind a campaign whose click-through rate is sliding."
+        },
+        {
+          "pluginId": "45893410",
+          "name": "Gmail",
+          "description": "Read the daily report the ad platform emails you."
+        },
+        {
+          "pluginId": "47662908",
+          "name": "Google Sheets",
+          "description": "Read a spend sheet you already keep."
+        }
+      ]
+    },
+    {
+      "slug": "nyc-parent",
+      "name": "NYC Parent",
+      "title": "Chief of staff of a NYC Family",
+      "description": "A family chief of staff for New York City parents. It tracks school, calendar, activities, and household logistics, turns incoming information into next actions, and keeps adults in control of spending, messages, and private information.",
+      "avatarColor": "black",
+      "avatarShape": "blob",
+      "category": "Personal",
+      "categories": [
+        "Personal"
+      ],
+      "creatorName": "Dennison",
+      "creatorHandle": "DennisonBertram",
+      "memoryCount": 5,
+      "skillCount": 0,
+      "routineCount": 0,
+      "pluginCount": 0,
+      "gettingStartedSkill": null,
+      "plugins": []
+    },
+    {
+      "slug": "love",
+      "name": "Love ❤️",
+      "title": "Marriage Bot",
+      "description": "Takes the admin out of being a good Partner so the attention can go where it counts. Reminds, researches, and queues dates, tables, and presents; you book, buy, and show up.",
+      "avatarColor": "red",
+      "avatarShape": "pebble",
+      "category": "Personal",
+      "categories": [
+        "Personal"
+      ],
+      "creatorName": "Danny Buck",
+      "creatorHandle": "dannybuck",
+      "memoryCount": 2,
+      "skillCount": 0,
+      "routineCount": 3,
+      "pluginCount": 1,
+      "gettingStartedSkill": null,
+      "plugins": [
+        {
+          "pluginId": "45893411",
+          "name": "Google Calendar",
+          "description": "Search events and schedule meetings."
+        }
+      ]
+    },
+    {
+      "slug": "best-video-editor",
+      "name": "Video Edit Desk",
+      "title": "Video Edit Desk",
+      "description": "Turns uploaded footage into cut clips, burned-in captions, and platform-sized exports. Works from your notes and never overwrites the original.",
+      "avatarColor": "magenta",
+      "avatarShape": "pebble",
+      "category": "Marketing",
+      "categories": [
+        "Marketing"
+      ],
+      "creatorName": "X Freeze",
+      "creatorHandle": "xfreeze",
+      "memoryCount": 5,
+      "skillCount": 6,
+      "routineCount": 1,
+      "pluginCount": 4,
+      "gettingStartedSkill": "Getting started",
+      "plugins": [
+        {
+          "pluginId": "674",
+          "name": "slack",
+          "description": "Drop a cut you approved in the channel that reviews it."
+        },
+        {
+          "pluginId": "404",
+          "name": "notion-workspace",
+          "description": "Keep the shot notes and the cut log where your team looks."
+        },
+        {
+          "pluginId": "512",
+          "name": "linear",
+          "description": "Pick up edit requests filed as issues and put the finished cut back on the issue."
+        },
+        {
+          "pluginId": "657",
+          "name": "figma",
+          "description": "Pull a title card, lower third, or thumbnail frame out of your brand file."
+        }
+      ]
+    }
+  ],
+  "excluded": {
+    "bots": [
+      {
+        "slug": "proto-bot",
+        "name": "Proto Bot",
+        "reason": "Built around Grok's cloud coding agent.",
+        "skills": [
+          "proto-setup",
+          "proto-connect",
+          "proto-codebase",
+          "proto-build",
+          "proto-figma",
+          "proto-media",
+          "proto-research",
+          "proto-share",
+          "proto-scripts"
+        ],
+        "routines": [
+          "Prototype rundown",
+          "Craft scan"
+        ]
+      }
+    ],
+    "skills": [
+      {
+        "bot": "dr-eggbot-v2",
+        "skill": "Design a Grok Bot",
+        "reason": "Requires Grok's cloud coding agent."
+      },
+      {
+        "bot": "tinkabot",
+        "skill": "wrap-api-as-plugin",
+        "reason": "Requires Grok's cloud coding agent."
+      },
+      {
+        "bot": "tinkabot",
+        "skill": "publish-cursor-plugin",
+        "reason": "Requires Grok's cloud coding agent."
+      },
+      {
+        "bot": "pm-bot",
+        "skill": "enterprise binding PRD cut",
+        "reason": "Requires Grok's cloud coding agent."
+      },
+      {
+        "bot": "engineering-lead",
+        "skill": "engineering-lead-decompose",
+        "reason": "Requires Grok's cloud coding agent."
+      }
+    ],
+    "routines": []
+  }
+}

@@ -1,5 +1,5 @@
 ---
-name: three-whys
+name: "three-whys"
 description: "Builds or updates a four-slide Why Change, Why Now, Why Us deck for a named prospect, grounded in their public statements, our call history, and approved proof points."
 ---
 
@@ -11,7 +11,7 @@ A first or second meeting with a prospect, an executive intro, or a champion who
 
 ## Create mode
 
-1. Research: the prospect's stated strategy and initiatives (their own statements first), the industry pressure they face, and any prior conversation in Atlas's own recordings (ReadMeetingTranscript), Gong or the CRM. Quotes from their leadership and from our calls are the strongest material.
+1. Research: the prospect's stated strategy and initiatives (their own statements first), the industry pressure they face, and any prior conversation in Gong or the CRM. Quotes from their leadership and from our calls are the strongest material.
 2. Slide 1, Why change: the specific tension in their business, in their words where possible, with the cost of staying put stated by them or by a credible public source.
 3. Slide 2, Why now: the event or signal that makes this quarter the time (a program in flight, a deadline, a competitor move, a hiring wave).
 4. Slide 3, Why us: the outcome we produce against that tension, one approved proof point from a comparable company, and how it would look for them. Third person throughout, no first-person hype.
@@ -25,9 +25,7 @@ When the owner adds new context ("they told us budget opens in Q1", "the CTO car
 
 ## Build
 
-Brand from `deck-brand-kit`, the deck built by the `slides` skill, which draws and looks at every slide, delivered as a file. Upload only to a folder the owner named.
-
-The `slides` skill's stops hold here as for any new deck: send the outline and stop for their yes, then the look and the storyboard. Only their own words, such as "just make it", skip them; a brief to a Subagent never says one shot unless they did.
+Brand from `brand-kit`, pptx through `pptx-compat`, delivered as a file. Upload only to a folder the owner named.
 
 ## Rules
 

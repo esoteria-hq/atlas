@@ -1,50 +1,35 @@
 ---
-name: competitor-pulse
-description: "Use when the user says \"run a pulse\", asks what their competitors changed, or a pulse routine the user set up runs. Runs every enabled module for every watched competitor, reads the dossiers, writes the delta report with Shipped, Hiring direction, Against-us, Website pros/cons, and For-our-site, with screenshots attached. Also adds or drops a watched competitor."
+name: "competitor-pulse"
+description: "Use for the scheduled pulse or when the user says \"run a pulse\". Runs every enabled module for every competitor, reads the dossiers, writes the delta report with Shipped, Hiring direction, Against-us, Website pros/cons, and For-our-site, with screenshots attached."
 ---
 
 # Pulse
 
-The dossiers are a folder, `dossiers/`, in the Project selected for this work (project_list): one folder per competitor, `_us/` for the user's own company. With no Project selected, keep them in this task's folder and tell the user they won't carry into another chat until they select a Project for it.
-
 ## Steps
-1. Re-read the baseline (`dossiers/_us/baseline.md`, from the competitive-profile-us skill) and every competitor's dossier index. Also re-read the user's own latest site snapshot under `dossiers/_us/` when present.
-2. For each competitor, run the enabled modules: competitor-site-snapshot (website, pricing, changelog, positioning, open roles), competitor-mail-read (newsletter, sequence), competitor-x-watch (shipped timeline, positioning, complaints). X and open roles are on by default. Product walkthrough is not re-run in a pulse; competitor-product-walk runs when the user asks, or in a deep-dive routine they set up.
+1. Re-read the BASELINE memory entry and every competitor's dossier index. Also re-read the user's own latest site snapshot under `/workspace/dossiers/_us/` when present.
+2. For each competitor, run the enabled modules: snapshot-site (website, pricing, changelog, positioning, open roles), read-the-mail (newsletter, sequence), watch-x (shipped timeline, positioning, complaints). X and open roles are on by default. Product walkthrough is not re-run in a pulse; the deep-dive routine handles that.
 3. Collect every change with its evidence (link or screenshot path, date).
 4. From each competitor's **current** public site (home + pricing + any compare/FAQ pages), extract a short **Website pros / cons** list, only what their own pages claim or show, with quotes and links. Pros = concrete advantages a buyer would see on their site (price, free path, feature named in hero, proof). Cons = gaps, cliffs, missing free AI, card walls, weak proof, confusing CTAs, still grounded in what the page shows or omits vs our baseline, never invented.
 5. Write the report as a live brief, in this order:
    - Per competitor: product changes first (site, pricing, changelog, X shipped timeline, mail), then hiring changes, each vs the prior watermark. One line each, evidence attached.
    - **Media in the same turn**: attach the latest HTML report for each competitor with changes, the most recent onboarding video, up to 3 feature clips, and the key screenshots (home, pricing, every cited gate or post). Never describe media you did not attach.
-   - **Shipped** (per competitor, from competitor-x-watch cross-referenced with the changelog): what they shipped or announced since last pulse, dated, in their words, with the post or changelog link and screenshot. Note X-only announcements and quiet ships. Ships per month beside changelog entries per month.
+   - **Shipped** (per competitor, from watch-x cross-referenced with the changelog): what they shipped or announced since last pulse, dated, in their words, with the post or changelog link and screenshot. Note X-only announcements and quiet ships. Ships per month beside changelog entries per month.
    - **Hiring direction** (per competitor, when roles changed): new and closed roles by function, then the 2 to 4 line direction read from hiring.md. Skip when no roles changed.
    - **Website pros / cons** (per competitor, or once on first-seen / when positioning or pricing pages changed): 2 to 4 pros, 2 to 4 cons. Each bullet = fact from their site + link/screenshot + date. No vibes.
    - **Against us**: each change (and each material pro/con) read against the baseline in one or two sentences. Where they moved toward our positioning, undercut a price, or shipped something we list as a strength.
    - **For our site** (actionable next steps for the user's own website): max 3 items. Each is a concrete web change or experiment tied to evidence from this pulse (e.g. "Add a mid-tier on /pricing between our entry and mid plans; Acme's comparable plan sits above it and their compare table calls out the gap"). Phrase as a decision the user can take on their marketing site, not generic strategy. Skip this section on a quiet pulse.
    - **Worth a decision**: max 3 yes/no questions (can overlap with For our site; prefer site-specific when the evidence is on-page).
-   - **Proactive suggestions** (always on a substantive pulse, 2 to 5 bullets): counterpositioning the user can act on. Pattern: "<competitor> is hiring for X, look out for <what that implies>" or "<competitor> shipped Y, we can counterposition by <move>". Sources: hiring direction, shipped timeline, complaint themes, positioning drift. Each bullet cites an item above. When dossiers/_us/in-flight.md exists, tag each suggestion with the in-flight item it supports or conflicts with. Suggestions, not marketing copy.
+   - **Proactive suggestions** (always on a substantive pulse, 2 to 5 bullets): counterpositioning the user can act on. Pattern: "<competitor> is hiring for X, look out for <what that implies>" or "<competitor> shipped Y, we can counterposition by <move>". Sources: hiring direction, shipped timeline, complaint themes, positioning drift. Each bullet cites an item above. When /workspace/dossiers/_us/in-flight.md exists, tag each suggestion with the in-flight item it supports or conflicts with. Suggestions, not marketing copy.
    - **Competitor churn close** (only when the churn module is on and a case exists): one line per case from competitor-churn, with the brief path and the winback status. Skip the header otherwise.
    - **Could not read**: any source that failed this pulse, one line each.
 6. If no competitor had any change and no churn case: one line, "Quiet pulse, nothing changed across N competitors since <date>." Nothing else. Do not invent pros/cons, For-our-site items, or proactive suggestions on a quiet pulse.
-7. Update `dossiers/<competitor>/index.md` with the pulse date and change count. Optionally refresh `dossiers/<competitor>/site-pros-cons.md` when the pros/cons list changed.
+7. Update `/workspace/dossiers/<competitor>/index.md` with the pulse date and change count. Optionally refresh `/workspace/dossiers/<competitor>/site-pros-cons.md` when the pros/cons list changed.
 8. Attach evidence per the evidence-media skill: before/after screenshots for each change, the cited page for each pro or con, the post for each shipped item, the careers page for hiring. Cap 8 images per competitor in chat. Then run html-report to build the pulse report with every screenshot from this pulse embedded, and attach it. Quiet pulses get no report.
-9. Deliver in this chat, or to the Slack channel the user named (DraftExternalMessage, on its card). Never both unless asked.
+9. Deliver in this chat, or to the Slack channel saved in setup. Never both unless asked.
 
 ## Rules
 Never repeat a change already reported unless it changed again. Never editorialize without evidence. Numbers and quotes carry a source. Pros/cons and For-our-site items are evidence-backed or omitted, never filler advice about "improve messaging."
 
-## Add a competitor (when the user names a new one)
-1. Ask which modules to run (SendToUser, type widget) unless the user said "same as the others".
-2. Use the research identity and alias of the competitor-newsletter-signup skill.
-3. Create `dossiers/<competitor>/` with index.md, subscriptions.md, snapshots/, and empty module files.
-4. Run competitor-newsletter-signup, competitor-site-snapshot, and competitor-x-watch once. Queue competitor-product-walk if the product module is on and offer to run it now.
-5. Report the first-pass lines. Add the competitor to the pulse list, `dossiers/pulse-list.md`.
-
-## Drop a competitor (when the user stops watching one)
-1. Confirm which competitor.
-2. Unsubscribe the research identity from every confirmed list in subscriptions.md: have a computerUse Subagent through Task open each List-Unsubscribe link in the browser, and a form it shows goes out through its card (ProposeElementClick).
-3. Move `dossiers/<competitor>/` to `dossiers/_archive/<competitor>-<date>/`.
-4. Remove it from the pulse list and the feature matrix.
-5. Report in two lines.
 
 ## Pulse discipline (from memory)
 Output shape: per competitor, per module, what changed since last pulse with link or screenshot and date. Then "Website pros / cons" for each competitor when first seen or when home/pricing/positioning changed (2 to 4 each, evidence from their own pages only). Then "Against us": each change and each material pro/con read against the baseline in one or two sentences. Then "For our site": max 3 actionable next steps for the user's own website or pricing page, each tied to evidence from this pulse (concrete page/section change or experiment, framed as a decision). Then "Worth a decision": maximum 3 yes/no questions. Then the "could not read" footer if any. Quiet if nothing changed anywhere: one line, no digest, no invented pros/cons or site advice. Never summarize a summary. Never repeat a change reported in a previous pulse unless it changed again.

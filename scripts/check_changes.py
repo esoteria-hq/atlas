@@ -261,14 +261,28 @@ def _word_cap_problems(repo: Repo, base: str, path: str, label: str, hint: str) 
     return []
 
 
-def _word_problems(added: dict[str, list[tuple[int, str]]], adrs: frozenset[str]) -> list[str]:
+def _is_exact_copy_skill(root: Path, path: str) -> bool:
+    if not path.startswith("skills/"):
+        return False
+    source_path = (root / path).parent / "SOURCE.json"
+    if not source_path.is_file():
+        return False
+    try:
+        return bool(json.loads(source_path.read_text(encoding="utf-8")).get("exact_copy"))
+    except (OSError, ValueError):
+        return False
+
+
+def _word_problems(
+    root: Path, added: dict[str, list[tuple[int, str]]], adrs: frozenset[str]
+) -> list[str]:
     problems: list[str] = []
 
     def unnamed(text: str) -> str:
         return ADR_FILE.sub(lambda name: "" if name.group(0) in adrs else name.group(0), text)
 
     for path, lines in added.items():
-        if not path.endswith(WORDED) or _skipped(path):
+        if not path.endswith(WORDED) or _skipped(path) or _is_exact_copy_skill(root, path):
             continue
         for number, text in lines:
             if ALLOW_WORD in text:
@@ -538,7 +552,7 @@ def problems(root: Path, base: str | None = None) -> list[str] | None:
     )
     return (
         _size_problems(repo, base, sorted(changed | set(added)))
-        + _word_problems(added, adrs)
+        + _word_problems(root, added, adrs)
         + user_facing_words.problems(root, added)
         + glossary_words.problems(root, added)
         + scratch_links.problems(added)

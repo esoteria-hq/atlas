@@ -1,0 +1,22 @@
+{
+  "name": "deck-qa-standards",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "wtd",
+      "skill": "Deck QA standards",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "wtd"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "67b84fd38342833e412296ff45875633c22d232ce3a37d5b9b734c27da836278"
+      }
+    }
+  ]
+}

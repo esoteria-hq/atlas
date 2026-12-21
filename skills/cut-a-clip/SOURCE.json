@@ -1,11 +1,13 @@
 {
   "name": "cut-a-clip",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "clip-bot",
       "skill": "Cut a clip",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "clip-bot"
       ],

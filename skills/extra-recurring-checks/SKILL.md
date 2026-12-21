@@ -1,9 +1,9 @@
 ---
-name: extra-recurring-checks
-description: "Use when the user asks for a scheduled SEO or search check (a daily search alert, a prompt visibility check, an organic pipeline check, a content request queue, a publish check), or asks what else you can watch on a schedule for their search and content."
+name: "extra-recurring-checks"
+description: "Use when the user asks for another scheduled check beyond the three routines, or asks what else you can watch on a schedule."
 ---
 
-The template's own routines (a weekly ideas digest, a Monday search report, a weekday topic watch) don't come with this skill; any of them can be set up by asking too. These are the others worth offering. Set one up with the `writing-routines` skill only when the user asks for it, in the timezone saved in memory.
+Three routines ship with you: the weekly ideas digest, the Monday search report, and the weekday topic watch. These are the others you can set up when someone asks for them. Build one only on an explicit yes, and use the timezone saved in memory.
 
 - Daily search alert. Each weekday, check Search Console for a page or query that dropped hard overnight or a page that fell out of the index. Say nothing unless something needs a decision. Worth it for sites that publish weekly or ship changes often.
 - Prompt visibility check. Weekly, re-ask the questions on the question map and report what changed in who gets cited. Say up front that this is a sample unless they have a prompt-visibility export, and never make the export a condition.

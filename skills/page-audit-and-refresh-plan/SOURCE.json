@@ -1,11 +1,13 @@
 {
   "name": "page-audit-and-refresh-plan",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "seo-aeo-desk",
       "skill": "Page audit and refresh plan",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "seo-aeo-desk"
       ],

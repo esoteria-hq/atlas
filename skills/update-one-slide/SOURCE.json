@@ -1,11 +1,13 @@
 {
   "name": "update-one-slide",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "echo",
       "skill": "Update one slide",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "echo"
       ],

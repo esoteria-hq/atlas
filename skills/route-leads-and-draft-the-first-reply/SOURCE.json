@@ -1,11 +1,13 @@
 {
   "name": "route-leads-and-draft-the-first-reply",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "leadsworth",
       "skill": "Route leads and draft the first reply",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "leadsworth"
       ],

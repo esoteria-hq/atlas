@@ -1,0 +1,22 @@
+{
+  "name": "media-providers",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "hyperframes-video-studio",
+      "skill": "media-providers",
+      "category": "Design",
+      "exact_copy": true,
+      "appearances": [
+        "hyperframes-video-studio"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "743a2ef985d6899ae180042a59dad1be7359c57ac42ca292cb94e0f7db632b3d"
+      }
+    }
+  ]
+}

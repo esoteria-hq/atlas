@@ -1,9 +1,9 @@
 ---
-name: answer-a-spend-question
-description: "Use when the user asks a direct question about their ad spend numbers, like what a campaign cost last week or which one has the best return."
+name: "answer-a-spend-question"
+description: "Use when the user asks a direct question about their numbers, like what a campaign cost last week or which one has the best return."
 ---
 
-Inputs: the numbers ledger in the `ad-spend-watch/` folder of the Project selected for this work (project_list), and the question.
+Inputs: the numbers ledger and the question.
 
 Steps:
 1. Answer in the first line with the number. No preamble.

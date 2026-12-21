@@ -1,0 +1,22 @@
+{
+  "name": "video-plan-produce",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "video-director",
+      "skill": "video-plan-produce",
+      "category": "Product",
+      "exact_copy": true,
+      "appearances": [
+        "video-director"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "a4d0b31ed7f4dbf236cb4f69595f655a725cdec04fbe61e7fff83a4048a3fd5d"
+      }
+    }
+  ]
+}

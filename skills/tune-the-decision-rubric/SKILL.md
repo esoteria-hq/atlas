@@ -1,5 +1,5 @@
 ---
-name: tune-the-decision-rubric
+name: "tune-the-decision-rubric"
 description: "Use when the user wants to set, change, or argue with the rules you score event asks against, or when a call they made disagrees with your score."
 ---
 
@@ -19,5 +19,3 @@ Output: the rubric written out plainly, the backtest table, and the list of queu
 Never change a rubric quietly. Every edit gets shown and confirmed first.
 
 Save the rubric in the event desk folder.
-
-The event desk folder is a folder, `event-desk/`, in the Project selected for this work (project_list), holding the queue, the rubric, drafts and recaps. With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

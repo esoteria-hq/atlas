@@ -32,6 +32,7 @@ _SOURCE_KEYS = {
 }
 # Engineering came with the coding jobs' skills (docs/specs/2026-11-07-engineering-skills.md).
 TEMPLATE_CATEGORIES = (
+    "From Grok Bot Team",
     "Sales",
     "Marketing",
     "Product",
@@ -153,6 +154,17 @@ def problems(folder: Path, skills: set[str]) -> list[str]:
     if files is None:
         return ["SOURCE.json names no imported source"]
     found = _source_problems(folder, files)
+    record = json.loads((folder / "SOURCE.json").read_text())
+    if record.get("exact_copy") is True:
+        body = catalog.recipe((folder / "SKILL.md").read_text(encoding="utf-8")).strip()
+        for entry in cast(list[dict[str, Any]], record.get("sources", [])):
+            sha_map = cast(dict[str, Any], entry.get("sha256") or {})
+            expected_hash = sha_map.get("SKILL.md")
+            if isinstance(expected_hash, str):
+                actual = hashlib.sha256(body.encode("utf-8")).hexdigest()
+                if expected_hash != actual:
+                    found.append("SKILL.md body drifted from SOURCE.json sha256")
+        return found
     found += plugin_problems(folder, files) + template_script_problems(folder)
     texts = {
         name: (folder / name).read_text()

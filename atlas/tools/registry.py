@@ -16,6 +16,7 @@ from atlas.model_providers import PromptSize
 from atlas.skills.catalog import catalog as _skill_catalog
 from atlas.skills.catalog import effective as _effective_skills
 from atlas.skills.catalog import one_look as one_look
+from atlas.skills.teammate_skills import list_teammate_skills as list_teammate_skills
 from atlas.source_refs import capture_sources, current_sources
 from atlas.store import devices as stored_devices
 from atlas.store import open_item_runs, rolodex_held

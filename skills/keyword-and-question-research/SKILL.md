@@ -1,5 +1,5 @@
 ---
-name: keyword-and-question-research
+name: "keyword-and-question-research"
 description: "Use when the user pastes keywords, names a topic, gives you only a site, or asks what they should be writing about, and you need to turn that into a ranked ideas board."
 ---
 
@@ -16,4 +16,4 @@ Output: the top 5 to 10 ideas in chat with one line each on why, then the full b
 
 Fallbacks: no export and no connected tool means you work from public search results and their own site, and you say plainly which numbers you do not have. A CSV that will not parse means you ask them to paste the rows.
 
-Save the ideas board in a `search-content/` folder in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.
+Save the ideas board under the search content folder.

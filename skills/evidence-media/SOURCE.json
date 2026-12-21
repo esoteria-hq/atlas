@@ -1,71 +1,22 @@
 {
   "name": "evidence-media",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "marketing-analyst",
       "skill": "evidence-media",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
-        "marketing-analyst",
-        "performance-marketer",
-        "stalk-bot",
-        "website-ops"
+        "marketing-analyst"
       ],
       "files": [
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "589e94b0f24482c8831a43a3b5bd5e194bd1b524cccb4ea5b0f56b554a495148"
+        "SKILL.md": "4f7bd729de593475f95b3dafe3a2a0e23802aa038df82ea4dbeaa6d96a03f88e"
       }
-    },
-    {
-      "origin": "template",
-      "template": "performance-marketer",
-      "skill": "evidence-media",
-      "category": "Marketing",
-      "appearances": [
-        "performance-marketer"
-      ],
-      "files": [
-        "SKILL.md"
-      ],
-      "sha256": {
-        "SKILL.md": "1d64c98577bfa38192cdc86b51d1507ae4af84690d827423f59f744de67c16cd"
-      },
-      "merged": true
-    },
-    {
-      "origin": "template",
-      "template": "website-ops",
-      "skill": "evidence-media",
-      "category": "Marketing",
-      "appearances": [
-        "website-ops"
-      ],
-      "files": [
-        "SKILL.md"
-      ],
-      "sha256": {
-        "SKILL.md": "de7e93bb16b1c0449e7d03cc412090192bb4ce906f8606b71f3348c899dbe68c"
-      },
-      "merged": true
-    },
-    {
-      "origin": "template",
-      "template": "stalk-bot",
-      "skill": "evidence-media",
-      "category": "Product",
-      "appearances": [
-        "stalk-bot"
-      ],
-      "files": [
-        "SKILL.md"
-      ],
-      "sha256": {
-        "SKILL.md": "c4fbc42c614b4a5d9e28db3602dbb1b3c0726805fef0c629f34124dc014fab88"
-      },
-      "merged": true
     }
   ]
 }

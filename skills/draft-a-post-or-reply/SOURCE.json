@@ -1,0 +1,22 @@
+{
+  "name": "draft-a-post-or-reply",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "x-brief",
+      "skill": "Draft a post or reply",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "x-brief"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "754db6def6dbc5b0d6555a7fca85dfb5a8881bef1b501f834f7c5a0b6da8e18f"
+      }
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 ---
-name: crm-writeback
+name: "crm-writeback"
 description: "Turns an audit into a before/after diff of qualification fields, stage, and an audit note, and applies it only after the owner approves."
 ---
 
@@ -17,7 +17,7 @@ After `stage-gate-audit`, when the owner wants the CRM to reflect what the trans
 
 ## Apply
 
-Apply when the user asked for the CRM to be updated, or names the rows to apply; a run the user didn't start, such as a routine's, shows the diff and stops. Apply exactly the approved rows and confirm with links. If the CRM connection is read-only, hand the owner the diff to apply by hand and say so.
+Only after an explicit yes in this conversation, never in an unattended run. Apply exactly the approved rows and confirm with links. If the CRM connection is read-only, hand the owner the diff to apply by hand and say so.
 
 ## Rules
 

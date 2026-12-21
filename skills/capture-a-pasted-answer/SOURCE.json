@@ -1,11 +1,13 @@
 {
   "name": "capture-a-pasted-answer",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "ai-search-visibility",
       "skill": "Capture a pasted answer",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "ai-search-visibility"
       ],

@@ -1,8 +1,14 @@
 ---
-name: pitch-deck-coach-workspace
+name: "pitch-deck-coach-workspace"
 description: "Use with pitch-deck-coach for the Deck Model schema, Review Workspace artifacts, revision OS, and output contracts."
 ---
 
+---
+name: pdc-workspace
+description: >-
+  Use with pitch-deck-coach for the Deck Model schema, Review Workspace
+  artifacts, revision OS, and output contracts.
+---
 # Pitch Deck Coach - Deck Model Schema
 
 Version 3.1
@@ -83,9 +89,7 @@ Create exactly this tree and no other names:
 
 Do not invent kebab-case names, HTML cockpits, canonical-state.md, slides.md, validate.py, or a second validator. Validation lives in `_state/review_state.json`.
 
-Write the Review Workspace in the Project selected for this work (project_list), so a later revision finds its Deck Model and stable IDs. With no Project selected, write it in this task's folder and tell the founder it won't carry into another chat until they select a Project for it. Publish its files with PublishFile so the founder can open them.
-
-Delivery is separate from creation: publish the workspace's files with PublishFile so the founder can open them. Do not regenerate.
+Delivery is separate from creation. If a channel cannot attach files, preserve the existing workspace and tell the founder to open the 1:1 and say DELIVER <review_id>. Do not regenerate.
 
 00 is the cockpit. 01 is strategic diagnosis. 02 accounts for every slide with KEEP/MOVE/MERGE/SPLIT/CUT/REWRITE. 03 is NO_REORDER or an EXECUTABLE_REORDER mapping of every main-deck slide exactly once. 04 is the belief map, metric dictionary, and gap taxonomy. 05 is the issue work queue with stable IDs. 06 is investor prep with why_asked and evidence_needed. 07 is deterministic preflight. 08 is a qualitative scorecard, not a 0-100 score.
 

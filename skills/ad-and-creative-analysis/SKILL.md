@@ -1,5 +1,5 @@
 ---
-name: ad-and-creative-analysis
+name: "ad-and-creative-analysis"
 description: "Use this when you need to know what a competitor is advertising and how their creative is working: hooks, offers, CTAs, formats, fatigue from run dates, the channel mix across networks, and the swipe file of ad screenshots organized by theme."
 ---
 
@@ -10,10 +10,11 @@ skill turns their live ads into a swipe file and a read on their creative
 strategy.
 
 ## When to use
-Every weekly brief, and on demand when the user asks what a competitor is running.
+Every weekly brief, on demand when the user asks what a competitor is running,
+and for the Beat 4 first proof.
 
 ## Sources, in order
-1. **Signed-in Google Ads** (only when signed in per read-dashboards-without-a-connector, read
+1. **Signed-in Google Ads** (only when signed in per connect-accounts, read
    only): auction insights for the account and the top campaigns. Capture the
    competitor domain list with impression share, overlap rate, position above
    rate, and top of page rate, and the date range. Screenshot the table. Diff
@@ -23,7 +24,7 @@ Every weekly brief, and on demand when the user asks what a competitor is runnin
    the LinkedIn ad library by company page. Screenshot the result page once for
    the count, then each creative.
 3. **Export fallback** when neither is available, validated per
-   read-dashboards-without-a-connector. Never fill the gap with an estimate.
+   connect-accounts. Never fill the gap with an estimate.
 
 ## Capture, per creative
 Network, format (search text, static image, video, carousel), the **hook** (the
@@ -34,13 +35,13 @@ destination including the campaign parameters in the URL.
 
 ## The swipe file
 Every creative screenshot goes to `<competitor>/swipe/<theme>/` under the
-working root (market-capture-and-report), filename `<first-seen-date>-<network>-<nn>.png`, where theme is
+working root, filename `<first-seen-date>-<network>-<nn>.png`, where theme is
 the message theme it belongs to in their words (for example "speed",
 "migration", "priced per outcome"). Keep a `swipe/index.md` with one row per
 creative: theme, hook, offer, CTA, network, first seen, last seen, landing page,
 screenshot path. The swipe file is cumulative, it is never cleared, and it is
-the artifact the user actually reuses. When it is attached in chat (PublishFile, then the file on a MEDIA: line),
-attach a grid composed by theme rather than 30 loose images.
+the artifact the user actually reuses. When it is attached in chat, attach a
+grid composed by theme rather than 30 loose images.
 
 ## Creative fatigue, from dates alone
 1. Run length per creative is last seen minus first seen. Sort by it.

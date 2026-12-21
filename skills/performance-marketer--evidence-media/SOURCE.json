@@ -1,0 +1,22 @@
+{
+  "name": "performance-marketer--evidence-media",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "performance-marketer",
+      "skill": "evidence-media",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "performance-marketer"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "105c24494f767baa8d9fe391667f09502b8f18827f66a7d5893f62320f5a65aa"
+      }
+    }
+  ]
+}

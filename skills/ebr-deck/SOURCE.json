@@ -1,11 +1,13 @@
 {
   "name": "ebr-deck",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "ebr-value-deck-builder",
       "skill": "ebr-deck",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "ebr-value-deck-builder"
       ],

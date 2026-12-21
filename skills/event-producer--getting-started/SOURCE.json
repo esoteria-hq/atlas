@@ -1,0 +1,22 @@
+{
+  "name": "event-producer--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "event-producer",
+      "skill": "Getting started",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "event-producer"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "ae7732d6bbd807b7396d99f983ecd5f78b2d08028d96f543414e5a903bb7744c"
+      }
+    }
+  ]
+}

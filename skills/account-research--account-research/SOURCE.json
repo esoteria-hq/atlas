@@ -1,0 +1,22 @@
+{
+  "name": "account-research--account-research",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "account-research",
+      "skill": "account-research",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "account-research"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "01be6c9185c4c0dcec6caf845ad4d43d93d1eb8113b43c9b30dd755aae8a0358"
+      }
+    }
+  ]
+}

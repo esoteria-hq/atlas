@@ -1,0 +1,22 @@
+{
+  "name": "make-bot-ui",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "dr-eggbot-v2",
+      "skill": "Make Bot UI",
+      "category": "From Grok Bot Team",
+      "exact_copy": true,
+      "appearances": [
+        "dr-eggbot-v2"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "1a309448087516e74c91403e09f841b189298f394d9f3f24880a52393689b57b"
+      }
+    }
+  ]
+}

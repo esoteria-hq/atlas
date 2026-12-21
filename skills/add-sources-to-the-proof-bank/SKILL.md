@@ -1,5 +1,5 @@
 ---
-name: add-sources-to-the-proof-bank
+name: "add-sources-to-the-proof-bank"
 description: "Use when the user pastes or uploads a call transcript, call notes, a survey reply, a support thread, a customer email, or a review, and the usable quotes and numbers need pulling out and filing."
 ---
 
@@ -14,9 +14,6 @@ Inputs: a pasted transcript, call notes, a recording summary, a support thread, 
 
 Output: the quotes and numbers in chat with speaker and date on every line, the count filed, and the gaps worth chasing on the next call.
 
-Fallbacks: audio sent in chat is transcribed for you; read it with ReadMessageFile. A video file, or audio you cannot read, means you ask for the transcript text, or the export from their call recorder. A source with no named speaker still gets filed, tagged unattributed, and can only ever be used anonymized. Someone summarizing what a customer said is not a quote. File it as background.
+Fallbacks: an audio or video file you cannot read means you ask for the transcript text, or the export from their call recorder. A source with no named speaker still gets filed, tagged unattributed, and can only ever be used anonymized. Someone summarizing what a customer said is not a quote. File it as background.
 
-Atlas can't do this step yet: video ingest.
 Save under the proof bank folder.
-
-The proof bank is a folder, `proof-bank/`, in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

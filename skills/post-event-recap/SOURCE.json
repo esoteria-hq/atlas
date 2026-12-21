@@ -1,11 +1,13 @@
 {
   "name": "post-event-recap",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "event-producer",
       "skill": "Post-event recap",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "event-producer"
       ],

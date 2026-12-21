@@ -1,11 +1,13 @@
 {
   "name": "build-spend-inventory",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "haggle-bot",
       "skill": "build-spend-inventory",
-      "category": "Operations",
+      "category": "From Grok Bot Team",
+      "exact_copy": true,
       "appearances": [
         "haggle-bot"
       ],

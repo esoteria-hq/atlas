@@ -1,11 +1,13 @@
 {
   "name": "hiring-signals",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "hiring-activity-monitor",
       "skill": "hiring-signals",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "hiring-activity-monitor"
       ],

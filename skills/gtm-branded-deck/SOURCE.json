@@ -1,0 +1,22 @@
+{
+  "name": "gtm-branded-deck",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "wtd",
+      "skill": "GTM branded deck",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "wtd"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "69d10a4a983a9b52f3029a11c168c09f21c3e80db121f1b23d8bd362d368910b"
+      }
+    }
+  ]
+}

@@ -1,11 +1,13 @@
 {
   "name": "connections-and-intros",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "warm-intro-finder",
       "skill": "connections-and-intros",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "warm-intro-finder"
       ],

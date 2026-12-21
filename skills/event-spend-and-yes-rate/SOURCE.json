@@ -1,11 +1,13 @@
 {
   "name": "event-spend-and-yes-rate",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "event-request-desk",
       "skill": "Event spend and yes rate",
       "category": "Operations",
+      "exact_copy": true,
       "appearances": [
         "event-request-desk"
       ],

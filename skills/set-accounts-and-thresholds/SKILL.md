@@ -1,6 +1,6 @@
 ---
-name: set-accounts-and-thresholds
-description: "Use when the user first names the ad accounts they run, changes an ad budget, wants different ad spend limits, or asks what you are watching for."
+name: "set-accounts-and-thresholds"
+description: "Use when the user first names the accounts they run, changes a budget, wants different limits, or asks what you are watching for."
 ---
 
 Inputs: the platforms and accounts they spend on, the monthly or daily budget behind each one, and any limit they already carry in their head.
@@ -35,4 +35,4 @@ Steps:
 
 Show the table in chat and name which rows are live and which need history first.
 
-Save the threshold set in an `ad-spend-watch/` folder in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.
+Save under ad spend watch.

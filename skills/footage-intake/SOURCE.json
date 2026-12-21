@@ -1,11 +1,13 @@
 {
   "name": "footage-intake",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "best-video-editor",
       "skill": "Footage intake",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "best-video-editor"
       ],

@@ -1,0 +1,22 @@
+{
+  "name": "control-matic",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "home-robots",
+      "skill": "Control Matic",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "home-robots"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "49b433a1acd68c24cbce88e649c33307ce0872f7de5ff17a37bba591980a56ec"
+      }
+    }
+  ]
+}

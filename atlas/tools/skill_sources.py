@@ -14,6 +14,7 @@ from atlas.integrations import cloud_computer_files
 from atlas.integrations.cloud_computer import CloudComputerError
 from atlas.integrations.cloud_computer_config import whole_cloud_computer
 from atlas.skills import catalog
+from atlas.store import teammates
 from atlas.tools import github
 from atlas.tools.cloud_computer_asks import Stopped, ask_whole_cloud_computer, computer_client
 from atlas.tools.instruction_parts import SkillSnapshot, register_skill_context
@@ -33,20 +34,18 @@ def authorized_roots(context: ToolContext) -> list[tuple[str, str]]:
     return roots[:16]
 
 
-async def refresh(context: ToolContext) -> None:
-    signature = authorized_roots(context)
-    previous = context.catalog.skill_refresh
-    if (
-        previous.get("roots") == signature
-        # real clock: a cache's freshness: the skill roots looked at
-        and time.monotonic() - float(str(previous.get("at", 0))) < 2
-    ):
-        return
-    context.catalog.skill_roots.clear()
-    # real clock: a cache's freshness: the skill roots looked at
-    previous.update(roots=signature, at=time.monotonic())
-    if whole_cloud_computer(computer_client(context)) is None:
-        return
+def _teammate_skill_root(context: ToolContext) -> tuple[str, Path] | None:
+    session_id = getattr(context, "session_id", None)
+    if not session_id:
+        return None
+    member = teammates.find_by_session(context.database, session_id)
+    if member is None:
+        return None
+    root = paths.teammate_skills_dir(member.id)
+    return (f"teammate-{member.id}", root) if root.is_dir() else None
+
+
+async def _refresh_checkout_roots(context: ToolContext, signature: list[tuple[str, str]]) -> None:
     for origin, base in signature:
         for root in paths.checkout_skill_dirs(base):
             try:
@@ -82,6 +81,27 @@ async def refresh(context: ToolContext) -> None:
                 return
             except (CloudComputerError, ValueError, OSError):
                 continue
+
+
+async def refresh(context: ToolContext) -> None:
+    teammate_root = _teammate_skill_root(context)
+    signature = authorized_roots(context)
+    previous = context.catalog.skill_refresh
+    if (
+        previous.get("roots") == signature
+        and previous.get("teammate_root") == teammate_root
+        # real clock: a cache's freshness: the skill roots looked at
+        and time.monotonic() - float(str(previous.get("at", 0))) < 2
+    ):
+        return
+    context.catalog.skill_roots.clear()
+    if teammate_root is not None:
+        context.catalog.skill_roots.append(teammate_root)
+    # real clock: a cache's freshness: the skill roots looked at
+    previous.update(roots=signature, teammate_root=teammate_root, at=time.monotonic())
+    if whole_cloud_computer(computer_client(context)) is None:
+        return
+    await _refresh_checkout_roots(context, signature)
 
 
 def cache_unavailable(

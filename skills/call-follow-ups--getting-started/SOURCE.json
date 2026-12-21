@@ -1,0 +1,22 @@
+{
+  "name": "call-follow-ups--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "call-follow-ups",
+      "skill": "getting-started",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "call-follow-ups"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "9bc065758a3047255b2914df1b8091d6376904579cc8310268e790ea1ff721f4"
+      }
+    }
+  ]
+}

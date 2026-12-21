@@ -1,0 +1,22 @@
+{
+  "name": "performance-marketer--connect-accounts",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "performance-marketer",
+      "skill": "connect-accounts",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "performance-marketer"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "561da2232eb0dde6ab2153993d3fc33fb6873b83d6b524fdcfd3cb3a725ec47a"
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "stalk-bot--evidence-media",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "stalk-bot",
+      "skill": "evidence-media",
+      "category": "Product",
+      "exact_copy": true,
+      "appearances": [
+        "stalk-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "a922b759a7e27b7f78e0555e3268fc72406cfdaf0ad818334eeba97bfd18b6e7"
+      }
+    }
+  ]
+}

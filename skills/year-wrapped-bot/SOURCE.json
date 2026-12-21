@@ -1,0 +1,22 @@
+{
+  "name": "year-wrapped-bot",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "year-wrapped",
+      "skill": "year-wrapped-bot",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "year-wrapped"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "fa04d12baafdb0db05e39843e28a93786dd5eb2611ac96cdae9649e9fa0905c7"
+      }
+    }
+  ]
+}

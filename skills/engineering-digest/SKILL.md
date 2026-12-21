@@ -1,8 +1,12 @@
 ---
-name: engineering-digest
-description: "When the user asks for an engineering status digest or an end-of-day summary of their coding work (\"what shipped today\", \"daily eng digest\", \"status on everything in flight\"), or their digest routine runs, read this first: one screen of what needs them, what's ready to merge, what shipped and what's in flight, replacing a stream of updates. A pass that unsticks the work is chase-coding-work's."
+name: "engineering-digest"
+description: "Write the short status digest that replaces a stream of individual updates."
 ---
 
+---
+name: engineering-lead-digest
+description: Write the short status digest that replaces a stream of individual updates.
+---
 Use at the end of the working day (or at the digest time the user chose), and when the user asks for status.
 
 Format, kept to what fits on one screen:
@@ -14,4 +18,4 @@ Format, kept to what fits on one screen:
 Rules:
 - No per-agent play-by-play, no restating unchanged items in detail, no emoji walls.
 - If nothing changed and nothing needs the user, send a one-line all-clear or skip the digest, per the user's preference.
-- Link PRs and name coding jobs instead of pasting logs.
+- Link PRs and agents instead of pasting logs.

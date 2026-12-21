@@ -1,0 +1,22 @@
+{
+  "name": "account-research--humanizer",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "account-research",
+      "skill": "humanizer",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "account-research"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "3c56ce73a783c194868b430cb16c8c9390017e0f77736638448148e302461ef6"
+      }
+    }
+  ]
+}

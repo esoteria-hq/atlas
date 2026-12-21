@@ -1,5 +1,5 @@
 ---
-name: market-capture-and-report
+name: "market-capture-and-report"
 description: "Use this when capturing anything visual or building the report that closes a brief, a matrix, or a strategy read. Screenshot and filing rules, the swipe grid and before-and-after composites, and the self-contained report builder with its verify step."
 ---
 
@@ -8,9 +8,8 @@ description: "Use this when capturing anything visual or building the report tha
 Every finding a user reads should come with the picture that proves it. Files on
 disk are the archive. Attachments in chat and the report are the evidence.
 
-The working root for everything the market research skills save is
-`marketing-research/` in the Project selected for this work (project_list), with
-one folder per competitor and `_us/` for the user's own material. With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it. Every
+The working root for everything this bot saves is `/workspace/marketing-research/`,
+with one folder per competitor and `_us/` for the user's own material. Every
 relative path in any skill hangs off that root.
 
 ## Screenshots, always
@@ -47,8 +46,7 @@ relative path in any skill hangs off that root.
    whenever the side-by-side table is delivered.
 4. No previous snapshot means attach the current one and say "first seen". Never
    fabricate a before.
-5. Build composites with ImageMagick or Pillow. Look at each composite before it goes out: a wrong date label or a crop that
-   cuts off the change makes it wrong evidence.
+5. Build composites with ImageMagick or Pillow.
 
 ## Video, rare
 Only on request, and only when a competitor replaces a page outright: a 20 to 30
@@ -68,7 +66,7 @@ base64 data URI. No relative paths, no external asset URLs, no CDN scripts.
 
 **When**: every weekly brief that had at least one change (quiet weeks get no
 report), every messaging matrix with more than a handful of images, every
-monthly strategy read, and every strategy read the user asks for.
+monthly strategy read, and the end of the setup first proof.
 
 **Build** (Python, standard library only):
 1. Collect this run's assets in reading order: the user's homepage shot, swipe
@@ -94,13 +92,12 @@ monthly strategy read, and every strategy read the user asks for.
 
 **Verify before delivering (mandatory)**:
 1. Open the saved file in the browser.
-2. Count `<img>` and `<video>` elements in the file (terminal) and confirm each has
-   a `data:` src; in the browser, confirm each image shows and each clip plays. Zero broken elements is the bar.
+2. Count `<img>` and `<video>` elements and confirm each has a `data:` src and a
+   non-zero natural width or duration. Zero broken elements is the bar.
 3. Screenshot the rendered report top and one section as proof.
 4. Fix and rebuild anything broken. If an asset cannot be produced, remove the
    element and note it in Could not read.
 
-**Deliver**: attach the file in chat (PublishFile, then the file on a
-MEDIA: line) with one line, report type, competitors,
+**Deliver**: attach the file in chat with one line, report type, competitors,
 image count, file size, plus the two proof screenshots. The report is the
 deliverable and the chat body points at it.

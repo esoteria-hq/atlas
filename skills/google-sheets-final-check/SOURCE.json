@@ -1,11 +1,13 @@
 {
   "name": "google-sheets-final-check",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "haggle-bot",
       "skill": "Google Sheets final check",
-      "category": "Operations",
+      "category": "From Grok Bot Team",
+      "exact_copy": true,
       "appearances": [
         "haggle-bot"
       ],

@@ -1,0 +1,22 @@
+{
+  "name": "icon-finish",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "pfp-bot",
+      "skill": "icon-finish",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "pfp-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "fd94fff11befee1f90d578543418dadf072c603fba390d87ddaf3a8ed8046085"
+      }
+    }
+  ]
+}

@@ -1,11 +1,13 @@
 {
   "name": "video-edit-plan",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "video-editor",
       "skill": "edit-plan",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "video-editor"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "e8be5c2a7725a701f4042829a2f3b9fd41eac4acdb2ee7af5a88e0253e8ee416"
+        "SKILL.md": "8cf6f04430823c0d74abdfafe4131419e0b13addc1b939e8f82ef907c49d2726"
       }
     }
   ]

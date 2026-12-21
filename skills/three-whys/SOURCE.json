@@ -1,11 +1,13 @@
 {
   "name": "three-whys",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "ebr-value-deck-builder",
       "skill": "three-whys",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "ebr-value-deck-builder"
       ],

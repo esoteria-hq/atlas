@@ -1,0 +1,22 @@
+{
+  "name": "pist-method-codifier",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "product-idea-stress-test",
+      "skill": "pist-method-codifier",
+      "category": "Product",
+      "exact_copy": true,
+      "appearances": [
+        "product-idea-stress-test"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "398fbba2dc669c409f8aaba13ac088cd33c1f8e39c599da45266f72771bce48e"
+      }
+    }
+  ]
+}

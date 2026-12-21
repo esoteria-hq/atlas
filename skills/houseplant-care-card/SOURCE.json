@@ -1,21 +1,21 @@
 {
   "name": "houseplant-care-card",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "flora",
       "skill": "Houseplant care card",
       "category": "Personal",
+      "exact_copy": true,
       "appearances": [
         "flora"
       ],
       "files": [
-        "SKILL.md",
-        "scripts/render.py"
+        "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "7fe8c2e43a5c81d6bac24d2d711acb81d958b46d9f49c2b9ed2533b77bb45fda",
-        "scripts/render.py": "fe5e12ac70cdf41f031e3c86ccebc31011fbcfe0526622b851ac3afba127f48c"
+        "SKILL.md": "78e10f19c0cd487281a06d99ee7be57d32029914637235cae6f19c86d52c4c59"
       }
     }
   ]

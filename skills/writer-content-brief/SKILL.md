@@ -1,9 +1,9 @@
 ---
-name: writer-content-brief
-description: "Use when the user picks an SEO topic, a cluster, or a URL and wants a content brief a writer can work from: angle, outline, terms, questions to answer, links and titles."
+name: "writer-content-brief"
+description: "Use when the user picks a topic, a cluster, or a URL and wants a brief a writer can work from."
 ---
 
-Inputs: the topic or cluster, its row on the ideas board (the `keyword-and-question-research` skill keeps it), their audience and what they sell, and the pages that rank today.
+Inputs: the topic or cluster, its row on the ideas board, their audience and what they sell, and the pages that rank today.
 
 1. Confirm the target in one line: the page idea, the primary term, and who it is for. Ask only when the ideas board does not already say.
 2. Read the top 5 results and the answer an assistant gives for the main question. Note what all of them cover, and what none of them do.
@@ -23,4 +23,4 @@ Output: the brief in chat, saved dated, and sent to the destination they picked,
 
 Fallback: no ideas board row means you build the brief from the topic alone and say which parts are your read rather than their research.
 
-Save briefs in a `search-content/` folder in the Project selected for this work (project_list). With no Project selected, keep them in this task's folder and tell the user they won't carry into another chat until they select a Project for them.
+Save briefs under the search content folder.

@@ -1,0 +1,22 @@
+{
+  "name": "grok-bot-organization-discovery-architecture",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "alfred",
+      "skill": "Grok Bot Organization Discovery & Architecture",
+      "category": "Operations",
+      "exact_copy": true,
+      "appearances": [
+        "alfred"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "bd8622e35fbe49d7a63438383bc05149426538051b5c386486ac0e415331084d"
+      }
+    }
+  ]
+}

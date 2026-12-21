@@ -1,5 +1,5 @@
 ---
-name: office-ops-ledger
+name: "office-ops-ledger"
 description: "Use when the user first hands over shipments, facilities issues, or team celebrations, or when their source list changed and the ledger needs rebuilding."
 ---
 
@@ -21,4 +21,4 @@ Output: the ledger written to disk, a count of rows added and updated, the rows 
 
 When there is no source at all, ask for five example rows and build from those.
 
-Save them as shipments.csv, facilities.csv, and celebrations.csv in an `office-ops/` folder in the Project selected for this work (project_list). With no Project selected, keep them in this task's folder and tell the user they won't carry into another chat until they select a Project for them.
+Save under the office ops folder as shipments.csv, facilities.csv, and celebrations.csv.

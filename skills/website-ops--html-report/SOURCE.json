@@ -1,0 +1,22 @@
+{
+  "name": "website-ops--html-report",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "website-ops",
+      "skill": "html-report",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "website-ops"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "38fa23b75b3e3619bef9a02285b0fa33d99a752be671424d484c2e63a479d07c"
+      }
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 ---
-name: landing-page-and-offer-watch
+name: "landing-page-and-offer-watch"
 description: "Use this when you need a competitor's page and offer broken down or compared with the user's own: fold message, offer, CTA, form fields, proof, objections, plus price movement and the dated promotion calendar."
 ---
 
@@ -12,7 +12,7 @@ or charging, or wants their own page compared against one.
 ## Pages to watch, per competitor
 Home, pricing, the main product page, any compare page, and every landing page
 an ad points to (ad-and-creative-analysis finds those). Store snapshots under
-`<competitor>/snapshots/<date>/<page>` in the working root (market-capture-and-report).
+`<competitor>/snapshots/<date>/<page>` in the working root.
 
 ## Landing page breakdown
 For each page, capture and record in `<competitor>/pages/<date>-<page>.md`:
@@ -37,7 +37,7 @@ When the user asks, or whenever a competitor's page changes materially, put
 their page beside the user's equivalent page in a two-column table on exactly
 these rows: fold message, offer, CTA wording, form fields, proof count and type,
 objections handled, price shown or hidden. Attach the two folds as one composed
-image per market-capture-and-report. End with what the user's page is missing that theirs
+image per capture-and-report. End with what the user's page is missing that theirs
 has, and what theirs is missing that the user's has. Both directions, always.
 
 ## Pricing and promotion calendar
@@ -57,7 +57,7 @@ has, and what theirs is missing that the user's has. Both directions, always.
 Ignore date-only changes, rotating testimonials, and whitespace. Classify every
 real diff: fold message, offer, CTA, form, proof, price, plan structure,
 promotion, or other. Quote both versions for anything you call a message change,
-and compose a before and after image per market-capture-and-report.
+and compose a before and after image per capture-and-report.
 
 ## Output
 Per competitor: classified page changes with before and after, offer and price

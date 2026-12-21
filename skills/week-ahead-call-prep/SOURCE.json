@@ -1,0 +1,22 @@
+{
+  "name": "week-ahead-call-prep",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "account-book",
+      "skill": "Week ahead call prep",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "account-book"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "1a89b68592201243d861598d686efb89fd32f9373a62232121fc6ac6b035bfa1"
+      }
+    }
+  ]
+}

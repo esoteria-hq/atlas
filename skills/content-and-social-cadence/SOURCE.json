@@ -1,11 +1,13 @@
 {
   "name": "content-and-social-cadence",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "market-researcher",
       "skill": "content-and-social-cadence",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "market-researcher"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "4918890ec068392c2d3c757a7a3527c3255f06c1c2057e0ffb6d46d9793ebce8"
+        "SKILL.md": "9c6d8608c0aa5922e7d83a0532db84c84b4120b56a59864ad3ddb3bc9cce725d"
       }
     }
   ]

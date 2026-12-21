@@ -1,11 +1,13 @@
 {
   "name": "qa-test-account",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "startup-qa-bot",
       "skill": "test-account",
       "category": "Product",
+      "exact_copy": true,
       "appearances": [
         "startup-qa-bot"
       ],
@@ -13,7 +15,7 @@
         "SKILL.md"
       ],
       "sha256": {
-        "SKILL.md": "bd100c883d6b3268f104621f5575c250e28065930368162cc1673374990449f2"
+        "SKILL.md": "1f2bdc0639618e238768fb146708df487e44fe401f34a619690f8c727c69d589"
       }
     }
   ]

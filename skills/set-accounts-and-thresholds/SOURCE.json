@@ -1,11 +1,13 @@
 {
   "name": "set-accounts-and-thresholds",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "fuse",
       "skill": "Set accounts and thresholds",
       "category": "Marketing",
+      "exact_copy": true,
       "appearances": [
         "fuse"
       ],

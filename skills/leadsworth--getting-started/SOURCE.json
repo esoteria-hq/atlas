@@ -1,0 +1,22 @@
+{
+  "name": "leadsworth--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "leadsworth",
+      "skill": "Getting started",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "leadsworth"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "1993179f7edf860c4f0e88e62ecfcf359cffc331510ce75ae032fb1b7457ebb3"
+      }
+    }
+  ]
+}

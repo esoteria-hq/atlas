@@ -28,6 +28,7 @@ import { executionCardsQuery } from "../api/executions";
 import { campaignsQuery } from "../api/campaigns";
 import { allPublishedQuery } from "../api/published-files";
 import { skillsQuery } from "../api/skills";
+import { teammateTemplatesQuery } from "../api/teammates";
 import { areaFinancialQuery, financialQuery, type WorkArea } from "../api/financial";
 import { firstDiscoveryQuery } from "../api/first-discovery";
 import { homeResultsQuery } from "../api/home-results";
@@ -150,6 +151,7 @@ export function pageReads(engine: EngineClient, today = new Date()): PageReads {
       connectors,
     ],
     plugins: [
+      ahead(teammateTemplatesQuery(engine)),
       ahead(skillsQuery(engine)),
       connectors,
       ahead(waysInQuery(connectorsSource)),

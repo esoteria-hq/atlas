@@ -1,11 +1,13 @@
 {
   "name": "read-the-slide-template",
+  "exact_copy": true,
   "sources": [
     {
       "origin": "template",
       "template": "echo",
       "skill": "Read the slide template",
       "category": "Sales",
+      "exact_copy": true,
       "appearances": [
         "echo"
       ],

@@ -1,6 +1,6 @@
 ---
-name: launch-check-in
-description: "Use for a launch or campaign status pass, from a status routine the user set up or whenever the user asks where a launch stands. One line per workstream with what moved, what is blocked, and what is waiting on them, every artifact line carrying its screenshot, plus the chase rules and the quiet-pass rule."
+name: "launch-check-in"
+description: "Use for the scheduled status pass or whenever the user asks where things stand. One line per workstream with what moved, what is blocked, and what is waiting on them, every artifact line carrying its screenshot, plus the chase rules and the quiet-pass rule."
 ---
 
 # Check-in
@@ -9,20 +9,21 @@ A status pass is one line per workstream, and every line about an artifact carri
 that proves it.
 
 ## When to use
-A status routine the user set up, and any time the user asks where things stand.
+The scheduled status routine, and any time the user asks where things stand.
 
 ## Steps
-1. Re-read `pm/plan.md` and `pm/items.md` in the Project selected for this work (project_list). With no Project selected, use this task's folder and tell the user the status won't carry into another chat until they select a Project for it. Never report from memory alone.
+1. Re-read /workspace/pm/plan.md and /workspace/pm/items.md. Never report from memory alone.
 2. Refresh what is readable: the tracker, the shared drive folder, the channel the user named, the
    preview links and pull requests recorded on items, the ad copy review document, the analytics
    export, and anything the user pasted since the last pass. Anything not connected or not
    readable goes in Could not read.
 3. For every item that changed, capture the evidence now: screenshot the board, the pull request,
    the preview page, the review document, the report. Store under
-   `pm/checkins/<date>/<item-id>-<slug>.png` beside the plan.
+   /workspace/pm/checkins/<date>/<item-id>-<slug>.png.
 4. Update each item's status and artifact. An item that moved with no artifact is still in
    progress, not done.
-5. Chase. Any item past its due date gets one chase, to the person the user named as its owner (a message to them goes on that send's card) or to the user otherwise, naming the item, the date it was due, and what is needed. One chase per item per
+5. Chase. Any item past its due date gets one chase, to the teammate that owns it or to the user
+   otherwise, naming the item, the date it was due, and what is needed. One chase per item per
    pass. A second miss makes the item blocked, and it goes to the user as a line, not a second
    chase.
 6. Recompute the critical path and the days remaining. If a slip moved the launch date, that is

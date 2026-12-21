@@ -1,0 +1,22 @@
+{
+  "name": "apprentice-workflow-template",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "apprentice",
+      "skill": "apprentice-workflow-template",
+      "category": "Operations",
+      "exact_copy": true,
+      "appearances": [
+        "apprentice"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "f51714af61b3de8bbb16f9926328079fbdf61e4d3f55cc4a2c39504affa41b48"
+      }
+    }
+  ]
+}

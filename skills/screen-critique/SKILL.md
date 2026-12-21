@@ -1,11 +1,9 @@
 ---
-name: screen-critique
-description: "Use when the user hands you one screen (a screenshot, an image, a Figma frame link or a live URL) and wants a UI design critique or review of what to fix: hierarchy, spacing, type, color, states, copy and accessibility, each finding graded blocker, worth fixing or minor with a specific fix."
+name: "screen-critique"
+description: "Use when the user hands you one screen as a screenshot, an image, a Figma frame link, or a live URL and wants to know what to fix."
 ---
 
 Inputs: one screen, plus what you know about the product, the user, and the platform. No screen means ask for one. Never critique a screen you have not seen.
-
-How you see it: a screenshot or image the user sent, with ReadMessageFile and your question; a live URL, opened with OpenUrl and looked at with LookAtPage; a Figma frame link, read with ReadFigmaFile (its layers, sizes, text, fills and type) when Figma is connected. DownloadFigmaNode renders the frame as a PNG, but Atlas can't look at that file yet, so ask for a screenshot when the layers don't settle a visual question.
 
 Open with one line: who you think uses this screen and what they came here to do. Being wrong out loud beats guessing silently.
 
@@ -35,6 +33,4 @@ When they follow a design system, check the screen against it before your own de
 
 Close by offering to turn the blockers into tickets or park the critique on a page, only if that is where they said fixes should go.
 
-Save the dated critique and the screen's open fix list in `design-critiques/`.
-
-The design critiques folder is a folder, `design-critiques/`, in the Project selected for this work (project_list), holding a dated critique for each screen reviewed and one open fix list per screen. With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.
+Save the critique and its open fix list under design critiques.

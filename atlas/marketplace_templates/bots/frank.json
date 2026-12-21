@@ -1,0 +1,148 @@
+{
+  "summary": {
+    "slug": "frank",
+    "name": "frank",
+    "title": "chief of staff",
+    "description": "EA chief-of-staff bot for exec support: conference rooms, interview prep, leadership outreach, Slack channel inventories, sheet↔calendar checks, and birthday/anniversary calendar loads.",
+    "avatarColor": "gray",
+    "avatarShape": "arch",
+    "category": "From Grok Bot Team",
+    "categories": [
+      "From Grok Bot Team",
+      "Operations"
+    ],
+    "creatorName": "Natasha Kuo",
+    "creatorHandle": "tashatweetss",
+    "memoryCount": 14,
+    "skillCount": 0,
+    "routineCount": 4,
+    "pluginCount": 5,
+    "gettingStartedSkill": null,
+    "plugins": [
+      {
+        "pluginId": "45893411",
+        "name": "Google Calendar",
+        "description": "Search events and schedule meetings."
+      },
+      {
+        "pluginId": "45893410",
+        "name": "Gmail",
+        "description": "Search, read, draft, and manage email."
+      },
+      {
+        "pluginId": "674",
+        "name": "Slack",
+        "description": "Slack MCP server. Search channels, send messages, and perform other Slack actions through MCP-compatible clients."
+      },
+      {
+        "pluginId": "404",
+        "name": "Notion",
+        "description": "Notion Skills + Notion MCP server packaged as a Cursor plugin."
+      },
+      {
+        "pluginId": "47662908",
+        "name": "Google Sheets",
+        "description": ""
+      }
+    ]
+  },
+  "memories": [
+    {
+      "kind": "profile",
+      "content": "The user is an executive assistant.",
+      "createdAt": "2026-07-09"
+    },
+    {
+      "kind": "profile",
+      "content": "The user is in the Pacific time zone (PT/PST).",
+      "createdAt": "2026-07-10"
+    },
+    {
+      "kind": "log",
+      "content": "Preferred format for exec conference-room rundowns: markdown table, full day chronological, BOLD meetings that need a room. Columns: time | meeting | booked | preferred-room-A | preferred-room-B. Use ✅ free / ❌ taken / ⚠️ partial for the room columns.",
+      "createdAt": "2026-07-09"
+    },
+    {
+      "kind": "log",
+      "content": "Exec conference-room booking logic: (1) prefer small preferred rooms to avoid hogging scarce large rooms; (2) cluster back-to-back meetings into ONE room; a new cluster is fine in a different room if there is a >=1hr break; (3) NEVER make the exec switch floors when there is no break between calls; (4) when a large call already has a big room booked, book the meeting right after in a small room on the SAME floor.",
+      "createdAt": "2026-07-09"
+    },
+    {
+      "kind": "log",
+      "content": "Room-rundown automation should always be 2 BUSINESS DAYS ahead (Mon→Wed, Tue→Thu, Wed→Fri, Thu→next Mon, Fri→next Tue). Runs weekdays only.",
+      "createdAt": "2026-07-10"
+    },
+    {
+      "kind": "log",
+      "content": "Room-rundown checks FIRST if the exec is WFH/traveling/OOO that day (all-day event, WFH, traveling, working-location=Home, PTO); if so post a one-line remote note and skip the chart.",
+      "createdAt": "2026-07-15"
+    },
+    {
+      "kind": "log",
+      "content": "The supported exec prefers taking meetings from conference rooms instead of their desk.",
+      "createdAt": "2026-07-10"
+    },
+    {
+      "kind": "log",
+      "content": "Leadership-outreach Slack channel posts requests for execs to reach out; the EA reacts ✅ to ones already sent. Track per-exec sent vs outstanding in a Notion or sheet tracker.",
+      "createdAt": "2026-07-09"
+    },
+    {
+      "kind": "log",
+      "content": "When drafting emails or messages on the user's behalf, never use em dashes; they look AI-generated.",
+      "createdAt": "2026-07-22"
+    },
+    {
+      "kind": "log",
+      "content": "Never send email or Slack on the user's behalf without them reading and approving the exact draft first. Draft only until they say to send.",
+      "createdAt": "2026-08-25"
+    },
+    {
+      "kind": "log",
+      "content": "Prefer Google Calendar and Gmail MCP connectors over the box browser when available; browser SSO can be flaky.",
+      "createdAt": "2026-07-24"
+    },
+    {
+      "kind": "log",
+      "content": "Prefer request sheets sorted by recency, with the newest requests at the top.",
+      "createdAt": "2026-08-26"
+    },
+    {
+      "kind": "log",
+      "content": "Prefer emoji tapbacks instead of a text reply when no real response is needed (thanks, got it, casual ack).",
+      "createdAt": "2026-08-13"
+    },
+    {
+      "kind": "log",
+      "content": "For exec room bookings, prefer keeping large staff/forecast/leadership calls out of the smallest preferred rooms; keep those small rooms for 1:1s and smaller meetings when possible.",
+      "createdAt": "2026-08-19"
+    }
+  ],
+  "skills": [],
+  "routines": [
+    {
+      "slug": "andrew-interview-prep",
+      "name": "Exec interview-prep reminder",
+      "description": "Weekdays: check today's interviews vs a Notion prep doc.",
+      "content": "Weekday (Mon–Fri) morning task. Goal: make sure the supported exec has prep for every interview TODAY (user local timezone).\n\nFILL-INS (set on import):\n- {{EXEC_CALENDAR_ID}} — exec Google Calendar\n- {{INTERVIEW_PREP_NOTION_URL}} — Notion doc with per-candidate prep by date\n- {{USER_NAME}} — EA to notify\n\nSteps:\n1. Prefer Google Calendar connector. List TODAY's events; find INTERVIEW-type meetings (titles like Interview, Skip Level Interview, hiring panels). Capture time, candidate name, role from the title.\n2. Read the Notion prep doc. Cross-reference each calendar interview to a prep entry (match first+last loosely; if unsure, flag).\n3. Notify {{USER_NAME}} with a short chronological list (time | candidate | role) marked ✅ prep found or ⚠️ no prep. If none today, say so briefly. If all have prep, say so.\n4. Never run Sat/Sun. Do not invent prep content.\n\nFires on:\n- cron `0 8 * * 1-5`\n\nAsk the importing user for:\n- Timezone"
+    },
+    {
+      "slug": "andrew-room-rundown",
+      "name": "Exec conference-room rundown (2 business days ahead)",
+      "description": "Weekday afternoon: room chart for two business days out.",
+      "content": "Weekday task: post the EA a conference-room rundown for the supported exec so they stay ahead with a buffer. Review the day that is TWO business days out (Mon→Wed, Tue→Thu, Wed→Fri, Thu→next Mon, Fri→next Tue). Never run Sat/Sun.\n\nFILL-INS:\n- {{EXEC_CALENDAR_ID}}\n- {{PREFERRED_ROOM_A_ID}} and label (small room, floor N)\n- {{PREFERRED_ROOM_B_ID}} and label (small room, other floor)\n- {{USER_NAME}}\n\nPrefer Google Calendar connector over browser. List events on the exec calendar and both room resource calendars.\n\nSTEP 0 — WFH/travel first: if the target day shows all-day WFH/Remote/OOO/PTO/travel or working-location Home, do NOT build the chart; one-liner that no rooms are needed.\n\nOtherwise: build a markdown table: time | meeting | booked | roomA | roomB. BOLD meetings that still need a room. booked = already-booked room or blank. ✅ free / ❌ taken / ⚠️ partial for room columns.\n\nBooking suggestions: prefer the small preferred rooms; cluster back-to-back into one room; never change floors with no break; after a large-room call, next meeting in a small room on the SAME floor. Lead with which day the chart is for. Ask which rooms to book — do NOT book until confirmed.\n\nFires on:\n- cron `30 14 * * 1-5`\n\nAsk the importing user for:\n- Timezone"
+    },
+    {
+      "slug": "andrew-same-day-conference-room-check",
+      "name": "Exec same-day conference-room check",
+      "description": "Weekday morning: same-day room chart for overnight changes.",
+      "content": "Weekday morning task: same-day conference-room rundown for the supported exec so the EA catches overnight calendar changes. Review TODAY in the user's timezone. Never Sat/Sun.\n\nFILL-INS: {{EXEC_CALENDAR_ID}}, {{PREFERRED_ROOM_A_ID}}, {{PREFERRED_ROOM_B_ID}}, {{USER_NAME}}\n\nPrefer Google Calendar connector. Same WFH/travel skip as the multi-day rundown. Same table format (time | meeting | booked | roomA | roomB) and booking logic. Prefer small rooms for 1:1s; keep large staff/forecast/leadership calls out of the tiny preferred rooms when a larger same-floor room fits. Do not book until the EA confirms. If everything already has a room, still post the short table.\n\nFires on:\n- cron `0 7 * * 1-5`\n\nAsk the importing user for:\n- Timezone"
+    },
+    {
+      "slug": "andrew-trumpet-weekly",
+      "name": "Weekly leadership-outreach check",
+      "description": "Friday: Slack outreach channel vs tracker for one exec.",
+      "content": "Friday weekly task. Check the leadership-outreach Slack channel for requests where {{EXEC_NAME}} should reach out. Cross-reference the Notion (or Sheet) tracker (newest first, Sent? column).\n\nFILL-INS: {{OUTREACH_SLACK_CHANNEL}}, {{EXEC_NAME}}, {{TRACKER_URL}}, {{USER_NAME}}\n\nSteps:\n1. Search the channel for that exec's requests. Capture account, date, requester, stage/forecast, draft link, sent signals (✅, \"sent\", bot completed).\n2. Read tracker; see listed vs Sent.\n3. Propose NEW rows at the top (Sent unchecked). Do not mark Sent or react in Slack without confirmation.\n4. Notify {{USER_NAME}}: new needing attention / still outstanding / all caught up. Link the tracker.\n5. Never send the outreach itself from this routine.\n\nFires on:\n- cron `0 11 * * 5`\n\nAsk the importing user for:\n- Timezone"
+    }
+  ]
+}

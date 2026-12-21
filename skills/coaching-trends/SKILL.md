@@ -1,5 +1,5 @@
 ---
-name: coaching-trends
+name: "coaching-trends"
 description: "Use when the user has more than one scored call and wants the pattern: what keeps repeating, what improved, and the one habit to work on this week."
 ---
 
@@ -20,5 +20,3 @@ Output: four short sections. Counts over time, the two weak dimensions, the repe
 Rules: three calls is a hint and ten is a pattern. Say which one you have. Never claim a trend from two data points. Never soften a repeat offender into a compliment.
 
 Save the trends read dated in the coaching log and carry the weekly focus forward until it closes.
-
-The coaching log is a file, `coaching-log.md`, in the Project selected for this work (project_list). With no Project selected, keep it in this task's folder and tell the user it won't carry into another chat until they select a Project for it.

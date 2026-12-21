@@ -1,0 +1,22 @@
+{
+  "name": "account-watch",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "sell-bot",
+      "skill": "account-watch",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "sell-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "63dfb8fc85f08524fb2290b32e70439a164bdc18fb79bffce602413a7a4fda8b"
+      }
+    }
+  ]
+}

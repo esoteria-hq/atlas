@@ -1,0 +1,22 @@
+{
+  "name": "inbox-manager-cleanup",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "email-inbox-manager",
+      "skill": "inbox-manager-cleanup",
+      "category": "Personal",
+      "exact_copy": true,
+      "appearances": [
+        "email-inbox-manager"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "b4fdce994e225ce6d00202db5b745f94b3b6145133e9f5d36d596808849b8903"
+      }
+    }
+  ]
+}

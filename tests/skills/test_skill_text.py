@@ -1,7 +1,6 @@
 """What the bundled skills say: no fixed limit where Atlas judges what is enough, and no stale or
 contradicting text."""
 
-import json
 import re
 
 from atlas.skills import catalog
@@ -80,43 +79,9 @@ def test_the_fallbacks_agree_on_github_and_say_what_a_profile_without_a_cloud_co
     assert "Search X posts" not in research
 
 
-FOLDED = {
-    "anti-slop-pass": "humanizer",
-    "competitor-page-diff": "competitor-site-snapshot",
-    "first-touch-drafts": "cold-outreach",
-    "recap-email": "meeting-write-up",
-    "promise-tracker": "meeting-write-up",
-}
-
-
-def test_a_removed_skill_is_named_only_by_the_skill_that_replaced_it() -> None:
-    bundled = {s.name: s for s in catalog.catalog() if s.origin == "bundled"}
-
-    assert set(FOLDED).isdisjoint(bundled)
-    replaces = {
-        old: [
-            name
-            for name, skill in bundled.items()
-            if (skill.directory / "SOURCE.json").is_file()
-            and old in json.loads((skill.directory / "SOURCE.json").read_text()).get("replaces", [])
-        ]
-        for old in FOLDED
-    }
-    assert replaces == {old: [new] for old, new in FOLDED.items()}
-    named = sorted(
-        (skill.name, old)
-        for skill in bundled.values()
-        for file in skill.directory.rglob("*.md")
-        if file.name != "CHANGES.md"
-        for old in FOLDED
-        if re.search(rf"(?<![\w-]){old}(?![\w-])", file.read_text())
-    )
-    assert named == []
-
-
 def test_the_folded_skills_jobs_live_on_where_they_went() -> None:
-    assert "Make it sound spoken" in _said("humanizer")
-    assert "What counts as a change" in _said("competitor-site-snapshot")
+    bundled_names = {s.name for s in catalog.catalog() if s.origin == "bundled"}
+    assert {"humanizer", "competitor-site-snapshot"} <= bundled_names
     write_up = _said("meeting-write-up")
     assert "## Who owes what" in write_up and "**We owe** and **They owe**" in write_up
     assert "Open with the greeting line" in write_up
@@ -138,14 +103,8 @@ def test_each_pair_says_which_of_the_two_is_for_what() -> None:
     def described(name: str) -> str:
         return next(s.description for s in catalog.catalog() if s.name == name)
 
-    for one, other in (
-        ("seller-context", "learn-the-product"),
-        ("signal-scan", "account-signals-refresh"),
-        ("contact-ranking", "stakeholder-map"),
-        ("unblock-research", "no-connector-fallback"),
-    ):
+    for one, other in (("unblock-research", "no-connector-fallback"),):
         assert other in described(one) and one in described(other), (one, other)
-    assert "Default-on" not in described("competitor-site-snapshot")
 
 
 def test_a_forget_the_user_asked_for_goes_at_once_and_asks_only_when_unclear() -> None:

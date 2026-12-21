@@ -1,0 +1,22 @@
+{
+  "name": "prep-page",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "sell-bot",
+      "skill": "prep-page",
+      "category": "Sales",
+      "exact_copy": true,
+      "appearances": [
+        "sell-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "f11d4f0765ed9c49f853f0e94a12e204c9f913c98379dd8b93d31f31eb1a8e29"
+      }
+    }
+  ]
+}

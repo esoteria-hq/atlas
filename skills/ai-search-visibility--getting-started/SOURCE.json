@@ -1,0 +1,22 @@
+{
+  "name": "ai-search-visibility--getting-started",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "ai-search-visibility",
+      "skill": "Getting started",
+      "category": "Marketing",
+      "exact_copy": true,
+      "appearances": [
+        "ai-search-visibility"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "5e83ae5683e37b950d24ea928a65d1afbc30f02e3ee9a216a0f5ca5be898e222"
+      }
+    }
+  ]
+}
