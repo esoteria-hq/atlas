@@ -11,7 +11,7 @@ import os
 import shutil
 import tempfile
 import threading
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager, nullcontext, suppress
 from dataclasses import dataclass
 from pathlib import Path
@@ -39,7 +39,10 @@ type TtsDownloadState = Literal["installed", "downloading", "missing", "failed"]
 type Progress = Callable[[int, int], None]
 
 SAMPLE_RATE = 24_000
+MIN_SPEED = 0.5
+MAX_SPEED = 2.0
 _PAUSE_SAMPLES = int(SAMPLE_RATE * 0.12)
+_PCM_PAUSE_BYTES = np.zeros(_PAUSE_SAMPLES, dtype=np.int16).tobytes()
 
 
 class LocalTtsUnavailable(RuntimeError):
@@ -359,27 +362,76 @@ def encode_mp3(samples: np.ndarray[Any, Any], *, sample_rate: int = SAMPLE_RATE)
     return buf.getvalue()
 
 
-def synthesize_mp3(text: str, voice_id: str, installed: InstalledTts) -> bytes:
-    """Synthesize `text` locally with Kokoro ONNX into MP3 bytes."""
+def clamp_speed(speed: float) -> float:
+    """Clamp speech playback speed to Kokoro's supported `[0.5, 2.0]` range."""
+    return max(MIN_SPEED, min(MAX_SPEED, float(speed)))
+
+
+def _float32_to_pcm16(samples: np.ndarray[Any, Any]) -> bytes:
+    pcm = np.clip(samples.reshape(-1), -1.0, 1.0)
+    return (pcm * 32767.0).astype("<i2").tobytes()
+
+
+def _prepare_chunks(text: str, voice_id: str, installed: InstalledTts) -> list[list[int]]:
     voice_meta = tts_models.local_voice(voice_id)
     accent: TtsAccent = voice_meta.accent if voice_meta and voice_meta.accent else "us"
     phonemizer = _get_phonemizer(installed, accent)
     chunks = phonemizer.tokenize_chunks(phonemizer.phonemize(text))
     if not chunks:
         raise LocalTtsUnavailable("There were no speakable words in that voice memo.")
+    return chunks
+
+
+def _run_chunk(
+    session: Any,
+    voice_pack: np.ndarray[Any, Any],
+    chunk: list[int],
+    speed_array: np.ndarray[Any, Any],
+) -> np.ndarray[Any, Any]:
+    tokens = np.array([[0, *chunk, 0]], dtype=np.int64)
+    style_index = min(len(chunk), voice_pack.shape[0] - 1)
+    style = voice_pack[style_index]
+    if style.ndim == 1:
+        style = style[None, :]
+    output = session.run(None, {"tokens": tokens, "style": style, "speed": speed_array})
+    return np.asarray(output[0], dtype=np.float32).reshape(-1)
+
+
+def synthesize_pcm_chunks(
+    text: str,
+    voice_id: str,
+    installed: InstalledTts,
+    *,
+    speed: float = 1.0,
+) -> Iterator[bytes]:
+    """Synthesize `text` locally with Kokoro ONNX, yielding 24 kHz mono Int16 PCM per chunk."""
+    chunks = _prepare_chunks(text, voice_id, installed)
     session = _get_session(installed)
     voice_pack = _get_voice_pack(installed, voice_id)
-    speed = np.array([1.0], dtype=np.float32)
+    speed_array = np.array([clamp_speed(speed)], dtype=np.float32)
+    for idx, chunk in enumerate(chunks):
+        wav = _run_chunk(session, voice_pack, chunk, speed_array)
+        if idx > 0:
+            yield _PCM_PAUSE_BYTES
+        yield _float32_to_pcm16(wav)
+
+
+def synthesize_mp3(
+    text: str,
+    voice_id: str,
+    installed: InstalledTts,
+    *,
+    speed: float = 1.0,
+) -> bytes:
+    """Synthesize `text` locally with Kokoro ONNX into MP3 bytes."""
+    chunks = _prepare_chunks(text, voice_id, installed)
+    session = _get_session(installed)
+    voice_pack = _get_voice_pack(installed, voice_id)
+    speed_array = np.array([clamp_speed(speed)], dtype=np.float32)
     segments: list[np.ndarray[Any, Any]] = []
     pause = np.zeros(_PAUSE_SAMPLES, dtype=np.float32)
     for idx, chunk in enumerate(chunks):
-        tokens = np.array([[0, *chunk, 0]], dtype=np.int64)
-        style_index = min(len(chunk), voice_pack.shape[0] - 1)
-        style = voice_pack[style_index]
-        if style.ndim == 1:
-            style = style[None, :]
-        output = session.run(None, {"tokens": tokens, "style": style, "speed": speed})
-        wav = np.asarray(output[0], dtype=np.float32).reshape(-1)
+        wav = _run_chunk(session, voice_pack, chunk, speed_array)
         if idx > 0:
             segments.append(pause)
         segments.append(wav)
@@ -387,30 +439,67 @@ def synthesize_mp3(text: str, voice_id: str, installed: InstalledTts) -> bytes:
     return encode_mp3(combined, sample_rate=SAMPLE_RATE)
 
 
+async def _ensure_installed(model: LocalTtsModel, downloads: LocalTtsDownloads) -> InstalledTts:
+    installed = on_disk(model)
+    if installed is not None:
+        return installed
+    downloads.start(model)
+    error = await downloads.downloaded(model)
+    if error is not None:
+        raise error
+    installed = on_disk(model)
+    if installed is None:
+        raise LocalTtsUnavailable(
+            f"{model.name} is still preparing. Try playing the memo again in a moment."
+        )
+    return installed
+
+
 async def speak(
     text: str,
     voice_id: str,
     model: LocalTtsModel,
     downloads: LocalTtsDownloads,
+    *,
+    speed: float = 1.0,
 ) -> bytes:
     """Ensure `model` is downloaded on disk, then synthesize `text` as MP3 bytes."""
-    installed = on_disk(model)
-    if installed is None:
-        downloads.start(model)
-        error = await downloads.downloaded(model)
-        if error is not None:
-            raise error
-        installed = on_disk(model)
-        if installed is None:
-            raise LocalTtsUnavailable(
-                f"{model.name} is still preparing. Try playing the memo again in a moment."
-            )
+    installed = await _ensure_installed(model, downloads)
     try:
-        return await asyncio.to_thread(synthesize_mp3, text, voice_id, installed)
+        return await asyncio.to_thread(synthesize_mp3, text, voice_id, installed, speed=speed)
     except LocalTtsUnavailable:
         raise
     except Exception as error:
         logger.warning("Local TTS synthesis failed: %s", error)
         raise LocalTtsUnavailable(
             "Atlas's local voice couldn't speak that memo. Try again or switch voice in Settings."
+        ) from error
+
+
+async def speak_pcm_stream(
+    text: str,
+    voice_id: str,
+    model: LocalTtsModel,
+    downloads: LocalTtsDownloads,
+    *,
+    speed: float = 1.0,
+) -> AsyncIterator[bytes]:
+    """Ensure `model` is downloaded on disk, then stream 24 kHz mono Int16 PCM chunk-by-chunk."""
+    installed = await _ensure_installed(model, downloads)
+    try:
+        chunks = await asyncio.to_thread(_prepare_chunks, text, voice_id, installed)
+        session = await asyncio.to_thread(_get_session, installed)
+        voice_pack = await asyncio.to_thread(_get_voice_pack, installed, voice_id)
+        speed_array = np.array([clamp_speed(speed)], dtype=np.float32)
+        for idx, chunk in enumerate(chunks):
+            wav = await asyncio.to_thread(_run_chunk, session, voice_pack, chunk, speed_array)
+            if idx > 0:
+                yield _PCM_PAUSE_BYTES
+            yield _float32_to_pcm16(wav)
+    except LocalTtsUnavailable:
+        raise
+    except Exception as error:
+        logger.warning("Local streaming TTS synthesis failed: %s", error)
+        raise LocalTtsUnavailable(
+            "Atlas's local voice couldn't speak right now. Try again or switch voice in Settings."
         ) from error
