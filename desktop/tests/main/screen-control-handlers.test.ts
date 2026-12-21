@@ -9,6 +9,7 @@ import { ScreenLeaseManager } from "../../src/main/screen-control/lease";
 
 function makeHarness(options?: {
   atlasRects?: ScreenRect[];
+  alwaysOnTopRects?: ScreenRect[];
   atlasFocused?: boolean;
   helperReply?: (req: HelperRequest) => HelperReply;
 }) {
@@ -16,6 +17,7 @@ function makeHarness(options?: {
   let atlasRects: ScreenRect[] = options?.atlasRects ?? [
     { x: 100, y: 100, width: 400, height: 300 },
   ];
+  const alwaysOnTopRects: ScreenRect[] = options?.alwaysOnTopRects ?? [];
   let atlasFocused = options?.atlasFocused ?? false;
   const helperCalls: HelperRequest[] = [];
   const syntheticPoints: Array<{ x: number; y: number }> = [];
@@ -46,6 +48,7 @@ function makeHarness(options?: {
     },
     windows: {
       visibleRects: () => atlasRects,
+      alwaysOnTopRects: () => alwaysOnTopRects,
       isAnyFocused: () => atlasFocused,
     },
     noteSyntheticPointer: (x, y) => syntheticPoints.push({ x, y }),
@@ -89,9 +92,10 @@ async function expectRefusedCode(
 }
 
 describe("foreground screen-control handlers and self-click guard", () => {
-  it("blocks pointer actions inside visible Atlas window rects before calling the helper", async () => {
+  it("blocks pointer actions inside focused or always-on-top Atlas window rects before calling the helper", async () => {
     const h = makeHarness({
       atlasRects: [{ x: 100, y: 100, width: 400, height: 300 }],
+      atlasFocused: true,
     });
     h.startLease();
 
@@ -158,6 +162,86 @@ describe("foreground screen-control handlers and self-click guard", () => {
     expect(h.syntheticPoints).toEqual([{ x: 600, y: 500 }]);
   });
 
+  it("allows pointer actions on a foreground app covering an unfocused Atlas window, while still blocking exposed Atlas or unknown targets", async () => {
+    const h = makeHarness({
+      atlasRects: [
+        { x: 100, y: 100, width: 400, height: 300 },
+        { x: 435, y: 839, width: 600, height: 14 },
+      ],
+      alwaysOnTopRects: [{ x: 435, y: 839, width: 600, height: 14 }],
+      atlasFocused: false,
+      helperReply: (req) => {
+        if (req.cmd === "screen-hit-test") {
+          if (req["x"] === 250 && req["y"] === 200) {
+            return { ok: true, app: "Spotify", pid: 57499, role: "AXButton", title: "Play" };
+          }
+          if (req["x"] === 105 && req["y"] === 105) {
+            return { ok: true, app: "Atlas", pid: 9999, role: "AXWindow", title: "Atlas" };
+          }
+          return { ok: true };
+        }
+        return { ok: true, via: "events" };
+      },
+    });
+    h.startLease();
+
+    // Spotify is in front of the unfocused Atlas main window at (250, 200) -> allowed.
+    const hit = await h.handlers["screen.hit_test"]({ lease_id: "lease-1", x: 250, y: 200 });
+    expect(hit.app).toBe("Spotify");
+    expect(hit.is_atlas).toBe(false);
+
+    const clicked = await h.handlers["screen.click"]({
+      lease_id: "lease-1",
+      observation_id: "obs-1",
+      x: 250,
+      y: 200,
+      button: "left",
+      clicks: 1,
+    });
+    expect(clicked.via).toBe("events");
+
+    // Exposed corner of unfocused Atlas window at (105, 105) -> blocked.
+    await expectRefusedCode(
+      h.handlers["screen.click"]({
+        lease_id: "lease-1",
+        observation_id: "obs-1",
+        x: 105,
+        y: 105,
+        button: "left",
+        clicks: 1,
+      }),
+      "atlas_window_blocked",
+    );
+
+    // Unidentifiable target (no pid) inside Atlas rect at (300, 300) -> fails closed.
+    await expectRefusedCode(
+      h.handlers["screen.click"]({
+        lease_id: "lease-1",
+        observation_id: "obs-1",
+        x: 300,
+        y: 300,
+        button: "left",
+        clicks: 1,
+      }),
+      "atlas_window_blocked",
+    );
+
+    // Always-on-top Capsule at (500, 845) -> blocked immediately without helper hit-test.
+    const callsBeforeCapsule = h.helperCalls.length;
+    await expectRefusedCode(
+      h.handlers["screen.click"]({
+        lease_id: "lease-1",
+        observation_id: "obs-1",
+        x: 500,
+        y: 845,
+        button: "left",
+        clicks: 1,
+      }),
+      "atlas_window_blocked",
+    );
+    expect(h.helperCalls).toHaveLength(callsBeforeCapsule);
+  });
+
   it("blocks keyboard input while an Atlas window is focused and allows it otherwise", async () => {
     const h = makeHarness({ atlasFocused: true });
     h.startLease();
@@ -211,6 +295,7 @@ describe("foreground screen-control handlers and self-click guard", () => {
     expect(h.helperCalls[0]).toEqual({
       cmd: "screen-screenshot",
       atlas_rects: [{ x: 10, y: 20, width: 300, height: 200 }],
+      atlas_pid: 9999,
     });
 
     await expectRefusedCode(
