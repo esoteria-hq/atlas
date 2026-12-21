@@ -16048,6 +16048,8 @@ export interface TeammateView {
   updated_at: number;
   memory_count?: number;
   routine_count?: number;
+  skill_count?: number;
+  template_slug?: string | null;
   working?: boolean;
   waiting_count?: number;
   last_activity_at?: number | null;
@@ -16281,6 +16283,113 @@ export interface TeammateAttentionResult {
 /** A Teammate was created, updated, promoted, reset, or deleted; clients refresh the roster. */
 export interface TeammateChangedPayload {
   teammate_id?: string | null;
+}
+
+export type TemplatePluginStatus = "connected" | "needs_reconnect" | "available" | "unavailable";
+
+/** One app/plugin declared by a marketplace teammate template and its Atlas availability. */
+export interface TeammateTemplatePluginView {
+  plugin_id: string;
+  name: string;
+  description: string;
+  status: TemplatePluginStatus;
+  atlas_connector_id?: string | null;
+  atlas_connector_name?: string | null;
+}
+
+/** Lightweight catalog entry for one marketplace teammate template. */
+export interface TeammateTemplateSummaryView {
+  slug: string;
+  name: string;
+  title: string;
+  description: string;
+  avatar_color: string;
+  avatar_shape: string;
+  category?: string | null;
+  categories: string[];
+  creator_name: string;
+  creator_handle?: string | null;
+  memory_count: number;
+  skill_count: number;
+  routine_count: number;
+  plugin_count: number;
+  getting_started_skill?: string | null;
+  plugins: TeammateTemplatePluginView[];
+}
+
+export type TemplateMemoryKind = "profile" | "log";
+
+/** One verbatim memory carried by a marketplace teammate template. */
+export interface TeammateTemplateMemoryView {
+  kind?: TemplateMemoryKind | null;
+  content: string;
+  created_at?: string | null;
+}
+
+/** One verbatim skill carried by a marketplace teammate template. */
+export interface TeammateTemplateSkillView {
+  name: string;
+  slug: string;
+  bundled_slug: string;
+  description: string;
+  content: string;
+}
+
+/** One verbatim routine carried by a marketplace teammate template. */
+export interface TeammateTemplateRoutineView {
+  slug: string;
+  name: string;
+  description: string;
+  content: string;
+}
+
+/** Complete verbatim marketplace teammate template for inspection. */
+export interface TeammateTemplateDetailView {
+  summary: TeammateTemplateSummaryView;
+  memories: TeammateTemplateMemoryView[];
+  skills: TeammateTemplateSkillView[];
+  routines: TeammateTemplateRoutineView[];
+}
+
+export type TeammateTemplatesParams = Record<string, never>;
+
+export interface TeammateTemplatesResult {
+  categories: string[];
+  templates: TeammateTemplateSummaryView[];
+}
+
+export interface TeammateTemplateGetParams {
+  slug: string;
+}
+
+export interface TeammateTemplateGetResult {
+  template: TeammateTemplateDetailView;
+}
+
+export interface TeammateCreateFromTemplateParams {
+  request_key?: string | null;
+  slug: string;
+  kickstart?: boolean;
+}
+
+export interface TeammateCreateFromTemplateResult {
+  teammate: TeammateView;
+}
+
+/** One private skill saved for an active Teammate. */
+export interface TeammateSkillView {
+  slug: string;
+  name: string;
+  description: string;
+  content: string;
+}
+
+export interface TeammateSkillsParams {
+  id: string;
+}
+
+export interface TeammateSkillsResult {
+  skills: TeammateSkillView[];
 }
 
 // atlas.api.contracts.text_sends: Settings › Auto-review › Texts: which texts from the user's Mac
@@ -19269,6 +19378,14 @@ export interface RpcMethods {
   "teammate.attention": { params: TeammateAttentionParams; result: TeammateAttentionResult };
   /** Create a new persistent Teammate with its own dedicated conversation session. */
   "teammate.create": { params: TeammateCreateParams; result: TeammateCreateResult };
+  /**
+   * Install a marketplace Teammate template with all verbatim memories, skills, paused routines,
+   * and getting-started setup chat.
+   */
+  "teammate.create_from_template": {
+    params: TeammateCreateFromTemplateParams;
+    result: TeammateCreateFromTemplateResult;
+  };
   /** Soft-delete a Teammate, its private memories and routines, and authored shared facts. */
   "teammate.delete": { params: TeammateDeleteParams; result: TeammateDeleteResult };
   /** Fetch one active Teammate by id. */
@@ -19290,6 +19407,12 @@ export interface RpcMethods {
   "teammate.reset": { params: TeammateResetParams; result: TeammateResetResult };
   /** Promote a Teammate to Primary, demoting the previous Primary atomically. */
   "teammate.set_primary": { params: TeammateSetPrimaryParams; result: TeammateSetPrimaryResult };
+  /** List the private skills saved for an active Teammate. */
+  "teammate.skills": { params: TeammateSkillsParams; result: TeammateSkillsResult };
+  /** Fetch one marketplace Teammate template with its full memories, skills, and routines. */
+  "teammate.template_get": { params: TeammateTemplateGetParams; result: TeammateTemplateGetResult };
+  /** List marketplace Teammate templates with live Atlas connector availability. */
+  "teammate.templates": { params: TeammateTemplatesParams; result: TeammateTemplatesResult };
   /** Update a Teammate's profile, instructions, pin/hide flags, or model/effort overrides. */
   "teammate.update": { params: TeammateUpdateParams; result: TeammateUpdateResult };
   /**

@@ -63,7 +63,10 @@ describe("Plugins page", () => {
     await user.click(coachCard);
 
     const drawer = await screen.findByRole("dialog", { name: "Sales Call Coach" });
-    expect(within(drawer).getByText("/call-scorecard")).toBeVisible();
+    expect(within(drawer).getByText("Granola")).toBeVisible();
+    expect(within(drawer).getByText("Call scorecard")).toBeVisible();
+    expect(within(drawer).getByText("Weekly coaching digest")).toBeVisible();
+    expect(within(drawer).getByText(/Score every discovery call honestly/)).toBeVisible();
 
     await user.click(within(drawer).getByRole("button", { name: "Add to team" }));
     const teamRegion = await screen.findByRole("region", { name: "On your team" });
