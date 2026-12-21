@@ -28,6 +28,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
+import { $voiceCall } from "../../store/voice-call";
 import { useChatStores } from "../session/chat-context";
 import { RenameField } from "../session/RenameField";
 import { RailIcon } from "../shell/RailIcon";
@@ -165,6 +166,10 @@ function TeammateRow({
   const [renaming, setRenaming] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const voiceCall = useStore($voiceCall);
+  const onVoiceCall = Boolean(
+    voiceCall.active && voiceCall.active.sessionId === teammate.session_id,
+  );
   const waiting = teammate.waiting_count ?? 0;
 
   const commitRename = (nextName: string | null) => {
@@ -189,11 +194,13 @@ function TeammateRow({
           data-raw="tab"
           type="button"
           aria-label={
-            waiting > 0
-              ? `${teammate.name}, ${waiting} waiting`
-              : unread && !current
-                ? `${teammate.name}, unread`
-                : teammate.name
+            onVoiceCall
+              ? `${teammate.name}, live voice chat`
+              : waiting > 0
+                ? `${teammate.name}, ${waiting} waiting`
+                : unread && !current
+                  ? `${teammate.name}, unread`
+                  : teammate.name
           }
           aria-current={current ? "page" : undefined}
           onClick={onOpen}
@@ -224,7 +231,13 @@ function TeammateRow({
             )}
             {teammate.name}
           </span>
-          {waiting > 0 ? (
+          {onVoiceCall ? (
+            <span
+              data-teammate-voice-live=""
+              aria-hidden="true"
+              className="mr-1 size-2 flex-none animate-pulse rounded-full bg-grow group-hover/row:hidden"
+            />
+          ) : waiting > 0 ? (
             <span className="flex-none group-hover/row:hidden">
               <RailCount tone="ink">{waiting}</RailCount>
             </span>

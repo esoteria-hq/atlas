@@ -21,6 +21,10 @@ const CLASSES_WHILE_WORKING: Record<string, string> = {
   "renderer/app/rolodex/RolodexPage.tsx": "the Rolodex's rows while they load",
   "renderer/app/teammates/TeammateAvatar.tsx":
     "the teammate's working dot while that teammate is actively running",
+  "renderer/app/teammates/RailTeam.tsx":
+    "the teammate's live voice dot while a live voice chat is active on that teammate",
+  "renderer/app/voice/VoiceCallDock.tsx":
+    "the live voice dot in the active voice bar while unmuted on a live voice chat",
 };
 
 const FIX =
