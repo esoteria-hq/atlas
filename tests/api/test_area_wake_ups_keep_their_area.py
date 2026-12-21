@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from atlas import config
+from atlas import config, paths
 from atlas.store import chat_areas, heartbeat_file, open_items
 from atlas.store.db import connect, transaction
 from tests.api.open_item_cards import an_open_item
@@ -20,6 +20,13 @@ from tests.waits import until
 
 QUESTION = "Should Atlas answer Fieldline's price cut?"
 CHECK = "This run follows up Open item"
+
+
+@pytest.fixture(autouse=True)
+def round_hours() -> None:
+    paths.config_file().write_text(
+        "proactivity:\n  rounds:\n    day_start_hour: 8\n    day_end_hour: 20\n"
+    )
 
 
 @pytest.fixture
