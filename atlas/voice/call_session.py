@@ -85,7 +85,7 @@ type EventEmit = Callable[[dict[str, Any]], Awaitable[None]]
 type AudioEmit = Callable[[bytes], Awaitable[None]]
 
 
-def clean_caller_transcript(text: str) -> str:
+def _clean_caller_transcript(text: str) -> str:
     """Drop bracketed noise tags (`[noise]`, `[laughter]`) and normalize whitespace."""
     return _MULTISPACE.sub(" ", _NOISE_TAG.sub(" ", text)).strip()
 
@@ -301,7 +301,7 @@ class VoiceCallSession:
 
     async def handle_user_text(self, text: str, *, as_spoken: bool = True) -> None:
         """Accept a caller text input (spoken turn or typed chat line forwarded during the call)."""
-        cleaned = clean_caller_transcript(text)
+        cleaned = _clean_caller_transcript(text)
         if self._closed or not cleaned:
             return
         if not as_spoken:
@@ -409,7 +409,7 @@ class VoiceCallSession:
         self._utterance_last_partial = ""
 
         async def on_partial(text: str) -> None:
-            cleaned = clean_caller_transcript(text)
+            cleaned = _clean_caller_transcript(text)
             if not cleaned or cleaned == self._utterance_last_partial:
                 return
             self._utterance_last_partial = cleaned
@@ -475,7 +475,7 @@ class VoiceCallSession:
                 {"type": "error", "code": "stt_unavailable", "message": str(error)}
             )
             return
-        cleaned = clean_caller_transcript(raw)
+        cleaned = _clean_caller_transcript(raw)
         if not spoken(cleaned):
             return
         await self._accept_caller_utterance(cleaned, item_id=item_id)

@@ -201,13 +201,7 @@ class SendToUserParams(BaseModel):
             "memo rules in your instructions."
         ),
     )
-    channel: str | None = Field(
-        default=None,
-        description=(
-            "Optional live channel target (such as 'voice:<call_id>') when answering a live "
-            "voice call relay. Plain text only; omit to send into this chat."
-        ),
-    )
+    channel: str | None = Field(default=None, description="Optional voice:<call_id> target.")
     end_turn: bool | None = Field(
         default=None, description="True ends the turn once this send succeeds."
     )

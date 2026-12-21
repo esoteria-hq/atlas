@@ -159,7 +159,7 @@ async def _speak_deepgram(cleaned: str, choice: DeepgramTtsChoice) -> AsyncItera
         ) from error
 
 
-async def speak_clause_pcm(
+async def _speak_clause_pcm(
     text: str,
     config: CallTtsConfig,
     *,
@@ -190,8 +190,8 @@ async def stream_speech_pcm(
     clauses = ClauseBuffer()
     async for delta in deltas:
         for clause in clauses.push(delta):
-            async for pcm in speak_clause_pcm(clause, config, downloads=downloads):
+            async for pcm in _speak_clause_pcm(clause, config, downloads=downloads):
                 yield pcm
     if tail := clauses.flush():
-        async for pcm in speak_clause_pcm(tail, config, downloads=downloads):
+        async for pcm in _speak_clause_pcm(tail, config, downloads=downloads):
             yield pcm

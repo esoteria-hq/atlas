@@ -11,7 +11,7 @@ import os
 import shutil
 import tempfile
 import threading
-from collections.abc import AsyncGenerator, AsyncIterator, Callable, Iterator
+from collections.abc import AsyncGenerator, AsyncIterator, Callable
 from contextlib import asynccontextmanager, nullcontext, suppress
 from dataclasses import dataclass
 from pathlib import Path
@@ -362,7 +362,7 @@ def encode_mp3(samples: np.ndarray[Any, Any], *, sample_rate: int = SAMPLE_RATE)
     return buf.getvalue()
 
 
-def clamp_speed(speed: float) -> float:
+def _clamp_speed(speed: float) -> float:
     """Clamp speech playback speed to Kokoro's supported `[0.5, 2.0]` range."""
     return max(MIN_SPEED, min(MAX_SPEED, float(speed)))
 
@@ -397,25 +397,6 @@ def _run_chunk(
     return np.asarray(output[0], dtype=np.float32).reshape(-1)
 
 
-def synthesize_pcm_chunks(
-    text: str,
-    voice_id: str,
-    installed: InstalledTts,
-    *,
-    speed: float = 1.0,
-) -> Iterator[bytes]:
-    """Synthesize `text` locally with Kokoro ONNX, yielding 24 kHz mono Int16 PCM per chunk."""
-    chunks = _prepare_chunks(text, voice_id, installed)
-    session = _get_session(installed)
-    voice_pack = _get_voice_pack(installed, voice_id)
-    speed_array = np.array([clamp_speed(speed)], dtype=np.float32)
-    for idx, chunk in enumerate(chunks):
-        wav = _run_chunk(session, voice_pack, chunk, speed_array)
-        if idx > 0:
-            yield _PCM_PAUSE_BYTES
-        yield _float32_to_pcm16(wav)
-
-
 def synthesize_mp3(
     text: str,
     voice_id: str,
@@ -427,7 +408,7 @@ def synthesize_mp3(
     chunks = _prepare_chunks(text, voice_id, installed)
     session = _get_session(installed)
     voice_pack = _get_voice_pack(installed, voice_id)
-    speed_array = np.array([clamp_speed(speed)], dtype=np.float32)
+    speed_array = np.array([_clamp_speed(speed)], dtype=np.float32)
     segments: list[np.ndarray[Any, Any]] = []
     pause = np.zeros(_PAUSE_SAMPLES, dtype=np.float32)
     for idx, chunk in enumerate(chunks):
@@ -490,7 +471,7 @@ async def speak_pcm_stream(
         chunks = await asyncio.to_thread(_prepare_chunks, text, voice_id, installed)
         session = await asyncio.to_thread(_get_session, installed)
         voice_pack = await asyncio.to_thread(_get_voice_pack, installed, voice_id)
-        speed_array = np.array([clamp_speed(speed)], dtype=np.float32)
+        speed_array = np.array([_clamp_speed(speed)], dtype=np.float32)
         for idx, chunk in enumerate(chunks):
             wav = await asyncio.to_thread(_run_chunk, session, voice_pack, chunk, speed_array)
             if idx > 0:

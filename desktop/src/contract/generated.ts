@@ -17382,10 +17382,12 @@ export interface DictateOutcome {
 
 export type DictateFrame = DictateStart | DictateStop | DictateCancel | DictateOutcome;
 
+export type VoiceStatusKind = "warming" | "listening";
+
 /** Startup readiness update sent when opening speech recognition takes noticeable time. */
 export interface VoiceStatus {
   type: "status";
-  status: "warming" | "listening";
+  status: VoiceStatusKind;
 }
 
 /** The take's running text so far. */
