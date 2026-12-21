@@ -7,6 +7,7 @@ from typing import Any
 
 from atlas.api import document_words
 from atlas.api.contracts.briefs import Document, DocumentSummary
+from atlas.api.contracts.teammates import PrimaryDeliveryLink
 from atlas.store import (
     brief_sources,
     briefs,
@@ -17,6 +18,7 @@ from atlas.store import (
     document_reads,
     document_sources,
     document_summaries,
+    primary_deliveries,
     published_files,
 )
 from atlas.work_areas import WorkArea
@@ -37,6 +39,7 @@ def listed(database: sqlite3.Connection, today: date, zone: tzinfo | None) -> li
         if _brief_listed(doc, today, zone) and not _kept_back(database, doc)
     ]
     named = briefs.meeting_titles(database, [doc["id"] for doc in docs])
+    deliveries = primary_deliveries.for_tasks(database, [str(doc["task_id"]) for doc in docs])
     written = [
         DocumentSummary.model_validate(
             {
@@ -44,6 +47,7 @@ def listed(database: sqlite3.Connection, today: date, zone: tzinfo | None) -> li
                 "title": _brief_heading(named, doc),
                 "preview": document_words.card_line(summary["preview"]),
                 **_sources(database, doc, zone, most=_LISTED_SOURCES),
+                "primary_delivery": _primary_delivery_link(deliveries.get(str(doc["task_id"]))),
             }
         )
         for doc in docs
@@ -60,12 +64,14 @@ def find(database: sqlite3.Connection, identity: str, zone: tzinfo | None) -> Do
     """One document with its body (a file's is empty: the reader previews the file)."""
     doc = briefs.get(database, identity)
     if doc:
+        delivery = primary_deliveries.find(database, str(doc["task_id"]))
         return (
             Document.model_validate(
                 {
                     **doc,
                     "title": _brief_heading(briefs.meeting_titles(database, [identity]), doc),
                     **_sources(database, doc, zone),
+                    "primary_delivery": _primary_delivery_link(delivery),
                 }
             )
             if doc["body"]
@@ -105,6 +111,18 @@ def _sources(
 
 def _brief_heading(named: dict[str, str], doc: dict[str, Any]) -> str:
     return named.get(doc["id"], "").lstrip(" :") or str(doc["title"])
+
+
+def _primary_delivery_link(
+    delivery: primary_deliveries.PrimaryDelivery | None,
+) -> PrimaryDeliveryLink | None:
+    if delivery is None:
+        return None
+    return PrimaryDeliveryLink(
+        teammate_id=delivery.teammate_id,
+        session_id=delivery.session_id,
+        message_id=delivery.message_id,
+    )
 
 
 def _kept_back(database: sqlite3.Connection, doc: dict[str, Any]) -> bool:

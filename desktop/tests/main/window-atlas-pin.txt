@@ -123,6 +123,14 @@ links.open(0 arguments): send atlas:open-link [null] -> undefined
 links.open(3 arguments): send atlas:open-link ["a"] -> undefined
 links.openDriveFile(0 arguments): send atlas:open-drive-file [null] -> undefined
 links.openDriveFile(3 arguments): send atlas:open-drive-file ["a"] -> undefined
+localProfiles.create(0 arguments): invoke atlas:local-profiles-create [null] -> "answer on atlas:local-profiles-create"
+localProfiles.create(3 arguments): invoke atlas:local-profiles-create ["a"] -> "answer on atlas:local-profiles-create"
+localProfiles.list(0 arguments): invoke atlas:local-profiles-list [] -> "answer on atlas:local-profiles-list"
+localProfiles.list(3 arguments): invoke atlas:local-profiles-list [] -> "answer on atlas:local-profiles-list"
+localProfiles.rename(0 arguments): invoke atlas:local-profiles-rename [null,null] -> "answer on atlas:local-profiles-rename"
+localProfiles.rename(3 arguments): invoke atlas:local-profiles-rename ["a","b"] -> "answer on atlas:local-profiles-rename"
+localProfiles.switchTo(0 arguments): invoke atlas:local-profiles-switch-to [null] -> "answer on atlas:local-profiles-switch-to"
+localProfiles.switchTo(3 arguments): invoke atlas:local-profiles-switch-to ["a"] -> "answer on atlas:local-profiles-switch-to"
 mac.file(0 arguments): invoke atlas:mac-file [null] -> "answer on atlas:mac-file"
 mac.file(3 arguments): invoke atlas:mac-file ["a"] -> "answer on atlas:mac-file"
 mac.glancePrivacy(0 arguments): invoke atlas:mac-glances-privacy [] -> "answer on atlas:mac-glances-privacy"
@@ -453,6 +461,14 @@ links.open(0 arguments): send atlas:open-link [null] -> undefined
 links.open(3 arguments): send atlas:open-link ["a"] -> undefined
 links.openDriveFile(0 arguments): send atlas:open-drive-file [null] -> undefined
 links.openDriveFile(3 arguments): send atlas:open-drive-file ["a"] -> undefined
+localProfiles.create(0 arguments): invoke atlas:local-profiles-create [null] -> "answer on atlas:local-profiles-create"
+localProfiles.create(3 arguments): invoke atlas:local-profiles-create ["a"] -> "answer on atlas:local-profiles-create"
+localProfiles.list(0 arguments): invoke atlas:local-profiles-list [] -> "answer on atlas:local-profiles-list"
+localProfiles.list(3 arguments): invoke atlas:local-profiles-list [] -> "answer on atlas:local-profiles-list"
+localProfiles.rename(0 arguments): invoke atlas:local-profiles-rename [null,null] -> "answer on atlas:local-profiles-rename"
+localProfiles.rename(3 arguments): invoke atlas:local-profiles-rename ["a","b"] -> "answer on atlas:local-profiles-rename"
+localProfiles.switchTo(0 arguments): invoke atlas:local-profiles-switch-to [null] -> "answer on atlas:local-profiles-switch-to"
+localProfiles.switchTo(3 arguments): invoke atlas:local-profiles-switch-to ["a"] -> "answer on atlas:local-profiles-switch-to"
 mac.file(0 arguments): invoke atlas:mac-file [null] -> "answer on atlas:mac-file"
 mac.file(3 arguments): invoke atlas:mac-file ["a"] -> "answer on atlas:mac-file"
 mac.glancePrivacy(0 arguments): invoke atlas:mac-glances-privacy [] -> "answer on atlas:mac-glances-privacy"

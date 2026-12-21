@@ -2426,6 +2426,11 @@ export interface DocumentSummary {
    */
   sources?: DocumentSource[];
   more_sources?: number;
+  /**
+   * The Primary teammate chat message that delivered this brief, when surfaced into Primary's
+   * persistent chat; null otherwise.
+   */
+  primary_delivery?: PrimaryDeliveryLink | null;
 }
 
 export interface Document {
@@ -2474,6 +2479,11 @@ export interface Document {
    */
   sources?: DocumentSource[];
   more_sources?: number;
+  /**
+   * The Primary teammate chat message that delivered this brief, when surfaced into Primary's
+   * persistent chat; null otherwise.
+   */
+  primary_delivery?: PrimaryDeliveryLink | null;
   body: string;
 }
 
@@ -7599,6 +7609,11 @@ export interface ExecutionCard {
    * user asks or for a legacy inline discussion.
    */
   chat_session_id?: string | null;
+  /**
+   * The Primary teammate chat message that delivered this card, when surfaced into Primary's
+   * persistent chat; null before delivery or for specialist-owned work.
+   */
+  primary_delivery?: PrimaryDeliveryLink | null;
 }
 
 export type ExecutionDiscussion = "all" | "newest";
@@ -16027,6 +16042,13 @@ export interface MessageHandoffView {
   to_teammate_name: string;
   title: string;
   hop_count?: number;
+}
+
+/** Link from a Home card or brief to the Primary teammate message that delivered it. */
+export interface PrimaryDeliveryLink {
+  teammate_id: string;
+  session_id: string;
+  message_id: number;
 }
 
 /** One persistent Teammate as the desktop roster and settings show it. */

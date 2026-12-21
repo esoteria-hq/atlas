@@ -5,7 +5,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/r
 import { type Backs, useBacks } from "./backs";
 import { useDocumentsApi } from "./engine-documents";
 import { followed } from "./followed-pages";
-import type { DocumentSummary } from "../../contract/generated";
+import type { DocumentSummary, PrimaryDeliveryLink } from "../../contract/generated";
 import type { Link } from "./trail";
 
 /** What Atlas wrote: a morning brief, a meeting's brief (pre) or write-up (post), a routine's report, or a
@@ -47,6 +47,8 @@ interface DocAttachment {
   session?: string;
   /** A web page or a Canvas (a dashboard), which has its own icon. */
   page?: boolean;
+  /** Link to the Primary teammate chat message that delivered this brief, when surfaced there. */
+  primaryDelivery?: PrimaryDeliveryLink;
 }
 
 export interface DocSummary {

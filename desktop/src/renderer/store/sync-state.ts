@@ -14,7 +14,14 @@ import {
   type SyncState,
 } from "../api/sync";
 import { $pinnedChats, clearPinnedChats, setPinnedChats, togglePinnedChat } from "./pinned-chats";
-import { loadSeen, saveSeen, type Seen } from "./seen";
+import {
+  clearOpenedUnreadMark,
+  loadSeen,
+  type OpenedUnreadMark,
+  saveSeen,
+  type Seen,
+  setOpenedUnreadMark,
+} from "./seen";
 
 const EMPTY_SYNC_STATE: SyncState = {
   seen_baseline: null,
@@ -221,6 +228,14 @@ export function usePublishUnreadConversations(count: number): void {
   useEffect(() => () => $unreadConversationCount.set(0), []);
 }
 
+/** Publishes the opened session's prior read watermark for the "New messages" divider. */
+export function usePublishOpenedUnreadMark(mark: OpenedUnreadMark | null): void {
+  useEffect(() => {
+    setOpenedUnreadMark(mark);
+  }, [mark]);
+  useEffect(() => () => setOpenedUnreadMark(null), []);
+}
+
 export async function syncMarkSessionRead(
   engine: EngineClient | null,
   sessionId: string,
@@ -367,5 +382,6 @@ export function resetSyncState(): void {
   $remoteSeen.set({ since: null, at: {} });
   $unreadConversationCount.set(0);
   $pinnedLibrary.set([]);
+  clearOpenedUnreadMark();
   clearPinnedChats();
 }

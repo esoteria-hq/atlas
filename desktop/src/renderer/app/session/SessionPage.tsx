@@ -6,6 +6,7 @@ import { cn } from "../../lib/utils";
 import { attempt } from "../../lib/attempt";
 import { prefersReducedMotion } from "../../lib/reduced-motion";
 import { nextFrame } from "../../lib/timers";
+import { useMessageJump } from "../../lib/use-message-jump";
 import { READ_COLUMN } from "../../components/page";
 import { OutOfDateNote } from "../../components/out-of-date";
 import { useShownReach } from "../../store/reach";
@@ -22,6 +23,7 @@ import "../screen/screen.css";
 import { TopBarEnd, useScreenMeta } from "../shell/screen-meta";
 import { useConversationTarget } from "../../store/conversation";
 import { useNavigator } from "../../store/nav";
+import { $openedUnreadMark, clearOpenedUnreadMark } from "../../store/seen";
 import { useChatStores } from "./chat-context";
 import { isStreaming, type TranscriptMessage } from "../../store/chat-transcript";
 import { atWork, fallbackTurn, turnOf } from "../../store/turns";
@@ -65,6 +67,7 @@ import { forwardTypedNoteToVoiceCall } from "../../store/voice-call";
 
 export function SessionPage() {
   const { chat, sessions, unsent } = useChatStores();
+  const openedUnread = useStore($openedUnreadMark);
   const navigator = useNavigator();
   const nav = useStore(navigator.$nav);
   const named = nav.id;
@@ -208,6 +211,17 @@ export function SessionPage() {
     setQuotedIn({ in: sessionId, at: quote });
     boxHandles.focus();
   };
+  const highlightedMessageId = useMessageJump({
+    containerRef: messagesColumn,
+    targetMessage: nav.message,
+    sessionId: state.sessionId,
+    namedSessionId: named,
+    opened,
+    opening: state.opening,
+    messageCount: state.messages.length,
+    hasOlder: state.older !== null,
+    showOlder: () => void chat.showOlder(),
+  });
   const jumpToQuote = (messageId: string) => {
     const target = messagesColumn.current?.querySelector<HTMLElement>(
       `article[data-message="${CSS.escape(messageId)}"]`,
@@ -307,6 +321,7 @@ export function SessionPage() {
           void screen.handBack("done");
         const sent = chat.send(text, sentWith);
         if (sent) {
+          clearOpenedUnreadMark(sessionId);
           views.clearFoot();
           if (sessionId && text.trim()) forwardTypedNoteToVoiceCall(sessionId, text);
         }
@@ -448,6 +463,10 @@ export function SessionPage() {
                       chatMode={state.chatMode}
                       codeSession={codeSession}
                       teammate={teammate}
+                      highlightedMessageId={highlightedMessageId}
+                      unreadAfterMs={
+                        openedUnread?.sessionId === state.sessionId ? openedUnread.afterMs : null
+                      }
                       messages={state.messages}
                       opening={state.opening || Boolean(named && state.sessionId !== named)}
                       hasOlder={state.older !== null}

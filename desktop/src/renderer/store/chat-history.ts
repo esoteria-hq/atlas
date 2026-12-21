@@ -49,6 +49,7 @@ export const fromHistory = ({
         thoughts: [...thoughts],
         thoughtSeconds: thought_seconds,
         thoughtStartedAt: null,
+        sentAt: created_at * 1000,
         changedAt: 0,
         rating,
         callIds,

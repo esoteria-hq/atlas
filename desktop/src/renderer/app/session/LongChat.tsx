@@ -106,7 +106,7 @@ export function LongChat({
           </div>
         }
         renderItem={({ item, index }) => (
-          <div className="flex flex-col pt-3.5">
+          <div className="flex flex-col gap-3.5 pt-3.5">
             <Placed at={places.get(item.id)} of={messages.length}>
               {draw(item, index)}
             </Placed>

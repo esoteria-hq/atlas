@@ -1,5 +1,5 @@
 // A self-hosted Atlas.
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { AtlasBridge, ServerConnection } from "../../src/preload/bridge";
 import { sectionOf } from "../../src/renderer/app/settings/SettingsPage";
@@ -60,6 +60,13 @@ async function openSettings(
   await railTo(page.user, "Settings");
   await screen.findByRole("heading", { level: 1, name: "Settings" });
   return page;
+}
+
+function engineWithGoogle(address = "priya@acme.com") {
+  const engine = new FakeEngine();
+  engine.rep = { ...engine.rep, name: "Priya Raman", mailbox: { provider: "google", address } }; // allow-word: rep
+  const google = engine.connect(address);
+  return { engine, google };
 }
 
 describe("a self-hosted Atlas", () => {
@@ -249,5 +256,237 @@ describe("a self-hosted Atlas", () => {
     await screen.findByRole("button", { name: "Sign out of Atlas" });
     expect(sections()).toEqual(expect.arrayContaining(["Billing", "Invite", "Tell us"]));
     expect(within(rail()).queryByRole("button", { name: "Tell us" })).not.toBeInTheDocument();
+  });
+
+  it("shows local Atlas identity separately from connected email and links to Connectors", async () => {
+    const { engine } = engineWithGoogle();
+    const { user } = await openMainWindow({ engine, server: OWN_ENGINE });
+    await railTo(user, "Settings");
+    await screen.findByRole("heading", { level: 2, name: "Account" });
+
+    const you = screen.getByRole("region", { name: "You" });
+    await waitFor(() => expect(you).toHaveTextContent("Local Atlas on this Mac"));
+    expect(you).toHaveTextContent("Connected email");
+    expect(you).toHaveTextContent("priya@acme.com");
+    expect(you).toHaveTextContent("Google");
+    expect(screen.getByText(/To sign out of Google, use/)).toBeVisible();
+
+    await user.click(within(you).getByRole("button", { name: "Manage in Connectors" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Connectors" })).toBeVisible();
+  });
+
+  it("leaves Google connected on local Sign out unless the user checks the disconnect box", async () => {
+    onTestFinished(() => $signingOut.set(false));
+    const { engine } = engineWithGoogle();
+    const signOut = vi.fn(async () => undefined);
+    const { user } = await openMainWindow({
+      engine,
+      server: OWN_ENGINE,
+      bridge: {
+        signIn: {
+          check: async () => "signed-in",
+          start: async () => "cancelled",
+          cancel: async () => undefined,
+          signOut,
+          forget: async () => [],
+          reopen: async () => undefined,
+        },
+      },
+    });
+    await railTo(user, "Settings");
+    await user.click(await screen.findByRole("button", { name: "Sign out of Atlas" }));
+    const sure = await screen.findByRole("dialog", { name: "Sign out of Atlas?" });
+
+    const box = within(sure).getByRole("checkbox", {
+      name: /Also disconnect Google \(priya@acme\.com\)/,
+    });
+    expect(box).not.toBeChecked();
+    await user.click(within(sure).getByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+    expect(engine.requests.filter((r) => r.method === "connection.remove")).toHaveLength(0);
+  });
+
+  it("disconnects Google before signing out when the user checks Also disconnect Google", async () => {
+    onTestFinished(() => $signingOut.set(false));
+    const { engine, google } = engineWithGoogle();
+    const order: string[] = [];
+    const baseRemove = engine.handlers["connection.remove"];
+    engine.handlers["connection.remove"] = (params, exchange) => {
+      order.push(`disconnect:${String((params as { connection_id?: string }).connection_id)}`);
+      baseRemove(params, exchange);
+    };
+    const signOut = vi.fn(async () => {
+      order.push("sign-out");
+    });
+    const { user } = await openMainWindow({
+      engine,
+      server: OWN_ENGINE,
+      bridge: {
+        signIn: {
+          check: async () => "signed-in",
+          start: async () => "cancelled",
+          cancel: async () => undefined,
+          signOut,
+          forget: async () => [],
+          reopen: async () => undefined,
+        },
+      },
+    });
+    await railTo(user, "Settings");
+    await user.click(await screen.findByRole("button", { name: "Sign out of Atlas" }));
+    const sure = await screen.findByRole("dialog", { name: "Sign out of Atlas?" });
+
+    const box = within(sure).getByRole("checkbox", {
+      name: /Also disconnect Google \(priya@acme\.com\)/,
+    });
+    await user.click(box);
+    expect(box).toBeChecked();
+    await user.click(within(sure).getByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+    expect(order).toEqual([`disconnect:${google.id}`, "sign-out"]);
+  });
+
+  it("aborts local Sign out when disconnecting Google fails", async () => {
+    const { engine } = engineWithGoogle();
+    engine.handlers["connection.remove"] = (_params, { refuse }) => {
+      refuse({ code: -32603, message: "Could not revoke." });
+    };
+    const signOut = vi.fn(async () => undefined);
+    const { user } = await openMainWindow({
+      engine,
+      server: OWN_ENGINE,
+      bridge: {
+        signIn: {
+          check: async () => "signed-in",
+          start: async () => "cancelled",
+          cancel: async () => undefined,
+          signOut,
+          forget: async () => [],
+          reopen: async () => undefined,
+        },
+      },
+    });
+    await railTo(user, "Settings");
+    await user.click(await screen.findByRole("button", { name: "Sign out of Atlas" }));
+    const sure = await screen.findByRole("dialog", { name: "Sign out of Atlas?" });
+    await user.click(
+      within(sure).getByRole("checkbox", { name: /Also disconnect Google \(priya@acme\.com\)/ }),
+    );
+    await user.click(within(sure).getByRole("button", { name: "Sign out" }));
+
+    await waitFor(() =>
+      expect(statuses()).toContain("Atlas could not disconnect Google. Nothing changed."),
+    );
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it("signed out of the Atlas set up here, offers Sign in to Atlas Cloud and Connect to another computer", async () => {
+    const here = new FakeSelfHosting();
+    here.signsInHere = true;
+    await openSignedOut(OWN_ENGINE, { selfHosting: here.bridge });
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign in to Atlas Cloud" }));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getByRole("heading", { level: 1, name: "Sign in to Atlas Cloud" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Continue with Microsoft" })).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(
+      screen.getByRole("heading", { level: 1, name: "This computer is signed out." }),
+    ).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Connect to it" }));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Connect to Atlas on another computer" }),
+    ).toBeVisible();
+  });
+
+  it("disconnecting Google in Connectors clarifies that Atlas stays signed in", async () => {
+    const { engine } = engineWithGoogle();
+    const { user } = await openMainWindow({ engine, server: OWN_ENGINE });
+    await railTo(user, "Connectors");
+    await user.click(await screen.findByRole("button", { name: "Manage Google" }));
+    await user.click(await screen.findByRole("button", { name: "Disconnect" }));
+    const confirm = await screen.findByRole("dialog", { name: "Disconnect Google?" });
+    expect(
+      within(confirm).getByText("Atlas stays signed in with your chats and other apps."),
+    ).toBeVisible();
+  });
+
+  it("manages local profiles inside Settings Account without adding anything to the main sidebar", async () => {
+    const profiles: {
+      id: string;
+      name: string;
+      active: boolean;
+      isDefault: boolean;
+      port: number | null;
+    }[] = [{ id: "default", name: "Default", active: true, isDefault: true, port: null }];
+    let activeId = "default";
+    const switched: string[] = [];
+    const reopen = vi.fn(async () => undefined);
+    const localProfilesBridge: NonNullable<AtlasBridge["localProfiles"]> = {
+      list: async () => ({
+        supported: true,
+        activeId,
+        profiles: profiles.map((p) => ({ ...p, active: p.id === activeId })),
+      }),
+      create: async (name) => {
+        const next = {
+          id: name.toLowerCase(),
+          name,
+          active: false,
+          isDefault: false,
+          port: 8701,
+        };
+        profiles.push(next);
+        return { ok: true, profile: next };
+      },
+      rename: async (id, name) => {
+        const found = profiles.find((p) => p.id === id);
+        if (!found) return { ok: false, reason: "Not found" };
+        found.name = name;
+        return { ok: true, profile: { ...found } };
+      },
+      switchTo: async (id) => {
+        activeId = id;
+        switched.push(id);
+        const found = profiles.find((p) => p.id === id);
+        if (!found) return { ok: false, reason: "Not found" };
+        return { ok: true, profile: { ...found, active: true } };
+      },
+    };
+    const { user } = await openMainWindow({
+      engine: new FakeEngine(),
+      server: OWN_ENGINE,
+      bridge: {
+        localProfiles: localProfilesBridge,
+        signIn: {
+          check: async () => "signed-in",
+          start: async () => "cancelled",
+          cancel: async () => undefined,
+          signOut: async () => undefined,
+          forget: async () => [],
+          reopen,
+        },
+      },
+    });
+    expect(within(rail()).queryByRole("button", { name: /Profiles/i })).not.toBeInTheDocument();
+
+    await railTo(user, "Settings");
+    const section = await screen.findByRole("region", { name: "Profiles on this Mac" });
+    expect(within(section).getByText("Default")).toBeVisible();
+
+    await user.click(within(section).getByRole("button", { name: "New profile" }));
+    await user.type(within(section).getByRole("textbox", { name: "Profile name" }), "Personal");
+    await user.click(within(section).getByRole("button", { name: "Create" }));
+
+    await waitFor(() => expect(within(section).getByText("Personal")).toBeVisible());
+    await user.click(within(section).getByRole("button", { name: "Switch to Personal" }));
+
+    await waitFor(() => expect(reopen).toHaveBeenCalledTimes(1));
+    expect(switched).toEqual(["personal"]);
   });
 });

@@ -102,7 +102,8 @@ def running(monkeypatch: pytest.MonkeyPatch) -> list[str]:
             ):
                 continue
             if (where, code.co_qualname) not in ALLOWED:
-                alive.append(f"{code.co_qualname} ({code.co_filename}:{code.co_firstlineno})")
+                place = f"{code.co_filename}:{code.co_firstlineno}"
+                alive.append(f"{code.co_qualname} ({place}) [{task.get_name()}]")
 
     monkeypatch.setattr(
         forget_everything,

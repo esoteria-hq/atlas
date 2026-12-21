@@ -56,6 +56,7 @@ function isEntry(kept: unknown): kept is NavEntry {
     RETURNS_TO.has(section) &&
     textOrNull(field("id")) &&
     textOrNull(field("tab")) &&
+    (field("message") === undefined || textOrNull(field("message"))) &&
     (view === null || typeof view === "object")
   );
 }
@@ -66,13 +67,17 @@ function placeBeforeReload(): KeptPlace | null {
     if (!isEntry(kept)) return null;
     const from: unknown = Reflect.get(kept, "from");
     const { section, id, tab, view } = kept;
-    return { at: { section, id, tab, view }, from: isEntry(from) ? from : null };
+    const message = kept.message ?? null;
+    return {
+      at: { section, id, tab, message, view },
+      from: isEntry(from) ? { ...from, message: from.message ?? null } : null,
+    };
   } catch {
     return null;
   }
 }
 
-function keepPlace({ section, id, tab, view, history }: NavState): void {
+function keepPlace({ section, id, tab, message, view, history }: NavState): void {
   if (!RETURNS_TO.has(section)) return;
   const cameFrom = history.at(-1);
   try {
@@ -82,6 +87,7 @@ function keepPlace({ section, id, tab, view, history }: NavState): void {
         section,
         id,
         tab,
+        message,
         view,
         from: cameFrom && RETURNS_TO.has(cameFrom.section) ? cameFrom : null,
       }),
@@ -97,7 +103,7 @@ function placeFromUrl(): NavEntry | null {
     const section = params.get("section");
     const id = params.get("id");
     if (section === "session" && id && id.trim()) {
-      return { section: "session", id: id.trim(), tab: null, view: null };
+      return { section: "session", id: id.trim(), tab: null, message: null, view: null };
     }
     return null;
   } catch {
