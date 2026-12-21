@@ -18,6 +18,7 @@ import {
   DropdownMenuSeparator,
 } from "../../components/ui/dropdown-menu";
 import { cn } from "../../lib/utils";
+import { attempt } from "../../lib/attempt";
 import { BranchMenu, Check, type CodeSessionPatch, MenuShell } from "./CodeBranchMenu";
 import { CodeMachineMenu } from "./CodeMachineMenu";
 import { ModelEffortPicker } from "./CodeModelPicker";
@@ -240,37 +241,39 @@ export function CodeUnderComposerLine({
       return;
     }
     setSwitchingMachine(true);
-    try {
-      const result = await engine.request("code_git.repos", {
+    const outcome = await attempt(
+      engine.request("code_git.repos", {
         ...(nextDeviceId ? { device_id: nextDeviceId } : {}),
         limit: 10,
-      });
-      const first = result.repos[0];
-      if (first) {
-        setPendingTarget(null);
-        onUpdate({
-          ...(nextDeviceId ? { device_id: nextDeviceId } : { clear_device_id: true }),
-          workspace_root: first.path,
-        });
-      } else {
-        setPendingTarget({
-          forSessionId: sessionId,
-          forSessionDevice: sessionDeviceId,
-          deviceId: nextDeviceId,
-          deviceName: nextDeviceName,
-        });
-        toast(`Switched to ${nextDeviceName}. Enter a workspace path in Workspace.`);
-      }
-    } catch (error) {
+      }),
+    );
+    setSwitchingMachine(false);
+    if (!outcome.ok) {
       setPendingTarget({
         forSessionId: sessionId,
         forSessionDevice: sessionDeviceId,
         deviceId: nextDeviceId,
         deviceName: nextDeviceName,
       });
-      toast(`Couldn't list repos on ${nextDeviceName}: ${reason(error)}`);
+      toast(`Couldn't list repos on ${nextDeviceName}: ${reason(outcome.error)}`);
+      return;
     }
-    setSwitchingMachine(false);
+    const first = outcome.value.repos[0];
+    if (first) {
+      setPendingTarget(null);
+      onUpdate({
+        ...(nextDeviceId ? { device_id: nextDeviceId } : { clear_device_id: true }),
+        workspace_root: first.path,
+      });
+    } else {
+      setPendingTarget({
+        forSessionId: sessionId,
+        forSessionDevice: sessionDeviceId,
+        deviceId: nextDeviceId,
+        deviceName: nextDeviceName,
+      });
+      toast(`Switched to ${nextDeviceName}. Enter a workspace path in Workspace.`);
+    }
   };
 
   return (

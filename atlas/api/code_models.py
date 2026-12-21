@@ -53,7 +53,7 @@ _ENV_PROVIDERS: tuple[tuple[str, ProviderName], ...] = (
 )
 
 
-def friendly_model_label(model_id: str) -> str:
+def _friendly_model_label(model_id: str) -> str:
     """Return a clean human-readable label for a known model id, else the id itself."""
     cleaned = model_id.strip()
     return _FRIENDLY_LABELS.get(cleaned.lower(), cleaned)
@@ -84,7 +84,7 @@ class _CatalogBuilder:
         self.items.append(
             CodeModelChoice(
                 id=cleaned,
-                label=friendly_model_label(cleaned),
+                label=_friendly_model_label(cleaned),
                 family=_family_of(cleaned),
                 source=source,
                 source_label=source_label,
@@ -151,7 +151,7 @@ def list_code_models(
         builder.add(profile_model, "profile_default", "Profile default")
 
     default_key = default_model.strip().lower()
-    default_label = friendly_model_label(default_model)
+    default_label = _friendly_model_label(default_model)
     default_source_label = "Profile default"
     final_models: list[CodeModelChoice] = []
     for item in builder.items:

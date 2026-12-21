@@ -7,6 +7,7 @@ import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
+import { attempt } from "../../lib/attempt";
 import { useNavigator } from "../../store/nav";
 import { usePinnedChats } from "../../store/pinned-chats";
 import { togglePinnedChatSynced } from "../../store/sync-state";
@@ -131,16 +132,23 @@ function useStartCodeThread() {
   const start = async (workspace: string, deviceId: string | null = null) => {
     const root = workspace.trim();
     if (!root) return;
-    try {
-      const made = await create.mutateAsync({
+    const outcome = await attempt(
+      create.mutateAsync({
         workspace_root: root,
         ...(deviceId ? { device_id: deviceId } : {}),
-      });
-      sessions.refresh();
-      if ("session" in made) navigator.go("session", { id: made.session.session_id });
-    } catch (error) {
-      toast(error instanceof Error ? error.message : `Atlas couldn't open ${pathBasename(root)}.`);
+      }),
+    );
+    if (!outcome.ok) {
+      toast(
+        outcome.error instanceof Error
+          ? outcome.error.message
+          : `Atlas couldn't open ${pathBasename(root)}.`,
+      );
+      return;
     }
+    sessions.refresh();
+    if ("session" in outcome.value)
+      navigator.go("session", { id: outcome.value.session.session_id });
   };
   return { start, busy: create.isPending };
 }

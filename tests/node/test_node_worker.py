@@ -12,6 +12,7 @@ import socket
 import stat
 import subprocess
 import sys
+import time
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from pathlib import Path
 from typing import Any
@@ -26,6 +27,7 @@ from atlas.devices.devices import Devices, Refused
 from atlas.node.command import add_command, load_or_create_node_id, resolve_node_config
 from atlas.node.worker import NodeConfig, device_ws_url, run_node
 from tests.fakes.fake_openai import FakeOpenAI
+from tests.waits import HANG_GUARD
 
 pytestmark = pytest.mark.anyio
 
@@ -47,6 +49,8 @@ def _git(repo: Path, *args: str) -> str:
 def _make_git_repo(folder: Path, *, origin: str | None = None) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     _git(folder, "init", "-q", "-b", "main")
+    _git(folder, "config", "user.name", "Atlas Test")
+    _git(folder, "config", "user.email", "atlas@example.com")
     (folder / "hello.py").write_text("alpha = 1\nbeta = 2\ngamma = 3\n", encoding="utf-8")
     (folder / "AGENTS.md").write_text("# Repo Instructions\nBe neat.\n", encoding="utf-8")
     skill_dir = folder / ".atlas" / "skills" / "verify-demo"
@@ -82,16 +86,15 @@ async def _loopback_engine(fake_openai: FakeOpenAI) -> AsyncGenerator[tuple[str,
     server = _NoSignalServer(config)
     serve_task = asyncio.create_task(server.serve(sockets=[sock]))
     try:
-        for _ in range(200):
-            if server.started:
-                break
+        deadline = time.monotonic() + HANG_GUARD
+        while not server.started:
+            assert time.monotonic() < deadline, "uvicorn loopback server did not start"
             await asyncio.sleep(0.02)
-        assert server.started, "uvicorn loopback server did not start"
         found_devices = _extract_devices(app)
         yield f"http://127.0.0.1:{port}", found_devices, app
     finally:
         server.should_exit = True
-        await asyncio.wait_for(serve_task, timeout=10.0)
+        await asyncio.wait_for(serve_task, timeout=HANG_GUARD)
         sock.close()
 
 
@@ -342,11 +345,10 @@ async def test_real_loopback_node_executes_all_code_methods(
         )
         worker_task = asyncio.create_task(run_node(cfg, stop_event=stop))
         try:
-            for _ in range(100):
-                if cfg.device_id in devices.on_line():
-                    break
+            deadline = time.monotonic() + HANG_GUARD
+            while cfg.device_id not in devices.on_line():
+                assert time.monotonic() < deadline, "loopback node did not connect"
                 await asyncio.sleep(0.02)
-            assert cfg.device_id in devices.on_line()
             assert any(
                 d.device_id == cfg.device_id and d.kind == "node"
                 for d in devices.connected_code_devices()
@@ -363,7 +365,7 @@ async def test_real_loopback_node_executes_all_code_methods(
             await _verify_parity_and_discovery_methods(ask, repo)
         finally:
             stop.set()
-            assert await asyncio.wait_for(worker_task, timeout=10.0) == 0
+            assert await asyncio.wait_for(worker_task, timeout=HANG_GUARD) == 0
 
 
 async def test_node_cancel_and_1008_signout_and_backoff(
@@ -385,11 +387,10 @@ async def test_node_cancel_and_1008_signout_and_backoff(
         )
         worker_task = asyncio.create_task(run_node(cfg, stop_event=stop))
         try:
-            for _ in range(100):
-                if cfg.device_id in devices.on_line():
-                    break
+            deadline = time.monotonic() + HANG_GUARD
+            while cfg.device_id not in devices.on_line():
+                assert time.monotonic() < deadline, "cancel node did not connect"
                 await asyncio.sleep(0.02)
-            assert cfg.device_id in devices.on_line()
 
             # Trigger an ask that gets cancelled quickly via stopped Event -> DeviceCancel sent.
             cancel_flag = asyncio.Event()
@@ -419,7 +420,7 @@ async def test_node_cancel_and_1008_signout_and_backoff(
                 )
                 assert resp.status_code == 200
 
-            rc = await asyncio.wait_for(worker_task, timeout=5.0)
+            rc = await asyncio.wait_for(worker_task, timeout=HANG_GUARD)
             assert rc == 0
         finally:
             stop.set()

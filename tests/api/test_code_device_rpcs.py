@@ -10,6 +10,7 @@ import shlex
 import socket
 import stat
 import sys
+import time
 from collections.abc import AsyncGenerator
 from pathlib import Path
 from typing import Any, cast
@@ -28,6 +29,7 @@ from atlas.ssh_hosts import SshHostConfig
 from tests.api.fake_mac import mac_on_the_line
 from tests.api.rpc import Rpc, RpcError
 from tests.fakes.fake_openai import FakeOpenAI
+from tests.waits import HANG_GUARD
 
 pytestmark = pytest.mark.anyio
 
@@ -103,15 +105,14 @@ async def _loopback_server(
     server = _NoSignalServer(config)
     serve_task = asyncio.create_task(server.serve(sockets=[sock]))
     try:
-        for _ in range(200):
-            if server.started:
-                break
+        deadline = time.monotonic() + HANG_GUARD
+        while not server.started:
+            assert time.monotonic() < deadline, "loopback server did not start"
             await asyncio.sleep(0.02)
-        assert server.started
         yield f"http://127.0.0.1:{port}", port, _extract_devices(app), app
     finally:
         server.should_exit = True
-        await asyncio.wait_for(serve_task, timeout=10.0)
+        await asyncio.wait_for(serve_task, timeout=HANG_GUARD)
         sock.close()
 
 

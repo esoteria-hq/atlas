@@ -52,7 +52,7 @@ def add_command(commands: _CommandParsers) -> None:
     )
     node.add_argument(
         "--device-id",
-        help="stable device id for this node (default: persisted in ~/.atlas/node-id)",
+        help="stable device id for this node (default: persisted in the profile's node-id file)",
     )
     node.add_argument(
         "--root",

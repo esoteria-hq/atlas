@@ -75,7 +75,8 @@ register(
         "Consult the session's read-only reviewer advisor model for planning (`phase='plan'`), "
         "unblocking when stuck (`phase='working'`), or final verification (`phase='verify'`) "
         "before finishing a non-trivial change. Atlas automatically forwards the full session "
-        "transcript and live workspace git diff to the reviewer. Not for reading files, editing "
+        "transcript and live workspace git diff to the reviewer. Returns reviewer guidance, "
+        "model, effort, and checkpoint phase. Not for reading files, editing "
         "code, or running commands (use `CodeRead`, `CodeEdit`, or `CodeShell` instead).",
         CodeAdvisorParams,
     ),

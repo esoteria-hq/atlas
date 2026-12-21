@@ -221,7 +221,8 @@ register(
     schema_from_model(
         "Run a sandboxed async JS script batching multi-file reads, searches, edits, or shell "
         "checks in one step so full untruncated data stays in script memory and only distilled "
-        "results enter context. Prefer CodeRead/CodeEdit/CodeGrep/CodeGlob for 1-2 simple calls.\n"
+        "results enter context. Returns the script's return value, logs, and tool call count. "
+        "Prefer CodeRead/CodeEdit/CodeGrep/CodeGlob for 1-2 simple calls.\n"
         f"```ts\n{CODE_SCRIPT_TS_SURFACE}\n```",
         CodeScriptToolParams,
     ),

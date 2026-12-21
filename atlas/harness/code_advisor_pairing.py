@@ -158,7 +158,7 @@ def effective_writer_model(
     return config.language_model().model
 
 
-def available_critic_candidates(
+def _available_critic_candidates(
     connection: sqlite3.Connection,
     *,
     secret_lookup: Callable[[str], str | None] = config.secret,
@@ -260,7 +260,7 @@ def suggest_fusion_advisor(
     lm = config.language_model()
     effective_writer = effective_writer_model(connection, writer_model)
     reviewer_cfg = config.reviewer_model()
-    candidates = available_critic_candidates(
+    candidates = _available_critic_candidates(
         connection,
         secret_lookup=secret_lookup,
         configured_reviewer=reviewer_cfg.model if reviewer_cfg.model != lm.model else None,

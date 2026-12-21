@@ -121,7 +121,7 @@ def ws_url(server_url: str) -> str:
     return urlunsplit((ws_scheme, parts.netloc, path, "", ""))
 
 
-def read_client_json(path: Path | None = None) -> CliTarget | None:
+def _read_client_json(path: Path | None = None) -> CliTarget | None:
     """Read `(server_url, token)` from `~/.atlas/client.json`, or None when absent/invalid."""
     target = path or paths.client_file()
     if not target.is_file():
@@ -160,7 +160,7 @@ def resolve_target(
 
     raw_url = (server_url or os.environ.get("ATLAS_SERVER") or "").strip()
     raw_token = (token or os.environ.get("ATLAS_TOKEN") or "").strip()
-    saved = read_client_json(client_json_path)
+    saved = _read_client_json(client_json_path)
 
     final_url = (raw_url or (saved.server_url if saved else "")).rstrip("/")
     final_token = raw_token or (saved.token if saved else "")

@@ -236,7 +236,7 @@ class _ModelTransportLookup(Protocol):
     def __call__(self, model: str, *, model_override: str | None = None) -> OpenAITransport: ...
 
 
-def advisor_transport(lookup: _ModelTransportLookup) -> Callable[[str], OpenAITransport]:
+def _advisor_transport(lookup: _ModelTransportLookup) -> Callable[[str], OpenAITransport]:
     """Resolve advisor transports across both `config/models.yaml` APIs and user-key/subscription
     model overrides."""
 
@@ -258,7 +258,7 @@ def build_advisor(
     devices: DeviceLine | None = None,
 ) -> AdvisorRuntime:
     """Build the session `AdvisorRuntime` with transport lookup and optional remote device line."""
-    return AdvisorRuntime(connection, advisor_transport(lookup), fallback, clock, devices=devices)
+    return AdvisorRuntime(connection, _advisor_transport(lookup), fallback, clock, devices=devices)
 
 
 def advisor_for_task(runtime: AdvisorRuntime, task: tasks.Task) -> CodeAdvisorCallable | None:

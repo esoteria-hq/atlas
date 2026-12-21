@@ -236,24 +236,6 @@ def set_advisor_model(
     return cur.rowcount > 0
 
 
-def set_advisor_effort(
-    connection: sqlite3.Connection,
-    session_id: str,
-    advisor_effort: CodeAdvisorEffort | None,
-    *,
-    now: float,
-) -> bool:
-    """Update the session's reviewer (advisor) reasoning effort; returns True when found."""
-    if advisor_effort is not None and advisor_effort not in _VALID_ADVISOR_EFFORTS:
-        raise ValueError(f"Unsupported advisor_effort: {advisor_effort!r}")
-    with transaction(connection):
-        cur = connection.execute(
-            "UPDATE code_sessions SET advisor_effort = ?, updated_at = ? WHERE session_id = ?",
-            (advisor_effort, now, session_id),
-        )
-    return cur.rowcount > 0
-
-
 def set_approval_mode(
     connection: sqlite3.Connection,
     session_id: str,

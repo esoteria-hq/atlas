@@ -19,6 +19,9 @@ READS_A_HOME = {
     "atlas/api/code_git_ops.py": (
         "scans the user's home code folders to discover local git repositories"
     ),
+    "atlas/api/code_importer.py": (
+        "scans the user's ~/.claude and ~/.codex directories when importing into Atlas Code"
+    ),
     "atlas/cloud_computer_docker.py": "hands `docker` the user's HOME, where it finds its contexts",
     "atlas/debug_report.py": "writes the user's home folder `~` in a report that goes public",
     "atlas/devices/local_folders.py": (
@@ -29,7 +32,11 @@ READS_A_HOME = {
     "atlas/integrations/mcp_stdio.py": (
         "strips ATLAS_HOME from child stdio MCP process environments"
     ),
+    "atlas/node/handlers.py": (
+        "discovers repositories under the remote machine's home directory when no root is given"
+    ),
     "atlas/prompt_command.py": "points ATLAS_HOME at a throwaway sample user while a prompt builds",
+    "atlas/ssh_hosts.py": "reads the user's ~/.ssh/config to list SSH machines for Atlas Code",
     "atlas/tools/code_local_sandbox.py": (
         "strips host ATLAS_HOME from sandboxed shell environments"
     ),

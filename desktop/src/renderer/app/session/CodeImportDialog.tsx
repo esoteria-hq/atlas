@@ -13,6 +13,7 @@ import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
 import { cn } from "../../lib/utils";
+import { attempt } from "../../lib/attempt";
 import { useChatStores } from "./chat-context";
 
 function sourceLabel(source: CodeImportSource): string {
@@ -89,24 +90,31 @@ export function CodeImportDialog({
 
   const handleImport = async () => {
     if (totalSelected === 0 || apply.isPending) return;
-    try {
-      const result = await apply.mutateAsync({
+    const outcome = await attempt(
+      apply.mutateAsync({
         ...(workspaceRoot ? { workspace_root: workspaceRoot } : {}),
         source: "all",
         mcp_ids: selectedMcpIds,
         skill_ids: selectedSkillIds,
         chat_ids: selectedChatIds,
-      });
-      if ("imported" in result) {
-        if ((result.imported.chats ?? 0) > 0) sessions.refresh();
-        toast(formatSummary(result));
-      } else {
-        toast("Import already completed.");
-      }
-      handleOpenChange(false);
-    } catch (error) {
-      toast(error instanceof Error ? error.message : "Atlas couldn't complete the import.");
+      }),
+    );
+    if (!outcome.ok) {
+      toast(
+        outcome.error instanceof Error
+          ? outcome.error.message
+          : "Atlas couldn't complete the import.",
+      );
+      return;
     }
+    const result = outcome.value;
+    if ("imported" in result) {
+      if ((result.imported.chats ?? 0) > 0) sessions.refresh();
+      toast(formatSummary(result));
+    } else {
+      toast("Import already completed.");
+    }
+    handleOpenChange(false);
   };
 
   return (
@@ -117,7 +125,7 @@ export function CodeImportDialog({
       >
         <div className="flex items-start justify-between gap-3 border-b border-hair px-5 py-4">
           <div className="min-w-0">
-            <DialogTitle className="text-[15px] font-semibold text-ink">
+            <DialogTitle className="text-[15px] font-bold text-ink">
               Import from Claude Code &amp; Codex
             </DialogTitle>
             <p className="mt-0.5 text-meta text-ink-3">
@@ -137,7 +145,7 @@ export function CodeImportDialog({
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
           {scan.isPending && (
             <div className="py-8 text-center text-meta text-ink-3">
-              Looking for Claude Code and Codex items...
+              Looking for Claude Code and Codex items…
             </div>
           )}
           {scan.isError && (
@@ -220,7 +228,7 @@ export function CodeImportDialog({
               disabled={totalSelected === 0 || apply.isPending}
               onClick={() => void handleImport()}
             >
-              {apply.isPending ? "Importing..." : "Import selected"}
+              {apply.isPending ? "Importing…" : "Import selected"}
             </Button>
           </div>
         </div>

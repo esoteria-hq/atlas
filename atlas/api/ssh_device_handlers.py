@@ -60,7 +60,7 @@ def _engine_port(public_url: str) -> int:
     return port if port is not None else _DEFAULT_ENGINE_PORT
 
 
-async def list_devices(
+async def _list_devices(
     connection: RpcConnection, _params: CodeDeviceListParams
 ) -> CodeDeviceListResult:
     """List this computer, connected/remembered Atlas Code machines, and SSH config hosts."""
@@ -222,7 +222,7 @@ async def create_node_command(
 CODE_DEVICE_ANSWERS = (
     rpc(
         "code_device.list",
-        list_devices,
+        _list_devices,
         "List this computer, connected/remembered Atlas Code devices, and SSH config hosts.",
     ),
     rpc(

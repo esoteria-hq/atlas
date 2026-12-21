@@ -2,7 +2,7 @@
 
 import asyncio
 import sqlite3
-from collections.abc import AsyncGenerator, Callable, Collection
+from collections.abc import AsyncGenerator, Awaitable, Callable, Collection
 from contextlib import asynccontextmanager
 from dataclasses import replace
 
@@ -180,13 +180,14 @@ def create_app(
     broker = route_broker or route_broker_from_config()
     instant = InstantSources(using, broker, one_offs) if observe_sources else None
     side, write_ups = _side_work(using, bg, lm, run_briefs, one_offs)
+    ssh_nodes = SshNodeManager()
     engine = _engine(
         (loops, using, agent, sessions, devices, desk),
         (voice, recordings, teaching, side, bg, lm, write_ups),
         (web, instant, discover_mail, decider, restart_within, followers, link_name, local),
         (broker, one_offs, look_every),
+        close_ssh_nodes=ssh_nodes.stop_all,
     )
-    ssh_nodes = SshNodeManager()
     app = _app(
         EngineWork(loops, concerns(engine, own_work, systemd), clock, wake=engine.wake),
         ssh_nodes=ssh_nodes,
@@ -222,6 +223,8 @@ def _engine(
         LocalModels,
     ],
     runtime: tuple[RouteBroker, OneOffTasks, float],
+    *,
+    close_ssh_nodes: Callable[[], Awaitable[None]] | None = None,
 ) -> Engine:
     loops, using, agent, sessions, devices, desk = core
     voice, recordings, teaching, side, bg, lm, write_ups = side_work
@@ -254,6 +257,7 @@ def _engine(
         local,
         relay_broker=broker if isinstance(broker, RelayBroker) else None,
         wake=WakeQueue(connection, clock),
+        close_ssh_nodes=close_ssh_nodes,
     )
 
 
@@ -498,7 +502,7 @@ def _accounts(
 def _app(work: EngineWork, *, ssh_nodes: SshNodeManager) -> FastAPI:
     app = FastAPI(
         title="Atlas",
-        lifespan=_lifetime(work, ssh_nodes),
+        lifespan=_lifetime(work),
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
@@ -716,7 +720,7 @@ def _background(
     return voice, teaching
 
 
-def _lifetime(work: EngineWork, ssh_nodes: SshNodeManager):
+def _lifetime(work: EngineWork):
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
@@ -731,10 +735,7 @@ def _lifetime(work: EngineWork, ssh_nodes: SshNodeManager):
         try:
             yield
         finally:
-            try:
-                await ssh_nodes.stop_all()
-            finally:
-                await work.stop()
+            await work.stop()
 
     return lifespan
 

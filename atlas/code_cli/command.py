@@ -129,11 +129,11 @@ def _add_model_and_connection_options(code: argparse.ArgumentParser) -> None:
     )
     code.add_argument(
         "--server",
-        help="Atlas engine HTTP base URL (default: from ~/.atlas/client.json)",
+        help="Atlas engine HTTP base URL (default: from the profile's client.json)",
     )
     code.add_argument(
         "--token",
-        help="Atlas engine bearer token (default: from ~/.atlas/client.json)",
+        help="Atlas engine bearer token (default: from the profile's client.json)",
     )
     code.add_argument(
         "--no-color",

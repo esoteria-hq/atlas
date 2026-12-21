@@ -236,7 +236,7 @@ def consume_code_note(result_text: str, state: SubscriptionCodeState) -> str:
     return f"{result_text}\n\n[Atlas note]\n{note}"
 
 
-def maybe_empty_code_retry(
+def _maybe_empty_code_retry(
     run: RunContext,
     words: str,
     state: SubscriptionCodeState,
@@ -264,7 +264,7 @@ def should_redirect_on_finish(
     or a single corrective retry after an empty `code` turn."""
     if run.control.has_corrections and not run.control.stop_requested:
         return True
-    return maybe_empty_code_retry(run, words, state)
+    return _maybe_empty_code_retry(run, words, state)
 
 
 def steps_left(run: RunContext) -> int:
