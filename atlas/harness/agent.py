@@ -117,7 +117,7 @@ def _no_listener(_session_id: str, _title: str) -> None: ...
 class Agent:
     """Runs the agent for one profile; without a client, every run ends with status "error"."""
 
-    deliver_voice_channel: abc.Callable[[str, str], bool] | None = None
+    deliver_voice_channel: abc.Callable[[str, str, str], str | None] | None = None
 
     def __init__(
         self,
