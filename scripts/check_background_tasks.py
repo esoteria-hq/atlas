@@ -64,6 +64,11 @@ EXCEPTIONS: dict[tuple[str, str], tuple[int, str]] = {
         1,
         "the reader of one speech stream",
     ),
+    # docs/adr/2026-12-07-settings-speech-chooses-how-atlas-hears-the-user.md
+    ("atlas/voice/local_realtime.py", "LocalRealtimeStream.__init__"): (
+        1,
+        "the reader of one local realtime speech stream",
+    ),
     # A take heard while it is spoken, on this computer or by the cloud service the user chose
     # (docs/adr/2026-12-07-settings-speech-chooses-how-atlas-hears-the-user.md).
     ("atlas/voice/whole_takes.py", "WholeTakeStream.__init__"): (

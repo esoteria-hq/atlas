@@ -212,7 +212,7 @@ def _check_speech() -> Check:
             active = speech_keys.active_speech_model(conn)
     except (OSError, sqlite3.Error):
         active = speech_keys.active_speech_model(None)
-    if not local_ok and active == speech_models.PARAKEET_V3:
+    if not local_ok and isinstance(active, speech_models.LocalSpeechModel):
         return Check(
             name="speech",
             status="warn",
