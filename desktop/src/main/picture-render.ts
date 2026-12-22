@@ -116,15 +116,17 @@ async function drawnBy(
 /** The page's own answer, which its scripts could have forged: anything odd is no parts at all. */
 function readParts(raw: unknown): PictureParts | null {
   if (!isRecord(raw)) return null;
-  const { names, columns, rows, runs } = raw;
+  const { names, within, columns, rows, runs } = raw;
   if (typeof columns !== "number" || typeof rows !== "number") return null;
-  if (!Array.isArray(names) || !Array.isArray(runs)) return null;
+  if (!Array.isArray(names) || !Array.isArray(within) || !Array.isArray(runs)) return null;
   const words = names.filter((name): name is string => typeof name === "string");
   const counts = runs.filter((run): run is number => Number.isInteger(run) && run >= 0);
-  if (words.length !== names.length || counts.length !== runs.length) return null;
+  const wholes = within.filter((one): one is number => Number.isInteger(one) && one >= 0);
+  if (words.length !== names.length || wholes.length !== names.length) return null;
+  if (counts.length !== runs.length) return null;
   const cells = counts.reduce((sum, run, at) => (at % 2 ? sum + run : sum), 0);
   if (cells !== columns * rows) return null;
-  return { names: words, columns, rows, runs: counts };
+  return { names: words, within: wholes, columns, rows, runs: counts };
 }
 
 function readSettled(raw: unknown): { unfinished: boolean; cutOff: string[] } {

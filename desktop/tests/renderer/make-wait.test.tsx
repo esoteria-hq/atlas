@@ -36,7 +36,7 @@ it("offers a picture's shape once the words ask for one, with nothing picked fir
   const { user } = await openMake(engine);
   expect(screen.queryByRole("button", { name: /^Picture shape/ })).toBeNull();
   await user.type(makeBox(), "a poster for the spring fair");
-  await user.click(screen.getByRole("button", { name: "Picture shape: 1:1" }));
+  await user.click(screen.getByRole("button", { name: "Picture shape: Atlas picks" }));
   await user.click(await screen.findByRole("menuitemradio", { name: "Portrait, poster, 3:4" }));
   await user.keyboard("{Enter}");
   expect((await engine.nextRun()).prompt).toBe("a poster for the spring fair Aspect ratio 3:4.");
@@ -110,4 +110,16 @@ it("keeps what is typed to make apart from what is typed to change an opened pic
   await user.type(change, "warmer");
   await user.click(screen.getByRole("button", { name: "Close" }));
   await waitFor(() => expect(makeBox()).toHaveValue("a poster for the fair"));
+});
+
+it("asks for each picture's shape afresh, and sends a Square that was picked", async () => {
+  const engine = new FakeEngine();
+  const { user } = await openMake(engine);
+  await user.type(makeBox(), "a poster for the fair");
+  await user.click(screen.getByRole("button", { name: "Picture shape: Atlas picks" }));
+  await user.click(await screen.findByRole("menuitemradio", { name: "Square, 1:1" }));
+  await user.keyboard("{Enter}");
+  expect((await engine.nextRun()).prompt).toBe("a poster for the fair Aspect ratio 1:1.");
+  await user.type(makeBox(), "a one-page brief about the fair{Enter}");
+  expect((await engine.nextRun()).prompt).toBe("a one-page brief about the fair");
 });

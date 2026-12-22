@@ -33,11 +33,34 @@ export function partAt(parts: PictureParts, cells: readonly number[], { x, y }: 
   return cells[cellAt(parts.rows, y) * parts.columns + cellAt(parts.columns, x)] ?? 0;
 }
 
+/** A part with every piece of it: a boy is his T-shirt and legs too. */
+export function wholeOf(parts: PictureParts, part: number): ReadonlySet<number> {
+  const whole = new Set([part]);
+  // A piece is named after what it is a piece of, so one pass finds pieces of pieces.
+  parts.within.forEach((of, place) => {
+    if (whole.has(of)) whole.add(place + 1);
+  });
+  return whole;
+}
+
+/** The parts as a person would list them: whole things first, the nearest first, then pieces. */
+export function frontFirst({ names, within }: Pick<PictureParts, "names" | "within">): number[] {
+  const places = names.map((_, place) => place + 1).reverse();
+  return [
+    ...places.filter((part) => !within[part - 1]),
+    ...places.filter((part) => within[part - 1]),
+  ];
+}
+
 /** Somewhere on the part, near its middle, for a comment made without pointing at it; null for a
  * part nothing of which shows. */
-export function spotOn(parts: PictureParts, cells: readonly number[], part: number): Spot | null {
+export function spotOn(
+  cells: readonly number[],
+  { columns, rows }: Pick<PictureParts, "columns" | "rows">,
+  part: ReadonlySet<number>,
+): Spot | null {
   const on = cells.flatMap((cell, at) =>
-    cell === part ? [{ column: at % parts.columns, row: Math.floor(at / parts.columns) }] : [],
+    part.has(cell) ? [{ column: at % columns, row: Math.floor(at / columns) }] : [],
   );
   if (!on.length) return null;
   const middle = {
@@ -47,8 +70,5 @@ export function spotOn(parts: PictureParts, cells: readonly number[], part: numb
   const away = (one: { column: number; row: number }) =>
     (one.column - middle.column) ** 2 + (one.row - middle.row) ** 2;
   const nearest = on.reduce((best, one) => (away(one) < away(best) ? one : best));
-  return {
-    x: (nearest.column + 0.5) / parts.columns,
-    y: (nearest.row + 0.5) / parts.rows,
-  };
+  return { x: (nearest.column + 0.5) / columns, y: (nearest.row + 0.5) / rows };
 }

@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from atlas import pictures
 
 # A cell of the parts' grid moved when this share of its pixels did.
-_CELL_MOVED = 0.2
+_CELL_MOVED = 0.35
 ELSEWHERE = "the rest"
 
 
@@ -26,15 +26,31 @@ class Parts:
         pairs = zip(self.runs[::2], self.runs[1::2], strict=False)
         return [part for part, count in pairs for _ in range(count)]
 
+    def inner(self) -> list[int | None]:
+        """The cells again, None for one that touches another part: it shows some of both, so a
+        change to its neighbour would be blamed on it."""
+        cells, wide = self.cells(), self.columns
+        size = len(cells)
+
+        def alone(at: int) -> bool:
+            beside = [at - wide, at + wide]
+            beside += [at - 1] * (at % wide > 0) + [at + 1] * (at % wide < wide - 1)
+            return all(cells[near] == cells[at] for near in beside if 0 <= near < size)
+
+        return [cell if alone(at) else None for at, cell in enumerate(cells)]
+
 
 def moved(before: bytes, after: str, parts: Parts) -> dict[str, int]:
-    """How much of each part of the new picture (base64) differs from the user's, in percent; parts
-    that are the same are left out. CPU-bound. Raises pictures.Unreadable."""
+    """How much of each part of the new picture (base64) differs from the user's, in percent, away
+    from its edges; parts that are the same are left out, and so is one too thin to have an inside.
+    CPU-bound. Raises pictures.Unreadable."""
     shares = pictures.moved_by_cell(before, after, parts.columns, parts.rows)
-    cells = parts.cells()
+    cells = parts.inner()
     whole = Counter(cells)
     touched = Counter(
-        part for part, share in zip(cells, shares, strict=False) if share >= _CELL_MOVED
+        part
+        for part, share in zip(cells, shares, strict=False)
+        if part is not None and share >= _CELL_MOVED
     )
     names = [ELSEWHERE, *parts.names]
     percent = {names[part]: round(100 * touched[part] / whole[part]) for part in sorted(touched)}

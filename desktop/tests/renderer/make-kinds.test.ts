@@ -108,11 +108,14 @@ describe("the ask", () => {
     expect(askOf(kindById("deck"), "the Acme renewal")).toBe("Make a deck: the Acme renewal");
   });
 
-  it("ends a wide picture with its ratio, and a square one with nothing", () => {
+  it("ends a wide picture with its ratio, a square one with its own, and one left to Atlas with none", () => {
     expect(askOf(PICTURE, "a calm harbour", "16:9")).toBe(
       "Make a picture: a calm harbour Aspect ratio 16:9.",
     );
-    expect(askOf(PICTURE, "a calm harbour", "1:1")).toBe("Make a picture: a calm harbour");
+    expect(askOf(PICTURE, "a calm harbour", "1:1")).toBe(
+      "Make a picture: a calm harbour Aspect ratio 1:1.",
+    );
+    expect(askOf(PICTURE, "a calm harbour")).toBe("Make a picture: a calm harbour");
   });
 
   it("sends Anything's words alone", () => {

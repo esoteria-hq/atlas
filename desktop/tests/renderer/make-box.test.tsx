@@ -52,7 +52,7 @@ it("keeps the kind key one width across kinds; Picture alone brings the ratio an
     expect(kindKey()).toHaveAccessibleName(`What to make: ${word}`);
     expect(kindKey().style.minWidth).toBe(width);
     const picture = word === "Picture";
-    expect(!!screen.queryByRole("button", { name: "Picture shape: 1:1" })).toBe(picture);
+    expect(!!screen.queryByRole("button", { name: "Picture shape: Atlas picks" })).toBe(picture);
     expect(!!screen.queryByRole("button", { name: "Add reference pictures" })).toBe(picture);
   }
 });
@@ -209,7 +209,7 @@ it("sends a wide picture with its ratio", async () => {
   const { user } = await openMake(engine);
   await user.click(kindKey());
   await user.click(await screen.findByRole("menuitemradio", { name: "Picture" }));
-  await user.click(screen.getByRole("button", { name: "Picture shape: 1:1" }));
+  await user.click(screen.getByRole("button", { name: "Picture shape: Atlas picks" }));
   await user.click(await screen.findByRole("menuitemradio", { name: "Wide, banner, 16:9" }));
   // The caret is back in the words: no click between choosing a shape and typing.
   await waitFor(() => expect(box()).toHaveFocus());

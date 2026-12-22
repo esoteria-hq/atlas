@@ -133,7 +133,9 @@ export function PieceView({
             tabIndex={-1}
             data-piece-frame=""
             className={cn(
-              "relative flex min-h-[calc(100dvh-165px)] min-w-0 flex-1 flex-col overflow-hidden rounded-sheet shadow-(--shadow-line) outline-none",
+              "relative flex min-h-[calc(100dvh-165px)] min-w-0 flex-1 flex-col rounded-sheet shadow-(--shadow-line) outline-none",
+              // A comment box reaches past the picture it sits on, and must not be cut.
+              !picture && "overflow-hidden",
               paged
                 ? "bg-paper"
                 : shown.kind === "image" || piece.kind === "video" || piece.kind === "audio"
@@ -432,7 +434,9 @@ function Details({
     ...(made
       ? [
           { label: MAKE_WORDS.askedFor, value: made.words },
-          ...(made.kind === "picture" ? [{ label: MAKE_WORDS.ratio, value: made.ratio }] : []),
+          ...(made.kind === "picture" && made.ratio !== "auto"
+            ? [{ label: MAKE_WORDS.ratio, value: made.ratio }]
+            : []),
           ...(made.kind === "picture" && made.files.length
             ? [{ label: MAKE_WORDS.madeFrom, value: made.files.join(", ") }]
             : []),

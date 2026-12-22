@@ -11,12 +11,13 @@ afterEach(() => vi.useRealTimers());
 
 const CHAT = "chat-boy";
 const MADE_AT = 1_000;
-// Four by four cells: sky over a field, and in the middle of them the T-shirt.
+// Four by four cells: sky over a field, a boy between them of whom only his T-shirt and legs show.
 const PARTS = {
-  names: ["sky", "field", "T-shirt"],
+  names: ["sky", "field", "boy", "T-shirt", "legs"],
+  within: [0, 0, 0, 3, 3],
   columns: 4,
   rows: 4,
-  runs: [1, 5, 3, 2, 1, 1, 2, 1, 3, 2, 2, 5],
+  runs: [1, 5, 4, 2, 1, 1, 2, 1, 5, 2, 2, 5],
 };
 
 /** The chat's jobs, the newest last. */
@@ -54,13 +55,13 @@ const versions = () =>
 
 it("names what the pointer is on, and pins comments there that go to Atlas together", async () => {
   const { user, engine, file, stage, picture } = await openBoy();
-  fireEvent.pointerMove(stage, { clientX: 200, clientY: 200 });
+  fireEvent.pointerMove(stage, { clientX: 200, clientY: 150 });
   expect(within(stage).getByText("T-shirt")).toBeVisible();
-  expect(stage.querySelector("[data-lit]")).toHaveAttribute("data-lit", "3");
+  expect(stage.querySelector("[data-lit]")).toHaveAttribute("data-lit", "T-shirt");
   fireEvent.pointerLeave(stage);
   expect(stage.querySelector("[data-lit]")).toBeNull();
 
-  await user.pointer({ keys: "[MouseRight]", target: picture, coords: { x: 200, y: 200 } });
+  await user.pointer({ keys: "[MouseRight]", target: picture, coords: { x: 200, y: 150 } });
   const note = screen.getByRole("textbox", { name: "Comment note" });
   await user.type(note, "red{Enter}");
   await user.pointer({ keys: "[MouseLeft]", target: picture, coords: { x: 40, y: 390 } });
@@ -74,17 +75,17 @@ it("names what the pointer is on, and pins comments there that go to Atlas toget
   await user.click(screen.getByRole("button", { name: "Apply 2 comments" }));
   await waitFor(() => expect(sentIn(engine, CHAT).at(-1)).toBe("T-shirt: red\nfield: purple"));
   expect(asks.mock.calls[0]?.[0].review_comments).toEqual([
-    { kind: "picture", file_id: file.id, x: 0.5, y: 0.5, part: "T-shirt", note: "red" },
+    { kind: "picture", file_id: file.id, x: 0.5, y: 0.375, part: "T-shirt", note: "red" },
     { kind: "picture", file_id: file.id, x: 0.1, y: 0.975, part: "field", note: "purple" },
   ]);
-  expect(screen.getByText("Changing T-shirt and field.")).toBeVisible();
+  expect(screen.getByText(/^Changing T-shirt and field\./)).toBeVisible();
 });
 
 it("reaches a part from the keyboard by its name", async () => {
   const { user, stage } = await openBoy();
   const key = screen.getByRole("button", { name: "Change T-shirt" });
   act(() => key.focus());
-  expect(stage.querySelector("[data-lit]")).toHaveAttribute("data-lit", "3");
+  expect(stage.querySelector("[data-lit]")).toHaveAttribute("data-lit", "T-shirt");
   await user.keyboard("{Enter}");
   expect(screen.getByRole("region", { name: "Add a comment" })).toHaveTextContent("T-shirt");
   expect(screen.getByRole("textbox", { name: "Comment note" })).toHaveFocus();
@@ -96,10 +97,10 @@ it("shows the new version when it lands, though the chat's last job still read a
   // What Make last read of the chat, from while the picture was being made.
   job(engine, "made-it", { status: "running", created_at: MADE_AT - 100 });
   await user.type(screen.getByRole("textbox", { name: "Say what to change" }), "red shirt{Enter}");
-  await screen.findByText("Changing it.");
+  await screen.findByText(/^Changing it\./);
   job(engine, "made-it", { status: "completed", created_at: MADE_AT - 100 });
   await act(() => vi.advanceTimersByTimeAsync(MAKING_EVERY_MS * 2));
-  expect(screen.getByText("Changing it.")).toBeVisible();
+  expect(screen.getByText(/^Changing it\./)).toBeVisible();
 
   job(engine, "change-it", { status: "running", created_at: MADE_AT + 50 });
   await act(() => vi.advanceTimersByTimeAsync(MAKING_EVERY_MS));
@@ -107,19 +108,70 @@ it("shows the new version when it lands, though the chat's last job still read a
   job(engine, "change-it", { status: "completed", created_at: MADE_AT + 50 });
   await act(() => vi.advanceTimersByTimeAsync(MAKING_EVERY_MS));
   await waitFor(() => expect(versions()).toEqual(["v1", "v2"]));
-  expect(screen.queryByText("Changing it.")).toBeNull();
+  expect(screen.queryByText(/^Changing it\./)).toBeNull();
 });
 
 it("gives the words and comments back when no new version came", async () => {
   const engine = new FakeEngine();
   const { user, picture } = await openBoy(engine);
-  await user.pointer({ keys: "[MouseLeft]", target: picture, coords: { x: 200, y: 200 } });
+  await user.pointer({ keys: "[MouseLeft]", target: picture, coords: { x: 200, y: 150 } });
   await user.type(screen.getByRole("textbox", { name: "Comment note" }), "red{Enter}");
   await user.type(screen.getByRole("textbox", { name: "Say what to change" }), "and warmer{Enter}");
-  await screen.findByText("Changing T-shirt.");
+  await screen.findByText(/^Changing T-shirt\./);
   job(engine, "change-it", { status: "failed", created_at: MADE_AT + 50 });
   await act(() => vi.advanceTimersByTimeAsync(MAKING_EVERY_MS * 2));
   expect(await screen.findByRole("alert")).toHaveTextContent("Atlas didn't change it.");
   expect(screen.getByRole("textbox", { name: "Say what to change" })).toHaveValue("and warmer");
   expect(screen.getByRole("button", { name: "Apply comment" })).toBeVisible();
+});
+
+it("lights a whole thing with every piece of it, and lists whole things first, the nearest first", async () => {
+  const { user, stage } = await openBoy();
+  const keys = within(screen.getByRole("list", { name: "Parts of the picture" }));
+  expect(keys.getAllByRole("button").map((key) => key.textContent)).toEqual([
+    "boy",
+    "field",
+    "sky",
+    "legs",
+    "T-shirt",
+  ]);
+  // Nothing of the boy shows but his pieces, and his key still finds him.
+  await user.click(keys.getByRole("button", { name: "Change boy" }));
+  expect(stage.querySelector("[data-lit]")).toHaveAttribute("data-lit", "boy");
+  expect(screen.getByRole("region", { name: "Add a comment" })).toHaveTextContent("boy");
+});
+
+it("keeps a half-written note with the thing it was about when another is clicked", async () => {
+  const { user, picture, stage } = await openBoy();
+  await user.pointer({ keys: "[MouseLeft]", target: picture, coords: { x: 200, y: 150 } });
+  await user.type(screen.getByRole("textbox", { name: "Comment note" }), "stripes");
+  await user.pointer({ keys: "[MouseLeft]", target: picture, coords: { x: 40, y: 390 } });
+  expect(screen.getByRole("textbox", { name: "Comment note" })).toHaveValue("");
+  expect(screen.getByRole("region", { name: "Add a comment" })).toHaveTextContent("field");
+  await user.keyboard("{Escape}");
+  expect(stage).toHaveFocus();
+  expect(screen.getByRole("region", { name: "Pinned comments" })).toHaveTextContent(
+    "T-shirt: stripes",
+  );
+});
+
+it("takes two presses of Escape to drop a note that has words", async () => {
+  const { user, picture } = await openBoy();
+  await user.pointer({ keys: "[MouseLeft]", target: picture, coords: { x: 200, y: 150 } });
+  await user.type(screen.getByRole("textbox", { name: "Comment note" }), "stripes{Escape}");
+  expect(screen.getByRole("textbox", { name: "Comment note" })).toHaveValue("stripes");
+  expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+});
+
+it("goes on with a change after the picture is closed, and its tile takes the new version", async () => {
+  const engine = new FakeEngine();
+  const { user } = await openBoy(engine);
+  await user.type(screen.getByRole("textbox", { name: "Say what to change" }), "red shirt{Enter}");
+  await screen.findByText(/^Changing it\./);
+  await user.click(screen.getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(tiles()).toHaveLength(1));
+  publish(engine, { name: "boy.png", session_id: CHAT, created_at: MADE_AT + 90 });
+  job(engine, "change-it", { status: "completed", created_at: MADE_AT + 50 });
+  await act(() => vi.advanceTimersByTimeAsync(MAKING_EVERY_MS * 2));
+  await waitFor(() => expect(tiles()[0]).toHaveTextContent("v2"));
 });

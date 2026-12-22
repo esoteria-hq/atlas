@@ -15,12 +15,13 @@ from tests.api.tool_results import result_item
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 
 PAGE = '<svg><g data-part="field"/><g data-part="T-shirt" fill="blue"/></svg>'
-# Four by four cells: the T-shirt is the four in the middle of the field.
+# Eight by eight cells: the T-shirt is the four by four in the middle of the field.
 PARTS: Json = {
     "names": ["field", "T-shirt"],
-    "columns": 4,
-    "rows": 4,
-    "runs": [1, 5, 2, 2, 1, 2, 2, 2, 1, 5],
+    "within": [0, 0],
+    "columns": 8,
+    "rows": 8,
+    "runs": [1, 18, 2, 4, 1, 4, 2, 4, 1, 4, 2, 4, 1, 4, 2, 4, 1, 18],
 }
 
 
@@ -90,7 +91,7 @@ def test_a_comment_on_a_part_reaches_the_model_and_what_it_moved_is_measured(
     assert "keep all else in it as it is" in said
 
 
-def test_a_draft_shows_until_the_picture_is_kept(
+def test_a_draft_shows_as_the_picture_is_drawn(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     session_id = rpc.call("session.create")["session_id"]
@@ -104,9 +105,13 @@ def test_a_draft_shows_until_the_picture_is_kept(
     with Image.open(io.BytesIO(base64.b64decode(shown["jpeg"]))) as picture:
         assert picture.format == "JPEG"
 
+    # Kept, it still shows until the app has read the picture itself; the next one starts at 1.
     kept = {"call": {"drawing": drawing["drawing"], "finish": True}, "drawn": _drawn("blue")}
     _call(client, rpc, fake_openai, {**asked, "text": "keep it"}, kept)
-    assert rpc.call("artifact.picture_draft", asked)["draft"] is None
+    assert rpc.call("artifact.picture_draft", asked)["draft"]["number"] == 1
+    fake_openai.reply("Looks right.", when=lambda body: "input_image" in json.dumps(body))
+    _call(client, rpc, fake_openai, {**asked, "text": "another boy"}, draft)
+    assert rpc.call("artifact.picture_draft", asked)["draft"]["number"] == 1
 
 
 def test_a_picture_with_nothing_named_has_no_parts(

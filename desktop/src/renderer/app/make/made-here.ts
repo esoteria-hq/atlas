@@ -2,13 +2,13 @@
 // window.
 import { type QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
 import { kept } from "../../api/page-copy";
-import type { Ratio } from "./kinds";
+import type { Shape } from "./kinds";
 
 export interface MadeHere {
   id: string;
   session: string | null;
   kind: string;
-  ratio: Ratio;
+  ratio: Shape;
   words: string;
   files: readonly string[];
   startedAt: number;

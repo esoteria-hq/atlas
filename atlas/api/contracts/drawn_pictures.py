@@ -25,11 +25,13 @@ class PictureRenderParams(BaseModel):
 class PictureParts(BaseModel):
     """What a user can point at in a picture Atlas drew: the things its page names, and which of
     them is on top at each cell of a grid laid over it, row by row. The `runs` are pairs: a name's
-    place counted from one, or 0 for nothing named, then how many cells it goes on for."""
+    place counted from one, or 0 for nothing named, then how many cells it goes on for. `within`
+    gives, for each name, the place of the thing it is a piece of (a boy's T-shirt), or 0."""
 
     model_config = ConfigDict(extra="forbid")
 
     names: list[str] = Field(max_length=200)
+    within: list[int] = Field(max_length=200)
     columns: int = Field(ge=1, le=240)
     rows: int = Field(ge=1, le=240)
     runs: list[int]

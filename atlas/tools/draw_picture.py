@@ -12,7 +12,7 @@ import json
 import re
 import uuid
 from collections import OrderedDict
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Literal, cast
 
@@ -84,6 +84,7 @@ class _Parts(BaseModel):
     """The things the page names, on a grid (`contracts.drawn_pictures.PictureParts`)."""
 
     names: list[str]
+    within: list[int]
     columns: int
     rows: int
     runs: list[int]
@@ -106,10 +107,12 @@ _drafts: OrderedDict[str, _Draft] = OrderedDict()
 
 @dataclass(frozen=True)
 class DraftShown:
-    """A drawing as it last came out, small enough to show while the next is drawn."""
+    """A drawing as it last came out, small enough to show while the next is drawn. Once kept it
+    stays until the chat draws again, so nothing goes blank before the picture is read."""
 
     number: int
     jpeg: str
+    kept: bool = False
 
 
 # What each chat is drawing, until it is kept: for the user to watch, never the model.
@@ -127,7 +130,8 @@ async def _show(session_id: str, drawn: _Drawn) -> None:
         jpeg = await asyncio.to_thread(pictures.small_jpeg, drawn.data, _SHOWN_SIDE)
     except pictures.Unreadable:
         return
-    _shown[session_id] = DraftShown(before.number + 1 if before else 1, jpeg)
+    going_on = before is not None and not before.kept
+    _shown[session_id] = DraftShown(before.number + 1 if before and going_on else 1, jpeg)
     while len(_shown) > _MOST_DRAFTS:
         _shown.popitem(last=False)
 
@@ -324,6 +328,8 @@ def _opened(named: str, context: ToolContext) -> tuple[str, _Draft] | None:
     ratio, _, html = page.partition("\n")
     shape: Ratio | None = next((each for each in RATIOS if f"<!--{each}-->" == ratio), None)
     drawing, draft = _started(context.session_id, shape or "1:1", html if shape else page)
+    # What was last drawn here is no draft of this.
+    _shown.pop(context.session_id, None)
     picture = published_files.find(context.database, named)
     draft.changes = kept.name
     draft.before = picture and published_files.whole(context.database, picture)
@@ -427,7 +433,8 @@ def _keep(
     except (ValueError, OSError) as error:
         return tool_error(f"The picture was drawn but couldn't be kept: {error}")
     _drafts.pop(drawing, None)
-    _shown.pop(context.session_id, None)
+    if shown := _shown.get(context.session_id):
+        _shown[context.session_id] = replace(shown, kept=True)
     return json.dumps(
         {
             "file": asdict(file),

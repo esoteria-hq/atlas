@@ -5,7 +5,7 @@ import type { RequestKey } from "../../../shared/request-keys";
 import { ASKED_AGAIN_MS, type EngineClient, reason } from "../../api";
 import { sendFiles } from "../../store/chat-files";
 import { submitOnce } from "../../store/sent-once";
-import { askOf, type MakeKind, type Ratio } from "./kinds";
+import { askOf, type MakeKind, type Shape } from "./kinds";
 import { markFailed, placeSession, recordOrResume } from "./made-here";
 
 export interface PieceTo {
@@ -16,7 +16,7 @@ export interface PieceTo {
 
 export interface PieceAsk {
   kind: MakeKind;
-  ratio: Ratio;
+  ratio: Shape;
   words: string;
   files: readonly File[];
   /** The make whose Try again brought these words back, so they make anew. */

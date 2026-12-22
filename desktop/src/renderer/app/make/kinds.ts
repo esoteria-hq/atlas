@@ -4,9 +4,13 @@ import type { IconName } from "../../components/icon";
 export type Ratio = "1:1" | "4:3" | "3:4" | "16:9" | "9:16";
 
 export const RATIOS: readonly Ratio[] = ["1:1", "4:3", "3:4", "16:9", "9:16"];
-export const DEFAULT_RATIO: Ratio = "1:1";
+/** The shape asked for; `auto` leaves it to Atlas, by what the picture is for. */
+export type Shape = Ratio | "auto";
+export const SHAPES: readonly Shape[] = ["auto", ...RATIOS];
+export const DEFAULT_SHAPE: Shape = "auto";
 /** What a shape is for, in the words a person would pick it by. */
-export const RATIO_WORDS: Readonly<Record<Ratio, string>> = {
+export const SHAPE_WORDS: Readonly<Record<Shape, string>> = {
+  auto: "Atlas picks",
   "1:1": "Square",
   "4:3": "Landscape",
   "3:4": "Portrait, poster",
@@ -185,14 +189,15 @@ export function mediaKind(
   return kind;
 }
 
-export function askOf(kind: MakeKind, words: string, ratio: Ratio = DEFAULT_RATIO): string {
+export function askOf(kind: MakeKind, words: string, ratio: Shape = DEFAULT_SHAPE): string {
   const said = words.trim();
   const shaped = kind.id === "picture" || kind.id === "any";
-  const shape = shaped && ratio !== DEFAULT_RATIO ? ` Aspect ratio ${ratio}.` : "";
+  const shape = shaped && ratio !== "auto" ? ` Aspect ratio ${ratio}.` : "";
   return `${kind.startsWith}${said}${shape}`;
 }
 
-export function ratioFrame(ratio: Ratio): readonly [number, number] {
+export function ratioFrame(ratio: Shape): readonly [number, number] {
+  if (ratio === "auto") return [4, 3];
   const [w, h] = ratio.split(":").map(Number);
   return [w ?? 1, h ?? 1];
 }

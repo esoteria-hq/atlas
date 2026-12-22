@@ -1,5 +1,5 @@
 // Pinned review comments on an open Doc, Canvas or picture, drafted one by one and applied in one pass.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ReviewComment } from "../../../contract/generated";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
@@ -16,18 +16,22 @@ export interface QueuedComment {
 export function CommentDraftBox({
   targetLabel,
   snippet,
-  returnAdds = false,
+  written,
   onAdd,
   onCancel,
 }: {
   targetLabel: string;
   snippet: string;
-  /** Return alone adds the comment, for a note of a few words; Shift Return starts a line. */
-  returnAdds?: boolean;
+  /** The note, kept by whoever shows the box so it can't be lost with it. Return alone then adds
+   * the comment (Shift Return starts a line), and Escape leaves the field before it closes. */
+  written?: { note: string; onNote: (note: string) => void };
   onAdd: (note: string) => void;
   onCancel: () => void;
 }) {
-  const [note, setNote] = useState("");
+  const [own, setOwn] = useState("");
+  const note = written?.note ?? own;
+  const setNote = written?.onNote ?? setOwn;
+  const cancel = useRef<HTMLButtonElement>(null);
   const trimmed = note.trim();
   const submit = () => {
     if (!trimmed) return;
@@ -55,18 +59,20 @@ export function CommentDraftBox({
         autoFocus
         onChange={(event) => setNote(event.target.value)}
         onKeyDown={(event) => {
-          const adds = event.metaKey || event.ctrlKey || (returnAdds && !event.shiftKey);
+          const adds = event.metaKey || event.ctrlKey || (!!written && !event.shiftKey);
           if (adds && event.key === "Enter" && !event.nativeEvent.isComposing) {
             event.preventDefault();
             submit();
           } else if (event.key === "Escape") {
             event.preventDefault();
-            onCancel();
+            if (!written || !trimmed) return onCancel();
+            event.stopPropagation();
+            cancel.current?.focus();
           }
         }}
       />
       <div className="flex items-center justify-end gap-2">
-        <Button type="button" variant="quiet" size="sm" onClick={onCancel}>
+        <Button ref={cancel} type="button" variant="quiet" size="sm" onClick={onCancel}>
           Cancel
         </Button>
         <Button type="button" variant="primary" size="sm" disabled={!trimmed} onClick={submit}>
@@ -80,6 +86,7 @@ export function CommentDraftBox({
 export function ReviewCommentsTray({
   comments,
   numbered = false,
+  quiet = false,
   onRemove,
   onClear,
   onApply,
@@ -87,6 +94,8 @@ export function ReviewCommentsTray({
   comments: readonly QueuedComment[];
   /** One line of numbered chips, for comments whose pins are in sight where they were made. */
   numbered?: boolean;
+  /** Another thing is the one to do next, such as a comment being written. */
+  quiet?: boolean;
   onRemove: (id: string) => void;
   onClear: () => void;
   onApply: () => void;
@@ -127,7 +136,7 @@ export function ReviewCommentsTray({
             </li>
           ))}
         </ol>
-        <Button type="button" variant="primary" size="sm" onClick={onApply}>
+        <Button type="button" variant={quiet ? "quiet" : "primary"} size="sm" onClick={onApply}>
           {applyLabel}
         </Button>
       </section>

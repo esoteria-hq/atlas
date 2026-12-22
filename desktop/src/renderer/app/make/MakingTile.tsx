@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useEngine } from "../../api/engine-context";
 import { pictureDraftQuery } from "../../api/picture-drafts";
+import { Icon } from "../../components/icon";
 import { OutOfDateNote, useOutOfDate } from "../../components/out-of-date";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
@@ -13,29 +14,15 @@ import { waitWords } from "../../lib/wait-words";
 import { useKeysWait } from "../../store/reach";
 import { jobWaitsOnUser, jobWorks, StatusLine, useTasks } from "../session";
 import { kindById, ratioFrame } from "./kinds";
+import { useLastWords } from "./last-words";
 import type { MadeHere } from "./made-here";
-import { firstSentence, MAKE_WORDS, soFar } from "./make-words";
+import { MAKE_WORDS, makingLine, soFar } from "./make-words";
 import { TileCell } from "./PieceTile";
 
 const frameOf = (made: MadeHere): readonly [number, number] =>
-  made.kind === "picture" ? ratioFrame(made.ratio) : kindById(made.kind).frame;
-
-function useLastWords(session: string | null, ended: boolean): string | null {
-  const engine = useEngine();
-  const read = useQuery({
-    queryKey: ["make-last-words", session],
-    enabled: ended && !!session,
-    queryFn: async () => {
-      const { messages } = await engine.request("session.history", {
-        session_id: session ?? "",
-        turns: 1,
-      });
-      const said = messages.filter((message) => message.role === "atlas").at(-1)?.text ?? "";
-      return said.trim() ? firstSentence(said) : null;
-    },
-  });
-  return read.data ?? null;
-}
+  made.kind === "picture" || made.ratio !== "auto"
+    ? ratioFrame(made.ratio)
+    : kindById(made.kind).frame;
 
 export function MakingTile({
   made,
@@ -74,7 +61,7 @@ export function MakingTile({
   }, [ended, made.id, onEnded]);
   if (settled && !ended) setSettled(false);
   const words = useLastWords(made.session, settled && !made.failed);
-  const now = useNow(15_000);
+  const now = useNow(10_000);
   const job = all.find((task) => !task.parent_id);
   const doing = job?.steps?.filter((step) => step.status === "started").at(-1)?.doing;
   const draft = useQuery(pictureDraftQuery(useEngine(), made.session, !ended && !asks)).data;
@@ -109,8 +96,20 @@ export function MakingTile({
       <li className="flex min-w-0 flex-col gap-1" data-make-ended={made.id}>
         <TileCell className="shadow-(--shadow-line)">
           <span className="flex size-full flex-col justify-between bg-paper-2 p-4">
-            <span className="text-body text-ink">
-              {made.failed || (words ?? MAKE_WORDS.couldNotMake)}
+            <span className="flex items-start gap-1">
+              <span className="min-w-0 flex-1 text-body text-ink">
+                {made.failed || (words ?? MAKE_WORDS.couldNotMake)}
+              </span>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                {...{ "data-roving": "" }}
+                aria-label={MAKE_WORDS.dismiss}
+                className="flex-none"
+                onClick={() => onDismiss(made)}
+              >
+                <Icon name="x" size="xs" />
+              </Button>
             </span>
             <span className="flex flex-wrap gap-1.5">
               {openChat}
@@ -122,14 +121,6 @@ export function MakingTile({
                 onClick={() => onTryAgain(made, job?.id)}
               >
                 {MAKE_WORDS.tryAgain}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                {...{ "data-roving": "" }}
-                onClick={() => onDismiss(made)}
-              >
-                {MAKE_WORDS.dismiss}
               </Button>
             </span>
           </span>
@@ -177,7 +168,7 @@ export function MakingTile({
         <div className="min-w-0 overflow-hidden">
           <StatusLine
             line={null}
-            note={`${doing ?? MAKE_WORDS.making.replace(/\.$/, "")} · ${soFar(made.startedAt, now)}`}
+            note={`${made.kind === "any" ? (doing ?? makingLine(null)) : makingLine(kindById(made.kind).word)} · ${soFar(made.startedAt, now)}`}
           />
         </div>
       )}

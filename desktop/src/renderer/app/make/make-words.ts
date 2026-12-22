@@ -93,7 +93,7 @@ export const MAKE_WORDS = {
   madeAt: "Made",
   savedIn: "Saved in",
   madeFrom: "Made from",
-  ratio: "Ratio",
+  ratio: "Shape",
   download: "Download",
   saveToDrive: "Save to Drive",
   remove: "Delete",
@@ -107,6 +107,7 @@ export const MAKE_WORDS = {
   galleryLabel: "What Atlas made",
   kindLabel: "What to make",
   ratioLabel: "Picture shape",
+  shapeKey: "Shape",
   videoRatioLabel: "Video shape",
   videoDurationLabel: "Video length",
   audioVoiceLabel: "Audio style",
@@ -131,10 +132,15 @@ export const versionShort = (count: number): string | null => (count > 1 ? `v${c
 
 export const changeVersionHeading = (number: number): string => `Change version ${number}`;
 
-/** How long a make has gone on: "just started", then whole minutes. */
+/** What a tile says while Atlas works: "Making a deck", or "Making it" for a kind not yet known. */
+export const makingLine = (word: string | null): string =>
+  word ? `Making ${/^[aeiou]/i.test(word) ? "an" : "a"} ${word.toLowerCase()}` : "Making it";
+
+/** How long it has gone on: "just started", then tens of seconds, then whole minutes. */
 export function soFar(startedAt: number, now: number): string {
-  const minutes = Math.floor((now - startedAt) / 60_000);
-  return minutes < 1 ? MAKE_WORDS.justStarted : `${minutes} min`;
+  const seconds = Math.max(0, Math.floor((now - startedAt) / 1000));
+  if (seconds < 10) return MAKE_WORDS.justStarted;
+  return seconds < 60 ? `${Math.floor(seconds / 10) * 10} s` : `${Math.floor(seconds / 60)} min`;
 }
 
 /** What is changing, by the names of what was pointed at: "Changing T-shirt and field." */
@@ -147,7 +153,9 @@ export function changingLine(targets: readonly string[]): string {
     : `Changing ${named.slice(0, -1).join(", ")} and ${last}.`;
 }
 
-export const aboutVersion = (name: string, words: string): string => `About ${name}: ${words}`;
+/** Words about an older version, by its name, or by its number when every version has one name. */
+export const aboutVersion = (name: string, words: string, number?: number): string =>
+  number ? `About version ${number} (${name}): ${words}` : `About ${name}: ${words}`;
 
 export const comingName = (word: string): string => `${word}, coming`;
 

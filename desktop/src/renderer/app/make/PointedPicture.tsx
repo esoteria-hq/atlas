@@ -1,16 +1,26 @@
 // An opened picture the user points at: what is under the pointer lights up and says its name, and
 // a click there (or a right-click) pins a comment on it.
 import { useQuery } from "@tanstack/react-query";
-import { type MouseEvent, useState } from "react";
+import { type MouseEvent, useRef, useState } from "react";
 import type { ArtifactView, PictureParts } from "../../../contract/generated";
 import { useEngine } from "../../api/engine-context";
+import { pictureDraftQuery } from "../../api/picture-drafts";
 import { useFilesApi } from "../../api/published-files";
+import { nextFrame } from "../../lib/timers";
 import { cn } from "../../lib/utils";
 import { usePicture } from "../files/PictureViewer";
 import { CommentDraftBox, type QueuedComment } from "../files/ReviewCommentsTray";
 import { viewedPicture } from "../files/viewed-pictures";
 import { MAKE_WORDS } from "./make-words";
-import { cellsOf, partAt, picturePartsQuery, type Spot, spotOn } from "./picture-parts";
+import {
+  cellsOf,
+  frontFirst,
+  partAt,
+  picturePartsQuery,
+  type Spot,
+  spotOn,
+  wholeOf,
+} from "./picture-parts";
 
 /** How dark the rest of the picture goes while one part is pointed at, of 255. */
 const VEIL = 96;
@@ -24,12 +34,16 @@ export function PointedPicture({
   file,
   comments,
   onComment,
-  busy,
+  onDrafting,
+  changing,
 }: {
   file: ArtifactView;
   comments: readonly QueuedComment[];
   onComment: (comment: QueuedComment) => void;
-  busy: boolean;
+  /** Whether a comment is being written, which is then the thing to do next. */
+  onDrafting: (drafting: boolean) => void;
+  /** The chat changing it now, whose drafts show in its place. */
+  changing: string | null;
 }) {
   const filesApi = useFilesApi();
   const engine = useEngine();
@@ -37,11 +51,15 @@ export function PointedPicture({
     viewedPicture(filesApi, { id: file.id, name: file.name, mediaType: file.media_type }),
   );
   const parts = useQuery(picturePartsQuery(engine, file.id)).data ?? null;
+  const draft = useQuery(pictureDraftQuery(engine, changing, !!changing)).data ?? null;
   const cells = parts ? cellsOf(parts) : [];
+  const stage = useRef<HTMLDivElement>(null);
   const [over, setOver] = useState<Pointed | null>(null);
-  const [draft, setDraft] = useState<Pointed | null>(null);
+  const [open, setOpen] = useState<Pointed | null>(null);
+  const [note, setNote] = useState("");
+  const busy = !!changing;
   const nameOf = (part: number) => parts?.names[part - 1] ?? "";
-  const lit = draft?.part || over?.part || 0;
+  const lit = open?.part || over?.part || 0;
 
   const pointed = (event: MouseEvent<HTMLElement>): Pointed => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -51,21 +69,34 @@ export function PointedPicture({
     };
     return { ...spot, part: parts ? partAt(parts, cells, spot) : 0 };
   };
-  const open = (event: MouseEvent<HTMLElement>) => {
-    event.preventDefault();
-    if (!busy) setDraft(pointed(event));
-  };
-  const add = (note: string) => {
-    if (!draft) return;
-    const part = nameOf(draft.part);
+  const add = (words: string) => {
+    if (!open) return;
+    const part = nameOf(open.part);
     onComment({
       id: crypto.randomUUID(),
       targetLabel: part || MAKE_WORDS.thisSpot,
       snippet: "",
-      note,
-      payload: { kind: "picture", file_id: file.id, x: draft.x, y: draft.y, part, note },
+      note: words,
+      payload: { kind: "picture", file_id: file.id, x: open.x, y: open.y, part, note: words },
     });
-    setDraft(null);
+  };
+  const start = (at: Pointed) => {
+    // What was written stays with the thing it was written about.
+    if (note.trim()) add(note.trim());
+    setNote("");
+    setOver(null);
+    setOpen(at);
+    onDrafting(true);
+  };
+  const close = () => {
+    setNote("");
+    setOpen(null);
+    onDrafting(false);
+    nextFrame(() => stage.current?.focus({ preventScroll: true }));
+  };
+  const click = (event: MouseEvent<HTMLElement>) => {
+    event.preventDefault();
+    if (!busy) start(pointed(event));
   };
 
   if (failed || !bytes)
@@ -91,9 +122,11 @@ export function PointedPicture({
   return (
     <div className="flex min-w-0 flex-col items-center gap-3">
       <div
+        ref={stage}
+        tabIndex={-1}
         data-pointed-picture=""
-        className={cn("relative w-fit max-w-full", !busy && "cursor-crosshair")}
-        onPointerMove={(event) => setOver(draft || busy ? null : pointed(event))}
+        className={cn("relative w-fit max-w-full outline-none", !busy && "cursor-crosshair")}
+        onPointerMove={(event) => setOver(open || busy ? null : pointed(event))}
         onPointerLeave={() => setOver(null)}
       >
         <img
@@ -101,50 +134,66 @@ export function PointedPicture({
           alt={file.name}
           draggable={false}
           data-piece-picture=""
-          onClick={open}
-          onContextMenu={open}
-          className="block max-h-[calc(100dvh-372px)] max-w-full rounded-inset object-contain select-none"
+          onClick={click}
+          onContextMenu={click}
+          className="block max-h-[calc(100dvh-372px)] min-h-[120px] max-w-full rounded-inset object-contain select-none"
         />
-        {parts && lit > 0 && <Veil parts={parts} cells={cells} lit={lit} />}
-        {over && nameOf(over.part) && !draft && <Name spot={over} words={nameOf(over.part)} />}
-        {comments.map((comment, at) =>
-          comment.payload.kind === "picture" && comment.payload.file_id === file.id ? (
-            <Pin key={comment.id} spot={comment.payload} number={at + 1} />
-          ) : null,
+        {busy && draft && (
+          <img
+            alt={MAKE_WORDS.draftAlt}
+            data-making-draft={draft.number}
+            src={`data:image/jpeg;base64,${draft.jpeg}`}
+            className="absolute inset-0 size-full rounded-inset"
+          />
         )}
-        {draft && (
+        {parts && lit > 0 && !busy && (
+          <Veil parts={parts} cells={cells} lit={wholeOf(parts, lit)} name={nameOf(lit)} />
+        )}
+        {over && nameOf(over.part) && !open && <Name spot={over} words={nameOf(over.part)} />}
+        {!busy &&
+          comments.map((comment, at) =>
+            comment.payload.kind === "picture" && comment.payload.file_id === file.id ? (
+              <Pin key={comment.id} spot={comment.payload} number={at + 1} />
+            ) : null,
+          )}
+        {open && !busy && (
           <>
-            <Pin spot={draft} number={comments.length + 1} />
+            <Pin spot={open} number={comments.length + 1} />
             <div
               data-picture-comment=""
-              className="absolute z-10 w-[280px] max-w-[80vw] rounded-paper bg-paper-2 shadow-(--shadow-pop)"
+              className="absolute z-20 w-[280px] max-w-[80vw] rounded-paper bg-paper-2 shadow-(--shadow-pop)"
               style={{
-                ...(draft.x > 0.5
-                  ? { right: `calc(${100 - draft.x * 100}% + 18px)` }
-                  : { left: `calc(${draft.x * 100}% + 18px)` }),
-                ...(draft.y > 0.5
-                  ? { bottom: `${100 - draft.y * 100}%` }
-                  : { top: `${draft.y * 100}%` }),
+                ...(open.x > 0.5
+                  ? { right: `calc(${100 - open.x * 100}% + 18px)` }
+                  : { left: `calc(${open.x * 100}% + 18px)` }),
+                ...(open.y > 0.5
+                  ? { bottom: `${100 - open.y * 100}%` }
+                  : { top: `${open.y * 100}%` }),
               }}
             >
               <CommentDraftBox
-                targetLabel={nameOf(draft.part) || MAKE_WORDS.thisSpot}
+                key={`${open.x}:${open.y}`}
+                targetLabel={nameOf(open.part) || MAKE_WORDS.thisSpot}
                 snippet=""
-                returnAdds
-                onAdd={add}
-                onCancel={() => setDraft(null)}
+                written={{ note, onNote: setNote }}
+                onAdd={(words) => {
+                  add(words);
+                  close();
+                }}
+                onCancel={close}
               />
             </div>
           </>
         )}
       </div>
-      {parts && !busy && (
+      {parts && (
         <PartKeys
-          names={parts.names}
-          onLight={(part) => setOver(part ? { x: 0, y: 0, part } : null)}
+          parts={parts}
+          disabled={busy}
+          onLight={(part) => setOver(part && !open ? { x: 0, y: 0, part } : null)}
           onPick={(part) => {
-            const spot = spotOn(parts, cells, part);
-            if (spot) setDraft({ ...spot, part });
+            const spot = spotOn(cells, parts, wholeOf(parts, part));
+            if (spot) start({ ...spot, part });
           }}
         />
       )}
@@ -157,17 +206,19 @@ function Veil({
   parts,
   cells,
   lit,
+  name,
 }: {
   parts: PictureParts;
   cells: readonly number[];
-  lit: number;
+  lit: ReadonlySet<number>;
+  name: string;
 }) {
   const draw = (canvas: HTMLCanvasElement | null) => {
     const pen = canvas?.getContext("2d");
     if (!pen) return;
     const dots = pen.createImageData(parts.columns, parts.rows);
     cells.forEach((cell, at) => {
-      dots.data[at * 4 + 3] = cell === lit ? 0 : VEIL;
+      dots.data[at * 4 + 3] = lit.has(cell) ? 0 : VEIL;
     });
     pen.putImageData(dots, 0, 0);
   };
@@ -175,7 +226,7 @@ function Veil({
     <canvas
       ref={draw}
       aria-hidden="true"
-      data-lit={lit}
+      data-lit={name}
       width={parts.columns}
       height={parts.rows}
       className="pointer-events-none absolute inset-0 size-full rounded-inset"
@@ -189,7 +240,7 @@ function Name({ spot, words }: { spot: Spot; words: string }) {
   return (
     <span
       aria-hidden="true"
-      className="pointer-events-none absolute z-10 max-w-[200px] -translate-y-[calc(100%+10px)] truncate rounded-full bg-ink px-2.5 py-1 text-faint font-medium text-paper-2"
+      className="pointer-events-none absolute z-10 max-w-[200px] -translate-y-[calc(100%+14px)] truncate rounded-full bg-ink px-2.5 py-1 text-faint font-medium text-paper-2"
       style={spot.x > 0.8 ? { right: "4px", top: `${spot.y * 100}%` } : at(spot)}
     >
       {words}
@@ -212,47 +263,58 @@ function Pin({ spot, number }: { spot: Spot; number: number }) {
   );
 }
 
-/** The parts by name: how the keyboard reaches one, and how anyone finds a small or hidden one. */
+/** The parts by name: how the keyboard reaches one, and how anyone finds a small or hidden one.
+ * They hold their place while the picture changes, so nothing around them moves. */
 function PartKeys({
-  names,
+  parts,
+  disabled,
   onLight,
   onPick,
 }: {
-  names: readonly string[];
+  parts: PictureParts;
+  disabled: boolean;
   onLight: (part: number) => void;
   onPick: (part: number) => void;
 }) {
   const [all, setAll] = useState(false);
-  const shown = all ? names : names.slice(0, MOST_NAMED_KEYS);
+  const list = useRef<HTMLUListElement>(null);
+  const ordered = frontFirst(parts);
+  const shown = all ? ordered : ordered.slice(0, MOST_NAMED_KEYS);
   return (
     <ul
+      ref={list}
       aria-label={MAKE_WORDS.partsLabel}
       className="m-0 flex max-w-[760px] list-none flex-wrap justify-center gap-1.5 p-0"
     >
-      {shown.map((name, place) => (
-        <li key={name}>
+      {shown.map((part) => (
+        <li key={part}>
           <button
             type="button"
             data-raw="chip"
-            aria-label={MAKE_WORDS.changePart(name)}
-            onPointerEnter={() => onLight(place + 1)}
+            disabled={disabled}
+            aria-label={MAKE_WORDS.changePart(parts.names[part - 1] ?? "")}
+            onPointerEnter={() => onLight(part)}
             onPointerLeave={() => onLight(0)}
-            onFocus={() => onLight(place + 1)}
+            onFocus={() => onLight(part)}
             onBlur={() => onLight(0)}
-            onClick={() => onPick(place + 1)}
-            className="inline-flex h-7 items-center rounded-full bg-paper-2 px-3 text-faint font-medium text-ink-2 shadow-(--shadow-line) transition-colors duration-150 hover:text-ink hover:shadow-(--shadow-edge) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            onClick={() => onPick(part)}
+            className="inline-flex h-7 items-center rounded-full bg-paper-2 px-3 text-faint font-medium text-ink-2 shadow-(--shadow-line) transition-colors duration-150 hover:text-ink hover:shadow-(--shadow-edge) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-50"
           >
-            {name}
+            {parts.names[part - 1]}
           </button>
         </li>
       ))}
-      {shown.length < names.length && (
+      {shown.length < ordered.length && (
         <li>
           <button
             type="button"
             data-raw="chip"
-            onClick={() => setAll(true)}
-            className="inline-flex h-7 items-center rounded-full px-3 text-faint font-medium text-ink-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            disabled={disabled}
+            onClick={() => {
+              setAll(true);
+              nextFrame(() => list.current?.querySelectorAll("button")[MOST_NAMED_KEYS]?.focus());
+            }}
+            className="inline-flex h-7 items-center rounded-full px-3 text-faint font-medium text-ink-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-50"
           >
             {MAKE_WORDS.moreParts}
           </button>

@@ -9,6 +9,8 @@ export interface Changing {
   /** One press, one change. */
   readonly id: string;
   readonly session: string;
+  readonly piece: string;
+  readonly startedAt: number;
   /** When the piece's newest version was made, and how many it had. */
   readonly newestAt: number;
   readonly count: number;
@@ -19,6 +21,12 @@ export interface Changing {
   readonly comments: readonly QueuedComment[];
 }
 
+/** A change as it is sent, stamped with the time. */
+export const begun = (asked: Omit<Changing, "startedAt">): Changing => ({
+  ...asked,
+  startedAt: Date.now(),
+});
+
 /**
  * Follows a change. A job counts as its own only when newer than the piece it changes: the list
  * this starts from can still be the last job's, which reads as working and then as over. `over` is
@@ -27,7 +35,7 @@ export interface Changing {
  */
 export function useChange(session: string | null, reread: () => Promise<unknown>) {
   const [changing, setChanging] = useState<Changing | null>(null);
-  const read = useTasks({ sessionId: session, running: !!changing });
+  const read = useTasks({ sessionId: changing?.session ?? session, running: !!changing });
   const jobs = (read.data?.tasks ?? []).filter((task) => !task.parent_id);
   const its = changing
     ? jobs.filter((job) => job.created_at > changing.newestAt && !changing.earlier.has(job.id))

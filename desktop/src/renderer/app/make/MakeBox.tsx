@@ -27,10 +27,10 @@ import {
   DEFAULT_VIDEO_RATIO,
   KIND_KEY_CH,
   type MakeKind,
-  RATIO_WORDS,
-  RATIOS,
+  type Shape,
+  SHAPE_WORDS,
+  SHAPES,
   ratioFrame,
-  type Ratio,
   sentenceKind,
   VIDEO_DURATIONS,
   VIDEO_RATIOS,
@@ -113,8 +113,8 @@ export function MakeBox({
   kinds: readonly MakeKind[];
   kind: MakeKind;
   onKind: (kind: MakeKind) => void;
-  ratio: Ratio;
-  onRatio: (ratio: Ratio) => void;
+  ratio: Shape;
+  onRatio: (ratio: Shape) => void;
   videoRatio?: VideoRatio;
   onVideoRatio?: (ratio: VideoRatio) => void;
   videoDuration?: VideoDuration;
@@ -379,8 +379,8 @@ function RatioKey({
   disabled,
   onPicked,
 }: {
-  ratio: Ratio;
-  onRatio: (ratio: Ratio) => void;
+  ratio: Shape;
+  onRatio: (ratio: Shape) => void;
   disabled: boolean;
   onPicked: () => void;
 }) {
@@ -393,12 +393,14 @@ function RatioKey({
           variant="ghost"
           size="sm"
           disabled={disabled}
-          aria-label={`${MAKE_WORDS.ratioLabel}: ${ratio}`}
+          aria-label={`${MAKE_WORDS.ratioLabel}: ${ratio === "auto" ? SHAPE_WORDS.auto : ratio}`}
           data-ratio-key=""
-          style={{ minWidth: "calc(4ch + 30px)" }}
+          style={{ minWidth: "calc(5ch + 30px)" }}
           className="mb-[7px] self-end"
         >
-          <span className="flex-1 text-left tabular-nums">{ratio}</span>
+          <span className="flex-1 text-left tabular-nums">
+            {ratio === "auto" ? MAKE_WORDS.shapeKey : ratio}
+          </span>
           <Icon name="down" size="xs" className="size-2.5 text-ink-3" />
         </Button>
       </DropdownMenuTrigger>
@@ -410,18 +412,24 @@ function RatioKey({
         <DropdownMenuRadioGroup
           value={ratio}
           onValueChange={(picked) => {
-            const one = RATIOS.find((r) => r === picked);
+            const one = SHAPES.find((shape) => shape === picked);
             if (!one) return;
             back.picked();
             onRatio(one);
           }}
         >
-          {RATIOS.map((one) => (
-            <DropdownMenuRadioItem key={one} value={one} aria-label={`${RATIO_WORDS[one]}, ${one}`}>
+          {SHAPES.map((one) => (
+            <DropdownMenuRadioItem
+              key={one}
+              value={one}
+              aria-label={one === "auto" ? SHAPE_WORDS.auto : `${SHAPE_WORDS[one]}, ${one}`}
+            >
               <span className="flex flex-1 items-center gap-2.5">
-                <ShapeMark ratio={one} />
-                <span className="flex-1">{RATIO_WORDS[one]}</span>
-                <span className="text-faint text-ink-3 tabular-nums">{one}</span>
+                {one === "auto" ? <span className="size-4 flex-none" /> : <ShapeMark ratio={one} />}
+                <span className="flex-1">{SHAPE_WORDS[one]}</span>
+                {one !== "auto" && (
+                  <span className="text-faint text-ink-3 tabular-nums">{one}</span>
+                )}
               </span>
             </DropdownMenuRadioItem>
           ))}
@@ -449,7 +457,7 @@ function useBackToField(toField: () => void) {
 }
 
 /** The shape itself, drawn. */
-function ShapeMark({ ratio }: { ratio: Ratio }) {
+function ShapeMark({ ratio }: { ratio: Shape }) {
   const [w, h] = ratioFrame(ratio);
   const long = Math.max(w, h);
   return (
