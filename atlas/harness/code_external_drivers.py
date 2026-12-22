@@ -611,22 +611,7 @@ class _AcpParser(_BaseParser):
             return [replace(failed, refusal=failed.refusal or "lost") if resuming else failed]
         result = as_dict(obj.get("result")) or {}
         if req_id == _ACP_INIT:
-            caps = as_dict(result.get("agentCapabilities")) or {}
-            base: JsonObject = {"cwd": self._cfg.workspace_root, "mcpServers": []}
-            if self._cfg.external_session_id and bool(caps.get("loadSession")):
-                self._loading = True
-                return [
-                    StdinWrite(
-                        _rpc(
-                            "session/load",
-                            {"sessionId": self._cfg.external_session_id, **base},
-                            _ACP_SESS,
-                        )
-                    )
-                ]
-            if self._cfg.external_session_id:
-                return [TurnDoneEvent(error="It can't load a conversation.", refusal="lost")]
-            return [StdinWrite(_rpc("session/new", base, _ACP_SESS))]
+            return [self._open_session(as_dict(result.get("agentCapabilities")) or {})]
         if req_id == _ACP_SESS:
             return self._after_session(result)
         return (
@@ -634,6 +619,17 @@ class _AcpParser(_BaseParser):
             if req_id == _ACP_TURN
             else []
         )
+
+    def _open_session(self, caps: JsonObject) -> DriverEvent:
+        """The program's own conversation of the chat, or a new one."""
+        base: JsonObject = {"cwd": self._cfg.workspace_root, "mcpServers": []}
+        kept = self._cfg.external_session_id
+        if kept is None:
+            return StdinWrite(_rpc("session/new", base, _ACP_SESS))
+        if not caps.get("loadSession"):
+            return TurnDoneEvent(error="It can't load a conversation.", refusal="lost")
+        self._loading = True
+        return StdinWrite(_rpc("session/load", {"sessionId": kept, **base}, _ACP_SESS))
 
     def _after_session(self, result: JsonObject) -> list[DriverEvent]:
         sid = text_at(result, "sessionId") or (self._cfg.external_session_id or "")

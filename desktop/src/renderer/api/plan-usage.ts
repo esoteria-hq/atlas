@@ -56,8 +56,8 @@ export const planNamed = (
   name: SubscriptionName | null | undefined,
 ): PlanUsageView | undefined => plans?.filter((plan) => plan.name === name).at(-1);
 
-/** The plan whose turn it is in a chat whose user chose `picked`: that one, or at its limit the other
- * their chats run on. */
+/** The plan whose turn it is in a chat whose user chose `picked`: that one, or at its limit the
+ * other their chats run on. */
 export function planAnswering(
   plans: readonly PlanUsageView[],
   picked: SubscriptionName | null,
