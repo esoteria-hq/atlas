@@ -75,6 +75,20 @@ against 25%) and still wrong somewhere almost every time.
 - A picky critic who saw 44 pictures shuffled would have sent 16 as they were, 15 after one small
   repair, and redone 13: 9 and 7 of the 16 were the first skill's and the new one's.
 
+## The other models, with the same skill
+
+Eight of the briefs, drawn on 2026-12-22 by ChatGPT (GPT-6) and Gemini from the same skill, each
+drawing seen and fixed at most twice. A Claude model judged the pairs blind, in both orders.
+
+| Drawn by | Against Claude's drawing | Against Gemini's image model | Against Gemini in code, no skill |
+|---|---|---|---|
+| ChatGPT | won 1, lost 7 | won 7, lost 1 | won 2, lost 6 |
+@@GEMINI@@
+
+ChatGPT's are clean and correct (every word and everything asked for was there) and less inventive.
+That is why every model draws and the choice of an image model stays
+(`docs/adr/2026-12-22-every-model-draws-pictures-in-code.md`).
+
 ## The judge was tested first
 
 47 pictures with known answers: 13 with faults planted in them (a crooked eye, `$4.05` for `$4.50`,
