@@ -14,12 +14,14 @@ import { useSaid } from "../../components/say";
 import { Button } from "../../components/ui/button";
 import { every, nextFrame } from "../../lib/timers";
 import { useNow } from "../../lib/use-now";
+import { waitWords } from "../../lib/wait-words";
 import { useConversationTarget } from "../../store/conversation";
 import { useNavigator } from "../../store/nav";
 import { useReach } from "../../store/reach";
 import { PieceCanvas } from "../files/PieceCanvas";
 import { type QueuedComment, ReviewCommentsTray } from "../files/ReviewCommentsTray";
 import {
+  jobWaitsOnUser,
   startSession,
   StatusLine,
   useChatStores,
@@ -222,6 +224,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     sessionId: openFace ? chatOf(openFace) : null,
     running: !!changingHere,
   }).data;
+  const asks = changingHere?.landedAt ? jobWaitsOnUser(jobs?.tasks ?? []) : null;
   const scrollAt = useRef(0);
   const galleryRead: GalleryRead = read.isError ? "failed" : read.isPending ? "loading" : "ready";
 
@@ -568,6 +571,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
                 }
                 onApply={changeOpened}
                 changing={changingHere}
+                asks={asks && waitWords(asks.wait_reason)}
                 notChanged={aside.notChanged}
                 quiet={!!writing || hasWords}
                 onOpenChat={() => navigator.go("session", { id: chatOf(shownFile) })}
@@ -729,6 +733,7 @@ function PictureToChange({
   onRemove,
   onApply,
   changing,
+  asks,
   notChanged,
   quiet,
   onOpenChat,
@@ -742,6 +747,8 @@ function PictureToChange({
   onRemove: (ids: ReadonlySet<string>) => void;
   onApply: () => void;
   changing: Changing | null;
+  /** What the change waits on the user for, asked in its chat. */
+  asks: string | null;
   notChanged: string | null;
   /** Another key than Apply is the one to press next. */
   quiet: boolean;
@@ -763,17 +770,15 @@ function PictureToChange({
       />
       <div className="flex w-full max-w-[640px] flex-col gap-2.5">
         <div className="flex min-h-[30px] flex-col justify-center gap-2">
-          {notChanged && !changing && (
+          {(asks || (notChanged && !changing)) && (
             <p role="alert" className="m-0 flex items-center gap-2 text-meta text-ink">
-              <span className="min-w-0 flex-1">
-                {notChanged} {said}
-              </span>
+              <span className="min-w-0 flex-1">{asks ?? `${notChanged} ${said ?? ""}`}</span>
               <Button variant="ghost" size="sm" className="flex-none" onClick={onOpenChat}>
                 {MAKE_WORDS.openChat}
               </Button>
             </p>
           )}
-          {changing ? (
+          {asks ? null : changing ? (
             <StatusLine line={null} note={`${changing.line} · ${soFar(changing.startedAt, now)}`} />
           ) : comments.length > 0 ? (
             <ReviewCommentsTray

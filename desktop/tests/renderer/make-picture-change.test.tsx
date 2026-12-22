@@ -325,3 +325,26 @@ it("queues a note left half written on one version when another is written on", 
   await waitFor(() => expect(pinned()).toHaveTextContent("stripes"));
   expect(pinned()).not.toHaveTextContent("greener");
 });
+
+it("says Atlas has a question about the change, and shows the version its answer brings", async () => {
+  const engine = new FakeEngine();
+  const { user } = await openBoy(engine);
+  await user.type(
+    screen.getByRole("textbox", { name: "Say what to change" }),
+    "a new shirt{Enter}",
+  );
+  await screen.findByText(/^Changing it · /);
+  const asked = { status: "waiting", wait_reason: "answer", created_at: MADE_AT + 50 } as const;
+  job(engine, "change-it", asked);
+  await act(() => vi.advanceTimersByTimeAsync(MAKING_EVERY_MS * 3));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Atlas has a question");
+  expect(screen.getByRole("button", { name: "Open the chat" })).toBeVisible();
+  job(engine, "change-it", { status: "running", created_at: MADE_AT + 50 });
+  await act(() => vi.advanceTimersByTimeAsync(MAKING_EVERY_MS * 2));
+  expect(screen.getByText(/^Changing it · /)).toBeVisible();
+  publish(engine, { name: "boy.png", session_id: CHAT, created_at: MADE_AT + 90 });
+  job(engine, "change-it", { status: "completed", created_at: MADE_AT + 50 });
+  await act(() => vi.advanceTimersByTimeAsync(MAKING_EVERY_MS * 2));
+  await waitFor(() => expect(versions()).toEqual(["v1", "v2"]));
+  expect(screen.queryByRole("alert")).toBeNull();
+});
