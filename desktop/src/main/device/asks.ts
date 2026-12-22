@@ -145,7 +145,10 @@ export const CONNECTOR_OF: Partial<Record<DeviceMethod, DeviceConnector>> = {
   "screen.hit_test": "mac_screen_control",
 };
 
-const BUILTIN_METHODS: ReadonlySet<string> = new Set<DeviceMethod>(["canvas.render"]);
+const BUILTIN_METHODS: ReadonlySet<string> = new Set<DeviceMethod>([
+  "canvas.render",
+  "picture.render",
+]);
 
 export const isDeviceMethod = (method: unknown): method is DeviceMethod =>
   typeof method === "string" &&

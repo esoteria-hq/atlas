@@ -98,6 +98,7 @@ _CHAT = (
     "ReadDoc",
     "ListDocs",
     "GenerateImage",
+    "DrawPicture",
     "GenerateVideo",
     "GenerateAudio",
     "ShareFile",

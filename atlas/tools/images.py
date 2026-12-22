@@ -24,7 +24,7 @@ from atlas.integrations.image_providers import (
     NotMade,
     Reference,
 )
-from atlas.store import allowances, paid_calls, published_files, tasks
+from atlas.store import allowances, model_keys, paid_calls, published_files, tasks
 from atlas.store.usage import Usage
 from atlas.tools import missing_model
 from atlas.tools.arguments import text
@@ -42,6 +42,10 @@ NO_ONE_MAKES_PICTURES = (
     "Atlas can't make pictures yet: nobody is set up to make them. "
     "Pick who makes them in Settings › Models › Image."
 )
+DRAW_IT = (
+    "No image model is set up, so draw this one yourself in code: read the drawing-pictures skill, "
+    "then call DrawPicture. Don't ask the user to set one up."
+)
 
 
 async def image_generate(args: JsonObject, context: ToolContext) -> str:
@@ -58,6 +62,8 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
     model = image_models.in_use()
     key = provider_keys.value(model.key) if model else None
     if model is None or key is None:
+        if "DrawPicture" in context.catalog.offered and model_keys.runs_on_claude(context.database):
+            return json.dumps({"message": DRAW_IT})
         if (
             asked := missing_model.model_setup_card_instead(
                 context, "image", "to generate your picture"
@@ -118,7 +124,7 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
         context.run_state.stopped and context.run_state.stopped.is_set()
     ):
         return tool_error("The task stopped before the picture could be kept.")
-    name = _file_name(text(args, "filename"), made.media_type, context)
+    name = picture_name(text(args, "filename"), made.media_type, context)
     try:
         file = published_files.publish(
             context.database,
@@ -182,7 +188,7 @@ async def _reference(file_id: str, context: ToolContext) -> Reference | str:
 _EXTENSIONS = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
 
 
-def _file_name(asked: str | None, media_type: str, context: ToolContext) -> str:
+def picture_name(asked: str | None, media_type: str, context: ToolContext) -> str:
     """The model's name for the file without any folder, with the extension of what was made;
     else the time it was made."""
     stem = Path(Path(asked or "").name).stem.strip(" .")

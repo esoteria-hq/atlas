@@ -49,3 +49,7 @@ desktop/native/conformance/windows-app-fixture/obj/
 
 # The private word list some guards read (tests/outside_words.py); never published
 /tests/outside_words.json
+
+# Eval runs (evals/drawn-pictures): drawings, and the turns its renders take
+/.evals/
+/evals/drawn-pictures/.turn*

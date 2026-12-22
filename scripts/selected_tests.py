@@ -123,6 +123,7 @@ KNOWN_DYNAMIC: dict[tuple[str, str], str] = {
     ("tests/evals/test_chat_next_steps.py", "spec_from_file_location"): BY_FOLDER,
     ("tests/evals/test_chat_titles.py", "spec_from_file_location"): BY_FOLDER,
     ("tests/evals/test_compose_reads_connection.py", "spec_from_file_location"): BY_FOLDER,
+    ("tests/evals/test_drawn_pictures.py", "spec_from_file_location"): BY_FOLDER,
     ("tests/evals/test_compression_summaries.py", "spec_from_file_location"): BY_FOLDER,
     ("tests/evals/test_user_stories.py", "spec_from_file_location"): BY_FOLDER,
     ("tests/evals/test_rolodex_score.py", "spec_from_file_location"): BY_FOLDER,

@@ -43,12 +43,13 @@ class ImageModelView(BaseModel):
 
 class ImageView(BaseModel):
     """Every model Atlas can make pictures with, in the order Settings lists them, and the id of
-    the one it makes them with now (None: nobody is set up, and a picture asked for says to pick
-    one here)."""
+    the one it makes them with now. With none (`chosen` null), Atlas `draws` pictures itself in
+    code while its chats run on Claude; else a picture asked for says to pick one here."""
 
     model_config = ConfigDict(extra="forbid")
 
     chosen: str | None
+    draws: bool = False
     models: list[ImageModelView]
 
 

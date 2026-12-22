@@ -1,0 +1,213 @@
+"""DrawPicture draws a page Atlas wrote on a connected desktop app, has it looked at three times at
+most, and keeps the picture with its page hidden beside it."""
+
+import base64
+import json
+import time
+from collections.abc import Callable
+from contextlib import closing
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import SecretStr
+
+from atlas.store import model_keys
+from atlas.store.db import connect
+from atlas.tools.draw_picture import NO_DESKTOP, OLD_DESKTOP
+from atlas.tools.images import DRAW_IT
+from tests.api.fake_mac import FakeMac, mac_on_the_line, start_run, tool_output
+from tests.api.message_uploads import PIXEL
+from tests.api.rpc import Json, Rpc
+from tests.api.tool_results import result_item
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall
+
+PAGE = "<body><h1>Spring dinner</h1></body>"
+DRAWN: Json = {
+    "media_type": "image/png",
+    "data": base64.b64encode(PIXEL).decode(),
+    "errors": [],
+    "cut_off": [],
+    "unfinished": False,
+}
+type Draw = Callable[..., Json]
+
+
+def _is_look(body: Json) -> bool:
+    return '"type": "input_image"' in json.dumps(body.get("input", []))
+
+
+@pytest.fixture
+def draw(client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI) -> Draw:
+    """Calls DrawPicture once in one chat: `mac` answers with `drawn` (None expects no ask), and
+    the call's result comes back with the ask it made under `asked`."""
+    session_id = rpc.call("session.create")["session_id"]
+    calls = iter(range(100))
+
+    def once(mac: FakeMac | None, args: Json, drawn: Json | None = None, look: str = "") -> Json:
+        call_id = f"draw-{next(calls)}"
+        fake_openai.reply(ToolCall("DrawPicture", args, call_id=call_id))
+        if look:
+            fake_openai.reply(look, when=_is_look)
+        fake_openai.reply("Done.")
+        rpc.call("prompt.submit", {"session_id": session_id, "text": "a poster for our dinner"})
+        asked: Json = {}
+        if mac is not None and drawn is not None:
+            asked = mac.next_ask()
+            mac.answer(asked, drawn)
+        rpc.events_until_complete()
+        out: Json = json.loads(result_item(fake_openai, call_id)["output"])
+        return {**out, "asked": asked}
+
+    return once
+
+
+def test_a_drawing_is_looked_at_changed_and_kept_with_its_page(
+    client: TestClient, rpc: Rpc, draw: Draw
+) -> None:
+    with mac_on_the_line(client) as mac:
+        first = draw(
+            mac,
+            {"html": PAGE, "aspect_ratio": "3:4", "filename": "dinner.png"},
+            DRAWN,
+            look="READS AS: a poster.",
+        )
+        assert first["asked"]["method"] == "picture.render"
+        assert first["asked"]["params"] == {"html": PAGE, "width": 900, "height": 1200}
+        assert first["seen"] == "READS AS: a poster."
+        assert first["looks_left"] == 2
+
+        edits = [{"old_string": "Spring dinner", "new_string": "Founders dinner"}]
+        kept = draw(
+            mac,
+            {"drawing": first["drawing"], "edits": edits, "finish": True},
+            DRAWN,
+        )
+        assert "Founders dinner" in kept["asked"]["params"]["html"]
+        assert kept["file"]["name"] == "dinner.png"
+
+        files = rpc.call("artifact.list")["files"]
+        assert [file["name"] for file in files] == ["dinner.png"]
+
+        # Any later chat changes the same picture: its id answers the page it was drawn from.
+        again = draw(None, {"drawing": kept["file"]["id"]})
+        assert "Founders dinner" in again["html"]
+        assert again["aspect_ratio"] == "3:4"
+
+        # A change keeps the picture's name, so Make shows it as the next version.
+        edits = [{"old_string": "Founders", "new_string": "Autumn"}]
+        changed = draw(
+            mac,
+            {"drawing": again["drawing"], "edits": edits, "finish": True, "filename": "new.png"},
+            DRAWN,
+        )
+        assert changed["file"]["name"] == "dinner.png"
+
+
+def test_an_edit_that_does_not_match_once_changes_nothing(client: TestClient, draw: Draw) -> None:
+    with mac_on_the_line(client) as mac:
+        first = draw(mac, {"html": PAGE}, DRAWN, look="Fine.")
+        missed = draw(
+            None,
+            {
+                "drawing": first["drawing"],
+                "edits": [
+                    {"old_string": "Spring", "new_string": "Autumn"},
+                    {"old_string": "supper", "new_string": "lunch"},
+                ],
+            },
+        )
+        assert "0 times" in missed["error"]
+        assert "Spring dinner" in draw(None, {"drawing": first["drawing"]})["html"]
+
+
+@pytest.mark.parametrize("finish", [False, True])
+def test_a_page_whose_script_stopped_is_neither_looked_at_nor_kept(
+    client: TestClient, rpc: Rpc, draw: Draw, *, finish: bool
+) -> None:
+    stopped = {**DRAWN, "errors": ["Uncaught SyntaxError: Identifier 'top' has already been …"]}
+    with mac_on_the_line(client) as mac:
+        out = draw(mac, {"html": PAGE, "finish": finish}, stopped)
+    assert "script stopped" in out["message"]
+    assert "seen" not in out
+    assert rpc.call("artifact.list")["files"] == []
+
+
+def test_svg_that_cannot_be_read_spends_no_look(client: TestClient, draw: Draw) -> None:
+    garbled = {**DRAWN, "errors": ['Error: <feTurbulence> attribute seed: Trailing garbage, "3/".']}
+    with mac_on_the_line(client) as mac:
+        first = draw(mac, {"html": PAGE}, garbled)
+        assert "Quote every attribute" in first["message"]
+        assert "seen" not in first
+        fixed = {"drawing": first["drawing"], "html": PAGE + "<p>fixed</p>"}
+        assert draw(mac, fixed, DRAWN, look="Fine.")["looks_left"] == 2
+
+
+def test_a_drawing_gets_three_looks(client: TestClient, draw: Draw) -> None:
+    with mac_on_the_line(client) as mac:
+        out = draw(mac, {"html": PAGE}, DRAWN, look="Look 1")
+        for look in (2, 3):
+            page = PAGE.replace("Spring", f"Spring {look}")
+            out = draw(mac, {"drawing": out["drawing"], "html": page}, DRAWN, look=f"Look {look}")
+        assert out["looks_left"] == 0
+        assert "finish true" in out["next"]
+        fourth = draw(mac, {"drawing": out["drawing"], "html": PAGE + "<p>4</p>"}, DRAWN)
+        assert "seen" not in fourth
+        assert "No looks are left" in fourth["message"]
+
+
+def test_with_no_desktop_app_on_the_line_it_says_to_open_atlas(draw: Draw) -> None:
+    assert draw(None, {"html": PAGE})["error"] == NO_DESKTOP
+
+
+def test_an_app_too_old_to_draw_is_to_be_updated(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client) as mac:
+        start_run(fake_openai, rpc, "DrawPicture", {"html": PAGE})
+        mac.refuse(mac.next_ask(), "bad_request", "This computer can't do picture.render.")
+        rpc.events_until_complete()
+    assert tool_output(fake_openai)["error"] == OLD_DESKTOP
+
+
+def test_a_placed_picture_must_be_one_the_chat_reaches(client: TestClient, draw: Draw) -> None:
+    with mac_on_the_line(client):
+        out = draw(None, {"html": '<img src="picture:nobodys">'})
+    assert "No picture 'nobodys'" in out["error"]
+
+
+def test_on_claude_with_no_image_model_atlas_draws_and_asks_for_no_setup(
+    rpc: Rpc, fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def on_claude(_database: Any) -> bool:
+        return True
+
+    monkeypatch.setattr(model_keys, "runs_on_claude", on_claude)
+    fake_openai.reply(ToolCall("GenerateImage", {"description": "a fox"}, call_id="make"))
+    fake_openai.reply("Done.")
+    session_id = rpc.call("session.create")["session_id"]
+    rpc.submit(session_id, "Make a picture: a fox")
+    assert json.loads(result_item(fake_openai, "make")["output"]) == {"message": DRAW_IT}
+    assert rpc.call("image.get")["draws"] is True
+
+
+@pytest.mark.parametrize(
+    ("provider", "model", "claude"),
+    [
+        ("anthropic", "claude-opus-5-5", True),
+        ("openrouter", "anthropic/claude-sonnet-5.5", True),
+        ("openai", "gpt-6-luna", False),
+    ],
+)
+def test_the_users_own_key_runs_on_claude_by_its_model(
+    rpc: Rpc, provider: str, model: str, *, claude: bool
+) -> None:
+    with closing(connect()) as database:
+        assert not model_keys.runs_on_claude(database)
+        key = SecretStr("sk-made-up-1234567890")
+        model_keys.save(database, provider, model, key, now=time.time())
+        assert model_keys.runs_on_claude(database) is claude
+        model_keys.choose_subscription(database, "claude", now=time.time())
+        assert model_keys.runs_on_claude(database)
+        model_keys.choose_subscription(database, "chatgpt", now=time.time())
+        assert not model_keys.runs_on_claude(database)

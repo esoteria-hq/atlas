@@ -734,6 +734,12 @@ Authors (https://github.com/marcologous/hanken-grotesk), under the SIL Open Font
 1.1. The licence is beside the files, in `HankenGrotesk-OFL.txt`. (Hosted Atlas uses Satoshi, whose
 licence does not allow sharing its files, so this copy uses Hanken Grotesk.)
 
+`desktop/resources/picture-fonts/`: the typefaces a picture Atlas draws in code can name, each the
+Latin subset Google Fonts serves, unchanged. Archivo, Bricolage Grotesque, Jost, Fraunces, Bodoni
+Moda, EB Garamond, Rubik Mono One, Poiret One, Fredoka, Caveat and JetBrains Mono are under the SIL
+Open Font License, Version 1.1; Ultra and Yellowtail are under the Apache License, Version 2.0. Each
+licence, with its copyright line, is in `desktop/resources/picture-fonts/licenses/`.
+
 ## Vendor skills under open licences
 
 Some connector skills are a vendor's own skills for its product, copied from the vendor's public

@@ -6954,10 +6954,9 @@ export type CoreDeviceMethod =
   | "screen.scroll"
   | "screen.key"
   | "screen.type"
-  | "screen.hit_test"
-  | "canvas.render";
+  | "screen.hit_test";
 
-export type DeviceMethod = CoreDeviceMethod | CodeDeviceMethod;
+export type DeviceMethod = CoreDeviceMethod | CodeDeviceMethod | DrawingMethod;
 
 export type DeviceParams =
   | ObsidianSearchParams
@@ -7024,7 +7023,7 @@ export type DeviceParams =
   | AppsFocusParams
   | AppsWaitParams
   | ScreenDeviceParams
-  | CanvasRenderParams;
+  | DrawingParams;
 
 export type DeviceResult =
   | ObsidianSearchResult
@@ -7080,7 +7079,7 @@ export type DeviceResult =
   | AppsFocusResult
   | AppsWaitResult
   | ScreenDeviceResult
-  | CanvasRenderResult;
+  | DrawingResult;
 
 /**
  * What the Device found or did for the ask with this id; the engine checks `result` against
@@ -7267,6 +7266,41 @@ export interface DocSaveResult {
   doc: DocView | null;
   refused: string | null;
 }
+
+// atlas.api.contracts.drawn_pictures: A picture Atlas drew in code, on the wire: the page it wrote
+// goes to the desktop app, which draws it in a hidden, sandboxed window and answers the still
+// picture.
+
+export type DrawnPictureType = "image/png" | "image/jpeg";
+
+/**
+ * Draw `html`, one page that loads nothing, at `width` by `height` CSS pixels; the picture has
+ * twice as many on each side.
+ */
+export interface PictureRenderParams {
+  html: string;
+  width: number;
+  height: number;
+}
+
+/**
+ * The picture in base64 (a JPEG when its PNG is too big to send), and what went wrong drawing
+ * it: the page's own `errors`, the words the picture's edge cuts off, and whether the page said it
+ * was still drawing (`window.drawing`) when time ran out.
+ */
+export interface PictureRenderResult {
+  media_type: DrawnPictureType;
+  data: string;
+  errors: string[];
+  cut_off: string[];
+  unfinished: boolean;
+}
+
+export type DrawingMethod = "canvas.render" | "picture.render";
+
+export type DrawingParams = CanvasRenderParams | PictureRenderParams;
+
+export type DrawingResult = CanvasRenderResult | PictureRenderResult;
 
 // atlas.api.contracts.embeddings: Settings › Models › Embeddings on the wire: local ONNX embedding
 // models with their downloads, cloud embedding providers with whether their key is present, and the
@@ -8386,11 +8420,12 @@ export interface ImageModelView {
 
 /**
  * Every model Atlas can make pictures with, in the order Settings lists them, and the id of
- * the one it makes them with now (None: nobody is set up, and a picture asked for says to pick
- * one here).
+ * the one it makes them with now. With none (`chosen` null), Atlas `draws` pictures itself in
+ * code while its chats run on Claude; else a picture asked for says to pick one here.
  */
 export interface ImageView {
   chosen: string | null;
+  draws?: boolean;
   models: ImageModelView[];
 }
 
@@ -20620,6 +20655,8 @@ export interface DeviceMethods {
   "obsidian.search": { params: ObsidianSearchParams; result: ObsidianSearchResult };
   /** Create, append or edit in the same vault; edits require the read fingerprint. */
   "obsidian.write": { params: ObsidianWriteParams; result: ObsidianWriteResult };
+  /** Draw a page Atlas wrote in a hidden sandboxed window and return it as a still picture. */
+  "picture.render": { params: PictureRenderParams; result: PictureRenderResult };
   /** Click a global screen coordinate under an approved foreground lease. */
   "screen.click": { params: ScreenClickParams; result: ScreenActedResult };
   /** Drag between two global screen coordinates under an approved foreground lease. */

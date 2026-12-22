@@ -8,6 +8,7 @@ import json
 import os
 import subprocess
 import sys
+from contextlib import closing
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,7 @@ from atlas.harness.claude_subscription import NO_AGENT_SDK, NOT_INSTALLED
 from atlas.harness.claude_turns import NOT_ATLAS
 from atlas.integrations import image_providers
 from atlas.store.db import connect
+from atlas.tools.images import DRAW_IT
 from tests.api.google_accounts import connect_google
 from tests.api.rpc import Rpc
 from tests.fakes.clock import MovableClock
@@ -281,23 +283,28 @@ def test_a_message_sent_during_a_claude_tool_call_reuses_the_warm_session(
     ]
 
 
-def test_a_picture_asked_for_on_the_plan_with_no_image_key_shows_a_model_setup_card(
+def test_a_picture_asked_for_on_the_plan_with_no_image_key_is_for_atlas_to_draw(
     rpc: Rpc, fake_claude: FakeClaude, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     fox = {"description": "A red fox in snow."}
     make = {"namespace": "atlas", "toolName": "image_generate", "arguments": fox}
-    fake_claude.turn(Step(_atlas("CallDynamicTool", make, "toolu_fox")))
+    fake_claude.turn(
+        Step(_atlas("CallDynamicTool", make, "toolu_fox")),
+        Step(_said("I'll draw it.")),
+    )
 
     session = rpc.call("session.create")["session_id"]
     events = rpc.submit(session, "Make me a picture of a red fox")
 
-    cards = rpc.call("model_setup_card.list", {"session_id": session})["cards"]
-    assert len(cards) == 1
-    assert cards[0]["capability"] == "image"
-    assert cards[0]["tool_call_id"] == "toolu_fox"
-    assert cards[0]["state"] == "waiting"
-    assert any(event.get("type") == "model_setup.card" for event in events)
+    # Anthropic makes no image model, so no setup card asks for one: Atlas draws it (DrawPicture).
+    assert rpc.call("model_setup_card.list", {"session_id": session})["cards"] == []
+    assert not any(event.get("type") == "model_setup.card" for event in events)
+    with closing(connect()) as database:
+        said = database.execute(
+            "SELECT content FROM messages WHERE tool_call_id='toolu_fox'"
+        ).fetchone()
+    assert json.loads(said[0]) == {"message": DRAW_IT}
 
 
 def test_a_picture_asked_for_on_the_plan_is_made_by_the_provider_picked_in_settings_image(
