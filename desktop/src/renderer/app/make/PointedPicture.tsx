@@ -201,7 +201,7 @@ export function PointedPicture({
   );
 }
 
-/** Everything but the lit part, darkened: one dot a cell, which the browser smooths as it scales. */
+/** Everything but the lit part, darkened: one dot a cell, smoothed as the browser scales it. */
 function Veil({
   parts,
   cells,
@@ -255,7 +255,7 @@ function Pin({ spot, number }: { spot: Spot; number: number }) {
     <span
       aria-hidden="true"
       data-pin={number}
-      className="pointer-events-none absolute z-10 grid size-6 -translate-1/2 place-items-center rounded-full bg-ink text-faint font-medium text-paper-2 tabular-nums shadow-[0_0_0_2px_var(--color-paper-2)]"
+      className="pointer-events-none absolute z-10 grid size-6 -translate-1/2 place-items-center rounded-full bg-ink text-faint font-medium text-paper-2 tabular-nums ring-2 ring-paper-2"
       style={at(spot)}
     >
       {number}

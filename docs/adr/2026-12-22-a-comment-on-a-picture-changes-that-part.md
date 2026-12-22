@@ -33,6 +33,10 @@ point at one, and proof that the others stayed.
 - **A picture an image model made takes comments too**, by place alone: it goes back to that model
   as a reference with what to change and where. Nothing is measured there, because it is painted
   again.
+- **The wait shows the drafts.** A picture takes minutes, so Make shows each draft as the picture is
+  drawn, and the parts of a change's draft in place. The desktop asks for them again while a make is
+  under way (`src/renderer/api/picture-drafts.ts`, registered in `READS_AGAIN` in
+  `desktop/lint/config.mjs`), and stops when it ends or a read fails.
 
 ## Considered options
 

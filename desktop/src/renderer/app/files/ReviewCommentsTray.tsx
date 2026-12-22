@@ -1,4 +1,5 @@
-// Pinned review comments on an open Doc, Canvas or picture, drafted one by one and applied in one pass.
+// Pinned review comments on an open Doc, Canvas or picture, drafted one by one and applied in
+// one pass.
 import { useRef, useState } from "react";
 import type { ReviewComment } from "../../../contract/generated";
 import { Icon } from "../../components/icon";

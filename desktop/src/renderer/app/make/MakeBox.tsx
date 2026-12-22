@@ -463,7 +463,7 @@ function ShapeMark({ ratio }: { ratio: Shape }) {
   return (
     <span aria-hidden="true" className="grid size-4 flex-none place-items-center">
       <i
-        className="block rounded-[2px] shadow-[inset_0_0_0_1.5px_var(--color-ink-3)]"
+        className="box-border block border-[1.5px] border-ink-3"
         style={{ width: `${(16 * w) / long}px`, height: `${(16 * h) / long}px` }}
       />
     </span>

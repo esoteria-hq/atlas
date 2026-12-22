@@ -28,7 +28,7 @@ JUDGE = "claude-opus-5-6"
 MARKS = ("asked", "words", "sound", "made", "chosen")
 # What `claude plugin eval` runs at once at most; more cases than this go to a second one.
 _AT_ONCE = 8
-_ATLAS = (
+ATLAS_PROMPT = (
     "You are Atlas, an assistant working for one user in a desktop app. The user asked for "
     "something on the app's Make page. They see only the finished picture and your one-line reply "
     "at the end. Nobody can answer questions; decide and make it. No image model is set up, so "
@@ -135,7 +135,7 @@ def plugin(version: str, skill: Path | None, chosen: dict[str, Json], model: str
             "allowed_tools: [Skill, Read]",
             f"tags: [{case['kind']}, half{number % 2}]",
             f"env: {{EVAL_CASE: {name}}}",
-            f"append_system_prompt: {json.dumps(_ATLAS)}",
+            f"append_system_prompt: {json.dumps(ATLAS_PROMPT)}",
         ]
         (folder / "prompt.md").write_text("---\n" + "\n".join(front) + f"\n---\n{asks[name]}\n")
         for mark, criteria in graders(case).items():

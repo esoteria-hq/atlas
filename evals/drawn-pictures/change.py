@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from claude_cli import clean_environment
-from suite import _ATLAS, REPO, RUNS
+from suite import ATLAS_PROMPT, REPO, RUNS
 
 from atlas.tools.picture_changes import Parts, moved
 
@@ -52,7 +52,7 @@ CASES: dict[str, tuple[str, str, list[tuple[tuple[str, ...], str]]]] = {
 
 def _claude(ask: str, model: str, effort: str, server: Json) -> Json:
     skill = (SKILL / "SKILL.md").read_text()
-    system = f"{_ATLAS}\n\nThe skill, loaded:\n\n{skill}"
+    system = f"{ATLAS_PROMPT}\n\nThe skill, loaded:\n\n{skill}"
     began = time.monotonic()
     done = subprocess.run(
         [
