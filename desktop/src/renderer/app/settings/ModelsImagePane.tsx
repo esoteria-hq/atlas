@@ -32,10 +32,16 @@ export function ImagePane() {
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="text-faint font-medium text-ink-3">Active image model</span>
           <span className="truncate text-body font-medium text-ink">
-            {active ? `${active.provider.name} · ${active.model || active.name}` : "Not configured"}
+            {active
+              ? `${active.provider.name} · ${active.model || active.name}`
+              : view.draws
+                ? "Atlas draws pictures itself, in code"
+                : "Not configured"}
           </span>
         </div>
-        <StatusDot tone={active ? "ok" : "muted"}>{active ? "Connected" : "Inactive"}</StatusDot>
+        <StatusDot tone={active || view.draws ? "ok" : "muted"}>
+          {active ? "Connected" : view.draws ? "On" : "Inactive"}
+        </StatusDot>
       </div>
 
       <Group title="Providers" anchor="image-providers">
