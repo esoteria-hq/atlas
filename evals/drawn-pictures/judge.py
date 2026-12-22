@@ -1,8 +1,8 @@
-"""Judges two runs' pictures blind: each pair is shown twice, once in each order, by a model that
-didn't draw them, and counts as a win only when both orders agree. Also makes the sheet to look at,
+"""Judges two versions' pictures blind: each pair is shown twice, once in each order, by a model
+that didn't draw them, and is a win only when both orders agree. Also makes the sheet to look at,
 which decides what ships: a judge finds faults, people decide taste.
 
-PYTHONPATH=. uv run python evals/drawn-pictures/judge.py <run> <run> [--judge claude-fable-5-2]
+PYTHONPATH=. uv run python evals/drawn-pictures/judge.py <version> <version> [--set test]
 """
 
 import argparse
@@ -15,8 +15,8 @@ from pathlib import Path
 from typing import Any
 
 from claude_cli import ask
-from draw import HERE, RUNS, briefs
 from PIL import Image, ImageDraw
+from suite import JUDGE, RUNS, cases, shape_asked
 
 type Json = dict[str, Any]
 type Verdict = tuple[str, int, str]
@@ -32,22 +32,29 @@ Answer with one line of JSON only: {"winner": "first" | "second" | "tie", "margi
 _CELL = 380
 
 
-def verdict(judge: str, words: str, first: str, second: str, label: str) -> Verdict:
-    """Which run's picture the judge would use, by how much and why."""
-    shown = [RUNS / run / label / "picture.png" for run in (first, second)]
-    said = ask(judge, _JUDGE, [f"The request: {words}", "First:", shown[0], "Second:", shown[1]])
+def pictures(version: str) -> dict[tuple[str, str], Path]:
+    """The version's kept pictures, by case and number."""
+    kept = sorted((RUNS / version / "pictures").glob("*/*/picture.png"))
+    return {(each.parent.parent.name, each.parent.name): each for each in kept}
+
+
+def verdict(judge: str, case: Json, first: Path, second: Path) -> Verdict:
+    """Which of the two the judge would use, by how much and why."""
+    request = f"The request: {case['ask']}{shape_asked(case)}"
+    said = ask(judge, _JUDGE, [request, "First:", first, "Second:", second])
     found = re.search(r"\{.*\}", said, re.S)
     if found is None:
         raise ValueError(f"no verdict in {said[:200]!r}")
     answer: Json = json.loads(found.group())
-    winner = {"first": first, "second": second}.get(answer["winner"], "tie")
-    return winner, int(answer["margin"]), str(answer["why"])
+    return str(answer["winner"]), int(answer["margin"]), str(answer["why"])
 
 
-def settled(verdicts: list[Verdict]) -> str:
-    """The run both orders chose; a tie when they differ or either is one."""
-    winners = {winner for winner, _, _ in verdicts}
-    return winners.pop() if len(winners) == 1 else "tie"
+def settled(shown_first: str, shown_second: str) -> str:
+    """`after`, `before` or `tie`, from one verdict with `before` shown first and one with it shown
+    second. A win needs both; a tie is when they differ or either is one."""
+    one = {"first": "before", "second": "after"}.get(shown_first, "tie")
+    other = {"first": "after", "second": "before"}.get(shown_second, "tie")
+    return one if one == other else "tie"
 
 
 def sign_test(wins: int, losses: int) -> float:
@@ -59,14 +66,15 @@ def sign_test(wins: int, losses: int) -> float:
     return min(1.0, 2 * tail / 2**pairs)
 
 
-def sheet(runs: list[str], labels: list[str], out: Path) -> None:
-    """One row a run, one column a brief."""
-    page = Image.new("RGB", (_CELL * len(labels), (_CELL + 18) * len(runs)), "#777777")
+def sheet(versions: list[str], shown: list[tuple[str, str]], out: Path) -> None:
+    """One row a version, one column a picture."""
+    page = Image.new("RGB", (_CELL * len(shown), (_CELL + 18) * len(versions)), "#777777")
     pen = ImageDraw.Draw(page)
-    for row, run in enumerate(runs):
-        for column, label in enumerate(labels):
-            pen.text((column * _CELL + 4, row * (_CELL + 18) + 3), f"{run} {label}", fill="white")
-            picture = Image.open(RUNS / run / label / "picture.png").convert("RGB")
+    for row, version in enumerate(versions):
+        for column, which in enumerate(shown):
+            at = (column * _CELL + 4, row * (_CELL + 18) + 3)
+            pen.text(at, f"{version} {which[0]}", fill="white")
+            picture = Image.open(pictures(version)[which]).convert("RGB")
             picture.thumbnail((_CELL - 6, _CELL - 6))
             page.paste(picture, (column * _CELL + 3, row * (_CELL + 18) + 18))
     page.save(out, quality=86)
@@ -76,51 +84,38 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("before")
     parser.add_argument("after")
-    parser.add_argument("--judge", default="claude-fable-5-2")
+    parser.add_argument("--set", default="every", help="train, test, every, or names with commas")
+    parser.add_argument("--judge", default=JUDGE)
     asked = parser.parse_args()
-    before, after = asked.before, asked.after
-    words = {label: f"{what} (shape {ratio})" for label, ratio, what in briefs("every")}
-    labels = [
-        label
-        for label in words
-        if all((RUNS / run / label / "picture.png").exists() for run in (before, after))
-    ]
-    orders = [(before, after), (after, before)]
+    chosen = cases(asked.set)
+    before, after = pictures(asked.before), pictures(asked.after)
+    shown = [which for which in before if which in after and which[0] in chosen]
     with ThreadPoolExecutor(16) as pool:
         going = {
-            label: [
-                pool.submit(verdict, asked.judge, words[label], first, second, label)
-                for first, second in orders
+            which: [
+                pool.submit(verdict, asked.judge, chosen[which[0]], first[which], second[which])
+                for first, second in ((before, after), (after, before))
             ]
-            for label in labels
+            for which in shown
         }
-        verdicts = {label: [each.result() for each in both] for label, both in going.items()}
-    outcomes = {label: settled(both) for label, both in verdicts.items()}
+        verdicts = {which: [each.result() for each in both] for which, both in going.items()}
+    outcomes = {which: settled(both[0][0], both[1][0]) for which, both in verdicts.items()}
     count = Counter(outcomes.values())
-    for label in labels:
-        print(f"{label:4} {outcomes[label]:16} {verdicts[label][0][2]}")
+    for which in shown:
+        print(f"{'/'.join(which):22} {outcomes[which]:7} {verdicts[which][0][2]}")
     result = {
-        "before": before,
-        "after": after,
+        "before": asked.before,
+        "after": asked.after,
         "judge": asked.judge,
-        "pairs": len(labels),
-        "wins": {name: count[name] for name in (before, after, "tie")},
-        "sign_test_p": round(sign_test(count[after], count[before]), 3),
-        "verdicts": verdicts,
-        "drawing": {
-            run: {
-                label: json.loads((RUNS / run / label / "summary.json").read_text())
-                for label in labels
-            }
-            for run in (before, after)
-        },
+        "pairs": len(shown),
+        "won": {name: count[name] for name in ("before", "after", "tie")},
+        "sign_test_p": round(sign_test(count["after"], count["before"]), 3),
+        "verdicts": {"/".join(which): both for which, both in verdicts.items()},
     }
-    named = f"{before}-against-{after}"
-    (HERE / "results" / f"{named}.json").write_text(
-        json.dumps(result, indent=1, ensure_ascii=False) + "\n"
-    )
-    sheet([before, after], labels, RUNS / f"{named}.jpg")
-    print(json.dumps({key: result[key] for key in ("pairs", "wins", "sign_test_p")}))
+    named = f"{asked.before}-against-{asked.after}-{asked.set}"
+    (RUNS / f"{named}.json").write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n")
+    sheet([asked.before, asked.after], shown, RUNS / f"{named}.jpg")
+    print(json.dumps({key: result[key] for key in ("pairs", "won", "sign_test_p")}))
     print(f"look at them: {RUNS / named}.jpg")
 
 

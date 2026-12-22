@@ -7284,9 +7284,47 @@ export interface PictureRenderParams {
 }
 
 /**
- * The picture in base64 (a JPEG when its PNG is too big to send), and what went wrong drawing
- * it: the page's own `errors`, the words the picture's edge cuts off, and whether the page said it
- * was still drawing (`window.drawing`) when time ran out.
+ * What a user can point at in a picture Atlas drew: the things its page names, and which of
+ * them is on top at each cell of a grid laid over it, row by row. The `runs` are pairs: a name's
+ * place counted from one, or 0 for nothing named, then how many cells it goes on for. `within`
+ * gives, for each name, the place of the thing it is a piece of (a boy's T-shirt), or 0.
+ */
+export interface PictureParts {
+  names: string[];
+  within: number[];
+  columns: number;
+  rows: number;
+  runs: number[];
+}
+
+/** A picture's parts; None for one not drawn in code, or drawn with nothing named. */
+export interface PicturePartsResult {
+  parts: PictureParts | null;
+}
+
+export interface PictureDraftParams {
+  session_id: string;
+}
+
+/**
+ * A drawing as it is so far, small: which draft it is, counted from one, a JPEG, and the chat's
+ * job that drew it, since what an earlier job drew is no draft of the picture waited for now.
+ */
+export interface PictureDraftView {
+  number: number;
+  jpeg: string;
+  job: string;
+}
+
+/** What a chat is drawing now; None before its first draft and once the picture is kept. */
+export interface PictureDraftResult {
+  draft: PictureDraftView | null;
+}
+
+/**
+ * The picture in base64 (a JPEG when its PNG is too big to send), what a user can point at in
+ * it, and what went wrong drawing it: the page's own `errors`, the words the picture's edge cuts
+ * off, and whether the page said it was still drawing (`window.drawing`) when time ran out.
  */
 export interface PictureRenderResult {
   media_type: DrawnPictureType;
@@ -7294,6 +7332,7 @@ export interface PictureRenderResult {
   errors: string[];
   cut_off: string[];
   unfinished: boolean;
+  parts?: PictureParts | null;
 }
 
 export type DrawingMethod = "canvas.render" | "picture.render";
@@ -15214,7 +15253,20 @@ export interface CanvasReviewComment {
   note: string;
 }
 
-export type ReviewComment = DocReviewComment | CanvasReviewComment;
+/**
+ * One pinned user comment on a picture, for a batch revision: where they clicked, as shares of
+ * its width and height, and what is there, when Atlas drew it and named its parts.
+ */
+export interface PictureReviewComment {
+  kind: "picture";
+  file_id: string;
+  x: number;
+  y: number;
+  part?: string;
+  note: string;
+}
+
+export type ReviewComment = DocReviewComment | CanvasReviewComment | PictureReviewComment;
 
 /** The user's message. Edit and regenerate send it in place of one of the user's messages. */
 export interface PromptSubmitParams {
@@ -15242,7 +15294,7 @@ export interface PromptSubmitParams {
   on_screen?: OnScreen | null;
   /** The part of a Canvas the user clicked before typing, which the message is about. */
   canvas_selection?: CanvasSelection | null;
-  /** Pinned comments on an open Doc or Canvas to apply in one pass. */
+  /** Pinned comments on an open Doc, Canvas or picture to apply in one pass. */
   review_comments?: ReviewComment[];
   /**
    * The result card the user attached to this message (Ask Atlas on a card): its evidence and files
@@ -18536,6 +18588,10 @@ export interface RpcMethods {
   "artifact.get": { params: ArtifactParams; result: ArtifactGetResult };
   /** Retained results without waking EC2. */
   "artifact.list": { params: ArtifactListParams; result: ArtifactListResult };
+  /** The picture a chat is drawing in code now, as its latest draft came out. */
+  "artifact.picture_draft": { params: PictureDraftParams; result: PictureDraftResult };
+  /** The named parts of a picture Atlas drew in code, and where each is. */
+  "artifact.picture_parts": { params: ArtifactParams; result: PicturePartsResult };
   /** Retained PDF preview chunk; a Drive file's pages as it is now. */
   "artifact.preview": { params: ArtifactReadParams; result: ArtifactPreviewResult };
   /** Publish a retained task file. */

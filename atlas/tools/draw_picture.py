@@ -5,13 +5,14 @@ most, before the picture is kept as the task's file. The page is kept beside the
 hidden copy, so a later chat changes the same drawing
 (docs/adr/2026-12-22-a-claude-atlas-draws-pictures-in-code.md)."""
 
+import asyncio
 import base64
 import hashlib
 import json
 import re
 import uuid
 from collections import OrderedDict
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Literal, cast
 
@@ -25,6 +26,7 @@ from atlas.store import published_files, tasks
 from atlas.tools.arguments import text
 from atlas.tools.chat_pictures import reached
 from atlas.tools.images import picture_name
+from atlas.tools.picture_changes import Parts, moved
 from atlas.tools.registry import (
     Effects,
     JsonObject,
@@ -73,7 +75,19 @@ class _Draft:
     filename: str | None = None
     # The name of the kept picture this changes, which its next version keeps.
     changes: str | None = None
+    # That picture as the user has it, which every draw is measured against.
+    before: bytes | None = None
     looks: int = 0
+
+
+class _Parts(BaseModel):
+    """The things the page names, on a grid (`contracts.drawn_pictures.PictureParts`)."""
+
+    names: list[str]
+    within: list[int]
+    columns: int
+    rows: int
+    runs: list[int]
 
 
 class _Drawn(BaseModel):
@@ -84,10 +98,47 @@ class _Drawn(BaseModel):
     errors: list[str]
     cut_off: list[str]
     unfinished: bool
+    parts: _Parts | None = None
 
 
 # Drawings not kept yet, oldest first; one lost to a restart is sent again whole.
 _drafts: OrderedDict[str, _Draft] = OrderedDict()
+
+
+@dataclass(frozen=True)
+class DraftShown:
+    """A drawing as it last came out, small enough to show while the next is drawn. Once kept it
+    stays until the chat draws again, so nothing goes blank before the picture is read."""
+
+    number: int
+    jpeg: str
+    # The chat's job it belongs to: another job's draws are another picture, counted afresh.
+    job: str
+    kept: bool = False
+
+
+# What each chat is drawing, until it is kept: for the user to watch, never the model.
+_shown: OrderedDict[str, DraftShown] = OrderedDict()
+_SHOWN_SIDE = 900
+
+
+def draft_of(session_id: str) -> DraftShown | None:
+    return _shown.get(session_id)
+
+
+async def _show(drawn: _Drawn, context: ToolContext) -> None:
+    session_id, task = context.session_id, context.run_state.task
+    assert task is not None
+    job = tasks.root(context.database, task).id
+    before = _shown.pop(session_id, None)
+    try:
+        jpeg = await asyncio.to_thread(pictures.small_jpeg, drawn.data, _SHOWN_SIDE)
+    except pictures.Unreadable:
+        return
+    going_on = before is not None and not before.kept and before.job == job
+    _shown[session_id] = DraftShown(before.number + 1 if before and going_on else 1, jpeg, job)
+    while len(_shown) > _MOST_DRAFTS:
+        _shown.popitem(last=False)
 
 
 class PictureEdit(BaseModel):
@@ -100,7 +151,9 @@ class DrawPictureParams(BaseModel):
         default=None,
         description=(
             "The whole page: inline SVG, CSS, canvas 2D or WebGL that fills its viewport and "
-            "loads nothing. Put scripts in a block, { … }: top, name and status are taken. If "
+            "loads nothing. Name each thing a person could point at with data-part, in plain words "
+            '(<g data-part="T-shirt">), so they can click it to change it. '
+            "Put scripts in a block, { … }: top, name and status are taken. If "
             "drawing takes time, set window.drawing to a promise that resolves when done. "
             'src="picture:<file id>" places a picture the user sent here or Atlas made.'
         ),
@@ -118,7 +171,8 @@ class DrawPictureParams(BaseModel):
     aspect_ratio: Ratio | None = Field(
         default=None,
         description=(
-            "Only when the user asked for a shape; it is 1:1 otherwise. In CSS pixels 1:1 is "
+            "The shape the user asked for, else what its use calls for: a story 9:16, a banner, "
+            "slide or header 16:9, a poster or cover 3:4; 1:1 otherwise. In CSS pixels 1:1 is "
             "1080x1080, 4:3 1200x900, 3:4 900x1200, 16:9 1280x720, 9:16 720x1280. The kept "
             "picture has twice as many each way."
         ),
@@ -170,6 +224,8 @@ async def _answered(
     """What the call says of the page as drawn: its faults and, unless it is kept or its looks are
     spent, what fresh eyes saw."""
     said = _faults(drawing, drawn)
+    if draft.before is not None and drawn.parts is not None:
+        said["changed"] = await _changed(draft.before, drawn.data, drawn.parts)
     if any(error.startswith("Uncaught") for error in drawn.errors):
         # A script that stopped leaves half a picture or none: not worth a look, or keeping.
         said["message"] = (
@@ -187,6 +243,7 @@ async def _answered(
     elif draft.looks >= _LOOKS:
         said["message"] = "No looks are left. Call DrawPicture with this drawing and finish true."
     else:
+        await _show(drawn, context)
         draft.looks += 1
         left = _LOOKS - draft.looks
         said["seen"] = await _looked_at(drawn, context)
@@ -197,6 +254,24 @@ async def _answered(
             else "Make the last fixes and finish in one call: edits with finish true."
         )
     return json.dumps(said, ensure_ascii=False)
+
+
+async def _changed(before: bytes, after: str, parts: _Parts) -> JsonObject | str:
+    """How much of each part differs from the picture the user has."""
+    on_grid = Parts(parts.names, parts.columns, parts.rows, parts.runs)
+    try:
+        change = await asyncio.to_thread(moved, before, after, on_grid)
+    except pictures.Unreadable as error:
+        return f"It couldn't be measured: {error}"
+    said: JsonObject = {
+        "percent_of_each_part": change.percent,
+        "note": "How much of each part now differs from the user's picture. A part they didn't ask "
+        "to change belongs at 0, but for its shadow or what it uncovers: undo what moved it.",
+    }
+    if change.thin:
+        said["thin_parts_that_differ"] = change.thin
+        said["thin_note"] = "Too thin to tell from what is behind them, which may be what changed."
+    return said
 
 
 def _faults(drawing: str, drawn: _Drawn) -> JsonObject:
@@ -262,7 +337,11 @@ def _opened(named: str, context: ToolContext) -> tuple[str, _Draft] | None:
     ratio, _, html = page.partition("\n")
     shape: Ratio | None = next((each for each in RATIOS if f"<!--{each}-->" == ratio), None)
     drawing, draft = _started(context.session_id, shape or "1:1", html if shape else page)
+    # What was last drawn here is no draft of this.
+    _shown.pop(context.session_id, None)
+    picture = published_files.find(context.database, named)
     draft.changes = kept.name
+    draft.before = picture and published_files.whole(context.database, picture)
     return drawing, draft
 
 
@@ -357,9 +436,14 @@ def _keep(
         file = publish(name, base64.b64decode(drawn.data))
         page = f"<!--{draft.ratio}-->\n{draft.page}".encode()
         publish(f"{Path(name).stem}.html", page, copy_of=file.id)
+        if drawn.parts is not None:
+            parts = drawn.parts.model_dump_json().encode()
+            publish(f"{Path(name).stem}.json", parts, copy_of=file.id)
     except (ValueError, OSError) as error:
         return tool_error(f"The picture was drawn but couldn't be kept: {error}")
     _drafts.pop(drawing, None)
+    if shown := _shown.get(context.session_id):
+        _shown[context.session_id] = replace(shown, kept=True)
     return json.dumps(
         {
             "file": asdict(file),

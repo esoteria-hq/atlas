@@ -269,7 +269,8 @@ def main() -> None:
     if args.save:
         out = Path(__file__).parent / "results" / f"{args.model}-{arm}.json"
         out.parent.mkdir(exist_ok=True)
-        # Never what was said: Claude Code reads the developer's own instructions, and may repeat them.
+        # Never what was said: Claude Code reads the developer's own instructions and may repeat
+        # them.
         kept = [{name: each[name] for name in each if name != "said"} for each in found]
         out.write_text(json.dumps(kept, indent=2) + "\n")
 

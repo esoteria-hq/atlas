@@ -1,5 +1,6 @@
-// Pinned review comments on an open Doc or Canvas, drafted one by one and applied in one pass.
-import { useState } from "react";
+// Pinned review comments on an open Doc, Canvas or picture, drafted one by one and applied in
+// one pass.
+import { useRef, useState } from "react";
 import type { ReviewComment } from "../../../contract/generated";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
@@ -16,20 +17,28 @@ export interface QueuedComment {
 export function CommentDraftBox({
   targetLabel,
   snippet,
+  written,
   onAdd,
   onCancel,
 }: {
   targetLabel: string;
   snippet: string;
+  /** The note, kept by whoever shows the box so it can't be lost with it. Return alone then adds
+   * the comment (Shift Return starts a line), and Escape leaves the field before it closes. */
+  written?: { note: string; onNote: (note: string) => void };
   onAdd: (note: string) => void;
   onCancel: () => void;
 }) {
-  const [note, setNote] = useState("");
+  const [own, setOwn] = useState("");
+  const note = written?.note ?? own;
+  const setNote = written?.onNote ?? setOwn;
+  const cancel = useRef<HTMLButtonElement>(null);
   const trimmed = note.trim();
   const submit = () => {
     if (!trimmed) return;
     onAdd(trimmed);
-    setNote("");
+    // Whoever keeps the note has it, and has moved on from it.
+    if (!written) setOwn("");
   };
   return (
     <div
@@ -50,19 +59,26 @@ export function CommentDraftBox({
         placeholder="What should Atlas change here?"
         value={note}
         autoFocus
+        onFocus={({ currentTarget: field }) => {
+          // Words brought back are gone on with, not typed in front of.
+          if (written) field.setSelectionRange(field.value.length, field.value.length);
+        }}
         onChange={(event) => setNote(event.target.value)}
         onKeyDown={(event) => {
-          if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+          const adds = event.metaKey || event.ctrlKey || (!!written && !event.shiftKey);
+          if (adds && event.key === "Enter" && !event.nativeEvent.isComposing) {
             event.preventDefault();
             submit();
           } else if (event.key === "Escape") {
             event.preventDefault();
-            onCancel();
+            if (!written || !trimmed) return onCancel();
+            event.stopPropagation();
+            cancel.current?.focus();
           }
         }}
       />
       <div className="flex items-center justify-end gap-2">
-        <Button type="button" variant="quiet" size="sm" onClick={onCancel}>
+        <Button ref={cancel} type="button" variant="quiet" size="sm" onClick={onCancel}>
           Cancel
         </Button>
         <Button type="button" variant="primary" size="sm" disabled={!trimmed} onClick={submit}>
@@ -75,11 +91,20 @@ export function CommentDraftBox({
 
 export function ReviewCommentsTray({
   comments,
+  numbered = false,
+  quiet = false,
+  onEdit,
   onRemove,
   onClear,
   onApply,
 }: {
   comments: readonly QueuedComment[];
+  /** One line of numbered chips, for comments whose pins are in sight where they were made. */
+  numbered?: boolean;
+  /** Another thing is the one to do next, such as a comment being written. */
+  quiet?: boolean;
+  /** Opens a comment again where it was made, to read whole or write anew. */
+  onEdit?: (comment: QueuedComment) => void;
   onRemove: (id: string) => void;
   onClear: () => void;
   onApply: () => void;
@@ -88,6 +113,55 @@ export function ReviewCommentsTray({
   const count = comments.length;
   const countLabel = count === 1 ? "1 pinned comment" : `${count} pinned comments`;
   const applyLabel = count === 1 ? "Apply comment" : `Apply ${count} comments`;
+  if (numbered)
+    return (
+      <section aria-label="Pinned comments" className="flex items-start gap-2">
+        <ol className="m-0 flex min-w-0 flex-1 list-none flex-wrap gap-1.5 p-0">
+          {comments.map((comment, at) => (
+            <li
+              key={comment.id}
+              title={`${comment.targetLabel}: ${comment.note}`}
+              className="flex h-[30px] min-w-0 items-center gap-1.5 rounded-full bg-paper-2 pr-1 pl-1.5 text-meta shadow-(--shadow-line)"
+            >
+              <span
+                aria-hidden="true"
+                className="grid size-5 flex-none place-items-center rounded-full bg-ink text-label font-medium text-paper-2 tabular-nums"
+              >
+                {at + 1}
+              </span>
+              <button
+                type="button"
+                data-raw="chip"
+                aria-label={`Change comment ${at + 1}, ${comment.targetLabel}: ${comment.note}`}
+                onClick={() => onEdit?.(comment)}
+                className="max-w-[220px] cursor-pointer truncate rounded-[6px] text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              >
+                {comment.targetLabel}: {comment.note}
+              </button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                className="flex-none"
+                aria-label={`Remove comment ${at + 1}`}
+                onClick={() => onRemove(comment.id)}
+              >
+                <Icon name="x" size="xs" />
+              </Button>
+            </li>
+          ))}
+        </ol>
+        <Button
+          type="button"
+          variant={quiet ? "quiet" : "primary"}
+          size="sm"
+          data-main-key={quiet ? undefined : ""}
+          onClick={onApply}
+        >
+          {applyLabel}
+        </Button>
+      </section>
+    );
   return (
     <section
       aria-label="Pinned comments"

@@ -48,6 +48,7 @@ export function Gallery({
   onOpen,
   onEnded,
   onTryAgain,
+  onDismiss,
 }: {
   read: GalleryRead;
   onRetry: () => void;
@@ -57,7 +58,8 @@ export function Gallery({
   now: number;
   onOpen: (piece: Piece) => void;
   onEnded: (id: string) => Promise<unknown>;
-  onTryAgain: (made: MadeHere) => void;
+  onTryAgain: (made: MadeHere, past?: string) => void;
+  onDismiss: (made: MadeHere) => void;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [areaFilter, setAreaFilter] = useState<AreaFilter>("all");
@@ -181,6 +183,7 @@ export function Gallery({
                 lit={i === 0}
                 onEnded={onEnded}
                 onTryAgain={onTryAgain}
+                onDismiss={onDismiss}
               />
             ))}
           </ul>

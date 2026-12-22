@@ -670,6 +670,7 @@
         "src/renderer/api/files.ts",
         "src/renderer/api/meeting.ts",
         "src/renderer/api/coding-jobs.ts",
+        "src/renderer/api/picture-drafts.ts",
         "src/renderer/api/chat-extras.ts",
         "src/renderer/api/documents.ts",
         "src/renderer/api/first-discovery.ts",

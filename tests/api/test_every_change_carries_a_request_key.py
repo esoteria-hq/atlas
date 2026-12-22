@@ -18,6 +18,8 @@ READS = frozenset(
         "approval.thread",
         "artifact.get",
         "artifact.list",
+        "artifact.picture_draft",
+        "artifact.picture_parts",
         "artifact.preview",
         "artifact.read",
         "artifact.sheets",

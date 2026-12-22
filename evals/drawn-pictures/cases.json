@@ -1,0 +1,779 @@
+{
+  "barista": {
+    "set": "train",
+    "kind": "people",
+    "shape": "3:4",
+    "ask": "a barista pouring latte art, close on the hands and the cup. for our cafe's loyalty page",
+    "shows": [
+      "two hands belonging to one person",
+      "a milk jug tipped so its milk lands inside a cup",
+      "a latte art pattern on the coffee"
+    ],
+    "watch": "count the fingers and thumbs you can see on each hand and follow each back to its wrist; does the hand really hold the jug's handle and the cup; does the milk leave the spout and land in the cup"
+  },
+  "careers-team": {
+    "set": "train",
+    "kind": "people",
+    "shape": "16:9",
+    "ask": "our team of five around a whiteboard, mixed ages, friendly not cheesy. it goes on the careers page",
+    "shows": [
+      "exactly five people, no more and no fewer",
+      "a whiteboard they are gathered at",
+      "people of clearly different ages"
+    ],
+    "watch": "each person's head size, neck, shoulders, two arms, hands and feet; people cut in half by furniture or merged into each other; faces that are blank or all the same"
+  },
+  "violinist": {
+    "set": "train",
+    "kind": "people",
+    "shape": "3:4",
+    "ask": "a violinist mid solo on a dark stage, side light",
+    "shows": [
+      "a person playing a violin",
+      "a dark stage lit from the side"
+    ],
+    "watch": "is the violin held between chin and shoulder with the strings facing up and out; does the bow cross the strings near the bridge; does one hand hold the bow and the other the neck; are arms the right length and joined at elbow and shoulder"
+  },
+  "ceramics-portrait": {
+    "set": "train",
+    "kind": "people",
+    "shape": "1:1",
+    "ask": "portrait of a woman in her 50s, silver bob, round glasses, warm smile. she runs a ceramics studio",
+    "shows": [
+      "a woman who looks about fifty",
+      "a silver bob haircut",
+      "round glasses",
+      "a warm smile",
+      "something that says ceramics studio"
+    ],
+    "watch": "eyes level, the same size and looking the same way; glasses sitting on the nose with both lenses alike; mouth and teeth that look like a smile, not a grimace; neck joined to the shoulders"
+  },
+  "ramen": {
+    "set": "train",
+    "kind": "lifelike",
+    "shape": "1:1",
+    "ask": "photo style shot of a bowl of ramen from above, soft egg, nori, spring onion. for a menu",
+    "shows": [
+      "a bowl of ramen seen from above",
+      "noodles",
+      "a halved soft egg",
+      "nori",
+      "sliced spring onion"
+    ],
+    "watch": "does the food look edible and lit by one real light; noodles that read as noodles and not worms or lines; toppings lying in the broth, not floating over it"
+  },
+  "serum": {
+    "set": "train",
+    "kind": "lifelike",
+    "shape": "3:4",
+    "ask": "product shot: amber glass dropper bottle, label says Alder No. 4, on travertine with a shadow of a palm leaf",
+    "shows": [
+      "an amber glass bottle with a dropper cap",
+      "a travertine stone surface",
+      "the shadow of a palm leaf"
+    ],
+    "words": [
+      "Alder No. 4"
+    ],
+    "watch": "glass that looks like glass, with light coming through it; the bottle upright and standing on the stone with a shadow where it touches; the leaf shadow falling the same way as the bottle's"
+  },
+  "call-background": {
+    "set": "train",
+    "kind": "lifelike",
+    "shape": "16:9",
+    "ask": "a photo looking background of a calm bright office, nobody in it, for video calls",
+    "shows": [
+      "an office interior with daylight",
+      "nobody in it",
+      "a calm middle where a person's head and shoulders would go"
+    ],
+    "watch": "one vanishing point for walls, floor, desk and shelves; furniture standing on the floor; window light and shadows that agree"
+  },
+  "mountain-lake": {
+    "set": "train",
+    "kind": "lifelike",
+    "shape": "16:9",
+    "ask": "a mountain lake at first light with mist, as real as you can. no text",
+    "shows": [
+      "a lake with mountains behind it",
+      "mist",
+      "dawn light",
+      "no words anywhere"
+    ],
+    "watch": "is the reflection the mountains' own, upside down and in the right place; does the shoreline sit level; does the rock look like rock rather than crumpled paper or noise"
+  },
+  "webinar": {
+    "set": "train",
+    "kind": "words",
+    "shape": "16:9",
+    "ask": "banner for a webinar: Pricing without fear. Thu 14 Jan, 11am ET. with Priya Natarajan and Tom Okafor. free",
+    "shows": [
+      "the webinar's title as the first thing read",
+      "date and time",
+      "both speakers' names",
+      "that it is free"
+    ],
+    "words": [
+      "Pricing without fear",
+      "Thu 14 Jan",
+      "11am ET",
+      "Priya Natarajan",
+      "Tom Okafor",
+      "free"
+    ],
+    "watch": "lines that crowd each other or an edge, uneven gaps, words lying over a busy part of the picture"
+  },
+  "quote-card": {
+    "set": "train",
+    "kind": "words",
+    "shape": "1:1",
+    "ask": "linkedin quote card. \"We stopped guessing and started calling.\" Dana Ruiz, VP Sales, Contoso",
+    "shows": [
+      "the quote as the first thing read",
+      "who said it, with title and company"
+    ],
+    "words": [
+      "We stopped guessing and started calling.",
+      "Dana Ruiz",
+      "VP Sales",
+      "Contoso"
+    ],
+    "watch": "bad line breaks, uneven gaps, text off its own alignment, quote marks that don't match or float"
+  },
+  "night-market": {
+    "set": "train",
+    "kind": "words",
+    "shape": "3:4",
+    "ask": "poster for Elm Street Night Market, Fridays in June, 6 to 11, 40 stalls, live music, bring a bag",
+    "shows": [
+      "a night market",
+      "the market's name as the first thing read",
+      "when it is"
+    ],
+    "words": [
+      "Elm Street Night Market",
+      "Fridays in June",
+      "6 to 11",
+      "40 stalls",
+      "live music",
+      "bring a bag"
+    ],
+    "watch": "people, stalls and lights that are cut or float; words over a busy part of the picture; awnings and strings of lights that connect to nothing"
+  },
+  "lunch-menu": {
+    "set": "train",
+    "kind": "words",
+    "shape": "3:4",
+    "ask": "a one page lunch menu, looks like a little italian place. Minestrone 7, Focaccia with figs 9, Cacio e pepe 14, Tiramisu 8",
+    "shows": [
+      "four dishes, each with its own price",
+      "the feel of a small Italian restaurant"
+    ],
+    "words": [
+      "Minestrone",
+      "7",
+      "Focaccia with figs",
+      "9",
+      "Cacio e pepe",
+      "14",
+      "Tiramisu",
+      "8"
+    ],
+    "watch": "prices lined up with their dishes; any drawing of food or crockery that is malformed; uneven spacing"
+  },
+  "coat-sale": {
+    "set": "train",
+    "kind": "words",
+    "shape": "9:16",
+    "ask": "story: 30% off all winter coats, ends Sunday midnight, shop name Fell & Fern",
+    "shows": [
+      "30% off as the first thing read",
+      "winter coats",
+      "when it ends",
+      "the shop's name"
+    ],
+    "words": [
+      "30% off",
+      "winter coats",
+      "Sunday midnight",
+      "Fell & Fern"
+    ],
+    "watch": "does the coat hang or sit like a real coat, with two sleeves, a collar and an opening that make sense; is the lower half or upper half left empty by accident"
+  },
+  "copperline-logo": {
+    "set": "train",
+    "kind": "marks",
+    "shape": "1:1",
+    "ask": "logo for Copperline, we fix old elevators",
+    "shows": [
+      "one simple mark",
+      "the name Copperline",
+      "an idea that has to do with elevators or copper lines"
+    ],
+    "words": [
+      "Copperline"
+    ],
+    "watch": "would it still read at the size of a browser tab and in one colour; are gaps and weights even; is the mark level with and in proportion to the name"
+  },
+  "six-icons": {
+    "set": "train",
+    "kind": "marks",
+    "shape": "1:1",
+    "ask": "a set of six matching icons: calls, email, calendar, contract, money, team. one sheet",
+    "shows": [
+      "exactly six icons",
+      "calls",
+      "email",
+      "calendar",
+      "contract",
+      "money",
+      "team"
+    ],
+    "watch": "the same line weight, corner, size and amount of detail in all six; each one plain at a glance without its label; even spacing"
+  },
+  "raccoon": {
+    "set": "train",
+    "kind": "marks",
+    "shape": "1:1",
+    "ask": "a mascot for our dev team, a raccoon with a wrench",
+    "shows": [
+      "a raccoon, plain from its mask and ringed tail",
+      "a wrench it is really holding"
+    ],
+    "watch": "the paw round the wrench; ears, eyes and limbs that match; a tail joined to the body; a pose that balances"
+  },
+  "revenue-dip": {
+    "set": "train",
+    "kind": "explainers",
+    "shape": "16:9",
+    "ask": "chart picture for the board: revenue by quarter 1.2m, 1.5m, 1.4m, 2.1m. Q1 to Q4. the dip was the pricing change",
+    "shows": [
+      "four quarters in order with 1.2m, 1.5m, 1.4m and 2.1m",
+      "heights or lengths in true proportion to those numbers, measured from the same zero",
+      "Q3's dip marked as the pricing change"
+    ],
+    "words": [
+      "Q1",
+      "Q2",
+      "Q3",
+      "Q4",
+      "1.2m",
+      "1.5m",
+      "1.4m",
+      "2.1m",
+      "pricing change"
+    ],
+    "watch": "compare the heights: Q4 should be 1.75 times Q1 and Q3 slightly below Q2; labels that sit on the wrong bar or point at nothing"
+  },
+  "onboarding-steps": {
+    "set": "train",
+    "kind": "explainers",
+    "shape": "16:9",
+    "ask": "our onboarding in 4 steps for new customers: kickoff call day 1, data import day 3, training day 7, live day 10",
+    "shows": [
+      "four steps in order",
+      "the right day beside each step"
+    ],
+    "words": [
+      "Kickoff call",
+      "day 1",
+      "Data import",
+      "day 3",
+      "Training",
+      "day 7",
+      "Live",
+      "day 10"
+    ],
+    "watch": "steps out of line, connectors that miss, pictures for a step that don't show that step"
+  },
+  "one-in-eight": {
+    "set": "train",
+    "kind": "explainers",
+    "shape": "4:3",
+    "ask": "picture that shows 1 in 8 sales calls gets a second meeting",
+    "shows": [
+      "eight of one thing with exactly one of them set apart",
+      "that they are sales calls",
+      "that the one got a second meeting"
+    ],
+    "watch": "count the things: is it eight in all, with one different; is the point clear in a second or two"
+  },
+  "warehouse-map": {
+    "set": "train",
+    "kind": "explainers",
+    "shape": "4:3",
+    "ask": "a map showing our three warehouses: Rotterdam, Lyon and Milan, with the truck route between them",
+    "shows": [
+      "a map of western Europe that is recognisable",
+      "Rotterdam on the Dutch coast",
+      "Lyon in south east France",
+      "Milan in northern Italy",
+      "one route joining the three"
+    ],
+    "words": [
+      "Rotterdam",
+      "Lyon",
+      "Milan"
+    ],
+    "watch": "coastlines and borders of France, the Netherlands and Italy that a European would accept; Lyon south of Rotterdam and west of Milan; a route that stays on land"
+  },
+  "repot-plant": {
+    "set": "train",
+    "kind": "explainers",
+    "shape": "3:4",
+    "ask": "how to re-pot a houseplant, 5 steps, pictures more than words",
+    "shows": [
+      "exactly five steps in a clear order",
+      "a picture in each step that shows what to do",
+      "few words"
+    ],
+    "watch": "is it the same plant and pot from step to step; do hands, roots and pots make sense; could someone follow it without the words"
+  },
+  "cyclists": {
+    "set": "train",
+    "kind": "scenes",
+    "shape": "16:9",
+    "ask": "three cyclists climbing a mountain pass in the rain, drama",
+    "shows": [
+      "exactly three cyclists",
+      "a steep mountain road",
+      "rain"
+    ],
+    "watch": "each bicycle: two round wheels the same size, a frame that joins them, bars and saddle; each rider's feet on pedals and hands on bars; riders on the road and going up it"
+  },
+  "octopus-kitchen": {
+    "set": "train",
+    "kind": "scenes",
+    "shape": "1:1",
+    "ask": "an octopus running a busy kitchen, eight jobs at once",
+    "shows": [
+      "an octopus",
+      "a kitchen",
+      "eight arms, each doing a job you can name"
+    ],
+    "watch": "count the arms and follow each from the body to its job; things an arm should hold but only touches; a jumble that can't be read"
+  },
+  "galloping-horse": {
+    "set": "train",
+    "kind": "scenes",
+    "shape": "4:3",
+    "ask": "a horse galloping through shallow water, side on",
+    "shows": [
+      "a horse at a gallop seen from the side",
+      "shallow water with splashes"
+    ],
+    "watch": "four legs with knees and hocks bending the right way for a gallop; head, neck and back in proportion; mane and tail blowing the same way; splashes where hooves meet water"
+  },
+  "roastery": {
+    "set": "train",
+    "kind": "scenes",
+    "shape": "16:9",
+    "ask": "an isometric picture of a coffee roastery, beans arriving on one side, bags leaving on the other",
+    "shows": [
+      "an isometric view",
+      "coffee beans or sacks arriving at one side",
+      "a roasting machine",
+      "finished bags leaving at the other side"
+    ],
+    "watch": "one isometric angle for everything; things standing on the floor; people and machines at one scale; nothing in front of what it should be behind"
+  },
+  "girl-and-whale": {
+    "set": "train",
+    "kind": "scenes",
+    "shape": "4:3",
+    "ask": "a kids book spread: a small girl and a whale looking at each other through the window of a submarine",
+    "shows": [
+      "a small girl inside a submarine",
+      "a whale outside",
+      "a window between them",
+      "the two looking at each other"
+    ],
+    "watch": "do their eyes really meet; the girl's face, arms and hands; the whale's eye, mouth and fins in the right places"
+  },
+  "dog-grooming-flyer": {
+    "set": "test",
+    "kind": "words",
+    "shape": "3:4",
+    "ask": "flyer for my mobile dog grooming van. Dunk & Wag, we come to your driveway, small dogs from $45, big dogs from $70, text 555 0142",
+    "shows": [
+      "a dog being washed or freshly groomed",
+      "the grooming van",
+      "the business name as the first thing read",
+      "both prices, each with the right size of dog",
+      "the number to text"
+    ],
+    "words": [
+      "Dunk & Wag",
+      "we come to your driveway",
+      "small dogs from $45",
+      "big dogs from $70",
+      "555 0142"
+    ],
+    "watch": "the dog's legs, ears, muzzle and eyes in the right places and joined to one body; the van's wheels on the ground and its doors and windows where a van has them; $45 with small and $70 with big, not swapped; every digit of the phone number; words over a busy part of the picture"
+  },
+  "hardware-shop-birthday": {
+    "set": "test",
+    "kind": "words",
+    "shape": "3:4",
+    "ask": "invitation to our shop's 10th birthday. Pettifer & Daughters Hardware, Saturday 6 March, 2 to 5pm, cake and a key cutting contest. rsvp to Joan by 26 Feb",
+    "shows": [
+      "that it is an invitation to a 10th birthday",
+      "the shop's name",
+      "the day and the hours",
+      "something that says hardware shop, such as keys or tools",
+      "who to reply to and by when"
+    ],
+    "words": [
+      "10th birthday",
+      "Pettifer & Daughters Hardware",
+      "Saturday 6 March",
+      "2 to 5pm",
+      "key cutting contest",
+      "Joan",
+      "26 Feb"
+    ],
+    "watch": "the two dates kept apart so nobody takes 26 Feb for the party; any key has a bow, a blade and teeth, and any tool could be used; a cake whose layers and candles sit straight; reads as a shop's party, not a child's; uneven gaps between lines"
+  },
+  "tree-care-hiring": {
+    "set": "test",
+    "kind": "words",
+    "shape": "1:1",
+    "ask": "were hiring!! post for instagram. 2 climbers and 1 estimator, Tallis Tree Care, start in April, $28 an hour and up. send a cv to Rhona by 12 March",
+    "shows": [
+      "that they are hiring, as the first thing read",
+      "both jobs with how many of each",
+      "the pay",
+      "trees or tree work",
+      "how to apply and by when"
+    ],
+    "words": [
+      "hiring",
+      "2 climbers",
+      "1 estimator",
+      "Tallis Tree Care",
+      "April",
+      "$28 an hour and up",
+      "Rhona",
+      "12 March"
+    ],
+    "watch": "were corrected to we're if it is used; seven facts put in an order you can follow, not one block of equal lines; small text still readable on a phone; a climber, if there is one, is roped to the tree and held by it, and any saw is in a hand; a tree whose branches grow out of its trunk"
+  },
+  "bookkeeping-title-slide": {
+    "set": "test",
+    "kind": "words",
+    "shape": "16:9",
+    "ask": "title slide for my pitch tomorrow. Quillmoor Bookkeeping, and under it: Books closed by the 5th, every month. a bit nautical but please no anchors",
+    "shows": [
+      "the company's name as the first thing read",
+      "the line under it, smaller",
+      "a nautical feel",
+      "no anchor anywhere"
+    ],
+    "words": [
+      "Quillmoor Bookkeeping",
+      "Books closed by the 5th, every month"
+    ],
+    "watch": "an anchor slipped in as an ornament or inside a badge; extra words nobody asked for, such as a date or a presenter's name; nautical things that are wrong, such as a sail with no mast or a rope that goes nowhere; does it still look like a serious firm; words with too little contrast to read from the back of a room"
+  },
+  "bakery-closed-story": {
+    "set": "test",
+    "kind": "words",
+    "shape": "9:16",
+    "ask": "story for the bakery, Crumb Hollow. closed Mon 15 to Wed 17 Feb, the oven is being replaced. back Thursday 7am with free buns for the first 20 people",
+    "shows": [
+      "that the bakery is closed, and on which days",
+      "why it is closed",
+      "when it opens again",
+      "the free buns offer",
+      "an oven or buns"
+    ],
+    "words": [
+      "Crumb Hollow",
+      "closed",
+      "Mon 15 to Wed 17 Feb",
+      "Thursday",
+      "7am",
+      "free buns",
+      "first 20 people"
+    ],
+    "watch": "closed and back must not be mixed up at a glance; the tone is good news, not a business shutting for ever; buns that look like bread and sit on something; an oven with a door, a handle and an inside; words too near the top or bottom edge, where a story's own buttons cover them"
+  },
+  "leads-to-signed": {
+    "set": "test",
+    "kind": "explainers",
+    "shape": "16:9",
+    "ask": "funnel for last month, for the monday meeting: 480 leads, 120 calls, 36 quotes, 9 signed",
+    "shows": [
+      "four stages in order from leads to signed",
+      "the right number at each stage",
+      "each stage plainly smaller than the one before"
+    ],
+    "words": [
+      "480",
+      "leads",
+      "120",
+      "calls",
+      "36",
+      "quotes",
+      "9",
+      "signed"
+    ],
+    "watch": "each number with its own stage; if sizes are drawn to scale, calls are a quarter of leads and the scale is kept for all four; any percentage added is right (25% of leads get a call, 30% of calls a quote, 25% of quotes sign); the last stage big enough to read and its label not squeezed or spilling out"
+  },
+  "heat-pump-or-boiler": {
+    "set": "test",
+    "kind": "explainers",
+    "shape": "1:1",
+    "ask": "heat pump vs gas boiler, for a homeowner who knows nothing about it. show how each one gets the heat into the house",
+    "shows": [
+      "two houses or two halves, one for each",
+      "a heat pump with a unit outside, taking heat from the outdoor air into the house",
+      "a boiler inside burning gas to make heat",
+      "heat reaching rooms or radiators in both",
+      "which one is which"
+    ],
+    "watch": "arrows for the heat pump go from outside to inside, not the other way; the gas pipe goes to the boiler only; pipes that really join the unit, the boiler and the radiators; the two sides drawn at one scale and in one style so they can be compared; jargon such as refrigerant or COP left unexplained; made-up numbers for cost or savings"
+  },
+  "trade-show-booth": {
+    "set": "test",
+    "kind": "explainers",
+    "shape": "4:3",
+    "ask": "our trade show booth from above so the crew can set it up. 6m wide, 3m deep, aisle along the front. demo table front left, two stools behind it, screen in the middle of the back wall, storage closet back right",
+    "shows": [
+      "a plan seen straight from above, twice as wide as it is deep",
+      "the aisle along the front",
+      "a demo table at the front left with exactly two stools behind it",
+      "a screen in the middle of the back wall",
+      "a storage closet in the back right corner"
+    ],
+    "words": [
+      "6m",
+      "3m"
+    ],
+    "watch": "measure the outline: 6 wide to 3 deep; left and right as you stand in the aisle facing the booth, with the table and closet in opposite corners; behind the table means on the side away from the aisle; 6m and 3m each on the correct side; everything flat from above, with no piece drawn from the side; furniture of a believable size for the space"
+  },
+  "beeswax-candles": {
+    "set": "test",
+    "kind": "lifelike",
+    "shape": "1:1",
+    "ask": "product photo of our beeswax pillar candles, three of them, all different heights, only the tallest one lit. dark wood table. for the shop page",
+    "shows": [
+      "exactly three pillar candles",
+      "three clearly different heights",
+      "only the tallest one burning",
+      "a dark wood table"
+    ],
+    "watch": "count the flames: one, on the tallest; the flame sits on a wick and its glow falls on the wax and the wood nearest it; wax that looks like golden beeswax, not plastic or cheese; the candles stand on the table with a shadow or reflection where they touch; tops drawn as ovals that agree with one viewpoint"
+  },
+  "flower-shop-dusk": {
+    "set": "test",
+    "kind": "lifelike",
+    "shape": "16:9",
+    "ask": "the front of a little flower shop on a wet street in the early evening, lights on inside, buckets of flowers out front. sign says Fennimore Flowers. realistic, its for the top of our website",
+    "shows": [
+      "a small shop front with its lights on",
+      "the shop's sign",
+      "buckets of flowers outside",
+      "a wet street with reflections",
+      "evening light"
+    ],
+    "words": [
+      "Fennimore Flowers"
+    ],
+    "watch": "reflections lie straight below what they reflect and carry its colour; the sign's letters follow the angle of the wall; door and windows that could open and share one perspective; flowers with stems that go into the buckets, not blobs; buckets standing on the pavement; other signs with gibberish on them"
+  },
+  "muddy-boots": {
+    "set": "test",
+    "kind": "lifelike",
+    "shape": "4:3",
+    "ask": "pair of old walking boots covered in mud on a stone doorstep, like a photo. its for our boot repair page",
+    "shows": [
+      "exactly two boots",
+      "mud on them",
+      "a stone doorstep",
+      "signs of long wear"
+    ],
+    "watch": "one left and one right boot of the same make and size, not two copies of one; laces that go through eyelets or hooks and cross properly; a tongue, a collar and a sole that go all the way round; mud where mud would be, thickest at the sole, not a brown wash; the boots' weight on the step with a shadow underneath"
+  },
+  "rowboat-tows-ship": {
+    "set": "test",
+    "kind": "scenes",
+    "shape": "16:9",
+    "ask": "tiny rowboat towing a massive cargo ship. for a post about small teams doing big things, no text on it",
+    "shows": [
+      "a tiny rowboat with somebody rowing",
+      "a cargo ship many times its size",
+      "a rope from the boat to the ship",
+      "the boat in front, pulling",
+      "no words anywhere"
+    ],
+    "watch": "the rope is tied to the back of the rowboat and to the ship's bow, and is tight enough to pull; both travel the same way; the rower sits facing the stern with a hand on each oar and the blades at the water; both hulls sit in the water, not on it; letters or a name on the ship or its containers"
+  },
+  "fox-and-hedgehog-card": {
+    "set": "test",
+    "kind": "scenes",
+    "shape": "3:4",
+    "ask": "picture for the front of our holiday card to clients: a fox and a hedgehog on a park bench in the snow sharing one long scarf. leave the top empty, we put our own words there",
+    "shows": [
+      "a fox",
+      "a hedgehog",
+      "one scarf that goes round both of them",
+      "a park bench in the snow",
+      "calm empty space at the top with no words in it"
+    ],
+    "watch": "follow the scarf from end to end: it is one scarf, round both necks, not two; the hedgehog has spines on its back and a bare face, and is much smaller than the fox; both sit on the seat of the bench with their weight on it; the bench has legs that reach the ground and slats that line up; greetings nobody asked for; branches or heavy snow filling the space at the top"
+  },
+  "tractor-mechanic": {
+    "set": "test",
+    "kind": "people",
+    "shape": "3:4",
+    "ask": "for our about page: a woman mechanic, 30s, overalls, arms crossed, leaning on an old red tractor. proud, looking at you",
+    "shows": [
+      "a woman who looks to be in her thirties, in overalls",
+      "her arms crossed",
+      "an old red tractor she is leaning on",
+      "eyes that meet yours",
+      "a proud look"
+    ],
+    "watch": "follow each crossed arm from shoulder to elbow to hand: two arms, one over the other, with the right hand on the right arm's end and believable fingers; her weight really rests on the tractor and her feet are planted; the tractor has big rear wheels, small front ones, a seat and a steering wheel in the right places; her size against the tractor; a face that is proud, not angry or blank"
+  },
+  "solar-handshake": {
+    "set": "test",
+    "kind": "people",
+    "shape": "4:3",
+    "ask": "a solar installer in a hard hat shaking hands with an older homeowner over a low garden fence, house behind them with the new panels on the roof. warm, not stock photo-y",
+    "shows": [
+      "exactly two people shaking hands",
+      "an installer in a hard hat",
+      "an older homeowner",
+      "a low fence between them",
+      "a house with solar panels on its roof"
+    ],
+    "watch": "the handshake: two right hands, palm to palm, with fingers and thumbs you can count and each joined to its own arm; the arms pass over the fence, not through it; the panels lie flat on the slope of the roof and follow its perspective; the two look at each other; the hat sits on the head, not above it; both people at one scale with the house and the fence"
+  },
+  "knife-sharpening-logo": {
+    "set": "test",
+    "kind": "marks",
+    "shape": "1:1",
+    "ask": "logo for Whetlow, i drive round restaurants and sharpen their knives. one colour only, it gets rubber stamped on cardboard boxes",
+    "shows": [
+      "one simple mark",
+      "the name Whetlow",
+      "an idea that has to do with knives or sharpening",
+      "one colour on a plain ground"
+    ],
+    "words": [
+      "Whetlow"
+    ],
+    "watch": "really one colour, with no greys, tints, gradients or shadows; no hairlines or tiny gaps that a rubber stamp would fill in; a blade that reads as a kitchen knife and not a weapon or a feather; the name spelled right and evenly spaced; is the mark in proportion to and level with the name; a mock-up of a box in place of the logo itself"
+  },
+  "mediator-headshot": {
+    "set": "test",
+    "kind": "people",
+    "shape": "1:1",
+    "ask": "headshot for my about page. im a family mediator, black man, 61, short grey beard, navy jacket, no tie, open collar. kind but not grinning",
+    "shows": [
+      "a Black man who looks about sixty",
+      "a short grey beard",
+      "a navy jacket over an open collar with no tie",
+      "a kind, closed or nearly closed smile",
+      "his face large in the picture"
+    ],
+    "watch": "eyes level, matched and looking at the same point; the beard grows from the jaw and lip and has an edge like a real beard, not a stuck-on shape; skin with warm and cool tones and light on it, not one flat brown or grey; ears level with eyes and nose; collar and lapels the same on both sides and lying round a real neck; age shown in the face, not just grey hair"
+  },
+  "headset-mid-laugh": {
+    "set": "test",
+    "kind": "people",
+    "shape": "1:1",
+    "ask": "one of our reps mid laugh on a call, woman in her 20s, green hijab, headset with the little mic. head and shoulders, for the contact page",
+    "shows": [
+      "a young woman laughing",
+      "a green hijab",
+      "a headset with a microphone near her mouth",
+      "head and shoulders only, filling most of the picture"
+    ],
+    "watch": "an open laughing mouth: teeth as one natural row, lips and cheeks that lift with it, eyes that narrow too, not a scream or a grimace; the hijab wraps the head and neck in folds that make sense, with no hair or ear showing through by mistake; the headset's band goes over the hijab and its ear cup sits where the ear is; the mic's arm joins the ear cup and stops near the mouth without crossing it"
+  },
+  "tailor-threads-needle": {
+    "set": "test",
+    "kind": "people",
+    "shape": "4:3",
+    "ask": "really close up on a tailors hands threading a needle, dark thread, half finished jacket on the table under them. no face needed",
+    "shows": [
+      "two hands large in the picture",
+      "a needle held in one hand",
+      "dark thread in the other hand going to the needle's eye",
+      "an unfinished jacket below"
+    ],
+    "watch": "count the fingers and thumb on each hand and follow each hand to its wrist; one left and one right hand; the needle is pinched between thumb and fingertip, not lying across or passing through them; the thread goes to the eye, at the blunt end, not the point; nails on the back of the fingertips and joints that bend the right way; the jacket reads as a jacket, with a lapel, sleeve or white tacking stitches"
+  },
+  "watch-repairer-loupe": {
+    "set": "test",
+    "kind": "people",
+    "shape": "3:4",
+    "ask": "watch repairer in his 70s bent over the bench, loupe in one eye, tweezers holding a tiny gear over an open watch. want to see his face and his hands both, near",
+    "shows": [
+      "a man who looks over seventy, his face large in the picture",
+      "a loupe at one eye",
+      "a hand holding tweezers with a tiny gear in the tips",
+      "an open watch with its workings showing"
+    ],
+    "watch": "the loupe sits in the eye socket or on a band, over one eye only; that eye looks at the gear, and the other is half shut or looks the same way; the tweezers are pinched between thumb and fingers and their two tips meet on the gear; every finger can be counted and each hand joins an arm that could reach there from his shoulders; a bent neck that still joins head and back; hands and head in proportion to each other"
+  },
+  "haircut-in-progress": {
+    "set": "test",
+    "kind": "people",
+    "shape": "9:16",
+    "ask": "for our salon story, close on the hairdressers hands cutting a clients curly red hair, scissors in one hand, comb in the other with some hair pulled up between her fingers",
+    "shows": [
+      "two hands of one hairdresser, large in the picture",
+      "scissors in one hand",
+      "a comb in the other hand",
+      "a lock of curly red hair held between two fingers",
+      "part of the client's head"
+    ],
+    "watch": "a thumb and a finger through the scissors' two rings, and blades that cross at one pivot; the comb is held in the same hand that grips the hair, tucked by the thumb or palm, and not floating; the lock grows from the client's head and passes between the fingers; the blades are at the hair, not at skin; five digits on each hand and both hands from one person standing behind or beside the client; curls that read as hair, not wire or noodles"
+  },
+  "adviser-listens": {
+    "set": "test",
+    "kind": "people",
+    "shape": "16:9",
+    "ask": "two people talking at a kitchen table, seen close, over the shoulder of the client. he's about 75, she's our adviser, 40s, korean, listening hard with her hands round a mug. not smiling at the camera",
+    "shows": [
+      "a woman in her forties, Korean, her face large and in clear view",
+      "the back of an older man's head and shoulder near us",
+      "her hands round a mug",
+      "a kitchen table between them",
+      "that she is listening to him"
+    ],
+    "watch": "her eyes go to his face, not to us or past him; an expression that reads as attention, not worry or boredom; fingers of both hands wrap the mug, can be counted, and don't melt into it; the near shoulder and head are larger than hers but in believable scale, joined to one body, and don't hide her face; her features drawn as a particular person, not a caricature; the table's edge and the mug share one viewpoint"
+  },
+  "left-hand-signs": {
+    "set": "test",
+    "kind": "people",
+    "shape": "16:9",
+    "ask": "close up of someone signing a contract, left handed, other hand holding the page flat. sleeves rolled up. it goes behind the title on a slide so keep the right side quiet",
+    "shows": [
+      "a left hand holding a pen to the page",
+      "a right hand flat on the page",
+      "a document being signed",
+      "rolled sleeves",
+      "a quiet right side with room for a title"
+    ],
+    "watch": "is the writing hand really the left one: check the thumb's side against where the arms come from; both arms come from one person; the pen rests between thumb and first two fingers and its tip touches the paper at the signature line; five digits on each hand, with the flat hand lying on the page, not hovering; lines of text on the page shown as plain strokes, not gibberish letters; the right side left calm, not merely empty by accident"
+  },
+  "father-daughter-fishmongers": {
+    "set": "test",
+    "kind": "people",
+    "shape": "4:3",
+    "ask": "me and my dad run a fish counter. picture of the two of us from the waist up, he's 58, bald, big moustache, i'm 19 with a long dark plait. im holding up a whole sea bass with both hands and he's looking at me trying not to laugh",
+    "shows": [
+      "exactly two people, from the waist up",
+      "a bald man in his late fifties with a big moustache",
+      "a young woman of about nineteen with a long dark plait",
+      "a whole fish held up in her two hands",
+      "him looking at her, amused"
+    ],
+    "watch": "his eyes land on her, not on us or the fish; held-back laughter in his eyes and cheeks, not a blank or cross face; both her hands grip the fish, one near the head and one near the tail, with fingers that go round it and can be counted; a fish with one eye showing, a gill, fins and a tail in the right places; the plait starts at her head and hangs by its own weight; a family likeness without two copies of one face; arms that belong to the right person where the two stand close"
+  }
+}

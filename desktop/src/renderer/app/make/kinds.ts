@@ -4,7 +4,25 @@ import type { IconName } from "../../components/icon";
 export type Ratio = "1:1" | "4:3" | "3:4" | "16:9" | "9:16";
 
 export const RATIOS: readonly Ratio[] = ["1:1", "4:3", "3:4", "16:9", "9:16"];
-export const DEFAULT_RATIO: Ratio = "1:1";
+/** The shape asked for; `auto` leaves it to Atlas, by what the picture is for. */
+export type Shape = Ratio | "auto";
+export const SHAPES: readonly Shape[] = ["auto", ...RATIOS];
+export const DEFAULT_SHAPE: Shape = "auto";
+/** What a shape is for, in the words a person would pick it by. */
+export const SHAPE_WORDS: Readonly<Record<Shape, string>> = {
+  auto: "Atlas picks",
+  "1:1": "Square",
+  "4:3": "Landscape",
+  "3:4": "Portrait, poster",
+  "16:9": "Wide, banner",
+  "9:16": "Tall, story",
+};
+
+const PICTURE_WORDS =
+  /\b(pictures?|images?|photos?|illustrations?|posters?|logos?|icons?|stickers?|banners?|wallpapers?|portraits?|drawings?)\b/i;
+
+/** Words that ask for a picture, so its shape and references show without picking Picture. */
+export const asksForPicture = (words: string): boolean => PICTURE_WORDS.test(words);
 
 export type VideoRatio = "16:9" | "9:16" | "1:1";
 
@@ -171,19 +189,23 @@ export function mediaKind(
   return kind;
 }
 
-export function askOf(kind: MakeKind, words: string, ratio: Ratio = DEFAULT_RATIO): string {
+/** Whether a make has a picture's shape and references to choose. The box offers them for these
+ * alone, and a shape it no longer offers isn't sent. */
+export const takesShape = (kind: MakeKind, words: string, files: number): boolean =>
+  kind.id === "picture" || (kind.id === "any" && (asksForPicture(words) || files > 0));
+
+export function askOf(kind: MakeKind, words: string, ratio: Shape = DEFAULT_SHAPE): string {
   const said = words.trim();
-  const shape = kind.id === "picture" && ratio !== DEFAULT_RATIO ? ` Aspect ratio ${ratio}.` : "";
+  const shaped = kind.id === "picture" || kind.id === "any";
+  const shape = shaped && ratio !== "auto" ? ` Aspect ratio ${ratio}.` : "";
   return `${kind.startsWith}${said}${shape}`;
 }
 
-export function ratioFrame(ratio: Ratio): readonly [number, number] {
+export function ratioFrame(ratio: Shape): readonly [number, number] {
+  if (ratio === "auto") return [4, 3];
   const [w, h] = ratio.split(":").map(Number);
   return [w ?? 1, h ?? 1];
 }
-
-export const makingWord = (kindId: string): string | null =>
-  kindId === "any" ? null : (known.get(kindId)?.word ?? kindId);
 
 /** A kind by id; Anything for one this window does not know. */
 export const kindById = (id: string, list: readonly MakeKind[] = KINDS): MakeKind =>

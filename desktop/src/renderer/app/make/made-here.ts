@@ -2,17 +2,19 @@
 // window.
 import { type QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
 import { kept } from "../../api/page-copy";
-import type { Ratio } from "./kinds";
+import type { Shape } from "./kinds";
 
 export interface MadeHere {
   id: string;
   session: string | null;
   kind: string;
-  ratio: Ratio;
+  ratio: Shape;
   words: string;
   files: readonly string[];
   startedAt: number;
   failed?: string;
+  /** The chat's job that ended with nothing, when this was asked again: it says nothing of now. */
+  past?: string;
 }
 
 export const MADE_HERE_KEY = ["made-here"] as const;
@@ -44,6 +46,16 @@ export const recordOrResume = (queries: QueryClient, made: MadeHere) =>
           return rest;
         })
       : [made, ...all],
+  );
+
+/** The make goes again in its own chat, from now. */
+export const makeAgain = (queries: QueryClient, id: string, past: string | undefined) =>
+  change(queries, (all) =>
+    all.map((one) => {
+      if (one.id !== id) return one;
+      const { failed: _failed, past: _past, ...rest } = one;
+      return { ...rest, startedAt: Date.now(), ...(past && { past }) };
+    }),
   );
 
 export const placeSession = (queries: QueryClient, id: string, session: string) =>
