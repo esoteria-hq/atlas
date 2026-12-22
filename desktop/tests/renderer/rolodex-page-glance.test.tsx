@@ -303,10 +303,10 @@ it("a page with no overview yet shows open sections and commitments directly on 
   ).toBeVisible();
 });
 
-it("keeps the top header to 3 lines and shows the newest touch in the Overview rail, never Never in touch", async () => {
+it("keeps the top header to 3 lines and shows the newest touch in the Overview rail, never No contact yet", async () => {
   await open(priya());
   const head = screen.getByRole("heading", { level: 1, name: "Priya Shah" }).parentElement;
-  expect(document.querySelector("main")?.textContent).not.toContain("Never in touch");
+  expect(document.querySelector("main")?.textContent).not.toContain("No contact yet");
   expect(head?.textContent ?? "").not.toMatch(/Last in touch/);
   const details = screen.getByRole("region", { name: "Details" });
   expect(details).toHaveTextContent("Last touchOct 22");

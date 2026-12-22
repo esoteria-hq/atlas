@@ -27,7 +27,7 @@ async function openMakeLibrary(engine = new FakeEngine()) {
 }
 
 describe("the Library from Make", () => {
-  it("keeps one library: Make's key opens it, and its Create key comes back", async () => {
+  it("keeps one library: Make's key opens it, and Create starts a piece there", async () => {
     const engine = new FakeEngine();
     publish(engine, { name: "Q4 summary.pdf", kind: "pdf" });
     const { user } = await openMakeLibrary(engine);
@@ -35,6 +35,7 @@ describe("the Library from Make", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Library" })).toBeVisible();
     expect(screen.queryByRole("textbox", { name: "Say what to make" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Create" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Document" }));
     expect(makeBox()).toBeVisible();
   });
 

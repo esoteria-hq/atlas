@@ -48,7 +48,7 @@ export function messageDividers(
       if (!isComeback) {
         if (prevTime === null) {
           if (!hasOlder || unread) timeAt = at;
-        } else if (unread || dayKeyOf(at) !== dayKeyOf(prevTime) || at - prevTime >= gapMs) {
+        } else if (dayKeyOf(at) !== dayKeyOf(prevTime) || at - prevTime >= gapMs) {
           timeAt = at;
         }
       }

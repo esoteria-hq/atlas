@@ -448,7 +448,7 @@ function FieldInput({
     <label className={FIELD_GROUP}>
       {field.label}
       <input
-        className={`${FIELD_LOOK} px-3 py-2 text-body`}
+        className={`${FIELD_LOOK} px-3 py-[7px] text-body`}
         type={field.secret ? "password" : "text"}
         autoComplete={field.kind === "otp" ? "one-time-code" : "off"}
         inputMode={field.kind === "otp" ? "numeric" : undefined}

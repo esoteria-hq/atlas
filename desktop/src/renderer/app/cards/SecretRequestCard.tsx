@@ -109,7 +109,7 @@ export function SecretRequestCard({ request }: { request: SecretRequest }) {
         >
           <input
             aria-label={request.label}
-            className={`${FIELD_LOOK} px-3 py-2 text-body`}
+            className={`${FIELD_LOOK} px-3 py-[7px] text-body`}
             type="password"
             autoComplete="off"
             spellCheck={false}

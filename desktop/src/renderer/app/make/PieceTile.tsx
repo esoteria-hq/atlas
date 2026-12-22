@@ -237,7 +237,7 @@ const WAVE = [34, 62, 100, 72, 44, 86, 58, 30, 66, 92, 50, 28] as const;
 
 /** A small drawing of the kind of thing it is, so a cover without a picture still reads at a
  * glance: a page's lines, a slide, a sheet's cells, a canvas's blocks, a clip, a sound. */
-function CoverArt({ kind }: { kind: Piece["kind"] }) {
+export function CoverArt({ kind }: { kind: Piece["kind"] }) {
   return (
     <span
       aria-hidden="true"

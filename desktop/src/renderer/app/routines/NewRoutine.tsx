@@ -330,7 +330,7 @@ function Reading({
             maxLength={80}
             value={name}
             onChange={(event) => onName(event.target.value)}
-            className={`${FIELD_LOOK} w-full px-3 py-2 text-body`}
+            className={`${FIELD_LOOK} w-full px-3 py-[7px] text-body`}
           />
           <Facts
             facts={[

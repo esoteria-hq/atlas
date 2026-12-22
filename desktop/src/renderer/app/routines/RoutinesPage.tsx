@@ -100,10 +100,15 @@ export function RoutinesPage() {
   const pick = (t: RoutineTemplate) =>
     page.compose({ seed: { sentence: t.sentence, name: t.name, slot: `template:${t.id}` } });
   return (
-    <Page title="Routines" measure="wide">
-      {settled && page.mine && (
-        <Summary page={page} worth={read.data?.worth ?? []} suggested={suggested.length} />
-      )}
+    <Page
+      title="Routines"
+      measure="wide"
+      about={
+        settled && page.mine ? (
+          <Summary page={page} worth={read.data?.worth ?? []} suggested={suggested.length} />
+        ) : undefined
+      }
+    >
       {/* The say box holds the app map's "templates" anchor, so a link to templates
           (`#atlas/routines/templates`) opens the composer's Templates tab. */}
       <div
@@ -164,6 +169,7 @@ export function RoutinesPage() {
               )}
               <AtlasOwn
                 rows={page.builtIns ?? []}
+                zone={page.zone}
                 lastOf={page.last}
                 onSet={page.switches.set}
                 onLatest={(r) => page.setOpen({ what: "runs", id: r.id })}
@@ -209,11 +215,11 @@ function Summary({
   });
   const who = fromMine ? "they" : "Atlas's own";
   return (
-    <p className="m-0 -mt-4 text-row leading-[1.55] text-ink-2">
+    <p className="m-0">
       {lead}
       {found.length > 0 &&
         (mine.length ? (
-          <span className="block text-meta">
+          <span className="block">
             This month {who} put <Figures worth={found} /> in play
           </span>
         ) : (
@@ -317,6 +323,7 @@ function YourRoutines({
           <RoutineRow
             key={r.id}
             r={r}
+            zone={page.zone}
             last={page.last(r)}
             next={page.next(r)}
             fresh={page.fresh === r.id}

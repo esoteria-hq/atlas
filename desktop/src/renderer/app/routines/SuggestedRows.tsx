@@ -113,18 +113,16 @@ function SuggestionRow({
             <AreaTag area={s.area} />
           </div>
           <p className="m-0 text-body text-ink-2">{s.evidence}</p>
-          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
-            <SuggestionStakes suggestion={s} />
-            <span className="text-meta text-ink-3">{wouldRun(s, now, zone)}</span>
-          </div>
+          <SuggestionStakes suggestion={s} />
+          <span className="text-meta text-ink-3">{wouldRun(s, now, zone)}</span>
           {waiting.length > 0 ? (
             <SayingBars waiting={waiting} />
           ) : (
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               <Button
                 ref={addKey}
                 type="button"
-                variant="primary"
+                variant="quiet"
                 size="sm"
                 disabled={busy}
                 aria-busy={busy || undefined}
@@ -134,7 +132,7 @@ function SuggestionRow({
                 {PAGE_WORDS.add}
               </Button>
               {s.draft?.instruction && (
-                <Button type="button" variant="soft" size="sm" onClick={() => moves.change(s)}>
+                <Button type="button" variant="ghost" size="sm" onClick={() => moves.change(s)}>
                   {PAGE_WORDS.change}
                 </Button>
               )}

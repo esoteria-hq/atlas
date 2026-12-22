@@ -9,7 +9,7 @@ import { useNearView } from "../../lib/use-near-view";
 import { cn } from "../../lib/utils";
 import { usePicture } from "../files/PictureViewer";
 import { viewedPicture } from "../files/viewed-pictures";
-import { COVER_AT_REST } from "../make";
+import { COVER_AT_REST, CoverArt } from "../make";
 import type { UnifiedLibraryItem } from "./library-model";
 
 function thumbnailSrc(raw: string): string {
@@ -67,20 +67,16 @@ function PaperCover({ item }: { item: UnifiedLibraryItem }) {
     );
   }
   return (
-    <div className="flex size-full flex-col justify-between p-3.5">
-      <div className="flex h-full flex-col gap-2 rounded-inset bg-paper-2 p-3 shadow-line">
-        <div className="flex items-center gap-2 text-ink-2">
-          <Icon name={item.icon} size="s" />
-          <span className="min-w-0 flex-1 truncate text-faint font-medium">{item.kindLabel}</span>
-        </div>
+    <div className="flex size-full flex-col">
+      <div className="flex flex-none items-center gap-1.5 border-b border-hair-2 bg-paper px-3.5 py-2.5 text-faint font-medium text-ink-2">
+        <Icon name={item.icon} size="xs" className="size-3.5 flex-none" />
+        <span className="min-w-0 truncate">{item.kindLabel}</span>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col px-3.5 py-3">
         {item.kind === "brief" && item.doc.line ? (
-          <p className="m-0 line-clamp-3 text-faint leading-snug text-ink-3">{item.doc.line}</p>
+          <p className="m-0 line-clamp-4 text-meta leading-snug text-ink-2">{item.doc.line}</p>
         ) : (
-          <div aria-hidden="true" className="mt-1 flex flex-col gap-1.5">
-            <span className="h-1.5 w-[86%] rounded-full bg-hair-2" />
-            <span className="h-1.5 w-[64%] rounded-full bg-hair" />
-            <span className="h-1.5 w-[48%] rounded-full bg-hair" />
-          </div>
+          <CoverArt kind={item.kind === "piece" ? item.piece.kind : "document"} />
         )}
       </div>
     </div>

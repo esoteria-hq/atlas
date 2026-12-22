@@ -224,7 +224,7 @@ describe("routines' worth", () => {
         (_, node) =>
           node?.tagName === "P" &&
           node.textContent ===
-            "4 of your routines runningThis month they put Grow: $40,000, Save: $6,400, and Grow: €12,000 in play",
+            "4 routines onThis month they put Grow: $40,000, Save: $6,400, and Grow: €12,000 in play",
       ),
     ).toBeInTheDocument();
     const yours = screen.getByRole("region", { name: "Your routines" });

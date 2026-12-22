@@ -424,28 +424,15 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   return (
     <Page
       measure="wide"
-      head={
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-1">
-            <h1
-              tabIndex={-1}
-              className="m-0 font-display text-page [overflow-wrap:anywhere] outline-none max-[760px]:text-page-narrow"
-            >
-              {make}
-            </h1>
-            {!siteId && (
-              <p className="m-0 text-body text-ink-3">
-                {toolOffered ? MAKE_WORDS.subtitleWithTool : MAKE_WORDS.subtitle}
-              </p>
-            )}
-          </div>
-          {!siteId && (
-            <Button variant="quiet" size="sm" onClick={() => navigator.go("library")}>
-              <Icon name="doc" size="xs" />
-              {MAKE_WORDS.library}
-            </Button>
-          )}
-        </div>
+      title={make}
+      about={siteId ? undefined : toolOffered ? MAKE_WORDS.subtitleWithTool : MAKE_WORDS.subtitle}
+      right={
+        siteId ? undefined : (
+          <Button variant="quiet" size="sm" onClick={() => navigator.go("library")}>
+            <Icon name="doc" size="xs" />
+            {MAKE_WORDS.library}
+          </Button>
+        )
       }
       line={newest ? <MakingLine text={makingLine(makingWord(newest.kind))} /> : undefined}
     >

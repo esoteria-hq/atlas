@@ -36,6 +36,7 @@ it("a piece pinned on Make is pinned in the Library, and unpinned there is unpin
   await user.click(within(pinned).getByRole("button", { name: /^Unpin / }));
   await waitFor(() => expect(screen.queryByRole("region", { name: "Pinned" })).toBeNull());
   await user.click(screen.getByRole("button", { name: "Create" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Deck" }));
   expect(await screen.findByRole("button", { name: "Pin item" })).toBeInTheDocument();
 });
 
@@ -58,6 +59,7 @@ it("a piece opened from the Library closes back to it, and one opened on Make st
   expect(await screen.findByRole("heading", { level: 1, name: "Library" })).toBeVisible();
 
   await user.click(screen.getByRole("button", { name: "Create" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Deck" }));
   await user.click(await screen.findByRole("button", { name: /^Q4 recap\.pptx,/ }));
   await user.click(await screen.findByRole("button", { name: /^Close/ }));
   expect(await screen.findByRole("heading", { level: 1, name: "Make" })).toBeVisible();

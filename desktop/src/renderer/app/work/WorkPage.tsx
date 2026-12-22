@@ -213,7 +213,6 @@ function AreaPage({ area }: { area: Area }) {
       </Page>
     );
   const needs = view.needs.slice(0, MOST_NEEDS);
-  const subtitle = AREA_SUBTITLE[area.id];
   const hasLiveWork =
     !needsRead.bothListsRead ||
     needs.length > 0 ||
@@ -226,22 +225,15 @@ function AreaPage({ area }: { area: Area }) {
   return (
     <Page
       measure="wide"
-      head={
-        <div className="flex min-w-0 flex-col gap-1">
-          <h1
-            tabIndex={-1}
-            className="m-0 font-display text-page [overflow-wrap:anywhere] outline-none max-[760px]:text-page-narrow"
-          >
-            {area.label}
-          </h1>
-          {subtitle && <p className="m-0 text-body text-ink-3">{subtitle}</p>}
-          <WorkLine
-            area={area}
-            sentences={sentences}
-            money={moneyOnBoard ? null : view.money}
-            quiet={!dayOne}
-          />
-        </div>
+      title={area.label}
+      about={
+        <WorkLine
+          area={area}
+          sentences={sentences}
+          money={moneyOnBoard ? null : view.money}
+          quiet={!dayOne}
+          otherwise={AREA_SUBTITLE[area.id]}
+        />
       }
     >
       <div className="flex flex-col gap-2">

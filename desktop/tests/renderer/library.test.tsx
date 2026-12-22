@@ -71,7 +71,7 @@ describe("Unified Library page", () => {
     expect(document.querySelectorAll("[data-library-item]")).toHaveLength(5);
   });
 
-  it("toggles Grid and List views, pins items, and jumps to Make from Make new chips", async () => {
+  it("toggles Grid and List views, pins items, and starts a new piece in Make from Create", async () => {
     const { user } = await openMainWindow({ engine: seedEngine() });
     const menu = await openAccountMenu(user);
     await user.click(within(menu).getByRole("menuitem", { name: "Library" }));
@@ -83,8 +83,8 @@ describe("Unified Library page", () => {
     await user.click(screen.getByRole("button", { name: /^Pin Acme Renewal/ }));
     expect(await screen.findByRole("region", { name: "Pinned" })).toBeVisible();
 
-    const strip = screen.getByLabelText("Make something new");
-    await user.click(within(strip).getByRole("button", { name: "Deck" }));
+    await user.click(screen.getByRole("button", { name: "Create" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Deck" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Make" })).toBeVisible();
     expect(screen.getByRole("button", { name: /: Deck$/ })).toBeVisible();
   });

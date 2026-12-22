@@ -144,7 +144,7 @@ function ModalFoot({ children }: { children: ReactNode }) {
   );
 }
 
-const BOX = `${FIELD_LOOK} w-full px-3 py-2 text-[0.875rem] leading-normal`;
+const BOX = `${FIELD_LOOK} w-full px-3 py-[7px] text-body`;
 
 /** A field a window asks with: its label over its box. */
 export function ModalField({

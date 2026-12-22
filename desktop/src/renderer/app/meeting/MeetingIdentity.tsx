@@ -121,7 +121,7 @@ function RenameForm({
         onKeyDown={(event) => {
           if (event.key === "Escape" && !busy) onNaming(null);
         }}
-        className={`${FIELD_LOOK} w-full px-3 py-2 text-body`}
+        className={`${FIELD_LOOK} w-full px-3 py-[7px] text-body`}
       />
       <div className="flex flex-wrap gap-2">
         <Button

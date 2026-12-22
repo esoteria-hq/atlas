@@ -266,7 +266,7 @@ function PageHead({
 }) {
   const entry = page?.entry;
   return (
-    <div className="flex flex-wrap items-center gap-4">
+    <div className="flex flex-wrap items-start gap-4">
       <span
         aria-hidden="true"
         className="grid size-14 flex-none place-items-center rounded-full bg-paper-3 text-[1.125rem] text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
@@ -277,7 +277,7 @@ function PageHead({
         <h1
           tabIndex={-1}
           data-content=""
-          className="m-0 font-display text-page font-normal [overflow-wrap:anywhere] max-[760px]:text-[22px]"
+          className="m-0 font-display text-page [overflow-wrap:anywhere] outline-none max-[760px]:text-page-narrow"
         >
           {entry?.name ?? ""}
         </h1>

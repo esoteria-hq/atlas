@@ -39,7 +39,7 @@ describe("Routines", () => {
     await openRoutines();
     await screen.findByRole("region", { name: "Your routines" });
     expect(
-      screen.getByText("1 of your routines running · next is Monday market read, Mon 7 am"),
+      screen.getByText("4 routines on, 1 of them yours · next is Monday market read, Mon 7 am"),
     ).toBeInTheDocument();
   });
 

@@ -16,11 +16,14 @@ export function WorkLine({
   sentences,
   money,
   quiet = false,
+  otherwise,
 }: {
   area: Area;
   sentences: readonly string[];
   money: AreaMoney | null;
   quiet?: boolean;
+  /** What the area is for, said when it has nothing else to say. */
+  otherwise?: string | undefined;
 }) {
   const books = money
     ? (["grow", "save"] as const).filter((book) => money.figures.some((f) => f.book === book))
@@ -28,31 +31,26 @@ export function WorkLine({
   const said = quiet ? sentences.filter((one) => one !== NOTHING_HERE) : sentences;
   const guide = !quiet && said.includes(NOTHING_HERE) ? (AREA_GUIDE[area.id] ?? null) : null;
   const hasMoney = !!money && books.length > 0;
-  if (!said.length && !hasMoney) return null;
+  if (!said.length && !hasMoney) return otherwise ? <p className="m-0">{otherwise}</p> : null;
   return (
-    <div
-      data-area-account=""
-      className="flex flex-col gap-0.5 text-body text-ink [&_span]:text-ink-3"
-    >
+    <div data-area-account="" className="flex flex-col gap-0.5">
       {said.length > 0 && (
         <p className="m-0">
           {said.map((sentence, i) => (
             <Fragment key={sentence}>
               {i > 0 && " "}
               {i === 0 && said.length > 1 ? (
-                <b className="font-medium">{sentence}</b>
-              ) : i === 0 ? (
-                sentence
+                <b className="font-medium text-ink">{sentence}</b>
               ) : (
-                <span>{sentence}</span>
+                sentence
               )}
             </Fragment>
           ))}
         </p>
       )}
-      {guide && <p className="m-0 text-meta text-ink-3">{guide}</p>}
+      {guide && <p className="m-0">{guide}</p>}
       {money && hasMoney && (
-        <p data-area-money="" className="m-0 flex flex-wrap items-center gap-x-3 text-meta">
+        <p data-area-money="" className="m-0 flex flex-wrap items-center gap-x-3">
           {books.map((book) => (
             <span key={book} className="inline-flex items-center gap-1.5">
               <BookMark book={book} />{" "}

@@ -25,6 +25,7 @@ import { FIELD_LOOK } from "../../components/ui/field";
 
 export function RoutineRow({
   r,
+  zone,
   last,
   next,
   fresh = false,
@@ -35,6 +36,7 @@ export function RoutineRow({
   menu,
 }: {
   r: Routine;
+  zone?: string | null | undefined;
   last: string | null;
   next: string | null;
   fresh?: boolean;
@@ -52,7 +54,7 @@ export function RoutineRow({
   const counts = runCountWords(r);
   const pauseReason = !r.on && !ended ? stopReasonLabel(r.stopReason, r.stopNote) : null;
   const when = [
-    howOften(r),
+    howOften(r, zone),
     r.on && !stuck && next ? `next ${next}` : null,
     counts,
     r.on ? null : (ended?.word ?? "off"),

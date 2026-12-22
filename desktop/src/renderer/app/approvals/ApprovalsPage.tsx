@@ -97,7 +97,7 @@ export function ApprovalsPage() {
           </Button>
         </div>
       }
-      line={
+      about={
         t1 === "b" || !bothListsRead ? undefined : (
           <NeedsLine items={items} headOnly={t1 === "d" && needCounts(items).stops > 0} />
         )

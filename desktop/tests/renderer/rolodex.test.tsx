@@ -151,7 +151,7 @@ describe("the Rolodex on its pages", () => {
     expect(rowNames()).toEqual(["Priya Shah"]);
   });
 
-  it("shows rich scannable rows with deal pill in ink, You owe, Waiting on you, and Quiet days", async () => {
+  it("shows rich scannable rows with the deal's figure in ink, You owe, Waiting on you, and Quiet days", async () => {
     const priyaWithDeal = entryOf({
       ...PRIYA,
       waiting_on_user: true,
@@ -168,13 +168,11 @@ describe("the Rolodex on its pages", () => {
     const { user } = await openRolodex(engine);
 
     const priyaRow = await within(panel()).findByRole("button", { name: /Priya Shah/ });
-    expect(priyaRow).toHaveTextContent(/^PSPriya ShahVP Sales, Northwind\$48,000You owe 1$/);
+    expect(priyaRow).toHaveTextContent(/^PSPriya ShahVP Sales, NorthwindGrow: \$48,000You owe 1$/);
     expect(priyaRow).not.toHaveTextContent("Waiting on you");
-    const dealPill = within(priyaRow).getByText("$48,000");
-    expect(dealPill.className).toContain("text-ink");
-    expect(dealPill.className).toContain("bg-grow-soft");
-    expect(dealPill.className).not.toMatch(/text-grow|text-green|text-amber|text-yellow/);
-    expect(dealPill.querySelector(".bg-grow")).not.toBeNull();
+    const deal = within(priyaRow).getByText("$48,000");
+    expect(deal).toHaveClass("text-ink");
+    expect(deal.parentElement?.querySelector(".bg-grow")).not.toBeNull();
 
     const leoRow = within(panel()).getByRole("button", { name: /Leo Park/ });
     expect(leoRow).toHaveTextContent(/^LPLeo ParkWaiting on you$/);

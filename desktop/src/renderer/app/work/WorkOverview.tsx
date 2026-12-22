@@ -93,22 +93,7 @@ export function WorkOverview() {
   const did = views.reduce((sum, view) => sum + view.actsThisWeek, 0);
   const status = counted ? workStatus(waiting.length, did) : null;
   return (
-    <Page
-      measure="wide"
-      className="gap-6"
-      head={
-        <div className="flex min-w-0 flex-col gap-1">
-          <h1
-            tabIndex={-1}
-            className="m-0 font-display text-page [overflow-wrap:anywhere] outline-none max-[760px]:text-page-narrow"
-          >
-            {WORK.title}
-          </h1>
-          <p className="m-0 text-body text-ink-3">{WORK.about}</p>
-          {status && <p className="m-0 text-meta text-ink-3">{status}</p>}
-        </div>
-      }
-    >
+    <Page measure="wide" className="gap-6" title={WORK.title} about={status ?? WORK.about}>
       <WorkBox disabled={disabled} />
       {firstRun && (
         <div
