@@ -1,0 +1,220 @@
+{
+  "barista": {
+    "set": "test",
+    "kind": "people",
+    "shape": "3:4",
+    "ask": "a barista pouring latte art, close on the hands and the cup. for our cafe's loyalty page",
+    "shows": ["two hands belonging to one person", "a milk jug tipped so its milk lands inside a cup", "a latte art pattern on the coffee"],
+    "watch": "count the fingers and thumbs you can see on each hand and follow each back to its wrist; does the hand really hold the jug's handle and the cup; does the milk leave the spout and land in the cup"
+  },
+  "careers-team": {
+    "set": "train",
+    "kind": "people",
+    "shape": "16:9",
+    "ask": "our team of five around a whiteboard, mixed ages, friendly not cheesy. it goes on the careers page",
+    "shows": ["exactly five people, no more and no fewer", "a whiteboard they are gathered at", "people of clearly different ages"],
+    "watch": "each person's head size, neck, shoulders, two arms, hands and feet; people cut in half by furniture or merged into each other; faces that are blank or all the same"
+  },
+  "violinist": {
+    "set": "train",
+    "kind": "people",
+    "shape": "3:4",
+    "ask": "a violinist mid solo on a dark stage, side light",
+    "shows": ["a person playing a violin", "a dark stage lit from the side"],
+    "watch": "is the violin held between chin and shoulder with the strings facing up and out; does the bow cross the strings near the bridge; does one hand hold the bow and the other the neck; are arms the right length and joined at elbow and shoulder"
+  },
+  "ceramics-portrait": {
+    "set": "test",
+    "kind": "people",
+    "shape": "1:1",
+    "ask": "portrait of a woman in her 50s, silver bob, round glasses, warm smile. she runs a ceramics studio",
+    "shows": ["a woman who looks about fifty", "a silver bob haircut", "round glasses", "a warm smile", "something that says ceramics studio"],
+    "watch": "eyes level, the same size and looking the same way; glasses sitting on the nose with both lenses alike; mouth and teeth that look like a smile, not a grimace; neck joined to the shoulders"
+  },
+  "ramen": {
+    "set": "test",
+    "kind": "lifelike",
+    "shape": "1:1",
+    "ask": "photo style shot of a bowl of ramen from above, soft egg, nori, spring onion. for a menu",
+    "shows": ["a bowl of ramen seen from above", "noodles", "a halved soft egg", "nori", "sliced spring onion"],
+    "watch": "does the food look edible and lit by one real light; noodles that read as noodles and not worms or lines; toppings lying in the broth, not floating over it"
+  },
+  "serum": {
+    "set": "train",
+    "kind": "lifelike",
+    "shape": "3:4",
+    "ask": "product shot: amber glass dropper bottle, label says Alder No. 4, on travertine with a shadow of a palm leaf",
+    "shows": ["an amber glass bottle with a dropper cap", "a travertine stone surface", "the shadow of a palm leaf"],
+    "words": ["Alder No. 4"],
+    "watch": "glass that looks like glass, with light coming through it; the bottle upright and standing on the stone with a shadow where it touches; the leaf shadow falling the same way as the bottle's"
+  },
+  "call-background": {
+    "set": "test",
+    "kind": "lifelike",
+    "shape": "16:9",
+    "ask": "a photo looking background of a calm bright office, nobody in it, for video calls",
+    "shows": ["an office interior with daylight", "nobody in it", "a calm middle where a person's head and shoulders would go"],
+    "watch": "one vanishing point for walls, floor, desk and shelves; furniture standing on the floor; window light and shadows that agree"
+  },
+  "mountain-lake": {
+    "set": "train",
+    "kind": "lifelike",
+    "shape": "16:9",
+    "ask": "a mountain lake at first light with mist, as real as you can. no text",
+    "shows": ["a lake with mountains behind it", "mist", "dawn light", "no words anywhere"],
+    "watch": "is the reflection the mountains' own, upside down and in the right place; does the shoreline sit level; does the rock look like rock rather than crumpled paper or noise"
+  },
+  "webinar": {
+    "set": "train",
+    "kind": "words",
+    "shape": "16:9",
+    "ask": "banner for a webinar: Pricing without fear. Thu 14 Jan, 11am ET. with Priya Natarajan and Tom Okafor. free",
+    "shows": ["the webinar's title as the first thing read", "date and time", "both speakers' names", "that it is free"],
+    "words": ["Pricing without fear", "Thu 14 Jan", "11am ET", "Priya Natarajan", "Tom Okafor", "free"],
+    "watch": "lines that crowd each other or an edge, uneven gaps, words lying over a busy part of the picture"
+  },
+  "quote-card": {
+    "set": "test",
+    "kind": "words",
+    "shape": "1:1",
+    "ask": "linkedin quote card. \"We stopped guessing and started calling.\" Dana Ruiz, VP Sales, Contoso",
+    "shows": ["the quote as the first thing read", "who said it, with title and company"],
+    "words": ["We stopped guessing and started calling.", "Dana Ruiz", "VP Sales", "Contoso"],
+    "watch": "bad line breaks, uneven gaps, text off its own alignment, quote marks that don't match or float"
+  },
+  "night-market": {
+    "set": "train",
+    "kind": "words",
+    "shape": "3:4",
+    "ask": "poster for Elm Street Night Market, Fridays in June, 6 to 11, 40 stalls, live music, bring a bag",
+    "shows": ["a night market", "the market's name as the first thing read", "when it is"],
+    "words": ["Elm Street Night Market", "Fridays in June", "6 to 11", "40 stalls", "live music", "bring a bag"],
+    "watch": "people, stalls and lights that are cut or float; words over a busy part of the picture; awnings and strings of lights that connect to nothing"
+  },
+  "lunch-menu": {
+    "set": "test",
+    "kind": "words",
+    "shape": "3:4",
+    "ask": "a one page lunch menu, looks like a little italian place. Minestrone 7, Focaccia with figs 9, Cacio e pepe 14, Tiramisu 8",
+    "shows": ["four dishes, each with its own price", "the feel of a small Italian restaurant"],
+    "words": ["Minestrone", "7", "Focaccia with figs", "9", "Cacio e pepe", "14", "Tiramisu", "8"],
+    "watch": "prices lined up with their dishes; any drawing of food or crockery that is malformed; uneven spacing"
+  },
+  "coat-sale": {
+    "set": "train",
+    "kind": "words",
+    "shape": "9:16",
+    "ask": "story: 30% off all winter coats, ends Sunday midnight, shop name Fell & Fern",
+    "shows": ["30% off as the first thing read", "winter coats", "when it ends", "the shop's name"],
+    "words": ["30% off", "winter coats", "Sunday midnight", "Fell & Fern"],
+    "watch": "does the coat hang or sit like a real coat, with two sleeves, a collar and an opening that make sense; is the lower half or upper half left empty by accident"
+  },
+  "copperline-logo": {
+    "set": "train",
+    "kind": "marks",
+    "shape": "1:1",
+    "ask": "logo for Copperline, we fix old elevators",
+    "shows": ["one simple mark", "the name Copperline", "an idea that has to do with elevators or copper lines"],
+    "words": ["Copperline"],
+    "watch": "would it still read at the size of a browser tab and in one colour; are gaps and weights even; is the mark level with and in proportion to the name"
+  },
+  "six-icons": {
+    "set": "train",
+    "kind": "marks",
+    "shape": "1:1",
+    "ask": "a set of six matching icons: calls, email, calendar, contract, money, team. one sheet",
+    "shows": ["exactly six icons", "calls", "email", "calendar", "contract", "money", "team"],
+    "watch": "the same line weight, corner, size and amount of detail in all six; each one plain at a glance without its label; even spacing"
+  },
+  "raccoon": {
+    "set": "test",
+    "kind": "marks",
+    "shape": "1:1",
+    "ask": "a mascot for our dev team, a raccoon with a wrench",
+    "shows": ["a raccoon, plain from its mask and ringed tail", "a wrench it is really holding"],
+    "watch": "the paw round the wrench; ears, eyes and limbs that match; a tail joined to the body; a pose that balances"
+  },
+  "revenue-dip": {
+    "set": "train",
+    "kind": "explainers",
+    "shape": "16:9",
+    "ask": "chart picture for the board: revenue by quarter 1.2m, 1.5m, 1.4m, 2.1m. Q1 to Q4. the dip was the pricing change",
+    "shows": ["four quarters in order with 1.2m, 1.5m, 1.4m and 2.1m", "heights or lengths in true proportion to those numbers, measured from the same zero", "Q3's dip marked as the pricing change"],
+    "words": ["Q1", "Q2", "Q3", "Q4", "1.2m", "1.5m", "1.4m", "2.1m", "pricing change"],
+    "watch": "compare the heights: Q4 should be 1.75 times Q1 and Q3 slightly below Q2; labels that sit on the wrong bar or point at nothing"
+  },
+  "onboarding-steps": {
+    "set": "test",
+    "kind": "explainers",
+    "shape": "16:9",
+    "ask": "our onboarding in 4 steps for new customers: kickoff call day 1, data import day 3, training day 7, live day 10",
+    "shows": ["four steps in order", "the right day beside each step"],
+    "words": ["Kickoff call", "day 1", "Data import", "day 3", "Training", "day 7", "Live", "day 10"],
+    "watch": "steps out of line, connectors that miss, pictures for a step that don't show that step"
+  },
+  "one-in-eight": {
+    "set": "train",
+    "kind": "explainers",
+    "shape": "4:3",
+    "ask": "picture that shows 1 in 8 sales calls gets a second meeting",
+    "shows": ["eight of one thing with exactly one of them set apart", "that they are sales calls", "that the one got a second meeting"],
+    "watch": "count the things: is it eight in all, with one different; is the point clear in a second or two"
+  },
+  "warehouse-map": {
+    "set": "train",
+    "kind": "explainers",
+    "shape": "4:3",
+    "ask": "a map showing our three warehouses: Rotterdam, Lyon and Milan, with the truck route between them",
+    "shows": ["a map of western Europe that is recognisable", "Rotterdam on the Dutch coast", "Lyon in south east France", "Milan in northern Italy", "one route joining the three"],
+    "words": ["Rotterdam", "Lyon", "Milan"],
+    "watch": "coastlines and borders of France, the Netherlands and Italy that a European would accept; Lyon south of Rotterdam and west of Milan; a route that stays on land"
+  },
+  "repot-plant": {
+    "set": "test",
+    "kind": "explainers",
+    "shape": "3:4",
+    "ask": "how to re-pot a houseplant, 5 steps, pictures more than words",
+    "shows": ["exactly five steps in a clear order", "a picture in each step that shows what to do", "few words"],
+    "watch": "is it the same plant and pot from step to step; do hands, roots and pots make sense; could someone follow it without the words"
+  },
+  "cyclists": {
+    "set": "test",
+    "kind": "scenes",
+    "shape": "16:9",
+    "ask": "three cyclists climbing a mountain pass in the rain, drama",
+    "shows": ["exactly three cyclists", "a steep mountain road", "rain"],
+    "watch": "each bicycle: two round wheels the same size, a frame that joins them, bars and saddle; each rider's feet on pedals and hands on bars; riders on the road and going up it"
+  },
+  "octopus-kitchen": {
+    "set": "train",
+    "kind": "scenes",
+    "shape": "1:1",
+    "ask": "an octopus running a busy kitchen, eight jobs at once",
+    "shows": ["an octopus", "a kitchen", "eight arms, each doing a job you can name"],
+    "watch": "count the arms and follow each from the body to its job; things an arm should hold but only touches; a jumble that can't be read"
+  },
+  "galloping-horse": {
+    "set": "train",
+    "kind": "scenes",
+    "shape": "4:3",
+    "ask": "a horse galloping through shallow water, side on",
+    "shows": ["a horse at a gallop seen from the side", "shallow water with splashes"],
+    "watch": "four legs with knees and hocks bending the right way for a gallop; head, neck and back in proportion; mane and tail blowing the same way; splashes where hooves meet water"
+  },
+  "roastery": {
+    "set": "test",
+    "kind": "scenes",
+    "shape": "16:9",
+    "ask": "an isometric picture of a coffee roastery, beans arriving on one side, bags leaving on the other",
+    "shows": ["an isometric view", "coffee beans or sacks arriving at one side", "a roasting machine", "finished bags leaving at the other side"],
+    "watch": "one isometric angle for everything; things standing on the floor; people and machines at one scale; nothing in front of what it should be behind"
+  },
+  "girl-and-whale": {
+    "set": "train",
+    "kind": "scenes",
+    "shape": "4:3",
+    "ask": "a kids book spread: a small girl and a whale looking at each other through the window of a submarine",
+    "shows": ["a small girl inside a submarine", "a whale outside", "a window between them", "the two looking at each other"],
+    "watch": "do their eyes really meet; the girl's face, arms and hands; the whale's eye, mouth and fins in the right places"
+  }
+}

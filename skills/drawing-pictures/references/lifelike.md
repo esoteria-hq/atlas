@@ -8,6 +8,8 @@ Real comes from one mood of light and small faults, not from detail.
 - Falloff: the light is strongest somewhere and dies away. Warm light has cool shade, and the reverse.
 - The background is a place out of focus (window shapes, a horizon, bottles), in the same light.
 
+- Reflections are the thing itself, turned over about the line where it meets the water, darker and softened, never drawn a second time by hand. Draw land, trees and their edges finer than you think: steps and low facets give a landscape away.
+
 ## Pick the way
 - **One to five solid things (cup, bottle, pebbles, fruit, car body):** march rays through distance functions in a WebGL2 fragment shader. Shape, shadow, reflection and focus come out right together.
 - **A face, an animal, cloth on a body:** canvas 2D painting, dark to light, in many soft strokes.

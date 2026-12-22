@@ -1,31 +1,59 @@
-"""The drawn-pictures eval's counting: a win needs both orders, and a split is weighed."""
+"""The drawn-pictures eval's own rules: what a case is asked and marked on, how marks and verdicts
+are counted, and that a picture the harness lost is never a picture Atlas drew badly."""
 
 import importlib.util
+import json
 import sys
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 
 HERE = Path(__file__).parents[2] / "evals" / "drawn-pictures"
+RUN: dict[str, Any] = {
+    "error": None,
+    "tracePath": "/tmp/one/out/trace.jsonl",
+    "durationSeconds": 300,
+    "costUsd": 1.5,
+    "judgeCostUsd": 1.0,
+}
+
+
+def _loaded(name: str, monkeypatch: pytest.MonkeyPatch) -> ModuleType:
+    monkeypatch.setattr(sys, "path", [str(HERE), *sys.path])
+    specification = importlib.util.spec_from_file_location(f"drawn_{name}", HERE / f"{name}.py")
+    assert specification is not None and specification.loader is not None
+    loaded = importlib.util.module_from_spec(specification)
+    specification.loader.exec_module(loaded)
+    for each in ("claude_cli", "suite"):
+        monkeypatch.delitem(sys.modules, each, raising=False)
+    return loaded
 
 
 @pytest.fixture
 def judge(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
-    monkeypatch.setattr(sys, "path", [str(HERE), *sys.path])
-    specification = importlib.util.spec_from_file_location("drawn_judge", HERE / "judge.py")
-    assert specification is not None and specification.loader is not None
-    loaded = importlib.util.module_from_spec(specification)
-    specification.loader.exec_module(loaded)
-    for name in ("claude_cli", "draw"):
-        monkeypatch.delitem(sys.modules, name)
-    return loaded
+    return _loaded("judge", monkeypatch)
+
+
+@pytest.fixture
+def suite(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
+    return _loaded("suite", monkeypatch)
+
+
+def _case(marks: dict[str, bool], explanation: str = "judge votes: PASS") -> dict[str, Any]:
+    graders = [
+        {"name": name, "passed": passed, "judgeVotes": [passed] * 3, "explanation": explanation}
+        for name, passed in marks.items()
+    ]
+    return {"cases": [{"name": "raccoon", "arms": {"with": [{**RUN, "graders": graders}]}}]}
 
 
 def test_a_win_needs_both_orders_to_agree(judge: ModuleType) -> None:
-    assert judge.settled([("after", 2, ""), ("after", 1, "")]) == "after"
-    assert judge.settled([("after", 2, ""), ("before", 1, "")]) == "tie"
-    assert judge.settled([("tie", 1, ""), ("tie", 1, "")]) == "tie"
+    assert judge.settled("second", "first") == "after"
+    assert judge.settled("first", "second") == "before"
+    assert judge.settled("first", "first") == "tie"
+    assert judge.settled("tie", "first") == "tie"
 
 
 @pytest.mark.parametrize(
@@ -35,3 +63,44 @@ def test_the_sign_test_weighs_a_split(
     judge: ModuleType, wins: int, losses: int, likely: float
 ) -> None:
     assert round(judge.sign_test(wins, losses), 3) == likely
+
+
+def test_every_case_can_be_asked_and_marked(suite: ModuleType) -> None:
+    every = suite.cases("every")
+    assert {case["set"] for case in every.values()} == {"train", "test"}
+    assert not set(suite.cases("train")) & set(suite.cases("test"))
+    for case in every.values():
+        assert tuple(suite.graders(case)) == suite.MARKS
+        assert case["shows"] and case["watch"]
+        assert all(word in suite.graders(case)["words"] for word in case.get("words", []))
+
+
+def test_the_plugin_is_a_copy_the_skill_can_change_under(
+    suite: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(suite, "RUNS", tmp_path / "runs")
+    skill = tmp_path / "skill"
+    skill.mkdir()
+    (skill / "SKILL.md").write_text("first")
+    chosen = suite.cases("raccoon,quote-card")
+    root = suite.plugin("one", skill, chosen, "claude-opus-5-6")
+    (skill / "SKILL.md").write_text("changed while it ran")
+    assert (root / "skills/drawing-pictures/SKILL.md").read_text() == "first"
+    asks = json.loads((root / "asks.json").read_text())
+    prompt = (root / "evals/quote-card/prompt.md").read_text()
+    assert prompt.endswith(f"\n---\n{asks['quote-card']}\n")
+    assert {each.stem for each in (root / "evals/raccoon/graders").iterdir()} == set(suite.MARKS)
+
+
+def test_marks_are_counted_and_the_judges_cost_kept_apart(suite: ModuleType) -> None:
+    marks = dict.fromkeys(suite.MARKS, True) | {"sound": False}
+    told = suite.told(suite.rows([_case(marks)]))
+    assert (told["pictures"], told["broke"]) == (1, 0)
+    assert (told["score"], told["all_five"], told["marks"]["sound"]) == (0.8, 0.0, 0.0)
+    assert (told["median_usd"], told["judge_usd"]) == (0.5, 1.0)
+
+
+def test_a_picture_the_harness_lost_is_not_a_bad_picture(suite: ModuleType) -> None:
+    lost = _case(dict.fromkeys(suite.MARKS, False), 'path "picture.png" does not exist')
+    told = suite.told(suite.rows([lost]))
+    assert (told["pictures"], told["broke"], told["score"]) == (0, 1, 0.0)

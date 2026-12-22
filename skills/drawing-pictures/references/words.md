@@ -8,7 +8,7 @@
   - Bodoni Moda, high contrast: fashion, opera, perfume. EB Garamond: literature, law, history. Fraunces 700 to 900, soft and warm: food, craft, children's books.
   - Ultra: wood type, fairs, workwear. Rubik Mono One: blocks, games. Fredoka: stickers, kids.
   - Bricolage Grotesque: a company with a voice. Caveat, Yellowtail: one line of handwriting or signwriting, never a paragraph.
-- One face, two at most, clearly different. Above 80 px tighten: line height .88 to .96, letter spacing -.02 to -.04em. Small text opens: line height 1.4, spacing 0. Capitals only in short lines, spaced .02 to .06em.
+- One face, two at most, clearly different. Above 80 px tighten: line height .88 to .96, letter spacing 0 to -.02em, since no two letters may touch or run together, least of all at phone size. Small text opens: line height 1.4, spacing 0. Capitals only in short lines, spaced .02 to .06em.
 - Fit words by measuring (`getBoundingClientRect` or `measureText`) and scaling to the column, so lines end where you planned. Nothing within 5% of the edge unless it is meant to be cut.
 - Hang quotes and the stems of T, W, V a little outside the margin so edges look straight. Use real quotes, apostrophes and en dashes.
 
