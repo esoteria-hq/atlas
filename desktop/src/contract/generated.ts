@@ -6954,11 +6954,9 @@ export type CoreDeviceMethod =
   | "screen.scroll"
   | "screen.key"
   | "screen.type"
-  | "screen.hit_test"
-  | "canvas.render"
-  | "picture.render";
+  | "screen.hit_test";
 
-export type DeviceMethod = CoreDeviceMethod | CodeDeviceMethod;
+export type DeviceMethod = CoreDeviceMethod | CodeDeviceMethod | DrawingMethod;
 
 export type DeviceParams =
   | ObsidianSearchParams
@@ -7025,8 +7023,7 @@ export type DeviceParams =
   | AppsFocusParams
   | AppsWaitParams
   | ScreenDeviceParams
-  | CanvasRenderParams
-  | PictureRenderParams;
+  | DrawingParams;
 
 export type DeviceResult =
   | ObsidianSearchResult
@@ -7082,8 +7079,7 @@ export type DeviceResult =
   | AppsFocusResult
   | AppsWaitResult
   | ScreenDeviceResult
-  | CanvasRenderResult
-  | PictureRenderResult;
+  | DrawingResult;
 
 /**
  * What the Device found or did for the ask with this id; the engine checks `result` against
@@ -7297,6 +7293,12 @@ export interface PictureRenderResult {
   cut_off: string[];
   unfinished: boolean;
 }
+
+export type DrawingMethod = "canvas.render" | "picture.render";
+
+export type DrawingParams = CanvasRenderParams | PictureRenderParams;
+
+export type DrawingResult = CanvasRenderResult | PictureRenderResult;
 
 // atlas.api.contracts.embeddings: Settings › Models › Embeddings on the wire: local ONNX embedding
 // models with their downloads, cloud embedding providers with whether their key is present, and the

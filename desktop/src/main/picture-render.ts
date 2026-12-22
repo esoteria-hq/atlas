@@ -45,7 +45,7 @@ const SETTLE = `(async () => {
   return { unfinished, cutOff: [...cut].slice(0, 10) };
 })()`;
 
-export interface PictureRenderer {
+interface PictureRenderer {
   draw(url: string, size: { width: number; height: number }): Promise<PictureRenderResult>;
 }
 

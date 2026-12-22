@@ -5,6 +5,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from atlas.api.contracts.canvases import CanvasRenderParams, CanvasRenderResult
 from atlas.api.contracts.registry_types import MethodContract
 
 
@@ -32,6 +33,11 @@ class PictureRenderResult(BaseModel):
     cut_off: list[str]
     unfinished: bool
 
+
+# What a desktop app draws offscreen for the engine: a Canvas or a picture.
+type DrawingMethod = Literal["canvas.render", "picture.render"]
+type DrawingParams = CanvasRenderParams | PictureRenderParams
+type DrawingResult = CanvasRenderResult | PictureRenderResult
 
 DRAWN_PICTURE_DEVICE_METHODS: tuple[MethodContract[Any, Any], ...] = (
     MethodContract(

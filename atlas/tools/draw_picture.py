@@ -136,8 +136,7 @@ class DrawPictureParams(BaseModel):
 
 
 async def draw(args: JsonObject, context: ToolContext) -> str:
-    task = context.run_state.task
-    if task is None:
+    if context.run_state.task is None:
         return tool_error("Draw a picture within a task so its file can be kept.")
     found = _draft(args, context)
     if isinstance(found, str):
@@ -151,43 +150,54 @@ async def draw(args: JsonObject, context: ToolContext) -> str:
             ensure_ascii=False,
         )
     placed = await _with_pictures(draft.page, context)
-    if isinstance(placed, _NoPicture):
-        return tool_error(placed.why)
-    drawn = await _render(placed, draft.ratio, context)
+    drawn = (
+        tool_error(placed.why)
+        if isinstance(placed, _NoPicture)
+        else await _render(placed, draft.ratio, context)
+    )
     if isinstance(drawn, str):
         return drawn
-    faults: JsonObject = {"drawing": drawing}
-    if drawn.errors:
-        faults["page_errors"] = drawn.errors
-    if drawn.cut_off:
-        faults["words_cut_off"] = drawn.cut_off
-    if drawn.unfinished:
-        faults["unfinished"] = "The page was still drawing when time ran out. Draw less."
+    return await _answered(drawing, draft, drawn, context, finish=finish)
+
+
+async def _answered(
+    drawing: str, draft: _Draft, drawn: _Drawn, context: ToolContext, *, finish: bool
+) -> str:
+    """What the call says of the page as drawn: its faults and, unless it is kept or its looks are
+    spent, what fresh eyes saw."""
+    said = _faults(drawing, drawn)
     if any(error.startswith("Uncaught") for error in drawn.errors):
         # A script that stopped leaves half a picture or none: not worth a look, or keeping.
-        faults["message"] = (
+        said["message"] = (
             "The page's script stopped, so this was neither looked at nor kept. Fix the error and "
             "draw again."
         )
-        return json.dumps(faults, ensure_ascii=False)
-    if finish:
+    elif finish:
         return _keep(drawing, draft, drawn, context)
-    if draft.looks >= _LOOKS:
-        faults["message"] = "No looks are left. Call DrawPicture with this drawing and finish true."
-        return json.dumps(faults, ensure_ascii=False)
-    draft.looks += 1
-    left = _LOOKS - draft.looks
-    return json.dumps(
-        {
-            **faults,
-            "seen": await _looked_at(drawn, context),
-            "looks_left": left,
-            "next": "Fix what matters and draw again, or finish."
+    elif draft.looks >= _LOOKS:
+        said["message"] = "No looks are left. Call DrawPicture with this drawing and finish true."
+    else:
+        draft.looks += 1
+        left = _LOOKS - draft.looks
+        said["seen"] = await _looked_at(drawn, context)
+        said["looks_left"] = left
+        said["next"] = (
+            "Fix what matters and draw again, or finish."
             if left
-            else "Make the last fixes and finish in one call: edits with finish true.",
-        },
-        ensure_ascii=False,
-    )
+            else "Make the last fixes and finish in one call: edits with finish true."
+        )
+    return json.dumps(said, ensure_ascii=False)
+
+
+def _faults(drawing: str, drawn: _Drawn) -> JsonObject:
+    said: JsonObject = {"drawing": drawing}
+    if drawn.errors:
+        said["page_errors"] = drawn.errors
+    if drawn.cut_off:
+        said["words_cut_off"] = drawn.cut_off
+    if drawn.unfinished:
+        said["unfinished"] = "The page was still drawing when time ran out. Draw less."
+    return said
 
 
 def _draft(args: JsonObject, context: ToolContext) -> tuple[str, _Draft, bool] | str:

@@ -99,8 +99,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   const read = useQuery(allPublishedQuery(engine));
   const imageRead = useQuery(imageQuery(engine));
   const imageUnconfigured = imageRead.data !== undefined && imageRead.data.chosen === null;
-  const needsSetup =
-    imageUnconfigured && !imageRead.data.draws ? new Set(["picture"]) : undefined;
+  const needsSetup = imageUnconfigured && !imageRead.data.draws ? new Set(["picture"]) : undefined;
   const madeHere = useMadeHere();
   const published = read.data?.files ?? [];
   const pieces = piecesFrom(published, madeHere);

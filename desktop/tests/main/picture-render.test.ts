@@ -124,7 +124,10 @@ describe("a picture's typefaces", () => {
   const read = (file: string) => `<${file}>`;
 
   it("puts only the faces the page names in its head, italics too", () => {
-    const html = withPictureFonts("<!doctype html><html><head><title>x</title></head>Fraunces", read);
+    const html = withPictureFonts(
+      "<!doctype html><html><head><title>x</title></head>Fraunces",
+      read,
+    );
     expect(html.startsWith("<!doctype html><html><head><style>@font-face")).toBe(true);
     expect(html).toContain("base64,<fraunces>");
     expect(html).toContain("base64,<fraunces-italic>");
