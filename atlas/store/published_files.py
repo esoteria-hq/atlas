@@ -426,10 +426,21 @@ def whole(database: sqlite3.Connection, file: PublishedFile) -> bytes:
 
 def drawn_from(database: sqlite3.Connection, file_id: str) -> PublishedFile | None:
     """The page Atlas drew the picture `file_id` from, kept as its hidden copy (`DrawPicture`)."""
+    return _hidden_copy(database, file_id, "text/html")
+
+
+def parts_of(database: sqlite3.Connection, file_id: str) -> PublishedFile | None:
+    """What a user can point at in the picture `file_id`, kept as its hidden copy (`DrawPicture`):
+    a `PictureParts` as JSON."""
+    return _hidden_copy(database, file_id, "application/json")
+
+
+def _hidden_copy(
+    database: sqlite3.Connection, file_id: str, media_type: str
+) -> PublishedFile | None:
     row = database.execute(
-        f"{_SELECT} WHERE f.copy_of=? AND f.media_type='text/html' ORDER BY f.created_at DESC "
-        "LIMIT 1",
-        (file_id,),
+        f"{_SELECT} WHERE f.copy_of=? AND f.media_type=? ORDER BY f.created_at DESC LIMIT 1",
+        (file_id, media_type),
     ).fetchone()
     return PublishedFile(*row) if row else None
 

@@ -71,6 +71,15 @@ export const MAKE_WORDS = {
   versions: "Versions",
   details: "Details",
   reviseHint: "Say what to change and Atlas will save a new version.",
+  thisSpot: "This spot",
+  partsLabel: "Parts of the picture",
+  moreParts: "More",
+  changePart: (name: string) => `Change ${name}`,
+  pointAtIt: "Click anything in the picture to change it, or say it below.",
+  copyPicture: "Copy",
+  copiedPicture: "Copied. Paste it anywhere.",
+  copyFailed: "Atlas couldn't copy this picture.",
+  notChanged: "Atlas didn't change it.",
   // The picture viewer's own words (app/files/PictureViewer.tsx).
   openingPicture: "Opening the picture",
   pictureFailed: "Atlas couldn't open this picture.",
@@ -121,6 +130,16 @@ export const versionsWords = (count: number): string | null =>
 export const versionShort = (count: number): string | null => (count > 1 ? `v${count}` : null);
 
 export const changeVersionHeading = (number: number): string => `Change version ${number}`;
+
+/** What is changing, by the names of what was pointed at: "Changing T-shirt and field." */
+export function changingLine(targets: readonly string[]): string {
+  const named = [...new Set(targets.filter((one) => one !== MAKE_WORDS.thisSpot))];
+  if (!named.length) return MAKE_WORDS.changing;
+  const last = named.at(-1);
+  return named.length === 1
+    ? `Changing ${last}.`
+    : `Changing ${named.slice(0, -1).join(", ")} and ${last}.`;
+}
 
 export const aboutVersion = (name: string, words: string): string => `About ${name}: ${words}`;
 

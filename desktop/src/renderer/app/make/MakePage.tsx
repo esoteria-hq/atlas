@@ -2,8 +2,8 @@
 // full-width focus reader when a piece is opened.
 import { useStore } from "@nanostores/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
-import type { CanvasSelection } from "../../../contract/generated";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import type { ArtifactView, CanvasSelection } from "../../../contract/generated";
 import { useEngine } from "../../api/engine-context";
 import { useModelOff } from "../../api/health";
 import { imageQuery } from "../../api/image";
@@ -18,15 +18,11 @@ import { useConversationTarget } from "../../store/conversation";
 import { useNavigator } from "../../store/nav";
 import { useReach } from "../../store/reach";
 import { PieceCanvas } from "../files/PieceCanvas";
-import {
-  jobWorks,
-  startSession,
-  useChatStores,
-  useSessionsWaitingOnUser,
-  useTasks,
-} from "../session";
+import { type QueuedComment, ReviewCommentsTray } from "../files/ReviewCommentsTray";
+import { startSession, StatusLine, useChatStores, useSessionsWaitingOnUser } from "../session";
 import { useScreenMeta } from "../shell/screen-meta";
 import { areaLabel } from "../work";
+import { type Changing, useChange } from "./change-piece";
 import { Gallery, type GalleryRead } from "./Gallery";
 import { buildLibraryItems } from "./library-items";
 import { LibraryView } from "./LibraryView";
@@ -53,9 +49,17 @@ import {
 import { forgetMade, type MadeHere, useMadeHere } from "./made-here";
 import { MakeBox, referencesOf } from "./MakeBox";
 import { MakeModelStrip } from "./MakeModelStrip";
-import { aboutVersion, MAKE_PROMPTS, MAKE_WORDS, type MakePrompt, makingLine } from "./make-words";
+import {
+  aboutVersion,
+  changingLine,
+  MAKE_PROMPTS,
+  MAKE_WORDS,
+  type MakePrompt,
+  makingLine,
+} from "./make-words";
 import { type Piece, piecesFrom, waitingMakes } from "./pieces";
 import { PieceView } from "./PieceView";
+import { PointedPicture } from "./PointedPicture";
 import { MAKE_READS, type MakeReads, useServedKinds } from "./served";
 import { newestOf, SiteView, useSite } from "./sites";
 import { sendToPiece, startPiece } from "./start-piece";
@@ -162,13 +166,24 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
         ? { crumbs: [[make], [siteId]], back: () => closeSite(siteId) }
         : { crumbs: [[make]] },
   );
-  const [changing, setChanging] = useState<{ session: string; count: number } | null>(null);
   const [picked, setPicked] = useState<CanvasSelection | null>(null);
-  const change = useChangeWatch(changing?.session ?? null);
+  const [comments, setComments] = useState<readonly QueuedComment[]>([]);
+  // Why the last change brought no new version; its words and comments are back in the boxes.
+  const [notChanged, setNotChanged] = useState<string | null>(null);
+  const { changing, setChanging, over, earlier } = useChange(
+    openFace ? chatOf(openFace) : null,
+    () => read.refetch(),
+  );
+  const giveBack = (asked: Changing, why = "") => {
+    setChanging(null);
+    setComments((now) => (now.length ? now : asked.comments));
+    setWords((now) => now || asked.words);
+    setNotChanged(why || MAKE_WORDS.notChanged);
+  };
   if (changing && opened && opened.versions.length > changing.count) {
     setChanging(null);
     setSelected(opened.versions[0]?.id ?? null);
-  } else if (changing && change === "ended") setChanging(null);
+  } else if (changing && over) giveBack(changing);
   const scrollAt = useRef(0);
   const galleryRead: GalleryRead = read.isError ? "failed" : read.isPending ? "loading" : "ready";
 
@@ -219,6 +234,41 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     return true;
   };
 
+  /** Sends what was said of the opened piece with every comment pinned on it. */
+  const change = (said: string, about = true): boolean => {
+    const face = opened?.versions[0];
+    const shown = opened?.versions.find((one) => one.id === shownId) ?? face;
+    if (!opened || !face || !shown) return false;
+    const typed = said.trim();
+    const notes = comments.map((comment) => `${comment.targetLabel}: ${comment.note}`);
+    const all = [...notes, ...(typed ? [typed] : [])].join("\n");
+    const text = about && shown.id !== face.id ? aboutVersion(shown.name, all) : all;
+    const asked: Changing = {
+      id: crypto.randomUUID(),
+      session: chatOf(face),
+      newestAt: face.created_at,
+      count: opened.versions.length,
+      earlier,
+      line: changingLine(comments.map((comment) => comment.targetLabel)),
+      words: typed,
+      comments,
+    };
+    const sent = sendToPiece({ engine }, asked.session, text, (why) => giveBack(asked, why), {
+      selection: picked,
+      comments: comments.map((comment) => comment.payload),
+    });
+    if (!sent) return false;
+    setChanging(asked);
+    setNotChanged(null);
+    setPicked(null);
+    setComments([]);
+    return true;
+  };
+
+  const changeOpened = () => {
+    if (change(words)) setWords("");
+  };
+
   const start = () => {
     if (opened) return changeOpened();
     if (site) return changeSite(words);
@@ -252,17 +302,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     if (CLICK_ONLY.test(said.trim())) return { refused: MAKE_WORDS.needsAClick };
     if (offline || modelOff) return false;
     if (site) return changeSite(said) ? { acted: MAKE_WORDS.changing } : false;
-    if (opened) {
-      const face = opened.versions[0];
-      if (!face) return false;
-      const shown = opened.versions.find((one) => one.id === shownId) ?? face;
-      const text = shown.id === face.id ? said.trim() : aboutVersion(shown.name, said.trim());
-      if (!sendToPiece({ engine }, chatOf(face), text, () => setChanging(null), picked))
-        return false;
-      setChanging({ session: chatOf(face), count: opened.versions.length });
-      setPicked(null);
-      return { acted: MAKE_WORDS.changing };
-    }
+    if (opened) return change(said) ? { acted: MAKE_WORDS.changing } : false;
     const made = startPiece(
       { engine, queries, refreshChats: () => sessions.refresh() },
       { kind: ANY, ratio: DEFAULT_RATIO, words: said, files: [] },
@@ -317,25 +357,6 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     field.current?.focus();
   };
 
-  const changeOpened = () => {
-    const face = opened?.versions[0];
-    const shown = opened?.versions.find((one) => one.id === shownId);
-    if (!opened || !face || !shown) return;
-    const text = shown.id === face.id ? words.trim() : aboutVersion(shown.name, words.trim());
-    if (!sendToPiece({ engine }, chatOf(face), text, () => setChanging(null), picked)) return;
-    setChanging({ session: chatOf(face), count: opened.versions.length });
-    setWords("");
-    setPicked(null);
-  };
-
-  const replyFromCanvas = (text: string) => {
-    const face = opened?.versions[0];
-    if (!opened || !face) return;
-    if (!sendToPiece({ engine }, chatOf(face), text, () => setChanging(null), picked)) return;
-    setChanging({ session: chatOf(face), count: opened.versions.length });
-    setPicked(null);
-  };
-
   const toggleRevise = (next?: boolean) => {
     const target = next ?? !revising;
     setRevising(target);
@@ -363,6 +384,8 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     setSelected(null);
     setChanging(null);
     setPicked(null);
+    setComments([]);
+    setNotChanged(null);
     setRevising(false);
     nextFrame(() => {
       const main = document.querySelector("main");
@@ -397,6 +420,24 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   const disabled = offline || modelOff;
 
   if (opened && shownId) {
+    const changeBox = (
+      <MakeBox
+        kinds={kinds}
+        kind={kind}
+        onKind={setKind}
+        ratio={ratio}
+        onRatio={setRatio}
+        words={words}
+        onWords={setWords}
+        references={references}
+        onSubmit={start}
+        disabled={disabled}
+        changing
+        fieldRef={field}
+        picked={picked}
+        onUnpick={() => setPicked(null)}
+      />
+    );
     return (
       <Page
         ownTitle
@@ -412,35 +453,31 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
           onToggleRevise={toggleRevise}
           onClose={() => close()}
           onDeleted={deleted}
-          reviseBox={
-            <MakeBox
-              kinds={kinds}
-              kind={kind}
-              onKind={setKind}
-              ratio={ratio}
-              onRatio={setRatio}
-              words={words}
-              onWords={setWords}
-              references={references}
-              onSubmit={start}
-              disabled={disabled}
-              changing
-              fieldRef={field}
-              picked={picked}
-              onUnpick={() => setPicked(null)}
-            />
-          }
+          reviseBox={changeBox}
           canvas={
-            shownFile && (
+            shownFile && opened.kind === "canvas" ? (
               <PieceCanvas
                 file={openFile(shownFile)}
                 onPick={(selection) => {
                   setPicked(selection);
                   toggleRevise(true);
                 }}
-                onReply={replyFromCanvas}
+                onReply={(text) => change(text, false)}
               />
-            )
+            ) : null
+          }
+          picture={
+            shownFile && opened.kind === "picture" ? (
+              <PictureToChange
+                file={shownFile}
+                comments={comments}
+                onComments={setComments}
+                onApply={changeOpened}
+                changing={changing?.line ?? null}
+                notChanged={notChanged}
+                box={changeBox}
+              />
+            ) : null
           }
         />
       </Page>
@@ -595,12 +632,49 @@ function MakingLine({ text }: { text: string }) {
   );
 }
 
-function useChangeWatch(session: string | null): "none" | "working" | "ended" {
-  const tasks = useTasks({ sessionId: session, running: !!session });
-  const all = tasks.data?.tasks ?? [];
-  const working = all.length > 0 && jobWorks(all);
-  const [seen, setSeen] = useState<string | null>(null);
-  if (session && working && seen !== session) setSeen(session);
-  if (!session) return "none";
-  return seen === session && !working && tasks.isFetched ? "ended" : "working";
+/** The opened picture, what is pinned on it, and the box that changes it, all in one place. */
+function PictureToChange({
+  file,
+  comments,
+  onComments,
+  onApply,
+  changing,
+  notChanged,
+  box,
+}: {
+  file: ArtifactView;
+  comments: readonly QueuedComment[];
+  onComments: (comments: readonly QueuedComment[]) => void;
+  onApply: () => void;
+  changing: string | null;
+  notChanged: string | null;
+  box: ReactNode;
+}) {
+  return (
+    <div className="flex w-full min-w-0 flex-col items-center gap-4">
+      <PointedPicture
+        key={file.id}
+        file={file}
+        comments={comments}
+        onComment={(comment) => onComments([...comments, comment])}
+        busy={!!changing}
+      />
+      <div className="flex w-full max-w-[640px] flex-col gap-2.5">
+        {changing ? (
+          <StatusLine line={null} note={changing} />
+        ) : (
+          <p role={notChanged ? "alert" : undefined} className="m-0 text-meta text-ink-3">
+            {notChanged ?? MAKE_WORDS.pointAtIt}
+          </p>
+        )}
+        <ReviewCommentsTray
+          comments={comments}
+          onRemove={(id) => onComments(comments.filter((comment) => comment.id !== id))}
+          onClear={() => onComments([])}
+          onApply={onApply}
+        />
+        {!changing && box}
+      </div>
+    </div>
+  );
 }

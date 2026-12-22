@@ -32,6 +32,7 @@ from atlas.api.contracts.artifacts import (
     DriveFileView,
     DrivePlaceView,
 )
+from atlas.api.contracts.drawn_pictures import PictureParts, PicturePartsResult
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import rpc
 from atlas.api.routines import Connection
@@ -334,6 +335,18 @@ async def save_to_drive(
     return ArtifactDriveResult(place=DrivePlaceView(provider=provider, url=url))
 
 
+async def picture_parts(connection: Connection, params: ArtifactParams) -> PicturePartsResult:
+    """What the user can point at in a picture Atlas drew in code."""
+    kept = published_files.parts_of(connection.database, params.id)
+    if kept is None:
+        return PicturePartsResult(parts=None)
+    try:
+        words = published_files.whole(connection.database, kept)
+        return PicturePartsResult(parts=PictureParts.model_validate_json(words))
+    except (ValueError, OSError):
+        return PicturePartsResult(parts=None)
+
+
 ARTIFACT_ANSWERS = (
     rpc("artifact.publish", publish_task_file, "Publish a retained task file."),
     rpc("artifact.list", list_files, "Retained results without waking EC2."),
@@ -343,6 +356,11 @@ ARTIFACT_ANSWERS = (
         "artifact.read",
         read_file,
         "A bounded published file chunk; a Drive file's Office file as it is now.",
+    ),
+    rpc(
+        "artifact.picture_parts",
+        picture_parts,
+        "The named parts of a picture Atlas drew in code, and where each is.",
     ),
     rpc(
         "artifact.preview",

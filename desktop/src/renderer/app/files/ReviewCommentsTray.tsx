@@ -1,4 +1,4 @@
-// Pinned review comments on an open Doc or Canvas, drafted one by one and applied in one pass.
+// Pinned review comments on an open Doc, Canvas or picture, drafted one by one and applied in one pass.
 import { useState } from "react";
 import type { ReviewComment } from "../../../contract/generated";
 import { Icon } from "../../components/icon";
@@ -16,11 +16,14 @@ export interface QueuedComment {
 export function CommentDraftBox({
   targetLabel,
   snippet,
+  returnAdds = false,
   onAdd,
   onCancel,
 }: {
   targetLabel: string;
   snippet: string;
+  /** Return alone adds the comment, for a note of a few words; Shift Return starts a line. */
+  returnAdds?: boolean;
   onAdd: (note: string) => void;
   onCancel: () => void;
 }) {
@@ -52,7 +55,8 @@ export function CommentDraftBox({
         autoFocus
         onChange={(event) => setNote(event.target.value)}
         onKeyDown={(event) => {
-          if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+          const adds = event.metaKey || event.ctrlKey || (returnAdds && !event.shiftKey);
+          if (adds && event.key === "Enter" && !event.nativeEvent.isComposing) {
             event.preventDefault();
             submit();
           } else if (event.key === "Escape") {
