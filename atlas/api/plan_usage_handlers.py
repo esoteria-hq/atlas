@@ -60,6 +60,7 @@ async def usage(connection: RpcConnection, params: ModelKeyUsageParams) -> Model
                         label=window.label,
                         used_percent=window.used_percent,
                         resets_at=window.resets_at,
+                        model=window.model,
                     )
                     for window in (reading.windows if reading is not None else ())
                     # Past its reset, how much was used says nothing of what is left.

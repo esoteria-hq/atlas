@@ -1,22 +1,34 @@
-// Conditional 18px circular context-window and plan-limit ring for the Design 1 composer toolbar.
+// The composer's ring: how full the chat's context is, or the user's plan once it is nearly used up;
+// opened, that and what is left of every plan.
 import { clockAt } from "../../../shared/clock-words";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import type { ModelKeyView, SubscriptionName } from "../../../contract/generated";
+import type {
+  ModelKeyUsageView,
+  ModelKeyView,
+  PlanUsageView,
+  SubscriptionName,
+} from "../../../contract/generated";
 import { useEngine } from "../../api/engine-context";
 import { type HealthAlert, useHealth } from "../../api/health";
 import { modelKeyQuery } from "../../api/model-key";
+import {
+  isNearlyUsedUp,
+  PLAN_NAME,
+  planNamed,
+  tightest,
+  usedWords,
+  usePlanUsage,
+} from "../../api/plan-usage";
+import { Meter, PlanLimits } from "../../components/plan-limits";
+import { Button } from "../../components/ui/button";
 import { useDismiss } from "../../lib/use-dismiss";
 import { useNow } from "../../lib/use-now";
 import { cn } from "../../lib/utils";
+import { useNavigator } from "../../store/nav";
 
 const RING_RADIUS = 6.5;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
-
-const PLAN_NAME: Record<SubscriptionName, string> = {
-  claude: "Claude",
-  chatgpt: "ChatGPT",
-};
 
 export interface ChatContextUsage {
   readonly usedTokens: number;
@@ -44,9 +56,15 @@ interface UsageRingModel {
 export function ComposerUsageRing({
   placement = "above",
   context = null,
+  runsOn = null,
+  program = null,
 }: {
   placement?: "above" | "below";
   context?: ChatContextUsage | null;
+  /** The plan this chat was switched to, when the user picked a model of its own for it. */
+  runsOn?: SubscriptionName | null;
+  /** The plan of the coding program that works in this chat. */
+  program?: SubscriptionName | null;
 }) {
   const engine = useEngine();
   const [open, setOpen] = useState(false);
@@ -55,10 +73,21 @@ export function ComposerUsageRing({
 
   const keyQuery = useQuery(modelKeyQuery(engine));
   const healthQuery = useHealth();
+  const usage = usePlanUsage(program ? [program] : []);
 
   useDismiss(open, rootRef, () => setOpen(false));
 
-  const model = buildUsageModel(keyQuery.data, context, healthQuery.data ?? null, nowMs);
+  const plans = plansShown(usage, program);
+  const picked = plans.find((each) => each.name === runsOn)?.name ?? plans[0]?.name ?? null;
+  const fallback = keyQuery.data?.waterfall?.active_fallback ?? null;
+  const inUse = program ?? (fallback && fallback.primary === picked ? fallback.active : picked);
+  const model = buildUsageModel({
+    keyView: keyQuery.data,
+    context,
+    health: healthQuery.data ?? null,
+    plan: plans.find((each) => each.name === inUse),
+    nowMs,
+  });
   if (!model) return null;
 
   const dashOffset = RING_CIRCUMFERENCE * (1 - model.progress);
@@ -107,7 +136,7 @@ export function ComposerUsageRing({
           role="dialog"
           aria-label="Usage details"
           className={cn(
-            "absolute right-0 z-50 flex w-[256px] flex-col gap-2 rounded-inset border border-hair-2 bg-paper-2 p-3 text-left shadow-pop",
+            "absolute right-0 z-50 flex w-[280px] flex-col gap-3 rounded-inset border border-hair-2 bg-paper-2 p-3 text-left shadow-pop",
             placement === "below" ? "top-full mt-2" : "bottom-full mb-2",
           )}
         >
@@ -117,12 +146,7 @@ export function ComposerUsageRing({
                 <span className="text-meta font-medium text-ink">Context</span>
                 <span className="text-meta text-ink-2">{formatContextSummary(model.context)}</span>
               </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-paper-3">
-                <div
-                  className={cn("h-full rounded-full", model.limited ? "bg-rec" : "bg-ink")}
-                  style={{ width: `${Math.min(100, Math.max(2, model.context.percent))}%` }}
-                />
-              </div>
+              <Meter label="Context" percent={model.context.percent} />
               <span className="text-faint text-ink-3">
                 {model.context.measured
                   ? "Measured from the last response."
@@ -133,7 +157,7 @@ export function ComposerUsageRing({
 
           {model.limit && (
             <div
-              className={cn("flex flex-col gap-2", model.context && "border-t border-hair-2 pt-2")}
+              className={cn("flex flex-col gap-2", model.context && "border-t border-hair-2 pt-3")}
             >
               <div className="flex flex-col gap-0.5">
                 <span className="text-[0.6875rem] font-medium tracking-[0.02em] text-ink-3">
@@ -151,21 +175,90 @@ export function ComposerUsageRing({
               )}
             </div>
           )}
+
+          {plans.map((plan, index) => (
+            <section
+              key={`${plan.name}:${plan.role}`}
+              aria-label={`${PLAN_NAME[plan.name]} plan`}
+              className={cn(
+                "flex flex-col gap-2",
+                (index > 0 || model.context || model.limit) && "border-t border-hair-2 pt-3",
+              )}
+            >
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-meta font-medium text-ink">{PLAN_NAME[plan.name]} plan</span>
+                <span className="text-faint text-ink-3">
+                  {plan.name === inUse ? "In use" : plan.role === "backup" ? "Backup" : null}
+                </span>
+              </div>
+              <PlanLimits plan={plan} />
+            </section>
+          ))}
+
+          {usage?.key && (
+            <div className="flex items-baseline justify-between gap-3 border-t border-hair-2 pt-3 text-faint">
+              <span className="text-ink-2">{usage.key.shown} key, last 24 hours</span>
+              <span className="text-ink">{spendWords(usage.key)}</span>
+            </div>
+          )}
+
+          {plans.length > 0 && <PlansKey />}
         </div>
       )}
     </div>
   );
 }
 
-function buildUsageModel(
-  keyView: ModelKeyView | undefined,
-  context: ChatContextUsage | null,
-  health: HealthAlert | null,
-  nowMs: number,
-): UsageRingModel | null {
+function PlansKey() {
+  const navigator = useNavigator();
+  return (
+    <Button
+      size="sm"
+      variant="quiet"
+      className="self-start"
+      onClick={() => navigator.go("settings", { tab: "model" })}
+    >
+      Plans and models
+    </Button>
+  );
+}
+
+/** The plans to show, the coding program's own first; one read twice, by the chats' sign-in and the
+ * program's, shows once. */
+function plansShown(
+  usage: ModelKeyUsageView | undefined,
+  program: SubscriptionName | null,
+): PlanUsageView[] {
+  const all = usage?.plans ?? [];
+  const own = planNamed(all, program);
+  return [
+    ...(own ? [own] : []),
+    ...all.filter((each) => each.name !== program && each.role !== "program"),
+  ];
+}
+
+function spendWords(key: NonNullable<ModelKeyUsageView["key"]>): string {
+  const spent = `$${key.today_usd.toFixed(2)}`;
+  return key.daily_cap_usd === null ? spent : `${spent} of $${key.daily_cap_usd.toFixed(2)}`;
+}
+
+function buildUsageModel({
+  keyView,
+  context,
+  health,
+  plan,
+  nowMs,
+}: {
+  keyView: ModelKeyView | undefined;
+  context: ChatContextUsage | null;
+  health: HealthAlert | null;
+  plan: PlanUsageView | undefined;
+  nowMs: number;
+}): UsageRingModel | null {
   const activeContext = context && context.usedTokens > 0 ? context : null;
   const limit = buildLimitSignal(keyView, health, nowMs / 1000);
-  if (!limit && !activeContext) return null;
+  const nearest = tightest(plan);
+  if (!limit && !activeContext && !nearest) return null;
 
   if (limit) {
     return {
@@ -174,6 +267,18 @@ function buildUsageModel(
       title: limit.headline,
       context: activeContext,
       limit,
+    };
+  }
+
+  // Running out of the plan stops the work; a full context only shortens it. The plan comes first
+  // once it is nearly used up, and stands alone before a chat has any context.
+  if (plan && nearest && (!activeContext || isNearlyUsedUp(nearest))) {
+    return {
+      progress: Math.min(1, Math.max(0.02, nearest.used_percent / 100)),
+      limited: nearest.used_percent >= 100,
+      title: `${PLAN_NAME[plan.name]} ${nearest.label.toLowerCase()}: ${usedWords(nearest)}`,
+      context: activeContext,
+      limit: null,
     };
   }
 

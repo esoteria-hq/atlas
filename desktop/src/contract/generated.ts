@@ -12678,13 +12678,14 @@ export interface ModelKeyUsageParams {
 }
 
 /**
- * One limit of a plan, by the name the user knows it by, and when it starts again (None: the
- * plan didn't say).
+ * One limit of a plan, by the name the user knows it by, when it starts again (None: the plan
+ * didn't say), and the one model it is for (None: every model).
  */
 export interface PlanWindowView {
   label: string;
   used_percent: number;
   resets_at: number | null;
+  model?: string | null;
 }
 
 /**

@@ -130,7 +130,6 @@ export function SessionPage() {
   const activeModel =
     codeSession?.model_override || state.modelOverride || teammate?.model_override || defaultModel;
   const contextUsage = estimateContextUsage(state.messages, activeModel, state.lastInputTokens);
-  const usagePercent = contextUsage.percent;
   const detachRepo = useCodeSessionDetach();
   const detachRepoMutate = detachRepo.mutate;
   const handleDetachRepo = () => {
@@ -352,7 +351,6 @@ export function SessionPage() {
       }
       voiceCall={isCodeSession ? undefined : voiceAction}
       codeSession={codeSession}
-      usagePercent={usagePercent}
       contextUsage={contextUsage}
       onDetachRepo={handleDetachRepo}
       centered={emptyCodeHome || centeredNewChat}

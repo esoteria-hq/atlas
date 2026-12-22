@@ -99,7 +99,13 @@ def _connect(*names: str) -> None:
 
 
 def _limits(plan: dict[str, Any]) -> list[tuple[str, float]]:
-    return [(each["label"], each["used_percent"]) for each in plan["windows"]]
+    return [
+        (
+            f"{each['label']}, {each['model']}" if each["model"] else each["label"],
+            each["used_percent"],
+        )
+        for each in plan["windows"]
+    ]
 
 
 def test_each_connected_plan_says_how_much_of_it_is_used(

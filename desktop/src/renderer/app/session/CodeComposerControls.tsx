@@ -9,6 +9,14 @@ import type {
 import { reason } from "../../api";
 import { useCodeGitAction, useCodeHarnesses, useCodeSessionUpdate } from "../../api/code-sessions";
 import { useEngine } from "../../api/engine-context";
+import {
+  isUsedUp,
+  PLAN_OF_PROGRAM,
+  planNamed,
+  tightest,
+  usedWords,
+  usePlanUsage,
+} from "../../api/plan-usage";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import {
@@ -23,6 +31,7 @@ import { BranchMenu, Check, type CodeSessionPatch, MenuShell } from "./CodeBranc
 import { CodeMachineMenu } from "./CodeMachineMenu";
 import { ModelEffortPicker } from "./CodeModelPicker";
 import { AttachRepoButton, RepoMenu } from "./CodeRepoMenu";
+import { type ChatContextUsage, ComposerUsageRing } from "./ComposerUsageRing";
 
 export { AttachRepoButton };
 
@@ -38,6 +47,7 @@ const HARNESS_NAMES: Record<string, string> = {
   atlas: "Atlas Code",
   claude_code: "Claude Code",
   codex: "Codex",
+  antigravity: "Antigravity",
   pi: "Pi",
   "acp:opencode": "OpenCode",
 };
@@ -86,45 +96,6 @@ export function useCodeSessionControls(
   };
 }
 
-/** A tiny ring of how much of the model's context the chat has used. */
-function UsageRing({ percent }: { percent: number }) {
-  const shown = Math.max(0, Math.min(99, Math.round(percent)));
-  const radius = 5.5;
-  const length = 2 * Math.PI * radius;
-  return (
-    <span
-      title="Estimated context window usage"
-      className="flex items-center gap-1 text-faint text-ink-3"
-    >
-      <svg width={14} height={14} viewBox="0 0 14 14" role="img" aria-label="Context used">
-        <circle
-          cx={7}
-          cy={7}
-          r={radius}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={1.5}
-          className="text-ink-3"
-        />
-        <circle
-          cx={7}
-          cy={7}
-          r={radius}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={1.5}
-          strokeLinecap="round"
-          strokeDasharray={length}
-          strokeDashoffset={length * (1 - shown / 100)}
-          transform="rotate(-90 7 7)"
-          className="text-ink"
-        />
-      </svg>
-      <span>{shown}%</span>
-    </span>
-  );
-}
-
 function ApprovalMenu({
   codeSession,
   onUpdate,
@@ -167,13 +138,13 @@ function ApprovalMenu({
  * model/effort (with optional reviewer inside), context ring, and voice/send keys on the right. */
 export function CodeComposerInnerControls({
   codeSession,
-  usagePercent = 0,
+  context = null,
   onUpdate,
   leading,
   trailing,
 }: {
   codeSession: CodeSessionView;
-  usagePercent?: number | undefined;
+  context?: ChatContextUsage | null;
   onUpdate: (patch: CodeSessionPatch) => void;
   leading?: ReactNode;
   trailing?: ReactNode;
@@ -191,7 +162,10 @@ export function CodeComposerInnerControls({
           showReviewer={isAtlasHarness}
           onUpdate={onUpdate}
         />
-        <UsageRing percent={usagePercent} />
+        <ComposerUsageRing
+          context={context}
+          program={PLAN_OF_PROGRAM[codeSession.harness ?? ""] ?? null}
+        />
         {trailing}
       </div>
     </div>
@@ -308,14 +282,14 @@ export function CodeUnderComposerLine({
   );
 }
 
-function HarnessStatus({ ready }: { ready: boolean }) {
+function HarnessStatus({ status, on }: { status: string; on: boolean }) {
   return (
     <span className="flex shrink-0 items-center gap-1 text-faint text-ink-3">
       <span
         aria-hidden="true"
-        className={cn("h-1.5 w-1.5 rounded-full", ready ? "bg-done" : "bg-ink-4")}
+        className={cn("h-1.5 w-1.5 rounded-full", on ? "bg-done" : "bg-ink-4")}
       />
-      {ready ? "Ready" : "Not installed"}
+      {status}
     </span>
   );
 }
@@ -334,6 +308,7 @@ function HarnessMenu({
   const active = codeSession.harness || "atlas";
   const label = harnessLabel(active, choices);
   const external = choices.filter((entry) => entry.id !== "atlas");
+  const plans = usePlanUsage(["claude", "chatgpt"], open)?.plans ?? [];
   const select = (harnessId: string, close: () => void) => {
     if (harnessId !== active) onUpdate({ harness: harnessId });
     close();
@@ -358,7 +333,7 @@ function HarnessMenu({
           <DropdownMenuItem onSelect={() => select("atlas", close)}>
             <Check on={active === "atlas"} />
             <span className="min-w-0 flex-1 truncate">Atlas Code</span>
-            <HarnessStatus ready />
+            <HarnessStatus status="Ready" on />
           </DropdownMenuItem>
           {external.length > 0 && (
             <>
@@ -368,6 +343,8 @@ function HarnessMenu({
               </DropdownMenuItem>
               {external.map((entry) => {
                 const ready = entry.installed !== false;
+                const plan = planNamed(plans, PLAN_OF_PROGRAM[entry.id]);
+                const nearest = tightest(plan);
                 return (
                   <DropdownMenuItem
                     key={entry.id}
@@ -379,7 +356,10 @@ function HarnessMenu({
                   >
                     <Check on={active === entry.id} />
                     <span className="min-w-0 flex-1 truncate">{entry.name}</span>
-                    <HarnessStatus ready={ready} />
+                    <HarnessStatus
+                      status={!ready ? "Not installed" : nearest ? usedWords(nearest) : "Ready"}
+                      on={ready && !isUsedUp(plan)}
+                    />
                   </DropdownMenuItem>
                 );
               })}

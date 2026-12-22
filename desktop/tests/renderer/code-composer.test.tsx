@@ -152,7 +152,11 @@ function Wired({
   const code = useCodeSessionControls(session.session_id, onDetach);
   return (
     <>
-      <CodeComposerInnerControls codeSession={session} usagePercent={34} onUpdate={code.onUpdate} />
+      <CodeComposerInnerControls
+        codeSession={session}
+        context={{ usedTokens: 34_000, budgetTokens: 100_000, percent: 34, measured: true }}
+        onUpdate={code.onUpdate}
+      />
       <CodeUnderComposerLine
         codeSession={session}
         sessionId={session.session_id}
@@ -286,7 +290,10 @@ describe("Atlas Code composer controls", () => {
     const { wrapper } = startEngine();
     render(<Wired />, { wrapper });
     expect(screen.getByRole("button", { name: "Harness" })).toHaveTextContent("Atlas Code");
-    expect(screen.getByTitle("Estimated context window usage")).toHaveTextContent("34%");
+    expect(screen.getByRole("button", { name: "Usage" })).toHaveAttribute(
+      "title",
+      "Context: 34k/100k (34%)",
+    );
   });
 
   it("lazily lists harnesses, switches installed ones, and disables uninstalled ones", async () => {
@@ -557,7 +564,7 @@ describe("Composer in a code session", () => {
       onSendFiles={async () => ({ sessionId: "s1", files: [] })}
       onStop={() => undefined}
       codeSession={codeSession}
-      usagePercent={12}
+      contextUsage={{ usedTokens: 12_000, budgetTokens: 100_000, percent: 12, measured: true }}
       centered={centered}
     />
   );
@@ -595,7 +602,10 @@ describe("Composer in a code session", () => {
     expect(screen.queryByRole("button", { name: "Reviewer" })).toBeNull();
     expect(screen.getByRole("button", { name: "Branch" })).toHaveTextContent("main");
     expect(screen.getByRole("button", { name: "Workspace" })).toHaveTextContent("atlas");
-    expect(screen.getByTitle("Estimated context window usage")).toHaveTextContent("12%");
+    expect(screen.getByRole("button", { name: "Usage" })).toHaveAttribute(
+      "title",
+      "Context: 12k/100k (12%)",
+    );
     expect(screen.getByRole("button", { name: "Send" })).toBeVisible();
   });
 

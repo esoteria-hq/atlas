@@ -55,12 +55,14 @@ _ASKED_ONLY = (
 
 @dataclass(frozen=True)
 class Window:
-    """One limit of a plan: what it is called, how much of it is used (0 to 100) and when it starts
-    again (Unix seconds; None when the plan didn't say)."""
+    """One limit of a plan: what it is called, how much of it is used (0 to 100), when it starts
+    again (Unix seconds; None when the plan didn't say), and the one model it is for (None: all of
+    them)."""
 
     label: str
     used_percent: float
     resets_at: float | None
+    model: str | None = None
 
 
 @dataclass(frozen=True)
@@ -138,13 +140,10 @@ async def _claude_says(program: asyncio.subprocess.Process) -> JsonObject:
     while line := await program.stdout.readline():
         said: object = json.loads(line) if line.lstrip().startswith(b"{") else None
         match said:
-            case {
-                "type": "control_response",
-                "response": {"request_id": "usage", "response": {**found}},
-            }:
-                return cast(JsonObject, found)
-            case {"type": "control_response"}:
-                return {}
+            case {"type": "control_response", "response": {"request_id": "usage"}}:
+                answer = cast(JsonObject, cast(JsonObject, said)["response"])
+                found = answer.get("response")
+                return cast(JsonObject, found) if isinstance(found, dict) else {}
             case _:
                 pass
     return {}
@@ -188,13 +187,13 @@ def claude_windows(said: JsonObject) -> tuple[Window, ...] | None:
     for each in cast(list[object], scoped) if isinstance(scoped, list) else []:
         match each:
             case {"display_name": str() as named} if named:
-                found.append(_claude_window(f"Weekly limit, {named}", each))
+                found.append(_claude_window("Weekly limit", each, model=named))
             case _:
                 pass
     return tuple(each for each in found if each is not None)
 
 
-def _claude_window(label: str, said: object) -> Window | None:
+def _claude_window(label: str, said: object, *, model: str | None = None) -> Window | None:
     if not isinstance(said, dict):
         return None
     said = cast(JsonObject, said)
@@ -205,7 +204,7 @@ def _claude_window(label: str, said: object) -> Window | None:
         at = datetime.fromisoformat(resets).timestamp() if isinstance(resets, str) else None
     except ValueError:
         at = None
-    return Window(label, _percent(used), at)
+    return Window(label, _percent(used), at, model)
 
 
 def codex_windows(said: JsonObject) -> tuple[Window, ...] | None:

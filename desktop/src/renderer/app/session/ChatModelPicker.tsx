@@ -16,6 +16,7 @@ import {
   programsQuery,
   type ModelsAsked,
 } from "../../api/model-key";
+import { tightest, usedWords, usePlanUsage } from "../../api/plan-usage";
 import { Icon } from "../../components/icon";
 import { useDismiss } from "../../lib/use-dismiss";
 import { cn } from "../../lib/utils";
@@ -61,6 +62,7 @@ interface ProviderSource {
 interface ModelGroup {
   readonly id: string;
   readonly label: string;
+  readonly subscription?: SubscriptionName | undefined;
   readonly choices: readonly ModelChoiceView[];
 }
 
@@ -110,6 +112,12 @@ export function ChatModelPicker({
     }),
   });
 
+  const plans = usePlanUsage([], open && hasSubscription)?.plans ?? [];
+  const usedOf = (name: SubscriptionName | undefined): string | null => {
+    const nearest = tightest(plans.find((plan) => plan.name === name));
+    return nearest ? usedWords(nearest) : null;
+  };
+
   const close = () => {
     setOpen(false);
     setSearch("");
@@ -134,7 +142,7 @@ export function ChatModelPicker({
         : group.choices,
     }))
     .filter((group) => group.choices.length > 0);
-  const showGroupHeaders = groups.length > 1;
+  const showGroupHeaders = groups.length > 1 || hasSubscription;
   const filteredCount = filteredGroups.reduce((sum, group) => sum + group.choices.length, 0);
 
   const activeTarget = modelOverride ?? defaultModel;
@@ -252,9 +260,10 @@ export function ChatModelPicker({
                 {showGroupHeaders && (
                   <div
                     data-model-group={group.id}
-                    className="px-2.5 pt-2 pb-0.5 text-[0.6875rem] font-medium tracking-[0.02em] text-ink-3"
+                    className="flex items-baseline justify-between gap-2 px-2.5 pt-2 pb-0.5 text-[0.6875rem] font-medium tracking-[0.02em] text-ink-3"
                   >
-                    {group.label}
+                    <span>{group.label}</span>
+                    {usedOf(group.subscription)}
                   </div>
                 )}
                 {group.choices.map((choice) => {
@@ -462,7 +471,12 @@ function buildGroups(
       });
     }
     if (choices.length > 0) {
-      groups.push({ id: source.id, label: source.label, choices });
+      groups.push({
+        id: source.id,
+        label: source.label,
+        subscription: source.subscription,
+        choices,
+      });
     }
   }
 

@@ -21,14 +21,15 @@ class ModelKeyUsageParams(BaseModel):
 
 
 class PlanWindowView(BaseModel):
-    """One limit of a plan, by the name the user knows it by, and when it starts again (None: the
-    plan didn't say)."""
+    """One limit of a plan, by the name the user knows it by, when it starts again (None: the plan
+    didn't say), and the one model it is for (None: every model)."""
 
     model_config = ConfigDict(extra="forbid")
 
     label: str
     used_percent: float = Field(ge=0, le=100)
     resets_at: float | None
+    model: str | None = None
 
 
 class PlanUsageView(BaseModel):
