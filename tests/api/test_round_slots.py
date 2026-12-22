@@ -27,15 +27,17 @@ from tests.fakes.fake_langfuse import ADDRESS, PUBLIC_KEY, SECRET_KEY, FakeLangf
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
 from tests.waits import until
 
+ROUND_HOURS = "proactivity:\n  rounds:\n    day_start_hour: 8\n    day_end_hour: 20\n"
+"""No slot at 3:00, where each test's clock starts: Rounds run at every hour by default, and one due
+before the test moves its clock is accounted for beside the slot the test is about."""
+
 
 @pytest.fixture(autouse=True)
 def a_standing_check() -> None:
     from atlas.store import heartbeat_file
 
     heartbeat_file.add("Watch for any charge over $100")
-    paths.config_file().write_text(
-        "proactivity:\n  rounds:\n    day_start_hour: 8\n    day_end_hour: 20\n"
-    )
+    paths.config_file().write_text(ROUND_HOURS)
 
 
 @pytest.fixture
@@ -61,7 +63,9 @@ def _skipped(day: int = 9) -> dict[str, tuple[str, str]]:
 def test_a_slot_with_proactivity_off_is_skipped_saying_so(
     rpc: Rpc, fake_openai: FakeOpenAI, clock: MovableClock
 ) -> None:
-    paths.config_file().write_text("proactivity:\n  enabled: false\n")
+    paths.config_file().write_text(
+        ROUND_HOURS.replace("proactivity:\n", "proactivity:\n  enabled: false\n")
+    )
     config.save_rep_timezone("UTC")
 
     clock.now = at(9)
