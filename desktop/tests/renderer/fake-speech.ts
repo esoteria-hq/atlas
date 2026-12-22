@@ -45,12 +45,12 @@ const cloud = (id: string, name: string, provider: SpeechProviderId, title: stri
 
 export class FakeSpeech {
   chosen = "parakeet-tdt-0.6b-v3";
-  language = "auto";
+  language = "en";
   voice = "af_heart";
   ttsChosen: TtsBackendId = "kokoro-82m-onnx";
   readonly languages = [
-    { code: "auto", name: "Auto-detect (multilingual)" },
     { code: "en", name: "English" },
+    { code: "auto", name: "Auto-detect (multilingual)" },
     { code: "es", name: "Spanish" },
   ];
   readonly localVoices = [
