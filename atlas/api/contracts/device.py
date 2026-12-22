@@ -18,6 +18,7 @@ from atlas.api.contracts.apple_mail import (
 from atlas.api.contracts.canvases import CanvasRenderParams, CanvasRenderResult
 from atlas.api.contracts.code_tools import CodeDeviceMethod, CodeDeviceParams, CodeDeviceResult
 from atlas.api.contracts.coding_tool_setup import CodingToolsReadParams, CodingToolsReadResult
+from atlas.api.contracts.drawn_pictures import PictureRenderParams, PictureRenderResult
 from atlas.api.contracts.imessage import (
     ImessageActivityParams,
     ImessageActivityResult,
@@ -569,6 +570,7 @@ type CoreDeviceMethod = Literal[
     "screen.type",
     "screen.hit_test",
     "canvas.render",
+    "picture.render",
 ]
 type DeviceMethod = CoreDeviceMethod | CodeDeviceMethod
 type DeviceParams = (
@@ -637,6 +639,7 @@ type DeviceParams = (
     | AppsWaitParams
     | ScreenDeviceParams
     | CanvasRenderParams
+    | PictureRenderParams
 )
 type DeviceResult = (
     ObsidianSearchResult
@@ -693,6 +696,7 @@ type DeviceResult = (
     | AppsWaitResult
     | ScreenDeviceResult
     | CanvasRenderResult
+    | PictureRenderResult
 )
 
 

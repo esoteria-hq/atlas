@@ -16,6 +16,7 @@ import { isMacConnector } from "../../preload/bridge";
 import { atlasHome } from "../atlas-home";
 import { answer } from "../answer";
 import { canvasRenderHandler } from "../canvas-render";
+import { pictureRenderHandler } from "../picture-render";
 import { macEdge } from "../../preload/edges/mac";
 import { readConnection } from "../connection";
 import type { SealedPages } from "../sealed-pages";
@@ -263,6 +264,7 @@ export async function startDeviceLine({
       ...projects,
       ...(jobsSaved && { "coding.artifact": jobsSaved.chunk }),
       ...(sealedPages && canvasRenderHandler(sealedPages)),
+      ...(sealedPages && pictureRenderHandler(sealedPages)),
       ...screenControlHandlers,
     },
     process.platform !== "darwin"
