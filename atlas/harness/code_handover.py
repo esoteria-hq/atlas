@@ -45,11 +45,19 @@ def _last_ask(history: Sequence[StoredMessage]) -> int | None:
     )
 
 
+# What a turn that waited out a limit is asked when it goes on, and what the app says for the user
+# when they press to carry on.
+CARRY_ON = "Carry on from where this stopped."
+
+
 def prompt(history: Sequence[StoredMessage], ask: str, *, seen_through: int) -> str:
     """`ask` as the program is told it: alone when it has read all that came before, else after the
     record of what it missed. `seen_through` is the last message it read, 0 when it is new to
-    the chat."""
+    the chat. A turn that had begun before it had to wait goes on: its own ask and what was done
+    are part of the record."""
     asked_at = _last_ask(history)
+    if asked_at is not None and history[-1].id > asked_at:
+        asked_at, ask = None, CARRY_ON
     missed = [
         each.message
         for each in history

@@ -32,6 +32,7 @@ from atlas.harness.subscription_turn_common import (
 from atlas.harness.warm_chat_sessions import ClaudeSessionBridge
 from atlas.store import model_holds
 from atlas.store import subscription_waterfall as waterfall_store
+from atlas.store.plan_limit_waits import PlanLimit
 from atlas.store.usage import Usage
 from atlas.tools.registry import parallel_safe
 
@@ -196,7 +197,9 @@ def classify_finished(
             resets_at=ctx.resets_at,
         )
         if ctx.error == "rate_limit" and (
-            waiting := plan_limit.waits(run, ctx.total, ctx.resets_at)
+            waiting := plan_limit.waits(
+                run, ctx.total, PlanLimit("Claude", ctx.at_its_limit, ctx.resets_at)
+            )
         ):
             logger.info("Claude's plan is at its usage limit until %s", ctx.resets_at)
             return FinishDecision(ending=waiting)

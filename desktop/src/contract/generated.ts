@@ -11613,12 +11613,15 @@ export interface PaidFallbackView {
   model: string;
 }
 
+export type AtPlanLimit = "switch" | "wait" | "ask";
+
 /** Backup subscription, active $0 failover notice, and explicit paid API-key fallback state. */
 export interface SubscriptionWaterfallView {
   backup?: SubscriptionView | null;
   active_fallback?: SubscriptionFallbackView | null;
   paid_fallback?: PaidFallbackView | null;
   limited_until?: number | null;
+  at_limit: AtPlanLimit;
 }
 
 /**
@@ -11764,6 +11767,15 @@ export interface ModelKeyApprovePaidFallbackParams {
 /** Stop using the saved paid API key as a fallback for limited subscriptions. */
 export interface ModelKeyRevokePaidFallbackParams {
   request_key?: string | null;
+}
+
+/**
+ * What Atlas does when the plan its work runs on is used up: another connected plan answers
+ * (`switch`), the work waits for the reset (`wait`), or it waits for the user to say (`ask`).
+ */
+export interface ModelKeySetAtLimitParams {
+  request_key?: string | null;
+  at_limit: AtPlanLimit;
 }
 
 /**
@@ -16315,6 +16327,18 @@ export interface TaskTodosParams {
   limit?: number;
 }
 
+/**
+ * A plan's limit the task waits out: the plan as the user knows it ("Claude", "Codex"), what
+ * was said of it, when it resets (None: it never said) and when the task goes on by itself
+ * (None: not until the user says).
+ */
+export interface PlanLimitWaitView {
+  plan: string;
+  said: string;
+  resets_at: number | null;
+  goes_on_at: number | null;
+}
+
 export interface TaskView {
   campaigns?: CampaignView[];
   todos?: TaskTodoPageView | null;
@@ -16346,6 +16370,8 @@ export interface TaskView {
    * holds it (docs/adr/2026-11-09-forget-everything-holds-new-work.md).
    */
   held_line?: string | null;
+  /** Set while the task waits out a plan's limit. */
+  plan_limit?: PlanLimitWaitView | null;
   /**
    * What the Status line says for this task while it waits on background work; null when it says
    * nothing.
@@ -16398,6 +16424,12 @@ export interface TaskContinueChangeParams {
 
 export interface TaskContinueResult {
   accepted: boolean;
+}
+
+/** The chat's turn waiting on a plan's limit goes on by itself once it resets. */
+export interface TaskGoOnAtResetParams {
+  request_key?: string | null;
+  task_id: string;
 }
 
 export type TaskResolveOutcome = "completed" | "failed";
@@ -19417,6 +19449,8 @@ export interface RpcMethods {
    * changing the primary chat model or active subscription.
    */
   "model_key.save_subagent": { params: ModelKeySaveSubagentParams; result: ModelKeyView };
+  /** Choose what Atlas does when the plan its work runs on is used up. */
+  "model_key.set_at_limit": { params: ModelKeySetAtLimitParams; result: ModelKeyView };
   /**
    * Set the reasoning effort used for chats and background runs (Low, Medium, High, or Max) across
    * subscriptions, API keys, and local servers.
@@ -20053,6 +20087,8 @@ export interface RpcMethods {
    * to carry on without an answer.
    */
   "task.dismiss_question": { params: TaskDismissQuestionParams; result: TaskContinueResult };
+  /** Have a turn waiting on a plan's limit go on by itself once the plan resets. */
+  "task.go_on_at_reset": { params: TaskGoOnAtResetParams; result: TaskContinueResult };
   /** Inspect persistent task progress. */
   "task.list": { params: TaskListParams; result: TaskListResult };
   /** Read a task's persisted pending questions. */

@@ -19,7 +19,7 @@ from atlas import config_coding_agents, paths, process_families
 from atlas.coding_agent_kinds import ATLAS
 from atlas.config_coding_agents import CodeHarnessDescriptor
 from atlas.files_computer import ENGINE_MACHINE_ID
-from atlas.harness import code_handover, code_run
+from atlas.harness import code_handover, code_run, plan_limit, plan_usage
 from atlas.harness.code_external_drivers import (
     DriverEvent,
     DriverParser,
@@ -50,6 +50,8 @@ from atlas.store import code_program_sessions, code_sessions, tasks
 from atlas.store.code_program_sessions import ProgramSession
 from atlas.store.code_sessions import CodeSession
 from atlas.store.db import transaction
+from atlas.store.model_keys import SubscriptionName
+from atlas.store.plan_limit_waits import PlanLimit
 from atlas.store.sessions import DisplayMetadata, Message, ToolCall, active_history, add_message
 
 type Clock = Callable[[], datetime]
@@ -229,8 +231,8 @@ class _PumpContext:
 
 
 def _prompt_for_turn(connection: sqlite3.Connection, task: tasks.Task) -> str:
-    if task.instruction.strip():
-        return task.instruction
+    """The user's newest words: a message sent while the turn waited carries it on, so they may not
+    be the ones it began with."""
     for stored in reversed(active_history(connection, task.session_id)):
         if stored.message.role == "user" and stored.message.content.strip():
             return stored.message.content
@@ -427,6 +429,35 @@ def _final_event(
     return MessageComplete("error", reply, error=msg)
 
 
+def _at_its_limit(ctx: _PumpContext) -> bool:
+    if ctx.done is not None and ctx.done.error:
+        return ctx.done.refusal == "limit"
+    return ctx.done is None and refusal_of("\n".join(ctx.non_json[-5:])) == "limit"
+
+
+# The plan each program works on, where Atlas can ask it when it resets.
+_PLAN: dict[str, SubscriptionName] = {"claude_code": "claude", "codex": "chatgpt"}
+
+
+async def _waits(
+    connection: sqlite3.Connection,
+    session: CodeSession,
+    task: tasks.Task,
+    ctx: _PumpContext,
+    final: MessageComplete,
+) -> bool:
+    """Whether the turn now waits for the program's plan to reset, or for the user to say."""
+    if final.status != "error" or ctx.control.stop_requested:
+        return False
+    resets_at = ctx.done.resets_at if ctx.done is not None else None
+    if resets_at is None and (plan := _PLAN.get(session.harness)) is not None:
+        resets_at = await plan_usage.used_up_until(plan, now=lambda: ctx.clock().timestamp())
+    descriptor = config_coding_agents.resolve_code_harness(session.harness)
+    name = descriptor.name if descriptor is not None else session.harness
+    met = PlanLimit(name, final.error or "", resets_at)
+    return plan_limit.chat_waits(connection, task, met, now=ctx.clock().timestamp())
+
+
 def _lost_its_conversation(ctx: _PumpContext) -> bool:
     """The program no longer has the conversation it was asked to resume, and did nothing."""
     if ctx.recorder.has_content:
@@ -554,6 +585,8 @@ async def stream_external_turn(
                 code_program_sessions.read_everything(
                     connection, session.session_id, session.harness, now=now
                 )
+        if _at_its_limit(ctx) and await _waits(connection, session, task, ctx, final):
+            final = MessageComplete("yielded", "", retry_after=clock().timestamp())
         yield final
     finally:
         control.end()

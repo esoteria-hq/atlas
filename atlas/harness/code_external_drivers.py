@@ -132,6 +132,8 @@ class TurnDoneEvent:
     fallback_text: str = ""
     cancelled: bool = False
     refusal: Refusal | None = None
+    # When the limit it refused at resets (Unix seconds), when the program said so in its data.
+    resets_at: float | None = None
 
 
 type DriverEvent = (
@@ -297,6 +299,7 @@ class _ClaudeCodeParser(_BaseParser):
     def __init__(self) -> None:
         super().__init__()
         self._streamed_text = self._streamed_thinking = self._any_text = False
+        self._resets_at: float | None = None
 
     def feed_line(self, line: str) -> list[DriverEvent] | None:
         return self._dispatch(
@@ -307,8 +310,16 @@ class _ClaudeCodeParser(_BaseParser):
                 "assistant": self._assistant_message,
                 "user": self._user_message,
                 "result": self._result_event,
+                "rate_limit_event": self._limit_event,
             },
         )
+
+    def _limit_event(self, obj: JsonObject) -> list[DriverEvent]:
+        info = as_dict(obj.get("rate_limit_info")) or {}
+        at = info.get("resetsAt")
+        if info.get("status") == "rejected" and isinstance(at, int | float):
+            self._resets_at = float(at)
+        return []
 
     def _system_event(self, obj: JsonObject) -> list[DriverEvent]:
         sid = text_at(obj, "session_id")
@@ -370,7 +381,8 @@ class _ClaudeCodeParser(_BaseParser):
             out.append(SessionCaptured(sid))
         result_text = text_at(obj, "result")
         if obj.get("is_error"):
-            out.append(_failed(result_text or "Claude Code reported an error."))
+            failed = _failed(result_text or "Claude Code reported an error.")
+            out.append(replace(failed, resets_at=self._resets_at))
         else:
             fallback = result_text if (result_text and not self._any_text) else ""
             out.append(TurnDoneEvent(fallback_text=fallback))

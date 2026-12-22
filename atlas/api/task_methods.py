@@ -30,6 +30,7 @@ from atlas.api.contracts.tasks import (
     TaskContinueParams,
     TaskContinueResult,
     TaskDismissQuestionParams,
+    TaskGoOnAtResetParams,
     TaskListParams,
     TaskListResult,
     TaskQuestionsResult,
@@ -67,12 +68,14 @@ from atlas.store import (
     message_files,
     next_checks,
     open_item_notes,
+    plan_limit_waits,
     question_steps,
     round_started,
     routine_states,
     step_reconciliation,
     stuck_cards,
     stuck_fixes,
+    subscription_waterfall,
     task_directions,
     task_inputs,
     task_states,
@@ -194,6 +197,15 @@ async def read_todos(connection: TaskConnection, params: TaskTodosParams) -> Tas
     )
 
 
+async def go_on_at_reset(
+    connection: TaskConnection, params: TaskGoOnAtResetParams
+) -> TaskContinueResult:
+    """The user would rather wait than switch: the turn goes on once its plan resets."""
+    task = tasks.find(connection.database, params.task_id)
+    accepted = task is not None and plan_limit_waits.go_on_at_the_reset(connection.database, task)
+    return TaskContinueResult(accepted=accepted)
+
+
 async def continue_task(
     connection: TaskConnection, params: TaskContinueParams
 ) -> TaskContinueResult:
@@ -214,6 +226,9 @@ async def continue_task(
     if held:
         return TaskContinueResult(accepted=False)
     now = connection.accounts.clock().timestamp()
+    if task.wait_reason == waits.PLAN_LIMIT:
+        # The user may have raised the limit: the plan is asked again, whatever it said last.
+        subscription_waterfall.clear_cooldowns(connection.database)
     with transaction(connection.database):
         accepted = tasks.continue_task(connection.database, params.task_id, now=now)
         if accepted and task.wait_reason == waits.LOGIN_CARD:
@@ -603,6 +618,11 @@ TASK_ANSWERS = (
         continue_task,
         "Explicitly continue saved work.",
         params=TaskContinueChangeParams,
+    ),
+    rpc(
+        "task.go_on_at_reset",
+        go_on_at_reset,
+        "Have a turn waiting on a plan's limit go on by itself once the plan resets.",
     ),
     rpc("task.stop", stop, "Stop a task and its descendants.", params=TaskContinueChangeParams),
 )

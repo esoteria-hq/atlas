@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from atlas.api.contracts.model_key import (
     ModelKeyApprovePaidFallbackParams,
     ModelKeyRevokePaidFallbackParams,
+    ModelKeySetAtLimitParams,
     ModelKeySwapSubscriptionsParams,
     ModelKeyView,
     PaidFallbackView,
@@ -19,6 +20,7 @@ from atlas.api.contracts.model_key import (
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import MethodAnswer, rpc
 from atlas.api.rpc_errors import RpcError
+from atlas.config_plan_limit import at_plan_limit, save_at_plan_limit
 from atlas.harness import codex_program, plan_usage, subscription_waterfall
 from atlas.store import model_holds, model_keys
 from atlas.store import subscription_waterfall as waterfall_store
@@ -72,6 +74,7 @@ def waterfall_view(database: sqlite3.Connection, *, now: float) -> SubscriptionW
         active_fallback=active_view,
         paid_fallback=paid_view,
         limited_until=limited_until,
+        at_limit=at_plan_limit(),
     )
 
 
@@ -140,6 +143,12 @@ def make_answers(
         connection.agent.warm_chats.evict_all()
         return view_of(connection)
 
+    async def set_at_limit(
+        connection: RpcConnection, params: ModelKeySetAtLimitParams
+    ) -> ModelKeyView:
+        save_at_plan_limit(params.at_limit)
+        return view_of(connection)
+
     async def revoke_paid_fallback(
         connection: RpcConnection, _: ModelKeyRevokePaidFallbackParams
     ) -> ModelKeyView:
@@ -147,6 +156,11 @@ def make_answers(
         return view_of(connection)
 
     return (
+        rpc(
+            "model_key.set_at_limit",
+            set_at_limit,
+            "Choose what Atlas does when the plan its work runs on is used up.",
+        ),
         rpc(
             "model_key.swap_subscriptions",
             swap_subscriptions,

@@ -454,6 +454,7 @@ class GenerateContentTransport:
                 f"Your free {self._name} allowance for {self.model} is used up for today. It"
                 f" renews at midnight Pacific time, in about {hours} hour{'s' * (hours != 1)}."
                 f" Until then, choose another {self._name} model in Settings › Language.",
+                plan=self._name,
                 resets_at=renews.timestamp(),
                 now=now.timestamp(),
             )

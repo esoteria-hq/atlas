@@ -98,6 +98,19 @@ async def read(
         return await _read(key, sign_in, now=now)
 
 
+async def used_up_until(name: SubscriptionName, *, now: Callable[[], float]) -> float | None:
+    """When the plan the program on this computer is signed in to can be used again, asked anew:
+    the last reset among its limits used up. None when it can't say, or none is."""
+    _last.pop((name, "program"), None)
+    reading = await read(name, "program", now=now)
+    ends = [
+        each.resets_at
+        for each in (reading.windows if reading is not None else ())
+        if each.used_percent >= 100 and each.resets_at is not None and each.resets_at > now()
+    ]
+    return max(ends) if ends else None
+
+
 async def _read(key: _Key, sign_in: ClaudeSignIn, *, now: Callable[[], float]) -> Reading | None:
     name = key[0]
     asked = time.monotonic()  # real clock: how old a reading of the outside program is

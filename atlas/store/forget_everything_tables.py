@@ -157,6 +157,7 @@ TABLES: dict[str, Fate] = {
         "task_notifications",
         "task_progress",
         "task_resumes",
+        "plan_limit_waits",
         "task_retries",
         "task_retry_starts",
         "task_source_origins",

@@ -270,6 +270,7 @@ GOES_WITH_IT = frozenset(
         "task_progress.task_id",
         "task_resumes.task_id",
         "task_retries.task_id",
+        "plan_limit_waits.task_id",
         "task_retry_starts.task_id",
         "task_revocations.task_id",
         "task_revocations.session_id",

@@ -17,7 +17,7 @@ from atlas.api.contracts.computer import (
     ScreenHandoffOffer,
     ScreenRequestedPayload,
 )
-from atlas.api.contracts.tasks import TaskTodoPageView, TaskView
+from atlas.api.contracts.tasks import PlanLimitWaitView, TaskTodoPageView, TaskView
 from atlas.campaign_types import Campaign
 from atlas.harness import run_admission
 from atlas.store import (
@@ -26,6 +26,7 @@ from atlas.store import (
     chat_questions,
     delegating_calls,
     execution_cards,
+    plan_limit_waits,
     screen_hand_overs,
     task_todos,
     tasks,
@@ -34,6 +35,16 @@ from atlas.tool_names import old_names
 from atlas.tools.cloud_computer import take_over_asked
 from atlas.tools.registry import BROWSER_ASK_USER, JsonObject
 from atlas.tools.step_words import shown_summary
+
+
+def _plan_limit(database: sqlite3.Connection, task: tasks.Task) -> PlanLimitWaitView | None:
+    waiting = plan_limit_waits.of(database, task)
+    if waiting is None:
+        return None
+    met = waiting.met
+    return PlanLimitWaitView(
+        plan=met.plan, said=met.said, resets_at=met.resets_at, goes_on_at=waiting.goes_on_at
+    )
 
 
 def view(database: sqlite3.Connection, task: tasks.Task) -> TaskView:
@@ -47,6 +58,7 @@ def view(database: sqlite3.Connection, task: tasks.Task) -> TaskView:
             "optional_question_id": question.call_id if question else None,
             "human_control": human_control(database, task),
             "held_line": held_line(task),
+            "plan_limit": _plan_limit(database, task),
             "result": card.communication or ""
             if card and task.id == card.task_id
             else ""

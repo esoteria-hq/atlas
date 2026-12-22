@@ -24,8 +24,8 @@ from atlas.api.live_sessions import LiveSession
 from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.harness import run_admission
+from atlas.store import plan_limit_waits, tasks, waits
 from atlas.store import sessions as stored
-from atlas.store import tasks, waits
 
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
@@ -187,6 +187,7 @@ async def _session_set_model(
         )
         if update_model:
             connection.agent.warm_chats.evict(found.id)
+            plan_limit_waits.go_on_now(connection.database, found.id, now=connection.now())
         found = stored.find_session(connection.database, found.id)
     if found is not None:
         return SessionSetModelResult(

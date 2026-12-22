@@ -212,8 +212,9 @@ TABLE_RETENTION: dict[str, RetentionKind] = _build_table_retention(
         routine_run_changes routine_run_starts saved_login_rows secret_requests
         secure_forms sent_messages status_cards stuck_cards task_authority
         task_checkpoint_attempts task_checkpoints task_fences task_notifications
-        task_progress task_resumes task_retries task_retry_starts task_source_origins
-        task_source_snapshots task_sources task_step_receipts task_steps task_todos
+        plan_limit_waits task_progress task_resumes task_retries task_retry_starts
+        task_source_origins task_source_snapshots task_sources task_step_receipts
+        task_steps task_todos
         thread_touches video_answers
         """,
     ),

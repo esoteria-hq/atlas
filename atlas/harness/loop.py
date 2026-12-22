@@ -89,6 +89,7 @@ from atlas.store import (
 )
 from atlas.store.db import transaction
 from atlas.store.model_keys import SubscriptionName
+from atlas.store.plan_limit_waits import PlanLimit
 from atlas.store.sessions import JsonObject, active_history, add_message
 from atlas.store.usage import Usage, record_usage
 from atlas.tools.registry import (
@@ -410,7 +411,8 @@ def _plan_limit_hit(
         kind="plan_limit",
         resets_at=error.resets_at,
     )
-    return None if grace else plan_limit.waits(run, total, error.resets_at)
+    met = PlanLimit(error.plan, str(error), error.resets_at)
+    return None if grace else plan_limit.waits(run, total, met)
 
 
 def _tried_later(run: RunContext, task: tasks.Task, error: ModelError) -> bool:

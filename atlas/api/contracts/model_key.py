@@ -220,6 +220,10 @@ class PaidFallbackView(BaseModel):
     model: str
 
 
+# What Atlas does when the plan its work runs on is used up (`config_plan_limit.AtPlanLimit`).
+type AtPlanLimit = Literal["switch", "wait", "ask"]
+
+
 class SubscriptionWaterfallView(BaseModel):
     """Backup subscription, active $0 failover notice, and explicit paid API-key fallback state."""
 
@@ -229,6 +233,7 @@ class SubscriptionWaterfallView(BaseModel):
     active_fallback: SubscriptionFallbackView | None = None
     paid_fallback: PaidFallbackView | None = None
     limited_until: float | None = None
+    at_limit: AtPlanLimit = "switch"
 
 
 class ModelKeyView(BaseModel):
@@ -381,6 +386,15 @@ class ModelKeyRevokePaidFallbackParams(Keyed):
     """Stop using the saved paid API key as a fallback for limited subscriptions."""
 
     model_config = ConfigDict(extra="forbid")
+
+
+class ModelKeySetAtLimitParams(Keyed):
+    """What Atlas does when the plan its work runs on is used up: another connected plan answers
+    (`switch`), the work waits for the reset (`wait`), or it waits for the user to say (`ask`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    at_limit: AtPlanLimit
 
 
 class ModelKeySetEffortParams(Keyed):
