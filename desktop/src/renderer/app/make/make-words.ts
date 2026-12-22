@@ -136,6 +136,9 @@ export const changeVersionHeading = (number: number): string => `Change version 
 export const makingLine = (word: string | null): string =>
   word ? `Making ${/^[aeiou]/i.test(word) ? "an" : "a"} ${word.toLowerCase()}` : "Making it";
 
+/** How often `soFar` is said anew: often enough that it never lags by much. */
+export const SO_FAR_EVERY_MS = 2_000;
+
 /** How long it has gone on: "just started", then tens of seconds, then whole minutes. */
 export function soFar(startedAt: number, now: number): string {
   const seconds = Math.max(0, Math.floor((now - startedAt) / 1000));
@@ -143,14 +146,14 @@ export function soFar(startedAt: number, now: number): string {
   return seconds < 60 ? `${Math.floor(seconds / 10) * 10} s` : `${Math.floor(seconds / 60)} min`;
 }
 
-/** What is changing, by the names of what was pointed at: "Changing T-shirt and field." */
+/** What is changing, by the names of what was pointed at: "Changing T-shirt and field". */
 export function changingLine(targets: readonly string[]): string {
   const named = [...new Set(targets.filter((one) => one !== MAKE_WORDS.thisSpot))];
-  if (!named.length) return MAKE_WORDS.changing;
+  if (!named.length) return "Changing it";
   const last = named.at(-1);
   return named.length === 1
-    ? `Changing ${last}.`
-    : `Changing ${named.slice(0, -1).join(", ")} and ${last}.`;
+    ? `Changing ${last}`
+    : `Changing ${named.slice(0, -1).join(", ")} and ${last}`;
 }
 
 /** Words about an older version, by its name, or by its number when every version has one name. */

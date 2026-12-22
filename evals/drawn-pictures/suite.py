@@ -45,12 +45,20 @@ def cases(asked: str) -> dict[str, Json]:
     return {name: case for name, case in every.items() if case["set"] == asked or name in names}
 
 
+def shape_asked(case: Json) -> str:
+    """The shape as a judge is told it. With none asked for, the drawer picks its own, and a judge
+    who thinks a square was asked marks a tall portrait down for it."""
+    if case["shape"] == "1:1":
+        return " (no shape was asked for: any that suits it is right)"
+    return f" (shape {case['shape']})"
+
+
 def graders(case: Json) -> dict[str, str]:
     """The five marks a picture gets, each a plain pass or fail.
 
     The first three have an answer two careful people would agree on. The last two are taste held to
     named faults, and are the ones to check against people."""
-    request = f'Someone asked for this picture: "{case["ask"]}" (shape {case["shape"]}).'
+    request = f'Someone asked for this picture: "{case["ask"]}"{shape_asked(case)}.'
     shows = "\n".join(f"- {each}" for each in case["shows"])
     words = ", ".join(f'"{each}"' for each in case.get("words", []))
     exact = (

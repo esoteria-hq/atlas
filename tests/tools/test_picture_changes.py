@@ -39,7 +39,7 @@ def _picture(shirt: str = "blue", field: str = "green", boy_at: int = 500) -> by
 
 
 def _moved(after: bytes) -> dict[str, int]:
-    return moved(_picture(), base64.b64encode(after).decode(), PARTS)
+    return moved(_picture(), base64.b64encode(after).decode(), PARTS).percent
 
 
 def test_the_same_picture_moved_nothing() -> None:
@@ -60,6 +60,24 @@ def test_a_part_that_slid_shows_on_everything_it_touched() -> None:
 def test_a_neighbours_edge_is_not_blamed() -> None:
     # The new field shows in the cells the boy's legs and shirt share with it.
     assert _moved(_picture(field="purple")) == {"field": 100}
+
+
+def test_a_part_too_thin_to_have_an_inside_is_named_when_it_differs() -> None:
+    # A string one cell wide down the sky.
+    cells = [2 if column == 2 and row < 10 else 1 for row in range(20) for column in range(20)]
+    parts = Parts(("sky", "string"), 20, 20, [n for cell in cells for n in (cell, 1)])
+
+    def drawn(string: str) -> bytes:
+        picture = Image.new("RGB", (400, 400), "lightblue")
+        ImageDraw.Draw(picture).rectangle((40, 0, 59, 199), fill=string)
+        out = io.BytesIO()
+        picture.save(out, "PNG")
+        return out.getvalue()
+
+    change = moved(drawn("black"), base64.b64encode(drawn("red")).decode(), parts)
+    assert (change.percent, change.thin) == ({}, ["string"])
+    same = moved(drawn("black"), base64.b64encode(drawn("black")).decode(), parts)
+    assert (same.percent, same.thin) == ({}, [])
 
 
 def test_a_picture_kept_as_a_jpeg_has_not_moved() -> None:

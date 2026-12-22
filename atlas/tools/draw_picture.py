@@ -112,6 +112,8 @@ class DraftShown:
 
     number: int
     jpeg: str
+    # The chat's job it belongs to: another job's draws are another picture, counted afresh.
+    job: str
     kept: bool = False
 
 
@@ -124,14 +126,17 @@ def draft_of(session_id: str) -> DraftShown | None:
     return _shown.get(session_id)
 
 
-async def _show(session_id: str, drawn: _Drawn) -> None:
+async def _show(drawn: _Drawn, context: ToolContext) -> None:
+    session_id, task = context.session_id, context.run_state.task
+    assert task is not None
+    job = tasks.root(context.database, task).id
     before = _shown.pop(session_id, None)
     try:
         jpeg = await asyncio.to_thread(pictures.small_jpeg, drawn.data, _SHOWN_SIDE)
     except pictures.Unreadable:
         return
-    going_on = before is not None and not before.kept
-    _shown[session_id] = DraftShown(before.number + 1 if before and going_on else 1, jpeg)
+    going_on = before is not None and not before.kept and before.job == job
+    _shown[session_id] = DraftShown(before.number + 1 if before and going_on else 1, jpeg, job)
     while len(_shown) > _MOST_DRAFTS:
         _shown.popitem(last=False)
 
@@ -238,7 +243,7 @@ async def _answered(
     elif draft.looks >= _LOOKS:
         said["message"] = "No looks are left. Call DrawPicture with this drawing and finish true."
     else:
-        await _show(context.session_id, drawn)
+        await _show(drawn, context)
         draft.looks += 1
         left = _LOOKS - draft.looks
         said["seen"] = await _looked_at(drawn, context)
@@ -255,14 +260,18 @@ async def _changed(before: bytes, after: str, parts: _Parts) -> JsonObject | str
     """How much of each part differs from the picture the user has."""
     on_grid = Parts(parts.names, parts.columns, parts.rows, parts.runs)
     try:
-        share = await asyncio.to_thread(moved, before, after, on_grid)
+        change = await asyncio.to_thread(moved, before, after, on_grid)
     except pictures.Unreadable as error:
         return f"It couldn't be measured: {error}"
-    return {
-        "percent_of_each_part": share,
+    said: JsonObject = {
+        "percent_of_each_part": change.percent,
         "note": "How much of each part now differs from the user's picture. A part they didn't ask "
         "to change belongs at 0, but for its shadow or what it uncovers: undo what moved it.",
     }
+    if change.thin:
+        said["thin_parts_that_differ"] = change.thin
+        said["thin_note"] = "Too thin to tell from what is behind them, which may be what changed."
+    return said
 
 
 def _faults(drawing: str, drawn: _Drawn) -> JsonObject:

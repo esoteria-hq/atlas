@@ -148,7 +148,7 @@ def _measured(out: Path, parts: Json) -> dict[str, int]:
         (out / turn / "0" / "picture.png").read_bytes() for turn in ("first", "change")
     )
     on = Parts(parts["names"], parts["columns"], parts["rows"], parts["runs"])
-    return moved(before, base64.b64encode(after).decode(), on)
+    return moved(before, base64.b64encode(after).decode(), on).percent
 
 
 def main() -> None:

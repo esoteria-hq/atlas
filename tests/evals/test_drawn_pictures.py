@@ -104,3 +104,12 @@ def test_a_picture_the_harness_lost_is_not_a_bad_picture(suite: ModuleType) -> N
     lost = _case(dict.fromkeys(suite.MARKS, False), 'path "picture.png" does not exist')
     told = suite.told(suite.rows([lost]))
     assert (told["pictures"], told["broke"], told["score"]) == (0, 1, 0.0)
+
+
+def test_a_judge_is_told_a_shape_only_when_one_was_asked_for(suite: ModuleType) -> None:
+    any_shape = {**suite.cases("every")["raccoon"], "shape": "1:1"}
+    assert "Aspect ratio" not in suite._asked(any_shape)
+    assert "no shape was asked for" in suite.graders(any_shape)["asked"]
+    poster = {**any_shape, "shape": "3:4"}
+    assert "Aspect ratio 3:4" in suite._asked(poster)
+    assert "(shape 3:4)" in suite.graders(poster)["asked"]

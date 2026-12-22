@@ -40,18 +40,31 @@ class Parts:
         return [cell if alone(at) else None for at, cell in enumerate(cells)]
 
 
-def moved(before: bytes, after: str, parts: Parts) -> dict[str, int]:
-    """How much of each part of the new picture (base64) differs from the user's, in percent, away
-    from its edges; parts that are the same are left out, and so is one too thin to have an inside.
-    CPU-bound. Raises pictures.Unreadable."""
+@dataclass(frozen=True)
+class Moved:
+    """How much of each part differs, in percent, away from its edges; parts that are the same are
+    left out. `thin` names the parts with no inside, such as a kite's string, that differ: each of
+    their cells shows what is behind them too."""
+
+    percent: dict[str, int]
+    thin: list[str]
+
+
+def moved(before: bytes, after: str, parts: Parts) -> Moved:
+    """What of the new picture (base64) differs from the user's. CPU-bound. Raises
+    pictures.Unreadable."""
     shares = pictures.moved_by_cell(before, after, parts.columns, parts.rows)
-    cells = parts.inner()
-    whole = Counter(cells)
+    inner, every = parts.inner(), parts.cells()
+    whole = Counter(inner)
     touched = Counter(
         part
-        for part, share in zip(cells, shares, strict=False)
+        for part, share in zip(inner, shares, strict=False)
         if part is not None and share >= _CELL_MOVED
     )
     names = [ELSEWHERE, *parts.names]
     percent = {names[part]: round(100 * touched[part] / whole[part]) for part in sorted(touched)}
-    return {name: share for name, share in percent.items() if share}
+    edges = {part for part, share in zip(every, shares, strict=False) if share >= _CELL_MOVED}
+    return Moved(
+        percent={name: share for name, share in percent.items() if share},
+        thin=[names[part] for part in sorted(edges) if part and not whole[part]],
+    )

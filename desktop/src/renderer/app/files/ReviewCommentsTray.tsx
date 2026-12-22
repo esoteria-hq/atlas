@@ -37,7 +37,8 @@ export function CommentDraftBox({
   const submit = () => {
     if (!trimmed) return;
     onAdd(trimmed);
-    setNote("");
+    // Whoever keeps the note has it, and has moved on from it.
+    if (!written) setOwn("");
   };
   return (
     <div
@@ -58,6 +59,10 @@ export function CommentDraftBox({
         placeholder="What should Atlas change here?"
         value={note}
         autoFocus
+        onFocus={({ currentTarget: field }) => {
+          // Words brought back are gone on with, not typed in front of.
+          if (written) field.setSelectionRange(field.value.length, field.value.length);
+        }}
         onChange={(event) => setNote(event.target.value)}
         onKeyDown={(event) => {
           const adds = event.metaKey || event.ctrlKey || (!!written && !event.shiftKey);
@@ -88,6 +93,7 @@ export function ReviewCommentsTray({
   comments,
   numbered = false,
   quiet = false,
+  onEdit,
   onRemove,
   onClear,
   onApply,
@@ -97,6 +103,8 @@ export function ReviewCommentsTray({
   numbered?: boolean;
   /** Another thing is the one to do next, such as a comment being written. */
   quiet?: boolean;
+  /** Opens a comment again where it was made, to read whole or write anew. */
+  onEdit?: (comment: QueuedComment) => void;
   onRemove: (id: string) => void;
   onClear: () => void;
   onApply: () => void;
@@ -121,9 +129,15 @@ export function ReviewCommentsTray({
               >
                 {at + 1}
               </span>
-              <span className="max-w-[220px] truncate text-ink">
+              <button
+                type="button"
+                data-raw="chip"
+                aria-label={`Change comment ${at + 1}, ${comment.targetLabel}: ${comment.note}`}
+                onClick={() => onEdit?.(comment)}
+                className="max-w-[220px] cursor-pointer truncate rounded-[6px] text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              >
                 {comment.targetLabel}: {comment.note}
-              </span>
+              </button>
               <Button
                 type="button"
                 variant="ghost"
@@ -137,7 +151,13 @@ export function ReviewCommentsTray({
             </li>
           ))}
         </ol>
-        <Button type="button" variant={quiet ? "quiet" : "primary"} size="sm" onClick={onApply}>
+        <Button
+          type="button"
+          variant={quiet ? "quiet" : "primary"}
+          size="sm"
+          data-main-key={quiet ? undefined : ""}
+          onClick={onApply}
+        >
           {applyLabel}
         </Button>
       </section>

@@ -1,8 +1,8 @@
-// A change to an opened piece, from the press until its new version is on screen.
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+// A change to an opened piece, from the press until its new version comes or doesn't.
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { QueuedComment } from "../files/ReviewCommentsTray";
 import { jobWorks, useTasks } from "../session";
+import { changeCame, giveBack } from "./asides";
 
 /** A change on its way: what was asked, so nothing typed is lost if it doesn't come. */
 export interface Changing {
@@ -28,31 +28,33 @@ export const begun = (asked: Omit<Changing, "startedAt">): Changing => ({
 });
 
 /**
- * Follows a change. A job counts as its own only when newer than the piece it changes: the list
- * this starts from can still be the last job's, which reads as working and then as over. `over` is
- * true once that job has ended and the files were read again after it: a piece with no new version
- * by then gets none, since a version is kept before its job ends.
+ * Follows one change, on whatever page of Make the user is. A job counts as its own only when newer
+ * than the piece it changes: the list this starts from can still be the last job's, which reads as
+ * working and then as over. Once its job has ended the files are read again: a version is kept
+ * before its job ends, so a piece with no new one by then gets none.
  */
-export function useChange(session: string | null, reread: () => Promise<unknown>) {
-  const [changing, setChanging] = useState<Changing | null>(null);
-  const read = useTasks({ sessionId: changing?.session ?? session, running: !!changing });
-  const jobs = (read.data?.tasks ?? []).filter((task) => !task.parent_id);
-  const its = changing
-    ? jobs.filter((job) => job.created_at > changing.newestAt && !changing.earlier.has(job.id))
-    : [];
-  const ended = useQuery({
-    queryKey: ["make-change-over", changing?.id],
+export function FollowChange({
+  change,
+  versionsNow,
+}: {
+  change: Changing;
+  versionsNow: (piece: string) => Promise<number>;
+}): null {
+  const queries = useQueryClient();
+  const jobs = useTasks({ sessionId: change.session, running: true }).data?.tasks ?? [];
+  const its = jobs.filter(
+    (job) => !job.parent_id && job.created_at > change.newestAt && !change.earlier.has(job.id),
+  );
+  useQuery({
+    queryKey: ["make-change-over", change.id],
     enabled: its.length > 0 && !jobWorks(its),
     queryFn: async () => {
-      await reread();
-      return true;
+      const came = (await versionsNow(change.piece)) > change.count;
+      if (came) changeCame(queries, change);
+      else giveBack(queries, change);
+      return came;
     },
     staleTime: Infinity,
   });
-  return {
-    changing,
-    setChanging,
-    over: !!changing && ended.data === true,
-    earlier: new Set(jobs.map((job) => job.id)),
-  };
+  return null;
 }

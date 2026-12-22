@@ -13,10 +13,10 @@ import { useNow } from "../../lib/use-now";
 import { waitWords } from "../../lib/wait-words";
 import { useKeysWait } from "../../store/reach";
 import { jobWaitsOnUser, jobWorks, StatusLine, useTasks } from "../session";
-import { kindById, ratioFrame } from "./kinds";
+import { asksForPicture, kindById, ratioFrame } from "./kinds";
 import { useLastWords } from "./last-words";
 import type { MadeHere } from "./made-here";
-import { MAKE_WORDS, makingLine, soFar } from "./make-words";
+import { MAKE_WORDS, makingLine, PIECE_KIND_WORD, SO_FAR_EVERY_MS, soFar } from "./make-words";
 import { TileCell } from "./PieceTile";
 
 const frameOf = (made: MadeHere): readonly [number, number] =>
@@ -61,10 +61,18 @@ export function MakingTile({
   }, [ended, made.id, onEnded]);
   if (settled && !ended) setSettled(false);
   const words = useLastWords(made.session, settled && !made.failed);
-  const now = useNow(10_000);
+  const now = useNow(SO_FAR_EVERY_MS);
   const job = all.find((task) => !task.parent_id);
   const doing = job?.steps?.filter((step) => step.status === "started").at(-1)?.doing;
-  const draft = useQuery(pictureDraftQuery(useEngine(), made.session, !ended && !asks)).data;
+  const past = new Set(made.past ? [made.past] : []);
+  const draft = useQuery(pictureDraftQuery(useEngine(), made.session, !ended && !asks, past)).data;
+  // Once it is known to be a picture the line says so throughout, whatever step goes on.
+  const known =
+    made.kind !== "any"
+      ? kindById(made.kind).word
+      : draft || asksForPicture(made.words)
+        ? PIECE_KIND_WORD.picture
+        : null;
   const [w, h] = frameOf(made);
   const session = made.session;
   const openChat = session && (
@@ -168,7 +176,7 @@ export function MakingTile({
         <div className="min-w-0 overflow-hidden">
           <StatusLine
             line={null}
-            note={`${made.kind === "any" ? (doing ?? makingLine(null)) : makingLine(kindById(made.kind).word)} · ${soFar(made.startedAt, now)}`}
+            note={`${known ? makingLine(known) : (doing ?? makingLine(null))} · ${soFar(made.startedAt, now)}`}
           />
         </div>
       )}

@@ -111,7 +111,22 @@ def test_a_draft_shows_as_the_picture_is_drawn(
     assert rpc.call("artifact.picture_draft", asked)["draft"]["number"] == 1
     fake_openai.reply("Looks right.", when=lambda body: "input_image" in json.dumps(body))
     _call(client, rpc, fake_openai, {**asked, "text": "another boy"}, draft)
-    assert rpc.call("artifact.picture_draft", asked)["draft"]["number"] == 1
+    another = rpc.call("artifact.picture_draft", asked)["draft"]
+    assert another["number"] == 1
+    # The app tells one job's drafts from the last one's, which a new change must not show.
+    assert another["job"] != shown["job"]
+
+
+def test_a_draft_left_behind_is_not_counted_on(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    session_id = rpc.call("session.create")["session_id"]
+    asked = {"session_id": session_id}
+    draft = {"call": {"html": PAGE}, "drawn": _drawn("blue")}
+    for text in ("a boy", "try again"):
+        fake_openai.reply("Looks right.", when=lambda body: "input_image" in json.dumps(body))
+        _call(client, rpc, fake_openai, {**asked, "text": text}, draft)
+        assert rpc.call("artifact.picture_draft", asked)["draft"]["number"] == 1
 
 
 def test_a_picture_with_nothing_named_has_no_parts(

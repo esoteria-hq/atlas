@@ -15,7 +15,7 @@ it("shows what was asked, how long it has been, and each draft as it is drawn", 
   const engine = new FakeEngine();
   let number = 0;
   engine.handlers["artifact.picture_draft"] = (_params, { answer }) =>
-    answer({ draft: number ? { number, jpeg: "AAAA" } : null });
+    answer({ draft: number ? { number, jpeg: "AAAA", job: "draws-it" } : null });
   const { user } = await openMake(engine);
   await user.type(makeBox(), "a fox under a street lamp{Enter}");
   const run = await engine.nextRun();
@@ -40,6 +40,17 @@ it("offers a picture's shape once the words ask for one, with nothing picked fir
   await user.click(await screen.findByRole("menuitemradio", { name: "Portrait, poster, 3:4" }));
   await user.keyboard("{Enter}");
   expect((await engine.nextRun()).prompt).toBe("a poster for the spring fair Aspect ratio 3:4.");
+});
+
+it("sends no shape it stopped offering when the words turned to something else", async () => {
+  const engine = new FakeEngine();
+  const { user } = await openMake(engine);
+  await user.type(makeBox(), "a poster for the spring fair");
+  await user.click(screen.getByRole("button", { name: "Picture shape: Atlas picks" }));
+  await user.click(await screen.findByRole("menuitemradio", { name: "Portrait, poster, 3:4" }));
+  await user.clear(makeBox());
+  await user.type(makeBox(), "a brief for Monday{Enter}");
+  expect((await engine.nextRun()).prompt).toBe("a brief for Monday");
 });
 
 it("takes a picture pasted into the box", async () => {

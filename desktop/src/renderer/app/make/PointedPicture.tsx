@@ -11,6 +11,8 @@ import { cn } from "../../lib/utils";
 import { usePicture } from "../files/PictureViewer";
 import { CommentDraftBox, type QueuedComment } from "../files/ReviewCommentsTray";
 import { viewedPicture } from "../files/viewed-pictures";
+import { commentOf, type Writing } from "./asides";
+import type { Changing } from "./change-piece";
 import { MAKE_WORDS } from "./make-words";
 import {
   cellsOf,
@@ -25,6 +27,15 @@ import {
 /** How dark the rest of the picture goes while one part is pointed at, of 255. */
 const VEIL = 96;
 const MOST_NAMED_KEYS = 12;
+const NONE: ReadonlySet<string> = new Set();
+
+const focusPicture = () =>
+  document.querySelector<HTMLElement>("[data-pointed-picture]")?.focus({ preventScroll: true });
+
+/** A new version takes the old one's place, and the focus that went with it. */
+const keepFocus = (stage: HTMLElement | null) => {
+  if (stage && document.activeElement === document.body) stage.focus({ preventScroll: true });
+};
 
 interface Pointed extends Spot {
   readonly part: number;
@@ -34,16 +45,18 @@ export function PointedPicture({
   file,
   comments,
   onComment,
-  onDrafting,
+  writing,
+  onWriting,
   changing,
 }: {
   file: ArtifactView;
   comments: readonly QueuedComment[];
   onComment: (comment: QueuedComment) => void;
-  /** Whether a comment is being written, which is then the thing to do next. */
-  onDrafting: (drafting: boolean) => void;
-  /** The chat changing it now, whose drafts show in its place. */
-  changing: string | null;
+  /** The comment being written on it, kept by whoever shows it so it outlives the picture. */
+  writing: Writing | null;
+  onWriting: (writing: Writing | null) => void;
+  /** The change under way, whose drafts show in its place. */
+  changing: Changing | null;
 }) {
   const filesApi = useFilesApi();
   const engine = useEngine();
@@ -51,15 +64,21 @@ export function PointedPicture({
     viewedPicture(filesApi, { id: file.id, name: file.name, mediaType: file.media_type }),
   );
   const parts = useQuery(picturePartsQuery(engine, file.id)).data ?? null;
-  const draft = useQuery(pictureDraftQuery(engine, changing, !!changing)).data ?? null;
+  const drawing = pictureDraftQuery(
+    engine,
+    changing?.session ?? null,
+    !!changing,
+    changing?.earlier ?? NONE,
+  );
+  const draft = useQuery(drawing).data ?? null;
   const cells = parts ? cellsOf(parts) : [];
-  const stage = useRef<HTMLDivElement>(null);
+  // The part's key that opened the comment, where the keyboard goes back to.
+  const opener = useRef<HTMLElement | null>(null);
   const [over, setOver] = useState<Pointed | null>(null);
-  const [open, setOpen] = useState<Pointed | null>(null);
-  const [note, setNote] = useState("");
   const busy = !!changing;
   const nameOf = (part: number) => parts?.names[part - 1] ?? "";
-  const lit = open?.part || over?.part || 0;
+  const writtenOn = writing?.part ? (parts?.names.indexOf(writing.part) ?? -1) + 1 : 0;
+  const lit = writtenOn || over?.part || 0;
 
   const pointed = (event: MouseEvent<HTMLElement>): Pointed => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -69,34 +88,20 @@ export function PointedPicture({
     };
     return { ...spot, part: parts ? partAt(parts, cells, spot) : 0 };
   };
-  const add = (words: string) => {
-    if (!open) return;
-    const part = nameOf(open.part);
-    onComment({
-      id: crypto.randomUUID(),
-      targetLabel: part || MAKE_WORDS.thisSpot,
-      snippet: "",
-      note: words,
-      payload: { kind: "picture", file_id: file.id, x: open.x, y: open.y, part, note: words },
-    });
-  };
-  const start = (at: Pointed) => {
+  const start = ({ x, y, part }: Pointed, from: HTMLElement | null) => {
     // What was written stays with the thing it was written about.
-    if (note.trim()) add(note.trim());
-    setNote("");
+    if (writing?.note.trim()) onComment(commentOf(writing));
+    opener.current = from;
     setOver(null);
-    setOpen(at);
-    onDrafting(true);
+    onWriting({ file: file.id, x, y, part: nameOf(part), note: "" });
   };
   const close = () => {
-    setNote("");
-    setOpen(null);
-    onDrafting(false);
-    nextFrame(() => stage.current?.focus({ preventScroll: true }));
+    onWriting(null);
+    nextFrame(() => (opener.current ? opener.current.focus() : focusPicture()));
   };
   const click = (event: MouseEvent<HTMLElement>) => {
     event.preventDefault();
-    if (!busy) start(pointed(event));
+    if (!busy) start(pointed(event), null);
   };
 
   if (failed || !bytes)
@@ -122,11 +127,11 @@ export function PointedPicture({
   return (
     <div className="flex min-w-0 flex-col items-center gap-3">
       <div
-        ref={stage}
+        ref={keepFocus}
         tabIndex={-1}
         data-pointed-picture=""
         className={cn("relative w-fit max-w-full outline-none", !busy && "cursor-crosshair")}
-        onPointerMove={(event) => setOver(open || busy ? null : pointed(event))}
+        onPointerMove={(event) => setOver(writing || busy ? null : pointed(event))}
         onPointerLeave={() => setOver(null)}
       >
         <img
@@ -136,7 +141,7 @@ export function PointedPicture({
           data-piece-picture=""
           onClick={click}
           onContextMenu={click}
-          className="block max-h-[calc(100dvh-372px)] min-h-[120px] max-w-full rounded-inset object-contain select-none"
+          className="block max-h-[max(300px,calc(100dvh-372px))] min-h-[120px] max-w-full rounded-inset object-contain select-none"
         />
         {busy && draft && (
           <img
@@ -149,35 +154,35 @@ export function PointedPicture({
         {parts && lit > 0 && !busy && (
           <Veil parts={parts} cells={cells} lit={wholeOf(parts, lit)} name={nameOf(lit)} />
         )}
-        {over && nameOf(over.part) && !open && <Name spot={over} words={nameOf(over.part)} />}
+        {over && nameOf(over.part) && !writing && <Name spot={over} words={nameOf(over.part)} />}
         {!busy &&
           comments.map((comment, at) =>
             comment.payload.kind === "picture" && comment.payload.file_id === file.id ? (
               <Pin key={comment.id} spot={comment.payload} number={at + 1} />
             ) : null,
           )}
-        {open && !busy && (
+        {writing && !busy && (
           <>
-            <Pin spot={open} number={comments.length + 1} />
+            <Pin spot={writing} number={comments.length + 1} />
             <div
               data-picture-comment=""
               className="absolute z-20 w-[280px] max-w-[80vw] rounded-paper bg-paper-2 shadow-(--shadow-pop)"
               style={{
-                ...(open.x > 0.5
-                  ? { right: `calc(${100 - open.x * 100}% + 18px)` }
-                  : { left: `calc(${open.x * 100}% + 18px)` }),
-                ...(open.y > 0.5
-                  ? { bottom: `${100 - open.y * 100}%` }
-                  : { top: `${open.y * 100}%` }),
+                ...(writing.x > 0.5
+                  ? { right: `calc(${100 - writing.x * 100}% + 18px)` }
+                  : { left: `calc(${writing.x * 100}% + 18px)` }),
+                ...(writing.y > 0.5
+                  ? { bottom: `${100 - writing.y * 100}%` }
+                  : { top: `${writing.y * 100}%` }),
               }}
             >
               <CommentDraftBox
-                key={`${open.x}:${open.y}`}
-                targetLabel={nameOf(open.part) || MAKE_WORDS.thisSpot}
+                key={`${writing.x}:${writing.y}`}
+                targetLabel={writing.part || MAKE_WORDS.thisSpot}
                 snippet=""
-                written={{ note, onNote: setNote }}
-                onAdd={(words) => {
-                  add(words);
+                written={{ note: writing.note, onNote: (note) => onWriting({ ...writing, note }) }}
+                onAdd={(note) => {
+                  onComment(commentOf({ ...writing, note }));
                   close();
                 }}
                 onCancel={close}
@@ -190,10 +195,10 @@ export function PointedPicture({
         <PartKeys
           parts={parts}
           disabled={busy}
-          onLight={(part) => setOver(part && !open ? { x: 0, y: 0, part } : null)}
-          onPick={(part) => {
+          onLight={(part) => setOver(part && !writing ? { x: 0, y: 0, part } : null)}
+          onPick={(part, key) => {
             const spot = spotOn(cells, parts, wholeOf(parts, part));
-            if (spot) start({ ...spot, part });
+            if (spot) start({ ...spot, part }, key);
           }}
         />
       )}
@@ -274,7 +279,7 @@ function PartKeys({
   parts: PictureParts;
   disabled: boolean;
   onLight: (part: number) => void;
-  onPick: (part: number) => void;
+  onPick: (part: number, key: HTMLElement) => void;
 }) {
   const [all, setAll] = useState(false);
   const list = useRef<HTMLUListElement>(null);
@@ -297,7 +302,7 @@ function PartKeys({
             onPointerLeave={() => onLight(0)}
             onFocus={() => onLight(part)}
             onBlur={() => onLight(0)}
-            onClick={() => onPick(part)}
+            onClick={(event) => onPick(part, event.currentTarget)}
             className="inline-flex h-7 items-center rounded-full bg-paper-2 px-3 text-faint font-medium text-ink-2 shadow-(--shadow-line) transition-colors duration-150 hover:text-ink hover:shadow-(--shadow-edge) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-50"
           >
             {parts.names[part - 1]}

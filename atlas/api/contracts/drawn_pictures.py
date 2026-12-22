@@ -52,12 +52,14 @@ class PictureDraftParams(BaseModel):
 
 
 class PictureDraftView(BaseModel):
-    """A drawing as it is so far, small: which draft it is, counted from one, and a JPEG."""
+    """A drawing as it is so far, small: which draft it is, counted from one, a JPEG, and the chat's
+    job that drew it, since what an earlier job drew is no draft of the picture waited for now."""
 
     model_config = ConfigDict(extra="forbid")
 
     number: int
     jpeg: str
+    job: str
 
 
 class PictureDraftResult(BaseModel):

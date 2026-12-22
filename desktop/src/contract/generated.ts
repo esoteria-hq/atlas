@@ -7306,10 +7306,14 @@ export interface PictureDraftParams {
   session_id: string;
 }
 
-/** A drawing as it is so far, small: which draft it is, counted from one, and a JPEG. */
+/**
+ * A drawing as it is so far, small: which draft it is, counted from one, a JPEG, and the chat's
+ * job that drew it, since what an earlier job drew is no draft of the picture waited for now.
+ */
 export interface PictureDraftView {
   number: number;
   jpeg: string;
+  job: string;
 }
 
 /** What a chat is drawing now; None before its first draft and once the picture is kept. */

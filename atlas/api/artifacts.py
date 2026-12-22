@@ -359,7 +359,7 @@ async def picture_draft(connection: Connection, params: PictureDraftParams) -> P
     del connection
     draft = draw_picture.draft_of(params.session_id)
     return PictureDraftResult(
-        draft=draft and PictureDraftView(number=draft.number, jpeg=draft.jpeg)
+        draft=draft and PictureDraftView(number=draft.number, jpeg=draft.jpeg, job=draft.job)
     )
 
 

@@ -19,10 +19,26 @@ import { useNavigator } from "../../store/nav";
 import { useReach } from "../../store/reach";
 import { PieceCanvas } from "../files/PieceCanvas";
 import { type QueuedComment, ReviewCommentsTray } from "../files/ReviewCommentsTray";
-import { startSession, StatusLine, useChatStores, useSessionsWaitingOnUser } from "../session";
+import {
+  startSession,
+  StatusLine,
+  useChatStores,
+  useSessionsWaitingOnUser,
+  useTasks,
+} from "../session";
 import { useScreenMeta } from "../shell/screen-meta";
 import { areaLabel } from "../work";
-import { begun, type Changing, useChange } from "./change-piece";
+import {
+  commentOf,
+  editAside,
+  giveBack,
+  isOn,
+  NOTHING_SAID,
+  useAsides,
+  type Writing,
+  writingOf,
+} from "./asides";
+import { begun, type Changing, FollowChange } from "./change-piece";
 import { Gallery, type GalleryRead } from "./Gallery";
 import { buildLibraryItems } from "./library-items";
 import { LibraryView } from "./LibraryView";
@@ -41,6 +57,7 @@ import {
   type Shape,
   SHAPES,
   sentenceKind,
+  takesShape,
   TOOL_SKILL,
   type VideoDuration,
   type VideoRatio,
@@ -55,6 +72,7 @@ import {
   MAKE_PROMPTS,
   MAKE_WORDS,
   type MakePrompt,
+  SO_FAR_EVERY_MS,
   soFar,
 } from "./make-words";
 import { type Piece, piecesFrom, waitingMakes } from "./pieces";
@@ -79,14 +97,6 @@ interface Draft {
   readonly files: File[];
 }
 const drafts = new WeakMap<QueryClient, Draft>();
-
-/** What the user has said of a piece and not sent, and why the last change brought nothing. */
-interface Aside {
-  readonly comments: readonly QueuedComment[];
-  readonly words: string;
-  readonly notChanged: string | null;
-}
-const NOTHING_SAID: Aside = { comments: [], words: "", notChanged: null };
 
 const MAKE_VIEW_TABS: readonly { key: MakeMode; label: string }[] = [
   { key: "create", label: MAKE_WORDS.createTab },
@@ -113,7 +123,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   const [words, setWords] = useState(left?.words ?? "");
   // What is said of an opened piece stays with that piece: apart from the next thing to make, and
   // still there when it is opened again.
-  const [asides, setAsides] = useState<Readonly<Record<string, Aside>>>({});
+  const asides = useAsides();
   const [files, setFiles] = useState<File[]>(left?.files ?? []);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [again, setAgain] = useState<string | null>(null);
@@ -174,7 +184,8 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   const shownId =
     opened && selected && opened.versions.some((one) => one.id === selected)
       ? selected
-      : opened && openId && opened.versions.some((one) => one.id === openId)
+      : // A piece can go by its first version's id: opened as the piece, it shows its newest.
+        opened && openId && openId !== opened.id && opened.versions.some((v) => v.id === openId)
         ? openId
         : (opened?.versions[0]?.id ?? null);
   const shownFile = opened?.versions.find((one) => one.id === shownId) ?? null;
@@ -188,32 +199,28 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
         : { crumbs: [[make]] },
   );
   const [picked, setPicked] = useState<CanvasSelection | null>(null);
-  const [drafting, setDrafting] = useState(false);
   const subject = opened?.id ?? `site:${siteId}`;
-  const { comments, words: changeWords, notChanged } = asides[subject] ?? NOTHING_SAID;
-  const setAside = (piece: string, edit: Partial<Aside>) =>
-    setAsides((was) => ({ ...was, [piece]: { ...NOTHING_SAID, ...was[piece], ...edit } }));
-  const setComments = (next: readonly QueuedComment[]) => setAside(subject, { comments: next });
-  const setChangeWords = (next: string) => setAside(subject, { words: next });
-  const { changing, setChanging, over, earlier } = useChange(
-    openFace ? chatOf(openFace) : null,
-    () => read.refetch(),
-  );
-  const giveBack = (asked: Changing, why = "") => {
-    setChanging(null);
-    setAside(asked.piece, {
-      comments: asked.comments,
-      words: asked.words,
-      notChanged: why || MAKE_WORDS.notChanged,
-    });
-  };
+  const aside = asides[subject] ?? NOTHING_SAID;
+  const changeWords = aside.words;
+  const setChangeWords = (next: string) =>
+    editAside(queries, subject, () => ({ words: next, notChanged: null }));
+  // What is pinned on another version waits there until that version is shown.
+  const comments = aside.comments.filter(isOn(shownId));
+  const writing = aside.writing?.file === shownId ? aside.writing : null;
   // A change goes on when its piece is closed: its version shows on the tile, or on opening it.
-  const changed = changing && [opened, ...pieces].find((piece) => piece?.id === changing.piece);
-  if (changing && changed && changed.versions.length > changing.count) {
-    setChanging(null);
-    if (opened?.id === changed.id) setSelected(changed.versions[0]?.id ?? null);
-  } else if (changing && over) giveBack(changing);
-  const changingHere = changing?.piece === opened?.id ? changing : null;
+  const changes = Object.values(asides).flatMap((one) => (one.changing ? [one.changing] : []));
+  const underWay = opened ? aside.changing : null;
+  const came = !!underWay && (opened?.versions.length ?? 0) > underWay.count;
+  const changingHere = came ? null : underWay;
+  const [landed, setLanded] = useState<string | null>(null);
+  if (came && landed !== underWay.id) {
+    setLanded(underWay.id);
+    setSelected(opened?.versions[0]?.id ?? null);
+  }
+  const jobs = useTasks({
+    sessionId: openFace ? chatOf(openFace) : null,
+    running: !!changingHere,
+  }).data;
   const scrollAt = useRef(0);
   const galleryRead: GalleryRead = read.isError ? "failed" : read.isPending ? "loading" : "ready";
 
@@ -227,7 +234,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   }, [reopened, opened, mode]);
 
   const { refetch } = read;
-  const reading = making.length > 0 || !!changing;
+  const reading = making.length > 0 || changes.length > 0;
   useEffect(() => {
     if (!reading) return;
     return every(MAKING_EVERY_MS, () => {
@@ -266,30 +273,37 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     const shown = opened?.versions.find((one) => one.id === shownId) ?? face;
     if (!opened || !face || !shown) return false;
     const typed = said.trim();
-    const notes = comments.map((comment) => `${comment.targetLabel}: ${comment.note}`);
+    // A comment still being written goes with the rest: it was said too.
+    const pinned = writing?.note.trim() ? [...comments, commentOf(writing)] : comments;
+    const notes = pinned.map((comment) => `${comment.targetLabel}: ${comment.note}`);
     const all = [...notes, ...(typed ? [typed] : [])].join("\n");
     const oneName = opened.versions.every((version) => version.name === face.name);
     const number = oneName ? opened.versions.length - opened.versions.indexOf(shown) : undefined;
     const text = about && shown.id !== face.id ? aboutVersion(shown.name, all, number) : all;
-    const asked = begun({
+    const asking = begun({
       id: crypto.randomUUID(),
       session: chatOf(face),
       piece: opened.id,
       newestAt: face.created_at,
       count: opened.versions.length,
-      earlier,
-      line: changingLine(comments.map((comment) => comment.targetLabel)),
+      earlier: new Set((jobs?.tasks ?? []).flatMap((job) => (job.parent_id ? [] : [job.id]))),
+      line: changingLine(pinned.map((comment) => comment.targetLabel)),
       words: typed,
-      comments,
+      comments: pinned,
     });
-    const sent = sendToPiece({ engine }, asked.session, text, (why) => giveBack(asked, why), {
+    const failed = (why: string) => giveBack(queries, asking, why);
+    const sent = sendToPiece({ engine }, asking.session, text, failed, {
       selection: picked,
-      comments: comments.map((comment) => comment.payload),
+      comments: pinned.map((comment) => comment.payload),
     });
     if (!sent) return false;
-    setChanging(asked);
     setPicked(null);
-    setAside(opened.id, { comments: [], notChanged: null });
+    editAside(queries, opened.id, (was) => ({
+      comments: was.comments.filter((comment) => !comments.includes(comment)),
+      writing: writing ? null : was.writing,
+      notChanged: null,
+      changing: asking,
+    }));
     return true;
   };
 
@@ -303,7 +317,12 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
       { engine, queries, refreshChats: () => sessions.refresh() },
       {
         kind: mediaKind(what, videoRatio, videoDuration, audioVoice),
-        ratio: what.id === "video" ? videoRatio : ratio,
+        ratio:
+          what.id === "video"
+            ? videoRatio
+            : takesShape(what, asked, files.length)
+              ? ratio
+              : DEFAULT_SHAPE,
         words: asked,
         files: what.id === "picture" || what.id === "any" ? files : [],
         ...(again ? { after: again } : {}),
@@ -360,7 +379,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
           {
             words: MAKE_WORDS.downloadIt,
             doing: "Downloading it",
-            run: () => document.querySelector<HTMLButtonElement>("[data-main-key]")?.click(),
+            run: () => document.querySelector<HTMLButtonElement>("[data-download]")?.click(),
           },
           ...CLICK_ONLY_WORDS.map((words) => ({ words, clickOnly: true, run: () => undefined })),
         ]
@@ -423,7 +442,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     const targetId = focusId === undefined ? (opened?.id ?? openId) : focusId;
     navigator.remember({ piece: "" });
     setSelected(null);
-    setDrafting(false);
+    if (!aside.writing?.note.trim()) editAside(queries, subject, () => ({ writing: null }));
     setPicked(null);
     setRevising(false);
     nextFrame(() => {
@@ -458,8 +477,17 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   };
 
   const disabled = offline || modelOff;
+  const versionsNow = async (id: string) => {
+    const { data } = await refetch({ throwOnError: true });
+    const all = piecesFrom(data?.files ?? [], madeHere);
+    return all.find((piece) => piece.id === id)?.versions.length ?? 0;
+  };
+  const followed = changes.map((change) => (
+    <FollowChange key={change.id} change={change} versionsNow={versionsNow} />
+  ));
 
   if (opened && shownId) {
+    const hasWords = opened.kind === "picture" && !!changeWords.trim();
     const changeBox = (
       <MakeBox
         kinds={kinds}
@@ -484,6 +512,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
         measure="wide"
         className="max-w-[1360px] gap-3 px-6 pt-2 pb-6 max-[760px]:px-3"
       >
+        {followed}
         <PieceView
           piece={opened}
           selected={shownId}
@@ -491,7 +520,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
           changing={!!changingHere}
           revising={revising}
           onToggleRevise={toggleRevise}
-          pending={comments.length > 0 || drafting}
+          pending={comments.length > 0 || !!writing || hasWords}
           onClose={() => close()}
           onDeleted={deleted}
           reviseBox={changeBox}
@@ -512,12 +541,23 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
               <PictureToChange
                 file={shownFile}
                 comments={comments}
-                onComments={setComments}
+                writing={writing}
+                onWriting={(next) => editAside(queries, subject, () => ({ writing: next }))}
+                onComment={(comment) =>
+                  editAside(queries, subject, (was) => ({
+                    comments: [...was.comments, comment],
+                    notChanged: null,
+                  }))
+                }
+                onRemove={(gone) =>
+                  editAside(queries, subject, (was) => ({
+                    comments: was.comments.filter((comment) => !gone.has(comment.id)),
+                  }))
+                }
                 onApply={changeOpened}
                 changing={changingHere}
-                notChanged={notChanged}
-                drafting={drafting}
-                onDrafting={setDrafting}
+                notChanged={aside.notChanged}
+                quiet={!!writing || hasWords}
                 onOpenChat={() => navigator.go("session", { id: chatOf(shownFile) })}
                 box={changeBox}
               />
@@ -561,6 +601,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
         </div>
       }
     >
+      {followed}
       {siteId ? (
         <>
           <div className="flex flex-col gap-2.5">
@@ -670,27 +711,32 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
 function PictureToChange({
   file,
   comments,
-  onComments,
+  writing,
+  onWriting,
+  onComment,
+  onRemove,
   onApply,
   changing,
   notChanged,
-  drafting,
-  onDrafting,
+  quiet,
   onOpenChat,
   box,
 }: {
   file: ArtifactView;
   comments: readonly QueuedComment[];
-  onComments: (comments: readonly QueuedComment[]) => void;
+  writing: Writing | null;
+  onWriting: (writing: Writing | null) => void;
+  onComment: (comment: QueuedComment) => void;
+  onRemove: (ids: ReadonlySet<string>) => void;
   onApply: () => void;
   changing: Changing | null;
   notChanged: string | null;
-  drafting: boolean;
-  onDrafting: (drafting: boolean) => void;
+  /** Another key than Apply is the one to press next. */
+  quiet: boolean;
   onOpenChat: () => void;
   box: ReactNode;
 }) {
-  const now = useNow(10_000);
+  const now = useNow(SO_FAR_EVERY_MS);
   const said = useLastWords(chatOf(file), notChanged === MAKE_WORDS.notChanged);
   return (
     <div className="flex w-full min-w-0 flex-col items-center gap-4">
@@ -698,9 +744,10 @@ function PictureToChange({
         key={file.id}
         file={file}
         comments={comments}
-        onComment={(comment) => onComments([...comments, comment])}
-        onDrafting={onDrafting}
-        changing={changing?.session ?? null}
+        onComment={onComment}
+        writing={writing}
+        onWriting={onWriting}
+        changing={changing}
       />
       <div className="flex w-full max-w-[640px] flex-col gap-2.5">
         <div className="flex min-h-[30px] flex-col justify-center gap-2">
@@ -715,14 +762,19 @@ function PictureToChange({
             </p>
           )}
           {changing ? (
-            <StatusLine line={null} note={`${changing.line} ${soFar(changing.startedAt, now)}`} />
+            <StatusLine line={null} note={`${changing.line} · ${soFar(changing.startedAt, now)}`} />
           ) : comments.length > 0 ? (
             <ReviewCommentsTray
               numbered
-              quiet={drafting}
+              quiet={quiet}
               comments={comments}
-              onRemove={(id) => onComments(comments.filter((comment) => comment.id !== id))}
-              onClear={() => onComments([])}
+              onEdit={(comment) => {
+                if (writing?.note.trim()) onComment(commentOf(writing));
+                onRemove(new Set([comment.id]));
+                onWriting(writingOf(comment));
+              }}
+              onRemove={(id) => onRemove(new Set([id]))}
+              onClear={() => onRemove(new Set(comments.map((comment) => comment.id)))}
               onApply={onApply}
             />
           ) : (

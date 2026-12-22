@@ -19,7 +19,6 @@ import { appendMarkupPrompt } from "../../lib/image-markup";
 import { type CanvasSelection, REFERENCE_PICTURES } from "../../../contract/generated";
 import { FileChips, type MessageFiles, PickedChip } from "../session";
 import {
-  asksForPicture,
   AUDIO_VOICES,
   type AudioVoice,
   DEFAULT_AUDIO_VOICE,
@@ -32,6 +31,7 @@ import {
   SHAPES,
   ratioFrame,
   sentenceKind,
+  takesShape,
   VIDEO_DURATIONS,
   VIDEO_RATIOS,
   type VideoDuration,
@@ -160,10 +160,7 @@ export function MakeBox({
     row.focus();
   };
   // Anything still offers a picture's shape and references once the words ask for one.
-  const picture =
-    !changing &&
-    (kind.id === "picture" ||
-      (kind.id === "any" && (asksForPicture(words) || references.files.length > 0)));
+  const picture = !changing && takesShape(kind, words, references.files.length);
   const addPictures = (event: ClipboardEvent | DragEvent, given: DataTransfer) => {
     if (changing || disabled || !given.files.length) return;
     event.preventDefault();

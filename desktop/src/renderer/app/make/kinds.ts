@@ -189,6 +189,11 @@ export function mediaKind(
   return kind;
 }
 
+/** Whether a make has a picture's shape and references to choose. The box offers them for these
+ * alone, and a shape it no longer offers isn't sent. */
+export const takesShape = (kind: MakeKind, words: string, files: number): boolean =>
+  kind.id === "picture" || (kind.id === "any" && (asksForPicture(words) || files > 0));
+
 export function askOf(kind: MakeKind, words: string, ratio: Shape = DEFAULT_SHAPE): string {
   const said = words.trim();
   const shaped = kind.id === "picture" || kind.id === "any";

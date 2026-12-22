@@ -6,6 +6,7 @@ import type { TaskView } from "../../src/contract/generated";
 import { MAKING_EVERY_MS } from "../../src/renderer/app/make/MakePage";
 import { FakeEngine } from "./fake-engine";
 import { makeTask, openMake, publish, sentIn, tiles } from "./make-world";
+import { railTo } from "./open-main-window";
 
 afterEach(() => vi.useRealTimers());
 
@@ -78,7 +79,7 @@ it("names what the pointer is on, and pins comments there that go to Atlas toget
     { kind: "picture", file_id: file.id, x: 0.5, y: 0.375, part: "T-shirt", note: "red" },
     { kind: "picture", file_id: file.id, x: 0.1, y: 0.975, part: "field", note: "purple" },
   ]);
-  expect(screen.getByText(/^Changing T-shirt and field\./)).toBeVisible();
+  expect(screen.getByText(/^Changing T-shirt and field · /)).toBeVisible();
 });
 
 it("reaches a part from the keyboard by its name", async () => {
@@ -97,10 +98,10 @@ it("shows the new version when it lands, though the chat's last job still read a
   // What Make last read of the chat, from while the picture was being made.
   job(engine, "made-it", { status: "running", created_at: MADE_AT - 100 });
   await user.type(screen.getByRole("textbox", { name: "Say what to change" }), "red shirt{Enter}");
-  await screen.findByText(/^Changing it\./);
+  await screen.findByText(/^Changing it · /);
   job(engine, "made-it", { status: "completed", created_at: MADE_AT - 100 });
   await act(() => vi.advanceTimersByTimeAsync(MAKING_EVERY_MS * 2));
-  expect(screen.getByText(/^Changing it\./)).toBeVisible();
+  expect(screen.getByText(/^Changing it · /)).toBeVisible();
 
   job(engine, "change-it", { status: "running", created_at: MADE_AT + 50 });
   await act(() => vi.advanceTimersByTimeAsync(MAKING_EVERY_MS));
@@ -108,7 +109,7 @@ it("shows the new version when it lands, though the chat's last job still read a
   job(engine, "change-it", { status: "completed", created_at: MADE_AT + 50 });
   await act(() => vi.advanceTimersByTimeAsync(MAKING_EVERY_MS));
   await waitFor(() => expect(versions()).toEqual(["v1", "v2"]));
-  expect(screen.queryByText(/^Changing it\./)).toBeNull();
+  expect(screen.queryByText(/^Changing it · /)).toBeNull();
 });
 
 it("gives the words and comments back when no new version came", async () => {
@@ -117,7 +118,7 @@ it("gives the words and comments back when no new version came", async () => {
   await user.pointer({ keys: "[MouseLeft]", target: picture, coords: { x: 200, y: 150 } });
   await user.type(screen.getByRole("textbox", { name: "Comment note" }), "red{Enter}");
   await user.type(screen.getByRole("textbox", { name: "Say what to change" }), "and warmer{Enter}");
-  await screen.findByText(/^Changing T-shirt\./);
+  await screen.findByText(/^Changing T-shirt · /);
   job(engine, "change-it", { status: "failed", created_at: MADE_AT + 50 });
   await act(() => vi.advanceTimersByTimeAsync(MAKING_EVERY_MS * 2));
   expect(await screen.findByRole("alert")).toHaveTextContent("Atlas didn't change it.");
@@ -167,11 +168,118 @@ it("goes on with a change after the picture is closed, and its tile takes the ne
   const engine = new FakeEngine();
   const { user } = await openBoy(engine);
   await user.type(screen.getByRole("textbox", { name: "Say what to change" }), "red shirt{Enter}");
-  await screen.findByText(/^Changing it\./);
+  await screen.findByText(/^Changing it · /);
   await user.click(screen.getByRole("button", { name: "Close" }));
   await waitFor(() => expect(tiles()).toHaveLength(1));
   publish(engine, { name: "boy.png", session_id: CHAT, created_at: MADE_AT + 90 });
   job(engine, "change-it", { status: "completed", created_at: MADE_AT + 50 });
   await act(() => vi.advanceTimersByTimeAsync(MAKING_EVERY_MS * 2));
   await waitFor(() => expect(tiles()[0]).toHaveTextContent("v2"));
+});
+
+const T_SHIRT = { x: 200, y: 150 };
+const FIELD = { x: 40, y: 390 };
+const noteBox = () => screen.getByRole("textbox", { name: "Comment note" });
+const pinned = () => screen.getByRole("region", { name: "Pinned comments" });
+
+it("keeps what was said of a picture, and the note half written, when the user leaves Make", async () => {
+  const { user, picture } = await openBoy();
+  await user.pointer({ keys: "[MouseLeft]", target: picture, coords: T_SHIRT });
+  await user.type(noteBox(), "red{Enter}");
+  await user.type(screen.getByRole("textbox", { name: "Say what to change" }), "softer light");
+  await user.pointer({ keys: "[MouseLeft]", target: picture, coords: FIELD });
+  await user.type(noteBox(), "purp");
+  await railTo(user, "Home");
+  await waitFor(() => expect(document.querySelector("[data-piece-open]")).toBeNull());
+  await railTo(user, "Make");
+  if (!document.querySelector("[data-piece-open]")) {
+    await waitFor(() => expect(tiles()).toHaveLength(1));
+    await user.click(tiles()[0] as HTMLElement);
+  }
+  await waitFor(() => expect(noteBox()).toHaveValue("purp"));
+  expect(pinned()).toHaveTextContent("T-shirt: red");
+  expect(screen.getByRole("textbox", { name: "Say what to change" })).toHaveValue("softer light");
+});
+
+it("sends the note still being written with the rest, and Download is the main key again", async () => {
+  const { user, engine, picture } = await openBoy();
+  await user.pointer({ keys: "[MouseLeft]", target: picture, coords: T_SHIRT });
+  await user.type(noteBox(), "red{Enter}");
+  await user.pointer({ keys: "[MouseLeft]", target: picture, coords: FIELD });
+  await user.type(noteBox(), "purple");
+  const download = screen.getByRole("button", { name: "Download" });
+  expect(download).not.toHaveAttribute("data-main-key");
+  await user.click(screen.getByRole("button", { name: "Apply comment" }));
+  await waitFor(() => expect(sentIn(engine, CHAT).at(-1)).toBe("T-shirt: red\nfield: purple"));
+  expect(screen.queryByRole("region", { name: "Add a comment" })).toBeNull();
+  expect(download).toHaveAttribute("data-main-key");
+});
+
+it("says what became of a change though another picture was changed after it", async () => {
+  const engine = new FakeEngine();
+  publish(engine, { name: "cat.png", session_id: "chat-cat", created_at: MADE_AT - 500 });
+  engine.seed("chat-cat", [["rep", "a cat"]]);
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  publish(engine, { name: "boy.png", session_id: CHAT, created_at: MADE_AT });
+  engine.seed(CHAT, [["rep", "a boy in a field"]]);
+  const { user } = await openMake(engine);
+  const change = async (piece: number, words: string) => {
+    await waitFor(() => expect(tiles()).toHaveLength(2));
+    await user.click(tiles()[piece] as HTMLElement);
+    const box = await screen.findByRole("textbox", { name: "Say what to change" });
+    await user.type(box, `${words}{Enter}`);
+    await screen.findByText(/^Changing it · /);
+    await user.click(screen.getByRole("button", { name: "Close" }));
+  };
+  await change(0, "a red shirt");
+  await change(1, "a black cat");
+  job(engine, "change-boy", { status: "failed", created_at: MADE_AT + 50 });
+  await act(() => vi.advanceTimersByTimeAsync(MAKING_EVERY_MS * 2));
+  await user.click(tiles()[0] as HTMLElement);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Atlas didn't change it.");
+  const box = screen.getByRole("textbox", { name: "Say what to change" });
+  expect(box).toHaveValue("a red shirt");
+  // Said on, the last answer is over.
+  await user.type(box, "!");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("shows this change's drafts, never what the last job drew", async () => {
+  const engine = new FakeEngine();
+  let drawnBy = "made-it";
+  engine.handlers["artifact.picture_draft"] = (_params, { answer }) =>
+    answer({ draft: { number: 2, jpeg: "AAAA", job: drawnBy } });
+  const { user, stage } = await openBoy(engine);
+  await user.type(screen.getByRole("textbox", { name: "Say what to change" }), "red shirt{Enter}");
+  await screen.findByText(/^Changing it · /);
+  await act(() => vi.advanceTimersByTimeAsync(MAKING_EVERY_MS));
+  expect(within(stage).queryByAltText("The picture so far")).toBeNull();
+  drawnBy = "change-it";
+  await act(() => vi.advanceTimersByTimeAsync(MAKING_EVERY_MS * 2));
+  expect(within(stage).getByAltText("The picture so far")).toBeVisible();
+});
+
+it("leaves a comment on the version it was pinned on, and opens it again to change it", async () => {
+  const engine = new FakeEngine();
+  publish(engine, { name: "boy.png", session_id: CHAT, created_at: MADE_AT - 50 });
+  const { user, picture } = await openBoy(engine);
+  await user.pointer({ keys: "[MouseLeft]", target: picture, coords: T_SHIRT });
+  await user.type(noteBox(), "red{Enter}");
+  const versionKeys = within(screen.getByRole("region", { name: "Versions" }));
+  await user.click(versionKeys.getByRole("button", { name: /v1|version 1/i }));
+  expect(screen.queryByRole("region", { name: "Pinned comments" })).toBeNull();
+  await user.click(versionKeys.getByRole("button", { name: /v2|version 2/i }));
+  await user.click(await screen.findByRole("button", { name: "Change comment 1, T-shirt: red" }));
+  expect(noteBox()).toHaveValue("red");
+  await user.type(noteBox(), " stripes{Enter}");
+  expect(pinned()).toHaveTextContent("T-shirt: red stripes");
+});
+
+it("goes back to the part's key when its comment is left", async () => {
+  const { user } = await openBoy();
+  const key = screen.getByRole("button", { name: "Change T-shirt" });
+  act(() => key.focus());
+  await user.keyboard("{Enter}");
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(key).toHaveFocus());
 });

@@ -16,7 +16,7 @@ from typing import Any
 
 from claude_cli import ask
 from PIL import Image, ImageDraw
-from suite import JUDGE, RUNS, cases
+from suite import JUDGE, RUNS, cases, shape_asked
 
 type Json = dict[str, Any]
 type Verdict = tuple[str, int, str]
@@ -40,7 +40,7 @@ def pictures(version: str) -> dict[tuple[str, str], Path]:
 
 def verdict(judge: str, case: Json, first: Path, second: Path) -> Verdict:
     """Which of the two the judge would use, by how much and why."""
-    request = f"The request: {case['ask']} (shape {case['shape']})"
+    request = f"The request: {case['ask']}{shape_asked(case)}"
     said = ask(judge, _JUDGE, [request, "First:", first, "Second:", second])
     found = re.search(r"\{.*\}", said, re.S)
     if found is None:

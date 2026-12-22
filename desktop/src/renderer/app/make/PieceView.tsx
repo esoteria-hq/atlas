@@ -63,7 +63,8 @@ export function PieceView({
   onToggleRevise: (open?: boolean) => void;
   onClose: () => void;
   onDeleted: () => void;
-  /** Comments wait to be applied: that is the thing to do next, and Download steps back. */
+  /** Something said of it waits to be sent: that is the thing to do next, and Download steps
+   * back. */
   pending?: boolean;
   reviseBox: ReactNode;
   canvas?: ReactNode;
@@ -369,7 +370,12 @@ function BarActions({
         </Button>
       )}
 
-      <CardMainKey quiet={pending} disabled={saving || offline} onClick={() => void download()}>
+      <CardMainKey
+        data-download=""
+        quiet={pending}
+        disabled={saving || offline}
+        onClick={() => void download()}
+      >
         <Icon name="download" size="xs" />
         {MAKE_WORDS.download}
       </CardMainKey>
