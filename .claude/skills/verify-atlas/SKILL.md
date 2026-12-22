@@ -97,7 +97,8 @@ and credentials stay outside the repo. This mode cannot be combined with a scrip
 `.claude/skills/verify-atlas/look.sh` starts its own scripted run, opens every page, window and chat
 card, wide, narrow and in the first theme named, takes its picture, and fails on what a user would call
 broken (`look-rules.mjs`): words cut off or too faint, two keys on one spot, a sideways scroll, a
-window off the middle, a missing or second orb, a console error. Run it for any screen change:
+window off the middle, a missing or second orb, two main keys on one page, a page's line in its own
+size, fields of two heights in one form, a console error. Run it for any screen change:
 
 - `look.sh --only "^Calendar|^Window"` looks at some; `--themes Light,Dark,Obsidian` adds themes, each at
   the wide size. `NO_BUILD=1` keeps the last build.

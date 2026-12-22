@@ -1,7 +1,9 @@
 // What `look.mjs` holds every screen to, read from the drawn page itself. Each rule is something a
 // user would call broken, never a matter of taste: words cut off with no way to read them, two keys
 // on one spot, words too faint to read, a page that scrolls sideways, a window that isn't in front
-// of the middle of the page, an orb missing or doubled. `lookOver` runs inside the page.
+// of the middle of the page, an orb missing or doubled, or screens that don't match: two main keys
+// in one place, a page's line in a size of its own, fields side by side at two heights. `lookOver`
+// runs inside the page.
 
 export function lookOver({ shell }) {
   const found = [];
@@ -140,6 +142,27 @@ export function lookOver({ shell }) {
     if (middle > 2) say("window not in the middle", top, `${Math.round(middle)} px off`);
     if (box.left < 0 || box.right > wide || box.top < 0 || box.bottom > tall)
       say("window runs off the screen", top);
+  }
+  // One look: what sits side by side is drawn alike, so each page reads as the same app.
+  // A chat's cards each keep their own main key; a page or a window has one.
+  const place = top ?? document.querySelector("[data-page-column]");
+  const mains = [...(place?.querySelectorAll(".btn-primary:not(.btn-icon)") ?? [])].filter(shown);
+  if (mains.length > 1)
+    found.push(`${mains.length} main keys: ${mains.map((key) => name(key)).join(", ")}`);
+  const line = !top && document.querySelector("[data-page-line]");
+  if (line && shown(line) && getComputedStyle(line).fontSize !== "13px")
+    say("page line in its own size", line, getComputedStyle(line).fontSize);
+  const ONE_LINE =
+    'input:not([type="checkbox"],[type="radio"],[type="file"],[type="range"]),select,button[data-raw="field"]';
+  for (const group of root.querySelectorAll("form,[role=dialog]")) {
+    const heights = new Map();
+    for (const field of group.querySelectorAll(ONE_LINE)) {
+      if (!shown(field) || field.closest("form,[role=dialog]") !== group) continue;
+      const tallness = Math.round(field.getBoundingClientRect().height);
+      heights.set(tallness, field);
+    }
+    if (heights.size > 1)
+      say("fields of different heights", group, [...heights.keys()].sort().join(" and "));
   }
   if (shell) {
     const orbs = [...document.querySelectorAll("[data-page-orb]")].filter((e) => e.offsetWidth > 0);
