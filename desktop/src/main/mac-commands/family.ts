@@ -54,7 +54,7 @@ export function sigkill(target: number): void {
 }
 
 // $0 is the group's leader. It has 2 s to clean up and end before what it started is signalled
-// again, then again until the group is empty, for 10 s at most.
+// again, then again until the group is empty, for about 10 s at most.
 const STOP_WHAT_IS_LEFT = [
   "tries=0",
   'while [ "$tries" -lt 200 ]; do',
