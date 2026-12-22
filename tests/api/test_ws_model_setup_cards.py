@@ -40,7 +40,9 @@ def test_generate_image_without_model_puts_up_card_and_resumes_on_save_key(
 
     monkeypatch.setattr(image_providers, "check_key", ok_check)
 
-    fake_openai.reply(ToolCall("GenerateImage", {"description": ICON}, call_id="img-1"))
+    fake_openai.reply(
+        ToolCall("GenerateImage", {"description": ICON, "made_by": "image_model"}, call_id="img-1")
+    )
     fake_openai.reply("I need an image model to make that picture.")
     session = rpc.call("session.create")["session_id"]
     events = rpc.submit(session, "Make me an editorial illustration.")
@@ -82,7 +84,11 @@ def test_one_click_reuse_activates_existing_provider_key_without_pasting(
     # Default image model is unset in config and OPENAI_API_KEY is unset; Gemini key exists.
     monkeypatch.setattr(image_models, "in_use", lambda: None)
 
-    fake_openai.reply(ToolCall("GenerateImage", {"description": ICON}, call_id="img-reuse"))
+    fake_openai.reply(
+        ToolCall(
+            "GenerateImage", {"description": ICON, "made_by": "image_model"}, call_id="img-reuse"
+        )
+    )
     fake_openai.reply("Connect an image model to generate pictures.")
     session = rpc.call("session.create")["session_id"]
     rpc.submit(session, "Make a picture")
@@ -116,7 +122,11 @@ def test_configuring_image_in_settings_settles_waiting_chat_card(
 
     monkeypatch.setattr(image_providers, "check_key", ok_check)
 
-    fake_openai.reply(ToolCall("GenerateImage", {"description": ICON}, call_id="img-settings"))
+    fake_openai.reply(
+        ToolCall(
+            "GenerateImage", {"description": ICON, "made_by": "image_model"}, call_id="img-settings"
+        )
+    )
     fake_openai.reply("Set up an image model in Settings.")
     session = rpc.call("session.create")["session_id"]
     rpc.submit(session, "Draw a mountain")
@@ -137,7 +147,11 @@ def test_not_now_settles_model_setup_card_and_resumes_without_model(
 ) -> None:
     _clear_media_keys(monkeypatch)
 
-    fake_openai.reply(ToolCall("GenerateImage", {"description": ICON}, call_id="img-later"))
+    fake_openai.reply(
+        ToolCall(
+            "GenerateImage", {"description": ICON, "made_by": "image_model"}, call_id="img-later"
+        )
+    )
     fake_openai.reply("You can add an image model below.")
     session = rpc.call("session.create")["session_id"]
     rpc.submit(session, "Make a poster")

@@ -41,8 +41,8 @@ _SHAPES: dict[Ratio, str] = {
     "9:16": "9:16, tall portrait",
 }
 AT_THE_PICTURE_LIMIT = (
-    "Your ChatGPT plan has reached its limit for pictures for now. Try again once it resets, or"
-    " pick an image model in Settings › Models › Image."
+    "Your ChatGPT plan has reached its limit for pictures for now. Try again once it resets, ask"
+    " Atlas to draw it instead, or pick an image model in Settings › Models › Image."
 )
 NOT_FINISHED = "Codex stopped before it finished the picture. Try again."
 OWN_TOOL = "Codex started a tool Atlas doesn't allow, so Atlas stopped the picture."

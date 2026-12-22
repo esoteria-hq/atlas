@@ -6,12 +6,13 @@ import json
 import time
 from collections.abc import Callable
 from contextlib import closing
-from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
+from atlas.integrations import image_providers
+from atlas.model_providers import ServerModel
 from atlas.store import model_keys
 from atlas.store.db import connect
 from atlas.tools.draw_picture import NO_DESKTOP, OLD_DESKTOP
@@ -21,6 +22,7 @@ from tests.api.message_uploads import PIXEL
 from tests.api.rpc import Json, Rpc
 from tests.api.tool_results import result_item
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
+from tests.fakes.fake_openai_images import FakeImages
 
 PAGE = "<body><h1>Spring dinner</h1></body>"
 DRAWN: Json = {
@@ -176,38 +178,122 @@ def test_a_placed_picture_must_be_one_the_chat_reaches(client: TestClient, draw:
     assert "No picture 'nobodys'" in out["error"]
 
 
-def test_on_claude_with_no_image_model_atlas_draws_and_asks_for_no_setup(
-    rpc: Rpc, fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
+def test_a_fact_the_user_never_gave_is_pointed_out_and_said_when_it_stays(
+    client: TestClient, rpc: Rpc, draw: Draw
 ) -> None:
-    def on_claude(_database: Any) -> bool:
-        return True
+    parts = {"names": ["date"], "within": [0], "columns": 1, "rows": 1, "runs": [1, 1]}
+    # The user asked for "a poster for our dinner".
+    shown = {**DRAWN, "words": ["Our dinner", "12 March, 7pm"], "parts": parts}
+    with mac_on_the_line(client) as mac:
+        first = draw(mac, {"html": PAGE}, shown, look="Fine.")
+        assert first["facts_to_check"]["lines"] == ["12 March, 7pm"]
+        kept = draw(mac, {"drawing": first["drawing"], "finish": True}, shown)
+        assert kept["not_in_their_words"] == ["12 March, 7pm"]
+        found = rpc.call("artifact.picture_parts", {"id": kept["file"]["id"]})["parts"]
+        assert found["not_given"] == ["12 March, 7pm"]
 
-    monkeypatch.setattr(model_keys, "runs_on_claude", on_claude)
-    fake_openai.reply(ToolCall("GenerateImage", {"description": "a fox"}, call_id="make"))
-    fake_openai.reply("Done.")
+        # Changing something else: it stays listed, and isn't Atlas's to take out unasked.
+        again = {
+            "drawing": kept["file"]["id"],
+            "edits": [{"old_string": "Spring", "new_string": "A"}],
+        }
+        same = {**shown, "words": ["Our dinner", "12 March, 7pm", "For 40 people"]}
+        changed = draw(mac, again, same, look="Fine.")
+        assert changed["facts_to_check"]["lines"] == ["For 40 people"]
+        kept = draw(mac, {"drawing": changed["drawing"], "finish": True}, shown)
+        assert "not_in_their_words" not in kept
+        found = rpc.call("artifact.picture_parts", {"id": kept["file"]["id"]})["parts"]
+        assert found["not_given"] == ["12 March, 7pm"]
+
+        # An app from before the words were sent, or a picture with nothing of the kind.
+        assert "facts_to_check" not in draw(mac, {"html": PAGE}, DRAWN, look="Fine.")
+
+
+def test_a_picture_changed_from_another_chat_knows_what_was_first_asked(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    shown = {**DRAWN, "words": ["Friday 12 June, 6pm"]}
+
+    def once(mac: FakeMac, said: str, args: Json) -> Json:
+        call_id = f"call-{len(fake_openai.requests)}"
+        fake_openai.reply(ToolCall("DrawPicture", {**args, "finish": True}, call_id=call_id))
+        fake_openai.reply("Done.")
+        session_id = rpc.call("session.create")["session_id"]
+        rpc.call("prompt.submit", {"session_id": session_id, "text": said})
+        mac.answer(mac.next_ask(), shown)
+        rpc.events_until_complete()
+        out: Json = json.loads(result_item(fake_openai, call_id)["output"])
+        return out
+
+    with mac_on_the_line(client) as mac:
+        first = once(mac, "an invitation, Friday 12 June, 6pm", {"html": PAGE})
+        edits = [{"old_string": "Spring", "new_string": "Summer"}]
+        again = once(mac, "say summer", {"drawing": first["file"]["id"], "edits": edits})
+    assert "not_in_their_words" not in first
+    assert "not_in_their_words" not in again
+
+
+def _asked(rpc: Rpc, model: FakeOpenAI, **said: object) -> Json:
+    """What GenerateImage answers a chat that asks for a fox."""
+    call_id = f"make-{len(model.requests)}"
+    model.reply(ToolCall("GenerateImage", {"description": "a fox", **said}, call_id=call_id))
+    model.reply("Done.")
     session_id = rpc.call("session.create")["session_id"]
     rpc.submit(session_id, "Make a picture: a fox")
-    assert json.loads(result_item(fake_openai, "make")["output"]) == {"message": DRAW_IT}
-    assert rpc.call("image.get")["draws"] is True
+    answer: Json = json.loads(result_item(model, call_id)["output"])
+    return answer
+
+
+def test_with_no_image_model_the_chats_own_model_draws_and_asks_for_no_setup(
+    rpc: Rpc, fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    assert _asked(rpc, fake_openai) == {"message": DRAW_IT}
+    # Nobody else could make a photograph here, so Atlas draws its best.
+    assert _asked(rpc, fake_openai, like_a_photo=True) == {"message": DRAW_IT}
+    assert _asked(rpc, fake_openai, made_by="image_model")["model_setup_card"]
+    view = rpc.call("image.get")
+    assert (view["chosen"], view["draws"]) == (None, True)
+
+
+def test_with_an_image_model_picked_atlas_draws_only_when_asked_to(
+    rpc: Rpc, fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    images = FakeImages()
+    images.made()
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-images")
+    monkeypatch.setattr(image_providers, "http_client", images.client)
+    assert _asked(rpc, fake_openai, made_by="drawing") == {"message": DRAW_IT}
+    assert images.requests == []
+    assert "file" in _asked(rpc, fake_openai)
+    view = rpc.call("image.get")
+    assert (view["chosen"], view["draws"]) == ("openai-gpt-image-2", True)
 
 
 @pytest.mark.parametrize(
-    ("provider", "model", "claude"),
+    ("provider", "model", "draws"),
     [
         ("anthropic", "claude-opus-5-5", True),
+        ("openai", "gpt-6-luna", True),
+        ("gemini", "gemini-3.5-flash-lite", True),
         ("openrouter", "anthropic/claude-sonnet-5.5", True),
-        ("openai", "gpt-6-luna", False),
+        ("deepseek", "deepseek-flash", True),
+        ("kimi", "kimi-k3", True),
+        ("model-server", "qwen3:4b", False),
     ],
 )
-def test_the_users_own_key_runs_on_claude_by_its_model(
-    rpc: Rpc, provider: str, model: str, *, claude: bool
+def test_every_model_draws_but_one_on_the_users_own_server(
+    rpc: Rpc, provider: str, model: str, *, draws: bool
 ) -> None:
     with closing(connect()) as database:
-        assert not model_keys.runs_on_claude(database)
+        assert model_keys.can_draw(database)
         key = SecretStr("sk-made-up-1234567890")
-        model_keys.save(database, provider, model, key, now=time.time())
-        assert model_keys.runs_on_claude(database) is claude
-        model_keys.choose_subscription(database, "claude", now=time.time())
-        assert model_keys.runs_on_claude(database)
-        model_keys.choose_subscription(database, "chatgpt", now=time.time())
-        assert not model_keys.runs_on_claude(database)
+        own = provider == "model-server"
+        server = ServerModel("http://localhost:11434/v1", 32_768, acts=True, sees=False)
+        model_keys.save(
+            database, provider, model, key, now=time.time(), server=server if own else None
+        )
+        assert model_keys.can_draw(database) is draws
+        for plan in ("claude", "chatgpt"):
+            model_keys.choose_subscription(database, plan, now=time.time())
+            assert model_keys.can_draw(database)

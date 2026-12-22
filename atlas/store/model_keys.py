@@ -584,16 +584,11 @@ def subscription(database: sqlite3.Connection) -> Subscription | None:
     return Subscription(name, float(row[1]), sign_in=sign_in, version=row[3], model=row[5])
 
 
-def runs_on_claude(database: sqlite3.Connection) -> bool:
-    """Whether a Claude model runs the profile's chats: the user's Claude plan, or their own key
-    on a Claude model (Anthropic's, or through OpenRouter)."""
-    named = config.setting("model")
-    if named in {"claude-subscription", "chatgpt-subscription"}:
-        return named == "claude-subscription"
-    if (plan := subscription(database)) is not None:
-        return plan.name == "claude"
-    own = saved(database)
-    return own is not None and "claude" in own.model.lower()
+def can_draw(database: sqlite3.Connection) -> bool:
+    """Whether the model that runs the profile's chats can draw a picture in code. Every one Atlas
+    reaches through a plan or a provider can. One on the user's own server is small and slow enough
+    to be sent the slim prompt: it would take many minutes to draw something nobody would keep."""
+    return prompt_size(database) == "full"
 
 
 def subscription_token(database: sqlite3.Connection) -> SecretStr | None:

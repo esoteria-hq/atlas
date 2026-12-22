@@ -4,8 +4,10 @@ file, which the chat shows under the answer, and costed as a model call: held an
 the task's spending (`allowances`), and recorded as a traced call of its run (`paid_calls`), which
 the run's Trace, `atlas cost` and the spend alarm read
 (docs/adr/2026-12-07-the-user-picks-who-makes-atlass-pictures.md). With no image model set up, a
-profile whose chats run on the user's ChatGPT plan has that plan make it, at no cost to record
-(docs/adr/2026-12-22-a-chatgpt-plan-makes-its-own-pictures.md)."""
+the chat's own model draws it in code (`DrawPicture`), and on the user's ChatGPT plan one like a
+photograph is made by the plan, at no cost to record
+(docs/adr/2026-12-22-every-model-draws-pictures-in-code.md,
+docs/adr/2026-12-22-a-chatgpt-plan-makes-its-own-pictures.md)."""
 
 import asyncio
 import hashlib
@@ -55,8 +57,8 @@ NO_ONE_MAKES_PICTURES = (
     "Pick who makes them in Settings › Models › Image."
 )
 DRAW_IT = (
-    "No image model is set up, so draw this one yourself in code: read the drawing-pictures skill, "
-    "then call DrawPicture. Don't ask the user to set one up."
+    "Draw this one yourself, in code: read the drawing-pictures skill, then call DrawPicture. "
+    "Don't ask the user to set up an image model."
 )
 
 
@@ -73,6 +75,8 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
         return tool_error("Make a picture within a task so its file can be kept.")
     model = image_models.in_use()
     key = provider_keys.value(model.key) if model else None
+    if _atlas_draws(args, context, picked=model is not None and key is not None):
+        return json.dumps({"message": DRAW_IT})
     if model is None or key is None:
         return await _made_with_no_model(description, ratio, args, context)
     references = await _references(
@@ -129,13 +133,31 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
     return _published(made.content, made.media_type, args, context)
 
 
+def _can_draw(context: ToolContext) -> bool:
+    return "DrawPicture" in context.catalog.offered and model_keys.can_draw(context.database)
+
+
+def _atlas_draws(args: JsonObject, context: ToolContext, *, picked: bool) -> bool:
+    """Whether the chat's own model draws this picture in code. The user's word goes first; then
+    the image model they `picked` makes theirs, and with none Atlas draws, but for what a ChatGPT
+    plan does better: a picture like a photograph, or one made from the user's own pictures."""
+    if not _can_draw(context):
+        return False
+    asked = text(args, "made_by")
+    if asked == "drawing":
+        return True
+    if picked or asked == "image_model":
+        return False
+    plan = context.services.plan_pictures
+    for_the_plan = args.get("like_a_photo") is True or bool(args.get("reference_images"))
+    return not (for_the_plan and plan is not None and plan.available())
+
+
 async def _made_with_no_model(
     description: str, ratio: Ratio, args: JsonObject, context: ToolContext
 ) -> str:
-    """What stands in for an image model: Atlas's own drawing on Claude, else the user's ChatGPT
-    plan where their chats run on it, else the setup card."""
-    if "DrawPicture" in context.catalog.offered and model_keys.runs_on_claude(context.database):
-        return json.dumps({"message": DRAW_IT})
+    """What stands in for an image model where Atlas doesn't draw: the user's ChatGPT plan where
+    their chats run on it, else the setup card."""
     plan = context.services.plan_pictures
     if plan is not None and plan.available():
         return await _made_on_the_plan(plan, description, ratio, args, context)
@@ -179,6 +201,8 @@ async def _made_on_the_plan(
             now=context.clock().timestamp(),
         )
         if isinstance(failed, PlanHasNoPictures):
+            if text(args, "made_by") != "image_model" and _can_draw(context):
+                return json.dumps({"message": DRAW_IT})
             return _asked_for_a_model(context)
         return tool_error(str(failed))
     except BaseException:
@@ -297,6 +321,19 @@ class GenerateImageParams(BaseModel):
             "Pictures to make it from, each by its id: a PNG, JPEG or WebP "
             "the user sent in this chat (the file_id its message names) or one Atlas made "
             "(its published_id)."
+        ),
+    )
+    like_a_photo: bool = Field(
+        default=False,
+        description=(
+            "True when it must pass for a photograph, or shows someone's face or hands close up."
+        ),
+    )
+    made_by: Literal["drawing", "image_model"] | None = Field(
+        default=None,
+        description=(
+            "Who makes it, only when the user says: drawing when they ask for it drawn in code, "
+            "image_model when they ask for an image model. Leave it out otherwise: Atlas picks."
         ),
     )
 

@@ -3,12 +3,15 @@
 import { type QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
 import { kept } from "../../api/page-copy";
 import type { Shape } from "./kinds";
+import type { Maker } from "./makers";
 
 export interface MadeHere {
   id: string;
   session: string | null;
   kind: string;
   ratio: Shape;
+  /** Who was to make it; one kept from before there was a choice has none. */
+  maker?: Maker;
   words: string;
   files: readonly string[];
   startedAt: number;

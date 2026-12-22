@@ -64,7 +64,8 @@ def test_a_comment_on_a_part_reaches_the_model_and_what_it_moved_is_measured(
     first = {"call": {"html": PAGE, "finish": True}, "drawn": _drawn("blue")}
     submit = {"session_id": session_id, "text": "a boy in a field"}
     picture = json.loads(_call(client, rpc, fake_openai, submit, first))["file"]["id"]
-    assert rpc.call("artifact.picture_parts", {"id": picture})["parts"] == PARTS
+    named = rpc.call("artifact.picture_parts", {"id": picture})["parts"]
+    assert named == {**PARTS, "not_given": []}
     # Its page and parts are the picture's own: no file of theirs shows anywhere.
     assert len(rpc.call("artifact.list")["files"]) == 1
 

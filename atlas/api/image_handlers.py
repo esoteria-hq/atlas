@@ -112,11 +112,11 @@ async def remove_key(connection: RpcConnection, params: ImageProviderParams) -> 
 
 
 async def view(database: sqlite3.Connection) -> ImageView:
-    """The models as they are now, and the one in use, else who makes the pictures without one."""
+    """The models as they are now, the one in use, and who can make pictures without one."""
     in_use = image_models.in_use()
     return ImageView(
         chosen=in_use.id if in_use else None,
-        draws=in_use is None and model_keys.runs_on_claude(database),
+        draws=model_keys.can_draw(database),
         on_plan=in_use is None and await codex_subscription.makes_pictures(database),
         models=[_model(model, in_use) for model in image_models.CHOICES],
     )

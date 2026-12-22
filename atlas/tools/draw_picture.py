@@ -1,8 +1,8 @@
-"""`DrawPicture`: a picture the chat's own model draws in code, for an Atlas on Claude, which has no
-image model of its own. The model writes one page, the user's desktop app draws it offscreen
-(`picture.render`), a side look says what a stranger sees, and the model fixes it, three looks at
-most, before the picture is kept as the task's file. The page is kept beside the picture as its
-hidden copy, so a later chat changes the same drawing
+"""`DrawPicture`: a picture the chat's own model draws in code, whichever model that is
+(docs/adr/2026-12-22-every-model-draws-pictures-in-code.md). The model writes one page, the user's
+desktop app draws it offscreen (`picture.render`), a side look says what a stranger sees, and the
+model fixes it, three looks at most, before the picture is kept as the task's file. The page is kept
+beside the picture as its hidden copy, so a later chat changes the same drawing
 (docs/adr/2026-12-22-a-claude-atlas-draws-pictures-in-code.md)."""
 
 import asyncio
@@ -22,11 +22,12 @@ from atlas import pictures
 from atlas.devices.devices import NotAnswered, Refused
 from atlas.image_models import RATIOS, Ratio
 from atlas.pictures import Picture
-from atlas.store import published_files, tasks
+from atlas.store import published_files, tasks, typed_words
 from atlas.tools.arguments import text
 from atlas.tools.chat_pictures import reached
 from atlas.tools.images import picture_name
 from atlas.tools.picture_changes import Parts, moved
+from atlas.tools.picture_facts import not_given
 from atlas.tools.registry import (
     Effects,
     JsonObject,
@@ -77,6 +78,10 @@ class _Draft:
     changes: str | None = None
     # That picture as the user has it, which every draw is measured against.
     before: bytes | None = None
+    # The chat it was asked for in, whose words are the user's too, and what the picture already
+    # stated that they never gave: they have seen it listed, so it is theirs to take out.
+    asked_in: str | None = None
+    listed: tuple[str, ...] = ()
     looks: int = 0
 
 
@@ -99,6 +104,8 @@ class _Drawn(BaseModel):
     cut_off: list[str]
     unfinished: bool
     parts: _Parts | None = None
+    # The lines of words it shows; none from an app that doesn't say.
+    words: list[str] = Field(default_factory=list)
 
 
 # Drawings not kept yet, oldest first; one lost to a restart is sent again whole.
@@ -150,9 +157,10 @@ class DrawPictureParams(BaseModel):
     html: str | None = Field(
         default=None,
         description=(
-            "The whole page: inline SVG, CSS, canvas 2D or WebGL that fills its viewport and "
-            "loads nothing. Name each thing a person could point at with data-part, in plain words "
-            '(<g data-part="T-shirt">), so they can click it to change it. '
+            "The whole page, under 40,000 characters: inline SVG, CSS, canvas 2D or WebGL that "
+            "fills its viewport and loads nothing. Name each thing a person could point at with "
+            'data-part, in plain words (<g data-part="T-shirt">), so they can click it to change '
+            "it. "
             "Put scripts in a block, { … }: top, name and status are taken. If "
             "drawing takes time, set window.drawing to a promise that resolves when done. "
             'src="picture:<file id>" places a picture the user sent here or Atlas made.'
@@ -224,6 +232,13 @@ async def _answered(
     """What the call says of the page as drawn: its faults and, unless it is kept or its looks are
     spent, what fresh eyes saw."""
     said = _faults(drawing, drawn)
+    facts = _not_given(draft, drawn, context)
+    if added := [line for line in facts if line not in draft.listed]:
+        said["facts_to_check"] = {
+            "lines": added,
+            "note": "Each states a figure, date or address that is nowhere in the user's words. "
+            "Take it out, unless you looked it up for them or it follows from what they gave.",
+        }
     if draft.before is not None and drawn.parts is not None:
         said["changed"] = await _changed(draft.before, drawn.data, drawn.parts)
     if any(error.startswith("Uncaught") for error in drawn.errors):
@@ -233,7 +248,7 @@ async def _answered(
             "draw again."
         )
     elif finish:
-        return _keep(drawing, draft, drawn, context)
+        return _keep(drawing, draft, drawn, facts, context)
     elif any(error.startswith("Error: <") for error in drawn.errors):
         # Chromium's words for an SVG value it can't read, such as seed=3/ with no quotes.
         said["message"] = (
@@ -272,6 +287,21 @@ async def _changed(before: bytes, after: str, parts: _Parts) -> JsonObject | str
         said["thin_parts_that_differ"] = change.thin
         said["thin_note"] = "Too thin to tell from what is behind them, which may be what changed."
     return said
+
+
+def _not_given(draft: _Draft, drawn: _Drawn, context: ToolContext) -> list[str]:
+    """The lines of the picture that state something the user never said: not in this chat, in
+    what they asked of this task, nor in the chat the picture this changes was asked for in. One
+    already listed stays so while it shows, since asking for it to go is no way of giving it."""
+    chats = [context.session_id, draft.asked_in]
+    said: list[str] = []
+    if (task := context.run_state.task) is not None:
+        first = tasks.root(context.database, task)
+        chats.append(first.session_id)
+        said += [task.instruction, first.instruction]
+    for chat in dict.fromkeys(filter(None, chats)):
+        said += typed_words.in_chat(context.database, chat)
+    return not_given(drawn.words, said, listed=draft.listed)
 
 
 def _faults(drawing: str, drawn: _Drawn) -> JsonObject:
@@ -342,7 +372,18 @@ def _opened(named: str, context: ToolContext) -> tuple[str, _Draft] | None:
     picture = published_files.find(context.database, named)
     draft.changes = kept.name
     draft.before = picture and published_files.whole(context.database, picture)
+    draft.asked_in = picture and picture.session_id
+    draft.listed = _listed(named, context)
     return drawing, draft
+
+
+def _listed(picture_id: str, context: ToolContext) -> tuple[str, ...]:
+    """What the kept picture was found to state that nobody gave."""
+    kept = published_files.parts_of(context.database, picture_id)
+    if kept is None:
+        return ()
+    found = json.loads(published_files.whole(context.database, kept))
+    return tuple(str(line) for line in found.get("not_given", ()))
 
 
 @dataclass(frozen=True)
@@ -406,6 +447,7 @@ def _keep(
     drawing: str,
     draft: _Draft,
     drawn: _Drawn,
+    facts: list[str],
     context: ToolContext,
 ) -> str:
     task = context.run_state.task
@@ -437,21 +479,22 @@ def _keep(
         page = f"<!--{draft.ratio}-->\n{draft.page}".encode()
         publish(f"{Path(name).stem}.html", page, copy_of=file.id)
         if drawn.parts is not None:
-            parts = drawn.parts.model_dump_json().encode()
+            parts = json.dumps({**drawn.parts.model_dump(), "not_given": facts}).encode()
             publish(f"{Path(name).stem}.json", parts, copy_of=file.id)
     except (ValueError, OSError) as error:
         return tool_error(f"The picture was drawn but couldn't be kept: {error}")
     _drafts.pop(drawing, None)
     if shown := _shown.get(context.session_id):
         _shown[context.session_id] = replace(shown, kept=True)
-    return json.dumps(
-        {
-            "file": asdict(file),
-            "message": f"Drew {name}; it shows in the chat.",
-            "card": "It shows in the chat by itself; put no MEDIA: line for it.",
-        },
-        ensure_ascii=False,
-    )
+    kept: JsonObject = {
+        "file": asdict(file),
+        "message": f"Drew {name}; it shows in the chat.",
+        "card": "It shows in the chat by itself; put no MEDIA: line for it.",
+    }
+    if added := [line for line in facts if line not in draft.listed]:
+        kept["not_in_their_words"] = added
+        kept["say_so"] = "Tell the user in one line that you added these, so they can check them."
+    return json.dumps(kept, ensure_ascii=False)
 
 
 register(

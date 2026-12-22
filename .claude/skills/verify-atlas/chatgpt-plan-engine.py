@@ -155,7 +155,12 @@ def _chats(last: Json) -> Json:
         said = "Here is your picture." if "shows in the chat" in outcome else outcome
         return _call("SendToUser", {"content": said, "end_turn": True}, "said-2")
     if "picture" in _words(last).lower():
-        wide = {"description": FOX, "filename": "red-fox", "aspect_ratio": "16:9"}
+        wide = {
+            "description": FOX,
+            "filename": "red-fox",
+            "aspect_ratio": "16:9",
+            "like_a_photo": True,
+        }
         make = {"namespace": "atlas", "toolName": "GenerateImage", "arguments": wide}
         return _call("CallDynamicTool", make, "picture-1")
     return _call("SendToUser", {"content": "Hello.", "end_turn": True}, "said-1")

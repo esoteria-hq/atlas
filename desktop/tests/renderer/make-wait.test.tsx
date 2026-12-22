@@ -134,3 +134,42 @@ it("asks for each picture's shape afresh, and sends a Square that was picked", a
   await user.type(makeBox(), "a one-page brief about the fair{Enter}");
   expect((await engine.nextRun()).prompt).toBe("a one-page brief about the fair");
 });
+
+/** Asks for a poster with `pick` chosen under Made by, and gives what Atlas is told. */
+async function posterMade(engine: FakeEngine, key: string, pick: RegExp) {
+  const { user } = await openMake(engine);
+  expect(screen.queryByRole("button", { name: /^Who makes it/ })).toBeNull();
+  await user.type(makeBox(), "a poster for the spring fair");
+  await user.click(await screen.findByRole("button", { name: `Who makes it: ${key}` }));
+  await user.click(await screen.findByRole("menuitemradio", { name: pick }));
+  await waitFor(() => expect(makeBox()).toHaveFocus());
+  await user.keyboard("{Enter}");
+  return (await engine.nextRun()).prompt;
+}
+
+it("lets someone with an image model have a picture drawn, so its parts can be clicked", async () => {
+  const engine = new FakeEngine();
+  engine.image.draws = true;
+  engine.image.chosen = "openai-gpt-image-2";
+  expect(await posterMade(engine, "GPT Image 2", /^Drawn by Atlas\./)).toBe(
+    "a poster for the spring fair Draw it in code.",
+  );
+});
+
+it("lets someone on a ChatGPT plan send a picture to its image model", async () => {
+  const engine = new FakeEngine();
+  engine.image.draws = true;
+  engine.image.onPlan = true;
+  expect(await posterMade(engine, "Atlas picks", /^ChatGPT's image model\./)).toBe(
+    "a poster for the spring fair Use the image model.",
+  );
+});
+
+it("offers no choice of maker where Atlas's drawing is the only one", async () => {
+  const engine = new FakeEngine();
+  engine.image.draws = true;
+  const { user } = await openMake(engine);
+  await user.type(makeBox(), "a poster for the spring fair{Enter}");
+  expect(screen.queryByRole("button", { name: /^Who makes it/ })).toBeNull();
+  expect((await engine.nextRun()).prompt).toBe("a poster for the spring fair");
+});
