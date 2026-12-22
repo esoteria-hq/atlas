@@ -86,10 +86,24 @@ and credentials stay outside the repo. This mode cannot be combined with a scrip
 - `$V restart engine` or `$V restart app` stops that half of a throwaway desktop run and starts it again on the same profile (the engine on its port; the app on a new DevTools port, after quitting as the system asks it to, with SIGTERM to its main process alone, so Atlas's own quit runs); `doctor` after.
 - `$V seed` gives a run the sample world a feature file asks for (people, deals, a card of every kind; see `features/README.md`), and `$V reload` makes the window read again what was written under it.
 - Native select: `select combobox "Keep in" "What Atlas remembers" --exact` chooses the visible option through the control's normal input/change events, with the same `--in` and `--nth` rules; do not fill a select or depend on an OS popup across separate CDP commands.
-- Labeled inputs without an implicit role (for example, a native date/time field): `fill textbox "Starts" "2026-10-22T10:00" --label --exact --in "form:New meeting"`. `--label` resolves the associated label through getByLabel; scope/exact/nth rules stay the same. It accepts no arbitrary selector or script.
+- A time field is typed as a person would, then left: `fill combobox "Starts" "10 am" --exact`, `press Tab`. A day is a key that opens a month: `click button "Day, Tue, Dec 22"`, `click button "Thursday, December 24"`.
+- Labeled inputs without an implicit role: `fill textbox "<label>" "<words>" --label --exact --in "form:<name>"`. `--label` resolves the associated label through getByLabel; scope/exact/nth rules stay the same. It accepts no arbitrary selector or script.
 - Two elements with one name in one place: `--nth <n>` picks one (0 first).
 - A disclosure (`<details>`) has no role to target: `$V disclose Advanced` opens it by its summary's exact words (with `--in` to look inside one element) and prints `opened “Advanced”`; one already open stays open.
 - For an action followed by Undo, use `click-undo <role> <name>` or `say-undo "<words>"`: both operate on the same attached page, avoiding a second CDP connection inside a short countdown. The action keeps `--exact`, `--in` and `--nth`; Undo defaults to `Undo` searched across the whole page (pass `--undo "Undo: Deleted Market read"` for a contextual toast name, or `--undo-in <role>:<name>` when two Undo buttons appear simultaneously on screen). A matching Undo already visible is refused before starting. Confirm the canceled effect with an independent read; command completion alone is not persisted-state proof.
+
+## Look
+
+`.claude/skills/verify-atlas/look.sh` starts its own scripted run, opens every page, window and chat
+card, wide, narrow and in the first theme named, takes its picture, and fails on what a user would call
+broken (`look-rules.mjs`): words cut off or too faint, two keys on one spot, a sideways scroll, a
+window off the middle, a missing or second orb, a console error. Run it for any screen change:
+
+- `look.sh --only "^Calendar|^Window"` looks at some; `--themes Light,Dark,Obsidian` adds themes, each at
+  the wide size. `NO_BUILD=1` keeps the last build.
+- It says each fault as it finds it. Then look at the pictures in the run's `evidence/look`: it can't
+  see ugly, only broken.
+- A new page, window or card is one line in `look.mjs`. CI's `look` workflow runs it on Linux and a Mac.
 
 ## Explore
 
@@ -135,9 +149,9 @@ trace replay and adding a reproduced failure to the regression suite.
 Hosted MCP setup can be verified with `up --fixture hosted-mcp`, which also switches on the
 hosted preset Render (`Connect Render` under Engineering) and answers Granola's hosts with a
 scripted Granola (`Connect Granola` under Productivity, on as it ships). On Connectors, `Add a custom connector`
-opens `Add custom MCP`: add the anonymous URL `https://tools.example/mcp`, fill `Connection name`, click `Inspect tools` to inspect `find_contact`,
+opens `Add a custom connector`: add the anonymous URL `https://tools.example/mcp`, fill `Connection name`, click `Inspect tools` to inspect `find_contact`,
 and `Connect`. `Manage Tools` lists each tool inside `What Atlas can do` (`Actions` list) with an on/off switch and a level
 (`Always allow`, `Auto-review`, `Needs approval`), plus `Refresh tools`, `Reconnect`,
-`Add another account`, and `Disconnect`. Confirm with `rpc mcp.list` and
+`Add account`, and `Disconnect`. Confirm with `rpc mcp.list` and
 `fixture evidence hosted-mcp/engine`. This fixture uses a real engine and built UI with scripted
 MCP HTTP, never a real provider or live-model judgment.

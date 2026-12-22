@@ -1,0 +1,149 @@
+// What `look.mjs` holds every screen to, read from the drawn page itself. Each rule is something a
+// user would call broken, never a matter of taste: words cut off with no way to read them, two keys
+// on one spot, words too faint to read, a page that scrolls sideways, a window that isn't in front
+// of the middle of the page, an orb missing or doubled. `lookOver` runs inside the page.
+
+export function lookOver({ shell }) {
+  const found = [];
+  const wide = innerWidth;
+  const tall = innerHeight;
+  const channel = (v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+  const light = ([r, g, b]) => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+  // Any CSS colour (color-mix and oklab among them) as red, green, blue and alpha, by drawing it.
+  const pen = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext(
+    "2d",
+    { willReadFrequently: true },
+  );
+  const read = new Map();
+  const colour = (text) => {
+    if (!read.has(text)) {
+      pen.clearRect(0, 0, 1, 1);
+      pen.fillStyle = text;
+      pen.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data;
+      read.set(text, [r, g, b, a / 255]);
+    }
+    return read.get(text);
+  };
+  const dialogs = [...document.querySelectorAll('[role="dialog"],[role="alertdialog"]')].filter(
+    (one) => one.getBoundingClientRect().width > 0,
+  );
+  const top = dialogs.at(-1);
+  // Behind an open window the page is dimmed on purpose, so only the window is read.
+  const root = top ?? document.body;
+  const shown = (e) => {
+    const box = e.getBoundingClientRect();
+    if (box.width <= 1 || box.height <= 1) return false;
+    if (box.bottom <= 0 || box.top >= tall || box.right <= 0 || box.left >= wide) return false;
+    return e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  };
+  const name = (e) => {
+    const words = e.getAttribute("aria-label") || e.innerText || e.getAttribute("placeholder") || "";
+    return `${e.tagName.toLowerCase()} "${words.trim().replace(/\s+/g, " ").slice(0, 60)}"`;
+  };
+  const say = (rule, e, more = "") => found.push(`${rule}: ${name(e)}${more && ` (${more})`}`);
+
+  if (document.documentElement.scrollWidth > wide) found.push("sideways: the page scrolls sideways");
+
+  for (const e of root.querySelectorAll("*")) {
+    if (e.closest("svg,canvas,.sr-only,[data-look-skip]") || !shown(e)) continue;
+    if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+    const style = getComputedStyle(e);
+    const box = e.getBoundingClientRect();
+    const told = e.closest("[title],[aria-label]") || e.querySelector("[title]");
+    const cut = style.overflowX === "hidden" || style.overflowX === "clip";
+    if (cut && style.display !== "inline" && e.scrollWidth > e.clientWidth + 1)
+      if (!told) say("cut off", e);
+    if (
+      style.overflowY === "hidden" &&
+      style.webkitLineClamp === "none" &&
+      e.scrollHeight > e.clientHeight + 3 &&
+      e.clientHeight > 1
+    )
+      say("cut off below", e);
+    if (box.right > wide + 1) say("off the right edge", e, `${Math.round(box.right)} of ${wide}`);
+    if (/\bundefined\b|\bNaN\b|\[object /.test(e.textContent)) say("not words", e);
+    if (parseFloat(style.fontSize) < 10) say("too small to read", e, style.fontSize);
+    if (e.closest('[aria-hidden="true"],:disabled,[aria-disabled="true"],.kc')) continue;
+    let ground = null;
+    let solid = 1;
+    for (let at = e; at && at.nodeType === 1; at = at.parentElement) {
+      const drawn = getComputedStyle(at);
+      solid *= Number(drawn.opacity);
+      const fill = colour(drawn.backgroundColor);
+      if (!ground && drawn.backgroundImage !== "none") break;
+      if (!ground && fill[3] > 0.95) ground = fill;
+    }
+    if (!ground) continue;
+    const ink = colour(style.color);
+    const over = ink[3] * solid;
+    const mixed = [0, 1, 2].map((i) => ink[i] * over + ground[i] * (1 - over));
+    const [hi, lo] = [light(mixed), light(ground)].sort((a, b) => b - a);
+    const ratio = (hi + 0.05) / (lo + 0.05);
+    if (ratio < 4.45) say("too faint", e, `${ratio.toFixed(2)} to 1`);
+  }
+
+  const KEYS = "button,a[href],input,textarea,select,[role=tab],[role=switch],[role=option]";
+  const keys = [...root.querySelectorAll(KEYS)].filter(shown);
+  for (const key of keys) {
+    const labelled = key.getAttribute("aria-labelledby") || key.labels?.length || key.title;
+    const words = key.getAttribute("aria-label") || key.textContent || key.placeholder;
+    if (!labelled && !words?.trim()) say("no name", key, key.outerHTML.slice(0, 90));
+  }
+  // What of a key the user can see: its box, less what each scrolled or clipped box round it hides.
+  const seen = (key) => {
+    const { left, top: above, right, bottom } = key.getBoundingClientRect();
+    const box = { left, top: above, right, bottom };
+    for (let at = key.parentElement; at && at !== document.body; at = at.parentElement) {
+      const style = getComputedStyle(at);
+      if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+      const edge = at.getBoundingClientRect();
+      box.left = Math.max(box.left, edge.left);
+      box.top = Math.max(box.top, edge.top);
+      box.right = Math.min(box.right, edge.right);
+      box.bottom = Math.min(box.bottom, edge.bottom);
+    }
+    return box;
+  };
+  // A list scrolls under a pinned bar: a bar over a row isn't two keys on one spot.
+  const pinned = (key) => {
+    for (let at = key; at; at = at.parentElement)
+      if (["sticky", "fixed", "absolute"].includes(getComputedStyle(at).position)) return at;
+    return null;
+  };
+  const spots = keys.map((key) => ({ key, box: seen(key), pinned: pinned(key) }));
+  for (const [i, one] of spots.entries())
+    for (const two of spots.slice(i + 1)) {
+      if (one.key.contains(two.key) || two.key.contains(one.key)) continue;
+      const left = Math.max(one.box.left, two.box.left);
+      const right = Math.min(one.box.right, two.box.right);
+      const above = Math.max(one.box.top, two.box.top);
+      const below = Math.min(one.box.bottom, two.box.bottom);
+      if (right - left <= 4 || below - above <= 4 || one.pinned !== two.pinned) continue;
+      const hit = document.elementFromPoint((left + right) / 2, (above + below) / 2);
+      if (hit && (one.key.contains(hit) || two.key.contains(hit)))
+        found.push(`on one spot: ${name(one.key)} and ${name(two.key)}`);
+    }
+
+  // What opened last, a window, a menu or a field's month, is over everything else, not behind it.
+  const last = [...document.querySelectorAll('[role="dialog"],[role="alertdialog"],[role="menu"]')]
+    .filter(shown)
+    .at(-1);
+  if (last) {
+    const box = last.getBoundingClientRect();
+    const over = document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
+    if (!last.contains(over)) say("open behind something", last);
+  }
+  if (top && !top.hasAttribute("data-look-anchored")) {
+    const box = top.getBoundingClientRect();
+    const middle = Math.abs((box.left + box.right) / 2 - wide / 2);
+    if (middle > 2) say("window not in the middle", top, `${Math.round(middle)} px off`);
+    if (box.left < 0 || box.right > wide || box.top < 0 || box.bottom > tall)
+      say("window runs off the screen", top);
+  }
+  if (shell) {
+    const orbs = [...document.querySelectorAll("[data-page-orb]")].filter((e) => e.offsetWidth > 0);
+    if (orbs.length !== 1) found.push(`orb: ${orbs.length} on this page, where one belongs`);
+  }
+  return [...new Set(found)];
+}

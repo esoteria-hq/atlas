@@ -147,8 +147,10 @@ describes itself ("name@company.com"), and names nobody.
 ## Before calling it done
 
 1. From `desktop/`: `bun run typecheck`, `bun run lint`, `bun run test`; then `scripts/check changed`.
-2. Open it in the real app (the `verify-atlas` skill) at 1280 x 800 and 840 x 560, in Light, Dark
-   and Obsidian, and look at the picture.
+2. `.claude/skills/verify-atlas/look.sh` opens every page, window and chat card in the real app, wide
+   and narrow and in each theme, and fails on what a user would call broken. CI runs it on Linux and
+   on a Mac. Then look at the pictures yourself: it can't see ugly. A new page, window or card is a
+   line in `look.mjs`.
 3. Try it empty, full, failing and offline, and once with the keyboard alone.
 4. Ask whether the pattern is right, not only whether it matches: would this open here, this way,
    in an app designed today?
