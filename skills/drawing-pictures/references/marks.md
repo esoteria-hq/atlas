@@ -10,7 +10,6 @@
 - Show it large on one plain ground, white or a very pale tint of its own colour, or reversed out of its dark. No mockups, grids or variants unless asked.
 
 ## Icon
-- A set is one idea, drawn several times. Before the first icon choose the rule that makes them a family nobody else has: every one cut from the same circle, every one a single unbroken line, every one with the same bite out of one corner, every one folded from one strip. White signs on rounded tiles are what every phone ships with.
 - One object, one viewpoint, front or three-quarter, filling 80 to 90% of the tile. Same corner radius, line weight and light through a set. A tile's own corner is a superellipse (`|x|^5+|y|^5=1`), not a rounded rectangle.
 
 ## Sticker

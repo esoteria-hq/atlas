@@ -666,5 +666,114 @@
       "Whetlow"
     ],
     "watch": "really one colour, with no greys, tints, gradients or shadows; no hairlines or tiny gaps that a rubber stamp would fill in; a blade that reads as a kitchen knife and not a weapon or a feather; the name spelled right and evenly spaced; is the mark in proportion to and level with the name; a mock-up of a box in place of the logo itself"
+  },
+  "mediator-headshot": {
+    "set": "test",
+    "kind": "people",
+    "shape": "1:1",
+    "ask": "headshot for my about page. im a family mediator, black man, 61, short grey beard, navy jacket, no tie, open collar. kind but not grinning",
+    "shows": [
+      "a Black man who looks about sixty",
+      "a short grey beard",
+      "a navy jacket over an open collar with no tie",
+      "a kind, closed or nearly closed smile",
+      "his face large in the picture"
+    ],
+    "watch": "eyes level, matched and looking at the same point; the beard grows from the jaw and lip and has an edge like a real beard, not a stuck-on shape; skin with warm and cool tones and light on it, not one flat brown or grey; ears level with eyes and nose; collar and lapels the same on both sides and lying round a real neck; age shown in the face, not just grey hair"
+  },
+  "headset-mid-laugh": {
+    "set": "test",
+    "kind": "people",
+    "shape": "1:1",
+    "ask": "one of our reps mid laugh on a call, woman in her 20s, green hijab, headset with the little mic. head and shoulders, for the contact page",
+    "shows": [
+      "a young woman laughing",
+      "a green hijab",
+      "a headset with a microphone near her mouth",
+      "head and shoulders only, filling most of the picture"
+    ],
+    "watch": "an open laughing mouth: teeth as one natural row, lips and cheeks that lift with it, eyes that narrow too, not a scream or a grimace; the hijab wraps the head and neck in folds that make sense, with no hair or ear showing through by mistake; the headset's band goes over the hijab and its ear cup sits where the ear is; the mic's arm joins the ear cup and stops near the mouth without crossing it"
+  },
+  "tailor-threads-needle": {
+    "set": "test",
+    "kind": "people",
+    "shape": "4:3",
+    "ask": "really close up on a tailors hands threading a needle, dark thread, half finished jacket on the table under them. no face needed",
+    "shows": [
+      "two hands large in the picture",
+      "a needle held in one hand",
+      "dark thread in the other hand going to the needle's eye",
+      "an unfinished jacket below"
+    ],
+    "watch": "count the fingers and thumb on each hand and follow each hand to its wrist; one left and one right hand; the needle is pinched between thumb and fingertip, not lying across or passing through them; the thread goes to the eye, at the blunt end, not the point; nails on the back of the fingertips and joints that bend the right way; the jacket reads as a jacket, with a lapel, sleeve or white tacking stitches"
+  },
+  "watch-repairer-loupe": {
+    "set": "test",
+    "kind": "people",
+    "shape": "3:4",
+    "ask": "watch repairer in his 70s bent over the bench, loupe in one eye, tweezers holding a tiny gear over an open watch. want to see his face and his hands both, near",
+    "shows": [
+      "a man who looks over seventy, his face large in the picture",
+      "a loupe at one eye",
+      "a hand holding tweezers with a tiny gear in the tips",
+      "an open watch with its workings showing"
+    ],
+    "watch": "the loupe sits in the eye socket or on a band, over one eye only; that eye looks at the gear, and the other is half shut or looks the same way; the tweezers are pinched between thumb and fingers and their two tips meet on the gear; every finger can be counted and each hand joins an arm that could reach there from his shoulders; a bent neck that still joins head and back; hands and head in proportion to each other"
+  },
+  "haircut-in-progress": {
+    "set": "test",
+    "kind": "people",
+    "shape": "9:16",
+    "ask": "for our salon story, close on the hairdressers hands cutting a clients curly red hair, scissors in one hand, comb in the other with some hair pulled up between her fingers",
+    "shows": [
+      "two hands of one hairdresser, large in the picture",
+      "scissors in one hand",
+      "a comb in the other hand",
+      "a lock of curly red hair held between two fingers",
+      "part of the client's head"
+    ],
+    "watch": "a thumb and a finger through the scissors' two rings, and blades that cross at one pivot; the comb is held in the same hand that grips the hair, tucked by the thumb or palm, and not floating; the lock grows from the client's head and passes between the fingers; the blades are at the hair, not at skin; five digits on each hand and both hands from one person standing behind or beside the client; curls that read as hair, not wire or noodles"
+  },
+  "adviser-listens": {
+    "set": "test",
+    "kind": "people",
+    "shape": "16:9",
+    "ask": "two people talking at a kitchen table, seen close, over the shoulder of the client. he's about 75, she's our adviser, 40s, korean, listening hard with her hands round a mug. not smiling at the camera",
+    "shows": [
+      "a woman in her forties, Korean, her face large and in clear view",
+      "the back of an older man's head and shoulder near us",
+      "her hands round a mug",
+      "a kitchen table between them",
+      "that she is listening to him"
+    ],
+    "watch": "her eyes go to his face, not to us or past him; an expression that reads as attention, not worry or boredom; fingers of both hands wrap the mug, can be counted, and don't melt into it; the near shoulder and head are larger than hers but in believable scale, joined to one body, and don't hide her face; her features drawn as a particular person, not a caricature; the table's edge and the mug share one viewpoint"
+  },
+  "left-hand-signs": {
+    "set": "test",
+    "kind": "people",
+    "shape": "16:9",
+    "ask": "close up of someone signing a contract, left handed, other hand holding the page flat. sleeves rolled up. it goes behind the title on a slide so keep the right side quiet",
+    "shows": [
+      "a left hand holding a pen to the page",
+      "a right hand flat on the page",
+      "a document being signed",
+      "rolled sleeves",
+      "a quiet right side with room for a title"
+    ],
+    "watch": "is the writing hand really the left one: check the thumb's side against where the arms come from; both arms come from one person; the pen rests between thumb and first two fingers and its tip touches the paper at the signature line; five digits on each hand, with the flat hand lying on the page, not hovering; lines of text on the page shown as plain strokes, not gibberish letters; the right side left calm, not merely empty by accident"
+  },
+  "father-daughter-fishmongers": {
+    "set": "test",
+    "kind": "people",
+    "shape": "4:3",
+    "ask": "me and my dad run a fish counter. picture of the two of us from the waist up, he's 58, bald, big moustache, i'm 19 with a long dark plait. im holding up a whole sea bass with both hands and he's looking at me trying not to laugh",
+    "shows": [
+      "exactly two people, from the waist up",
+      "a bald man in his late fifties with a big moustache",
+      "a young woman of about nineteen with a long dark plait",
+      "a whole fish held up in her two hands",
+      "him looking at her, amused"
+    ],
+    "watch": "his eyes land on her, not on us or the fish; held-back laughter in his eyes and cheeks, not a blank or cross face; both her hands grip the fish, one near the head and one near the tail, with fingers that go round it and can be counted; a fish with one eye showing, a gill, fins and a tail in the right places; the plait starts at her head and hangs by its own weight; a family likeness without two copies of one face; arms that belong to the right person where the two stand close"
   }
 }

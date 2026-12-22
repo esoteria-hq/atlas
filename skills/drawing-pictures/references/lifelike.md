@@ -8,8 +8,6 @@ Real comes from one mood of light and small faults, not from detail.
 - Falloff: the light is strongest somewhere and dies away. Warm light has cool shade, and the reverse.
 - The background is a place out of focus (window shapes, a horizon, bottles), in the same light.
 
-- Reflections are the thing itself, turned over about the line where it meets the water, darker and softened, never drawn a second time by hand. Draw land, trees and their edges finer than you think: steps and low facets give a landscape away.
-
 ## Pick the way
 - **One to five solid things (cup, bottle, pebbles, fruit, car body):** march rays through distance functions in a WebGL2 fragment shader. Shape, shadow, reflection and focus come out right together.
 - **A face, an animal, cloth on a body:** canvas 2D painting, dark to light, in many soft strokes.
@@ -22,11 +20,10 @@ Real comes from one mood of light and small faults, not from detail.
 - Matte black is nearly black, with one long dim sheen and a thin rim; grey is not matte black. Wet stone is dark, with narrow bright streaks along its top edges and a mirror where water lies. Glass needs something bright behind and dark edges. Skin, wax, milk and leaves glow at thin edges.
 - Lens 50 to 85 mm, camera a little above the subject; blur by distance, 16 or more samples, which smooth the edges too. Tone map, then a slight vignette and a little grain.
 - A name on a product is printed on it: small, spaced, a quiet mark above or below if none was given, following the curve, taking the same light and shade. Drops and wear keep off the letters.
-- One thing slightly off: a drip, a crumb, a handle turned away. Food: gloss on fat, crust in three browns, steam only against dark. Food turns to plastic when every piece is the same, ribbed or lit alike: draw fewer and larger pieces, each cut thing with its side wall showing, in several cuts and tilts, with one soft highlight each. Long soft strands are few and smooth, one path stroked dark, middle and narrow light, their ends under something.
+- One thing slightly off: a drip, a crumb, a handle turned away. Food: gloss on fat, crust in three browns, steam only against dark.
 - Draw the shader in tiles (`scissor`), a frame between them, under `window.drawing`, with `preserveDrawingBuffer:true`, in under 15 seconds. Hash integers: `fract(sin(x)*43758.5)` bands.
 
 ## A person or an animal
-- Paint it, with the strokes showing on the face as much as on the wall behind: smooth soft skin is where a portrait turns uncanny.
 - Near front-on, level and still is strong in a portrait, and far easier to get right than a turned head. The character is in the brows, the lids, the set of the mouth and what the weather or the work has done to the skin.
 - Build the face from planes (brow, nose bridge, cheek, jaw) with one side in shade, then lines and colour: red at nose, cheeks and ears, blue-grey under a beard and round the eyes. The eyes are smaller and darker than you think, the lid casts a shadow on them, one glint each.
 - Beard and hair: a dark mass first, then hundreds of tapered strokes along the growth, light over dark, ends broken against the coat.
