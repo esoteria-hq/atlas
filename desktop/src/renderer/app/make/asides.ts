@@ -15,7 +15,7 @@ export interface Writing extends Spot {
   readonly note: string;
 }
 
-export interface Aside {
+interface Aside {
   readonly comments: readonly QueuedComment[];
   readonly writing: Writing | null;
   readonly words: string;

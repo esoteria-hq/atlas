@@ -11,6 +11,7 @@ import { cn } from "../../lib/utils";
 import { usePicture } from "../files/PictureViewer";
 import { CommentDraftBox, type QueuedComment } from "../files/ReviewCommentsTray";
 import { viewedPicture } from "../files/viewed-pictures";
+import { focusFree } from "../shell/keep-place";
 import { commentOf, type Writing } from "./asides";
 import type { Changing } from "./change-piece";
 import { MAKE_WORDS } from "./make-words";
@@ -34,7 +35,7 @@ const focusPicture = () =>
 
 /** A new version takes the old one's place, and the focus that went with it. */
 const keepFocus = (stage: HTMLElement | null) => {
-  if (stage && document.activeElement === document.body) stage.focus({ preventScroll: true });
+  if (stage && focusFree(stage.closest("main"))) stage.focus({ preventScroll: true });
 };
 
 interface Pointed extends Spot {

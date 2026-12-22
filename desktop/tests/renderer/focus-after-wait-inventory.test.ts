@@ -34,7 +34,10 @@
 // two presses into the gallery with it: 73. An opened file's Ask about this puts focus in Make's
 // box on its press: 75. An area's Tune, beside its title, takes focus back as its card closes, on
 // the layer's own close: 76. Atlas's Chrome's page on the Screen puts focus in its own field on
-// the user's press, so their keys reach the page: 77.
+// the user's press, so their keys reach the page: 77. A picture opened in Make takes six more: its
+// note's first Escape goes to Cancel, a chosen kind or shape puts the caret back in the box, a
+// comment left goes back to the part's key or the picture (two), More goes to the first name it
+// showed, and a new version takes the focus the old one held, by the rule.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { expect, it } from "vitest";
@@ -73,6 +76,8 @@ const SHOWN = "the shown focus (showFocus); each caller is named in SHOWN_CALLS"
 const PRESS = "in the user's own key or click handler, or a layer's close, with no wait between";
 const FRAME = "one or two frames after the user's own press (A-HELD-3 (5): accepted)";
 const STATE = "on a state change the user's own press made, or on mount";
+const FOCUS_PICTURE =
+  'document.querySelector<HTMLElement>("[data-pointed-picture]")?.focus({ preventScroll: true });';
 const TAKEOVER = "the too-old notice takes over the window as it mounts, on purpose";
 const FOLD_KEY = "the fold key's own focus, kept as the key moves on a fold (10.21 G6)";
 const LONG_LIST =
@@ -99,6 +104,7 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["app/calendar/CalendarPage.tsx", "createKey.current?.focus();", PRESS],
   ["app/calendar/CalendarPage.tsx", "rail.current?.focus({ preventScroll: true });", FRAME],
   ["app/connectors/ConnectedList.tsx", "card.focus({ preventScroll: true });", PRESS],
+  ["app/files/ReviewCommentsTray.tsx", "cancel.current?.focus();", PRESS],
   ["app/files/SheetGrid.tsx", "gridRef.current?.focus({ preventScroll: true });", PRESS],
   [
     "app/home/AskBox.tsx",
@@ -111,6 +117,11 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
     'box.querySelector<HTMLElement>("select, input")?.focus({ preventScroll: true });',
     STATE,
   ],
+  [
+    "app/make/MakeBox.tsx",
+    'if (fieldRef && typeof fieldRef === "object") fieldRef.current?.focus();',
+    PRESS,
+  ],
   ["app/make/MakeBox.tsx", "row.focus();", PRESS],
   ["app/make/MakePage.tsx", "field.current?.focus({ preventScroll: true });", STATE],
   ["app/make/MakePage.tsx", "box.focus();", FRAME],
@@ -118,6 +129,22 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["app/make/MakePage.tsx", "if (target) nextFrame(() => field.current?.focus());", FRAME],
   ["app/make/MakePage.tsx", "tile?.focus({ preventScroll: true });", FRAME],
   ["app/make/MakePage.tsx", "?.focus({ preventScroll: true }),", FRAME],
+  ["app/make/PointedPicture.tsx", FOCUS_PICTURE, FRAME],
+  [
+    "app/make/PointedPicture.tsx",
+    'if (stage && focusFree(stage.closest("main"))) stage.focus({ preventScroll: true });',
+    RULE,
+  ],
+  [
+    "app/make/PointedPicture.tsx",
+    "nextFrame(() => (opener.current ? opener.current.focus() : focusPicture()));",
+    FRAME,
+  ],
+  [
+    "app/make/PointedPicture.tsx",
+    'nextFrame(() => list.current?.querySelectorAll("button")[MOST_NAMED_KEYS]?.focus());',
+    FRAME,
+  ],
   [
     "app/meeting/MeetingPage.tsx",
     'if (verdict === "down") nextFrame(() => field.current?.focus());',
@@ -292,7 +319,7 @@ const listed = FOCUS_CALLS.map(([file, call]) => `${file}: ${call}`).sort();
 it("every .focus( in the renderer is behind the one rule or named and counted here", () => {
   const found = calls(/\.focus\(/);
   expect(found).toEqual(listed);
-  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(83);
+  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(89);
   expect(found.filter((call) => call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(7);
 });
 

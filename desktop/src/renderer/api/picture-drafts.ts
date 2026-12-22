@@ -5,7 +5,7 @@ import type { EngineClient } from "../../shared/engine-client";
 const DRAFT_EVERY_MS = 3_000;
 
 /** A chat's drawing as it comes along, read again every few seconds while `drawing`. What one of
- * the `past` jobs last drew is no draft of the picture waited for now. */
+ * the `past` jobs last drew is no draft of the picture this waits for. */
 export const pictureDraftQuery = (
   engine: EngineClient,
   session: string | null,
