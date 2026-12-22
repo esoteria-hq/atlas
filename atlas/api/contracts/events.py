@@ -387,6 +387,18 @@ class ReasoningThoughtPayload(BaseModel):
     detail: str | None = None
 
 
+class AiChangedPayload(BaseModel):
+    """Another AI answers from here on than the last to answer in the chat: where session.history
+    has its `ai_change` part."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ai: str = Field(description='As the user knows it: "ChatGPT", "Codex", "your OpenAI key".')
+    before: str
+    at_its_limit: bool = Field(description="`before` was used up, which is why.")
+    until: float | None = Field(description="When its limit resets, if it said (Unix seconds).")
+
+
 class MessageCorrectionPayload(BaseModel):
     """The run took in a message the user sent while it worked; the reply goes on with it.
 

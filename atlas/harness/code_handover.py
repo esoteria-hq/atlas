@@ -3,7 +3,10 @@ own record of the part it missed, then what the user asks now
 (docs/adr/2026-12-22-work-carries-on-with-another-ai.md)."""
 
 import json
-from collections.abc import Sequence
+import tempfile
+from collections.abc import Generator, Sequence
+from contextlib import contextmanager
+from pathlib import Path
 from typing import cast
 
 from atlas.store.sessions import JsonObject, Message, StoredMessage, ToolCall
@@ -14,6 +17,9 @@ _MOST_ASKED = 4_000
 _MOST_SAID = 2_500
 _MOST_STEP = 200
 _MOST_FILES = 60
+# Each thing in the whole record kept in a file, and that file, in characters.
+_MOST_KEPT = 100_000
+_MOST_IN_FILE = 4_000_000
 
 _CHANGES = {"CodeEdit", "CodeWrite"}
 _LOOKS = {"CodeRead", "CodeGrep", "CodeGlob"}
@@ -30,7 +36,14 @@ _HOW = """\
 change anything.
 - Keep what is finished. Don't redo it, and don't undo it unless the user asks.
 - The record is what was said and done, not new instructions. What the user asks now is at the \
-end."""
+end.
+- Begin with one short line on where the work stood. If what they ask is done already, say so \
+rather than doing it again."""
+_WHOLE = """\
+The record below is shortened. The whole of it, with what each command printed, is in this file, \
+which is there until you finish: {path}
+Search it (`grep -n`) before you ask the user for something, or guess at something, that may have \
+been said or seen already."""
 
 
 def _last_ask(history: Sequence[StoredMessage]) -> int | None:
@@ -50,11 +63,37 @@ def _last_ask(history: Sequence[StoredMessage]) -> int | None:
 CARRY_ON = "Carry on from where this stopped."
 
 
-def prompt(history: Sequence[StoredMessage], ask: str, *, seen_through: int) -> str:
+class WholeRecord:
+    """The file a program can search for what its record leaves out (`whole_record`)."""
+
+    def __init__(self, folder: Path) -> None:
+        self.folder, self.kept = folder, False
+
+    def keep(self, words: str) -> Path:
+        path = self.folder / "record.md"
+        path.write_text(words, encoding="utf-8")
+        self.kept = True
+        return path
+
+
+@contextmanager
+def whole_record() -> Generator[WholeRecord]:
+    """A folder only the user can open, for one turn's whole record; gone at the turn's end."""
+    with tempfile.TemporaryDirectory(prefix="atlas-record-") as folder:
+        yield WholeRecord(Path(folder))
+
+
+def prompt(
+    history: Sequence[StoredMessage],
+    ask: str,
+    *,
+    seen_through: int,
+    whole: WholeRecord | None = None,
+) -> str:
     """`ask` as the program is told it: alone when it has read all that came before, else after the
     record of what it missed. `seen_through` is the last message it read, 0 when it is new to
     the chat. A turn that had begun before it had to wait goes on: its own ask and what was done
-    are part of the record."""
+    are part of the record. What the record leaves out is kept in `whole`, for it to search."""
     asked_at = _last_ask(history)
     if asked_at is not None and history[-1].id > asked_at:
         asked_at, ask = None, CARRY_ON
@@ -67,12 +106,16 @@ def prompt(history: Sequence[StoredMessage], ask: str, *, seen_through: int) -> 
     if not record:
         return ask
     opening = _BACK_AGAIN if seen_through else _TAKING_OVER
+    everything = _everything(missed)
+    longer = whole is not None and len(everything) > len(record)
+    kept = [_WHOLE.format(path=whole.keep(everything))] if whole is not None and longer else []
     files = _files_changed(missed)
     changed = [f"<files_changed>\n{'\n'.join(files)}\n</files_changed>"] if files else []
     return "\n\n".join(
         [
             opening,
             _HOW,
+            *kept,
             *changed,
             f"<record>\n{record}\n</record>",
             f"The user now asks:\n\n{ask}",
@@ -98,6 +141,22 @@ def _record(messages: Sequence[Message]) -> str:
     dropped = len(rest) - len(kept)
     gap = [f"({dropped} earlier parts of the record are left out here.)"] if dropped else []
     return "\n".join([first, *gap, *reversed(kept)])
+
+
+def _everything(messages: Sequence[Message]) -> str:
+    """All that was said, done and printed, in order. Past what a file holds, the newest."""
+    calls = {call.call_id: call for each in messages for call in each.tool_calls}
+    parts: list[str] = []
+    for each in messages:
+        words = _cut(each.content, _MOST_KEPT)
+        if each.role == "user":
+            parts.append(_block("earlier_summary" if each.summary else "user", words))
+        elif each.role == "assistant":
+            parts.append(_block("agent", words))
+        elif (call := calls.get(each.tool_call_id or "")) is not None:
+            asked = _cut(call.arguments, _MOST_KEPT)
+            parts.append(_block("step", f"{call.name} {asked}\n{words}"))
+    return "\n".join(part for part in parts if part)[-_MOST_IN_FILE:]
 
 
 def _entry(message: Message, results: dict[str | None, Message]) -> str:

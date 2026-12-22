@@ -11,11 +11,15 @@ from atlas.api.contracts.model_key import SubscriptionName
 type PlanRole = Literal["primary", "backup", "program"]
 
 
+# A plan of the user's Atlas can ask about; Gemini's runs only Antigravity.
+type PlanName = SubscriptionName | Literal["gemini"]
+
+
 class ModelKeyUsageParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    programs: list[SubscriptionName] = Field(
-        default_factory=list[SubscriptionName],
+    programs: list[PlanName] = Field(
+        default_factory=list[PlanName],
         description="Plans whose own program works in an Atlas Code chat, connected or not.",
     )
 
@@ -39,7 +43,7 @@ class PlanUsageView(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    name: SubscriptionName
+    name: PlanName
     role: PlanRole
     windows: list[PlanWindowView]
     read_at: float | None

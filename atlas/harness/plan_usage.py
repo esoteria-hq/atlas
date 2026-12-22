@@ -1,6 +1,7 @@
-"""How much of the user's own Claude and ChatGPT plans is used, as each plan's program says it:
-Claude Code's `get_usage` (the figures of its own /usage) and Codex's `account/rateLimits/read`.
-Neither spends a turn or a token (docs/adr/2026-12-22-atlas-shows-what-is-left-of-each-plan.md)."""
+"""How much of the user's own plans is used, as each plan's program says it: Claude Code's
+`get_usage` (the figures of its own /usage), Codex's `account/rateLimits/read` and Antigravity's
+`agy usage`. None spends a turn or a token
+(docs/adr/2026-12-22-atlas-shows-what-is-left-of-each-plan.md)."""
 
 import asyncio
 import json
@@ -11,17 +12,19 @@ from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import cast
+from typing import Literal, cast
 
 from atlas import paths
 from atlas.harness import (
     claude_subscription,
     codex_program,
     codex_subscription,
+    gemini_usage,
     subscription_choice,
 )
 from atlas.harness.claude_subscription import ClaudeSignIn
 from atlas.harness.codex_app_server import CodexBroke
+from atlas.harness.plan_windows import Window, number, percent
 from atlas.harness.warm_chat_sessions import sign_in_digest
 from atlas.store.model_keys import SignInFolder, SubscriptionName
 from atlas.store.sessions import JsonObject
@@ -55,18 +58,6 @@ _ASKED_ONLY = (
 
 
 @dataclass(frozen=True)
-class Window:
-    """One limit of a plan: what it is called, how much of it is used (0 to 100), when it starts
-    again (Unix seconds; None when the plan didn't say), and the one model it is for (None: all of
-    them)."""
-
-    label: str
-    used_percent: float
-    resets_at: float | None
-    model: str | None = None
-
-
-@dataclass(frozen=True)
 class Reading:
     """A plan's limits as its program gave them at `read_at` (Unix seconds)."""
 
@@ -74,7 +65,9 @@ class Reading:
     read_at: float
 
 
-type _Key = tuple[SubscriptionName, str]
+# A plan of the user's Atlas can ask about: one their chats can run on, or only a coding program's.
+type PlanName = SubscriptionName | Literal["gemini"]
+type _Key = tuple[PlanName, str]
 # When each plan was last asked, and the last reading it gave (None: it never has).
 _last: dict[_Key, tuple[float, Reading | None]] = {}
 _asking: dict[_Key, asyncio.Lock] = {}
@@ -88,7 +81,7 @@ def forget_readings() -> None:
 
 
 async def read(
-    name: SubscriptionName, sign_in: ClaudeSignIn, *, now: Callable[[], float]
+    name: PlanName, sign_in: ClaudeSignIn, *, now: Callable[[], float]
 ) -> Reading | None:
     """The plan's limits, at most `FRESH_SECONDS` old. When its program can't say, the last it gave,
     at the time it gave it; None when it never has."""
@@ -98,7 +91,7 @@ async def read(
         return await _read(key, sign_in, now=now)
 
 
-async def used_up_until(name: SubscriptionName, *, now: Callable[[], float]) -> float | None:
+async def used_up_until(name: PlanName, *, now: Callable[[], float]) -> float | None:
     """When the plan the program on this computer is signed in to can be used again, asked anew:
     the last reset among its limits used up. None when it can't say, or none is."""
     _last.pop((name, "program"), None)
@@ -117,13 +110,15 @@ async def _read(key: _Key, sign_in: ClaudeSignIn, *, now: Callable[[], float]) -
     kept = _last.get(key)
     if kept is not None and asked - kept[0] < FRESH_SECONDS:
         return kept[1]
-    if subscription_choice.atlas_folder_gone(name, sign_in):
+    if name != "gemini" and subscription_choice.atlas_folder_gone(name, sign_in):
         return None
     windows: tuple[Window, ...] | None = None
     try:
         async with asyncio.timeout(_LONGEST_SECONDS):
             if name == "claude":
                 windows = await _claude(sign_in)
+            elif name == "gemini":
+                windows = await gemini_usage.windows()
             else:
                 windows = await _chatgpt("atlas" if sign_in == "atlas" else "program")
     except (OSError, TimeoutError, ValueError, CodexBroke) as error:
@@ -222,14 +217,14 @@ def _claude_window(label: str, said: object, *, model: str | None = None) -> Win
     if not isinstance(said, dict):
         return None
     said = cast(JsonObject, said)
-    used, resets = _number(said.get("utilization")), said.get("resets_at")
+    used, resets = number(said.get("utilization")), said.get("resets_at")
     if used is None:
         return None
     try:
         at = datetime.fromisoformat(resets).timestamp() if isinstance(resets, str) else None
     except ValueError:
         at = None
-    return Window(label, _percent(used), at, model)
+    return Window(label, percent(used), at, model)
 
 
 def codex_windows(said: JsonObject) -> tuple[Window, ...] | None:
@@ -245,13 +240,13 @@ def codex_windows(said: JsonObject) -> tuple[Window, ...] | None:
             continue
         window = cast(JsonObject, window)
         used, minutes = (
-            _number(window.get("usedPercent")),
-            _number(window.get("windowDurationMins")),
+            number(window.get("usedPercent")),
+            number(window.get("windowDurationMins")),
         )
         if used is None:
             continue
         label = _length(minutes)
-        found.append((minutes or 0, Window(label, _percent(used), _number(window.get("resetsAt")))))
+        found.append((minutes or 0, Window(label, percent(used), number(window.get("resetsAt")))))
     return tuple(window for _, window in sorted(found, key=lambda each: each[0])) or None
 
 
@@ -266,11 +261,3 @@ def _length(minutes: float | None) -> str:
     if minutes >= _HOUR:
         return f"{round(minutes / _HOUR)}-hour limit"
     return f"{round(minutes)}-minute limit"
-
-
-def _number(value: object) -> float | None:
-    return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else None
-
-
-def _percent(used: float) -> float:
-    return round(min(100.0, max(0.0, used)), 1)

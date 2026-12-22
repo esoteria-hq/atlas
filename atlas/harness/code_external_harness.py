@@ -46,11 +46,11 @@ from atlas.harness.events import (
     ToolOutputDelta,
     ToolStart,
 )
+from atlas.harness.who_answers import noted
 from atlas.store import code_program_sessions, code_sessions, tasks
 from atlas.store.code_program_sessions import ProgramSession
 from atlas.store.code_sessions import CodeSession
 from atlas.store.db import transaction
-from atlas.store.model_keys import SubscriptionName
 from atlas.store.plan_limit_waits import PlanLimit
 from atlas.store.sessions import DisplayMetadata, Message, ToolCall, active_history, add_message
 
@@ -92,7 +92,18 @@ def maybe_stream_turn(
     session = external_session_for(connection, task)
     if session is None:
         return None
-    return stream_external_turn(connection, session, task, control, clock=clock)
+    return noted(
+        stream_external_turn(connection, session, task, control, clock=clock),
+        connection,
+        task,
+        _name_of(session.harness),
+        now=clock().timestamp(),
+    )
+
+
+def _name_of(harness: str) -> str:
+    descriptor = config_coding_agents.resolve_code_harness(harness)
+    return descriptor.name if descriptor is not None else harness
 
 
 def build_child_environment(extra_env: Mapping[str, str] | None = None) -> dict[str, str]:
@@ -436,7 +447,11 @@ def _at_its_limit(ctx: _PumpContext) -> bool:
 
 
 # The plan each program works on, where Atlas can ask it when it resets.
-_PLAN: dict[str, SubscriptionName] = {"claude_code": "claude", "codex": "chatgpt"}
+_PLAN: dict[str, plan_usage.PlanName] = {
+    "claude_code": "claude",
+    "codex": "chatgpt",
+    "antigravity": "gemini",
+}
 
 
 async def _waits(
@@ -452,9 +467,7 @@ async def _waits(
     resets_at = ctx.done.resets_at if ctx.done is not None else None
     if resets_at is None and (plan := _PLAN.get(session.harness)) is not None:
         resets_at = await plan_usage.used_up_until(plan, now=lambda: ctx.clock().timestamp())
-    descriptor = config_coding_agents.resolve_code_harness(session.harness)
-    name = descriptor.name if descriptor is not None else session.harness
-    met = PlanLimit(name, final.error or "", resets_at)
+    met = PlanLimit(_name_of(session.harness), final.error or "", resets_at)
     return plan_limit.chat_waits(connection, task, met, now=ctx.clock().timestamp())
 
 
@@ -482,18 +495,22 @@ def _launch_config(
     task: tasks.Task,
     program: _Program,
     kept: ProgramSession | None,
+    whole: code_handover.WholeRecord,
 ) -> TurnLaunchConfig:
     """The turn as the program is started on it: its own conversation resumed when it has one, and
     what it missed told before what the user asks."""
     model = session.model_override
+    prompt = code_handover.prompt(
+        active_history(connection, session.session_id),
+        _prompt_for_turn(connection, task),
+        seen_through=kept.seen_through if kept is not None else 0,
+        whole=whole,
+    )
     return TurnLaunchConfig(
         descriptor=program.descriptor,
         binary=str(program.binary),
-        prompt=code_handover.prompt(
-            active_history(connection, session.session_id),
-            _prompt_for_turn(connection, task),
-            seen_through=kept.seen_through if kept is not None else 0,
-        ),
+        prompt=prompt,
+        readable=str(whole.folder) if whole.kept else None,
         workspace_root=str(program.workspace),
         approval_mode=session.approval_mode,
         model_override=model if model and takes_model(session.harness, model) else None,
@@ -560,22 +577,23 @@ async def stream_external_turn(
             return
         program = _Program(*validated)
         code_run.turn_settings(connection, task, "auto")
-        while True:
-            kept = code_program_sessions.get(connection, session.session_id, session.harness)
-            seen = kept.seen_through if kept is not None else 0
-            cfg = _launch_config(connection, session, task, program, kept)
-            ctx = _PumpContext(
-                connection, session.session_id, session.harness, seen, control, clock
-            )
-            final = MessageComplete("error", "")
-            async for event in _run_program(program, cfg, ctx):
-                if isinstance(event, MessageComplete):
-                    final = event
-                else:
-                    yield event
-            if cfg.external_session_id is None or not _lost_its_conversation(ctx):
-                break
-            code_program_sessions.forget(connection, session.session_id, session.harness)
+        with code_handover.whole_record() as whole:
+            while True:
+                kept = code_program_sessions.get(connection, session.session_id, session.harness)
+                seen = kept.seen_through if kept is not None else 0
+                cfg = _launch_config(connection, session, task, program, kept, whole)
+                ctx = _PumpContext(
+                    connection, session.session_id, session.harness, seen, control, clock
+                )
+                final = MessageComplete("error", "")
+                async for event in _run_program(program, cfg, ctx):
+                    if isinstance(event, MessageComplete):
+                        final = event
+                    else:
+                        yield event
+                if cfg.external_session_id is None or not _lost_its_conversation(ctx):
+                    break
+                code_program_sessions.forget(connection, session.session_id, session.harness)
         if final.status in {"complete", "interrupted"} or ctx.recorder.has_content:
             now = clock().timestamp()
             ctx.recorder.persist(

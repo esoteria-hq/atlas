@@ -7735,6 +7735,20 @@ export interface ReasoningThoughtPayload {
 }
 
 /**
+ * Another AI answers from here on than the last to answer in the chat: where session.history
+ * has its `ai_change` part.
+ */
+export interface AiChangedPayload {
+  /** As the user knows it: "ChatGPT", "Codex", "your OpenAI key". */
+  ai: string;
+  before: string;
+  /** `before` was used up, which is why. */
+  at_its_limit: boolean;
+  /** When its limit resets, if it said (Unix seconds). */
+  until: number | null;
+}
+
+/**
  * The run took in a message the user sent while it worked; the reply goes on with it.
  *
  * `message_id` is the message as stored, the id session.history and an edit name it by.
@@ -12723,9 +12737,11 @@ export interface PlanView {
 
 export type PlanRole = "primary" | "backup" | "program";
 
+export type PlanName = SubscriptionName | "gemini";
+
 export interface ModelKeyUsageParams {
   /** Plans whose own program works in an Atlas Code chat, connected or not. */
-  programs?: SubscriptionName[];
+  programs?: PlanName[];
 }
 
 /**
@@ -12745,7 +12761,7 @@ export interface PlanWindowView {
  * now. `limited_until`: Atlas met the plan's limit and works without it until then.
  */
 export interface PlanUsageView {
-  name: SubscriptionName;
+  name: PlanName;
   role: PlanRole;
   windows: PlanWindowView[];
   read_at: number | null;
@@ -16008,10 +16024,23 @@ export interface HistoryScreenRequest {
   kind: "screen_request";
 }
 
+/** Where another AI took over from the last to answer in the chat. */
+export interface HistoryAiChange {
+  kind: "ai_change";
+  /** As the user knows it: "ChatGPT", "Codex", "your OpenAI key". */
+  ai: string;
+  before: string;
+  /** `before` was used up, which is why. */
+  at_its_limit: boolean;
+  /** When its limit resets, if it said (Unix seconds). */
+  until: number | null;
+}
+
 export type HistoryPart =
   | HistoryText
   | HistoryToolStep
   | HistoryCorrection
+  | HistoryAiChange
   | HistoryApproval
   | HistorySentMessage
   | HistoryInfoCards
@@ -20308,6 +20337,8 @@ export interface RpcMethods {
 }
 
 export interface EventPayloads {
+  /** Another AI answers from here on than the last to answer in the chat. */
+  "ai.changed": AiChangedPayload;
   /**
    * A tool step proposed something that waits for the user's yes: the card follows that step's
    * tool.complete. Every client gets it, attached to the session or not.

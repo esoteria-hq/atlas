@@ -29,6 +29,7 @@ from atlas.harness import (
     subscription_waterfall,
     task_endings,
     undelivered_reply,
+    who_answers,
 )
 from atlas.harness.async_compaction import AsyncCompactor
 from atlas.harness.async_compaction import compress as _compress
@@ -202,7 +203,7 @@ async def run_turns(run: RunContext) -> AsyncGenerator[RunEvent]:
     else:
         if run.warm_chats is not None:
             run.warm_chats.evict(run.session_id)
-        turns = _turns(run, offered)
+        turns = who_answers.on_a_key(run, _turns(run, offered))
     if run.speaks:
         turns = spoken(
             turns,

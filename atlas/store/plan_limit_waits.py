@@ -59,6 +59,21 @@ def of(database: sqlite3.Connection, task: tasks.Task) -> LimitWait | None:
     return LimitWait(PlanLimit(str(row[0]), str(row[1]), row[2]), row[3])
 
 
+def met_in(database: sqlite3.Connection, session_id: str, *, now: float) -> dict[str, float | None]:
+    """The limits the chat's newest turn met that hold still, newest first: whose, and until
+    when (None when it never said)."""
+    return {
+        str(plan): resets_at
+        for plan, resets_at in database.execute(
+            "SELECT plan, resets_at FROM plan_limit_waits WHERE task_id ="
+            " (SELECT id FROM tasks WHERE session_id = ? AND parent_id IS NULL"
+            " ORDER BY created_at DESC, rowid DESC LIMIT 1)"
+            " AND (resets_at IS NULL OR resets_at > ?) ORDER BY met_at DESC",
+            (session_id, now),
+        )
+    }
+
+
 def go_on_at_the_reset(database: sqlite3.Connection, task: tasks.Task) -> bool:
     """The user chose to wait: the task goes on by itself once its limit resets. False when it waits
     on none, or on one that never said when."""

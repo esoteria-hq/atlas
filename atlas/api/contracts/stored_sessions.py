@@ -239,10 +239,23 @@ class HistoryScreenRequest(ScreenRequestedPayload):
     kind: Literal["screen_request"]
 
 
+class HistoryAiChange(BaseModel):
+    """Where another AI took over from the last to answer in the chat."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["ai_change"]
+    ai: str = Field(description='As the user knows it: "ChatGPT", "Codex", "your OpenAI key".')
+    before: str
+    at_its_limit: bool = Field(description="`before` was used up, which is why.")
+    until: float | None = Field(description="When its limit resets, if it said (Unix seconds).")
+
+
 type HistoryPart = (
     HistoryText
     | HistoryToolStep
     | HistoryCorrection
+    | HistoryAiChange
     | HistoryApproval
     | HistorySentMessage
     | HistoryInfoCards

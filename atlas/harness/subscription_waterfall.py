@@ -17,6 +17,7 @@ from atlas.harness import (
 )
 from atlas.harness.events import MessageComplete, RunEvent, SubscriptionFallback
 from atlas.harness.model_errors import ModelError, PlanLimitFailover, PlanLimitHit
+from atlas.harness.who_answers import PLAN_LABEL, noted
 from atlas.store import model_holds, model_keys
 from atlas.store import subscription_waterfall as store
 from atlas.store.model_keys import SubscriptionName
@@ -27,8 +28,6 @@ if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
     from atlas.harness.openai_transport import ModelReply, ModelRequest
     from atlas.harness.side_workers import SideCallPool
-
-_PLAN_LABEL: dict[SubscriptionName, str] = {"claude": "Claude", "chatgpt": "ChatGPT"}
 
 
 @dataclass(frozen=True)
@@ -212,8 +211,17 @@ async def _waterfall_turns(
             if name == "claude"
             else codex_subscription.turns(run, offered, request, allow_failover=has_next)
         )
+        asked = candidates[index - 1] if index else primary
+        noting = noted(
+            runner,
+            run.connection,
+            run.tool_context.run_state.task,
+            label(name),
+            now=now,
+            instead_of=label(asked) if asked != name else None,
+        )
         try:
-            async with aclosing(runner) as events:
+            async with aclosing(noting) as events:
                 async for event in events:
                     if isinstance(event, MessageComplete) and total != Usage():
                         yield MessageComplete(
@@ -288,4 +296,4 @@ async def side_reply(
 
 
 def label(name: SubscriptionName) -> str:
-    return _PLAN_LABEL[name]
+    return PLAN_LABEL[name]

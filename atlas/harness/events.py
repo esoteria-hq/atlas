@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from atlas.store.ai_changes import AiChange
 from atlas.store.model_keys import SubscriptionName
 from atlas.store.usage import Usage
 from atlas.tools.registry import SentMessage
@@ -161,6 +162,13 @@ class SubscriptionFallback:
 
 
 @dataclass(frozen=True)
+class AiChanged:
+    """Another AI answers from here on than the last to answer in the chat; the chat keeps it."""
+
+    change: AiChange
+
+
+@dataclass(frozen=True)
 class CorrectionTaken:
     """The run took a message the user sent while it worked: it is stored under `message_id`
     and the model reads it from the next call on."""
@@ -206,6 +214,7 @@ type RunEvent = (
     | Compacting
     | Compacted
     | SubscriptionFallback
+    | AiChanged
     | CorrectionTaken
     | MessageComplete
 )

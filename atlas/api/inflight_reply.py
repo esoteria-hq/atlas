@@ -1,11 +1,12 @@
 """The reply currently being built, including its cards and tool steps."""
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 
 from atlas.api import run_payloads
 from atlas.api.contracts.approvals import ApprovalCard
 from atlas.api.contracts.events import ReasoningThoughtPayload, ToolWaitingPayload
 from atlas.api.contracts.stored_sessions import (
+    HistoryAiChange,
     HistoryApproval,
     HistoryCorrection,
     HistoryPart,
@@ -22,6 +23,7 @@ from atlas.api.history import (
     tool_step,
 )
 from atlas.harness.events import (
+    AiChanged,
     Compacted,
     Compacting,
     CorrectionTaken,
@@ -159,6 +161,8 @@ class InflightReply:
                 for part in self.parts:
                     if isinstance(part, HistoryCorrection) and part.message_id == message_id:
                         part.reaction = emoji
+            case AiChanged(change=change):
+                self.parts.append(HistoryAiChange(kind="ai_change", **asdict(change)))
             case Compacting() | Compacted() | MessageComplete() | SubscriptionFallback():
                 pass
 

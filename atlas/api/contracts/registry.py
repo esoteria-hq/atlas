@@ -58,6 +58,7 @@ from atlas.api.contracts.device import (
 )
 from atlas.api.contracts.drawn_pictures import DRAWN_PICTURE_DEVICE_METHODS
 from atlas.api.contracts.events import (
+    AiChangedPayload,
     MessageCompletePayload,
     MessageCorrectionPayload,
     MessageDeltaPayload,
@@ -224,6 +225,10 @@ EVENTS: dict[str, EventContract] = {
         ReasoningThoughtPayload,
         "What Atlas is thinking about before its next step, in a short line; live only, never in"
         " session.history.",
+    ),
+    "ai.changed": EventContract(
+        AiChangedPayload,
+        "Another AI answers from here on than the last to answer in the chat.",
     ),
     "message.correction": EventContract(
         MessageCorrectionPayload,

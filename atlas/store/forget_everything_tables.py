@@ -92,6 +92,8 @@ TABLES: dict[str, Fate] = {
         "coding_job_repositories",
         "coding_job_watches",
         "coding_jobs",
+        "ai_changes",
+        "answering_ai",
         "code_program_sessions",
         "code_session_grants",
         "code_sessions",

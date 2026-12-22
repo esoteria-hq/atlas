@@ -18,8 +18,9 @@ from atlas.api import task_admission
 from atlas.harness import code_handover, plan_usage
 from atlas.harness.agent import Agent
 from atlas.harness.code_program_limits import refusal_of, takes_model
-from atlas.harness.events import MessageComplete, MessageDelta, RunEvent
-from atlas.store import code_program_sessions, code_sessions, plan_limit_waits, tasks
+from atlas.harness.events import AiChanged, MessageComplete, MessageDelta, RunEvent
+from atlas.store import ai_changes, code_program_sessions, code_sessions, plan_limit_waits, tasks
+from atlas.store.ai_changes import AiChange
 from atlas.store.code_sessions import CodeSession
 from atlas.store.db import connect
 from atlas.store.display_metadata import DisplayMetadata
@@ -83,9 +84,12 @@ CLAUDE = """
 import json, sys
 argv, log, say = sys.argv[1:], LOG, SAY
 resumed = argv[argv.index("--resume") + 1] if "--resume" in argv else None
+told = sys.stdin.read()
+kept = argv[argv.index("--add-dir") + 1] if "--add-dir" in argv else None
+whole = open(kept + "/record.md", encoding="utf-8").read() if kept else None
 with open(log, "a", encoding="utf-8") as fh:
-    fh.write(json.dumps({"by": "claude", "resumed": resumed, "argv": argv,
-                         "told": sys.stdin.read()}) + "\\n")
+    fh.write(json.dumps({"by": "claude", "resumed": resumed, "argv": argv, "told": told,
+                         "kept": kept, "whole": whole}) + "\\n")
 def out(each): print(json.dumps(each), flush=True)
 if say == "lost" and resumed:
     print(f"No conversation found with session ID: {resumed}", file=sys.stderr, flush=True)
@@ -567,3 +571,56 @@ def test_a_turn_that_waited_goes_on_from_what_it_had_done() -> None:
     assert same == code_handover.CARRY_ON
     assert "Fix the totals" in another and "Half of them are right now." in another
     assert another.endswith(code_handover.CARRY_ON)
+
+
+def _gone(folder: str) -> bool:
+    return not Path(folder).exists()
+
+
+async def test_what_the_record_leaves_out_is_in_a_file_for_that_turn_only(
+    chat: Chat, programs: Programs
+) -> None:
+    """The next program is told where the rest is: all that was said, and what commands printed."""
+    chat.switch("codex")
+    await chat.ask("The supplier's code for Acme is QX-7741")
+    for at in range(12):
+        await chat.ask(f"Look at module {at}. " + "It should read well. " * 150)
+    chat.switch("claude_code")
+    await chat.ask("What is Acme's code?")
+
+    turn = programs.turns[-1]
+    assert str(Path(turn["kept"]) / "record.md") in turn["told"]
+    assert "Look at module 3." not in turn["told"] and "Look at module 3." in turn["whole"]
+    assert "QX-7741" in turn["whole"]
+    assert _gone(turn["kept"])
+
+
+async def test_a_program_that_missed_nothing_is_given_no_file(
+    chat: Chat, programs: Programs
+) -> None:
+    await chat.ask("Fix the totals")
+    await chat.ask("And the tests")
+
+    assert [each["kept"] for each in programs.turns] == [None, None]
+
+
+async def test_the_chat_keeps_where_another_program_took_over(
+    chat: Chat, programs: Programs
+) -> None:
+    await chat.ask("Fix the totals")
+    assert not [each for each in chat.events if isinstance(each, AiChanged)]
+    programs.says("claude", "limit")
+    await chat.ask("And the tests")
+    chat.switch("codex")
+    await chat.go_on()
+
+    [changed] = [each for each in chat.events if isinstance(each, AiChanged)]
+    assert changed.change == AiChange("Codex", "Claude Code", at_its_limit=True, until=None)
+    assert isinstance(chat.events[0], AiChanged)
+    assert list(ai_changes.in_chat(chat.database, "c").values()) == [changed.change]
+    chat.switch("claude_code")
+    programs.says("claude", "")
+    await chat.ask("Thanks")
+    assert [each.change for each in chat.events if isinstance(each, AiChanged)] == [
+        AiChange("Claude Code", "Codex")
+    ]

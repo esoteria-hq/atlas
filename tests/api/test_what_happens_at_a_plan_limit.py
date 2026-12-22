@@ -73,6 +73,31 @@ def test_by_default_another_plan_answers(
     assert _asked(rpc)[0] == "complete"
 
 
+def test_the_chat_keeps_where_another_plan_took_over_and_why(
+    rpc: Rpc, plans: tuple[FakeClaude, FakeCodex], clock: MovableClock
+) -> None:
+    claude, codex = plans
+    claude.turn(fake_claude.Step("Dana runs sales."))
+    session = rpc.call("session.create", {"chat_mode": "direct"})["session_id"]
+    rpc.submit(session, "Who is Dana?")
+    resets = (clock.now + timedelta(hours=2)).timestamp()
+    claude.at_its_limit(resets)
+    codex.turn(fake_codex.Step("Since March."))
+    codex.turn(fake_codex.Step("In Berlin."))
+
+    second, third = rpc.submit(session, "Since when?"), rpc.submit(session, "Where?")
+
+    change = {"ai": "ChatGPT", "before": "Claude", "at_its_limit": True, "until": resets}
+    assert [e["payload"] for e in second if e["type"] == "ai.changed"] == [change]
+    assert not [e for e in third if e["type"] == "ai.changed"]
+    replies = [
+        [part["kind"] for part in message["parts"]]
+        for message in rpc.call("session.history", {"session_id": session})["messages"]
+        if message["role"] == "atlas"
+    ]
+    assert replies == [["text"], ["ai_change", "text"], ["text"]]
+
+
 def test_with_every_plan_used_up_the_chat_waits_for_the_first_to_reset(
     rpc: Rpc, plans: tuple[FakeClaude, FakeCodex], clock: MovableClock
 ) -> None:

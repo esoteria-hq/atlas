@@ -67,6 +67,8 @@ class TurnLaunchConfig:
     approval_mode: CodeApprovalMode
     model_override: str | None = None
     external_session_id: str | None = None
+    # A folder outside the workspace the program may read, on top of it.
+    readable: str | None = None
 
 
 @dataclass(frozen=True)
@@ -759,7 +761,8 @@ def build_driver(cfg: TurnLaunchConfig) -> tuple[LaunchSpec, DriverParser]:
     if kind == "claude_code":
         head = (cfg.binary, "-p", "--output-format", "stream-json", "--verbose")
         tail = (*_opt("--resume", cfg.external_session_id), *_CLAUDE_MODES[cfg.approval_mode])
-        argv = (*head, "--include-partial-messages", *tail, *_opt("--model", cfg.model_override))
+        more = (*_opt("--model", cfg.model_override), *_opt("--add-dir", cfg.readable))
+        argv = (*head, "--include-partial-messages", *tail, *more)
         env = {"DISABLE_AUTOUPDATER": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}
         return LaunchSpec(argv=argv, extra_env=env, told=cfg.prompt), _ClaudeCodeParser()
     if kind == "codex":
