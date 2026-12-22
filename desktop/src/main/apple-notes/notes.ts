@@ -7,8 +7,15 @@ import { escapeHtml } from "../escape-html";
 import { type ScriptRun, scriptRefusal } from "../osascript";
 import { quoteSpellings } from "../plain-quotes";
 import { NOTES_SCRIPTS } from "./scripts";
+import {
+  type NoteStoreOpen,
+  noteStoreAccess,
+  noteStoreDb,
+  readNoteStore,
+  searchNoteStore,
+} from "./store";
 
-export { NOTES_SCRIPTS };
+export { NOTES_SCRIPTS, noteStoreDb };
 
 const MAX_WORDS = 8;
 
@@ -25,7 +32,7 @@ type NotesHandlers = Pick<
   "notes.search" | "notes.read" | "notes.create" | "notes.append"
 >;
 
-export function appleNotes(run: ScriptRun): NotesHandlers {
+export function appleNotes(run: ScriptRun, openStore?: NoteStoreOpen): NotesHandlers {
   const script = async (name: keyof typeof NOTES_SCRIPTS, ...args: string[]) => {
     // osascript reads options after the script too: `--` keeps a model-chosen value from being one.
     const done = await run(["-l", "JavaScript", "-e", NOTES_SCRIPTS[name], "--", ...args]);
@@ -37,7 +44,12 @@ export function appleNotes(run: ScriptRun): NotesHandlers {
   return {
     "notes.search": async ({ query, limit }) => {
       const words = query.toLowerCase().split(/\s+/).filter(Boolean).slice(0, MAX_WORDS);
-      const spelled = JSON.stringify(words.map(quoteSpellings));
+      const spelledWords = words.map(quoteSpellings);
+      if (openStore) {
+        const direct = searchNoteStore(openStore, spelledWords, limit);
+        if (direct !== null) return direct;
+      }
+      const spelled = JSON.stringify(spelledWords);
       const answer = await script("search", spelled, String(limit));
       const { notes, more } = answer;
       if (!Array.isArray(notes) || typeof more !== "boolean") throw unreadable();
@@ -46,6 +58,21 @@ export function appleNotes(run: ScriptRun): NotesHandlers {
       return { notes: found, more };
     },
     "notes.read": async ({ id }) => {
+      if (openStore) {
+        const direct = readNoteStore(openStore, id);
+        if (direct !== null) {
+          if ("refused" in direct) {
+            if (direct.refused === "locked") {
+              throw new DeviceRefused(
+                "locked",
+                `“${direct.title}” is locked in Notes, so Atlas can't read it.`,
+              );
+            }
+            throw new DeviceRefused("not_found", "That note isn't in Notes on this Mac any more.");
+          }
+          return direct;
+        }
+      }
       const answer = await script("read", id);
       if (answer["refused"] === "locked") {
         throw new DeviceRefused(
@@ -109,8 +136,13 @@ export function appleNotes(run: ScriptRun): NotesHandlers {
   };
 }
 
-/** Whether Atlas may control Notes: asks macOS, which shows its prompt the first time. */
-export async function notesAccess(run: ScriptRun): Promise<"allowed" | "needs_permission"> {
+/** Whether Atlas may control or read Notes: checks NoteStore.sqlite first so granted Full Disk
+ * Access never launches Notes.app, falling back to macOS's Automation prompt. */
+export async function notesAccess(
+  run: ScriptRun,
+  openStore?: NoteStoreOpen,
+): Promise<"allowed" | "needs_permission"> {
+  if (openStore && noteStoreAccess(openStore)) return "allowed";
   const done = await run(["-l", "JavaScript", "-e", NOTES_SCRIPTS.probe]);
   if (done.code === 0) return "allowed";
   return refusedBy(done.stderr).code === "no_permission" ? "needs_permission" : "allowed";
