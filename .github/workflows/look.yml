@@ -1,0 +1,80 @@
+# Opens every page, window and chat card of the real app on Linux and on a Mac, wide and narrow and
+# in each theme, takes its picture, and fails on what a user would call broken: words cut off or too
+# faint, two keys on one spot, a page that scrolls sideways, a window off the middle, an error
+# (.claude/skills/verify-atlas/look-rules.mjs). The pictures are the run's artifact, for a person or
+# an agent to look at. It runs on a PR that changes a screen.
+name: look
+
+on:
+  workflow_dispatch:
+  pull_request:
+    # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    paths:
+      - "desktop/src/renderer/**"
+      - "desktop/brand-font.ts"
+      - ".claude/skills/verify-atlas/look*"
+      - ".github/workflows/look.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: look-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  look:
+    if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, themes: "Light,Dark,Obsidian" }
+          - { os: macos-15, themes: "Light" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
+        with:
+          version: "0.13.12"
+      - if: runner.os == 'Linux'
+        name: install the app's Linux libraries and a virtual screen
+        run: |
+          sudo apt-get update -q
+          grep -v '^#' infra/verify-linux/apt-packages.txt \
+            | xargs sudo apt-get install -y -q --no-install-recommends
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+      # Electron's binary, kept between runs: GitHub's download sometimes answers 504.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/electron
+            ~/Library/Caches/electron
+          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('desktop/bun.lock') }}
+      - uses: ./.github/actions/desktop-packages
+      - run: node desktop/node_modules/electron/install.js
+      - run: uv sync --locked
+      - name: look at every screen
+        env:
+          THEMES: ${{ matrix.themes }}
+        run: |
+          look=(.claude/skills/verify-atlas/look.sh --themes "$THEMES")
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a --server-args="-screen 0 1920x1200x24" "${look[@]}"
+          else
+            "${look[@]}"
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: look-${{ runner.os }}
+          path: |
+            .verify/*/evidence/look
+            .verify/*/logs
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14

@@ -512,6 +512,7 @@ def test_each_job_with_the_desktops_packages_installs_them_through_one_action() 
         ("ci.yml", "real-app"),
         ("desktop-release.yml", "build"),
         ("explore.yml", "explore"),
+        ("look.yml", "look"),
         ("tear.yml", "tear"),
         ("mac-commands.yml", "box"),
         ("perf-probe.yml", "perf-probe"),
@@ -560,6 +561,7 @@ ON_GITHUB = {
     ("cloud-computer.yml", "coding-conformance"): "ubuntu-22.04",
     ("codeql.yml", "analyze"): "${{ matrix.runner }}",
     ("docker-image.yml", "build"): "${{ matrix.runner }}",
+    ("look.yml", "look"): "${{ matrix.os }}",
     ("windows-engine.yml", "engine"): "${{ matrix.runner }}",
 }
 
