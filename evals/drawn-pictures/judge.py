@@ -1,6 +1,6 @@
-"""Judges two versions' pictures blind: each pair is shown twice, once in each order, by a model
-that didn't draw them, and is a win only when both orders agree. Also makes the sheet to look at,
-which decides what ships: a judge finds faults, people decide taste.
+"""Judges two versions' pictures blind, one quality at a time (`qualities.py`, `eyes.py`): how much
+better each looks, with the request left out, then how well each answers the request. Prints which
+qualities one version is behind on, which is what to work on next, and makes a sheet to look at.
 
 PYTHONPATH=. uv run python evals/drawn-pictures/judge.py <version> <version> [--set test]
 """
@@ -8,27 +8,20 @@ PYTHONPATH=. uv run python evals/drawn-pictures/judge.py <version> <version> [--
 import argparse
 import json
 import math
-import re
-from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
-from claude_cli import ask
+import eyes
 from PIL import Image, ImageDraw
+from qualities import BRIEF, LOOKS
 from suite import JUDGE, RUNS, cases, shape_asked
 
 type Json = dict[str, Any]
-type Verdict = tuple[str, int, str]
 
-_JUDGE = """\
-Two people were each asked for the same picture. You are the one who asked, with a professional \
-art director's eye. Choose the one you would use.
-Weigh, in this order: does it plainly show what was asked, with the asked words right; is it well \
-made (drawing, light, composition, type, nothing broken); is it a picture someone would remember \
-rather than a stock one. More detail is not better in itself, and neither is less.
-Answer with one line of JSON only: {"winner": "first" | "second" | "tie", "margin": 1 to 3, \
-"why": "under 30 words, naming what decided it"}. "tie" only when you truly could not choose."""
+# The share of people who would pick a picture, as judged, within which nobody is ahead. Two orders
+# of one pair differ by about this much.
+_LEVEL = 0.05
 _CELL = 380
 
 
@@ -38,23 +31,11 @@ def pictures(version: str) -> dict[tuple[str, str], Path]:
     return {(each.parent.parent.name, each.parent.name): each for each in kept}
 
 
-def verdict(judge: str, case: Json, first: Path, second: Path) -> Verdict:
-    """Which of the two the judge would use, by how much and why."""
-    request = f"The request: {case['ask']}{shape_asked(case)}"
-    said = ask(judge, _JUDGE, [request, "First:", first, "Second:", second])
-    found = re.search(r"\{.*\}", said, re.S)
-    if found is None:
-        raise ValueError(f"no verdict in {said[:200]!r}")
-    answer: Json = json.loads(found.group())
-    return str(answer["winner"]), int(answer["margin"]), str(answer["why"])
-
-
-def settled(shown_first: str, shown_second: str) -> str:
-    """`after`, `before` or `tie`, from one verdict with `before` shown first and one with it shown
-    second. A win needs both; a tie is when they differ or either is one."""
-    one = {"first": "before", "second": "after"}.get(shown_first, "tie")
-    other = {"first": "after", "second": "before"}.get(shown_second, "tie")
-    return one if one == other else "tie"
+def winner(share: float) -> str:
+    """`before`, `after` or `tie`, from the share of people who would pick the first."""
+    if abs(share - 0.5) <= _LEVEL:
+        return "tie"
+    return "before" if share > 0.5 else "after"
 
 
 def sign_test(wins: int, losses: int) -> float:
@@ -64,6 +45,14 @@ def sign_test(wins: int, losses: int) -> float:
         return 1.0
     tail = sum(math.comb(pairs, k) for k in range(most, pairs + 1))
     return min(1.0, 2 * tail / 2**pairs)
+
+
+def means(found: list[Json], name: str) -> list[float] | None:
+    """What both versions average on a quality, over the pictures it applies to."""
+    given = [one["scores"][name] for one in found if one["scores"].get(name)]
+    return (
+        [round(sum(side) / len(given), 1) for side in zip(*given, strict=True)] if given else None
+    )
 
 
 def sheet(versions: list[str], shown: list[tuple[str, str]], out: Path) -> None:
@@ -86,36 +75,43 @@ def main() -> None:
     parser.add_argument("after")
     parser.add_argument("--set", default="every", help="train, test, every, or names with commas")
     parser.add_argument("--judge", default=JUDGE)
+    parser.add_argument("--at-once", type=int, default=12)
     asked = parser.parse_args()
     chosen = cases(asked.set)
     before, after = pictures(asked.before), pictures(asked.after)
     shown = [which for which in before if which in after and which[0] in chosen]
-    with ThreadPoolExecutor(16) as pool:
-        going = {
-            which: [
-                pool.submit(verdict, asked.judge, chosen[which[0]], first[which], second[which])
-                for first, second in ((before, after), (after, before))
-            ]
-            for which in shown
-        }
-        verdicts = {which: [each.result() for each in both] for which, both in going.items()}
-    outcomes = {which: settled(both[0][0], both[1][0]) for which, both in verdicts.items()}
-    count = Counter(outcomes.values())
-    for which in shown:
-        print(f"{'/'.join(which):22} {outcomes[which]:7} {verdicts[which][0][2]}")
+
+    def judged(which: tuple[str, str]) -> Json:
+        case = chosen[which[0]]
+        looks = eyes.looks(asked.judge, before[which], after[which])
+        request = f"{case['ask']}{shape_asked(case)}"
+        answers = eyes.brief(asked.judge, request, before[which], after[which])
+        return looks | {"scores": looks["scores"] | answers["scores"], "brief": answers["said"]}
+
+    with ThreadPoolExecutor(asked.at_once) as pool:
+        found = dict(zip(shown, pool.map(judged, shown), strict=True))
+    won = [winner(one["share"]) for one in found.values()]
+    for which, one in found.items():
+        print(f"{'/'.join(which):22} {100 * (1 - one['share']):3.0f} of 100 pick {asked.after}")
+    for name in (*LOOKS, *BRIEF):
+        if (both := means(list(found.values()), name)) is not None:
+            print(f"{name:12} {both[0]:4} {both[1]:4} {both[1] - both[0]:+.1f}")
+    count = {name: won.count(name) for name in ("before", "after", "tie")}
     result = {
         "before": asked.before,
         "after": asked.after,
         "judge": asked.judge,
         "pairs": len(shown),
-        "won": {name: count[name] for name in ("before", "after", "tie")},
+        "won": count,
         "sign_test_p": round(sign_test(count["after"], count["before"]), 3),
-        "verdicts": {"/".join(which): both for which, both in verdicts.items()},
+        "share_after": round(1 - sum(one["share"] for one in found.values()) / len(shown), 3),
+        "qualities": {name: means(list(found.values()), name) for name in (*LOOKS, *BRIEF)},
+        "judged": {"/".join(which): one for which, one in found.items()},
     }
-    named = f"{asked.before}-against-{asked.after}-{asked.set}"
+    named = f"{asked.before}-against-{asked.after}-{asked.set[:40]}"
     (RUNS / f"{named}.json").write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n")
     sheet([asked.before, asked.after], shown, RUNS / f"{named}.jpg")
-    print(json.dumps({key: result[key] for key in ("pairs", "won", "sign_test_p")}))
+    print(json.dumps({key: result[key] for key in ("pairs", "won", "sign_test_p", "share_after")}))
     print(f"look at them: {RUNS / named}.jpg")
 
 
