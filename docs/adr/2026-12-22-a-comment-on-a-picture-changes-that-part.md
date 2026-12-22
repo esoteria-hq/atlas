@@ -22,11 +22,14 @@ point at one, and proof that the others stayed.
 - **A picture is the third thing a pinned comment can sit on**, after a Doc and a Canvas
   (`PictureReviewComment`): where they clicked, the part there, and what to change. Comments queue
   and go together. The model is told the picture, the part and the place, and to edit those parts'
-  lines alone.
+  lines alone. What is said of a picture (the comments, the note half written, the words) and the
+  change under way are kept for that picture as long as the window lasts, so several pictures can
+  change at once and leaving Make loses nothing (`desktop/src/renderer/app/make/asides.ts`).
 - **What else moved is measured, not promised.** On every draw of a change, `DrawPicture` compares
   it with the picture the user has and answers how much of each part differs (`changed`), so a
   T-shirt that also moved the face is caught before the user sees it. Cells on the line between two
-  parts are left out: they show both, and blamed the one that hadn't changed.
+  parts are left out: they show both, and blamed the one that hadn't changed. A part too thin to
+  have an inside, such as a kite's string, is only named as differing.
 - **A plain click opens the comment, and a right-click does the same.** No tool we studied
   documents a right-click, so nothing depends on finding it. The parts are listed under the picture
   as keys, for the keyboard and for things too small to hit.
@@ -36,7 +39,8 @@ point at one, and proof that the others stayed.
 - **The wait shows the drafts.** A picture takes minutes, so Make shows each draft as the picture is
   drawn, and the parts of a change's draft in place. The desktop asks for them again while a make is
   under way (`src/renderer/api/picture-drafts.ts`, registered in `READS_AGAIN` in
-  `desktop/lint/config.mjs`), and stops when it ends or a read fails.
+  `desktop/lint/config.mjs`), and stops when it ends or a read fails. A draft names the job that
+  drew it, so a new change never shows what the last one drew.
 
 ## Considered options
 
