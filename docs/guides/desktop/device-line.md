@@ -223,8 +223,8 @@ screenshot or recording a job saved in its repository's `atlas-artifacts/`, whic
 `mac_file.read` asks of the computer a Linux job ran on, and for nothing else: no link followed,
 only a plain file (a named pipe refused at once), none bigger than a job's status names (25 MB
 for a screenshot, 15 MB for a recording), its SHA-256 worked out once (`saved-files.ts`). Stop (taken with Commands off), a day's time limit and quitting
-end its process group and any process it left working in its folder or its temporary folder
-(`strays.ts`); a follow-up
+end its process group, every process descended from it, and any process it left working in its
+folder or its temporary folder with what that started (`strays.ts`); a follow-up
 told as a turn ends takes one more turn before the job ends, and one told while it is being
 stopped is refused; `tests/main/coding-jobs-box-holds.test.ts`. One coding agent runs at most
 `MOST_RUNNING` jobs at once, as on the cloud computer: a start past that, or a follow-up starting
@@ -291,7 +291,8 @@ scratch folder made fresh under `$TMPDIR/atlas-commands` (where it really is) an
 with only `HOME`, `USER`, `PATH`, `TMPDIR` and `TMPPREFIX` (the scratch folder, zsh's here-documents too) and `LANG`, zsh first setting a
 hard CPU-time limit of the run's seconds every process inherits; answered when the command exits
 (200 ms for its last output, since what it left running may hold the pipes) or at its time limit,
-then `family.ts` stops its process group and every process still descended from it; output and
+then `family.ts` stops every process still descended from it and the process group each one leads,
+signalled until it is empty (macOS's signal misses a program being started just then); output and
 errors together, past 256 KiB its first and last halves; no `sandbox-exec`, or sandbox-exec's own exit 65 ("sandbox-exec: …"), is `failed`
 and nothing ran. `box.ts` builds the profile: allow by default, then deny every write but the
 scratch folder, `/dev/null`, `/dev/tty` and `/dev/fd`, the network, Apple Events, every service

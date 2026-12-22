@@ -7,7 +7,7 @@ import { isAbsolute, join } from "node:path";
 import type { DeviceHandlers } from "../device/asks";
 import { DeviceRefused } from "../device/asks";
 import { isRecord } from "../../shared/narrow";
-import { sigkill, stopFamily } from "./family";
+import { stopFamily, stopFamilyNow } from "./family";
 import { keptOutput } from "./run";
 
 const KEEP_BYTES = 256 * 1024;
@@ -19,7 +19,7 @@ export interface ShellPorts {
   env: Record<string, string | undefined>;
   shell: (command: string) => { program: string; args: string[] };
   stop?: (pid: number) => Promise<void>;
-  /** Kills a command and its process group before returning: Atlas quitting can't wait. */
+  /** Kills a command and everything it started before returning: Atlas quitting can't wait. */
   killNow?: (pid: number) => void;
 }
 
@@ -69,7 +69,7 @@ export function boxShellOf(platform: NodeJS.Platform): ShellPorts["shell"] {
   return (command) => ({ program: "/bin/bash", args: ["--noprofile", "--norc", "-c", command] });
 }
 
-/** Stops a job's whole process tree: its process group on a Mac, `taskkill /T` on Windows. */
+/** Stops a job's whole process tree: its family on a Mac or Linux, `taskkill /T` on Windows. */
 export function stopTree(platform: NodeJS.Platform): (pid: number) => Promise<void> {
   if (platform !== "win32") return stopFamily;
   return (pid) =>
@@ -80,8 +80,8 @@ export function stopTree(platform: NodeJS.Platform): (pid: number) => Promise<vo
     });
 }
 
-/** Kills a command's process tree before returning: its process group on a Mac, `taskkill /T`
- * on Windows. A child that left the group is left to `stopTree`, which quitting can't wait for. */
+/** Kills a command's process tree before returning, for Atlas quitting: its family on a Mac or
+ * Linux, `taskkill /T` on Windows. */
 export function killTreeNow(platform: NodeJS.Platform): (pid: number) => void {
   if (platform === "win32") {
     return (pid) => {
@@ -98,9 +98,7 @@ export function killTreeNow(platform: NodeJS.Platform): (pid: number) => void {
       }
     };
   }
-  return (pid) => {
-    for (const target of [-pid, pid]) sigkill(target);
-  };
+  return stopFamilyNow;
 }
 
 /** taskkill's exit when no process has the id: it was already gone. */
