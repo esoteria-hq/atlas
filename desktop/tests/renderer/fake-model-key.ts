@@ -19,6 +19,7 @@
 import {
   type LocalModelServerView,
   type ModelChoiceView,
+  type ModelKeyUsageView,
   type ModelKeyView,
   type ModelListView,
   type ModelPlan,
@@ -56,6 +57,7 @@ type Method =
   | "model_key.revoke_paid_fallback"
   | "model_key.set_effort"
   | "model_key.programs"
+  | "model_key.usage"
   | "model_key.local_servers";
 
 type ClaudeCode = "signed-in" | "signed-out" | "missing";
@@ -227,11 +229,19 @@ export class FakeModelKey {
     this.view = this.saved !== null ? this.view : this.atlasKey();
   }
 
+  /** What `model_key.usage` answers, and the `programs` each ask named. */
+  usage: ModelKeyUsageView = { plans: [], key: null };
+  readonly usageAsked: SubscriptionName[][] = [];
+
   /** Local model servers reported by `model_key.local_servers`. */
   localServers: LocalModelServerView[] = [];
 
   readonly handlers: Pick<Handlers, Method> = {
     "model_key.get": (_params, { answer }) => answer(structuredClone(this.view)),
+    "model_key.usage": ({ programs }, { answer }) => {
+      this.usageAsked.push([...(programs ?? [])]);
+      answer(structuredClone(this.usage));
+    },
     "model_key.models": ({ provider, key, address, refresh }, { answer }) => {
       this.modelsRefreshes.push({ provider, refresh: Boolean(refresh) });
       const chosen = PROVIDERS.find((each) => each.name === provider);

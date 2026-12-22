@@ -32,7 +32,7 @@ from atlas.code_cli.render import TerminalRenderer
 from atlas.code_cli.runner import CliOptions, run_import_cli
 from atlas.code_cli.slash import SlashContext, handle_slash
 from atlas.integrations.tokens import load_tokens, read_private
-from atlas.store import code_sessions, custom_mcp, sessions
+from atlas.store import code_program_sessions, code_sessions, custom_mcp, sessions
 from atlas.store.db import connect
 from atlas.tools.code_skills import discover_code_skills, read_code_skill
 
@@ -245,9 +245,15 @@ def _assert_imported_artifacts(db: Any, workspace: Path) -> None:
 
     bound_list = code_sessions.list_sessions(db)
     assert len(bound_list) == 2
-    claude_bound = {item.external_session_id: item for item in bound_list}[
-        "import:claude:claude-sess-1"
-    ]
+    kept = {
+        item.session_id: code_program_sessions.get(db, item.session_id, "claude_code")
+        for item in bound_list
+    }
+    claude_bound = next(
+        item
+        for item in bound_list
+        if (program := kept[item.session_id]) and program.program_session_id == "claude-sess-1"
+    )
     assert claude_bound.workspace_root == str(workspace)
     assert claude_bound.branch == "main"
     history = sessions.display_history(db, claude_bound.session_id)

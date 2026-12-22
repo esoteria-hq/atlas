@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal, cast
 
-from atlas.coding_agent_kinds import ATLAS, PI, USERS, is_acp_agent
+from atlas.coding_agent_kinds import ANTIGRAVITY, ATLAS, PI, USERS, is_acp_agent
 from atlas.store.db import transaction
 
 type CodeApprovalMode = Literal["plan", "ask", "auto"]
@@ -18,7 +18,7 @@ AUTO_ADVISOR_MODEL = "auto"
 DEFAULT_ADVISOR_EFFORT: CodeAdvisorEffort = "max"
 DEFAULT_CODE_STEP_BUDGET = 90
 DEFAULT_CODE_HARNESS = ATLAS
-_BUILT_IN_HARNESSES: frozenset[str] = frozenset({ATLAS, PI, *USERS})
+_BUILT_IN_HARNESSES: frozenset[str] = frozenset({ATLAS, ANTIGRAVITY, PI, *USERS})
 _VALID_MODES: frozenset[str] = frozenset({"plan", "ask", "auto"})
 _VALID_EFFORTS: frozenset[str] = frozenset({"low", "medium", "high"})
 _VALID_ADVISOR_EFFORTS: frozenset[str] = frozenset({"low", "medium", "high", "xhigh", "max"})
@@ -46,7 +46,6 @@ class CodeSession:
     updated_at: float = 0.0
     effort_override: CodeEffort | None = None
     harness: str = DEFAULT_CODE_HARNESS
-    external_session_id: str | None = None
     advisor_effort: CodeAdvisorEffort | None = None
 
 
@@ -64,7 +63,6 @@ def _row_to_session(row: tuple[object, ...]) -> CodeSession:
         updated_at,
         raw_effort,
         raw_harness,
-        external_session_id,
         raw_advisor_effort,
     ) = row
     raw_mode = str(raw_mode_val)
@@ -90,7 +88,6 @@ def _row_to_session(row: tuple[object, ...]) -> CodeSession:
         updated_at=float(cast(float, updated_at)),
         effort_override=effort,
         harness=harness,
-        external_session_id=str(external_session_id) if external_session_id is not None else None,
         advisor_effort=advisor_effort,
     )
 
@@ -98,7 +95,7 @@ def _row_to_session(row: tuple[object, ...]) -> CodeSession:
 _COLUMNS = """
     session_id, workspace_root, device_id, branch, repo, approval_mode,
     advisor_model, model_override, step_budget, updated_at, effort_override,
-    harness, external_session_id, advisor_effort
+    harness, advisor_effort
 """
 
 
@@ -158,8 +155,8 @@ def upsert(connection: sqlite3.Connection, session: CodeSession) -> CodeSession:
             INSERT INTO code_sessions (
                 session_id, workspace_root, device_id, branch, repo,
                 approval_mode, advisor_model, model_override, step_budget, updated_at,
-                effort_override, harness, external_session_id, advisor_effort
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                effort_override, harness, advisor_effort
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(session_id) DO UPDATE SET
                 workspace_root = excluded.workspace_root,
                 device_id = excluded.device_id,
@@ -172,7 +169,6 @@ def upsert(connection: sqlite3.Connection, session: CodeSession) -> CodeSession:
                 updated_at = excluded.updated_at,
                 effort_override = excluded.effort_override,
                 harness = excluded.harness,
-                external_session_id = excluded.external_session_id,
                 advisor_effort = excluded.advisor_effort
             """,
             (
@@ -188,28 +184,10 @@ def upsert(connection: sqlite3.Connection, session: CodeSession) -> CodeSession:
                 session.updated_at,
                 session.effort_override,
                 session.harness,
-                session.external_session_id,
                 session.advisor_effort,
             ),
         )
     return session
-
-
-def set_external_session_id(
-    connection: sqlite3.Connection,
-    session_id: str,
-    external_session_id: str | None,
-    *,
-    now: float,
-) -> bool:
-    """Persist or clear the external CLI resume handle for `session_id`."""
-    cleaned = external_session_id.strip() if isinstance(external_session_id, str) else None
-    with transaction(connection):
-        cur = connection.execute(
-            "UPDATE code_sessions SET external_session_id = ?, updated_at = ? WHERE session_id = ?",
-            (cleaned or None, now, session_id),
-        )
-    return cur.rowcount > 0
 
 
 def set_model_override(

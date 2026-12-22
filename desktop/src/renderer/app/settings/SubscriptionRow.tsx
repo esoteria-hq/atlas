@@ -10,8 +10,10 @@ import type {
 import { AlreadyDone, reason } from "../../../shared/engine-client";
 import { useEngine } from "../../api/engine-context";
 import { MODEL_KEY, PROGRAMS } from "../../api/model-key";
+import { usePlanUsage } from "../../api/plan-usage";
 import { ClaudeRiskBadge, ClaudeRiskNotice } from "../../components/claude-risk";
 import { Icon } from "../../components/icon";
+import { PlanLimits } from "../../components/plan-limits";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { Chip } from "../../components/ui/chip";
@@ -50,6 +52,7 @@ export function SubscriptionRow({
       ? (shown.waterfall?.backup?.model ?? "")
       : "";
   const { plan, program } = PLAN_PROGRAM[name];
+  const usage = usePlanUsage([], connected)?.plans.find((each) => each.name === name);
   const subtitle = active
     ? [savedModel || "Default model", account].filter(Boolean).join(" · ")
     : backup
@@ -85,6 +88,11 @@ export function SubscriptionRow({
           />
         </span>
       </button>
+      {connected && usage && (
+        <section aria-label={`${plan} limits`} className="px-4 pb-3.5">
+          <PlanLimits plan={usage} />
+        </section>
+      )}
       {open && (
         <SubscriptionForm
           shown={shown}

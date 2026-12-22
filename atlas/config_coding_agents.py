@@ -15,6 +15,7 @@ from typing import Literal, cast
 from atlas import paths
 from atlas.coding_agent_kinds import (
     AGENT_NAMES,
+    ANTIGRAVITY,
     ATLAS,
     MAX_ACP_HARNESSES,
     OPEN_SOURCE_ACP_PRESETS,
@@ -280,6 +281,17 @@ _BUILT_IN_CODE_HARNESSES: tuple[CodeHarnessDescriptor, ...] = (
         kind="codex",
         command="codex",
         description="OpenAI Codex CLI in this workspace",
+    ),
+    # Google's own program, unmodified, over the Agent Client Protocol: the one way its terms let a
+    # Gemini plan work inside another app
+    # (docs/adr/2026-12-22-work-carries-on-with-another-ai.md).
+    CodeHarnessDescriptor(
+        id=ANTIGRAVITY,
+        name="Antigravity",
+        kind="acp",
+        command="agy",
+        args=("acp",),
+        description="Google Antigravity CLI in this workspace, on a Gemini plan",
     ),
     CodeHarnessDescriptor(
         id=PI,

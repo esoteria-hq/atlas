@@ -12,7 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.store import code_checkpoints, code_sessions
+from atlas.store import code_checkpoints, code_program_sessions, code_sessions
 from atlas.store.db import connect
 from tests.api.fake_mac import mac_on_the_line
 from tests.api.rpc import Rpc, RpcError
@@ -188,21 +188,8 @@ def _remote_device_handler(
 
 def _seed_external_session(session_id: str) -> None:
     with connect() as db:
-        bound = code_sessions.get(db, session_id)
-        assert bound is not None
-        code_sessions.upsert(
-            db,
-            code_sessions.CodeSession(
-                session_id=bound.session_id,
-                workspace_root=bound.workspace_root,
-                device_id=bound.device_id,
-                branch=bound.branch,
-                repo=bound.repo,
-                approval_mode=bound.approval_mode,
-                updated_at=bound.updated_at,
-                external_session_id="ext-123",
-            ),
-        )
+        kept = code_program_sessions.ProgramSession("codex", "ext-123", seen_through=0)
+        code_program_sessions.save(db, session_id, kept, now=1.0)
 
 
 def test_remote_checkpoint_restore_device_switch_and_remote_harnesses_rpc(
@@ -239,9 +226,9 @@ def test_remote_checkpoint_restore_device_switch_and_remote_harnesses_rpc(
         assert switched["workspace_root"] == "/srv/work/ml-repo"
         assert switched["branch"] == "remote-main"
         assert switched["repo"] == "ml-repo"
-        assert switched["external_session_id"] is None
 
         with connect() as db:
+            assert code_program_sessions.get(db, session_id, "codex") is None
             ckpt = code_checkpoints.record(
                 db,
                 session_id,

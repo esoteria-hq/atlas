@@ -68,8 +68,7 @@ describe("direct chat composer model picker placement", () => {
 
     await user.click(within(homeToolbar).getByRole("button", { name: "Choose model" }));
     const homeDialog = await screen.findByRole("dialog", { name: "Model and reasoning effort" });
-    expect(homeDialog.className).toContain("right-0");
-    expect(homeDialog.className).not.toContain("left-0");
+    expect(homeDialog).toHaveAttribute("data-align", "end");
     await user.keyboard("{Escape}");
 
     await user.click(screen.getByRole("button", { name: "Start a new chat" }));
@@ -84,8 +83,7 @@ describe("direct chat composer model picker placement", () => {
 
     await user.click(within(sessionToolbar).getByRole("button", { name: "Choose model" }));
     const sessionDialog = await screen.findByRole("dialog", { name: "Model and reasoning effort" });
-    expect(sessionDialog.className).toContain("right-0");
-    expect(sessionDialog.className).not.toContain("left-0");
+    expect(sessionDialog).toHaveAttribute("data-align", "end");
   });
 });
 

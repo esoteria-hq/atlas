@@ -19,7 +19,7 @@ from atlas.api.contracts.model_key import (
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import MethodAnswer, rpc
 from atlas.api.rpc_errors import RpcError
-from atlas.harness import codex_program, subscription_waterfall
+from atlas.harness import codex_program, plan_usage, subscription_waterfall
 from atlas.store import model_holds, model_keys
 from atlas.store import subscription_waterfall as waterfall_store
 from atlas.store.model_keys import KeyRefused
@@ -118,6 +118,7 @@ def make_answers(
             )
         model_holds.works(connection.database, now=now, release_plan_limit=True)
         connection.agent.warm_chats.evict_all()
+        plan_usage.forget_readings()
         return view_of(connection)
 
     async def approve_paid_fallback(

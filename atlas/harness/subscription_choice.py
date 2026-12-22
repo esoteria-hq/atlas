@@ -123,6 +123,19 @@ ATLAS_ON_AN_API_KEY: dict[SubscriptionName, str] = {
 }
 
 
+def plan_of(model: str) -> SubscriptionName | None:
+    """The plan that runs `model`, as a chat's own choice names it; None for a key's or a server's
+    model."""
+    name = model.strip().lower()
+    if not name or "/" in name:
+        return None
+    if name.startswith("claude-") or name in {"claude", "sonnet", "opus", "haiku"}:
+        return "claude"
+    if name.startswith(("gpt-", "o1", "o3", "o4", "codex")):
+        return "chatgpt"
+    return None
+
+
 def atlas_folder_gone(name: SubscriptionName, sign_in: SignInFolder | SecretStr) -> bool:
     """Whether the plan's program would sign in from Atlas's own folder, which no sign-in has made
     yet, Forget everything deleted, or Forget everything kept with its sign-out still due
