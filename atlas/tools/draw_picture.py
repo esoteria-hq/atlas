@@ -78,8 +78,10 @@ class _Draft:
     changes: str | None = None
     # That picture as the user has it, which every draw is measured against.
     before: bytes | None = None
-    # The page that picture was drawn from, whose words the user has already seen.
-    seen_page: str = ""
+    # The chat it was asked for in, whose words are the user's too, and what the picture already
+    # stated that they never gave: they have seen it listed, so it is theirs to take out.
+    asked_in: str | None = None
+    listed: tuple[str, ...] = ()
     looks: int = 0
 
 
@@ -230,9 +232,10 @@ async def _answered(
     """What the call says of the page as drawn: its faults and, unless it is kept or its looks are
     spent, what fresh eyes saw."""
     said = _faults(drawing, drawn)
-    if facts := _not_given(draft, drawn, context):
+    facts = _not_given(draft, drawn, context)
+    if added := [line for line in facts if line not in draft.listed]:
         said["facts_to_check"] = {
-            "lines": facts,
+            "lines": added,
             "note": "Each states a figure, date or address that is nowhere in the user's words. "
             "Take it out, unless you looked it up for them or it follows from what they gave.",
         }
@@ -288,13 +291,15 @@ async def _changed(before: bytes, after: str, parts: _Parts) -> JsonObject | str
 
 def _not_given(draft: _Draft, drawn: _Drawn, context: ToolContext) -> list[str]:
     """The lines of the picture that state something the user never said: not in this chat, in
-    what they asked of this task, nor on the picture of theirs this changes."""
-    task = context.run_state.task
-    said = [draft.seen_page, *typed_words.in_chat(context.database, context.session_id)]
-    if task is not None:
+    what they asked of this task, nor in the chat the picture this changes was asked for in."""
+    chats = [context.session_id, draft.asked_in]
+    said: list[str] = []
+    if (task := context.run_state.task) is not None:
         first = tasks.root(context.database, task)
+        chats.append(first.session_id)
         said += [task.instruction, first.instruction]
-        said += typed_words.in_chat(context.database, first.session_id)
+    for chat in dict.fromkeys(filter(None, chats)):
+        said += typed_words.in_chat(context.database, chat)
     return not_given(drawn.words, said)
 
 
@@ -366,8 +371,18 @@ def _opened(named: str, context: ToolContext) -> tuple[str, _Draft] | None:
     picture = published_files.find(context.database, named)
     draft.changes = kept.name
     draft.before = picture and published_files.whole(context.database, picture)
-    draft.seen_page = draft.page
+    draft.asked_in = picture and picture.session_id
+    draft.listed = _listed(named, context)
     return drawing, draft
+
+
+def _listed(picture_id: str, context: ToolContext) -> tuple[str, ...]:
+    """What the kept picture was found to state that nobody gave."""
+    kept = published_files.parts_of(context.database, picture_id)
+    if kept is None:
+        return ()
+    found = json.loads(published_files.whole(context.database, kept))
+    return tuple(str(line) for line in found.get("not_given", ()))
 
 
 @dataclass(frozen=True)
@@ -475,8 +490,8 @@ def _keep(
         "message": f"Drew {name}; it shows in the chat.",
         "card": "It shows in the chat by itself; put no MEDIA: line for it.",
     }
-    if facts:
-        kept["not_in_their_words"] = facts
+    if added := [line for line in facts if line not in draft.listed]:
+        kept["not_in_their_words"] = added
         kept["say_so"] = "Tell the user in one line that you added these, so they can check them."
     return json.dumps(kept, ensure_ascii=False)
 

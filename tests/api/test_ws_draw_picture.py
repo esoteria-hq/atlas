@@ -192,8 +192,45 @@ def test_a_fact_the_user_never_gave_is_pointed_out_and_said_when_it_stays(
         found = rpc.call("artifact.picture_parts", {"id": kept["file"]["id"]})["parts"]
         assert found["not_given"] == ["12 March, 7pm"]
 
+        # Changing something else: it stays listed, and isn't Atlas's to take out unasked.
+        again = {
+            "drawing": kept["file"]["id"],
+            "edits": [{"old_string": "Spring", "new_string": "A"}],
+        }
+        same = {**shown, "words": ["Our dinner", "12 March, 7pm", "For 40 people"]}
+        changed = draw(mac, again, same, look="Fine.")
+        assert changed["facts_to_check"]["lines"] == ["For 40 people"]
+        kept = draw(mac, {"drawing": changed["drawing"], "finish": True}, shown)
+        assert "not_in_their_words" not in kept
+        found = rpc.call("artifact.picture_parts", {"id": kept["file"]["id"]})["parts"]
+        assert found["not_given"] == ["12 March, 7pm"]
+
         # An app from before the words were sent, or a picture with nothing of the kind.
         assert "facts_to_check" not in draw(mac, {"html": PAGE}, DRAWN, look="Fine.")
+
+
+def test_a_picture_changed_from_another_chat_knows_what_was_first_asked(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    shown = {**DRAWN, "words": ["Friday 12 June, 6pm"]}
+
+    def once(mac: FakeMac, said: str, args: Json) -> Json:
+        call_id = f"call-{len(fake_openai.requests)}"
+        fake_openai.reply(ToolCall("DrawPicture", {**args, "finish": True}, call_id=call_id))
+        fake_openai.reply("Done.")
+        session_id = rpc.call("session.create")["session_id"]
+        rpc.call("prompt.submit", {"session_id": session_id, "text": said})
+        mac.answer(mac.next_ask(), shown)
+        rpc.events_until_complete()
+        out: Json = json.loads(result_item(fake_openai, call_id)["output"])
+        return out
+
+    with mac_on_the_line(client) as mac:
+        first = once(mac, "an invitation, Friday 12 June, 6pm", {"html": PAGE})
+        edits = [{"old_string": "Spring", "new_string": "Summer"}]
+        again = once(mac, "say summer", {"drawing": first["file"]["id"], "edits": edits})
+    assert "not_in_their_words" not in first
+    assert "not_in_their_words" not in again
 
 
 def _asked(rpc: Rpc, model: FakeOpenAI, **said: object) -> Json:
