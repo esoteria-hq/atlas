@@ -62,13 +62,14 @@ function findMatchingMember(
 }
 
 /** The catalog's one category that names a publisher (`atlas/marketplace_templates`). */
-const PUBLISHER = "From Grok Bot Team";
+export const PUBLISHER = "From Grok Bot Team";
+const GENERAL = "General";
 
 function primaryCategory(template: TeammateTemplateSummaryView): string {
   for (const cat of template.categories) {
     if (cat !== PUBLISHER) return cat;
   }
-  return "General";
+  return GENERAL;
 }
 
 function pluginStatusLabel(status: TeammateTemplatePluginView["status"]): string {
@@ -116,7 +117,10 @@ export function TeammatesTab() {
   >(null);
 
   const members = read.data ?? [];
-  const templates = catalog.data?.templates ?? [];
+  // Who has a line of work comes first; the ones for anything at all come after.
+  const templates = [...(catalog.data?.templates ?? [])].sort(
+    (a, b) => Number(primaryCategory(a) === GENERAL) - Number(primaryCategory(b) === GENERAL),
+  );
   // Who first published a template is its credit line, not a kind of work to browse by.
   const categories = (catalog.data?.categories ?? []).filter((one) => one !== PUBLISHER);
   const visibleMembers = members.filter((member) => matchesMember(member, find));

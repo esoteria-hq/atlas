@@ -125,12 +125,13 @@ describe("an app's own mark (the end review)", () => {
         copy: { glyph: "mail" },
       },
     ];
+    apps.push(connector("a_new_app", "A new app", "outreach", "off"));
     const { container } = draw(side(apps));
     expect(container.querySelector('[data-icon="plug"]')).toBeNull();
     const monograms = [...container.querySelectorAll("[data-app-monogram]")].map(
       (m) => m.textContent,
     );
-    expect(monograms).toEqual(["In", "Ag"]);
+    expect(monograms).toEqual(["A "]);
     const stripe = screen.getByRole("button", { name: "Stripe" });
     expect(stripe.querySelector("svg path")).not.toBeNull();
     expect(stripe.querySelector("[data-app-monogram]")).toBeNull();

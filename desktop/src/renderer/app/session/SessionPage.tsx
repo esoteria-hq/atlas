@@ -530,7 +530,8 @@ export function SessionPage() {
                   announcer={<Announcer messages={state.messages} />}
                   composer={
                     !chatHidden && (
-                      <div className="w-full">
+                      // A narrow window scrolls the whole chat; its box stays at the foot.
+                      <div className="w-full max-[900px]:sticky max-[900px]:bottom-0 max-[900px]:z-[2] max-[900px]:bg-paper-2">
                         {voiceDock}
                         {composer}
                       </div>

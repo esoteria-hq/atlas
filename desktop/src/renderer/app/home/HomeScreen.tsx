@@ -261,7 +261,7 @@ function HomePulseFooter({ hasMeetings }: { hasMeetings: boolean }) {
         onClick={() => navigator.go("trail")}
         className="text-ink-2 underline decoration-hair-2 underline-offset-[3px] hover:text-ink"
       >
-        What Atlas did →
+        Activity →
       </button>
     </footer>
   );

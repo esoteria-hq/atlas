@@ -270,15 +270,16 @@ export function howOften(
   r: Pick<Routine, "schedule" | "cadence">,
   own?: string | null | undefined,
 ): string {
+  const here = own ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const trigger = r.schedule?.trigger;
   if (trigger?.kind === "schedule") {
     const watching = watchingSaid(trigger);
-    const here = own ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
     const zone = trigger.timezone && trigger.timezone !== here ? ` (${trigger.timezone})` : "";
     return `${scheduleSaid(trigger.cron)}${zone}${watching ? `, ${watching}` : ""}`;
   }
   if (trigger?.kind === "once") return "Once";
-  return eventSaid(trigger) ?? cap(r.cadence);
+  // The engine's own words for a built-in brief end in its zone too.
+  return eventSaid(trigger) ?? cap(r.cadence.replace(` (${here})`, ""));
 }
 
 /** The row's words for a schedule, at most 40 characters. */

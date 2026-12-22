@@ -129,7 +129,11 @@ function focusLost(): boolean {
 /** How long an open card takes to close before the list draws its row. */
 export const CLOSE_MS = 150;
 
-export const KIND_ICON: Record<NeedKind, IconName> = {
+/** The mark a need wears wherever it is listed: its card's own, else its kind's. */
+export const needIcon = (need: Need): IconName =>
+  need.from === "approval" ? ICON[need.part.card.kind] : KIND_ICON[need.kind];
+
+const KIND_ICON: Record<NeedKind, IconName> = {
   yes: "yes",
   answer: "help",
   unblock: "lock",

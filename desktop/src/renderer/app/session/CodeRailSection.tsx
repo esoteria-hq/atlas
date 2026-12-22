@@ -17,7 +17,8 @@ import { CodeMachineMenu } from "./CodeMachineMenu";
 import { RenameField } from "./RenameField";
 import { SessionMenu } from "./SessionMenu";
 import { sessionName } from "./session-name";
-import { FIELD_LOOK } from "../../components/ui/field";
+import { Modal } from "../../components/modal";
+import { FIELD_GROUP, FIELD_LABEL, FIELD_LOOK } from "../../components/ui/field";
 
 /** One coding thread as the rail draws it: from the chat list, or a new one not yet listed. */
 interface CodeThread {
@@ -190,9 +191,8 @@ export function CodeRailSection({
             variant="ghost"
             size="icon-sm"
             aria-label="Attach a repository"
-            aria-expanded={picking}
             title="Attach a repository"
-            onClick={() => setPicking((open) => !open)}
+            onClick={() => setPicking(true)}
           >
             <Icon name="plus" size="s" />
           </Button>
@@ -206,13 +206,14 @@ export function CodeRailSection({
       {picking && (
         <RepoPicker
           busy={busy}
+          onClose={() => setPicking(false)}
           onPick={(path, deviceId) => {
             setPicking(false);
             void start(path, deviceId);
           }}
         />
       )}
-      {groups.length === 0 && !picking && (
+      {groups.length === 0 && (
         <button
           data-raw="row"
           type="button"
@@ -402,9 +403,11 @@ function ThreadRow({
 
 function RepoPicker({
   busy,
+  onClose,
   onPick,
 }: {
   busy: boolean;
+  onClose: () => void;
   onPick: (path: string, deviceId: string | null) => void;
 }) {
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
@@ -413,71 +416,70 @@ function RepoPicker({
   const [path, setPath] = useState("");
   const found = repos.data ?? [];
   return (
-    <div
-      data-repo-picker=""
-      className="mb-1.5 flex flex-col gap-1 rounded-[10px] border border-hair bg-paper-2 p-1.5 shadow-card"
-    >
-      <div className="flex items-center justify-between gap-1 px-1 pt-0.5">
-        <span className="text-faint text-ink-3">Machine</span>
-        <CodeMachineMenu
-          deviceId={selectedDeviceId}
-          deviceName={selectedDeviceName}
-          align="start"
-          disabled={busy}
-          onSelectDevice={(nextId, nextName) => {
-            setSelectedDeviceId(nextId);
-            setSelectedDeviceName(nextName);
+    <Modal title="Open a repository" onClose={onClose}>
+      <div data-repo-picker="" className="flex flex-col gap-4">
+        <div className="flex items-center justify-between gap-3">
+          <span className={FIELD_LABEL}>Machine</span>
+          <CodeMachineMenu
+            deviceId={selectedDeviceId}
+            deviceName={selectedDeviceName}
+            align="end"
+            disabled={busy}
+            onSelectDevice={(nextId, nextName) => {
+              setSelectedDeviceId(nextId);
+              setSelectedDeviceName(nextName);
+            }}
+          />
+        </div>
+        {repos.isPending && <p className="m-0 text-meta text-ink-3">Looking for repositories.</p>}
+        {found.length > 0 && (
+          <ul
+            aria-label="Repositories"
+            className="-mx-2.5 my-0 flex max-h-[320px] list-none flex-col overflow-y-auto p-0"
+          >
+            {found.map((repo) => (
+              <li key={repo.path}>
+                <button
+                  data-raw="row"
+                  type="button"
+                  disabled={busy}
+                  title={repo.path}
+                  onClick={() => onPick(repo.path, selectedDeviceId)}
+                  className="flex w-full min-w-0 items-center gap-2.5 rounded-inset px-2.5 py-2 text-left text-body text-ink hover:bg-paper"
+                >
+                  <Icon name="folder" size="s" className="flex-none text-ink-3" />
+                  <span className="min-w-0 flex-1 truncate">{repo.name}</span>
+                  {repo.branch && (
+                    <span className="max-w-[50%] truncate text-meta text-ink-3">{repo.branch}</span>
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form
+          className="flex items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (path.trim()) onPick(path.trim(), selectedDeviceId);
           }}
-        />
-      </div>
-      <div className="px-1.5 pt-0.5 text-faint text-ink-3">Open repository or worktree</div>
-      {repos.isPending && <div className="px-1.5 text-faint text-ink-3">Looking for repos</div>}
-      {found.length > 0 && (
-        <ul
-          aria-label="Repositories"
-          className="m-0 flex max-h-72 list-none flex-col overflow-y-auto p-0"
         >
-          {found.map((repo) => (
-            <li key={repo.path}>
-              <button
-                data-raw="row"
-                type="button"
-                disabled={busy}
-                title={repo.path}
-                onClick={() => onPick(repo.path, selectedDeviceId)}
-                className="flex h-[28px] w-full min-w-0 items-center gap-2 rounded-md px-1.5 text-left text-meta text-ink-2 hover:bg-paper-3 hover:text-ink"
-              >
-                <Icon name="folder" size="xs" />
-                <span className="min-w-0 flex-1 truncate">{repo.name}</span>
-                {repo.branch && (
-                  <span className="max-w-[32%] truncate font-mono text-faint text-ink-3">
-                    {repo.branch}
-                  </span>
-                )}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <form
-        className="flex items-center gap-1"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (path.trim()) onPick(path.trim(), selectedDeviceId);
-        }}
-      >
-        <input
-          type="text"
-          aria-label={selectedDeviceId ? "Remote folder path" : "Local folder path"}
-          placeholder={selectedDeviceId ? "/path/to/remote/repo" : "/path/to/repo-or-worktree"}
-          value={path}
-          onChange={(event) => setPath(event.target.value)}
-          className={`${FIELD_LOOK} h-[28px] min-w-0 flex-1 px-2 font-mono text-faint`}
-        />
-        <Button type="submit" size="sm" disabled={busy || !path.trim()}>
-          Open
-        </Button>
-      </form>
-    </div>
+          <label className={cn(FIELD_GROUP, "flex-1")}>
+            {found.length > 0 ? "Or a folder" : "Folder"}
+            <input
+              type="text"
+              aria-label={selectedDeviceId ? "Remote folder path" : "Local folder path"}
+              placeholder={selectedDeviceId ? "/path/to/remote/repo" : "/path/to/repo-or-worktree"}
+              value={path}
+              onChange={(event) => setPath(event.target.value)}
+              className={`${FIELD_LOOK} w-full px-3 py-[7px] text-body`}
+            />
+          </label>
+          <Button type="submit" variant="primary" disabled={busy || !path.trim()}>
+            Open
+          </Button>
+        </form>
+      </div>
+    </Modal>
   );
 }

@@ -93,7 +93,7 @@ export function ApprovalsPage() {
             <QueueStepper index={openIndex} total={tabShown.length} onStep={stepQueue} />
           )}
           <Button size="sm" variant="quiet" onClick={() => nav.go("trail")}>
-            What Atlas did
+            Activity
           </Button>
         </div>
       }
