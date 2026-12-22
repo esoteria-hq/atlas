@@ -13,6 +13,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import cast
 
+from atlas import paths
 from atlas.harness import (
     claude_subscription,
     codex_program,
@@ -131,7 +132,7 @@ async def _claude(sign_in: ClaudeSignIn) -> tuple[Window, ...] | None:
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.DEVNULL,
         env=claude_subscription.own_environment(sign_in),
-        cwd=Path.home(),
+        cwd=paths.atlas_home(),
         limit=_LONGEST_LINE,
     )
     try:
