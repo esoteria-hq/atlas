@@ -43,7 +43,13 @@ class RowWords:
     detail: str | None = None
 
 
-def cut(text: str, *, most_words: int = 6, most_chars: int = 60) -> str:
+# A title says the whole thing where a row has the room, and the row cuts it where it hasn't: these
+# only stop a paragraph from standing as one.
+MOST_WORDS = 14
+MOST_CHARS = 90
+
+
+def cut(text: str, *, most_words: int = MOST_WORDS, most_chars: int = MOST_CHARS) -> str:
     """Keep whole words within both budgets, with an ellipsis only when cut."""
     text = " ".join(text.split())
     words = text.split(" ") if text else []
@@ -100,8 +106,8 @@ def words(cards: Sequence[TitleInput], needs_you: frozenset[str]) -> dict[str, R
 
 
 def _with_differ(base: str, card: TitleInput) -> str:
-    remaining = 6 - len(base.split(" "))
-    available = 60 - len(base) - 2
+    remaining = MOST_WORDS - len(base.split(" "))
+    available = MOST_CHARS - len(base) - 2
     if remaining <= 0 or available < 1:
         return base
     suffix = card.summary.partition(": ")[2]

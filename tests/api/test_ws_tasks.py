@@ -2,6 +2,7 @@
 
 import pytest
 
+from atlas.harness.loop_guards import STALLED
 from tests.api.rpc import Json, Rpc
 from tests.api.widgets import ask
 from tests.fakes.clock import MovableClock
@@ -386,7 +387,7 @@ def test_unchanged_operations_pause_despite_new_call_ids(fake_openai: FakeOpenAI
     rpc.submit(session, "Find the old Acme conversation")
     task = rpc.call("task.list", {"session_id": session})["tasks"][0]
     assert task["status"] == "waiting" and task["wait_reason"] == "stalled"
-    assert "SearchPastChats" in task["result"]
+    assert task["result"] == STALLED
     assert len(fake_openai.requests) == 7
     notices = rpc.call("notification.claim", {"device_id": "stall-test"})["notifications"]
     assert len(notices) == 1 and notices[0]["kind"] == "stuck"

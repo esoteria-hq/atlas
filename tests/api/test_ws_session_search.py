@@ -122,3 +122,18 @@ def test_a_blank_query_is_refused(rpc: Rpc) -> None:
         rpc.call("session.search", {"query": ""})
 
     assert refused.value.code == -32602
+
+
+def test_a_match_in_a_tools_answer_finds_the_chat_and_shows_none_of_its_json(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    session_id = _new_session(fake_openai, rpc, "Book the kickoff", "Booked.")
+    answer = '{"approval_id": "3a5c", "kind": "calendar.change"}'
+    with closing(connect()) as db:
+        tool_result = Message("tool", answer, tool_call_id="call-1", tool_name="EditCalendarEvent")
+        add_message(db, session_id, tool_result, now=NOW)
+
+    found = _search(rpc, "calendar")
+
+    assert [hit["id"] for hit in found] == [session_id]
+    assert _marked(found[0]["snippet"]) == ""

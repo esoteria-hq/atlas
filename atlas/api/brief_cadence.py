@@ -14,11 +14,21 @@ _BEFORE: dict[config.BriefLead, str] = {
 }
 
 
+def _clock_words(time: str) -> str:
+    """ "06:00" as the app says it: "6 am", with its minutes only when it has some, and "midnight"
+    (desktop/src/shared/clock-words.ts)."""
+    hour, minute = (int(part) for part in time.split(":"))
+    if not hour and not minute:
+        return "midnight"
+    minutes = f":{minute:02d}" if minute else ""
+    return f"{hour % 12 or 12}{minutes} {'am' if hour < 12 else 'pm'}"
+
+
 def built_in_cadence(database: sqlite3.Connection, routine_id: str) -> str | None:
     """The built-in brief's cadence words; None for any other routine."""
     if routine_id == "brief:morning":
         zone = config.rep_timezone() or "timezone needed"
-        return f"Daily at {config.brief_morning_time()} ({zone})"
+        return f"Every day at {_clock_words(config.brief_morning_time())} ({zone})"
     if routine_id == "brief:pre":
         outside_only = brief_notes.meetings(database, "pre") == "external"
         lead = config.brief_pre_lead()

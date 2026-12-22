@@ -93,7 +93,7 @@ async def run_tool(
             SaveOptions(note=escalation, offered=offered),
         )
         if task and refusal.pause:
-            tasks.stall(run.connection, task, STALLED.format(tool=name))
+            tasks.stall(run.connection, task, STALLED)
         yield ToolComplete(call.call_id, name, False, refusal.summary, at=run.now())
         return
     if run.tool_answers is not None:
