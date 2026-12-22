@@ -27,12 +27,13 @@ from atlas.tts_models import (
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_LANGUAGE = "en"
 AUTO_LANGUAGE = "auto"
 DEEPGRAM_MULTILINGUAL = "multi"
 
 SPEECH_LANGUAGE_OPTIONS: tuple[tuple[str, str], ...] = (
-    ("auto", "Auto-detect (multilingual)"),
     ("en", "English"),
+    ("auto", "Auto-detect (multilingual)"),
     ("es", "Spanish"),
     ("fr", "French"),
     ("de", "German"),
@@ -58,8 +59,8 @@ class SpeechToTextConfig:
 
 
 def speech_to_text() -> SpeechToTextConfig:
-    """The STT model from models.yaml, with the user's `voice:` language (defaulting to Deepgram's
-    multilingual auto-detect `multi`) and keyterms."""
+    """The STT model from models.yaml, with the user's `voice:` language (defaulting to English,
+    or Deepgram's multilingual auto-detect `multi` when explicitly set to `auto`) and keyterms."""
     stt = section(load(paths.models_file()), "stt")
     return SpeechToTextConfig(
         model=str(stt["model"]),
@@ -75,19 +76,22 @@ def voice_keyterms() -> tuple[str, ...]:
 
 
 def voice_language() -> str | None:
-    """The language the user set under `voice: language:` (an ISO 639-1 code), for a cloud
-    service to listen for; None, which lets the service auto-detect, when unset or `auto`."""
+    """The language under `voice: language:` (an ISO 639-1 code), defaulting to English when unset;
+    None when explicitly set to `auto` or `multi` so multilingual backends auto-detect."""
     language = _voice().get("language")
     if not isinstance(language, str):
-        return None
+        return DEFAULT_LANGUAGE
     cleaned = language.strip().lower()
-    if not cleaned or cleaned in (AUTO_LANGUAGE, DEEPGRAM_MULTILINGUAL):
+    if not cleaned:
+        return DEFAULT_LANGUAGE
+    if cleaned in (AUTO_LANGUAGE, DEEPGRAM_MULTILINGUAL):
         return None
     return cleaned
 
 
 def configured_voice_language() -> str:
-    """The user's chosen speech language code, or `auto` when multilingual auto-detect is active."""
+    """The user's chosen speech language code (default `en`), or `auto` when multilingual
+    auto-detect is explicitly active."""
     return voice_language() or AUTO_LANGUAGE
 
 

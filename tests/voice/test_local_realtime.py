@@ -148,10 +148,16 @@ async def test_local_stt_falls_back_to_whole_take_when_server_rejects_streaming(
         await ws.close(code=1003)
 
     async def fake_transcribe(
-        _installed: local_models.Installed, _model: object, _pcm: bytes
+        _installed: local_models.Installed,
+        _model: object,
+        _pcm: bytes,
+        *,
+        language: str | None = None,
     ) -> str:
+        seen_languages.append(language)
         return "Fallback words"
 
+    seen_languages: list[str | None] = []
     monkeypatch.setattr(local_stt, "_transcribe", fake_transcribe)
 
     async with serve(reject_streaming, "127.0.0.1", 0) as server:
@@ -172,6 +178,7 @@ async def test_local_stt_falls_back_to_whole_take_when_server_rejects_streaming(
         assert isinstance(stream, WholeTakeStream)
         await stream.send(SPEECH)
         assert await stream.finish() == "Fallback words"
+    assert seen_languages == ["en"]
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Atlas pins no local speech runtime on Windows")
@@ -189,7 +196,13 @@ async def test_local_stt_serves_installed_parakeet_while_default_nemotron_downlo
     heard_models: list[str] = []
     wanted_models: list[str] = []
 
-    async def fake_transcribe(_installed: local_models.Installed, model: Any, _pcm: bytes) -> str:
+    async def fake_transcribe(
+        _installed: local_models.Installed,
+        model: Any,
+        _pcm: bytes,
+        *,
+        language: str | None = None,
+    ) -> str:
         heard_models.append(model.id)
         return "Immediate upgrade words"
 

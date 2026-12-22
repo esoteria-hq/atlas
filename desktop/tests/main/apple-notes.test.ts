@@ -3,10 +3,12 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { runInNewContext } from "node:vm";
+import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { answerer, DeviceRefused } from "../../src/main/device/asks";
-import { appleNotes, noteHtml, NOTES_SCRIPTS } from "../../src/main/apple-notes/notes";
+import { appleNotes, noteHtml, notesAccess, NOTES_SCRIPTS } from "../../src/main/apple-notes/notes";
 import type { ScriptRun } from "../../src/main/osascript";
 
 function osascript(reply: (args: string[]) => { code: number; stdout: string; stderr: string }) {
@@ -370,5 +372,186 @@ describe("an answer from Notes Atlas can't read", () => {
     await expect(
       notes["notes.append"]({ id: FOUND.id, text: "B", private_only: false }),
     ).rejects.toEqual(unreadable);
+  });
+});
+
+function encodeVarint(value: number): number[] {
+  const bytes: number[] = [];
+  let n = value >>> 0;
+  while (n >= 0x80) {
+    bytes.push((n & 0x7f) | 0x80);
+    n >>>= 7;
+  }
+  bytes.push(n);
+  return bytes;
+}
+
+function encodeField(field: number, payload: Uint8Array): Uint8Array {
+  const header = [...encodeVarint((field << 3) | 2), ...encodeVarint(payload.length)];
+  const out = new Uint8Array(header.length + payload.length);
+  out.set(header, 0);
+  out.set(payload, header.length);
+  return out;
+}
+
+function encodeNoteData(text: string): Uint8Array {
+  const textBytes = Buffer.from(text, "utf8");
+  const noteProto = encodeField(2, textBytes);
+  const docProto = encodeField(3, noteProto);
+  const rootProto = encodeField(2, docProto);
+  return gzipSync(rootProto);
+}
+
+function fakeNoteStore(): () => DatabaseSync {
+  const appleSec = (iso: string) => (Date.parse(iso) - Date.UTC(2001, 0, 1)) / 1000;
+  const dbPath = join(mkdtempSync(join(tmpdir(), "atlas-notes-db-")), "NoteStore.sqlite");
+  const db = new DatabaseSync(dbPath);
+  db.exec(`
+    CREATE TABLE Z_METADATA (Z_UUID TEXT);
+    CREATE TABLE Z_PRIMARYKEY (Z_ENT INTEGER, Z_NAME TEXT);
+    CREATE TABLE ZICCLOUDSYNCINGOBJECT (
+      Z_PK INTEGER PRIMARY KEY,
+      Z_ENT INTEGER,
+      ZTITLE1 TEXT,
+      ZTITLE2 TEXT,
+      ZNAME TEXT,
+      ZSNIPPET TEXT,
+      ZMODIFICATIONDATE1 REAL,
+      ZISPASSWORDPROTECTED INTEGER DEFAULT 0,
+      ZMARKEDFORDELETION INTEGER DEFAULT 0,
+      ZFOLDERTYPE INTEGER DEFAULT 0,
+      ZFOLDER INTEGER,
+      ZPARENT INTEGER,
+      ZACCOUNT4 INTEGER,
+      ZACCOUNT7 INTEGER,
+      ZACCOUNT8 INTEGER,
+      ZNOTEDATA INTEGER,
+      ZSERVERSHAREDATA BLOB
+    );
+    CREATE TABLE ZICNOTEDATA (Z_PK INTEGER PRIMARY KEY, ZNOTE INTEGER, ZDATA BLOB);
+  `);
+  db.prepare("INSERT INTO Z_METADATA (Z_UUID) VALUES (?)").run("STORE-UUID-1");
+  const addPk = db.prepare("INSERT INTO Z_PRIMARYKEY (Z_ENT, Z_NAME) VALUES (?, ?)");
+  addPk.run(12, "ICNote");
+  addPk.run(14, "ICAccount");
+  addPk.run(15, "ICFolder");
+
+  db.prepare(
+    "INSERT INTO ZICCLOUDSYNCINGOBJECT (Z_PK, Z_ENT, ZNAME) VALUES (1, 14, 'iCloud')",
+  ).run();
+  db.prepare(
+    "INSERT INTO ZICCLOUDSYNCINGOBJECT (Z_PK, Z_ENT, ZTITLE2, ZFOLDERTYPE, ZACCOUNT8, ZSERVERSHAREDATA) VALUES (2, 15, 'Deals', 0, 1, ?)",
+  ).run(Buffer.from("shared-meta"));
+  db.prepare(
+    "INSERT INTO ZICCLOUDSYNCINGOBJECT (Z_PK, Z_ENT, ZTITLE2, ZFOLDERTYPE, ZPARENT, ZACCOUNT8) VALUES (3, 15, 'Q4', 0, 2, 1)",
+  ).run();
+  db.prepare(
+    "INSERT INTO ZICCLOUDSYNCINGOBJECT (Z_PK, Z_ENT, ZTITLE2, ZFOLDERTYPE, ZACCOUNT8) VALUES (4, 15, 'Notes', 0, 1)",
+  ).run();
+  db.prepare(
+    "INSERT INTO ZICCLOUDSYNCINGOBJECT (Z_PK, Z_ENT, ZTITLE2, ZFOLDERTYPE, ZACCOUNT8) VALUES (5, 15, 'Recently Deleted', 1, 1)",
+  ).run();
+
+  const addData = db.prepare("INSERT INTO ZICNOTEDATA (Z_PK, ZNOTE, ZDATA) VALUES (?, ?, ?)");
+  const addNote = db.prepare(
+    "INSERT INTO ZICCLOUDSYNCINGOBJECT (Z_PK, Z_ENT, ZTITLE1, ZSNIPPET, ZMODIFICATIONDATE1, ZISPASSWORDPROTECTED, ZMARKEDFORDELETION, ZFOLDER, ZACCOUNT7, ZNOTEDATA) VALUES (?, 12, ?, ?, ?, ?, ?, ?, 1, ?)",
+  );
+
+  addData.run(100, 10, encodeNoteData("Acme call\nDon’t send the “pilot” deck yet"));
+  addNote.run(10, "Acme call", "Don’t send", appleSec("2026-10-09T14:00:00.000Z"), 0, 0, 3, 100);
+
+  addData.run(101, 11, encodeNoteData("Roadmap\nShip sqlite notes reader"));
+  addNote.run(11, "Roadmap", "Ship sqlite", appleSec("2026-10-08T10:00:00.000Z"), 0, 0, 4, 101);
+
+  addNote.run(12, "Salary", "", appleSec("2026-10-09T15:00:00.000Z"), 1, 0, 4, null);
+
+  addData.run(103, 13, encodeNoteData("Deleted note\nAcme secret"));
+  addNote.run(13, "Deleted note", "Acme", appleSec("2026-10-10T10:00:00.000Z"), 0, 0, 5, 103);
+
+  addData.run(104, 14, encodeNoteData("Marked deleted\nAcme"));
+  addNote.run(14, "Marked deleted", "Acme", appleSec("2026-10-10T11:00:00.000Z"), 0, 1, 4, 104);
+
+  db.close();
+  return () => new DatabaseSync(dbPath, { readOnly: true });
+}
+
+describe("reading Apple Notes directly from NoteStore.sqlite without launching Notes.app", () => {
+  it("searches, reads, and checks access via SQLite with zero osascript calls", async () => {
+    const { run, runs } = osascript(() => {
+      throw new Error("osascript should not run when NoteStore.sqlite is readable");
+    });
+    const openStore = fakeNoteStore();
+    const notes = appleNotes(run, openStore);
+
+    expect(await notesAccess(run, openStore)).toBe("allowed");
+
+    const recent = await notes["notes.search"]({ query: "", limit: 2 });
+    expect(recent).toEqual({
+      notes: [
+        {
+          id: "x-coredata://STORE-UUID-1/ICNote/p12",
+          title: "Salary",
+          folder: "Notes",
+          account: "iCloud",
+          modified: "2026-10-09T15:00:00.000Z",
+          snippet: "",
+          shared: false,
+          locked: true,
+        },
+        {
+          id: "x-coredata://STORE-UUID-1/ICNote/p10",
+          title: "Acme call",
+          folder: "Q4",
+          account: "iCloud",
+          modified: "2026-10-09T14:00:00.000Z",
+          snippet: "Acme call Don’t send the “pilot” deck yet",
+          shared: true,
+          locked: false,
+        },
+      ],
+      more: true,
+    });
+
+    const searched = await notes["notes.search"]({ query: `don't "pilot"`, limit: 10 });
+    expect(searched.notes.map((n) => n.id)).toEqual(["x-coredata://STORE-UUID-1/ICNote/p10"]);
+    expect(searched.more).toBe(false);
+
+    const read = await notes["notes.read"]({ id: "x-coredata://STORE-UUID-1/ICNote/p10" });
+    expect(read).toEqual({
+      note: {
+        id: "x-coredata://STORE-UUID-1/ICNote/p10",
+        title: "Acme call",
+        folder: "Q4",
+        account: "iCloud",
+        modified: "2026-10-09T14:00:00.000Z",
+        shared: true,
+        text: "Acme call\nDon’t send the “pilot” deck yet",
+      },
+    });
+
+    await expect(
+      notes["notes.read"]({ id: "x-coredata://STORE-UUID-1/ICNote/p12" }),
+    ).rejects.toEqual(
+      new DeviceRefused("locked", "“Salary” is locked in Notes, so Atlas can't read it."),
+    );
+    await expect(
+      notes["notes.read"]({ id: "x-coredata://STORE-UUID-1/ICNote/p13" }),
+    ).rejects.toEqual(
+      new DeviceRefused("not_found", "That note isn't in Notes on this Mac any more."),
+    );
+    expect(runs).toEqual([]);
+  });
+
+  it("falls back to JXA osascript when NoteStore.sqlite cannot be opened", async () => {
+    const { run, runs } = osascript(() => ok({ notes: [FOUND], more: false }));
+    const deniedStore = (): DatabaseSync => {
+      throw new Error("EPERM: operation not permitted");
+    };
+
+    const found = await appleNotes(run, deniedStore)["notes.search"]({ query: "Acme", limit: 5 });
+
+    expect(found).toEqual({ notes: [FOUND], more: false });
+    expect(runs).toHaveLength(1);
+    expect(runs[0]?.[3]).toBe(NOTES_SCRIPTS.search);
   });
 });

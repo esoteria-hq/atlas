@@ -475,13 +475,16 @@ def save_speech_model(model_id: str) -> None:
 
 
 def save_voice_preferences(*, language: str | None = None, voice: str | None = None) -> None:
-    """Save the user's speech language (`auto` clears to multilingual auto-detect) and/or voice
-    memo voice under `voice:` in config.yaml, preserving all other voice settings."""
+    """Save the user's speech language (`auto` saved explicitly for multilingual auto-detect;
+    empty resets to the English default) and/or voice memo voice under `voice:` in config.yaml,
+    preserving all other voice settings."""
     current = dict(_section(_load(paths.config_file()), "voice"))
     if language is not None:
         cleaned = language.strip().lower()
-        if not cleaned or cleaned in ("auto", "multi"):
+        if not cleaned:
             current.pop("language", None)
+        elif cleaned in ("auto", "multi"):
+            current["language"] = "auto"
         else:
             current["language"] = cleaned
     if voice is not None:

@@ -86,9 +86,12 @@
 - `voice.speech_model` names the model that hears the user in Dictate, Compose, meetings and
   the recordings and videos they send in chat, by
   its id in `speech_models.CHOICES`, which Settings › Speech writes (`speech.choose`,
-  `config.save_speech_model`). On the engine's own computer: `parakeet-tdt-0.6b-v3` (the default,
-  25 European languages), `parakeet-tdt-0.6b-v2` (English), `nemotron-speech-streaming-en-0.6b`
-  (English) and `nemotron-3.5-asr-streaming-0.6b` (40 and more languages). Sent with the user's
+  `config.save_speech_model`). On the engine's own computer: `nemotron-3.5-asr-streaming-0.6b`
+  (the default, 40 and more languages), `parakeet-tdt-0.6b-v3` (25 European languages),
+  `parakeet-tdt-0.6b-v2` (English) and `nemotron-speech-streaming-en-0.6b` (English).
+  The speech language (`config_voice.voice_language`) defaults to `en` (English) and can be set
+  to an ISO 639-1 code or `auto` for multilingual auto-detect across local multilingual and cloud
+  speech. Sent with the user's
   key: `deepgram-nova-3`, `openai-gpt-transcribe`, `groq-whisper-large-v3-turbo`,
   `elevenlabs-scribe-v3`, `assemblyai-universal-3-6-pro`, `mistral-voxtral-mini-transcribe-3` and
   `gemini-3.5-transcribe` (`voice.cloud_speech`). An id Atlas doesn't know is logged and listens
