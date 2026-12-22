@@ -376,8 +376,9 @@ register(
         "Draw a picture yourself in code and see how it came out: you write one page, it is drawn "
         "to a still picture, and fresh eyes say what they see and what to fix, three looks at "
         "most. Use it when GenerateImage says to, when the user wants a picture drawn in code, or "
-        "to change a picture drawn with it. Only when the user asks for a picture; charts and "
-        "tables are a Canvas or a file. Read the drawing-pictures skill first.\n"
+        "to change a picture drawn with it. Not for a chart or a "
+        "table (a Canvas or a file), and never when the user didn't ask for a picture. Read the "
+        "drawing-pictures skill first.\n"
         "Send html for a new drawing, then the drawing it answers with edits, and finish to keep "
         "it. Returns what was seen; with finish, the picture file, shown under your answer.",
         DrawPictureParams,

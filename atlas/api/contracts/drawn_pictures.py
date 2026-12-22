@@ -8,6 +8,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from atlas.api.contracts.canvases import CanvasRenderParams, CanvasRenderResult
 from atlas.api.contracts.registry_types import MethodContract
 
+type DrawnPictureType = Literal["image/png", "image/jpeg"]
+
 
 class PictureRenderParams(BaseModel):
     """Draw `html`, one page that loads nothing, at `width` by `height` CSS pixels; the picture has
@@ -27,7 +29,7 @@ class PictureRenderResult(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    media_type: Literal["image/png", "image/jpeg"]
+    media_type: DrawnPictureType
     data: str
     errors: list[str]
     cut_off: list[str]

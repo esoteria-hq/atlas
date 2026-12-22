@@ -7271,6 +7271,8 @@ export interface DocSaveResult {
 // goes to the desktop app, which draws it in a hidden, sandboxed window and answers the still
 // picture.
 
+export type DrawnPictureType = "image/png" | "image/jpeg";
+
 /**
  * Draw `html`, one page that loads nothing, at `width` by `height` CSS pixels; the picture has
  * twice as many on each side.
@@ -7287,7 +7289,7 @@ export interface PictureRenderParams {
  * was still drawing (`window.drawing`) when time ran out.
  */
 export interface PictureRenderResult {
-  media_type: "image/png" | "image/jpeg";
+  media_type: DrawnPictureType;
   data: string;
   errors: string[];
   cut_off: string[];
