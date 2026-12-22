@@ -52,6 +52,7 @@ from atlas.harness.loop import RunContext, ToolAnswers, run_turns
 from atlas.harness.named_files import publish_named
 from atlas.harness.openai_transport import OpenAITransport
 from atlas.harness.own_model import TransportContext
+from atlas.harness.plan_pictures import PlanPictures
 from atlas.harness.prompt import Surface, Trigger
 from atlas.harness.run_messages import RunMessages
 from atlas.harness.side_calls import Asking
@@ -197,6 +198,7 @@ class Agent:
         self.status_lines = status_lines.StatusLineDirector(connection, side, status_rt)
         self._looker = Looker(connection, self._transport, effort=eff.vision, clock=clock)
         self._subscription_web = SubscriptionSearcher(connection, clock)
+        self._plan_pictures = PlanPictures(connection)
         self._compressor = Compressor(
             connection,
             self._transport,
@@ -457,7 +459,9 @@ class Agent:
             task, control, pinned, zone, (message_id, pictures), answer_filter, model, resolved
         )
         if not run_kind.kind_of(toolset).sealed:
-            stream = self._follow_run(session_id, stream, trigger, resume_task is None)
+            stream = agent_streams.titled(
+                self._titler, session_id, stream, trigger, new_task=resume_task is None
+            )
         offered = tools_reg.capability_names(tools, catalog)
         return self._wrap_run(
             task, stream, control, (offered, model, message_id, answer_filter is None)
@@ -572,15 +576,6 @@ class Agent:
         )
         return code_remote_prompt.stream_hydrated_turns(run_turns, ctx, hydration)
 
-    def _follow_run(
-        self, sid: str, stream: AsyncIterator[RunEvent], trigger: Trigger, new_task: bool
-    ) -> AsyncIterator[RunEvent]:
-        if new_task and trigger != "compose":
-            return agent_streams.titling_first(self._titler, sid, stream)
-        if trigger != "compose":
-            self._titler.chat_goes_on(sid)
-        return stream
-
     def _tool_context(self, task: tasks.Task, control: RunControl) -> tools_reg.ToolContext:
         mem_writes = "full" if run_kind.started_by_the_user(self._connection, task) else "heard"
         return tools_reg.ToolContext(
@@ -598,6 +593,7 @@ class Agent:
                 cloud_computer=self._cloud_computer,
                 web=self._web,
                 subscription_web=self._subscription_web,
+                plan_pictures=self._plan_pictures,
                 transcriber=self._transcriber,
                 look_at=self._looker.for_session(task.session_id),
                 devices=self._devices,

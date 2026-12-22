@@ -23,9 +23,15 @@ that started a thread with tools and with none.
 At the plan's usage limit (`fake.at_its_limit(resets_at)`, until `fake.plan_resets()`) a turn
 plays nothing and takes no answer: Codex sends the account's rate limits (`account/rateLimits/
 updated`, its window used up and when it resets), an `error` it won't retry and the turn failed
-with `usageLimitExceeded` (the app-server's schema, Codex 0.172.0)."""
+with `usageLimitExceeded` (the app-server's schema, Codex 0.172.0).
+
+A Codex started with its picture tool on (no `--disable image_generation`) plays `fake.picture`'s
+next picture, as the real one does (seen with Codex 0.172.0 and 0.179.0): an `imageGeneration` item,
+its bytes in base64, the pictures it read named in `inputImages`, and a copy saved in Codex's own
+folder. On ChatGPT Free it has no such tool."""
 
 import asyncio
+import base64
 import itertools
 import json
 from collections import deque
@@ -89,6 +95,18 @@ class Step:
         object.__setattr__(self, "parts", parts)
 
 
+@dataclass(frozen=True)
+class Picture:
+    """What Codex's picture tool makes of the next request: `content`, or a failure when None, with
+    the `failure` it names; then Codex's words, `said`. `read`: the files it says it read, when not
+    the reference pictures it was given."""
+
+    content: bytes | None
+    said: str = ""
+    failure: Json | None = None
+    read: tuple[str, ...] | None = None
+
+
 @dataclass
 class Started:
     """One Codex the runner started."""
@@ -116,6 +134,14 @@ class Started:
     @property
     def instructions(self) -> str:
         return str((self.thread or {}).get("baseInstructions") or "")
+
+    @property
+    def switched_off(self) -> set[str]:
+        return {self.argv[at + 1] for at, word in enumerate(self.argv) if word == "--disable"}
+
+    @property
+    def can_make_pictures(self) -> bool:
+        return "image_generation" not in self.switched_off
 
     @property
     def tools(self) -> list[str]:
@@ -172,6 +198,23 @@ class FakeCodex:
     config_plugins: Json = field(default_factory=dict[str, Any])
     config_apps: Json = field(default_factory=dict[str, Any])
     models_list: list[Json] = field(default_factory=list[Json])
+    pictures: deque[Picture | Own | Hold] = field(default_factory=deque[Picture | Own | Hold])
+
+    def picture(
+        self,
+        content: bytes | None,
+        *,
+        said: str = "",
+        failure: Json | None = None,
+        read: tuple[str, ...] | None = None,
+    ) -> None:
+        """Script what Codex's own picture tool makes of the next request (`Picture`)."""
+        self.pictures.append(Picture(content, said, failure, read))
+
+    @property
+    def picture_makers(self) -> list[Started]:
+        """Each thread started on a Codex with its picture tool on."""
+        return [started for started in self.threads if started.can_make_pictures]
 
     def at_its_limit(self, resets_at: float, *, when: Matcher | None = None) -> None:
         """Put the plan at its usage limit until `plan_resets`, for the turns `when` matches
@@ -318,6 +361,8 @@ class _Server:
                     self._play = asyncio.get_running_loop().create_task(
                         self._turn(steps, self._thread_id, self._turn_id)
                     )
+                elif self._current.can_make_pictures and self._fake.plan != "free":
+                    self._play = asyncio.get_running_loop().create_task(self._picture())
                 else:
                     self._answer(self._fake.answered(self._current))
             case "turn/interrupt":
@@ -404,6 +449,38 @@ class _Server:
             self._tell("thread/tokenUsage/updated", {**ids, "tokenUsage": {"last": usage}})
         self._turn_active = False
         self._tell("turn/completed", {"threadId": self._thread_id, "turn": turn})
+
+    async def _picture(self) -> None:
+        ids = {"threadId": self._thread_id, "turnId": self._turn_id}
+        made = self._fake.pictures.popleft()
+        while isinstance(made, Hold):
+            await made.reach()
+            made = self._fake.pictures.popleft()
+        if isinstance(made, Own):
+            self._tell("item/started", {**ids, "item": {"type": made.kind, "id": "own-1"}})
+            return
+        item: Json = {"type": "imageGeneration", "id": "call-1", "failure": made.failure}
+        self._tell("item/started", {**ids, "item": {**item, "status": "in_progress", "result": ""}})
+        if made.content is None:
+            self._tell(
+                "item/completed", {**ids, "item": {**item, "status": "failed", "result": ""}}
+            )
+            self._answer(made.said)
+            return
+        folder = Path(self._started.env["CODEX_HOME"]) / "generated_images" / self._thread_id
+        folder.mkdir(parents=True)
+        (folder / "call-1.png").write_bytes(made.content)
+        given: list[str] = json.loads(self._current.prompt).get("reference_pictures", [])
+        read = given if made.read is None else list(made.read)
+        done: Json = {
+            **item,
+            "status": "completed",
+            "result": base64.b64encode(made.content).decode(),
+            "savedPath": str(folder / "call-1.png"),
+            **({"inputImages": [{"path": path, "sha256": "0"} for path in read]} if read else {}),
+        }
+        self._tell("item/completed", {**ids, "item": done})
+        self._answer("Done.")
 
     async def _turn(self, steps: tuple[Step, ...], thread_id: str, turn_id: str) -> None:
         ids = {"threadId": thread_id, "turnId": turn_id}

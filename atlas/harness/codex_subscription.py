@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
-from atlas import paths
+from atlas import config, paths
 from atlas.harness import codex_program, model_lists, subscription_choice
 from atlas.harness.codex_app_server import CodexBroke
 from atlas.harness.events import MessageComplete, RunEvent
@@ -94,8 +94,21 @@ _MODELS_TTL_SECONDS = 600.0
 _models_cache: dict[SignInFolder, tuple[float, tuple[model_lists.ModelChoice, ...]]] = {}
 
 
+# ChatGPT's plans, by Codex's `planType`, whose Codex has no picture tool
+# (docs/adr/2026-12-22-a-chatgpt-plan-makes-its-own-pictures.md).
+PLANS_WITHOUT_PICTURES = frozenset({"free"})
+# The plan each sign-in was last found on, and when.
+_plans_found: dict[SignInFolder, tuple[float, str | None]] = {}
+
+
 def clear_models_cache() -> None:
     _models_cache.clear()
+    _plans_found.clear()
+
+
+def found_on(sign_in: SignInFolder, plan: str | None) -> None:
+    """Remember the `plan` Codex names for `sign_in` (`makes_pictures`)."""
+    _plans_found[sign_in] = (time.monotonic(), plan)  # real clock: how fresh the plan is
 
 
 @dataclass(frozen=True)
@@ -113,6 +126,28 @@ def chosen(database: sqlite3.Connection | None) -> bool:
     """Whether the profile's chats run on the user's ChatGPT subscription: chosen in Settings ›
     Model, or by config.yaml's `model: chatgpt-subscription` (`subscription_choice`)."""
     return subscription_choice.chosen(database) == "chatgpt"
+
+
+def may_make_pictures(database: sqlite3.Connection | None) -> bool:
+    """Whether pictures may go to the user's ChatGPT plan: the chats run on it, on an Atlas of the
+    user's own, since OpenAI never allows Codex's own sign-in in a hosted service."""
+    return config.self_hosted() and chosen(database)
+
+
+async def makes_pictures(database: sqlite3.Connection | None) -> bool:
+    """Whether the user's ChatGPT plan makes their pictures where no image model is set up, as far
+    as Codex last said: on a plan with the picture tool, or one it doesn't name. Codex is asked at
+    most every ten minutes."""
+    if not may_make_pictures(database):
+        return False
+    sign_in = signed_in_with(database)
+    found = _plans_found.get(sign_in)
+    now = time.monotonic()  # real clock: how fresh the plan is
+    if found is None or now - found[0] >= _MODELS_TTL_SECONDS:
+        _plans_found[sign_in] = (now, None)
+        await check(sign_in)
+        found = _plans_found[sign_in]
+    return found[1] not in PLANS_WITHOUT_PICTURES
 
 
 def signed_in_with(database: sqlite3.Connection | None) -> SignInFolder:
@@ -174,6 +209,7 @@ async def check(sign_in: SignInFolder) -> Checked:
         logger.warning("%s", note)
     match account:
         case "chatgpt":
+            found_on(sign_in, plan)
             named = PlanAccount(email, codex_program.plan_words(plan))
             chosen_models = listed or codex_program.cached_models(sign_in)
             if chosen_models:

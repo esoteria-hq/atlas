@@ -2,6 +2,9 @@
 
 Status: accepted (2026-11-29, ESO-608, phase 4 of `.scratch/claude-subscription/spec.md`).
 
+Amended by `2026-12-22-a-chatgpt-plan-makes-its-own-pictures.md`, which also quotes what OpenAI now
+says of an app driving the user's own Codex.
+
 The ChatGPT half of
 `docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md`, under the
 same rule: the model runs the turn; Atlas decides every action. Many people trying a Self-hosted
