@@ -99,7 +99,8 @@ const INSIDE = {
     await find("Make");
     await main.getByRole("button", { name: /Q4 recap/ }).first().click();
   },
-  "A teammate's chat": () => rail.getByRole("button", { name: /^Atlas(,|$)/ }).first().click(),
+  "A teammate's chat": () => // Whatever the user calls the first one.
+    rail.getByRole("list", { name: "Team" }).getByRole("button").first().click(),
   "A new chat": () => key("Start a new chat").click(),
   Code: async () => {
     await rail.getByRole("button", { name: "Code", exact: true }).click();
