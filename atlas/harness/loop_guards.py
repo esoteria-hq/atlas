@@ -89,9 +89,9 @@ _IDENTICAL_CYCLE_NOTICE = (
 REFUSED_STEP = "Not run: Atlas was repeating itself."
 MESSAGE_FLOOD_STOPPED = "Not run: Atlas was sending too many consecutive messages."
 SEARCHES_SPENT = "Not run: Atlas had searched the web enough for now."
+# What the user reads, so it names no tool; the run's own steps say which one repeated.
 STALLED = (
-    "Paused after repeated {tool} operations returned unchanged results. No new work or evidence "
-    "was produced. Change the source or direction, or explicitly Continue to retry."
+    "I kept getting the same result, so I stopped. Tell me what to try next, or have me try again."
 )
 
 
