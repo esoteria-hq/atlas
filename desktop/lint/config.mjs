@@ -165,6 +165,8 @@ const READS_AGAIN = {
   "src/renderer/api/meeting.ts":
     "follows an open meeting while what was recorded lands, until a read fails",
   "src/renderer/api/coding-jobs.ts": "follows a coding job's steps while it is under way",
+  "src/renderer/api/picture-drafts.ts":
+    "follows a picture's drafts while Atlas draws it, until a read fails",
   "src/renderer/api/chat-extras.ts": "follows the chats' marks, which change as Atlas works",
   "src/renderer/api/documents.ts": "follows the documents while Atlas writes briefs",
   "src/renderer/api/first-discovery.ts": "follows the first discovery until it ends",

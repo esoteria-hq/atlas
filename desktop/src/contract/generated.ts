@@ -7300,6 +7300,21 @@ export interface PicturePartsResult {
   parts: PictureParts | null;
 }
 
+export interface PictureDraftParams {
+  session_id: string;
+}
+
+/** A drawing as it is so far, small: which draft it is, counted from one, and a JPEG. */
+export interface PictureDraftView {
+  number: number;
+  jpeg: string;
+}
+
+/** What a chat is drawing now; None before its first draft and once the picture is kept. */
+export interface PictureDraftResult {
+  draft: PictureDraftView | null;
+}
+
 /**
  * The picture in base64 (a JPEG when its PNG is too big to send), what a user can point at in
  * it, and what went wrong drawing it: the page's own `errors`, the words the picture's edge cuts
@@ -18516,6 +18531,8 @@ export interface RpcMethods {
   "artifact.get": { params: ArtifactParams; result: ArtifactGetResult };
   /** Retained results without waking EC2. */
   "artifact.list": { params: ArtifactListParams; result: ArtifactListResult };
+  /** The picture a chat is drawing in code now, as its latest draft came out. */
+  "artifact.picture_draft": { params: PictureDraftParams; result: PictureDraftResult };
   /** The named parts of a picture Atlas drew in code, and where each is. */
   "artifact.picture_parts": { params: ArtifactParams; result: PicturePartsResult };
   /** Retained PDF preview chunk; a Drive file's pages as it is now. */

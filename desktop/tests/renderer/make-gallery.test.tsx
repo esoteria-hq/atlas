@@ -2,7 +2,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { FakeEngine } from "./fake-engine";
-import { makeBox, makeTask, openMake, publish, tiles } from "./make-world";
+import { makeBox, makeTask, openMake, publish, sentIn, tiles } from "./make-world";
 import { railTo } from "./open-main-window";
 import { atMidday } from "./midday";
 
@@ -125,10 +125,10 @@ it("leads the grid with the make, lit, reads every 3 s, and becomes the piece", 
   const { user } = await openMake(engine);
   await user.type(makeBox(), "a summary of Acme{Enter}");
   const run = await engine.nextRun();
-  const making = await screen.findByText("Atlas is making something.");
-  expect(making).toBeVisible();
+  await waitFor(() => expect(document.querySelector("[data-making]")).not.toBeNull());
   const tile = document.querySelector("[data-making]");
-  expect(tile).not.toBeNull();
+  expect(tile).toHaveTextContent("a summary of Acme");
+  expect(tile).toHaveTextContent("Making it · just started");
   expect(document.querySelectorAll(".dotlight")).toHaveLength(1);
   expect(within(tile as HTMLElement).getByRole("status")).toBeInTheDocument();
   const before = reads(engine);
@@ -139,13 +139,13 @@ it("leads the grid with the make, lit, reads every 3 s, and becomes the piece", 
   await waitFor(() => expect(document.querySelector("[data-making]")).toBeNull());
   expect(tiles()[0]?.getAttribute("aria-label")).toMatch(/^Acme summary\.pdf/);
   expect(tiles()[0]?.closest("li")).toHaveClass("animate-open");
-  expect(screen.queryByText("Atlas is making something.")).toBeNull();
+  expect(document.querySelector("[data-making]")).toBeNull();
   const after = reads(engine);
   await act(() => vi.advanceTimersByTimeAsync(9_000));
   expect(reads(engine)).toBe(after);
 });
 
-it("turns a make that ended with nothing into Atlas's own words, and Try again refills the box", async () => {
+it("turns a make that ended with nothing into Atlas's own words, and Try again asks for it again", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const engine = new FakeEngine();
   const { user } = await openMake(engine);
@@ -166,10 +166,15 @@ it("turns a make that ended with nothing into Atlas's own words, and Try again r
   expect(ended.closest("[role=alert]")).toBeNull();
   expect(screen.getByRole("button", { name: "Open the chat" })).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Try again" }));
-  expect(makeBox()).toHaveValue("the Acme renewal");
-  expect(screen.getByRole("button", { name: "What to make: Deck" })).toBeVisible();
-  await act(() => vi.advanceTimersByTimeAsync(100));
-  expect(engine.calls.filter((method) => method === "prompt.submit")).toHaveLength(1);
+  // The failed job is still the chat's latest until the new one starts: the tile waits on.
+  await act(() => vi.advanceTimersByTimeAsync(2_100));
+  expect(document.querySelector("[data-making]")).not.toBeNull();
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  expect(sentIn(engine, run.sessionId)).toEqual([
+    "Make a deck: the Acme renewal",
+    "Make a deck: the Acme renewal",
+  ]);
+  expect(makeBox()).toHaveValue("");
 });
 
 it("says Atlas has a question while the make's chat waits on the answer, offers the chat alone, and keeps it after the user leaves", async () => {
@@ -186,7 +191,7 @@ it("says Atlas has a question while the make's chat waits on the answer, offers 
   expect(await screen.findByText("Atlas has a question")).toBeVisible();
   expect(screen.getByRole("button", { name: "Open the chat" })).toBeVisible();
   expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-  expect(screen.queryByText("Atlas is making something.")).toBeNull();
+  expect(document.querySelector("[data-making]")).toBeNull();
   const listed = () => engine.calls.filter((method) => method === "task.list").length;
   const quiet = listed();
   await act(() => vi.advanceTimersByTimeAsync(5_000));

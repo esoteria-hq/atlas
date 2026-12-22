@@ -135,7 +135,7 @@ it("counts the hold from the first press, so pressing again every 4 s still make
   await waitFor(() => expect(chats(engine)).toBe(2));
 });
 
-it("Try again on a make that ended at once starts a new make, and once however often it is pressed", async () => {
+it("Try again on a make that ended at once asks once more in its own chat, in one press", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const engine = new FakeEngine();
   const { user } = await openMake(engine);
@@ -145,14 +145,9 @@ it("Try again on a make that ended at once starts a new make, and once however o
   makeTask(engine, run.sessionId, "failed");
   await wait(1_100);
   await user.click(await screen.findByRole("button", { name: "Try again" }));
-  expect(box()).toHaveValue("the Acme renewal");
-
-  await user.type(box(), "{Enter}");
-  await waitFor(() => expect(chats(engine)).toBe(2));
+  await waitFor(() => expect([chats(engine), messages(engine)]).toEqual([1, 2]));
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   expect(box()).toHaveValue("");
-  await user.type(box(), "the Acme renewal{Enter}");
-  await wait(500);
-  expect([chats(engine), messages(engine)]).toEqual([2, 2]);
 });
 
 it("makes twice from two different pictures with the same name, each with its own", async () => {
@@ -215,8 +210,10 @@ it("sends a wide picture with its ratio", async () => {
   await user.click(kindKey());
   await user.click(await screen.findByRole("menuitemradio", { name: "Picture" }));
   await user.click(screen.getByRole("button", { name: "Picture shape: 1:1" }));
-  await user.click(await screen.findByRole("menuitemradio", { name: "16:9" }));
-  await user.type(box(), "a calm harbour{Enter}");
+  await user.click(await screen.findByRole("menuitemradio", { name: "Wide, banner, 16:9" }));
+  // The caret is back in the words: no click between choosing a shape and typing.
+  await waitFor(() => expect(box()).toHaveFocus());
+  await user.keyboard("a calm harbour{Enter}");
   expect((await engine.nextRun()).prompt).toBe("Make a picture: a calm harbour Aspect ratio 16:9.");
 });
 

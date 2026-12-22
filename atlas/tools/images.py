@@ -201,7 +201,10 @@ class GenerateImageParams(BaseModel):
     description: str = Field(description="A detailed description of it.")
     aspect_ratio: Literal["1:1", "4:3", "3:4", "16:9", "9:16"] | None = Field(
         default=None,
-        description="Its shape, when the user asked for one. 1:1 otherwise.",
+        description=(
+            "The shape the user asked for, else what its use calls for: a story 9:16, a banner, "
+            "slide or header 16:9, a poster or cover 3:4. 1:1 otherwise."
+        ),
     )
     filename: str | None = Field(
         default=None,

@@ -10,7 +10,7 @@ import base64
 import io
 from dataclasses import dataclass
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageChops, ImageOps
 
 
 # Optional HEIC and HEIF support (an iPhone's photos) via the `heic` extra (`pillow-heif`, whose
@@ -193,3 +193,43 @@ def _encode(picture: Image.Image, kind: str, **options: int | bool) -> bytes:
 
 def _saved(picture: Image.Image, kind: str, **options: int | bool) -> str:
     return base64.b64encode(_encode(picture, kind, **options)).decode()
+
+
+def small_jpeg(data: str, side: int) -> str:
+    """A picture (base64) at most `side` pixels long, as a JPEG in base64, to show while the real
+    one is on its way. CPU-bound. Raises Unreadable."""
+    seen = _rgb(base64.b64decode(data))
+    seen.thumbnail((side, side))
+    return _saved(seen, "JPEG", quality=JPEG_QUALITY)
+
+
+# A pixel moved when its colour did by more than this in any channel, of 255: more than a JPEG's
+# noise, less than a shade a person would notice.
+_MOVED = 20
+_PIXELS_TO_A_CELL = 6
+
+
+def moved_by_cell(before: bytes, after: str, columns: int, rows: int) -> list[float]:
+    """How much of each cell of a grid laid over two pictures (the second in base64) differs, from
+    0 to 1, row by row. CPU-bound. Raises Unreadable."""
+    size = (columns * _PIXELS_TO_A_CELL, rows * _PIXELS_TO_A_CELL)
+    old, new = (
+        _rgb(content).resize(size, Image.Resampling.BOX)
+        for content in (before, base64.b64decode(after))
+    )
+    red, green, blue = ImageChops.difference(old, new).split()
+    most = ImageChops.lighter(ImageChops.lighter(red, green), blue)
+    changed = most.point([0] * (_MOVED + 1) + [255] * (255 - _MOVED))
+    # A cell's mean is the share of its pixels that moved.
+    shares = changed.resize((columns, rows), Image.Resampling.BOX).tobytes()
+    return [share / 255 for share in shares]
+
+
+def _rgb(content: bytes) -> Image.Image:
+    try:
+        with Image.open(io.BytesIO(content), formats=_READ) as picture:
+            return picture.convert("RGB")
+    except Image.DecompressionBombError as error:
+        raise Unreadable("it has too many pixels to open") from error
+    except (OSError, ValueError) as error:
+        raise Unreadable("its bytes aren't a picture Atlas can read") from error

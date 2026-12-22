@@ -60,7 +60,7 @@ export const MAKE_WORDS = {
   couldNotMake: "Atlas couldn't make this.",
   openChat: "Open the chat",
   tryAgain: "Try again",
-  makingSomething: "Atlas is making something.",
+  dismiss: "Dismiss",
   spaceNearlyFull: "Atlas's file space is nearly full.",
   manage: "Manage",
   today: "Today",
@@ -71,6 +71,9 @@ export const MAKE_WORDS = {
   versions: "Versions",
   details: "Details",
   reviseHint: "Say what to change and Atlas will save a new version.",
+  justStarted: "just started",
+  draftOf: (number: number) => `Draft ${number}`,
+  draftAlt: "The picture so far",
   thisSpot: "This spot",
   partsLabel: "Parts of the picture",
   moreParts: "More",
@@ -121,15 +124,18 @@ export const MAKE_WORDS = {
   libraryNoSearchMatch: "No library items match that search.",
 } as const;
 
-export const makingLine = (word: string | null): string =>
-  word ? `Atlas is making a ${word.toLowerCase()}.` : MAKE_WORDS.makingSomething;
-
 export const versionsWords = (count: number): string | null =>
   count > 1 ? `${count} versions` : null;
 
 export const versionShort = (count: number): string | null => (count > 1 ? `v${count}` : null);
 
 export const changeVersionHeading = (number: number): string => `Change version ${number}`;
+
+/** How long a make has gone on: "just started", then whole minutes. */
+export function soFar(startedAt: number, now: number): string {
+  const minutes = Math.floor((now - startedAt) / 60_000);
+  return minutes < 1 ? MAKE_WORDS.justStarted : `${minutes} min`;
+}
 
 /** What is changing, by the names of what was pointed at: "Changing T-shirt and field." */
 export function changingLine(targets: readonly string[]): string {

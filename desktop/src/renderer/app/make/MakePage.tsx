@@ -1,7 +1,7 @@
 // Make: the studio header, the ask box with prompt chips, clean two-tone paper covers, and a
 // full-width focus reader when a piece is opened.
 import { useStore } from "@nanostores/react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { ArtifactView, CanvasSelection } from "../../../contract/generated";
 import { useEngine } from "../../api/engine-context";
@@ -9,7 +9,6 @@ import { useModelOff } from "../../api/health";
 import { imageQuery } from "../../api/image";
 import { ALL_PUBLISHED_KEY, allPublishedQuery, chatOf, openFile } from "../../api/published-files";
 import { useSkills } from "../../api/skills";
-import { Orb } from "../../components/orb/Orb";
 import { Page, Tabs } from "../../components/page";
 import { useSaid } from "../../components/say";
 import { every, nextFrame } from "../../lib/timers";
@@ -37,7 +36,6 @@ import {
   kindById,
   kindsFor,
   type MakeKind,
-  makingWord,
   mediaKind,
   type Ratio,
   RATIOS,
@@ -46,7 +44,7 @@ import {
   type VideoDuration,
   type VideoRatio,
 } from "./kinds";
-import { forgetMade, type MadeHere, useMadeHere } from "./made-here";
+import { forgetMade, type MadeHere, markFailed, makeAgain, useMadeHere } from "./made-here";
 import { MakeBox, referencesOf } from "./MakeBox";
 import { MakeModelStrip } from "./MakeModelStrip";
 import {
@@ -55,7 +53,6 @@ import {
   MAKE_PROMPTS,
   MAKE_WORDS,
   type MakePrompt,
-  makingLine,
 } from "./make-words";
 import { type Piece, piecesFrom, waitingMakes } from "./pieces";
 import { PieceView } from "./PieceView";
@@ -70,6 +67,15 @@ const CLICK_ONLY = /^(delete|remove|save (it )?to (my )?drive)\b/i;
 export const MAKING_EVERY_MS = 3_000;
 
 type MakeMode = "create" | "library";
+
+/** What was typed and chosen when the user last left Make, back in the box when they return. */
+interface Draft {
+  readonly kind: MakeKind;
+  readonly ratio: Ratio;
+  readonly words: string;
+  readonly files: File[];
+}
+const drafts = new WeakMap<QueryClient, Draft>();
 
 const MAKE_VIEW_TABS: readonly { key: MakeMode; label: string }[] = [
   { key: "create", label: MAKE_WORDS.createTab },
@@ -87,13 +93,14 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     (skill) => skill.name === TOOL_SKILL && skill.enabled === true && skill.problem === null,
   );
   const kinds = kindsFor(useServedKinds(reads.makeKinds), true, toolOffered);
-  const [kind, setKind] = useState<MakeKind>(ANY);
-  const [ratio, setRatio] = useState<Ratio>(DEFAULT_RATIO);
+  const [left] = useState(() => drafts.get(queries));
+  const [kind, setKind] = useState<MakeKind>(left?.kind ?? ANY);
+  const [ratio, setRatio] = useState<Ratio>(left?.ratio ?? DEFAULT_RATIO);
   const [videoRatio, setVideoRatio] = useState<VideoRatio>(DEFAULT_VIDEO_RATIO);
   const [videoDuration, setVideoDuration] = useState<VideoDuration>(DEFAULT_VIDEO_DURATION);
   const [audioVoice, setAudioVoice] = useState<AudioVoice>(DEFAULT_AUDIO_VOICE);
-  const [words, setWords] = useState("");
-  const [files, setFiles] = useState<File[]>([]);
+  const [words, setWords] = useState(left?.words ?? "");
+  const [files, setFiles] = useState<File[]>(left?.files ?? []);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [again, setAgain] = useState<string | null>(null);
   const [revising, setRevising] = useState(false);
@@ -205,18 +212,15 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     });
   }, [reading, refetch]);
 
-  const leaving = useRef<{ ended: ReadonlySet<string>; waiting: readonly MadeHere[] }>({
-    ended,
-    waiting,
-  });
+  // Words typed to change an opened piece are about that piece, not the next thing to make.
+  const draft = opened || site ? undefined : { kind, ratio, words, files };
+  const leaving = useRef(draft);
   useEffect(() => {
-    leaving.current = { ended, waiting };
+    leaving.current = draft;
   });
   useEffect(
     () => () => {
-      const { ended: gone, waiting: still } = leaving.current;
-      const ids = still.filter((made) => made.failed || gone.has(made.id)).map((made) => made.id);
-      if (ids.length) forgetMade(queries, new Set(ids));
+      if (leaving.current) drafts.set(queries, leaving.current);
     },
     [queries],
   );
@@ -289,7 +293,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
         kind: mediaKind(kind, videoRatio, videoDuration, audioVoice),
         ratio: kind.id === "video" ? videoRatio : ratio,
         words,
-        files: kind.id === "picture" ? files : [],
+        files: kind.id === "picture" || kind.id === "any" ? files : [],
         ...(again ? { after: again } : {}),
       },
     );
@@ -349,7 +353,15 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     focusBoxEnd();
   };
 
-  const tryAgain = (made: MadeHere) => {
+  const tryAgain = (made: MadeHere, past?: string) => {
+    // Its chat holds the words and the pictures sent with them: ask it again there, in one press.
+    const asked = askOf(kindById(made.kind, kinds), made.words, made.ratio);
+    const failed = (why: string) => markFailed(queries, made.id, why);
+    if (made.session && sendToPiece({ engine }, made.session, asked, failed)) {
+      makeAgain(queries, made.id, past);
+      setEnded((was) => new Set([...was].filter((id) => id !== made.id)));
+      return;
+    }
     setAgain(made.id);
     setKind(kindById(made.kind, kinds));
     setRatio(RATIOS.find((one) => one === made.ratio) ?? DEFAULT_RATIO);
@@ -411,12 +423,13 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   };
 
   const deleted = () => {
+    // Nothing is left of it to wait for or make again.
+    if (opened?.made) forgetMade(queries, new Set([opened.made.id]));
     const at = pieces.findIndex((piece) => piece.id === (opened?.id ?? openId));
     const next = pieces[at + 1] ?? pieces[at - 1];
     close(next?.id ?? null);
   };
 
-  const newest = making[0];
   const disabled = offline || modelOff;
 
   if (opened && shownId) {
@@ -516,7 +529,6 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
           )}
         </div>
       }
-      line={newest ? <MakingLine text={makingLine(makingWord(newest.kind))} /> : undefined}
     >
       {siteId ? (
         <>
@@ -614,21 +626,11 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
             onOpen={open}
             onEnded={onEnded}
             onTryAgain={tryAgain}
+            onDismiss={(made) => forgetMade(queries, new Set([made.id]))}
           />
         </>
       )}
     </Page>
-  );
-}
-
-function MakingLine({ text }: { text: string }) {
-  return (
-    <div className="flex min-h-12 items-center gap-3" role="status">
-      <span className="flex-none">
-        <Orb size={24} state="working" />
-      </span>
-      <p className="m-0 text-body text-ink">{text}</p>
-    </div>
   );
 }
 

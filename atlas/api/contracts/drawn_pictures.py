@@ -43,6 +43,29 @@ class PicturePartsResult(BaseModel):
     parts: PictureParts | None
 
 
+class PictureDraftParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str = Field(min_length=1, max_length=100)
+
+
+class PictureDraftView(BaseModel):
+    """A drawing as it is so far, small: which draft it is, counted from one, and a JPEG."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    number: int
+    jpeg: str
+
+
+class PictureDraftResult(BaseModel):
+    """What a chat is drawing now; None before its first draft and once the picture is kept."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    draft: PictureDraftView | None
+
+
 class PictureRenderResult(BaseModel):
     """The picture in base64 (a JPEG when its PNG is too big to send), what a user can point at in
     it, and what went wrong drawing it: the page's own `errors`, the words the picture's edge cuts

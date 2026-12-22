@@ -1,6 +1,6 @@
 // Make's box: one line holding focus on arrival, with the kind key and, for a picture, ratio and
 // references.
-import type { FormEvent, KeyboardEvent, Ref } from "react";
+import type { ClipboardEvent, DragEvent, FormEvent, KeyboardEvent, Ref } from "react";
 import { useRef } from "react";
 import { AskFrame, AskSend } from "../../components/ask-frame";
 import { Icon } from "../../components/icon";
@@ -19,6 +19,7 @@ import { appendMarkupPrompt } from "../../lib/image-markup";
 import { type CanvasSelection, REFERENCE_PICTURES } from "../../../contract/generated";
 import { FileChips, type MessageFiles, PickedChip } from "../session";
 import {
+  asksForPicture,
   AUDIO_VOICES,
   type AudioVoice,
   DEFAULT_AUDIO_VOICE,
@@ -26,7 +27,9 @@ import {
   DEFAULT_VIDEO_RATIO,
   KIND_KEY_CH,
   type MakeKind,
+  RATIO_WORDS,
   RATIOS,
+  ratioFrame,
   type Ratio,
   sentenceKind,
   VIDEO_DURATIONS,
@@ -156,11 +159,30 @@ export function MakeBox({
     event.preventDefault();
     row.focus();
   };
-  const picture = kind.id === "picture" && !changing;
+  // Anything still offers a picture's shape and references once the words ask for one.
+  const picture =
+    !changing &&
+    (kind.id === "picture" ||
+      (kind.id === "any" && (asksForPicture(words) || references.files.length > 0)));
+  const addPictures = (event: ClipboardEvent | DragEvent, given: DataTransfer) => {
+    if (changing || disabled || !given.files.length) return;
+    event.preventDefault();
+    references.add(Array.from(given.files));
+  };
+  const toField = () => {
+    if (fieldRef && typeof fieldRef === "object") fieldRef.current?.focus();
+  };
   const video = kind.id === "video" && !changing;
   const audio = kind.id === "audio" && !changing;
   return (
-    <div className="flex flex-col">
+    <div
+      className="flex flex-col"
+      onPaste={(event) => addPictures(event, event.clipboardData)}
+      onDragOver={(event) => {
+        if (!changing && !disabled) event.preventDefault();
+      }}
+      onDrop={(event) => addPictures(event, event.dataTransfer)}
+    >
       {changing && picked && (
         <PickedChip picked={picked} {...(onUnpick !== undefined ? { onRemove: onUnpick } : {})} />
       )}
@@ -172,6 +194,7 @@ export function MakeBox({
             onKind={onKind}
             disabled={disabled}
             needsSetup={needsSetup}
+            onPicked={toField}
           />
         )}
         {changing && holds && (
@@ -182,7 +205,9 @@ export function MakeBox({
             {holds}
           </span>
         )}
-        {picture && <RatioKey ratio={ratio} onRatio={onRatio} disabled={disabled} />}
+        {picture && (
+          <RatioKey ratio={ratio} onRatio={onRatio} disabled={disabled} onPicked={toField} />
+        )}
         {picture && <ReferencesKey references={references} disabled={disabled} />}
         {video && onVideoRatio && (
           <OptionKey
@@ -260,13 +285,16 @@ function KindKey({
   onKind,
   disabled,
   needsSetup,
+  onPicked,
 }: {
   kinds: readonly MakeKind[];
   kind: MakeKind;
   onKind: (kind: MakeKind) => void;
   disabled: boolean;
   needsSetup?: ReadonlySet<string> | undefined;
+  onPicked: () => void;
 }) {
+  const back = useBackToField(onPicked);
   const ready = kinds.filter((one) => !one.coming);
   const coming = kinds.filter((one) => one.coming);
   return (
@@ -286,12 +314,18 @@ function KindKey({
           <Icon name="down" size="xs" className="size-2.5 text-ink-3" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" aria-label={MAKE_WORDS.kindLabel}>
+      <DropdownMenuContent
+        align="start"
+        aria-label={MAKE_WORDS.kindLabel}
+        onCloseAutoFocus={back.closed}
+      >
         <DropdownMenuRadioGroup
           value={kind.id}
           onValueChange={(id) => {
             const picked = ready.find((one) => one.id === id);
-            if (picked) onKind(picked);
+            if (!picked) return;
+            back.picked();
+            onKind(picked);
           }}
         >
           {ready.map((one) => {
@@ -343,11 +377,14 @@ function RatioKey({
   ratio,
   onRatio,
   disabled,
+  onPicked,
 }: {
   ratio: Ratio;
   onRatio: (ratio: Ratio) => void;
   disabled: boolean;
+  onPicked: () => void;
 }) {
+  const back = useBackToField(onPicked);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -365,22 +402,63 @@ function RatioKey({
           <Icon name="down" size="xs" className="size-2.5 text-ink-3" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" aria-label={MAKE_WORDS.ratioLabel}>
+      <DropdownMenuContent
+        align="start"
+        aria-label={MAKE_WORDS.ratioLabel}
+        onCloseAutoFocus={back.closed}
+      >
         <DropdownMenuRadioGroup
           value={ratio}
           onValueChange={(picked) => {
             const one = RATIOS.find((r) => r === picked);
-            if (one) onRatio(one);
+            if (!one) return;
+            back.picked();
+            onRatio(one);
           }}
         >
           {RATIOS.map((one) => (
-            <DropdownMenuRadioItem key={one} value={one}>
-              {one}
+            <DropdownMenuRadioItem key={one} value={one} aria-label={`${RATIO_WORDS[one]}, ${one}`}>
+              <span className="flex flex-1 items-center gap-2.5">
+                <ShapeMark ratio={one} />
+                <span className="flex-1">{RATIO_WORDS[one]}</span>
+                <span className="text-faint text-ink-3 tabular-nums">{one}</span>
+              </span>
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** After a choice the caret is back in the words, so typing and Return go on; a menu closed
+ * without one gives focus back to its key, as menus do. */
+function useBackToField(toField: () => void) {
+  const chose = useRef(false);
+  return {
+    picked: () => {
+      chose.current = true;
+    },
+    closed: (event: Event) => {
+      if (!chose.current) return;
+      chose.current = false;
+      event.preventDefault();
+      toField();
+    },
+  };
+}
+
+/** The shape itself, drawn. */
+function ShapeMark({ ratio }: { ratio: Ratio }) {
+  const [w, h] = ratioFrame(ratio);
+  const long = Math.max(w, h);
+  return (
+    <span aria-hidden="true" className="grid size-4 flex-none place-items-center">
+      <i
+        className="block rounded-[2px] shadow-[inset_0_0_0_1.5px_var(--color-ink-3)]"
+        style={{ width: `${(16 * w) / long}px`, height: `${(16 * h) / long}px` }}
+      />
+    </span>
   );
 }
 

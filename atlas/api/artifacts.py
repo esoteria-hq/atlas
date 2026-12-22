@@ -32,7 +32,13 @@ from atlas.api.contracts.artifacts import (
     DriveFileView,
     DrivePlaceView,
 )
-from atlas.api.contracts.drawn_pictures import PictureParts, PicturePartsResult
+from atlas.api.contracts.drawn_pictures import (
+    PictureDraftParams,
+    PictureDraftResult,
+    PictureDraftView,
+    PictureParts,
+    PicturePartsResult,
+)
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import rpc
 from atlas.api.routines import Connection
@@ -56,6 +62,7 @@ from atlas.store import (
     published_files,
     tasks,
 )
+from atlas.tools import draw_picture
 from atlas.work_areas import WorkArea
 
 _UNSET = object()
@@ -347,6 +354,15 @@ async def picture_parts(connection: Connection, params: ArtifactParams) -> Pictu
         return PicturePartsResult(parts=None)
 
 
+async def picture_draft(connection: Connection, params: PictureDraftParams) -> PictureDraftResult:
+    """The drawing a chat is working on, so the user sees it come along."""
+    del connection
+    draft = draw_picture.draft_of(params.session_id)
+    return PictureDraftResult(
+        draft=draft and PictureDraftView(number=draft.number, jpeg=draft.jpeg)
+    )
+
+
 ARTIFACT_ANSWERS = (
     rpc("artifact.publish", publish_task_file, "Publish a retained task file."),
     rpc("artifact.list", list_files, "Retained results without waking EC2."),
@@ -356,6 +372,11 @@ ARTIFACT_ANSWERS = (
         "artifact.read",
         read_file,
         "A bounded published file chunk; a Drive file's Office file as it is now.",
+    ),
+    rpc(
+        "artifact.picture_draft",
+        picture_draft,
+        "The picture a chat is drawing in code now, as its latest draft came out.",
     ),
     rpc(
         "artifact.picture_parts",

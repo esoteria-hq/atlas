@@ -6,6 +6,7 @@ import io
 import pytest
 from PIL import Image, ImageDraw
 
+from atlas import pictures
 from atlas.tools.picture_changes import Parts, moved
 
 # Twelve by eight cells: a field below, a boy standing in it, his shirt on him.
@@ -60,5 +61,5 @@ def test_a_picture_kept_as_a_jpeg_has_not_moved() -> None:
 
 
 def test_a_picture_that_cannot_be_opened_raises() -> None:
-    with pytest.raises(OSError):
+    with pytest.raises(pictures.Unreadable):
         _moved(b"not a picture")

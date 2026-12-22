@@ -104,6 +104,34 @@ class _Drawn(BaseModel):
 _drafts: OrderedDict[str, _Draft] = OrderedDict()
 
 
+@dataclass(frozen=True)
+class DraftShown:
+    """A drawing as it last came out, small enough to show while the next is drawn."""
+
+    number: int
+    jpeg: str
+
+
+# What each chat is drawing, until it is kept: for the user to watch, never the model.
+_shown: OrderedDict[str, DraftShown] = OrderedDict()
+_SHOWN_SIDE = 900
+
+
+def draft_of(session_id: str) -> DraftShown | None:
+    return _shown.get(session_id)
+
+
+async def _show(session_id: str, drawn: _Drawn) -> None:
+    before = _shown.pop(session_id, None)
+    try:
+        jpeg = await asyncio.to_thread(pictures.small_jpeg, drawn.data, _SHOWN_SIDE)
+    except pictures.Unreadable:
+        return
+    _shown[session_id] = DraftShown(before.number + 1 if before else 1, jpeg)
+    while len(_shown) > _MOST_DRAFTS:
+        _shown.popitem(last=False)
+
+
 class PictureEdit(BaseModel):
     old_string: str = Field(min_length=1, description="Exact text in the page, found once.")
     new_string: str = Field(description="What takes its place.")
@@ -134,7 +162,8 @@ class DrawPictureParams(BaseModel):
     aspect_ratio: Ratio | None = Field(
         default=None,
         description=(
-            "Only when the user asked for a shape; it is 1:1 otherwise. In CSS pixels 1:1 is "
+            "The shape the user asked for, else what its use calls for: a story 9:16, a banner, "
+            "slide or header 16:9, a poster or cover 3:4; 1:1 otherwise. In CSS pixels 1:1 is "
             "1080x1080, 4:3 1200x900, 3:4 900x1200, 16:9 1280x720, 9:16 720x1280. The kept "
             "picture has twice as many each way."
         ),
@@ -205,6 +234,7 @@ async def _answered(
     elif draft.looks >= _LOOKS:
         said["message"] = "No looks are left. Call DrawPicture with this drawing and finish true."
     else:
+        await _show(context.session_id, drawn)
         draft.looks += 1
         left = _LOOKS - draft.looks
         said["seen"] = await _looked_at(drawn, context)
@@ -222,7 +252,7 @@ async def _changed(before: bytes, after: str, parts: _Parts) -> JsonObject | str
     on_grid = Parts(parts.names, parts.columns, parts.rows, parts.runs)
     try:
         share = await asyncio.to_thread(moved, before, after, on_grid)
-    except OSError as error:
+    except pictures.Unreadable as error:
         return f"It couldn't be measured: {error}"
     return {
         "percent_of_each_part": share,
@@ -397,6 +427,7 @@ def _keep(
     except (ValueError, OSError) as error:
         return tool_error(f"The picture was drawn but couldn't be kept: {error}")
     _drafts.pop(drawing, None)
+    _shown.pop(context.session_id, None)
     return json.dumps(
         {
             "file": asdict(file),
