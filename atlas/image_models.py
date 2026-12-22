@@ -204,6 +204,20 @@ MOST_REFERENCES = max(model.references for model in CHOICES)
 UNCHOSEN: ImageModel = GPT_IMAGE_2
 
 
+# The model the user's ChatGPT plan makes pictures with, through their own Codex, and the most
+# pictures it makes one from (docs/adr/2026-12-22-a-chatgpt-plan-makes-its-own-pictures.md).
+PLAN_MODEL = "gpt-image-2"
+PLAN_REFERENCES = 5
+
+
+class PlanPictureFailed(Exception):
+    """The user's ChatGPT plan made no picture; the message says why, in the user's words."""
+
+
+class PlanHasNoPictures(PlanPictureFailed):
+    """The user's ChatGPT plan makes no pictures at all, so making one needs an image model."""
+
+
 def for_provider(provider_id: ProviderId, model_name: str | None = None) -> ImageModel:
     """Resolve `model_name` under `provider_id`, returning the built-in default when blank or
     equal to the provider's default model id."""

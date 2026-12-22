@@ -8421,11 +8421,13 @@ export interface ImageModelView {
 /**
  * Every model Atlas can make pictures with, in the order Settings lists them, and the id of
  * the one it makes them with now. With none (`chosen` null), Atlas `draws` pictures itself in
- * code while its chats run on Claude; else a picture asked for says to pick one here.
+ * code while its chats run on Claude, and the user's ChatGPT plan makes them where the chats run
+ * `on_plan`; else a picture asked for says to pick one here.
  */
 export interface ImageView {
   chosen: string | null;
   draws?: boolean;
+  on_plan?: boolean;
   models: ImageModelView[];
 }
 
@@ -19068,7 +19070,8 @@ export interface RpcMethods {
   "image.choose": { params: ImageModelParams; result: ImageView };
   /**
    * Every model Atlas can make pictures with, each with whether its provider's key is there and
-   * where from, and the one in use (none: nobody is set up). Never a key.
+   * where from, and the one in use, or with none whether the user's ChatGPT plan makes them. Never
+   * a key.
    */
   "image.get": { params: ImageGetParams; result: ImageView };
   /**

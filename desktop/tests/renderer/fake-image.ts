@@ -34,6 +34,8 @@ export class FakeImage {
   chosen: string | null = null;
   /** Whether Atlas draws pictures itself, as on Claude with none chosen. */
   draws = false;
+  /** Whether the user's ChatGPT plan makes the pictures, with none chosen. */
+  onPlan = false;
   readonly models: ImageModelView[] = [
     model("openai-gpt-image-2", "GPT Image 2", "openai", "OpenAI"),
     model("xai-grok-imagine-image-2.0", "Grok Imagine 2.0", "xai", "xAI"),
@@ -112,6 +114,11 @@ export class FakeImage {
   }
 
   private view(): ImageView {
-    return structuredClone({ chosen: this.chosen, draws: this.draws, models: this.models });
+    return structuredClone({
+      chosen: this.chosen,
+      draws: this.draws,
+      on_plan: this.onPlan,
+      models: this.models,
+    });
   }
 }

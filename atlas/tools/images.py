@@ -3,11 +3,14 @@
 file, which the chat shows under the answer, and costed as a model call: held and settled against
 the task's spending (`allowances`), and recorded as a traced call of its run (`paid_calls`), which
 the run's Trace, `atlas cost` and the spend alarm read
-(docs/adr/2026-12-07-the-user-picks-who-makes-atlass-pictures.md)."""
+(docs/adr/2026-12-07-the-user-picks-who-makes-atlass-pictures.md). With no image model set up, a
+profile whose chats run on the user's ChatGPT plan has that plan make it, at no cost to record
+(docs/adr/2026-12-22-a-chatgpt-plan-makes-its-own-pictures.md)."""
 
 import asyncio
 import hashlib
 import json
+from collections.abc import Sequence
 from dataclasses import asdict
 from datetime import UTC
 from pathlib import Path
@@ -16,7 +19,15 @@ from typing import Literal, cast
 from pydantic import BaseModel, Field
 
 from atlas import image_models, provider_keys
-from atlas.image_models import MOST_REFERENCES, RATIOS, ImageModel, Ratio
+from atlas.image_models import (
+    MOST_REFERENCES,
+    PLAN_MODEL,
+    PLAN_REFERENCES,
+    RATIOS,
+    PlanHasNoPictures,
+    PlanPictureFailed,
+    Ratio,
+)
 from atlas.integrations import image_providers
 from atlas.integrations.image_providers import (
     MOST_REFERENCE_BYTES,
@@ -37,6 +48,7 @@ from atlas.tools.registry import (
     schema_from_model,
     tool_error,
 )
+from atlas.tools.services import PlanPictureMaker
 
 NO_ONE_MAKES_PICTURES = (
     "Atlas can't make pictures yet: nobody is set up to make them. "
@@ -62,16 +74,10 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
     model = image_models.in_use()
     key = provider_keys.value(model.key) if model else None
     if model is None or key is None:
-        if "DrawPicture" in context.catalog.offered and model_keys.runs_on_claude(context.database):
-            return json.dumps({"message": DRAW_IT})
-        if (
-            asked := missing_model.model_setup_card_instead(
-                context, "image", "to generate your picture"
-            )
-        ) is not None:
-            return asked
-        return tool_error(NO_ONE_MAKES_PICTURES)
-    references = await _references(args.get("reference_images"), model, context)
+        return await _made_with_no_model(description, ratio, args, context)
+    references = await _references(
+        args.get("reference_images"), model.name, model.references, context
+    )
     if isinstance(references, str):
         return tool_error(references)
     held = image_providers.most_cost(model, description, len(references))
@@ -120,19 +126,90 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
         ),
         now=context.clock().timestamp(),
     )
+    return _published(made.content, made.media_type, args, context)
+
+
+async def _made_with_no_model(
+    description: str, ratio: Ratio, args: JsonObject, context: ToolContext
+) -> str:
+    """What stands in for an image model: Atlas's own drawing on Claude, else the user's ChatGPT
+    plan where their chats run on it, else the setup card."""
+    if "DrawPicture" in context.catalog.offered and model_keys.runs_on_claude(context.database):
+        return json.dumps({"message": DRAW_IT})
+    plan = context.services.plan_pictures
+    if plan is not None and plan.available():
+        return await _made_on_the_plan(plan, description, ratio, args, context)
+    return _asked_for_a_model(context)
+
+
+def _asked_for_a_model(context: ToolContext) -> str:
+    """The Model setup card in a chat, or in words where a card can't show."""
+    asked = missing_model.model_setup_card_instead(context, "image", "to generate your picture")
+    return asked or tool_error(NO_ONE_MAKES_PICTURES)
+
+
+async def _made_on_the_plan(
+    plan: PlanPictureMaker,
+    description: str,
+    ratio: Ratio,
+    args: JsonObject,
+    context: ToolContext,
+) -> str:
+    references = await _references(
+        args.get("reference_images"), "Your ChatGPT plan", PLAN_REFERENCES, context
+    )
+    if isinstance(references, str):
+        return tool_error(references)
+    traced = paid_calls.begin(
+        context.database,
+        kind="image",
+        provider="ChatGPT plan",
+        model=PLAN_MODEL,
+        words=description,
+        now=context.clock().timestamp(),
+    )
+    try:
+        content = await plan.make(description, ratio, [each.content for each in references])
+    except PlanPictureFailed as failed:
+        paid_calls.failed(
+            traced,
+            status=None,
+            message=str(failed),
+            cost_usd=0.0,
+            now=context.clock().timestamp(),
+        )
+        if isinstance(failed, PlanHasNoPictures):
+            return _asked_for_a_model(context)
+        return tool_error(str(failed))
+    except BaseException:
+        paid_calls.cut(traced, now=context.clock().timestamp())
+        raise
+    paid_calls.answered(
+        traced,
+        made=f"a {ratio} picture of {len(content):,} bytes",
+        usage=Usage(),
+        now=context.clock().timestamp(),
+    )
+    return _published(content, "image/png", args, context)
+
+
+def _published(content: bytes, media_type: str, args: JsonObject, context: ToolContext) -> str:
+    """The picture kept as the task's file, which the chat shows, unless the task stopped."""
+    task = context.run_state.task
+    assert task is not None
     if not tasks.owned(context.database, task, now=context.clock().timestamp()) or (
         context.run_state.stopped and context.run_state.stopped.is_set()
     ):
         return tool_error("The task stopped before the picture could be kept.")
-    name = picture_name(text(args, "filename"), made.media_type, context)
+    name = picture_name(text(args, "filename"), media_type, context)
     try:
         file = published_files.publish(
             context.database,
             task_id=task.id,
             session_id=context.session_id,
             name=name,
-            content=made.content,
-            digest=hashlib.sha256(made.content).hexdigest(),
+            content=content,
+            digest=hashlib.sha256(content).hexdigest(),
             now=context.clock().timestamp(),
         )
     except (ValueError, OSError) as error:
@@ -148,17 +225,17 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
 
 
 async def _references(
-    ids: object, model: ImageModel, context: ToolContext
-) -> list[Reference] | str:
+    ids: object, maker: str, most: int, context: ToolContext
+) -> Sequence[Reference] | str:
     """The pictures `ids` name, each one the user sent in this chat or one Atlas published; else
-    why not, naming the first that isn't, or the most `model` makes a picture from."""
+    why not, naming the first that isn't, or the `most` the `maker` makes a picture from."""
     if ids is None:
         return []
     if not isinstance(ids, list):
         return "reference_images is a list of file ids."
     named = [str(each) for each in cast(list[object], ids)]
-    if len(named) > model.references:
-        return f"{model.name} makes a picture from at most {model.references} reference pictures."
+    if len(named) > most:
+        return f"{maker} makes a picture from at most {most} reference pictures."
     references: list[Reference] = []
     for file_id in named:
         found = await _reference(file_id, context)
