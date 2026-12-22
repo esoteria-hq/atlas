@@ -1,11 +1,11 @@
 // Starting a piece: the ask goes to Atlas in a chat of its own without leaving the page.
 import type { QueryClient } from "@tanstack/react-query";
-import type { CanvasSelection } from "../../../contract/generated";
+import type { CanvasSelection, ReviewComment } from "../../../contract/generated";
 import type { RequestKey } from "../../../shared/request-keys";
 import { ASKED_AGAIN_MS, type EngineClient, reason } from "../../api";
 import { sendFiles } from "../../store/chat-files";
 import { submitOnce } from "../../store/sent-once";
-import { askOf, type MakeKind, type Ratio } from "./kinds";
+import { askOf, type MakeKind, type Shape } from "./kinds";
 import { markFailed, placeSession, recordOrResume } from "./made-here";
 
 export interface PieceTo {
@@ -16,7 +16,7 @@ export interface PieceTo {
 
 export interface PieceAsk {
   kind: MakeKind;
-  ratio: Ratio;
+  ratio: Shape;
   words: string;
   files: readonly File[];
   /** The make whose Try again brought these words back, so they make anew. */
@@ -94,25 +94,32 @@ export function sendToPiece(
   to: Pick<PieceTo, "engine">,
   session: string,
   text: string,
-  onFailed: (why: string) => void,
-  selection: CanvasSelection | null = null,
+  /** Atlas has it, or it was refused and why. */
+  on: { landed?: () => void; failed: (why: string) => void },
+  about: { selection?: CanvasSelection | null; comments?: ReviewComment[] } = {},
 ): boolean {
+  const { selection, comments } = about;
   const { engine } = to;
   if (!text.trim() || engine.state !== "open") return false;
   engine
     .command(
       "change a piece",
-      { session, text },
+      { session, text, comments },
       async (key) => {
         await engine.request("session.resume", { session_id: session });
         await submitOnce(
           engine,
-          { session_id: session, text, ...(selection && { canvas_selection: selection }) },
+          {
+            session_id: session,
+            text,
+            ...(selection && { canvas_selection: selection }),
+            ...(comments?.length && { review_comments: comments }),
+          },
           { current: () => true, id: key.value },
         );
       },
       { repeatMs: ASKED_AGAIN_MS },
     )
-    .catch((error: unknown) => onFailed(reason(error)));
+    .then(on.landed, (error: unknown) => on.failed(reason(error)));
   return true;
 }

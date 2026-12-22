@@ -53,7 +53,11 @@ lifelike objects at the cost of a chat turn.
   measured with `evals/drawn-pictures` first.
 - A picture takes about one to eight minutes, most of it the model thinking before its first draft.
   Asking it to hurry made worse pictures (13 of 18 blind pairs), so the skill doesn't.
-- Faces are where drawing in code is weakest, and a real photograph is beyond it: Make's line says
-  where to add an image model for those.
+- People and hands close up are where drawing in code is weakest (1 of 32 passed every mark), and a
+  real photograph is beyond it: Make's line says where to add an image model for those.
+- Rewording the skill has stopped paying. A rewrite that gained 29 points on the briefs in view
+  gained nothing that could be told from chance on three sets it had never seen, so the first skill
+  stayed (`evals/drawn-pictures/README.md`). The next gain is likely in what the tool can check for
+  itself, such as a figure the user never gave.
 - A computer with no graphics card may offer the page no WebGL; the page's error comes back and the
   model draws it another way.

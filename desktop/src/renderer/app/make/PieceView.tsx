@@ -28,8 +28,6 @@ import { refusedWords } from "../files/FileKeys";
 import { FileBody } from "../files/FileView";
 import { SharePanel } from "../files/SharePanel";
 import { fileWord, sizeOf } from "../files/file-words";
-import { usePicture } from "../files/PictureViewer";
-import { viewedPicture } from "../files/viewed-pictures";
 import { useChatStores } from "../session";
 import { CloseKey } from "./CloseKey";
 import { KIND_MARK } from "./kinds";
@@ -52,8 +50,10 @@ export function PieceView({
   onToggleRevise,
   onClose,
   onDeleted,
+  pending = false,
   reviseBox,
   canvas,
+  picture,
 }: {
   piece: Piece;
   selected: string;
@@ -63,8 +63,13 @@ export function PieceView({
   onToggleRevise: (open?: boolean) => void;
   onClose: () => void;
   onDeleted: () => void;
+  /** Something said of it waits to be sent: that is the thing to do next, and Download steps
+   * back. */
+  pending?: boolean;
   reviseBox: ReactNode;
   canvas?: ReactNode;
+  /** A picture to point at, with the box that changes it below: it opens no panel. */
+  picture?: ReactNode;
 }) {
   const [sharingFor, setSharingFor] = useState<string | null>(null);
   const shown = piece.versions.find((one) => one.id === selected) ?? piece.versions[0];
@@ -112,6 +117,8 @@ export function PieceView({
             file={shown}
             revising={revising}
             onToggleRevise={() => onToggleRevise()}
+            panel={!picture}
+            pending={pending}
             sharing={sharing}
             onToggleShare={() => setSharingFor((was) => (was === shown.id ? null : shown.id))}
             onClose={onClose}
@@ -127,18 +134,20 @@ export function PieceView({
             tabIndex={-1}
             data-piece-frame=""
             className={cn(
-              "relative flex min-h-[calc(100dvh-165px)] min-w-0 flex-1 flex-col overflow-hidden rounded-sheet shadow-(--shadow-line) outline-none",
+              "relative flex min-h-[calc(100dvh-165px)] min-w-0 flex-1 flex-col rounded-sheet shadow-(--shadow-line) outline-none",
+              // A comment box reaches past the picture it sits on, and must not be cut.
+              !picture && "overflow-hidden",
               paged
                 ? "bg-paper"
                 : shown.kind === "image" || piece.kind === "video" || piece.kind === "audio"
-                  ? "items-center justify-center bg-paper p-6"
+                  ? "items-center justify-center bg-paper p-6 max-[760px]:p-3"
                   : "bg-paper-2 p-6",
             )}
           >
-            {piece.kind === "canvas" && canvas ? canvas : <Shown file={shown} kind={piece.kind} />}
+            {picture ?? canvas ?? <Shown file={shown} kind={piece.kind} />}
           </div>
 
-          {revising && (
+          {revising && !picture && (
             <aside
               aria-label={MAKE_WORDS.placeholderChange}
               data-revise-drawer=""
@@ -182,6 +191,8 @@ function BarActions({
   file,
   revising,
   onToggleRevise,
+  panel,
+  pending,
   sharing,
   onToggleShare,
   onClose,
@@ -191,6 +202,9 @@ function BarActions({
   file: ArtifactView;
   revising: boolean;
   onToggleRevise: () => void;
+  /** Whether changing it takes a panel of its own. */
+  panel: boolean;
+  pending: boolean;
   sharing: boolean;
   onToggleShare: () => void;
   onClose: () => void;
@@ -323,16 +337,20 @@ function BarActions({
         )}
       </div>
 
-      <Button
-        type="button"
-        variant={revising ? "outline" : "quiet"}
-        size="sm"
-        aria-pressed={revising}
-        onClick={onToggleRevise}
-      >
-        <Icon name="spark" size="xs" />
-        {MAKE_WORDS.placeholderChange}
-      </Button>
+      {panel && (
+        <Button
+          type="button"
+          variant={revising ? "outline" : "quiet"}
+          size="sm"
+          aria-pressed={revising}
+          onClick={onToggleRevise}
+        >
+          <Icon name="spark" size="xs" />
+          {MAKE_WORDS.placeholderChange}
+        </Button>
+      )}
+
+      {file.kind === "image" && <CopyPicture file={file} />}
 
       <Button
         type="button"
@@ -352,7 +370,12 @@ function BarActions({
         </Button>
       )}
 
-      <CardMainKey disabled={saving || offline} onClick={() => void download()}>
+      <CardMainKey
+        data-download=""
+        quiet={pending}
+        disabled={saving || offline}
+        onClick={() => void download()}
+      >
         <Icon name="download" size="xs" />
         {MAKE_WORDS.download}
       </CardMainKey>
@@ -362,46 +385,41 @@ function BarActions({
   );
 }
 
+/** The picture on the clipboard, to paste into an email, a message or a document. */
+function CopyPicture({ file }: { file: ArtifactView }) {
+  const filesApi = useFilesApi();
+  const copy = async () => {
+    const copied = await attempt(
+      filesApi
+        .fileBytes(file.id)
+        .then((bytes) => asPng(new Blob([new Uint8Array(bytes)], { type: file.media_type })))
+        .then((png) => navigator.clipboard.write([new ClipboardItem({ "image/png": png })])),
+    );
+    toast(copied.ok ? MAKE_WORDS.copiedPicture : MAKE_WORDS.copyFailed);
+  };
+  return (
+    <Button type="button" variant="quiet" size="sm" onClick={() => void copy()}>
+      {MAKE_WORDS.copyPicture}
+    </Button>
+  );
+}
+
+/** The clipboard takes no other kind of picture. */
+async function asPng(picture: Blob): Promise<Blob> {
+  if (picture.type === "image/png") return picture;
+  const drawn = await createImageBitmap(picture);
+  const canvas = new OffscreenCanvas(drawn.width, drawn.height);
+  canvas.getContext("2d")?.drawImage(drawn, 0, 0);
+  return canvas.convertToBlob({ type: "image/png" });
+}
+
 function Shown({ file, kind }: { file: ArtifactView; kind: Piece["kind"] }) {
-  if (file.kind === "image") return <Picture file={file} />;
   const opened = openFile(file);
   if (kind === "audio" && opened.kind !== "audio")
     return <FileBody file={{ ...opened, kind: "audio" }} />;
   if (kind === "video" && opened.kind !== "video")
     return <FileBody file={{ ...opened, kind: "video" }} />;
   return <FileBody file={opened} />;
-}
-
-function Picture({ file }: { file: ArtifactView }) {
-  const filesApi = useFilesApi();
-  const { attach, bytes, failed } = usePicture(
-    viewedPicture(filesApi, { id: file.id, name: file.name, mediaType: file.media_type }),
-  );
-  return (
-    <span className="flex min-h-[280px] items-center justify-center">
-      {bytes ? (
-        <img
-          ref={attach}
-          alt={file.name}
-          data-piece-picture=""
-          className="max-h-[calc(100dvh-200px)] max-w-full object-contain"
-        />
-      ) : failed ? (
-        <span role="status" className="text-meta text-ink-3">
-          {MAKE_WORDS.pictureFailed}
-        </span>
-      ) : (
-        <span
-          role="status"
-          aria-label={MAKE_WORDS.openingPicture}
-          className="flex w-[360px] max-w-full flex-col gap-3"
-        >
-          <i className="block h-[200px] animate-skeleton rounded-paper bg-paper-3 motion-reduce:animate-none" />
-          <i className="block h-3 w-[58%] animate-skeleton rounded-[6px] bg-paper-3 motion-reduce:animate-none" />
-        </span>
-      )}
-    </span>
-  );
 }
 
 function Details({
@@ -422,7 +440,9 @@ function Details({
     ...(made
       ? [
           { label: MAKE_WORDS.askedFor, value: made.words },
-          ...(made.kind === "picture" ? [{ label: MAKE_WORDS.ratio, value: made.ratio }] : []),
+          ...(made.kind === "picture" && made.ratio !== "auto"
+            ? [{ label: MAKE_WORDS.ratio, value: made.ratio }]
+            : []),
           ...(made.kind === "picture" && made.files.length
             ? [{ label: MAKE_WORDS.madeFrom, value: made.files.join(", ") }]
             : []),

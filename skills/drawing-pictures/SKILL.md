@@ -34,6 +34,7 @@ Then read the one reference that fits (two at most):
 - One HTML page that fills its viewport exactly: `html,body{margin:0;width:100%;height:100%;overflow:hidden}`. Nothing loads from the network. The kept picture has two pixels to each CSS pixel, so size a canvas at twice its CSS size.
 - Use the medium that suits the job: SVG for shapes, marks and diagrams; canvas 2D for texture, crowds of small things and paint; a WebGL2 fragment shader for real light, cloth, water and glass. Mix them: a canvas ground, SVG subject, HTML type on top.
 - Draw back to front. Build a thing that repeats (a window, leaf, person, crate) as a function with a size, a pose and a seed. Seed all randomness with a small generator, so a fix changes only what you meant to change.
+- Name what a person could point at, since they click a thing to change it. Each is one group with `data-part` in the words they would use, inside the thing it belongs to: `<g data-part="T-shirt">` within `<g data-part="boy">`. Its shadow, folds and pattern go in its group, and its colours are CSS variables at the top of the page (`--shirt`, `--shirt-shade`). Pieces of one thing that are drawn apart, such as a shirt and its sleeves, take the same name: nobody asks to change a sleeve. Eight to twenty names in all. For a thing drawn on a canvas or in a shader, lay a clear SVG shape of its outline over it, `fill="transparent"`, with the name.
 - Work out positions by arithmetic from named points (`hip`, `knee`, `rim`), never by eye. Parts that touch share a point.
 - If WebGL2 is missing or drawing takes seconds, draw in slices and set `window.drawing` to a promise that resolves at the end.
 - Put every script inside a block, `{ … }`: `top`, `name` and `status` already exist at the top level, and declaring one again stops the page.
@@ -48,6 +49,10 @@ DrawPicture tells you what a stranger sees, three times at most. Take it in this
 3. **What makes it look cheap?** Fix the one weakest thing with a real change: bigger subject, stronger light, fewer elements, better type. Not another texture.
 
 Fix the worst one to three things with `edits`, and keep what works. The last pass takes away: an effect nobody would miss comes out. If a part won't come right, simplify it or hide it behind something. Then `finish`.
+
+## Changing a picture that was kept
+
+It is their picture: the change they asked for, and nothing else, is different. Open its page with `drawing` set to its published_id. Find the parts named and edit only their lines, colour variables first; never write the page again, and leave every seed, size and position alone. A new shape takes the old one's place, scale, light and hand. `changed` says how much of each part moved: a part they didn't name belongs at 0, but for a shadow or what was uncovered. If one moved, undo what moved it. Then `finish`, in one or two draws.
 
 ## 4. What gives it away
 

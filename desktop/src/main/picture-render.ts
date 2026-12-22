@@ -1,11 +1,12 @@
 // Draws a page Atlas wrote as a still picture: an offscreen, sandboxed window that loads nothing
 // and goes nowhere, at twice the page's size whatever screen this computer has.
 import { BrowserWindow, type WebContents } from "electron";
-import type { PictureRenderParams, PictureRenderResult } from "../contract/generated";
+import type { PictureParts, PictureRenderParams, PictureRenderResult } from "../contract/generated";
 import { isRecord } from "../shared/narrow";
 import type { DeviceHandlers } from "./device/asks";
 import { DeviceRefused } from "./device/asks";
 import { withPictureFonts } from "./picture-fonts";
+import { PARTS } from "./picture-parts";
 import type { SealedPages } from "./sealed-pages";
 import { within } from "./within";
 
@@ -98,6 +99,8 @@ async function drawnBy(
   if (width !== asked.width * SCALE || height !== asked.height * SCALE) {
     throw new Error(`it came out ${width} by ${height} pixels, not the size asked for`);
   }
+  // After the picture, since finding the parts makes every named thing reachable by the pointer.
+  const parts = readParts(await page.executeJavaScript(PARTS));
   const png = image.toPNG();
   const small = png.length <= MOST_PNG_BYTES;
   return {
@@ -106,7 +109,24 @@ async function drawnBy(
     errors: [...errors],
     cut_off: settled.cutOff,
     unfinished: settled.unfinished,
+    ...(parts && { parts }),
   };
+}
+
+/** The page's own answer, which its scripts could have forged: anything odd is no parts at all. */
+function readParts(raw: unknown): PictureParts | null {
+  if (!isRecord(raw)) return null;
+  const { names, within, columns, rows, runs } = raw;
+  if (typeof columns !== "number" || typeof rows !== "number") return null;
+  if (!Array.isArray(names) || !Array.isArray(within) || !Array.isArray(runs)) return null;
+  const words = names.filter((name): name is string => typeof name === "string");
+  const counts = runs.filter((run): run is number => Number.isInteger(run) && run >= 0);
+  const wholes = within.filter((one): one is number => Number.isInteger(one) && one >= 0);
+  if (words.length !== names.length || wholes.length !== names.length) return null;
+  if (counts.length !== runs.length) return null;
+  const cells = counts.reduce((sum, run, at) => (at % 2 ? sum + run : sum), 0);
+  if (cells !== columns * rows) return null;
+  return { names: words, within: wholes, columns, rows, runs: counts };
 }
 
 function readSettled(raw: unknown): { unfinished: boolean; cutOff: string[] } {

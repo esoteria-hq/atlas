@@ -39,7 +39,7 @@ export function MakeModelStrip({ image, kind = "picture" }: { image: ImageView; 
   const without = image.on_plan
     ? "Your ChatGPT plan makes pictures. Each uses more of its limit than a message. Or connect"
     : image.draws && !reusable
-      ? "Atlas draws pictures itself, in code. For photos, connect"
+      ? "Atlas draws pictures itself, in code. For photos and people up close, connect"
       : null;
   if (without) {
     return (

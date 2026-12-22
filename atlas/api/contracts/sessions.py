@@ -167,7 +167,21 @@ class CanvasReviewComment(BaseModel):
     note: str = Field(min_length=1, max_length=1000)
 
 
-type ReviewComment = DocReviewComment | CanvasReviewComment
+class PictureReviewComment(BaseModel):
+    """One pinned user comment on a picture, for a batch revision: where they clicked, as shares of
+    its width and height, and what is there, when Atlas drew it and named its parts."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["picture"] = "picture"
+    file_id: str = Field(min_length=1, max_length=100)
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
+    part: str = Field(default="", max_length=60)
+    note: str = Field(min_length=1, max_length=1000)
+
+
+type ReviewComment = DocReviewComment | CanvasReviewComment | PictureReviewComment
 
 
 class PromptSubmitParams(BaseModel):
@@ -226,7 +240,7 @@ class PromptSubmitParams(BaseModel):
     review_comments: list[ReviewComment] = Field(
         default_factory=list[ReviewComment],
         max_length=25,
-        description="Pinned comments on an open Doc or Canvas to apply in one pass.",
+        description="Pinned comments on an open Doc, Canvas or picture to apply in one pass.",
     )
     execution_id: str | None = Field(
         default=None,

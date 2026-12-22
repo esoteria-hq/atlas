@@ -61,7 +61,7 @@ export const MAKE_WORDS = {
   couldNotMake: "Atlas couldn't make this.",
   openChat: "Open the chat",
   tryAgain: "Try again",
-  makingSomething: "Atlas is making something.",
+  dismiss: "Dismiss",
   spaceNearlyFull: "Atlas's file space is nearly full.",
   manage: "Manage",
   today: "Today",
@@ -72,6 +72,18 @@ export const MAKE_WORDS = {
   versions: "Versions",
   details: "Details",
   reviseHint: "Say what to change and Atlas will save a new version.",
+  justStarted: "just started",
+  draftOf: (number: number) => `Draft ${number}`,
+  draftAlt: "The picture so far",
+  thisSpot: "This spot",
+  partsLabel: "Parts of the picture",
+  moreParts: "More",
+  changePart: (name: string) => `Change ${name}`,
+  pointAtIt: "Click anything in the picture to change it, or say it below.",
+  copyPicture: "Copy",
+  copiedPicture: "Copied. Paste it anywhere.",
+  copyFailed: "Atlas couldn't copy this picture.",
+  notChanged: "Atlas didn't change it.",
   // The picture viewer's own words (app/files/PictureViewer.tsx).
   openingPicture: "Opening the picture",
   pictureFailed: "Atlas couldn't open this picture.",
@@ -82,7 +94,7 @@ export const MAKE_WORDS = {
   madeAt: "Made",
   savedIn: "Saved in",
   madeFrom: "Made from",
-  ratio: "Ratio",
+  ratio: "Shape",
   download: "Download",
   saveToDrive: "Save to Drive",
   remove: "Delete",
@@ -96,6 +108,7 @@ export const MAKE_WORDS = {
   galleryLabel: "What Atlas made",
   kindLabel: "What to make",
   ratioLabel: "Picture shape",
+  shapeKey: "Shape",
   videoRatioLabel: "Video shape",
   videoDurationLabel: "Video length",
   audioVoiceLabel: "Audio style",
@@ -104,9 +117,6 @@ export const MAKE_WORDS = {
   library: "Library",
 } as const;
 
-export const makingLine = (word: string | null): string =>
-  word ? `Atlas is making a ${word.toLowerCase()}.` : MAKE_WORDS.makingSomething;
-
 export const versionsWords = (count: number): string | null =>
   count > 1 ? `${count} versions` : null;
 
@@ -114,7 +124,33 @@ export const versionShort = (count: number): string | null => (count > 1 ? `v${c
 
 export const changeVersionHeading = (number: number): string => `Change version ${number}`;
 
-export const aboutVersion = (name: string, words: string): string => `About ${name}: ${words}`;
+/** What a tile says while Atlas works: "Making a deck", or "Making it" for a kind not yet known. */
+export const makingLine = (word: string | null): string =>
+  word ? `Making ${/^[aeiou]/i.test(word) ? "an" : "a"} ${word.toLowerCase()}` : "Making it";
+
+/** How often `soFar` is said anew: often enough that it never lags by much. */
+export const SO_FAR_EVERY_MS = 2_000;
+
+/** How long it has gone on: "just started", then tens of seconds, then whole minutes. */
+export function soFar(startedAt: number, now: number): string {
+  const seconds = Math.max(0, Math.floor((now - startedAt) / 1000));
+  if (seconds < 10) return MAKE_WORDS.justStarted;
+  return seconds < 60 ? `${Math.floor(seconds / 10) * 10} s` : `${Math.floor(seconds / 60)} min`;
+}
+
+/** What is changing, by the names of what was pointed at: "Changing T-shirt and field". */
+export function changingLine(targets: readonly string[]): string {
+  const named = [...new Set(targets.filter((one) => one !== MAKE_WORDS.thisSpot))];
+  if (!named.length) return "Changing it";
+  const last = named.at(-1);
+  return named.length === 1
+    ? `Changing ${last}`
+    : `Changing ${named.slice(0, -1).join(", ")} and ${last}`;
+}
+
+/** Words about an older version, by its name, or by its number when every version has one name. */
+export const aboutVersion = (name: string, words: string, number?: number): string =>
+  number ? `About version ${number} (${name}): ${words}` : `About ${name}: ${words}`;
 
 export const comingName = (word: string): string => `${word}, coming`;
 

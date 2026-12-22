@@ -63,6 +63,8 @@ export class FakeCloudEngine {
     | "artifact.text"
     | "artifact.get"
     | "artifact.read"
+    | "artifact.picture_draft"
+    | "artifact.picture_parts"
     | "artifact.preview"
     | "artifact.sheets"
     | "artifact.delete"
@@ -113,6 +115,8 @@ export class FakeCloudEngine {
         name: this.downloadNames.get(id) ?? file.name,
       });
     },
+    "artifact.picture_draft": (_params, { answer }) => answer({ draft: null }),
+    "artifact.picture_parts": (_params, { answer }) => answer({ parts: null }),
     "artifact.preview": ({ id }, { refuse }) => {
       if (this.stillDrawing.delete(id))
         return refuse({

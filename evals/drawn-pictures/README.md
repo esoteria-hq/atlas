@@ -2,61 +2,88 @@
 
 On Claude with no image model, Atlas draws pictures in code: `GenerateImage` sends the chat to
 `DrawPicture` and the `drawing-pictures` skill
-(`docs/adr/2026-12-22-a-claude-atlas-draws-pictures-in-code.md`). This eval draws twenty briefs as a
-Make chat would, through the engine's own `DrawPicture`, then has a model that drew none of them
-choose between two runs, blind. Run it before and after a change to the skill, the critic
-(`atlas/tools/drawn_picture_critic.txt`) or the look count.
+(`docs/adr/2026-12-22-a-claude-atlas-draws-pictures-in-code.md`). This eval draws 50 briefs, worded
+as users word them, through the engine's own `DrawPicture`, and marks each picture. Run it before
+and after a change to the skill, the critic (`atlas/tools/drawn_picture_critic.txt`) or the looks.
 
 ```
 export CHROMIUM=<a Chromium or Chrome program>
-PYTHONPATH=. uv run python evals/drawn-pictures/draw.py before --model claude-sonnet-5-6 --no-skill
-PYTHONPATH=. uv run python evals/drawn-pictures/draw.py after --model claude-sonnet-5-6
-PYTHONPATH=. uv run python evals/drawn-pictures/judge.py before after
+PYTHONPATH=. uv run python evals/drawn-pictures/suite.py before --skill <the old folder>
+PYTHONPATH=. uv run python evals/drawn-pictures/suite.py after
+PYTHONPATH=. uv run python evals/drawn-pictures/judge.py before after --set train
 ```
 
-It runs on the developer's own Claude Code sign-in (`claude -p` with no settings, memory or tools of
-theirs loaded), so it spends their plan. The stand-ins: this computer's Chromium draws the page
-where a user's desktop app would (`render.mjs`, the same sealed policy, typefaces and size), and
-the side look goes through `claude` too. Pictures, pages and every look land in
-`.evals/drawn-pictures/<run>/`; verdicts, times and costs in `results/`.
+`suite.py` copies the version's skill and cases into a plugin of their own and runs `claude plugin
+eval` on it, on the developer's own Claude plan. The stand-ins: this computer's Chromium draws the
+page where a user's desktop app would (`render.mjs`: the same sealed policy, typefaces and size),
+and the side look goes through `claude` too. Pictures, pages, looks and reports land in
+`.evals/drawn-pictures/<version>/`.
 
-- `briefs.json`: twelve `practice` briefs to improve the skill on, and eight `held` ones, drawn
-  only to check a finished change. Once a held brief has shaped the skill it is practice: write a
-  new one.
-- `judge.py`: each pair goes to the judge twice, once in each order, and is a win only when both
-  agree. It prints the sign test, because twelve pairs split 7 to 5 say nothing.
-- **Look at the sheet it makes.** The judge catches faults and says why; it does not decide taste,
-  and it has preferred work the developers threw away.
+- **Five marks, each a pass or a fail** (`suite.graders`): what was *asked* is there; the *words*
+  are right and nothing is invented; the drawing is *sound*; it is *made* as a professional would;
+  somebody *chose* an idea. The number to move is the share of pictures that pass all five.
+- **`cases.json` holds 26 `train` briefs to improve on and 24 `test` briefs**, written by someone
+  who hadn't read the skill, 8 of them people and hands close up. Look at train pictures all you
+  like. Never open a test picture or read a test brief while a change is being made, and run them
+  once, on the version you mean to ship. A test brief that shaped the skill is train from then on,
+  and new ones are written.
+- **`judge.py`** shows two versions' pictures side by side, blind, in both orders, and counts a win
+  only when both orders agree. Use it when marks move less than their own noise.
+- **A picture the computer spoiled is not a bad picture.** On a machine with no graphics card a
+  shader takes every core; a page that ran out of time says so in `steps.jsonl`. Leave it out.
+- **The marks don't decide taste.** Look at the pictures.
+- **A judge is told only what the drawer was told.** Where a brief names no shape the judges once
+  read "shape 1:1", and marked down a portrait drawn tall.
+- **`change.py`** draws a picture, sends the comments a user would pin on it, and measures which
+  parts moved.
 
-## What it has taught (2026-12-22)
+## What was tried on 2026-12-22
 
-Wins, losses, ties for the second run named; judge Claude Fable 5.2.
+Share of pictures that pass all five marks, two pictures a brief, Opus 5.6 drawing.
 
-| Compared | Model | Result |
+| Change to the first skill | The 15 briefs it was tuned on | Verdict |
 |---|---|---|
-| No skill, skill v2 | Sonnet 5.6 | 11, 0, 1 (p = .001) |
-| No skill, skill v1 (seven briefs) | Opus 5.6 | 3, 2, 2 |
-| No skill, skill v2 | Opus 5.6 | 6, 4, 2 |
-| No skill, skill v3 | Opus 5.6 | 9, 1, 2 (p = .021) |
-| v3, v3 with "Make visuals look better." in the ask | Opus 5.6 | 3, 5, 4 |
-| v3, v3 asking for a quick first draft (two wordings) | both | 4, 13, 1 |
-| **Held briefs: no skill, the skill as shipped** | Opus 5.6 | **6, 1, 1** |
-| **Held briefs: no skill, the skill as shipped** | Sonnet 5.6 | **7, 1, 0** |
+| None | 41% | |
+| Claude sees its own drawing beside the critic's words | 50%, score unchanged | dropped |
+| Up to eight looks in place of three (8 hard briefs) | 50%, with 60% at three looks | dropped |
+| The critic also looks at each quarter close up | 57%, with 70% without | dropped |
+| Three ideas put into words before one is drawn | 69%, then 70% when run again | carried on |
+| A blind critic's five costliest faults as recipes | 67%, one picture a brief (62% on 26 briefs) | carried on |
 
-The held briefs together are 13 to 2 (p = .007). The skill costs time: the median held picture
-took Sonnet 3 min 37 s ($0.33) with it and 1 min 17 s ($0.12) without, Opus 5 min 35 s ($0.86) and
-3 min 37 s ($0.60).
+**None of it showed on briefs the skill had never seen.**
 
-- **A critic that is asked for faults always has some.** The first never said "ready", so drawings
-  ran to eight rounds. It now names three faults at most, and the tool stops at three looks.
-- **Rules can hold a strong model back.** v2's guide to lifelike pictures spelled out a method and
-  lost Opus the portrait, the silk and the bottle it drew well alone. v3 says what the light and
-  the cloth must do and leaves the method to it.
-- **Thinking is where the idea comes from.** Most of the wait is Claude thinking before the first
-  draft. Asking it to hurry saved 11 to 25% and lost the ideas: the fox under its own tail, one scarf round
-  every bird.
-- **Anthropic's own line for better visuals adds nothing here**, once the skill is loaded.
-- **Faces stay the hardest.** The portrait is the one brief v3 lost.
+| Exam | First skill | New skill | Blind pairs, new to first |
+|---|---|---|---|
+| 11 briefs | 36% | 41% | 10 to 8, 4 ties |
+| 16 briefs, sealed | 28% | 31% | 10 to 14, 8 ties |
+| 8 briefs, sealed, people and hands close up | 0% | 6% | 9 to 6, 1 tie |
 
-The rounds before v3's quick-draft pair ran at medium effort on a scratch copy of this harness; from
-there on everything ran here at high effort, which is what a chat on the user's plan runs at.
+**So the first skill stays**, with the words that have the model name each part of a picture. The
+rule was set before the last exam: ship the new one if it won two pairs for each it lost. Its
+recipes are in commit 55aaa2ded for whoever goes on from here; on people it was better made (56%
+against 25%) and still wrong somewhere almost every time.
+
+- A gain of 29 points on the briefs in view was worth 3 to 5 on new ones. Trust only the sealed set.
+- On posters, cards, invitations, logos and explainers the first skill was already good, and there
+  is little left there to win. What fails is a photograph, and people and hands close up: 1 of 32
+  passed. Make says to connect an image model for those.
+- Of 14 faults with words, 6 were a figure or name nobody gave, 6 were words crowding a line, and
+  none was misspelled.
+- **Against Gemini**, asked 11 of the briefs with no skill: the skill that ships won 8 blind pairs
+  against its image model and lost the 3 that look like photographs (an office, a portrait, ramen);
+  against Gemini drawing in code it won 7, lost 1 and tied 3. The judge was a Claude model.
+- A picky critic who saw 44 pictures shuffled would have sent 16 as they were, 15 after one small
+  repair, and redone 13: 9 and 7 of the 16 were the first skill's and the new one's.
+
+## The judge was tested first
+
+47 pictures with known answers: 13 with faults planted in them (a crooked eye, `$4.05` for `$4.50`,
+`Habor`), five national-park posters by professionals, weak early drawings and good ones.
+
+| Judge | Planted faults caught | Marks its three votes split on | Weak drawings it called well made |
+|---|---|---|---|
+| Opus 5.6 | 13 of 13 | 3 of 235 | 9% |
+| Fable 5.2 | 13 of 13 | 8 of 235 | 18% |
+| Sonnet 5.6 | 13 of 13 | 9 of 235 | 27% |
+
+Opus is the steadiest and the hardest to please, so it marks; Fable judges the side by side.

@@ -446,6 +446,7 @@ describe("one thing once on Make (Fable's ruling 3)", () => {
       onOpen={() => {}}
       onEnded={async () => {}}
       onTryAgain={() => {}}
+      onDismiss={() => undefined}
     />
   );
   const pieceIds = () =>

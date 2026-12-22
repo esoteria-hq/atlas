@@ -1,62 +1,86 @@
 // Make: the studio header, the ask box with prompt chips, clean two-tone paper covers, and a
 // full-width focus reader when a piece is opened.
 import { useStore } from "@nanostores/react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
-import type { CanvasSelection } from "../../../contract/generated";
+import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import type { ArtifactView, CanvasSelection } from "../../../contract/generated";
 import { useEngine } from "../../api/engine-context";
 import { useModelOff } from "../../api/health";
 import { imageQuery } from "../../api/image";
 import { ALL_PUBLISHED_KEY, allPublishedQuery, chatOf, openFile } from "../../api/published-files";
 import { useSkills } from "../../api/skills";
 import { Icon } from "../../components/icon";
-import { WorkingDots } from "../../components/working-dots";
 import { Page } from "../../components/page";
 import { useSaid } from "../../components/say";
 import { Button } from "../../components/ui/button";
 import { every, nextFrame } from "../../lib/timers";
 import { useNow } from "../../lib/use-now";
+import { waitWords } from "../../lib/wait-words";
 import { useConversationTarget } from "../../store/conversation";
 import { useNavigator } from "../../store/nav";
 import { useReach } from "../../store/reach";
 import { PieceCanvas } from "../files/PieceCanvas";
+import { type QueuedComment, ReviewCommentsTray } from "../files/ReviewCommentsTray";
 import {
-  jobWorks,
+  jobWaitsOnUser,
   startSession,
+  StatusLine,
   useChatStores,
   useSessionsWaitingOnUser,
   useTasks,
 } from "../session";
 import { useScreenMeta } from "../shell/screen-meta";
 import { areaLabel } from "../work";
+import {
+  changeLanded,
+  editAside,
+  giveBack,
+  isOn,
+  leftOf,
+  NOTHING_SAID,
+  useAsides,
+  type Writing,
+  writingOf,
+} from "./asides";
+import { begun, type Changing, FollowChange } from "./change-piece";
 import { Gallery, type GalleryRead } from "./Gallery";
 import {
   ANY,
   askOf,
   type AudioVoice,
   DEFAULT_AUDIO_VOICE,
-  DEFAULT_RATIO,
+  DEFAULT_SHAPE,
   DEFAULT_VIDEO_DURATION,
   DEFAULT_VIDEO_RATIO,
   KIND_MARK,
   kindById,
   kindsFor,
   type MakeKind,
-  makingWord,
   mediaKind,
-  type Ratio,
-  RATIOS,
+  type Shape,
+  SHAPES,
   sentenceKind,
+  takesShape,
   TOOL_SKILL,
   type VideoDuration,
   type VideoRatio,
 } from "./kinds";
-import { forgetMade, type MadeHere, useMadeHere } from "./made-here";
+import { forgetMade, type MadeHere, markFailed, makeAgain, useMadeHere } from "./made-here";
+import { useLastWords } from "./last-words";
 import { MakeBox, referencesOf } from "./MakeBox";
 import { MakeModelStrip } from "./MakeModelStrip";
-import { aboutVersion, MAKE_PROMPTS, MAKE_WORDS, type MakePrompt, makingLine } from "./make-words";
+import {
+  aboutVersion,
+  changingLine,
+  MAKE_PROMPTS,
+  MAKE_WORDS,
+  type MakePrompt,
+  SO_FAR_EVERY_MS,
+  soFar,
+} from "./make-words";
 import { type Piece, pieceHolding, piecesFrom, waitingMakes } from "./pieces";
 import { PieceView } from "./PieceView";
+import { PointedPicture } from "./PointedPicture";
 import { MAKE_READS, type MakeReads, useServedKinds } from "./served";
 import { newestOf, SiteView, useSite } from "./sites";
 import { sendToPiece, startPiece } from "./start-piece";
@@ -65,6 +89,15 @@ const CLICK_ONLY_WORDS = [MAKE_WORDS.remove, MAKE_WORDS.removeForGood, MAKE_WORD
 const CLICK_ONLY = /^(delete|remove|save (it )?to (my )?drive)\b/i;
 
 export const MAKING_EVERY_MS = 3_000;
+
+/** What was typed and chosen when the user last left Make, back in the box when they return. */
+interface Draft {
+  readonly kind: MakeKind;
+  readonly ratio: Shape;
+  readonly words: string;
+  readonly files: File[];
+}
+const drafts = new WeakMap<QueryClient, Draft>();
 
 export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   const engine = useEngine();
@@ -77,13 +110,17 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     (skill) => skill.name === TOOL_SKILL && skill.enabled === true && skill.problem === null,
   );
   const kinds = kindsFor(useServedKinds(reads.makeKinds), true, toolOffered);
-  const [kind, setKind] = useState<MakeKind>(ANY);
-  const [ratio, setRatio] = useState<Ratio>(DEFAULT_RATIO);
+  const [left] = useState(() => drafts.get(queries));
+  const [kind, setKind] = useState<MakeKind>(left?.kind ?? ANY);
+  const [ratio, setRatio] = useState<Shape>(left?.ratio ?? DEFAULT_SHAPE);
   const [videoRatio, setVideoRatio] = useState<VideoRatio>(DEFAULT_VIDEO_RATIO);
   const [videoDuration, setVideoDuration] = useState<VideoDuration>(DEFAULT_VIDEO_DURATION);
   const [audioVoice, setAudioVoice] = useState<AudioVoice>(DEFAULT_AUDIO_VOICE);
-  const [words, setWords] = useState("");
-  const [files, setFiles] = useState<File[]>([]);
+  const [words, setWords] = useState(left?.words ?? "");
+  // What is said of an opened piece stays with that piece: apart from the next thing to make, and
+  // still there when it is opened again.
+  const asides = useAsides();
+  const [files, setFiles] = useState<File[]>(left?.files ?? []);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [again, setAgain] = useState<string | null>(null);
   const [revising, setRevising] = useState(false);
@@ -129,7 +166,8 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   const shownId =
     opened && selected && opened.versions.some((one) => one.id === selected)
       ? selected
-      : opened && openId && opened.versions.some((one) => one.id === openId)
+      : // A piece can go by its first version's id: opened as the piece, it shows its newest.
+        opened && openId && openId !== opened.id && opened.versions.some((v) => v.id === openId)
         ? openId
         : (opened?.versions[0]?.id ?? null);
   const shownFile = opened?.versions.find((one) => one.id === shownId) ?? null;
@@ -142,13 +180,30 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
         ? { crumbs: [[make], [siteId]], back: () => closeSite(siteId) }
         : { crumbs: [[make]] },
   );
-  const [changing, setChanging] = useState<{ session: string; count: number } | null>(null);
   const [picked, setPicked] = useState<CanvasSelection | null>(null);
-  const change = useChangeWatch(changing?.session ?? null);
-  if (changing && opened && opened.versions.length > changing.count) {
-    setChanging(null);
-    setSelected(opened.versions[0]?.id ?? null);
-  } else if (changing && change === "ended") setChanging(null);
+  const subject = opened?.id ?? `site:${siteId}`;
+  const aside = asides[subject] ?? NOTHING_SAID;
+  const changeWords = aside.words;
+  const setChangeWords = (next: string) =>
+    editAside(queries, subject, () => ({ words: next, notChanged: null }));
+  // What is pinned on another version waits there until that version is shown.
+  const comments = aside.comments.filter(isOn(shownId));
+  const writing = aside.writing?.file === shownId ? aside.writing : null;
+  // A change goes on when its piece is closed: its version shows on the tile, or on opening it.
+  const changes = Object.values(asides).flatMap((one) => (one.changing ? [one.changing] : []));
+  const underWay = opened ? aside.changing : null;
+  const came = !!underWay && (opened?.versions.length ?? 0) > underWay.count;
+  const changingHere = came ? null : underWay;
+  const [landed, setLanded] = useState<string | null>(null);
+  if (came && landed !== underWay.id) {
+    setLanded(underWay.id);
+    setSelected(opened?.versions[0]?.id ?? null);
+  }
+  const jobs = useTasks({
+    sessionId: openFace ? chatOf(openFace) : null,
+    running: !!changingHere,
+  }).data;
+  const asks = changingHere?.landedAt ? jobWaitsOnUser(jobs?.tasks ?? []) : null;
   const scrollAt = useRef(0);
   const galleryRead: GalleryRead = read.isError ? "failed" : read.isPending ? "loading" : "ready";
 
@@ -162,7 +217,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   }, [reopened, opened]);
 
   const { refetch } = read;
-  const reading = making.length > 0 || !!changing;
+  const reading = making.length > 0 || changes.length > 0;
   useEffect(() => {
     if (!reading) return;
     return every(MAKING_EVERY_MS, () => {
@@ -170,18 +225,14 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     });
   }, [reading, refetch]);
 
-  const leaving = useRef<{ ended: ReadonlySet<string>; waiting: readonly MadeHere[] }>({
-    ended,
-    waiting,
-  });
+  const draft = { kind, ratio, words, files };
+  const leaving = useRef(draft);
   useEffect(() => {
-    leaving.current = { ended, waiting };
+    leaving.current = draft;
   });
   useEffect(
     () => () => {
-      const { ended: gone, waiting: still } = leaving.current;
-      const ids = still.filter((made) => made.failed || gone.has(made.id)).map((made) => made.id);
-      if (ids.length) forgetMade(queries, new Set(ids));
+      drafts.set(queries, leaving.current);
     },
     [queries],
   );
@@ -193,15 +244,85 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
 
   const changeSite = (text: string): boolean => {
     const job = site ? newestOf(site) : null;
-    if (!job || !sendToPiece({ engine }, job.session_id, text.trim(), () => undefined))
+    if (!job || !sendToPiece({ engine }, job.session_id, text.trim(), { failed: () => undefined }))
       return false;
-    setWords("");
+    setChangeWords("");
+    return true;
+  };
+
+  /** Sends what was said of the opened piece with every comment pinned on it. */
+  const change = (said: string, about = true): boolean => {
+    const face = opened?.versions[0];
+    const shown = opened?.versions.find((one) => one.id === shownId) ?? face;
+    if (!opened || !face || !shown) return false;
+    const typed = said.trim();
+    // A comment still being written goes with the rest: it was said too.
+    const pinned = [...comments, ...leftOf(writing)];
+    const notes = pinned.map((comment) => `${comment.targetLabel}: ${comment.note}`);
+    const all = [...notes, ...(typed ? [typed] : [])].join("\n");
+    const oneName = opened.versions.every((version) => version.name === face.name);
+    const number = oneName ? opened.versions.length - opened.versions.indexOf(shown) : undefined;
+    const text = about && shown.id !== face.id ? aboutVersion(shown.name, all, number) : all;
+    const asking = begun({
+      id: crypto.randomUUID(),
+      session: chatOf(face),
+      piece: opened.id,
+      count: opened.versions.length,
+      earlier: new Set((jobs?.tasks ?? []).flatMap((job) => (job.parent_id ? [] : [job.id]))),
+      line: changingLine(pinned.map((comment) => comment.targetLabel)),
+      words: typed,
+      comments: pinned,
+    });
+    const on = {
+      landed: () => changeLanded(queries, asking),
+      failed: (why: string) => giveBack(queries, asking, why),
+    };
+    const sent = sendToPiece({ engine }, asking.session, text, on, {
+      selection: picked,
+      comments: pinned.map((comment) => comment.payload),
+    });
+    if (!sent) return false;
+    setPicked(null);
+    editAside(queries, opened.id, (was) => ({
+      comments: was.comments.filter((comment) => !comments.includes(comment)),
+      writing: writing ? null : was.writing,
+      notChanged: null,
+      changing: asking,
+    }));
+    return true;
+  };
+
+  const changeOpened = () => {
+    if (change(changeWords)) setChangeWords("");
+  };
+
+  /** Starts a piece from the box's kind, shape and pictures; false when nothing was sent. */
+  const makePiece = (what: MakeKind, asked: string): boolean => {
+    const made = startPiece(
+      { engine, queries, refreshChats: () => sessions.refresh() },
+      {
+        kind: mediaKind(what, videoRatio, videoDuration, audioVoice),
+        ratio:
+          what.id === "video"
+            ? videoRatio
+            : takesShape(what, asked, files.length)
+              ? ratio
+              : DEFAULT_SHAPE,
+        words: asked,
+        files: what.id === "picture" || what.id === "any" ? files : [],
+        ...(again ? { after: again } : {}),
+      },
+    );
+    if (!made) return false;
+    // The next thing made is another thing: its shape is asked for afresh.
+    setRatio(DEFAULT_SHAPE);
+    references.clear();
     return true;
   };
 
   const start = () => {
     if (opened) return changeOpened();
-    if (site) return changeSite(words);
+    if (site) return changeSite(changeWords);
     if (sentenceKind(kind)) {
       if (
         !startSession(chat, navigator, askOf(kind, words), {
@@ -213,41 +334,17 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
       setKind(ANY);
       return;
     }
-    const made = startPiece(
-      { engine, queries, refreshChats: () => sessions.refresh() },
-      {
-        kind: mediaKind(kind, videoRatio, videoDuration, audioVoice),
-        ratio: kind.id === "video" ? videoRatio : ratio,
-        words,
-        files: kind.id === "picture" ? files : [],
-        ...(again ? { after: again } : {}),
-      },
-    );
-    if (!made) return;
-    setWords("");
-    references.clear();
+    if (makePiece(kind, words)) setWords("");
   };
 
   useConversationTarget("page", (said) => {
     if (CLICK_ONLY.test(said.trim())) return { refused: MAKE_WORDS.needsAClick };
     if (offline || modelOff) return false;
     if (site) return changeSite(said) ? { acted: MAKE_WORDS.changing } : false;
-    if (opened) {
-      const face = opened.versions[0];
-      if (!face) return false;
-      const shown = opened.versions.find((one) => one.id === shownId) ?? face;
-      const text = shown.id === face.id ? said.trim() : aboutVersion(shown.name, said.trim());
-      if (!sendToPiece({ engine }, chatOf(face), text, () => setChanging(null), picked))
-        return false;
-      setChanging({ session: chatOf(face), count: opened.versions.length });
-      setPicked(null);
-      return { acted: MAKE_WORDS.changing };
-    }
-    const made = startPiece(
-      { engine, queries, refreshChats: () => sessions.refresh() },
-      { kind: ANY, ratio: DEFAULT_RATIO, words: said, files: [] },
-    );
-    return made ? { acted: MAKE_WORDS.making } : false;
+    if (opened) return change(said) ? { acted: MAKE_WORDS.changing } : false;
+    // Said aloud is typed: what the box holds beside the words goes with them.
+    if (!makePiece(sentenceKind(kind) ? ANY : kind, said)) return false;
+    return { acted: MAKE_WORDS.making };
   });
 
   const newestPiece = pieces[0];
@@ -267,7 +364,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
           {
             words: MAKE_WORDS.downloadIt,
             doing: "Downloading it",
-            run: () => document.querySelector<HTMLButtonElement>("[data-main-key]")?.click(),
+            run: () => document.querySelector<HTMLButtonElement>("[data-download]")?.click(),
           },
           ...CLICK_ONLY_WORDS.map((words) => ({ words, clickOnly: true, run: () => undefined })),
         ]
@@ -289,31 +386,20 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     focusBoxEnd();
   };
 
-  const tryAgain = (made: MadeHere) => {
+  const tryAgain = (made: MadeHere, past?: string) => {
+    // Its chat holds the words and the pictures sent with them: ask it again there, in one press.
+    const asked = askOf(kindById(made.kind, kinds), made.words, made.ratio);
+    const failed = (why: string) => markFailed(queries, made.id, why);
+    if (made.session && sendToPiece({ engine }, made.session, asked, { failed })) {
+      makeAgain(queries, made.id, past);
+      setEnded((was) => new Set([...was].filter((id) => id !== made.id)));
+      return;
+    }
     setAgain(made.id);
     setKind(kindById(made.kind, kinds));
-    setRatio(RATIOS.find((one) => one === made.ratio) ?? DEFAULT_RATIO);
+    setRatio(SHAPES.find((one) => one === made.ratio) ?? DEFAULT_SHAPE);
     setWords(made.words);
     field.current?.focus();
-  };
-
-  const changeOpened = () => {
-    const face = opened?.versions[0];
-    const shown = opened?.versions.find((one) => one.id === shownId);
-    if (!opened || !face || !shown) return;
-    const text = shown.id === face.id ? words.trim() : aboutVersion(shown.name, words.trim());
-    if (!sendToPiece({ engine }, chatOf(face), text, () => setChanging(null), picked)) return;
-    setChanging({ session: chatOf(face), count: opened.versions.length });
-    setWords("");
-    setPicked(null);
-  };
-
-  const replyFromCanvas = (text: string) => {
-    const face = opened?.versions[0];
-    if (!opened || !face) return;
-    if (!sendToPiece({ engine }, chatOf(face), text, () => setChanging(null), picked)) return;
-    setChanging({ session: chatOf(face), count: opened.versions.length });
-    setPicked(null);
   };
 
   const toggleRevise = (next?: boolean) => {
@@ -335,7 +421,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     if (nav.view?.from === "library" && fromLibrary) return navigator.back("make");
     navigator.remember({ piece: "" });
     setSelected(null);
-    setChanging(null);
+    if (!leftOf(aside.writing).length) editAside(queries, subject, () => ({ writing: null }));
     setPicked(null);
     setRevising(false);
     nextFrame(() => {
@@ -363,59 +449,109 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   };
 
   const deleted = () => {
+    // Nothing is left of it to wait for or make again.
+    if (opened?.made) forgetMade(queries, new Set([opened.made.id]));
     const at = pieces.findIndex((piece) => piece.id === (opened?.id ?? openId));
     const next = pieces[at + 1] ?? pieces[at - 1];
     close(next?.id ?? null);
   };
 
-  const newest = making[0];
   const disabled = offline || modelOff;
+  const versionsNow = async (id: string) => {
+    const { data } = await refetch({ throwOnError: true });
+    const all = piecesFrom(data?.files ?? [], madeHere);
+    return all.find((piece) => piece.id === id)?.versions.length ?? 0;
+  };
+  const followed = changes.map((change) => (
+    <FollowChange key={change.id} change={change} versionsNow={versionsNow} />
+  ));
 
   if (opened && shownId) {
+    const hasWords = opened.kind === "picture" && !!changeWords.trim();
+    const changeBox = (
+      <MakeBox
+        kinds={kinds}
+        kind={kind}
+        onKind={setKind}
+        ratio={ratio}
+        onRatio={setRatio}
+        words={changeWords}
+        onWords={setChangeWords}
+        references={references}
+        onSubmit={start}
+        disabled={disabled}
+        changing
+        fieldRef={field}
+        picked={picked}
+        onUnpick={() => setPicked(null)}
+      />
+    );
     return (
       <Page
         ownTitle
         measure="wide"
         className="max-w-[1360px] gap-3 px-6 pt-2 pb-6 max-[760px]:px-3"
       >
+        {followed}
         <PieceView
           piece={opened}
           selected={shownId}
           onSelect={setSelected}
-          changing={!!changing}
+          changing={!!changingHere}
           revising={revising}
           onToggleRevise={toggleRevise}
+          pending={comments.length > 0 || !!writing || hasWords}
           onClose={() => close()}
           onDeleted={deleted}
-          reviseBox={
-            <MakeBox
-              kinds={kinds}
-              kind={kind}
-              onKind={setKind}
-              ratio={ratio}
-              onRatio={setRatio}
-              words={words}
-              onWords={setWords}
-              references={references}
-              onSubmit={start}
-              disabled={disabled}
-              changing
-              fieldRef={field}
-              picked={picked}
-              onUnpick={() => setPicked(null)}
-            />
-          }
+          reviseBox={changeBox}
           canvas={
-            shownFile && (
+            shownFile && opened.kind === "canvas" ? (
               <PieceCanvas
                 file={openFile(shownFile)}
                 onPick={(selection) => {
                   setPicked(selection);
                   toggleRevise(true);
                 }}
-                onReply={replyFromCanvas}
+                onReply={(text) => change(text, false)}
               />
-            )
+            ) : null
+          }
+          picture={
+            shownFile && opened.kind === "picture" ? (
+              <PictureToChange
+                file={shownFile}
+                comments={comments}
+                writing={writing}
+                onWriting={(next) =>
+                  editAside(queries, subject, (was) => ({
+                    writing: next,
+                    // One left half written on another version waits there, queued.
+                    comments:
+                      was.writing && was.writing.file !== shownFile.id
+                        ? [...was.comments, ...leftOf(was.writing)]
+                        : was.comments,
+                  }))
+                }
+                onComment={(comment) =>
+                  editAside(queries, subject, (was) => ({
+                    comments: [...was.comments, comment],
+                    notChanged: null,
+                  }))
+                }
+                onRemove={(gone) =>
+                  editAside(queries, subject, (was) => ({
+                    comments: was.comments.filter((comment) => !gone.has(comment.id)),
+                  }))
+                }
+                onApply={changeOpened}
+                changing={changingHere}
+                asks={asks && waitWords(asks.wait_reason)}
+                notChanged={aside.notChanged}
+                quiet={!!writing || hasWords}
+                onOpenChat={() => navigator.go("session", { id: chatOf(shownFile) })}
+                box={changeBox}
+              />
+            ) : null
           }
         />
       </Page>
@@ -435,8 +571,8 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
           </Button>
         )
       }
-      line={newest ? <MakingLine text={makingLine(makingWord(newest.kind))} /> : undefined}
     >
+      {followed}
       {siteId ? (
         <>
           <div className="flex flex-col gap-2.5">
@@ -452,8 +588,8 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
               onVideoDuration={setVideoDuration}
               audioVoice={audioVoice}
               onAudioVoice={setAudioVoice}
-              words={words}
-              onWords={setWords}
+              words={changeWords}
+              onWords={setChangeWords}
               references={references}
               onSubmit={start}
               disabled={disabled}
@@ -525,6 +661,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
             onOpen={open}
             onEnded={onEnded}
             onTryAgain={tryAgain}
+            onDismiss={(made) => forgetMade(queries, new Set([made.id]))}
           />
         </>
       )}
@@ -532,21 +669,84 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   );
 }
 
-function MakingLine({ text }: { text: string }) {
+/** The opened picture, what is pinned on it, and the box that changes it, all in one place. What
+ * a change replaces keeps its room until the change is done, so the picture never moves. */
+function PictureToChange({
+  file,
+  comments,
+  writing,
+  onWriting,
+  onComment,
+  onRemove,
+  onApply,
+  changing,
+  asks,
+  notChanged,
+  quiet,
+  onOpenChat,
+  box,
+}: {
+  file: ArtifactView;
+  comments: readonly QueuedComment[];
+  writing: Writing | null;
+  onWriting: (writing: Writing | null) => void;
+  onComment: (comment: QueuedComment) => void;
+  onRemove: (ids: ReadonlySet<string>) => void;
+  onApply: () => void;
+  changing: Changing | null;
+  /** What the change waits on the user for, asked in its chat. */
+  asks: string | null;
+  notChanged: string | null;
+  /** Another key than Apply is the one to press next. */
+  quiet: boolean;
+  onOpenChat: () => void;
+  box: ReactNode;
+}) {
+  const now = useNow(SO_FAR_EVERY_MS);
+  const said = useLastWords(chatOf(file), notChanged === MAKE_WORDS.notChanged);
   return (
-    <div className="flex min-h-12 items-center gap-3" role="status">
-      <WorkingDots />
-      <p className="m-0 text-body text-ink">{text}</p>
+    <div className="flex w-full min-w-0 flex-col items-center gap-4">
+      <PointedPicture
+        key={file.id}
+        file={file}
+        comments={comments}
+        onComment={onComment}
+        writing={writing}
+        onWriting={onWriting}
+        changing={changing}
+      />
+      <div className="flex w-full max-w-[640px] flex-col gap-2.5">
+        <div className="flex min-h-[30px] flex-col justify-center gap-2">
+          {(asks || (notChanged && !changing)) && (
+            <p role="alert" className="m-0 flex items-center gap-2 text-meta text-ink">
+              <span className="min-w-0 flex-1">{asks ?? `${notChanged} ${said ?? ""}`}</span>
+              <Button variant="ghost" size="sm" className="flex-none" onClick={onOpenChat}>
+                {MAKE_WORDS.openChat}
+              </Button>
+            </p>
+          )}
+          {asks ? null : changing ? (
+            <StatusLine line={null} note={`${changing.line} · ${soFar(changing.startedAt, now)}`} />
+          ) : comments.length > 0 ? (
+            <ReviewCommentsTray
+              numbered
+              quiet={quiet}
+              comments={comments}
+              onEdit={(comment) => {
+                for (const left of leftOf(writing)) onComment(left);
+                onRemove(new Set([comment.id]));
+                onWriting(writingOf(comment));
+              }}
+              onRemove={(id) => onRemove(new Set([id]))}
+              onClear={() => onRemove(new Set(comments.map((comment) => comment.id)))}
+              onApply={onApply}
+            />
+          ) : (
+            !notChanged && <p className="m-0 text-meta text-ink-3">{MAKE_WORDS.pointAtIt}</p>
+          )}
+        </div>
+        <div className={changing ? "invisible" : undefined}>{box}</div>
+      </div>
     </div>
   );
-}
-
-function useChangeWatch(session: string | null): "none" | "working" | "ended" {
-  const tasks = useTasks({ sessionId: session, running: !!session });
-  const all = tasks.data?.tasks ?? [];
-  const working = all.length > 0 && jobWorks(all);
-  const [seen, setSeen] = useState<string | null>(null);
-  if (session && working && seen !== session) setSeen(session);
-  if (!session) return "none";
-  return seen === session && !working && tasks.isFetched ? "ended" : "working";
 }
