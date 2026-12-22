@@ -159,7 +159,6 @@ def _chats(last: Json) -> Json:
             "description": FOX,
             "filename": "red-fox",
             "aspect_ratio": "16:9",
-            "like_a_photo": True,
         }
         make = {"namespace": "atlas", "toolName": "GenerateImage", "arguments": wide}
         return _call("CallDynamicTool", make, "picture-1")

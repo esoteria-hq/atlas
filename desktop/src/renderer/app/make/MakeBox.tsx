@@ -18,7 +18,7 @@ import { PromptField } from "../../components/ui/prompt-field";
 import { appendMarkupPrompt } from "../../lib/image-markup";
 import { type CanvasSelection, REFERENCE_PICTURES } from "../../../contract/generated";
 import { FileChips, type MessageFiles, PickedChip } from "../session";
-import { ATLAS_PICKS, type Maker, type MakerChoice } from "./makers";
+import type { Maker, MakerChoice } from "./makers";
 import {
   AUDIO_VOICES,
   type AudioVoice,
@@ -479,9 +479,7 @@ function MakerKey({
           data-maker-key=""
           className="mb-[5px] self-end"
         >
-          <span className="max-w-[140px] flex-1 truncate text-left">
-            {now.word === ATLAS_PICKS ? MAKE_WORDS.makerKey : now.word}
-          </span>
+          <span className="max-w-[140px] flex-1 truncate text-left">{now.word}</span>
           <Icon name="down" size="xs" className="size-2.5 text-ink-3" />
         </Button>
       </DropdownMenuTrigger>
