@@ -29,7 +29,7 @@ it("rings a white picture's visual frame inside on all four sides at rest, in th
   const ring = cell?.querySelector("[data-picture-ring]");
   expect(ring).toHaveClass("absolute", "inset-0", "shadow-[inset_0_0_0_1px_var(--color-hair-2)]");
   expect(ring).toHaveAttribute("aria-hidden", "true");
-  expect(cell?.querySelector("[data-piece-picture]")).toHaveClass("object-contain");
+  expect(cell?.querySelector("[data-piece-picture]")).toHaveClass("object-cover");
 });
 
 it("gives a piece's li a clip margin beside its content-visibility, so its edge, raise and outline draw whole", async () => {
