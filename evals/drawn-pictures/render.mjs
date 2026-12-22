@@ -21,10 +21,14 @@ const FACES = [
     /^ {2}"?([A-Z][\w ]+?)"?: \{ file: "([\w-]+)", weight: "([\d ]+)"(?:, stretch: "([\d% ]+)")?(, italic: true)? \}/gm,
   ),
 ];
-// What the app runs to find the picture's named parts, read from it for the same reason.
-const PARTS = /PARTS = `([\s\S]*)`;/.exec(
-  readFileSync(new URL("src/main/picture-parts.ts", desktop), "utf8"),
-)[1];
+// What the app runs to find the picture's named parts and its words, read from it for the same
+// reason.
+const inApp = (file, name) =>
+  new RegExp(`${name} = \`([\\s\\S]*)\`;`)
+    .exec(readFileSync(new URL(`src/main/${file}`, desktop), "utf8"))[1]
+    .replaceAll("\\\\", "\\");
+const PARTS = inApp("picture-parts.ts", "PARTS");
+const WORDS = inApp("picture-words.ts", "WORDS");
 const font = (file) =>
   readFileSync(new URL(`resources/picture-fonts/${file}.woff2`, desktop)).toString("base64");
 const rule = (name, file, weight, stretch, style) =>
@@ -98,9 +102,10 @@ try {
     }
     return cut;
   });
+  const words = await tab.evaluate(WORDS);
   await tab.screenshot({ path: out, timeout: 90_000 });
   const parts = await tab.evaluate(PARTS);
-  const said = { drawn: true, errors: [...errors].slice(0, 5), cut_off: cutOff, parts };
+  const said = { drawn: true, errors: [...errors].slice(0, 5), cut_off: cutOff, words, parts };
   console.log(JSON.stringify(said));
 } catch (error) {
   console.log(JSON.stringify({ drawn: false, errors: [error.message.slice(0, 300), ...errors] }));

@@ -1,6 +1,7 @@
 # A Claude Atlas draws pictures in code
 
 Status: accepted (2026-12-22). Amends `2026-12-07-the-user-picks-who-makes-atlass-pictures.md`.
+Amended by `2026-12-22-every-model-draws-pictures-in-code.md`: every model draws, not Claude alone.
 Amended by `2026-12-22-a-chatgpt-plan-makes-its-own-pictures.md`: a chat on a paid ChatGPT plan has the
 plan make the picture, in place of the setup card.
 

@@ -24,6 +24,7 @@ FUNNEL = "funnel for last month, for the monday meeting: 480 leads, 120 calls, 3
             ["Book at crumbhollow.com"],
         ),
         (["Est. 2014"], "a logo for Copperline", ["Est. 2014"]),
+        (["12", "35", "customers", "cities"], "a card about our growth", ["12", "35"]),
         (["Tue 16", "Wed 17 Feb"], "closed Mon 15 to Wed 17 Feb", ["Tue 16"]),
     ],
 )
@@ -40,6 +41,7 @@ def test_what_nobody_gave_is_found(shown: list[str], said: str, found: list[str]
         (["First 20 people"], "free buns for the first 20 people"),
         (["1", "2", "3", "Slide it out", "Loosen the roots"], "how to re-pot a plant, pictures"),
         (["Step 1", "Step 2"], "how to change a tyre"),
+        (["Day 1", "2", "Day 3", "4"], "kickoff call day 1, data import day 3"),
         (["Q3", "B2B", "V2"], "revenue by quarter"),
         (["You may sit in the sun", "Mark the date"], "a poster for the park"),
         (["The oven is being replaced"], "story for the bakery"),

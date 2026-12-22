@@ -96,12 +96,14 @@ def _plain(number: str) -> str:
 
 
 def _steps(shown: Sequence[str]) -> set[str]:
-    """The lines that only number the picture's steps, 1, 2, 3 and on."""
+    """The lines that only count, such as steps or the marks of a ruler or a timeline: a bare
+    number each, where the picture's numbers run from 1 with none missing up to the last of them."""
     counted = {
         line: int(match.group(1))
         for line in shown
         if (match := re.fullmatch(r"(?:step\s+)?(\d{1,2})[.)]?", line.strip(), re.IGNORECASE))
     }
+    every = {int(number) for line in shown for number in re.findall(r"\b\d{1,2}\b", line)}
     numbers = set(counted.values())
-    in_order = len(numbers) > 1 and numbers == set(range(1, len(numbers) + 1))
-    return set(counted) if in_order else set()
+    runs = len(numbers) > 1 and every >= set(range(1, max(numbers) + 1))
+    return set(counted) if runs else set()

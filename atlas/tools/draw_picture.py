@@ -1,8 +1,8 @@
-"""`DrawPicture`: a picture the chat's own model draws in code, for an Atlas on Claude, which has no
-image model of its own. The model writes one page, the user's desktop app draws it offscreen
-(`picture.render`), a side look says what a stranger sees, and the model fixes it, three looks at
-most, before the picture is kept as the task's file. The page is kept beside the picture as its
-hidden copy, so a later chat changes the same drawing
+"""`DrawPicture`: a picture the chat's own model draws in code, whichever model that is
+(docs/adr/2026-12-22-every-model-draws-pictures-in-code.md). The model writes one page, the user's
+desktop app draws it offscreen (`picture.render`), a side look says what a stranger sees, and the
+model fixes it, three looks at most, before the picture is kept as the task's file. The page is kept
+beside the picture as its hidden copy, so a later chat changes the same drawing
 (docs/adr/2026-12-22-a-claude-atlas-draws-pictures-in-code.md)."""
 
 import asyncio
@@ -155,9 +155,10 @@ class DrawPictureParams(BaseModel):
     html: str | None = Field(
         default=None,
         description=(
-            "The whole page: inline SVG, CSS, canvas 2D or WebGL that fills its viewport and "
-            "loads nothing. Name each thing a person could point at with data-part, in plain words "
-            '(<g data-part="T-shirt">), so they can click it to change it. '
+            "The whole page, under 40,000 characters: inline SVG, CSS, canvas 2D or WebGL that "
+            "fills its viewport and loads nothing. Name each thing a person could point at with "
+            'data-part, in plain words (<g data-part="T-shirt">), so they can click it to change '
+            "it. "
             "Put scripts in a block, { … }: top, name and status are taken. If "
             "drawing takes time, set window.drawing to a promise that resolves when done. "
             'src="picture:<file id>" places a picture the user sent here or Atlas made.'
