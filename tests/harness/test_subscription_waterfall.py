@@ -3,6 +3,7 @@ auto-return at `resets_at`, and explicit-consent gate before using a saved paid 
 
 import asyncio
 import base64
+import json
 import sqlite3
 from collections.abc import Generator, Iterator
 from contextlib import closing, contextmanager
@@ -340,3 +341,61 @@ def test_model_override_routes_to_backup_subscription_or_saved_api_key() -> None
             assert fake_api.requests[0]["model"] == "deepseek-v4-pro"
     finally:
         own_model.use_http(None)
+
+
+@pytest.mark.parametrize(
+    ("pinned", "limited", "carries_on"),
+    [("claude-opus-5-5", "claude", "chatgpt"), ("gpt-5.4", "chatgpt", "claude")],
+)
+def test_a_chat_on_a_plans_model_carries_on_with_the_other_plan_at_its_limit(
+    pinned: str, limited: str, carries_on: str
+) -> None:
+    """The backup answers on a model of its own, told everything before, and the chat keeps the
+    model the user picked for when its plan resets."""
+    reset = NOW + 600.0
+    with closing(connect()) as db, _fakes() as (claude, codex):
+        model_keys.choose_subscription(db, "claude", model="claude-sonnet-5-5", now=NOW)
+        backup = SubscriptionSpec("chatgpt", version="0.172.0", model="gpt-6-luna")
+        waterfall_store.save_backup(db, backup, now=NOW + 1)
+        sessions.create_session(
+            db,
+            "pinned",
+            source="chat",
+            model=config.language_model().model,
+            now=NOW,
+            chat_options=sessions.ChatOptions(chat_mode="direct", model_override=pinned),
+        )
+        if limited == "claude":
+            claude.at_its_limit(reset)
+            codex.turn(fake_codex.Step("ChatGPT carried on."))
+        else:
+            codex.at_its_limit(reset)
+            claude.turn(fake_claude.Step("Claude carried on."))
+        agent = Agent(
+            db,
+            None,
+            language_model=config.language_model(),
+            profile="dana",
+            clock=lambda: datetime.fromtimestamp(NOW, tz=UTC),
+        )
+
+        async def talk() -> list[RunEvent]:
+            run = agent.run("pinned", "Sum it up", trigger="chat", toolset="direct_chat")
+            return [event async for event in run.events]
+
+        events = asyncio.run(talk())
+
+        ending = next(each for each in events if isinstance(each, MessageComplete))
+        assert (ending.status, ending.text) == (
+            "complete",
+            "ChatGPT carried on." if carries_on == "chatgpt" else "Claude carried on.",
+        )
+        switched = next(each for each in events if isinstance(each, SubscriptionFallback))
+        assert (switched.primary, switched.active) == (limited, carries_on)
+        if carries_on == "chatgpt":
+            assert "gpt-6-luna" in json.dumps(codex.runs[-1].argv)
+            assert "claude" not in json.dumps(codex.runs[-1].argv)
+        else:
+            assert claude.sessions[-1].options.model == "claude-sonnet-5-5"
+        kept = sessions.find_session(db, "pinned")
+        assert kept is not None and kept.model_override == pinned

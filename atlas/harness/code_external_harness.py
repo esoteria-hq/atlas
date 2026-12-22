@@ -380,10 +380,10 @@ async def _pump_stdout(
 
 
 _REFUSED = {
-    "limit": "{name} has reached its plan's usage limit for now. Carry on with another coding agent,"
-    " or send this again once it resets.",
-    "signed_out": "Nobody is signed in to {name} on this computer. Run `{command}` in a terminal and"
-    " sign in, then send this again.",
+    "limit": "{name} has reached its plan's usage limit for now. Carry on with another coding"
+    " agent, or send this again once it resets.",
+    "signed_out": "Nobody is signed in to {name} on this computer. Run `{command}` in a terminal"
+    " and sign in, then send this again.",
 }
 
 

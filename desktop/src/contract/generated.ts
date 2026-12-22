@@ -12667,6 +12667,54 @@ export interface PlanView {
   can_pay: boolean;
 }
 
+// atlas.api.contracts.plan_usage: How much of the user's plans is used, and what their own key
+// spent (`model_key.usage`).
+
+export type PlanRole = "primary" | "backup" | "program";
+
+export interface ModelKeyUsageParams {
+  /** Plans whose own program works in an Atlas Code chat, connected or not. */
+  programs?: SubscriptionName[];
+}
+
+/**
+ * One limit of a plan, by the name the user knows it by, and when it starts again (None: the
+ * plan didn't say).
+ */
+export interface PlanWindowView {
+  label: string;
+  used_percent: number;
+  resets_at: number | null;
+}
+
+/**
+ * A plan's limits. With no windows, its program couldn't say how much is used, which is never
+ * the same as none. `read_at` is when it said so, older than a minute only when it can't be asked
+ * now. `limited_until`: Atlas met the plan's limit and works without it until then.
+ */
+export interface PlanUsageView {
+  name: SubscriptionName;
+  role: PlanRole;
+  windows: PlanWindowView[];
+  read_at: number | null;
+  limited_until: number | null;
+}
+
+/**
+ * What the user's own key spent in the last 24 hours, and the most they let it (None: no cap),
+ * in dollars.
+ */
+export interface KeySpendView {
+  shown: string;
+  today_usd: number;
+  daily_cap_usd: number | null;
+}
+
+export interface ModelKeyUsageView {
+  plans: PlanUsageView[];
+  key: KeySpendView | null;
+}
+
 // atlas.api.contracts.playbooks: Wire contracts for adoptable Playbooks over the engine WebSocket.
 
 /** Structured adoptable Playbook metadata from SKILL.md frontmatter. */
@@ -19325,6 +19373,12 @@ export interface RpcMethods {
    * at its address with its model. Keeps and changes nothing.
    */
   "model_key.test": { params: ModelKeyTestParams; result: ModelKeyTestView };
+  /**
+   * How much of each connected plan is used, as its own program says it with no turn spent, at most
+   * a minute old; `programs` adds the plan a coding program on the engine's computer is signed in
+   * to. And what the user's own key spent in the last day.
+   */
+  "model_key.usage": { params: ModelKeyUsageParams; result: ModelKeyUsageView };
   /**
    * Check the subscription named, then run the user's chats on it in place of any other: for
    * Claude, that the user's own Claude Code is installed and signed in to a Claude plan, with one

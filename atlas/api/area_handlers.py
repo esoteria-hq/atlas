@@ -71,6 +71,7 @@ from atlas.api.page_chat import PAGE_ASK_ANSWERS
 from atlas.api.page_suggestions import PAGE_SUGGESTION_ANSWERS
 from atlas.api.passkey_handlers import PASSKEY_ANSWERS
 from atlas.api.permission_level_handlers import PERMISSION_LEVEL_ANSWERS
+from atlas.api.plan_usage_handlers import USAGE_ANSWERS
 from atlas.api.playbooks import PLAYBOOK_ANSWERS
 from atlas.api.prospect_lists import PROSPECT_LIST_ANSWERS
 from atlas.api.references_handlers import REFERENCE_ANSWERS
@@ -130,6 +131,7 @@ AREA_ANSWERS = (
     *CODE_IMPORT_ANSWERS,
     *CODE_DEVICE_ANSWERS,
     *MODEL_KEY_ANSWERS,
+    *USAGE_ANSWERS,
     *WEB_SEARCH_ANSWERS,
     *IMAGE_ANSWERS,
     *VIDEO_ANSWERS,
