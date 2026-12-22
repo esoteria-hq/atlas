@@ -13,7 +13,7 @@ import {
   waitForPid,
 } from "./self-hosting-installer-harness";
 
-const { installer, tempFolder, standIn, cleanup } = createInstallerHarness();
+const { installer, tempFolder, standIn, missingAProgram, cleanup } = createInstallerHarness();
 afterEach(cleanup);
 
 describe("prewarming an upcoming engine update in the background", () => {
@@ -230,6 +230,25 @@ describe("prewarming an upcoming engine update in the background", () => {
       expect(ended).toEqual({ phase: "done" });
       expect(isAlive(pid)).toBe(false);
       expect(Date.now() - started).toBeLessThan(3_000);
+    },
+  );
+
+  it.skipIf(ON_A_PC)(
+    "ends a program the first signal missed, so a foreground run never waits on it",
+    async () => {
+      const { script, pidFile } = missingAProgram();
+      const fgFake = standIn({ lines: ["done\thttp://127.0.0.1:8700"], code: 0 });
+      let current = script;
+      const setUp = installer({ script: () => current, environment, log: () => undefined });
+
+      const prewarmed = setUp.prewarm(COMMIT_A);
+      const missed = await waitForPid(pidFile);
+
+      current = fgFake.script;
+      expect(await setUp.run({ update: true })).toEqual({ phase: "done" });
+      await prewarmed;
+
+      expect(isAlive(missed)).toBe(false);
     },
   );
 
