@@ -2,6 +2,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { stopWhatIsLeft } from "../../src/main/mac-commands/family";
 import type { SetUp } from "../../src/shared/self-hosting";
 import {
   createInstallerHarness,
@@ -13,7 +14,7 @@ import {
   waitForPid,
 } from "./self-hosting-installer-harness";
 
-const { installer, tempFolder, standIn, cleanup } = createInstallerHarness();
+const { installer, tempFolder, standIn, missingAProgram, cleanup } = createInstallerHarness();
 afterEach(cleanup);
 
 describe("prewarming an upcoming engine update in the background", () => {
@@ -234,6 +235,25 @@ describe("prewarming an upcoming engine update in the background", () => {
   );
 
   it.skipIf(ON_A_PC)(
+    "ends a program the first signal missed, so a foreground run never waits on it",
+    async () => {
+      const { script, pidFile } = missingAProgram();
+      const fgFake = standIn({ lines: ["done\thttp://127.0.0.1:8700"], code: 0 });
+      let current = script;
+      const setUp = installer({ script: () => current, environment, log: () => undefined });
+
+      const prewarmed = setUp.prewarm(COMMIT_A);
+      const missed = await waitForPid(pidFile);
+
+      current = fgFake.script;
+      expect(await setUp.run({ update: true })).toEqual({ phase: "done" });
+      await prewarmed;
+
+      await vi.waitFor(() => expect(isAlive(missed)).toBe(false), { timeout: 3_000 });
+    },
+  );
+
+  it.skipIf(ON_A_PC)(
     "keeps prewarmChild tracked after stopPrewarm so stopAll still kills a stubborn child",
     async () => {
       const stubborn = trapTermScript("");
@@ -277,6 +297,7 @@ describe("prewarming an upcoming engine update in the background", () => {
       const killedRun = setUp.prewarm(COMMIT_A);
       const killedPid = await waitForPid(killed.pidFile);
       process.kill(-killedPid, "SIGKILL");
+      stopWhatIsLeft(killedPid);
       await killedRun;
       expect(logged.join("\n")).toContain("exited SIGKILL");
 

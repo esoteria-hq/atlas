@@ -2,9 +2,10 @@
 // --machine` (install.ps1 with `-NoApp -Machine` on Windows), follows its step lines, and ends
 // done or failed with its exit code (main/self-hosting/installer.ts). A stand-in installer prints
 // the real one's lines: a shell script on a Mac or Linux, a PowerShell script on a PC.
+import { spawn } from "node:child_process";
 import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { SetUp } from "../../src/shared/self-hosting";
 import { installerCommand, installerPath } from "../../src/main/self-hosting/installer";
 import {
@@ -22,8 +23,10 @@ import {
   waitForPid,
 } from "./self-hosting-installer-harness";
 
-const { installer, tempFolder, standIn, cleanup } = createInstallerHarness();
+const { installer, tempFolder, standIn, missingAProgram, cleanup } = createInstallerHarness();
 afterEach(cleanup);
+
+const INSTALLER_TS = join(import.meta.dirname, "../../src/main/self-hosting/installer.ts");
 
 const MACHINE_LINES = [
   "step\tuv\tGetting uv 0.11.2",
@@ -277,6 +280,49 @@ describe("setting Atlas up on this computer", () => {
 
     expect(await running).toEqual({ phase: "failed", code: null });
   });
+
+  it.skipIf(ON_A_PC)("stopping it ends a program the first signal missed", async () => {
+    const { script, pidFile } = missingAProgram();
+    const setUp = installer({ script: () => script, environment, log: () => undefined });
+    const running = setUp.run();
+    const missed = await waitForPid(pidFile);
+
+    setUp.stopAll();
+
+    expect(await running).toEqual({ phase: "failed", code: null });
+    await vi.waitFor(() => expect(isAlive(missed)).toBe(false), { timeout: 3_000 });
+  });
+
+  it.skipIf(ON_A_PC)(
+    "Atlas quitting ends a program the first signal missed, though Atlas is gone by then",
+    async () => {
+      const { script, pidFile } = missingAProgram();
+      const atlas = spawn(
+        process.execPath,
+        [
+          "-e",
+          [
+            `const { existsSync } = await import("node:fs");`,
+            `const { installer } = await import(${JSON.stringify(INSTALLER_TS)});`,
+            `const setUp = installer({ script: () => ${JSON.stringify(script)}, environment: async () => process.env, log: () => undefined });`,
+            `void setUp.run();`,
+            `while (!existsSync(${JSON.stringify(pidFile)})) await new Promise((resolve) => setTimeout(resolve, 20));`,
+            `setUp.stopAll();`,
+            `process.exit(0);`,
+          ].join("\n"),
+        ],
+        { stdio: "ignore" },
+      );
+      const quit = new Promise((resolve) => atlas.once("exit", resolve));
+      const missed = await waitForPid(pidFile);
+      onTestFinished(() => {
+        if (isAlive(missed)) process.kill(missed, "SIGKILL");
+      });
+
+      expect(await quit).toBe(0);
+      await vi.waitFor(() => expect(isAlive(missed)).toBe(false), { timeout: 3_000 });
+    },
+  );
 
   // The installer has exited 0 when the stop comes, while a program it started still holds its
   // output, so the run hasn't ended for the app yet.

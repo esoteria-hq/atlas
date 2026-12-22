@@ -150,5 +150,24 @@ export function createInstallerHarness() {
     return { folder, pidFile, script, said: () => readFileSync(said, "utf8").split("\n") };
   };
 
-  return { installer, tempFolder, standIn, cleanup };
+  /** An installer on a Mac or Linux running a program the first SIGTERM to its group leaves going,
+   * as a Mac's leaves one being started just then; the next one ends it. */
+  const missingAProgram = () => {
+    const folder = tempFolder("atlas-installer-missed-");
+    const pidFile = join(folder, "missed.pid");
+    const missed = join(folder, "missed.sh");
+    writeFileSync(
+      missed,
+      [
+        "trap 'trap - TERM' TERM",
+        `printf '%s\\n' "$$" > '${pidFile}'`,
+        "while true; do sleep 0.05; done",
+      ].join("\n"),
+    );
+    const script = join(folder, "install.sh");
+    writeFileSync(script, `/bin/bash '${missed}'\nexit 0\n`);
+    return { script, pidFile };
+  };
+
+  return { installer, tempFolder, standIn, missingAProgram, cleanup };
 }

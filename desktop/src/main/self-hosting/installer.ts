@@ -18,6 +18,7 @@ import {
 } from "../../shared/self-hosting";
 import type { Environment } from "../login-environment";
 import type { EsoteriaApps } from "./esoteria-apps";
+import { stopWhatIsLeft } from "../mac-commands/family";
 import { killTreeNow } from "../mac-commands/shell";
 
 /** The installer's exit code for an Atlas installed and running whose own Chrome didn't start. */
@@ -161,6 +162,7 @@ export function installer(ports: InstallerPorts): Installer {
         // Gone already.
       }
     }
+    stopWhatIsLeft(pid);
   };
 
   const clearPrewarmKillTimer = (proc?: ChildProcess) => {
