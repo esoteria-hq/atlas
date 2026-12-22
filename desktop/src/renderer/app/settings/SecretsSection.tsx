@@ -13,7 +13,7 @@ import { attempt } from "../../lib/attempt";
 import { useOffline } from "../../store/reach";
 import { BOX, Group, NOTE } from "./settings-parts";
 import { FIELD_GROUP, FIELD_LOOK } from "../../components/ui/field";
-const INPUT = `${FIELD_LOOK} px-3 py-2 text-body`;
+const INPUT = `${FIELD_LOOK} px-3 py-[7px] text-body`;
 
 export function SecretsSection() {
   const engine = useEngine();

@@ -17,6 +17,7 @@ import {
   type Who,
   whoOf,
 } from "./meeting-people";
+import { Money } from "../../components/book-mark";
 import { fmtAmount, initials } from "../rolodex";
 import { FIELD_LOOK } from "../../components/ui/field";
 
@@ -33,13 +34,7 @@ export function useMe(also?: string | null): Me {
 }
 
 export function DealStakePill({ amount, currency }: { amount: number; currency?: string | null }) {
-  return (
-    <span className="inline-flex flex-none items-center gap-1.5 rounded-full bg-grow-soft px-2 py-0.5 text-faint text-ink shadow-[inset_0_0_0_1px_var(--color-grow-line)]">
-      <span aria-hidden="true" className="inline-block size-[7px] flex-none rounded-full bg-grow" />
-      <span className="font-medium text-ink">{fmtAmount(amount, currency)}</span>
-      <span className="font-medium text-ink-2">Grow</span>
-    </span>
-  );
+  return <Money book="grow" figure={fmtAmount(amount, currency)} word />;
 }
 
 export function FewGuests({ guests }: { guests: Guests }) {

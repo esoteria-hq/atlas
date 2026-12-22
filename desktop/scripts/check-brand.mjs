@@ -199,10 +199,7 @@ const MONEY = new Set([
   // The capsule's own copy of the tokens; its sheet draws the figures.
   "renderer/app/capsule/capsule-tokens.css",
   "renderer/app/capsule/sheet.css",
-  "renderer/app/calendar/MeetingGuests.tsx",
   "renderer/app/cards/ProductCard.tsx",
-  "renderer/app/rolodex/PageRow.tsx",
-  "renderer/app/rolodex/RolodexPage.tsx",
   "renderer/app/routines/CommerceSection.tsx",
   "renderer/app/session/CartModal.tsx",
   "renderer/components/book-mark.tsx",

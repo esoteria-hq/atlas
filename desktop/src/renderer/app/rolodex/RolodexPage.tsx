@@ -82,6 +82,7 @@ export function RolodexPage() {
   const list = useRolodexList(LIST_OF[place.tab]);
   const now = useNow(60_000);
   const first = list.data?.pages[0];
+  const holds = first?.counts.some((tab) => tab.count > 0) ? first : null;
   const zone = useRepZone();
   const dayStart = dayStartIn(now, zone);
   const reachRef = useRef<HTMLDivElement>(null);
@@ -97,8 +98,19 @@ export function RolodexPage() {
   };
 
   return (
-    <Page title="People" measure="wide">
-      {first?.counts.some((tab) => tab.count > 0) ? (
+    <Page
+      title="People"
+      measure="wide"
+      right={
+        holds && (
+          <Button variant="quiet" size="sm" onClick={place.openAdd}>
+            <Icon name="plus" size="xs" />
+            Add someone
+          </Button>
+        )
+      }
+    >
+      {holds ? (
         <>
           <Everyone
             list={list}
@@ -116,8 +128,8 @@ export function RolodexPage() {
             </div>
           )}
           <WithinReach
-            first={first.within_reach}
-            count={first.within_reach_count}
+            first={holds.within_reach}
+            count={holds.within_reach_count}
             sectionRef={reachRef}
             onOpen={(link) => place.open(link.path)}
             onIntro={(reach) =>
@@ -246,21 +258,14 @@ function Everyone({
 
   return (
     <>
-      <div className="flex min-w-0 items-center gap-3">
-        <SearchField
-          value={find}
-          onValue={place.typed}
-          onSubmit={onSubmit}
-          placeholder="Find someone"
-          label="Find someone"
-          anchor="find"
-          className="flex-1"
-        />
-        <Button variant="ghost" onClick={place.openAdd}>
-          <Icon name="plus" size="xs" />
-          Add someone
-        </Button>
-      </div>
+      <SearchField
+        value={find}
+        onValue={place.typed}
+        onSubmit={onSubmit}
+        placeholder="Find someone"
+        label="Find someone"
+        anchor="find"
+      />
       <WhoToShow
         counts={counts}
         lit={lit}
@@ -382,7 +387,6 @@ function WhoToShow({
       )}
       {withinReach && (
         <Button variant="quiet" size="sm" onClick={withinReach.onJump} className="ml-auto">
-          <span aria-hidden="true" className="size-[7px] flex-none rounded-full bg-grow" />
           <span>
             Within reach <span className="text-ink-3">·</span> <span>{withinReach.count}</span>
           </span>

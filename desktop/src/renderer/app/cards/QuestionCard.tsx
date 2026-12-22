@@ -652,10 +652,10 @@ export function Options({
 function OptionRow({
   letter,
   picked,
+  primary = false,
   expanded,
   disabled,
   danger = false,
-  primary = false,
   descriptionId,
   quiet = false,
   onClick,

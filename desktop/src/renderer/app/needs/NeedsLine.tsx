@@ -71,25 +71,23 @@ export function NeedsLine({
     need.from === "approval" && need.kind === "yes" ? [need.part.card.id] : [],
   );
   return (
-    <div className="-mt-3 flex flex-col gap-2">
-      <div className="flex items-start gap-3">
-        <p role="status" className="m-0 text-row leading-[1.55] text-ink-2">
-          {working || !said ? (
-            "Atlas is working again."
-          ) : (
-            <>
-              {said.stopped ? <span className="font-medium text-ink">{said.head}</span> : said.head}
-              {!headOnly && said.more && ` ${said.more}`}
-              {!headOnly && said.money && (
-                <>
-                  {" "}
-                  <b className="font-medium text-ink">{said.money}</b> rides on them.
-                </>
-              )}
-            </>
-          )}
-        </p>
-      </div>
+    <div className="flex flex-col gap-2">
+      <p role="status" className="m-0">
+        {working || !said ? (
+          "Atlas is working again."
+        ) : (
+          <>
+            {said.stopped ? <span className="font-medium text-ink">{said.head}</span> : said.head}
+            {!headOnly && said.more && ` ${said.more}`}
+            {!headOnly && said.money && (
+              <>
+                {" "}
+                <b className="font-medium text-ink">{said.money}</b> rides on them.
+              </>
+            )}
+          </>
+        )}
+      </p>
       {drafts.length > 1 && (
         <div className={cardWords > 0 || unreachable ? "hidden" : undefined}>
           <SayHint

@@ -136,7 +136,6 @@ function WriteBriefNow({ meetingId, onChanged }: { meetingId: string; onChanged:
       keepWidth
       variant="quiet"
       size="sm"
-      className="self-start"
       disabled={busy}
       aria-busy={busy || undefined}
       onClick={() => {

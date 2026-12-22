@@ -51,6 +51,7 @@ export function Page({
   head,
   ownTitle = false,
   stats = [],
+  about,
   right,
   line,
   docked = false,
@@ -64,6 +65,8 @@ export function Page({
   /** The page draws its title itself, so the frame draws no head. */
   ownTitle?: boolean | undefined;
   stats?: readonly Stat[] | undefined;
+  /** What the page holds or how it stands, on the one line under the title every page shares. */
+  about?: ReactNode | undefined;
   /** The page's own keys at the head's right end (the Calendar's month arrows). */
   right?: ReactNode | undefined;
   /** The Atlas line, or the page's ask box standing in its place. */
@@ -89,14 +92,19 @@ export function Page({
         ? null
         : (head ?? (
             <div className="flex flex-wrap items-start gap-x-5 gap-y-3">
-              <div className="flex min-w-0 flex-col gap-1 self-start">
+              <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-1 self-start">
                 <h1
                   tabIndex={-1}
                   className="m-0 font-display text-page [overflow-wrap:anywhere] outline-none max-[760px]:text-page-narrow"
                 >
                   {title}
                 </h1>
-                {stats.length > 0 && <Stats stats={stats} />}
+                {(stats.length > 0 || about) && (
+                  <div data-page-line="" className="text-meta text-ink-3">
+                    {stats.length > 0 && <Stats stats={stats} />}
+                    {about}
+                  </div>
+                )}
               </div>
               {right && (
                 <div className="ml-auto flex flex-wrap items-center gap-2 max-[760px]:ml-0 max-[760px]:w-full">
@@ -115,7 +123,7 @@ function Stats({ stats }: { stats: readonly Stat[] }) {
   return (
     <ul
       aria-label="At a glance"
-      className="m-0 flex list-none flex-wrap items-center gap-x-2 gap-y-0.5 p-0 text-meta text-ink-3"
+      className="m-0 flex list-none flex-wrap items-center gap-x-2 gap-y-0.5 p-0"
     >
       {stats.slice(0, 3).map(([icon, value, word, content], i) => (
         <li key={`${i}-${icon}-${word ?? ""}`} className="inline-flex items-center gap-2">

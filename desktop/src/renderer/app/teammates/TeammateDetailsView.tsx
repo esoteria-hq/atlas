@@ -3,7 +3,6 @@
 import { useState } from "react";
 import type { RoutineView, TeammateMemoryKind, TeammateView } from "../../../contract/generated";
 import { useQueryClient } from "@tanstack/react-query";
-import { triggerSaid } from "../../api/routines";
 import { useRoutinesApi } from "../../api/engine-routines";
 import {
   invalidateTeammates,
@@ -37,6 +36,7 @@ import { Switch } from "../../components/ui/switch";
 import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
+import { howOften } from "../routines";
 import { markOf, type TeammateMarkId } from "./teammate-marks";
 import { MarkPicker, TeammateAvatar } from "./TeammateAvatar";
 import { FIELD_LOOK } from "../../components/ui/field";
@@ -409,95 +409,70 @@ function RoutinesSection({
           No routines assigned yet. Ask {teammate.name} in chat to set up a recurring check.
         </p>
       ) : (
-        <ul aria-label="Teammate routines" className="m-0 flex list-none flex-col gap-2 p-0">
+        <ul aria-label="Teammate routines" className="m-0 list-none p-0">
           {routines.map((routine) => {
             const busy = busyId === routine.id;
             // A built-in brief has no trigger of its own; its cadence says when it runs.
-            const cadence = routine.cadence ?? triggerSaid(routine.trigger);
-            const statusText = busy
-              ? "Running…"
-              : routine.stuck
-                ? "Needs attention"
-                : routine.enabled
-                  ? "Active"
-                  : "Paused";
+            const cadence = howOften({
+              schedule: { trigger: routine.trigger ?? null },
+              cadence: routine.cadence ?? "",
+            });
             return (
               <li
                 key={routine.id}
-                className="flex flex-col gap-2.5 rounded-[10px] border border-hair-2 bg-paper p-3 transition-colors hover:border-hair"
+                className="flex items-center gap-2 border-t border-hair-2 py-2.5 first:border-t-0"
               >
-                <div className="flex items-start justify-between gap-2.5">
-                  <div className="flex min-w-0 flex-1 items-start gap-2">
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "mt-[6px] size-[7px] flex-none rounded-full",
-                        routine.stuck || routine.enabled ? "bg-ink" : "bg-ink-3/40",
-                      )}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-meta font-medium text-ink">{routine.name}</div>
-                      <div className="truncate text-faint text-ink-3">{cadence}</div>
-                    </div>
-                  </div>
-                  <Switch
-                    on={routine.enabled}
-                    onFlip={() => void toggle(routine)}
-                    label={`${routine.enabled ? "Pause" : "Resume"} ${routine.name}`}
-                    disabled={busy}
-                  />
-                </div>
-                <div className="flex items-center justify-between gap-2 border-t border-hair-2 pt-2">
-                  <span
-                    className={cn(
-                      "rounded-full bg-paper-3 px-2 py-0.5 text-[11px] font-medium",
-                      routine.stuck ? "text-ink" : routine.enabled ? "text-ink-2" : "text-ink-3",
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="truncate text-body font-medium text-ink">{routine.name}</span>
+                  <span className="truncate text-faint text-ink-3">
+                    {busy ? "Running…" : routine.enabled ? cadence : `Paused · ${cadence}`}
+                    {!busy && routine.stuck && (
+                      <span className="font-medium text-ink"> · Needs attention</span>
                     )}
-                  >
-                    {statusText}
                   </span>
-                  <div className="flex flex-none items-center gap-1">
+                </div>
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={`Run ${routine.name} now`}
+                  title="Run now"
+                  disabled={busy}
+                  onClick={() => void runNow(routine)}
+                >
+                  <Icon name="play" size="xs" />
+                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
                     <Button
                       type="button"
-                      size="sm"
-                      variant="quiet"
-                      aria-label={`Run ${routine.name} now`}
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label={`More options for ${routine.name}`}
                       disabled={busy}
-                      onClick={() => void runNow(routine)}
                     >
-                      <Icon name="play" size="xs" />
-                      {busy ? "Running…" : "Run now"}
+                      <Icon name="more" size="xs" />
                     </Button>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          type="button"
-                          size="icon-sm"
-                          variant="ghost"
-                          aria-label={`More options for ${routine.name}`}
-                          disabled={busy}
-                        >
-                          <Icon name="more" size="xs" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent
-                        aria-label={`More options for ${routine.name}`}
-                        align="end"
-                      >
-                        <DropdownMenuItem onSelect={() => void runNow(routine)}>
-                          Run now
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => void toggle(routine)}>
-                          {routine.enabled ? "Pause" : "Resume"}
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem variant="deny" onSelect={() => void remove(routine)}>
-                          Delete routine
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-                </div>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent aria-label={`More options for ${routine.name}`} align="end">
+                    <DropdownMenuItem onSelect={() => void runNow(routine)}>
+                      Run now
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => void toggle(routine)}>
+                      {routine.enabled ? "Pause" : "Resume"}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem variant="deny" onSelect={() => void remove(routine)}>
+                      Delete routine
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <Switch
+                  on={routine.enabled}
+                  onFlip={() => void toggle(routine)}
+                  label={`${routine.enabled ? "Pause" : "Resume"} ${routine.name}`}
+                  disabled={busy}
+                />
               </li>
             );
           })}

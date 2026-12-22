@@ -142,7 +142,7 @@ export function NewMeetingForm(props: NewMeetingProps) {
   const { account, onClose } = props;
   const { when, setWhen, overnight, problem, busy, clashes, submit } = useNewMeeting(props);
   const form = useId();
-  const input = `${FIELD_LOOK} w-full px-3 py-2 text-body`;
+  const input = `${FIELD_LOOK} w-full px-3 py-[7px] text-body`;
   return (
     <Modal
       title="New meeting"
@@ -225,7 +225,7 @@ export function NewMeetingForm(props: NewMeetingProps) {
             type="button"
             variant="ghost"
             size="sm"
-            className="-mt-2.5 -ml-2.5 self-start"
+            className="-mt-2.5 -ml-3 self-start"
             onClick={() => setWhen({ ...when, last: overnight ? dayAfter(when.day) : when.day })}
           >
             Ends another day

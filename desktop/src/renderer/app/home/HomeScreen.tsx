@@ -191,7 +191,7 @@ function HomeStarters({ nextMeeting }: { nextMeeting: string | null }) {
   return (
     <div
       aria-label="Quick prompts"
-      className="-mt-4 flex flex-wrap items-center justify-center gap-1.5"
+      className="-mt-4 flex flex-wrap items-center justify-center gap-1.5 max-[760px]:-mt-2.5"
     >
       {prompts.map((prompt) => (
         <button
@@ -218,7 +218,7 @@ function HomePulseFooter({ hasMeetings }: { hasMeetings: boolean }) {
   ).length;
   const routineLabel =
     activeRoutines > 0
-      ? `${activeRoutines} ${activeRoutines === 1 ? "routine" : "routines"} watching`
+      ? `${activeRoutines} ${activeRoutines === 1 ? "routine" : "routines"} on`
       : "Routines";
   return (
     <footer

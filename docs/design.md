@@ -89,6 +89,7 @@ All in `desktop/src/renderer/components/`.
 | To show | Use | Not |
 |---|---|---|
 | A page's frame and title | `Page`, `Section`, `SectionLabel` (`page.tsx`) | A hand-made heading |
+| The line under a title | `Page`'s `stats` or `about`: one line, 13 px, `ink-3` | A second line, another size |
 | Views of one page | `Tabs` (`page.tsx`); what one line can't hold folds under More | A second row of tabs |
 | One choice of a few | `Segmented` (`ui/segmented.tsx`) | Black selected chips, radio dots |
 | One choice of many | `Select` (`ui/select.tsx`) | The system's `<select>` |
@@ -106,7 +107,8 @@ All in `desktop/src/renderer/components/`.
 **Counts** read "Title · 4", never "Title (4)".
 
 **Keys.** `primary` once per view; `quiet` (white, hairline) for its neighbours; `ghost` for the
-least of them. `sever` and `deny` are for an act that ends or deletes something. A key says what it
+least of them. A list of offers has no `primary`: each row's key is `quiet`, and hovering a card
+never blackens it. A page's own keys sit at the right of its title, 30 px. `sever` and `deny` are for an act that ends or deletes something. A key says what it
 does: "Create meeting", not "OK".
 
 **Windows** (`docs/adr/2026-12-22-what-opens-floats-in-front.md`)
@@ -128,7 +130,11 @@ the orb in miniature. It turns while they work. No colour, no initial, and their
 
 **A time** is "9 am", "2:30 pm", "midnight" (`shared/clock-words.ts`) wherever the app says one.
 
-**Money** is a dot, the figure, then its word: "● $40,000 Grow". In a list it may drop the word.
+**Money** is a dot, the figure in bold, then its word: "● $40,000 Grow" (`Money` in
+`book-mark.tsx`). In a row of names it may drop the word. Only an open card's head puts it in a pill.
+
+**A field on one line** is 36 px, the height of a key, whatever it holds: words, a day, a time or a
+choice.
 
 ## Motion
 

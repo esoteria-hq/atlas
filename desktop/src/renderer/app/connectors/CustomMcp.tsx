@@ -15,7 +15,7 @@ export function AddCustomConnector() {
   const offline = useOffline();
   return (
     <>
-      <Button data-ui-anchor="custom" disabled={offline} onClick={() => setSetup(true)}>
+      <Button size="sm" data-ui-anchor="custom" disabled={offline} onClick={() => setSetup(true)}>
         <Icon name="plus" size="xs" />
         Add a custom connector
       </Button>

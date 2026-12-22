@@ -102,7 +102,7 @@ describe("the Rolodex with more people than a screen", () => {
     const { user } = await openRolodex(engine);
 
     const jump = await screen.findByRole("button", { name: "Within reach · 2" });
-    expect(jump.querySelector(".bg-grow")).not.toBeNull();
+    expect(jump.querySelector(".bg-grow")).toBeNull();
     const reachRegion = await screen.findByRole("region", { name: "Within reach" });
     const reachWrapper = reachRegion.parentElement;
     if (!reachWrapper) throw new Error("Within reach has no wrapper");

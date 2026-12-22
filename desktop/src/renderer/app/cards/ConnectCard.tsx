@@ -406,7 +406,7 @@ function KeyCard({ card, note }: { card: ConnectCard; note?: string | null }) {
           </label>
           <input
             id={fieldId}
-            className={`${FIELD_LOOK} px-3 py-2 text-body`}
+            className={`${FIELD_LOOK} px-3 py-[7px] text-body`}
             type="password"
             autoComplete="off"
             spellCheck={false}

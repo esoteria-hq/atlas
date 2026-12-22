@@ -107,7 +107,7 @@ function NewTeammateForm({ onClose }: { onClose: () => void }) {
             maxLength={8000}
             placeholder="What this teammate owns, which accounts to watch, or how they should report back."
             onChange={(event) => setDescription(event.target.value)}
-            className={`${FIELD_LOOK} w-full resize-none px-3 py-2 text-body`}
+            className={`${FIELD_LOOK} w-full resize-none px-3 py-[7px] text-body`}
           />
         </label>
 

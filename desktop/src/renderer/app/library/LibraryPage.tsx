@@ -1,4 +1,4 @@
-// Unified Library: one home for all Briefs, Canvases, Docs & Decks, Apps, Media, Files & Links.
+// Unified Library: one home for all Briefs, Canvases, Docs & decks, Apps, Media, Files & links.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useAllCodingJobs } from "../../api/coding-jobs";
@@ -16,6 +16,12 @@ import {
   Tabs,
 } from "../../components/page";
 import { Button } from "../../components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
 import { Segmented } from "../../components/ui/segmented";
 import { SearchField } from "../../components/ui/search-field";
 import { useRovingList } from "../../components/use-roving-list";
@@ -31,7 +37,7 @@ import {
   filterUnifiedLibrary,
   groupIntoShelves,
   LIBRARY_PAGE_SIZE,
-  MAKE_NEW_CHIPS,
+  CREATE,
   UNIFIED_LIBRARY_TABS,
   type UnifiedLibraryItem,
   type UnifiedLibraryTab,
@@ -178,10 +184,25 @@ export function LibraryPage() {
       measure="wide"
       stats={stats}
       right={
-        <Button variant="primary" size="sm" onClick={() => navigator.go("make")}>
-          <Icon name="plus" size="xs" />
-          Create
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="primary" size="sm">
+              <Icon name="plus" size="xs" />
+              Create
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" aria-label="Create">
+            {CREATE.map((one) => (
+              <DropdownMenuItem
+                key={one.kind}
+                onSelect={() => navigator.go("make", { tab: `kind:${one.kind}` })}
+              >
+                <Icon name={one.icon} size="s" />
+                {one.label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
       }
     >
       <section
@@ -189,25 +210,6 @@ export function LibraryPage() {
         data-library-view=""
         className="flex min-h-0 flex-1 flex-col gap-5"
       >
-        <div
-          aria-label="Make something new"
-          className="flex flex-wrap items-center gap-2 rounded-paper bg-paper px-3.5 py-2.5 shadow-line"
-        >
-          <span className="mr-1 text-faint font-medium text-ink-3">Make new</span>
-          {MAKE_NEW_CHIPS.map((chip) => (
-            <Button
-              key={chip.kind}
-              type="button"
-              variant="quiet"
-              size="sm"
-              onClick={() => navigator.go("make", { tab: `kind:${chip.kind}` })}
-            >
-              <Icon name={chip.icon} size="xs" />
-              {chip.label}
-            </Button>
-          ))}
-        </div>
-
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <SearchField

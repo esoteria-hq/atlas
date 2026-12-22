@@ -21,7 +21,7 @@ const RELATIONSHIPS: { value: Relationship; label: string }[] = [
   { value: "personal", label: "Personal" },
 ];
 
-const FIELD = `${FIELD_LOOK} w-full px-3 py-2 text-body`;
+const FIELD = `${FIELD_LOOK} w-full px-3 py-[7px] text-body`;
 
 export function AddPageSheet({
   initialKind = "person",
@@ -94,7 +94,7 @@ export function AddPageSheet({
       onClose={onClose}
       foot={
         <>
-          <Button type="button" variant="ghost" className="mr-auto" onClick={onAskAtlas}>
+          <Button type="button" variant="ghost" className="mr-auto -ml-4" onClick={onAskAtlas}>
             Ask Atlas instead
           </Button>
           <Button type="button" onClick={onClose}>

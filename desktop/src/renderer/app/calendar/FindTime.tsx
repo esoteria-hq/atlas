@@ -220,7 +220,7 @@ export function FindTime({
       dirty={guests.length > 0 || picked.length > 0}
       onClose={onClose}
       foot={
-        <Button variant="ghost" className="mr-auto" onClick={onByHand}>
+        <Button variant="ghost" className="mr-auto -ml-4" onClick={onByHand}>
           Set the time by hand
         </Button>
       }
