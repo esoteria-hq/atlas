@@ -99,3 +99,18 @@ def test_ws_code_session_models_rpc(rpc: Rpc) -> None:
     assert "claude-opus-5-5" in ids
     assert "gpt-6-luna" in ids
     assert res["suggested_advisor_model"]
+
+
+def test_a_vendors_program_is_offered_only_its_own_models(tmp_path: Path) -> None:
+    with closing(connect()) as db:
+        model_keys.choose_subscription(db, "claude", model="claude-opus-5-5", now=1.0)
+        backup = subscription_waterfall.SubscriptionSpec(name="chatgpt", model="gpt-5.4")
+        subscription_waterfall.save_backup(db, backup, now=2.0)
+        create_session(db, "c", source="chat", model="m", now=1.0, surface="code")
+        code_sessions.upsert(db, CodeSession("c", str(tmp_path), harness="codex"))
+
+        offered = list_code_models(db, session_id="c", secret_lookup=lambda _: "")
+
+    assert offered.default_label == "Codex's own" and offered.default_model == ""
+    assert "gpt-5.4" in {each.id for each in offered.models}
+    assert not [each.id for each in offered.models if each.family == "claude"]

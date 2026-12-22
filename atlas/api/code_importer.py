@@ -47,7 +47,8 @@ from atlas.integrations.tokens import (
     save_tokens,
     write_private,
 )
-from atlas.store import code_sessions, custom_mcp, sessions
+from atlas.store import code_program_sessions, code_sessions, custom_mcp, sessions
+from atlas.store.code_program_sessions import ProgramSession
 from atlas.store.code_sessions import DEFAULT_CODE_HARNESS, CodeSession
 from atlas.store.db import transaction
 from atlas.store.sessions import Message
@@ -69,6 +70,8 @@ _SENSITIVE_ARG_RE = re.compile(
 
 type ChatMsg = tuple[Literal["user", "assistant"], str]
 type OriginSpec = tuple[CodeImportSource, str, str]
+
+_HARNESS_OF: dict[CodeImportSource, str] = {"claude": "claude_code", "codex": "codex"}
 
 
 @dataclass(frozen=True)
@@ -175,16 +178,18 @@ def _extract_bearer(entry: Mapping[str, Any]) -> str:
 def read_existing_state(database: sqlite3.Connection) -> ExistingState:
     """Query already-imported MCP server keys and external chat ids on the database thread."""
     saved = custom_mcp.listing(database)
-    rows = database.execute(
-        "SELECT external_session_id FROM code_sessions WHERE external_session_id IS NOT NULL"
-    ).fetchall()
     return ExistingState(
         mcp_names=frozenset(i.name.strip().casefold() for i in saved),
         mcp_urls=frozenset(_norm_url(i.url) for i in saved if i.transport == "http" and i.url),
         mcp_cmds=frozenset(
             (i.command.strip(), i.args) for i in saved if i.transport == "stdio" and i.command
         ),
-        chat_ids=frozenset(str(r[0]) for r in rows if r[0]),
+        chat_ids=frozenset(
+            f"import:{source}:{conversation}"
+            for source, harness in _HARNESS_OF.items()
+            for kept, conversation in code_program_sessions.imported(database)
+            if kept == harness
+        ),
     )
 
 
@@ -706,9 +711,14 @@ def _import_one_chat(
             approval_mode="ask",
             updated_at=now,
             harness=DEFAULT_CODE_HARNESS,
-            external_session_id=entry.external_id,
         )
         code_sessions.upsert(database, bound)
+        # Switched to the program it came from, the chat goes on in its own conversation.
+        came_from = ProgramSession(
+            _HARNESS_OF[entry.item.source], entry.external_id.split(":", 2)[2], seen_through=0
+        )
+        code_program_sessions.save(database, session_id, came_from, now=now)
+        code_program_sessions.read_everything(database, session_id, came_from.harness, now=now)
     return session_id
 
 

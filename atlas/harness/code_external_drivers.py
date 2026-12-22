@@ -5,11 +5,13 @@ from __future__ import annotations
 
 import difflib
 import json
+import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Literal, Protocol, cast
 
 from atlas.config_coding_agents import CodeHarnessDescriptor
+from atlas.harness.code_advisor_pairing import ModelFamily, model_family
 from atlas.harness.code_step_detail import OUTPUT_CHARS
 from atlas.store.code_sessions import CodeApprovalMode
 
@@ -115,11 +117,17 @@ class StdinWrite:
     payload: JsonObject
 
 
+# Why a program couldn't do the turn, where Atlas has something to do about it: its plan is used up,
+# nobody is signed in to it, or it no longer has the conversation it was asked to resume.
+type Refusal = Literal["limit", "signed_out", "lost"]
+
+
 @dataclass(frozen=True)
 class TurnDoneEvent:
     error: str | None = None
     fallback_text: str = ""
     cancelled: bool = False
+    refusal: Refusal | None = None
 
 
 type DriverEvent = (
@@ -139,6 +147,47 @@ class DriverParser(Protocol):
 
     def feed_line(self, line: str) -> list[DriverEvent] | None: ...
     def cancel_messages(self) -> list[JsonObject]: ...
+
+
+# In the programs' own words: Claude Code 2.1.333, Codex 0.172.0, Antigravity 1.6.2.
+_AT_ITS_LIMIT = re.compile(
+    r"usage limit|hit your .{0,40}limit|reached your .{0,40}limit|out of usage|rate.?limit"
+    r"|quota|resource.?exhausted",
+    re.IGNORECASE,
+)
+_SIGNED_OUT = re.compile(
+    r"authentication required|not (logged|signed) in|please run /login|401 unauthorized",
+    re.IGNORECASE,
+)
+_LOST = re.compile(r"no (conversation|rollout) found", re.IGNORECASE)
+
+
+def refusal_of(said: str) -> Refusal | None:
+    """Why a program refused the turn, from what it said; None for any other failure."""
+    if _LOST.search(said):
+        return "lost"
+    if _AT_ITS_LIMIT.search(said):
+        return "limit"
+    return "signed_out" if _SIGNED_OUT.search(said) else None
+
+
+def _failed(error: str) -> TurnDoneEvent:
+    return TurnDoneEvent(error=error, refusal=refusal_of(error))
+
+
+# The models a vendor's own program runs. The others take any vendor's.
+_RUNS_ONLY: dict[str, ModelFamily] = {
+    "claude_code": "claude",
+    "codex": "openai",
+    "antigravity": "gemini",
+}
+
+
+def takes_model(harness: str, model: str) -> bool:
+    """Whether the program `harness` names can be started on `model`: not on one known to be
+    another vendor's, as a chat that switched programs may still hold."""
+    only, family = _RUNS_ONLY.get(harness), model_family(model)
+    return only is None or family in (only, "other")
 
 
 def canonical_tool_name(raw_name: str, *, tool_kind: str = "") -> str:
@@ -394,7 +443,7 @@ class _ClaudeCodeParser(_BaseParser):
             out.append(SessionCaptured(sid))
         result_text = _str(obj, "result")
         if obj.get("is_error"):
-            out.append(TurnDoneEvent(error=result_text or "Claude Code reported an error."))
+            out.append(_failed(result_text or "Claude Code reported an error."))
         else:
             fallback = result_text if (result_text and not self._any_text) else ""
             out.append(TurnDoneEvent(fallback_text=fallback))
@@ -426,7 +475,7 @@ class _CodexParser(_BaseParser):
             raw_msg: object = (
                 err_dict.get("message") if err_dict else (obj.get("message") or obj.get("error"))
             )
-            return [TurnDoneEvent(error=str(raw_msg or "Codex reported an error."))]
+            return [_failed(str(raw_msg or "Codex reported an error."))]
         return []
 
     def _item_event(self, ev_type: str, item: JsonObject) -> list[DriverEvent]:
@@ -562,7 +611,7 @@ class _PiParser(_BaseParser):
         if msg is None or msg.get("role") != "assistant":
             return []
         if err := msg.get("errorMessage"):
-            return [TurnDoneEvent(error=str(err))]
+            return [_failed(str(err))]
         if not self._streamed_text and (text := _extract_text(msg.get("content"))):
             self._streamed_text = True
             return [TextEvent(text)]
@@ -609,6 +658,7 @@ class _AcpParser(_BaseParser):
         super().__init__()
         self._cfg = cfg
         self._session_id: str | None = None
+        self._loading = False
         self._outputs: dict[str, str] = {}
 
     def cancel_messages(self) -> list[JsonObject]:
@@ -627,14 +677,17 @@ class _AcpParser(_BaseParser):
     def _rpc_response(self, obj: JsonObject) -> list[DriverEvent]:
         req_id = obj.get("id")
         if "error" in obj:
-            return (
-                [] if req_id == _ACP_MODEL else [TurnDoneEvent(error=_rpc_error_text(obj["error"]))]
-            )
+            if req_id == _ACP_MODEL:
+                return []
+            failed = _failed(_rpc_error_text(obj["error"]))
+            resuming = req_id == _ACP_SESS and self._loading
+            return [replace(failed, refusal=failed.refusal or "lost") if resuming else failed]
         result = _as_dict(obj.get("result")) or {}
         if req_id == _ACP_INIT:
             caps = _as_dict(result.get("agentCapabilities")) or {}
             base: JsonObject = {"cwd": self._cfg.workspace_root, "mcpServers": []}
             if self._cfg.external_session_id and bool(caps.get("loadSession")):
+                self._loading = True
                 return [
                     StdinWrite(
                         _rpc(
@@ -681,6 +734,9 @@ class _AcpParser(_BaseParser):
         return [StdinWrite({"jsonrpc": "2.0", "id": req_id, "error": err})]
 
     def _session_update(self, obj: JsonObject) -> list[DriverEvent]:
+        # `session/load` plays the old conversation back before it answers; the chat has it already.
+        if self._session_id is None:
+            return []
         params = _as_dict(obj.get("params"))
         update = _as_dict(params.get("update")) if params else None
         if update is None:
@@ -743,11 +799,9 @@ _CLAUDE_MODES = {
     "auto": ("--dangerously-skip-permissions",),
     "ask": ("--permission-mode", "acceptEdits"),
 }
-_CODEX_MODES = {
-    "plan": ("--sandbox", "read-only"),
-    "auto": ("--full-auto",),
-    "ask": ("--sandbox", "workspace-write"),
-}
+# As config, which both `codex exec` and `codex exec resume` take: resume has no `--sandbox`, and
+# neither has had `--full-auto` since 0.172.0. `exec` never asks, so Ask and Auto differ in nothing.
+_CODEX_SANDBOX = {"plan": "read-only", "auto": "workspace-write", "ask": "workspace-write"}
 _ACP_CLIENT_INFO: JsonObject = {
     "protocolVersion": 1,
     "clientCapabilities": {
@@ -772,13 +826,14 @@ def build_driver(cfg: TurnLaunchConfig) -> tuple[LaunchSpec, DriverParser]:
         env = {"DISABLE_AUTOUPDATER": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}
         return LaunchSpec(argv=argv, extra_env=env), _ClaudeCodeParser()
     if kind == "codex":
-        flags = (*_CODEX_MODES[cfg.approval_mode], *_opt("-m", cfg.model_override))
+        sandbox = f'sandbox_mode="{_CODEX_SANDBOX[cfg.approval_mode]}"'
+        flags = ("-c", sandbox, *_opt("-m", cfg.model_override))
         pre = (
             (cfg.binary, "exec", "resume", cfg.external_session_id, "--json")
             if cfg.external_session_id
             else (cfg.binary, "exec", "--json", "-C", cfg.workspace_root)
         )
-        return LaunchSpec(argv=(*pre, *flags, cfg.prompt)), _CodexParser()
+        return LaunchSpec(argv=(*pre, *flags, "--", cfg.prompt)), _CodexParser()
     if kind == "pi":
         tools = ("--tools", "read,grep,find,ls") if cfg.approval_mode == "plan" else ()
         opts = (*_opt("--session", cfg.external_session_id), *_opt("--model", cfg.model_override))

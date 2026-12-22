@@ -20,6 +20,8 @@ type Place = Literal["cloud_computer", "mac"]
 ATLAS: Literal["atlas"] = "atlas"
 PI: Literal["pi"] = "pi"
 ACP: Literal["acp"] = "acp"
+# An Atlas Code harness only, never a coding job's: a job's agents are `KINDS`.
+ANTIGRAVITY: Literal["antigravity"] = "antigravity"
 DEFAULT_AGENT: BuiltInAgent = PI
 USERS: tuple[UsersAgent, ...] = ("claude_code", "codex")
 WIRE_AGENTS: tuple[WireCodingAgent, ...] = ("atlas", "pi", "claude_code", "codex", "acp")

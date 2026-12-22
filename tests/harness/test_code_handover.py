@@ -1,0 +1,410 @@
+"""An Atlas Code chat carries on when the user switches the program that works in it: the next one
+is told what it missed, one switched back to resumes its own conversation, and each is started only
+as the real program can be (Claude Code 2.1.333, Codex 0.172.0, Antigravity 1.6.2)."""
+
+import json
+import sys
+from collections.abc import Iterator
+from contextlib import closing
+from dataclasses import replace
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from atlas import config, config_coding_agents
+from atlas.harness import code_handover
+from atlas.harness.agent import Agent
+from atlas.harness.code_external_drivers import refusal_of, takes_model
+from atlas.harness.events import MessageComplete, MessageDelta, RunEvent
+from atlas.store import code_program_sessions, code_sessions
+from atlas.store.code_sessions import CodeSession
+from atlas.store.db import connect
+from atlas.store.display_metadata import DisplayMetadata
+from atlas.store.sessions import Message, StoredMessage, ToolCall, create_session
+
+pytestmark = pytest.mark.anyio
+
+NOW = datetime(2026, 12, 22, 14, 0, tzinfo=UTC)
+
+# What `codex exec` and `codex exec resume` take, from 0.172.0's own --help. Any other option ends
+# the program before it starts, as the real one does.
+CODEX = """
+import json, sys
+argv, log, say = sys.argv[1:], LOG, SAY
+VALUE = {"-c", "-m", "-i", "-o"}
+resume = argv[1] == "resume"
+flags = {"--json", "--skip-git-repo-check", "--ephemeral"}
+VALUE |= set() if resume else {"-C", "-s", "--sandbox", "--add-dir"}
+rest, words, at = argv[2:] if resume else argv[1:], [], 0
+while at < len(rest):
+    each = rest[at]
+    if each == "--":
+        words += rest[at + 1:]
+        break
+    if each.startswith("-") and each not in VALUE | flags:
+        print(f"error: unexpected argument '{each}' found", file=sys.stderr)
+        sys.exit(2)
+    if each in VALUE:
+        at += 1
+    elif each not in flags:
+        words.append(each)
+    at += 1
+with open(log, "a", encoding="utf-8") as fh:
+    fh.write(json.dumps({"by": "codex", "resumed": words[0] if resume else None,
+                         "argv": argv, "told": words[-1]}) + "\\n")
+if say == "limit":
+    said = "You've hit your usage limit. Try again at 3:00 PM."
+    print(json.dumps({"type": "thread.started", "thread_id": "thread-1"}))
+    print(json.dumps({"type": "turn.failed", "error": {"message": said}}))
+    sys.exit(1)
+done = {"id": "f1", "type": "file_change", "status": "completed",
+        "changes": [{"path": "total.py", "kind": "update"}], "diff": "@@\\n-a\\n+b"}
+for each in (
+    {"type": "thread.started", "thread_id": "thread-1"},
+    {"type": "item.completed", "item": done},
+    {"type": "item.completed",
+     "item": {"id": "m1", "type": "agent_message", "text": "Codex: rounded it."}},
+    {"type": "turn.completed"},
+):
+    print(json.dumps(each), flush=True)
+"""
+
+CLAUDE = """
+import json, sys
+argv, log, say = sys.argv[1:], LOG, SAY
+resumed = argv[argv.index("--resume") + 1] if "--resume" in argv else None
+with open(log, "a", encoding="utf-8") as fh:
+    fh.write(json.dumps({"by": "claude", "resumed": resumed, "argv": argv,
+                         "told": argv[argv.index("-p") + 1]}) + "\\n")
+def out(each): print(json.dumps(each), flush=True)
+if say == "lost" and resumed:
+    print(f"No conversation found with session ID: {resumed}", file=sys.stderr, flush=True)
+    out({"type": "result", "is_error": True, "session_id": resumed})
+    sys.exit(1)
+out({"type": "system", "subtype": "init", "session_id": "claude-1"})
+if say == "limit":
+    out({"type": "result", "is_error": True, "session_id": "claude-1",
+         "result": "You've hit your session limit \\u00b7 resets 3pm"})
+    sys.exit(1)
+use = {"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "pytest -q"}}
+out({"type": "assistant", "message": {"content": [use]}})
+done = {"type": "tool_result", "tool_use_id": "t1", "content": "2 failed"}
+out({"type": "user", "message": {"content": [done]}})
+said = {"type": "text", "text": "Claude: two tests fail."}
+out({"type": "assistant", "message": {"content": [said]}})
+out({"type": "result", "subtype": "success", "session_id": "claude-1", "is_error": False,
+     "result": "Claude: two tests fail."})
+"""
+
+# `session/load` plays the old conversation back before it answers, as the protocol says.
+ACP = """
+import json, sys
+log, say = LOG, SAY
+def out(each): print(json.dumps({"jsonrpc": "2.0", **each}), flush=True)
+def says(words):
+    out({"method": "session/update", "params": {"update": {
+        "sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": words}}}})
+for raw in sys.stdin:
+    asked = json.loads(raw)
+    method, at = asked["method"], asked.get("id")
+    if method == "initialize":
+        out({"id": at, "result": {"agentCapabilities": {"loadSession": True}}})
+    elif say == "signed out":
+        out({"id": at, "error": {"code": -32000, "message": "Authentication required"}})
+    elif method == "session/load" and say == "lost":
+        out({"id": at, "error": {"code": -32602, "message": "Unknown session"}})
+    elif method in ("session/new", "session/load"):
+        if method == "session/load":
+            says("Old words, played back. ")
+        out({"id": at, "result": {"sessionId": "acp-1"}})
+    elif method == "session/prompt":
+        with open(log, "a", encoding="utf-8") as fh:
+            told = asked["params"]["prompt"][0]["text"]
+            fh.write(json.dumps({"by": "agy", "told": told}) + "\\n")
+        says("Antigravity: done.")
+        out({"id": at, "result": {"stopReason": "end_turn"}})
+"""
+
+
+class Programs:
+    """The coding programs on this computer, scripted, and every turn each was started on."""
+
+    def __init__(self, folder: Path) -> None:
+        self._folder, self._log = folder, folder / "turns.jsonl"
+        for name in ("claude", "codex", "agy"):
+            self.says(name, "")
+
+    def says(self, name: str, say: str) -> None:
+        body = {"claude": CLAUDE, "codex": CODEX, "agy": ACP}[name]
+        path = self._folder / name
+        path.write_text(
+            f"#!{sys.executable}\n"
+            + body.replace("LOG", repr(str(self._log))).replace("SAY", repr(say))
+        )
+        path.chmod(0o755)
+
+    def find(self, command: str) -> Path | None:
+        path = self._folder / command
+        return path if path.exists() else None
+
+    @property
+    def turns(self) -> list[dict[str, Any]]:
+        return [json.loads(line) for line in self._log.read_text().splitlines()]
+
+
+@pytest.fixture
+def programs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Programs:
+    folder = tmp_path / "bin"
+    folder.mkdir()
+    made = Programs(folder)
+    monkeypatch.setattr(config_coding_agents, "find_code_harness_binary", made.find)
+    return made
+
+
+class Chat:
+    """One Atlas Code chat the test talks in, on whichever program it switches to."""
+
+    def __init__(self, database: Any, workspace: Path, harness: str, model: str | None) -> None:
+        self.database = database
+        create_session(database, "c", source="chat", model="m", now=NOW.timestamp(), surface="code")
+        bound = CodeSession("c", str(workspace), harness=harness, model_override=model)
+        code_sessions.upsert(database, bound)
+        language_model = config.language_model()
+        self._agent = Agent(
+            database, None, language_model=language_model, profile="test", clock=lambda: NOW
+        )
+
+    def switch(self, harness: str) -> None:
+        bound = code_sessions.get(self.database, "c")
+        assert bound is not None
+        code_sessions.upsert(self.database, replace(bound, harness=harness))
+
+    async def ask(self, words: str) -> MessageComplete:
+        run = self._agent.run("c", words, trigger="chat", toolset="code", surface="code")
+        self.events: list[RunEvent] = [event async for event in run.events]
+        return next(each for each in self.events if isinstance(each, MessageComplete))
+
+
+@pytest.fixture
+def workspace(tmp_path: Path) -> Path:
+    folder = tmp_path / "repo"
+    folder.mkdir()
+    return folder
+
+
+@pytest.fixture
+def chat(workspace: Path) -> Iterator[Chat]:
+    with closing(connect()) as database:
+        yield Chat(database, workspace, "claude_code", None)
+
+
+async def test_the_next_program_is_told_the_work_so_far(chat: Chat, programs: Programs) -> None:
+    await chat.ask("Fix the totals in total.py. Prices are in cents.")
+    chat.switch("codex")
+    done = await chat.ask("Go on")
+
+    assert done.text == "Codex: rounded it."
+    told = programs.turns[1]["told"]
+    assert "taking over work in progress" in told
+    assert "Fix the totals in total.py. Prices are in cents." in told
+    assert "- `pytest -q`: Ran command" in told
+    assert "Claude: two tests fail." in told
+    assert told.endswith("The user now asks:\n\nGo on")
+
+
+async def test_a_program_that_worked_all_along_hears_only_the_new_message(
+    chat: Chat, programs: Programs
+) -> None:
+    await chat.ask("Fix the totals")
+    await chat.ask("And the tests")
+
+    assert [each["told"] for each in programs.turns] == ["Fix the totals", "And the tests"]
+    assert programs.turns[1]["resumed"] == "claude-1"
+
+
+async def test_switching_back_resumes_and_tells_only_what_was_missed(
+    chat: Chat, programs: Programs
+) -> None:
+    await chat.ask("Fix the totals")
+    chat.switch("codex")
+    await chat.ask("Round to the cent")
+    chat.switch("claude_code")
+    await chat.ask("Now document it")
+    await chat.ask("Thanks")
+
+    back, after = programs.turns[2], programs.turns[3]
+    assert back["resumed"] == "claude-1"
+    assert "While you were away" in back["told"]
+    assert "Round to the cent" in back["told"] and "Codex: rounded it." in back["told"]
+    assert "<files_changed>\ntotal.py\n</files_changed>" in back["told"]
+    assert "Fix the totals" not in back["told"]
+    assert after["told"] == "Thanks"
+
+
+@pytest.mark.parametrize("mode", ["plan", "ask", "auto"])
+async def test_codex_starts_and_goes_on_in_every_mode(
+    chat: Chat, programs: Programs, mode: Any
+) -> None:
+    chat.switch("codex")
+    code_sessions.set_approval_mode(chat.database, "c", mode, now=1.0)
+
+    assert (await chat.ask("- a list, not an option")).status == "complete"
+    assert (await chat.ask("And again")).status == "complete"
+
+    assert programs.turns[0]["told"] == "- a list, not an option"
+    assert programs.turns[1]["resumed"] == "thread-1"
+    sandbox = "read-only" if mode == "plan" else "workspace-write"
+    assert all(f'sandbox_mode="{sandbox}"' in each["argv"] for each in programs.turns)
+
+
+async def test_a_conversation_the_program_lost_starts_again_on_atlass_record(
+    chat: Chat, programs: Programs
+) -> None:
+    await chat.ask("Fix the totals")
+    programs.says("claude", "lost")
+    done = await chat.ask("Go on")
+
+    assert done.status == "complete" and done.text == "Claude: two tests fail."
+    assert [each["resumed"] for each in programs.turns] == [None, "claude-1", None]
+    assert "Fix the totals" in programs.turns[2]["told"]
+
+
+@pytest.mark.parametrize(
+    ("harness", "program", "name"),
+    [("claude_code", "claude", "Claude Code"), ("codex", "codex", "Codex")],
+)
+async def test_a_used_up_plan_says_so_and_the_next_program_has_the_question(
+    chat: Chat, programs: Programs, harness: str, program: str, name: str
+) -> None:
+    chat.switch(harness)
+    programs.says(program, "limit")
+    stopped = await chat.ask("Fix the totals")
+
+    assert stopped.status == "error" and stopped.reason == "model_busy"
+    assert stopped.error is not None
+    assert stopped.error.startswith(f"{name} has reached its plan's usage limit")
+
+
+async def test_a_resumed_acp_conversation_is_not_written_again(
+    chat: Chat, programs: Programs
+) -> None:
+    chat.switch("antigravity")
+    await chat.ask("Fix the totals")
+    again = await chat.ask("And the tests")
+
+    assert again.text == "Antigravity: done."
+    said = "".join(each.text for each in chat.events if isinstance(each, MessageDelta))
+    assert said == "Antigravity: done."
+
+
+async def test_an_acp_program_that_lost_its_conversation_starts_again(
+    chat: Chat, programs: Programs
+) -> None:
+    chat.switch("antigravity")
+    await chat.ask("Fix the totals")
+    programs.says("agy", "lost")
+
+    # The scripted one opens a new conversation, which has nothing to load.
+    assert (await chat.ask("Go on")).status == "complete"
+    assert "Fix the totals" in programs.turns[1]["told"]
+
+
+async def test_a_signed_out_program_says_how_to_sign_in(chat: Chat, programs: Programs) -> None:
+    chat.switch("antigravity")
+    programs.says("agy", "signed out")
+    stopped = await chat.ask("Hi")
+
+    assert stopped.error is not None
+    assert "Nobody is signed in to Antigravity" in stopped.error and "`agy`" in stopped.error
+
+
+async def test_a_model_of_another_vendors_is_left_behind(
+    workspace: Path, programs: Programs
+) -> None:
+    with closing(connect()) as database:
+        chat = Chat(database, workspace, "claude_code", "claude-opus-5-6")
+        await chat.ask("Fix the totals")
+        chat.switch("codex")
+        await chat.ask("Go on")
+
+    assert "claude-opus-5-6" in programs.turns[0]["argv"]
+    assert "-m" not in programs.turns[1]["argv"]
+
+
+def test_which_program_takes_which_model() -> None:
+    assert takes_model("codex", "gpt-6-luna") and not takes_model("codex", "claude-opus-5-6")
+    assert takes_model("claude_code", "sonnet") and not takes_model(
+        "claude_code", "gemini-3.8-flash"
+    )
+    assert takes_model("claude_code", "a-name-atlas-does-not-know")
+    assert takes_model("acp:opencode", "anthropic/claude-opus-5-6")
+
+
+@pytest.mark.parametrize(
+    ("said", "why"),
+    [
+        ("You've hit your weekly limit · resets Dec 25", "limit"),
+        ("You've reached your Fable limit", "limit"),
+        ("You've hit your usage limit. Upgrade to Pro", "limit"),
+        ("You're out of usage credits", "limit"),
+        ("Authentication required", "signed_out"),
+        ("no rollout found for thread id 0000 (code -32600)", "lost"),
+        ("Edited the rate table", None),
+        ("The file has a limit of 200 lines", None),
+    ],
+)
+def test_why_a_program_refused(said: str, why: str | None) -> None:
+    assert refusal_of(said) == why
+
+
+def _stored(*messages: Message) -> list[StoredMessage]:
+    return [StoredMessage(at, message) for at, message in enumerate(messages, start=1)]
+
+
+def test_a_long_record_keeps_the_first_ask_and_the_newest_work() -> None:
+    long = [Message("assistant", f"Part {at}. " + "x" * 2_000) for at in range(40)]
+    history = _stored(Message("user", "Build the importer"), *long, Message("user", "Go on"))
+
+    told = code_handover.prompt(history, "Go on", seen_through=None)
+
+    assert len(told) < code_handover.MOST + 2_000
+    assert "Build the importer" in told and "Part 39." in told and "Part 3." not in told
+    assert "earlier parts of the record are left out here" in told
+
+
+def test_a_file_that_failed_to_change_is_not_named_as_changed() -> None:
+    def edit(call: str, path: str, *, ok: bool) -> tuple[Message, Message]:
+        asked = ToolCall(call, "CodeEdit", json.dumps({"path": path}))
+        summary = f"{'Edited' if ok else 'Failed to edit'} {path}"
+        return (
+            Message("assistant", "", tool_calls=(asked,)),
+            Message(
+                "tool",
+                "",
+                tool_call_id=call,
+                display_metadata=DisplayMetadata(ok=ok, summary=summary),
+            ),
+        )
+
+    history = _stored(
+        Message("user", "Go"),
+        *edit("1", "a.py", ok=True),
+        *edit("2", "b.py", ok=False),
+        Message("user", "On"),
+    )
+    told = code_handover.prompt(history, "On", seen_through=None)
+
+    assert "<files_changed>\na.py\n</files_changed>" in told
+    assert "- Failed to edit b.py" in told
+
+
+def test_moving_the_chat_forgets_every_programs_conversation(chat: Chat) -> None:
+    kept = code_program_sessions.ProgramSession("codex", "thread-1", 3)
+    code_program_sessions.save(chat.database, "c", kept, now=1.0)
+    assert code_program_sessions.get(chat.database, "c", "codex") == kept
+
+    code_program_sessions.forget(chat.database, "c")
+
+    assert code_program_sessions.get(chat.database, "c", "codex") is None

@@ -7,7 +7,7 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Callable
 
-from atlas import config
+from atlas import config, config_coding_agents
 from atlas.api.contracts.code_sessions import (
     CodeModelChoice,
     CodeModelFamily,
@@ -21,8 +21,10 @@ from atlas.harness.code_advisor_pairing import (
     model_family,
     suggest_fusion_advisor,
 )
+from atlas.harness.code_external_drivers import takes_model
 from atlas.model_providers import PROVIDERS, ProviderName
 from atlas.store import code_sessions, model_keys
+from atlas.store.code_sessions import DEFAULT_CODE_HARNESS
 
 _FRIENDLY_LABELS: dict[str, str] = {
     "claude-opus-5-5": "Claude Opus 5.5",
@@ -139,6 +141,8 @@ def list_code_models(
     """List selectable models for an Atlas Code session from connected subscriptions, saved keys,
     configured API keys, and the profile default."""
     lookup = secret_lookup or config.secret
+    bound = code_sessions.get(database, session_id) if session_id else None
+    harness = bound.harness if bound is not None else DEFAULT_CODE_HARNESS
     builder = _CatalogBuilder()
     _add_subscriptions(builder, database)
     _add_saved_keys(builder, database)
@@ -161,7 +165,6 @@ def list_code_models(
             default_source_label = item.source_label
         final_models.append(item.model_copy(update={"is_default": is_default}))
 
-    bound = code_sessions.get(database, session_id) if session_id else None
     writer_override = bound.model_override if bound is not None else None
     suggested = (
         suggest_fusion_advisor(
@@ -171,6 +174,17 @@ def list_code_models(
         ).model
         or ""
     )
+
+    program = config_coding_agents.resolve_code_harness(harness)
+    if program is not None and program.id != DEFAULT_CODE_HARNESS:
+        # Another program starts on its own model, and runs only those it has.
+        default_model, default_source_label = "", ""
+        default_label = f"{program.name}'s own"
+        final_models = [
+            item.model_copy(update={"is_default": False})
+            for item in final_models
+            if takes_model(harness, item.id)
+        ]
 
     return CodeSessionModelsResult(
         default_model=default_model,
