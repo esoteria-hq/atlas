@@ -222,40 +222,13 @@ jobs:
           SLACK_DESKTOP_CLIENT_ID: ${{ matrix.platform == 'darwin' && secrets.SLACK_DESKTOP_CLIENT_ID || '' }}
           LINEAR_DESKTOP_CLIENT_ID: ${{ matrix.platform == 'darwin' && secrets.LINEAR_DESKTOP_CLIENT_ID || '' }}
           ATLAS_GITHUB_DESKTOP_CLIENT_ID: ${{ matrix.platform == 'darwin' && secrets.ATLAS_GITHUB_DESKTOP_CLIENT_ID || '' }}
-          SATOSHI_400_WOFF2_B64: ${{ secrets.SATOSHI_400_WOFF2_B64 }}
-          SATOSHI_500_WOFF2_B64: ${{ secrets.SATOSHI_500_WOFF2_B64 }}
-          SATOSHI_700_WOFF2_B64: ${{ secrets.SATOSHI_700_WOFF2_B64 }}
-        run: |
-          satoshi_dir="$(node -e '
-            const fs = require("node:fs");
-            const path = require("node:path");
-            const entries = [
-              ["400", process.env.SATOSHI_400_WOFF2_B64],
-              ["500", process.env.SATOSHI_500_WOFF2_B64],
-              ["700", process.env.SATOSHI_700_WOFF2_B64],
-            ];
-            const present = entries.filter(([, value]) => Boolean(value && value.trim()));
-            if (present.length === 0) process.exit(0);
-            if (present.length !== entries.length) {
-              throw new Error("All three SATOSHI_{400,500,700}_WOFF2_B64 secrets must be set together.");
-            }
-            const dir = path.join(process.env.RUNNER_TEMP, "atlas-satoshi-fonts");
-            fs.mkdirSync(dir, { recursive: true });
-            for (const [weight, b64] of entries) {
-              fs.writeFileSync(
-                path.join(dir, `satoshi-${weight}.woff2`),
-                Buffer.from(b64.trim(), "base64"),
-              );
-            }
-            process.stdout.write(dir);
-          ')"
-          unset SATOSHI_400_WOFF2_B64 SATOSHI_500_WOFF2_B64 SATOSHI_700_WOFF2_B64
-          if [ -n "$satoshi_dir" ]; then
-            export ATLAS_SATOSHI_FONTS_DIR="$satoshi_dir"
-          fi
-          bun run --cwd desktop package
+          # The brand's face, fetched from its maker (desktop/brand-font.ts): no release without it.
+          ATLAS_SATOSHI: required
+        run: bun run --cwd desktop package
       - name: Build unsigned packages (dry run)
         if: ${{ inputs.dry_run }}
+        env:
+          ATLAS_SATOSHI: required
         run: bun run --cwd desktop package
       - name: Verify Mac signature and packaged process
         if: matrix.platform == 'darwin'
@@ -324,6 +297,9 @@ jobs:
           xvfb-run -a python3 desktop/native/conformance/run.py "$extracted/squashfs-root/resources/atlas-helper"
       - name: Build and pack self-hosted web bundle
         if: matrix.platform == 'linux' && matrix.arch == 'x64'
+        # Others download this to serve it themselves, which Satoshi's licence doesn't allow.
+        env:
+          ATLAS_SATOSHI: "off"
         run: |
           bun run --cwd desktop web:build
           bun run --cwd desktop canvas:build

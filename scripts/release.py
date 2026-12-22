@@ -5,6 +5,7 @@ leaves the website and the Canvas compiler out
 """
 
 import io
+import os
 import re
 import subprocess
 import sys
@@ -100,13 +101,18 @@ def canvas_compiler(root: Path) -> list[tuple[Path, str]]:
 
 
 def build_website(root: Path) -> Path:
-    """The website, built from the desktop's committed sources."""
+    """The website, built from the desktop's committed sources, in the brand's own face."""
     if _git(root, "status", "--porcelain", "--", "desktop").strip():
         sys.exit(
             "release: commit or stash the desktop's changes first; the website is built from it"
         )
     for script in ("web:build", "canvas:build"):
-        subprocess.run(["bun", "run", "--cwd", "desktop", "--silent", script], cwd=root, check=True)
+        subprocess.run(
+            ["bun", "run", "--cwd", "desktop", "--silent", script],
+            cwd=root,
+            check=True,
+            env={**os.environ, "ATLAS_SATOSHI": "required"},
+        )
     return root / "desktop" / "web" / "dist"
 
 

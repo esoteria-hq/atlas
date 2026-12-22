@@ -731,8 +731,14 @@ inside the Python environment.
 `desktop/src/renderer/assets/fonts/`: Hanken Grotesk (`hanken-grotesk-400.woff2`,
 `hanken-grotesk-500.woff2`, `hanken-grotesk-700.woff2`), Copyright 2021 The Hanken Grotesk Project
 Authors (https://github.com/marcologous/hanken-grotesk), under the SIL Open Font License, Version
-1.1. The licence is beside the files, in `HankenGrotesk-OFL.txt`. (Hosted Atlas uses Satoshi, whose
-licence does not allow sharing its files, so this copy uses Hanken Grotesk.)
+1.1. The licence is beside the files, in `HankenGrotesk-OFL.txt`. It is the face of the
+web pages a self-hosted Atlas serves, and of a build made with no way to reach Fontshare.
+
+The desktop app and Atlas's own website carry Satoshi, Copyright Indian Type Foundry, under the ITF
+Free Font License 2.0 (https://www.fontshare.com/licenses/itf-ffl), which allows embedding it in an
+app and serving it with one's own pages, and not sharing its files. So they are not in this
+repository, its web bundle or its Docker image: `desktop/brand-font.ts` fetches them from Fontshare
+as Atlas is built.
 
 ## Vendor skills under open licences
 

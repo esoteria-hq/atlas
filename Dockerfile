@@ -48,7 +48,8 @@ COPY desktop/scripts/react-compiler-worker.mjs desktop/scripts/
 COPY desktop/canvas desktop/canvas
 COPY desktop/web desktop/web
 COPY desktop/src desktop/src
-RUN cd desktop && bun run web:build && bun run canvas:build && chmod -R a+rX web/dist out/canvas
+# Others serve this image's pages themselves, which Satoshi's licence doesn't allow (brand-font.ts).
+RUN cd desktop && export ATLAS_SATOSHI=off && bun run web:build && bun run canvas:build && chmod -R a+rX web/dist out/canvas
 
 FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 LABEL org.opencontainers.image.title="Atlas" \

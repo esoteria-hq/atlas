@@ -104,7 +104,8 @@ const config = {
   // (scripts/esoteria-apps.mjs), none in a build without them.
   extraResources: [
     ...["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"].map(name => ({ from: join(root, name), to: name })),
-    ...(!process.env.ATLAS_SATOSHI_FONTS_DIR?.trim()
+    // Hanken Grotesk's licence goes with it: a build carries it when Satoshi couldn't be fetched.
+    ...(!readdirSync(join(desktop, "out/renderer/assets")).some((name) => /^satoshi-\d+.*\.woff2$/.test(name))
       ? [{ from: join(desktop, "src/renderer/assets/fonts/HankenGrotesk-OFL.txt"), to: "HankenGrotesk-OFL.txt" }]
       : []),
     // The helper from its folder, filtered to it: electron-builder signs a Windows extra resource only
