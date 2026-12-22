@@ -25,12 +25,17 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
 from tests.waits import quiet_for, until
 
+ROUND_HOURS = "proactivity:\n  rounds:\n    day_start_hour: 8\n    day_end_hour: 20\n"
+"""No Round at 3:00, where each test's clock starts: Rounds run at every hour by default, and one
+due before the test moves its clock takes the replies meant for the Round at 9:00."""
+
 
 @pytest.fixture(autouse=True)
 def a_standing_check() -> None:
     from atlas.store import heartbeat_file
 
     heartbeat_file.add("Watch for any charge over $100")
+    paths.config_file().write_text(ROUND_HOURS)
 
 
 @pytest.fixture
@@ -220,13 +225,15 @@ def test_a_held_wake_up_waits_through_proactivity_off_and_starts_once_it_is_on(
 ) -> None:
     config.save_rep_timezone("UTC")
     pilot, working = two_starts_on_one_record(fake_openai)
-    settings = paths.config_file().read_text() if paths.config_file().exists() else ""
+    settings = paths.config_file().read_text()
+    switched_off = settings.replace("proactivity:\n", "proactivity:\n  enabled: false\n", 1)
+    assert switched_off != settings
 
     clock.now = at(9)
     working.wait_reached()
     try:
         wait_until(lambda: len([body for body in fake_openai.requests if is_round(body)]) >= 3)
-        paths.config_file().write_text(settings + "proactivity:\n  enabled: false\n")
+        paths.config_file().write_text(switched_off)
     finally:
         working.release()
     wait_until(lambda: sorted(wake_up_tasks()) == ["completed", "ready"])
