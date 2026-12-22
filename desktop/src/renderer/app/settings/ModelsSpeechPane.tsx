@@ -68,7 +68,7 @@ export function SpeechPane() {
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-sheet bg-paper px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-hair)]">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span>Active speech</span>
+          <span className="text-faint font-medium text-ink-3">Active speech</span>
           <span className="truncate text-body font-medium text-ink">{activeLabel}</span>
         </div>
         <StatusDot tone="ok">Ready</StatusDot>
@@ -184,7 +184,8 @@ function VoiceAndLanguageSection({
               Speech language
             </label>
             <span className="text-faint text-ink-3">
-              Auto-detect listens across languages on Deepgram and cloud speech.
+              English by default. Choose Auto-detect to listen across languages on local
+              multilingual and cloud speech.
             </span>
           </div>
           <Select
@@ -192,7 +193,7 @@ function VoiceAndLanguageSection({
             size="sm"
             id="speech-language-select"
             aria-label="Speech language"
-            value={view.language ?? "auto"}
+            value={view.language ?? "en"}
             disabled={offline || busy === "prefs-language"}
             onChange={(event) => {
               const next = event.target.value;

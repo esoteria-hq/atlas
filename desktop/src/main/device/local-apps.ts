@@ -2,7 +2,7 @@
 // Helper), each reached only when the device is asked.
 import { MAC_FOLDERS } from "../../preload/bridge";
 import { appleMail } from "../apple-mail/mail";
-import { appleNotes } from "../apple-notes/notes";
+import { appleNotes, noteStoreDb } from "../apple-notes/notes";
 import { codingToolSetup } from "../coding-tool-setup/setup";
 import { chatDb, imessages } from "../imessage/messages";
 import { textSender } from "../imessage/send";
@@ -79,7 +79,7 @@ export function localApps(
     ...(process.platform !== "darwin" && desktopOpen ? desktopFileOpen(desktopOpen) : {}),
     ...(process.platform === "darwin"
       ? {
-          ...appleNotes(osascript),
+          ...appleNotes(osascript, noteStoreDb),
           ...appleMail(osascript),
           ...imessages({
             open: chatDb,

@@ -113,10 +113,18 @@ class _LocalSpeechServer:
         ws_base = url.replace("http://", "ws://", 1).replace("https://", "wss://", 1)
         return f"{ws_base}/v1/audio/transcriptions/realtime"
 
-    async def transcribe(self, installed: Installed, model: LocalModel, pcm: bytes) -> str | None:
+    async def transcribe(
+        self,
+        installed: Installed,
+        model: LocalModel,
+        pcm: bytes,
+        *,
+        language: str | None = None,
+    ) -> str | None:
         """Transcribe `pcm` through the warm resident server, or return None if the executable is
         CLI-only and the caller should run `transcribe` directly."""
         payload = wav_bytes(pcm)
+        form_data = {"language": language} if language else None
         for attempt in range(2):
             if not await self.ensure(installed, model):
                 return None
@@ -126,6 +134,7 @@ class _LocalSpeechServer:
             try:
                 response = await http.post(
                     f"{url}/v1/audio/transcriptions",
+                    data=form_data,
                     files={"file": ("take.wav", payload, "audio/wav")},
                 )
             except httpx.HTTPError as error:

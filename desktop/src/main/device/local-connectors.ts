@@ -8,7 +8,7 @@ import { obsidianEdge } from "../../preload/edges/obsidian";
 import type { FilesOpenParams } from "../../contract/generated";
 import { isMacConnector, type MacConnector, type MacFolder } from "../../preload/bridge";
 import { mailAccess } from "../apple-mail/mail";
-import { notesAccess } from "../apple-notes/notes";
+import { notesAccess, noteStoreDb } from "../apple-notes/notes";
 import { chatDb, messagesAccess } from "../imessage/messages";
 import { askToControlMessages } from "../imessage/send";
 import { type AppsHelper, appsAccess } from "../mac-apps/apps";
@@ -62,7 +62,7 @@ export function localConnectors(
       },
     },
     switched: () => ports.switched(),
-    notesAccess: () => notesAccess(osascript),
+    notesAccess: () => notesAccess(osascript, noteStoreDb),
     fullDiskAccess: () => messagesAccess(chatDb),
     appsAccess: () => appsAccess(helper),
     contactsAccess: (asking) => contactsAccess(helper, asking),

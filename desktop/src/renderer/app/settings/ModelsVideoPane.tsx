@@ -40,7 +40,7 @@ export function VideoPane() {
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-sheet bg-paper px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-hair)]">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span>Active video model</span>
+          <span className="text-faint font-medium text-ink-3">Active video model</span>
           <span className="truncate text-body font-medium text-ink">{activeLabel}</span>
         </div>
         <StatusDot tone={activeCloud || activeLocal ? "ok" : "muted"}>
