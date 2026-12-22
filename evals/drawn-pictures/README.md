@@ -78,16 +78,18 @@ against 25%) and still wrong somewhere almost every time.
 ## The other models, with the same skill
 
 Eight of the briefs, drawn on 2026-12-22 by ChatGPT (GPT-6) and Gemini from the same skill, each
-drawing seen and fixed at most twice. A Claude model judged the pairs blind, in both orders.
+drawing seen and fixed at most twice. A Claude model judged the pairs blind, in both orders. Gemini
+had drawn six when they were judged.
 
-| Drawn by | Against Claude's drawing | Against Gemini's image model | Against Gemini in code, no skill |
-|---|---|---|---|
-| ChatGPT | won 1, lost 7 | won 7, lost 1 | won 2, lost 6 |
-@@GEMINI@@
+| Drawn by | Against Claude's drawing | Against Gemini's image model |
+|---|---|---|
+| ChatGPT | won 1, lost 7 | won 7, lost 1 |
+| Gemini | won 1, lost 5 | won 5, lost 1 |
 
-ChatGPT's are clean and correct (every word and everything asked for was there) and less inventive.
-That is why every model draws and the choice of an image model stays
-(`docs/adr/2026-12-22-every-model-draws-pictures-in-code.md`).
+Gemini's beat ChatGPT's 3 times and tied 3. Everything asked for and every word was right in
+ChatGPT's eight; they are cleaner than they are inventive. That is why every model draws and an image
+model stays a choice (`docs/adr/2026-12-22-every-model-draws-pictures-in-code.md`). ChatGPT's own
+image model wasn't compared.
 
 ## The judge was tested first
 
