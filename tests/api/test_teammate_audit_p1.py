@@ -492,7 +492,7 @@ def test_p1_7_kickstart_primary_specialist_create_flag_and_idempotency(
 
     fake_openai.reply(
         _send("Hey! I see Google is connected. What should we tackle first?", call_id="kick-p-1"),
-        when=_has_text("Primary teammate chat (Primary)"),
+        when=_has_text("Primary teammate chat (Atlas)"),
     )
     fake_openai.reply(
         _send("Hi, I'm Maya (Sales). What standing job should I own?", call_id="kick-m-1"),

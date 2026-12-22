@@ -13,7 +13,7 @@ from atlas.marketplace_templates import ATLAS_TERMS_NOTE, TemplateDetail
 from atlas.marketplace_templates.plugins import ResolvedTemplatePlugin, resolve_plugins
 from atlas.store import connections, routines
 from atlas.store.db import transaction
-from atlas.store.teammates import Teammate
+from atlas.store.teammates import PRIMARY_NAME, Teammate
 
 
 def kickstart(
@@ -279,7 +279,7 @@ def _kickstart_note(database: sqlite3.Connection, teammate: Teammate) -> str:
     if teammate.is_primary:
         rename_hint = (
             "Let them know they can also give you any name they want right here in chat."
-            if teammate.name == "Primary"
+            if teammate.name == PRIMARY_NAME
             else ""
         )
         return "\n".join(

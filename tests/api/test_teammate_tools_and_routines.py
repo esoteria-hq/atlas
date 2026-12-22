@@ -402,7 +402,7 @@ def test_non_primary_refused_updating_other_teammate_or_hidden(
         )
     )
     assert "As the Primary teammate" not in maya_prompt
-    assert rpc.call("teammate.get", {"id": primary["id"]})["teammate"]["name"] == "Primary"
+    assert rpc.call("teammate.get", {"id": primary["id"]})["teammate"]["name"] == "Atlas"
     assert rpc.call("teammate.get", {"id": devon["id"]})["teammate"]["description"] == ""
     assert rpc.call("teammate.get", {"id": maya["id"]})["teammate"]["hidden"] is False
 
@@ -450,7 +450,7 @@ def test_send_to_teammate_async_handoff_roundtrip_and_self_send_refusal(
             {"name": "Primary", "title": "Re: Q3 ARR", "message": "Q3 ARR was $4.2M (+18% QoQ)."},
             call_id="c-m2a",
         ),
-        when=_has_text("[Teammate handoff from Primary"),
+        when=_has_text("[Teammate handoff from Atlas"),
     )
     fake_openai.reply("Replied to Primary.", when=_has_text("c-m2a"))
     fake_openai.reply(
@@ -496,11 +496,11 @@ def test_send_to_teammate_async_handoff_roundtrip_and_self_send_refusal(
         next(
             req
             for req in fake_openai.requests
-            if "[Teammate handoff from Primary" in _request_text(req)
+            if "[Teammate handoff from Atlas" in _request_text(req)
         )
     )
     assert "hop 1/5" in maya_req
-    assert "Reply back ONLY to Primary via SendToTeammate" in maya_req
+    assert "Reply back ONLY to Atlas via SendToTeammate" in maya_req
     assert "Stay silent to the user" in maya_req
 
 

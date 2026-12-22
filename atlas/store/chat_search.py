@@ -12,15 +12,16 @@ def matching_chats(
 ) -> dict[str, str]:
     """The user's chat sessions with a message holding every word of `query`, best match first,
     each once with its best match's snippet. Nothing in `query` is read as search syntax; only
-    public messages no edit replaced are searched."""
+    public messages no edit replaced are searched. A match in what a tool answered finds its chat
+    and shows no snippet: its words are the machine's (JSON), never written for the user."""
     words = match_words(query)
     if not words:
         return {}
     snippets: dict[str, str] = {}
     with closing(
         connection.execute(
-            "SELECT messages.session_id, "
-            f"snippet(chat_messages_fts, 0, ?, ?, '…', {SNIPPET_TOKENS})"
+            "SELECT messages.session_id, CASE WHEN messages.role = 'tool' THEN '' ELSE "
+            f"snippet(chat_messages_fts, 0, ?, ?, '…', {SNIPPET_TOKENS}) END"
             " FROM chat_messages_fts JOIN messages ON messages.id = chat_messages_fts.rowid"
             " JOIN sessions ON sessions.id = messages.session_id"
             f" WHERE chat_messages_fts MATCH ? AND {visible_chats}"
@@ -29,7 +30,7 @@ def matching_chats(
         )
     ) as matches:
         for session_id, snippet in matches:
-            snippets.setdefault(session_id, snippet)
+            snippets[session_id] = snippets.get(session_id) or snippet
             if len(snippets) == limit:
                 break
     return snippets
