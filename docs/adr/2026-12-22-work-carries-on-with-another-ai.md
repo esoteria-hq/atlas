@@ -42,5 +42,5 @@ writing before promoting it.
   names each file changed and command run.
 - **Switch coding programs by itself at a limit.** Rejected for now, as above.
 
-Measured on a real Claude Code (haiku) taking over five jobs: 5 right with the record, 0 without
-(`evals/code_handover`).
+Measured on a real Claude Code (haiku) taking over five jobs: 5 right with the record both
+times, 0 and 1 without (`evals/code_handover`).

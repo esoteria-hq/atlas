@@ -75,7 +75,7 @@ def limits():
     }}
 
 
-def answer(told, streaming):
+def answer(told):
     started = {{"type": "system", "subtype": "init", "session_id": "claude-1"}}
     out({{**started, "model": "claude-opus-5-5"}})
     if said["limited"]:
@@ -107,7 +107,7 @@ elif argv[:2] == ["-p", "--input-format"]:
 elif said["live"] and not said["limited"]:
     os.execv({real!r}, [{real!r}, *argv])
 elif argv[:1] == ["-p"]:
-    answer(argv[1], False)
+    answer(sys.stdin.read())
     sys.exit(1 if said["limited"] else 0)
 else:
     for line in sys.stdin:
@@ -119,7 +119,7 @@ else:
             content = asked["message"]["content"]
             told = content if isinstance(content, str) else "".join(
                 each.get("text", "") for each in content)
-            answer(told, True)
+            answer(told)
 '''
 
 
