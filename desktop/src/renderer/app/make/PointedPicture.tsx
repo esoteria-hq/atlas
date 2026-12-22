@@ -142,7 +142,7 @@ export function PointedPicture({
           data-piece-picture=""
           onClick={click}
           onContextMenu={click}
-          className="block max-h-[max(300px,calc(100dvh-372px))] min-h-[120px] max-w-full rounded-inset object-contain select-none"
+          className="block max-h-[max(230px,calc(100dvh-372px))] min-h-[120px] max-w-full rounded-inset object-contain select-none"
         />
         {busy && draft && (
           <img
