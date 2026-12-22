@@ -14,6 +14,7 @@ from atlas.config import language_model
 from atlas.harness.agent import Agent
 from atlas.harness.control import CorrectionRefused
 from atlas.harness.events import MessageComplete, RunEvent
+from atlas.harness.loop_guards import STALLED
 from atlas.harness.prompt import Trigger
 from atlas.store import step_reconciliation, tasks
 from atlas.store.db import connect
@@ -206,7 +207,7 @@ async def test_loop_counts_survive_checkpoint_yields_and_restarts(
             assert task.status == ("waiting" if cycle == last else "ready")
             if cycle == last:
                 assert task.wait_reason == "stalled"
-                assert "SearchPastChats" in task.result
+                assert task.result == STALLED
             else:
                 final = events[-1]
                 assert isinstance(final, MessageComplete) and final.status == "yielded"
