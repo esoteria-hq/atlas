@@ -16,6 +16,7 @@ import {
   pinRingColor,
 } from "../../lib/image-markup";
 import { cn } from "../../lib/utils";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 const TOOLS: readonly {
   readonly id: MarkupTool;
@@ -323,7 +324,7 @@ export function ImageMarkupStage({
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-meta font-medium text-ink">Pin notes</span>
-              <span className="text-faint tabular-nums text-ink-3">
+              <span className="text-faint text-ink-3">
                 {pins.length === 1 ? "1 pin" : `${pins.length} pins`}
               </span>
             </div>
@@ -335,7 +336,7 @@ export function ImageMarkupStage({
                     <span
                       aria-hidden="true"
                       style={{ backgroundColor: pin.color, color: pinInkColor(pin.color) }}
-                      className="grid size-6 flex-none place-items-center rounded-full border border-hair-2 text-faint font-bold tabular-nums"
+                      className="grid size-6 flex-none place-items-center rounded-full border border-hair-2 text-faint font-bold"
                     >
                       {pinNumber}
                     </span>
@@ -345,7 +346,7 @@ export function ImageMarkupStage({
                       placeholder="What should Atlas change here?"
                       value={pin.note}
                       onChange={(event) => updatePinNote(pin.id, event.target.value)}
-                      className="min-w-0 flex-1 rounded-[6px] bg-paper-2 px-2.5 py-1.5 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] outline-none placeholder:text-ink-3 focus-visible:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
+                      className={`${FIELD_LOOK} min-w-0 flex-1 px-2.5 py-1.5 text-meta`}
                     />
                     <Button
                       type="button"

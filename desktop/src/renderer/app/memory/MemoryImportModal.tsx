@@ -1,4 +1,4 @@
-// Import Memory drawer: copy an export prompt or upload JSON from ChatGPT, Claude, or Grok,
+// Import Memory window: copy an export prompt or upload JSON from ChatGPT, Claude, or Grok,
 // review the scrubbed diff (with PCI and forgotten-topic protection), and save selected items.
 import { useQueryClient } from "@tanstack/react-query";
 import { type ChangeEvent, useRef, useState } from "react";
@@ -10,7 +10,7 @@ import type {
 } from "../../../contract/generated";
 import { useMemoryApi } from "../../api/engine-memory";
 import { MEMORY_KEY } from "../../api/memory";
-import { Drawer } from "../../components/drawer";
+import { Modal } from "../../components/modal";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { Chip } from "../../components/ui/chip";
@@ -56,7 +56,7 @@ const TARGET_LABEL: Record<MemoryImportTarget, string> = {
   rolodex: "People",
 };
 
-export function MemoryImportDrawer({ onClose }: { onClose: () => void }) {
+export function MemoryImportModal({ onClose }: { onClose: () => void }) {
   const api = useMemoryApi();
   const queryClient = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -154,7 +154,7 @@ export function MemoryImportDrawer({ onClose }: { onClose: () => void }) {
     : 0;
 
   return (
-    <Drawer
+    <Modal
       title="Import memory"
       sub={
         <p className="m-0 text-faint text-ink-3">
@@ -277,11 +277,11 @@ export function MemoryImportDrawer({ onClose }: { onClose: () => void }) {
       )}
 
       {error && (
-        <p role="alert" className="m-0 text-faint text-bad">
+        <p role="alert" className="m-0 text-faint text-ink">
           {error}
         </p>
       )}
-    </Drawer>
+    </Modal>
   );
 }
 

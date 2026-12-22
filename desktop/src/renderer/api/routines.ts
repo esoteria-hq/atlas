@@ -16,7 +16,7 @@ import type {
 import type { CardWorth } from "./worth";
 import { type Query, queryOptions, skipToken, useQuery } from "@tanstack/react-query";
 import type { IconName } from "../components/icon";
-import { dateIn } from "../lib/time";
+import { dateIn, clockIn } from "../lib/time";
 import { cap, lower } from "../lib/words";
 import {
   RoutineRefusal,
@@ -132,7 +132,7 @@ export interface RoutineSchedule {
 
 /** Editable instruction, revision, and memory snapshot of a routine. */
 export interface RoutineEditing {
-  /** The full instruction Atlas runs on each occurrence, inspectable and editable in the drawer. */
+  /** The full instruction Atlas runs on each occurrence, inspectable and editable in the window. */
   instruction?: string;
   revision?: number;
   memory?: RoutineMemoryView;
@@ -460,10 +460,7 @@ export function sentenceOf(r: Pick<Routine, "cadence" | "does" | "schedule">): s
   const sentence = r.does ? `${cap(r.cadence)}, ${lower(r.does)}` : cap(r.cadence);
   const endsAt = r.schedule?.endsAt;
   if (endsAt == null) return sentence;
-  const end = new Date(endsAt * 1000).toLocaleString("en-US", {
-    dateStyle: "long",
-    timeStyle: "short",
-    timeZone: r.schedule?.timezone,
-  });
-  return `${sentence.replace(/[.\s]+$/, "")}. Stop on ${end}.`;
+  const end = dateIn(endsAt * 1000, r.schedule?.timezone, { dateStyle: "long" });
+  const time = clockIn(endsAt * 1000, r.schedule?.timezone);
+  return `${sentence.replace(/[.\s]+$/, "")}. Stop on ${end} at ${time}.`;
 }

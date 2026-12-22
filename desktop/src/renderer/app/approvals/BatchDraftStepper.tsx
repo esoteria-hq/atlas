@@ -230,7 +230,7 @@ export function BatchDraftStepper({
           <span
             aria-live="polite"
             aria-atomic="true"
-            className="min-w-12 text-center text-faint font-medium text-ink-2 tabular-nums"
+            className="min-w-12 text-center text-faint font-medium text-ink-2"
           >
             {resolvedIndex + 1} of {parts.length}
           </span>

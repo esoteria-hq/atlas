@@ -207,7 +207,7 @@ describe("Settings › Models › Language › Subagents", () => {
 
     const form = within(subagents.getByRole("form", { name: "Subagent model" }));
     await user.selectOptions(form.getByLabelText("Subagent provider"), "My own model");
-    await user.click(await form.findByRole("button", { name: "Use Ollama (1)" }));
+    await user.click(await form.findByRole("button", { name: "Use Ollama · 1" }));
     await user.click(form.getByRole("button", { name: "Save subagent model" }));
 
     expect(await subagents.findByText("Your model server · qwen3:8b")).toBeVisible();

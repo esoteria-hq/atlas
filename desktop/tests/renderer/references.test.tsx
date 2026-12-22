@@ -96,7 +96,7 @@ describe("References under What Atlas knows", () => {
     const { user } = await openMemory(engine);
     const section = await screen.findByRole("region", { name: "References" });
 
-    await user.click(within(section).getByRole("button", { name: "+ Add reference" }));
+    await user.click(within(section).getByRole("button", { name: "Add reference" }));
     expect(document.querySelectorAll("main select")).toHaveLength(0);
 
     await user.type(screen.getByRole("textbox", { name: "Reference title" }), "Brand Guide");
@@ -115,9 +115,9 @@ describe("References under What Atlas knows", () => {
     expect(within(section).getByText("brand")).toBeInTheDocument();
     expect(within(section).getByText("design")).toBeInTheDocument();
 
-    await user.click(within(section).getByRole("button", { name: "+ Add reference" }));
+    await user.click(within(section).getByRole("button", { name: "Add reference" }));
     await user.click(
-      within(screen.getByRole("group", { name: "Reference kind" })).getByRole("button", {
+      within(screen.getByRole("radiogroup", { name: "Reference kind" })).getByRole("radio", {
         name: "Text",
       }),
     );

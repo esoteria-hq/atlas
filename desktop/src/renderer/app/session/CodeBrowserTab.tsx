@@ -7,6 +7,7 @@ import { Button } from "../../components/ui/button";
 import { type Screen, ScreenContext } from "../../store/screen";
 import { SCREEN_ITEM, type SidePane, SidePaneContext } from "../../store/side-pane";
 import { useBoxHandles } from "./box-handle";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 const QUICK_LAUNCH_HOSTS = ["localhost:3000", "localhost:5173"] as const;
 const LOCALHOST_URL_RE = /https?:\/\/(?:localhost|127\.0\.0\.1):\d+(?:\/[^\s"'<>]*)?/gi;
@@ -127,7 +128,7 @@ export function CodeBrowserTab({
             autoComplete="off"
             spellCheck={false}
             onChange={(event) => setDraft(event.target.value)}
-            className="h-[26px] w-full rounded-md bg-paper px-2 font-mono text-faint text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] outline-none placeholder:text-ink-3 focus-visible:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
+            className={`${FIELD_LOOK} h-[26px] w-full px-2 font-mono text-faint`}
           />
         </form>
         <Button type="button" variant="faint" size="sm" disabled={!loadedUrl} onClick={sendUrl}>

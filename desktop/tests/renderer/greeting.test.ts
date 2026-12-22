@@ -18,10 +18,10 @@ describe("Home's greeting", () => {
   const DANA = "Dana Whitfield";
 
   it("formats a calm timestamped header with weekday, 12-hour clock, and first name", () => {
-    expect(homeGreetings(at(13, 6, 15), DANA)).toEqual(["Tuesday 6:15 AM · Ready, Dana"]);
-    expect(homeGreetings(at(13, 12, 0), DANA)).toEqual(["Tuesday 12:00 PM · Ready, Dana"]);
-    expect(homeGreetings(at(13, 17, 5), DANA)).toEqual(["Tuesday 5:05 PM · Ready, Dana"]);
-    expect(homeGreetings(at(13, 0, 30), DANA)).toEqual(["Tuesday 12:30 AM · Ready, Dana"]);
+    expect(homeGreetings(at(13, 6, 15), DANA)).toEqual(["Tuesday 6:15 am · Ready, Dana"]);
+    expect(homeGreetings(at(13, 12, 0), DANA)).toEqual(["Tuesday 12 pm · Ready, Dana"]);
+    expect(homeGreetings(at(13, 17, 5), DANA)).toEqual(["Tuesday 5:05 pm · Ready, Dana"]);
+    expect(homeGreetings(at(13, 0, 30), DANA)).toEqual(["Tuesday 12:30 am · Ready, Dana"]);
   });
 
   it("never emits conversational salutations or borrowed chatter at any hour of any weekday", () => {
@@ -34,13 +34,13 @@ describe("Home's greeting", () => {
           expect(lines.length).toBeGreaterThan(0);
           for (const line of lines) {
             expect(line).not.toMatch(BANNED);
-            expect(line).toMatch(/^\w+day \d{1,2}:\d{2} (AM|PM) · Ready(, Dana)?$/);
+            expect(line).toMatch(/^\w+day \d{1,2}(:\d{2})? (am|pm) · Ready(, Dana)?$/);
           }
         }
   });
 
   it("greets a user Atlas can't name yet without a name", () => {
-    expect(homeGreetings(at(13, 9), null)).toEqual(["Tuesday 9:00 AM · Ready"]);
+    expect(homeGreetings(at(13, 9), null)).toEqual(["Tuesday 9 am · Ready"]);
   });
 
   it("welcomes a first visit as one, never as a return", () => {
@@ -52,7 +52,7 @@ describe("Home's greeting", () => {
   });
 
   it("keeps initials clean without adding a second period", () => {
-    expect(homeGreetings(at(13, 9), "J. Avery")).toEqual(["Tuesday 9:00 AM · Ready, J."]);
+    expect(homeGreetings(at(13, 9), "J. Avery")).toEqual(["Tuesday 9 am · Ready, J."]);
     expect(homeGreetings(at(13, 9), "J. Avery", true)).toEqual(["Welcome to Atlas, J."]);
   });
 

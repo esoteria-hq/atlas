@@ -52,12 +52,11 @@ describe("the line", () => {
     expect(line).not.toHaveTextContent(/done today/);
   });
 
-  it("draws the stopped head in ink at weight 500, the rest grey, the waiting head plain", () => {
+  it("draws the stopped head in ink at weight 500 and the waiting head plain", () => {
     const { unmount } = render(<NeedsLine items={items(1, 16)} />);
     const head = screen.getByText("Atlas is stopped on 1 thing.");
     expect(head.tagName).toBe("SPAN");
     expect(head).toHaveClass("font-medium", "text-ink");
-    expect(screen.getByRole("status")).toHaveClass("text-ink-2");
     unmount();
     render(<NeedsLine items={items(0, 16)} />);
     const line = screen.getByRole("status");

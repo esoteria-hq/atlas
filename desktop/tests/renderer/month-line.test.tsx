@@ -66,7 +66,7 @@ describe("Home's line of money", () => {
     ]);
 
     expect(screen.queryByRole("button", { name: "What makes it up" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: /Save \$500/ }));
+    await user.click(screen.getByRole("button", { name: /\$500 Save/ }));
     expect(await screen.findByRole("heading", { level: 1, name: "Activity" })).toBeInTheDocument();
     const doors = screen.getByRole("group", { name: "This month's doors" });
     expect(within(doors).queryByRole("button", { name: /^Grow/ })).toBeNull();
@@ -157,10 +157,10 @@ describe("What makes it up", () => {
     const line = await screen.findByRole("group", {
       name: "Realized this month · Grow $5,000",
     });
-    expect(line).toHaveTextContent("Grow: Grow $5,000this month");
+    expect(line).toHaveTextContent("Grow: $5,000 Growthis month");
     expect(within(line).getByText("$5,000").tagName).toBe("B");
     expect(line).not.toHaveTextContent("3 answers");
-    await user.click(within(line).getByRole("button", { name: /Grow \$5,000/ }));
+    await user.click(within(line).getByRole("button", { name: /\$5,000 Grow/ }));
     await screen.findByRole("heading", { level: 1, name: "Activity" });
 
     expect(screen.queryByRole("region", { name: "Financial benefits" })).toBeNull();
@@ -224,7 +224,7 @@ describe("routines' worth", () => {
         (_, node) =>
           node?.tagName === "P" &&
           node.textContent ===
-            "4 of your routines running · this month they put Grow: $40,000, Save: $6,400, and Grow: €12,000 in play",
+            "4 routines onThis month they put Grow: $40,000, Save: $6,400, and Grow: €12,000 in play",
       ),
     ).toBeInTheDocument();
     const yours = screen.getByRole("region", { name: "Your routines" });

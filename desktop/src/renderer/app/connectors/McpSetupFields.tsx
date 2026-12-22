@@ -1,9 +1,11 @@
 // Authentication fields keep a pasted Bearer token protected until the user reveals it.
 import type { McpAuth, McpPresetView, McpTransport } from "../../../contract/generated";
 import { useSelfHosted } from "../../api/self-hosted";
-import { DrawerField } from "../../components/drawer";
+import { ModalField } from "../../components/modal";
 import { Button } from "../../components/ui/button";
+import { Select } from "../../components/ui/select";
 import type { useMcpSetup } from "./use-mcp-setup";
+import { FIELD_LABEL, FIELD_LOOK } from "../../components/ui/field";
 
 const AUTHS = [
   ["anonymous", "No authentication"],
@@ -53,17 +55,17 @@ export function McpSetupFields({
   return (
     <div className="space-y-4">
       {showName && (
-        <DrawerField
+        <ModalField
           label="Connection name"
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
       )}
       {!preset && selfHosted && (
-        <label className="block text-sm">
+        <label className={`block ${FIELD_LABEL}`}>
           Server type
-          <select
-            className="mt-1 block w-full rounded-[6px] border border-hair-2 p-2"
+          <Select
+            className="mt-1.5 w-full"
             disabled={reconnect}
             value={transport}
             onChange={(e) => {
@@ -76,30 +78,30 @@ export function McpSetupFields({
                 {label}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       )}
       {!preset && transport === "stdio" && (
         <>
-          <DrawerField
+          <ModalField
             label="Command"
             disabled={reconnect}
             placeholder="npx"
             value={command}
             onChange={(e) => setCommand(e.target.value)}
           />
-          <DrawerField
+          <ModalField
             label="Arguments"
             disabled={reconnect}
             placeholder="-y @modelcontextprotocol/server-filesystem /path/to/dir"
             value={argsText}
             onChange={(e) => setArgsText(e.target.value)}
           />
-          <label className="block text-sm">
+          <label className={`block ${FIELD_LABEL}`}>
             Environment variables (optional, one KEY=VALUE per line)
             <textarea
               data-raw="field"
-              className="mt-1 block w-full rounded-[6px] border border-hair-2 bg-transparent p-2 font-mono text-xs"
+              className={`${FIELD_LOOK} mt-1.5 block w-full p-2.5 font-mono text-meta`}
               rows={3}
               autoComplete="off"
               placeholder="NAME=value"
@@ -111,17 +113,17 @@ export function McpSetupFields({
       )}
       {!preset && transport === "http" && (
         <>
-          <DrawerField
+          <ModalField
             label="Server URL"
             type="url"
             disabled={reconnect}
             value={url}
             onChange={(e) => setUrl(e.target.value)}
           />
-          <label className="block text-sm">
+          <label className={`block ${FIELD_LABEL}`}>
             Authentication
-            <select
-              className="mt-1 block w-full rounded-[6px] border border-hair-2 p-2"
+            <Select
+              className="mt-1.5 w-full"
               value={auth}
               onChange={(e) => {
                 const chosen = AUTHS.find(([kind]) => kind === e.target.value);
@@ -133,13 +135,13 @@ export function McpSetupFields({
                   {label}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         </>
       )}
       {needsBearer && (
         <div className="space-y-2">
-          <DrawerField
+          <ModalField
             label="Bearer token"
             type={reveal ? "text" : "password"}
             autoComplete="off"

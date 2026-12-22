@@ -248,7 +248,7 @@ function CanvasFrameBody({ file }: { file: OpenFile }) {
           onChangeCompareFrom={(version) => setCompareFromOverride(version)}
         />
         {isOlder && (
-          <span className="text-faint text-ink-3 tabular-nums">
+          <span className="text-faint text-ink-3">
             Viewing v{shown.version} of {latestVersion}
           </span>
         )}

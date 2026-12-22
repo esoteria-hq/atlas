@@ -380,6 +380,7 @@ function ProfileHeader({
         <span className="flex items-center gap-2">
           <input
             aria-label="Name"
+            placeholder={readOnly || value ? undefined : "Add your name"}
             aria-describedby={long ? "name-note" : undefined}
             readOnly={readOnly}
             title={readOnly && !fixed ? `${NOT_ANSWERED} Rename when it's back.` : undefined}
@@ -389,7 +390,7 @@ function ProfileHeader({
             onChange={(event) => setValue(event.target.value)}
             onKeyDown={onKey}
             onBlur={() => void save()}
-            className="peer -ml-2 h-8 min-w-0 flex-1 rounded-paper bg-transparent px-2 text-row font-bold text-ink outline-none [&:not(:read-only)]:hover:bg-paper-3 focus-visible:bg-paper focus-visible:shadow-[inset_0_0_0_1px_var(--color-hair)]"
+            className="peer -ml-2 h-8 min-w-0 flex-1 rounded-paper bg-transparent px-2 text-row font-bold text-ink outline-none placeholder:font-normal placeholder:text-ink-3 [&:not(:read-only)]:hover:bg-paper-3 focus-visible:bg-paper focus-visible:shadow-[inset_0_0_0_1px_var(--color-hair)]"
           />
           {long && (
             <span id="name-note" className="flex-none text-faint text-ink-3">
@@ -734,7 +735,7 @@ function SignOutKey({ disabled, onClick }: { disabled: boolean; onClick: () => v
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="inline-flex h-9 items-center px-1 text-body font-medium text-warn hover:underline focus-visible:rounded-inset focus-visible:outline-2 focus-visible:outline-current disabled:opacity-50 disabled:hover:no-underline"
+      className="inline-flex h-9 items-center px-1 text-body font-medium text-ink-2 hover:text-ink hover:underline focus-visible:rounded-inset focus-visible:outline-2 focus-visible:outline-current disabled:opacity-50 disabled:hover:no-underline"
     >
       Sign out of Atlas
     </button>

@@ -2,7 +2,7 @@
 // change is made.
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
-import { Drawer } from "../../components/drawer";
+import { Modal } from "../../components/modal";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
@@ -48,7 +48,7 @@ export function useVaultWrite(onClose: () => void) {
   return { busy, run };
 }
 
-export function VaultDrawer({
+export function VaultModal({
   title,
   ready,
   write,
@@ -66,7 +66,7 @@ export function VaultDrawer({
   const offline = useOffline();
   const { busy, run } = useVaultWrite(onClose);
   return (
-    <Drawer
+    <Modal
       title={title}
       onClose={onClose}
       foot={
@@ -83,6 +83,6 @@ export function VaultDrawer({
       }
     >
       {children}
-    </Drawer>
+    </Modal>
   );
 }

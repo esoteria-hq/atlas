@@ -24,6 +24,7 @@ import {
 import { useEngineComputer } from "../../api/self-hosted";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { Select } from "../../components/ui/select";
 import { attempt } from "../../lib/attempt";
 import { useTimer } from "../../lib/timers";
 import { useOffline } from "../../store/reach";
@@ -403,9 +404,9 @@ function SubagentForm({
         {effectiveMode === "subscription" && activeSub ? (
           <Row title="Model" sub={SUBSCRIPTION_HELPER[activeSub.name]}>
             <span className="flex flex-col items-end gap-2">
-              <select
+              <Select
+                className="w-[260px]"
                 aria-label="Model"
-                className={FIELD}
                 value={subSelected}
                 disabled={busy}
                 onChange={(event) => {
@@ -419,7 +420,7 @@ function SubagentForm({
                   </option>
                 ))}
                 <option value={CUSTOM_VALUE}>Custom model ID…</option>
-              </select>
+              </Select>
               {subSelected === CUSTOM_VALUE && (
                 <input
                   aria-label="Custom model ID"
@@ -441,9 +442,9 @@ function SubagentForm({
           chosen && (
             <>
               <Row title="Provider">
-                <select
+                <Select
+                  className="w-[260px]"
                   aria-label="Subagent provider"
-                  className={FIELD}
                   value={chosen.name}
                   disabled={busy}
                   onChange={(event) => pick(event.target.value)}
@@ -453,7 +454,7 @@ function SubagentForm({
                       {isModelServer(each) ? "My own model" : each.shown}
                     </option>
                   ))}
-                </select>
+                </Select>
               </Row>
               {server && (
                 <Row
@@ -481,7 +482,7 @@ function SubagentForm({
                               }}
                             >
                               {found.models.length > 0
-                                ? `Use ${found.name} (${found.models.length})`
+                                ? `Use ${found.name} · ${found.models.length}`
                                 : `Use ${found.name}`}
                             </Button>
                           ))}

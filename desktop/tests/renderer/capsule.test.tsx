@@ -82,7 +82,7 @@ describe("the capsule's Compose views", () => {
     view(offer(["Dana Ruiz", "Mark Kim", "Priya Shah", "Leo Park"], true));
     expect(screen.getByText("Starts in 2 min")).toBeInTheDocument();
     expect(screen.getByText("Buyer call")).toBeInTheDocument();
-    expect(screen.getByText(/9:00/)).toHaveTextContent("Google Meet");
+    expect(screen.getByText(/^\D*\b\d{1,2}(:\d\d)? to .*[ap]m/)).toHaveTextContent("Google Meet");
     expect(screen.getByText("Dana Ruiz and 3 others")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Open brief" }));
     await user.click(screen.getByRole("button", { name: "Join & record" }));

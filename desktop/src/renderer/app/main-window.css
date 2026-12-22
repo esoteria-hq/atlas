@@ -3,7 +3,6 @@
 @import "tailwindcss";
 @import "../components/ui/paper.css";
 @import "../components/markdown.css";
-@import "./teammates/teammate-colors.css";
 
 /* Reduce Transparency is on (HIG materials): what is see-through or blurred turns solid. */
 @custom-variant reduce-transparency (@media (prefers-reduced-transparency: reduce));
@@ -36,6 +35,8 @@
   --color-paper: #f3f2f4;
   --color-paper-2: #ffffff;
   --color-paper-3: #edebf0;
+  /* The chosen segment of a tray (tabs, switchers): always raised above --color-paper-3. */
+  --color-segment: #ffffff;
   --color-well: #e2e0e6;
   --color-ink: #121117;
   --color-ink-2: #3f3d46;
@@ -135,11 +136,11 @@
     }
   }
 
-  --animate-drawer-in: drawer-in 0.2s cubic-bezier(0.2, 0.7, 0.2, 1);
-  @keyframes drawer-in {
+  --animate-window-in: window-in 0.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+  @keyframes window-in {
     from {
       opacity: 0;
-      transform: translateX(24px);
+      transform: translateY(8px) scale(0.98);
     }
   }
 
@@ -223,6 +224,7 @@
   --color-paper: #09090d;
   --color-paper-2: #121117;
   --color-paper-3: #272531;
+  --color-segment: color-mix(in srgb, var(--color-paper-3), var(--color-ink) 12%);
   --color-well: #0e0e13;
   --color-ink: #edebf0;
   --color-ink-2: #c9c6d0;
@@ -287,6 +289,7 @@
   --color-paper: #000000;
   --color-paper-2: #0d0d0f;
   --color-paper-3: #1e1e21;
+  --color-segment: color-mix(in srgb, var(--color-paper-3), var(--color-ink) 12%);
   --color-well: #08080a;
   --color-ink: #f4f4f5;
   --color-ink-2: #bebec4;
@@ -461,10 +464,6 @@
   letter-spacing: -0.02em;
 }
 
-@utility figure {
-  font-variant-numeric: tabular-nums;
-}
-
 @utility drag {
   -webkit-app-region: drag;
 }
@@ -570,4 +569,9 @@
   [role="radiogroup"].bg-paper
   [role="radio"][aria-checked="true"].bg-paper-2 {
   background-color: var(--color-paper-3);
+}
+
+/* Scroll bars in the page's own greys, on every theme. */
+:root {
+  scrollbar-color: color-mix(in srgb, var(--color-ink-4) 45%, transparent) transparent;
 }

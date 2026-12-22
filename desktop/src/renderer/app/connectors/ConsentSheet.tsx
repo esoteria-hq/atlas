@@ -1,4 +1,4 @@
-// A connector's consent drawer: what it is for and what Atlas does there, then its sign-in or key.
+// A connector's consent window: what it is for and what Atlas does there, then its sign-in or key.
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsSheet.tsx `ConsentSheet`.
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -21,7 +21,7 @@ import { HEALTH_KEY } from "../../api/health";
 import { MAIL_ACCOUNT_KEY } from "../../api/mail";
 import { useAccountView } from "../../api/plan";
 import { useConnectorsApi } from "../../api/engine-connectors";
-import { Drawer } from "../../components/drawer";
+import { Modal } from "../../components/modal";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
@@ -153,7 +153,7 @@ export function ConsentSheet({
     <span className="text-meta text-ink-3">{categoryName(connectorCategory(c))}</span>
   );
   return (
-    <Drawer
+    <Modal
       title={`${verb} ${c.name}`}
       mark={<ConnectorMark c={c} large />}
       sub={sub}
@@ -192,7 +192,7 @@ export function ConsentSheet({
           <FactRows rows={facts} />
         </PanelGroup>
       )}
-    </Drawer>
+    </Modal>
   );
 }
 
@@ -280,9 +280,9 @@ function SignInWords({
   );
 }
 
-/** Sign in in the rep's browser: they sign in there, never here, and the drawer closes itself when
+/** Sign in in the user's browser: they sign in there, never here, and the window closes itself when
  * the connection lands. After an hour Atlas stops waiting and says so. What the sign-in asks
- * first (an app at the rep's own address: that address, the connection's own filled in on
+ * first (an app at the user's own address: that address, the connection's own filled in on
  * Reconnect) is typed here before the button does anything; Atlas refusing to start is said here,
  * with what was typed still there to fix. A connector with a notice (`data-notice.tsx`) says it
  * here, and only its Agree starts the sign-in. */

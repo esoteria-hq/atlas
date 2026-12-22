@@ -3,7 +3,7 @@ import { useId, useState } from "react";
 import { type MemoryPointItem, type PointKind, useMemoryOverview } from "../../api/memory";
 import { useReferences } from "../../api/references";
 import { Icon, type IconName } from "../../components/icon";
-import { Page, SectionLabel, Skeleton } from "../../components/page";
+import { Page, SectionLabel, Skeleton, Tabs } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import {
   DropdownMenu,
@@ -23,7 +23,7 @@ import { usePageAsk } from "../page-ask/use-page-ask";
 import { FoldRow } from "../home";
 import { DontRelearn, FORGETTABLE, ForgetLine } from "./ForgetLine";
 import { LineEditor } from "./MemoryEditors";
-import { MemoryImportDrawer } from "./MemoryImportDrawer";
+import { MemoryImportModal } from "./MemoryImportModal";
 import { ReferencesSection } from "./ReferencesSection";
 import { isQuestion, TextKey, useKeptWords } from "./memory-parts";
 import { useMemoryQuestion } from "./use-memory-ask";
@@ -143,7 +143,7 @@ export function MemoryOverview() {
         </div>
       }
     >
-      {importing && <MemoryImportDrawer onClose={() => setImporting(false)} />}
+      {importing && <MemoryImportModal onClose={() => setImporting(false)} />}
       {asking.asks.length > 0 && (
         <Answers
           asks={asking.asks}
@@ -183,35 +183,21 @@ export function MemoryOverview() {
       )}
       {(points.length > 0 || references.length > 0) && (
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div role="tablist" aria-label="Filter memories" className="flex flex-wrap gap-1.5">
-            <FilterPill
-              active={filter === "all"}
-              label="All"
-              count={points.length + references.length}
-              onClick={() => setFilter("all")}
-            />
-            {GROUPS.map(([group]) => {
-              const count = points.filter((p) => p.group === group).length;
-              if (count === 0) return null;
-              return (
-                <FilterPill
-                  key={group}
-                  active={filter === group}
-                  label={FILTER_SHORT[group]}
-                  count={count}
-                  onClick={() => setFilter(group)}
-                />
-              );
-            })}
-            {references.length > 0 && (
-              <FilterPill
-                active={filter === "references"}
-                label="References"
-                count={references.length}
-                onClick={() => setFilter("references")}
-              />
-            )}
-          </div>
+          <Tabs
+            label="Filter memories"
+            fold={false}
+            current={filter}
+            onPick={setFilter}
+            tabs={[
+              { key: "all" as const, label: "All", count: points.length + references.length },
+              ...GROUPS.map(([group]) => ({
+                key: group,
+                label: FILTER_SHORT[group],
+                count: points.filter((p) => p.group === group).length,
+              })),
+              { key: "references" as const, label: "References", count: references.length },
+            ].filter((tab) => tab.key === "all" || tab.count > 0)}
+          />
           <fieldset
             disabled={changes.edit !== null}
             className="m-0 min-w-[180px] flex-1 max-w-[260px] border-0 p-0"
@@ -253,37 +239,6 @@ export function MemoryOverview() {
         <DontRelearn />
       </div>
     </Page>
-  );
-}
-
-function FilterPill({
-  active,
-  label,
-  count,
-  onClick,
-}: {
-  active: boolean;
-  label: string;
-  count: number;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      data-raw="tab"
-      type="button"
-      role="tab"
-      aria-selected={active}
-      onClick={onClick}
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-faint font-medium transition-colors",
-        active
-          ? "bg-ink text-paper-2"
-          : "bg-paper-2 text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)] hover:text-ink",
-      )}
-    >
-      <span>{label}</span>
-      <span className={cn("tabular-nums", active ? "text-paper-2/70" : "text-ink-3")}>{count}</span>
-    </button>
   );
 }
 

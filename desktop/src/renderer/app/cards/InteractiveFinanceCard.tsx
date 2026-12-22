@@ -203,10 +203,10 @@ export function InteractiveFinanceCard({ card }: { card: FinanceSpendCard }) {
             </div>
           </div>
           <div className="flex flex-none flex-col items-end gap-0.5">
-            <span className="text-title font-medium text-ink tabular-nums select-text">
+            <span className="text-title font-medium text-ink select-text">
               {formatMinor(filteredTotalMinor, primaryCurrency)}
             </span>
-            <span className="text-faint text-ink-3 tabular-nums select-text">
+            <span className="text-faint text-ink-3 select-text">
               {said(
                 `${filteredTxnCount} ${filteredTxnCount === 1 ? "transaction" : "transactions"}`,
                 topCategory ? `Top: ${topCategory.name}` : null,
@@ -219,7 +219,7 @@ export function InteractiveFinanceCard({ card }: { card: FinanceSpendCard }) {
           <div className="flex flex-col gap-2">
             {categories.length > 1 && (
               <div className="flex flex-wrap items-center justify-between gap-2 select-none">
-                <span className="text-faint text-ink-3 tabular-nums">
+                <span className="text-faint text-ink-3">
                   {selectedIds.length} of {MAX_CATEGORY_FILTERS} filters active
                 </span>
                 {isModified && (
@@ -294,7 +294,7 @@ export function InteractiveFinanceCard({ card }: { card: FinanceSpendCard }) {
                 <div key={cat.id} role="listitem" className="flex flex-col gap-1">
                   <div className="flex items-baseline justify-between gap-2 text-faint select-text">
                     <span className="min-w-0 truncate font-medium text-ink">{cat.name}</span>
-                    <span className="flex flex-none items-baseline gap-2 tabular-nums">
+                    <span className="flex flex-none items-baseline gap-2">
                       <span className="text-ink-3">{sharePct}%</span>
                       <span className="font-medium text-ink">
                         {formatMinor(cat.amount_minor, primaryCurrency)}
@@ -337,7 +337,7 @@ export function InteractiveFinanceCard({ card }: { card: FinanceSpendCard }) {
                         {said(categoryName, tx.date, tx.account)}
                       </span>
                     </div>
-                    <span className="flex-none text-meta font-medium text-ink tabular-nums">
+                    <span className="flex-none text-meta font-medium text-ink">
                       {formatMinor(tx.amount_minor, tx.currency ?? primaryCurrency)}
                     </span>
                   </div>

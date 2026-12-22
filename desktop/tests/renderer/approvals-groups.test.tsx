@@ -109,9 +109,7 @@ describe("the needs variant d", () => {
       expect(screen.getByRole("heading", { name: /^Now/ })).toBeVisible();
       expect(screen.queryByRole("heading", { name: /^Today/ })).toBeNull();
       const fold = screen.getByRole("button", { name: /1 more is ready for your yes/ });
-      const figure = fold.querySelector(".tabular-nums");
-      expect(figure).toHaveClass("font-medium", "text-ink");
-      expect(figure?.textContent).toBe("$22,500");
+      expect(within(fold).getByText("$22,500")).toHaveClass("font-medium", "text-ink");
       await user.click(fold);
       expect(await screen.findByRole("heading", { name: /^Today/ })).toBeVisible();
     }));

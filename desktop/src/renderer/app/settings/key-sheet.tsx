@@ -8,7 +8,7 @@
 // the provider; with one saved, Remove key takes it away. The key leaves the box only through Save
 // or Test. Props and callbacks only: the page makes the calls.
 import { type FormEvent, type ReactNode, useId, useState } from "react";
-import { Drawer, DrawerField } from "../../components/drawer";
+import { Modal, ModalField } from "../../components/modal";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
@@ -127,7 +127,7 @@ export function KeySheet({
   const busy = working !== null;
   const tests = saved || (testsTyped && key.trim() !== "");
   return (
-    <Drawer
+    <Modal
       title={title ?? `${provider} key`}
       onClose={onClose}
       foot={
@@ -136,6 +136,7 @@ export function KeySheet({
             type="submit"
             form={formId}
             variant="primary"
+            className="order-last"
             keepWidth
             disabled={busy || !ready || (!keyOptional && !key.trim())}
           >
@@ -149,7 +150,7 @@ export function KeySheet({
           {saved && (
             <Button
               variant="deny"
-              className="ml-auto"
+              className="order-first mr-auto"
               disabled={busy}
               onClick={() => void remove()}
             >
@@ -167,8 +168,7 @@ export function KeySheet({
         onSubmit={(event) => void save(event)}
       >
         {children}
-        <DrawerField
-          alone
+        <ModalField
           label={label}
           type="password"
           autoComplete="off"
@@ -215,6 +215,6 @@ export function KeySheet({
             <Commands words={heard.said} />
           </p>
         ))}
-    </Drawer>
+    </Modal>
   );
 }

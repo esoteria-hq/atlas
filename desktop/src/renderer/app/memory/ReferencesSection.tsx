@@ -6,11 +6,13 @@ import {
   type ReferenceKind,
   useReferenceActions,
 } from "../../api/references";
+import { Icon } from "../../components/icon";
 import { SectionLabel, Skeleton } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
-import { cn } from "../../lib/utils";
 import { useOffline } from "../../store/reach";
+import { FIELD_LOOK } from "../../components/ui/field";
+import { Segmented } from "../../components/ui/segmented";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const KINDS: readonly [ReferenceKind, string][] = [
@@ -109,7 +111,8 @@ export function ReferencesSection({
             setAdding((was) => !was);
           }}
         >
-          {adding ? "Close" : "+ Add reference"}
+          {!adding && <Icon name="plus" size="xs" />}
+          {adding ? "Close" : "Add reference"}
         </Button>
       </div>
       {error && (
@@ -343,28 +346,18 @@ function AddReferenceForm({
       }}
       className="flex flex-col gap-3 rounded-[14px] bg-paper-2 p-4 shadow-(--shadow-card)"
     >
-      <div role="group" aria-label="Reference kind" className="flex flex-wrap gap-1.5">
-        {KINDS.map(([value, label]) => (
-          <button
-            key={value}
-            data-raw="chip"
-            type="button"
-            aria-pressed={kind === value}
-            disabled={saving || disabled}
-            onClick={() => {
-              setKind(value);
-              setFormError("");
-            }}
-            className={cn(
-              "inline-flex items-center rounded-full px-3 py-1 text-faint font-medium transition-colors",
-              kind === value
-                ? "bg-ink text-paper-2"
-                : "bg-paper text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)] hover:text-ink",
-            )}
-          >
-            {label}
-          </button>
-        ))}
+      <div>
+        <Segmented
+          label="Reference kind"
+          size="sm"
+          value={kind}
+          disabled={saving || disabled}
+          options={KINDS.map(([value, label]) => ({ value, label }))}
+          onChange={(value) => {
+            setKind(value);
+            setFormError("");
+          }}
+        />
       </div>
       <input
         type="text"
@@ -374,7 +367,7 @@ function AddReferenceForm({
         maxLength={200}
         disabled={saving || disabled}
         onChange={(event) => setTitle(event.target.value)}
-        className="w-full rounded-[10px] bg-paper px-3 py-2 text-row text-ink outline-none shadow-[inset_0_0_0_1px_var(--color-hair-2)] placeholder:text-ink-3"
+        className={`${FIELD_LOOK} w-full px-3 py-2 text-row`}
       />
       {kind === "link" && (
         <input
@@ -384,7 +377,7 @@ function AddReferenceForm({
           value={url}
           disabled={saving || disabled}
           onChange={(event) => setUrl(event.target.value)}
-          className="w-full rounded-[10px] bg-paper px-3 py-2 text-row text-ink outline-none shadow-[inset_0_0_0_1px_var(--color-hair-2)] placeholder:text-ink-3"
+          className={`${FIELD_LOOK} w-full px-3 py-2 text-row`}
         />
       )}
       {kind === "text" && (
@@ -396,7 +389,7 @@ function AddReferenceForm({
           value={text}
           disabled={saving || disabled}
           onChange={(event) => setText(event.target.value)}
-          className="w-full rounded-[10px] bg-paper px-3 py-2 text-row text-ink outline-none shadow-[inset_0_0_0_1px_var(--color-hair-2)] placeholder:text-ink-3"
+          className={`${FIELD_LOOK} w-full px-3 py-2 text-row`}
         />
       )}
       {kind === "file" && (
@@ -420,7 +413,7 @@ function AddReferenceForm({
           maxLength={1000}
           disabled={saving || disabled}
           onChange={(event) => setNote(event.target.value)}
-          className="w-full rounded-[10px] bg-paper px-3 py-2 text-faint text-ink outline-none shadow-[inset_0_0_0_1px_var(--color-hair-2)] placeholder:text-ink-3"
+          className={`${FIELD_LOOK} w-full px-3 py-2 text-faint`}
         />
         <input
           type="text"
@@ -429,7 +422,7 @@ function AddReferenceForm({
           value={topicsText}
           disabled={saving || disabled}
           onChange={(event) => setTopicsText(event.target.value)}
-          className="w-full rounded-[10px] bg-paper px-3 py-2 text-faint text-ink outline-none shadow-[inset_0_0_0_1px_var(--color-hair-2)] placeholder:text-ink-3"
+          className={`${FIELD_LOOK} w-full px-3 py-2 text-faint`}
         />
       </div>
       {formError && (

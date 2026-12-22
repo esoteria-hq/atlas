@@ -68,7 +68,7 @@ export function InteractiveDiningCard({ card }: { card: ReservationCard }) {
                     aria-pressed={isSelected}
                     onClick={() => setSelectedSlot(isSelected ? null : slot)}
                     className={cn(
-                      "rounded-[10px] border px-2.5 py-1 text-faint font-medium tabular-nums transition-colors",
+                      "rounded-[10px] border px-2.5 py-1 text-faint font-medium transition-colors",
                       isSelected
                         ? "border-ink bg-ink text-paper"
                         : "border-hair bg-paper text-ink hover:bg-paper-3",

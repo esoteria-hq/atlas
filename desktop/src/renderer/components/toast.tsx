@@ -122,7 +122,7 @@ export function usePassingStatus(): [string, (words: string) => void] {
 const floors = new Set<HTMLElement>();
 const floorChanges = new Set<() => void>();
 
-/** A box pinned at the window's foot (the chat's message box, a page's ask box, a drawer's keys):
+/** A box pinned at the window's foot (the chat's message box, a page's ask box, a window's keys):
  * while it shows, a toast sits above it instead of over its keys. */
 export function useToastFloor(ref: RefObject<HTMLElement | null>): void {
   useEffect(() => {

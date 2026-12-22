@@ -305,7 +305,7 @@ function KindKey({
           aria-label={`${MAKE_WORDS.kindLabel}: ${kind.word}`}
           data-kind-key=""
           style={{ minWidth: `calc(${KIND_KEY_CH}ch + 30px)` }}
-          className="mb-[7px] self-end"
+          className="mb-[5px] self-end"
         >
           <span className="flex-1 text-left">{kind.word}</span>
           <Icon name="down" size="xs" className="size-2.5 text-ink-3" />
@@ -393,11 +393,9 @@ function RatioKey({
           aria-label={`${MAKE_WORDS.ratioLabel}: ${ratio === "auto" ? SHAPE_WORDS.auto : ratio}`}
           data-ratio-key=""
           style={{ minWidth: "calc(5ch + 30px)" }}
-          className="mb-[7px] self-end"
+          className="mb-[5px] self-end"
         >
-          <span className="flex-1 text-left tabular-nums">
-            {ratio === "auto" ? MAKE_WORDS.shapeKey : ratio}
-          </span>
+          <span className="flex-1 text-left">{ratio === "auto" ? MAKE_WORDS.shapeKey : ratio}</span>
           <Icon name="down" size="xs" className="size-2.5 text-ink-3" />
         </Button>
       </DropdownMenuTrigger>
@@ -497,11 +495,9 @@ function OptionKey<T extends string>({
           aria-label={`${label}: ${value}`}
           data-option-key={dataKey}
           style={{ minWidth }}
-          className="mb-[7px] self-end"
+          className="mb-[5px] self-end"
         >
-          <span className={tabular ? "flex-1 text-left tabular-nums" : "flex-1 text-left"}>
-            {value}
-          </span>
+          <span className={tabular ? "flex-1 text-left" : "flex-1 text-left"}>{value}</span>
           <Icon name="down" size="xs" className="size-2.5 text-ink-3" />
         </Button>
       </DropdownMenuTrigger>
@@ -549,7 +545,7 @@ function ReferencesKey({ references, disabled }: { references: MessageFiles; dis
         title={MAKE_WORDS.addReferences}
         disabled={disabled}
         onClick={() => pick.current?.click()}
-        className="mb-[7px] self-end"
+        className="mb-[5px] self-end"
       >
         <Icon name="clip" size="s" />
       </Button>

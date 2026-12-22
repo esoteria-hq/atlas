@@ -8,12 +8,14 @@ import { IMAGE_KEY, imageQuery } from "../../api/image";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { Select } from "../../components/ui/select";
 import { Chip } from "../../components/ui/chip";
 import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { useOffline } from "../../store/reach";
-import { CUSTOM_VALUE, MODEL_INPUT, MODEL_SELECT } from "./model-fields";
+import { CUSTOM_VALUE, MODEL_INPUT } from "./model-fields";
 import { BOX, Group, NotReady, StatusDot } from "./settings-parts";
+import { FIELD_GROUP } from "../../components/ui/field";
 
 export function ImagePane() {
   const engine = useEngine();
@@ -25,6 +27,11 @@ export function ImagePane() {
 
   const settle = (next: ImageView) => queries.setQueryData(IMAGE_KEY, next);
   const active = view.models.find((m) => m.id === view.chosen) ?? null;
+  const without = view.on_plan
+    ? "Your ChatGPT plan · gpt-image-2"
+    : view.draws
+      ? "Atlas draws pictures itself, in code"
+      : null;
 
   return (
     <>
@@ -34,13 +41,11 @@ export function ImagePane() {
           <span className="truncate text-body font-medium text-ink">
             {active
               ? `${active.provider.name} · ${active.model || active.name}`
-              : view.draws
-                ? "Atlas draws pictures itself, in code"
-                : "Not configured"}
+              : (without ?? "Not configured")}
           </span>
         </div>
-        <StatusDot tone={active || view.draws ? "ok" : "muted"}>
-          {active ? "Connected" : view.draws ? "On" : "Inactive"}
+        <StatusDot tone={active || without ? "ok" : "muted"}>
+          {active ? "Connected" : without ? "On" : "Inactive"}
         </StatusDot>
       </div>
 
@@ -211,8 +216,8 @@ function ImageProviderForm({
       }}
     >
       <div className="grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">
-        <label className="flex flex-col gap-1">
-          <span className="flex items-center justify-between text-faint font-medium text-ink-3">
+        <label className={FIELD_GROUP}>
+          <span className="flex items-center justify-between">
             <span>API key</span>
             <button
               data-raw="word"
@@ -237,11 +242,12 @@ function ImageProviderForm({
             onChange={(event) => setApiKey(event.target.value)}
           />
         </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-faint font-medium text-ink-3">Model</span>
-          <select
+        <label className={FIELD_GROUP}>
+          <span>Model</span>
+          <Select
+            className="w-full"
+            size="sm"
             aria-label={`${model.provider.name} image model`}
-            className={MODEL_SELECT}
             value={selected}
             disabled={busy}
             onChange={(event) => setSelected(event.target.value)}
@@ -252,12 +258,12 @@ function ImageProviderForm({
               </option>
             ))}
             <option value={CUSTOM_VALUE}>Custom model ID…</option>
-          </select>
+          </Select>
         </label>
       </div>
       {selected === CUSTOM_VALUE && (
-        <label className="flex flex-col gap-1">
-          <span className="text-faint font-medium text-ink-3">Custom model ID</span>
+        <label className={FIELD_GROUP}>
+          <span>Custom model ID</span>
           <input
             aria-label={`${model.provider.name} custom image model`}
             className={`${MODEL_INPUT} font-mono`}

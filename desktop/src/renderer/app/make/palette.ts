@@ -30,7 +30,8 @@ export function piecesForPalette(
     });
 }
 
-export function openPiece(navigator: Navigator, id: string): void {
+/** `from`: the page it is opened from, which closing it goes back to. */
+export function openPiece(navigator: Navigator, id: string, from?: "library"): void {
   navigator.go("make");
-  navigator.remember({ piece: id });
+  navigator.remember({ piece: id, from: from ?? "" });
 }

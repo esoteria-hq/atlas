@@ -1,8 +1,9 @@
-/* The Calendar: the chosen day and a compact month beside it, one under the other when narrow. */
+/* The Calendar: the chosen day and what comes next, with a compact month beside them; one under
+   the other when narrow. */
 
 .cal-grid {
   display: grid;
-  gap: 32px;
+  gap: 40px;
   align-items: start;
 }
 @media (width > 980px) {
@@ -23,156 +24,105 @@
     max-width: 420px;
   }
 }
+.cal-grid .day-column {
+  order: -1;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  min-width: 0;
+}
 
+/* The month: a day's number with a dot for each meeting. */
 .cal-grid .month {
   overflow: hidden;
+  padding: 6px;
   border-radius: var(--radius-paper-2);
   background: var(--color-paper-2);
-  box-shadow: inset 0 0 0 1px var(--color-hair-2);
+  box-shadow: 0 0 0 1px var(--color-hair-2);
 }
 .cal-grid .weekdays {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  padding: 12px 0 8px;
-  font-size: max(10px, 0.625rem);
-  letter-spacing: 0;
+  padding: 8px 0 6px;
+  font-size: 0.6875rem;
+  font-weight: 500;
   color: var(--color-ink-3);
   text-align: center;
 }
 .cal-grid .month-days {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  grid-auto-rows: 116px;
+  grid-auto-rows: 44px;
 }
-
 .cal-grid .day {
   position: relative;
-  min-height: 0;
-  overflow: hidden;
-  padding: 8px 6px;
-  border-top: 1px solid var(--color-hair-2);
-  border-left: 1px solid var(--color-hair-2);
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  container-type: inline-size;
-}
-.cal-grid .day:nth-child(7n + 1) {
-  border-left: 1px solid transparent;
-}
-.cal-grid .day.outside,
-.cal-grid .day.chosen {
-  background: var(--color-paper);
-}
-.cal-grid .day.chosen::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  box-shadow: inset 0 0 0 1.5px var(--color-ink);
-  pointer-events: none;
-}
-.cal-grid .month-days > .day:nth-last-child(7)::after {
-  border-bottom-left-radius: var(--radius-paper-2);
-}
-.cal-grid .month-days > .day:last-child::after {
-  border-bottom-right-radius: var(--radius-paper-2);
+  align-items: center;
+  justify-content: center;
 }
 .cal-grid .day-key {
   position: absolute;
-  inset: 0;
-  border-radius: 0;
+  inset: 2px;
+  border-radius: var(--radius-paper);
 }
 :root[data-keyboard] .cal-grid .day-key:focus-visible {
   outline: 2px solid var(--color-ink);
   outline-offset: -2px;
-  border-radius: 6px;
 }
-:root[data-keyboard] .cal-grid .month-days > .day:nth-last-child(7) .day-key:focus-visible {
-  border-bottom-left-radius: var(--radius-paper-2);
+.cal-grid .day.chosen .day-key {
+  background: var(--color-paper-3);
 }
 @media (hover: hover) {
-  .cal-grid .day-key:hover,
-  .cal-grid .day-bar:hover {
+  .cal-grid .day-key:hover {
     background: var(--color-paper-3);
   }
 }
 .cal-grid .day-number {
   position: relative;
-  pointer-events: none;
-  font-size: 0.75rem;
-  color: var(--color-ink-2);
-}
-.cal-grid .day.past-day .day-number {
-  color: var(--color-ink-3);
-}
-.cal-grid .day.today .day-number {
-  display: inline-grid;
+  display: grid;
   place-items: center;
   width: 24px;
   height: 24px;
-  border-radius: 7px;
+  margin-bottom: 6px;
+  border-radius: 50%;
+  pointer-events: none;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+.cal-grid .day.has-meetings .day-number {
+  color: var(--color-ink);
+}
+.cal-grid .day.past-day .day-number {
+  font-weight: 400;
+  color: var(--color-ink-3);
+}
+.cal-grid .day.today .day-number {
   background: var(--color-ink);
   color: var(--color-paper-2);
 }
-
-.cal-grid .day-bar {
-  position: relative;
+.cal-grid .day-dots {
+  position: absolute;
+  bottom: 7px;
   display: flex;
-  align-items: center;
-  gap: 4px;
-  width: 100%;
-  min-width: 0;
-  height: 20px;
-  padding: 0 5px 0 4px;
-  border-left: 2px solid var(--color-ink-4);
-  border-radius: 0 5px 5px 0;
-  overflow: hidden;
-  white-space: nowrap;
-  font-size: max(10px, 0.6875rem);
-  text-align: left;
-  color: var(--color-ink-2);
-  background: var(--color-paper-2);
-}
-.cal-grid .day.past-day .day-bar,
-.cal-grid .day-bar.over {
-  color: var(--color-ink-3);
-}
-.cal-grid .day-bar.all-day {
-  background: var(--color-paper-3);
-}
-.cal-grid .day-more {
-  position: relative;
+  gap: 3px;
   pointer-events: none;
-  padding-left: 6px;
-  font-size: max(10px, 0.6875rem);
-  color: var(--color-ink-3);
+}
+.cal-grid .day-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--color-ink);
+}
+.cal-grid .day-dot.over {
+  background: var(--color-ink-4);
 }
 
-@container (max-width: 60px) {
-  .cal-grid .day-bar,
-  .cal-grid .day-more {
-    display: none;
-  }
-}
-@media (max-width: 760px) {
-  .cal-grid .month-days {
-    grid-auto-rows: 54px;
-  }
-  .cal-grid .day {
-    padding: 4px;
-  }
-  .cal-grid .day-bar,
-  .cal-grid .day-more {
-    display: none;
-  }
-}
-
+/* The chosen day. */
 .cal-grid .chosen-day {
-  position: sticky;
-  top: 12px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 .cal-grid .chosen-day:focus-visible {
   outline: none;
@@ -180,27 +130,30 @@
 .cal-grid .chosen-head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 .cal-grid .chosen-number {
   font-family: var(--font-display);
-  font-size: 48px;
+  font-size: 40px;
+  font-weight: 500;
   line-height: 1;
+  letter-spacing: -0.03em;
 }
 .cal-grid .chosen-month {
   display: flex;
   flex-direction: column;
-  font-size: max(10px, 0.625rem);
-  letter-spacing: 0;
+  font-size: 0.8125rem;
+  line-height: 1.35;
   color: var(--color-ink-3);
+}
+.cal-grid .chosen-month > :first-child {
+  font-weight: 500;
+  color: var(--color-ink);
 }
 .cal-grid .chosen-away {
   margin-left: auto;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--color-ink-3);
-}
-.cal-grid .chosen-away.is-today {
-  color: var(--color-ink);
 }
 .cal-grid .meetings {
   display: flex;
@@ -208,66 +161,108 @@
   overflow: hidden;
   border-radius: var(--radius-paper-2);
   background: var(--color-paper-2);
-  box-shadow: inset 0 0 0 1px var(--color-hair-2);
+  box-shadow: 0 0 0 1px var(--color-hair-2);
 }
 .cal-grid .meetings > * + * {
   border-top: 1px solid var(--color-hair-2);
 }
-
 .cal-grid .meeting-head {
-  display: grid;
-  grid-template-columns: 44px auto minmax(0, 1fr) 14px;
-  gap: 10px;
+  display: flex;
+  gap: 14px;
   align-items: center;
   width: 100%;
-  padding: 12px 14px;
+  min-height: 66px;
+  padding: 12px 18px;
   text-align: left;
 }
+/* Every row's words start on one line: the time, then the name; who it's with sits at the end. */
+.cal-grid .meeting-head > .faces {
+  order: 2;
+}
+.cal-grid .meeting-head > .meeting-stake {
+  order: 1;
+}
+.cal-grid .meeting-head > .meeting-chev {
+  order: 3;
+}
 @media (hover: hover) {
+  .cal-grid .meeting:not(.is-open) .meeting-head:hover {
+    background: var(--color-paper);
+  }
   .cal-grid .meeting-head:hover .meeting-chev {
     color: var(--color-ink);
   }
 }
+:root[data-keyboard] .cal-grid .meeting-head:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: -4px;
+  border-radius: var(--radius-paper-2);
+  box-shadow: inset 0 0 0 3px var(--color-paper-2);
+}
 .cal-grid .meeting-time {
+  display: flex;
+  flex: none;
+  width: 76px;
+  flex-direction: column;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  color: var(--color-ink);
+}
+.cal-grid .meeting-length {
   font-size: 0.75rem;
-  color: var(--color-ink-2);
+  font-weight: 400;
+  color: var(--color-ink-3);
 }
 .cal-grid .faces {
   display: flex;
+}
+.cal-grid .faces:empty {
+  display: none;
 }
 .cal-grid .faces i {
   position: relative;
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
-  font-size: max(10px, 0.625rem);
+  font-size: 0.6875rem;
   font-style: normal;
+  font-weight: 500;
   color: var(--color-ink-2);
-  background: var(--color-paper-3);
-  box-shadow: 0 0 0 2px var(--color-paper-2);
+  background: var(--color-paper);
+  box-shadow:
+    0 0 0 2px var(--color-paper-2),
+    inset 0 0 0 1px var(--color-hair-2);
 }
 .cal-grid .faces i + i {
   margin-left: -3px;
 }
-.cal-grid .faces i:nth-child(1) {
-  z-index: 3;
-}
-.cal-grid .faces i:nth-child(2) {
-  z-index: 2;
-}
-.cal-grid .faces i:nth-child(3) {
-  z-index: 1;
-}
-.cal-grid .meeting-name {
+.cal-grid .meeting-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   min-width: 0;
+  line-height: 1.4;
+}
+.cal-grid .meeting-name,
+.cal-grid .meeting-who {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.875rem;
 }
-.cal-grid .meeting.over .meeting-name {
+.cal-grid .meeting-name {
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.cal-grid .meeting-who {
+  font-size: 0.8125rem;
+  color: var(--color-ink-3);
+}
+.cal-grid .meeting.over .meeting-name,
+.cal-grid .meeting.over .meeting-time {
   color: var(--color-ink-3);
 }
 .cal-grid .meeting-chev {
@@ -281,30 +276,31 @@
 .cal-grid .meeting.is-open .meeting-chev {
   transform: rotate(180deg);
 }
-@media (max-width: 400px) {
-  .cal-grid .meeting-name {
-    white-space: normal;
-  }
-}
-
 .cal-grid .meeting-docs {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 0 14px 14px 68px;
+  gap: 6px;
+  padding: 0 18px 18px 108px;
 }
 @media (max-width: 760px) {
   .cal-grid .meeting-docs {
-    padding-left: 14px;
+    padding-left: 18px;
+  }
+  .cal-grid .meeting-stake {
+    display: none;
+  }
+  .cal-grid .meeting-name {
+    white-space: normal;
   }
 }
 .cal-grid .doc-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 8px 10px;
-  border-radius: 9px;
+  gap: 8px;
+  width: calc(100% + 20px);
+  margin: 0 -10px;
+  padding: 7px 10px;
+  border-radius: var(--radius-paper);
   text-align: left;
   font-size: 0.8125rem;
 }
@@ -317,7 +313,7 @@
   color: var(--color-ink-3);
   cursor: default;
 }
-.cal-grid .doc-row span:first-child {
+.cal-grid .doc-row .doc-name {
   flex: 1;
 }
 .cal-grid .doc-state {
@@ -338,132 +334,29 @@
   margin-top: 6px;
 }
 
-.cal-grid .chosen-day {
-  order: -1;
-  position: static;
-}
-.cal-grid .month {
-  border-radius: 16px;
-  box-shadow: 0 0 0 1px var(--color-hair-2);
-}
-.cal-grid .weekdays {
-  padding: 10px 0 4px;
-  letter-spacing: 0;
-  font-weight: 500;
-}
-.cal-grid .month-days {
-  grid-auto-rows: 44px;
-}
-.cal-grid .day {
-  padding: 4px;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  border-left-color: transparent;
-}
-.cal-grid .day.outside {
-  background: transparent;
-}
-.cal-grid .day.outside .day-number {
-  color: var(--color-ink-4);
-}
-.cal-grid .day.chosen {
-  background: transparent;
-}
-.cal-grid .day.chosen::after {
-  inset: 3px;
-  border-radius: 10px !important;
-  box-shadow: inset 0 0 0 1.5px var(--color-ink);
-}
-:root[data-keyboard]
-  .cal-grid
-  .month-days
-  > .day.chosen:nth-last-child(7):has(> .day-key:focus-visible)::after {
-  border-bottom-left-radius: calc(var(--radius-paper-2) - 3px) !important;
-}
-.cal-grid .day-number {
-  font-size: 0.8125rem;
-  font-weight: 500;
-}
-.cal-grid .day.today .day-number {
-  display: inline;
-  width: auto;
-  height: auto;
-  border-radius: 0;
-  background: none;
-  color: var(--color-ink);
-}
-.cal-grid .day.today:not(.chosen)::after {
-  content: "";
-  position: absolute;
-  inset: 3px;
-  border-radius: 10px;
-  box-shadow: inset 0 0 0 1.5px var(--color-ink-4);
-  pointer-events: none;
-}
-:root[data-keyboard]
-  .cal-grid
-  .month-days
-  > .day.today:not(.chosen):nth-last-child(7):has(> .day-key:focus-visible)::after {
-  border-bottom-left-radius: calc(var(--radius-paper-2) - 3px);
-}
-.cal-grid .day-bar,
-.cal-grid .day-more {
-  display: none;
-}
-.cal-grid .day.has-meetings:not(.today) .day-number {
-  color: var(--color-ink);
-  font-weight: 700;
-}
-.cal-grid .chosen-number {
-  font-size: 40px;
-  font-weight: 500;
-  letter-spacing: -0.03em;
-}
-.cal-grid .chosen-month {
-  font-size: 0.75rem;
-  letter-spacing: 0;
-  font-weight: 500;
-}
-.cal-grid .meetings {
-  border-radius: 16px;
-  box-shadow: 0 0 0 1px var(--color-hair-2);
-}
-.cal-grid .meeting-head {
-  grid-template-columns: 72px auto minmax(0, 1fr) 14px;
+/* What comes next: the day's own rows, each saying its day over its time. */
+.cal-grid .coming {
+  display: flex;
   gap: 14px;
-  padding: 16px 18px;
+  align-items: center;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 18px;
+  text-align: left;
 }
-:root[data-keyboard] .cal-grid .meeting-head:focus-visible {
+.cal-grid .coming .meeting-time {
+  font-size: 0.8125rem;
+}
+@media (hover: hover) {
+  .cal-grid .coming:hover {
+    background: var(--color-paper);
+  }
+  .cal-grid .coming:hover .meeting-chev {
+    color: var(--color-ink);
+  }
+}
+:root[data-keyboard] .cal-grid .coming:focus-visible {
   outline: 2px solid var(--color-ink);
   outline-offset: -4px;
   border-radius: var(--radius-paper-2);
-  box-shadow: inset 0 0 0 3px var(--color-paper-2);
-}
-.cal-grid .meeting-time {
-  font-size: 0.9375rem;
-  font-weight: 500;
-  color: var(--color-ink);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.cal-grid .meeting-name {
-  font-size: 0.9375rem;
-  font-weight: 500;
-}
-.cal-grid .meeting-docs {
-  padding: 0 18px 16px 104px;
-}
-.cal-grid .faces i {
-  width: 26px;
-  height: 26px;
-  font-size: 0.6875rem;
-  font-weight: 500;
-  background: var(--color-paper);
-  box-shadow:
-    0 0 0 2px var(--color-paper-2),
-    inset 0 0 0 1px var(--color-hair-2);
-}
-.cal-grid .no-calendar .day::after {
-  display: none;
 }

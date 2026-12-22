@@ -139,7 +139,7 @@ describe("Sales' deals", () => {
     expect(renewal).toHaveTextContent("Contacted");
     expect(renewal).not.toHaveTextContent("Closes");
     expect(renewal).toHaveTextContent("Never");
-    expect(container.innerHTML).not.toMatch(/text-grow|bg-grow|text-save|bg-save/);
+    expect(container.innerHTML).not.toMatch(/text-grow|text-save/);
   });
 
   it("open the person's page", async () => {

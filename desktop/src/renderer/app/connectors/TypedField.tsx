@@ -1,7 +1,8 @@
-// One thing the user types or pastes in a connector's drawer, its help under it; a secret is
+// One thing the user types or pastes in a connector's window, its help under it; a secret is
 // masked.
 import type { KeyField } from "../../api/connectors";
 import { Icon } from "../../components/icon";
+import { Select } from "../../components/ui/select";
 
 export function TypedField({
   field: f,
@@ -17,11 +18,12 @@ export function TypedField({
       <span className="flex items-center gap-2 rounded-inset bg-paper-2 px-3 shadow-[inset_0_0_0_1px_var(--color-hair-2)] field-raise">
         <Icon name={f.secret ? "shield" : "info"} size="s" className="text-ink-3" />
         {f.kind === "choice" ? (
-          <select
+          <Select
+            className="flex-1"
+            look="bare"
             aria-label={f.label}
             value={value}
             onChange={(event) => onChange(event.target.value)}
-            className="min-w-0 flex-1 bg-transparent py-2 text-body text-ink outline-none"
           >
             <option value="" disabled>
               Choose {f.label.toLowerCase()}
@@ -31,7 +33,7 @@ export function TypedField({
                 {choice.label}
               </option>
             ))}
-          </select>
+          </Select>
         ) : (
           <input
             type={f.secret ? "password" : "text"}

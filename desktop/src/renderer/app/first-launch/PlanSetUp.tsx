@@ -8,6 +8,7 @@ import { Icon } from "../../components/icon";
 import { Orb } from "../../components/orb/Orb";
 import { TakeoverFoot, TakeoverFrame } from "../../components/takeover";
 import { Button } from "../../components/ui/button";
+import { Select } from "../../components/ui/select";
 import { cn } from "../../lib/utils";
 import type { PlanName, PlanProgram, SignInFolder } from "../../../shared/self-hosting";
 import { Commands, FIELD, Segmented } from "../settings";
@@ -181,10 +182,10 @@ export function PlanSetUp({
             >
               Model
             </label>
-            <select
+            <Select
+              className="w-full"
               id={`plan-setup-model-${name}`}
               aria-label="Model"
-              className={FIELD}
               value={selectedModel}
               disabled={using}
               onChange={(event) => setSelectedModel(event.target.value)}
@@ -196,7 +197,7 @@ export function PlanSetUp({
                 </option>
               ))}
               <option value={CUSTOM}>Custom model ID…</option>
-            </select>
+            </Select>
             {selectedModel === CUSTOM && (
               <input
                 aria-label="Custom model ID"

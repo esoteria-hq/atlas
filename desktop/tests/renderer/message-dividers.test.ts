@@ -71,7 +71,7 @@ describe("messageDividers", () => {
     ]);
   });
 
-  it("places one New messages divider and timestamp on the first unread atlas reply", () => {
+  it("places one New messages divider on the first unread atlas reply, with no second time", () => {
     const t0 = new Date(2026, 11, 21, 9, 0, 0).getTime();
     const t1 = t0 + 2 * 60_000;
     const t2 = t0 + 4 * 60_000;
@@ -86,7 +86,7 @@ describe("messageDividers", () => {
     expect(messageDividers(messages, { hasOlder: false, unreadAfterMs: t1 })).toEqual([
       { unread: false, timeAt: t0, firstAsked: true },
       { unread: false, timeAt: null, firstAsked: false },
-      { unread: true, timeAt: t2, firstAsked: false },
+      { unread: true, timeAt: null, firstAsked: false },
       { unread: false, timeAt: null, firstAsked: false },
     ]);
   });

@@ -89,7 +89,7 @@ export function CostInPlace({ spend, report, onSend }: InPlaceProps & { spend: C
                     max={spend.most}
                     value={typed}
                     onChange={(event) => setTyped(event.target.value)}
-                    className="w-14 bg-transparent text-center text-meta font-medium text-ink tabular-nums outline-none"
+                    className="w-14 bg-transparent text-center text-meta font-medium text-ink outline-none"
                   />
                   <Button
                     type="button"

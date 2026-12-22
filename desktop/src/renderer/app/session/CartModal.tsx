@@ -1,8 +1,8 @@
-// 14-day store-grouped chat shopping cart drawer with quantity, removal, and checkout actions.
+// 14-day store-grouped chat shopping cart window with quantity, removal, and checkout actions.
 import { useState } from "react";
 import type { CartItem, CartStoreGroup } from "../../../contract/generated";
 import { reason } from "../../../shared/engine-client";
-import { Drawer } from "../../components/drawer";
+import { Modal } from "../../components/modal";
 import { Icon } from "../../components/icon";
 import { Empty, Skeleton } from "../../components/page";
 import { toast } from "../../components/toast";
@@ -24,7 +24,7 @@ function monogramOf(name: string): string {
   return `${words[0]?.[0] ?? ""}${words[1]?.[0] ?? ""}`.toUpperCase();
 }
 
-export function CartDrawer({
+export function CartModal({
   sessionId,
   open,
   onClose,
@@ -64,7 +64,7 @@ export function CartDrawer({
       : "Items stay in this chat for 14 days";
 
   return (
-    <Drawer
+    <Modal
       title="Cart"
       sub={<span className="text-faint text-ink-3">{sub}</span>}
       onClose={onClose}
@@ -129,7 +129,7 @@ export function CartDrawer({
           ))}
         </div>
       )}
-    </Drawer>
+    </Modal>
   );
 }
 
@@ -160,9 +160,7 @@ function StoreCartSection({
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-body font-bold text-ink tabular-nums">
-            {group.subtotal_display}
-          </span>
+          <span className="text-body font-bold text-ink">{group.subtotal_display}</span>
           {group.checking_out ? (
             <Button
               type="button"
@@ -254,7 +252,7 @@ function CartItemRow({
               <p className="m-0 text-faint text-ink-3">{item.variant_label}</p>
             )}
           </div>
-          <span className="flex-none text-meta font-bold text-ink tabular-nums">
+          <span className="flex-none text-meta font-bold text-ink">
             {item.line_total_display || item.price_display}
           </span>
         </div>
@@ -285,7 +283,7 @@ function CartItemRow({
             </Button>
             <span
               aria-label={`Quantity for ${item.product_name}`}
-              className="min-w-6 text-center text-meta font-medium text-ink tabular-nums"
+              className="min-w-6 text-center text-meta font-medium text-ink"
             >
               {qty}
             </span>

@@ -3,7 +3,7 @@ import { type ReactNode, useState } from "react";
 import type { CodingJobCard } from "../../../../contract/generated";
 import { UNDER_WAY, useAllCodingJobs } from "../../../api/coding-jobs";
 import { shownOf } from "../../../api/engine-reads";
-import { Orb } from "../../../components/orb/Orb";
+import { WorkingDots } from "../../../components/working-dots";
 import { SectionLabel } from "../../../components/page";
 import { ROVING_ROW, useRovingList } from "../../../components/use-roving-list";
 import { useEscapeKey } from "../../../lib/use-escape-key";
@@ -208,14 +208,14 @@ function ChangeRow({
         )}
       >
         <span className="min-w-0 flex-1 truncate text-row text-ink">{job.title}</span>
-        {files && <span className="flex-none text-meta text-ink-3 tabular-nums">{files}</span>}
+        {files && <span className="flex-none text-meta text-ink-3">{files}</span>}
         {working ? (
           <span
             data-change-working=""
             className="flex flex-none items-center gap-2 text-meta text-ink-3"
           >
-            <Orb size={24} state="working" />
-            <span className="tabular-nums">{stateSaid}</span>
+            <WorkingDots />
+            <span>{stateSaid}</span>
           </span>
         ) : (
           state && (

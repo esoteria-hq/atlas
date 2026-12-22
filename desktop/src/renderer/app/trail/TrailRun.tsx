@@ -1,4 +1,6 @@
 // An inbox read's result, opened in its row: what it found, when it last ran and how it went.
+import { pastWhenOf } from "../../lib/time";
+import { useNow } from "../../lib/use-now";
 import type { TrailEntry } from "../../api/trail";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
@@ -6,6 +8,7 @@ import { Button } from "../../components/ui/button";
 const STATUS = { success: "Completed", failed: "Failed", skipped: "Skipped" };
 
 export function TrailRun({ record, onClose }: { record: TrailEntry; onClose: () => void }) {
+  const now = new Date(useNow(60_000));
   const result = record.attribution?.inboxRun;
   return (
     <section
@@ -31,12 +34,7 @@ export function TrailRun({ record, onClose }: { record: TrailEntry; onClose: () 
           <>
             <dt>Last run</dt>
             <dd>
-              <time dateTime={record.at}>
-                {new Date(record.at).toLocaleString("en-US", {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                })}
-              </time>
+              <time dateTime={record.at}>{pastWhenOf(Date.parse(record.at), now)}</time>
             </dd>
           </>
         )}

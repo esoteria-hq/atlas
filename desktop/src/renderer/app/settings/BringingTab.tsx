@@ -40,9 +40,10 @@ import {
   useOneChange,
   VALUE,
 } from "./settings-parts";
+import { FIELD_LOOK } from "../../components/ui/field";
+import { TimeField } from "../../components/ui/time-field";
 
-const FIELD =
-  "h-8 min-w-0 rounded-[10px] bg-paper-2 px-2.5 text-meta text-ink tabular-nums shadow-[inset_0_0_0_1px_var(--color-hair)] outline-none placeholder:text-ink-3 focus-visible:outline-2 focus-visible:outline-ink disabled:opacity-60";
+const FIELD = `${FIELD_LOOK} h-8 min-w-0 px-2.5 text-meta`;
 
 export const LEVELS: readonly (readonly [level: BringingLevel, name: string, line: string])[] = [
   ["quiet", "Quiet", "Only what clearly needs you."],
@@ -164,7 +165,7 @@ function BringingGroups({ page }: { page: BringingPage }) {
         </ul>
       </div>
 
-      <Group anchor="bringing-checks" title={`Watching (${page.standing_checks.length})`}>
+      <Group anchor="bringing-checks" title={`Watching · ${page.standing_checks.length}`}>
         <StandingChecks checks={page.standing_checks} locked={locked} run={run} />
       </Group>
 
@@ -224,22 +225,22 @@ function WritingFirstRow({
       <form onSubmit={submit} className="flex flex-wrap items-center justify-between gap-2.5">
         <span className="text-body font-medium text-ink">Hours &amp; daily cap</span>
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="time"
+          <TimeField
             aria-label="From"
+            empty="Any time"
             value={start}
             disabled={locked}
-            onChange={(event) => setStart(event.target.value)}
-            className={cn(FIELD, "w-[6.75rem]")}
+            onChange={setStart}
+            className="h-8 w-[6.25rem] px-2.5 text-meta"
           />
           <span className={VALUE}>to</span>
-          <input
-            type="time"
+          <TimeField
             aria-label="Until"
+            empty="Any time"
             value={end}
             disabled={locked}
-            onChange={(event) => setEnd(event.target.value)}
-            className={cn(FIELD, "w-[6.75rem]")}
+            onChange={setEnd}
+            className="h-8 w-[6.25rem] px-2.5 text-meta"
           />
           <input
             type="number"

@@ -8,7 +8,7 @@ import { useMeetings } from "../../api/meetings";
 import { pageRefOf, type RolodexPage, useRolodexPage } from "../../api/rolodex-pages";
 import { useRepZone } from "../../api/settings";
 import { Icon } from "../../components/icon";
-import { AtlasLine, Page, Skeleton } from "../../components/page";
+import { AtlasLine, Page, Skeleton, Tabs } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import { useNavigator } from "../../store/nav";
 import { useReach } from "../../store/reach";
@@ -16,14 +16,13 @@ import { PageAsk } from "../page-ask/PageAsk";
 import { rolodexPageAsk } from "../page-ask/page-asks";
 import { askInBackground, useBackground } from "../session";
 import { useScreenMeta } from "../shell/screen-meta";
-import { PageHistory, SourceNote } from "./PageDrawers";
+import { PageHistory, SourceNote } from "./PageModals";
 import { InlineHandles, Owes } from "./PageFacts";
 import { AtGlance, isHistorySection, OpenSections } from "./PageGlance";
 import { type IntroRequest, PageRail } from "./PageRail";
 import { pageLine } from "./page-line";
 import { placeOfLink } from "./page-links";
 import { useRovingList } from "../../components/use-roving-list";
-import { cn } from "../../lib/utils";
 import { ReminderSheet, useReminder } from "./Reminder";
 import { isReminderAsk } from "./reminder-words";
 import { dayWindow, endOf } from "../calendar";
@@ -267,7 +266,7 @@ function PageHead({
 }) {
   const entry = page?.entry;
   return (
-    <div className="flex flex-wrap items-center gap-4">
+    <div className="flex flex-wrap items-start gap-4">
       <span
         aria-hidden="true"
         className="grid size-14 flex-none place-items-center rounded-full bg-paper-3 text-[1.125rem] text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
@@ -278,7 +277,7 @@ function PageHead({
         <h1
           tabIndex={-1}
           data-content=""
-          className="m-0 font-display text-page font-normal [overflow-wrap:anywhere] max-[760px]:text-[22px]"
+          className="m-0 font-display text-page [overflow-wrap:anywhere] outline-none max-[760px]:text-page-narrow"
         >
           {entry?.name ?? ""}
         </h1>
@@ -358,33 +357,7 @@ function Body({
       onFocus={onFocus}
       className="flex min-w-0 flex-col gap-6 pb-6"
     >
-      <div
-        role="tablist"
-        aria-label="Profile sections"
-        className="flex flex-wrap items-center gap-5 border-b border-hair-2 pb-1"
-      >
-        {PROFILE_TABS.map((item) => {
-          const active = tab === item.key;
-          return (
-            <button
-              key={item.key}
-              data-raw="tab"
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setTab(item.key)}
-              className={cn(
-                "relative inline-flex items-center px-0 pt-1.5 pb-2.5 text-body transition-colors",
-                active
-                  ? "font-medium text-ink after:absolute after:inset-x-0 after:-bottom-[5px] after:h-[2px] after:rounded-full after:bg-ink"
-                  : "font-normal text-ink-3 hover:text-ink",
-              )}
-            >
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
+      <Tabs tabs={PROFILE_TABS} current={tab} onPick={setTab} label="Profile sections" />
 
       {tab === "overview" && (
         <div

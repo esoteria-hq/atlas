@@ -328,7 +328,7 @@ describe("a site tile", () => {
     });
   });
 
-  it("says its foot's three states word for word, with the orb only while Atlas works on it", async () => {
+  it("says its foot's three states word for word, with the dots only while Atlas works on it", async () => {
     acrossChats([
       card("w", "Working one", { state: "working", started_at: NOW / 1000 - 60 }),
       card("r", "Ready one", { pull_request: { url: "https://example.invalid/1", state: "open" } }),
@@ -340,7 +340,7 @@ describe("a site tile", () => {
     const foot = (name: string) =>
       container.querySelector(`[data-site-tile="${name}"] [data-site-foot]`);
     expect(foot("Working one")).toHaveTextContent("Atlas is on it.");
-    expect(foot("Working one")?.querySelector("canvas, [data-orb]")).not.toBeNull();
+    expect(foot("Working one")?.querySelector("[data-working-dots]")).not.toBeNull();
     expect(foot("Ready one")).toHaveTextContent("Ready for your yes");
     expect(foot("Failed one")).toHaveTextContent("Atlas couldn't finish this.");
     expect(foot("Done one")).toBeNull();
@@ -348,7 +348,7 @@ describe("a site tile", () => {
     expect(foot("Ready one")?.classList).not.toContain("text-ink-3");
     expect(foot("Working one")?.classList).toContain("text-ink-3");
     expect(foot("Failed one")?.classList).toContain("text-ink-3");
-    expect(container.querySelectorAll("canvas, [data-orb]")).toHaveLength(1);
+    expect(container.querySelectorAll("[data-working-dots]")).toHaveLength(1);
     expect(container.querySelector('[data-icon="pause"]')).toBeNull();
     for (const tile of tiles()) expect(tile.querySelector("button")).toBeNull();
   });

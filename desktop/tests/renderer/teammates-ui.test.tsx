@@ -28,13 +28,13 @@ describe("left sidebar navigation and Team section", () => {
     expect(within(nav).queryByRole("button", { name: "Routines" })).toBeNull();
 
     const team = await within(nav).findByRole("list", { name: "Team" });
-    expect(within(team).getByRole("button", { name: "Primary" })).toBeVisible();
+    expect(within(team).getByRole("button", { name: "Atlas" })).toBeVisible();
     expect(await within(nav).findByRole("button", { name: "Compare pricing" })).toBeVisible();
 
     await user.click(within(nav).getByRole("button", { name: "Code" }));
     expect(within(nav).getByRole("region", { name: "Code" })).toBeVisible();
     expect(within(nav).getByRole("button", { name: "Attach a repo to code" })).toBeVisible();
-    expect(within(nav).getByRole("button", { name: "Primary" })).toBeVisible();
+    expect(within(nav).getByRole("button", { name: "Atlas" })).toBeVisible();
     expect(within(nav).queryByRole("button", { name: "Compare pricing" })).toBeNull();
 
     await user.click(within(nav).getByRole("button", { name: "Chat" }));
@@ -109,15 +109,13 @@ describe("Home native drill-ins for Routines and Calendar", () => {
     const engine = new FakeEngine();
     const { user } = await openMainWindow({ engine });
 
-    const footer = await screen.findByText("What Atlas did →").then((el) => el.closest("footer"));
+    const footer = await screen.findByText("Activity →").then((el) => el.closest("footer"));
     expect(footer).not.toBeNull();
     await user.click(within(footer as HTMLElement).getByRole("button", { name: /Routines/ }));
     expect(await screen.findByRole("heading", { name: "Routines" })).toBeVisible();
 
     await user.click(within(rail()).getByRole("button", { name: "Home" }));
-    const footerAgain = await screen
-      .findByText("What Atlas did →")
-      .then((el) => el.closest("footer"));
+    const footerAgain = await screen.findByText("Activity →").then((el) => el.closest("footer"));
     await user.click(
       within(footerAgain as HTMLElement).getByRole("button", {
         name: "Calendar",
@@ -128,7 +126,7 @@ describe("Home native drill-ins for Routines and Calendar", () => {
 });
 
 describe("Teammate DM, borderless handoff whisper, and Option 1 SidePane", () => {
-  it("renders borderless handoff whispers, Option 1 Details | Files | Browser tabs, and restores last-active tab", async () => {
+  it("renders borderless handoff whispers, the Files and Browser tabs, and restores last-active tab", async () => {
     const engine = new FakeEngine();
     const primary = engine.teammates.teammates[0];
     if (!primary) throw new Error("expected Primary teammate");
@@ -191,28 +189,26 @@ describe("Teammate DM, borderless handoff whisper, and Option 1 SidePane", () =>
     expect(screen.getByPlaceholderText("Message Maya…")).toBeVisible();
 
     const handoffBtn = await screen.findByRole("button", {
-      name: /Primary · Acme Q2 seat growth/,
+      name: /Atlas · Acme Q2 seat growth/,
     });
     expect(handoffBtn).toHaveAttribute("aria-expanded", "false");
     await user.click(handoffBtn);
     expect(handoffBtn).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText("Check Acme renewal risk")).toBeVisible();
 
-    const toggle = screen.getByRole("button", {
-      name: "Toggle teammate details",
-    });
+    await user.click(screen.getByRole("button", { name: "About Maya" }));
+    expect(
+      await within(await screen.findByRole("dialog", { name: "About Maya" })).findByText(
+        "Always check Stripe before drafting renewal offers.",
+      ),
+    ).toBeVisible();
+    await user.keyboard("{Escape}");
+
+    const toggle = await screen.findByRole("button", { name: "Toggle chat panel" });
     await user.click(toggle);
     const tabs = await screen.findByRole("tablist", { name: "Teammate panel" });
-    expect(within(tabs).getByRole("tab", { name: "Details" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
     expect(within(tabs).getByRole("tab", { name: "Files" })).toBeVisible();
     expect(within(tabs).getByRole("tab", { name: "Browser" })).toBeVisible();
-    expect(
-      await screen.findByText("Always check Stripe before drafting renewal offers."),
-    ).toBeVisible();
-
     await user.click(within(tabs).getByRole("tab", { name: "Files" }));
     expect(within(tabs).getByRole("tab", { name: "Files" })).toHaveAttribute(
       "aria-selected",
@@ -282,7 +278,7 @@ describe("Teammate DM, borderless handoff whisper, and Option 1 SidePane", () =>
     const team = await within(rail()).findByRole("list", { name: "Team" });
     await user.click(within(team).getByRole("button", { name: "Maya" }));
 
-    await user.click(await screen.findByRole("button", { name: "Toggle teammate details" }));
+    await user.click(await screen.findByRole("button", { name: "Toggle chat panel" }));
     const tabs = await screen.findByRole("tablist", { name: "Teammate panel" });
     const filesTab = within(tabs).getByRole("tab", { name: /Files/ });
     await waitFor(() => expect(filesTab.querySelector("[data-tab-count]")).toHaveTextContent("2"));
@@ -355,8 +351,8 @@ describe("Teammate DM, borderless handoff whisper, and Option 1 SidePane", () =>
     const team = await within(rail()).findByRole("list", { name: "Team" });
     await user.click(within(team).getByRole("button", { name: "Maya" }));
 
-    await user.click(await screen.findByRole("button", { name: "Toggle teammate details" }));
-    const pane = await screen.findByRole("complementary", { name: "Details" });
+    await user.click(await screen.findByRole("button", { name: /^About / }));
+    const pane = await screen.findByRole("dialog");
 
     const routinesList = await within(pane).findByRole("list", {
       name: "Teammate routines",
@@ -414,7 +410,7 @@ describe("Teammate DM, borderless handoff whisper, and Option 1 SidePane", () =>
       waiting_count: 0,
       last_activity_at: null,
     });
-    engine.seed("session-atlas", [["rep", "Morning overview"]], "Primary");
+    engine.seed("session-atlas", [["rep", "Morning overview"]], "Atlas");
     const primarySession = engine.stored.get("session-atlas");
     if (primarySession) primarySession.teammateId = "tm_atlas";
     engine.seed("session-maya", [["rep", "Check renewals"]], "Maya");
@@ -425,8 +421,8 @@ describe("Teammate DM, borderless handoff whisper, and Option 1 SidePane", () =>
     const team = await within(rail()).findByRole("list", { name: "Team" });
     await user.click(within(team).getByRole("button", { name: "Maya" }));
 
-    await user.click(await screen.findByRole("button", { name: "Toggle teammate details" }));
-    const pane = await screen.findByRole("complementary", { name: "Details" });
+    await user.click(await screen.findByRole("button", { name: /^About / }));
+    const pane = await screen.findByRole("dialog");
     expect(within(pane).getByText("0 active routines")).toBeVisible();
 
     await user.click(within(pane).getByRole("button", { name: "More actions for Maya" }));
@@ -445,7 +441,7 @@ describe("Teammate DM, borderless handoff whisper, and Option 1 SidePane", () =>
     });
     expect(await within(pane).findByText("Primary · 0 active routines")).toBeVisible();
     await waitFor(() => {
-      const items = within(team).getAllByRole("listitem");
+      const items = within(team).getAllByRole("listitem", { hidden: true });
       expect(items[0]).toHaveAttribute("data-teammate-row", "tm_maya");
     });
 
@@ -455,17 +451,18 @@ describe("Teammate DM, borderless handoff whisper, and Option 1 SidePane", () =>
     expect(within(mayaMenuAfter).queryByRole("menuitem", { name: "Hide from sidebar" })).toBeNull();
     expect(within(mayaMenuAfter).queryByRole("menuitem", { name: "Delete Maya" })).toBeNull();
     await user.keyboard("{Escape}");
+    await user.keyboard("{Escape}");
 
-    await user.click(within(team).getByRole("button", { name: "Primary" }));
-    await user.click(await screen.findByRole("button", { name: "Toggle teammate details" }));
-    const formerPane = await screen.findByRole("complementary", { name: "Details" });
+    await user.click(within(team).getByRole("button", { name: "Atlas" }));
+    await user.click(await screen.findByRole("button", { name: /^About / }));
+    const formerPane = await screen.findByRole("dialog");
     expect(await within(formerPane).findByText("0 active routines")).toBeVisible();
 
-    await user.click(within(formerPane).getByRole("button", { name: "More actions for Primary" }));
-    const formerMenu = await screen.findByRole("menu", { name: "More actions for Primary" });
+    await user.click(within(formerPane).getByRole("button", { name: "More actions for Atlas" }));
+    const formerMenu = await screen.findByRole("menu", { name: "More actions for Atlas" });
     expect(within(formerMenu).getByRole("menuitem", { name: "Set as Primary" })).toBeVisible();
     expect(within(formerMenu).getByRole("menuitem", { name: "Hide from sidebar" })).toBeVisible();
-    expect(within(formerMenu).getByRole("menuitem", { name: "Delete Primary" })).toBeVisible();
+    expect(within(formerMenu).getByRole("menuitem", { name: "Delete Atlas" })).toBeVisible();
   });
 
   it("promotes a teammate via Set as Primary from the Team rail menu and updates menu actions", async () => {
@@ -496,7 +493,7 @@ describe("Teammate DM, borderless handoff whisper, and Option 1 SidePane", () =>
     const { user } = await openMainWindow({ engine });
     const team = await within(rail()).findByRole("list", { name: "Team" });
 
-    await user.click(within(team).getByRole("button", { name: "More options for Primary" }));
+    await user.click(within(team).getByRole("button", { name: "More options for Atlas" }));
     const primaryMenuBefore = await screen.findByRole("menu");
     expect(
       within(primaryMenuBefore).queryByRole("menuitem", { name: "Set as Primary" }),
@@ -531,7 +528,7 @@ describe("Teammate DM, borderless handoff whisper, and Option 1 SidePane", () =>
     expect(within(mayaMenuAfter).queryByRole("menuitem", { name: "Delete" })).toBeNull();
     await user.keyboard("{Escape}");
 
-    await user.click(within(team).getByRole("button", { name: "More options for Primary" }));
+    await user.click(within(team).getByRole("button", { name: "More options for Atlas" }));
     const primaryMenuAfter = await screen.findByRole("menu");
     expect(
       within(primaryMenuAfter).getByRole("menuitem", { name: "Set as Primary" }),
@@ -553,7 +550,7 @@ describe("Teammate DM, borderless handoff whisper, and Option 1 SidePane", () =>
 
     const { user } = await openMainWindow({ engine });
     const team = await within(rail()).findByRole("list", { name: "Team" });
-    await user.click(within(team).getByRole("button", { name: "Primary" }));
+    await user.click(within(team).getByRole("button", { name: "Atlas" }));
 
     await waitFor(() => expect(kickstarted).toEqual(["tm_atlas"]));
   });

@@ -90,6 +90,7 @@ const LONG_LIST =
 const SHOWN_CALLS: readonly (readonly [string, string, typeof RULE | typeof FRAME])[] = [
   ["app/calendar/MonthGrid.tsx", "if (day instanceof HTMLElement) showFocus(day);", FRAME],
   ["app/shell/keep-place.ts", "if (shown) showFocus(row);", RULE],
+  ["components/ui/date-field.tsx", "if (day instanceof HTMLElement) showFocus(day);", FRAME],
 ];
 
 const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
@@ -259,12 +260,8 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["app/work/WorkPage.tsx", "if (focusFree(main)) into.focus({ preventScroll: true });", RULE],
   ["app/work/start.ts", "box.focus({ preventScroll: true });", RULE],
   ["components/card-details.tsx", "back.current?.focus();", PRESS],
-  [
-    "components/drawer.tsx",
-    "if (lost && opener instanceof HTMLElement && opener.isConnected) opener.focus();",
-    PRESS,
-  ],
-  ["components/drawer.tsx", "target.focus();", PRESS],
+  ["components/modal.tsx", "if (lost) openers.find((at) => at.isConnected)?.focus();", PRESS],
+  ["components/modal.tsx", "target.focus();", PRESS],
   [
     "components/fold-row.tsx",
     "if (before) nextFrame(() => nextFrame(() => revealed(scope, before)?.focus()));",
@@ -273,6 +270,7 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["components/long-list.tsx", "row?.focus();", LONG_LIST],
   ["components/open-layer.tsx", "back.current?.focus();", PRESS],
   ["components/page.tsx", "if (picked instanceof HTMLElement) picked.focus();", FRAME],
+  ["components/ui/date-field.tsx", "chosen.focus();", PRESS],
   ["components/ui/dialog.tsx", "cancel.focus();", PRESS],
   ["components/ui/search-field.tsx", "row.focus();", PRESS],
   ["components/use-roving-list.ts", "to.focus();", PRESS],
@@ -319,7 +317,7 @@ const listed = FOCUS_CALLS.map(([file, call]) => `${file}: ${call}`).sort();
 it("every .focus( in the renderer is behind the one rule or named and counted here", () => {
   const found = calls(/\.focus\(/);
   expect(found).toEqual(listed);
-  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(89);
+  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(90);
   expect(found.filter((call) => call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(7);
 });
 
@@ -380,7 +378,7 @@ it("every call of showFocus is named here, and checks the rule or runs one frame
     lines.flatMap((line) => (isShown(line) ? [`${name}: ${line.trim()}`] : [])),
   ).sort();
   expect(found).toEqual(SHOWN_CALLS.map(([file, call]) => `${file}: ${call}`).sort());
-  expect(found).toHaveLength(2);
+  expect(found).toHaveLength(3);
   const unchecked = SHOWN_CALLS.filter(([, , why]) => why === RULE).flatMap(([file, call]) =>
     checkedAt(file, (line) => line === call) ? [] : [`${file}: ${call}`],
   );

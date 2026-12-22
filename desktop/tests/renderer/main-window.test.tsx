@@ -226,13 +226,13 @@ describe("the main window", () => {
     localStorage.setItem("atlas.home.greeted", "1");
     await openMainWindow({ sources: { rep: async () => DANA } });
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Monday 11:59 AM · Ready, Dana" }),
+      await screen.findByRole("heading", { level: 1, name: "Monday 11:59 am · Ready, Dana" }),
     ).toBeInTheDocument();
 
     act(() => vi.advanceTimersByTime(60_000));
 
     expect(
-      screen.getByRole("heading", { level: 1, name: "Monday 12:00 PM · Ready, Dana" }),
+      screen.getByRole("heading", { level: 1, name: "Monday 12 pm · Ready, Dana" }),
     ).toBeVisible();
     vi.restoreAllMocks();
     vi.useRealTimers();

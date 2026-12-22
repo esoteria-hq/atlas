@@ -60,7 +60,9 @@ describe("a lost connection's Reconnect", () => {
     await user.click(
       (await card("Acme ERP stopped letting Atlas in")).getByRole("button", { name: "Reconnect" }),
     );
-    const drawer = within(await screen.findByRole("dialog", { name: "Reconnect custom MCP" }));
+    const drawer = within(
+      await screen.findByRole("dialog", { name: "Reconnect custom connector" }),
+    );
     expect(drawer.getByLabelText("Connection name")).toHaveValue("Acme ERP");
     expect(drawer.getByLabelText("Server URL")).toHaveValue("https://erp.example/mcp");
   });
@@ -114,7 +116,9 @@ describe("a lost connection's Reconnect", () => {
       (await card("Review Acme's accounts")).getByRole("button", { name: "Reconnect" }),
     );
 
-    const drawer = within(await screen.findByRole("dialog", { name: "Reconnect custom MCP" }));
+    const drawer = within(
+      await screen.findByRole("dialog", { name: "Reconnect custom connector" }),
+    );
     expect(drawer.getByLabelText("Connection name")).toHaveValue("Company CRM");
   });
 
@@ -153,7 +157,9 @@ describe("a lost connection's Reconnect", () => {
     await user.click(held);
     await user.click(await screen.findByRole("button", { name: "Reconnect Company CRM" }));
 
-    const drawer = within(await screen.findByRole("dialog", { name: "Reconnect custom MCP" }));
+    const drawer = within(
+      await screen.findByRole("dialog", { name: "Reconnect custom connector" }),
+    );
     expect(drawer.getByLabelText("Connection name")).toHaveValue("Company CRM");
   });
 });

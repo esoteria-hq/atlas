@@ -150,7 +150,7 @@ describe("what a card is worth", () => {
     const rows = within(screen.getByRole("region", { name: "What needs you" }));
     expect(
       rows.getByRole("button", { name: rowOf("Email to sam@globex.com: Renewal") }),
-    ).toHaveTextContent("Save $22,500");
+    ).toHaveTextContent("$22,500 Save");
 
     await railTo(user, "Home");
     expect(

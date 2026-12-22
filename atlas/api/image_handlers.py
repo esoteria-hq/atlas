@@ -27,6 +27,7 @@ from atlas.api.contracts.image import (
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
+from atlas.harness import codex_subscription
 from atlas.image_models import ImageModel
 from atlas.integrations import image_providers
 from atlas.store import model_keys
@@ -36,7 +37,7 @@ if TYPE_CHECKING:
 
 
 async def get(connection: RpcConnection, _: ImageGetParams) -> ImageView:
-    return view(connection.database)
+    return await view(connection.database)
 
 
 async def choose(connection: RpcConnection, params: ImageModelParams) -> ImageView:
@@ -56,7 +57,7 @@ async def choose(connection: RpcConnection, params: ImageModelParams) -> ImageVi
         "image",
         now=connection.accounts.clock().timestamp(),
     )
-    return view(connection.database)
+    return await view(connection.database)
 
 
 async def save_key(connection: RpcConnection, params: ImageSaveKeyParams) -> ImageKeyResult:
@@ -85,7 +86,8 @@ async def save_key(connection: RpcConnection, params: ImageSaveKeyParams) -> Ima
             "image",
             now=connection.accounts.clock().timestamp(),
         )
-    return ImageKeyResult(works=check.works, said=check.said, image=view(connection.database))
+    image = await view(connection.database)
+    return ImageKeyResult(works=check.works, said=check.said, image=image)
 
 
 async def test_key(_: RpcConnection, params: ImageTestKeyParams) -> ImageKeyCheckView:
@@ -106,15 +108,16 @@ async def remove_key(connection: RpcConnection, params: ImageProviderParams) -> 
     chosen = image_models.chosen()
     if chosen is not None and chosen.provider == model.provider:
         image_models.forget()
-    return view(connection.database)
+    return await view(connection.database)
 
 
-def view(database: sqlite3.Connection) -> ImageView:
-    """The models as they are now, and the one in use."""
+async def view(database: sqlite3.Connection) -> ImageView:
+    """The models as they are now, and the one in use, else who makes the pictures without one."""
     in_use = image_models.in_use()
     return ImageView(
         chosen=in_use.id if in_use else None,
         draws=in_use is None and model_keys.runs_on_claude(database),
+        on_plan=in_use is None and await codex_subscription.makes_pictures(database),
         models=[_model(model, in_use) for model in image_models.CHOICES],
     )
 
@@ -144,7 +147,8 @@ IMAGE_ANSWERS = (
         get,
         (
             "Every model Atlas can make pictures with, each with whether its provider's key is"
-            " there and where from, and the one in use (none: nobody is set up). Never a key."
+            " there and where from, and the one in use, or with none whether the user's ChatGPT"
+            " plan makes them. Never a key."
         ),
     ),
     rpc(

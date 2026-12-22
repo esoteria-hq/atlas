@@ -1,4 +1,4 @@
-// The 1Password Connectors drawer: shows detected local app & platform, explains
+// The 1Password Connectors window: shows detected local app & platform, explains
 // zero-shared-vault brokered access, connects, toggles Ask before each login (auto_fill), shows
 // active 10-minute leases, recovers from pairing errors, and disconnects cleanly.
 import { useQueryClient } from "@tanstack/react-query";

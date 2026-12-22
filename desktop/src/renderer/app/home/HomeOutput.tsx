@@ -202,12 +202,12 @@ export function HomeOutput() {
     <HomeSection
       label={returning ? "Since you were last here" : "Updates"}
       count={count - asking || undefined}
-      links={[
-        ...((documents.data?.documents.length ?? 0) > 0
+      links={
+        (documents.data?.documents.length ?? 0) > 0
           ? [{ label: "Documents", go: () => navigator.go("documents") }]
-          : []),
-        { label: "All", go: () => navigator.go("trail") },
-      ]}
+          : []
+      }
+      more={{ label: "All", go: () => navigator.go("trail") }}
     >
       {(brief || rows.length > 0) && (
         <HomeRows>
@@ -271,7 +271,7 @@ export function HomeOutput() {
 }
 
 function RowTime({ at, shown = false }: { at: string; shown?: boolean }) {
-  return <span className={shown ? "tabular-nums opacity-100" : ROW_TIME}>{at}</span>;
+  return <span className={shown ? "opacity-100" : ROW_TIME}>{at}</span>;
 }
 
 function briefKindLabel(doc: Pick<DocSummary, "kind" | "meeting">): string | null {
@@ -293,7 +293,7 @@ function docEnd(doc: DocSummary, at: string, pinned = false) {
       >
         {badge}
       </span>
-      <span className="col-start-1 row-start-1 tabular-nums opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+      <span className="col-start-1 row-start-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
         {at}
       </span>
     </span>
@@ -316,13 +316,7 @@ function Wrote({
     <HomeRow
       {...(inPrimary
         ? {
-            lead: (
-              <TeammateAvatar
-                name={primary?.name ?? "Primary"}
-                color={primary?.avatar_color}
-                size="xs"
-              />
-            ),
+            lead: <TeammateAvatar color={primary?.avatar_color} size="xs" />,
           }
         : { icon: docIcon(doc) })}
       title={<span className={read ? titleLook(read) : undefined}>{headingOf(doc)}</span>}
@@ -330,7 +324,7 @@ function Wrote({
       end={docEnd(doc, at)}
       label={unreadName(headingOf(doc), !read)}
       description={[
-        inPrimary ? (primary?.name ?? "Primary") : "Wrote",
+        inPrimary ? (primary?.name ?? "Atlas") : "Wrote",
         doc.line ? kindName(doc) : null,
         doc.line || topLine(doc),
         at,
@@ -422,13 +416,7 @@ function BriefRow({
     <HomeRow
       {...(inPrimary
         ? {
-            lead: (
-              <TeammateAvatar
-                name={primary?.name ?? "Primary"}
-                color={primary?.avatar_color}
-                size="xs"
-              />
-            ),
+            lead: <TeammateAvatar color={primary?.avatar_color} size="xs" />,
           }
         : { icon: docIcon(brief) })}
       unread
@@ -436,12 +424,7 @@ function BriefRow({
       line={brief.line || undefined}
       end={docEnd(brief, at, true)}
       label={unreadName(headingOf(brief), true)}
-      description={[
-        inPrimary ? (primary?.name ?? "Primary") : null,
-        kindName(brief),
-        brief.line,
-        at,
-      ]
+      description={[inPrimary ? (primary?.name ?? "Atlas") : null, kindName(brief), brief.line, at]
         .filter(Boolean)
         .join(", ")}
       onOpen={onRead}
@@ -463,7 +446,7 @@ function primaryBadgeEnd(name: string, at: string) {
       <span className="col-start-1 row-start-1 rounded-full bg-paper-2 px-2 py-0.5 text-faint font-medium whitespace-nowrap text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair)] transition-opacity group-hover:opacity-0 group-focus-visible:opacity-0">
         {name}
       </span>
-      <span className="col-start-1 row-start-1 tabular-nums opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+      <span className="col-start-1 row-start-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
         {at}
       </span>
     </span>
@@ -501,12 +484,12 @@ function Finding({
   const delivery = work.primary_delivery ?? null;
   const read = findingRead(work.id, zone) && (delivery !== null || !open);
   const at = clockIn(work.scheduled_at * 1000, zone);
-  const primaryName = primary?.name ?? "Primary";
+  const primaryName = primary?.name ?? "Atlas";
   if (delivery !== null) {
     const summary = primarySummaryLine(work.communication) ?? aboutWords(work) ?? undefined;
     return (
       <HomeRow
-        lead={<TeammateAvatar name={primaryName} color={primary?.avatar_color} size="xs" />}
+        lead={<TeammateAvatar color={primary?.avatar_color} size="xs" />}
         title={
           <span ref={seen} className={read ? "font-normal text-ink-2" : undefined}>
             {work.title}

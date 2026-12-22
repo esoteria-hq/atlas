@@ -194,3 +194,37 @@ export function titleOf(name: string): string {
     if (name.toLowerCase().endsWith(ending)) return name.slice(0, -ending.length) || name;
   return name.replace(/\.[A-Za-z0-9]{1,6}$/, "") || name;
 }
+
+/** The piece one of whose versions is `id`, among every file Atlas published: the Library opens
+ * files Make's own gallery leaves out. */
+export function pieceHolding(files: readonly ArtifactView[], id: string): Piece | null {
+  const file = files.find((one) => one.id === id || one.version_of === id);
+  if (!file) return null;
+  const chain = file.version_of ?? file.id;
+  const same = (one: ArtifactView) =>
+    one.id === chain ||
+    one.version_of === chain ||
+    (!one.version_of && !file.version_of && chatOf(one) === chatOf(file) && one.name === file.name);
+  const versions = files.filter(same).sort((a, b) => b.created_at - a.created_at);
+  return {
+    id: chain,
+    kind: pieceKindOf(file) ?? "other",
+    versions,
+    made: null,
+    at: versions[0] ? msOf(versions[0]) : 0,
+  };
+}
+
+/** The ids a piece may be pinned under: Make and the Library once each kept their own, so a pin
+ * made on either is read on both. New pins are kept under the first. */
+export function pinIdsOf(piece: Piece): string[] {
+  const first = piece.versions.at(-1);
+  const bare = [
+    first?.version_of ?? first?.id ?? piece.id,
+    piece.id,
+    ...piece.versions.flatMap((one) =>
+      one.version_of ? [one.id, one.version_of, `of:${one.version_of}`] : [one.id],
+    ),
+  ];
+  return [...new Set([...bare, ...bare.map((id) => `piece:${id}`)])];
+}

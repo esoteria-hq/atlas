@@ -111,7 +111,7 @@ function WatchRow({
           </span>
           <WatchStatusPill status={watch.status} />
           {(watch.savings_minor ?? 0) > 0 && (
-            <span className="inline-flex flex-none items-center gap-1.5 rounded-full bg-save-soft px-2 py-0.5 text-faint font-medium text-ink shadow-[inset_0_0_0_1px_var(--color-save-line)] tabular-nums">
+            <span className="inline-flex flex-none items-center gap-1.5 rounded-full bg-save-soft px-2 py-0.5 text-faint font-medium text-ink shadow-[inset_0_0_0_1px_var(--color-save-line)]">
               <BookMark book="save" />
               <span>{savePillLabel(watch.savings_display)}</span>
             </span>
@@ -150,7 +150,7 @@ export function CommerceSection() {
 
   const savingsPill =
     monthlySavingsMinor > 0 ? (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-save-soft px-2.5 py-0.5 text-faint font-medium text-ink shadow-[inset_0_0_0_1px_var(--color-save-line)] tabular-nums">
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-save-soft px-2.5 py-0.5 text-faint font-medium text-ink shadow-[inset_0_0_0_1px_var(--color-save-line)]">
         <BookMark book="save" />
         <span>Saved {monthlySavingsDisplay} this month</span>
       </span>
@@ -163,7 +163,7 @@ export function CommerceSection() {
           label="Active deliveries"
           right={
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-meta text-ink-3 tabular-nums">{deliveries.length}</span>
+              <span className="text-meta text-ink-3">{deliveries.length}</span>
               {savingsPill}
             </div>
           }
@@ -181,7 +181,7 @@ export function CommerceSection() {
           label="Price, restock & reorder watches"
           right={
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-meta text-ink-3 tabular-nums">{watches.length}</span>
+              <span className="text-meta text-ink-3">{watches.length}</span>
               {deliveries.length === 0 && savingsPill}
             </div>
           }

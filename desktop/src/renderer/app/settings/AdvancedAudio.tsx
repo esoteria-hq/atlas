@@ -1,6 +1,7 @@
 // Less common microphone choices stay out of the main Voice and keys page.
 import type { AudioInputs, AudioPreferences } from "../../../shared/audio-preferences";
 import { Button } from "../../components/ui/button";
+import { Select } from "../../components/ui/select";
 import {
   availableChoices,
   choiceName,
@@ -32,9 +33,9 @@ export function AdvancedAudio({
     >
       <label className="flex w-full flex-col gap-2 text-meta">
         Meeting microphone
-        <select
+        <Select
+          className="w-full"
           aria-label="Meeting microphone"
-          className="rounded-paper border border-hair bg-paper px-3 py-2"
           value={
             preferences.meetings === null
               ? "inherit"
@@ -56,7 +57,7 @@ export function AdvancedAudio({
               {choiceName(choice)}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <label className="flex items-start gap-2 text-meta text-ink-2">
         <input

@@ -1,5 +1,6 @@
 // A person shown as themselves: face, name, role and what waits between you; it opens their page.
 import type { RolodexPageEntry } from "../../../api/rolodex-pages";
+import { Money } from "../../../components/book-mark";
 import { fmtAmount, initials, touchWords } from "../../rolodex";
 import { PERSON } from "./board-words";
 import { BoardTile, FaceFace, Monogram } from "./Tile";
@@ -54,7 +55,7 @@ export function PersonTile({
         name={entry.name}
         line={lineShown}
         footLeft={footLeft}
-        footRight={deal ? <b className="font-medium text-ink tabular-nums">{deal}</b> : undefined}
+        footRight={deal ? <Money book="grow" figure={deal} /> : undefined}
       />
     </BoardTile>
   );

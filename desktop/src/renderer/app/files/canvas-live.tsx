@@ -1,5 +1,6 @@
 // A Canvas's live sources in the side pane: asks before reading connectors, then reads on open and
 // Refresh, handed to the frame.
+import { clockAt } from "../../../shared/clock-words";
 import { useQueries } from "@tanstack/react-query";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import type {
@@ -191,7 +192,7 @@ export function LiveBar({
         {reading
           ? "Reading the latest"
           : latest
-            ? `Updated ${new Date(latest * 1000).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`
+            ? `Updated ${clockAt(latest * 1000)}`
             : "Not read yet"}
       </span>
       {failed?.error && !reading && <span className="text-ink-2">· {failed.error}</span>}

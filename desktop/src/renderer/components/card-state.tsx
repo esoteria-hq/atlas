@@ -63,7 +63,7 @@ export function CardStatePill({
       data-card-state={state.tone}
       data-tone={state.tone}
       className={cn(
-        "inline-flex flex-none items-center gap-1 rounded-full px-2 py-0.5 text-faint font-medium whitespace-nowrap tabular-nums",
+        "inline-flex flex-none items-center gap-1 rounded-full px-2 py-0.5 text-faint font-medium whitespace-nowrap",
         look.className,
       )}
     >

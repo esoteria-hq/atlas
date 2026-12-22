@@ -2,7 +2,7 @@
 // has.
 import { useState } from "react";
 import type { McpConnectionView, McpPresetView } from "../../../contract/generated";
-import { DrawerInput } from "../../components/drawer";
+import { ModalInput } from "../../components/modal";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { Switch } from "../../components/ui/switch";
@@ -111,7 +111,7 @@ export function CustomMcpManage({
           </Button>
           <Button disabled={waits} title={why} onClick={onAnother}>
             <Icon name="plus" size="xs" />
-            Add another account
+            Add account
           </Button>
           <Button
             variant="sever"
@@ -179,7 +179,7 @@ function NameField({
   const changed = name.trim() !== "" && name.trim() !== saved;
   return (
     <span className="flex items-center gap-2">
-      <DrawerInput
+      <ModalInput
         aria-label="Connection name"
         value={name}
         maxLength={100}

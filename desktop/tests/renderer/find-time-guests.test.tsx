@@ -26,7 +26,7 @@ async function findATime(engine: FakeEngine, ...guests: string[]) {
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
   await railTo(user, "Calendar");
   await user.click(await screen.findByRole("button", { name: "New meeting" }));
-  const find = within(await screen.findByRole("region", { name: "Find a time" }));
+  const find = within(await screen.findByRole("dialog", { name: "Find a time" }));
   for (const guest of guests) {
     await user.type(find.getByRole("textbox", { name: "Guests" }), `${guest}{Enter}`);
   }
@@ -155,7 +155,7 @@ it("searches the Rolodex as the user types who, and adds the person they pick by
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
   await railTo(user, "Calendar");
   await user.click(await screen.findByRole("button", { name: "New meeting" }));
-  const find = within(await screen.findByRole("region", { name: "Find a time" }));
+  const find = within(await screen.findByRole("dialog", { name: "Find a time" }));
   expect(await find.findByRole("button", { name: "Adam Price" })).toBeInTheDocument();
 
   await user.type(find.getByRole("textbox", { name: "Guests" }), "rowa");
@@ -191,7 +191,7 @@ it("adds the person part of an address finds on Enter, and a whole address as ty
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
   await railTo(user, "Calendar");
   await user.click(await screen.findByRole("button", { name: "New meeting" }));
-  const find = within(await screen.findByRole("region", { name: "Find a time" }));
+  const find = within(await screen.findByRole("dialog", { name: "Find a time" }));
   await find.findByRole("button", { name: "Nina Patel" });
   for (const typed of ["nina@fab", "raj@fabrikam.com"]) {
     await user.type(find.getByRole("textbox", { name: "Guests" }), `${typed}{Enter}`);
@@ -253,7 +253,7 @@ it("adds the Rolodex's best match on Enter, waiting for the Rolodex when it hasn
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
   await railTo(user, "Calendar");
   await user.click(await screen.findByRole("button", { name: "New meeting" }));
-  const find = within(await screen.findByRole("region", { name: "Find a time" }));
+  const find = within(await screen.findByRole("dialog", { name: "Find a time" }));
   const answer = engine.rolodexPages.holdAnswers();
 
   await user.type(find.getByRole("textbox", { name: "Guests" }), "rowa{Enter}");

@@ -1,12 +1,12 @@
-// Settings › Vault's sealed payment cards: masked list rows and write-only add/edit drawer.
+// Settings › Vault's sealed payment cards: masked list rows and write-only add/edit window.
 import { useState } from "react";
 import type { VaultPaymentCard, WalletKind } from "../../../contract/generated";
 import { useEngine } from "../../api/engine-context";
 import { savePaymentCard, updatePaymentCard } from "../../api/engine-vault";
-import { DrawerField, DrawerFields } from "../../components/drawer";
+import { ModalField, ModalFields } from "../../components/modal";
 import { Button } from "../../components/ui/button";
 import { Segmented } from "./settings-parts";
-import { VAULT_ROW, VaultDrawer } from "./vault-parts";
+import { VAULT_ROW, VaultModal } from "./vault-parts";
 
 export const paymentCardName = (card: VaultPaymentCard) =>
   card.nickname || `${card.brand} ···· ${card.last4}`;
@@ -70,7 +70,7 @@ export function PaymentCardRow({
   );
 }
 
-export function PaymentCardDrawer({
+export function PaymentCardModal({
   saved,
   onClose,
 }: {
@@ -109,7 +109,7 @@ export function PaymentCardDrawer({
     nickname.trim() || (saved ? paymentCardName(saved.card) : `card ending ${digits.slice(-4)}`);
 
   return (
-    <VaultDrawer
+    <VaultModal
       title={saved ? `Edit ${paymentCardName(saved.card)}` : "New payment card"}
       ready={ready}
       write={() => {
@@ -147,8 +147,8 @@ export function PaymentCardDrawer({
       done={`Saved ${labelForDone} in your Vault.`}
       onClose={onClose}
     >
-      <DrawerFields>
-        <DrawerField
+      <ModalFields>
+        <ModalField
           label="Card number"
           wide
           type="password"
@@ -158,14 +158,14 @@ export function PaymentCardDrawer({
           value={number}
           onChange={(event) => setNumber(event.target.value)}
         />
-        <DrawerField
+        <ModalField
           label="Expiry (MM/YY)"
           placeholder="08/28"
           autoComplete="off"
           value={expiry}
           onChange={(event) => setExpiry(event.target.value)}
         />
-        <DrawerField
+        <ModalField
           label="CVC"
           type="password"
           autoComplete="off"
@@ -174,7 +174,7 @@ export function PaymentCardDrawer({
           value={cvc}
           onChange={(event) => setCvc(event.target.value)}
         />
-        <DrawerField
+        <ModalField
           label="Cardholder name"
           wide
           autoComplete="off"
@@ -182,14 +182,14 @@ export function PaymentCardDrawer({
           value={cardholderName}
           onChange={(event) => setCardholderName(event.target.value)}
         />
-        <DrawerField
+        <ModalField
           label="Billing ZIP"
           autoComplete="off"
           placeholder="94107"
           value={billingPostalCode}
           onChange={(event) => setBillingPostalCode(event.target.value)}
         />
-        <DrawerField
+        <ModalField
           label="Country"
           autoComplete="off"
           maxLength={2}
@@ -197,7 +197,7 @@ export function PaymentCardDrawer({
           value={billingCountry}
           onChange={(event) => setBillingCountry(event.target.value.toUpperCase())}
         />
-      </DrawerFields>
+      </ModalFields>
       <div className="flex flex-none flex-col gap-1.5">
         <span className="label">Wallet kind</span>
         <Segmented
@@ -211,20 +211,18 @@ export function PaymentCardDrawer({
           onChange={setWalletKind}
         />
       </div>
-      <DrawerField
+      <ModalField
         label="Nickname"
-        alone
         placeholder="Personal Visa"
         value={nickname}
         onChange={(event) => setNickname(event.target.value)}
       />
-      <DrawerField
+      <ModalField
         label="When to use"
-        alone
         placeholder="Everyday shopping and travel"
         value={hint}
         onChange={(event) => setHint(event.target.value)}
       />
-    </VaultDrawer>
+    </VaultModal>
   );
 }

@@ -46,7 +46,7 @@ DRIVEN = (
 )
 SCREENS = ("desktop/src/renderer/", "desktop/src/canvas/", "desktop/web/")
 NOT_DRIVEN_FOLDERS = {"tests", "Tests", "conformance"}
-NOT_DRIVEN_FILES = {"AGENTS.md", "CLAUDE.md", "README.md", "contract.md"}
+NOT_DRIVEN_FILES = {"AGENTS.md", "CLAUDE.md", "GEMINI.md", "README.md", "contract.md"}
 CODING_AGENT_LOCKFILES = tuple(
     f"cloud_computer/{agent}/package-lock.json"
     for agent in ("coding_agent", "claude_code", "codex")

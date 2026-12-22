@@ -337,7 +337,9 @@ describe("What Atlas did, from the engine", () => {
     expect(file.querySelector("b")).toHaveClass("font-normal", "text-ink-2");
     expect(file).toHaveTextContent("from “Territory research”");
     expect(file).not.toHaveTextContent("PDF");
-    expect(file).toHaveAccessibleDescription(/^PDF · from “Territory research”, \d{1,2}:\d{2}/);
+    expect(file).toHaveAccessibleDescription(
+      /^PDF · from “Territory research”, \d{1,2}(:\d{2})? (am|pm)/,
+    );
     expect(
       within(list()).getByRole("button", { name: /^territory\.pdf/ }),
     ).not.toHaveAccessibleName(/\(new\)/);

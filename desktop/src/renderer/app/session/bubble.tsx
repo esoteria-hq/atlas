@@ -5,15 +5,8 @@ import { isPrivateLinkCandidate, useLinkTitles } from "../../api/link-titles";
 import { fittedWidth } from "./bubble-fit";
 import { splitBubbleLinks } from "../../lib/web-links";
 import { splitLeadingQuote } from "./quote-reply";
-import type { TeammateColorId } from "../teammates/TeammateAvatar";
 
-export function Bubble({
-  children,
-  teammateColor,
-}: {
-  children: string;
-  teammateColor?: TeammateColorId | undefined;
-}) {
+export function Bubble({ children }: { children: string }) {
   const { quote, body } = splitLeadingQuote(children);
   const parts = splitBubbleLinks(quote !== null ? body : children);
   const candidates = parts
@@ -28,7 +21,6 @@ export function Bubble({
   return (
     <div
       ref={bubble}
-      data-teammate-bubble={teammateColor}
       className="min-w-0 cursor-text rounded-[16px_16px_6px_16px] bg-bubble-user px-3.5 py-2.5 text-body whitespace-pre-wrap text-bubble-user-ink shadow-[inset_0_0_0_1px_var(--color-bubble-user-edge)] [overflow-wrap:anywhere] selection:bg-bubble-user-ink selection:text-bubble-user"
     >
       {quote !== null && (

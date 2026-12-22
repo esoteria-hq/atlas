@@ -144,7 +144,7 @@ export function RailSessions({
               onClick={() => setShowAll((open) => !open)}
               className="mt-1 flex h-[28px] w-full items-center justify-between rounded-lg px-2.5 text-left text-faint font-medium text-ink-3 hover:bg-paper-3 hover:text-ink"
             >
-              <span>{showAll ? "Show fewer" : `All chats (${chatRows.length})`}</span>
+              <span>{showAll ? "Show fewer" : `All chats · ${chatRows.length}`}</span>
             </button>
           )}
         </div>

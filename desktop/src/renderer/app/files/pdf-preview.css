@@ -131,6 +131,6 @@
   min-height: 520px;
 }
 
-[data-piece-open] .file-preview-stage > :not(.pdf-reader) {
+[data-piece-open] .file-preview-stage > :not(.pdf-reader, .m-auto, .overflow-auto) {
   padding: 24px;
 }

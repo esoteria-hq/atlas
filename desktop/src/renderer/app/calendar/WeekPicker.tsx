@@ -81,7 +81,7 @@ export function WeekPicker({
           {hours.map((h) => (
             <span
               key={h}
-              className="absolute right-1 -translate-y-1/2 text-faint text-ink-3 tabular-nums"
+              className="absolute right-1 -translate-y-1/2 text-faint text-ink-3"
               style={{ top: (h - WORK_FROM) * 2 * STEP_PX }}
             >
               {h % 12 || 12} {h < 12 ? "am" : "pm"}
@@ -119,7 +119,13 @@ export function WeekPicker({
                     )}
                     style={{ top: top + 1, height: Math.max(10, bottom - top - 2) }}
                   >
-                    {s.title}
+                    {/* As many whole lines of its name as the block is tall, never half of one. */}
+                    <span
+                      className="line-clamp-1"
+                      style={{ WebkitLineClamp: Math.max(1, Math.floor((bottom - top - 4) / 14)) }}
+                    >
+                      {s.title}
+                    </span>
                   </span>
                 );
               })}
@@ -165,7 +171,7 @@ export function WeekPicker({
                   >
                     <span
                       className={cn(
-                        "flex h-full flex-col justify-start overflow-hidden rounded-[6px] px-1.5 pt-0.5 text-[11px] leading-tight tabular-nums",
+                        "flex h-full flex-col justify-start overflow-hidden rounded-[6px] px-1.5 pt-0.5 text-[11px] leading-tight",
                         kind === "picked" &&
                           "bg-paper-2 font-medium text-ink ring-[1.5px] ring-ink",
                         kind === "hover" && "bg-paper-2 text-ink ring-[1.5px] ring-ink",

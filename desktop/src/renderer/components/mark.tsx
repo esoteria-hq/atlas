@@ -38,7 +38,7 @@ const TILE_SIZES = {
   tile: "size-[38px] rounded-[11px]",
 } as const;
 
-/** The paper tile a mark sits on: `large` on a drawer, `small` in a line of text, else a tile's.
+/** The paper tile a mark sits on: `large` on a window, `small` in a line of text, else a tile's.
  * Named by `label` when the mark says something the words beside it don't. */
 export function MarkTile({
   size,

@@ -17,7 +17,7 @@ describe("Home to Primary message jump", () => {
   it("renders a Primary summary row on Home and jumps straight to that Primary message on click", async () => {
     const engine = new FakeEngine();
     const primarySession = engine.stored.session("session-atlas");
-    primarySession.title = "Primary";
+    primarySession.title = "Atlas";
     primarySession.teammateId = "tm_atlas";
     primarySession.messages.push(
       {
@@ -72,7 +72,7 @@ describe("Home to Primary message jump", () => {
     const row = await within(region).findByRole("button", {
       name: /^PopSQL recommends rotating saved credentials today/,
     });
-    expect(row).toHaveTextContent("Primary");
+    expect(row).toHaveTextContent("Atlas");
     expect(row).toHaveTextContent(
       "Tiger Data says an attacker copied encrypted PopSQL credentials; rotate them today.",
     );
@@ -90,7 +90,7 @@ describe("Home to Primary message jump", () => {
   it("jumps from a Primary-delivered Morning brief on Home straight to Primary's message", async () => {
     const engine = new FakeEngine();
     const primarySession = engine.stored.session("session-atlas");
-    primarySession.title = "Primary";
+    primarySession.title = "Atlas";
     primarySession.teammateId = "tm_atlas";
     primarySession.messages.push({
       id: 310,

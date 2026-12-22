@@ -74,7 +74,7 @@ it("arrives live as a row under Atlas's answer: the app, what it is, and Connect
   expect(card.queryByText(/\d:\d\d/)).toBeNull();
 });
 
-it("a server the user named by its address opens Add custom MCP filled in, from the chat", async () => {
+it("a server the user named by its address opens Add a custom connector filled in, from the chat", async () => {
   const engine = new FakeEngine();
   const opened = await openSessionPage(engine);
   await opened.user.type(opened.messageBox(), "Connect our runbooks MCP server{Enter}");
@@ -97,7 +97,7 @@ it("a server the user named by its address opens Add custom MCP filled in, from 
 
   await opened.user.click(card.getByRole("button", { name: "Connect" }));
 
-  const drawer = within(await screen.findByRole("dialog", { name: "Add custom MCP" }));
+  const drawer = within(await screen.findByRole("dialog", { name: "Add a custom connector" }));
   expect(drawer.getByRole("textbox", { name: "Server URL" })).toHaveValue(url);
   expect(drawer.getByRole("textbox", { name: "Connection name" })).toHaveValue(
     "mcp.runbooks.example.com",
@@ -155,12 +155,12 @@ it("a lost custom connection's card shows Needs sign-in and opens that connectio
   expect(card.getByText("The server stopped accepting Atlas's sign-in.")).toBeVisible();
   await user.click(card.getByRole("button", { name: "Sign in again" }));
 
-  const drawer = within(await screen.findByRole("dialog", { name: "Reconnect custom MCP" }));
+  const drawer = within(await screen.findByRole("dialog", { name: "Reconnect custom connector" }));
   expect(drawer.getByRole("textbox", { name: "Connection name" })).toHaveValue("Sales CRM");
   expect(screen.queryByRole("heading", { name: "Connectors" })).toBeNull();
 });
 
-it("a lost Company CRM card shows Sign in again to Company CRM and opens Reconnect custom MCP inline in chat", async () => {
+it("a lost Company CRM card shows Sign in again to Company CRM and opens Reconnect custom connector inline in chat", async () => {
   const engine = new FakeEngine();
   const crm = lostCustom("conn-crm", "Company CRM", "https://crm.example/mcp");
   const waiting: (() => void)[] = [];
@@ -176,7 +176,7 @@ it("a lost Company CRM card shows Sign in again to Company CRM and opens Reconne
   await waitFor(() => expect(signInAgain).toBeEnabled());
   await user.click(signInAgain);
 
-  const drawer = within(await screen.findByRole("dialog", { name: "Reconnect custom MCP" }));
+  const drawer = within(await screen.findByRole("dialog", { name: "Reconnect custom connector" }));
   expect(drawer.getByRole("textbox", { name: "Connection name" })).toHaveValue("Company CRM");
   expect(screen.queryByRole("heading", { name: "Connectors" })).toBeNull();
 });
@@ -195,9 +195,9 @@ it("a server's card waits for the custom connections before Connect, never addin
   await waitFor(() => expect(connect).toBeEnabled());
   await user.click(connect);
 
-  const drawer = within(await screen.findByRole("dialog", { name: "Reconnect custom MCP" }));
+  const drawer = within(await screen.findByRole("dialog", { name: "Reconnect custom connector" }));
   expect(drawer.getByRole("textbox", { name: "Connection name" })).toHaveValue("Company CRM");
-  expect(screen.queryByRole("dialog", { name: /Add custom MCP/ })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: /Add a custom connector/ })).toBeNull();
   expect(screen.queryByRole("heading", { name: "Connectors" })).toBeNull();
 });
 

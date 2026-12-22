@@ -91,7 +91,7 @@ function DismissedRow({ card }: { card: DismissedCard }) {
           <Icon name={card.card === "approval" ? "check" : "doc"} size="s" />
         </span>
         <span className="min-w-0 flex-1 truncate text-body text-ink">{card.heading}</span>
-        <span className="flex-none text-faint text-ink-3 tabular-nums">
+        <span className="flex-none text-faint text-ink-3">
           {shortWhenOf(card.dismissed_at * 1000, now)}
         </span>
         <Button size="sm" variant="quiet" disabled={busy} onClick={() => void bringBack()}>

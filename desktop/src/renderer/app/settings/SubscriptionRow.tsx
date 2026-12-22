@@ -22,6 +22,7 @@ import { ModelPicker } from "./ModelPicker";
 import { CUSTOM_VALUE, mergeModelChoices, MODEL_INPUT } from "./model-fields";
 import { ForAtlasRow, PLAN_PROGRAM, UpdatePlanRow, useForAtlas } from "./PlanAccount";
 import { Commands, ROWS, StatusDot } from "./settings-parts";
+import { FIELD_GROUP } from "../../components/ui/field";
 
 export function SubscriptionRow({
   shown,
@@ -228,7 +229,7 @@ function SubscriptionForm({
           listedNote={programData?.models_listed ? `${choices.length} live` : null}
         />
         {selected === CUSTOM_VALUE ? (
-          <label className="flex flex-col gap-1">
+          <label className={FIELD_GROUP}>
             <span className="text-faint font-medium text-ink-3">Custom model ID</span>
             <input
               aria-label={`${plan} custom model`}
@@ -242,7 +243,7 @@ function SubscriptionForm({
             />
           </label>
         ) : name === "claude" ? (
-          <label className="flex flex-col gap-1">
+          <label className={FIELD_GROUP}>
             <span className="text-faint font-medium text-ink-3">
               Setup token (optional, servers)
             </span>

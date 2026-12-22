@@ -39,6 +39,7 @@ import {
   PushAndPrBar,
   UndoTurnControl,
 } from "./CodeWorkspaceActions";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 function detectDevServerUrl(steps: readonly ToolStep[], runs: readonly ManualRun[]): string | null {
   let detected: string | null = null;
@@ -112,7 +113,7 @@ export function CodeWorkspacePane({
             {changed > 0 && (
               <span
                 data-tab-count=""
-                className="rounded-full bg-paper-2 px-1.5 py-0.5 text-[10px] leading-none text-ink-3 tabular-nums"
+                className="rounded-full bg-paper-2 px-1.5 py-0.5 text-[10px] leading-none text-ink-3"
               >
                 {changed}
               </span>
@@ -168,7 +169,7 @@ function PaneTab({
       aria-selected={selected}
       onClick={onSelect}
       className={cn(
-        "relative inline-flex min-w-0 items-center gap-1.5 px-0.5 text-meta font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-grow-line",
+        "relative inline-flex min-w-0 items-center gap-1.5 px-0.5 text-meta font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ink",
         selected ? "text-ink" : "text-ink-3 hover:text-ink",
       )}
     >
@@ -337,12 +338,9 @@ function ChangesTab({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3.5">
         <div className="flex min-w-0 items-center gap-2 text-meta">
-          <span className="font-medium text-ink">Changes ({files.length})</span>
+          <span className="font-medium text-ink">Changes · {files.length}</span>
           <span className="rounded-md bg-paper-3 px-1.5 py-0.5 text-faint text-ink-3">Unified</span>
-          <span
-            className="tabular-nums text-faint"
-            aria-label={`${added} added, ${removed} removed`}
-          >
+          <span className="text-faint" aria-label={`${added} added, ${removed} removed`}>
             <span className="text-done">+{added}</span>{" "}
             <span className="text-ink-3">-{removed}</span>
           </span>
@@ -396,7 +394,7 @@ function ChangesTab({
             {branch || "detached"}
           </span>
           {(ahead > 0 || behind > 0) && (
-            <span className="tabular-nums text-faint text-ink-3">
+            <span className="text-faint text-ink-3">
               {ahead} ahead · {behind} behind
             </span>
           )}
@@ -453,7 +451,7 @@ function ChangesTab({
                   <span className="min-w-0 flex-1 truncate font-mono text-faint text-ink">
                     {fileBasename(file.path)}
                   </span>
-                  <span className="flex-none tabular-nums text-faint">
+                  <span className="flex-none text-faint">
                     {(file.added ?? 0) > 0 && <span className="text-done">+{file.added} </span>}
                     {(file.removed ?? 0) > 0 && <span className="text-ink-3">-{file.removed}</span>}
                   </span>
@@ -550,7 +548,7 @@ function ChangesTab({
           placeholder="Commit message"
           value={message}
           onChange={(event) => setMessage(event.target.value)}
-          className="h-[30px] min-w-0 flex-1 rounded-md bg-paper px-2.5 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] outline-none placeholder:text-ink-3 focus-visible:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
+          className={`${FIELD_LOOK} h-[30px] min-w-0 flex-1 px-2.5 text-meta`}
         />
         <Button
           type="submit"
@@ -701,7 +699,7 @@ function TerminalTab({
             event.preventDefault();
             recall(event.key === "ArrowUp" ? -1 : 1);
           }}
-          className="h-[30px] min-w-0 flex-1 rounded-md bg-paper px-2.5 font-mono text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] outline-none placeholder:text-ink-3 focus-visible:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
+          className={`${FIELD_LOOK} h-[30px] min-w-0 flex-1 px-2.5 font-mono text-meta`}
         />
         {runs.length > 0 && (
           <Button

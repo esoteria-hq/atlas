@@ -30,7 +30,7 @@ export function RailCount({ tone, children }: { tone: Badge["tone"]; children: n
     <span
       data-rail-badge={tone}
       className={cn(
-        "grid h-[18px] min-w-[18px] place-items-center rounded-full px-1.5 text-[11px] leading-none font-medium tabular-nums",
+        "grid h-[18px] min-w-[18px] place-items-center rounded-full px-1.5 text-[11px] leading-none font-medium",
         tone === "grey" ? "bg-paper-3 text-ink" : "bg-ink text-paper-2",
       )}
     >
@@ -100,7 +100,7 @@ export function RailButton({
             <span
               data-rail-badge-folded=""
               className={cn(
-                "absolute -top-[7px] left-[calc(100%-2px)] grid h-[16px] min-w-[16px] place-items-center rounded-full px-1 text-[11px] leading-none font-medium ring-2 ring-paper tabular-nums",
+                "absolute -top-[7px] left-[calc(100%-2px)] grid h-[16px] min-w-[16px] place-items-center rounded-full px-1 text-[11px] leading-none font-medium ring-2 ring-paper",
                 "z-2",
                 badge?.tone === "grey" ? "bg-paper-3 text-ink" : "bg-ink text-paper-2",
               )}

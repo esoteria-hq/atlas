@@ -122,7 +122,7 @@ describe("Connectors: what is connected first", () => {
     const glance = screen.getByRole("list", { name: "At a glance" });
     expect(glance).toHaveTextContent("3 connected");
     expect(glance).toHaveTextContent("1 needs you");
-    expect(heading.textContent).toBe("Connected 3");
+    expect(heading).toHaveAccessibleName("Connected 3");
   });
 
   it("gives both counts when nothing needs the user, with a custom connection among them", async () => {
@@ -151,7 +151,9 @@ describe("Connectors: what is connected first", () => {
     const card = within(connected()).getByRole("article", { name: "Company CRM, needs you" });
     expect(within(card).getByText(/^Needs reconnecting/)).toBeInTheDocument();
     await user.click(within(banner).getByRole("button", { name: "Reconnect Company CRM" }));
-    expect(await screen.findByRole("dialog", { name: "Reconnect custom MCP" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("dialog", { name: "Reconnect custom connector" }),
+    ).toBeInTheDocument();
   });
 
   it("the rail's account menu counts a lost custom connection as the page does", async () => {
@@ -386,7 +388,7 @@ describe("Connectors: Manage's panel", () => {
     const account = within(drawer).getByRole("region", { name: "Account" });
     expect(within(account).getByText("dana@whitfieldfreight.com")).toBeInTheDocument();
     expect(within(drawer).getByRole("button", { name: "Switch account" })).toBeInTheDocument();
-    expect(within(drawer).getByRole("button", { name: /Add another account/ })).toBeInTheDocument();
+    expect(within(drawer).getByRole("button", { name: /Add account/ })).toBeInTheDocument();
     expect(within(drawer).getByRole("button", { name: /Open the Calendar/ })).toBeInTheDocument();
 
     await user.selectOptions(

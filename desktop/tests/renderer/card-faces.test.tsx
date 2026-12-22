@@ -121,9 +121,9 @@ describe("a calendar card", () => {
         .getAllByRole("listitem")
         .map((item) => item.textContent),
     ).toEqual([
-      "10:00 am to 10:30 am Pipeline review",
-      "3:00 pm to 3:30 pm Acme pricing (this meeting)",
-      "4:00 pm to 5:00 pm Northwind demo",
+      "10 am to 10:30 am Pipeline review",
+      "3 pm to 3:30 pm Acme pricing (this meeting)",
+      "4 pm to 5 pm Northwind demo",
     ]);
   });
 
@@ -196,7 +196,7 @@ describe("a calendar card", () => {
         " → Mon, Nov 2, 9:15 am to 9:45 am EST (6:15 am to 6:45 am PST)",
     );
     expect(await openCard(user, "Add Focus")).toHaveTextContent(
-      "When Fri, Oct 16, 9:00 am to 10:00 am EDT",
+      "When Fri, Oct 16, 9 am to 10 am EDT",
     );
   });
 

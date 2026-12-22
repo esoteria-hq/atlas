@@ -175,7 +175,7 @@ export interface OwnTokenApp {
   builtIn: boolean;
 }
 
-/** Tile and drawer copy plus icon glyph overrides for a connector. */
+/** Tile and window copy plus icon glyph overrides for a connector. */
 export interface ConnectorCopy {
   /** The set's glyph for what it is, worn where its vendor has no logo of its own: an app on
    * this Mac (Mail, Contacts), the browsing through this Mac. */
@@ -184,7 +184,7 @@ export interface ConnectorCopy {
    * their Mac on enough days lately, counted by the engine: "Open on 6 days in the past month.",
    * under its name. An area page's connect tile says it in place of `what`. */
   why?: string | null;
-  /** What it is for, in full, as its drawer says it before connecting; its line when absent. */
+  /** What it is for, in full, as its window says it before connecting; its line when absent. */
   purpose?: string | null;
   /** What Atlas may draft through it, each draft waiting for the user's yes; none for one it only
    * reads. */
@@ -274,7 +274,7 @@ export interface Connector {
   identity?: ConnectorIdentity;
   access?: ConnectorAccess;
   issue?: ConnectorIssue;
-  /** One Atlas reaches without a sign-in or key (`local-connectors.ts`), with what its drawer
+  /** One Atlas reaches without a sign-in or key (`local-connectors.ts`), with what its window
    * switches; absent for the engine's. */
   local?: LocalConnector | null;
 }
@@ -374,7 +374,7 @@ export interface ConnectorsApi {
   /** Every tool Atlas can connect, by kind, and where each stands. */
   connectors(): Promise<ConnectorsRead>;
   /** Opens a connector's sign-in in the user's browser and resolves once the connection lands, with
-   * the account it reads as; `signal` gives up waiting. `answers`: what its drawer asks first, by
+   * the account it reads as; `signal` gives up waiting. `answers`: what its window asks first, by
    * id; `as`: the email to sign in as. Where the sign-in is a code to type on the provider's page,
    * `shown` is handed the code before the wait, and without `shown` it rejects. */
   signInTo(
@@ -385,7 +385,7 @@ export interface ConnectorsApi {
     shown?: (code: SignInCode) => void,
     onUrl?: (url: string) => void,
   ): Promise<string | null>;
-  /** Connects one with the key the user pasted (`values.key`, beside what else its drawer asks),
+  /** Connects one with the key the user pasted (`values.key`, beside what else its window asks),
    * once Atlas has checked it: the connection, or the connector's own words for why not. */
   connectWithKey(id: string, values: Record<string, string>): Promise<KeyAnswer>;
   /** A link the user sends their admin to sign in to a connector only an admin may connect. */

@@ -10,18 +10,41 @@ const SCRIM_BLUR = "backdrop-blur-[8px]";
 const Dialog = Primitive.Root;
 const DialogTitle = Primitive.Title;
 
-/** A dialog's panel; its place and size are the caller's. */
+/** The one window that floats in front of a page: under the top of the screen, so it grows down and
+ * its head never moves, white, with the app's own corner and shadow. */
+const WINDOW =
+  "inset-x-0 top-[12vh] mx-auto flex max-h-[min(760px,80vh)] flex-col rounded-paper-2 bg-paper-2 shadow-pop animate-window-in motion-reduce:animate-none max-[560px]:top-4 max-[560px]:max-h-[calc(100dvh-32px)]";
+const WINDOW_SIZES = {
+  /** A question, or a form of a few fields. */
+  sm: "w-[min(440px,calc(100vw-32px))]",
+  /** What most of them are: a form, an app's settings, a routine. */
+  md: "w-[min(560px,calc(100vw-32px))]",
+  /** Something read as much as it is filled in. */
+  lg: "w-[min(720px,calc(100vw-32px))]",
+} as const;
+
+/** A dialog's panel: a floating window of `size`, or, with none, the caller's own place and size
+ * (the palette, a full-screen video). */
 function DialogContent({
   className,
   scrim = "default",
+  size,
   ...props
-}: React.ComponentProps<typeof Primitive.Content> & { scrim?: "default" | "blur" }) {
+}: React.ComponentProps<typeof Primitive.Content> & {
+  scrim?: "default" | "blur";
+  size?: keyof typeof WINDOW_SIZES;
+}) {
   return (
     <Primitive.Portal>
       <Primitive.Overlay className={cn(SCRIM, scrim === "blur" && SCRIM_BLUR)} />
       <Primitive.Content
         aria-describedby={undefined}
-        className={cn("fixed z-70 outline-none", className)}
+        className={cn(
+          "fixed z-70 outline-none",
+          size && WINDOW,
+          size && WINDOW_SIZES[size],
+          className,
+        )}
         {...props}
       />
     </Primitive.Portal>
@@ -45,7 +68,8 @@ function AlertDialogContent({
 }: React.ComponentProps<typeof Alert.Content>) {
   return (
     <Alert.Portal>
-      <Alert.Overlay className={SCRIM} />
+      {/* Over the window or menu it was asked from (z-70, z-75), and under a toast. */}
+      <Alert.Overlay className={cn(SCRIM, "z-76")} />
       <Alert.Content
         onOpenAutoFocus={(event) => {
           if (onOpenAutoFocus) {
@@ -60,7 +84,7 @@ function AlertDialogContent({
           cancel.focus();
         }}
         className={cn(
-          "fixed inset-x-0 top-[30vh] z-61 mx-auto flex w-[min(380px,calc(100vw-32px))] flex-col gap-2.5 rounded-sheet bg-paper p-5 shadow-pop outline-none",
+          "fixed inset-x-0 top-[30vh] z-77 mx-auto flex w-[min(380px,calc(100vw-32px))] flex-col gap-2.5 rounded-paper-2 bg-paper-2 p-5 shadow-pop outline-none animate-window-in motion-reduce:animate-none",
           className,
         )}
         {...props}

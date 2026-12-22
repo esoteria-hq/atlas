@@ -6,7 +6,7 @@ import type { PieceKind } from "./kinds";
 
 export interface MakePrompt {
   readonly label: string;
-  readonly kind: string;
+  readonly kind: PieceKind;
   readonly words: string;
 }
 
@@ -51,6 +51,7 @@ export const MAKE_WORDS = {
   areaFilterLabel: "Filter by work area",
   allAreas: "All areas",
   placeholder: "Say what to make",
+  startFrom: "Start from",
   placeholderOffline: "Atlas can't make anything until it's back.",
   placeholderChange: SAY_WHAT_TO_CHANGE,
   addReferences: "Add reference pictures",
@@ -113,16 +114,7 @@ export const MAKE_WORDS = {
   audioVoiceLabel: "Audio style",
   kindsLabel: "Which pieces to show",
   moreKinds: "More kinds",
-  viewLabel: "Make view",
-  createTab: "Create",
-  libraryTab: "Library",
-  librarySubtitle: "Every app, canvas, document, media item, file, and link in one place.",
-  libraryLabel: "Library",
-  libraryCategoriesLabel: "Library categories",
-  librarySearchPlaceholder: "Find in library",
-  libraryEmpty: "Nothing in the library yet.",
-  libraryEmptyTab: "Nothing in this category yet.",
-  libraryNoSearchMatch: "No library items match that search.",
+  library: "Library",
 } as const;
 
 export const versionsWords = (count: number): string | null =>

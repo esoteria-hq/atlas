@@ -108,7 +108,7 @@ describe("Routines", () => {
 
   it("says the next run on the user's own clock, not this computer's", async () => {
     // 3 pm UTC on this computer's clock is 4 am the next day in Auckland; the run, 7 pm UTC, is
-    // today 7:00 pm here and today 8:00 am there.
+    // today 7 pm here and today 8 am there.
     const timeZone = { name: "Pacific/Auckland", from: null };
     const sources = { ...fakeSources().sources, timeZone: async () => timeZone };
     const next = new Date(NOW + 4 * 3_600_000).toISOString();
@@ -116,7 +116,7 @@ describe("Routines", () => {
       sources,
     });
     const row = screen.getByRole("button", { name: "Deals gone cold" });
-    await waitFor(() => expect(row).toHaveTextContent("Next today 8:00 am"));
+    await waitFor(() => expect(row).toHaveTextContent("Next today 8 am"));
   });
 
   it("leads with the next run, then the Routines page's short schedule, so a cut drops the schedule", () => {

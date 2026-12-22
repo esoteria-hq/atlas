@@ -38,12 +38,12 @@ _OUTPUT_CHARS = 12_000
 
 ASKED_IN_A_CHAT = (
     "{mac} asks before each command, and nothing here can ask the user, so nothing ran. Ask in a"
-    " chat, or the user can set Execution to Always allow in Atlas there, in the Commands drawer"
+    " chat, or the user can set Execution to Always allow in Atlas there, in the Commands window"
     f" ({mac_app_tile('Commands')})."
 )
 NEVER_ALLOWED = (
     "Commands that change {mac} are set to Never allow, so nothing ran. The user can change"
-    " Execution in Atlas there, in the Commands drawer"
+    " Execution in Atlas there, in the Commands window"
     f" ({mac_app_tile('Commands')})."
 )
 

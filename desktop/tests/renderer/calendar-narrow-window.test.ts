@@ -61,7 +61,7 @@ it("at the window's smallest width the month goes under the day, a picker's size
   expect(lastDeclared(".cal-grid", "grid-template-columns", 840)).toBe("minmax(0, 1fr)");
   expect(lastDeclared(".cal-grid .month", "max-width", 840)).toBe("420px");
   expect(lastDeclared(".cal-grid .month", "position", 840) ?? "static").toBe("static");
-  expect(lastDeclared(".cal-grid .chosen-day", "order", 840)).toBe("-1");
+  expect(lastDeclared(".cal-grid .day-column", "order", 840)).toBe("-1");
 });
 
 it("in a wide window the day and the month stay side by side", () => {

@@ -84,7 +84,7 @@ describe("Connectors → signing in", () => {
     await user.click(within(connected()).getByRole("button", { name: "Manage Google" }));
     const drawer = screen.getByRole("dialog", { name: "Google" });
     expect(within(drawer).getByText("Gmail · Calendar · Drive")).toBeInTheDocument();
-    await user.click(within(drawer).getByRole("button", { name: "Add another account" }));
+    await user.click(within(drawer).getByRole("button", { name: "Add account" }));
     expect(drawer).toHaveTextContent("Signing in again as priya@acme.com changes what Atlas");
     await agreeToGoogle(user, drawer);
 

@@ -1,4 +1,5 @@
 // One page in the Rolodex's list: initials, name and subtitle, plus quiet deal and follow-up cues.
+import { Money } from "../../components/book-mark";
 import type { RolodexPageEntry } from "../../api/rolodex-pages";
 import { ROVING_ROW } from "../../components/use-roving-list";
 import { cn } from "../../lib/utils";
@@ -56,23 +57,18 @@ export function PageRow({
       </span>
       {hasMeta && (
         <span className="flex flex-wrap items-center justify-end gap-2">
-          {deal !== null && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-grow-soft px-2 py-0.5 text-faint font-medium whitespace-nowrap text-ink tabular-nums shadow-[inset_0_0_0_1px_var(--color-grow-line)]">
-              <span aria-hidden="true" className="size-[7px] flex-none rounded-full bg-grow" />
-              {deal}
-            </span>
-          )}
+          {deal !== null && <Money book="grow" figure={deal} />}
           {entry.user_owes > 0 ? (
             <span className="rounded-full bg-paper px-2.5 py-0.5 text-faint whitespace-nowrap text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)]">
               <span className="text-ink-3">You owe</span>{" "}
-              <span className="font-medium text-ink tabular-nums">{entry.user_owes}</span>
+              <span className="font-medium text-ink">{entry.user_owes}</span>
             </span>
           ) : entry.waiting_on_user ? (
             <span className="text-faint whitespace-nowrap text-ink-3">Waiting on you</span>
           ) : null}
           {quietDays !== null && (
             <span className="text-faint whitespace-nowrap text-ink-3">
-              Quiet <span className="font-medium text-ink tabular-nums">{quietDays}d</span>
+              Quiet <span className="font-medium text-ink">{quietDays}d</span>
             </span>
           )}
         </span>

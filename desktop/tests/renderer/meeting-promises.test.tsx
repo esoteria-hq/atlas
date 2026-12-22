@@ -29,8 +29,8 @@ describe("a meeting's promises", () => {
       screen.getByText("Yours from this call: send the multi-year price in writing."),
     ).toBeInTheDocument();
     const writeUp = panel("Write-up");
-    expect(writeUp).toHaveTextContent("Recorded from 3:01 to 3:42.");
-    expect(writeUp).toHaveTextContent("Priya: Confirm the board date");
+    expect(screen.getByText("Recorded 3:01 to 3:42 pm.", { exact: false })).toBeVisible();
+    expect(writeUp).toHaveTextContent(/Priya's promise.*Confirm the board date/);
 
     await user.click(
       within(writeUp).getByRole("button", {

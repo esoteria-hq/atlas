@@ -315,10 +315,17 @@ async function syncTogglePinnedChat(engine: EngineClient | null, sessionId: stri
   }
 }
 
-export async function syncTogglePinnedLibrary(
+/** Pins an item under the first of its ids, or takes off every pin it has. */
+export async function togglePinnedIds(
   engine: EngineClient | null,
-  itemId: string,
+  ids: readonly string[],
 ): Promise<void> {
+  const pinned = $pinnedLibrary.get().filter((id) => ids.includes(id));
+  for (const id of pinned.length ? pinned : ids.slice(0, 1))
+    await syncTogglePinnedLibrary(engine, id);
+}
+
+async function syncTogglePinnedLibrary(engine: EngineClient | null, itemId: string): Promise<void> {
   const current = $pinnedLibrary.get();
   const nextPinned = !current.includes(itemId);
   const next = nextPinned ? [itemId, ...current] : current.filter((each) => each !== itemId);

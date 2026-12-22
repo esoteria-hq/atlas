@@ -159,7 +159,7 @@ describe("the menu's commands", () => {
     });
 
     menu.send("feedback");
-    const dialog = await screen.findByRole("dialog", { name: "Send Feedback" });
+    const dialog = await screen.findByRole("dialog", { name: "Send feedback" });
     const toggle = within(dialog).getByRole("checkbox", {
       name: /Include desktop & engine logs and device diagnostics/i,
     });
@@ -171,7 +171,7 @@ describe("the menu's commands", () => {
     await user.click(within(dialog).getByRole("button", { name: "Send" }));
 
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Send Feedback" })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("dialog", { name: "Send feedback" })).not.toBeInTheDocument(),
     );
     expect(sent).toEqual([{ words: "Menu feedback", includeDiagnostics: true }]);
   });
@@ -189,7 +189,7 @@ describe("the menu's commands", () => {
     });
 
     menu.send("feedback");
-    const dialog = await screen.findByRole("dialog", { name: "Send Feedback" });
+    const dialog = await screen.findByRole("dialog", { name: "Send feedback" });
     const note = within(dialog).getByRole("textbox", { name: "Your note" });
     await user.type(note, "Keep these words");
     await user.click(within(dialog).getByRole("button", { name: "Send" }));
@@ -199,7 +199,7 @@ describe("the menu's commands", () => {
 
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Send Feedback" })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("dialog", { name: "Send feedback" })).not.toBeInTheDocument(),
     );
   });
 });

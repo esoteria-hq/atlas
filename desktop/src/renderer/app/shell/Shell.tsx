@@ -26,6 +26,7 @@ import { RAIL_FOLDED_WIDTH, useRailFold } from "../../store/rail-fold";
 import { Rail, type RailMode } from "./Rail";
 import { RailDivider } from "./RailDivider";
 import { createSwipeTracker } from "./swipe";
+import { OpenSearch } from "./PageOrb";
 import { TopBar } from "./TopBar";
 import { UpdateNote } from "./Updates";
 import { $heardNotice, useHeard } from "./use-heard";
@@ -112,78 +113,80 @@ export function Shell({ children }: { children: ReactNode }) {
     );
   }
   return (
-    <div
-      data-model-off={modelOff}
-      style={railStyle(railWidth)}
-      className={cn(
-        "grid h-dvh max-[760px]:grid-cols-1",
-        "grid-cols-[var(--rail-width)_minmax(0,1fr)]",
-      )}
-    >
-      <div className="relative min-h-0 min-w-0 max-[760px]:contents">
-        <Rail
-          navRef={railRef}
-          peek={peek}
-          fold={fold}
-          lights={lights}
-          menuOpen={menuOpen}
-          mode={railMode}
-          onModeChange={setRailMode}
-          onCloseMenu={closeMenu}
-          onSearch={() => setSearching(true)}
-          onFeedback={() => setFeedbackOpen(true)}
+    <OpenSearch value={() => setSearching(true)}>
+      <div
+        data-model-off={modelOff}
+        style={railStyle(railWidth)}
+        className={cn(
+          "grid h-dvh max-[760px]:grid-cols-1",
+          "grid-cols-[var(--rail-width)_minmax(0,1fr)]",
+        )}
+      >
+        <div className="relative min-h-0 min-w-0 max-[760px]:contents">
+          <Rail
+            navRef={railRef}
+            peek={peek}
+            fold={fold}
+            lights={lights}
+            menuOpen={menuOpen}
+            mode={railMode}
+            onModeChange={setRailMode}
+            onCloseMenu={closeMenu}
+            onSearch={() => setSearching(true)}
+            onFeedback={() => setFeedbackOpen(true)}
+          />
+          {!fold.folded && !fold.menu && (
+            <RailDivider
+              width={fold.expandedWidth}
+              maxWidth={fold.maxWidth}
+              onResize={fold.setWidth}
+              onReset={fold.resetWidth}
+            />
+          )}
+        </div>
+        <Palette
+          open={searching}
+          onClose={() => setSearching(false)}
+          onNewTeammate={() => setNewTeammateOpen(true)}
+          onOpenCode={() => {
+            setRailMode("code");
+            if (fold.folded) fold.toggle();
+          }}
         />
-        {!fold.folded && !fold.menu && (
-          <RailDivider
-            width={fold.expandedWidth}
-            maxWidth={fold.maxWidth}
-            onResize={fold.setWidth}
-            onReset={fold.resetWidth}
+        <NewTeammateDialog open={newTeammateOpen} onOpenChange={setNewTeammateOpen} />
+        <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+        <SendFeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
+        {menuOpen && (
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 z-50 bg-ink/20 min-[761px]:hidden"
+            onClick={closeMenu}
           />
         )}
+        <div className="m-2 ml-0 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-sheet bg-paper-2 shadow-sheet max-[760px]:m-0 max-[760px]:rounded-none">
+          <Banners />
+          {/* TopBar sits later in DOM order than Rail, so its drag region overrides Rail's no-drag overlays in Chromium. */}
+          <TopBar
+            folded={fold.folded}
+            lights={lights}
+            draggable={!peek.peeking && !menuOpen}
+            onMenu={() => setMenuVisit(menuOpen ? null : nav.visit)}
+          />
+          {/* Relative, so a page's absolutely placed screen-reader words can't hang below it as empty scroll. */}
+          <main
+            ref={mainRef}
+            tabIndex={-1}
+            className="relative min-h-0 min-w-0 flex-1 overflow-auto outline-none [scrollbar-gutter:stable] focus-visible:outline-none"
+          >
+            <StartingScroll main={mainRef} visit={nav.visit} />
+            {page}
+          </main>
+          <ToastHost />
+          <VoiceCallFloatingPill />
+          <HeardStatus />
+        </div>
       </div>
-      <Palette
-        open={searching}
-        onClose={() => setSearching(false)}
-        onNewTeammate={() => setNewTeammateOpen(true)}
-        onOpenCode={() => {
-          setRailMode("code");
-          if (fold.folded) fold.toggle();
-        }}
-      />
-      <NewTeammateDialog open={newTeammateOpen} onOpenChange={setNewTeammateOpen} />
-      <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
-      <SendFeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
-      {menuOpen && (
-        <div
-          aria-hidden="true"
-          className="fixed inset-0 z-50 bg-ink/20 min-[761px]:hidden"
-          onClick={closeMenu}
-        />
-      )}
-      <div className="m-2 ml-0 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-sheet bg-paper-2 shadow-sheet max-[760px]:m-0 max-[760px]:rounded-none">
-        <Banners />
-        {/* TopBar sits later in DOM order than Rail, so its drag region overrides Rail's no-drag overlays in Chromium. */}
-        <TopBar
-          folded={fold.folded}
-          lights={lights}
-          draggable={!peek.peeking && !menuOpen}
-          onMenu={() => setMenuVisit(menuOpen ? null : nav.visit)}
-        />
-        {/* Relative, so a page's absolutely placed screen-reader words can't hang below it as empty scroll. */}
-        <main
-          ref={mainRef}
-          tabIndex={-1}
-          className="relative min-h-0 min-w-0 flex-1 overflow-auto outline-none [scrollbar-gutter:stable] focus-visible:outline-none"
-        >
-          <StartingScroll main={mainRef} visit={nav.visit} />
-          {page}
-        </main>
-        <ToastHost />
-        <VoiceCallFloatingPill />
-        <HeardStatus />
-      </div>
-    </div>
+    </OpenSearch>
   );
 }
 

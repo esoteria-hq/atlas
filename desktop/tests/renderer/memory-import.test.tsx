@@ -2,10 +2,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { EngineContext } from "../../src/renderer/api/engine-context";
-import { MemoryImportDrawer } from "../../src/renderer/app/memory/MemoryImportDrawer";
+import { MemoryImportModal } from "../../src/renderer/app/memory/MemoryImportModal";
 import type { EngineClient } from "../../src/shared/engine-client";
 
-describe("MemoryImportDrawer", () => {
+describe("MemoryImportModal", () => {
   it("previews parsed items, blocks scrubbed/forgotten rows, and commits selected items", async () => {
     const request = vi.fn().mockResolvedValue({
       ready_count: 1,
@@ -56,7 +56,7 @@ describe("MemoryImportDrawer", () => {
     render(
       <QueryClientProvider client={client}>
         <EngineContext.Provider value={fakeEngine}>
-          <MemoryImportDrawer onClose={onClose} />
+          <MemoryImportModal onClose={onClose} />
         </EngineContext.Provider>
       </QueryClientProvider>,
     );

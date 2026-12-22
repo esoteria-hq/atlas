@@ -87,7 +87,7 @@ export function touchParts(
   touched: string | null = null,
 ): { lead: string; day: string | null } {
   const day = dayLabel(entry.last_touch ?? touched, now, zone);
-  return day ? { lead: "Last in touch", day } : { lead: "Never in touch", day: null };
+  return day ? { lead: "Last in touch", day } : { lead: "No contact yet", day: null };
 }
 
 /** The newest day the page's touch lines name, as YYYY-MM-DD; null when it lists none. */

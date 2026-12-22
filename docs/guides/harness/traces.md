@@ -74,7 +74,8 @@ Run records, Traces of every model and tool call and how long they are kept, des
   stored reply), so side calls show under the run they served. `atlas trace show <run>` prints a run call by call
   (`atlas/trace_view.py`). A paid call that isn't a model's reply is traced the same way by
   `store/paid_calls.py`, with its kind and cost: a picture GenerateImage made (`image`, under its
-  run, so `atlas trace show` lists it with its cost beside the run's model calls) and a voice
+  run, so `atlas trace show` lists it with its cost beside the run's model calls, $0 for one the
+  user's ChatGPT plan made) and a voice
   memo's speech (`speech`, a side call). A picture's description stays in its call's Trace: the
   call is its run's, so it goes with its session, as the tool call's arguments holding the same
   words do. A voice memo's speech has no session and outlives its chat, so it keeps only the

@@ -7,15 +7,17 @@ import {
   useReminders,
   useRemindersApi,
 } from "../../api/person";
-import { Drawer, DrawerField } from "../../components/drawer";
+import { Modal, ModalField } from "../../components/modal";
 import { toast, toastWithSilentUndo, toastWithUndo } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { DateField } from "../../components/ui/date-field";
 import { dayKeyOf } from "../../lib/time";
 import { useChatStores } from "../session";
 import { useNow } from "../../lib/use-now";
 import { lower } from "../../lib/words";
 import { reminderWhen } from "./reminder-words";
 import { waitsForAtlas } from "../rolodex";
+import { FIELD_LABEL } from "../../components/ui/field";
 
 const OFFLINE = "Atlas hasn't answered yet, so no reminder is set yet. Ask again when it's back.";
 
@@ -130,7 +132,8 @@ export function ReminderSheet({
     onClose();
   };
   return (
-    <Drawer
+    <Modal
+      size="sm"
       title={`Remind me about ${first}`}
       onClose={onClose}
       foot={
@@ -149,9 +152,8 @@ export function ReminderSheet({
         </>
       }
     >
-      <DrawerField
+      <ModalField
         label="What to do"
-        alone
         maxLength={200}
         value={what}
         placeholder={`Follow up with ${first}`}
@@ -166,20 +168,24 @@ export function ReminderSheet({
           }
         }}
       />
-      <DrawerField
-        label="On"
-        alone
-        type="date"
-        min={today}
-        value={day}
-        onChange={(event) => {
-          setDay(event.target.value);
-          unsent.set(kept.day, event.target.value);
-        }}
-      />
+      <div className="flex flex-col gap-1.5">
+        <span aria-hidden="true" className={FIELD_LABEL}>
+          On
+        </span>
+        <DateField
+          aria-label="On"
+          min={today}
+          value={day}
+          onChange={(picked) => {
+            setDay(picked);
+            unsent.set(kept.day, picked);
+          }}
+          className="w-full"
+        />
+      </div>
       <span className="text-faint leading-[1.45] text-ink-3">
         It shows on {first}'s page until then. Nothing goes to {first}.
       </span>
-    </Drawer>
+    </Modal>
   );
 }

@@ -14,7 +14,7 @@ import { bookWords, hasMoney, type Tally, useTally } from "../../api/worth";
 import { BookMark } from "../../components/book-mark";
 import { Icon } from "../../components/icon";
 import { OpenLayer } from "../../components/open-layer";
-import { Page, ReadFailed, Skeleton } from "../../components/page";
+import { Page, ReadFailed, Skeleton, Tabs } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import { SearchField } from "../../components/ui/search-field";
 import { bringIntoView } from "../../lib/scroll-into-view";
@@ -101,13 +101,13 @@ export function TrailPage() {
   const regionLabel = `Activity: ${TRAIL_TABS.find((t) => t.key === tab)?.label ?? "All"}`;
 
   return (
-    <Page title="Activity" measure="wide" className="@container">
-      <div className="-mt-6 flex flex-wrap items-start justify-between gap-x-4 gap-y-3 max-[760px]:-mt-4">
-        {!(trail.isError && !trail.data) && (
-          <p className="m-0 max-w-[540px] text-lead text-ink-3">{said.line}</p>
-        )}
-        {tally && <StatDoors tab={tab} tally={tally} />}
-      </div>
+    <Page
+      title="Activity"
+      measure="wide"
+      className="@container"
+      about={trail.isError && !trail.data ? undefined : said.line}
+      right={tally && <StatDoors tab={tab} tally={tally} />}
+    >
       <TrailBar
         tab={tab}
         counts={counts}
@@ -338,14 +338,15 @@ function StatDoors({ tab, tally }: { tab: TrailTab; tally: Tally }) {
     <div
       role="group"
       aria-label="This month's doors"
-      className="flex flex-wrap items-center gap-2 text-meta tabular-nums"
+      className="flex flex-wrap items-center gap-2 text-meta"
     >
       {(["grow", "save"] as const).map(
         (book) =>
           hasMoney(tally, book) && (
             <Door key={book} on={tab === book} onPress={() => pick(book)}>
-              <BookMark book={book} /> {book === "grow" ? "Grow" : "Save"}{" "}
-              <b className="font-medium text-ink">{bookWords(tally, book)}</b>
+              <BookMark book={book} />{" "}
+              <b className="font-medium text-ink">{bookWords(tally, book)}</b>{" "}
+              {book === "grow" ? "Grow" : "Save"}
             </Door>
           ),
       )}
@@ -393,41 +394,17 @@ function TrailBar({
   const countOf = (key: "all" | "actions" | "written" | "dismissed") =>
     key === "all" ? 0 : counts[key];
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-hair-2 pb-1">
-      <div
-        role="tablist"
-        aria-label="Activity sections"
-        className="flex flex-wrap items-center gap-1"
-      >
-        {SECTION_TABS.map((item) => {
-          const active = tab === item.key;
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <Tabs
+        tabs={SECTION_TABS.map((item) => {
           const count = countOf(item.key);
-          return (
-            <button
-              key={item.key}
-              data-raw="tab"
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => navigator.remember({ kind: item.key })}
-              className={cn(
-                "relative inline-flex items-center gap-1.5 px-2.5 pt-1.5 pb-2.5 text-body transition-colors",
-                active
-                  ? "font-medium text-ink after:absolute after:inset-x-2 after:-bottom-[5px] after:h-[2px] after:rounded-full after:bg-ink"
-                  : "font-normal text-ink-3 hover:text-ink",
-              )}
-            >
-              <span>{item.label}</span>
-              {count > 0 && (
-                <span className="rounded-full bg-paper-3 px-1.5 py-0.5 text-faint font-medium text-ink-2 tabular-nums">
-                  {count}
-                </span>
-              )}
-            </button>
-          );
+          return { ...item, ...(count > 0 ? { count } : {}) };
         })}
-      </div>
-      <div className="mb-1.5 ml-auto flex-none max-[640px]:basis-full">
+        current={tab}
+        onPick={(kind) => navigator.remember({ kind })}
+        label="Activity sections"
+      />
+      <div className="ml-auto flex-none max-[640px]:basis-full">
         <SearchField
           value={find}
           onValue={onFind}
@@ -474,7 +451,7 @@ function Door({
       aria-pressed={on}
       onClick={onPress}
       className={cn(
-        "inline-flex h-8 max-w-full items-center gap-1.5 rounded-[10px] px-3 text-left text-ink-2 transition-colors hover:bg-paper",
+        "inline-flex h-[30px] max-w-full items-center gap-1.5 rounded-full px-3 text-left text-ink-2 transition-colors hover:bg-paper",
         on
           ? "bg-paper-3 text-ink shadow-[inset_0_0_0_1px_var(--color-ink)]"
           : "bg-paper-2 shadow-[inset_0_0_0_1px_var(--color-hair)]",

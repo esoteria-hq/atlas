@@ -129,7 +129,7 @@ export function AreaBox({
             aria-label={`${START_KEY_NAME}: ${chosen?.title ?? ANYTHING}`}
             title={chosen?.title ?? ANYTHING}
             data-start-key=""
-            className="mb-[7px] max-w-[200px] self-end"
+            className="mb-[5px] max-w-[200px] self-end"
           >
             <span className="min-w-0 flex-1 truncate text-left">{chosen?.title ?? ANYTHING}</span>
             <Icon name="down" size="xs" className="size-2.5 text-ink-3" />

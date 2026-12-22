@@ -11,6 +11,8 @@ export {
   nextToday,
   startOf,
   timeOfDay,
+  timeStamp,
+  timeSpan,
   webLink,
 } from "./calendar-words";
 export { type DocKey, type DocRow, docsOf } from "./meeting-docs";

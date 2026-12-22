@@ -43,7 +43,7 @@ it("says the people its evidence names and what is at stake, and nothing for one
   const row = await screen.findByRole("article", { name: "Renewals closing soon" });
   const stakes = row.querySelector("[data-suggestion-stakes]");
   expect(stakes).toHaveTextContent("Dana Whitfield and Omar Reyes");
-  expect(stakes?.querySelector("[data-row-money]")).toHaveTextContent("Save $48,000");
+  expect(stakes?.querySelector("[data-row-money]")).toHaveTextContent("$48,000 Save");
   expect([...(stakes?.querySelectorAll("[data-face]") ?? [])].map((f) => f.textContent)).toEqual([
     "DW",
     "OR",
@@ -98,7 +98,7 @@ it("Atlas's suggestions are rows saying what it found, who, its area and when it
   expect(within(quarter).getByText("Sales")).toBeVisible();
   expect(within(quarter).getByText("Dana Whitfield")).toBeVisible();
   expect(
-    within(quarter).getByText("Would run every Monday at 9 am · first Mon 9:00 am"),
+    within(quarter).getByText("Would run every Monday at 9 am · first Mon 9 am"),
   ).toBeVisible();
   for (const key of ["Add routine", "Change it first", "Not now"])
     expect(within(quarter).getByRole("button", { name: key })).toBeEnabled();

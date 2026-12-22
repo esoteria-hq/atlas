@@ -265,14 +265,21 @@ export function runRows(r: Routine, now: Date, zone?: string | null): RunRow[] {
   return rows;
 }
 
-export function howOften(r: Pick<Routine, "schedule" | "cadence">): string {
+/** How often a routine runs; its time zone only when it isn't the user's (`own`, or this Mac's). */
+export function howOften(
+  r: Pick<Routine, "schedule" | "cadence">,
+  own?: string | null | undefined,
+): string {
+  const here = own ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const trigger = r.schedule?.trigger;
   if (trigger?.kind === "schedule") {
     const watching = watchingSaid(trigger);
-    return `${scheduleSaid(trigger.cron)}${trigger.timezone ? ` (${trigger.timezone})` : ""}${watching ? `, ${watching}` : ""}`;
+    const zone = trigger.timezone && trigger.timezone !== here ? ` (${trigger.timezone})` : "";
+    return `${scheduleSaid(trigger.cron)}${zone}${watching ? `, ${watching}` : ""}`;
   }
   if (trigger?.kind === "once") return "Once";
-  return eventSaid(trigger) ?? cap(r.cadence);
+  // The engine's own words for a built-in brief end in its zone too.
+  return eventSaid(trigger) ?? cap(r.cadence.replace(` (${here})`, ""));
 }
 
 /** The row's words for a schedule, at most 40 characters. */
@@ -305,10 +312,9 @@ function runsSaid(trigger: RoutineTrigger | null | undefined, nextAt: number | n
     weekday: "short",
     month: "short",
     day: "numeric",
-    ...(schedule ? {} : { hour: "numeric", minute: "2-digit" }),
     timeZone: timezone ?? undefined,
   });
-  return `${runs} · ${schedule ? "next " : ""}${next.replace(",", "").replace(/\s?(AM|PM)$/, (m) => m.toLowerCase())}`;
+  return `${runs} · ${schedule ? "next " : ""}${next.replace(",", "")}${schedule ? "" : `, ${clockIn(nextAt * 1000, timezone)}`}`;
 }
 
 export const PAGE_WORDS = {
@@ -398,7 +404,12 @@ export function summarySaid({
   const soonest = on
     .filter((r) => r.next && !r.stuck)
     .sort((a, b) => (a.next ?? "").localeCompare(b.next ?? "") || a.name.localeCompare(b.name))[0];
-  const running = on.length ? `${on.length} of your routines running` : "None of your routines on";
+  const all = on.length + ownOn;
+  const running = !on.length
+    ? "None of your routines on"
+    : ownOn
+      ? `${all} routines on, ${on.length} of them yours`
+      : `${all} ${routinesWord(all)} on`;
   return soonest?.next
     ? `${running} · next is ${soonest.name}, ${nextWhen(soonest.next, now, zone)}`
     : running;

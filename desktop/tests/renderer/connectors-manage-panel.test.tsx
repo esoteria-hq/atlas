@@ -83,7 +83,7 @@ describe("a custom connector's Manage panel", () => {
     expect(account).toHaveTextContent("OAuth sign-in");
     expect(account).toHaveTextContent("Off");
     expect(within(it).getByRole("button", { name: "Reconnect" })).toBeEnabled();
-    expect(within(it).getByRole("button", { name: "Add another account" })).toBeEnabled();
+    expect(within(it).getByRole("button", { name: "Add account" })).toBeEnabled();
     expect(within(it).getByRole("button", { name: "Disconnect" })).toHaveAttribute(
       "data-variant",
       "sever",
@@ -118,10 +118,12 @@ describe("a custom connector's Manage panel", () => {
   it("Reconnect and Add another account open their setup", async () => {
     const { user, panel } = await openCustom();
     await user.click(within(panel()).getByRole("button", { name: "Reconnect" }));
-    expect(await screen.findByRole("dialog", { name: "Reconnect custom MCP" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("dialog", { name: "Reconnect custom connector" }),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Close" }));
     await user.click(await screen.findByRole("button", { name: "Manage Company CRM" }));
-    await user.click(within(panel()).getByRole("button", { name: "Add another account" }));
+    await user.click(within(panel()).getByRole("button", { name: "Add account" }));
     expect(await screen.findByRole("dialog", { name: "Add another account" })).toBeInTheDocument();
   });
 

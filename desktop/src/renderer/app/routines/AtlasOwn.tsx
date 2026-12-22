@@ -25,12 +25,14 @@ const MARKS: Readonly<Record<string, IconName>> = {
 
 export function AtlasOwn({
   rows,
+  zone,
   lastOf,
   onSet,
   onLatest,
   onConnect,
 }: {
   rows: readonly Routine[];
+  zone?: string | null | undefined;
   lastOf: (r: Routine) => string | null;
   onSet: (r: Routine, on: boolean) => void;
   onLatest: (r: Routine) => void;
@@ -78,19 +80,30 @@ export function AtlasOwn({
             return (
               <li
                 key={r.id}
-                className="flex gap-3 border-t border-hair-2 py-3"
+                className="flex flex-col gap-1.5 border-t border-hair-2 py-3.5"
                 {...(morning ? { "data-ui-anchor": "morning-brief" } : {})}
               >
-                <span className="grid size-[30px] flex-none place-items-center rounded-[10px] bg-paper-3 text-ink-2">
-                  <Icon name={r.display?.icon ?? MARKS[r.id] ?? "repeat"} size="s" />
-                </span>
-                <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
-                  <span className={cn("text-body font-medium", !r.on && "text-ink-3")}>
+                <div className="flex items-center gap-2.5">
+                  <Icon
+                    name={r.display?.icon ?? MARKS[r.id] ?? "repeat"}
+                    size="s"
+                    className="flex-none text-ink-2"
+                  />
+                  <span
+                    className={cn("min-w-0 flex-1 text-body font-medium", !r.on && "text-ink-3")}
+                  >
                     {r.name}
                   </span>
-                  <span className="text-meta text-ink-3">{howOften(r)}</span>
-                  <span className="text-faint text-ink-2">{line}</span>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                  {morning ? (
+                    <MorningBriefSwitch />
+                  ) : (
+                    <Switch on={r.on} onFlip={() => onSet(r, !r.on)} label={r.name} />
+                  )}
+                </div>
+                <div className="flex flex-col gap-0.5 text-meta">
+                  <span className="text-ink-3">{howOften(r, zone)}</span>
+                  <span className="text-ink-2">{line}</span>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                     {morning && <MorningBriefTime />}
                     {r.id === PRE_MEETING && <PreMeetingWhen />}
                     {r.id === POST_MEETING && <PostMeetingWhat />}
@@ -109,7 +122,7 @@ export function AtlasOwn({
                       r.hasRuns && (
                         <Button
                           type="button"
-                          variant="ghost"
+                          variant="quiet"
                           size="sm"
                           {...ROVING_ROW}
                           aria-label={`${PAGE_WORDS.latest}: ${r.name}`}
@@ -121,11 +134,6 @@ export function AtlasOwn({
                     )}
                   </div>
                 </div>
-                {morning ? (
-                  <MorningBriefSwitch />
-                ) : (
-                  <Switch on={r.on} onFlip={() => onSet(r, !r.on)} label={r.name} />
-                )}
               </li>
             );
           })}

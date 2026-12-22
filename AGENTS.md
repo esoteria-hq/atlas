@@ -21,6 +21,9 @@ and after screenshots for UI changes). End your reply with what is done and what
 For questions, investigations, or design previews, stay read-only until the developer asks to
 build or fix.
 
+Before drawing or changing anything the user sees, read [the design reference](docs/design.md): the
+one part for each job, and how it looks and behaves.
+
 Use the [README](README.md) to install the checkout's dependencies.
 
 When bringing in third-party material, keep its license and attribution with

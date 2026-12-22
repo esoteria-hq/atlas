@@ -39,7 +39,7 @@ export function FilledListTile({
         meta={
           <>
             <Icon name="grid" size="xs" className="size-3.5" />
-            <span className="tabular-nums">{rows}</span>
+            <span>{rows}</span>
             <span>{age}</span>
           </>
         }
@@ -50,10 +50,7 @@ export function FilledListTile({
               <span className="truncate">{LIST_VIEW.columns[column.id]}</span>
               <span
                 data-working={column.filling || undefined}
-                className={cn(
-                  "flex-none tabular-nums",
-                  column.filling ? "text-work" : "text-ink-3",
-                )}
+                className={cn("flex-none", column.filling ? "text-work" : "text-ink-3")}
               >
                 {column.filling ? LIST_VIEW.filling : LIST_VIEW.filled(column.filled, column.total)}
               </span>

@@ -76,13 +76,13 @@ describe("Home's Today's output", () => {
     expect(found).toHaveTextContent(/^Contoso is ready to expand to the EU team/);
     expect(found).not.toHaveTextContent(/Found|Weekly prospects routine/);
     expect(found).toHaveAccessibleDescription(/^Found, Weekly prospects routine/);
-    expect(found).toHaveTextContent("Grow $14,000");
+    expect(found).toHaveTextContent("$14,000 Grow");
     expect(wrote).not.toHaveTextContent(/Wrote/);
     expect(wrote).toHaveAccessibleDescription(/^Wrote, Routine report/);
     expect(wrote).not.toHaveTextContent(/Grow|Save|Answer/);
     expect(emailed).toHaveTextContent(`Allowed by your rule “${RULE}”`);
     expect(emailed).not.toHaveTextContent(/Did ·/);
-    expect(emailed).toHaveTextContent("Grow $48,000");
+    expect(emailed).toHaveTextContent("$48,000 Grow");
     expect(moved).not.toHaveTextContent(/Auto Review/i);
     expect(moved).not.toHaveAccessibleDescription(/Auto Review/i);
     expect(moved).toHaveAccessibleDescription(/^Did, /);
@@ -583,7 +583,7 @@ describe("Home's Today's output", () => {
     });
     await eventually(() =>
       expect(within(region).getByRole("button", { name: /^Moved Globex/ })).toHaveTextContent(
-        "Save $1,200",
+        "$1,200 Save",
       ),
     );
   });

@@ -12,7 +12,7 @@ const DropdownMenuTrigger = Primitive.Trigger;
 type MenuLook = "plain" | "rail";
 
 const LOOKS: Record<MenuLook, { panel: string; row: string }> = {
-  plain: { panel: "bg-paper p-1", row: "h-8 rounded-[6px] text-meta text-ink" },
+  plain: { panel: "bg-paper-2 p-1", row: "h-8 rounded-[6px] text-meta text-ink" },
   rail: {
     panel: "bg-paper-2 p-1.5",
     row: "h-[34px] rounded-md text-body text-ink-2 data-[highlighted]:text-ink aria-[current=page]:bg-paper-3 aria-[current=page]:font-medium aria-[current=page]:text-ink",
@@ -36,7 +36,8 @@ function DropdownMenuContent({
           align={align}
           data-look={look}
           className={cn(
-            "z-61 flex min-w-[176px] flex-col rounded-inset shadow-pop",
+            // Over a window (z-70), which may hold its key, and under a toast (z-80).
+            "z-75 flex min-w-[176px] flex-col rounded-inset shadow-pop",
             LOOKS[look].panel,
             className,
           )}

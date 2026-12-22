@@ -201,7 +201,7 @@ def test_never_on_the_card_runs_nothing_and_never_allow_refuses_from_then_on(
         [never] = [c for c in cards if c["id"] == card["id"]]
         assert never["lifecycle"]["problem"] == (
             "You chose Never allow for commands on that computer, so nothing ran, and none will"
-            " until Execution is changed in the Commands drawer (Connectors, Add an app, the"
+            " until Execution is changed in the Commands window (Connectors, Add an app, the"
             " Commands tile)."
         )
 
@@ -212,7 +212,7 @@ def test_never_on_the_card_runs_nothing_and_never_allow_refuses_from_then_on(
 
     refused = json.loads(result_item(fake_openai, "call-2")["output"])["error"]
     assert "Never allow" in refused
-    assert "change Execution in Atlas there, in the Commands drawer" in refused
+    assert "change Execution in Atlas there, in the Commands window" in refused
     assert nothing_asked
 
 

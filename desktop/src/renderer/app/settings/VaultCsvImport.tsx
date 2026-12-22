@@ -1,17 +1,17 @@
-// Local CSV password import drawer for Settings › Vault.
+// Local CSV password import window for Settings › Vault.
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import type { VaultEntry } from "../../../contract/generated";
 import { reason } from "../../../shared/engine-client";
 import { useVaultApi } from "../../api/engine-vault";
 import { VAULT_KEY, VAULT_STATUS_KEY } from "../../api/vault-reads";
-import { Drawer } from "../../components/drawer";
+import { Modal } from "../../components/modal";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 import { type CsvImportPreview, MAX_CSV_BYTES, parsePasswordCsv } from "./vault-csv";
 
-export function ImportCsvDrawer({
+export function ImportCsvModal({
   existing,
   onClose,
 }: {
@@ -86,14 +86,18 @@ export function ImportCsvDrawer({
 
   const readyCount = preview?.ready.length ?? 0;
   return (
-    <Drawer
+    <Modal
       title="Import logins from CSV"
       sub="Reads exports from 1Password, Chrome, Edge, Bitwarden, Safari, Firefox, or LastPass."
       onClose={onClose}
       foot={
         <>
+          <Button type="button" disabled={importing} onClick={onClose}>
+            Cancel
+          </Button>
           <Button
             type="button"
+            variant="primary"
             disabled={importing || readyCount === 0}
             onClick={() => void runImport()}
           >
@@ -102,9 +106,6 @@ export function ImportCsvDrawer({
               : readyCount > 0
                 ? `Import ${readyCount} ${readyCount === 1 ? "login" : "logins"}`
                 : "Import"}
-          </Button>
-          <Button type="button" variant="ghost" disabled={importing} onClick={onClose}>
-            Cancel
           </Button>
         </>
       }
@@ -166,6 +167,6 @@ export function ImportCsvDrawer({
           )}
         </div>
       )}
-    </Drawer>
+    </Modal>
   );
 }

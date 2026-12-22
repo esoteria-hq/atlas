@@ -60,7 +60,7 @@ async function openVaultCards(entries = seedPaymentEntries()) {
   const page = await openMainWindow({ engine });
   const section = await settingsTo(page.user, "Vault");
   const nav = await within(section).findByRole("radiogroup", { name: "Vault sections" });
-  await page.user.click(within(nav).getByRole("radio", { name: /Cards \(/i }));
+  await page.user.click(within(nav).getByRole("radio", { name: /Cards \d/i }));
   if (entries.length > 0) {
     await screen.findByRole("list", { name: "Payment cards" });
   } else {

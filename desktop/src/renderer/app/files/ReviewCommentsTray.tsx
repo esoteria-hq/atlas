@@ -168,7 +168,7 @@ export function ReviewCommentsTray({
       className="flex flex-col gap-2.5 rounded-paper border border-hair-2 bg-paper p-3"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-meta font-medium text-ink tabular-nums">{countLabel}</span>
+        <span className="text-meta font-medium text-ink">{countLabel}</span>
         <Button type="button" variant="ghost" size="sm" className="ml-auto" onClick={onClear}>
           Clear
         </Button>

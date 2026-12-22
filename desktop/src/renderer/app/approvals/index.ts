@@ -10,4 +10,5 @@ export { WorthLine } from "./WorthLine";
 export { FigureSource } from "./FigureSource";
 export { Lines } from "./card-parts";
 export { appOf } from "./lost-app";
+export { useCardState } from "./CardActionState";
 export { ICON as CARD_ICON } from "./card-view-parts";

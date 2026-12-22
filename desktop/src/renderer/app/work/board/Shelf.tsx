@@ -130,7 +130,7 @@ export function RowShelf({
   children: ReactNode;
 }) {
   return (
-    <div data-shelf={id} className="max-w-[760px]">
+    <div data-shelf={id}>
       <HomeSection label={label} {...(count !== undefined ? { count } : {})}>
         {children}
       </HomeSection>

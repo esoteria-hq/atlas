@@ -159,7 +159,7 @@ export function MacManage({
 }
 
 /** The Status and macOS access rows in each state: `working` is what one that's on says, as every
- * connector's drawer says it (`statusOf`); `refused` is what macOS hasn't allowed. */
+ * connector's window says it (`statusOf`); `refused` is what macOS hasn't allowed. */
 function rowWords(
   state: MacAppState,
   { working, refused, gated }: { working: string; refused: string; gated: boolean },

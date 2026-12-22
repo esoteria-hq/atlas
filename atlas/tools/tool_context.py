@@ -28,6 +28,7 @@ from atlas.tools.proposed_cards import Proposal
 from atlas.tools.services import (
     CloudComputerAccess,
     DeviceLine,
+    PlanPictureMaker,
     ProviderAccess,
     SubscriptionWebSearch,
     Transcriber,
@@ -231,6 +232,8 @@ class ServiceContext:
     cloud_computer: CloudComputerAccess | None = None
     web: WebSearch | None = None
     subscription_web: SubscriptionWebSearch | None = None
+    # The user's ChatGPT plan, which makes pictures where no image model is set up.
+    plan_pictures: PlanPictureMaker | None = None
     transcriber: Transcriber | None = None
     devices: DeviceLine | None = None
     look_at: Look | None = None

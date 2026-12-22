@@ -39,7 +39,7 @@ describe("Routines", () => {
     await openRoutines();
     await screen.findByRole("region", { name: "Your routines" });
     expect(
-      screen.getByText("1 of your routines running · next is Monday market read, Mon 7:00 am"),
+      screen.getByText("4 routines on, 1 of them yours · next is Monday market read, Mon 7 am"),
     ).toBeInTheDocument();
   });
 
@@ -59,11 +59,11 @@ describe("Routines", () => {
     );
     const market = await screen.findByRole("button", { name: "Monday market read" });
     const row = rowOf("Monday market read");
-    expect(within(row).getByText("Every Monday at 7 am · next Mon 7:00 am")).toBeVisible();
+    expect(within(row).getByText("Every Monday at 7 am · next Mon 7 am")).toBeVisible();
     expect(within(row).getByText("Last run Mon 7:02 am · Wrote the market page")).toBeVisible();
     expect(within(row).getByText("Sales")).toBeVisible();
     expect(market).toHaveAccessibleDescription(
-      /Reads the six market sources and writes the market page\..*next Mon 7:00 am.*Last run Mon 7:02 am/,
+      /Reads the six market sources and writes the market page\..*next Mon 7 am.*Last run Mon 7:02 am/,
     );
     const cold = rowOf("Deals gone cold");
     expect(within(cold).getByText("Every Friday at 4 pm · off")).toBeVisible();
@@ -545,7 +545,7 @@ describe("Routines", () => {
     expect(
       within(sheet).getByRole("textbox", { name: "What should Atlas do, and when?" }),
     ).toHaveValue(
-      "Every Monday at 7 am, reads the six market sources and writes the market page. Stop on October 31, 2026 at 5:30 PM.",
+      "Every Monday at 7 am, reads the six market sources and writes the market page. Stop on October 31, 2026 at 5:30 pm.",
     );
   });
 
@@ -589,7 +589,7 @@ describe("Routines", () => {
       within(sheet).getByText("Reads the six market sources and writes the market page."),
     ).toBeInTheDocument();
     expect(within(sheet).getByText("Every Monday at 7 am")).toBeInTheDocument();
-    expect(within(sheet).getByText("Mon 7:00 am")).toBeInTheDocument();
+    expect(within(sheet).getByText("Mon 7 am")).toBeInTheDocument();
     expect(within(sheet).getByText("When you stop it")).toBeInTheDocument();
     const runs = within(sheet).getByRole("list", { name: "Recent runs" });
     expect(within(runs).getByText("Wrote the market page")).toBeInTheDocument();

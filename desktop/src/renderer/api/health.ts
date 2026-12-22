@@ -21,7 +21,7 @@ export interface ModelHealthAlert {
   resetsAt: number | null;
 }
 
-/** What broke when a connected app's sign-in stopped: Reconnect opens its drawer. */
+/** What broke when a connected app's sign-in stopped: Reconnect opens its window. */
 interface ConnectionHealthAlert {
   kind: "connection";
   /** What broke: "Atlas lost access to your Google mail". */

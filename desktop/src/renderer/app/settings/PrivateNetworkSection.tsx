@@ -12,7 +12,7 @@ import type {
 import type { EngineClient } from "../../../shared/engine-client";
 import { answerOf } from "../../api";
 import { EngineContext } from "../../api/engine-context";
-import { Drawer, DrawerField, DrawerText } from "../../components/drawer";
+import { Modal, ModalField, ModalText } from "../../components/modal";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
@@ -647,7 +647,7 @@ function AddCaCertificateDialog({
   };
 
   return (
-    <Drawer
+    <Modal
       title="Add CA certificate"
       sub={
         <span className="text-faint text-ink-3">
@@ -672,9 +672,8 @@ function AddCaCertificateDialog({
         </>
       }
     >
-      <DrawerField
+      <ModalField
         label="Certificate label (optional)"
-        alone
         value={label}
         disabled={locked}
         placeholder="Corporate Root CA"
@@ -684,7 +683,7 @@ function AddCaCertificateDialog({
           setError(null);
         }}
       />
-      <DrawerText
+      <ModalText
         label="CA certificate PEM"
         rows={6}
         value={pem}
@@ -716,6 +715,6 @@ function AddCaCertificateDialog({
           </div>
         </div>
       )}
-    </Drawer>
+    </Modal>
   );
 }

@@ -170,17 +170,17 @@ describe("the site view", () => {
     expect(document.querySelector("[data-site-view-state]")).toBeNull();
   });
 
-  it("holds exactly one orb while a job is under way, inside that job's row; the state under the name is words only", async () => {
+  it("holds exactly one set of dots while a job is under way, inside that job's row; the state under the name is words only", async () => {
     acrossChats(JOBS);
     const { container } = drawSites(<SiteView site="Quote builder" onClose={() => {}} />);
     await waitFor(() => expect(rows()).toHaveLength(6));
     const state = container.querySelector("[data-site-view-head] [data-site-view-state]");
     expect(state).toHaveTextContent(/^Atlas is on it\.$/);
     expect(state?.classList).toContain("text-ink-3");
-    expect(state?.querySelector("canvas, [data-orb]")).toBeNull();
-    const orbs = container.querySelectorAll("canvas, [data-orb]");
-    expect(orbs).toHaveLength(1);
-    expect(orbs[0]?.closest("[data-change]")).toHaveAttribute("data-change", "new");
+    expect(state?.querySelector("[data-working-dots]")).toBeNull();
+    const dots = container.querySelectorAll("[data-working-dots]");
+    expect(dots).toHaveLength(1);
+    expect(dots[0]?.closest("[data-change]")).toHaveAttribute("data-change", "new");
   });
 
   it("with no picture, puts the summary its tile shows between the head and Changes, held to the rows and cut at three lines", async () => {
@@ -277,7 +277,7 @@ describe("the site view", () => {
       expect(medium(id)).toBe(false);
   });
 
-  it("says time worked and wears the orb only on a job under way", async () => {
+  it("says time worked and wears the dots only on a job under way", async () => {
     acrossChats(JOBS);
     drawSites(<SiteView site="Quote builder" onClose={() => {}} />);
     await waitFor(() => expect(rows()).toHaveLength(6));

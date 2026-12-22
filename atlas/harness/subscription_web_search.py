@@ -313,14 +313,6 @@ async def _search_codex(
     )
 
 
-async def _decline_request(opened: codex_program.Opened, message: JsonObject) -> None:
-    method = str(message.get("method") or "")
-    if (declined := codex_program.DECLINE.get(method)) is not None:
-        await opened.connection.answer(message["id"], declined)
-    else:
-        await opened.connection.refuse(message["id"], codex_program.DECLINED)
-
-
 async def _run_codex_search(opened: codex_program.Opened, prompt: str) -> str:
     thread_id, _ = await codex_program.start_thread(opened, [], _SEARCH_INSTRUCTIONS)
     turn = await opened.connection.request(
@@ -340,7 +332,7 @@ async def _run_codex_search(opened: codex_program.Opened, prompt: str) -> str:
         if message is None:
             raise SubscriptionSearchError("Codex web search ended before finishing.")
         if "id" in message:
-            await _decline_request(opened, message)
+            await codex_program.decline(opened, message)
             continue
         if not codex_wire.matches_turn(message, thread_id, turn_id):
             continue

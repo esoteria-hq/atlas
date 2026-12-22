@@ -9,6 +9,39 @@ export const BOOK = {
   save: { icon: "shield", word: "Save", tone: "text-ink", dot: "bg-save" },
 } as const;
 
+/** Money as every row draws it: its dot, the figure, then its word unless the row has no room. */
+export function Money({
+  book,
+  figure,
+  word = false,
+  className,
+}: {
+  book: Book;
+  figure: string;
+  word?: boolean;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex flex-none items-center gap-1.5 text-faint whitespace-nowrap",
+        className,
+      )}
+    >
+      {word ? (
+        <span
+          aria-hidden="true"
+          className={cn("size-[7px] flex-none rounded-full", BOOK[book].dot)}
+        />
+      ) : (
+        <BookMark book={book} />
+      )}
+      <span className="font-bold text-ink">{figure}</span>
+      {word && <span className="font-medium text-ink-2">{BOOK[book].word}</span>}
+    </span>
+  );
+}
+
 export function BookMark({ book, className }: { book: Book; className?: string }) {
   return (
     <>

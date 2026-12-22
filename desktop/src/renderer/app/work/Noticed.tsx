@@ -36,7 +36,6 @@ import { MOST_SUBJECT_FACES } from "./starter-subject";
 import { ADD_ROUTINE, NOT_NOW, SECTION } from "./work-words";
 
 export const MOST_NOTICED = 2;
-export const CARD_WIDTH = "max-w-[760px]";
 
 /** The people the engine's evidence names, read defensively: up to three. */
 export function subjectsOf(opening: object): string[] {
@@ -205,7 +204,7 @@ function OpeningCard({
     settle(moves.add);
   };
   return (
-    <div className={cn("my-2", CARD_WIDTH)}>
+    <div className="my-2">
       <OpenLayer onClose={onClose}>
         <div
           ref={place}

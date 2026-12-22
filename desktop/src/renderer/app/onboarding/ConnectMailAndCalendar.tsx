@@ -12,8 +12,8 @@ import { Chip } from "../../components/ui/chip";
 import { useEngineComputer, useSelfHosted } from "../../api/self-hosted";
 import { ChoiceRow } from "../first-launch";
 import { useSignInHere } from "../cards/use-sign-in-here";
-import { NoticeDrawer, SignInProblemNote } from "../connectors";
-import { MemoryImportDrawer } from "../memory";
+import { NoticeModal, SignInProblemNote } from "../connectors";
+import { MemoryImportModal } from "../memory";
 import { OnboardingProgress } from "./OnboardingProgress";
 import type { MailOffer, MailProvider, PageProgress } from "./steps";
 
@@ -67,7 +67,7 @@ export function ConnectMailAndCalendar({
       <Button variant="ghost" size="sm" onClick={() => setImportingMemory(true)}>
         Import memory from ChatGPT, Claude, or Grok
       </Button>
-      {importingMemory && <MemoryImportDrawer onClose={() => setImportingMemory(false)} />}
+      {importingMemory && <MemoryImportModal onClose={() => setImportingMemory(false)} />}
     </TakeoverFrame>
   );
 }
@@ -115,7 +115,7 @@ function MailRow({ offer }: { offer: MailOffer }) {
         Connect
       </Button>
       {signIn.asking && (
-        <NoticeDrawer c={signIn.asking} onAgree={signIn.agree} onBack={signIn.back} />
+        <NoticeModal c={signIn.asking} onAgree={signIn.agree} onBack={signIn.back} />
       )}
     </ChoiceRow>
   );

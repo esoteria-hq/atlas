@@ -10,6 +10,7 @@ import { toast } from "../../components/toast";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { sectionLabel } from "./nav";
+import { PageOrb } from "./PageOrb";
 import { useSetTopBarEndSlot, useShellMeta } from "./screen-meta";
 import { comingBack } from "./keep-place";
 import { useHealth } from "../../api/health";
@@ -113,6 +114,7 @@ export function TopBar({
       <BarLine />
       <TalkKey />
       <div ref={setEndSlot} className="no-drag flex flex-none items-center gap-1 empty:hidden" />
+      <PageOrb />
     </header>
   );
 }

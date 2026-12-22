@@ -77,7 +77,7 @@ describe("the prototype's header and cites", () => {
       "Rewritten 11:30 pm yesterday",
     );
     expect(rewriteWords({ rewrittenAt: at(21), nextAt: clock(28, 0, 30) }, now)).toBe(
-      "Rewritten 7:00 am Mon Sep 21 · next 12:30 am Mon Sep 28",
+      "Rewritten 7 am Mon Sep 21 · next 12:30 am Mon Sep 28",
     );
     expect(rewriteWords({ ...hourly, rewrittenAt: null }, now)).toBe("");
   });
@@ -197,7 +197,7 @@ describe("the prototype's header and cites", () => {
       at: wrote,
     };
     expect(learnedCite({ ...line, source: inWhatsApp }, now)).toBe(
-      "what you wrote on your Mac in WhatsApp “Dana Reyes”, 8:00 pm · Today",
+      "what you wrote on your Mac in WhatsApp “Dana Reyes”, 8 pm · Today",
     );
     expect(citeOf({ ...inWhatsApp, computer: "PC" }, wrote, now)).toBe(
       "what you wrote on your PC in WhatsApp “Dana Reyes”, today",

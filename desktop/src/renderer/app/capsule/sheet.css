@@ -289,7 +289,6 @@ article + .sheet-card {
   align-items: center;
   gap: 6px;
   font: 500 12px/18px var(--font);
-  font-variant-numeric: tabular-nums;
   color: var(--ink);
   padding: 1px 8px;
   border-radius: 999px;
@@ -381,13 +380,8 @@ article + .sheet-card {
 
 .sheet-act[data-quiet] {
   background: #fff;
-  color: #3f3d46;
-  box-shadow:
-    inset 0 1px 0 #fff,
-    inset 0 -1px 0 rgba(18, 17, 23, 0.04),
-    0 0 0 1px rgba(18, 17, 23, 0.14),
-    0 1px 2px rgba(18, 17, 23, 0.07),
-    0 3px 8px -4px rgba(18, 17, 23, 0.1);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px rgba(18, 17, 23, 0.15);
 }
 
 .sheet-card:has(.sheet-act[data-quiet]) {
@@ -396,9 +390,7 @@ article + .sheet-card {
 
 .sheet-act[data-quiet]:not(:disabled):active {
   background: #f0eff3;
-  box-shadow:
-    inset 0 1px 2px rgba(18, 17, 23, 0.12),
-    0 0 0 1px rgba(18, 17, 23, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(18, 17, 23, 0.26);
 }
 
 .sheet-chip:active,
@@ -426,12 +418,7 @@ article + .sheet-card {
   .sheet-act[data-quiet]:not(:disabled):hover {
     background: #fff;
     color: var(--ink);
-    box-shadow:
-      inset 0 1px 0 #fff,
-      inset 0 -1px 0 rgba(18, 17, 23, 0.04),
-      0 0 0 1px rgba(18, 17, 23, 0.2),
-      0 2px 3px rgba(18, 17, 23, 0.08),
-      0 8px 16px -8px rgba(18, 17, 23, 0.18);
+    box-shadow: inset 0 0 0 1px rgba(18, 17, 23, 0.26);
   }
   .sheet-chip[aria-checked="true"]:hover,
   .sheet-act:not(:disabled):hover {
@@ -615,7 +602,7 @@ article + .sheet-card {
   height: 24px;
   object-fit: cover;
   border-radius: 5px;
-  border: 1px solid color-mix(in srgb, var(--grow) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ink) 24%, transparent);
   flex: none;
 }
 
@@ -668,6 +655,6 @@ article + .sheet-card {
 }
 
 .sheet-point-input:focus {
-  border-color: var(--grow);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--grow) 22%, transparent);
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
 }

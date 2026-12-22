@@ -145,6 +145,7 @@ CODEX_MAY = frozenset(
     {"userMessage", "agentMessage", "reasoning", "plan", "contextCompaction", "dynamicToolCall"}
 )
 CODEX_SEARCH_MAY = CODEX_MAY | frozenset({"webSearch"})
+CODEX_PICTURE_MAY = CODEX_MAY | frozenset({"imageGeneration"})
 DECLINE: dict[str, JsonObject] = {
     "item/commandExecution/requestApproval": {"decision": "decline"},
     "item/fileChange/requestApproval": {"decision": "decline"},
@@ -300,7 +301,7 @@ _SAFE_CATALOG_FIELDS = (
 )
 
 
-def _codex_home(sign_in: SignInFolder) -> Path:
+def codex_home(sign_in: SignInFolder) -> Path:
     if sign_in == "atlas":
         return paths.plan_sign_in_dir("chatgpt")
     env_home = os.environ.get("CODEX_HOME", "").strip()
@@ -308,7 +309,7 @@ def _codex_home(sign_in: SignInFolder) -> Path:
 
 
 def _models_cache_entries(sign_in: SignInFolder) -> list[JsonObject]:
-    cache_path = _codex_home(sign_in) / "models_cache.json"
+    cache_path = codex_home(sign_in) / "models_cache.json"
     try:
         raw: object = json.loads(cache_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -387,16 +388,30 @@ def _search_arguments(
     return ['web_search="live"' if item == 'web_search="disabled"' else item for item in argv]
 
 
+def _picture_arguments(
+    codex: Path,
+    models: Path,
+    chosen_model: str | None = None,
+    *,
+    sign_in: SignInFolder = "program",
+) -> list[str]:
+    """`codex app-server` with every tool of its own off but the one that makes pictures."""
+    argv = arguments(codex, models, chosen_model, "low", sign_in=sign_in)
+    at = argv.index("image_generation")
+    return [*argv[: at - 1], *argv[at + 1 :]]
+
+
 def write_models(
     folder: Path,
     chosen_model: str | None = None,
     effort: Effort | None = None,
     *,
     sign_in: SignInFolder = "program",
-    allow_web_search: bool = False,
+    but: JsonObject | None = None,
 ) -> Path:
     """The model entry Codex reads, written in `folder`: starts from Atlas's isolated `MODEL_ENTRY`
-    and overlays only safe capability metadata from Codex's `models_cache.json` when present."""
+    and overlays only safe capability metadata from Codex's `models_cache.json` when present, then
+    `but`."""
     models = folder / "models.json"
     slug = model(chosen_model)
     cached = _cached_catalog_entry(slug, sign_in) or {}
@@ -407,8 +422,7 @@ def write_models(
         "slug": slug,
         "default_reasoning_level": _effective_effort(effort, chosen_model, sign_in=sign_in),
     }
-    if allow_web_search:
-        entry["supports_search_tool"] = True
+    entry.update(but or {})
     models.write_text(json.dumps({"models": [entry]}), encoding="utf-8")
     return models
 
@@ -453,6 +467,15 @@ def own_tool_label(item: JsonObject) -> str:
     if isinstance(tool, str) and tool:
         return f"{kind} ({tool})"
     return kind
+
+
+async def decline(codex: Opened, message: JsonObject) -> None:
+    """Refuse what `codex` asks of Atlas while it does one thing on its own (a search, a
+    picture)."""
+    if (declined := DECLINE.get(str(message.get("method") or ""))) is not None:
+        await codex.connection.answer(message["id"], declined)
+    else:
+        await codex.connection.refuse(message["id"], DECLINED)
 
 
 async def start_thread(
@@ -545,8 +568,28 @@ async def opened_for_search(
     chosen_model: str | None = None,
 ) -> AsyncGenerator[Opened]:
     """Open an isolated read-only `codex app-server` with only Codex's live web search enabled."""
-    models_path = write_models(folder, chosen_model, "low", sign_in=sign_in, allow_web_search=True)
+    models_path = write_models(
+        folder, chosen_model, "low", sign_in=sign_in, but={"supports_search_tool": True}
+    )
     argv = _search_arguments(codex, models_path, chosen_model, sign_in=sign_in)
+    async with _open_session(argv, folder, sign_in) as session:
+        yield session
+
+
+@asynccontextmanager
+async def opened_for_pictures(
+    codex: Path,
+    folder: Path,
+    sign_in: SignInFolder,
+    *,
+    chosen_model: str | None = None,
+) -> AsyncGenerator[Opened]:
+    """Open an isolated read-only `codex app-server` with only Codex's own picture tool enabled,
+    which Codex offers only a model said to take pictures: the turn ends before it is shown one."""
+    models_path = write_models(
+        folder, chosen_model, "low", sign_in=sign_in, but={"input_modalities": ["text", "image"]}
+    )
+    argv = _picture_arguments(codex, models_path, chosen_model, sign_in=sign_in)
     async with _open_session(argv, folder, sign_in) as session:
         yield session
 

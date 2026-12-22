@@ -5,11 +5,11 @@ import type { VaultLogin } from "../../../contract/generated";
 import { reason } from "../../../shared/engine-client";
 import { useEngine } from "../../api/engine-context";
 import { useVaultApi } from "../../api/engine-vault";
-import { DrawerField, DrawerFields, DrawerText } from "../../components/drawer";
+import { ModalField, ModalFields, ModalText } from "../../components/modal";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
-import { VAULT_ROW, VaultDrawer, lines } from "./vault-parts";
+import { VAULT_ROW, VaultModal, lines } from "./vault-parts";
 
 export const loginName = (login: VaultLogin) =>
   login.nickname || (login.sites[0] ?? "").replace(/^https?:\/\//, "");
@@ -113,7 +113,7 @@ function generatePassword(length = 20): string {
   return chars.join("");
 }
 
-export function LoginDrawer({
+export function LoginModal({
   saved,
   onClose,
 }: {
@@ -137,7 +137,7 @@ export function LoginDrawer({
   };
   const complete = login.sites.length > 0 && !!login.username && (!!saved || !!password);
   return (
-    <VaultDrawer
+    <VaultModal
       title={saved ? `Edit ${loginName(saved.login)}` : "New login"}
       ready={complete}
       write={() =>
@@ -160,20 +160,20 @@ export function LoginDrawer({
       done={`Saved the ${login.nickname || login.sites[0]} login in your Vault.`}
       onClose={onClose}
     >
-      <DrawerText
+      <ModalText
         label="Sites"
         hint="One a line, such as acme.com."
         value={sites}
         onChange={(event) => setSites(event.target.value)}
       />
-      <DrawerFields>
-        <DrawerField
+      <ModalFields>
+        <ModalField
           label="Username"
           autoComplete="off"
           value={username}
           onChange={(event) => setUsername(event.target.value)}
         />
-        <DrawerField
+        <ModalField
           label={saved ? "New password" : "Password"}
           type={showPassword ? "text" : "password"}
           autoComplete="new-password"
@@ -202,12 +202,12 @@ export function LoginDrawer({
             Generate password
           </Button>
         </div>
-        <DrawerField
+        <ModalField
           label="Nickname"
           value={nickname}
           onChange={(event) => setNickname(event.target.value)}
         />
-        <DrawerField
+        <ModalField
           label="Authenticator key (2FA)"
           type="password"
           autoComplete="off"
@@ -237,14 +237,13 @@ export function LoginDrawer({
             </Button>
           </div>
         )}
-      </DrawerFields>
-      <DrawerField
+      </ModalFields>
+      <ModalField
         label="When to use"
-        alone
         placeholder="Work login"
         value={hint}
         onChange={(event) => setHint(event.target.value)}
       />
-    </VaultDrawer>
+    </VaultModal>
   );
 }

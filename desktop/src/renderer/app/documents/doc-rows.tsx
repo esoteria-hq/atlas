@@ -33,7 +33,7 @@ export function DocRow({
         </span>
       }
       line={line || undefined}
-      end={<span className="text-faint text-ink-3 tabular-nums">{when}</span>}
+      end={<span className="text-faint text-ink-3">{when}</span>}
       label={unreadName(heading, !read)}
       description={[topLine(doc), doc.origin?.from, doc.line, when].filter(Boolean).join(", ")}
       onOpen={() => onOpen(doc.id)}

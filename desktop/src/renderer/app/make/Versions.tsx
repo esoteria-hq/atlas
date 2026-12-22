@@ -39,8 +39,8 @@ export function Versions({
               aria-pressed={on}
               onClick={() => onSelect(version.id)}
               className={cn(
-                "inline-flex h-6 items-center justify-center rounded-full px-2.5 text-label font-medium tabular-nums transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
-                on ? "bg-paper-2 text-ink shadow-(--shadow-sheet)" : "text-ink-3 hover:text-ink",
+                "inline-flex h-6 items-center justify-center rounded-full px-2.5 text-label font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+                on ? "bg-segment text-ink shadow-(--shadow-sheet)" : "text-ink-3 hover:text-ink",
               )}
             >
               v{number}

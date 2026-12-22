@@ -1,16 +1,16 @@
 // Chat activity: thinking time and expandable tool steps, how many are done and how long they took.
 import { useEffect, useState } from "react";
 import { Icon } from "../../components/icon";
-import { Orb } from "../../components/orb/Orb";
+import { WorkingDots } from "../../components/working-dots";
 import { cn } from "../../lib/utils";
 import type { StepState, StepView } from "./steps";
 import { every } from "../../lib/timers";
 
 const LOOKS: Record<
   StepState,
-  { line: "orb" | "check" | "cross" | null; list: "ring" | "check" | "cross"; said: string }
+  { line: "dots" | "check" | "cross" | null; list: "ring" | "check" | "cross"; said: string }
 > = {
-  now: { line: "orb", list: "ring", said: "running" },
+  now: { line: "dots", list: "ring", said: "running" },
   done: { line: "check", list: "check", said: "done" },
   failed: { line: "cross", list: "cross", said: "failed" },
   unfinished: { line: null, list: "ring", said: "unfinished" },
@@ -31,7 +31,7 @@ export function StepLine({ steps }: { steps: StepView[] }) {
   const headLine = (
     <>
       <span aria-hidden="true" className="grid size-[18px] flex-none place-items-center">
-        {LOOKS[head.state].line === "orb" && <Orb size={18} />}
+        {LOOKS[head.state].line === "dots" && <WorkingDots />}
         {LOOKS[head.state].line === "check" && <Check />}
         {LOOKS[head.state].line === "cross" && <Cross />}
       </span>

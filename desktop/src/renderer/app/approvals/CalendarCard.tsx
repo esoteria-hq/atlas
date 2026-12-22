@@ -1,5 +1,6 @@
 // A calendar card's body: the change as it would be made and who is told.
 // Every time names its zone (docs/adr/2026-10-12-the-reps-clock-follows-their-computer.md).
+import { clockWords } from "../../../shared/clock-words";
 import { useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../../components/icon";
 import type { CalendarChange } from "../../../contract/generated";
@@ -19,14 +20,14 @@ function onClock(moment: Date, zone: string): { day: string; clock: string; zone
     ...options,
     hour: "numeric",
     minute: "2-digit",
-    hour12: true,
+    hourCycle: "h23",
     timeZoneName: "short",
   }).formatToParts(moment);
   const part = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((each) => each.type === type)?.value ?? "";
   return {
     day: moment.toLocaleDateString("en-US", { ...DAY, ...options }),
-    clock: `${part("hour")}:${part("minute")} ${part("dayPeriod").toLowerCase()}`,
+    clock: clockWords(Number(part("hour")), Number(part("minute"))),
     zone: part("timeZoneName"),
   };
 }
@@ -196,7 +197,7 @@ function YourDay({ change, zone }: { change: CalendarChange; zone: string }) {
             key={`${event.start}-${event.title}`}
             className={event.mine ? "font-medium text-ink" : "text-ink-2"}
           >
-            <span className="tabular-nums">
+            <span>
               {event.all_day ? "All day" : `${clock(event.start)} to ${clock(event.end)}`}
             </span>{" "}
             {event.title}

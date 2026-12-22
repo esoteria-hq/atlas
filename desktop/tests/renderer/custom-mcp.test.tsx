@@ -60,7 +60,7 @@ it("inspects a hosted MCP and saves the selected tools", async () => {
   await railTo(user, /^Connectors/);
   expect(screen.queryByRole("button", { name: "Advanced" })).toBeNull();
   await user.click(await screen.findByRole("button", { name: "Add a custom connector" }));
-  const drawer = screen.getByRole("dialog", { name: "Add custom MCP" });
+  const drawer = screen.getByRole("dialog", { name: "Add a custom connector" });
   await user.type(within(drawer).getByLabelText("Connection name"), "Company CRM");
   await user.type(within(drawer).getByLabelText("Server URL"), "https://tools.example/mcp");
   await user.click(within(drawer).getByRole("button", { name: "Inspect tools" }));
@@ -87,7 +87,7 @@ it("keeps a pasted Bearer token in the protected setup flow", async () => {
   await railTo(user, /^Connectors/);
   expect(screen.queryByRole("button", { name: "Advanced" })).toBeNull();
   await user.click(await screen.findByRole("button", { name: "Add a custom connector" }));
-  const drawer = screen.getByRole("dialog", { name: "Add custom MCP" });
+  const drawer = screen.getByRole("dialog", { name: "Add a custom connector" });
   await user.type(within(drawer).getByLabelText("Connection name"), "Private CRM");
   await user.type(within(drawer).getByLabelText("Server URL"), "https://tools.example/mcp");
   await user.selectOptions(within(drawer).getByLabelText("Authentication"), "bearer");
@@ -128,7 +128,7 @@ it("opens the provider sign-in and waits for tool inspection before Connect", as
   await railTo(user, /^Connectors/);
   expect(screen.queryByRole("button", { name: "Advanced" })).toBeNull();
   await user.click(await screen.findByRole("button", { name: "Add a custom connector" }));
-  const drawer = screen.getByRole("dialog", { name: "Add custom MCP" });
+  const drawer = screen.getByRole("dialog", { name: "Add a custom connector" });
   await user.type(within(drawer).getByLabelText("Connection name"), "Company CRM");
   await user.type(within(drawer).getByLabelText("Server URL"), "https://tools.example/mcp");
   await user.selectOptions(within(drawer).getByLabelText("Authentication"), "oauth");
@@ -213,7 +213,7 @@ it("another account of a connection needs a name of its own", async () => {
   await user.click(await screen.findByRole("button", { name: "Manage Company CRM" }));
   await user.click(
     within(screen.getByRole("dialog", { name: "Company CRM" })).getByRole("button", {
-      name: "Add another account",
+      name: "Add account",
     }),
   );
   const setup = within(await screen.findByRole("dialog", { name: "Add another account" }));
@@ -252,7 +252,7 @@ it("lets the user restart failed browser sign-in without leaving setup stuck", a
   await railTo(user, /^Connectors/);
   expect(screen.queryByRole("button", { name: "Advanced" })).toBeNull();
   await user.click(await screen.findByRole("button", { name: "Add a custom connector" }));
-  const drawer = screen.getByRole("dialog", { name: "Add custom MCP" });
+  const drawer = screen.getByRole("dialog", { name: "Add a custom connector" });
   await user.type(within(drawer).getByLabelText("Connection name"), "Company CRM");
   await user.type(within(drawer).getByLabelText("Server URL"), "https://tools.example/mcp");
   await user.selectOptions(within(drawer).getByLabelText("Authentication"), "oauth");
@@ -382,7 +382,7 @@ it("offers local command (stdio) setup on self-hosted Atlas", async () => {
   });
   await railTo(user, /^Connectors/);
   await user.click(await screen.findByRole("button", { name: "Add a custom connector" }));
-  const drawer = screen.getByRole("dialog", { name: "Add custom MCP" });
+  const drawer = screen.getByRole("dialog", { name: "Add a custom connector" });
   await user.selectOptions(within(drawer).getByLabelText("Server type"), "stdio");
   await user.type(within(drawer).getByLabelText("Connection name"), "Local Files");
   await user.type(within(drawer).getByLabelText("Command"), "npx");
@@ -553,7 +553,7 @@ it("filters a long custom MCP tool list in the custom setup drawer", async () =>
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Connectors/);
   await user.click(await screen.findByRole("button", { name: "Add a custom connector" }));
-  const drawer = screen.getByRole("dialog", { name: "Add custom MCP" });
+  const drawer = screen.getByRole("dialog", { name: "Add a custom connector" });
   await user.type(within(drawer).getByLabelText("Connection name"), "Custom Server");
   await user.type(within(drawer).getByLabelText("Server URL"), "https://tools.example/mcp");
   await user.click(within(drawer).getByRole("button", { name: "Inspect tools" }));

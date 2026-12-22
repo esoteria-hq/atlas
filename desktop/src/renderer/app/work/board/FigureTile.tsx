@@ -1,4 +1,4 @@
-// Money shown as itself: one figure a tile, at the page title's size, medium and tabular. A figure
+// Money shown as itself: one figure a tile, at the page title's size, and medium. A figure
 // Atlas found (Grow or Save) wears its book's dot and word with Ink numerals, one tile a book
 // and a currency, never added across currencies; its foot says `in play` or `realized this month`,
 // as the account does, and it opens What Atlas did. Finance's money picture (`finance.picture`:
@@ -136,7 +136,7 @@ export function FigureTile({ figure, onOpen }: { figure: Figure; onOpen?: () => 
               <span
                 data-figure=""
                 data-tile-visual=""
-                className={cn("text-hero font-medium tabular-nums", tone)}
+                className={cn("text-hero font-medium", tone)}
               >
                 {amount}
               </span>

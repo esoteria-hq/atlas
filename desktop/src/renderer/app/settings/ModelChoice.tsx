@@ -11,6 +11,7 @@ import type {
 } from "../../../contract/generated";
 import { choiceLabel, matchesModelQuery } from "./model-fields";
 import { FIELD } from "./settings-parts";
+import { Select } from "../../components/ui/select";
 
 /** The model the user chose: one the choice offers, or a name typed under Another model…. */
 export type ChosenModel = { from: "choice" | "typed"; name: string };
@@ -82,9 +83,9 @@ export function ModelChoice({
       : [];
   return (
     <span className="flex flex-col items-end gap-2">
-      <select
+      <Select
+        className="w-[260px]"
         aria-label="Model"
-        className={FIELD}
         value={typed ? ANOTHER : chosen.name}
         disabled={disabled}
         onChange={(event) =>
@@ -101,7 +102,7 @@ export function ModelChoice({
           </option>
         ))}
         <option value={ANOTHER}>Another model…</option>
-      </select>
+      </Select>
       {choices.length > 6 && !typed && (
         <input
           aria-label="Filter models"

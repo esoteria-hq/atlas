@@ -35,6 +35,7 @@ import { BOX, Commands, Group, NotReady, Segmented, StatusDot } from "./settings
 import { SubagentModelSection } from "./SubagentModelSection";
 import { SubscriptionFallbackBar } from "./SubscriptionFallbackBar";
 import { SubscriptionRow } from "./SubscriptionRow";
+import { FIELD_GROUP } from "../../components/ui/field";
 
 export function LanguagePane() {
   const engine = useEngine();
@@ -428,8 +429,8 @@ function ApiProviderForm({
       }}
     >
       <div className="grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">
-        <label className="flex flex-col gap-1">
-          <span className="flex items-center justify-between text-faint font-medium text-ink-3">
+        <label className={FIELD_GROUP}>
+          <span className="flex items-center justify-between">
             <span>API key</span>
             {provider.keys_page && (
               <button
@@ -489,8 +490,8 @@ function ApiProviderForm({
         />
       </div>
       {selected === CUSTOM_VALUE && (
-        <label className="flex flex-col gap-1">
-          <span className="text-faint font-medium text-ink-3">Custom model ID</span>
+        <label className={FIELD_GROUP}>
+          <span>Custom model ID</span>
           <input
             aria-label={`${provider.shown} custom model`}
             className={`${MODEL_INPUT} font-mono`}

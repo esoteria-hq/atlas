@@ -476,7 +476,7 @@ function QuestionKeys({
       {...(words !== undefined ? { words } : {})}
       menu={
         several ? (
-          <span className="text-meta text-ink-3 tabular-nums">
+          <span className="text-meta text-ink-3">
             {step + 1} of {questions.length}
           </span>
         ) : undefined
@@ -652,10 +652,10 @@ export function Options({
 function OptionRow({
   letter,
   picked,
+  primary = false,
   expanded,
   disabled,
   danger = false,
-  primary = false,
   descriptionId,
   quiet = false,
   onClick,

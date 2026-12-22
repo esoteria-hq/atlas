@@ -119,13 +119,10 @@ export function CodeImportDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent
-        className="fixed inset-x-0 top-[12vh] mx-auto flex max-h-[76vh] w-[min(560px,calc(100vw-32px))] flex-col overflow-hidden rounded-sheet border border-hair bg-paper shadow-pop"
-        data-code-import-dialog=""
-      >
+      <DialogContent size="md" className="overflow-hidden" data-code-import-dialog="">
         <div className="flex items-start justify-between gap-3 border-b border-hair px-5 py-4">
           <div className="min-w-0">
-            <DialogTitle className="text-[15px] font-bold text-ink">
+            <DialogTitle className="m-0 text-title font-medium text-ink">
               Import from Claude Code &amp; Codex
             </DialogTitle>
             <p className="mt-0.5 text-meta text-ink-3">

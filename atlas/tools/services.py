@@ -10,6 +10,8 @@ import sqlite3
 from collections.abc import AsyncIterable, Awaitable, Sequence
 from typing import Any, Literal, Protocol, runtime_checkable
 
+from atlas.image_models import Ratio
+
 
 class ProviderAccess(Protocol):
     """The providers that reach the user's connections: which the user can connect from the
@@ -90,6 +92,22 @@ class SubscriptionWebSearch(Protocol):
         max_results: int = 5,
         time_range: Literal["day", "week", "month", "year"] | None = None,
     ) -> SearchEvidence: ...
+
+
+class PlanPictureMaker(Protocol):
+    """The user's ChatGPT plan making pictures for a profile whose chats run on it
+    (docs/adr/2026-12-22-a-chatgpt-plan-makes-its-own-pictures.md)."""
+
+    def available(self) -> bool:
+        """Whether the plan may be asked for a picture; whether it makes any is known once it
+        is."""
+        ...
+
+    async def make(self, description: str, ratio: Ratio, references: Sequence[bytes]) -> bytes:
+        """The picture's bytes, made from `description` and the `references`. Raises
+        `image_models.PlanPictureFailed` when there is none, `PlanHasNoPictures` when the plan
+        never makes one."""
+        ...
 
 
 class WebSearch(Protocol):

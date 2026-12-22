@@ -22,6 +22,7 @@ import {
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { useCardRequest } from "./use-card-request";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 export const STORED_SECURELY = "Stored securely, never shown to Atlas.";
 
@@ -108,7 +109,7 @@ export function SecretRequestCard({ request }: { request: SecretRequest }) {
         >
           <input
             aria-label={request.label}
-            className="rounded-inset border border-hair bg-paper px-3 py-2 text-body text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink/30"
+            className={`${FIELD_LOOK} px-3 py-[7px] text-body`}
             type="password"
             autoComplete="off"
             spellCheck={false}

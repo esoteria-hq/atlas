@@ -81,7 +81,7 @@ export function GuestsField({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex min-h-11 flex-wrap items-center gap-1.5 rounded-paper bg-paper-2 px-3 py-1.5 shadow-[inset_0_0_0_1px_var(--color-hair)] focus-within:shadow-[inset_0_0_0_1.5px_var(--color-ink)]">
         {guests.map((g) => (
           <span
             key={g}
@@ -111,7 +111,7 @@ export function GuestsField({
               void enter(typed);
             }
           }}
-          className="h-8 min-w-[220px] flex-1 bg-transparent text-row leading-[1.55] text-ink outline-none placeholder:text-ink-3 focus:shadow-[inset_0_-1.5px_0_var(--color-ink)]"
+          className="h-8 min-w-[220px] flex-1 bg-transparent text-row leading-[1.55] text-ink outline-none placeholder:text-ink-3"
         />
       </div>
       {suggestions.length > 0 && (asked || guests.length < 4) && (
@@ -122,7 +122,7 @@ export function GuestsField({
               key={p.email}
               type="button"
               onClick={() => pick(p)}
-              className="inline-flex h-6 items-center gap-1 rounded-full px-2 text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)] hover:text-ink"
+              className="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-meta text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)] hover:text-ink"
             >
               <Icon name="plus" size="xs" />
               {p.name ?? p.email}

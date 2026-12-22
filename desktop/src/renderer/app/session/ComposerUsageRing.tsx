@@ -1,4 +1,5 @@
 // Conditional 18px circular context-window and plan-limit ring for the Design 1 composer toolbar.
+import { clockAt } from "../../../shared/clock-words";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import type { ModelKeyView, SubscriptionName } from "../../../contract/generated";
@@ -114,9 +115,7 @@ export function ComposerUsageRing({
             <div className="flex flex-col gap-1.5">
               <div className="flex items-baseline justify-between gap-3">
                 <span className="text-meta font-medium text-ink">Context</span>
-                <span className="text-meta text-ink-2 tabular-nums">
-                  {formatContextSummary(model.context)}
-                </span>
+                <span className="text-meta text-ink-2">{formatContextSummary(model.context)}</span>
               </div>
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-paper-3">
                 <div
@@ -146,7 +145,7 @@ export function ComposerUsageRing({
                 )}
               </div>
               {model.limit.resetLabel && (
-                <div className="border-t border-hair-2 pt-2 text-faint text-ink-2 tabular-nums">
+                <div className="border-t border-hair-2 pt-2 text-faint text-ink-2">
                   {model.limit.resetLabel}
                 </div>
               )}
@@ -284,10 +283,7 @@ function providerLabelOf(view: ModelKeyView | undefined): string {
 
 function formatReset(epochSeconds: number, nowSeconds: number): string {
   const remainingMinutes = Math.max(1, Math.ceil((epochSeconds - nowSeconds) / 60));
-  const at = new Date(epochSeconds * 1000).toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  const at = clockAt(epochSeconds * 1000);
   if (remainingMinutes < 60) return `Resets in ${remainingMinutes}m (${at})`;
   const hours = Math.floor(remainingMinutes / 60);
   const mins = remainingMinutes % 60;

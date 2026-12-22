@@ -435,6 +435,29 @@ def _connectable_here(context: ToolContext) -> str:
     return f"Apps the user can connect here with AskToConnect: {', '.join(ids)}."
 
 
+PLAN_MAKES_PICTURES = (
+    "The user's ChatGPT plan makes pictures: call GenerateImage. To use an image model instead, "
+    "they pick one in Settings › Models › Image."
+)
+
+
+def _already_set_up(capability: ModelCapability, context: ToolContext) -> str | None:
+    """Why no Model setup card is needed for `capability`; None when one is."""
+    in_use = (
+        image_models.in_use() is not None
+        if capability == "image"
+        else video_models.watches_videos()
+        if capability == "video"
+        else audio_models.in_use() is not None
+    )
+    if in_use:
+        return f"An {capability} model is already configured."
+    plan = context.services.plan_pictures
+    if capability == "image" and plan is not None and plan.available():
+        return PLAN_MAKES_PICTURES
+    return None
+
+
 def _ask_model(raw: object, why: object, context: ToolContext) -> str:
     if raw not in {"image", "video", "audio"}:
         return tool_error("model must be 'image', 'video', or 'audio'.")
@@ -443,15 +466,8 @@ def _ask_model(raw: object, why: object, context: ToolContext) -> str:
         return tool_error("A Model setup card is for a chat.")
     if not isinstance(why, str) or not why.strip():
         return tool_error("Say in a few words what you need the model for.")
-    already = (
-        image_models.in_use() is not None
-        if capability == "image"
-        else video_models.watches_videos()
-        if capability == "video"
-        else audio_models.in_use() is not None
-    )
-    if already:
-        return tool_error(f"An {capability} model is already configured.")
+    if already := _already_set_up(capability, context):
+        return tool_error(already)
     asked = missing_model.model_setup_card_instead(context, capability, why)
     if asked is None:
         return tool_error(f"No {capability} model is configured yet in Settings › Models.")

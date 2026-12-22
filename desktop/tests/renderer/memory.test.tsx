@@ -499,7 +499,7 @@ describe("the memory files", () => {
   it("Facts: a line corrected, a line forgotten with Undo, a line added, and what was dropped", async () => {
     const fake = memory();
     const { user, doc } = await openFiles(fake);
-    expect(within(doc()).getByText("Rewritten 9:00 am · next 10:00 am")).toBeInTheDocument();
+    expect(within(doc()).getByText("Rewritten 9 am · next 10 am")).toBeInTheDocument();
     expect(within(doc()).getByText("Ships to Asia.")).toBeInTheDocument();
     await user.click(
       within(doc()).getByRole("button", { name: `Correct this line: ${LANES.text}` }),

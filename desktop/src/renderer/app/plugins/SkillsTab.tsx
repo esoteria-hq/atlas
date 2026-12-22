@@ -4,11 +4,11 @@ import { type FormEvent, useState } from "react";
 import type { SkillKind, SkillView } from "../../../contract/generated";
 import { failureWords } from "../../api";
 import { useSkillActions, useSkillRead, useSkills } from "../../api/skills";
-import { Drawer, DrawerField, DrawerText } from "../../components/drawer";
+import { Modal, ModalField, ModalText } from "../../components/modal";
 import { actsOnReturn } from "../../components/fresh-press-guard";
 import { Icon } from "../../components/icon";
 import { Markdown } from "../../components/markdown";
-import { Empty, ReadFailed, Skeleton, Tabs } from "../../components/page";
+import { Empty, ReadFailed, Skeleton, Tabs, SectionLabel } from "../../components/page";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { SearchField } from "../../components/ui/search-field";
@@ -16,6 +16,7 @@ import { Switch } from "../../components/ui/switch";
 import { attempt } from "../../lib/attempt";
 import { useOffline } from "../../store/reach";
 import { CATALOG_GRID, FactRows, PanelGroup } from "../connectors";
+import { PUBLISHER } from "./TeammatesTab";
 
 type SkillScope = "all" | "personal" | "builtin" | "template";
 
@@ -74,7 +75,9 @@ export function SkillsTab({
   const templateAll = allSkills.filter((s) => skillKindOf(s) === "template");
 
   const templateCategories = Array.from(
-    new Set(templateAll.map((s) => s.category).filter((c): c is string => Boolean(c))),
+    new Set(
+      templateAll.map((s) => s.category).filter((c): c is string => Boolean(c) && c !== PUBLISHER),
+    ),
   ).sort();
 
   const filtered = allSkills.filter((skill) => {
@@ -127,7 +130,6 @@ export function SkillsTab({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Tabs
           label="Skill groups"
-          look="keys"
           fold={false}
           tabs={[
             { key: "all", label: "All", count: allSkills.length },
@@ -169,7 +171,6 @@ export function SkillsTab({
       {scope === "template" && templateCategories.length > 0 && (
         <Tabs
           label="Workflow roles"
-          look="keys"
           fold={false}
           tabs={[
             { key: "all", label: "All roles" },
@@ -198,12 +199,7 @@ export function SkillsTab({
                 className="flex flex-col gap-2.5"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 className="m-0 text-row font-medium">
-                    {section.title}{" "}
-                    <span className="font-normal text-ink-3 tabular-nums">
-                      {section.items.length}
-                    </span>
-                  </h2>
+                  <SectionLabel count={section.items.length}>{section.title}</SectionLabel>
                   <span className="text-faint text-ink-3">{section.note}</span>
                 </div>
                 <div className={CATALOG_GRID}>
@@ -258,9 +254,7 @@ export function SkillsTab({
         </div>
       </div>
 
-      {inspecting && (
-        <SkillInspectDrawer skill={inspecting} onClose={() => setInspectingId(null)} />
-      )}
+      {inspecting && <SkillInspectModal skill={inspecting} onClose={() => setInspectingId(null)} />}
     </div>
   );
 }
@@ -278,7 +272,8 @@ function SkillCard({ skill, onInspect }: { skill: SkillView; onInspect: () => vo
   };
 
   const title = displayTitle(skill.name);
-  const badge = skill.category ?? (skillKindOf(skill) === "personal" ? "Personal" : "Built-in");
+  const kind = skill.category === PUBLISHER ? "General" : skill.category;
+  const badge = kind ?? (skillKindOf(skill) === "personal" ? "Personal" : "Built-in");
 
   return (
     <article
@@ -334,7 +329,7 @@ function SkillCard({ skill, onInspect }: { skill: SkillView; onInspect: () => vo
   );
 }
 
-function SkillInspectDrawer({ skill, onClose }: { skill: SkillView; onClose: () => void }) {
+function SkillInspectModal({ skill, onClose }: { skill: SkillView; onClose: () => void }) {
   const read = useSkillRead(skill.id);
   const actions = useSkillActions();
   const offline = useOffline();
@@ -366,7 +361,7 @@ function SkillInspectDrawer({ skill, onClose }: { skill: SkillView; onClose: () 
     kind === "personal" ? "Personal" : kind === "template" ? "Role workflow" : "Built-in";
 
   return (
-    <Drawer
+    <Modal
       title={title}
       mark={
         <span
@@ -381,11 +376,16 @@ function SkillInspectDrawer({ skill, onClose }: { skill: SkillView; onClose: () 
       foot={
         <>
           {kind === "personal" && (
-            <Button variant="sever" disabled={offline || removing} onClick={() => void remove()}>
+            <Button
+              variant="sever"
+              className="mr-auto"
+              disabled={offline || removing}
+              onClick={() => void remove()}
+            >
               {removing ? "Removing" : "Remove skill"}
             </Button>
           )}
-          <Button variant="primary" className="ml-auto" onClick={onClose}>
+          <Button variant="primary" onClick={onClose}>
             Done
           </Button>
         </>
@@ -433,7 +433,7 @@ function SkillInspectDrawer({ skill, onClose }: { skill: SkillView; onClose: () 
           )}
         </div>
       </PanelGroup>
-    </Drawer>
+    </Modal>
   );
 }
 
@@ -456,7 +456,7 @@ function slugOf(value: string): string {
     .slice(0, 80);
 }
 
-export function NewSkillDrawer({ onClose }: { onClose: () => void }) {
+export function NewSkillModal({ onClose }: { onClose: () => void }) {
   const actions = useSkillActions();
   const offline = useOffline();
   const [name, setName] = useState("");
@@ -493,7 +493,7 @@ export function NewSkillDrawer({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Drawer
+    <Modal
       title="New skill"
       sub={<span className="text-faint text-ink-3">Saved to Your skills as SKILL.md</span>}
       onClose={onClose}
@@ -504,7 +504,6 @@ export function NewSkillDrawer({ onClose }: { onClose: () => void }) {
           </Button>
           <Button
             variant="primary"
-            className="ml-auto"
             disabled={offline || saving}
             onClick={(event) => void submit(event)}
           >
@@ -514,21 +513,19 @@ export function NewSkillDrawer({ onClose }: { onClose: () => void }) {
       }
     >
       <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
-        <DrawerField
-          alone
+        <ModalField
           label="Name"
           placeholder="Weekly board brief"
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
-        <DrawerField
-          alone
+        <ModalField
           label="When to use it"
           placeholder="Compile ARR movement, risks, and customer wins every Monday."
           value={description}
           onChange={(event) => setDescription(event.target.value)}
         />
-        <DrawerText
+        <ModalText
           label="Instructions"
           placeholder="1. Pull closed-won deals from the past 7 days…"
           value={instructions}
@@ -540,6 +537,6 @@ export function NewSkillDrawer({ onClose }: { onClose: () => void }) {
           </p>
         )}
       </form>
-    </Drawer>
+    </Modal>
   );
 }
