@@ -719,7 +719,7 @@ describe("direct chat", () => {
     expect(chatForm).toHaveAttribute("data-composer-layout", "single-row");
 
     // Teammate starts single-row and expands to two-row on multiline input.
-    await user.click(screen.getByRole("button", { name: "Primary" }));
+    await user.click(screen.getByRole("button", { name: "Atlas" }));
     const teamBox = await screen.findByRole("textbox", { name: "Message Atlas" });
     const teamForm = teamBox.closest("form");
     expect(teamForm).toHaveAttribute("data-composer-layout", "single-row");

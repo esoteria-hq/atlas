@@ -1,13 +1,8 @@
 // Searchable model selector with live display names, recommended tags, and optional Refresh.
 import { useState } from "react";
 import type { ModelChoiceView } from "../../../contract/generated";
-import {
-  choiceLabel,
-  CUSTOM_VALUE,
-  matchesModelQuery,
-  MODEL_INPUT,
-  MODEL_SELECT,
-} from "./model-fields";
+import { choiceLabel, CUSTOM_VALUE, matchesModelQuery, MODEL_INPUT } from "./model-fields";
+import { Select } from "../../components/ui/select";
 
 const SEARCH_THRESHOLD = 6;
 
@@ -69,9 +64,10 @@ export function ModelPicker({
             </button>
           )}
         </span>
-        <select
+        <Select
+          className="w-full"
+          size="sm"
           aria-label={label}
-          className={MODEL_SELECT}
           value={value}
           disabled={disabled}
           onChange={(event) => onChange(event.target.value)}
@@ -83,7 +79,7 @@ export function ModelPicker({
             </option>
           ))}
           <option value={CUSTOM_VALUE}>Custom model ID…</option>
-        </select>
+        </Select>
       </div>
       {choices.length > SEARCH_THRESHOLD && (
         <input

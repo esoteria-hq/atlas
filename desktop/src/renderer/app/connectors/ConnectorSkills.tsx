@@ -32,7 +32,7 @@ export function ConnectorSkills({
 
   return (
     <PanelGroup
-      label={`Skills (${skills.length})`}
+      label={`Skills · ${skills.length}`}
       aside={connected ? "Active" : "Activates on connect"}
     >
       <ul aria-label="Skills" className={PANEL_BOX}>
@@ -101,17 +101,14 @@ function SkillRow({
           >
             <Icon name="book" size="xs" />
           </span>
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="truncate text-body font-medium text-ink">{skill.name}</span>
-            {skill.description && (
-              <span className="truncate text-faint text-ink-3">{skill.description}</span>
-            )}
+          <span className="min-w-0 flex-1 truncate text-body font-medium text-ink">
+            {skillTitle(skill.name)}
           </span>
         </button>
         {connected && (
           <Switch
             on={skill.enabled}
-            label={skill.name}
+            label={skillTitle(skill.name)}
             disabled={offline || saving}
             onFlip={() => void flip()}
           />
@@ -120,6 +117,15 @@ function SkillRow({
       {open && <SkillPreview id={skill.id} />}
     </li>
   );
+}
+
+/** A skill's name as words: "google-docs" is "Google Docs". */
+function skillTitle(name: string): string {
+  return name
+    .split(/[-_\s]+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
 }
 
 function SkillPreview({ id }: { id: string }) {

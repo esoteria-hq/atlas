@@ -38,7 +38,7 @@ export function AtGlance({ overview }: { overview: Overview }) {
           aria-label="Your move"
           className="flex flex-col gap-1.5 rounded-[10px] bg-paper px-4 py-3"
         >
-          <h3 className="m-0 text-meta font-bold text-ink">Your move</h3>
+          <h3 className="m-0 text-meta font-medium text-ink">Your move</h3>
           {userMoves.map((point) => (
             <p key={point.text} data-content="" className="m-0 text-body leading-[1.55] text-ink">
               {point.text}
@@ -51,7 +51,7 @@ export function AtGlance({ overview }: { overview: Overview }) {
           aria-label="Waiting on them"
           className="flex flex-col gap-1.5 rounded-[10px] bg-paper px-4 py-3"
         >
-          <h3 className="m-0 text-meta font-bold text-ink">Waiting on them</h3>
+          <h3 className="m-0 text-meta font-medium text-ink">Waiting on them</h3>
           {theirMoves.map((point) => (
             <p key={point.text} data-content="" className="m-0 text-body leading-[1.55] text-ink-2">
               {point.text}

@@ -230,7 +230,7 @@ describe("Connect Google's notice", () => {
 
     await user.click(within(connected).getByRole("button", { name: "Manage Google" }));
     const drawer = screen.getByRole("dialog", { name: "Google" });
-    await user.click(within(drawer).getByRole("button", { name: "Add another account" }));
+    await user.click(within(drawer).getByRole("button", { name: "Add account" }));
 
     expect(drawer).toHaveTextContent("here's what Atlas does with your Google data");
     expect(starts(engine)).toEqual([]);

@@ -156,8 +156,8 @@ export function SendFeedbackDialog({
   if (!open) return null;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="inset-x-0 top-[15vh] mx-auto flex max-h-[75vh] w-[min(480px,calc(100vw-32px))] flex-col gap-3 overflow-y-auto rounded-sheet bg-paper-2 p-5 shadow-pop">
-        <DialogTitle className="m-0 font-display text-title">Send Feedback</DialogTitle>
+      <DialogContent size="md" className="gap-3 overflow-y-auto p-5">
+        <DialogTitle className="m-0 font-display text-title">Send feedback</DialogTitle>
         <FeedbackForm
           intro="Tell us what you think. A few words is plenty."
           onSent={() => onOpenChange(false)}

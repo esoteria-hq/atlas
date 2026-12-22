@@ -491,7 +491,7 @@ describe("inline financial goal and waiting email voice cue", () => {
     expect(card).toHaveTextContent("Why it matters Close Acme's $40,000 Q4 pilot");
     expect(within(card).getByText("Close Acme's $40,000 Q4 pilot")).toBeVisible();
     expect(within(card).getByText("200 seats at $200 = $40,000")).not.toBeVisible();
-    expect(within(card).getByText("Drafted in Your voice")).toBeVisible();
+    expect(within(card).getByText("Drafted in your voice")).toBeVisible();
   });
 
   it("falls back to assessment.reason when assessment.goal is empty", async () => {

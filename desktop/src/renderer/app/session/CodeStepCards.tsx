@@ -51,7 +51,7 @@ function formatWorked(totalSeconds: number): string {
 export function CodeWorkedLine({ seconds }: { seconds: number | null }) {
   if (seconds === null || seconds < 1) return null;
   return (
-    <p data-code-worked="" className="m-0 text-faint text-ink-3 tabular-nums">
+    <p data-code-worked="" className="m-0 text-faint text-ink-3">
       Worked for {formatWorked(seconds)}
     </p>
   );
@@ -271,7 +271,7 @@ function ReadStep({ step }: { step: ToolStep }) {
         {where && <code className="min-w-0 truncate font-mono text-faint text-ink-2">{where}</code>}
         {scope && <span className="min-w-0 truncate font-mono text-faint">in {scope}</span>}
         {typeof matches === "number" && (
-          <span className="flex-none tabular-nums text-faint">
+          <span className="flex-none text-faint">
             {matches} {matches === 1 ? "match" : "matches"}
           </span>
         )}
@@ -327,13 +327,13 @@ export function CodeDiffCard({ step }: { step: ToolStep }) {
         </code>
         {created && <span className={BADGE}>new</span>}
         {detail && (
-          <span className="flex-none font-mono text-faint tabular-nums">
+          <span className="flex-none font-mono text-faint">
             <span className="text-done">+{added}</span>{" "}
             <span className="text-ink-3">-{removed}</span>
           </span>
         )}
         {diagnostics.length > 0 && (
-          <span data-code-diagnostics-badge="" className={cn(BADGE, "tabular-nums")}>
+          <span data-code-diagnostics-badge="" className={BADGE}>
             {diagnosticsSummary(diagnostics)}
           </span>
         )}
@@ -439,7 +439,7 @@ export function CodeShellCard({ step }: { step: ToolStep }) {
         <span
           role="status"
           className={cn(
-            "ml-auto flex-none text-faint tabular-nums",
+            "ml-auto flex-none text-faint",
             status === "running" ? "flex items-center gap-1 text-ink" : "text-ink-3",
           )}
         >
@@ -517,7 +517,7 @@ export function CodeScriptCard({ step }: { step: ToolStep }) {
             <span aria-hidden="true" className="flex-none text-faint text-ink-3">
               ·
             </span>
-            <span className="flex-none text-faint text-ink-3 tabular-nums">
+            <span className="flex-none text-faint text-ink-3">
               {toolCalls === 1 ? "1 call" : `${toolCalls} calls`}
             </span>
           </>
@@ -526,7 +526,7 @@ export function CodeScriptCard({ step }: { step: ToolStep }) {
         <span
           role="status"
           className={cn(
-            "ml-auto flex-none text-faint tabular-nums",
+            "ml-auto flex-none text-faint",
             status === "running" ? "flex items-center gap-1 text-ink" : "text-ink-3",
           )}
         >

@@ -42,7 +42,6 @@ import type { QuotedReply } from "./quote-reply";
 import { RepMessageView } from "./RepMessageView";
 import { ReplyView } from "./ReplyView";
 import { SelectionQuoteBar } from "./SelectionQuoteBar";
-import { resolveAvatarColor } from "../teammates/TeammateAvatar";
 
 export function SessionMessages({
   sessionId = null,
@@ -192,7 +191,6 @@ export function SessionMessages({
       );
     }
     const direct = !codeSession && chatMode === "direct";
-    const teammateColor = teammate ? resolveAvatarColor(teammate.avatar_color) : undefined;
     const sharedReplyProps =
       message.role === "atlas"
         ? {
@@ -224,7 +222,6 @@ export function SessionMessages({
           {message.role === "rep" ? (
             <RepMessageView
               message={message}
-              teammateColor={teammateColor}
               canAct={canAct}
               editing={editing === message.id}
               onEditing={(on) => setEditing(on ? message.id : null)}
@@ -281,9 +278,11 @@ export function SessionMessages({
         // It scrolls up and down only: a lit card's dot light reaches 38px past the card's sides,
         // past the log's 20px edge on a narrow window, and scrolled the log sideways (1024x720);
         // its outer dots, already faded there, are clipped at the edge instead.
+        // Room for a scrollbar on both sides, so its column stands under the title and over the box
+        // whether or not it scrolls.
         // Under 900 px the page scrolls as one (the log grows, never shrinks): a short chat's log
         // still fills the column, so the box is at the foot, not under the one message.
-        className="relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto pt-[18px] pb-11 outline-none max-[900px]:flex-[1_0_auto] max-[900px]:overflow-visible"
+        className="relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable_both-edges] pt-[18px] pb-11 outline-none max-[900px]:flex-[1_0_auto] max-[900px]:overflow-visible"
       >
         {long ? (
           <div data-log-column="" className={READ_COLUMN}>
@@ -417,11 +416,11 @@ function UnreadDivider() {
   return (
     <div
       data-unread-divider=""
-      className="mt-2 flex items-center gap-2.5 text-[11px] font-medium text-grow select-none"
+      className="mt-2 flex items-center gap-2.5 text-label font-medium text-ink-2 select-none"
     >
-      <span aria-hidden="true" className="h-px flex-1 bg-grow-line" />
+      <span aria-hidden="true" className="h-px flex-1 bg-hair" />
       <span>New messages</span>
-      <span aria-hidden="true" className="h-px flex-1 bg-grow-line" />
+      <span aria-hidden="true" className="h-px flex-1 bg-hair" />
     </div>
   );
 }

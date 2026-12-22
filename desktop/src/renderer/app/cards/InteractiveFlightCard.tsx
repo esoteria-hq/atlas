@@ -85,9 +85,7 @@ export function InteractiveFlightCard({ card }: { card: FlightCard }) {
           {(card.price || voidBadge) && (
             <div className="flex flex-none flex-col items-end gap-1">
               {card.price && (
-                <span className="text-title font-medium text-ink tabular-nums select-text">
-                  {card.price}
-                </span>
+                <span className="text-title font-medium text-ink select-text">{card.price}</span>
               )}
               {voidBadge && (
                 <span className="rounded-full border border-hair bg-paper px-2 py-px text-faint text-ink-2 select-none">

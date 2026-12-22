@@ -1,6 +1,7 @@
 // The user's selected custom MCP tool contracts, with descriptions supplied by the server.
 import { useState } from "react";
 import type { McpToolView } from "../../../contract/generated";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 const FILTER_FROM = 12;
 
@@ -28,7 +29,7 @@ export function ToolChoices({
           placeholder="Find a tool"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
-          className="w-full rounded-[6px] bg-paper-3 px-3 py-2 text-meta text-ink outline-none placeholder:text-ink-3 focus-visible:outline-2 focus-visible:outline-ink"
+          className={`${FIELD_LOOK} w-full px-3 py-2 text-meta`}
         />
       )}
       {!tools.length && <p>No tools available from this server.</p>}

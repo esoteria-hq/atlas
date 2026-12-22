@@ -512,15 +512,9 @@ export function Composer({
   const popoverPlacement = centered ? "below" : "above";
   return (
     <div
+      data-composer=""
       data-composer-centered={centered ? "" : undefined}
-      className={
-        centered
-          ? "w-full"
-          : cn(
-              READ_COLUMN,
-              "max-[900px]:sticky max-[900px]:bottom-0 max-[900px]:z-[2] max-[900px]:bg-paper-2",
-            )
-      }
+      className={centered ? "w-full" : READ_COLUMN}
     >
       <div className={cn("relative", centered ? "m-0" : "mt-3 mb-4")}>
         {mentionOpen && (

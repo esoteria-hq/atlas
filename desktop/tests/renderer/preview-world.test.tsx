@@ -233,7 +233,7 @@ describe("the preview's world", () => {
     await writeUp.findByText("Atlas is on it");
     await user.click(writeUp.getByRole("button", { name: "Good" }));
     await user.click(screen.getByRole("tab", { name: "Transcript" }));
-    await user.click(await screen.findByRole("button", { name: "Show" }));
+    await user.click(await screen.findByRole("button", { name: "Show transcript" }));
     const [speaker] = await screen.findAllByRole("button", {
       name: "Speaker 2",
     });

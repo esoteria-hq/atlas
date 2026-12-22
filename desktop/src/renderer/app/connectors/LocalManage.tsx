@@ -13,7 +13,7 @@ import {
   switchable,
   VAULT_KEY,
 } from "../../api/local-connectors";
-import { DrawerField } from "../../components/drawer";
+import { ModalField } from "../../components/modal";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
@@ -366,13 +366,13 @@ function FeedsManage({
           </ul>
         )}
         <form onSubmit={add} className="flex flex-col gap-3">
-          <DrawerField
+          <ModalField
             label="Feed name"
             value={name}
             maxLength={100}
             onChange={(event) => setName(event.target.value)}
           />
-          <DrawerField
+          <ModalField
             label="Public HTTPS feed address"
             value={url}
             maxLength={2048}

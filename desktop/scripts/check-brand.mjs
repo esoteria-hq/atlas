@@ -8,7 +8,8 @@
 //   retired    no retired colour (green, teal, cyan, amber) and no Tailwind palette colour anywhere
 //              under desktop/src
 //   meaning    plum (`work`) classes, and the warning colour (`warn`: something Atlas tried that
-//              did not go, a caution before a yes that spends or sends to many), only where named
+//              did not go, a caution before a yes that spends or sends to many), only where named;
+//              ice and ember (`grow`, `save`) only where a file draws money
 //   glass      `backdrop-*` blur only on what floats (pinned files)
 //   type       every font-family named in the renderer's CSS is Hanken Grotesk or the system mono
 //   words      no em dash and no emoji in a string or JSX text in the renderer
@@ -68,8 +69,6 @@ const COLOUR_AS_IS = new Map([
   ["renderer/app/files/pdf-preview.css", 1],
   // Official Atlas dot-globe SVG mark verbatim from atlas/gateway/brand.py (#5A1F22 logo dots).
   ["main/sign-in-relay-page.ts", 0],
-  // 10 user-selectable solid teammate avatar & outgoing bubble colours (Light + Dark/Obsidian).
-  ["renderer/app/teammates/teammate-colors.css", 49],
 ]);
 
 // Retired hues are banned everywhere, including Canvas themes.
@@ -187,11 +186,34 @@ const MEANING = {
     // failure tone, so it is drawn through card-state.tsx above and counted there.
   ]),
 };
+
+/** Ice and ember written out. */
+const BOOK_HEX = { grow: /#68c4ff/i, save: /#ff8a3d/i };
+
+/** The files that draw money, the only ones that may use ice (Grow) or ember (Save). An unread
+ * dot, a search hit, a focus ring or a live call is ink: colour in Atlas says money. */
+const MONEY = new Set([
+  "renderer/app/main-window.css",
+  "renderer/app/approvals/CategoryTag.tsx",
+  "renderer/app/approvals/FinanceCard.tsx",
+  // The capsule's own copy of the tokens; its sheet draws the figures.
+  "renderer/app/capsule/capsule-tokens.css",
+  "renderer/app/capsule/sheet.css",
+  "renderer/app/cards/ProductCard.tsx",
+  "renderer/app/routines/CommerceSection.tsx",
+  "renderer/app/session/CartModal.tsx",
+  "renderer/components/book-mark.tsx",
+  // The orb's light, the brand's own: it turns to a book's colour when it shows a figure.
+  "renderer/components/orb/atlas-orb.js",
+  // The pens a person draws on a picture with.
+  "renderer/lib/image-markup.ts",
+  "renderer/components/ui/paper.css",
+]);
 // A meaning class: text-work, bg-warn-soft, border-work/40, dotlight-working and the like, or the
 // colour read through its variable in CSS, var(--color-warn).
 const meaningUse = (token) =>
   new RegExp(
-    `(?<![\\w-])(?:[a-z]+:)*(?:text|bg|border|ring|fill|stroke|outline|decoration|shadow)-${token}(?:-soft|-line)?(?![\\w-])|dotlight-${token === "work" ? "working" : token}(?![\\w-])|var\\(--color-${token}(?:-soft|-line)?\\)`,
+    `(?<![\\w-])(?:[a-z]+:)*(?:text|bg|border|ring|fill|stroke|outline|decoration|shadow|accent|caret|from|via|to|divide)-${token}(?:-soft|-line)?(?![\\w-])|dotlight-${token === "work" ? "working" : token}(?![\\w-])|var\\(--color-${token}(?:-soft|-line)?\\)`,
     "g",
   );
 
@@ -292,6 +314,9 @@ function checkSource() {
       for (const token of ["work", "warn"])
         for (let n = [...line.matchAll(meaningUse(token))].length; n > 0; n--)
           bump(counts[token], file, at);
+      for (const book of ["grow", "save"])
+        if (!MONEY.has(file) && (meaningUse(book).test(line) || BOOK_HEX[book].test(line)))
+          fail("meaning", at, `${book} colour where no money is drawn: use ink`);
       for (let n = [...line.matchAll(GLASS)].length; n > 0; n--) bump(counts.glass, file, at);
       if (/\.tsx?$/.test(file)) {
         if (EMDASH.test(line)) fail("words", at, "em dash");

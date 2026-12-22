@@ -93,7 +93,7 @@ const PATHS = {
   panel: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/>',
   panelRight: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M14.5 4.5v15"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
-  more: '<path d="M6 12h.01M12 12h.01M18 12h.01"/>',
+  more: '<path stroke-width="3" d="M5.5 12h.01M12 12h.01M18.5 12h.01"/>',
   thup: '<path d="M7.5 11 11 3.5a2 2 0 0 1 2 2V9h5.3a2 2 0 0 1 2 2.3l-1.2 7a2 2 0 0 1-2 1.7H7.5z"/><path d="M4 11h3.5v9H4z"/>',
   thdn: '<path d="M16.5 13 13 20.5a2 2 0 0 1-2-2V15H5.7a2 2 0 0 1-2-2.3l1.2-7A2 2 0 0 1 6.9 4h9.6z"/><path d="M20 13h-3.5V4H20z"/>',
   globe:
@@ -120,6 +120,16 @@ export const isIconName = (name: string): name is IconName => Object.hasOwn(PATH
 
 const SIZES = { xs: 13, s: 16, m: 18, l: 22, xl: 28 } as const;
 
+/** A line about as heavy on screen at every size (1.05 to 1.25 px), so a small mark isn't a faint
+ * one. */
+const STROKES: Readonly<Record<keyof typeof SIZES, number>> = {
+  xs: 1.9,
+  s: 1.7,
+  m: 1.6,
+  l: 1.5,
+  xl: 1.4,
+};
+
 export type IconSize = keyof typeof SIZES;
 
 /** One icon, decorative: the words beside it name what it means. */
@@ -132,7 +142,7 @@ export function Icon({
   size?: IconSize | undefined;
   className?: string | undefined;
 }) {
-  return drawIcon({ name, size, stroke: 1.5, className });
+  return drawIcon({ name, size, stroke: STROKES[size], className });
 }
 
 /**

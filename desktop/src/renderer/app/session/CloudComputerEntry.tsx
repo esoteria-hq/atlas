@@ -60,7 +60,7 @@ export function CloudComputerEntry({
       title={lit ? busy : (why ?? (open ? `Hide ${name}` : `Show ${name}`))}
       data-lit={lit || undefined}
       className={cn(
-        "flex flex-none items-center rounded-[8px] py-1 text-meta outline-none hover:bg-paper-3 focus-visible:ring-2 focus-visible:ring-grow-line",
+        "flex flex-none items-center rounded-[8px] py-1 text-meta outline-none hover:bg-paper-3 focus-visible:ring-2 focus-visible:ring-ink",
         compact ? "gap-1.5 px-2" : "gap-2 px-2",
         lit || status?.kind === "yours" ? "text-ink" : "text-ink-3",
         open && "bg-paper-2",

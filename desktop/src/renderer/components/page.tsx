@@ -5,9 +5,10 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type Ref,
-  use,
+  type RefObject,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -16,8 +17,6 @@ import { useSomethingLit } from "../store/lit-card";
 import { useKeysWait } from "../store/reach";
 import type { SaidAs } from "../store/say";
 import { Icon, type IconName } from "./icon";
-import { WithoutLight } from "./lit-card";
-import { Orb } from "./orb/Orb";
 import { ComposeKeycaps, SayingBars, useSaid } from "./say";
 import { Button } from "./ui/button";
 import {
@@ -52,6 +51,7 @@ export function Page({
   head,
   ownTitle = false,
   stats = [],
+  about,
   right,
   line,
   docked = false,
@@ -65,6 +65,8 @@ export function Page({
   /** The page draws its title itself, so the frame draws no head. */
   ownTitle?: boolean | undefined;
   stats?: readonly Stat[] | undefined;
+  /** What the page holds or how it stands, on the one line under the title every page shares. */
+  about?: ReactNode | undefined;
   /** The page's own keys at the head's right end (the Calendar's month arrows). */
   right?: ReactNode | undefined;
   /** The Atlas line, or the page's ask box standing in its place. */
@@ -89,15 +91,20 @@ export function Page({
       {ownTitle
         ? null
         : (head ?? (
-            <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
-              <div className="flex min-w-0 flex-col gap-1 self-start">
+            <div className="flex flex-wrap items-start gap-x-5 gap-y-3">
+              <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-1 self-start">
                 <h1
                   tabIndex={-1}
                   className="m-0 font-display text-page [overflow-wrap:anywhere] outline-none max-[760px]:text-page-narrow"
                 >
                   {title}
                 </h1>
-                {stats.length > 0 && <Stats stats={stats} />}
+                {(stats.length > 0 || about) && (
+                  <div data-page-line="" className="text-meta text-ink-3">
+                    {stats.length > 0 && <Stats stats={stats} />}
+                    {about}
+                  </div>
+                )}
               </div>
               {right && (
                 <div className="ml-auto flex flex-wrap items-center gap-2 max-[760px]:ml-0 max-[760px]:w-full">
@@ -116,7 +123,7 @@ function Stats({ stats }: { stats: readonly Stat[] }) {
   return (
     <ul
       aria-label="At a glance"
-      className="m-0 flex list-none flex-wrap items-center gap-x-2 gap-y-0.5 p-0 text-meta text-ink-3"
+      className="m-0 flex list-none flex-wrap items-center gap-x-2 gap-y-0.5 p-0"
     >
       {stats.slice(0, 3).map(([icon, value, word, content], i) => (
         <li key={`${i}-${icon}-${word ?? ""}`} className="inline-flex items-center gap-2">
@@ -126,7 +133,7 @@ function Stats({ stats }: { stats: readonly Stat[] }) {
             </span>
           )}
           <span>
-            <b className="font-medium text-ink tabular-nums">{value}</b>
+            <b className="font-medium text-ink">{value}</b>
             {word && <> {content ? <span data-content="">{word}</span> : word}</>}
           </span>
         </li>
@@ -152,9 +159,9 @@ export interface LineExample {
   spoken?: () => void;
 }
 
-/** What Atlas noticed here, in one sentence beside its orb, with at most two moves. With `ask`,
- * the orb and the sentence are a key to the page's ask. With `example`, the line's right end
- * offers that sentence in the cue's place. On a Work page (`WithoutLight`) the line has no orb. */
+/** What Atlas noticed here, in one sentence, with at most two moves. With `ask`,
+ * the sentence is a key to the page's ask. With `example`, the line's right end
+ * offers that sentence in the cue's place. */
 export function AtlasLine({
   text,
   acts = [],
@@ -186,16 +193,9 @@ export function AtlasLine({
     <div className="min-w-0 grow basis-auto text-body text-ink [&_span]:text-ink-3">{text}</div>
   );
   const cue = example && <LineExampleCue example={example} />;
-  const plain = use(WithoutLight);
   if (!ask) {
     return (
       <div className="@container flex min-h-12 items-start gap-3">
-        {/* The orb stays beside the sentence's first line, its centre on that line's centre. */}
-        {!plain && (
-          <span className="flex-none self-start pt-3">
-            <Orb size={24} />
-          </span>
-        )}
         <div className={WORDS_BOX}>
           {said}
           {cue}
@@ -206,16 +206,13 @@ export function AtlasLine({
   }
   return (
     <div className="@container flex min-h-12 items-start gap-3">
-      <div className={cn(WORDS_BOX, "pl-9")}>
+      <div className={WORDS_BOX}>
         <button
           ref={askKey}
           type="button"
           onClick={ask.run}
-          className="group relative -my-[13px] -ml-9 flex min-w-0 grow basis-auto rounded-[10px] py-[13px] pl-9 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
+          className="group relative -my-[13px] -mx-2 flex min-w-0 grow basis-auto rounded-[10px] px-2 py-[13px] text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
         >
-          <span className="absolute top-3 left-0">
-            <Orb size={24} />
-          </span>
           {said} <span className="sr-only">{ask.cue}</span>
         </button>
         {cue}
@@ -334,12 +331,13 @@ export function SectionLabel({
       {after && (
         <span className={tone === "stopped" ? "font-medium text-ink" : "font-normal"}>{after}</span>
       )}
+      {count !== undefined && " "}
       {count !== undefined && (
         <span data-label-count="" className="-ml-0.5 inline-flex items-baseline gap-1.5">
           <span aria-hidden="true" className="font-normal text-ink-3">
             ·
           </span>
-          <span className="tabular-nums">{count}</span>
+          <span>{count}</span>
         </span>
       )}
     </Tag>
@@ -348,12 +346,14 @@ export function SectionLabel({
 
 export function Section({
   label,
+  count,
   right,
   anchor,
   className,
   children,
 }: {
   label: ReactNode;
+  count?: number | undefined;
   right?: ReactNode | undefined;
   /** Its row in the app map (`atlas/ui_map.json`), which a link in Atlas's answer opens at. */
   anchor?: string | undefined;
@@ -368,7 +368,9 @@ export function Section({
       className={cn("flex flex-col gap-3", className)}
     >
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-        <SectionLabel id={id}>{label}</SectionLabel>
+        <SectionLabel id={id} count={count}>
+          {label}
+        </SectionLabel>
         {right}
       </div>
       {children}
@@ -413,8 +415,8 @@ export function Tabs<K extends string>({
   label,
   moreLabel = "More",
   fold = true,
-  look = "segments",
   snug = false,
+  panel,
 }: {
   tabs: readonly TabSpec<K>[];
   current: K;
@@ -422,19 +424,21 @@ export function Tabs<K extends string>({
   label: string;
   /** The menu key's accessible name, when the tabs run past four. */
   moreLabel?: string | undefined;
-  /** Past four tabs, fold the rest into one menu key; false draws every tab. */
+  /** Past four tabs, fold the rest into one menu key; false draws every tab one line holds, and
+   * folds only what would start a second line. */
   fold?: boolean | undefined;
-  /** Segments on one grey track, or keys apart with the picked one in ink. */
-  look?: "segments" | "keys" | undefined;
+  /** The id of the panel a tab shows, when the page draws one. */
+  panel?: ((key: K) => string) | undefined;
   /** Segments 8 px each side of their word with no gap between them, so more fit one line (an
    * area's kinds in its 300 px right column). */
   snug?: boolean | undefined;
 }) {
   const row = useRef<HTMLDivElement>(null);
-  const keys = look === "keys";
-  const folds = fold && tabs.length > SEGMENTS;
-  const shown = folds ? tabs.slice(0, SEGMENTS - 1) : tabs;
-  const rest = folds ? tabs.slice(SEGMENTS - 1) : [];
+  const tray = useRef<HTMLDivElement>(null);
+  const fits = useFit(tray, row, fold ? [] : tabs.map((tab) => `${tab.label} ${tab.count ?? ""}`));
+  const most = fold ? (tabs.length > SEGMENTS ? SEGMENTS - 1 : tabs.length) : fits;
+  const shown = tabs.slice(0, most);
+  const rest = tabs.slice(most);
   const inRest = rest.find((tab) => tab.key === current);
   const nonePicked = !tabs.some((tab) => tab.key === current);
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -453,17 +457,15 @@ export function Tabs<K extends string>({
   };
   return (
     <div
-      className={cn(
-        "flex flex-wrap self-start",
-        keys ? "gap-1.5" : "gap-0.5 rounded-full bg-paper-3 p-[3px]",
-      )}
+      ref={tray}
+      className="flex max-w-full flex-wrap gap-0.5 self-start rounded-[18px] bg-paper-3 p-[3px]"
     >
       <div
         ref={row}
         role="tablist"
         aria-label={label}
         onKeyDown={onKey}
-        className={cn("flex flex-wrap", keys ? "gap-1.5" : snug ? "gap-0" : "gap-0.5")}
+        className={cn("flex flex-wrap", snug ? "gap-0" : "gap-0.5")}
       >
         {shown.map((tab, i) => {
           const on = tab.key === current;
@@ -473,14 +475,11 @@ export function Tabs<K extends string>({
               type="button"
               role="tab"
               aria-selected={on}
+              aria-controls={panel?.(tab.key)}
               data-ui-anchor={tab.anchor}
               tabIndex={on || ((inRest || nonePicked) && i === 0) ? 0 : -1}
               onClick={() => onPick(tab.key)}
-              className={
-                keys
-                  ? cn(KEY, keyLook(on))
-                  : cn(SEGMENT, snug && "px-2", segmentLook(on, !!tab.flag))
-              }
+              className={cn(SEGMENT, snug && "px-2", segmentLook(on, !!tab.flag))}
             >
               {tab.icon && <Icon name={tab.icon} size="s" />}
               {tab.label}
@@ -488,13 +487,7 @@ export function Tabs<K extends string>({
               {tab.count !== undefined && (
                 <>
                   {" "}
-                  <span
-                    className={
-                      keys
-                        ? cn("tabular-nums", on ? "text-paper-2" : "text-ink-3")
-                        : "text-[11px] text-ink-3"
-                    }
-                  >
+                  <span className={cn("text-[11px]", on ? "text-ink-2" : "text-ink-3")}>
                     {tab.count}
                   </span>
                 </>
@@ -520,7 +513,7 @@ export function Tabs<K extends string>({
             >
               <span>{inRest ? inRest.label : "More"}</span>
               {inRest?.count !== undefined && (
-                <span className="text-[11px] text-ink-3">{inRest.count}</span>
+                <span className="text-[11px] text-ink-2">{inRest.count}</span>
               )}
               <Icon name="down" size="xs" className="-mr-1" />
             </button>
@@ -554,18 +547,57 @@ export function Tabs<K extends string>({
   );
 }
 
+/** The menu key past the tab it names: its chevron and the gap before it. */
+const MORE_MARK = 26;
+
+/** How many of a tray's tabs one line holds: all of them, until they start a second line; then as
+ * many as leave room for the menu key at its widest, naming the longest tab it holds. Measured
+ * before paint, and again when the tabs' words or the space around the tray change. */
+function useFit(
+  tray: RefObject<HTMLDivElement | null>,
+  row: RefObject<HTMLDivElement | null>,
+  words: readonly string[],
+): number {
+  const said = words.join("\n");
+  const count = words.length;
+  const [fit, setFit] = useState<{ of: string; width: number; most: number } | null>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const around = tray.current?.parentElement;
+    if (!around || count === 0 || typeof ResizeObserver === "undefined") return;
+    const sized = new ResizeObserver(() => setWidth(around.clientWidth));
+    sized.observe(around);
+    return () => sized.disconnect();
+  }, [tray, count]);
+  const known = fit?.of === said && fit.width === width ? fit.most : null;
+  useLayoutEffect(() => {
+    if (known !== null || !tray.current || !row.current) return;
+    const segments = [...row.current.children].filter((c) => c instanceof HTMLElement);
+    const first = segments[0];
+    const wrapped = !!first && segments.some((c) => c.offsetTop > first.offsetTop + 4);
+    let most = count;
+    if (wrapped) {
+      const wide = segments.map((segment) => segment.offsetWidth + 2);
+      const room = tray.current.clientWidth;
+      const taken = (n: number) =>
+        wide.slice(0, n).reduce((sum, one) => sum + one, 0) +
+        Math.max(...wide.slice(n), 0) +
+        MORE_MARK;
+      most = count - 1;
+      while (most > 1 && taken(most) > room) most -= 1;
+    }
+    // eslint-disable-next-line react/set-state-in-effect -- the tabs' drawn widths are known only once drawn; read before paint, so no second line ever shows
+    setFit({ of: said, width, most });
+  }, [known, tray, row, count, said, width]);
+  return known ?? count;
+}
+
 const SEGMENT =
   "inline-flex h-[30px] items-center gap-[7px] rounded-full px-3.5 text-meta font-medium whitespace-nowrap transition-colors duration-150 max-[760px]:flex-[1_0_auto] max-[760px]:justify-center";
 
-const KEY =
-  "inline-flex h-[30px] items-center gap-1.5 rounded-full px-3 text-meta whitespace-nowrap transition-colors duration-150 ease-paper motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
-
-const keyLook = (on: boolean) =>
-  on ? "bg-ink font-medium text-paper-2" : "bg-paper text-ink-2 hover:bg-paper-3";
-
 const segmentLook = (on: boolean, flagged: boolean) =>
   on
-    ? "bg-paper-2 text-ink shadow-(--shadow-sheet)"
+    ? "bg-segment text-ink shadow-(--shadow-sheet)"
     : flagged
       ? "text-ink"
       : "text-ink-3 hover:text-ink";

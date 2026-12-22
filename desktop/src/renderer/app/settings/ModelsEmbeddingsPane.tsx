@@ -13,12 +13,14 @@ import { useEngine } from "../../api/engine-context";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { Select } from "../../components/ui/select";
 import { Chip } from "../../components/ui/chip";
 import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { useOffline } from "../../store/reach";
-import { CUSTOM_VALUE, MODEL_INPUT, MODEL_SELECT } from "./model-fields";
+import { CUSTOM_VALUE, MODEL_INPUT } from "./model-fields";
 import { BOX, Group, NotReady, notSaved, StatusDot } from "./settings-parts";
+import { FIELD_GROUP } from "../../components/ui/field";
 
 function formatBytes(bytes: number): string {
   const mb = Math.round(bytes / 1_000_000);
@@ -218,7 +220,7 @@ function LocalEmbeddingRow({
         )}
         {model.state === "downloading" && (
           <>
-            <span className="text-faint text-ink-3 tabular-nums">{pct}%</span>
+            <span className="text-faint text-ink-3">{pct}%</span>
             <Button size="sm" variant="quiet" disabled={busy} onClick={onCancel}>
               Cancel
             </Button>
@@ -377,8 +379,8 @@ function CloudEmbeddingForm({
       }}
     >
       <div className="grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">
-        <label className="flex flex-col gap-1">
-          <span className="flex items-center justify-between text-faint font-medium text-ink-3">
+        <label className={FIELD_GROUP}>
+          <span className="flex items-center justify-between">
             <span>API key</span>
             <button
               data-raw="word"
@@ -403,11 +405,12 @@ function CloudEmbeddingForm({
             onChange={(event) => setApiKey(event.target.value)}
           />
         </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-faint font-medium text-ink-3">Model</span>
-          <select
+        <label className={FIELD_GROUP}>
+          <span>Model</span>
+          <Select
+            className="w-full"
+            size="sm"
             aria-label={`${model.provider.name} embeddings model`}
-            className={MODEL_SELECT}
             value={selected}
             disabled={busy}
             onChange={(event) => setSelected(event.target.value)}
@@ -418,12 +421,12 @@ function CloudEmbeddingForm({
               </option>
             ))}
             <option value={CUSTOM_VALUE}>Custom model ID…</option>
-          </select>
+          </Select>
         </label>
       </div>
       {selected === CUSTOM_VALUE && (
-        <label className="flex flex-col gap-1">
-          <span className="text-faint font-medium text-ink-3">Custom model ID</span>
+        <label className={FIELD_GROUP}>
+          <span>Custom model ID</span>
           <input
             aria-label={`${model.provider.name} custom embeddings model`}
             className={`${MODEL_INPUT} font-mono`}

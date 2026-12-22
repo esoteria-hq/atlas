@@ -41,6 +41,7 @@ import {
   routeWords,
   screenTrouble,
 } from "./screen-words";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 function useTeachingStarted(screen: Screen): () => void {
   const sessionId = useStore(screen.$screen).sessionId;
@@ -284,7 +285,7 @@ function PageDialogModal({
             disabled={!held}
             autoFocus
             onChange={(event) => setReply(event.target.value)}
-            className="mt-3 w-full rounded border border-hair-2 bg-paper-2 px-2.5 py-1.5 text-meta text-ink outline-none focus-visible:ring-2 focus-visible:ring-grow-line"
+            className={`${FIELD_LOOK} mt-3 w-full px-2.5 py-1.5 text-meta`}
           />
         )}
         <div className="mt-4 flex justify-end gap-2">
@@ -413,7 +414,7 @@ function PageBody({
           data-holder={state.holder}
           aria-label={words.picture ?? undefined}
           onMouseDown={press}
-          className={cn("absolute inset-0", held && "ring-1 ring-inset ring-grow-line")}
+          className={cn("absolute inset-0", held && "ring-1 ring-inset ring-ink")}
         />
         <OpeningCover opening={opening} />
         {draggingFile && held && (
@@ -550,7 +551,7 @@ function DesktopBody({
           className={cn(
             "bg-black",
             expanded ? "absolute inset-2" : "aspect-[16/10] w-full",
-            state.holder === "user" && "outline-2 outline-offset-2 outline-grow",
+            state.holder === "user" && "outline-2 outline-offset-2 outline-ink",
           )}
         />
       </div>

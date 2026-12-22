@@ -34,7 +34,7 @@ function engineWithMeeting() {
 async function offerTwoTimes(user: Awaited<ReturnType<typeof openMainWindow>>["user"]) {
   await railTo(user, "Calendar");
   await user.click(await screen.findByRole("button", { name: "New meeting" }));
-  const find = within(await screen.findByRole("region", { name: "Find a time" }));
+  const find = within(await screen.findByRole("dialog", { name: "Find a time" }));
   await user.type(find.getByRole("textbox", { name: "Guests" }), "elena@contoso.com{Enter}");
   await user.click(await find.findByRole("button", { name: "Tue, Oct 13, 10 am to 10:30 am" }));
   await user.click(find.getByRole("button", { name: "Wed, Oct 14, 11 am to 11:30 am" }));
@@ -71,7 +71,7 @@ it("offers two picked times: the engine drafts the email, and it waits on Approv
   });
   expect(engine.requests.filter((r) => r.method === "calendar.create")).toHaveLength(0);
   expect(screen.getByRole("heading", { level: 1, name: /October 2026/ })).toBeInTheDocument();
-  expect(screen.queryByRole("region", { name: "Find a time" })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: "Find a time" })).toBeNull();
   await railTo(user, /^Needs you/);
   expect(await screen.findByText("Times for a 30-minute call")).toBeInTheDocument();
 }, 15_000);
@@ -81,7 +81,7 @@ it("with several guests the rep may name one to pick the time for everyone", asy
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
   await railTo(user, "Calendar");
   await user.click(await screen.findByRole("button", { name: "New meeting" }));
-  const find = within(await screen.findByRole("region", { name: "Find a time" }));
+  const find = within(await screen.findByRole("dialog", { name: "Find a time" }));
   await user.type(find.getByRole("textbox", { name: "Guests" }), "elena@contoso.com{Enter}");
   await user.type(find.getByRole("textbox", { name: "Guests" }), "raj@contoso.com{Enter}");
   await user.click(await find.findByRole("button", { name: "Tue, Oct 13, 10 am to 10:30 am" }));

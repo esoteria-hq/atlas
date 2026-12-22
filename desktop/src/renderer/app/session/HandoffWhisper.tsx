@@ -45,7 +45,7 @@ export function HandoffWhisper({
         data-raw="row"
         aria-expanded={open}
         onClick={() => setOpen((was) => !was)}
-        className="group/handoff inline-flex max-w-full items-center gap-1.5 self-start text-left text-faint text-ink-3 transition-colors outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-grow-line"
+        className="group/handoff inline-flex max-w-full items-center gap-1.5 self-start text-left text-faint text-ink-3 transition-colors outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-ink"
       >
         <span aria-hidden="true" className="flex-none text-ink-3">
           {incoming ? "←" : "→"}

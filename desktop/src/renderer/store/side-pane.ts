@@ -37,10 +37,6 @@ interface PaneChatFiles {
   kind: "chat_files";
   id: "chat_files";
 }
-interface PaneTeammateDetails {
-  kind: "teammate_details";
-  id: "teammate_details";
-}
 export type CodeWorkspaceTab = "changes" | "terminal" | "browser";
 
 interface PaneCodeWorkspace {
@@ -51,13 +47,7 @@ interface PaneCodeWorkspace {
   tab: CodeWorkspaceTab;
 }
 export type PaneItem =
-  | PaneFile
-  | PaneScreen
-  | PaneView
-  | PaneCodingJob
-  | PaneChatFiles
-  | PaneTeammateDetails
-  | PaneCodeWorkspace;
+  PaneFile | PaneScreen | PaneView | PaneCodingJob | PaneChatFiles | PaneCodeWorkspace;
 export interface PaneView {
   kind: "view";
   id: string;
@@ -102,10 +92,6 @@ export const codeWorkspaceItem = (
 
 export const SCREEN_ITEM: PaneScreen = { kind: "screen", id: "screen" };
 export const CHAT_FILES_ITEM: PaneChatFiles = { kind: "chat_files", id: "chat_files" };
-export const TEAMMATE_DETAILS_ITEM: PaneTeammateDetails = {
-  kind: "teammate_details",
-  id: "teammate_details",
-};
 
 export interface SessionPane {
   showing: PaneItem | null;

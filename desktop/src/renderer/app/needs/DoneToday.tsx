@@ -9,7 +9,7 @@ export function DoneToday() {
     <footer className="flex items-baseline gap-2 border-t border-hair-2 pt-3 text-meta text-ink-3">
       {done > 0 && (
         <span>
-          Done today: <span className="tabular-nums">{done}</span> ·
+          Done today: <span>{done}</span> ·
         </span>
       )}
       <button

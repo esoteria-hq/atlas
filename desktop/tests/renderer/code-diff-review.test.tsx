@@ -357,7 +357,7 @@ describe("CodeWorkspacePane inline diff review and hunk revert", () => {
       ],
     });
 
-    await screen.findByText("Changes (2)");
+    await screen.findByText("Changes · 2");
     expect(screen.queryByRole("button", { name: "Merge" })).toBeNull();
   });
 });

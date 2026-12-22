@@ -288,7 +288,7 @@ describe("CodeWorkspacePane ChangesTab superpowers", () => {
     const { onceCalls } = renderWorkspacePane([]);
     const user = userEvent.setup();
 
-    await screen.findByText("Changes (1)");
+    await screen.findByText("Changes · 1");
     expect(screen.queryByRole("button", { name: "Undo turn" })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Push" }));

@@ -21,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { cn } from "../../lib/utils";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 const FRAME =
   "m-0 flex-none list-none overflow-hidden rounded-paper-2 bg-paper-2 p-0 shadow-[inset_0_0_0_1px_var(--color-hair-2)] [&>*+*]:border-t [&>*+*]:border-hair-2";
@@ -163,7 +164,7 @@ export function ConfirmDelete({
             placeholder="Optional note"
             aria-label="Optional delete note"
             maxLength={500}
-            className="w-full rounded-[6px] bg-paper-3 px-2.5 py-1.5 text-faint text-ink placeholder:text-ink-3"
+            className={`${FIELD_LOOK} w-full px-2.5 py-1.5 text-faint`}
           />
         </div>
         <div className="mt-2 flex justify-end gap-2">

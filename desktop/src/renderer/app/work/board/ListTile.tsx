@@ -80,7 +80,7 @@ export function ListTile({
             meta={
               <>
                 <Icon name="grid" size="xs" className="size-3.5" />
-                <span className="tabular-nums">{count}</span>
+                <span>{count}</span>
                 <span>{age}</span>
               </>
             }

@@ -15,7 +15,7 @@ import {
 } from "../../api/routines";
 import { useRepZone } from "../../api/settings";
 import { AskFrame } from "../../components/ask-frame";
-import { Drawer } from "../../components/drawer";
+import { Modal } from "../../components/modal";
 import { Icon } from "../../components/icon";
 import { Mark } from "../../components/mark";
 import { useOutOfReach } from "../../store/reach";
@@ -28,6 +28,7 @@ import { type PreflightReportView, RoutinePreflightBanner } from "./RoutineResil
 import { cadenceOf, suggestionReading, suggestionSentence } from "./routine-words";
 import { useRoutineReading } from "./use-routine-reading";
 import { Facts } from "../person";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 type Start = "say" | "templates";
 
@@ -47,12 +48,12 @@ export function NewRoutine(props: RoutineFormProps) {
   const profile = useQuery({ queryKey: ["routine-setup-profile"], queryFn: setupProfile });
   if (!profile.data)
     return (
-      <Drawer title="Routine setup" onClose={props.onClose}>
+      <Modal title="Routine setup" onClose={props.onClose}>
         <p role={profile.isError ? "alert" : "status"}>
           {profile.isError ? "Routine setup could not be restored." : "Restoring routine setup…"}
         </p>
         {profile.isError && <Button onClick={() => void profile.refetch()}>Try again</Button>}
-      </Drawer>
+      </Modal>
     );
   const form = `${profile.data}:${props.edit?.id ?? props.suggestion?.id ?? "new"}`;
   return <RoutineForm key={form} {...props} profile={profile.data} />;
@@ -93,7 +94,7 @@ function RoutineForm({
     onCheckPreflight,
   );
   return (
-    <Drawer
+    <Modal
       title={edit ? "Edit routine" : "New routine"}
       onClose={onClose}
       foot={
@@ -144,7 +145,7 @@ function RoutineForm({
       ) : (
         <Describe sheet={sheet} editing={!!edit} onOpenConnectors={onOpenConnectors} />
       )}
-    </Drawer>
+    </Modal>
   );
 }
 
@@ -249,9 +250,7 @@ function Describe({
 }) {
   return (
     <>
-      <p className="m-0 text-meta text-ink-2">
-        {editing ? "Change what it does or when it runs." : "Say what Atlas should do, and when."}
-      </p>
+      {editing && <p className="m-0 text-meta text-ink-2">Change what it does or when it runs.</p>}
       <label className="label" htmlFor="routine-sentence">
         What should Atlas do, and when?
       </label>
@@ -329,7 +328,7 @@ function Reading({
             maxLength={80}
             value={name}
             onChange={(event) => onName(event.target.value)}
-            className="w-full rounded-inset bg-paper-2 px-3 py-2 text-body shadow-[inset_0_0_0_1px_var(--color-hair-2)] outline-none focus:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
+            className={`${FIELD_LOOK} w-full px-3 py-[7px] text-body`}
           />
           <Facts
             facts={[

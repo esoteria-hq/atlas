@@ -14,7 +14,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { useRovingList } from "../../components/use-roving-list";
 import { after } from "../../lib/timers";
-import { syncTogglePinnedLibrary, usePinnedLibrary } from "../../store/sync-state";
+import { togglePinnedIds, usePinnedLibrary } from "../../store/sync-state";
 import { areaLabel } from "../work";
 import type { MadeHere } from "./made-here";
 import { MAKE_WORDS } from "./make-words";
@@ -33,6 +33,7 @@ import {
   type Piece,
   searched,
   shelvesOf,
+  pinIdsOf,
 } from "./pieces";
 
 export type GalleryRead = "loading" | "failed" | "ready";
@@ -88,10 +89,11 @@ export function Gallery({
   const engine = use(EngineContext);
   const pinnedLibrary = usePinnedLibrary();
   const pinnedSet = new Set(pinnedLibrary);
+  const isPinned = (piece: Piece) => pinIdsOf(piece).some((id) => pinnedSet.has(id));
   const picked = searched(filtered(byArea, shown), searchable ? find : "");
-  const pinnedPieces = picked.filter((piece) => pinnedSet.has(piece.id));
+  const pinnedPieces = picked.filter(isPinned);
   const unpinnedPieces =
-    pinnedPieces.length > 0 ? picked.filter((piece) => !pinnedSet.has(piece.id)) : picked;
+    pinnedPieces.length > 0 ? picked.filter((piece) => !isPinned(piece)) : picked;
   const baseShelves = manage
     ? unpinnedPieces.length > 0
       ? [{ label: MAKE_WORDS.earlier, pieces: bySize(unpinnedPieces) }]
@@ -196,8 +198,8 @@ export function Gallery({
                   showSize={manage}
                   onOpen={onOpen}
                   arrived={!!piece.made && arrived.has(piece.made.id)}
-                  pinned={pinnedSet.has(piece.id)}
-                  onTogglePin={() => void syncTogglePinnedLibrary(engine, piece.id)}
+                  pinned={isPinned(piece)}
+                  onTogglePin={() => void togglePinnedIds(engine, pinIdsOf(piece))}
                 />
               ))}
             </ul>

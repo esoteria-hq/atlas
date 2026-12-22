@@ -2,7 +2,7 @@
 import { type Connector, connectorId } from "../../../api/connectors";
 import { Icon } from "../../../components/icon";
 import { cn } from "../../../lib/utils";
-import { logoOf } from "../../connectors";
+import { iconOf, logoOf } from "../../connectors";
 
 export function AppMark({
   c,
@@ -10,6 +10,7 @@ export function AppMark({
   c: Pick<Connector, "id" | "monogram" | "name" | "identity" | "copy">;
 }) {
   const logo = logoOf(connectorId(c));
+  const icon = logo ? undefined : iconOf(connectorId(c));
   const box = "grid size-10 flex-none place-items-center rounded-[10px] bg-paper text-ink-2";
   if (logo)
     return (
@@ -17,6 +18,12 @@ export function AppMark({
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-5">
           <path d={logo.d} />
         </svg>
+      </span>
+    );
+  if (icon)
+    return (
+      <span aria-hidden="true" data-tile-visual="" data-app-logo="" className={box}>
+        <img src={icon} alt="" className="size-5 object-contain" />
       </span>
     );
   if (c.copy?.glyph)

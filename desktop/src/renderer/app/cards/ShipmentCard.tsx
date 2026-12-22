@@ -159,7 +159,7 @@ export function ShipmentCardView(props: ShipmentCardViewProps) {
           {orderText && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="tabular-nums select-text">{orderText}</span>
+              <span className="select-text">{orderText}</span>
             </>
           )}
         </div>

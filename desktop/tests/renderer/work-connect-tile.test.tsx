@@ -125,21 +125,27 @@ describe("an app's mark on the start tiles (the end review, Marketing 1 and 2)",
     render(
       <ul>
         <ConnectTile
-          app={{ ...connector("instantly", "Instantly", "outreach", "off"), monogram: "In" }}
+          app={{ ...connector("a_new_app", "A new app", "outreach", "off"), monogram: "An" }}
+          onOpen={vi.fn()}
+        />
+        <ConnectTile
+          app={connector("instantly", "Instantly", "outreach", "off")}
           onOpen={vi.fn()}
         />
         <ConnectTile app={connector("hubspot", "HubSpot", "crm", "off")} onOpen={vi.fn()} />
       </ul>,
     );
+    const unknown = screen.getByRole("button", { name: "A new app" });
+    expect(unknown.querySelector("[data-app-monogram]")).toHaveTextContent("An");
     const instantly = screen.getByRole("button", { name: "Instantly" });
-    expect(instantly.querySelector("[data-app-monogram]")).toHaveTextContent("In");
+    expect(instantly.querySelector("[data-app-logo] img")).not.toBeNull();
     const hubspot = screen.getByRole("button", { name: "HubSpot" });
     expect(hubspot.querySelector("[data-app-monogram]")).toBeNull();
     expect(hubspot.querySelector("svg path")).not.toBeNull();
     expect(document.querySelector('[data-icon="plug"]')).toBeNull();
   });
 
-  it("marks a start that waits on an app with that app's monogram, never the plug", () => {
+  it("marks a start that waits on an app with that app's own mark, never the plug", () => {
     const starter = waiting("using-instantly", {
       title: "A campaign to many people",
       say: "Set up a new Instantly campaign for ",
@@ -166,7 +172,7 @@ describe("an app's mark on the start tiles (the end review, Marketing 1 and 2)",
       </NavigatorContext>,
     );
     const tile = screen.getByRole("button", { name: "A campaign to many people" });
-    expect(tile.querySelector("[data-app-monogram]")).toHaveTextContent("In");
+    expect(tile.querySelector("[data-app-logo] img")).not.toBeNull();
     expect(tile.querySelector('[data-icon="plug"]')).toBeNull();
     expect(screen.getByText("A campaign to many people").className).not.toMatch(/line-clamp/);
   });
@@ -193,7 +199,7 @@ describe("the gallery's connect key, shaped as a start key", () => {
     expect(tile.className).not.toMatch(/aspect-|shadow-\(--shadow-card\)/);
     const mark = tile.querySelector("[data-connect-app]");
     expect(mark).toHaveClass("[&>span]:size-[34px]");
-    expect(mark?.querySelector("[data-app-monogram]")).toHaveTextContent("In");
+    expect(mark?.querySelector("[data-app-logo] img")).not.toBeNull();
     const line = tile.querySelector("[data-connect-line]");
     expect(line).toHaveTextContent("Your cold email campaigns.");
     expect(line?.className).not.toMatch(/line-clamp|truncate|text-ellipsis/);

@@ -13,9 +13,9 @@ import { TakeoverFoot, TakeoverFrame } from "../../components/takeover";
 import { Button } from "../../components/ui/button";
 import { Commands } from "../settings";
 import { PLAN_WORDS, type RowAt, Step } from "./PlanSetUp";
+import { FIELD_LOOK } from "../../components/ui/field";
 
-const FIELD =
-  "w-full rounded-[10px] bg-paper-3 px-3 py-2 text-meta text-ink outline-none placeholder:text-ink-3 focus-visible:outline-2 focus-visible:outline-ink disabled:opacity-60";
+const FIELD = `${FIELD_LOOK} w-full px-3 py-2 text-meta`;
 
 export function PlanSetUpThere({
   name,

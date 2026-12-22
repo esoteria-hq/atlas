@@ -11,7 +11,7 @@ const VARIANTS = {
 
 const SIZES = {
   default: "min-h-16 resize-none",
-  /** Three lines at least, dragged taller: words kept for the record (a drawer's, a Memory line's). */
+  /** Three lines at least, dragged taller: words kept (a window's, a Memory line's). */
   lines: "min-h-[calc(3lh+16px)] resize-y",
   /** Three lines at least, growing with its words: a Memory selling line's edit. */
   grows: "min-h-[calc(3lh+16px)] resize-y [field-sizing:content]",
@@ -32,7 +32,7 @@ export function Textarea({
   return (
     <textarea
       className={cn(
-        "w-full px-3 text-[0.875rem] text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] outline-none placeholder:text-ink-3 focus-visible:shadow-[inset_0_0_0_1.5px_var(--color-ink)] disabled:opacity-50",
+        "w-full px-3 text-[0.875rem] text-ink shadow-[inset_0_0_0_1px_var(--color-hair)] outline-none placeholder:text-ink-3 focus-visible:shadow-[inset_0_0_0_1.5px_var(--color-ink)] disabled:opacity-50",
         VARIANTS[variant],
         SIZES[size],
         changed && "bg-paper-3",

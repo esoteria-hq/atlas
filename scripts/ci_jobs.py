@@ -24,7 +24,7 @@ from enum import Enum
 
 JOBS = ("python-tests", "desktop", "real-app", "formal")
 DOCS = ("docs/", ".scratch/", ".claude/")
-INSTRUCTIONS = ("AGENTS.md", "CLAUDE.md")
+INSTRUCTIONS = ("AGENTS.md", "CLAUDE.md", "GEMINI.md")
 # Looks like docs, but a check reads it.
 NOT_DOCS = (".claude/skills/verify-atlas/", "THIRD_PARTY_NOTICES.md", "skills/", "desktop/")
 ENGINE_SIDE = (

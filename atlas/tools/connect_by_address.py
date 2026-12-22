@@ -1,6 +1,6 @@
 """ask_to_connect by a server's address:
 what Atlas's catalog already has at that address comes first, a hosted entry or one of Atlas's own
-apps reached through MCP; any other address must pass Add custom MCP's own checks."""
+apps reached through MCP; any other address must pass Add a custom connector's own checks."""
 
 from dataclasses import dataclass
 from urllib.parse import urlsplit
@@ -30,7 +30,7 @@ class Unavailable:
 
 def found_at(typed: str) -> Found | Unavailable:
     """What connecting the server at `typed` means. Raises ValueError, in the user's words, for an
-    address Add custom MCP would refuse (not public https, credentials in it, a switched-off
+    address Add a custom connector would refuse (not public https, credentials in it, a switched-off
     connector's host)."""
     address = endpoint(typed)
     host = _host(address)

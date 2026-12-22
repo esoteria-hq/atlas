@@ -19,13 +19,13 @@ import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { useOffline } from "../../store/reach";
 import {
-  CodingHarnessDrawer,
+  CodingHarnessModal,
   type DraftHarness,
   draftFromHarness,
   draftFromPreset,
   EMPTY_DRAFT,
   slugifyHarnessId,
-} from "./CodingHarnessDrawer";
+} from "./CodingHarnessModal";
 import { SettingsFrame } from "./SettingsFrame";
 import {
   Commands,
@@ -438,7 +438,7 @@ export function CodingTab() {
       )}
 
       {draft && (
-        <CodingHarnessDrawer
+        <CodingHarnessModal
           draft={draft}
           availablePresets={availablePresets}
           locked={locked}

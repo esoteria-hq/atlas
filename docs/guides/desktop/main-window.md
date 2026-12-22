@@ -27,8 +27,8 @@ user only walked past.
 
 - The look: `app/main-window.css` makes old Atlas's tokens the Tailwind theme (`bg-paper`,
   `text-ink-2`, `border-hair-2`, `text-grow`, `font-display`, `text-page`, `rounded-paper`,
-  `shadow-pop`, the `label` utility for small mono labels). Exo 2 reads, Share Tech titles, Share
-  Tech Mono only for the wordmark, keycaps and labels. Old Atlas's enamel keys, keycap and chips
+  `shadow-pop`); what each is for: `docs/design.md`. Satoshi is the one face
+  (`brand-font.ts`), and the system's mono is only for code. Old Atlas's enamel keys, keycap and chips
   are the one component stylesheet, `components/ui/paper.css`, which `Button`'s variants
   (`primary`, `provider`, `yes`, `save`, `quiet`, `soft`, `ghost`, `faint`, `deny`, `plain`,
   `outline`, `link`, `picker`; sizes `default`, `sm`, `lg`, `icon`, `icon-lg`, `icon-sm`, `icon-xs`)
@@ -37,7 +37,9 @@ user only walked past.
   (`components/orb/atlas-orb.js`, `Orb.tsx`) is brand v5's one engine, the logo's and the
   website's: one shared animation frame draws every running orb, Reduce Motion and the screen's
   pixel ratio are followed live, and an idle orb settles (its light eases to rest in about 300 ms,
-  then stops) while Atlas is behind another app, moving again on focus.
+  then stops) while Atlas is behind another app, moving again on focus. Every page shares one,
+  at the top bar's right end (`app/shell/PageOrb.tsx`), and draws none of its own
+  (`docs/adr/2026-12-22-one-orb-on-every-page.md`).
 
 - The shell (`app/shell/`): the rail, the top bar and the page, as old Atlas's `Shell.tsx`.
   `nav.ts` holds where the window can go (`Places`, which each folder's `page.ts` fills in, and
@@ -55,7 +57,7 @@ user only walked past.
   a close button (`×`): plain toasts (`toast`, `toastWithSilentUndo`) stay 3.2 s, Undo banners
   (`toastWithUndo`) stay 5 s, and both keep their `⌘Z` entry on `store/undo.ts` for 30 s even
   after fading or being closed; a box pinned at the
-  window's foot (the chat's message box, a page's ask box, a drawer's keys) is a floor
+  window's foot (the chat's message box, a page's ask box, a window's keys) is a floor
   (`useToastFloor`) that a toast over it rises above, so it never covers their keys; one beside the
   toast (the message box with the side pane open) leaves it at the foot. `components/crash.tsx`
   catches a page that throws.
@@ -204,14 +206,15 @@ user only walked past.
   use your Claude subscription" with the engine's reason on a subscription that can't run, else
   "Atlas needs your AI key" with the engine's reason, each with Open Settings › Language; else the
   engine's first connection that needs reconnecting, `engine-connectors.ts`'s `healthOf` over
-  `connector.list`, its Reconnect opening that connection's drawer; else, on a Self-hosted Atlas
+  `connector.list`, its Reconnect opening that connection's window; else, on a Self-hosted Atlas
   whose own Chrome can't start, `browser.health`'s "Atlas can't browse here" and why,
   its fix in the title, Copy command putting the command on the clipboard) sits under the banner, above the top bar. Takeovers draw no rail or bar and sit in
   `components/takeover.tsx`'s frame; a newer Atlas shows on them as the update note at the top
   right (`UpdateNote`), since they have no rail for its card.
 
 - Pages keep old Atlas's frame (`components/page.tsx`: `Page` with its icon, title, at most three
-  stats and the Atlas line; `Section`, whose label is its heading; `Tabs`, one Tab stop; `Empty`;
+  stats and the Atlas line; `Section`, whose label is its heading and whose `count` follows it (`Your routines · 4`); `Tabs`,
+  one Tab stop and one look, the grey switcher, for a page's parts and a list's filters alike; `Empty`;
   `Skeleton`, never a spinner or a zero). The frame stretches each child to the page's width
   except screen-reader-only ones (`sr-only`), which keep their 1px: stretched, one stands past the
   right edge and scrolls the window sideways (`tests/renderer/status-line-width.test.tsx`). A page that asks keeps its ask in `app/page-ask/`: its

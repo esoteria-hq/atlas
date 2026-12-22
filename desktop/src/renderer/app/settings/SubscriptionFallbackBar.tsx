@@ -1,19 +1,11 @@
 // Waterfall status strips inside Settings › Models › Language's ActiveLanguageBar.
+import { clockAt } from "../../../shared/clock-words";
 import type { ModelKeyView } from "../../../contract/generated";
 import { Button } from "../../components/ui/button";
 import { PLAN_PROGRAM } from "./PlanAccount";
 
 function formatReset(epochSeconds: number | null | undefined): string {
-  if (!epochSeconds) return "";
-  try {
-    const formatted = new Date(epochSeconds * 1000).toLocaleTimeString("en-US", {
-      hour: "numeric",
-      minute: "2-digit",
-    });
-    return ` (resets at ${formatted})`;
-  } catch {
-    return "";
-  }
+  return epochSeconds ? ` (resets at ${clockAt(epochSeconds * 1000)})` : "";
 }
 
 export function SubscriptionFallbackBar({

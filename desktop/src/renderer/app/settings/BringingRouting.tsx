@@ -4,6 +4,7 @@ import type { BringingDecision, BringingWebhooks } from "../../../contract/gener
 import type { useBringingChange, WebhookMode } from "../../api/bringing";
 import { useDecision } from "../../api/decision";
 import { Button } from "../../components/ui/button";
+import { Select } from "../../components/ui/select";
 import { attempt } from "../../lib/attempt";
 import { useNavigator } from "../../store/nav";
 import { FIELD, Group, NOTE, Row, ROWS } from "./settings-parts";
@@ -132,9 +133,9 @@ function WebhooksForm({
           title="Delivery mode"
           sub="Push events arrive right away instead of waiting for a poll."
         >
-          <select
+          <Select
+            className="w-[260px]"
             aria-label="Webhook delivery mode"
-            className={FIELD}
             value={mode}
             disabled={locked}
             onChange={(event) => {
@@ -147,7 +148,7 @@ function WebhooksForm({
                 {label}
               </option>
             ))}
-          </select>
+          </Select>
         </Row>
         {showRelay && (
           <Row

@@ -1,6 +1,6 @@
 // Model setup card in a chat: one quiet row under Atlas's reply when a request needs an image,
 // video or audio model that isn't configured yet, with 1-click reuse when a compatible key is
-// already saved or an inline key drawer + link to Settings › Models.
+// already saved or an inline key window + link to Settings › Models.
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
 import type { ModelCapability, ModelSetupCard } from "../../../contract/generated";
@@ -16,6 +16,7 @@ import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { useCardRequest } from "./use-card-request";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 const CAPABILITY_ICON: Record<ModelCapability, IconName> = {
   image: "camera",
@@ -209,7 +210,7 @@ export function ModelSetupCardInChat({ card }: { card: ModelSetupCard }) {
                 setKey(event.target.value);
                 setRefused(null);
               }}
-              className="h-8 min-w-0 flex-1 rounded-inset border border-hair bg-paper-2 px-2.5 font-mono text-meta text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink/30"
+              className={`${FIELD_LOOK} h-8 min-w-0 flex-1 px-2.5 font-mono text-meta`}
             />
             <Button size="sm" variant="primary" type="submit" disabled={busy || !key.trim()}>
               Save &amp; continue

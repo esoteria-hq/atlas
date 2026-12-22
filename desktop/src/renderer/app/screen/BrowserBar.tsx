@@ -5,6 +5,7 @@ import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { MAX_URL } from "./page-frames";
 import type { MediaOp, NavAction, ShownMedia, TabItem, TabOp } from "./screen-view";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 const MOVES: [Exclude<NavAction, "go">, string, IconName][] = [
   ["back", "Back", "left"],
@@ -261,7 +262,7 @@ export function BrowserBar({
               event.currentTarget.blur();
             }}
             className={cn(
-              "w-full rounded-full border border-hair bg-paper-2 py-1.5 pr-3 pl-8 text-meta text-ink outline-none focus-visible:ring-2 focus-visible:ring-grow-line",
+              "w-full rounded-full border border-hair bg-paper-2 py-1.5 pr-3 pl-8 text-meta text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink",
               !editing && "text-transparent",
               !canUse && "cursor-default",
             )}
@@ -415,7 +416,7 @@ export function BrowserBar({
                 onFind(findQuery, false);
               }
             }}
-            className="min-w-0 flex-1 rounded bg-paper px-2 py-1 text-meta text-ink outline-none focus-visible:ring-2 focus-visible:ring-grow-line"
+            className={`${FIELD_LOOK} min-w-0 flex-1 px-2 py-1 text-meta`}
           />
           <Button
             type="button"

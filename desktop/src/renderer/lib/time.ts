@@ -1,12 +1,8 @@
 // Times as Atlas says them (old Atlas apps/desktop/src/renderer/paper/format.ts).
+import { clockAt, clockWords } from "../../shared/clock-words";
 
-/** "10:31 am". */
-export function clockOf(at: number | Date): string {
-  const date = new Date(at);
-  const hour = date.getHours();
-  const minutes = String(date.getMinutes()).padStart(2, "0");
-  return `${hour % 12 || 12}:${minutes} ${hour < 12 ? "am" : "pm"}`;
-}
+/** "10:31 am", "10 am": the app's one way to say a time of day (`shared/clock-words.ts`). */
+export const clockOf = clockAt;
 
 /** `format`'s parts of `at` on the clock of `zone` (an IANA name); null when the zone is one this
  * computer doesn't know. */
@@ -25,11 +21,10 @@ function partsIn(
   }
 }
 
-/** "10:31 am" on the clock of `zone`, else this computer's. */
+/** "10:31 am", "10 am" on the clock of `zone`, else this computer's. */
 export function clockIn(at: number | Date, zone: string | null | undefined): string {
-  const parts = zone && partsIn(at, zone, { hour: "numeric", minute: "2-digit", hour12: true });
-  if (!parts) return clockOf(at);
-  return `${parts.hour}:${parts.minute} ${(parts.dayPeriod ?? "").toLowerCase()}`;
+  const parts = zone && partsIn(at, zone, { hour: "numeric", minute: "2-digit", hourCycle: "h23" });
+  return parts ? clockWords(Number(parts.hour), Number(parts.minute)) : clockOf(at);
 }
 
 /** The day `at` falls on as YYYY-MM-DD on the clock of `zone`, else this computer's. */
@@ -111,7 +106,7 @@ export const weekdayOf = (at: number | Date, zone?: string | null): string =>
 export const monthDayOf = (at: number | Date, zone?: string | null): string =>
   dateIn(at, zone, { month: "short", day: "numeric" });
 
-/** When something comes next: "today 6:00 am", "tomorrow 3:20 am", "Mon 7:00 am", "Oct 1, 9:00 am",
+/** When something comes next: "today 6 am", "tomorrow 3:20 am", "Mon 7 am", "Oct 1, 9 am",
  * on the clock of `zone` when given, else this computer's. */
 export function nextWhenOf(at: number | Date, now: Date, zone?: string | null): string {
   const date = new Date(at);

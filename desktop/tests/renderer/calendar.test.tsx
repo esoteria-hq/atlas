@@ -104,7 +104,7 @@ describe("the Calendar", () => {
     expect(day().querySelector(".chosen-head")).not.toHaveTextContent("Today");
     const rows = within(day()).getAllByRole("button", { expanded: true });
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toHaveTextContent("2:30MLGlobex renewal call");
+    expect(rows[0]).toHaveTextContent("2:30 pm30 minMLGlobex renewal call");
     expect(within(day()).getByRole("button", { name: /The brief/ })).toHaveTextContent(
       "The briefReady",
     );
@@ -201,6 +201,19 @@ describe("the Calendar", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Calendar, October 2026" }),
     ).toBeInTheDocument();
+  });
+
+  it("under the chosen day, says what comes next, and a press opens it on its day", async () => {
+    const ahead: CalendarMeeting = { ...GLOBEX, id: "later", start: at(12, 10), end: at(12, 11) };
+    const { user } = await openCalendar(new FakeMeetings([KEEL, GLOBEX, ahead]));
+    const coming = await screen.findByRole("region", { name: "Coming up" });
+    const rows = within(coming).getAllByRole("button");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent("Mon Oct 1210 amGlobex renewal call");
+    await user.click(rows[0] as HTMLElement);
+    expect(day()).toHaveTextContent("12MondayOct 2026In 3 days");
+    expect(within(day()).getByRole("button", { expanded: true })).toHaveTextContent("10 am1 hr");
+    expect(screen.queryByRole("region", { name: "Coming up" })).toBeNull();
   });
 
   it("arrows on the month move the chosen day", async () => {
@@ -465,7 +478,7 @@ describe("the Calendar", () => {
     expect(guests).toHaveTextContent("Marcus Lee");
     expect(guests).toHaveTextContent("Globex, VP Sales");
     const figure = within(guests).getByText("$40,000");
-    expect(figure).toHaveClass("text-ink", "tabular-nums");
+    expect(figure).toHaveClass("text-ink");
     expect(guests).toHaveTextContent("Grow");
     expect(guests).toHaveTextContent("Dana Kim");
     expect(guests).toHaveTextContent("Left out");

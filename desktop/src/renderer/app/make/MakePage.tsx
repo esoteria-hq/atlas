@@ -9,9 +9,11 @@ import { useModelOff } from "../../api/health";
 import { imageQuery } from "../../api/image";
 import { ALL_PUBLISHED_KEY, allPublishedQuery, chatOf, openFile } from "../../api/published-files";
 import { useSkills } from "../../api/skills";
-import { Orb } from "../../components/orb/Orb";
-import { Page, Tabs } from "../../components/page";
+import { Icon } from "../../components/icon";
+import { WorkingDots } from "../../components/working-dots";
+import { Page } from "../../components/page";
 import { useSaid } from "../../components/say";
+import { Button } from "../../components/ui/button";
 import { every, nextFrame } from "../../lib/timers";
 import { useNow } from "../../lib/use-now";
 import { useConversationTarget } from "../../store/conversation";
@@ -28,8 +30,6 @@ import {
 import { useScreenMeta } from "../shell/screen-meta";
 import { areaLabel } from "../work";
 import { Gallery, type GalleryRead } from "./Gallery";
-import { buildLibraryItems } from "./library-items";
-import { LibraryView } from "./LibraryView";
 import {
   ANY,
   askOf,
@@ -38,6 +38,7 @@ import {
   DEFAULT_RATIO,
   DEFAULT_VIDEO_DURATION,
   DEFAULT_VIDEO_RATIO,
+  KIND_MARK,
   kindById,
   kindsFor,
   type MakeKind,
@@ -54,7 +55,7 @@ import { forgetMade, type MadeHere, useMadeHere } from "./made-here";
 import { MakeBox, referencesOf } from "./MakeBox";
 import { MakeModelStrip } from "./MakeModelStrip";
 import { aboutVersion, MAKE_PROMPTS, MAKE_WORDS, type MakePrompt, makingLine } from "./make-words";
-import { type Piece, piecesFrom, waitingMakes } from "./pieces";
+import { type Piece, pieceHolding, piecesFrom, waitingMakes } from "./pieces";
 import { PieceView } from "./PieceView";
 import { MAKE_READS, type MakeReads, useServedKinds } from "./served";
 import { newestOf, SiteView, useSite } from "./sites";
@@ -64,13 +65,6 @@ const CLICK_ONLY_WORDS = [MAKE_WORDS.remove, MAKE_WORDS.removeForGood, MAKE_WORD
 const CLICK_ONLY = /^(delete|remove|save (it )?to (my )?drive)\b/i;
 
 export const MAKING_EVERY_MS = 3_000;
-
-type MakeMode = "create" | "library";
-
-const MAKE_VIEW_TABS: readonly { key: MakeMode; label: string }[] = [
-  { key: "create", label: MAKE_WORDS.createTab },
-  { key: "library", label: MAKE_WORDS.libraryTab },
-];
 
 export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   const engine = useEngine();
@@ -120,30 +114,15 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     setAppliedKindKey(kindKey);
     if (requestedKind) setKind(kindById(requestedKind, kinds));
   }
-  const mode: MakeMode =
-    nav.view?.mode === "library"
-      ? "library"
-      : nav.view?.mode === "create"
-        ? "create"
-        : nav.tab === "library"
-          ? "library"
-          : "create";
   const openId = nav.view?.piece || null;
-  const siteId = nav.view?.site || (nav.tab?.startsWith("site:") ? nav.tab.slice(5) : null);
+  // An app the Library opened is named by the tab until it is closed, which the view says.
+  const tabSite = nav.tab?.startsWith("site:") ? nav.tab.slice(5) : null;
+  const siteId = (nav.view?.site ?? tabSite) || null;
+  const fromLibrary = nav.history.at(-1)?.section === "library";
   const site = useSite(siteId);
-  const libraryPieces =
-    openId &&
-    !pieces.some((piece) => piece.id === openId || piece.versions.some((v) => v.id === openId))
-      ? buildLibraryItems({ files: published, madeHere, siteNames: [] }).flatMap((item) =>
-          item.kind === "piece" ? [item.piece] : [],
-        )
-      : [];
   const opened = openId
     ? (pieces.find((piece) => piece.id === openId || piece.versions.some((v) => v.id === openId)) ??
-      libraryPieces.find(
-        (piece) => piece.id === openId || piece.versions.some((v) => v.id === openId),
-      ) ??
-      null)
+      pieceHolding(published, openId))
     : null;
   const [selected, setSelected] = useState<string | null>(null);
   const shownId =
@@ -174,12 +153,12 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
 
   const reopened = nav.opened;
   useEffect(() => {
-    if (opened || mode === "library") return;
+    if (opened) return;
     const active = document.activeElement;
     if (active && active !== document.body && active.tagName !== "MAIN" && active.closest("main"))
       return;
     field.current?.focus({ preventScroll: true });
-  }, [reopened, opened, mode]);
+  }, [reopened, opened]);
 
   const { refetch } = read;
   const reading = making.length > 0 || !!changing;
@@ -342,14 +321,6 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     if (target) nextFrame(() => field.current?.focus());
   };
 
-  const setMode = (next: MakeMode) => {
-    navigator.replace("make", next === "library" ? { tab: "library" } : undefined);
-  };
-
-  const openApp = (siteName: string) => {
-    navigator.remember({ site: siteName });
-  };
-
   const open = (piece: Piece) => {
     scrollAt.current = document.querySelector("main")?.scrollTop ?? 0;
     setSelected(null);
@@ -359,6 +330,8 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
 
   const close = (focusId?: string | null) => {
     const targetId = focusId === undefined ? (opened?.id ?? openId) : focusId;
+    // Closed, it goes back to where it was opened from.
+    if (nav.view?.from === "library" && fromLibrary) return navigator.back("make");
     navigator.remember({ piece: "" });
     setSelected(null);
     setChanging(null);
@@ -379,6 +352,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   };
 
   const closeSite = (name: string) => {
+    if (tabSite === name && fromLibrary) return navigator.back("make");
     navigator.remember({ site: "" });
     nextFrame(() =>
       document
@@ -450,34 +424,15 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   return (
     <Page
       measure="wide"
-      head={
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-1">
-            <h1
-              tabIndex={-1}
-              className="m-0 font-display text-page [overflow-wrap:anywhere] outline-none max-[760px]:text-page-narrow"
-            >
-              {make}
-            </h1>
-            {!siteId && (
-              <p className="m-0 text-body text-ink-3">
-                {mode === "library"
-                  ? MAKE_WORDS.librarySubtitle
-                  : toolOffered
-                    ? MAKE_WORDS.subtitleWithTool
-                    : MAKE_WORDS.subtitle}
-              </p>
-            )}
-          </div>
-          {!siteId && (
-            <Tabs
-              tabs={MAKE_VIEW_TABS}
-              current={mode}
-              onPick={setMode}
-              label={MAKE_WORDS.viewLabel}
-            />
-          )}
-        </div>
+      title={make}
+      about={siteId ? undefined : toolOffered ? MAKE_WORDS.subtitleWithTool : MAKE_WORDS.subtitle}
+      right={
+        siteId ? undefined : (
+          <Button variant="quiet" size="sm" onClick={() => navigator.go("library")}>
+            <Icon name="doc" size="xs" />
+            {MAKE_WORDS.library}
+          </Button>
+        )
       }
       line={newest ? <MakingLine text={makingLine(makingWord(newest.kind))} /> : undefined}
     >
@@ -511,16 +466,6 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
           </div>
           <SiteView site={siteId} onClose={() => closeSite(siteId)} />
         </>
-      ) : mode === "library" ? (
-        <LibraryView
-          read={galleryRead}
-          onRetry={() => void refetch()}
-          files={published}
-          madeHere={madeHere}
-          now={now}
-          onOpenPiece={open}
-          onOpenApp={openApp}
-        />
       ) : (
         <>
           <div className="flex flex-col gap-2.5">
@@ -552,17 +497,19 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
               <MakeModelStrip image={imageRead.data} kind={kind.id} />
             )}
             {!disabled && (
-              <div className="flex flex-wrap items-center gap-1.5" data-make-prompts="">
+              <div className="flex flex-wrap items-center gap-2" data-make-prompts="">
+                <span className="text-meta text-ink-3">{MAKE_WORDS.startFrom}</span>
                 {MAKE_PROMPTS.map((prompt) => (
-                  <button
+                  <Button
                     key={prompt.label}
                     type="button"
-                    data-raw="chip"
+                    variant="quiet"
+                    size="sm"
                     onClick={() => applyPrompt(prompt)}
-                    className="inline-flex h-7 items-center rounded-full bg-paper px-3 text-faint font-medium text-ink-2 transition-colors duration-150 hover:bg-paper-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                   >
+                    <Icon name={KIND_MARK[prompt.kind]} size="xs" />
                     {prompt.label}
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
@@ -587,9 +534,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
 function MakingLine({ text }: { text: string }) {
   return (
     <div className="flex min-h-12 items-center gap-3" role="status">
-      <span className="flex-none">
-        <Orb size={24} state="working" />
-      </span>
+      <WorkingDots />
       <p className="m-0 text-body text-ink">{text}</p>
     </div>
   );

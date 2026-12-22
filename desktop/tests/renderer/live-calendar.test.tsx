@@ -46,13 +46,11 @@ it("creates a real invite from the calendar form and opens its meeting page with
   );
   await user.click(await screen.findByRole("button", { name: "New meeting" }));
   await user.click(await screen.findByRole("button", { name: "Set the time by hand" }));
-  const form = within(screen.getByRole("form", { name: "New meeting" }));
+  const form = within(screen.getByRole("dialog", { name: "New meeting" }));
   const zone = new Intl.DateTimeFormat("en-US", { timeZoneName: "long" })
     .formatToParts(new Date())
     .find((part) => part.type === "timeZoneName")?.value;
-  expect(
-    form.getByText(`Create on rep@example.com's calendar. Times are in ${zone}.`),
-  ).toBeVisible();
+  expect(form.getByText(new RegExp(`^On .+ calendar, in ${zone}\\.$`))).toBeVisible();
   await user.type(form.getByLabelText("Title"), "Follow-up call");
   await user.type(form.getByLabelText("Guests"), "buyer@example.com");
   await user.click(form.getByRole("button", { name: "Create meeting" }));
@@ -101,7 +99,7 @@ it("reads timed speaker turns, renames a speaker and downloads the stored transc
   });
   await railTo(user, "Calendar");
   await user.click(await screen.findByRole("button", { name: /Open the meeting/ }));
-  await user.click(await screen.findByRole("button", { name: "Show" }));
+  await user.click(await screen.findByRole("button", { name: "Show transcript" }));
   await screen.findByText("Send the quote on Friday.");
   await user.click(screen.getByRole("button", { name: "Speaker 1" }));
   await user.type(screen.getByLabelText("Who is Speaker 1"), "Buyer");
@@ -335,9 +333,8 @@ it("after the call, the write-up shows its parts and this meeting's promises onl
   expect(writeUp.getByText("Atlas's reading of the call")).toBeVisible();
   expect(writeUp.getByText("Said with a condition: “if legal signs off”")).toBeVisible();
   expect(writeUp.getByText("“I'll send the multi-year price by Friday.”")).toBeVisible();
-  expect(writeUp.getByText(/Confirm the board date/)).toHaveTextContent(
-    "Priya: Confirm the board date",
-  );
+  expect(writeUp.getByText("Confirm the board date")).toBeVisible();
+  expect(writeUp.getByText("Priya's promise")).toBeVisible();
   expect(writeUp.getByText("“I'll confirm the board date”")).toBeVisible();
   expect(writeUp.getAllByText(/To Priya/).length).toBeGreaterThan(0);
   expect(writeUp.getByText("Acme drops the pilot.")).toBeInTheDocument();
@@ -436,7 +433,7 @@ it("renaming a speaker offers the rewrite, and Undo puts the earlier write-up ba
   await railTo(user, "Calendar");
   await user.click(await screen.findByRole("button", { name: /Open the meeting/ }));
   await user.click(await screen.findByRole("tab", { name: "Transcript" }));
-  await user.click(await screen.findByRole("button", { name: "Show" }));
+  await user.click(await screen.findByRole("button", { name: "Show transcript" }));
   await user.click(await screen.findByRole("button", { name: "Speaker 2" }));
   await user.type(screen.getByLabelText("Who is Speaker 2"), "Dana{Enter}");
   await user.click(await screen.findByRole("button", { name: "Rewrite the write-up" }));
@@ -603,7 +600,7 @@ it("finds a time: one picked block sends the invite, with a call link", async ()
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
   await railTo(user, "Calendar");
   await user.click(await screen.findByRole("button", { name: "New meeting" }));
-  const find = within(await screen.findByRole("region", { name: "Find a time" }));
+  const find = within(await screen.findByRole("dialog", { name: "Find a time" }));
   await user.type(find.getByRole("textbox", { name: "Guests" }), "elena@contoso.com{Enter}");
   await user.click(await find.findByRole("button", { name: "Tue, Oct 13, 10 am to 10:30 am" }));
   await user.click(find.getByRole("button", { name: "Send the invite" }));
@@ -627,7 +624,7 @@ it("finds no free time when Atlas couldn't read the rep's own calendar, and says
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
   await railTo(user, "Calendar");
   await user.click(await screen.findByRole("button", { name: "New meeting" }));
-  const find = within(await screen.findByRole("region", { name: "Find a time" }));
+  const find = within(await screen.findByRole("dialog", { name: "Find a time" }));
   expect(
     await find.findByText(
       "Atlas couldn't read your calendar, so it can't say when you're free. Set the time by hand, or try again.",
@@ -652,7 +649,7 @@ it("says when it read only part of the rep's calendar, and still shows the times
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
   await railTo(user, "Calendar");
   await user.click(await screen.findByRole("button", { name: "New meeting" }));
-  const find = within(await screen.findByRole("region", { name: "Find a time" }));
+  const find = within(await screen.findByRole("dialog", { name: "Find a time" }));
   expect(
     await find.findByText(
       "Atlas read only part of your calendar, so a time shown free may clash. Check it before you send.",
@@ -675,7 +672,7 @@ it("finds a time a week later: the arrows page the week, and Atlas's pick says w
   });
   await railTo(user, "Calendar");
   await user.click(await screen.findByRole("button", { name: "New meeting" }));
-  const find = within(await screen.findByRole("region", { name: "Find a time" }));
+  const find = within(await screen.findByRole("dialog", { name: "Find a time" }));
   expect(await find.findByText(/Atlas's pick: Tue, Oct 13/)).toBeInTheDocument();
   await user.click(find.getByRole("button", { name: "Later week" }));
   expect(
@@ -693,7 +690,7 @@ it("during a live call its page has one Record audio key, at the head's right", 
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
   await railTo(user, "Calendar");
   await user.click(await screen.findByRole("button", { name: /Open the meeting/ }));
-  await screen.findByText("On now, until 10:00");
+  await screen.findByText("On now, until 10 am");
   expect(screen.getAllByRole("button", { name: "Record audio" })).toHaveLength(1);
   expect(screen.queryByText("Not recording")).toBeNull();
 });

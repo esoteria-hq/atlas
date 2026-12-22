@@ -66,24 +66,23 @@ function seedJuon(engine: FakeEngine, options?: { withFiles?: boolean; withRouti
   }
 }
 
-describe("Bento Cards side pane for Details, Files, and Browser", () => {
-  it("renders segmented pill tabs, hero card without color-name text, collapsible instructions, and visible routine Run now", async () => {
+describe("A teammate's window, and the side pane for Files and Browser", () => {
+  it("renders the hero card with their mark, collapsible instructions, and visible routine Run now", async () => {
     const engine = new FakeEngine();
     seedJuon(engine, { withRoutine: true });
 
     const { user } = await openMainWindow({ engine });
     const team = await within(rail()).findByRole("list", { name: "Team" });
     await user.click(within(team).getByRole("button", { name: "juon" }));
-    await user.click(await screen.findByRole("button", { name: "Toggle teammate details" }));
+    await user.click(await screen.findByRole("button", { name: /^About / }));
 
-    const pane = await screen.findByRole("complementary", { name: "Details" });
-    const tablist = within(pane).getByRole("tablist", { name: "Teammate panel" });
-    expect(tablist).toHaveAttribute("data-pane-tabs", "segmented");
-
+    const pane = await screen.findByRole("dialog");
     const hero = pane.querySelector<HTMLElement>('[data-bento-card="profile"]');
     expect(hero).not.toBeNull();
-    expect(hero).toHaveAttribute("data-teammate-hero", "cobalt");
-    expect(within(hero as HTMLElement).queryByText("Cobalt")).toBeNull();
+    expect(hero?.querySelector("[data-teammate-mark]")).toHaveAttribute(
+      "data-teammate-mark",
+      "cobalt",
+    );
 
     const instructionsCard = pane.querySelector<HTMLElement>('[data-bento-card="instructions"]');
     expect(instructionsCard).not.toBeNull();
@@ -120,9 +119,9 @@ describe("Bento Cards side pane for Details, Files, and Browser", () => {
     const { user } = await openMainWindow({ engine });
     const team = await within(rail()).findByRole("list", { name: "Team" });
     await user.click(within(team).getByRole("button", { name: "juon" }));
-    await user.click(await screen.findByRole("button", { name: "Toggle teammate details" }));
+    await user.click(await screen.findByRole("button", { name: /^About / }));
 
-    const pane = await screen.findByRole("complementary", { name: "Details" });
+    const pane = await screen.findByRole("dialog");
     const memoryCard = pane.querySelector<HTMLElement>('[data-bento-card="memory"]');
     expect(memoryCard).not.toBeNull();
 
@@ -152,7 +151,7 @@ describe("Bento Cards side pane for Details, Files, and Browser", () => {
     const { user } = await openMainWindow({ engine });
     const team = await within(rail()).findByRole("list", { name: "Team" });
     await user.click(within(team).getByRole("button", { name: "juon" }));
-    await user.click(await screen.findByRole("button", { name: "Toggle teammate details" }));
+    await user.click(await screen.findByRole("button", { name: "Toggle chat panel" }));
 
     const tabs = await screen.findByRole("tablist", { name: "Teammate panel" });
     await user.click(within(tabs).getByRole("tab", { name: /Files/ }));
@@ -166,7 +165,7 @@ describe("Bento Cards side pane for Details, Files, and Browser", () => {
     expect(browserPane.querySelector("[data-bento-browser-frame]")).not.toBeNull();
   });
 
-  it("toggles teammate side pane from the unboxed teammate header chevron with no separate Details button", async () => {
+  it("opens who a teammate is in a window over their chat, never at its side, and gives focus back", async () => {
     const engine = new FakeEngine();
     seedJuon(engine);
 
@@ -174,20 +173,15 @@ describe("Bento Cards side pane for Details, Files, and Browser", () => {
     const team = await within(rail()).findByRole("list", { name: "Team" });
     await user.click(within(team).getByRole("button", { name: "juon" }));
 
-    const headerBtn = await screen.findByRole("button", { name: "Toggle teammate details" });
-    expect(headerBtn).toHaveAttribute("data-teammate-header", "");
-    expect(headerBtn).toHaveAttribute("aria-expanded", "false");
-    expect(headerBtn.querySelector("[data-teammate-chevron]")).not.toBeNull();
-    expect(headerBtn.textContent).not.toContain("Details");
-    expect(screen.queryByText("Details")).toBeNull();
+    const header = await screen.findByRole("button", { name: "About juon" });
+    expect(header).toHaveAttribute("data-teammate-header", "");
+    await user.click(header);
+    expect(await screen.findByRole("dialog", { name: "About juon" })).toBeVisible();
+    expect(document.querySelector("[data-pane]")).toBeNull();
 
-    await user.click(headerBtn);
-    expect(await screen.findByRole("complementary", { name: "Details" })).toBeVisible();
-    expect(headerBtn).toHaveAttribute("aria-expanded", "true");
-
-    await user.click(headerBtn);
-    expect(screen.queryByRole("complementary")).toBeNull();
-    expect(headerBtn).toHaveAttribute("aria-expanded", "false");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(header).toHaveFocus();
   });
 
   it("scales the teammate header avatar to full height when a description is present and lg otherwise", async () => {
@@ -223,15 +217,15 @@ describe("Bento Cards side pane for Details, Files, and Browser", () => {
     const team = await within(rail()).findByRole("list", { name: "Team" });
 
     await user.click(within(team).getByRole("button", { name: "juon" }));
-    const juonHeader = await screen.findByRole("button", { name: "Toggle teammate details" });
-    const juonAvatar = juonHeader.querySelector<HTMLElement>("[data-teammate-color]");
+    const juonHeader = await screen.findByRole("button", { name: /^About / });
+    const juonAvatar = juonHeader.querySelector<HTMLElement>("[data-teammate-mark]");
     expect(juonAvatar).not.toBeNull();
     expect(juonAvatar).toHaveAttribute("data-avatar-size", "xl");
 
     await user.click(within(team).getByRole("button", { name: "solo" }));
-    const soloHeader = await screen.findByRole("button", { name: "Toggle teammate details" });
+    const soloHeader = await screen.findByRole("button", { name: /^About / });
     await waitFor(() => {
-      const soloAvatar = soloHeader.querySelector<HTMLElement>("[data-teammate-color]");
+      const soloAvatar = soloHeader.querySelector<HTMLElement>("[data-teammate-mark]");
       expect(soloAvatar).toHaveAttribute("data-avatar-size", "lg");
     });
   });

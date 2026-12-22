@@ -215,7 +215,7 @@ it("Recently learned says where each line came from, the chat or the routine, an
   expect(within(learned).getByText("Acme renews in May.")).toBeInTheDocument();
   expect(within(learned).getByText("“Acme moved their renewal to May”")).toBeInTheDocument();
   expect(within(learned).getByText("Globex buys in Q4.")).toBeInTheDocument();
-  expect(within(learned).getByText(/^a routine, 6:00 am/)).toBeInTheDocument();
+  expect(within(learned).getByText(/^a routine, 6 am/)).toBeInTheDocument();
 });
 
 it.each(["linux", "win32"])(
@@ -311,7 +311,7 @@ it("counts the lines Atlas keeps, not its log, and says the rep's own word plain
 
   expect(
     await screen.findByText(
-      "Atlas learned 3 things this week, most recently when you corrected it, 9:00 am.",
+      "Atlas learned 3 things this week, most recently when you corrected it, 9 am.",
     ),
   ).toBeInTheDocument();
   const glance = within(screen.getByRole("list", { name: "At a glance" }));
@@ -341,7 +341,7 @@ it("a line the user kept from what Atlas heard is said as when they kept it", as
 
   expect(
     await screen.findByText(
-      "Atlas learned 3 things this week, most recently when you kept what Atlas heard, 9:00 am.",
+      "Atlas learned 3 things this week, most recently when you kept what Atlas heard, 9 am.",
     ),
   ).toBeInTheDocument();
 });
@@ -376,7 +376,7 @@ it("a voice learned this week agrees on both pages: its section named, new this 
   await user.click(screen.getByRole("button", { name: "Everything Atlas knows" }));
   expect(
     await screen.findByText(
-      "Atlas learned 3 things this week, most recently from your sent mail, 9:00 am.",
+      "Atlas learned 3 things this week, most recently from your sent mail, 9 am.",
     ),
   ).toBeInTheDocument();
   const glance = within(screen.getByRole("list", { name: "At a glance" }));

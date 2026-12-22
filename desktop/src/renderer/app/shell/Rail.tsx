@@ -382,9 +382,9 @@ function RailHead({
                   aria-pressed={mode === option.id}
                   onClick={() => onModeChange(option.id)}
                   className={cn(
-                    "rounded-[6px] px-2 py-0.5 text-[11px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-grow-line",
+                    "rounded-[6px] px-2 py-0.5 text-[11px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ink",
                     mode === option.id
-                      ? "bg-paper-2 text-ink shadow-xs"
+                      ? "bg-segment text-ink shadow-xs"
                       : "text-ink-3 hover:text-ink",
                   )}
                 >

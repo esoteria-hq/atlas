@@ -1,6 +1,6 @@
 // Add, customize, or edit a custom open-source ACP coding harness in Settings > Coding.
 import type { CodingHarnessItem, CodingHarnessPreset } from "../../../contract/generated";
-import { Drawer } from "../../components/drawer";
+import { Modal } from "../../components/modal";
 import { Button } from "../../components/ui/button";
 import { FIELD, Row, ROWS } from "./settings-parts";
 
@@ -60,7 +60,7 @@ export function draftFromHarness(item: CodingHarnessItem): DraftHarness {
   };
 }
 
-export function CodingHarnessDrawer({
+export function CodingHarnessModal({
   draft,
   availablePresets,
   locked,
@@ -80,7 +80,7 @@ export function CodingHarnessDrawer({
   onClose: () => void;
 }) {
   return (
-    <Drawer
+    <Modal
       title={draft.editing ? `Edit ${draft.name || draft.id}` : "Add coding harness"}
       onClose={() => {
         if (!locked) onClose();
@@ -189,6 +189,6 @@ export function CodingHarnessDrawer({
           </p>
         )}
       </div>
-    </Drawer>
+    </Modal>
   );
 }

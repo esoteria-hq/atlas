@@ -29,7 +29,7 @@ export function SettingsFrame({
       className="flex min-w-0 max-w-[640px] flex-col gap-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id={heading} className="m-0 mt-1 text-[20px] leading-[1.3] font-bold text-ink">
+        <h2 id={heading} className="m-0 mt-1 text-[20px] leading-[1.3] font-medium text-ink">
           {label}
         </h2>
         {action && <div className="flex items-center gap-2">{action}</div>}

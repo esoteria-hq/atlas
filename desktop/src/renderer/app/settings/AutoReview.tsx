@@ -17,6 +17,7 @@ import { useOffline } from "../../store/reach";
 import { AutoReviewNumbers } from "./AutoReviewNumbers";
 import { CARD, Group, NOTE, NotReady, notSaved, OffNote } from "./settings-parts";
 import { focusFree } from "../shell/keep-place";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 const KIND_NAMES: Readonly<Record<AutoReviewRuleKind, string>> = {
   allow_automatically: "Allow",
@@ -28,8 +29,7 @@ const TAGS: Readonly<Record<AutoReviewRuleKind, string>> = {
   ask_first: "bg-paper-3 text-ink",
 };
 
-const FIELD =
-  "min-w-0 flex-1 rounded-[10px] bg-paper-3 px-3 py-2 text-meta text-ink outline-none placeholder:text-ink-3 focus-visible:outline-2 focus-visible:outline-ink";
+const FIELD = `${FIELD_LOOK} min-w-0 flex-1 px-3 py-2 text-meta`;
 
 export function AutoReviewSection() {
   const read = useAutoReview();
@@ -247,7 +247,7 @@ function NewRule({ offline }: { offline: boolean }) {
         maxLength={1000}
         readOnly={offline}
         onChange={(event) => setText(event.target.value)}
-        className="min-w-0 flex-1 rounded-[10px] bg-paper-2 px-3 py-1.5 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair)] outline-none placeholder:text-ink-3 focus-visible:outline-2 focus-visible:outline-ink"
+        className={`${FIELD_LOOK} min-w-0 flex-1 px-3 py-1.5 text-meta`}
       />
       <KindChoice kind={kind} onChoose={setKind} />
       <Button
@@ -285,7 +285,7 @@ function KindChoice({
           onClick={() => onChoose(each)}
           className={cn(
             "rounded-full px-2.5 py-1",
-            kind === each ? "bg-paper-2 text-ink shadow-(--shadow-sheet)" : "text-ink-2",
+            kind === each ? "bg-segment text-ink shadow-(--shadow-sheet)" : "text-ink-2",
           )}
         >
           {KIND_NAMES[each]}

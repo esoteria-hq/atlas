@@ -45,7 +45,7 @@ export function HomeToday({ today }: { today: Today }) {
             <HomeRow
               key={m.id}
               lead={
-                <span className="w-[72px] flex-none text-row leading-[1.55] font-medium whitespace-nowrap text-ink tabular-nums">
+                <span className="w-[72px] flex-none text-row leading-[1.55] font-medium whitespace-nowrap text-ink">
                   {time}
                 </span>
               }

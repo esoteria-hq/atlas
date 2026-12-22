@@ -105,7 +105,7 @@ export function CampaignTile({
                 className={cn("absolute inset-0 origin-left rounded-full", BAR[row.tone])}
               />
             </span>
-            <span className="w-8 flex-none text-right text-ink tabular-nums">{row.count}</span>
+            <span className="w-8 flex-none text-right text-ink">{row.count}</span>
           </span>
         ))}
       </PeekFace>

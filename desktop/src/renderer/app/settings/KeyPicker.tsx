@@ -219,7 +219,7 @@ function ModeChoice({
           onClick={() => mode !== value && onMode(value)}
           className={cn(
             "rounded-full px-2.5 py-1",
-            mode === value ? "bg-paper-2 text-ink shadow-(--shadow-sheet)" : "text-ink-2",
+            mode === value ? "bg-segment text-ink shadow-(--shadow-sheet)" : "text-ink-2",
           )}
         >
           {label}

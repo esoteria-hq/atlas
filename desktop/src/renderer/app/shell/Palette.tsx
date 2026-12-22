@@ -333,11 +333,11 @@ function PaletteBox({
                   )}
                 >
                   {entry.dot && waiting > 0 && (
-                    <span aria-hidden="true" className="size-1.5 flex-none rounded-full bg-save" />
+                    <span aria-hidden="true" className="size-1.5 flex-none rounded-full bg-ink" />
                   )}
                   <span>{entry.label}</span>
                   {entry.id === "needs" && waiting > 0 && (
-                    <span className="text-faint text-ink-3 figure">{waiting}</span>
+                    <span className="text-faint text-ink-3">{waiting}</span>
                   )}
                 </button>
               );

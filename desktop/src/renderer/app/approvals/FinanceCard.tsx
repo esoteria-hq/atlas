@@ -135,7 +135,7 @@ export function PurchaseShown({
       />
       {more > 0 && <p className={QUIET}>and {more} more</p>}
       {shown.savings_display && (
-        <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-save-soft px-2 py-0.5 text-faint font-medium text-ink shadow-[inset_0_0_0_1px_var(--color-save-line)] tabular-nums">
+        <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-save-soft px-2 py-0.5 text-faint font-medium text-ink shadow-[inset_0_0_0_1px_var(--color-save-line)]">
           <span
             aria-hidden="true"
             className="inline-block size-[7px] flex-none rounded-full bg-save"

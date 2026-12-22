@@ -84,7 +84,7 @@ export function OnePasswordMention({
     <section
       aria-label="@1Password suggestion"
       className={cn(
-        "mx-2.5 mt-2 flex items-center justify-between gap-2 rounded-[10px] border border-edge bg-paper px-3 py-2",
+        "mx-2.5 mt-2 flex items-center justify-between gap-2 rounded-[10px] border border-hair bg-paper px-3 py-2",
         className,
       )}
     >

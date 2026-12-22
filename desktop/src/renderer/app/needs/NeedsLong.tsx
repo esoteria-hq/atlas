@@ -11,7 +11,7 @@ export function GroupHead({ when, count }: { when: NeedWhen; count: number }) {
       <span>{words.label}</span>
       <span className="font-normal text-ink-3">
         {words.why ? `${words.why} · ` : ""}
-        <span className="tabular-nums">{count}</span>
+        <span>{count}</span>
       </span>
     </h2>
   );

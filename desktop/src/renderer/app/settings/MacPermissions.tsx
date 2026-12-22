@@ -1,5 +1,6 @@
 // Settings › Privacy › On this Mac: the Glances switch, saying what it reads and what it never
 // reads, plus temporary pause, custom app/site blocklist and Clear Glances history.
+import { clockAt } from "../../../shared/clock-words";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useState } from "react";
 import type { GrantState } from "../../../preload/bridge";
@@ -12,6 +13,7 @@ import { attempt } from "../../lib/attempt";
 import { onWindows } from "../../lib/platform";
 import { useOffline } from "../../store/reach";
 import { Confirm, Group, OffNote, Row, ROWS, useKeptSwitch } from "./settings-parts";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 const WAITING_FOR_ACCESSIBILITY = "Waiting for Accessibility in System Settings.";
 
@@ -34,10 +36,6 @@ function parseBlockedEntry(raw: string): { kind: "app" | "host"; value: string }
     return host ? { kind: "host", value: host } : null;
   }
   return { kind: "app", value: lower };
-}
-
-function formatPausedUntil(epochMs: number): string {
-  return new Date(epochMs).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 }
 
 export function MacPermissions() {
@@ -116,7 +114,7 @@ export function MacPermissions() {
             ) : !glances.on ? (
               "Off"
             ) : pausedUntil ? (
-              `Paused until ${formatPausedUntil(pausedUntil)}`
+              `Paused until ${clockAt(pausedUntil)}`
             ) : (
               "Active"
             )
@@ -197,7 +195,7 @@ export function MacPermissions() {
                 onChange={(event) => setEntry(event.target.value)}
                 placeholder="App or domain…"
                 aria-label="Block app or site"
-                className="w-[150px] rounded-paper bg-paper px-2.5 py-1 text-faint text-ink shadow-[inset_0_0_0_1px_var(--color-hair)] outline-none placeholder:text-ink-3 focus-visible:outline-2 focus-visible:outline-ink"
+                className={`${FIELD_LOOK} w-[150px] px-2.5 py-1 text-faint`}
               />
               <Button
                 size="sm"

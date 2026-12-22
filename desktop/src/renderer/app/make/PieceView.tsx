@@ -1,6 +1,6 @@
 // An opened piece as a full-width focus reader: a slim top studio bar holding the title, inline
-// versions, Details popover, Say what to change drawer toggle, Download (⌘Return) and Close;
-// beneath it a 100%-width preview stage, with an on-demand slide-over revise drawer when opened.
+// versions, Details popover, Say what to change window toggle, Download (⌘Return) and Close;
+// beneath it a 100%-width preview stage, with an on-demand slide-over revise window when opened.
 import { DismissableLayer } from "@radix-ui/react-dismissable-layer";
 import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@nanostores/react";

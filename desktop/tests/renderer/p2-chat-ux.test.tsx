@@ -20,7 +20,7 @@ describe("P2-1 Chat UX", () => {
     const chatsGroup = await screen.findByRole("group", { name: "Chats" });
     expect(within(chatsGroup).queryByRole("button", { name: "Chat 1" })).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "All chats (18)" }));
+    await user.click(screen.getByRole("button", { name: "All chats · 18" }));
     expect(await within(chatsGroup).findByRole("button", { name: "Chat 1" })).toBeVisible();
 
     await user.pointer({

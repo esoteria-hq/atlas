@@ -199,7 +199,7 @@ function Rows({
   onOpen: (id: string) => void;
 }) {
   return (
-    <div className="overflow-hidden rounded-[14px] border border-hair-2 bg-paper-2 shadow-(--shadow-card)">
+    <div className="overflow-hidden rounded-[14px] bg-paper-2 shadow-(--shadow-card)">
       <HomeRows>
         {docs.map((doc) => (
           <DocRow key={doc.id} doc={doc} when={when(doc)} onOpen={onOpen} />

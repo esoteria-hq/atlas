@@ -232,14 +232,10 @@ export function ProductRichCard({
           <CardHeading>{card.name}</CardHeading>
 
           <div className="flex flex-wrap items-baseline gap-2">
-            <span className="text-title font-bold text-ink tabular-nums select-text">
-              {activePrice}
-            </span>
-            {originalPrice && (
-              <s className="text-meta text-ink-3 tabular-nums select-text">{originalPrice}</s>
-            )}
+            <span className="text-title font-bold text-ink select-text">{activePrice}</span>
+            {originalPrice && <s className="text-meta text-ink-3 select-text">{originalPrice}</s>}
             {rich?.savings_label && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-save-soft px-2 py-0.5 text-faint font-medium text-ink shadow-[inset_0_0_0_1px_var(--color-save-line)] tabular-nums select-none">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-save-soft px-2 py-0.5 text-faint font-medium text-ink shadow-[inset_0_0_0_1px_var(--color-save-line)] select-none">
                 <span aria-hidden="true" className="inline-block size-[7px] rounded-full bg-save" />
                 <span>{rich.savings_label}</span>
               </span>
@@ -305,7 +301,7 @@ export function ProductRichCard({
                 onClick={() => setOffersOpen((was) => !was)}
                 className="flex w-fit items-center gap-1 font-medium text-ink-2 select-none hover:text-ink"
               >
-                <span>Where to buy ({offers.length})</span>
+                <span>Where to buy · {offers.length}</span>
                 <Icon
                   name="down"
                   size="s"
@@ -331,9 +327,7 @@ export function ProductRichCard({
                       {offer.note && <span className="text-ink-3">· {offer.note}</span>}
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-ink tabular-nums select-text">
-                        {offer.price}
-                      </span>
+                      <span className="font-bold text-ink select-text">{offer.price}</span>
                       <span
                         className={cn(
                           "rounded-full px-2 py-0.5 text-faint font-medium select-none",
@@ -515,7 +509,7 @@ export function ProductCarousel({
   return (
     <section aria-label="Product choices" className="flex min-w-0 flex-col gap-2">
       <div className="flex items-center justify-between gap-2 px-0.5 select-none">
-        <span className="text-faint font-medium text-ink-3 tabular-nums">
+        <span className="text-faint font-medium text-ink-3">
           {clamped + 1} of {cards.length} products
         </span>
         <div className="flex items-center gap-1">

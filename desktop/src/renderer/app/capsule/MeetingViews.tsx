@@ -1,4 +1,5 @@
 // A meeting's questions in the capsule: the offer to record, and the two-hour check-in.
+import { spanWords } from "../../../shared/clock-words";
 import { useEffect, useState } from "react";
 import type { CapsuleView, OfferedMeeting } from "../../../preload/bridge";
 import { initials } from "../rolodex/people-words";
@@ -53,7 +54,7 @@ export function MeetingOffer({ view }: { view: Offer }) {
 function StartingSoon({ title, meeting }: { title: string; meeting: OfferedMeeting }) {
   const now = useNow();
   const start = Date.parse(meeting.start);
-  const when = meetingTimes(start, Date.parse(meeting.end));
+  const when = spanWords(start, Date.parse(meeting.end));
   return (
     <>
       <div className="offer-when">
@@ -118,21 +119,6 @@ export function MeetingCheckIn({ view }: { view: CheckIn }) {
       <TimeLeft key={view.stopsAt} endsAt={view.stopsAt} waitMs={view.waitMs} bar />
     </>
   );
-}
-
-export function meetingTimes(start: number, end: number): string {
-  const time = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
-  const parts = (at: number) => time.formatToParts(at);
-  const period = (at: number) => parts(at).find((part) => part.type === "dayPeriod")?.value;
-  const shared = period(start) !== undefined && period(start) === period(end);
-  const first = shared
-    ? parts(start)
-        .filter((part) => part.type !== "dayPeriod")
-        .map((part) => part.value)
-        .join("")
-        .trim()
-    : time.format(start);
-  return `${first} to ${time.format(end)}`;
 }
 
 function useNow(): number {

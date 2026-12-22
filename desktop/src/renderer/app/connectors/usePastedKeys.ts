@@ -1,4 +1,4 @@
-// Credentials live only while the key drawer is open.
+// Credentials live only while the key window is open.
 import { type FormEvent, useState } from "react";
 import type { MessagingSetupView } from "../../../contract/generated";
 import type { AskGuess, Connector, PastedKeys } from "../../api/connectors";

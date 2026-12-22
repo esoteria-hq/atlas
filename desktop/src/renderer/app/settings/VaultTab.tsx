@@ -11,15 +11,15 @@ import type {
 import { reason } from "../../../shared/engine-client";
 import { useVaultApi } from "../../api/engine-vault";
 import { useSelfHosted } from "../../api/self-hosted";
-import { DrawerField, DrawerFields, DrawerText } from "../../components/drawer";
+import { ModalField, ModalFields, ModalText } from "../../components/modal";
 import { Empty, Skeleton } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import { useOffline } from "../../store/reach";
 import { SettingsFrame } from "./SettingsFrame";
 import { Confirm, NOTE, ROWS, Segmented } from "./settings-parts";
 import { SecretsSection } from "./SecretsSection";
-import { PaymentCardDrawer, PaymentCardRow, paymentCardName } from "./VaultCards";
-import { ImportCsvDrawer } from "./VaultCsvImport";
+import { PaymentCardModal, PaymentCardRow, paymentCardName } from "./VaultCards";
+import { ImportCsvModal } from "./VaultCsvImport";
 import {
   DISCONNECTED_ONEPASSWORD_STATUS,
   useLocalOnePasswordDetection,
@@ -27,9 +27,10 @@ import {
 } from "../../api/onepassword";
 import { useNavigator } from "../../store/nav";
 import { VaultKeyCard } from "./VaultKeyCard";
-import { LoginDrawer, LoginRow, loginName } from "./VaultLogins";
+import { LoginModal, LoginRow, loginName } from "./VaultLogins";
 import { vaultQuery } from "../../api/vault-reads";
-import { VAULT_ROW, VaultDrawer, lines, useVaultWrite } from "./vault-parts";
+import { VAULT_ROW, VaultModal, lines, useVaultWrite } from "./vault-parts";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 type VaultSub = "logins" | "details" | "cards" | "secrets";
 
@@ -108,16 +109,16 @@ export function VaultTab() {
       .toLowerCase();
     return text.includes(q);
   });
-  const subOptions: readonly { value: VaultSub; label: string }[] = selfHosted
+  const subOptions: readonly { value: VaultSub; label: string; count?: number }[] = selfHosted
     ? [
-        { value: "logins", label: `Logins (${logins.length})` },
-        { value: "details", label: `Details (${details.length})` },
-        { value: "cards", label: `Cards (${cards.length})` },
+        { value: "logins", label: "Logins", count: logins.length },
+        { value: "details", label: "Details", count: details.length },
+        { value: "cards", label: "Cards", count: cards.length },
       ]
     : [
-        { value: "logins", label: `Logins (${logins.length})` },
-        { value: "details", label: `Details (${details.length})` },
-        { value: "cards", label: `Cards (${cards.length})` },
+        { value: "logins", label: "Logins", count: logins.length },
+        { value: "details", label: "Details", count: details.length },
+        { value: "cards", label: "Cards", count: cards.length },
         { value: "secrets", label: "Secrets" },
       ];
   const row = (entry: VaultEntry) => {
@@ -222,7 +223,7 @@ export function VaultTab() {
             value={query}
             placeholder="Search…"
             onChange={(event) => setQuery(event.target.value)}
-            className="h-8 w-[190px] max-w-full rounded-paper bg-paper px-3 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair)] outline-none placeholder:text-ink-3 focus-visible:outline-2 focus-visible:outline-ink"
+            className={`${FIELD_LOOK} h-8 w-[190px] max-w-full px-3 text-meta`}
           />
         )}
       </div>
@@ -251,23 +252,21 @@ export function VaultTab() {
       <VaultKeyCard />
       <OnePasswordVaultStrip />
       {(editing?.kind === "new" || editing?.kind === "edit") && (
-        <EntryDrawer editing={editing} onClose={() => setEditing(null)} />
+        <EntryModal editing={editing} onClose={() => setEditing(null)} />
       )}
       {(editing?.kind === "new-login" || editing?.kind === "edit-login") && (
-        <LoginDrawer
+        <LoginModal
           saved={editing.kind === "edit-login" ? editing : null}
           onClose={() => setEditing(null)}
         />
       )}
       {(editing?.kind === "new-card" || editing?.kind === "edit-card") && (
-        <PaymentCardDrawer
+        <PaymentCardModal
           saved={editing.kind === "edit-card" ? editing : null}
           onClose={() => setEditing(null)}
         />
       )}
-      {importingCsv && (
-        <ImportCsvDrawer existing={entries} onClose={() => setImportingCsv(false)} />
-      )}
+      {importingCsv && <ImportCsvModal existing={entries} onClose={() => setImportingCsv(false)} />}
       {removing && <RemoveEntry entry={removing} onClose={() => setRemoving(null)} />}
     </SettingsFrame>
   );
@@ -378,7 +377,7 @@ const savable = (details: ContactDetails) =>
   (!!details.name ||
     [details.addresses, details.phones, details.emails].some((items = []) => items.length > 0));
 
-function EntryDrawer({
+function EntryModal({
   editing,
   onClose,
 }: {
@@ -390,7 +389,7 @@ function EntryDrawer({
   const [draft, setDraft] = useState(() => draftOf(saved));
   const details = detailsOf(draft);
   return (
-    <VaultDrawer
+    <VaultModal
       title={saved ? `Edit ${saved.label}` : "New Vault entry"}
       ready={savable(details)}
       write={() =>
@@ -402,7 +401,7 @@ function EntryDrawer({
       onClose={onClose}
     >
       <ContactFields draft={draft} onChange={setDraft} />
-    </VaultDrawer>
+    </VaultModal>
   );
 }
 
@@ -420,15 +419,15 @@ function ContactFields({
   });
   return (
     <>
-      <DrawerFields>
-        <DrawerField label="Label" placeholder="Me, Home, Mom" {...box("label")} />
-        <DrawerField label="Nickname" {...box("nickname")} />
-        <DrawerField label="Name" wide {...box("name")} />
-      </DrawerFields>
-      <DrawerText label="Addresses" hint="One a line." {...box("addresses")} />
-      <DrawerText label="Phones" hint="One a line." {...box("phones")} />
-      <DrawerText label="Emails" hint="One a line." {...box("emails")} />
-      <DrawerField label="When to use" alone placeholder="Gifts and flowers" {...box("hint")} />
+      <ModalFields>
+        <ModalField label="Label" placeholder="Me, Home, Mom" {...box("label")} />
+        <ModalField label="Nickname" {...box("nickname")} />
+        <ModalField label="Name" wide {...box("name")} />
+      </ModalFields>
+      <ModalText label="Addresses" hint="One a line." {...box("addresses")} />
+      <ModalText label="Phones" hint="One a line." {...box("phones")} />
+      <ModalText label="Emails" hint="One a line." {...box("emails")} />
+      <ModalField label="When to use" placeholder="Gifts and flowers" {...box("hint")} />
     </>
   );
 }
@@ -484,7 +483,7 @@ function OnePasswordVaultStrip() {
   return (
     <section
       aria-label="1Password"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-edge bg-paper p-3.5"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-hair bg-paper p-3.5"
     >
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">

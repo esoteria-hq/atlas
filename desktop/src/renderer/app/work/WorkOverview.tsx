@@ -26,11 +26,13 @@ import { DictateKey, handleDictateKeyDown, useInlineDictate } from "../../compon
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { useKeysWait, useReachNow } from "../../store/reach";
-import { CARD_ICON } from "../approvals";
-import { logoOf } from "../connectors";
+import type { ApprovalCard } from "../../../contract/generated";
+import { CardStatePill } from "../../components/card-frame";
+import { useCardState } from "../approvals";
+import { iconOf, logoOf } from "../connectors";
 import { ConnectMail, HomeRow, HomeRows, HomeSection, useConnectFirstRun } from "../home";
-import { KIND_ICON } from "../needs/NeedsList";
-import { MAKE_PROMPTS, piecesFrom } from "../make";
+import { needIcon } from "../needs/NeedsList";
+import { KIND_MARK, MAKE_PROMPTS, piecesFrom } from "../make";
 import {
   AttachKey,
   FileChips,
@@ -93,22 +95,7 @@ export function WorkOverview() {
   const did = views.reduce((sum, view) => sum + view.actsThisWeek, 0);
   const status = counted ? workStatus(waiting.length, did) : null;
   return (
-    <Page
-      measure="wide"
-      className="gap-6"
-      head={
-        <div className="flex min-w-0 flex-col gap-1">
-          <h1
-            tabIndex={-1}
-            className="m-0 font-display text-page [overflow-wrap:anywhere] outline-none max-[760px]:text-page-narrow"
-          >
-            {WORK.title}
-          </h1>
-          <p className="m-0 text-body text-ink-3">{WORK.about}</p>
-          {status && <p className="m-0 text-meta text-ink-3">{status}</p>}
-        </div>
-      }
-    >
+    <Page measure="wide" className="gap-6" title={WORK.title} about={status ?? WORK.about}>
       <WorkBox disabled={disabled} />
       {firstRun && (
         <div
@@ -218,10 +205,20 @@ function WorkBox({ disabled }: { disabled: boolean }) {
         onPaste={takesFiles && !disabled ? files.onPaste : undefined}
         className="flex-1 self-center py-2 text-base leading-6"
       />
-      {!disabled && <DictateKey controller={dictate} disabled={busy} />}
+      {!disabled && (
+        <span className="flex h-10 flex-none items-center empty:hidden">
+          <DictateKey controller={dictate} disabled={busy} />
+        </span>
+      )}
       <AskSend ready={ready} label={START} rest={false} busy={busy} />
     </AskFrame>
   );
+}
+
+/** What became of a card that isn't simply waiting: "Didn't send". */
+function CardState({ card }: { card: ApprovalCard }) {
+  const state = useCardState(card);
+  return state && <CardStatePill state={state} />;
 }
 
 /** `Needs you` across the areas: a row each, naming its area, opening its thing on Needs you. */
@@ -249,16 +246,12 @@ function NeedsAcross({ waiting }: { waiting: readonly { area: Area; need: Need }
             const { title, line } = needWords(need);
             const stopped = need.when === "now";
             const said = inArea(area, line);
+            const card = need.from === "approval" ? need.part.card : null;
             return (
               <HomeRow
                 key={need.key}
-                icon={
-                  stopped
-                    ? "pause"
-                    : need.from === "approval"
-                      ? CARD_ICON[need.part.card.kind]
-                      : KIND_ICON[need.kind]
-                }
+                icon={needIcon(need)}
+                end={card && <CardState card={card} />}
                 title={title}
                 line={said}
                 label={title}
@@ -329,7 +322,7 @@ function AreaCard({
           <span
             aria-hidden="true"
             data-work-count=""
-            className="grid h-5 min-w-5 place-items-center rounded-full bg-paper-3 px-1.5 text-faint font-medium text-ink shadow-(--shadow-line) tabular-nums"
+            className="grid h-5 min-w-5 place-items-center rounded-full bg-paper-3 px-1.5 text-faint font-medium text-ink shadow-(--shadow-line)"
           >
             {count}
           </span>
@@ -424,7 +417,7 @@ function MakeStudioSection({ waits }: { waits: boolean }) {
             <Button
               key={prompt.label}
               type="button"
-              variant="start"
+              variant="quiet"
               size="sm"
               aria-disabled={waits || undefined}
               onClick={() => {
@@ -434,7 +427,7 @@ function MakeStudioSection({ waits }: { waits: boolean }) {
                 });
               }}
             >
-              <Icon name="pen" size="s" />
+              <Icon name={KIND_MARK[prompt.kind]} size="xs" />
               {prompt.label}
             </Button>
           ))}
@@ -459,18 +452,21 @@ function Apps({ apps }: { apps: readonly Connector[] }) {
 
 function AppLogo({ app }: { app: Connector }) {
   const logo = logoOf(connectorId(app));
+  const icon = logo ? undefined : iconOf(connectorId(app));
   return (
     <span
       aria-hidden="true"
       className={cn(
         "grid size-6 flex-none place-items-center rounded-[6px] bg-paper text-ink-2 shadow-(--shadow-line)",
-        !logo && "text-label font-medium",
+        !logo && !icon && "text-label font-medium",
       )}
     >
       {logo ? (
         <svg viewBox="0 0 24 24" fill="currentColor" className="size-3.5">
           <path d={logo.d} />
         </svg>
+      ) : icon ? (
+        <img src={icon} alt="" className="size-3.5 object-contain" />
       ) : (
         (app.monogram || app.name).slice(0, 2)
       )}

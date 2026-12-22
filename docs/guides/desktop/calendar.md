@@ -10,9 +10,9 @@ The Calendar, a meeting's page, the main process's meeting recorder and a meetin
   in the browser through the bridge (`window.atlas.links.open`, which only lets web and mail links
   out) and notes it in `store/joined.ts`, so the Calendar and the meeting's page both say In the
   call until it ends. Its view (month, day, open meeting) is remembered for Back. Find a time
-  (`FindTime.tsx`) is an open thing on the page (`OpenLayer`, Rule B): one Escape closes it or the
-  by-hand form wherever focus is (a field gives up focus first), and closing leaves focus on New
-  meeting (Rule C.5). It offers free blocks only from a read of the user's own calendar: a failed
+  (`FindTime.tsx`) is a window over the page (`Modal`, Rule B): one Escape closes it or the
+  by-hand form that takes its place (a field with words typed gives up focus first), and closing
+  leaves focus on New meeting (Rule C.5). It offers free blocks only from a read of the user's own calendar: a failed
   read (an error, `calendar_problem`, no calendar) shows no blocks, says so and offers Try again; an
   `incomplete` one shows what it found under a note that a time may clash. A meeting the user
   declined holds no time (`holdsTime`, as free/busy counts it): its slots are offered and the
@@ -38,13 +38,15 @@ The Calendar, a meeting's page, the main process's meeting recorder and a meetin
   you. A calendar card whose event gets a call
   link (`CalendarChange.conference`, as the booking card for a guest's pick has) says so.
 
-- A meeting (`app/meeting/`): production pages show Chat and Transcript, with invite facts,
-  Join and explicit Record Audio/Stop. Its guests (`calendar/meeting-people.ts`) leave out the
+- A meeting (`app/meeting/`): what was written on the left, and one card on the right with who is
+  on it, the invite and the recording, with Rename. Join and Record audio/Stop are in the head;
+  Show transcript and Download transcript stand together. Times read `4 to 5:30 pm`
+  (`shared/clock-words.ts`, which every page's times come from). Its guests (`calendar/meeting-people.ts`) leave out the
   user, by `rep.get`'s `addresses` (`Rep.addresses`) and a card's own account; up to six show one <!-- allow-word: rep -->
   by one (`MeetingPeople.tsx`), past six as one line (`calendar/MeetingGuests.tsx`: faces,
   the names Atlas knows, "and N others", the count, "organised by" from `Meeting.organizer`, See
-  all opening a `Drawer` of everyone, People you know first, with Find someone). The Calendar's open
-  meeting and an invite's card (`CalendarShown`) show the same line. A drawer gives focus back to
+  all opening a `Window` of everyone, People you know first, with Find someone). The Calendar's open
+  meeting and an invite's card (`CalendarShown`) show the same line. A window gives focus back to
   the key that opened it. The transcript is independent of any write-up, shows
   capture caveats and timed speaker turns, supports speaker corrections and plain-text download
   through `window.atlas.files.saveToDownloads`, and offers retry when transcription fails. Under

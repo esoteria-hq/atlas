@@ -8,6 +8,7 @@ import { type SettingsRead, SETTINGS_KEY, useSettings } from "../../api/settings
 import { ReadFailed, Section } from "../../components/page";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { Select } from "../../components/ui/select";
 import { Switch } from "../../components/ui/switch";
 import { attempt } from "../../lib/attempt";
 import { useOffline } from "../../store/reach";
@@ -154,20 +155,21 @@ function MorningTime({ settings, time }: { settings: SettingsRead; time: string 
           Save
         </Button>
       )}
-      <select
+      <Select
+        className="w-[7.5rem]"
+        size="sm"
         aria-label="Morning brief time"
         value={value}
         disabled={offline || saving}
         title={settings.timezone ? `${zonePlace(settings.timezone)} time` : undefined}
         onChange={(event) => setDraft(event.target.value)}
-        className="h-8 w-[7.5rem] rounded-inset bg-paper-2 px-2.5 text-meta text-ink tabular-nums shadow-(--shadow-line) outline-none focus-visible:outline-2 focus-visible:outline-ink"
       >
         {[...new Set([...QUARTER_HOURS, time, value])].sort().map((each) => (
           <option key={each} value={each}>
             {timeSaid(each)}
           </option>
         ))}
-      </select>
+      </Select>
     </span>
   );
 }

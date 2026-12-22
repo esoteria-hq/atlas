@@ -1,5 +1,5 @@
 // A calendar in words and days: the month's cells, a day's meetings, today's next call and Join.
-import { clockAt } from "../../../shared/clock-words";
+import { clockAt, spanWords } from "../../../shared/clock-words";
 import type { CalendarMeeting } from "../../api/meetings";
 import { dayKeyOf, daysFrom, weekdayDateOf } from "../../lib/time";
 
@@ -7,19 +7,37 @@ export { daysFrom };
 
 const JOIN_EARLY_MS = 15 * 60_000;
 
-export const startOf = (m: CalendarMeeting) => Date.parse(m.start);
-export const endOf = (m: CalendarMeeting) => Date.parse(m.end);
+/** An all-day event is on its dates wherever the user is: its start and end are the midnights of
+ * their own clock, never the engine's UTC ones, which fall on the day before in America. */
+const midnightOf = (day: string): number => new Date(`${day}T00:00:00`).getTime();
+export const startOf = (m: CalendarMeeting) =>
+  m.allDay ? midnightOf(m.allDay.from) : Date.parse(m.start);
+export const endOf = (m: CalendarMeeting) =>
+  m.allDay ? midnightOf(m.allDay.to) : Date.parse(m.end);
 export const isAllDay = (m: CalendarMeeting) =>
   !!m.allDay || endOf(m) - startOf(m) >= 23 * 3_600_000;
 export const isOver = (m: CalendarMeeting, now: number) => now >= endOf(m);
 export const isOn = (m: CalendarMeeting, now: number) =>
   !isAllDay(m) && now >= startOf(m) && now < endOf(m);
 
-export function timeOfDay(t: number): string {
+/** A time as every screen says it: "4 pm", "2:30 pm". */
+export const timeOfDay = (t: number): string => clockAt(t);
+
+/** A line of a transcript's time, down the side of a column of them: "3:01". */
+export function timeStamp(t: number): string {
   const d = new Date(t);
-  const h = d.getHours();
-  const said = `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")}`;
-  return h < 7 || h >= 19 ? `${said} ${h < 12 ? "am" : "pm"}` : said;
+  return `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+/** "4 to 4:30 pm", "11:30 am to 1 pm": the half of the day once when both ends share it. */
+export const timeSpan = spanWords;
+
+/** How long it runs, in the fewest words: "30 min", "1 hr", "1 hr 15 min". */
+export function lengthOf(m: CalendarMeeting): string {
+  const minutes = Math.max(1, Math.round((endOf(m) - startOf(m)) / 60_000));
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return [hours && `${hours} hr`, rest && `${rest} min`].filter(Boolean).join(" ");
 }
 export const timeOf = (m: CalendarMeeting) => (isAllDay(m) ? "All day" : timeOfDay(startOf(m)));
 
@@ -41,12 +59,12 @@ export const monthName = (y: number, mo: number, form: "long" | "short" = "long"
 export const meetingName = (m: CalendarMeeting) =>
   m.title.trim() || m.attendees.find((a) => a.trim())?.trim() || "Meeting";
 
-/** Monday first, always six weeks: the month's day numbers, 0 for a cell outside it. */
+/** Monday first, only the weeks the month has: its day numbers, 0 for a cell outside it. */
 export function monthCells(y: number, mo: number): number[] {
   const lead = (new Date(y, mo, 1).getDay() + 6) % 7;
   const length = new Date(y, mo + 1, 0).getDate();
   const cells = [...Array<number>(lead).fill(0), ...Array.from({ length }, (_, i) => i + 1)];
-  while (cells.length < 42) cells.push(0);
+  while (cells.length % 7) cells.push(0);
   return cells;
 }
 
@@ -71,6 +89,18 @@ export function onDay(
       (a, b) =>
         Number(isAllDay(b)) - Number(isAllDay(a)) || startOf(a) - startOf(b) || endOf(a) - endOf(b),
     );
+}
+
+/** What comes after a day: the meetings that start later and aren't over, soonest first. */
+export function comingAfter(
+  list: readonly CalendarMeeting[],
+  day: Date,
+  now: number,
+): CalendarMeeting[] {
+  const [, from] = dayWindow(day);
+  return list
+    .filter((m) => startOf(m) >= from && !isOver(m, now))
+    .sort((a, b) => startOf(a) - startOf(b) || endOf(a) - endOf(b));
 }
 
 export function nextToday(list: readonly CalendarMeeting[], now: number): CalendarMeeting | null {

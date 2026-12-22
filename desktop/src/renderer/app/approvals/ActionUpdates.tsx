@@ -102,7 +102,7 @@ function ReceiptRow({ card }: { card: ApprovalCard }) {
             <SettledWord state={state} worth={worth} />
           )}
         </span>
-        <span className="flex-none text-meta text-ink-3 tabular-nums">{time}</span>
+        <span className="flex-none text-meta text-ink-3">{time}</span>
       </div>
       {state.why && (
         <div className="flex w-full flex-col gap-1 pb-2 pl-10">
@@ -122,10 +122,7 @@ function SettledWord({
 }) {
   const { worth } = pillSays(state, offered ?? null);
   return (
-    <span
-      data-card-state={state.tone}
-      className="text-meta whitespace-nowrap text-ink-3 tabular-nums"
-    >
+    <span data-card-state={state.tone} className="text-meta whitespace-nowrap text-ink-3">
       {state.word}
       {worth && (
         <>

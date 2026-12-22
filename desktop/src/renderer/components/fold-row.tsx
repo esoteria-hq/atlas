@@ -12,8 +12,7 @@ export const ROW_BUTTON = cn(
   "[:root[data-keyboard]_&:focus-visible>div]:border-transparent",
 );
 
-export const ROW_TIME =
-  "tabular-nums opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100";
+export const ROW_TIME = "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100";
 
 export const ROW_ITEM = "[&:has(:focus-visible)+li>button>div]:border-transparent";
 
@@ -90,7 +89,7 @@ export function FoldRow({
           </span>
           {shownMark === "arrow" && (
             <span className="flex items-baseline gap-3">
-              {figure && <span className="font-medium text-ink tabular-nums">{figure}</span>}
+              {figure && <span className="font-medium text-ink">{figure}</span>}
               <span aria-hidden="true">→</span>
             </span>
           )}

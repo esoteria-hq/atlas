@@ -4,7 +4,7 @@ import { clockIn, dateIn } from "../../lib/time";
 /** The weekday and 12-hour clock `now` falls on, on the clock of `zone`, else this computer's. */
 export const momentIn = (now: Date, zone: string | null | undefined) => ({
   weekday: dateIn(now, zone, { weekday: "long" }),
-  clock: clockIn(now, zone).toUpperCase(),
+  clock: clockIn(now, zone).replace("midnight", "12 am"),
 });
 
 const TITLE = /^(dr|mr|mrs|ms|mx|miss|prof|sir|dame|rev|fr)\.?$/i;

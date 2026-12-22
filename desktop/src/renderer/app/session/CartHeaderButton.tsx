@@ -1,4 +1,4 @@
-// Header pill opening the 14-day chat shopping cart drawer when items are queued.
+// Header pill opening the 14-day chat shopping cart window when items are queued.
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 
@@ -24,7 +24,7 @@ export function CartHeaderButton({
       className="flex-none"
     >
       <Icon name="ops" size="s" />
-      <span>Cart ({totalCount})</span>
+      <span>Cart · {totalCount}</span>
     </Button>
   );
 }

@@ -1,4 +1,4 @@
-// Rich product cards, carousels, live 14-day store-grouped cart state, and CartDrawer tests.
+// Rich product cards, carousels, live 14-day store-grouped cart state, and CartModal tests.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -22,7 +22,7 @@ import {
 } from "../../src/renderer/api/engine-commerce";
 import { EngineContext } from "../../src/renderer/api/engine-context";
 import { ProductCarousel, ProductRichCard } from "../../src/renderer/app/cards/ProductCard";
-import { CartDrawer } from "../../src/renderer/app/session/CartDrawer";
+import { CartModal } from "../../src/renderer/app/session/CartModal";
 import { CartHeaderButton } from "../../src/renderer/app/session/CartHeaderButton";
 import { type SessionCartState, useSessionCart } from "../../src/renderer/store/cart";
 import { EngineClient } from "../../src/shared/engine-client";
@@ -146,7 +146,7 @@ function CartTestShell({
   return (
     <div>
       <CartHeaderButton totalCount={cart.totalCount} open={open} onClick={() => setOpen(true)} />
-      <CartDrawer
+      <CartModal
         sessionId={sessionId}
         open={open}
         onClose={() => setOpen(false)}
@@ -234,7 +234,7 @@ describe("ProductRichCard and ProductCarousel", () => {
         </QueryClientProvider>,
       );
 
-      await user.click(screen.getByRole("button", { name: /Where to buy \(2\)/i }));
+      await user.click(screen.getByRole("button", { name: /Where to buy · 2/i }));
       expect(screen.getByText("Breville Direct")).toBeTruthy();
       expect(screen.getByText("Northwind Kitchen")).toBeTruthy();
 
@@ -310,7 +310,7 @@ describe("ProductRichCard and ProductCarousel", () => {
   });
 });
 
-describe("useSessionCart, CartHeaderButton, and CartDrawer", () => {
+describe("useSessionCart, CartHeaderButton, and CartModal", () => {
   it("syncs live cart.changed events, adjusts quantities, removes items, and starts/cancels checkout", async () => {
     const user = userEvent.setup();
     const { fake, client, queries } = startTestEngine();
@@ -447,7 +447,7 @@ describe("useSessionCart, CartHeaderButton, and CartDrawer", () => {
       );
 
       const headerBtn = await screen.findByRole("button", { name: "Open cart with 3 items" });
-      expect(headerBtn.textContent).toContain("Cart (3)");
+      expect(headerBtn.textContent).toContain("Cart · 3");
       await user.click(headerBtn);
 
       const dialog = await screen.findByRole("dialog");

@@ -8,7 +8,7 @@ const HONOLULU = async () => ({ name: "Pacific/Honolulu", from: null });
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  // 8:00 pm on Sunday in Honolulu, while this computer's UTC clock says Monday morning.
+  // 8 pm on Sunday in Honolulu, while this computer's UTC clock says Monday morning.
   vi.setSystemTime(new Date("2026-12-07T06:00:00Z"));
 });
 afterEach(() => vi.useRealTimers());
@@ -18,5 +18,5 @@ it("greets the user's Sunday evening, not this computer's Monday morning", async
   engine.seed("acme", [["rep", "Draft the renewal"]], "Acme");
   await openMainWindow({ engine, sources: { timeZone: HONOLULU } });
   const greeting = await screen.findByRole("heading", { level: 1, name: /\S/ });
-  expect(greeting.textContent).toBe("Sunday 8:00 PM · Ready");
+  expect(greeting.textContent).toBe("Sunday 8 pm · Ready");
 });

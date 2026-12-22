@@ -1,10 +1,10 @@
-// Passphrase-encrypted Vault backup export and restore drawers for Settings › Vault.
+// Passphrase-encrypted Vault backup export and restore windows for Settings › Vault.
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { reason } from "../../../shared/engine-client";
 import { useEngine } from "../../api/engine-context";
 import { VAULT_KEY, VAULT_STATUS_KEY } from "../../api/vault-reads";
-import { Drawer, DrawerField } from "../../components/drawer";
+import { Modal, ModalField } from "../../components/modal";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
@@ -23,7 +23,7 @@ function downloadBundle(content: string) {
   URL.revokeObjectURL(url);
 }
 
-export function ExportBackupDrawer({ onClose }: { onClose: () => void }) {
+export function ExportBackupModal({ onClose }: { onClose: () => void }) {
   const engine = useEngine();
   const [passphrase, setPassphrase] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -49,17 +49,22 @@ export function ExportBackupDrawer({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Drawer
+    <Modal
       title="Export encrypted Vault backup"
       sub="Protects your saved logins and contacts with a passphrase you choose."
       onClose={onClose}
       foot={
         <>
-          <Button type="button" disabled={!ready || busy} onClick={() => void runExport()}>
-            {busy ? "Encrypting…" : "Download backup"}
-          </Button>
-          <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
+          <Button type="button" disabled={busy} onClick={onClose}>
             Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            disabled={!ready || busy}
+            onClick={() => void runExport()}
+          >
+            {busy ? "Encrypting…" : "Download backup"}
           </Button>
         </>
       }
@@ -68,19 +73,17 @@ export function ExportBackupDrawer({ onClose }: { onClose: () => void }) {
         Store this backup file and passphrase separately. Anyone with both can open your Vault
         entries.
       </p>
-      <DrawerField
+      <ModalField
         label="Backup passphrase"
         type="password"
-        alone
         autoComplete="new-password"
         placeholder="At least 12 characters"
         value={passphrase}
         onChange={(event) => setPassphrase(event.target.value)}
       />
-      <DrawerField
+      <ModalField
         label="Confirm passphrase"
         type="password"
-        alone
         autoComplete="new-password"
         value={confirm}
         onChange={(event) => setConfirm(event.target.value)}
@@ -95,11 +98,11 @@ export function ExportBackupDrawer({ onClose }: { onClose: () => void }) {
           {problem}
         </p>
       )}
-    </Drawer>
+    </Modal>
   );
 }
 
-export function RestoreBackupDrawer({ onClose }: { onClose: () => void }) {
+export function RestoreBackupModal({ onClose }: { onClose: () => void }) {
   const engine = useEngine();
   const queries = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
@@ -149,17 +152,22 @@ export function RestoreBackupDrawer({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Drawer
+    <Modal
       title="Restore encrypted Vault backup"
       sub="Imports entries from an Atlas encrypted backup file without duplicating existing items."
       onClose={onClose}
       foot={
         <>
-          <Button type="button" disabled={!ready || busy} onClick={() => void runRestore()}>
-            {busy ? "Restoring…" : "Restore backup"}
-          </Button>
-          <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
+          <Button type="button" disabled={busy} onClick={onClose}>
             Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            disabled={!ready || busy}
+            onClick={() => void runRestore()}
+          >
+            {busy ? "Restoring…" : "Restore backup"}
           </Button>
         </>
       }
@@ -184,10 +192,9 @@ export function RestoreBackupDrawer({ onClose }: { onClose: () => void }) {
         </Button>
         {fileName && <span className="min-w-0 truncate text-faint text-ink-3">{fileName}</span>}
       </div>
-      <DrawerField
+      <ModalField
         label="Backup passphrase"
         type="password"
-        alone
         autoComplete="current-password"
         placeholder="Passphrase used when exporting"
         value={passphrase}
@@ -198,6 +205,6 @@ export function RestoreBackupDrawer({ onClose }: { onClose: () => void }) {
           {problem}
         </p>
       )}
-    </Drawer>
+    </Modal>
   );
 }

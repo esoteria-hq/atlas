@@ -14,14 +14,16 @@ import {
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { Select } from "../../components/ui/select";
 import { Chip } from "../../components/ui/chip";
 import { attempt } from "../../lib/attempt";
 import { useTimer } from "../../lib/timers";
 import { cn } from "../../lib/utils";
 import { useOffline } from "../../store/reach";
 import { typedAddress } from "./KeyForm";
-import { CUSTOM_VALUE, MODEL_INPUT, MODEL_SELECT } from "./model-fields";
+import { CUSTOM_VALUE, MODEL_INPUT } from "./model-fields";
 import { Commands, Group, Row, ROWS, StatusDot } from "./settings-parts";
+import { FIELD_GROUP } from "../../components/ui/field";
 
 export function LocalServerRow({
   shown,
@@ -177,14 +179,14 @@ function LocalServerForm({
                 setAsked((prev) => ({ key: apiKey, address: srv.address, asked: prev.asked + 1 }));
               }}
             >
-              {srv.name} ({srv.models.length})
+              {srv.name} · {srv.models.length}
             </Button>
           ))}
         </div>
       )}
       <div className="grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">
-        <label className="flex flex-col gap-1">
-          <span className="text-faint font-medium text-ink-3">Server URL</span>
+        <label className={FIELD_GROUP}>
+          <span>Server URL</span>
           <input
             aria-label="Server URL"
             className={`${MODEL_INPUT} font-mono`}
@@ -202,11 +204,12 @@ function LocalServerForm({
             }}
           />
         </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-faint font-medium text-ink-3">Model</span>
-          <select
+        <label className={FIELD_GROUP}>
+          <span>Model</span>
+          <Select
+            className="w-full"
+            size="sm"
             aria-label="Local model"
-            className={MODEL_SELECT}
             value={selected}
             disabled={busy}
             onChange={(event) => setSelected(event.target.value)}
@@ -217,12 +220,12 @@ function LocalServerForm({
               </option>
             ))}
             <option value={CUSTOM_VALUE}>Custom model ID…</option>
-          </select>
+          </Select>
         </label>
       </div>
       {selected === CUSTOM_VALUE && (
-        <label className="flex flex-col gap-1">
-          <span className="text-faint font-medium text-ink-3">Custom model ID</span>
+        <label className={FIELD_GROUP}>
+          <span>Custom model ID</span>
           <input
             aria-label="Local custom model"
             className={`${MODEL_INPUT} font-mono`}
@@ -235,8 +238,8 @@ function LocalServerForm({
           />
         </label>
       )}
-      <label className="flex flex-col gap-1">
-        <span className="text-faint font-medium text-ink-3">API key (optional)</span>
+      <label className={FIELD_GROUP}>
+        <span>API key (optional)</span>
         <input
           aria-label="Local server key"
           className={`${MODEL_INPUT} font-mono`}

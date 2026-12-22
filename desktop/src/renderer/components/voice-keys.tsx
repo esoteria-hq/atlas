@@ -305,7 +305,7 @@ function DictateControls({
           title="Stop dictation (⌘D)"
           disabled={disabled}
           onClick={controller.toggle}
-          className="inline-flex h-8 flex-none items-center gap-1.5 rounded-full border border-hair bg-paper px-2.5 text-faint font-medium text-ink tabular-nums transition-colors hover:bg-paper-3 disabled:pointer-events-none disabled:opacity-50"
+          className="inline-flex h-8 flex-none items-center gap-1.5 rounded-full border border-hair bg-paper px-2.5 text-faint font-medium text-ink transition-colors hover:bg-paper-3 disabled:pointer-events-none disabled:opacity-50"
         >
           <span aria-hidden="true" className="inline-flex h-3 items-center gap-[2px]">
             {BAR_WEIGHTS.map((weight, index) => (

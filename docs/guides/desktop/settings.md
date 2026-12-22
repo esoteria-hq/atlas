@@ -180,12 +180,12 @@ box; no file is named on the page.
 
 Settings › Vault (`app/settings/VaultTab.tsx`, `api/engine-vault.ts`, served by the engine in every
 build): the user's saved contact details listed with their "When to use" line, added and edited in
-a drawer (addresses, phones and emails one a line; an edit replaces the whole entry, so an emptied
+a window (addresses, phones and emails one a line; an edit replaces the whole entry, so an emptied
 field is cleared) and removed behind a confirm. Website logins (`app/settings/VaultLogins.tsx`)
 list their sites, username and "When to use" line with the password always hidden ("Saved
 password, hidden"): nothing shows or copies it, since no engine method answers
 one. A login is added
-or edited in its own drawer (sites one a line; an empty New password keeps the saved one) and
+or edited in its own window (sites one a line; an empty New password keeps the saved one) and
 removed behind the same confirm. A Vault the engine can't open shows its reason; an entry it lists
 `unreadable` (one that won't open with the Vault's key) shows as such, with only Remove.
 - Where Atlas runs (`WhereAtlasRunsTab.tsx`,

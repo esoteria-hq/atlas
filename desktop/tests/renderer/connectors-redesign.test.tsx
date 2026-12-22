@@ -113,14 +113,14 @@ describe("Connectors redesign", () => {
 
     await user.click(await screen.findByRole("article", { name: "Notion" }));
     const connectDrawer = await screen.findByRole("dialog", { name: "Connect Notion" });
-    const previewGroup = within(connectDrawer).getByRole("region", { name: "Skills (2)" });
+    const previewGroup = within(connectDrawer).getByRole("region", { name: "Skills · 2" });
     expect(previewGroup).toHaveTextContent("Activates on connect");
-    expect(previewGroup).toHaveTextContent("notion-create-page");
-    expect(previewGroup).toHaveTextContent("notion-search");
+    expect(previewGroup).toHaveTextContent("Notion Create Page");
+    expect(previewGroup).toHaveTextContent("Notion Search");
     expect(previewGroup).not.toHaveTextContent("pdf");
     expect(within(previewGroup).queryByRole("switch")).toBeNull();
 
-    await user.click(within(previewGroup).getByRole("button", { name: /notion-create-page/ }));
+    await user.click(within(previewGroup).getByRole("button", { name: /Notion Create Page/ }));
     expect(await within(previewGroup).findByText("Use the page schema.")).toBeVisible();
 
     cleanup();
@@ -143,9 +143,9 @@ describe("Connectors redesign", () => {
     await page2.user.click(within(card).getByText("Notion"));
 
     const manageDrawer = await screen.findByRole("dialog", { name: "Notion" });
-    const activeGroup = within(manageDrawer).getByRole("region", { name: "Skills (2)" });
+    const activeGroup = within(manageDrawer).getByRole("region", { name: "Skills · 2" });
     expect(activeGroup).toHaveTextContent("Active");
-    const toggle = within(activeGroup).getByRole("switch", { name: "notion-create-page" });
+    const toggle = within(activeGroup).getByRole("switch", { name: "Notion Create Page" });
     expect(toggle).toHaveAttribute("aria-checked", "true");
 
     await page2.user.click(toggle);

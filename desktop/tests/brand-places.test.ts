@@ -7,24 +7,15 @@ const renderer = resolve(__dirname, "../src/renderer");
 
 const PLACES: Record<string, { Orb?: string[]; AtlasMark?: string[]; Lockup?: string[] }> = {
   "app/shell/Rail.tsx": { AtlasMark: ["20"], Lockup: ["RAIL_LOCKUP"] },
+  // The one orb every page shares; the rest are full-screen moments with no page around them.
+  "app/shell/PageOrb.tsx": { Orb: ["30"] },
   "components/takeover.tsx": { Lockup: ["APP_LOCKUP"] },
-  "app/home/HomeScreen.tsx": { Orb: ["72", "tight ? 36 : 48"] },
-  "app/session/new-chat-invite.tsx": { Orb: ["short ? 36 : 72", "30"] },
-  "app/session/AttachedCardView.tsx": { Orb: ["48"] },
   "app/access/PlanScreen.tsx": { Orb: ["72", "104"] },
   "app/access/SignedOut.tsx": { Orb: ["128", "18"] },
   "app/onboarding/Onboarding.tsx": { Orb: ["18"] },
   "app/first-launch/SettingUpHere.tsx": { Orb: ["72"] },
   "app/first-launch/SetUpChecklist.tsx": { Orb: ["18"] },
   "app/first-launch/PlanSetUp.tsx": { Orb: ["18"] },
-  "app/session/StatusLine.tsx": { Orb: ["18"] },
-  "app/session/StepLine.tsx": { Orb: ["18"] },
-  "app/needs/NeedsLine.tsx": { Orb: ["24"] },
-  "app/make/MakePage.tsx": { Orb: ["24"] },
-  // A change Atlas is working on: its site tile's foot and its row.
-  "app/make/sites/SiteTile.tsx": { Orb: ["18"] },
-  "app/make/sites/SiteView.tsx": { Orb: ["24"] },
-  "components/page.tsx": { Orb: ["24"] },
 };
 
 const ORB_SIZES = new Set([18, 22, 24, 30, 36, 48, 72, 104, 128]);

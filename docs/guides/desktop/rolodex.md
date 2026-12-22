@@ -31,7 +31,7 @@ The Rolodex and a person's, a company's, a deal's or a topic's page. Moved from 
   (`reached_back_to`), and nothing once done. When a lost sign-in stopped it partway
   (`stopped_by`), a line under it, or the empty Rolodex's line in place of its welcome, says so by
   the app's name (and the account, when the user has more than one of that app) with Reconnect,
-  which opens that connection's drawer on Connectors; while another source goes on, its progress
+  which opens that connection's window on Connectors; while another source goes on, its progress
   line shows too. Within reach (`within_reach`: a page the user has
   never been in touch with, and the pages tied to it that they have, `via`) is `WithinReach.tsx`,
   its Show all reading the rest (`useWithinReach`),
@@ -63,7 +63,7 @@ The Rolodex and a person's, a company's, a deal's or a topic's page. Moved from 
   user (the page's ask hands Atlas `body`), renders with chat's `Markdown` (`document` variant, `follow`): `page-links.ts` makes each
   `[[people/slug]]` / `[[companies/slug]]` / `[[deals/slug]]` / `[[topics/slug]]` (`[[…|words]]` keeps its words) a link named by the
   linked page, which opens that page in place, and a link to `raw/…` (or `../raw/…`) opens the
-  source note (`rolodex.source`) in a drawer (`PageDrawers.tsx`). A
+  source note (`rolodex.source`) in a window (`PageModals.tsx`). A
   company's Contact holds its website, the email domains the website doesn't say, and its people
   (the engine's `people`, from `rolodex_people.company_people`, which a company's ground reads
   too: the person pages naming it as their company and those on its deals naming no company, each
@@ -83,7 +83,7 @@ The Rolodex and a person's, a company's, a deal's or a topic's page. Moved from 
   head's Fix and the line's orb focus it, and a reminder said in it is taken as one (`take`).
   Remind me goes by the page's first address (`Reminder.tsx`, proactivity's). History
   (`rolodex.history {path}`) lists every change with who made it, why and when, and Undo on each
-  (`rolodex.undo`); a refusal (a later change touched the same files) is said in the drawer. A
+  (`rolodex.undo`); a refusal (a later change touched the same files) is said in the window. A
   path or address no page holds says "Not in your Rolodex", with Back to Rolodex.
 
 - A deal's page and a topic's are a person's page with their own facts

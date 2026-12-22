@@ -95,7 +95,7 @@ it("ends a tile in the row money when the engine sends a figure, and in nothing 
   ];
   await open(engine, "Sales");
   const paid = await within(main()).findByRole("button", { name: "Acme pilot has gone quiet." });
-  expect(paid.querySelector("[data-row-money]")).toHaveTextContent("Grow $22,500");
+  expect(paid.querySelector("[data-row-money]")).toHaveTextContent("$22,500 Grow");
   const unpaid = within(main()).getByRole("button", { name: "You owe Globex a reply." });
   expect(unpaid.querySelector("[data-row-money]")).toBeNull();
   expect(unpaid.textContent).not.toMatch(/Answer/);
@@ -121,7 +121,7 @@ it("draws the faces and the money the engine sends with a finding, and nothing e
     "PS",
     "DL",
   ]);
-  expect(named.querySelector("[data-row-money]")).toHaveTextContent("Grow $40,000");
+  expect(named.querySelector("[data-row-money]")).toHaveTextContent("$40,000 Grow");
   const bare = within(main()).getByRole("button", { name: "You owe Globex a reply." });
   expect(bare.querySelector("[data-noticed-faces]")).toBeNull();
   expect(bare.querySelector("[data-row-money]")).toBeNull();

@@ -70,7 +70,7 @@ export function PieceTile({
   const age = agoOf(face.created_at * 1000, new Date(now));
   const versionTag = versionShort(piece.versions.length);
   const sizeLabel = face.size ? sizeOf(face.size) : null;
-  const meta = [age, sizeLabel].filter(Boolean).join(" · ");
+  const meta = [age, showSize ? sizeLabel : null].filter(Boolean).join(" · ");
   const pictureMeta = [PIECE_KIND_WORD.picture, age, showSize ? sizeLabel : null]
     .filter(Boolean)
     .join(" · ");
@@ -205,7 +205,7 @@ function PaperCover({
         {versionTag ? (
           <span
             data-version-badge=""
-            className="flex-none rounded-full bg-paper-2 px-2 py-0.5 text-label font-medium text-ink-3 shadow-(--shadow-line) tabular-nums"
+            className="flex-none rounded-full bg-paper-2 px-2 py-0.5 text-label font-medium text-ink-3 shadow-(--shadow-line)"
           >
             {versionTag}
           </span>
@@ -223,10 +223,66 @@ function PaperCover({
         <span className="line-clamp-2 text-row font-medium text-ink [overflow-wrap:anywhere]">
           {title}
         </span>
+        <CoverArt kind={kind} />
         <span className="truncate text-faint text-ink-3 group-focus-within/tile:pr-8 group-hover/tile:pr-8">
           {meta}
         </span>
       </span>
+    </span>
+  );
+}
+
+const BAR = "rounded-full bg-hair";
+const WAVE = [34, 62, 100, 72, 44, 86, 58, 30, 66, 92, 50, 28] as const;
+
+/** A small drawing of the kind of thing it is, so a cover without a picture still reads at a
+ * glance: a page's lines, a slide, a sheet's cells, a canvas's blocks, a clip, a sound. */
+export function CoverArt({ kind }: { kind: Piece["kind"] }) {
+  return (
+    <span
+      aria-hidden="true"
+      data-cover-art={kind}
+      className="flex min-h-0 flex-1 items-center overflow-hidden"
+    >
+      {kind === "sheet" ? (
+        <span className="grid w-full grid-cols-4 gap-px overflow-hidden rounded-[4px] bg-hair-2 p-px">
+          {Array.from({ length: 12 }, (_, i) => (
+            <span key={i} className={cn("h-2.5", i < 4 ? "bg-paper-3" : "bg-paper-2")} />
+          ))}
+        </span>
+      ) : kind === "deck" || kind === "video" ? (
+        <span className="flex aspect-video h-full max-h-14 flex-col justify-center gap-1.5 rounded-[4px] bg-paper px-2.5 shadow-(--shadow-line)">
+          {kind === "video" ? (
+            <Icon name="play" size="s" className="self-center text-ink-3" />
+          ) : (
+            <>
+              <span className={cn(BAR, "h-1.5 w-3/5")} />
+              <span className={cn(BAR, "h-1 w-4/5")} />
+              <span className={cn(BAR, "h-1 w-1/2")} />
+            </>
+          )}
+        </span>
+      ) : kind === "canvas" ? (
+        <span className="grid h-full max-h-14 w-full grid-cols-3 gap-1.5">
+          <span className="col-span-2 rounded-[4px] bg-paper-3" />
+          <span className="rounded-[4px] bg-paper-3" />
+          <span className="rounded-[4px] bg-paper-3" />
+          <span className="col-span-2 rounded-[4px] bg-paper-3" />
+        </span>
+      ) : kind === "audio" ? (
+        <span className="flex h-8 items-center gap-1">
+          {WAVE.map((height, i) => (
+            <span key={i} className="w-1 rounded-full bg-ink-4" style={{ height: `${height}%` }} />
+          ))}
+        </span>
+      ) : (
+        <span className="flex w-full flex-col gap-1.5">
+          <span className={cn(BAR, "h-1 w-[92%]")} />
+          <span className={cn(BAR, "h-1 w-[78%]")} />
+          <span className={cn(BAR, "h-1 w-[86%]")} />
+          <span className={cn(BAR, "h-1 w-[46%]")} />
+        </span>
+      )}
     </span>
   );
 }
@@ -279,7 +335,7 @@ function PictureCard({
         {versionTag && (
           <span
             data-version-badge=""
-            className="absolute top-2 right-2 rounded-full bg-paper-2 px-2 py-0.5 text-label font-medium text-ink shadow-(--shadow-line) tabular-nums"
+            className="absolute top-2 right-2 rounded-full bg-paper-2 px-2 py-0.5 text-label font-medium text-ink shadow-(--shadow-line)"
           >
             {versionTag}
           </span>

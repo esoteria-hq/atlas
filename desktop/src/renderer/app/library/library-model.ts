@@ -7,7 +7,15 @@ import type { IconName } from "../../components/icon";
 import { dayKeyOf } from "../../lib/time";
 import { docIcon, headingOf, kindName, topLine } from "../documents";
 import { sizeOf } from "../files/file-words";
-import { type Piece, pieceKindOf, titleOf } from "../make";
+import {
+  KIND_MARK,
+  PIECE_KIND_WORD,
+  type Piece,
+  pieceKindOf,
+  projectsOf,
+  siteFileIds,
+  titleOf,
+} from "../make";
 
 export type UnifiedLibraryTab = "all" | "briefs" | "canvases" | "docs" | "apps" | "media" | "files";
 
@@ -15,24 +23,25 @@ export const UNIFIED_LIBRARY_TABS: readonly { key: UnifiedLibraryTab; label: str
   { key: "all", label: "All" },
   { key: "briefs", label: "Briefs" },
   { key: "canvases", label: "Canvases" },
-  { key: "docs", label: "Docs & Decks" },
+  { key: "docs", label: "Docs & decks" },
   { key: "apps", label: "Apps" },
   { key: "media", label: "Media" },
-  { key: "files", label: "Files & Links" },
+  { key: "files", label: "Files & links" },
 ];
 
-interface MakeNewChip {
+interface Creatable {
   kind: string;
   label: string;
   icon: IconName;
 }
 
-export const MAKE_NEW_CHIPS: readonly MakeNewChip[] = [
-  { kind: "document", label: "Doc", icon: "doc" },
-  { kind: "deck", label: "Deck", icon: "computer" },
-  { kind: "sheet", label: "Sheet", icon: "grid" },
-  { kind: "canvas", label: "Canvas", icon: "dashboard" },
-  { kind: "picture", label: "Picture", icon: "camera" },
+/** What Create starts, each named as Make names it. */
+export const CREATE: readonly Creatable[] = [
+  ...(["document", "deck", "sheet", "canvas", "picture"] as const).map((kind) => ({
+    kind,
+    label: PIECE_KIND_WORD[kind],
+    icon: KIND_MARK[kind],
+  })),
   { kind: "site", label: "App", icon: "browser" },
 ];
 
@@ -99,28 +108,6 @@ interface LibraryShelf {
 
 const HTTP_URL = /^https?:\/\/\S+$/i;
 const LINK_FILE = /\.(url|webloc)$/i;
-
-const KIND_LABEL: Record<Piece["kind"], string> = {
-  picture: "Picture",
-  deck: "Deck",
-  document: "Doc",
-  sheet: "Sheet",
-  canvas: "Canvas",
-  video: "Video",
-  audio: "Audio",
-  other: "File",
-};
-
-const KIND_ICON: Record<Piece["kind"], IconName> = {
-  picture: "camera",
-  deck: "computer",
-  document: "doc",
-  sheet: "grid",
-  canvas: "dashboard",
-  video: "play",
-  audio: "wave",
-  other: "file",
-};
 
 function tabForPiece(kind: Piece["kind"]): "canvases" | "docs" | "media" | "files" {
   if (kind === "canvas") return "canvases";
@@ -264,7 +251,7 @@ function pieceAndLinkItemsFrom(files: readonly ArtifactView[]): UnifiedLibraryIt
       at,
       made: null,
     };
-    const label = KIND_LABEL[entry.kind];
+    const label = PIECE_KIND_WORD[entry.kind];
     const size = face?.size ? sizeOf(face.size) : null;
     const driveApp = face?.drive_file?.app || null;
     const subtitle = [driveApp ? `Saved in ${driveApp}` : null, size].filter(Boolean).join(" · ");
@@ -277,7 +264,7 @@ function pieceAndLinkItemsFrom(files: readonly ArtifactView[]): UnifiedLibraryIt
       title,
       subtitle: subtitle || "Made by Atlas",
       kindLabel: label,
-      icon: KIND_ICON[entry.kind],
+      icon: KIND_MARK[entry.kind],
       searchText: `${title} ${face?.name ?? ""} ${label} ${subtitle}`.toLowerCase(),
       at,
       thumbnail: face ? thumbnailOf(face) : null,
@@ -297,7 +284,10 @@ export function buildUnifiedLibrary({
   docs: readonly DocSummary[];
   jobs: readonly CodingJobCard[];
 }): UnifiedLibraryItem[] {
-  return [...briefItemsFrom(docs), ...appItemsFrom(jobs), ...pieceAndLinkItemsFrom(files)].sort(
+  // An app's own screenshots are its face, not files of their own.
+  const apps = siteFileIds(projectsOf(jobs));
+  const loose = files.filter((file) => !apps.has(file.id));
+  return [...briefItemsFrom(docs), ...appItemsFrom(jobs), ...pieceAndLinkItemsFrom(loose)].sort(
     (a, b) => b.at - a.at || a.title.localeCompare(b.title),
   );
 }

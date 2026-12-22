@@ -258,7 +258,7 @@ function SectionNav({
             <b className={cn("min-w-0 flex-1 truncate text-meta font-medium", on && "text-ink")}>
               {s.name}
             </b>
-            <em className="text-faint not-italic tabular-nums">
+            <em className="text-faint not-italic">
               {counts[s.key] ??
                 (pending ? <i className="inline-block h-2.5 w-4 rounded-[6px] bg-paper-3" /> : "")}
             </em>

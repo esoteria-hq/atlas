@@ -6,7 +6,7 @@ import { useEngine } from "../../api/engine-context";
 import { vaultStatusQuery } from "../../api/vault-reads";
 import { Button } from "../../components/ui/button";
 import { StatusDot } from "./settings-parts";
-import { ExportBackupDrawer, RestoreBackupDrawer } from "./VaultBackupDrawers";
+import { ExportBackupModal, RestoreBackupModal } from "./VaultBackupModals";
 
 const SOURCE_LABELS: Record<VaultKeySource, string> = {
   keychain: "macOS Keychain",
@@ -71,8 +71,8 @@ export function VaultKeyCard() {
           </>
         )}
       </div>
-      {backupMode === "export" && <ExportBackupDrawer onClose={() => setBackupMode(null)} />}
-      {backupMode === "restore" && <RestoreBackupDrawer onClose={() => setBackupMode(null)} />}
+      {backupMode === "export" && <ExportBackupModal onClose={() => setBackupMode(null)} />}
+      {backupMode === "restore" && <RestoreBackupModal onClose={() => setBackupMode(null)} />}
     </div>
   );
 }

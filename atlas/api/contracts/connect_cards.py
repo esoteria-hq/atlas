@@ -86,7 +86,7 @@ class ConnectCard(BaseModel):
         default="",
         description=(
             'For a card asked by a server\'s address (connector "custom_mcp"): the MCP '
-            "server Connect opens Add custom MCP on, filled in, or its catalog entry's "
+            "server Connect opens Add a custom connector on, filled in, or its catalog entry's "
             'setup; "" for any other card.'
         ),
     )

@@ -19,6 +19,7 @@ import {
 import { Icon } from "../../components/icon";
 import { useDismiss } from "../../lib/use-dismiss";
 import { cn } from "../../lib/utils";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 interface EffortOption {
   readonly value: Effort;
@@ -207,7 +208,7 @@ export function ChatModelPicker({
                 placeholder="Search models…"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                className="w-full rounded-paper bg-paper px-2.5 py-1.5 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] outline-none placeholder:text-ink-3 focus-visible:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
+                className={`${FIELD_LOOK} w-full px-2.5 py-1.5 text-meta`}
               />
             </div>
           )}

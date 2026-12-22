@@ -195,7 +195,7 @@ describe("the capsule's keys are the window's keys", () => {
     const sheet = css("sheet.css");
     const quiet = rule(sheet, ".sheet-act[data-quiet]");
     expect(quiet).toContain("background: #fff;");
-    expect(quiet).toContain("color: #3f3d46;");
+    expect(quiet).toContain("color: var(--ink);");
     expect(flat(quiet)).toContain(`box-shadow: ${btn("btn-paper")};`);
     expect(flat(rule(sheet, ".sheet-act[data-quiet]:not(:disabled):active"))).toContain(
       `box-shadow: ${btn("btn-paper-a")};`,

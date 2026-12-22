@@ -1,12 +1,15 @@
-// Drawer to manually add a person or company to the Rolodex without starting a chat.
+// Modal to manually add a person or company to the Rolodex without starting a chat.
 import { type FormEvent, useId, useState } from "react";
 import type { CreatableKind, Relationship } from "../../../contract/generated";
 import { useCreateRolodexPage } from "../../api/rolodex-pages";
-import { Drawer } from "../../components/drawer";
+import { Modal } from "../../components/modal";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { Select } from "../../components/ui/select";
 import { Textarea } from "../../components/ui/textarea";
 import { useOffline } from "../../store/reach";
+import { FIELD_GROUP, FIELD_LOOK } from "../../components/ui/field";
+import { Segmented } from "../../components/ui/segmented";
 
 const RELATIONSHIPS: { value: Relationship; label: string }[] = [
   { value: "client", label: "Client" },
@@ -18,8 +21,7 @@ const RELATIONSHIPS: { value: Relationship; label: string }[] = [
   { value: "personal", label: "Personal" },
 ];
 
-const FIELD =
-  "w-full rounded-[10px] bg-paper-2 px-3 py-2 text-body text-ink shadow-[inset_0_0_0_1px_var(--color-hair)] outline-none placeholder:text-ink-3 focus:shadow-[inset_0_0_0_1.5px_var(--color-ink)]";
+const FIELD = `${FIELD_LOOK} w-full px-3 py-[7px] text-body`;
 
 export function AddPageSheet({
   initialKind = "person",
@@ -35,6 +37,7 @@ export function AddPageSheet({
   const offline = useOffline();
   const create = useCreateRolodexPage();
   const notesId = useId();
+  const form = useId();
   const [kind, setKind] = useState<CreatableKind>(initialKind);
   const [name, setName] = useState("");
   const [contact, setContact] = useState("");
@@ -86,48 +89,69 @@ export function AddPageSheet({
   };
 
   return (
-    <Drawer title="Add to People" onClose={onClose}>
-      <form onSubmit={submit} className="flex flex-col gap-4">
-        <div role="radiogroup" aria-label="Kind" className="flex gap-2">
-          {(["person", "company"] as const).map((option) => (
-            <Button
-              key={option}
-              type="button"
-              role="radio"
-              aria-checked={kind === option}
-              variant={kind === option ? "primary" : "ghost"}
-              size="sm"
-              onClick={() => setKind(option)}
-            >
-              {option === "person" ? "Person" : "Company"}
-            </Button>
-          ))}
+    <Modal
+      title="Add to People"
+      onClose={onClose}
+      foot={
+        <>
+          <Button type="button" variant="ghost" className="mr-auto -ml-4" onClick={onAskAtlas}>
+            Ask Atlas instead
+          </Button>
+          <Button type="button" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form={form}
+            variant="primary"
+            disabled={!name.trim() || offline || create.isPending}
+          >
+            {create.isPending ? "Adding…" : kind === "person" ? "Add person" : "Add company"}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id={form}
+        onSubmit={submit}
+        className="grid grid-cols-2 gap-4 max-[560px]:grid-cols-1 [&>*]:min-w-0"
+      >
+        <div className="col-span-full">
+          <Segmented
+            label="Kind"
+            value={kind}
+            options={[
+              { value: "person", label: "Person" },
+              { value: "company", label: "Company" },
+            ]}
+            onChange={setKind}
+          />
         </div>
 
-        <label className="flex flex-col gap-1.5 text-meta text-ink-2">
+        <label className={`${FIELD_GROUP} col-span-full`}>
           <span>Name</span>
           <input
             autoFocus
             required
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder={kind === "person" ? "Hannah Kowalski" : "Northwind Logistics"}
+            placeholder={kind === "person" ? "Full name" : "Company name"}
             className={FIELD}
           />
         </label>
 
         {kind === "person" ? (
           <>
-            <label className="flex flex-col gap-1.5 text-meta text-ink-2">
+            <label className={FIELD_GROUP}>
               <span>Email or phone</span>
               <input
                 value={contact}
                 onChange={(event) => setContact(event.target.value)}
-                placeholder="hannah@northwind.io"
+                placeholder="name@company.com"
                 className={FIELD}
               />
             </label>
-            <label className="flex flex-col gap-1.5 text-meta text-ink-2">
+            <label className={FIELD_GROUP}>
               <span>Title</span>
               <input
                 value={title}
@@ -136,37 +160,37 @@ export function AddPageSheet({
                 className={FIELD}
               />
             </label>
-            <label className="flex flex-col gap-1.5 text-meta text-ink-2">
+            <label className={FIELD_GROUP}>
               <span>Company</span>
               <input
                 value={company}
                 onChange={(event) => setCompany(event.target.value)}
-                placeholder="Northwind Logistics"
+                placeholder="Company name"
                 className={FIELD}
               />
             </label>
           </>
         ) : (
           <>
-            <label className="flex flex-col gap-1.5 text-meta text-ink-2">
+            <label className={FIELD_GROUP}>
               <span>Domain</span>
               <input
                 value={contact}
                 onChange={(event) => setContact(event.target.value)}
-                placeholder="northwind.io"
+                placeholder="company.com"
                 className={FIELD}
               />
             </label>
-            <label className="flex flex-col gap-1.5 text-meta text-ink-2">
+            <label className={FIELD_GROUP}>
               <span>Website</span>
               <input
                 value={website}
                 onChange={(event) => setWebsite(event.target.value)}
-                placeholder="https://northwind.io"
+                placeholder="https://company.com"
                 className={FIELD}
               />
             </label>
-            <label className="flex flex-col gap-1.5 text-meta text-ink-2">
+            <label className={FIELD_GROUP}>
               <span>Industry</span>
               <input
                 value={industry}
@@ -178,15 +202,15 @@ export function AddPageSheet({
           </>
         )}
 
-        <label className="flex flex-col gap-1.5 text-meta text-ink-2">
+        <label className={FIELD_GROUP}>
           <span>Relationship</span>
-          <select
+          <Select
+            className="w-full"
             value={relationship}
             onChange={(event) => {
               const found = RELATIONSHIPS.find((r) => r.value === event.target.value);
               setRelationship(found ? found.value : "");
             }}
-            className={FIELD}
           >
             <option value="">Not set</option>
             {RELATIONSHIPS.map((rel) => (
@@ -194,10 +218,10 @@ export function AddPageSheet({
                 {rel.label}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
 
-        <div className="flex flex-col gap-1.5 text-meta text-ink-2">
+        <div className="col-span-full flex flex-col gap-1.5 text-meta text-ink-2">
           <label htmlFor={notesId}>Notes</label>
           <Textarea
             id={notesId}
@@ -205,36 +229,16 @@ export function AddPageSheet({
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
             placeholder="Context, how you met, or what matters to them"
-            variant="paper"
             size="lines"
           />
         </div>
 
         {error && (
-          <p role="alert" className="m-0 text-meta text-ink">
+          <p role="alert" className="col-span-full m-0 text-meta text-ink">
             {error}
           </p>
         )}
-
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <Button type="button" variant="ghost" size="sm" onClick={onAskAtlas}>
-            Ask Atlas instead
-          </Button>
-          <div className="flex gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              size="sm"
-              disabled={!name.trim() || offline || create.isPending}
-            >
-              {create.isPending ? "Adding…" : kind === "person" ? "Add person" : "Add company"}
-            </Button>
-          </div>
-        </div>
       </form>
-    </Drawer>
+    </Modal>
   );
 }

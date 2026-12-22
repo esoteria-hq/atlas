@@ -31,6 +31,7 @@ import { Icon } from "../../components/icon";
 import { ProviderMark } from "../../components/provider-mark";
 import { TakeoverFrame } from "../../components/takeover";
 import { Button } from "../../components/ui/button";
+import { Select } from "../../components/ui/select";
 import { attempt } from "../../lib/attempt";
 import { bringIntoView } from "../../lib/scroll-into-view";
 import {
@@ -462,10 +463,10 @@ function PlanRow({
                   >
                     Model
                   </label>
-                  <select
+                  <Select
+                    className="w-full"
                     id={`onb-model-${name}`}
                     aria-label={`${words.plan} model`}
-                    className={FIELD}
                     value={selectedModel}
                     disabled={using}
                     onChange={(event) => setSelectedModel(event.target.value)}
@@ -477,7 +478,7 @@ function PlanRow({
                       </option>
                     ))}
                     <option value={CUSTOM_MODEL}>Custom model ID…</option>
-                  </select>
+                  </Select>
                   {selectedModel === CUSTOM_MODEL && (
                     <input
                       aria-label={`${words.plan} custom model`}

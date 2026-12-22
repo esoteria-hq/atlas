@@ -12,3 +12,11 @@ export function clockAt(at: number | Date): string {
   const date = new Date(at);
   return clockWords(date.getHours(), date.getMinutes());
 }
+
+/** "4 to 4:30 pm", "11:30 am to 12:15 pm": the half of the day said once when both share it. */
+export function spanWords(start: number, end: number): string {
+  const from = clockAt(start);
+  const to = clockAt(end);
+  const half = / (?:am|pm)$/.exec(to)?.[0];
+  return `${half && from.endsWith(half) ? from.slice(0, -half.length) : from} to ${to}`;
+}

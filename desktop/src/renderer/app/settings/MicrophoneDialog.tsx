@@ -40,7 +40,7 @@ export function MicrophoneDialog({
         if (!open && !saving) onClose();
       }}
     >
-      <DialogContent className="inset-x-0 top-[15vh] mx-auto flex max-h-[70vh] w-[min(520px,calc(100vw-32px))] flex-col gap-4 overflow-y-auto rounded-paper-2 bg-paper p-5 shadow-pop">
+      <DialogContent size="md" className="gap-4 overflow-y-auto p-5">
         <DialogTitle className="m-0 font-display text-title">
           {kind === "microphone" ? "Choose a microphone" : "Microphone backup order"}
         </DialogTitle>

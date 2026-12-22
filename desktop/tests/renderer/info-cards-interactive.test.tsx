@@ -301,7 +301,7 @@ describe("interactive info cards", () => {
       within(oneHotel).queryByRole("dialog", { name: "1 Hotel Brooklyn Bridge photos" }),
     ).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Compare (2)" }));
+    await user.click(screen.getByRole("button", { name: "Compare · 2" }));
     const compare = screen.getByRole("region", { name: "Hotel comparison" });
     expect(compare).toHaveTextContent("1 Hotel Brooklyn Bridge");
     expect(compare).toHaveTextContent("The Hoxton Williamsburg");

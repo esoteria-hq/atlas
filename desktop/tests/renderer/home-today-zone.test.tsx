@@ -36,7 +36,7 @@ const regions = () => screen.findAllByRole("region", { name: "Updates" });
 describe("Home's Today in the user's time zone", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    // 8:00 pm on Sunday, December 6 in Honolulu, while this computer's UTC clock is on Monday.
+    // 8 pm on Sunday, December 6 in Honolulu, while this computer's UTC clock is on Monday.
     vi.setSystemTime(new Date("2026-12-07T06:00:00Z"));
   });
   afterEach(() => vi.useRealTimers());
@@ -51,9 +51,9 @@ describe("Home's Today in the user's time zone", () => {
       sources: { ...meetings.sources, timeZone: HONOLULU },
     });
 
-    const row = await screen.findByRole("button", { name: "10:00 pm Acme pilot review" });
-    expect(row).toHaveTextContent("10:00 pm");
-    expect(screen.getByText("Acme pilot review at 10:00 pm.")).toBeInTheDocument();
+    const row = await screen.findByRole("button", { name: "10 pm Acme pilot review" });
+    expect(row).toHaveTextContent("10 pm");
+    expect(screen.getByText("Acme pilot review at 10 pm.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Globex early sync/ })).toBeNull();
   });
 
@@ -84,7 +84,7 @@ describe("Home's Today in the user's time zone", () => {
     if (!output) throw new Error("Home has no Today");
     expect(
       await within(output).findByRole("button", { name: /^Morning pipeline/ }),
-    ).toHaveTextContent("10:00 am");
+    ).toHaveTextContent("10 am");
     expect(within(output).getByRole("button", { name: /^Moved Globex renewal/ })).toHaveTextContent(
       "10:10 am",
     );
@@ -94,7 +94,7 @@ describe("Home's Today in the user's time zone", () => {
   });
 
   it("shows a meeting changed on the user's day when this computer is already in the next month", async () => {
-    // 8:00 pm on December 31 in Honolulu, already January 1 on this computer's UTC clock.
+    // 8 pm on December 31 in Honolulu, already January 1 on this computer's UTC clock.
     vi.setSystemTime(new Date("2027-01-01T06:00:00Z"));
     const engine = new FakeEngine();
     engine.pages.follows = ["calendar"];
@@ -104,13 +104,13 @@ describe("Home's Today in the user's time zone", () => {
       served: { meetings: "engine" },
       sources: { timeZone: HONOLULU },
     });
-    await screen.findByRole("button", { name: "10:00 pm Acme pilot review" });
+    await screen.findByRole("button", { name: "10 pm Acme pilot review" });
 
     engine.calendar.meetings = [engineMeeting("Acme renewal review")];
     act(() => engine.pages.changed(["calendar"]));
 
     expect(
-      await screen.findByRole("button", { name: "10:00 pm Acme renewal review" }),
+      await screen.findByRole("button", { name: "10 pm Acme renewal review" }),
     ).toBeInTheDocument();
   });
 

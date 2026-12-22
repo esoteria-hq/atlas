@@ -9,12 +9,14 @@ import { useEngine } from "../../api/engine-context";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { Select } from "../../components/ui/select";
 import { Chip } from "../../components/ui/chip";
 import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { useOffline } from "../../store/reach";
-import { CUSTOM_VALUE, MODEL_INPUT, MODEL_SELECT } from "./model-fields";
+import { CUSTOM_VALUE, MODEL_INPUT } from "./model-fields";
 import { BOX, Group, StatusDot } from "./settings-parts";
+import { FIELD_GROUP } from "../../components/ui/field";
 
 export function AudioUnderstandingSection() {
   const engine = useEngine();
@@ -209,8 +211,8 @@ function AudioProviderForm({
       }}
     >
       <div className="grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">
-        <label className="flex flex-col gap-1">
-          <span className="flex items-center justify-between text-faint font-medium text-ink-3">
+        <label className={FIELD_GROUP}>
+          <span className="flex items-center justify-between">
             <span>API key</span>
             <button
               data-raw="word"
@@ -235,11 +237,12 @@ function AudioProviderForm({
             onChange={(event) => setApiKey(event.target.value)}
           />
         </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-faint font-medium text-ink-3">Model</span>
-          <select
+        <label className={FIELD_GROUP}>
+          <span>Model</span>
+          <Select
+            className="w-full"
+            size="sm"
             aria-label={`${model.provider.name} audio model`}
-            className={MODEL_SELECT}
             value={selected}
             disabled={busy}
             onChange={(event) => setSelected(event.target.value)}
@@ -250,12 +253,12 @@ function AudioProviderForm({
               </option>
             ))}
             <option value={CUSTOM_VALUE}>Custom model ID…</option>
-          </select>
+          </Select>
         </label>
       </div>
       {selected === CUSTOM_VALUE && (
-        <label className="flex flex-col gap-1">
-          <span className="text-faint font-medium text-ink-3">Custom model ID</span>
+        <label className={FIELD_GROUP}>
+          <span>Custom model ID</span>
           <input
             aria-label={`${model.provider.name} custom audio model`}
             className={`${MODEL_INPUT} font-mono`}
@@ -463,8 +466,8 @@ function LocalAudioServerForm({
       }}
     >
       <div className="grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">
-        <label className="flex flex-col gap-1">
-          <span className="text-faint font-medium text-ink-3">Server address</span>
+        <label className={FIELD_GROUP}>
+          <span>Server address</span>
           <input
             aria-label="Local audio server address"
             className={`${MODEL_INPUT} font-mono`}
@@ -476,11 +479,12 @@ function LocalAudioServerForm({
             onChange={(event) => setAddress(event.target.value)}
           />
         </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-faint font-medium text-ink-3">Audio model</span>
-          <select
+        <label className={FIELD_GROUP}>
+          <span>Audio model</span>
+          <Select
+            className="w-full"
+            size="sm"
             aria-label="Local audio model"
-            className={MODEL_SELECT}
             value={selected}
             disabled={busy}
             onChange={(event) => setSelected(event.target.value)}
@@ -491,12 +495,12 @@ function LocalAudioServerForm({
               </option>
             ))}
             <option value={CUSTOM_VALUE}>Custom model ID…</option>
-          </select>
+          </Select>
         </label>
       </div>
       {selected === CUSTOM_VALUE && (
-        <label className="flex flex-col gap-1">
-          <span className="text-faint font-medium text-ink-3">Custom model ID</span>
+        <label className={FIELD_GROUP}>
+          <span>Custom model ID</span>
           <input
             aria-label="Custom local audio model"
             className={`${MODEL_INPUT} font-mono`}
@@ -509,8 +513,8 @@ function LocalAudioServerForm({
           />
         </label>
       )}
-      <label className="flex flex-col gap-1">
-        <span className="text-faint font-medium text-ink-3">API key (optional)</span>
+      <label className={FIELD_GROUP}>
+        <span>API key (optional)</span>
         <input
           aria-label="Local audio server key"
           className={`${MODEL_INPUT} font-mono`}

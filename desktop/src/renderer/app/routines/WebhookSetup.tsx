@@ -10,6 +10,7 @@ import type {
 import { useEngine } from "../../api/engine-context";
 import { ROUTINES_KEY } from "../../api/routines";
 import { Button } from "../../components/ui/button";
+import { Select } from "../../components/ui/select";
 import { attempt } from "../../lib/attempt";
 
 const FIELD_KINDS = [
@@ -134,7 +135,9 @@ function WebhookFields({
             }
             className="min-w-0 flex-1 rounded-paper bg-paper-3 p-2"
           />
-          <select
+          <Select
+            className="flex-none"
+            size="sm"
             aria-label={`Field type ${index + 1}`}
             value={field.kind}
             onChange={(event) =>
@@ -148,7 +151,7 @@ function WebhookFields({
             <option value="string">Text</option>
             <option value="number">Number</option>
             <option value="boolean">Yes or no</option>
-          </select>
+          </Select>
           <Button variant="quiet" onClick={() => onChange(fields.filter((_, i) => i !== index))}>
             Remove field
           </Button>

@@ -36,7 +36,10 @@ describe("a meeting's page", () => {
   it("opens from the Calendar on the document pressed, under the Calendar", async () => {
     await openAcme(calendar(), {}, "The transcript");
     expect(screen.getByRole("heading", { level: 2, name: "Transcript" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Hide" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: "Hide transcript" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
     const line = within(panel("Transcript"))
       .getByText("The board wants the renewal settled.")
       .closest("p");
@@ -66,7 +69,7 @@ describe("a meeting's page", () => {
       "listitem",
     )[0] as HTMLElement;
     expect(within(when).getByText("Today")).toBeInTheDocument();
-    expect(within(when).getByText("2:30 to 3:00")).toBeInTheDocument();
+    expect(within(when).getByText("2:30 to 3 pm")).toBeInTheDocument();
     expect(screen.queryByText(/The brief is ready/)).toBeNull();
     expect(screen.queryByRole("button", { name: "What should I push for?" })).toBeNull();
     const invite = screen.getByRole("region", { name: "On the invite" });
@@ -389,7 +392,7 @@ describe("a meeting's page", () => {
     const label = within(transcript).getByRole("heading", { level: 2, name: "Transcript" });
     const tip = within(transcript).getByText(headphones);
     expect(label.compareDocumentPosition(tip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Show", expanded: false }));
+    await user.click(screen.getByRole("button", { name: "Show transcript", expanded: false }));
     expect(
       within(panel("Transcript")).getByText("The board wants the renewal settled."),
     ).toBeVisible();
@@ -449,7 +452,7 @@ describe("a meeting's page", () => {
     expect(
       within(details).getByText("This recording’s calendar event is no longer available."),
     ).toBeInTheDocument();
-    expect(within(details).getByText("Recorded 3:01 to 3:42.")).toBeInTheDocument();
+    expect(within(details).getByText("Recorded 3:01 to 3:42 pm.")).toBeInTheDocument();
   });
 
   it("a meeting without a brief still shows what the invite says once", async () => {

@@ -566,7 +566,7 @@ function DiffHunkBlock({
                   type="button"
                   data-raw="row"
                   onClick={() => onOpenComposer(lineTarget)}
-                  className="min-w-0 flex-1 whitespace-pre px-1.5 text-left outline-none focus-visible:ring-1 focus-visible:ring-grow-line"
+                  className="min-w-0 flex-1 whitespace-pre px-1.5 text-left outline-none focus-visible:ring-1 focus-visible:ring-ink"
                 >
                   <span className={lineTone(line.kind)}>{line.raw || " "}</span>
                 </button>

@@ -69,7 +69,7 @@ function ChangeMenu({
     <DropdownMenu>
       <DropdownMenuTrigger
         disabled={busy}
-        className={buttonVariants({ variant: "ghost", size: "sm" })}
+        className={buttonVariants({ variant: "quiet", size: "sm" })}
       >
         {label}
       </DropdownMenuTrigger>

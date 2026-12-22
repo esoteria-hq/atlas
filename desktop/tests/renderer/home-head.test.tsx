@@ -1,25 +1,28 @@
-// The orb sits on the greeting's line, 48 px, or 36 under 600 px of window height.
+// Home draws no orb of its own: the one every page shares stands in the top bar, in one size.
 import { screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow } from "./open-main-window";
+import { openMainWindow, railTo } from "./open-main-window";
 
-function windowOf(height: number) {
-  vi.stubGlobal("matchMedia", (query: string) => {
-    const max = /max-height: (\d+)px/.exec(query);
-    return {
-      matches: max ? height <= Number(max[1]) : false,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    };
-  });
-}
-afterEach(() => vi.unstubAllGlobals());
+const orbs = () => [...document.querySelectorAll<HTMLCanvasElement>("canvas")];
 
-const orbOf = (main: HTMLElement) => main.querySelector<HTMLCanvasElement>("section canvas");
+it("shows one orb, the same one, as the user goes from page to page", async () => {
+  const { user } = await openMainWindow({ engine: new FakeEngine() });
+  const orb = document.querySelector("[data-page-orb] canvas");
+  expect(orb).toHaveStyle({ width: "30px" });
+  for (const page of ["People", "Plugins", "Work", "Home"]) {
+    await railTo(user, page);
+    expect(orbs()).toEqual([orb]);
+  }
+});
 
-it("on first run the orb is 72 px above the greeting, not on its line", async () => {
-  windowOf(800);
+it("opens Search or ask when pressed", async () => {
+  const { user } = await openMainWindow({ engine: new FakeEngine() });
+  await user.click(screen.getByRole("button", { name: /^Atlas, / }));
+  expect(await screen.findByRole("combobox")).toBeInTheDocument();
+});
+
+it("on first run too, the page's orb is the only one", async () => {
   const engine = new FakeEngine();
   engine.discovery = {
     state: "waiting",
@@ -34,11 +37,6 @@ it("on first run the orb is 72 px above the greeting, not on its line", async ()
   await screen.findByText("Connect your email and Atlas starts looking.");
   const main = screen.getByRole("main");
   await waitFor(() => expect(main.querySelector("[data-first-run]")).not.toBeNull());
-  const orb = orbOf(main);
-  expect(orb?.style.width).toBe("72px");
-  const heading = screen.getByRole("heading", { level: 1 });
-  expect(heading.parentElement?.querySelector("canvas")).toBeNull();
-  expect((orb?.compareDocumentPosition(heading) ?? 0) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(
-    0,
-  );
+  expect(main.querySelector("canvas")).toBeNull();
+  expect(orbs()).toHaveLength(1);
 });

@@ -25,7 +25,7 @@ export function CodingJobDiff({ jobId, revision }: { jobId: string; revision: st
     <div className="flex flex-col gap-3">
       <ul
         aria-label="Changed files"
-        className="m-0 flex list-none flex-col gap-1 rounded-m border border-hair p-2.5"
+        className="m-0 flex list-none flex-col gap-1 rounded-inset border border-hair p-2.5"
       >
         {files.map((file) => (
           <li key={file.path} className="flex min-w-0 items-center justify-between gap-2 text-meta">
@@ -51,7 +51,7 @@ export function CodingJobDiff({ jobId, revision }: { jobId: string; revision: st
       {lines.length > 0 && (
         <pre
           aria-label="Unified diff"
-          className="m-0 overflow-x-auto rounded-m border border-hair bg-surface p-3 font-mono text-faint leading-relaxed"
+          className="m-0 overflow-x-auto rounded-inset border border-hair bg-paper-2 p-3 font-mono text-faint leading-relaxed"
         >
           {lines.map((line, index) => (
             <div

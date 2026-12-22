@@ -57,7 +57,7 @@ export function ChatFilesView({ sessionId }: { sessionId: string | null }) {
                 data-raw="row"
                 data-bento-file-card=""
                 onClick={() => pane.open(sessionId, fileItem(file))}
-                className="group/file flex w-full items-center gap-3 rounded-[14px] border border-hair-2 bg-paper-2 p-3 text-left shadow-(--shadow-sheet) transition-colors outline-none hover:border-hair hover:bg-paper-2 focus-visible:ring-2 focus-visible:ring-grow-line"
+                className="group/file flex w-full items-center gap-3 rounded-[14px] border border-hair-2 bg-paper-2 p-3 text-left shadow-(--shadow-sheet) transition-colors outline-none hover:border-hair hover:bg-paper-2 focus-visible:ring-2 focus-visible:ring-ink"
               >
                 <span className="flex size-9 flex-none items-center justify-center rounded-[10px] border border-hair-2 bg-paper text-ink-2">
                   <Icon name={fileIcon(file.kind)} size="s" />

@@ -9,7 +9,7 @@ import { type Connector, connectorId } from "../../api/connectors";
 import { useEngine } from "../../api/engine-context";
 import { modelKeyQuery } from "../../api/model-key";
 import { useEngineComputer } from "../../api/self-hosted";
-import { Drawer } from "../../components/drawer";
+import { Modal } from "../../components/modal";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { DELETE_YOUR_DATA, ESOTERIA_HOME, PRIVACY_POLICY } from "../../lib/esoteria-links";
@@ -235,7 +235,7 @@ export function AgreeKeys({
 }
 
 /** The notice where a sign-in starts outside Connectors (`useSignInHere`): its Agree starts it. */
-export function NoticeDrawer({
+export function NoticeModal({
   c,
   onAgree,
   onBack,
@@ -248,10 +248,10 @@ export function NoticeDrawer({
   const recipient = useRecipient();
   if (!notice) return null;
   return (
-    <Drawer title={`Connect ${c.name}`} onClose={onBack}>
+    <Modal title={`Connect ${c.name}`} onClose={onBack}>
       <ConnectorMark c={c} large />
       <NoticeWords notice={notice} recipient={recipient} />
       <AgreeKeys notice={notice} recipient={recipient} onAgree={onAgree} onBack={onBack} />
-    </Drawer>
+    </Modal>
   );
 }

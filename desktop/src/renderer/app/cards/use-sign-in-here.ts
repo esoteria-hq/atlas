@@ -1,6 +1,6 @@
 // An app's sign-in started where the user is (a chat's Connect card, Home's offer, onboarding), in
 // the browser. An app with a notice (`connectors/data-notice.tsx`) says it first: `start` opens it
-// (`asking`, which the caller draws as a `NoticeDrawer`), and only its Agree starts the sign-in.
+// (`asking`, which the caller draws as a `NoticeModal`), and only its Agree starts the sign-in.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { reason } from "../../api";

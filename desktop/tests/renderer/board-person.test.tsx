@@ -70,7 +70,7 @@ describe("a person tile", () => {
     expect(opened).toBe(1);
   });
 
-  it("draws a deal in ink, never in a book's colour", () => {
+  it("draws a deal in ink beside its dot, as every row draws money", () => {
     const { container } = draw(
       <PersonTile
         entry={page("people/dana-ortiz.md", deal(18_000))}
@@ -79,7 +79,8 @@ describe("a person tile", () => {
         onOpen={() => {}}
       />,
     );
-    expect(container.innerHTML).not.toMatch(/text-grow|text-save|bg-grow|bg-save/);
+    expect(container.innerHTML).not.toMatch(/text-grow|text-save/);
+    expect(container.querySelector(".bg-grow")).not.toBeNull();
   });
 
   it("says who wrote last when nothing is owed", () => {

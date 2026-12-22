@@ -105,7 +105,7 @@ export function InteractiveEventCard({ card }: { card: EventCard }) {
                     aria-pressed={isSelected}
                     onClick={() => setSelectedIndex(isSelected ? null : index)}
                     className={cn(
-                      "rounded-[10px] border px-2.5 py-1 text-faint font-medium tabular-nums transition-colors",
+                      "rounded-[10px] border px-2.5 py-1 text-faint font-medium transition-colors",
                       isSelected
                         ? "border-ink bg-ink text-paper"
                         : "border-hair bg-paper text-ink hover:bg-paper-3",

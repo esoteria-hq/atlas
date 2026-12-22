@@ -4,7 +4,7 @@ Configure coding harnesses in `Settings › Coding`, follow in-chat coding jobs 
 
 ## Sub-features
 
-- `coding-settings` `Settings › Coding`: default harness radio group (`Pi`, `Atlas's coding agent`), `More coding agents` ACP presets with install status, `Add harness` drawer, default switch, and `Remove` confirmation.
+- `coding-settings` `Settings › Coding`: default harness radio group (`Pi`, `Atlas's coding agent`), `More coding agents` ACP presets with install status, `Add harness` window, default switch, and `Remove` confirmation.
 - `coding-job-card` In-chat `CodingJobCard`: agent, state pill (`Working`, `Done`, `Stopped`, `Failed`), computer, repository, branch, change counts, PR state, `Open`, `Stop`, `Retry`, and `Coding settings`.
 - `coding-job-view` Side-pane `CodingJobView`: `Steps` tab (`Its work`, tool steps, output disclosures, `Its summary`, `Its commits`) and follow-up/steer composer.
 - `coding-job-diff` Side-pane `CodingJobDiff`: `Changes` tab listing `Changed files` and `Unified diff`.

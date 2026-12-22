@@ -177,7 +177,7 @@ export function InboxCleanupCard({
                     {sender.category}
                   </span>
                 )}
-                <span className="flex-none text-faint tabular-nums text-ink-2">
+                <span className="flex-none text-faint text-ink-2">
                   {plural(sender.email_count, "email", "emails")}
                 </span>
               </label>
@@ -187,7 +187,7 @@ export function InboxCleanupCard({
 
         {submitted === null ? (
           <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-            <span aria-live="polite" className="text-faint tabular-nums text-ink-3">
+            <span aria-live="polite" className="text-faint text-ink-3">
               {noneSelected
                 ? "Select at least one sender"
                 : `${plural(selectedSenders.length, "sender", "senders")} · ${plural(selectedEmails, "email", "emails")} selected`}

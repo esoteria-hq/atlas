@@ -11,7 +11,7 @@ export {
 } from "./connector-parts";
 export { type Category, categoryName, connectorCategory } from "./connector-categories";
 export { connectedCount, lostIds, statusOf } from "./connector-words";
-export { logoOf } from "./connector-logos";
-export { NoticeDrawer } from "./data-notice";
+export { iconOf, logoOf } from "./connector-logos";
+export { NoticeModal } from "./data-notice";
 export { ConnectorsBody } from "./ConnectorsBody";
 export { AddCustomConnector } from "./CustomMcp";

@@ -272,14 +272,14 @@ html.capsule-shell #root {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  background: color-mix(in srgb, var(--grow) 22%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--grow) 60%, transparent);
+  background: color-mix(in srgb, var(--ink-on-void) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink-on-void) 34%, transparent);
   color: var(--ink-on-void);
 }
 
 .capsule-point-key:hover,
 .capsule-point-key:focus-visible {
-  background: color-mix(in srgb, var(--grow) 34%, transparent);
+  background: color-mix(in srgb, var(--ink-on-void) 20%, transparent);
 }
 
 .capsule[data-pointed] {
@@ -297,8 +297,8 @@ html.capsule-shell #root {
   padding: 0 8px 0 3px;
   border: 0;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--grow) 18%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--grow) 52%, transparent);
+  background: color-mix(in srgb, var(--ink-on-void) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink-on-void) 30%, transparent);
   color: var(--ink-on-void);
   cursor: pointer;
 }
@@ -311,7 +311,7 @@ html.capsule-shell #root {
 
 .capsule-point-dock:hover,
 .capsule-point-dock:focus-visible {
-  background: color-mix(in srgb, var(--grow) 30%, transparent);
+  background: color-mix(in srgb, var(--ink-on-void) 18%, transparent);
 }
 
 .capsule-point-working {
@@ -321,8 +321,8 @@ html.capsule-shell #root {
   height: 22px;
   padding: 0 2px;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--grow) 16%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--grow) 46%, transparent);
+  background: color-mix(in srgb, var(--ink-on-void) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink-on-void) 26%, transparent);
 }
 
 .capsule-point-thumb {
@@ -344,7 +344,6 @@ html.capsule-shell #root {
 .capsule-point-size {
   font: 500 11px/1 var(--font);
   letter-spacing: 0;
-  font-variant-numeric: tabular-nums;
   color: rgba(237, 235, 240, 0.88);
   white-space: nowrap;
 }

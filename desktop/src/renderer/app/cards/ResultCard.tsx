@@ -119,7 +119,7 @@ export function ResultCard({ work, bare = false }: { work: ExecutionCard; bare?:
           </Button>
         )}
         {work.primary_delivery ? (
-          <CardMainKey onClick={openChat}>Open in Primary</CardMainKey>
+          <CardMainKey onClick={openChat}>Open the chat</CardMainKey>
         ) : work.chat_session_id ? (
           <CardMainKey onClick={openChat}>Open chat</CardMainKey>
         ) : (

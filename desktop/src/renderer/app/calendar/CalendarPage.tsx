@@ -13,6 +13,7 @@ import { type Person, usePeople } from "../../api/people";
 import { Icon } from "../../components/icon";
 import { AtlasLine, Page, type Stat } from "../../components/page";
 import { Button } from "../../components/ui/button";
+import { Select } from "../../components/ui/select";
 import { useNow } from "../../lib/use-now";
 import { useNavigator } from "../../store/nav";
 import { PageAsk } from "../page-ask/PageAsk";
@@ -20,6 +21,7 @@ import { calendarAsk } from "../page-ask/page-asks";
 import { useScreenMeta } from "../shell/screen-meta";
 import { calendarLine } from "./calendar-line";
 import {
+  comingAfter,
   isAllDay,
   isOver,
   meetingName,
@@ -32,7 +34,7 @@ import {
   startOf,
   timeOf,
 } from "./calendar-words";
-import { DayRail } from "./DayRail";
+import { ComingUp, DayRail } from "./DayRail";
 import type { DocKey } from "./meeting-docs";
 import { MonthGrid } from "./MonthGrid";
 import { useCalendarView } from "./use-calendar-view";
@@ -42,6 +44,8 @@ import { RecordingKeys } from "../meeting";
 import { withContent } from "../../components/content-words";
 
 const CLOCK_MS = 30_000;
+/** In a month's last days, Coming up reads the next month too. */
+const DAYS_LOOKING_ON = 10;
 
 function useCalendarData(view: ReturnType<typeof useCalendarView>, today: Date, now: number) {
   const { y, mo } = view;
@@ -55,11 +59,21 @@ function useCalendarData(view: ReturnType<typeof useCalendarView>, today: Date, 
   const next = nextToday(current, now);
   const firstBusy = list.length ? new Date(Math.min(...list.map(startOf))).getDate() : 1;
   const d = view.d ?? (isThisMonth ? today.getDate() : firstBusy);
+  // What comes next runs past the month's end, so its last days aren't followed by nothing.
+  const [nextFrom, nextTo] = monthWindow(y, mo + 1);
+  const monthEnds = new Date(y, mo + 1, 0).getDate() - d < DAYS_LOOKING_ON;
+  const after = useMeetings(nextFrom, nextTo, monthEnds);
+  const later = monthEnds
+    ? [
+        ...list,
+        ...(after.data?.meetings ?? []).filter((m) => !list.some((other) => other.id === m.id)),
+      ]
+    : list;
   const [dayFrom, dayTo] = dayWindow(new Date(y, mo, d));
   const detail = useMeetings(dayFrom, dayTo, !!month.data?.incomplete);
   const dayList = month.data?.incomplete ? (detail.data?.meetings ?? []) : onDay(list, y, mo, d);
   const people =
-    usePeople(namedIn([...list, ...(month.data?.incomplete ? dayList : [])])).data?.people ?? [];
+    usePeople(namedIn([...later, ...(month.data?.incomplete ? dayList : [])])).data?.people ?? [];
   const open =
     view.open === "none"
       ? null
@@ -72,6 +86,7 @@ function useCalendarData(view: ReturnType<typeof useCalendarView>, today: Date, 
     month,
     thisMonth,
     list,
+    later,
     current,
     isThisMonth,
     next,
@@ -91,6 +106,7 @@ function useOpenMeeting() {
 
 export function CalendarPage() {
   const [creating, setCreating] = useState(false);
+  const [byHand, setByHand] = useState(false);
   const createKey = useRef<HTMLButtonElement | null>(null);
   const navigator = useNavigator();
   const now = useNow(CLOCK_MS);
@@ -198,6 +214,8 @@ export function CalendarPage() {
         now={now}
         people={people}
         creating={creating}
+        byHand={byHand}
+        onByHand={setByHand}
         createKey={createKey}
         onClose={() => setCreating(false)}
       />
@@ -238,7 +256,7 @@ function CalendarDays({
   joining: ReturnType<typeof useJoin>;
   openMeeting: ReturnType<typeof useOpenMeeting>;
 }) {
-  const { month, list, next, d, dayList, open, detail, people } = data;
+  const { month, list, later, next, d, dayList, open, detail, people } = data;
   const { y, mo } = view;
   const { rail, pick } = focus;
   const { inCall: joined, join } = joining;
@@ -288,29 +306,41 @@ function CalendarDays({
         onPick={pick}
         onMove={view.moveTo}
       />
-      <DayRail
-        date={new Date(y, mo, d)}
-        now={now}
-        meetings={dayList}
-        people={people}
-        open={open}
-        next={next}
-        joined={joined}
-        state={
-          month.isPending || (month.data?.incomplete && detail.isPending)
-            ? "reading"
-            : month.isError || (month.data?.incomplete && detail.isError)
-              ? "failed"
-              : "ready"
-        }
-        connected={month.data?.calendar === "connected"}
-        rail={rail}
-        moves={{
-          toggle: (m) => view.set({ d, open: m.id === open?.id ? "none" : m.id }),
-          join,
-          open: openMeeting,
-        }}
-      />
+      <div className="day-column">
+        <DayRail
+          date={new Date(y, mo, d)}
+          now={now}
+          meetings={dayList}
+          people={people}
+          open={open}
+          next={next}
+          joined={joined}
+          state={
+            month.isPending || (month.data?.incomplete && detail.isPending)
+              ? "reading"
+              : month.isError || (month.data?.incomplete && detail.isError)
+                ? "failed"
+                : "ready"
+          }
+          connected={month.data?.calendar === "connected"}
+          rail={rail}
+          moves={{
+            toggle: (m) => view.set({ d, open: m.id === open?.id ? "none" : m.id }),
+            join,
+            open: openMeeting,
+          }}
+        />
+        <ComingUp
+          meetings={comingAfter(later, new Date(y, mo, d), now)}
+          now={now}
+          people={people}
+          onPick={(m) => {
+            const on = new Date(startOf(m));
+            if (on.getMonth() === mo) return pick(on.getDate(), m.id);
+            view.set({ y: on.getFullYear(), mo: on.getMonth(), d: on.getDate(), open: m.id });
+          }}
+        />
+      </div>
     </div>
   );
 }
@@ -333,7 +363,7 @@ function CalendarKeys({
   const meetingsApi = useMeetingsApi();
   const hasActions = Boolean(meetingsApi.createMeeting);
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center justify-end gap-2 max-[760px]:justify-start">
       {meetingsApi.createMeeting && <RecordingKeys meetingId={null} />}
       {meetingsApi.createMeeting && !noCalendar && (
         <Button ref={createKey} size="sm" variant="quiet" disabled={!connected} onClick={onCreate}>
@@ -352,6 +382,8 @@ function CalendarSettings({
   now,
   people,
   creating,
+  byHand,
+  onByHand,
   createKey,
   onClose,
 }: {
@@ -360,14 +392,15 @@ function CalendarSettings({
   now: number;
   people: readonly Person[];
   creating: boolean;
+  byHand: boolean;
+  onByHand: (byHand: boolean) => void;
   createKey: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
 }) {
   const meetingsApi = useMeetingsApi();
-  const [byHand, setByHand] = useState(false);
   const queries = useQueryClient();
   const close = () => {
-    setByHand(false);
+    onByHand(false);
     onClose();
     createKey.current?.focus();
   };
@@ -375,9 +408,10 @@ function CalendarSettings({
     <>
       {read?.calendar_problem && <p role="status">{read.calendar_problem}</p>}
       {read?.accounts && read.accounts.length > 1 && (
-        <label className="mb-3 flex items-center gap-2">
+        <label className="flex flex-wrap items-center gap-2 text-meta text-ink-2">
           Calendar account
-          <select
+          <Select
+            size="sm"
             value={read.connection_id ?? ""}
             onChange={(event) => {
               void meetingsApi.selectCalendar?.(event.target.value).then(
@@ -391,7 +425,7 @@ function CalendarSettings({
                 {a.address} ({a.provider === "google" ? "Google" : "Microsoft"})
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       )}
       {read?.incomplete && (
@@ -405,7 +439,7 @@ function CalendarSettings({
           people={people}
           now={now}
           onClose={close}
-          onByHand={() => setByHand(true)}
+          onByHand={() => onByHand(true)}
         />
       )}
       {creating && byHand && (

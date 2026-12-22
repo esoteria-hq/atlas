@@ -13,7 +13,7 @@ import { useNavigator } from "../../store/nav";
 import { AddCustomConnector, ConnectorsBody, connectedCount, lostIds } from "../connectors";
 import { useScreenMeta } from "../shell/screen-meta";
 import { NewTeammateDialog } from "../teammates/NewTeammateDialog";
-import { isUserFacingSkill, NewSkillDrawer, SkillsTab } from "./SkillsTab";
+import { isUserFacingSkill, NewSkillModal, SkillsTab } from "./SkillsTab";
 import { TeammatesTab } from "./TeammatesTab";
 
 export type PluginsTab = "teammates" | "skills" | "connectors";
@@ -80,14 +80,7 @@ export function PluginsPage() {
 
   return (
     <Page title="Plugins" stats={stats} right={right}>
-      <Tabs
-        label="Plugins sections"
-        look="segments"
-        fold={false}
-        tabs={tabs}
-        current={current}
-        onPick={setTab}
-      />
+      <Tabs label="Plugins sections" fold={false} tabs={tabs} current={current} onPick={setTab} />
 
       {current === "teammates" && <TeammatesTab />}
       {current === "skills" && (
@@ -99,7 +92,7 @@ export function PluginsPage() {
       {current === "connectors" && <ConnectorsBody showLine />}
 
       <NewTeammateDialog open={newTeammateOpen} onOpenChange={setNewTeammateOpen} />
-      {newSkillOpen && <NewSkillDrawer onClose={() => setNewSkillOpen(false)} />}
+      {newSkillOpen && <NewSkillModal onClose={() => setNewSkillOpen(false)} />}
     </Page>
   );
 }

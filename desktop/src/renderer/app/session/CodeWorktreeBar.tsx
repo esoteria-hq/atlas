@@ -1,5 +1,6 @@
 // The whisper-quiet 44px top bar for an Atlas Code thread: thread title on the left, window drag
 // and health notice in the middle, and one quiet workspace diff-stat toggle on the right.
+import type { ReactNode } from "react";
 import { useStore } from "@nanostores/react";
 import { atom } from "nanostores";
 import { use } from "react";
@@ -31,7 +32,10 @@ export function CodeWorktreeBar({
   lastTab,
   browserLive = false,
   onToggleTab,
+  end,
 }: {
+  /** What the bar ends with: the page's orb. */
+  end?: ReactNode;
   sessionId: string;
   title: string;
   lined: boolean;
@@ -56,7 +60,7 @@ export function CodeWorktreeBar({
     <header
       data-code-worktree-bar=""
       className={cn(
-        "flex h-11 flex-none items-center justify-between gap-2 bg-paper px-3.5",
+        "flex h-11 flex-none items-center justify-between gap-2 bg-paper-2 px-3.5",
         lined && "border-b border-hair",
       )}
     >
@@ -82,14 +86,14 @@ export function CodeWorktreeBar({
         title={open ? "Hide workspace panel" : "Show workspace panel"}
         onClick={() => onToggleTab(paneTab ?? rememberedTab)}
         className={cn(
-          "inline-flex flex-none items-center gap-1.5 rounded-[6px] px-2 py-1 text-meta transition-colors outline-none hover:bg-paper-3 hover:text-ink focus-visible:ring-2 focus-visible:ring-grow-line",
+          "inline-flex flex-none items-center gap-1.5 rounded-[6px] px-2 py-1 text-meta transition-colors outline-none hover:bg-paper-3 hover:text-ink focus-visible:ring-2 focus-visible:ring-ink",
           open || browserLive ? "text-ink" : "text-ink-3",
-          open && "bg-paper-2",
+          open && "bg-paper-3",
         )}
       >
         <Icon name="panel" size="s" />
         {added > 0 || removed > 0 ? (
-          <span className="flex items-center gap-1 font-mono text-faint tabular-nums">
+          <span className="flex items-center gap-1 font-mono text-faint">
             <span className="text-done">+{added}</span>
             <span className="text-ink-3">-{removed}</span>
           </span>
@@ -98,6 +102,7 @@ export function CodeWorktreeBar({
         )}
         {browserLive && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-done" />}
       </button>
+      {end}
     </header>
   );
 }
