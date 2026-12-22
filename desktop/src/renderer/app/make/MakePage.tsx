@@ -464,6 +464,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
           changing={!!changing}
           revising={revising}
           onToggleRevise={toggleRevise}
+          pending={comments.length > 0}
           onClose={() => close()}
           onDeleted={deleted}
           reviseBox={changeBox}
@@ -665,11 +666,15 @@ function PictureToChange({
         {changing ? (
           <StatusLine line={null} note={changing} />
         ) : (
-          <p role={notChanged ? "alert" : undefined} className="m-0 text-meta text-ink-3">
-            {notChanged ?? MAKE_WORDS.pointAtIt}
-          </p>
+          // The comments take the hint's place, so nothing below them moves far.
+          (notChanged || comments.length === 0) && (
+            <p role={notChanged ? "alert" : undefined} className="m-0 text-meta text-ink-3">
+              {notChanged ?? MAKE_WORDS.pointAtIt}
+            </p>
+          )
         )}
         <ReviewCommentsTray
+          numbered
           comments={comments}
           onRemove={(id) => onComments(comments.filter((comment) => comment.id !== id))}
           onClear={() => onComments([])}

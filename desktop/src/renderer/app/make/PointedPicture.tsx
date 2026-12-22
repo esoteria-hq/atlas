@@ -103,7 +103,7 @@ export function PointedPicture({
           data-piece-picture=""
           onClick={open}
           onContextMenu={open}
-          className="block max-h-[calc(100dvh-330px)] max-w-full rounded-inset object-contain select-none"
+          className="block max-h-[calc(100dvh-372px)] max-w-full rounded-inset object-contain select-none"
         />
         {parts && lit > 0 && <Veil parts={parts} cells={cells} lit={lit} />}
         {over && nameOf(over.part) && !draft && <Name spot={over} words={nameOf(over.part)} />}

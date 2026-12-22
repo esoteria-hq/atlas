@@ -79,11 +79,14 @@ export function CommentDraftBox({
 
 export function ReviewCommentsTray({
   comments,
+  numbered = false,
   onRemove,
   onClear,
   onApply,
 }: {
   comments: readonly QueuedComment[];
+  /** One line of numbered chips, for comments whose pins are in sight where they were made. */
+  numbered?: boolean;
   onRemove: (id: string) => void;
   onClear: () => void;
   onApply: () => void;
@@ -92,6 +95,43 @@ export function ReviewCommentsTray({
   const count = comments.length;
   const countLabel = count === 1 ? "1 pinned comment" : `${count} pinned comments`;
   const applyLabel = count === 1 ? "Apply comment" : `Apply ${count} comments`;
+  if (numbered)
+    return (
+      <section aria-label="Pinned comments" className="flex items-start gap-2">
+        <ol className="m-0 flex min-w-0 flex-1 list-none flex-wrap gap-1.5 p-0">
+          {comments.map((comment, at) => (
+            <li
+              key={comment.id}
+              title={`${comment.targetLabel}: ${comment.note}`}
+              className="flex h-[30px] min-w-0 items-center gap-1.5 rounded-full bg-paper-2 pr-1 pl-1.5 text-meta shadow-(--shadow-line)"
+            >
+              <span
+                aria-hidden="true"
+                className="grid size-5 flex-none place-items-center rounded-full bg-ink text-label font-medium text-paper-2 tabular-nums"
+              >
+                {at + 1}
+              </span>
+              <span className="max-w-[220px] truncate text-ink">
+                {comment.targetLabel}: {comment.note}
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                className="flex-none"
+                aria-label={`Remove comment ${at + 1}`}
+                onClick={() => onRemove(comment.id)}
+              >
+                <Icon name="x" size="xs" />
+              </Button>
+            </li>
+          ))}
+        </ol>
+        <Button type="button" variant="primary" size="sm" onClick={onApply}>
+          {applyLabel}
+        </Button>
+      </section>
+    );
   return (
     <section
       aria-label="Pinned comments"

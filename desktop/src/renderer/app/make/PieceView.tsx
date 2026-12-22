@@ -50,6 +50,7 @@ export function PieceView({
   onToggleRevise,
   onClose,
   onDeleted,
+  pending = false,
   reviseBox,
   canvas,
   picture,
@@ -62,6 +63,8 @@ export function PieceView({
   onToggleRevise: (open?: boolean) => void;
   onClose: () => void;
   onDeleted: () => void;
+  /** Comments wait to be applied: that is the thing to do next, and Download steps back. */
+  pending?: boolean;
   reviseBox: ReactNode;
   canvas?: ReactNode;
   /** A picture to point at, with the box that changes it below: it opens no panel. */
@@ -114,6 +117,7 @@ export function PieceView({
             revising={revising}
             onToggleRevise={() => onToggleRevise()}
             panel={!picture}
+            pending={pending}
             sharing={sharing}
             onToggleShare={() => setSharingFor((was) => (was === shown.id ? null : shown.id))}
             onClose={onClose}
@@ -185,6 +189,7 @@ function BarActions({
   revising,
   onToggleRevise,
   panel,
+  pending,
   sharing,
   onToggleShare,
   onClose,
@@ -196,6 +201,7 @@ function BarActions({
   onToggleRevise: () => void;
   /** Whether changing it takes a panel of its own. */
   panel: boolean;
+  pending: boolean;
   sharing: boolean;
   onToggleShare: () => void;
   onClose: () => void;
@@ -361,7 +367,7 @@ function BarActions({
         </Button>
       )}
 
-      <CardMainKey disabled={saving || offline} onClick={() => void download()}>
+      <CardMainKey quiet={pending} disabled={saving || offline} onClick={() => void download()}>
         <Icon name="download" size="xs" />
         {MAKE_WORDS.download}
       </CardMainKey>
