@@ -12,7 +12,7 @@ import { usePicture } from "../files/PictureViewer";
 import { CommentDraftBox, type QueuedComment } from "../files/ReviewCommentsTray";
 import { viewedPicture } from "../files/viewed-pictures";
 import { focusFree } from "../shell/keep-place";
-import { commentOf, type Writing } from "./asides";
+import { commentOf, leftOf, type Writing } from "./asides";
 import type { Changing } from "./change-piece";
 import { MAKE_WORDS } from "./make-words";
 import {
@@ -91,7 +91,7 @@ export function PointedPicture({
   };
   const start = ({ x, y, part }: Pointed, from: HTMLElement | null) => {
     // What was written stays with the thing it was written about.
-    if (writing?.note.trim()) onComment(commentOf(writing));
+    for (const left of leftOf(writing)) onComment(left);
     opener.current = from;
     setOver(null);
     onWriting({ file: file.id, x, y, part: nameOf(part), note: "" });
@@ -186,7 +186,10 @@ export function PointedPicture({
                   onComment(commentOf({ ...writing, note }));
                   close();
                 }}
-                onCancel={close}
+                onCancel={() => {
+                  if (writing.was) onComment(writing.was);
+                  close();
+                }}
               />
             </div>
           </>

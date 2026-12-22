@@ -100,11 +100,10 @@ it("shows the new version when it lands, though the chat's last job still read a
   await user.type(screen.getByRole("textbox", { name: "Say what to change" }), "red shirt{Enter}");
   await screen.findByText(/^Changing it · /);
   job(engine, "made-it", { status: "completed", created_at: MADE_AT - 100 });
+  // The engine has made the change's job by the time it answers that it has the message.
+  job(engine, "change-it", { status: "running", created_at: MADE_AT + 50 });
   await act(() => vi.advanceTimersByTimeAsync(MAKING_EVERY_MS * 2));
   expect(screen.getByText(/^Changing it · /)).toBeVisible();
-
-  job(engine, "change-it", { status: "running", created_at: MADE_AT + 50 });
-  await act(() => vi.advanceTimersByTimeAsync(MAKING_EVERY_MS));
   publish(engine, { name: "boy.png", session_id: CHAT, created_at: MADE_AT + 90 });
   job(engine, "change-it", { status: "completed", created_at: MADE_AT + 50 });
   await act(() => vi.advanceTimersByTimeAsync(MAKING_EVERY_MS));
@@ -252,6 +251,7 @@ it("shows this change's drafts, never what the last job drew", async () => {
   const { user, stage } = await openBoy(engine);
   await user.type(screen.getByRole("textbox", { name: "Say what to change" }), "red shirt{Enter}");
   await screen.findByText(/^Changing it · /);
+  job(engine, "change-it", { status: "running", created_at: MADE_AT + 50 });
   await act(() => vi.advanceTimersByTimeAsync(MAKING_EVERY_MS));
   expect(within(stage).queryByAltText("The picture so far")).toBeNull();
   drawnBy = "change-it";
@@ -282,4 +282,46 @@ it("goes back to the part's key when its comment is left", async () => {
   await user.keyboard("{Enter}");
   await user.keyboard("{Escape}");
   await waitFor(() => expect(key).toHaveFocus());
+});
+
+it("keeps a comment opened again and left with Cancel as it was", async () => {
+  const { user, picture } = await openBoy();
+  await user.pointer({ keys: "[MouseLeft]", target: picture, coords: T_SHIRT });
+  await user.type(noteBox(), "red{Enter}");
+  await user.click(screen.getByRole("button", { name: "Change comment 1, T-shirt: red" }));
+  await user.type(noteBox(), " or not");
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(pinned()).toHaveTextContent("T-shirt: red");
+  expect(pinned()).not.toHaveTextContent("or not");
+});
+
+it("ends a change that joined the job still going, once that job is over", async () => {
+  const engine = new FakeEngine();
+  const { user } = await openBoy(engine);
+  // Atlas is still writing its last words on the version just made.
+  job(engine, "made-it", { status: "running", created_at: MADE_AT - 100 });
+  await user.type(screen.getByRole("textbox", { name: "Say what to change" }), "impossible{Enter}");
+  await screen.findByText(/^Changing it · /);
+  await act(() => vi.advanceTimersByTimeAsync(MAKING_EVERY_MS * 2));
+  expect(screen.getByText(/^Changing it · /)).toBeVisible();
+  job(engine, "made-it", { status: "completed", created_at: MADE_AT - 100 });
+  await act(() => vi.advanceTimersByTimeAsync(MAKING_EVERY_MS * 2));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Atlas didn't change it.");
+  expect(screen.getByRole("textbox", { name: "Say what to change" })).toHaveValue("impossible");
+});
+
+it("queues a note left half written on one version when another is written on", async () => {
+  const engine = new FakeEngine();
+  publish(engine, { name: "boy.png", session_id: CHAT, created_at: MADE_AT - 50 });
+  const { user, picture } = await openBoy(engine);
+  await user.pointer({ keys: "[MouseLeft]", target: picture, coords: T_SHIRT });
+  await user.type(noteBox(), "stripes");
+  const versionKeys = within(screen.getByRole("region", { name: "Versions" }));
+  await user.click(versionKeys.getByRole("button", { name: /v1|version 1/i }));
+  const older = await screen.findByRole("img", { name: "boy.png" });
+  await user.pointer({ keys: "[MouseLeft]", target: older, coords: FIELD });
+  await user.type(noteBox(), "greener{Enter}");
+  await user.click(versionKeys.getByRole("button", { name: /v2|version 2/i }));
+  await waitFor(() => expect(pinned()).toHaveTextContent("stripes"));
+  expect(pinned()).not.toHaveTextContent("greener");
 });

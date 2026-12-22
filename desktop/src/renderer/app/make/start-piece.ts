@@ -94,7 +94,8 @@ export function sendToPiece(
   to: Pick<PieceTo, "engine">,
   session: string,
   text: string,
-  onFailed: (why: string) => void,
+  /** Atlas has it, or it was refused and why. */
+  on: { landed?: () => void; failed: (why: string) => void },
   about: { selection?: CanvasSelection | null; comments?: ReviewComment[] } = {},
 ): boolean {
   const { selection, comments } = about;
@@ -119,6 +120,6 @@ export function sendToPiece(
       },
       { repeatMs: ASKED_AGAIN_MS },
     )
-    .catch((error: unknown) => onFailed(reason(error)));
+    .then(on.landed, (error: unknown) => on.failed(reason(error)));
   return true;
 }

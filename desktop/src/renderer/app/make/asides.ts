@@ -13,6 +13,8 @@ export interface Writing extends Spot {
   readonly file: string;
   readonly part: string;
   readonly note: string;
+  /** The queued comment it was, when one is being written anew: left without words, it is that. */
+  readonly was?: QueuedComment;
 }
 
 interface Aside {
@@ -54,6 +56,12 @@ export function editAside(
   all.set({ ...all.get(), [piece]: { ...was, ...edit(was) } });
 }
 
+/** Atlas has the message that asks for the change. */
+export const changeLanded = (queries: QueryClient, change: Changing): void =>
+  editAside(queries, change.piece, (was) =>
+    was.changing?.id === change.id ? { changing: { ...was.changing, landedAt: Date.now() } } : {},
+  );
+
 /** The change is over: its version came. */
 export const changeCame = (queries: QueryClient, change: Changing): void =>
   editAside(queries, change.piece, (was) =>
@@ -83,16 +91,24 @@ export const commentOf = ({ file, x, y, part, note }: Writing): QueuedComment =>
 });
 
 /** A queued comment opened again to be written anew. */
-export const writingOf = ({ payload }: QueuedComment): Writing | null =>
-  payload.kind === "picture"
+export const writingOf = (was: QueuedComment): Writing | null =>
+  was.payload.kind === "picture"
     ? {
-        file: payload.file_id,
-        x: payload.x,
-        y: payload.y,
-        part: payload.part ?? "",
-        note: payload.note,
+        file: was.payload.file_id,
+        x: was.payload.x,
+        y: was.payload.y,
+        part: was.payload.part ?? "",
+        note: was.payload.note,
+        was,
       }
     : null;
+
+/** What a comment being written comes to when the user turns to something else: queued with its
+ * words, or as it was before it was opened again; nothing when it never had any. */
+export const leftOf = (writing: Writing | null): readonly QueuedComment[] => {
+  if (writing?.note.trim()) return [commentOf(writing)];
+  return writing?.was ? [writing.was] : [];
+};
 
 /** Whether a comment is about the version shown: one pinned on a picture is on that version. */
 export const isOn =

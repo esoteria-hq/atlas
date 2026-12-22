@@ -11,10 +11,11 @@ export interface Changing {
   readonly session: string;
   readonly piece: string;
   readonly startedAt: number;
-  /** When the piece's newest version was made, and how many it had. */
-  readonly newestAt: number;
+  /** When Atlas had the message; null until then. */
+  readonly landedAt: number | null;
+  /** How many versions the piece had. */
   readonly count: number;
-  /** The chat's jobs before it, which say nothing of this one. */
+  /** The chat's jobs before it, whose drafts are not this change's. */
   readonly earlier: ReadonlySet<string>;
   readonly line: string;
   readonly words: string;
@@ -22,16 +23,21 @@ export interface Changing {
 }
 
 /** A change as it is sent, stamped with the time. */
-export const begun = (asked: Omit<Changing, "startedAt">): Changing => ({
+export const begun = (asked: Omit<Changing, "startedAt" | "landedAt">): Changing => ({
   ...asked,
   startedAt: Date.now(),
+  landedAt: null,
 });
 
+/** A read this long after the message landed was asked after it too. */
+const READ_AFTER_MS = 1_000;
+
 /**
- * Follows one change, on whatever page of Make the user is. A job counts as its own only when newer
- * than the piece it changes: the list this starts from can still be the last job's, which reads as
- * working and then as over. Once its job has ended the files are read again: a version is kept
- * before its job ends, so a piece with no new one by then gets none.
+ * Follows one change, on whatever page of Make the user is. By the time Atlas has the message it
+ * has made a job for it, or added it to the one still going, so in a read asked after that the
+ * chat's newest job is this change's; an older read says nothing of it. Once that job has ended the
+ * files are read again: a version is kept before its job ends, so a piece with no new one by then
+ * gets none.
  */
 export function FollowChange({
   change,
@@ -41,13 +47,12 @@ export function FollowChange({
   versionsNow: (piece: string) => Promise<number>;
 }): null {
   const queries = useQueryClient();
-  const jobs = useTasks({ sessionId: change.session, running: true }).data?.tasks ?? [];
-  const its = jobs.filter(
-    (job) => !job.parent_id && job.created_at > change.newestAt && !change.earlier.has(job.id),
-  );
+  const read = useTasks({ sessionId: change.session, running: true });
+  const jobs = read.data?.tasks ?? [];
+  const after = change.landedAt !== null && read.dataUpdatedAt > change.landedAt + READ_AFTER_MS;
   useQuery({
     queryKey: ["make-change-over", change.id],
-    enabled: its.length > 0 && !jobWorks(its),
+    enabled: after && jobs.length > 0 && !jobWorks(jobs),
     queryFn: async () => {
       const came = (await versionsNow(change.piece)) > change.count;
       if (came) changeCame(queries, change);

@@ -29,10 +29,11 @@ import {
 import { useScreenMeta } from "../shell/screen-meta";
 import { areaLabel } from "../work";
 import {
-  commentOf,
+  changeLanded,
   editAside,
   giveBack,
   isOn,
+  leftOf,
   NOTHING_SAID,
   useAsides,
   type Writing,
@@ -261,7 +262,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
 
   const changeSite = (text: string): boolean => {
     const job = site ? newestOf(site) : null;
-    if (!job || !sendToPiece({ engine }, job.session_id, text.trim(), () => undefined))
+    if (!job || !sendToPiece({ engine }, job.session_id, text.trim(), { failed: () => undefined }))
       return false;
     setChangeWords("");
     return true;
@@ -274,7 +275,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     if (!opened || !face || !shown) return false;
     const typed = said.trim();
     // A comment still being written goes with the rest: it was said too.
-    const pinned = writing?.note.trim() ? [...comments, commentOf(writing)] : comments;
+    const pinned = [...comments, ...leftOf(writing)];
     const notes = pinned.map((comment) => `${comment.targetLabel}: ${comment.note}`);
     const all = [...notes, ...(typed ? [typed] : [])].join("\n");
     const oneName = opened.versions.every((version) => version.name === face.name);
@@ -284,15 +285,17 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
       id: crypto.randomUUID(),
       session: chatOf(face),
       piece: opened.id,
-      newestAt: face.created_at,
       count: opened.versions.length,
       earlier: new Set((jobs?.tasks ?? []).flatMap((job) => (job.parent_id ? [] : [job.id]))),
       line: changingLine(pinned.map((comment) => comment.targetLabel)),
       words: typed,
       comments: pinned,
     });
-    const failed = (why: string) => giveBack(queries, asking, why);
-    const sent = sendToPiece({ engine }, asking.session, text, failed, {
+    const on = {
+      landed: () => changeLanded(queries, asking),
+      failed: (why: string) => giveBack(queries, asking, why),
+    };
+    const sent = sendToPiece({ engine }, asking.session, text, on, {
       selection: picked,
       comments: pinned.map((comment) => comment.payload),
     });
@@ -405,7 +408,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     // Its chat holds the words and the pictures sent with them: ask it again there, in one press.
     const asked = askOf(kindById(made.kind, kinds), made.words, made.ratio);
     const failed = (why: string) => markFailed(queries, made.id, why);
-    if (made.session && sendToPiece({ engine }, made.session, asked, failed)) {
+    if (made.session && sendToPiece({ engine }, made.session, asked, { failed })) {
       makeAgain(queries, made.id, past);
       setEnded((was) => new Set([...was].filter((id) => id !== made.id)));
       return;
@@ -442,7 +445,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     const targetId = focusId === undefined ? (opened?.id ?? openId) : focusId;
     navigator.remember({ piece: "" });
     setSelected(null);
-    if (!aside.writing?.note.trim()) editAside(queries, subject, () => ({ writing: null }));
+    if (!leftOf(aside.writing).length) editAside(queries, subject, () => ({ writing: null }));
     setPicked(null);
     setRevising(false);
     nextFrame(() => {
@@ -542,7 +545,16 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
                 file={shownFile}
                 comments={comments}
                 writing={writing}
-                onWriting={(next) => editAside(queries, subject, () => ({ writing: next }))}
+                onWriting={(next) =>
+                  editAside(queries, subject, (was) => ({
+                    writing: next,
+                    // One left half written on another version waits there, queued.
+                    comments:
+                      was.writing && was.writing.file !== shownFile.id
+                        ? [...was.comments, ...leftOf(was.writing)]
+                        : was.comments,
+                  }))
+                }
                 onComment={(comment) =>
                   editAside(queries, subject, (was) => ({
                     comments: [...was.comments, comment],
@@ -769,7 +781,7 @@ function PictureToChange({
               quiet={quiet}
               comments={comments}
               onEdit={(comment) => {
-                if (writing?.note.trim()) onComment(commentOf(writing));
+                for (const left of leftOf(writing)) onComment(left);
                 onRemove(new Set([comment.id]));
                 onWriting(writingOf(comment));
               }}
