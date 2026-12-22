@@ -1,4 +1,5 @@
-// Pre-submit setup strip under MakeBox when Picture is selected without an image model configured.
+// Pre-submit setup strip under MakeBox when Picture is selected without an image model configured;
+// one quiet line instead where Atlas draws pictures itself (on Claude).
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { ImageView } from "../../../contract/generated";
@@ -33,6 +34,23 @@ export function MakeModelStrip({ image, kind = "picture" }: { image: ImageView; 
       toast(reason(chosen.error));
     }
   };
+
+  if (image.draws && !reusable) {
+    return (
+      <p data-make-draws="" className="m-0 px-1 text-meta text-ink-3">
+        Atlas draws pictures itself, in code. For photos, connect{" "}
+        <button
+          data-raw="link"
+          type="button"
+          onClick={() => navigator.go("settings", { tab: "image" })}
+          className="cursor-pointer underline decoration-ink-4 underline-offset-2 hover:text-ink"
+        >
+          an image model
+        </button>
+        .
+      </p>
+    );
+  }
 
   return (
     <section

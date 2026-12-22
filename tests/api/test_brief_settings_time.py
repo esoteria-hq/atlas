@@ -7,9 +7,19 @@ from atlas import config, paths
 from tests.api.rpc import Rpc
 
 
-@pytest.mark.parametrize("time", ["00:00", "06:00", "09:30", "09:59", "10:00", "23:59"])
+@pytest.mark.parametrize(
+    ("time", "said"),
+    [
+        ("00:00", "midnight"),
+        ("06:00", "6 am"),
+        ("09:30", "9:30 am"),
+        ("09:59", "9:59 am"),
+        ("12:00", "12 pm"),
+        ("23:59", "11:59 pm"),
+    ],
+)
 def test_saved_morning_time_round_trips_as_text_in_settings_and_routine(
-    rpc: Rpc, time: str
+    rpc: Rpc, time: str, said: str
 ) -> None:
     paths.config_file().write_text("# Keep my settings\nrep_name: Verification Rep\n")
 
@@ -22,7 +32,7 @@ def test_saved_morning_time_round_trips_as_text_in_settings_and_routine(
     morning = next(
         row for row in rpc.call("routine.list")["routines"] if row["id"] == "brief:morning"
     )
-    assert morning["cadence"] == "Daily at " + time + " (Asia/Kolkata)"
+    assert morning["cadence"] == "Every day at " + said + " (Asia/Kolkata)"
     assert morning["enabled"] is True and morning["next_at"] is None
     written = paths.config_file().read_text()
     assert yaml.safe_load(written)["brief_morning_time"] == time

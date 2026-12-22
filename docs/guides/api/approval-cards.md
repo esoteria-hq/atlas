@@ -5,7 +5,7 @@ One reply card per thread, review cards and how each kind reads on the wire, Lau
 ## Needs you words and publication
 
 `card_views` computes row words against `card_scope`'s current visible pending and undismissed
-failed cards, even for one-card reads. `row_titles` bounds titles to six words and 60 characters.
+failed cards, even for one-card reads. `row_titles` bounds titles to 14 words and 90 characters, and the row cuts them to its own width.
 Every repeated final title gets distinct leading ordinals and meaningful `row_detail`, bounded
 to 140 characters. Full headings stay on opened cards. Known failures have `stopped_on`; unknown
 outcomes retain their uncertainty. See `docs/adr/2026-11-14-needs-you-words-follow-current-cards.md`.

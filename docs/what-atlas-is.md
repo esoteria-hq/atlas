@@ -48,7 +48,7 @@ Each line names the recipe that drives it in the real app
 | Compose and Dictate | Two keys that work over every app: one asks Atlas, one types what the user says | `capsule`, `compose-privacy` |
 | Routines | Does work the user describes on a schedule, at a time, or on an app's event | `routines` |
 | Documents | Lists everything Atlas wrote: briefs, write-ups, routines' reports, Canvases | `documents` |
-| Make | Makes a picture, deck, document, sheet or tool on request, and keeps a gallery of them | `make` |
+| Make | Makes a picture, deck, document, sheet or tool on request, and keeps a gallery of them; on Claude with no image model, Atlas draws the picture itself, in code | `make` |
 | Connectors | Connects apps, remote HTTP MCP servers and local command (`stdio`) MCP servers, with each action's permission level | `connectors`, `real-accounts` |
 | Cloud computer | Opens a browser or an app on Atlas's own cloud computer (or local Docker) when the work needs one | `cloud-computer` |
 | Atlas's own service | Hosted only: runs a campaign itself for a user with nothing connected, on a Quote card with its price | `stackless` |

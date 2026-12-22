@@ -311,9 +311,6 @@ def test_the_desktop_release_gives_its_signing_secrets_only_to_the_step_that_sig
         "SLACK_DESKTOP_CLIENT_ID",
         "LINEAR_DESKTOP_CLIENT_ID",
         "ATLAS_GITHUB_DESKTOP_CLIENT_ID",
-        "SATOSHI_400_WOFF2_B64",
-        "SATOSHI_500_WOFF2_B64",
-        "SATOSHI_700_WOFF2_B64",
     }
 
 
@@ -358,23 +355,30 @@ def test_no_signing_secret_reaches_a_linux_build() -> None:
         if "secrets." in expression and _value_on(expression, "linux").startswith("secret:")
     ]
 
-    # Only the non-signing Satoshi brand font binaries reach Linux; zero signing or OAuth secrets.
-    satoshi_fonts = {
-        (
-            "Build signed packages",
-            f"SATOSHI_{weight}_WOFF2_B64",
-            f"secret:SATOSHI_{weight}_WOFF2_B64",
-        )
-        for weight in ("400", "500", "700")
-    }
     assert "linux" in platforms
-    assert set(reaching) == satoshi_fonts
+    assert not reaching
     signs = next(s for s in build["steps"] if s.get("name") == "Build signed packages")
     assert _value_on(signs["env"]["APPLE_ID"], "darwin") == "secret:APPLE_ID"
     assert _value_on(signs["env"]["CSC_LINK"], "darwin") == "secret:MAC_CSC_LINK"
     assert (
         _value_on(signs["env"]["MS_DESKTOP_CLIENT_ID"], "darwin") == "secret:MS_DESKTOP_CLIENT_ID"
     )
+
+
+def test_the_app_ships_the_brands_face_and_what_others_serve_never_does() -> None:
+    release = yaml.safe_load((WORKFLOWS / "desktop-release.yml").read_text())
+    steps = release["jobs"]["build"]["steps"]
+
+    def face(script: str) -> list[str | None]:
+        return [
+            step.get("env", {}).get("ATLAS_SATOSHI")
+            for step in steps
+            if f"--cwd desktop {script}" in str(step.get("run", ""))
+        ]
+
+    assert face("package") == ["required", "required"]
+    assert face("web:build") == ["off"]
+    assert "export ATLAS_SATOSHI=off && bun run web:build" in (ROOT / "Dockerfile").read_text()
 
 
 def test_a_release_builds_and_publishes_windows() -> None:

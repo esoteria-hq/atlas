@@ -8,6 +8,7 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from atlas import paths
+from atlas.harness.loop_guards import STALLED
 from atlas.harness.prompt_text import MEDIA_LINES
 from atlas.store import run_marks
 from atlas.store.db import connect
@@ -395,7 +396,7 @@ def test_a_stall_notice_sent_live_is_what_the_reopened_chat_shows(
     events = rpc.submit(session, "Find the old Acme conversation")
 
     [notice] = [message["content"] for message in sent(events)]
-    assert notice.startswith("Paused after repeated SearchPastChats operations")
+    assert notice == STALLED
     assert shown(rpc, session) == [notice]
 
 
@@ -456,7 +457,7 @@ def test_a_stall_notice_reaches_the_user_even_after_a_send_in_the_same_step(
 
     [looking, notice] = [message["content"] for message in sent(events)]
     assert looking == "Still looking."
-    assert notice.startswith("Paused after repeated SearchPastChats operations")
+    assert notice == STALLED
     assert events[-1]["payload"]["text"] == notice
     assert shown(rpc, session) == [looking, notice]
 

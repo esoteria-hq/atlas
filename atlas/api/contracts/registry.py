@@ -56,6 +56,7 @@ from atlas.api.contracts.device import (
     NotesSearchParams,
     NotesSearchResult,
 )
+from atlas.api.contracts.drawn_pictures import DRAWN_PICTURE_DEVICE_METHODS
 from atlas.api.contracts.events import (
     MessageCompletePayload,
     MessageCorrectionPayload,
@@ -659,6 +660,7 @@ DEVICE_METHODS = by_name(
     *APPS_DEVICE_METHODS,
     *SCREEN_DEVICE_METHODS,
     *CANVAS_DEVICE_METHODS,
+    *DRAWN_PICTURE_DEVICE_METHODS,
     *CODE_DEVICE_METHODS,
 )
 

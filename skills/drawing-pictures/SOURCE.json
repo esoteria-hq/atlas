@@ -1,0 +1,43 @@
+{
+  "name": "drawing-pictures",
+  "adaptation": "Written for Atlas's DrawPicture and measured with evals/drawn-pictures. Ideas and measurements from the sources below are restated in Atlas's words; no upstream file is copied.",
+  "sources": [
+    {
+      "repo": "Leonxlnx/taste-skill",
+      "path": "skills/taste-skill/references/craft.md",
+      "revision": "bada7b70eb0c0f0d59ebfeac5c3022d54646b0eb",
+      "url": "https://github.com/Leonxlnx/taste-skill/blob/bada7b70eb0c0f0d59ebfeac5c3022d54646b0eb/skills/taste-skill/references/craft.md"
+    },
+    {
+      "repo": "ronykax/skills",
+      "path": "skills/make-stickers/references/style.md",
+      "revision": "67cd55dfdf4fbdbbd97cba116a29df6333a630f4",
+      "url": "https://github.com/ronykax/skills/blob/67cd55dfdf4fbdbbd97cba116a29df6333a630f4/skills/make-stickers/references/style.md"
+    },
+    {
+      "repo": "arla6ka/design.how",
+      "path": "README.md",
+      "revision": "1ce5304466db2ba47a7a7524603e86df77c702bd",
+      "url": "https://github.com/arla6ka/design.how/blob/1ce5304466db2ba47a7a7524603e86df77c702bd/README.md"
+    },
+    {
+      "repo": "cth9191/animate",
+      "path": "README.md",
+      "revision": "7e5eb56feb2dd573f890e1b7b34748af43d58263",
+      "url": "https://github.com/cth9191/animate/blob/7e5eb56feb2dd573f890e1b7b34748af43d58263/README.md"
+    },
+    {
+      "repo": "alchaincyf/huashu-art-motion",
+      "path": "README.md",
+      "revision": "ca7faa69ef7fd4e811a097ed4363d04810767157",
+      "url": "https://github.com/alchaincyf/huashu-art-motion/blob/ca7faa69ef7fd4e811a097ed4363d04810767157/README.md"
+    },
+    {
+      "repo": "anthropics/skills",
+      "path": "skills/canvas-design/SKILL.md",
+      "revision": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "url": "https://github.com/anthropics/skills/blob/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/canvas-design/SKILL.md"
+    }
+  ],
+  "shipped_support": "Only authored Atlas references."
+}

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from atlas.harness.loop_guards import STALLED
 from atlas.integrations.tavily import KEY_NAME
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.guard_runs import current_task, loop_note, script_calls, tool_result
@@ -73,7 +74,7 @@ def test_the_same_search_is_noted_from_the_second_refused_after_the_fifth_then_p
     assert len(fake_openai.requests) == 7
     task = current_task(rpc, session_id)
     assert (task["status"], task["wait_reason"]) == ("waiting", "stalled")
-    assert task["result"].startswith("Paused after repeated SearchPastChats operations")
+    assert task["result"] == STALLED
     assert events[-1]["payload"]["text"] == task["result"]
     steps = [(step["name"], step["status"]) for step in task["steps"]]
     assert steps == [("SearchPastChats", "completed")] * 7
