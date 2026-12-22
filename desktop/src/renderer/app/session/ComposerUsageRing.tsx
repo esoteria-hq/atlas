@@ -1,8 +1,8 @@
-// The composer's ring: how full the chat's context is, or the user's plan once it is nearly used up;
-// opened, that and what is left of every plan.
+// The composer's ring: how full the chat's context is, or the user's plan once it is nearly used
+// up; opened, that and what is left of every plan.
 import { clockAt } from "../../../shared/clock-words";
 import { useQuery } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import type {
   ModelKeyUsageView,
   ModelKeyView,
@@ -22,7 +22,7 @@ import {
 } from "../../api/plan-usage";
 import { Meter, PlanLimits } from "../../components/plan-limits";
 import { Button } from "../../components/ui/button";
-import { useDismiss } from "../../lib/use-dismiss";
+import { Popover, PopoverContent, PopoverTrigger } from "../../components/ui/popover";
 import { useNow } from "../../lib/use-now";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
@@ -68,14 +68,11 @@ export function ComposerUsageRing({
 }) {
   const engine = useEngine();
   const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
   const nowMs = useNow(60_000);
 
   const keyQuery = useQuery(modelKeyQuery(engine));
   const healthQuery = useHealth();
   const usage = usePlanUsage(program ? [program] : []);
-
-  useDismiss(open, rootRef, () => setOpen(false));
 
   const plans = plansShown(usage, program);
   const picked = plans.find((each) => each.name === runsOn)?.name ?? plans[0]?.name ?? null;
@@ -93,119 +90,115 @@ export function ComposerUsageRing({
   const dashOffset = RING_CIRCUMFERENCE * (1 - model.progress);
 
   return (
-    <div ref={rootRef} data-usage-ring="" className="relative flex-none">
-      <button
-        type="button"
-        data-raw="chip"
-        aria-label="Usage"
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        title={model.title}
-        onClick={() => setOpen((was) => !was)}
-        className={cn(
-          "grid size-8 place-items-center rounded-full text-ink-2 transition-colors hover:bg-paper-3 hover:text-ink",
-          open && "bg-paper-3 text-ink",
-        )}
-      >
-        <svg width={18} height={18} viewBox="0 0 18 18" aria-hidden="true">
-          <circle
-            cx="9"
-            cy="9"
-            r={RING_RADIUS}
-            fill="none"
-            strokeWidth="1.75"
-            className="stroke-hair"
-          />
-          <circle
-            cx="9"
-            cy="9"
-            r={RING_RADIUS}
-            fill="none"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-            strokeDasharray={RING_CIRCUMFERENCE}
-            strokeDashoffset={dashOffset}
-            transform="rotate(-90 9 9)"
-            className={model.limited ? "stroke-rec" : "stroke-ink"}
-          />
-        </svg>
-      </button>
-
-      {open && (
-        <div
-          role="dialog"
-          aria-label="Usage details"
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          data-raw="chip"
+          data-usage-ring=""
+          aria-label="Usage"
+          title={model.title}
           className={cn(
-            "absolute right-0 z-50 flex w-[280px] flex-col gap-3 rounded-inset border border-hair-2 bg-paper-2 p-3 text-left shadow-pop",
-            placement === "below" ? "top-full mt-2" : "bottom-full mb-2",
+            "grid size-8 flex-none place-items-center rounded-full text-ink-2 transition-colors hover:bg-paper-3 hover:text-ink",
+            open && "bg-paper-3 text-ink",
           )}
         >
-          {model.context && (
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="text-meta font-medium text-ink">Context</span>
-                <span className="text-meta text-ink-2">{formatContextSummary(model.context)}</span>
+          <svg width={18} height={18} viewBox="0 0 18 18" aria-hidden="true">
+            <circle
+              cx="9"
+              cy="9"
+              r={RING_RADIUS}
+              fill="none"
+              strokeWidth="1.75"
+              className="stroke-hair"
+            />
+            <circle
+              cx="9"
+              cy="9"
+              r={RING_RADIUS}
+              fill="none"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeDasharray={RING_CIRCUMFERENCE}
+              strokeDashoffset={dashOffset}
+              transform="rotate(-90 9 9)"
+              className={model.limited ? "stroke-rec" : "stroke-ink"}
+            />
+          </svg>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        aria-label="Usage details"
+        side={placement === "below" ? "bottom" : "top"}
+        align="end"
+        sideOffset={8}
+        className="flex max-h-(--radix-popover-content-available-height) w-[280px] flex-col gap-3 overflow-y-auto border border-hair-2 p-3 text-left"
+      >
+        {model.context && (
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-meta font-medium text-ink">Context</span>
+              <span className="text-meta text-ink-2">{formatContextSummary(model.context)}</span>
+            </div>
+            <Meter label="Context" percent={model.context.percent} />
+            <span className="text-faint text-ink-3">
+              {model.context.measured
+                ? "Measured from the last response."
+                : "Estimated from this chat."}
+            </span>
+          </div>
+        )}
+
+        {model.limit && (
+          <div
+            className={cn("flex flex-col gap-2", model.context && "border-t border-hair-2 pt-3")}
+          >
+            <div className="flex flex-col gap-0.5">
+              <span className="text-[0.6875rem] font-medium tracking-[0.02em] text-ink-3">
+                {model.limit.providerLabel}
+              </span>
+              <span className="text-meta font-medium text-ink">{model.limit.headline}</span>
+              {model.limit.detail && (
+                <span className="text-faint text-ink-3">{model.limit.detail}</span>
+              )}
+            </div>
+            {model.limit.resetLabel && (
+              <div className="border-t border-hair-2 pt-2 text-faint text-ink-2">
+                {model.limit.resetLabel}
               </div>
-              <Meter label="Context" percent={model.context.percent} />
+            )}
+          </div>
+        )}
+
+        {plans.map((plan, index) => (
+          <section
+            key={`${plan.name}:${plan.role}`}
+            aria-label={`${PLAN_NAME[plan.name]} plan`}
+            className={cn(
+              "flex flex-col gap-2",
+              (index > 0 || model.context || model.limit) && "border-t border-hair-2 pt-3",
+            )}
+          >
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-meta font-medium text-ink">{PLAN_NAME[plan.name]} plan</span>
               <span className="text-faint text-ink-3">
-                {model.context.measured
-                  ? "Measured from the last response."
-                  : "Estimated from this chat."}
+                {plan.name === inUse ? "In use" : plan.role === "backup" ? "Backup" : null}
               </span>
             </div>
-          )}
+            <PlanLimits plan={plan} />
+          </section>
+        ))}
 
-          {model.limit && (
-            <div
-              className={cn("flex flex-col gap-2", model.context && "border-t border-hair-2 pt-3")}
-            >
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[0.6875rem] font-medium tracking-[0.02em] text-ink-3">
-                  {model.limit.providerLabel}
-                </span>
-                <span className="text-meta font-medium text-ink">{model.limit.headline}</span>
-                {model.limit.detail && (
-                  <span className="text-faint text-ink-3">{model.limit.detail}</span>
-                )}
-              </div>
-              {model.limit.resetLabel && (
-                <div className="border-t border-hair-2 pt-2 text-faint text-ink-2">
-                  {model.limit.resetLabel}
-                </div>
-              )}
-            </div>
-          )}
+        {usage?.key && (
+          <div className="flex items-baseline justify-between gap-3 border-t border-hair-2 pt-3 text-faint">
+            <span className="text-ink-2">{usage.key.shown} key, last 24 hours</span>
+            <span className="text-ink">{spendWords(usage.key)}</span>
+          </div>
+        )}
 
-          {plans.map((plan, index) => (
-            <section
-              key={`${plan.name}:${plan.role}`}
-              aria-label={`${PLAN_NAME[plan.name]} plan`}
-              className={cn(
-                "flex flex-col gap-2",
-                (index > 0 || model.context || model.limit) && "border-t border-hair-2 pt-3",
-              )}
-            >
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="text-meta font-medium text-ink">{PLAN_NAME[plan.name]} plan</span>
-                <span className="text-faint text-ink-3">
-                  {plan.name === inUse ? "In use" : plan.role === "backup" ? "Backup" : null}
-                </span>
-              </div>
-              <PlanLimits plan={plan} />
-            </section>
-          ))}
-
-          {usage?.key && (
-            <div className="flex items-baseline justify-between gap-3 border-t border-hair-2 pt-3 text-faint">
-              <span className="text-ink-2">{usage.key.shown} key, last 24 hours</span>
-              <span className="text-ink">{spendWords(usage.key)}</span>
-            </div>
-          )}
-
-          {plans.length > 0 && <PlansKey />}
-        </div>
-      )}
-    </div>
+        {plans.length > 0 && <PlansKey />}
+      </PopoverContent>
+    </Popover>
   );
 }
 

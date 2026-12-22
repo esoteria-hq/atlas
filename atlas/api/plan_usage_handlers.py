@@ -36,16 +36,15 @@ if TYPE_CHECKING:
 async def usage(connection: RpcConnection, params: ModelKeyUsageParams) -> ModelKeyUsageView:
     database, now = connection.database, connection.accounts.clock().timestamp
     connected = subscription_waterfall.connected_subscriptions(database)
-    asked: list[tuple[SubscriptionName, PlanRole, ClaudeSignIn]] = [
-        (name, "primary" if index == 0 else "backup", _signed_in_with(database, name))
-        for index, name in enumerate(connected)
-    ]
+    asked: list[tuple[SubscriptionName, PlanRole, ClaudeSignIn]] = []
+    for name in connected:
+        role: PlanRole = "backup" if asked else "primary"
+        asked.append((name, role, _signed_in_with(database, name)))
     # An Atlas Code program works on its own sign-in, whichever the chats use.
-    asked += [
-        (name, "program", "program")
-        for name in dict.fromkeys(params.programs)
-        if (name, "program") not in {(each, signed) for each, _, signed in asked}
-    ]
+    signed_in = {(name, signed) for name, _, signed in asked}
+    for name in dict.fromkeys(params.programs):
+        if (name, "program") not in signed_in:
+            asked.append((name, "program", "program"))
     readings = await asyncio.gather(
         *(plan_usage.read(name, signed, now=now) for name, _, signed in asked)
     )

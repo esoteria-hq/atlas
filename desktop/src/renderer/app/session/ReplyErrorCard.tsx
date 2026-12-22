@@ -80,7 +80,7 @@ function describeReplyError(raw: string): DescribedError {
   };
 }
 
-/** The coding programs a chat may be handed to, the best known first; Atlas's own runs on any model. */
+/** The coding programs a chat may be handed to, the best known first; Atlas's runs on any model. */
 const HANDED_TO = ["claude_code", "codex", "antigravity", "atlas"];
 const MOST_OFFERED = 2;
 

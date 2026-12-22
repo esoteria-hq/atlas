@@ -157,6 +157,18 @@ describe("Which plan has room", () => {
     expect(screen.queryByRole("region", { name: "ChatGPT limits" })).toBeNull();
   });
 
+  it("says in the picker which plan answers while the chosen one resets", async () => {
+    const engine = onPlans([CLAUDE, CHATGPT]);
+    engine.modelKey.view.waterfall = {
+      backup: subscribed("chatgpt"),
+      active_fallback: { primary: "claude", active: "chatgpt", resets_at: soon() },
+    };
+    await openMainWindow({ engine });
+    expect(await screen.findByRole("button", { name: "Choose model" })).toHaveTextContent(
+      "ChatGPT for now",
+    );
+  });
+
   it("is judged by the limits that hold for any model", () => {
     expect(tightest(CLAUDE)?.used_percent).toBe(54);
     expect(usedWords(limit("Weekly limit", 99.7))).toBe("99% used");

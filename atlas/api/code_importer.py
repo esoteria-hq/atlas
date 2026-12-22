@@ -48,8 +48,7 @@ from atlas.integrations.tokens import (
     write_private,
 )
 from atlas.store import code_program_sessions, code_sessions, custom_mcp, sessions
-from atlas.store.code_program_sessions import ProgramSession
-from atlas.store.code_sessions import DEFAULT_CODE_HARNESS, CodeSession
+from atlas.store.code_sessions import CodeSession
 from atlas.store.db import transaction
 from atlas.store.sessions import Message
 from atlas.tools.code_skills import (
@@ -71,7 +70,7 @@ _SENSITIVE_ARG_RE = re.compile(
 type ChatMsg = tuple[Literal["user", "assistant"], str]
 type OriginSpec = tuple[CodeImportSource, str, str]
 
-_HARNESS_OF: dict[CodeImportSource, str] = {"claude": "claude_code", "codex": "codex"}
+_SOURCE_OF = {"claude_code": "claude", "codex": "codex"}
 
 
 @dataclass(frozen=True)
@@ -185,10 +184,8 @@ def read_existing_state(database: sqlite3.Connection) -> ExistingState:
             (i.command.strip(), i.args) for i in saved if i.transport == "stdio" and i.command
         ),
         chat_ids=frozenset(
-            f"import:{source}:{conversation}"
-            for source, harness in _HARNESS_OF.items()
-            for kept, conversation in code_program_sessions.imported(database)
-            if kept == harness
+            f"import:{_SOURCE_OF.get(harness)}:{kept}"
+            for harness, kept in code_program_sessions.imported(database)
         ),
     )
 
@@ -710,15 +707,11 @@ def _import_one_chat(
             repo=repo,
             approval_mode="ask",
             updated_at=now,
-            harness=DEFAULT_CODE_HARNESS,
         )
         code_sessions.upsert(database, bound)
-        # Switched to the program it came from, the chat goes on in its own conversation.
-        came_from = ProgramSession(
-            _HARNESS_OF[entry.item.source], entry.external_id.split(":", 2)[2], seen_through=0
-        )
-        code_program_sessions.save(database, session_id, came_from, now=now)
-        code_program_sessions.read_everything(database, session_id, came_from.harness, now=now)
+        kept = entry.external_id.split(":", 2)[2]
+        by = "claude_code" if entry.item.source == "claude" else "codex"
+        code_program_sessions.keep_imported(database, session_id, by, kept, now=now)
     return session_id
 
 

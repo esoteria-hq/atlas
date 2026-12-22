@@ -149,6 +149,7 @@ READS = frozenset(
         "model_key.local_servers",
         "model_key.models",
         "model_key.programs",
+        "model_key.usage",
         "model_key.test",
         "model_setup_card.list",
         "secret.list",

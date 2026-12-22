@@ -16,7 +16,7 @@ import pytest
 from atlas import config, config_coding_agents
 from atlas.harness import code_handover
 from atlas.harness.agent import Agent
-from atlas.harness.code_external_drivers import refusal_of, takes_model
+from atlas.harness.code_program_limits import refusal_of, takes_model
 from atlas.harness.events import MessageComplete, MessageDelta, RunEvent
 from atlas.store import code_program_sessions, code_sessions
 from atlas.store.code_sessions import CodeSession

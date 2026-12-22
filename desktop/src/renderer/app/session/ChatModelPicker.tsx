@@ -1,6 +1,6 @@
 // Per-chat model and reasoning effort picker mounted in the direct-chat Composer and Home AskBox.
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import type {
   Effort,
   ModelChoiceView,
@@ -16,11 +16,11 @@ import {
   programsQuery,
   type ModelsAsked,
 } from "../../api/model-key";
-import { tightest, usedWords, usePlanUsage } from "../../api/plan-usage";
+import { PLAN_NAME, planOfModel, tightest, usedWords, usePlanUsage } from "../../api/plan-usage";
 import { Icon } from "../../components/icon";
-import { useDismiss } from "../../lib/use-dismiss";
 import { cn } from "../../lib/utils";
 import { FIELD_LOOK } from "../../components/ui/field";
+import { Popover, PopoverContent, PopoverTrigger } from "../../components/ui/popover";
 
 interface EffortOption {
   readonly value: Effort;
@@ -84,7 +84,6 @@ export function ChatModelPicker({
   const engine = useEngine();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const rootRef = useRef<HTMLDivElement>(null);
 
   const keyQuery = useQuery(modelKeyQuery(engine));
   const sources = providerSourcesOf(keyQuery.data);
@@ -123,8 +122,6 @@ export function ChatModelPicker({
     setSearch("");
   };
 
-  useDismiss(open, rootRef, close);
-
   const groups = buildGroups(sources, listQueries, programs.data, modelOverride);
   const allChoices = groups.flatMap((group) => group.choices);
   const showSearch = allChoices.length > SEARCH_THRESHOLD;
@@ -149,9 +146,15 @@ export function ChatModelPicker({
   const activeChoice = activeTarget
     ? allChoices.find((choice) => choice.name === activeTarget)
     : undefined;
-  const pillModelLabel = activeTarget
-    ? activeChoice?.shown?.trim() || formatModelName(activeTarget)
-    : "Default";
+  // At its plan's limit another plan answers, on a model of its own: the pill says which.
+  const fallback = keyQuery.data?.waterfall?.active_fallback ?? null;
+  const runsOn = planOfModel(modelOverride) ?? (modelOverride ? null : fallback?.primary);
+  const pillModelLabel =
+    fallback && fallback.primary === runsOn
+      ? `${PLAN_NAME[fallback.active]} for now`
+      : activeTarget
+        ? activeChoice?.shown?.trim() || formatModelName(activeTarget)
+        : "Default";
   const effortBadge = effortOverride ? effortShortLabel(effortOverride) : null;
   const effortOptions = supportedEffortsOf(activeChoice);
 
@@ -167,175 +170,173 @@ export function ChatModelPicker({
   };
 
   return (
-    <div ref={rootRef} data-model-picker="" className="relative flex-none">
-      <button
-        type="button"
-        data-raw="chip"
-        disabled={disabled}
-        aria-label="Choose model"
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        onClick={() => {
-          if (open) close();
-          else setOpen(true);
-        }}
-        className={cn(
-          "inline-flex h-8 max-w-[210px] items-center gap-1 rounded-full border border-hair-2 bg-paper px-2.5 text-faint font-medium text-ink-2 transition-colors hover:bg-paper-3 hover:text-ink disabled:pointer-events-none disabled:opacity-50",
-          open && "bg-paper-3 text-ink",
-        )}
-      >
-        <span className="min-w-0 truncate">{pillModelLabel}</span>
-        {effortBadge && (
-          <>
-            <span aria-hidden="true" className="flex-none text-ink-4">
-              ·
-            </span>
-            <span data-effort-badge="" className="flex-none text-ink-3">
-              {effortBadge}
-            </span>
-          </>
-        )}
-        <Icon name={open ? "chevu" : "down"} size="xs" className="flex-none text-ink-3" />
-      </button>
-
-      {open && (
-        <div
-          role="dialog"
-          aria-label="Model and reasoning effort"
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setOpen(true);
+        else close();
+      }}
+    >
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          data-raw="chip"
+          data-model-picker=""
+          disabled={disabled}
+          aria-label="Choose model"
           className={cn(
-            "absolute z-50 flex w-[280px] flex-col overflow-hidden rounded-inset border border-hair-2 bg-paper-2 shadow-pop",
-            align === "start" ? "left-0" : "right-0",
-            placement === "below" ? "top-full mt-2" : "bottom-full mb-2",
+            "inline-flex h-8 max-w-[210px] flex-none items-center gap-1 rounded-full border border-hair-2 bg-paper px-2.5 text-faint font-medium text-ink-2 transition-colors hover:bg-paper-3 hover:text-ink disabled:pointer-events-none disabled:opacity-50",
+            open && "bg-paper-3 text-ink",
           )}
         >
-          {showSearch && (
-            <div className="border-b border-hair-2 p-2">
-              <input
-                type="search"
-                aria-label="Search models"
-                placeholder="Search models…"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                className={`${FIELD_LOOK} w-full px-2.5 py-1.5 text-meta`}
-              />
-            </div>
+          <span className="min-w-0 truncate">{pillModelLabel}</span>
+          {effortBadge && (
+            <>
+              <span aria-hidden="true" className="flex-none text-ink-4">
+                ·
+              </span>
+              <span data-effort-badge="" className="flex-none text-ink-3">
+                {effortBadge}
+              </span>
+            </>
+          )}
+          <Icon name={open ? "chevu" : "down"} size="xs" className="flex-none text-ink-3" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        aria-label="Model and reasoning effort"
+        side={placement === "below" ? "bottom" : "top"}
+        align={align}
+        sideOffset={8}
+        className="flex max-h-(--radix-popover-content-available-height) w-[280px] flex-col overflow-hidden border border-hair-2"
+      >
+        {showSearch && (
+          <div className="border-b border-hair-2 p-2">
+            <input
+              type="search"
+              aria-label="Search models"
+              placeholder="Search models…"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              className={`${FIELD_LOOK} w-full px-2.5 py-1.5 text-meta`}
+            />
+          </div>
+        )}
+
+        <div
+          role="listbox"
+          aria-label="Available models"
+          className="flex max-h-[240px] min-h-0 flex-col gap-0.5 overflow-y-auto p-1.5"
+        >
+          {!needle && (
+            <button
+              type="button"
+              data-raw="row"
+              role="option"
+              aria-selected={modelOverride === null}
+              onClick={() => {
+                onChange(null, effortOverride);
+                close();
+              }}
+              className={cn(
+                "flex w-full items-center justify-between gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-meta text-ink transition-colors hover:bg-paper-3",
+                modelOverride === null && "bg-paper font-medium",
+              )}
+            >
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate">Default</span>
+                {defaultModel && (
+                  <span className="truncate text-faint font-normal text-ink-3">
+                    {formatModelName(defaultModel)}
+                  </span>
+                )}
+              </span>
+              {modelOverride === null && (
+                <Icon name="check" size="xs" className="flex-none text-ink" />
+              )}
+            </button>
           )}
 
-          <div
-            role="listbox"
-            aria-label="Available models"
-            className="flex max-h-[240px] flex-col gap-0.5 overflow-y-auto p-1.5"
-          >
-            {!needle && (
-              <button
-                type="button"
-                data-raw="row"
-                role="option"
-                aria-selected={modelOverride === null}
-                onClick={() => {
-                  onChange(null, effortOverride);
-                  close();
-                }}
-                className={cn(
-                  "flex w-full items-center justify-between gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-meta text-ink transition-colors hover:bg-paper-3",
-                  modelOverride === null && "bg-paper font-medium",
-                )}
-              >
-                <span className="flex min-w-0 flex-col">
-                  <span className="truncate">Default</span>
-                  {defaultModel && (
-                    <span className="truncate text-faint font-normal text-ink-3">
-                      {formatModelName(defaultModel)}
-                    </span>
-                  )}
-                </span>
-                {modelOverride === null && (
-                  <Icon name="check" size="xs" className="flex-none text-ink" />
-                )}
-              </button>
-            )}
-
-            {filteredGroups.map((group) => (
-              <div key={group.id} className="flex flex-col gap-0.5">
-                {showGroupHeaders && (
-                  <div
-                    data-model-group={group.id}
-                    className="flex items-baseline justify-between gap-2 px-2.5 pt-2 pb-0.5 text-[0.6875rem] font-medium tracking-[0.02em] text-ink-3"
+          {filteredGroups.map((group) => (
+            <div key={group.id} className="flex flex-col gap-0.5">
+              {showGroupHeaders && (
+                <div
+                  data-model-group={group.id}
+                  className="flex items-baseline justify-between gap-2 px-2.5 pt-2 pb-0.5 text-[0.6875rem] font-medium tracking-[0.02em] text-ink-3"
+                >
+                  <span>{group.label}</span>
+                  {usedOf(group.subscription)}
+                </div>
+              )}
+              {group.choices.map((choice) => {
+                const selected = modelOverride === choice.name;
+                const label = choice.shown?.trim() || formatModelName(choice.name);
+                const sublabel =
+                  label.toLowerCase() !== choice.name.toLowerCase() ? choice.name : null;
+                return (
+                  <button
+                    key={`${group.id}:${choice.name}`}
+                    type="button"
+                    data-raw="row"
+                    role="option"
+                    aria-selected={selected}
+                    onClick={() => pickModel(choice)}
+                    className={cn(
+                      "flex w-full items-center justify-between gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-meta text-ink transition-colors hover:bg-paper-3",
+                      selected && "bg-paper font-medium",
+                    )}
                   >
-                    <span>{group.label}</span>
-                    {usedOf(group.subscription)}
-                  </div>
-                )}
-                {group.choices.map((choice) => {
-                  const selected = modelOverride === choice.name;
-                  const label = choice.shown?.trim() || formatModelName(choice.name);
-                  const sublabel =
-                    label.toLowerCase() !== choice.name.toLowerCase() ? choice.name : null;
-                  return (
-                    <button
-                      key={`${group.id}:${choice.name}`}
-                      type="button"
-                      data-raw="row"
-                      role="option"
-                      aria-selected={selected}
-                      onClick={() => pickModel(choice)}
-                      className={cn(
-                        "flex w-full items-center justify-between gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-meta text-ink transition-colors hover:bg-paper-3",
-                        selected && "bg-paper font-medium",
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate">{label}</span>
+                      {sublabel && (
+                        <span className="truncate text-faint font-normal text-ink-3">
+                          {sublabel}
+                        </span>
                       )}
-                    >
-                      <span className="flex min-w-0 flex-col">
-                        <span className="truncate">{label}</span>
-                        {sublabel && (
-                          <span className="truncate text-faint font-normal text-ink-3">
-                            {sublabel}
-                          </span>
-                        )}
-                      </span>
-                      {selected && <Icon name="check" size="xs" className="flex-none text-ink" />}
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
-
-            {filteredCount === 0 && needle && (
-              <p className="m-0 px-2.5 py-2 text-faint text-ink-3">No matching models</p>
-            )}
-          </div>
-
-          {effortOptions.length > 0 && (
-            <div className="flex flex-col gap-1.5 border-t border-hair-2 bg-paper p-2">
-              <span className="text-[0.6875rem] font-medium tracking-[0.02em] text-ink-3">
-                Effort
-              </span>
-              <div role="group" aria-label="Reasoning effort" className="flex gap-1">
-                {effortOptions.map((option) => {
-                  const selected = effortOverride === option.value;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      data-raw="chip"
-                      aria-pressed={selected}
-                      onClick={() => onChange(modelOverride, selected ? null : option.value)}
-                      className={cn(
-                        "flex h-7 flex-1 items-center justify-center rounded-[6px] px-1.5 text-faint font-medium transition-colors",
-                        selected
-                          ? "bg-ink text-paper-2"
-                          : "bg-paper-2 text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)] hover:bg-paper-3 hover:text-ink",
-                      )}
-                    >
-                      {option.label}
-                    </button>
-                  );
-                })}
-              </div>
+                    </span>
+                    {selected && <Icon name="check" size="xs" className="flex-none text-ink" />}
+                  </button>
+                );
+              })}
             </div>
+          ))}
+
+          {filteredCount === 0 && needle && (
+            <p className="m-0 px-2.5 py-2 text-faint text-ink-3">No matching models</p>
           )}
         </div>
-      )}
-    </div>
+
+        {effortOptions.length > 0 && (
+          <div className="flex flex-col gap-1.5 border-t border-hair-2 bg-paper p-2">
+            <span className="text-[0.6875rem] font-medium tracking-[0.02em] text-ink-3">
+              Effort
+            </span>
+            <div role="group" aria-label="Reasoning effort" className="flex gap-1">
+              {effortOptions.map((option) => {
+                const selected = effortOverride === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    data-raw="chip"
+                    aria-pressed={selected}
+                    onClick={() => onChange(modelOverride, selected ? null : option.value)}
+                    className={cn(
+                      "flex h-7 flex-1 items-center justify-center rounded-[6px] px-1.5 text-faint font-medium transition-colors",
+                      selected
+                        ? "bg-ink text-paper-2"
+                        : "bg-paper-2 text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)] hover:bg-paper-3 hover:text-ink",
+                    )}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </PopoverContent>
+    </Popover>
   );
 }
 

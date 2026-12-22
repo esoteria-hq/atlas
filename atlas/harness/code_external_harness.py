@@ -23,7 +23,6 @@ from atlas.harness import code_handover, code_run
 from atlas.harness.code_external_drivers import (
     DriverEvent,
     DriverParser,
-    JsonObject,
     SessionCaptured,
     StdinWrite,
     TextEvent,
@@ -34,9 +33,9 @@ from atlas.harness.code_external_drivers import (
     TurnDoneEvent,
     TurnLaunchConfig,
     build_driver,
-    refusal_of,
-    takes_model,
 )
+from atlas.harness.code_program_json import JsonObject
+from atlas.harness.code_program_limits import refusal_of, takes_model
 from atlas.harness.control import CallCancelled, RunControl
 from atlas.harness.events import (
     MessageComplete,

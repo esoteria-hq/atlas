@@ -69,7 +69,7 @@ from atlas.api.session_follow import observable_session
 from atlas.code_shell_policy import classify_shell_command
 from atlas.devices.devices import NotAnswered, Refused
 from atlas.harness.code_advisor_pairing import suggest_fusion_advisor
-from atlas.harness.code_external_drivers import takes_model
+from atlas.harness.code_program_limits import takes_model
 from atlas.store import code_checkpoints, code_program_sessions, code_sessions
 from atlas.store import devices as stored_devices
 from atlas.store import sessions as stored

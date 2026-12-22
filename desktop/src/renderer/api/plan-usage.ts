@@ -1,6 +1,6 @@
 // How much of each of the user's plans is used, and what their own key spent today
-// (`model_key.usage`). The engine asks each plan's own program, with no turn spent, and answers from
-// a reading at most a minute old. Read again when a reply ends, as that is what uses a plan.
+// (`model_key.usage`). The engine asks each plan's own program, with no turn spent, and answers
+// from a reading at most a minute old. Read again when a reply ends, as that is what uses a plan.
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import type { PlanUsageView, PlanWindowView, SubscriptionName } from "../../contract/generated";

@@ -21,7 +21,7 @@ from atlas.harness.code_advisor_pairing import (
     model_family,
     suggest_fusion_advisor,
 )
-from atlas.harness.code_external_drivers import takes_model
+from atlas.harness.code_program_limits import takes_model
 from atlas.model_providers import PROVIDERS, ProviderName
 from atlas.store import code_sessions, model_keys
 from atlas.store.code_sessions import DEFAULT_CODE_HARNESS

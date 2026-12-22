@@ -56,6 +56,15 @@ def read_everything(
         )
 
 
+def keep_imported(
+    connection: sqlite3.Connection, session_id: str, harness: str, imported: str, *, now: float
+) -> None:
+    """The chat was read in from `harness`'s conversation `imported`: switched to that program, it
+    goes on there."""
+    save(connection, session_id, ProgramSession(harness, imported, seen_through=0), now=now)
+    read_everything(connection, session_id, harness, now=now)
+
+
 def forget(connection: sqlite3.Connection, session_id: str, harness: str | None = None) -> None:
     """Drop `harness`'s conversation for the chat, or with None every program's, as when the chat
     moves to another folder or computer: the next turn starts afresh, told the whole chat."""
