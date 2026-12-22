@@ -6,6 +6,7 @@ import { ASKED_AGAIN_MS, type EngineClient, reason } from "../../api";
 import { sendFiles } from "../../store/chat-files";
 import { submitOnce } from "../../store/sent-once";
 import { askOf, type MakeKind, type Shape } from "./kinds";
+import type { Maker } from "./makers";
 import { markFailed, placeSession, recordOrResume } from "./made-here";
 
 export interface PieceTo {
@@ -17,6 +18,7 @@ export interface PieceTo {
 export interface PieceAsk {
   kind: MakeKind;
   ratio: Shape;
+  maker: Maker;
   words: string;
   files: readonly File[];
   /** The make whose Try again brought these words back, so they make anew. */
@@ -34,7 +36,7 @@ const makings = new Map<string, Promise<void>>();
 export function startPiece(to: PieceTo, ask: PieceAsk): boolean {
   const words = ask.words.trim();
   if (!words || to.engine.state !== "open") return false;
-  const text = askOf(ask.kind, words, ask.ratio);
+  const text = askOf(ask.kind, words, ask.ratio, ask.maker);
   const files = ask.files.map((file) => [file.name, file.size, file.lastModified]);
   to.engine
     .command(
@@ -69,6 +71,7 @@ async function make(
     session: null,
     kind: ask.kind.id,
     ratio: ask.ratio,
+    maker: ask.maker,
     words: ask.words,
     files: ask.files.map((file) => file.name),
     startedAt: Date.now(),

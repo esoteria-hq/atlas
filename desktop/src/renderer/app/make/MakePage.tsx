@@ -68,6 +68,7 @@ import {
 import { forgetMade, type MadeHere, markFailed, makeAgain, useMadeHere } from "./made-here";
 import { useLastWords } from "./last-words";
 import { MakeBox, referencesOf } from "./MakeBox";
+import { type Maker, makersOf } from "./makers";
 import { MakeModelStrip } from "./MakeModelStrip";
 import {
   aboutVersion,
@@ -94,6 +95,7 @@ export const MAKING_EVERY_MS = 3_000;
 interface Draft {
   readonly kind: MakeKind;
   readonly ratio: Shape;
+  readonly maker: Maker;
   readonly words: string;
   readonly files: File[];
 }
@@ -113,6 +115,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   const [left] = useState(() => drafts.get(queries));
   const [kind, setKind] = useState<MakeKind>(left?.kind ?? ANY);
   const [ratio, setRatio] = useState<Shape>(left?.ratio ?? DEFAULT_SHAPE);
+  const [pickedMaker, setMaker] = useState<Maker>(left?.maker ?? "auto");
   const [videoRatio, setVideoRatio] = useState<VideoRatio>(DEFAULT_VIDEO_RATIO);
   const [videoDuration, setVideoDuration] = useState<VideoDuration>(DEFAULT_VIDEO_DURATION);
   const [audioVoice, setAudioVoice] = useState<AudioVoice>(DEFAULT_AUDIO_VOICE);
@@ -130,6 +133,8 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   const read = useQuery(allPublishedQuery(engine));
   const imageRead = useQuery(imageQuery(engine));
   const imageUnconfigured = imageRead.data !== undefined && imageRead.data.chosen === null;
+  const makers = makersOf(imageRead.data);
+  const maker = makers.some((one) => one.id === pickedMaker) ? pickedMaker : "auto";
   const madeWithout = imageRead.data?.draws || imageRead.data?.on_plan;
   const needsSetup = imageUnconfigured && !madeWithout ? new Set(["picture"]) : undefined;
   const madeHere = useMadeHere();
@@ -225,7 +230,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     });
   }, [reading, refetch]);
 
-  const draft = { kind, ratio, words, files };
+  const draft = { kind, ratio, maker, words, files };
   const leaving = useRef(draft);
   useEffect(() => {
     leaving.current = draft;
@@ -308,6 +313,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
             : takesShape(what, asked, files.length)
               ? ratio
               : DEFAULT_SHAPE,
+        maker: takesShape(what, asked, files.length) ? maker : "auto",
         words: asked,
         files: what.id === "picture" || what.id === "any" ? files : [],
         ...(again ? { after: again } : {}),
@@ -388,7 +394,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
 
   const tryAgain = (made: MadeHere, past?: string) => {
     // Its chat holds the words and the pictures sent with them: ask it again there, in one press.
-    const asked = askOf(kindById(made.kind, kinds), made.words, made.ratio);
+    const asked = askOf(kindById(made.kind, kinds), made.words, made.ratio, made.maker);
     const failed = (why: string) => markFailed(queries, made.id, why);
     if (made.session && sendToPiece({ engine }, made.session, asked, { failed })) {
       makeAgain(queries, made.id, past);
@@ -618,6 +624,9 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
               onVideoDuration={setVideoDuration}
               audioVoice={audioVoice}
               onAudioVoice={setAudioVoice}
+              makers={makers}
+              maker={maker}
+              onMaker={setMaker}
               words={words}
               onWords={setWords}
               references={references}

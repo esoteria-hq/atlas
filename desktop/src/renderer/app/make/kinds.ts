@@ -1,5 +1,6 @@
 // What Make can make: the one table.
 import type { IconName } from "../../components/icon";
+import { type Maker, saysMaker } from "./makers";
 
 export type Ratio = "1:1" | "4:3" | "3:4" | "16:9" | "9:16";
 
@@ -194,11 +195,16 @@ export function mediaKind(
 export const takesShape = (kind: MakeKind, words: string, files: number): boolean =>
   kind.id === "picture" || (kind.id === "any" && (asksForPicture(words) || files > 0));
 
-export function askOf(kind: MakeKind, words: string, ratio: Shape = DEFAULT_SHAPE): string {
+export function askOf(
+  kind: MakeKind,
+  words: string,
+  ratio: Shape = DEFAULT_SHAPE,
+  maker: Maker = "auto",
+): string {
   const said = words.trim();
   const shaped = kind.id === "picture" || kind.id === "any";
   const shape = shaped && ratio !== "auto" ? ` Aspect ratio ${ratio}.` : "";
-  return `${kind.startsWith}${said}${shape}`;
+  return `${kind.startsWith}${said}${shape}${shaped ? saysMaker(maker) : ""}`;
 }
 
 export function ratioFrame(ratio: Shape): readonly [number, number] {
