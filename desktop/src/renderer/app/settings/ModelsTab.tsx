@@ -64,7 +64,7 @@ export function ModelsTab({ initialSub = "language" }: { initialSub?: ModelSubTa
   const readyByTab: Record<ModelSubTab, boolean> = {
     language: Boolean(language && language.use !== "needs-key"),
     audio: Boolean(audio?.chosen || speech?.chosen),
-    image: Boolean(image?.chosen),
+    image: Boolean(image?.chosen ?? image?.draws),
     video: Boolean(video?.chosen),
     decision: Boolean(decision && decision.mode !== "none"),
     embeddings: Boolean(embeddings?.chosen),
