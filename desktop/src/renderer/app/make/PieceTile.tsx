@@ -268,7 +268,7 @@ function PictureCard({
             alt=""
             loading="lazy"
             data-piece-picture=""
-            className="size-full object-cover"
+            className="size-full object-contain"
           />
         )}
         <span

@@ -359,7 +359,7 @@ function LibraryPictureCard({
         data-tile-visual=""
         className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-paper-3"
       >
-        {bytes && <img ref={attach} alt="" loading="lazy" className="size-full object-cover" />}
+        {bytes && <img ref={attach} alt="" loading="lazy" className="size-full object-contain" />}
         {versionTag && (
           <span className="absolute top-2 right-2 rounded-full bg-paper-2 px-2 py-0.5 text-label font-medium text-ink shadow-(--shadow-line) tabular-nums">
             {versionTag}
