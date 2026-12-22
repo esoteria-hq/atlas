@@ -1,8 +1,9 @@
-"""Disposable run whose user has a Claude plan and a ChatGPT plan: both programs are asked how much of
-each is used, either can be put at its limit, and chats and Atlas Code carry on with the other. The
-real `codex` runs, with OpenAI stood in for as in `chatgpt-plan-engine.py`, which says how to put it
-in place. `claude` is a stand-in that says the made-up account and figures; its turns are scripted,
-or with `live` go to the real Claude Code on this computer, on the plan signed in there.
+"""Disposable run whose user has a Claude plan and a ChatGPT plan: both programs are asked how much
+of each is used, either can be put at its limit, and chats and Atlas Code carry on with the
+other. The real `codex` runs, with OpenAI stood in for as in `chatgpt-plan-engine.py`, which
+says how to put it in place. `claude` is a stand-in that says the made-up account and figures;
+its turns are scripted, or with `live` go to the real Claude Code on this computer, on the plan
+signed in there.
 
 What each plan says is in the profile's `two-plans.json`, read at every ask. Change it with
 
@@ -25,9 +26,7 @@ from typing import Any, override
 
 import uvicorn
 
-HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[2]
-sys.path[:0] = [str(ROOT), str(HERE)]
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from fixture_model import scripted_model  # beside this file, on the script's path
 
@@ -37,6 +36,8 @@ from atlas.store import model_keys
 from atlas.store import subscription_waterfall as waterfall
 from atlas.store.db import connect
 
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
 spec = importlib.util.spec_from_file_location("chatgpt_plan", HERE / "chatgpt-plan-engine.py")
 assert spec is not None and spec.loader is not None
 chatgpt = importlib.util.module_from_spec(spec)

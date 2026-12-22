@@ -33,7 +33,7 @@ change anything.
 end."""
 
 
-def last_ask(history: Sequence[StoredMessage]) -> int | None:
+def _last_ask(history: Sequence[StoredMessage]) -> int | None:
     """The id of the message this turn answers: the user's newest."""
     return next(
         (
@@ -49,7 +49,7 @@ def prompt(history: Sequence[StoredMessage], ask: str, *, seen_through: int) -> 
     """`ask` as the program is told it: alone when it has read all that came before, else after the
     record of what it missed. `seen_through` is the last message it read, 0 when it is new to
     the chat."""
-    asked_at = last_ask(history)
+    asked_at = _last_ask(history)
     missed = [
         each.message
         for each in history

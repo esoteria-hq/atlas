@@ -136,7 +136,7 @@ async def _claude(sign_in: ClaudeSignIn) -> tuple[Window, ...] | None:
         limit=_LONGEST_LINE,
     )
     try:
-        return claude_windows(await _claude_says(program))
+        return _claude_windows(await _claude_says(program))
     finally:
         await _end(program)
 
@@ -183,7 +183,7 @@ async def _chatgpt(sign_in: SignInFolder) -> tuple[Window, ...] | None:
             return codex_windows(await opened.connection.request("account/rateLimits/read", {}))
 
 
-def claude_windows(said: JsonObject) -> tuple[Window, ...] | None:
+def _claude_windows(said: JsonObject) -> tuple[Window, ...] | None:
     """The limits in Claude Code's `get_usage` (2.1.333): the 5-hour one once it has begun, the
     week's, and the week's for a model that has its own. None when it gives none, as for a pasted
     token, which can't see them."""
