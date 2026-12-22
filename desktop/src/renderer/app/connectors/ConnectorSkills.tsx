@@ -101,13 +101,8 @@ function SkillRow({
           >
             <Icon name="book" size="xs" />
           </span>
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="truncate text-body font-medium text-ink">
-              {skillTitle(skill.name)}
-            </span>
-            {skill.description && (
-              <span className="truncate text-faint text-ink-3">{skill.description}</span>
-            )}
+          <span className="min-w-0 flex-1 truncate text-body font-medium text-ink">
+            {skillTitle(skill.name)}
           </span>
         </button>
         {connected && (

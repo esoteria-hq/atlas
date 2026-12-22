@@ -296,12 +296,13 @@ function DirectParts({
 function DirectToolSteps({ steps, streaming }: { steps: ToolStep[]; streaming: boolean }) {
   const [open, setOpen] = useState(false);
   const runningStep = streaming ? (steps.find((step) => step.state === "running") ?? null) : null;
-  const failed = steps.filter((step) => step.state === "failed").length;
+  // One step that failed on the way is in the opened list; the closed line is about the work.
+  const allFailed = steps.every((step) => step.state === "failed");
   const summaryLabel = runningStep
     ? runningStep.doing || "Working…"
     : steps.length === 1
       ? steps[0]?.did || "Used 1 step"
-      : `Used ${steps.length} steps${failed ? `, ${failed} didn't work` : ""}`;
+      : `Used ${steps.length} steps`;
 
   return (
     <div data-tool-steps="" className="flex min-w-0 flex-col">
@@ -313,7 +314,7 @@ function DirectToolSteps({ steps, streaming }: { steps: ToolStep[]; streaming: b
         className="inline-flex max-w-full min-w-0 items-center gap-1.5 self-start rounded-[6px] py-0.5 pr-1.5 text-left text-meta text-ink-3 transition-colors hover:text-ink"
       >
         <span aria-hidden="true" className="grid size-4 flex-none place-items-center">
-          {runningStep ? <WorkingDot /> : failed === steps.length ? <StepCross /> : <StepCheck />}
+          {runningStep ? <WorkingDot /> : allFailed ? <StepCross /> : <StepCheck />}
         </span>
         <span className="min-w-0 truncate">{summaryLabel}</span>
         <Icon name={open ? "down" : "chev"} size="xs" />

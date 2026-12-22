@@ -191,7 +191,8 @@ describe("the rail's Code section", () => {
       await within(codeSection()).findByRole("button", { name: "Attach a repo to code" }),
     );
     await user.type(screen.getByRole("textbox", { name: "Local folder path" }), SITE);
-    await user.click(within(codeSection()).getByRole("button", { name: "Open" }));
+    const picker = screen.getByRole("dialog", { name: "Open a repository" });
+    await user.click(within(picker).getByRole("button", { name: "Open" }));
 
     await waitFor(() => expect(created).toEqual([SITE]));
   });
@@ -289,10 +290,11 @@ describe("the rail's Code section", () => {
     // Opening the + RepoPicker and switching to gpu-box queries remote repos and creates
     // on dev-gpu.
     await user.click(within(codeSection()).getByRole("button", { name: "Attach a repository" }));
-    await user.click(within(codeSection()).getByRole("button", { name: "Machine" }));
+    const picker = await screen.findByRole("dialog", { name: "Open a repository" });
+    await user.click(within(picker).getByRole("button", { name: "Machine" }));
     await user.click(await screen.findByRole("menuitem", { name: /gpu-box/ }));
 
-    const trainerBtn = await within(codeSection()).findByRole("button", { name: /trainer/ });
+    const trainerBtn = await within(picker).findByRole("button", { name: /trainer/ });
     await user.click(trainerBtn);
     await waitFor(() =>
       expect(createdParams.at(-1)).toEqual({

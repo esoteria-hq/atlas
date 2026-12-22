@@ -16,6 +16,7 @@ import { Switch } from "../../components/ui/switch";
 import { attempt } from "../../lib/attempt";
 import { useOffline } from "../../store/reach";
 import { CATALOG_GRID, FactRows, PanelGroup } from "../connectors";
+import { PUBLISHER } from "./TeammatesTab";
 
 type SkillScope = "all" | "personal" | "builtin" | "template";
 
@@ -74,7 +75,9 @@ export function SkillsTab({
   const templateAll = allSkills.filter((s) => skillKindOf(s) === "template");
 
   const templateCategories = Array.from(
-    new Set(templateAll.map((s) => s.category).filter((c): c is string => Boolean(c))),
+    new Set(
+      templateAll.map((s) => s.category).filter((c): c is string => Boolean(c) && c !== PUBLISHER),
+    ),
   ).sort();
 
   const filtered = allSkills.filter((skill) => {
@@ -269,7 +272,8 @@ function SkillCard({ skill, onInspect }: { skill: SkillView; onInspect: () => vo
   };
 
   const title = displayTitle(skill.name);
-  const badge = skill.category ?? (skillKindOf(skill) === "personal" ? "Personal" : "Built-in");
+  const kind = skill.category === PUBLISHER ? "General" : skill.category;
+  const badge = kind ?? (skillKindOf(skill) === "personal" ? "Personal" : "Built-in");
 
   return (
     <article

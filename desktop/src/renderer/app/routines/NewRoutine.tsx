@@ -250,9 +250,7 @@ function Describe({
 }) {
   return (
     <>
-      <p className="m-0 text-meta text-ink-2">
-        {editing ? "Change what it does or when it runs." : "Say what Atlas should do, and when."}
-      </p>
+      {editing && <p className="m-0 text-meta text-ink-2">Change what it does or when it runs.</p>}
       <label className="label" htmlFor="routine-sentence">
         What should Atlas do, and when?
       </label>

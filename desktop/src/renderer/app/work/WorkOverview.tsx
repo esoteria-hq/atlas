@@ -26,10 +26,12 @@ import { DictateKey, handleDictateKeyDown, useInlineDictate } from "../../compon
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { useKeysWait, useReachNow } from "../../store/reach";
-import { CARD_ICON } from "../approvals";
-import { logoOf } from "../connectors";
+import type { ApprovalCard } from "../../../contract/generated";
+import { CardStatePill } from "../../components/card-frame";
+import { useCardState } from "../approvals";
+import { iconOf, logoOf } from "../connectors";
 import { ConnectMail, HomeRow, HomeRows, HomeSection, useConnectFirstRun } from "../home";
-import { KIND_ICON } from "../needs/NeedsList";
+import { needIcon } from "../needs/NeedsList";
 import { KIND_MARK, MAKE_PROMPTS, piecesFrom } from "../make";
 import {
   AttachKey,
@@ -213,6 +215,12 @@ function WorkBox({ disabled }: { disabled: boolean }) {
   );
 }
 
+/** What became of a card that isn't simply waiting: "Didn't send". */
+function CardState({ card }: { card: ApprovalCard }) {
+  const state = useCardState(card);
+  return state && <CardStatePill state={state} />;
+}
+
 /** `Needs you` across the areas: a row each, naming its area, opening its thing on Needs you. */
 function NeedsAcross({ waiting }: { waiting: readonly { area: Area; need: Need }[] }) {
   const navigator = useNavigator();
@@ -238,16 +246,12 @@ function NeedsAcross({ waiting }: { waiting: readonly { area: Area; need: Need }
             const { title, line } = needWords(need);
             const stopped = need.when === "now";
             const said = inArea(area, line);
+            const card = need.from === "approval" ? need.part.card : null;
             return (
               <HomeRow
                 key={need.key}
-                icon={
-                  stopped
-                    ? "pause"
-                    : need.from === "approval"
-                      ? CARD_ICON[need.part.card.kind]
-                      : KIND_ICON[need.kind]
-                }
+                icon={needIcon(need)}
+                end={card && <CardState card={card} />}
                 title={title}
                 line={said}
                 label={title}
@@ -448,18 +452,21 @@ function Apps({ apps }: { apps: readonly Connector[] }) {
 
 function AppLogo({ app }: { app: Connector }) {
   const logo = logoOf(connectorId(app));
+  const icon = logo ? undefined : iconOf(connectorId(app));
   return (
     <span
       aria-hidden="true"
       className={cn(
         "grid size-6 flex-none place-items-center rounded-[6px] bg-paper text-ink-2 shadow-(--shadow-line)",
-        !logo && "text-label font-medium",
+        !logo && !icon && "text-label font-medium",
       )}
     >
       {logo ? (
         <svg viewBox="0 0 24 24" fill="currentColor" className="size-3.5">
           <path d={logo.d} />
         </svg>
+      ) : icon ? (
+        <img src={icon} alt="" className="size-3.5 object-contain" />
       ) : (
         (app.monogram || app.name).slice(0, 2)
       )}

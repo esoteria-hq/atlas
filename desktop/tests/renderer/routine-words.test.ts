@@ -324,6 +324,9 @@ describe("a routine in a sentence", () => {
     expect(often({ kind: "schedule", cron: "0 9 * * 1-5", timezone: "America/New_York" })).toBe(
       "Every weekday at 9 am (America/New_York)",
     );
+    const morning = { schedule: { trigger: null }, cadence: "every day at 6 am (Europe/Berlin)" };
+    expect(howOften(morning, "Europe/Berlin")).toBe("Every day at 6 am");
+    expect(howOften(morning, "America/New_York")).toBe("Every day at 6 am (Europe/Berlin)");
     expect(often({ kind: "once", at: 1793404800 })).toBe("Once");
     expect(howOften({ schedule: { trigger: null }, cadence: "after meetings" })).toBe(
       "After meetings",

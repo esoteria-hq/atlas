@@ -20,6 +20,7 @@ import { useNavigator } from "../../store/nav";
 import { dayWindow, meetingName, timeOf } from "../calendar/calendar-words";
 import { MADE_GROUP, openPiece, piecesForPalette } from "../make";
 import { SECTIONS } from "../memory/memory-words";
+import { needIcon } from "../needs/NeedsList";
 import { nameOf } from "../rolodex/people-words";
 import { sessionName, useChatStores } from "../session";
 import { shownTabs } from "../settings/settings-parts";
@@ -60,7 +61,7 @@ function useNeedRows(): PaletteRow[] {
           label: need.when === "now" ? "Now" : "Waiting",
           ...(need.when === "now" || need.when === "today" ? { today: true as const } : {}),
         },
-        icon: "alert",
+        icon: needIcon(need),
         to:
           need.from === "approval"
             ? { section: "approvals", opts: { tab: need.part.card.id } }

@@ -101,13 +101,13 @@ export function TrailPage() {
   const regionLabel = `Activity: ${TRAIL_TABS.find((t) => t.key === tab)?.label ?? "All"}`;
 
   return (
-    <Page title="Activity" measure="wide" className="@container">
-      <div className="-mt-6 flex flex-wrap items-start justify-between gap-x-4 gap-y-3 max-[760px]:-mt-4">
-        {!(trail.isError && !trail.data) && (
-          <p className="m-0 max-w-[540px] text-lead text-ink-3">{said.line}</p>
-        )}
-        {tally && <StatDoors tab={tab} tally={tally} />}
-      </div>
+    <Page
+      title="Activity"
+      measure="wide"
+      className="@container"
+      about={trail.isError && !trail.data ? undefined : said.line}
+      right={tally && <StatDoors tab={tab} tally={tally} />}
+    >
       <TrailBar
         tab={tab}
         counts={counts}
@@ -451,7 +451,7 @@ function Door({
       aria-pressed={on}
       onClick={onPress}
       className={cn(
-        "inline-flex h-8 max-w-full items-center gap-1.5 rounded-[10px] px-3 text-left text-ink-2 transition-colors hover:bg-paper",
+        "inline-flex h-[30px] max-w-full items-center gap-1.5 rounded-full px-3 text-left text-ink-2 transition-colors hover:bg-paper",
         on
           ? "bg-paper-3 text-ink shadow-[inset_0_0_0_1px_var(--color-ink)]"
           : "bg-paper-2 shadow-[inset_0_0_0_1px_var(--color-hair)]",

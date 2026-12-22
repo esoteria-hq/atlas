@@ -109,15 +109,13 @@ describe("Home native drill-ins for Routines and Calendar", () => {
     const engine = new FakeEngine();
     const { user } = await openMainWindow({ engine });
 
-    const footer = await screen.findByText("What Atlas did →").then((el) => el.closest("footer"));
+    const footer = await screen.findByText("Activity →").then((el) => el.closest("footer"));
     expect(footer).not.toBeNull();
     await user.click(within(footer as HTMLElement).getByRole("button", { name: /Routines/ }));
     expect(await screen.findByRole("heading", { name: "Routines" })).toBeVisible();
 
     await user.click(within(rail()).getByRole("button", { name: "Home" }));
-    const footerAgain = await screen
-      .findByText("What Atlas did →")
-      .then((el) => el.closest("footer"));
+    const footerAgain = await screen.findByText("Activity →").then((el) => el.closest("footer"));
     await user.click(
       within(footerAgain as HTMLElement).getByRole("button", {
         name: "Calendar",
