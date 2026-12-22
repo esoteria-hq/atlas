@@ -43,9 +43,10 @@ class ImageModelView(BaseModel):
 
 class ImageView(BaseModel):
     """Every model Atlas can make pictures with, in the order Settings lists them, and the id of
-    the one it makes them with now. With none (`chosen` null), Atlas `draws` pictures itself in
-    code while its chats run on Claude, and the user's ChatGPT plan makes them where the chats run
-    `on_plan`; else a picture asked for says to pick one here."""
+    the one it makes them with now. Atlas `draws` pictures itself in code on every model but one on
+    the user's own server: all of them with no image model (`chosen` null), and with one those the
+    user asks to have drawn. `on_plan`: with none chosen, the user's ChatGPT plan makes the ones
+    like photographs. With none of the three, a picture asked for says to pick one here."""
 
     model_config = ConfigDict(extra="forbid")
 
