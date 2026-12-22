@@ -97,3 +97,17 @@ it("leaves nothing to try again once its picture is deleted", async () => {
   expect(tiles()).toHaveLength(0);
   expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 });
+
+it("keeps what is typed to make apart from what is typed to change an opened picture", async () => {
+  const engine = new FakeEngine();
+  publish(engine, { name: "fox.png" });
+  const { user } = await openMake(engine);
+  await waitFor(() => expect(tiles()).toHaveLength(1));
+  await user.type(makeBox(), "a poster for the fair");
+  await user.click(tiles()[0] as HTMLElement);
+  const change = await screen.findByRole("textbox", { name: "Say what to change" });
+  expect(change).toHaveValue("");
+  await user.type(change, "warmer");
+  await user.click(screen.getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(makeBox()).toHaveValue("a poster for the fair"));
+});

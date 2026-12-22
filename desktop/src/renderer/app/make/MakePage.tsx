@@ -100,6 +100,8 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   const [videoDuration, setVideoDuration] = useState<VideoDuration>(DEFAULT_VIDEO_DURATION);
   const [audioVoice, setAudioVoice] = useState<AudioVoice>(DEFAULT_AUDIO_VOICE);
   const [words, setWords] = useState(left?.words ?? "");
+  // What is said of an opened piece is about that piece: apart from the next thing to make.
+  const [changeWords, setChangeWords] = useState("");
   const [files, setFiles] = useState<File[]>(left?.files ?? []);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [again, setAgain] = useState<string | null>(null);
@@ -184,7 +186,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   const giveBack = (asked: Changing, why = "") => {
     setChanging(null);
     setComments((now) => (now.length ? now : asked.comments));
-    setWords((now) => now || asked.words);
+    setChangeWords((now) => now || asked.words);
     setNotChanged(why || MAKE_WORDS.notChanged);
   };
   if (changing && opened && opened.versions.length > changing.count) {
@@ -212,15 +214,14 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     });
   }, [reading, refetch]);
 
-  // Words typed to change an opened piece are about that piece, not the next thing to make.
-  const draft = opened || site ? undefined : { kind, ratio, words, files };
+  const draft = { kind, ratio, words, files };
   const leaving = useRef(draft);
   useEffect(() => {
     leaving.current = draft;
   });
   useEffect(
     () => () => {
-      if (leaving.current) drafts.set(queries, leaving.current);
+      drafts.set(queries, leaving.current);
     },
     [queries],
   );
@@ -234,7 +235,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     const job = site ? newestOf(site) : null;
     if (!job || !sendToPiece({ engine }, job.session_id, text.trim(), () => undefined))
       return false;
-    setWords("");
+    setChangeWords("");
     return true;
   };
 
@@ -270,12 +271,12 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   };
 
   const changeOpened = () => {
-    if (change(words)) setWords("");
+    if (change(changeWords)) setChangeWords("");
   };
 
   const start = () => {
     if (opened) return changeOpened();
-    if (site) return changeSite(words);
+    if (site) return changeSite(changeWords);
     if (sentenceKind(kind)) {
       if (
         !startSession(chat, navigator, askOf(kind, words), {
@@ -397,6 +398,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     setChanging(null);
     setPicked(null);
     setComments([]);
+    setChangeWords("");
     setNotChanged(null);
     setRevising(false);
     nextFrame(() => {
@@ -440,8 +442,8 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
         onKind={setKind}
         ratio={ratio}
         onRatio={setRatio}
-        words={words}
-        onWords={setWords}
+        words={changeWords}
+        onWords={setChangeWords}
         references={references}
         onSubmit={start}
         disabled={disabled}
@@ -546,8 +548,8 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
               onVideoDuration={setVideoDuration}
               audioVoice={audioVoice}
               onAudioVoice={setAudioVoice}
-              words={words}
-              onWords={setWords}
+              words={changeWords}
+              onWords={setChangeWords}
               references={references}
               onSubmit={start}
               disabled={disabled}
