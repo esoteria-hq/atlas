@@ -178,6 +178,12 @@ async def _answered(
         )
     elif finish:
         return _keep(drawing, draft, drawn, context)
+    elif any(error.startswith("Error: <") for error in drawn.errors):
+        # Chromium's words for an SVG value it can't read, such as seed=3/ with no quotes.
+        said["message"] = (
+            "Some of the SVG couldn't be read, so no look was spent on it. Quote every attribute "
+            '(seed="3"), fix the values named and draw again.'
+        )
     elif draft.looks >= _LOOKS:
         said["message"] = "No looks are left. Call DrawPicture with this drawing and finish true."
     else:

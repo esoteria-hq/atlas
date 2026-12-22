@@ -133,6 +133,16 @@ def test_a_page_whose_script_stopped_is_neither_looked_at_nor_kept(
     assert rpc.call("artifact.list")["files"] == []
 
 
+def test_svg_that_cannot_be_read_spends_no_look(client: TestClient, draw: Draw) -> None:
+    garbled = {**DRAWN, "errors": ['Error: <feTurbulence> attribute seed: Trailing garbage, "3/".']}
+    with mac_on_the_line(client) as mac:
+        first = draw(mac, {"html": PAGE}, garbled)
+        assert "Quote every attribute" in first["message"]
+        assert "seen" not in first
+        fixed = {"drawing": first["drawing"], "html": PAGE + "<p>fixed</p>"}
+        assert draw(mac, fixed, DRAWN, look="Fine.")["looks_left"] == 2
+
+
 def test_a_drawing_gets_three_looks(client: TestClient, draw: Draw) -> None:
     with mac_on_the_line(client) as mac:
         out = draw(mac, {"html": PAGE}, DRAWN, look="Look 1")
