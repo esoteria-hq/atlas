@@ -24,6 +24,16 @@ nobody else, so the model offers the file itself, attached to a draft or downloa
   its newest version (`store.docs.carry_to_files`), so a card shared, attached or saved to Drive
   sends the Doc as it is now.
 
+- `draw_picture.py`: `DrawPicture` draws a picture from a page the model writes, for a Claude chat
+  with no image model set up (`GenerateImage` sends it there;
+  `docs/adr/2026-12-22-a-claude-atlas-draws-pictures-in-code.md`). The desktop app draws the page
+  (`picture.render`), a side look with `drawn_picture_critic.txt` says what a stranger sees, three
+  times at most, and `finish` publishes the picture with its page as a hidden copy
+  (`published_files.drawn_from`), which `drawing` opens again by the picture's id in any chat. An
+  unfinished drawing lives in the engine's memory only. `picture:<file id>` in the page places a
+  picture the chat reaches. Its skill is `drawing-pictures`; measure a change to the skill, the
+  critic or the look count with `evals/drawn-pictures`.
+
 PublishFile publishes a task file as an immutable downloadable result, independently
 retained from its session and cloud machine lifetime. It, `WriteDocument` and `WriteDoc` take
 `summary` (`tools/document_summaries.py` `SUMMARY`): the one line Atlas writes on what the

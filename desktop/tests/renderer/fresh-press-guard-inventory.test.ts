@@ -42,6 +42,7 @@ describe("one fresh-press guard per page", () => {
       "main/compose/point-picker.ts", // crosshair overlay data: page; only Escape cancels via before-input-event
       "main/compose/ring-window.ts", // a data: page with no keys
       "main/permission-coach/coach-window.ts", // renderer/index.html#permission-coach: focusable: false drag coach, takes no keyboard focus
+      "main/picture-render.ts", // offscreen, captured to a picture, never shown or keyed
       "main/screen-control/border.ts", // click-through active-border data: page with no keys
       "main/startup-window.ts", // the could-not-start page: Copy details and Quit links, no act
       "main/windows.ts", // renderer/index.html: guarded

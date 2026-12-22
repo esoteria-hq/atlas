@@ -119,6 +119,25 @@ it("shows the pre-submit setup strip in Make only when Picture is selected witho
   expect(within(strip).getByRole("button", { name: "Set up image model" })).toBeVisible();
 });
 
+it("asks for no image model in Make where Atlas draws pictures itself, and says where to add one", async () => {
+  const engine = new FakeEngine();
+  engine.image.chosen = null;
+  engine.image.draws = true;
+  const { user } = await openMake(engine);
+
+  await user.click(screen.getByRole("button", { name: /What to make:/ }));
+  const pictureItem = await screen.findByRole("menuitemradio", { name: "Picture" });
+  expect(pictureItem).not.toHaveAttribute("data-needs-setup");
+  await user.click(pictureItem);
+
+  expect(await screen.findByText(/Atlas draws pictures itself, in code/)).toBeVisible();
+  expect(screen.queryByRole("region", { name: "Image model setup" })).toBeNull();
+
+  await user.click(screen.getByRole("button", { name: "an image model" }));
+  expect(await screen.findByText("Active image model")).toBeVisible();
+  expect(screen.getByText("Atlas draws pictures itself, in code")).toBeVisible();
+});
+
 it("opens Settings › Models directly on the category tabs without a capabilities overview card", async () => {
   const engine = new FakeEngine();
   engine.image.chosen = null;

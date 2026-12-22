@@ -109,7 +109,7 @@ def test_unresolved_twins_have_distinct_details_for_sighted_users(
                 "zone": "UTC",
             },
             "Invite people to the pilot",
-            "Invite Priya Shah and 2 others…",
+            "Invite Priya Shah and 2 others to Acme pilot kickoff",
         ),
         (
             "crm.change",
@@ -134,7 +134,7 @@ def test_unresolved_twins_have_distinct_details_for_sighted_users(
                 "text": "Hello",
             },
             "Text the group",
-            "Text the group with Priya Shah…",
+            "Text the group with Priya Shah and 2 others",
         ),
     ],
 )
@@ -150,15 +150,16 @@ def test_row_title_uses_the_action_and_the_specified_cut(
     shown = card_viewed(database, card, now=2)
 
     assert shown.row_title == expected
-    assert len(shown.row_title) <= 60
-    assert len(shown.row_title.split(" ")) <= 6
+    assert len(shown.row_title) <= 90
+    assert len(shown.row_title.split(" ")) <= 14
 
 
 def test_unresolved_twins_with_distinct_summaries_do_not_repeat_message_bodies(
     database: sqlite3.Connection,
 ) -> None:
-    a = draft(database, "Slack to #deals: Same beginning in Acme")
-    b = draft(database, "Slack to #deals: Same beginning in Globex")
+    same = "Same beginning, going on for more words than any one title has room to hold"
+    a = draft(database, f"Slack to #deals: {same}, in Acme")
+    b = draft(database, f"Slack to #deals: {same}, in Globex")
 
     for card in (a, b):
         detail = card_viewed(database, card, now=2).row_detail

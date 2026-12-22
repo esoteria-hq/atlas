@@ -68,6 +68,7 @@ class LocalStt:
         if resolved is not None:
             model, installed = resolved
             voices = voice_detector.Voices(self._detector(installed))
+            language = voice_language()
             realtime = await self._open_realtime(
                 installed,
                 model,
@@ -78,7 +79,7 @@ class LocalStt:
                     on_checked=on_checked,
                     kind=kind,
                     take_id=take_id,
-                    language=voice_language(),
+                    language=language,
                     keyterms=voice_keyterms(),
                 ),
             )
@@ -86,7 +87,9 @@ class LocalStt:
                 return realtime
 
             async def hear(pcm: bytes) -> str:
-                return await _transcribe(installed, model, _with_short_pauses(pcm))
+                return await _transcribe(
+                    installed, model, _with_short_pauses(pcm), language=language
+                )
 
             return WholeTakeStream(
                 hear,
@@ -213,19 +216,24 @@ def _loaded(installed: Installed) -> voice_detector.Model | None:
         return None
 
 
-async def _transcribe(installed: Installed, model: LocalModel, pcm: bytes) -> str:
-    heard = await local_server.default_server().transcribe(installed, model, pcm)
+async def _transcribe(
+    installed: Installed, model: LocalModel, pcm: bytes, *, language: str | None = None
+) -> str:
+    heard = await local_server.default_server().transcribe(installed, model, pcm, language=language)
     if heard is not None:
         return heard
-    return await _transcribe_cli(installed, model, pcm)
+    return await _transcribe_cli(installed, model, pcm, language=language)
 
 
-async def _transcribe_cli(installed: Installed, model: LocalModel, pcm: bytes) -> str:
+async def _transcribe_cli(
+    installed: Installed, model: LocalModel, pcm: bytes, *, language: str | None = None
+) -> str:
     with tempfile.TemporaryDirectory(prefix="atlas-take-") as folder:
         take, text = Path(folder) / "take.wav", Path(folder) / "take.txt"
         with wave.open(str(take), "wb") as audio:
             audio.setparams((1, 2, 16_000, 0, "NONE", "not compressed"))
             audio.writeframes(pcm)
+        language_args = ("--language", language) if language else ()
         await installed.run(
             "transcribe",
             str(take),
@@ -233,6 +241,7 @@ async def _transcribe_cli(installed: Installed, model: LocalModel, pcm: bytes) -
             str(installed.weights(model)),
             "--device",
             installed.device,
+            *language_args,
             "--no-warmup",
             "-o",
             str(text),

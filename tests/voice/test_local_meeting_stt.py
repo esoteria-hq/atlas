@@ -106,3 +106,46 @@ else:
         {"at_sec": 4.0, "speaker": "You", "text": "Mine."},
         {"at_sec": 91.0, "speaker": "Speaker 1", "text": "Overlap."},
     ]
+
+
+@pytest.mark.anyio
+async def test_local_meeting_forwards_configured_language_and_omits_when_auto(
+    tmp_path: Path,
+) -> None:
+    audio = tmp_path / "meeting.wav"
+    with wave.open(str(audio), "wb") as recording:
+        recording.setparams((2, 2, 16000, 0, "NONE", "not compressed"))
+        recording.writeframes(bytes(16000 * 4))
+    seen = tmp_path / "seen-args.json"
+    executable = tmp_path / "nemo-speech"
+    executable.write_text(
+        f"#!{sys.executable}\n"
+        f"""import json, sys
+from pathlib import Path
+
+operation, source, *options = sys.argv[1:]
+if operation == 'transcribe':
+    seen = Path({str(seen)!r})
+    prior = json.loads(seen.read_text()) if seen.exists() else []
+    prior.append(options)
+    seen.write_text(json.dumps(prior))
+    output = Path(options[options.index('--output-dir') + 1])
+    for window in Path(source).glob('*.wav'):
+        (output / (window.stem + '.json')).write_text(json.dumps({{'words': []}}))
+"""
+    )
+    executable.chmod(0o700)
+    model = LocalModel("nemotron", "Nemotron", Pinned("nemotron.gguf", "", 0, ""))
+
+    async def installed() -> Installed:
+        return Installed(executable, tmp_path)
+
+    meetings = ParakeetMeetings(model, installed)
+    await meetings.transcribe(audio, [], [])
+    paths.config_file().write_text("voice:\n  language: auto\n")
+    await meetings.transcribe(audio, [], [])
+
+    calls = __import__("json").loads(seen.read_text())
+    assert "--language" in calls[0]
+    assert calls[0][calls[0].index("--language") + 1] == "en"
+    assert "--language" not in calls[1]

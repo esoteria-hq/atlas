@@ -236,7 +236,7 @@ def test_cloud_speech_saves_and_switches_custom_model_without_repasting_key(
     assert seen == [("nova-2", "dg-test-key-1234567890"), ("flux", "dg-test-key-1234567890")]
 
 
-def test_speech_preferences_save_language_and_voice_and_reset_to_multilingual_auto(
+def test_speech_preferences_default_to_english_and_persist_multilingual_auto(
     rpc: Rpc,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -245,14 +245,14 @@ def test_speech_preferences_save_language_and_voice_and_reset_to_multilingual_au
 
     monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
     initial = rpc.call("speech.get", {})
-    assert initial["language"] == "auto"
+    assert initial["language"] == "en"
     assert initial["voice"] == "af_heart"
     assert initial["tts"]["chosen"] == "kokoro-82m-onnx"
     assert initial["tts"]["voice"] == "af_heart"
     assert any(item["code"] == "auto" for item in initial["languages"])
     assert any(item["id"] == "bf_emma" for item in initial["voices"])
-    assert voice_language() is None
-    assert speech_to_text().language == "multi"
+    assert voice_language() == "en"
+    assert speech_to_text().language == "en"
 
     updated = rpc.call(
         "speech.set_preferences",

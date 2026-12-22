@@ -15,6 +15,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
+from atlas.config_voice import voice_language
 from atlas.integrations.deepgram import UNREADABLE, ListenFailed, Transcript, transcript_of
 from atlas.listened import Listened, log_listened
 from atlas.local_models import (
@@ -186,6 +187,8 @@ class ParakeetFiles:
         if windows:
             going.closed = "hearing"
             output.mkdir()
+            language = voice_language()
+            language_args = ("--language", language) if language else ()
             await installed.run(
                 "transcribe",
                 str(inputs),
@@ -193,6 +196,7 @@ class ParakeetFiles:
                 str(installed.weights(self._model)),
                 "--device",
                 installed.device,
+                *language_args,
                 "--word-times",
                 "--format",
                 "json",
@@ -299,6 +303,8 @@ async def _hear(
         return MeetingTranscript([], speaker_bleed=late is not None)
     output = folder / "words"
     output.mkdir()
+    language = voice_language()
+    language_args = ("--language", language) if language else ()
     await installed.run(
         "transcribe",
         str(inputs),
@@ -306,6 +312,7 @@ async def _hear(
         str(installed.weights(model)),
         "--device",
         installed.device,
+        *language_args,
         "--word-times",
         "--format",
         "json",

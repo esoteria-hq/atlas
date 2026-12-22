@@ -1,5 +1,5 @@
 """Persistent Teammates: each owns a dedicated conversation session, profile, memory, and
-routines; one Primary teammate ("Primary") always exists."""
+routines; one Primary teammate, named Atlas until the user renames it, always exists."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from atlas.store.chat_options import UNSET, ChatOptions, Unset
 from atlas.store.db import transaction
 from atlas.store.forgetting import Forgetting, Phase, Step
 
-PRIMARY_NAME = "Primary"
+PRIMARY_NAME = "Atlas"
 PRIMARY_LABEL = "Primary"
 DEFAULT_AVATAR_COLOR = "ink"
 DEFAULT_AVATAR_SHAPE = "circle"
@@ -155,7 +155,7 @@ def _new_teammate_session(
 
 
 def ensure_primary(database: sqlite3.Connection, *, now: float) -> Teammate:
-    """Idempotently ensure one active Primary teammate ("Primary") exists and owns unassigned
+    """Idempotently ensure one active Primary teammate exists and owns unassigned
     active routines."""
     row = database.execute(
         f"SELECT {_COLUMNS} FROM teammates WHERE deleted = 0 AND is_primary = 1 LIMIT 1"
@@ -265,7 +265,8 @@ def find_by_session(database: sqlite3.Connection, session_id: str) -> Teammate |
 
 
 def find_by_name(database: sqlite3.Connection, name: str) -> Teammate | None:
-    """Case-insensitive active match by Teammate name."""
+    """Case-insensitive active match by Teammate name; "Primary" also finds the Primary teammate,
+    whose name was once that."""
     needle = " ".join(name.split()).casefold()
     if not needle:
         return None
@@ -273,6 +274,8 @@ def find_by_name(database: sqlite3.Connection, name: str) -> Teammate | None:
         f"SELECT {_COLUMNS} FROM teammates WHERE deleted = 0 AND lower(name) = ? LIMIT 1",
         (needle,),
     ).fetchone()
+    if row is None and needle == "primary":
+        return get_primary(database)
     return _from_row(row) if row else None
 
 
