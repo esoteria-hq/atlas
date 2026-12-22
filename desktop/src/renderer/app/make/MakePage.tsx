@@ -633,7 +633,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
               {...(needsSetup ? { needsSetup } : {})}
             />
             {!disabled && kind.id === "picture" && imageUnconfigured && imageRead.data && (
-              <MakeModelStrip image={imageRead.data} kind={kind.id} />
+              <MakeModelStrip image={imageRead.data} kind={kind.id} maker={maker} />
             )}
             {!disabled && (
               <div className="flex flex-wrap items-center gap-2" data-make-prompts="">

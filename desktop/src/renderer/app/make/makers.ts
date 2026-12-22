@@ -24,7 +24,7 @@ export function makersOf(image: ImageView | undefined): readonly MakerChoice[] {
   if (!image?.draws) return [];
   const model = image.models.find((one) => one.id === image.chosen);
   if (model) return [{ id: "auto", word: model.name, note: RICHEST }, DRAWN];
-  return image.on_plan ? [{ id: "auto", word: "ChatGPT's image model", note: RICHEST }, DRAWN] : [];
+  return image.on_plan ? [{ id: "auto", word: "ChatGPT", note: RICHEST }, DRAWN] : [];
 }
 
 /** How the ask says it, for the chat's model to pass on. */

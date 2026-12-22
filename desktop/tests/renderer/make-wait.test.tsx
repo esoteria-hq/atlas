@@ -157,7 +157,7 @@ it("lets someone with an image model have a picture drawn, so its parts can be c
 });
 
 it.each([
-  [/^ChatGPT's image model\./, "a poster for the spring fair"],
+  [/^ChatGPT\./, "a poster for the spring fair"],
   [/^Drawn by Atlas\./, "a poster for the spring fair Draw it in code."],
 ])(
   "has a ChatGPT plan's image model make it unless it is asked to be drawn",
@@ -165,7 +165,7 @@ it.each([
     const engine = new FakeEngine();
     engine.image.draws = true;
     engine.image.onPlan = true;
-    expect(await posterMade(engine, "ChatGPT's image model", pick)).toBe(told);
+    expect(await posterMade(engine, "ChatGPT", pick)).toBe(told);
   },
 );
 

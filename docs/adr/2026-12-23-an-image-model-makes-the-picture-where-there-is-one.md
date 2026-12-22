@@ -6,8 +6,8 @@ Status: accepted (2026-12-23). Amends `2026-12-22-every-model-draws-pictures-in-
 On a paid ChatGPT plan Atlas drew most pictures in code and sent the plan only photographs and people
 close up. That rested on a judge that called ChatGPT's drawings and its image model's pictures level.
 Shown the same pairs, the user who asked for this called the image model's far superior in detail,
-texture and realism, and was right: the judge gave one verdict over a shrunken picture, and had been
-told that detail counts for nothing.
+texture and realism, and was right: the judge gave one verdict, weighed the words and the idea first, and had
+been told that more detail is no better.
 
 ## Decision
 
