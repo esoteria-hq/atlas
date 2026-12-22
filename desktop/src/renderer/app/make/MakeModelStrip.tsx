@@ -38,7 +38,7 @@ export function MakeModelStrip({ image, kind = "picture" }: { image: ImageView; 
   if (image.draws && !reusable) {
     return (
       <p data-make-draws="" className="m-0 px-1 text-meta text-ink-3">
-        Atlas draws pictures itself, in code. For photos, connect{" "}
+        Atlas draws pictures itself, in code. For photos and people up close, connect{" "}
         <button
           data-raw="link"
           type="button"
