@@ -7,6 +7,7 @@ one."""
 
 from __future__ import annotations
 
+import sqlite3
 from typing import TYPE_CHECKING
 
 from atlas import image_models, provider_keys
@@ -28,13 +29,14 @@ from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.image_models import ImageModel
 from atlas.integrations import image_providers
+from atlas.store import model_keys
 
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
 
 
-async def get(_: RpcConnection, __: ImageGetParams) -> ImageView:
-    return view()
+async def get(connection: RpcConnection, _: ImageGetParams) -> ImageView:
+    return view(connection.database)
 
 
 async def choose(connection: RpcConnection, params: ImageModelParams) -> ImageView:
@@ -54,7 +56,7 @@ async def choose(connection: RpcConnection, params: ImageModelParams) -> ImageVi
         "image",
         now=connection.accounts.clock().timestamp(),
     )
-    return view()
+    return view(connection.database)
 
 
 async def save_key(connection: RpcConnection, params: ImageSaveKeyParams) -> ImageKeyResult:
@@ -83,7 +85,7 @@ async def save_key(connection: RpcConnection, params: ImageSaveKeyParams) -> Ima
             "image",
             now=connection.accounts.clock().timestamp(),
         )
-    return ImageKeyResult(works=check.works, said=check.said, image=view())
+    return ImageKeyResult(works=check.works, said=check.said, image=view(connection.database))
 
 
 async def test_key(_: RpcConnection, params: ImageTestKeyParams) -> ImageKeyCheckView:
@@ -98,20 +100,21 @@ async def test_key(_: RpcConnection, params: ImageTestKeyParams) -> ImageKeyChec
     return ImageKeyCheckView(works=check.works, said=check.said)
 
 
-async def remove_key(_: RpcConnection, params: ImageProviderParams) -> ImageView:
+async def remove_key(connection: RpcConnection, params: ImageProviderParams) -> ImageView:
     model = image_models.of_provider(params.provider)
     provider_keys.remove(model.key)
     chosen = image_models.chosen()
     if chosen is not None and chosen.provider == model.provider:
         image_models.forget()
-    return view()
+    return view(connection.database)
 
 
-def view() -> ImageView:
+def view(database: sqlite3.Connection) -> ImageView:
     """The models as they are now, and the one in use."""
     in_use = image_models.in_use()
     return ImageView(
         chosen=in_use.id if in_use else None,
+        draws=in_use is None and model_keys.runs_on_claude(database),
         models=[_model(model, in_use) for model in image_models.CHOICES],
     )
 

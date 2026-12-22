@@ -424,6 +424,16 @@ def whole(database: sqlite3.Connection, file: PublishedFile) -> bytes:
     )
 
 
+def drawn_from(database: sqlite3.Connection, file_id: str) -> PublishedFile | None:
+    """The page Atlas drew the picture `file_id` from, kept as its hidden copy (`DrawPicture`)."""
+    row = database.execute(
+        f"{_SELECT} WHERE f.copy_of=? AND f.media_type='text/html' ORDER BY f.created_at DESC "
+        "LIMIT 1",
+        (file_id,),
+    ).fetchone()
+    return PublishedFile(*row) if row else None
+
+
 def earlier_versions(database: sqlite3.Connection, file: PublishedFile) -> list[PublishedFile]:
     """The files `file`'s task published before it under the same name, newest first."""
     rows = database.execute(

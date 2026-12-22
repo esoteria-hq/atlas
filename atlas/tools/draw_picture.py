@@ -1,0 +1,358 @@
+"""`DrawPicture`: a picture the chat's own model draws in code, for an Atlas on Claude, which has no
+image model of its own. The model writes one page, the user's desktop app draws it offscreen
+(`picture.render`), a side look says what a stranger sees, and the model fixes it, three looks at
+most, before the picture is kept as the task's file. The page is kept beside the picture as its
+hidden copy, so a later chat changes the same drawing
+(docs/adr/2026-12-22-a-claude-atlas-draws-pictures-in-code.md)."""
+
+import base64
+import hashlib
+import json
+import re
+import uuid
+from collections import OrderedDict
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Literal, cast
+
+from pydantic import BaseModel, Field
+
+from atlas import pictures
+from atlas.devices.devices import NotAnswered, Refused
+from atlas.image_models import RATIOS, Ratio
+from atlas.pictures import Picture
+from atlas.store import published_files, tasks
+from atlas.tools.arguments import text
+from atlas.tools.chat_pictures import reached
+from atlas.tools.images import picture_name
+from atlas.tools.registry import (
+    Effects,
+    JsonObject,
+    LookFailed,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
+from atlas.tools.tool_context import LookUnavailable
+
+# The page's size in CSS pixels for each shape; the picture has twice as many on each side.
+_SIZES: dict[Ratio, tuple[int, int]] = {
+    "1:1": (1080, 1080),
+    "4:3": (1200, 900),
+    "3:4": (900, 1200),
+    "16:9": (1280, 720),
+    "9:16": (720, 1280),
+}
+# Rounds after the third gained nothing in evals/drawn-pictures, and the critic always finds more.
+_LOOKS = 3
+_RENDER_TIMEOUT_S = 75.0
+_MOST_DRAFTS = 32
+_PLACED = re.compile(r"\bpicture:([A-Za-z0-9_-]+)")
+
+NO_DESKTOP = (
+    "Pictures are drawn in the Atlas app on the user's computer, and none is connected now. Tell "
+    "the user to open Atlas there and ask again, or to pick who makes pictures in Settings › "
+    "Models › Image."
+)
+_CRITIC = (Path(__file__).parent / "drawn_picture_critic.txt").read_text()
+
+
+@dataclass
+class _Draft:
+    """One drawing on its way: its page as the model wrote it, its shape, and its looks so far."""
+
+    session_id: str
+    ratio: Ratio
+    page: str
+    looks: int = 0
+
+
+class _Drawn(BaseModel):
+    """What the desktop app drew (`picture.render`'s result)."""
+
+    media_type: Literal["image/png", "image/jpeg"]
+    data: str
+    errors: list[str]
+    cut_off: list[str]
+    unfinished: bool
+
+
+# Drawings not kept yet, oldest first; one lost to a restart is sent again whole.
+_drafts: OrderedDict[str, _Draft] = OrderedDict()
+
+
+class PictureEdit(BaseModel):
+    old_string: str = Field(min_length=1, description="Exact text in the page, found once.")
+    new_string: str = Field(description="What takes its place.")
+
+
+class DrawPictureParams(BaseModel):
+    html: str | None = Field(
+        default=None,
+        description=(
+            "The whole page: inline SVG, CSS, canvas 2D or WebGL that fills its viewport and "
+            "loads nothing. Put scripts in a block, { … }: top, name and status are taken. If "
+            "drawing takes time, set window.drawing to a promise that resolves when done. "
+            'src="picture:<file id>" places a picture the user sent here or Atlas made.'
+        ),
+    )
+    drawing: str | None = Field(
+        default=None,
+        description=(
+            "The drawing to change, by the `drawing` a call gave, or a picture drawn earlier by "
+            "its published_id. Alone, it answers that drawing's page to edit."
+        ),
+    )
+    edits: list[PictureEdit] | None = Field(
+        default=None, max_length=60, description="Changes to that drawing's page, all or none."
+    )
+    aspect_ratio: Ratio | None = Field(
+        default=None,
+        description=(
+            "Its shape, when the user asked for one: 1:1 is 1080 by 1080 CSS pixels (the "
+            "default), 4:3 1200x900, 3:4 900x1200, 16:9 1280x720, 9:16 720x1280. The kept "
+            "picture has twice as many pixels each way."
+        ),
+    )
+    filename: str | None = Field(
+        default=None, description="A name for the file, such as spring-dinner.png, with no folder."
+    )
+    finish: bool = Field(
+        default=False,
+        description=(
+            "Keep the picture and show it to the user, with any last change in the same call. "
+            "This draw isn't looked at."
+        ),
+    )
+
+
+async def draw(args: JsonObject, context: ToolContext) -> str:
+    task = context.run_state.task
+    if task is None:
+        return tool_error("Draw a picture within a task so its file can be kept.")
+    found = _draft(args, context)
+    if isinstance(found, str):
+        return found
+    drawing, draft, changed = found
+    finish = args.get("finish") is True
+    if not changed and not finish:
+        return json.dumps(
+            {"drawing": drawing, "aspect_ratio": draft.ratio, "html": draft.page},
+            ensure_ascii=False,
+        )
+    placed = await _with_pictures(draft.page, context)
+    if isinstance(placed, _NoPicture):
+        return tool_error(placed.why)
+    drawn = await _render(placed, draft.ratio, context)
+    if isinstance(drawn, str):
+        return drawn
+    faults: JsonObject = {"drawing": drawing}
+    if drawn.errors:
+        faults["page_errors"] = drawn.errors
+    if drawn.cut_off:
+        faults["words_cut_off"] = drawn.cut_off
+    if drawn.unfinished:
+        faults["unfinished"] = "The page was still drawing when time ran out. Draw less."
+    if any(error.startswith("Uncaught") for error in drawn.errors):
+        # A script that stopped leaves half a picture or none: not worth a look, or keeping.
+        faults["message"] = (
+            "The page's script stopped, so this was neither looked at nor kept. Fix the error and "
+            "draw again."
+        )
+        return json.dumps(faults, ensure_ascii=False)
+    if finish:
+        return _keep(drawing, draft, drawn, text(args, "filename"), context)
+    if draft.looks >= _LOOKS:
+        faults["message"] = "No looks are left. Call DrawPicture with this drawing and finish true."
+        return json.dumps(faults, ensure_ascii=False)
+    draft.looks += 1
+    left = _LOOKS - draft.looks
+    return json.dumps(
+        {
+            **faults,
+            "seen": await _looked_at(drawn, context),
+            "looks_left": left,
+            "next": "Fix what matters and draw again, or finish."
+            if left
+            else "Make the last fixes and finish in one call: edits with finish true.",
+        },
+        ensure_ascii=False,
+    )
+
+
+def _draft(args: JsonObject, context: ToolContext) -> tuple[str, _Draft, bool] | str:
+    """The drawing the call works on, its id, and whether the call changes it; else why not."""
+    html = text(args, "html")
+    named = text(args, "drawing")
+    ratio: Ratio | None = next((each for each in RATIOS if each == args.get("aspect_ratio")), None)
+    if named is None:
+        if html is None:
+            return tool_error("Give html, the whole page, or the drawing to change.")
+        drawing, draft = _started(context.session_id, ratio or "1:1", html)
+        return drawing, draft, True
+    opened = _opened(named, context)
+    if opened is None:
+        return tool_error(
+            f"No drawing {named!r} is open here. Send the whole page as html to draw it again."
+        )
+    drawing, draft = opened
+    page = html if html is not None else draft.page
+    for edit in cast(list[JsonObject], args.get("edits") or []):
+        old, new = str(edit.get("old_string", "")), str(edit.get("new_string", ""))
+        if (times := page.count(old)) != 1:
+            return tool_error(
+                f"Nothing changed: an old_string is in the page {times} times, not once: "
+                f"{old[:120]!r}"
+            )
+        page = page.replace(old, new)
+    changed = page != draft.page or (ratio is not None and ratio != draft.ratio)
+    draft.page, draft.ratio = page, ratio or draft.ratio
+    return drawing, draft, changed
+
+
+def _started(session_id: str, ratio: Ratio, page: str) -> tuple[str, _Draft]:
+    drawing = f"drawing-{uuid.uuid4().hex[:10]}"
+    draft = _drafts[drawing] = _Draft(session_id, ratio, page)
+    while len(_drafts) > _MOST_DRAFTS:
+        _drafts.popitem(last=False)
+    return drawing, draft
+
+
+def _opened(named: str, context: ToolContext) -> tuple[str, _Draft] | None:
+    """The unfinished drawing of this chat `named` is, or a new one from the page of the kept
+    picture it names."""
+    draft = _drafts.get(named)
+    if draft is not None:
+        return (named, draft) if draft.session_id == context.session_id else None
+    kept = published_files.drawn_from(context.database, named)
+    if kept is None:
+        return None
+    page = published_files.whole(context.database, kept).decode()
+    ratio, _, html = page.partition("\n")
+    shape: Ratio | None = next((each for each in RATIOS if f"<!--{each}-->" == ratio), None)
+    return _started(context.session_id, shape or "1:1", html if shape else page)
+
+
+@dataclass(frozen=True)
+class _NoPicture:
+    why: str
+
+
+async def _with_pictures(page: str, context: ToolContext) -> str | _NoPicture:
+    """The page with each `picture:<file id>` it places as the picture itself."""
+    for file_id in dict.fromkeys(_PLACED.findall(page)):
+        found = reached(file_id, context)
+        if found is None:
+            return _NoPicture(
+                f"No picture {file_id!r} the user sent in this chat or Atlas made: name one by "
+                "the id its message or made_files gives."
+            )
+        try:
+            shown = await pictures.prepared(base64.b64encode(found.read()).decode())
+        except pictures.Unreadable as error:
+            return _NoPicture(f"{found.name} can't be placed: {error}.")
+        page = page.replace(f"picture:{file_id}", f"data:{shown.media_type};base64,{shown.data}")
+    return page
+
+
+async def _render(page: str, ratio: Ratio, context: ToolContext) -> _Drawn | str:
+    devices = context.services.devices
+    if devices is None:
+        return tool_error(NO_DESKTOP)
+    width, height = _SIZES[ratio]
+    try:
+        answered = await devices.ask_any_desktop(
+            "picture.render",
+            {"html": page, "width": width, "height": height},
+            within_s=_RENDER_TIMEOUT_S,
+            stopped=context.run_state.stopped,
+        )
+    except NotAnswered as error:
+        return tool_error(NO_DESKTOP if error.away else str(error))
+    except Refused as error:
+        return tool_error(str(error))
+    return _Drawn.model_validate(answered.result)
+
+
+async def _looked_at(drawn: _Drawn, context: ToolContext) -> str:
+    look = context.services.look_at
+    if look is None:
+        return "Nobody could look at it here. Check your own arithmetic, then finish."
+    asked = context.run_state.task.instruction if context.run_state.task else ""
+    try:
+        return await look(
+            Picture(drawn.media_type, drawn.data), f"{_CRITIC}\nThe request: {asked[:2000]}"
+        )
+    except LookUnavailable as error:
+        return f"Nobody could look at it: {error} Check your own arithmetic, then finish."
+    except LookFailed as error:
+        return f"The look failed: {error}"
+
+
+def _keep(
+    drawing: str,
+    draft: _Draft,
+    drawn: _Drawn,
+    asked_name: str | None,
+    context: ToolContext,
+) -> str:
+    task = context.run_state.task
+    assert task is not None
+    now = context.clock().timestamp()
+    if not tasks.owned(context.database, task, now=now) or (
+        context.run_state.stopped and context.run_state.stopped.is_set()
+    ):
+        return tool_error("The task stopped before the picture could be kept.")
+    name = picture_name(asked_name, drawn.media_type, context)
+
+    def publish(
+        name: str, content: bytes, *, copy_of: str | None = None
+    ) -> published_files.PublishedFile:
+        return published_files.publish(
+            context.database,
+            task_id=task.id,
+            session_id=context.session_id,
+            name=name,
+            content=content,
+            digest=hashlib.sha256(content).hexdigest(),
+            now=now,
+            copy_of=copy_of,
+            on_a_reply=copy_of is None,
+        )
+
+    try:
+        file = publish(name, base64.b64decode(drawn.data))
+        page = f"<!--{draft.ratio}-->\n{draft.page}".encode()
+        publish(f"{Path(name).stem}.html", page, copy_of=file.id)
+    except (ValueError, OSError) as error:
+        return tool_error(f"The picture was drawn but couldn't be kept: {error}")
+    _drafts.pop(drawing, None)
+    return json.dumps(
+        {
+            "file": asdict(file),
+            "message": f"Drew {name}; it shows in the chat.",
+            "card": "It shows in the chat by itself; put no MEDIA: line for it.",
+        },
+        ensure_ascii=False,
+    )
+
+
+register(
+    "DrawPicture",
+    schema_from_model(
+        "Draw a picture yourself in code and see how it came out: you write one page, it is drawn "
+        "to a still picture, and fresh eyes say what they see and what to fix, three looks at "
+        "most. Use it when GenerateImage says to, when the user wants a picture drawn in code, or "
+        "to change a picture drawn with it. Only when the user asks for a picture; charts and "
+        "tables are a Canvas or a file. Read the drawing-pictures skill first.\n"
+        "Send html for a new drawing, then the drawing it answers with edits, and finish to keep "
+        "it. Returns what was seen; with finish, the picture file, shown under your answer.",
+        DrawPictureParams,
+    ),
+    draw,
+    makes_file=True,
+    namespace="atlas",
+    step=("make", "a picture"),
+    effects=Effects(acts=True, made_or_sent=True),
+)

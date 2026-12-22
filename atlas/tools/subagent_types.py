@@ -481,6 +481,7 @@ _WORK = frozenset(
         *("EditSlackMessage", "FetchConnectedActivity", "FindContacts", "FindFreeTime"),
         *("FindMacContacts", "FindNotionRows", "FindRolodexRoutes"),
         *(
+            "DrawPicture",
             "FindSlackPeopleAndChannels",
             "GenerateAudio",
             "GenerateImage",
@@ -724,7 +725,7 @@ _LEAVES_SOMETHING = frozenset(
     {
         "PublishFile",
         *("WriteFile", "EditFile", "DeleteFile", "CopyToCloudComputer", "DownloadFile"),
-        *("DownloadFigmaNode", "GenerateImage", "GenerateVideo", "GenerateAudio"),
+        *("DownloadFigmaNode", "DrawPicture", "GenerateImage", "GenerateVideo", "GenerateAudio"),
     }
 )
 _READONLY = "A readonly Subagent changes nothing; the main agent makes any change itself."
