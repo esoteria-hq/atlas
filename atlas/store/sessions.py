@@ -473,15 +473,6 @@ def count_rep_messages(connection: sqlite3.Connection, session_id: str) -> int:
     return count
 
 
-def typed_by_user(connection: sqlite3.Connection, session_id: str) -> list[str]:
-    """The user's own words in the chat, oldest first."""
-    rows = connection.execute(
-        "SELECT content FROM messages WHERE session_id=? AND role='user' AND summary=0 ORDER BY id",
-        (session_id,),
-    )
-    return [str(content) for (content,) in rows]
-
-
 def user_message(
     connection: sqlite3.Connection, session_id: str, message_id: int
 ) -> Message | None:

@@ -2,9 +2,8 @@
 // to change, or an image model, which is better at photographs and people.
 import type { ImageView } from "../../../contract/generated";
 
-export const MAKERS = ["auto", "drawing", "image_model"] as const;
 /** `auto`: as Atlas's settings have it, with nothing said of it in the ask. */
-export type Maker = (typeof MAKERS)[number];
+export type Maker = "auto" | "drawing" | "image_model";
 
 export interface MakerChoice {
   readonly id: Maker;

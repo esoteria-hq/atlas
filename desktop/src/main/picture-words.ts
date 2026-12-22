@@ -1,8 +1,8 @@
 // The words a drawn picture shows, so the engine can tell a figure or date nobody gave.
 
-/** Runs in the page. One entry a line of text as it is laid out: an SVG text whole, or the block its
- * pieces sit in. What is out of sight or only defined isn't there; words painted on a canvas can't
- * be read back. */
+/** Runs in the page. One entry a line of text as it is laid out: an SVG text whole, or the block
+ * its pieces sit in. What is out of sight or only defined isn't there; words painted on a canvas
+ * can't be read back. */
 export const WORDS = `(() => {
   const lines = new Map();
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);

@@ -22,7 +22,7 @@ from atlas import pictures
 from atlas.devices.devices import NotAnswered, Refused
 from atlas.image_models import RATIOS, Ratio
 from atlas.pictures import Picture
-from atlas.store import published_files, sessions, tasks
+from atlas.store import published_files, tasks, typed_words
 from atlas.tools.arguments import text
 from atlas.tools.chat_pictures import reached
 from atlas.tools.images import picture_name
@@ -290,11 +290,11 @@ def _not_given(draft: _Draft, drawn: _Drawn, context: ToolContext) -> list[str]:
     """The lines of the picture that state something the user never said: not in this chat, in
     what they asked of this task, nor on the picture of theirs this changes."""
     task = context.run_state.task
-    said = [draft.seen_page, *sessions.typed_by_user(context.database, context.session_id)]
+    said = [draft.seen_page, *typed_words.in_chat(context.database, context.session_id)]
     if task is not None:
         first = tasks.root(context.database, task)
         said += [task.instruction, first.instruction]
-        said += sessions.typed_by_user(context.database, first.session_id)
+        said += typed_words.in_chat(context.database, first.session_id)
     return not_given(drawn.words, said)
 
 
