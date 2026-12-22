@@ -21,6 +21,7 @@ function enableUsageRing(engine: FakeEngine) {
       model: "claude-sonnet-5-5",
     },
     waterfall: {
+      at_limit: "switch",
       active_fallback: {
         primary: "claude",
         active: "chatgpt",

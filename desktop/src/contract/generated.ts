@@ -12737,11 +12737,11 @@ export interface PlanView {
 
 export type PlanRole = "primary" | "backup" | "program";
 
-export type PlanName = SubscriptionName | "gemini";
+export type UsagePlan = SubscriptionName | "gemini";
 
 export interface ModelKeyUsageParams {
   /** Plans whose own program works in an Atlas Code chat, connected or not. */
-  programs?: PlanName[];
+  programs?: UsagePlan[];
 }
 
 /**
@@ -12761,7 +12761,7 @@ export interface PlanWindowView {
  * now. `limited_until`: Atlas met the plan's limit and works without it until then.
  */
 export interface PlanUsageView {
-  name: PlanName;
+  name: UsagePlan;
   role: PlanRole;
   windows: PlanWindowView[];
   read_at: number | null;

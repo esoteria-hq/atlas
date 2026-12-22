@@ -33,6 +33,7 @@ export function saveBackupView(
     view: {
       ...view,
       waterfall: {
+        at_limit: "switch",
         ...view.waterfall,
         backup: {
           name: opts.name,
@@ -65,7 +66,7 @@ export function swapSubscriptionsView(view: ModelKeyView, now: number): Waterfal
       ...view,
       use: backup.name === "claude" ? "claude-subscription" : "chatgpt-subscription",
       subscription: { ...backup, since: now },
-      waterfall: { ...view.waterfall, backup: primary },
+      waterfall: { at_limit: "switch", ...view.waterfall, backup: primary },
     },
   };
 }
@@ -85,6 +86,7 @@ export function approvePaidFallbackView(view: ModelKeyView, now: number): Waterf
     view: {
       ...view,
       waterfall: {
+        at_limit: "switch",
         ...view.waterfall,
         paid_fallback: {
           approved_until: now + 1800,
@@ -102,14 +104,14 @@ export function leaveTargetedView(
 ): ModelKeyView | null {
   const backup = view.waterfall?.backup ?? null;
   if (target && backup && backup.name === target) {
-    return { ...view, waterfall: { ...view.waterfall, backup: null } };
+    return { ...view, waterfall: { at_limit: "switch", ...view.waterfall, backup: null } };
   }
   if (target && view.subscription?.name === target && backup) {
     return {
       ...view,
       use: backup.name === "claude" ? "claude-subscription" : "chatgpt-subscription",
       subscription: backup,
-      waterfall: { ...view.waterfall, backup: null },
+      waterfall: { at_limit: "switch", ...view.waterfall, backup: null },
     };
   }
   return null;

@@ -22,6 +22,7 @@ import {
 import { DidItGoThrough } from "../cards/DidItGoThrough";
 import { controlWords } from "../screen";
 import type { Reply, TranscriptMessage } from "../../store/chat";
+import { LimitCard } from "./LimitCard";
 import type { ChatJob } from "./use-tasks";
 
 const NOT_ENDED = new Set(["ready", "running", "waiting"]);
@@ -78,7 +79,12 @@ export function ChatTaskCards({ job }: { job: ChatJob }) {
   );
   return (
     <>
-      {paused && <PauseCard key={`${task.id}:${task.updated_at}`} task={task} refresh={refresh} />}
+      {paused &&
+        (task.plan_limit ? (
+          <LimitCard key={task.id} task={task} waits={task.plan_limit} refresh={refresh} />
+        ) : (
+          <PauseCard key={`${task.id}:${task.updated_at}`} task={task} refresh={refresh} />
+        ))}
       {unsure.flatMap((t) =>
         (t.steps ?? [])
           .filter((step) => step.status !== "completed")

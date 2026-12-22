@@ -1,12 +1,12 @@
 // What is left of the user's plans, in the composer's ring, the model picker, Settings and Atlas
-// Code; and carrying the work on with another AI when one runs out.
+// Code.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ModelKeyView, PlanUsageView, PlanWindowView } from "../../src/contract/generated";
 import { planAnswering, planOfModel, tightest, usedWords } from "../../src/renderer/api/plan-usage";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
-import { engineDoes, openSessionPage, sessionLog } from "./open-session";
+import { engineDoes, openSessionPage } from "./open-session";
 
 const soon = () => Math.floor(Date.now() / 1000) + 3 * 60 * 60;
 const limit = (label: string, used: number, model: string | null = null): PlanWindowView => ({
@@ -43,7 +43,7 @@ function onPlans(plans: PlanUsageView[], { backup = true } = {}) {
     ...engine.modelKey.view,
     use: "claude-subscription",
     subscription: subscribed("claude"),
-    waterfall: { backup: backup ? subscribed("chatgpt") : null },
+    waterfall: { at_limit: "switch", backup: backup ? subscribed("chatgpt") : null },
   };
   engine.modelKey.view = view;
   engine.modelKey.usage = { plans, key: null };
@@ -190,93 +190,5 @@ describe("Which plan has room", () => {
     [null, null],
   ])("knows %s runs on %s", (model, name) => {
     expect(planOfModel(model)).toBe(name);
-  });
-});
-
-const AT_ITS_LIMIT =
-  "Claude Code has reached its plan's usage limit for now. Carry on with another coding agent, or send this again once it resets.";
-
-/** A chat of Atlas Code's on Claude Code, whose first turn meets the plan's limit. */
-async function limitedInCode(plans: PlanUsageView[], installed: string[]) {
-  const engine = onPlans(plans);
-  const bound = { workspace_root: "/work/atlas", approval_mode: "ask" as const };
-  let harness = "claude_code";
-  const switched: string[] = [];
-  engine.handlers["code_session.get"] = ({ session_id }, { answer }) =>
-    answer({ session: { ...bound, session_id, harness } });
-  engine.handlers["code_session.harnesses"] = (_params, { answer }) =>
-    answer({
-      harnesses: [
-        { id: "atlas", name: "Atlas Code", kind: "atlas" as const, installed: true },
-        { id: "claude_code", name: "Claude Code", kind: "claude_code" as const },
-        { id: "codex", name: "Codex", kind: "codex" as const },
-        { id: "antigravity", name: "Antigravity", kind: "acp" as const },
-      ].map((each) => ({ ...each, installed: installed.includes(each.id) })),
-    });
-  engine.handlers["code_session.update"] = (params, { answer }) => {
-    harness = params.harness ?? harness;
-    switched.push(harness);
-    answer({ session: { ...bound, session_id: params.session_id, harness } });
-  };
-  const { user, messageBox } = await openSessionPage(engine);
-  await user.type(messageBox(), "Fix the totals{Enter}");
-  const run = await engine.nextRun();
-  await engineDoes(() => run.fail(AT_ITS_LIMIT, { reason: "model_busy" }));
-  return { engine, user, switched, log: within(sessionLog()) };
-}
-
-describe("When a plan runs out", () => {
-  it("carries a coding chat on with another program in one press, keeping what was done", async () => {
-    const { engine, user, switched, log } = await limitedInCode(
-      [CLAUDE, plan("chatgpt", "program", [limit("5-hour limit", 6)])],
-      ["atlas", "claude_code", "codex", "antigravity"],
-    );
-
-    await user.click(await log.findByRole("button", { name: "Carry on with Codex" }));
-
-    const again = await engine.nextRun();
-    expect(switched).toEqual(["codex"]);
-    // A message of its own: asking the question again would take back the stopped turn's work.
-    expect(again.prompt).toBe("Carry on from where this stopped.");
-    expect(log.getByText("Fix the totals")).toBeVisible();
-  });
-
-  it("offers no program that isn't here or is used up too", async () => {
-    const { log } = await limitedInCode(
-      [CLAUDE, plan("chatgpt", "program", [limit("5-hour limit", 100)])],
-      ["atlas", "claude_code", "codex"],
-    );
-
-    expect(await log.findByRole("button", { name: "Carry on with Atlas Code" })).toBeVisible();
-    await waitFor(() =>
-      expect(log.queryByRole("button", { name: "Carry on with Codex" })).toBeNull(),
-    );
-    expect(log.queryByRole("button", { name: /Antigravity/ })).toBeNull();
-  });
-
-  it("doesn't offer Atlas's own when it runs on the same used-up plans", async () => {
-    const full = [limit("Weekly limit", 100)];
-    const { log } = await limitedInCode(
-      [plan("claude", "primary", full), plan("chatgpt", "backup", full)],
-      ["atlas", "claude_code", "codex"],
-    );
-    expect(await log.findByRole("button", { name: "Try again" })).toBeVisible();
-    await waitFor(() => expect(log.queryByRole("button", { name: /^Carry on with/ })).toBeNull());
-  });
-
-  it("offers a user with one plan the other as a backup", async () => {
-    const engine = onPlans([CLAUDE], { backup: false });
-    const { user, messageBox } = await openSessionPage(engine);
-    await user.type(messageBox(), "Sum it up{Enter}");
-    const run = await engine.nextRun();
-    await engineDoes(() =>
-      run.fail("Your Claude plan has reached its usage limit for now.", { reason: "model_busy" }),
-    );
-
-    const add = await within(sessionLog()).findByRole("button", {
-      name: "Add ChatGPT as a backup",
-    });
-    await user.click(add);
-    expect(await screen.findByRole("region", { name: "Subscriptions" })).toBeVisible();
   });
 });

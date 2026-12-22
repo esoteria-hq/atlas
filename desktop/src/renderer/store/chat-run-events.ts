@@ -174,6 +174,7 @@ export function runEventListener(
       case "info_cards.shown":
       case "tool.complete":
       case "approval.request":
+      case "ai.changed":
       case "message.correction":
         changeReply(event);
         break;

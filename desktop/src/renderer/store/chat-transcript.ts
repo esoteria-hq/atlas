@@ -6,6 +6,7 @@ import type {
   ApprovalCard,
   ApprovalDecision,
   ApprovalEdits,
+  HistoryAiChange,
   AttachedCard,
   ChatMode,
   CodeStepDetail,
@@ -153,8 +154,18 @@ export interface ReplyScreenRequest {
   offers?: ScreenHandoffOffer[] | undefined;
 }
 
+/** Where another AI took over from the last to answer in the chat. */
+export type AiChange = HistoryAiChange;
+
 export type ReplyPart =
-  ReplyText | ToolStep | Correction | CardPart | SentMessage | ReplyInfoCards | ReplyScreenRequest;
+  | ReplyText
+  | ToolStep
+  | Correction
+  | AiChange
+  | CardPart
+  | SentMessage
+  | ReplyInfoCards
+  | ReplyScreenRequest;
 
 /**
  * Atlas's answer from one run; `streaming` until the run ends, `interrupted` if the user stopped

@@ -10,8 +10,7 @@
 // proven with (`codexNote`). Choosing one leaves the other; saving a key or leaving switches back.
 // Each program says the account it is signed in to (`claudeAccount`, `codexAccount`; a pasted token
 // names none), and the account it keeps for Atlas alone, once the user signed one in there
-// (`claudeForAtlas`, `codexForAtlas`); a subscription chosen on that one says so (`sign_in`).
-// The user's own model server is kept once one of `servers` answers at its address with the model,
+// (`claudeForAtlas`, `codexForAtlas`); a subscription chosen on that one says so (`sign_in`). The user's own model server is kept once one of `servers` answers at its address with the model,
 // its `/v1` address and `serverNotes` beside it; any other is refused in the engine's words.
 // A provider's models are listed from `lists` for a key it takes, typed or saved, and a server's
 // from what it has; otherwise Atlas's suggestions. A model in `missing` is refused at Save, as the
@@ -58,6 +57,7 @@ type Method =
   | "model_key.set_effort"
   | "model_key.programs"
   | "model_key.usage"
+  | "model_key.set_at_limit"
   | "model_key.local_servers";
 
 type ClaudeCode = "signed-in" | "signed-out" | "missing";
@@ -231,7 +231,7 @@ export class FakeModelKey {
 
   /** What `model_key.usage` answers, and the `programs` each ask named. */
   usage: ModelKeyUsageView = { plans: [], key: null };
-  readonly usageAsked: SubscriptionName[][] = [];
+  readonly usageAsked: string[][] = [];
 
   /** Local model servers reported by `model_key.local_servers`. */
   localServers: LocalModelServerView[] = [];
@@ -616,6 +616,7 @@ export class FakeModelKey {
         ...this.view,
         ...this.onSubscription(name, model ?? null),
         waterfall: {
+          at_limit: "switch",
           ...this.view.waterfall,
           backup:
             this.view.waterfall?.backup?.name === name
@@ -641,7 +642,7 @@ export class FakeModelKey {
     "model_key.revoke_paid_fallback": (_params, { answer }) => {
       this.view = {
         ...this.view,
-        waterfall: { ...this.view.waterfall, paid_fallback: null },
+        waterfall: { at_limit: "switch", ...this.view.waterfall, paid_fallback: null },
       };
       answer(structuredClone(this.view));
     },
@@ -706,6 +707,10 @@ export class FakeModelKey {
       this.view = { ...this.view, effort };
       answer(structuredClone(this.view));
     },
+    "model_key.set_at_limit": ({ at_limit }, { answer }) => {
+      this.view = { ...this.view, waterfall: { ...this.view.waterfall, at_limit } };
+      answer(structuredClone(this.view));
+    },
     "model_key.leave_subscription": (params, { answer }) => {
       const targeted = leaveTargetedView(this.view, params?.name ?? null);
       if (targeted) {
@@ -725,7 +730,7 @@ export class FakeModelKey {
               ...this.view,
               use: "own-key",
               subscription: null,
-              waterfall: {},
+              waterfall: { at_limit: "switch" },
               background,
               subagent: keptSubagent,
               recipients: this.view.provider ? recipientsOf(this.view.provider) : [],

@@ -12,14 +12,14 @@ type PlanRole = Literal["primary", "backup", "program"]
 
 
 # A plan of the user's Atlas can ask about; Gemini's runs only Antigravity.
-type PlanName = SubscriptionName | Literal["gemini"]
+type UsagePlan = SubscriptionName | Literal["gemini"]
 
 
 class ModelKeyUsageParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    programs: list[PlanName] = Field(
-        default_factory=list[PlanName],
+    programs: list[UsagePlan] = Field(
+        default_factory=list[UsagePlan],
         description="Plans whose own program works in an Atlas Code chat, connected or not.",
     )
 
@@ -43,7 +43,7 @@ class PlanUsageView(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    name: PlanName
+    name: UsagePlan
     role: PlanRole
     windows: list[PlanWindowView]
     read_at: float | None

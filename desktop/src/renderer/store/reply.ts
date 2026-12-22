@@ -29,6 +29,7 @@ const isUnstoredCorrection = (part: ReplyPart): part is Correction =>
 export function storedPart(part: HistoryPart): ReplyPart {
   switch (part.kind) {
     case "text":
+    case "ai_change":
       return part;
     case "correction":
       return {
@@ -100,6 +101,7 @@ export function partKey(part: ReplyPart): string | null {
     case "correction":
       return part.messageId === null ? null : `correction:${part.messageId}`;
     case "text":
+    case "ai_change":
       return null;
   }
 }
@@ -317,6 +319,8 @@ export function withRunEvent(reply: Reply, event: SessionEvent): Partial<Reply> 
           problem: null,
         }),
       };
+    case "ai.changed":
+      return withPart(reply, { kind: "ai_change", ...event.payload });
     case "message.correction":
       return { parts: withCorrection(reply.parts, event.payload), ...movedOn(reply) };
     case "message.complete": {

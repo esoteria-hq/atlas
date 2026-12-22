@@ -6,6 +6,7 @@ import { useState } from "react";
 import type {
   ModelKeyUsageView,
   ModelKeyView,
+  UsagePlan,
   PlanUsageView,
   SubscriptionName,
 } from "../../../contract/generated";
@@ -66,7 +67,7 @@ export function ComposerUsageRing({
   runsOn?: SubscriptionName | null;
   /** The plan of the coding program that works in this chat; "unknown" for one that runs on none
    * Atlas can read. */
-  program?: SubscriptionName | "unknown" | null;
+  program?: UsagePlan | "unknown" | null;
 }) {
   const engine = useEngine();
   const [open, setOpen] = useState(false);
@@ -221,7 +222,7 @@ function PlansKey() {
  * program's, shows once. */
 function plansShown(
   usage: ModelKeyUsageView | undefined,
-  program: SubscriptionName | null,
+  program: UsagePlan | null,
 ): PlanUsageView[] {
   const all = usage?.plans ?? [];
   const own = planNamed(all, program);

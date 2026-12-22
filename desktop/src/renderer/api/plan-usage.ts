@@ -3,7 +3,12 @@
 // from a reading at most a minute old. Read again when a reply ends, as that is what uses a plan.
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import type { PlanUsageView, PlanWindowView, SubscriptionName } from "../../contract/generated";
+import type {
+  UsagePlan,
+  PlanUsageView,
+  PlanWindowView,
+  SubscriptionName,
+} from "../../contract/generated";
 import type { EngineClient } from "../../shared/engine-client";
 import { useEngine } from "./engine-context";
 
@@ -12,12 +17,17 @@ const PLAN_USAGE = ["model_key.usage"] as const;
 const FRESH_MS = 60_000;
 const NEARLY_USED_UP = 80;
 
-export const PLAN_NAME: Record<SubscriptionName, string> = { claude: "Claude", chatgpt: "ChatGPT" };
+export const PLAN_NAME: Record<UsagePlan, string> = {
+  claude: "Claude",
+  chatgpt: "ChatGPT",
+  gemini: "Gemini",
+};
 
 /** The plan an Atlas Code program works on, by the harness's id. */
-export const PLAN_OF_PROGRAM: Readonly<Partial<Record<string, SubscriptionName>>> = {
+export const PLAN_OF_PROGRAM: Readonly<Partial<Record<string, UsagePlan>>> = {
   claude_code: "claude",
   codex: "chatgpt",
+  antigravity: "gemini",
 };
 
 /** The plan that runs `model`, as a chat's own choice names it; null for a key's or a server's. */
@@ -27,7 +37,7 @@ export function planOfModel(model: string | null): SubscriptionName | null {
   return /^(gpt-|o1|o3|o4|codex)[^/]*$/.test(name) ? "chatgpt" : null;
 }
 
-const planUsageQuery = (engine: EngineClient, programs: readonly SubscriptionName[]) =>
+const planUsageQuery = (engine: EngineClient, programs: readonly UsagePlan[]) =>
   queryOptions({
     queryKey: [...PLAN_USAGE, ...programs],
     queryFn: () => engine.request("model_key.usage", { programs: [...programs] }),
@@ -35,7 +45,7 @@ const planUsageQuery = (engine: EngineClient, programs: readonly SubscriptionNam
   });
 
 /** `programs` adds the plans coding programs are signed in to, connected to the chats or not. */
-export function usePlanUsage(programs: readonly SubscriptionName[] = [], enabled = true) {
+export function usePlanUsage(programs: readonly UsagePlan[] = [], enabled = true) {
   const engine = useEngine();
   const queries = useQueryClient();
   useEffect(
@@ -53,15 +63,15 @@ export function usePlanUsage(programs: readonly SubscriptionName[] = [], enabled
  * program's, which is read last. */
 export const planNamed = (
   plans: readonly PlanUsageView[] | undefined,
-  name: SubscriptionName | null | undefined,
+  name: UsagePlan | null | undefined,
 ): PlanUsageView | undefined => plans?.filter((plan) => plan.name === name).at(-1);
 
 /** The plan whose turn it is in a chat whose user chose `picked`: that one, or at its limit the
  * other their chats run on. */
 export function planAnswering(
   plans: readonly PlanUsageView[],
-  picked: SubscriptionName | null,
-): SubscriptionName | null {
+  picked: UsagePlan | null,
+): UsagePlan | null {
   const chats = plans.filter((plan) => plan.role !== "program");
   const own = chats.find((plan) => plan.name === picked) ?? chats[0];
   if (!own?.limited_until) return own?.name ?? null;

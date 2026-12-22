@@ -2,6 +2,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import type {
+  AtPlanLimit,
   ModelKeyProgramsView,
   ModelKeySaveParams,
   ModelKeyView,
@@ -113,6 +114,17 @@ const ALL_EFFORT_OPTIONS: readonly { value: ReasoningEffort; label: string }[] =
   { value: "ultra", label: "Ultra" },
 ];
 
+const AT_LIMIT: readonly { value: AtPlanLimit; label: string }[] = [
+  { value: "switch", label: "Switch" },
+  { value: "wait", label: "Wait" },
+  { value: "ask", label: "Ask me" },
+];
+const AT_LIMIT_WORDS: Record<AtPlanLimit, string> = {
+  switch: "Your other plan answers. With none left, chats wait and carry on by themselves.",
+  wait: "Chats wait for the plan to reset, then carry on by themselves.",
+  ask: "Chats stop and ask you what to do.",
+};
+
 const DEFAULT_EFFORT_VALUES: readonly ReasoningEffort[] = ["low", "medium", "high", "max"];
 
 function activeEffortOptions(
@@ -182,6 +194,15 @@ function ActiveLanguageBar({
   const swap = async () => {
     setBusy(true);
     const done = await attempt(engine.once("model_key.swap_subscriptions", {}));
+    setBusy(false);
+    if (!done.ok) toast(reason(done.error));
+    else settle(done.value);
+  };
+
+  const atLimit = shown.waterfall?.at_limit ?? "switch";
+  const changeAtLimit = async (choice: AtPlanLimit) => {
+    setBusy(true);
+    const done = await attempt(engine.once("model_key.set_at_limit", { at_limit: choice }));
     setBusy(false);
     if (!done.ok) toast(reason(done.error));
     else settle(done.value);
@@ -259,6 +280,25 @@ function ActiveLanguageBar({
         onSwap={() => void swap()}
         onRevokePaid={() => void revokePaid()}
       />
+      {shown.subscription && (
+        <div
+          data-ui-anchor="at-plan-limit"
+          className="flex flex-wrap items-center justify-between gap-3 border-t border-hair-2 px-4 py-2.5"
+        >
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-meta font-medium text-ink-2">When a plan runs out</span>
+            <span className="text-faint text-ink-3">{AT_LIMIT_WORDS[atLimit]}</span>
+          </span>
+          <Segmented
+            label="When a plan runs out"
+            value={atLimit}
+            options={AT_LIMIT}
+            size="sm"
+            disabled={busy || offline}
+            onChange={(choice) => void changeAtLimit(choice)}
+          />
+        </div>
+      )}
       <div
         data-ui-anchor="reasoning-effort"
         className="flex flex-wrap items-center justify-between gap-3 border-t border-hair-2 px-4 py-2.5"

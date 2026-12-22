@@ -14,6 +14,7 @@ import { CardGroupView } from "../approvals";
 import { AskedCardsFor } from "../cards/AskedCards";
 import { CodingJobCards } from "../cards/CodingJobCard";
 import { InfoCards } from "../cards/InfoCards";
+import { AiChangeNote } from "./AiChangeNote";
 import { askIn } from "../screen";
 import { type AskAgain, AnswerKeys, type Rating } from "./AnswerKeys";
 import { Bubble, ReactionPill } from "./bubble";
@@ -265,6 +266,8 @@ function DirectParts({
         );
       case "message":
         return <DirectSentMessage key={chunk.key} message={part} />;
+      case "ai_change":
+        return <AiChangeNote key={chunk.key} change={part} />;
       case "correction":
         return <DirectCorrectionView key={chunk.key} correction={part} />;
       case "approval": {
