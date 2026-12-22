@@ -248,7 +248,7 @@ describe("prewarming an upcoming engine update in the background", () => {
       expect(await setUp.run({ update: true })).toEqual({ phase: "done" });
       await prewarmed;
 
-      expect(isAlive(missed)).toBe(false);
+      await vi.waitFor(() => expect(isAlive(missed)).toBe(false), { timeout: 3_000 });
     },
   );
 

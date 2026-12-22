@@ -1,5 +1,5 @@
 // Everything one command started, found and stopped when its run ends.
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { errorCode } from "../../shared/narrow";
 
 export async function stopFamily(root: number): Promise<void> {
@@ -51,4 +51,32 @@ export function sigkill(target: number): void {
     const code = errorCode(error);
     if (code !== "ESRCH") console.warn(`[processes] ${target} wasn't killed: ${String(code)}`);
   }
+}
+
+// $0 is the group's leader. It has 2 s to clean up and end before what it started is signalled
+// again, then again until the group is empty, for 10 s at most.
+const STOP_WHAT_IS_LEFT = [
+  "tries=0",
+  'while [ "$tries" -lt 200 ]; do',
+  "  sleep 0.05",
+  "  tries=$((tries + 1))",
+  '  [ "$tries" -lt 40 ] && kill -0 "$0" 2>/dev/null && continue',
+  '  kill -TERM -- "-$0" 2>/dev/null || exit 0',
+  "done",
+].join("\n");
+
+/** Ends what a signal to `leader`'s process group left running, on a Mac or Linux. One signal can
+ * miss a program being started just then: macOS signals only what is in the group already (SIGKILL
+ * too), and bash drops a SIGTERM that comes between its fork and the program's start. A shell of
+ * its own does it, so it is done though Atlas quits meanwhile. */
+export function stopWhatIsLeft(leader: number): void {
+  spawn("/bin/bash", ["-c", STOP_WHAT_IS_LEFT, String(leader)], {
+    detached: true,
+    stdio: "ignore",
+    windowsHide: true,
+  })
+    .on("error", (error) =>
+      console.warn(`[processes] what ${leader} left wasn't stopped: ${error.message}`),
+    )
+    .unref();
 }

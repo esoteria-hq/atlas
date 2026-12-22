@@ -290,7 +290,7 @@ describe("setting Atlas up on this computer", () => {
     setUp.stopAll();
 
     expect(await running).toEqual({ phase: "failed", code: null });
-    expect(isAlive(missed)).toBe(false);
+    await vi.waitFor(() => expect(isAlive(missed)).toBe(false), { timeout: 3_000 });
   });
 
   it.skipIf(ON_A_PC)(
