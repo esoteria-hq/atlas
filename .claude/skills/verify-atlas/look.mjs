@@ -102,12 +102,13 @@ const INSIDE = {
   "A teammate's chat": () => // Whatever the user calls the first one.
     rail.getByRole("list", { name: "Team" }).getByRole("button").first().click(),
   "A new chat": () => key("Start a new chat").click(),
-  Code: async () => {
-    await rail.getByRole("button", { name: "Code", exact: true }).click();
-    await rail.getByRole("button", { name: "Attach a repository" }).click();
-  },
+  Code: () => rail.getByRole("button", { name: "Code", exact: true }).click(),
 };
 const WINDOWS = {
+  "Window, Open a repository": async () => {
+    await INSIDE.Code();
+    await rail.getByRole("button", { name: "Attach a repository" }).click();
+  },
   "Window, Find a time": async () => {
     await find("Calendar");
     await key("New meeting").click();

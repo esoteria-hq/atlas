@@ -164,6 +164,13 @@ export function lookOver({ shell }) {
     if (heights.size > 1)
       say("fields of different heights", group, [...heights.keys()].sort().join(" and "));
   }
+  // A chat of any length, in a window of any size, keeps the box to write in on the screen.
+  const box = !top && document.querySelector("[data-composer]");
+  if (box) {
+    const at = box.getBoundingClientRect();
+    const hit = document.elementFromPoint((at.left + at.right) / 2, (at.top + at.bottom) / 2);
+    if (at.bottom > tall + 1 || !box.contains(hit)) found.push("the chat's box is off the screen");
+  }
   if (shell) {
     const orbs = [...document.querySelectorAll("[data-page-orb]")].filter((e) => e.offsetWidth > 0);
     if (orbs.length !== 1) found.push(`orb: ${orbs.length} on this page, where one belongs`);
