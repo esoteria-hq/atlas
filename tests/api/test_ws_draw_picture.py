@@ -66,7 +66,12 @@ def test_a_drawing_is_looked_at_changed_and_kept_with_its_page(
     client: TestClient, rpc: Rpc, draw: Draw
 ) -> None:
     with mac_on_the_line(client) as mac:
-        first = draw(mac, {"html": PAGE, "aspect_ratio": "3:4"}, DRAWN, look="READS AS: a poster.")
+        first = draw(
+            mac,
+            {"html": PAGE, "aspect_ratio": "3:4", "filename": "dinner.png"},
+            DRAWN,
+            look="READS AS: a poster.",
+        )
         assert first["asked"]["method"] == "picture.render"
         assert first["asked"]["params"] == {"html": PAGE, "width": 900, "height": 1200}
         assert first["seen"] == "READS AS: a poster."
@@ -75,7 +80,7 @@ def test_a_drawing_is_looked_at_changed_and_kept_with_its_page(
         edits = [{"old_string": "Spring dinner", "new_string": "Founders dinner"}]
         kept = draw(
             mac,
-            {"drawing": first["drawing"], "edits": edits, "finish": True, "filename": "dinner.png"},
+            {"drawing": first["drawing"], "edits": edits, "finish": True},
             DRAWN,
         )
         assert "Founders dinner" in kept["asked"]["params"]["html"]
@@ -88,6 +93,15 @@ def test_a_drawing_is_looked_at_changed_and_kept_with_its_page(
         again = draw(None, {"drawing": kept["file"]["id"]})
         assert "Founders dinner" in again["html"]
         assert again["aspect_ratio"] == "3:4"
+
+        # A change keeps the picture's name, so Make shows it as the next version.
+        edits = [{"old_string": "Founders", "new_string": "Autumn"}]
+        changed = draw(
+            mac,
+            {"drawing": again["drawing"], "edits": edits, "finish": True, "filename": "new.png"},
+            DRAWN,
+        )
+        assert changed["file"]["name"] == "dinner.png"
 
 
 def test_an_edit_that_does_not_match_once_changes_nothing(client: TestClient, draw: Draw) -> None:

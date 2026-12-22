@@ -65,6 +65,10 @@ class _Draft:
     session_id: str
     ratio: Ratio
     page: str
+    # What the file will be called, by whichever call last named it.
+    filename: str | None = None
+    # The name of the kept picture this changes, which its next version keeps.
+    changes: str | None = None
     looks: int = 0
 
 
@@ -110,13 +114,17 @@ class DrawPictureParams(BaseModel):
     aspect_ratio: Ratio | None = Field(
         default=None,
         description=(
-            "Its shape, when the user asked for one: 1:1 is 1080 by 1080 CSS pixels (the "
-            "default), 4:3 1200x900, 3:4 900x1200, 16:9 1280x720, 9:16 720x1280. The kept "
-            "picture has twice as many pixels each way."
+            "Only when the user asked for a shape; it is 1:1 otherwise. In CSS pixels 1:1 is "
+            "1080x1080, 4:3 1200x900, 3:4 900x1200, 16:9 1280x720, 9:16 720x1280. The kept "
+            "picture has twice as many each way."
         ),
     )
     filename: str | None = Field(
-        default=None, description="A name for the file, such as spring-dinner.png, with no folder."
+        default=None,
+        description=(
+            "A name for the file, such as spring-dinner.png, with no folder. A changed picture "
+            "keeps its own."
+        ),
     )
     finish: bool = Field(
         default=False,
@@ -135,6 +143,7 @@ async def draw(args: JsonObject, context: ToolContext) -> str:
     if isinstance(found, str):
         return found
     drawing, draft, changed = found
+    draft.filename = text(args, "filename") or draft.filename
     finish = args.get("finish") is True
     if not changed and not finish:
         return json.dumps(
@@ -162,7 +171,7 @@ async def draw(args: JsonObject, context: ToolContext) -> str:
         )
         return json.dumps(faults, ensure_ascii=False)
     if finish:
-        return _keep(drawing, draft, drawn, text(args, "filename"), context)
+        return _keep(drawing, draft, drawn, context)
     if draft.looks >= _LOOKS:
         faults["message"] = "No looks are left. Call DrawPicture with this drawing and finish true."
         return json.dumps(faults, ensure_ascii=False)
@@ -194,7 +203,8 @@ def _draft(args: JsonObject, context: ToolContext) -> tuple[str, _Draft, bool] |
     opened = _opened(named, context)
     if opened is None:
         return tool_error(
-            f"No drawing {named!r} is open here. Send the whole page as html to draw it again."
+            f"No drawing {named!r} is open here. To change a picture that was kept, name it by its "
+            "published_id (its file id); otherwise send the whole page as html."
         )
     drawing, draft = opened
     page = html if html is not None else draft.page
@@ -231,7 +241,9 @@ def _opened(named: str, context: ToolContext) -> tuple[str, _Draft] | None:
     page = published_files.whole(context.database, kept).decode()
     ratio, _, html = page.partition("\n")
     shape: Ratio | None = next((each for each in RATIOS if f"<!--{each}-->" == ratio), None)
-    return _started(context.session_id, shape or "1:1", html if shape else page)
+    drawing, draft = _started(context.session_id, shape or "1:1", html if shape else page)
+    draft.changes = kept.name
+    return drawing, draft
 
 
 @dataclass(frozen=True)
@@ -294,7 +306,6 @@ def _keep(
     drawing: str,
     draft: _Draft,
     drawn: _Drawn,
-    asked_name: str | None,
     context: ToolContext,
 ) -> str:
     task = context.run_state.task
@@ -304,7 +315,7 @@ def _keep(
         context.run_state.stopped and context.run_state.stopped.is_set()
     ):
         return tool_error("The task stopped before the picture could be kept.")
-    name = picture_name(asked_name, drawn.media_type, context)
+    name = picture_name(draft.changes or draft.filename, drawn.media_type, context)
 
     def publish(
         name: str, content: bytes, *, copy_of: str | None = None
