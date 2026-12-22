@@ -49,6 +49,9 @@ lifelike objects at the cost of a chat turn.
 
 - The skill is what quality rests on, so a change to it, to the critic or to the look count is
   measured with `evals/drawn-pictures` first.
-- A picture takes one to four minutes, most of it the model writing.
+- A picture takes about one to eight minutes, most of it the model thinking before its first draft.
+  Asking it to hurry made worse pictures (13 of 18 blind pairs), so the skill doesn't.
+- Faces are where drawing in code is weakest, and a real photograph is beyond it: Make's line says
+  where to add an image model for those.
 - A computer with no graphics card may offer the page no WebGL; the page's error comes back and the
   model draws it another way.
