@@ -217,7 +217,8 @@ class _PumpContext:
     connection: sqlite3.Connection
     session_id: str
     harness: str
-    asked_at: int
+    # The last message the program's own conversation had before this turn; 0 for a new one.
+    seen_through: int
     control: RunControl
     clock: Clock
     keep_stdin_open: bool = False
@@ -268,6 +269,15 @@ async def _write_json_line(stdin: asyncio.StreamWriter | None, payload: JsonObje
         await stdin.drain()
 
 
+async def _tell(stdin: asyncio.StreamWriter | None, prompt: str) -> None:
+    """The whole prompt and nothing after it, as `echo prompt | program` gives it."""
+    assert stdin is not None
+    with suppress(BrokenPipeError, ConnectionResetError, OSError):
+        stdin.write(prompt.encode("utf-8"))
+        await stdin.drain()
+    _close_stdin(stdin)
+
+
 def _close_stdin(stdin: asyncio.StreamWriter | None) -> None:
     if stdin is not None and not stdin.is_closing():
         with suppress(OSError):
@@ -303,8 +313,9 @@ def _translate_event(event: DriverEvent, ctx: _PumpContext, now: float) -> RunEv
     out: RunEvent | None = None
     match event:
         case SessionCaptured(external_session_id=sid):
-            told = ProgramSession(ctx.harness, sid, seen_through=ctx.asked_at)
-            code_program_sessions.save(ctx.connection, ctx.session_id, told, now=now)
+            # It has read this turn once it answers (`read_everything`), not once it is asked.
+            kept = ProgramSession(ctx.harness, sid, seen_through=ctx.seen_through)
+            code_program_sessions.save(ctx.connection, ctx.session_id, kept, now=now)
         case ThoughtEvent(text=text):
             out = Thinking(text, at=now)
         case TextEvent(text=text):
@@ -378,6 +389,7 @@ async def _pump_stdout(
                 await asyncio.wait_for(proc.wait(), timeout=_CANCEL_GRACE_S)
 
 
+_MOST_SAID = 200
 _REFUSED = {
     "limit": "{name} has reached its plan's usage limit for now. Carry on with another coding"
     " agent, or send this again once it resets.",
@@ -408,6 +420,8 @@ def _final_event(
         return MessageComplete("complete", reply)
     if refusal in _REFUSED:
         words = _REFUSED[refusal].format(name=descriptor.name, command=descriptor.command)
+        said = " ".join(msg.split())[:_MOST_SAID]
+        words = f"{words} {descriptor.name} said: {said}"
         reason = "model_busy" if refusal == "limit" else "other"
         return MessageComplete("error", reply, error=words, reason=reason)
     return MessageComplete("error", reply, error=msg)
@@ -432,11 +446,14 @@ class _Program:
 
 
 def _launch_config(
-    connection: sqlite3.Connection, session: CodeSession, task: tasks.Task, program: _Program
+    connection: sqlite3.Connection,
+    session: CodeSession,
+    task: tasks.Task,
+    program: _Program,
+    kept: ProgramSession | None,
 ) -> TurnLaunchConfig:
     """The turn as the program is started on it: its own conversation resumed when it has one, and
     what it missed told before what the user asks."""
-    kept = code_program_sessions.get(connection, session.session_id, session.harness)
     model = session.model_override
     return TurnLaunchConfig(
         descriptor=program.descriptor,
@@ -444,7 +461,7 @@ def _launch_config(
         prompt=code_handover.prompt(
             active_history(connection, session.session_id),
             _prompt_for_turn(connection, task),
-            seen_through=kept.seen_through if kept is not None else None,
+            seen_through=kept.seen_through if kept is not None else 0,
         ),
         workspace_root=str(program.workspace),
         approval_mode=session.approval_mode,
@@ -461,7 +478,9 @@ async def _run_program(
     spec, parser = build_driver(cfg)
     ctx.keep_stdin_open = spec.keep_stdin_open
     options = process_families.SpawnOptions(
-        stdin=asyncio.subprocess.PIPE if spec.keep_stdin_open else asyncio.subprocess.DEVNULL,
+        stdin=asyncio.subprocess.PIPE
+        if spec.keep_stdin_open or spec.told is not None
+        else asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.STDOUT,
         limit=_STDOUT_LIMIT,
@@ -480,6 +499,8 @@ async def _run_program(
     try:
         for initial in spec.initial_stdin:
             await _write_json_line(proc.stdin, initial)
+        if spec.told is not None:
+            await _tell(proc.stdin, spec.told)
         async for event in _pump_stdout(proc, parser, ctx):
             yield event
         if not ctx.interrupted and proc.returncode is None:
@@ -508,11 +529,12 @@ async def stream_external_turn(
             return
         program = _Program(*validated)
         code_run.turn_settings(connection, task, "auto")
-        asked_at = code_handover.last_ask(active_history(connection, session.session_id)) or 0
         while True:
-            cfg = _launch_config(connection, session, task, program)
+            kept = code_program_sessions.get(connection, session.session_id, session.harness)
+            seen = kept.seen_through if kept is not None else 0
+            cfg = _launch_config(connection, session, task, program, kept)
             ctx = _PumpContext(
-                connection, session.session_id, session.harness, asked_at, control, clock
+                connection, session.session_id, session.harness, seen, control, clock
             )
             final = MessageComplete("error", "")
             async for event in _run_program(program, cfg, ctx):
@@ -528,9 +550,10 @@ async def stream_external_turn(
             ctx.recorder.persist(
                 connection, task, now=now, interrupted=final.status == "interrupted"
             )
-            code_program_sessions.read_everything(
-                connection, session.session_id, session.harness, now=now
-            )
+            if final.status == "complete" or ctx.recorder.has_content:
+                code_program_sessions.read_everything(
+                    connection, session.session_id, session.harness, now=now
+                )
         yield final
     finally:
         control.end()

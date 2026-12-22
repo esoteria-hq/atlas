@@ -15,6 +15,7 @@ import { modelKeyQuery } from "../../api/model-key";
 import {
   isNearlyUsedUp,
   PLAN_NAME,
+  planAnswering,
   planNamed,
   tightest,
   usedWords,
@@ -63,8 +64,9 @@ export function ComposerUsageRing({
   context?: ChatContextUsage | null;
   /** The plan this chat was switched to, when the user picked a model of its own for it. */
   runsOn?: SubscriptionName | null;
-  /** The plan of the coding program that works in this chat. */
-  program?: SubscriptionName | null;
+  /** The plan of the coding program that works in this chat; "unknown" for one that runs on none
+   * Atlas can read. */
+  program?: SubscriptionName | "unknown" | null;
 }) {
   const engine = useEngine();
   const [open, setOpen] = useState(false);
@@ -72,12 +74,11 @@ export function ComposerUsageRing({
 
   const keyQuery = useQuery(modelKeyQuery(engine));
   const healthQuery = useHealth();
-  const usage = usePlanUsage(program ? [program] : []);
+  const programs = program === null || program === "unknown" ? [] : [program];
+  const usage = usePlanUsage(programs);
 
-  const plans = plansShown(usage, program);
-  const picked = plans.find((each) => each.name === runsOn)?.name ?? plans[0]?.name ?? null;
-  const fallback = keyQuery.data?.waterfall?.active_fallback ?? null;
-  const inUse = program ?? (fallback && fallback.primary === picked ? fallback.active : picked);
+  const plans = plansShown(usage, programs[0] ?? null);
+  const inUse = program === "unknown" ? null : (program ?? planAnswering(plans, runsOn));
   const model = buildUsageModel({
     keyView: keyQuery.data,
     context,

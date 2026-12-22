@@ -16,7 +16,14 @@ import {
   programsQuery,
   type ModelsAsked,
 } from "../../api/model-key";
-import { PLAN_NAME, planOfModel, tightest, usedWords, usePlanUsage } from "../../api/plan-usage";
+import {
+  PLAN_NAME,
+  planAnswering,
+  planOfModel,
+  tightest,
+  usedWords,
+  usePlanUsage,
+} from "../../api/plan-usage";
 import { Icon } from "../../components/icon";
 import { cn } from "../../lib/utils";
 import { FIELD_LOOK } from "../../components/ui/field";
@@ -111,7 +118,7 @@ export function ChatModelPicker({
     }),
   });
 
-  const plans = usePlanUsage([], open && hasSubscription)?.plans ?? [];
+  const plans = usePlanUsage([], hasSubscription)?.plans ?? [];
   const usedOf = (name: SubscriptionName | undefined): string | null => {
     const nearest = tightest(plans.find((plan) => plan.name === name));
     return nearest ? usedWords(nearest) : null;
@@ -147,11 +154,11 @@ export function ChatModelPicker({
     ? allChoices.find((choice) => choice.name === activeTarget)
     : undefined;
   // At its plan's limit another plan answers, on a model of its own: the pill says which.
-  const fallback = keyQuery.data?.waterfall?.active_fallback ?? null;
-  const runsOn = planOfModel(modelOverride) ?? (modelOverride ? null : fallback?.primary);
+  const chosenPlan = modelOverride ? planOfModel(modelOverride) : (plans[0]?.name ?? null);
+  const answering = chosenPlan ? planAnswering(plans, chosenPlan) : null;
   const pillModelLabel =
-    fallback && fallback.primary === runsOn
-      ? `${PLAN_NAME[fallback.active]} for now`
+    answering && answering !== chosenPlan && plans.some((plan) => plan.name === chosenPlan)
+      ? `${PLAN_NAME[answering]} for now`
       : activeTarget
         ? activeChoice?.shown?.trim() || formatModelName(activeTarget)
         : "Default";

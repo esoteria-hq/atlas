@@ -74,11 +74,16 @@ class Reading:
 
 
 type _Key = tuple[SubscriptionName, str]
-_last: dict[_Key, tuple[float, Reading]] = {}
+# When each plan was last asked, and the last reading it gave (None: it never has).
+_last: dict[_Key, tuple[float, Reading | None]] = {}
+_asking: dict[_Key, asyncio.Lock] = {}
 
 
 def forget_readings() -> None:
+    """Every reading goes when a plan is connected, swapped or left: the next one may be of another
+    account."""
     _last.clear()
+    _asking.clear()
 
 
 async def read(
@@ -87,6 +92,13 @@ async def read(
     """The plan's limits, at most `FRESH_SECONDS` old. When its program can't say, the last it gave,
     at the time it gave it; None when it never has."""
     key: _Key = (name, sign_in_digest(sign_in))
+    # One program at a time for a plan: whoever asks meanwhile gets the same reading.
+    async with _asking.setdefault(key, asyncio.Lock()):
+        return await _read(key, sign_in, now=now)
+
+
+async def _read(key: _Key, sign_in: ClaudeSignIn, *, now: Callable[[], float]) -> Reading | None:
+    name = key[0]
     asked = time.monotonic()  # real clock: how old a reading of the outside program is
     kept = _last.get(key)
     if kept is not None and asked - kept[0] < FRESH_SECONDS:
@@ -102,9 +114,8 @@ async def read(
                 windows = await _chatgpt("atlas" if sign_in == "atlas" else "program")
     except (OSError, TimeoutError, ValueError, CodexBroke) as error:
         logger.info("%s couldn't say how much is used: %s", name, type(error).__name__)
-    if windows is None:
-        return kept[1] if kept is not None else None
-    reading = Reading(windows, now())
+    before = kept[1] if kept is not None else None
+    reading = Reading(windows, now()) if windows is not None else before
     _last[key] = (asked, reading)
     return reading
 

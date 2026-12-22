@@ -12,15 +12,15 @@ type Refusal = Literal["limit", "signed_out", "lost"]
 
 # In the programs' own words: Claude Code 2.1.333, Codex 0.172.0, Antigravity 1.6.2.
 _AT_ITS_LIMIT = re.compile(
-    r"usage limit|hit your .{0,40}limit|reached your .{0,40}limit|out of usage|rate.?limit"
-    r"|quota|resource.?exhausted",
+    r"usage limit|(hit|reached) your .{0,40}limit|out of usage|exceeded your .{0,40}quota"
+    r"|RESOURCE_EXHAUSTED",
     re.IGNORECASE,
 )
 _SIGNED_OUT = re.compile(
-    r"authentication required|not (logged|signed) in|please run /login|401 unauthorized",
+    r"^authentication required|please run /login|status 401 unauthorized",
     re.IGNORECASE,
 )
-_LOST = re.compile(r"no (conversation|rollout) found", re.IGNORECASE)
+_LOST = re.compile(r"no (conversation|rollout|session) found", re.IGNORECASE)
 
 
 def refusal_of(said: str) -> Refusal | None:

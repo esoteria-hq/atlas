@@ -178,6 +178,7 @@ GOES_WITH_IT = frozenset(
         "coding_jobs.task_id",
         "code_session_grants.session_id",
         "code_sessions.session_id",
+        "code_sessions.external_session_id",
         "code_program_sessions.session_id",
         "code_program_sessions.program_session_id",
         "code_turn_checkpoints.session_id",

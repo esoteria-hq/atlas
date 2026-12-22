@@ -53,6 +53,7 @@ from atlas.harness import (
     model_server,
     model_tries,
     own_model,
+    plan_usage,
     subscription_choice,
 )
 from atlas.harness.model_server import ServerUnfit, ServerUnreached
@@ -478,6 +479,7 @@ async def _use_chatgpt(
 
 def _works(connection: RpcConnection) -> None:
     connection.agent.warm_chats.evict_all()
+    plan_usage.forget_readings()
     model_holds.works(
         connection.database,
         now=connection.accounts.clock().timestamp(),

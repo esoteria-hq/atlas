@@ -164,7 +164,9 @@ export function CodeComposerInnerControls({
         />
         <ComposerUsageRing
           context={context}
-          program={PLAN_OF_PROGRAM[codeSession.harness ?? ""] ?? null}
+          program={
+            isAtlasHarness ? null : (PLAN_OF_PROGRAM[codeSession.harness ?? ""] ?? "unknown")
+          }
         />
         {trailing}
       </div>

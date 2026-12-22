@@ -41,7 +41,8 @@ export function usePlanUsage(programs: readonly SubscriptionName[] = [], enabled
   useEffect(
     () =>
       engine.on("message.complete", () => {
-        void queries.invalidateQueries({ queryKey: PLAN_USAGE });
+        // Every view that shows the figures hears this: the first ask answers them all.
+        void queries.invalidateQueries({ queryKey: PLAN_USAGE }, { cancelRefetch: false });
       }),
     [engine, queries],
   );
@@ -54,6 +55,18 @@ export const planNamed = (
   plans: readonly PlanUsageView[] | undefined,
   name: SubscriptionName | null | undefined,
 ): PlanUsageView | undefined => plans?.filter((plan) => plan.name === name).at(-1);
+
+/** The plan whose turn it is in a chat whose user chose `picked`: that one, or at its limit the other
+ * their chats run on. */
+export function planAnswering(
+  plans: readonly PlanUsageView[],
+  picked: SubscriptionName | null,
+): SubscriptionName | null {
+  const chats = plans.filter((plan) => plan.role !== "program");
+  const own = chats.find((plan) => plan.name === picked) ?? chats[0];
+  if (!own?.limited_until) return own?.name ?? null;
+  return chats.find((plan) => plan.name !== own.name && !plan.limited_until)?.name ?? own.name;
+}
 
 /** The limit of `plan` nearest its end that holds whatever model the user picks. */
 export function tightest(plan: PlanUsageView | undefined): PlanWindowView | null {

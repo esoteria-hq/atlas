@@ -3,7 +3,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ModelKeyView, PlanUsageView, PlanWindowView } from "../../src/contract/generated";
-import { planOfModel, tightest, usedWords } from "../../src/renderer/api/plan-usage";
+import { planAnswering, planOfModel, tightest, usedWords } from "../../src/renderer/api/plan-usage";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
 import { engineDoes, openSessionPage, sessionLog } from "./open-session";
@@ -158,15 +158,21 @@ describe("Which plan has room", () => {
   });
 
   it("says in the picker which plan answers while the chosen one resets", async () => {
-    const engine = onPlans([CLAUDE, CHATGPT]);
-    engine.modelKey.view.waterfall = {
-      backup: subscribed("chatgpt"),
-      active_fallback: { primary: "claude", active: "chatgpt", resets_at: soon() },
-    };
-    await openMainWindow({ engine });
-    expect(await screen.findByRole("button", { name: "Choose model" })).toHaveTextContent(
+    const { details } = await openRing(onPlans([{ ...CLAUDE, limited_until: soon() }, CHATGPT]));
+    expect(screen.getByRole("button", { name: "Choose model" })).toHaveTextContent(
       "ChatGPT for now",
     );
+    const chatgpt = within(details.getByRole("region", { name: "ChatGPT plan" }));
+    expect(chatgpt.getByText("In use")).toBeVisible();
+  });
+
+  it("answers for a chat pinned to the backup too, and stays put with nowhere to go", () => {
+    const limited = (each: PlanUsageView) => ({ ...each, limited_until: soon() });
+    expect(planAnswering([CLAUDE, CHATGPT], "chatgpt")).toBe("chatgpt");
+    expect(planAnswering([CLAUDE, limited(CHATGPT)], "chatgpt")).toBe("claude");
+    expect(planAnswering([limited(CLAUDE), limited(CHATGPT)], "claude")).toBe("claude");
+    expect(planAnswering([limited(CLAUDE)], null)).toBe("claude");
+    expect(planAnswering([], "claude")).toBeNull();
   });
 
   it("is judged by the limits that hold for any model", () => {
@@ -220,7 +226,7 @@ async function limitedInCode(plans: PlanUsageView[], installed: string[]) {
 }
 
 describe("When a plan runs out", () => {
-  it("carries a coding chat on with another program in one press, the question asked again", async () => {
+  it("carries a coding chat on with another program in one press, keeping what was done", async () => {
     const { engine, user, switched, log } = await limitedInCode(
       [CLAUDE, plan("chatgpt", "program", [limit("5-hour limit", 6)])],
       ["atlas", "claude_code", "codex", "antigravity"],
@@ -230,7 +236,9 @@ describe("When a plan runs out", () => {
 
     const again = await engine.nextRun();
     expect(switched).toEqual(["codex"]);
-    expect(again.prompt).toBe("Fix the totals");
+    // A message of its own: asking the question again would take back the stopped turn's work.
+    expect(again.prompt).toBe("Carry on from where this stopped.");
+    expect(log.getByText("Fix the totals")).toBeVisible();
   });
 
   it("offers no program that isn't here or is used up too", async () => {
@@ -244,6 +252,16 @@ describe("When a plan runs out", () => {
       expect(log.queryByRole("button", { name: "Carry on with Codex" })).toBeNull(),
     );
     expect(log.queryByRole("button", { name: /Antigravity/ })).toBeNull();
+  });
+
+  it("doesn't offer Atlas's own when it runs on the same used-up plans", async () => {
+    const full = [limit("Weekly limit", 100)];
+    const { log } = await limitedInCode(
+      [plan("claude", "primary", full), plan("chatgpt", "backup", full)],
+      ["atlas", "claude_code", "codex"],
+    );
+    expect(await log.findByRole("button", { name: "Try again" })).toBeVisible();
+    await waitFor(() => expect(log.queryByRole("button", { name: /^Carry on with/ })).toBeNull());
   });
 
   it("offers a user with one plan the other as a backup", async () => {

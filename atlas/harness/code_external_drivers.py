@@ -75,6 +75,9 @@ class LaunchSpec:
 
     argv: tuple[str, ...]
     initial_stdin: tuple[JsonObject, ...] = ()
+    # The whole prompt, for a program that reads it from stdin: a command line is cut at 32 KiB on
+    # Windows (8 KiB through npm's `.cmd`), and any program on the computer can read it.
+    told: str | None = None
     extra_env: Mapping[str, str] = field(default_factory=dict[str, str])
     keep_stdin_open: bool = False
 
@@ -621,6 +624,8 @@ class _AcpParser(_BaseParser):
                         )
                     )
                 ]
+            if self._cfg.external_session_id:
+                return [TurnDoneEvent(error="It can't load a conversation.", refusal="lost")]
             return [StdinWrite(_rpc("session/new", base, _ACP_SESS))]
         if req_id == _ACP_SESS:
             return self._after_session(result)
@@ -744,11 +749,11 @@ def build_driver(cfg: TurnLaunchConfig) -> tuple[LaunchSpec, DriverParser]:
     """Return `(LaunchSpec, DriverParser)` for an external `CodeHarnessDescriptor`."""
     kind = cfg.descriptor.kind
     if kind == "claude_code":
-        head = (cfg.binary, "-p", cfg.prompt, "--output-format", "stream-json", "--verbose")
+        head = (cfg.binary, "-p", "--output-format", "stream-json", "--verbose")
         tail = (*_opt("--resume", cfg.external_session_id), *_CLAUDE_MODES[cfg.approval_mode])
         argv = (*head, "--include-partial-messages", *tail, *_opt("--model", cfg.model_override))
         env = {"DISABLE_AUTOUPDATER": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}
-        return LaunchSpec(argv=argv, extra_env=env), _ClaudeCodeParser()
+        return LaunchSpec(argv=argv, extra_env=env, told=cfg.prompt), _ClaudeCodeParser()
     if kind == "codex":
         sandbox = f'sandbox_mode="{_CODEX_SANDBOX[cfg.approval_mode]}"'
         flags = ("-c", sandbox, *_opt("-m", cfg.model_override))
@@ -757,7 +762,7 @@ def build_driver(cfg: TurnLaunchConfig) -> tuple[LaunchSpec, DriverParser]:
             if cfg.external_session_id
             else (cfg.binary, "exec", "--json", "-C", cfg.workspace_root)
         )
-        return LaunchSpec(argv=(*pre, *flags, "--", cfg.prompt)), _CodexParser()
+        return LaunchSpec(argv=(*pre, *flags, "-"), told=cfg.prompt), _CodexParser()
     if kind == "pi":
         tools = ("--tools", "read,grep,find,ls") if cfg.approval_mode == "plan" else ()
         opts = (*_opt("--session", cfg.external_session_id), *_opt("--model", cfg.model_override))

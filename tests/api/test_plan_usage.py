@@ -1,5 +1,6 @@
 """`model_key.usage`: what is left of each connected plan, as its own program says it."""
 
+import asyncio
 import json
 import sys
 from collections.abc import Iterator
@@ -238,3 +239,24 @@ def test_a_codex_limit_is_named_for_how_long_it_lasts(minutes: int | None, label
     window = {"usedPercent": 3, "windowDurationMins": minutes, "resetsAt": None}
     found = plan_usage.codex_windows({"rateLimits": {"primary": window, "secondary": None}})
     assert found is not None and [each.label for each in found] == [label]
+
+
+def test_asked_twice_at_once_the_program_is_started_once(claude: Claude) -> None:
+    async def both() -> list[plan_usage.Reading | None]:
+        reads = [plan_usage.read("claude", "program", now=lambda: 1.0) for _ in range(4)]
+        return list(await asyncio.gather(*reads))
+
+    found = asyncio.run(both())
+
+    assert claude.times_asked == 1
+    assert found[0] is not None and found.count(found[0]) == 4
+
+
+def test_another_accounts_figures_go_with_it(rpc: Rpc, claude: Claude, codex: FakeCodex) -> None:
+    _connect("claude", "chatgpt")
+    rpc.call("model_key.usage", {})
+    claude.says(None)
+    rpc.call("model_key.swap_subscriptions", {"request_key": "k"})
+
+    plans = rpc.call("model_key.usage", {})["plans"]
+    assert next(each for each in plans if each["name"] == "claude")["windows"] == []

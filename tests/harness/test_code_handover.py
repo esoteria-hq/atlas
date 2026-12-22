@@ -43,7 +43,7 @@ while at < len(rest):
     if each == "--":
         words += rest[at + 1:]
         break
-    if each.startswith("-") and each not in VALUE | flags:
+    if each.startswith("-") and each not in VALUE | flags | {"-"}:
         print(f"error: unexpected argument '{each}' found", file=sys.stderr)
         sys.exit(2)
     if each in VALUE:
@@ -52,8 +52,9 @@ while at < len(rest):
         words.append(each)
     at += 1
 with open(log, "a", encoding="utf-8") as fh:
+    told = sys.stdin.read() if words[-1] == "-" else words[-1]
     fh.write(json.dumps({"by": "codex", "resumed": words[0] if resume else None,
-                         "argv": argv, "told": words[-1]}) + "\\n")
+                         "argv": argv, "told": told}) + "\\n")
 if say == "limit":
     said = "You've hit your usage limit. Try again at 3:00 PM."
     print(json.dumps({"type": "thread.started", "thread_id": "thread-1"}))
@@ -77,7 +78,7 @@ argv, log, say = sys.argv[1:], LOG, SAY
 resumed = argv[argv.index("--resume") + 1] if "--resume" in argv else None
 with open(log, "a", encoding="utf-8") as fh:
     fh.write(json.dumps({"by": "claude", "resumed": resumed, "argv": argv,
-                         "told": argv[argv.index("-p") + 1]}) + "\\n")
+                         "told": sys.stdin.read()}) + "\\n")
 def out(each): print(json.dumps(each), flush=True)
 if say == "lost" and resumed:
     print(f"No conversation found with session ID: {resumed}", file=sys.stderr, flush=True)
@@ -94,6 +95,10 @@ done = {"type": "tool_result", "tool_use_id": "t1", "content": "2 failed"}
 out({"type": "user", "message": {"content": [done]}})
 said = {"type": "text", "text": "Claude: two tests fail."}
 out({"type": "assistant", "message": {"content": [said]}})
+if say == "limit half way":
+    out({"type": "result", "is_error": True, "session_id": "claude-1",
+         "result": "You've hit your session limit \\u00b7 resets 3pm"})
+    sys.exit(1)
 out({"type": "result", "subtype": "success", "session_id": "claude-1", "is_error": False,
      "result": "Claude: two tests fail."})
 """
@@ -110,7 +115,7 @@ for raw in sys.stdin:
     asked = json.loads(raw)
     method, at = asked["method"], asked.get("id")
     if method == "initialize":
-        out({"id": at, "result": {"agentCapabilities": {"loadSession": True}}})
+        out({"id": at, "result": {"agentCapabilities": {"loadSession": say != "keeps nothing"}}})
     elif say == "signed out":
         out({"id": at, "error": {"code": -32000, "message": "Authentication required"}})
     elif method == "session/load" and say == "lost":
@@ -123,6 +128,9 @@ for raw in sys.stdin:
         with open(log, "a", encoding="utf-8") as fh:
             told = asked["params"]["prompt"][0]["text"]
             fh.write(json.dumps({"by": "agy", "told": told}) + "\\n")
+        if say == "limit":
+            out({"id": at, "error": {"code": 429, "message": "RESOURCE_EXHAUSTED: weekly"}})
+            continue
         says("Antigravity: done.")
         out({"id": at, "result": {"stopReason": "end_turn"}})
 """
@@ -285,6 +293,54 @@ async def test_a_used_up_plan_says_so_and_the_next_program_has_the_question(
     assert stopped.status == "error" and stopped.reason == "model_busy"
     assert stopped.error is not None
     assert stopped.error.startswith(f"{name} has reached its plan's usage limit")
+    assert f"{name} said: You've hit your" in stopped.error
+
+
+async def test_what_was_done_before_the_limit_goes_to_the_next_program(
+    chat: Chat, programs: Programs
+) -> None:
+    programs.says("claude", "limit half way")
+    assert (await chat.ask("Fix the totals")).status == "error"
+    chat.switch("codex")
+    await chat.ask("Carry on from where this stopped.")
+
+    told = programs.turns[1]["told"]
+    assert "Fix the totals" in told
+    assert "- `pytest -q`: Ran command" in told and "Claude: two tests fail." in told
+
+
+async def test_a_turn_the_program_refused_is_told_again(chat: Chat, programs: Programs) -> None:
+    chat.switch("antigravity")
+    programs.says("agy", "limit")
+    assert (await chat.ask("Fix the totals")).reason == "model_busy"
+    programs.says("agy", "")
+    await chat.ask("Go on now")
+
+    assert "Fix the totals" in programs.turns[1]["told"]
+
+
+async def test_a_program_that_keeps_no_conversations_hears_all_of_it_each_time(
+    chat: Chat, programs: Programs
+) -> None:
+    programs.says("agy", "keeps nothing")
+    chat.switch("antigravity")
+    await chat.ask("Fix the totals")
+    await chat.ask("And the tests")
+    await chat.ask("Go on")
+
+    assert all("Fix the totals" in each["told"] for each in programs.turns)
+    assert "And the tests" in programs.turns[2]["told"]
+
+
+async def test_the_chat_never_shows_in_the_programs_command_line(
+    chat: Chat, programs: Programs
+) -> None:
+    await chat.ask("The offer is 4.2 million")
+    chat.switch("codex")
+    await chat.ask("Go on")
+
+    assert not [each for each in programs.turns if "4.2 million" in json.dumps(each["argv"])]
+    assert "4.2 million" in programs.turns[1]["told"]
 
 
 async def test_a_resumed_acp_conversation_is_not_written_again(
@@ -353,6 +409,12 @@ def test_which_program_takes_which_model() -> None:
         ("no rollout found for thread id 0000 (code -32600)", "lost"),
         ("Edited the rate table", None),
         ("The file has a limit of 200 lines", None),
+        ("OSError: [Errno 122] Disk quota exceeded", None),
+        ("src/RateLimiter.ts:12 is not a function", None),
+        ("You are not logged in to GitHub. Run gh auth login", None),
+        ("Not logged in · Please run /login", "signed_out"),
+        ("unexpected status 401 Unauthorized: Missing bearer", "signed_out"),
+        ("RESOURCE_EXHAUSTED: weekly", "limit"),
     ],
 )
 def test_why_a_program_refused(said: str, why: str | None) -> None:
@@ -367,7 +429,7 @@ def test_a_long_record_keeps_the_first_ask_and_the_newest_work() -> None:
     long = [Message("assistant", f"Part {at}. " + "x" * 2_000) for at in range(40)]
     history = _stored(Message("user", "Build the importer"), *long, Message("user", "Go on"))
 
-    told = code_handover.prompt(history, "Go on", seen_through=None)
+    told = code_handover.prompt(history, "Go on", seen_through=0)
 
     assert len(told) < code_handover.MOST + 2_000
     assert "Build the importer" in told and "Part 39." in told and "Part 3." not in told
@@ -394,7 +456,7 @@ def test_a_file_that_failed_to_change_is_not_named_as_changed() -> None:
         *edit("2", "b.py", ok=False),
         Message("user", "On"),
     )
-    told = code_handover.prompt(history, "On", seen_through=None)
+    told = code_handover.prompt(history, "On", seen_through=0)
 
     assert "<files_changed>\na.py\n</files_changed>" in told
     assert "- Failed to edit b.py" in told

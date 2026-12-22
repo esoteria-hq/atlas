@@ -20,6 +20,7 @@ import { attempt } from "../../lib/attempt";
 import { ERRORS } from "../../store/chat-transcript";
 import { useNavigator } from "../../store/nav";
 import type { AskAgain } from "./AnswerKeys";
+import { useChatStores } from "./chat-context";
 import { useSessionId } from "./FileCards";
 
 const LEGACY_PREFIX = /^Atlas couldn't finish this reply\.\s*/i;
@@ -84,14 +85,19 @@ function describeReplyError(raw: string): DescribedError {
 const HANDED_TO = ["claude_code", "codex", "antigravity", "atlas"];
 const MOST_OFFERED = 2;
 
+/** Said for the user when they press to carry on. Never their question asked again: that takes back
+ * what the stopped turn had already done, which the next program is to be told of. */
+const CARRY_ON = "Carry on from where this stopped.";
+
 interface CarryOn {
   readonly label: string;
   readonly run: () => Promise<void>;
 }
 
 /** At a coding program's limit, the others on this computer that can go on with the same work, each
- * one press: the chat switches to it and asks again, and it is told all that was done. */
+ * one press: the chat switches to it, and it is told all that was done. */
 function useOtherPrograms(limited: boolean, askAgain: AskAgain | null): readonly CarryOn[] {
+  const { chat } = useChatStores();
   const sessionId = useSessionId();
   const bound = useCodeSession(limited ? sessionId : null).data;
   const update = useCodeSessionUpdate();
@@ -100,7 +106,11 @@ function useOtherPrograms(limited: boolean, askAgain: AskAgain | null): readonly
   const installed = useCodeHarnesses(sessionId, offered).data ?? [];
   const plans = usePlanUsage(["claude", "chatgpt"], offered)?.plans ?? [];
   if (!offered || !sessionId) return [];
-  const hasRoom = (id: string) => !isUsedUp(planNamed(plans, PLAN_OF_PROGRAM[id]));
+  const chats = plans.filter((plan) => plan.role !== "program");
+  const hasRoom = (id: string) =>
+    id === "atlas"
+      ? chats.length === 0 || chats.some((plan) => !isUsedUp(plan))
+      : !isUsedUp(planNamed(plans, PLAN_OF_PROGRAM[id]));
   return HANDED_TO.filter((id) => id !== harness && hasRoom(id))
     .flatMap((id) => installed.filter((each) => each.id === id && each.installed !== false))
     .slice(0, MOST_OFFERED)
@@ -110,8 +120,8 @@ function useOtherPrograms(limited: boolean, askAgain: AskAgain | null): readonly
         const moved = await attempt(
           update.mutateAsync({ session_id: sessionId, harness: each.id }),
         );
-        if (moved.ok) askAgain.run();
-        else toast(`Atlas couldn't switch: ${reason(moved.error)}`);
+        if (!moved.ok) toast(`Atlas couldn't switch: ${reason(moved.error)}`);
+        else if (!chat.send(CARRY_ON)) toast("Atlas can't take that yet. Press it again.");
       },
     }));
 }

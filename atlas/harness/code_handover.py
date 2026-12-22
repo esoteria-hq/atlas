@@ -8,8 +8,7 @@ from typing import cast
 
 from atlas.store.sessions import JsonObject, Message, StoredMessage, ToolCall
 
-# The whole record, in characters: about 6,000 tokens, and within the longest single argument a
-# program can be started with (128 KiB on Linux, 32 KiB for a whole command line on Windows).
+# The whole record, in characters: about 6,000 tokens.
 MOST = 20_000
 _MOST_ASKED = 4_000
 _MOST_SAID = 2_500
@@ -46,21 +45,20 @@ def last_ask(history: Sequence[StoredMessage]) -> int | None:
     )
 
 
-def prompt(history: Sequence[StoredMessage], ask: str, *, seen_through: int | None) -> str:
+def prompt(history: Sequence[StoredMessage], ask: str, *, seen_through: int) -> str:
     """`ask` as the program is told it: alone when it has read all that came before, else after the
-    record of what it missed. `seen_through` is the last message it read, None when it is new to
+    record of what it missed. `seen_through` is the last message it read, 0 when it is new to
     the chat."""
     asked_at = last_ask(history)
     missed = [
         each.message
         for each in history
-        if (seen_through is None or each.id > seen_through)
-        and (asked_at is None or each.id < asked_at)
+        if each.id > seen_through and (asked_at is None or each.id < asked_at)
     ]
     record = _record(missed)
     if not record:
         return ask
-    opening = _TAKING_OVER if seen_through is None else _BACK_AGAIN
+    opening = _BACK_AGAIN if seen_through else _TAKING_OVER
     files = _files_changed(missed)
     changed = [f"<files_changed>\n{'\n'.join(files)}\n</files_changed>"] if files else []
     return "\n\n".join(

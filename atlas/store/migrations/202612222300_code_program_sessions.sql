@@ -1,6 +1,8 @@
 -- Each coding program that worked in an Atlas Code chat keeps its own conversation. One row a
 -- program, with how far into the chat it has read, so switching to another and back carries on
--- from where each stopped. An imported chat's row names the conversation it came from.
+-- from where each stopped. An imported chat's row names the conversation it came from, read up to
+-- where Atlas's own work in the chat (every message with a task) began.
+-- `code_sessions.external_session_id` stays, unread, for the release before; a later one drops it.
 CREATE TABLE code_program_sessions (
     session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
     harness TEXT NOT NULL,
@@ -23,11 +25,16 @@ SELECT
         WHEN external_session_id LIKE 'import:codex:%' THEN substr(external_session_id, 14)
         ELSE external_session_id
     END,
-    COALESCE((SELECT MAX(id) FROM messages WHERE messages.session_id = code_sessions.session_id), 0),
+    COALESCE((
+        SELECT MAX(id) FROM messages
+        WHERE messages.session_id = code_sessions.session_id
+        AND (external_session_id NOT LIKE 'import:%' OR messages.id < COALESCE((
+            SELECT MIN(own.id) FROM messages AS own
+            WHERE own.session_id = code_sessions.session_id AND own.task_id IS NOT NULL
+        ), messages.id + 1))
+    ), 0),
     updated_at
 FROM code_sessions
 WHERE external_session_id IS NOT NULL
 AND (harness <> 'atlas' OR external_session_id LIKE 'import:claude:%'
      OR external_session_id LIKE 'import:codex:%');
-
-ALTER TABLE code_sessions DROP COLUMN external_session_id;
