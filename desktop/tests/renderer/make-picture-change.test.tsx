@@ -356,7 +356,7 @@ it("asks for what Atlas added to go, beside what was typed, several in one chang
     screen.getByText("Atlas added these itself. Check them before it goes out:"),
   ).toBeVisible();
   const box = screen.getByRole("textbox", { name: "Say what to change" });
-  await user.type(box, "make the sun bigger.");
+  await user.type(box, "make the sun bigger");
   await user.click(screen.getByRole("button", { name: "Take out Doors 5.30pm" }));
   await user.click(screen.getByRole("button", { name: "Take out For 40" }));
   await user.click(screen.getByRole("button", { name: "Take out For 40" }));
@@ -370,6 +370,7 @@ it("asks no more about what Atlas added once the user says it is right", async (
   expect(screen.getByText("Atlas added this itself. Check it before it goes out:")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "It's right" }));
   expect(screen.queryByRole("button", { name: "Take out Doors 5.30pm" })).toBeNull();
+  await waitFor(() => expect(document.querySelector("[data-pointed-picture]")).toHaveFocus());
   await railTo(user, "Home");
   await waitFor(() => expect(document.querySelector("[data-piece-open]")).toBeNull());
   await railTo(user, "Make");

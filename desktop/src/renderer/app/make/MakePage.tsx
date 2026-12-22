@@ -543,8 +543,9 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
                 onTakeOut={(line) => {
                   const ask = MAKE_WORDS.takeOut(line);
                   // Said beside whatever is typed already, so several can go in one change.
-                  if (!changeWords.includes(ask))
-                    setChangeWords([changeWords.trim(), ask].filter(Boolean).join(" "));
+                  const typed = changeWords.trim();
+                  const ended = !typed || /[.!?”]$/.test(typed) ? typed : `${typed}.`;
+                  if (!typed.includes(ask)) setChangeWords([ended, ask].filter(Boolean).join(" "));
                   focusBoxEnd();
                 }}
                 box={changeBox}

@@ -71,9 +71,12 @@ _MOST = 12
 _LONGEST = 90
 
 
-def not_given(shown: Sequence[str], said: Iterable[str]) -> list[str]:
+def not_given(
+    shown: Sequence[str], said: Iterable[str], *, listed: Sequence[str] = ()
+) -> list[str]:
     """The lines of the picture's words (`shown`) with a figure, date or address that is nowhere in
-    what the user `said`, in order. Numbers that only count the picture's own steps are no claim."""
+    what the user `said`, and those `listed` before that still show, in order. Numbers that only
+    count the picture's own steps are no claim."""
     typed = list(said)
     given = {fact for words in typed for fact in _facts(words) | _meant(words)}
     digits = " ".join(re.sub(r"\D", "", words) for words in typed)
@@ -81,7 +84,8 @@ def not_given(shown: Sequence[str], said: Iterable[str]) -> list[str]:
     lines = (
         line
         for line in shown
-        if line not in steps and _facts(_without_phones(line, digits)) - given
+        if line[:_LONGEST] in listed
+        or (line not in steps and _facts(_without_phones(line, digits)) - given)
     )
     return [line[:_LONGEST] for line in dict.fromkeys(lines)][:_MOST]
 

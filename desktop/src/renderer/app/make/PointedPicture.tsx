@@ -30,7 +30,7 @@ const VEIL = 96;
 const MOST_NAMED_KEYS = 12;
 const NONE: ReadonlySet<string> = new Set();
 
-const focusPicture = () =>
+export const focusPicture = () =>
   document.querySelector<HTMLElement>("[data-pointed-picture]")?.focus({ preventScroll: true });
 
 /** A new version takes the old one's place, and the focus that went with it. */

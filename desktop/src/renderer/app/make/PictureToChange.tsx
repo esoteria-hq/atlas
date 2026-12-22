@@ -7,6 +7,7 @@ import { useEngine } from "../../api/engine-context";
 import { chatOf } from "../../api/published-files";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
+import { nextFrame } from "../../lib/timers";
 import { useNow } from "../../lib/use-now";
 import { type QueuedComment, ReviewCommentsTray } from "../files/ReviewCommentsTray";
 import { StatusLine } from "../session";
@@ -15,7 +16,7 @@ import type { Changing } from "./change-piece";
 import { useLastWords } from "./last-words";
 import { MAKE_WORDS, SO_FAR_EVERY_MS, soFar } from "./make-words";
 import { picturePartsQuery } from "./picture-parts";
-import { PointedPicture } from "./PointedPicture";
+import { focusPicture, PointedPicture } from "./PointedPicture";
 import { sayRight, useUnsettled } from "./right-facts";
 
 /** What the picture states that the user never said: each can be asked to go, or all be right. */
@@ -41,7 +42,7 @@ function NotGiven({
           aria-label={MAKE_WORDS.takeOutKey(line)}
           onClick={() => onTakeOut(line)}
         >
-          <span className="max-w-[220px] truncate">{line}</span>
+          <span className="max-w-[170px] truncate">{line}</span>
           <Icon name="x" size="xs" />
         </Button>
       ))}
@@ -135,7 +136,10 @@ export function PictureToChange({
               <NotGiven
                 lines={notGiven}
                 onTakeOut={onTakeOut}
-                onRight={() => sayRight(queries, chatOf(file), notGiven)}
+                onRight={() => {
+                  sayRight(queries, chatOf(file), notGiven);
+                  nextFrame(focusPicture);
+                }}
               />
             )
           ) : (

@@ -71,3 +71,9 @@ def test_something_said_anywhere_in_the_chat_counts() -> None:
     assert (
         not_given(["Saturday 13 June"], ["a party on 12 June", "it's Saturday 13 June now"]) == []
     )
+
+
+def test_a_listed_fact_stays_listed_until_it_is_gone() -> None:
+    said = ["a poster for our dinner", "Take out “Call 555 0142”. Take out “12 March”."]
+    listed = ["Call 555 0142", "12 March"]
+    assert not_given(["Our dinner", "Call 555 0142"], said, listed=listed) == ["Call 555 0142"]

@@ -291,7 +291,8 @@ async def _changed(before: bytes, after: str, parts: _Parts) -> JsonObject | str
 
 def _not_given(draft: _Draft, drawn: _Drawn, context: ToolContext) -> list[str]:
     """The lines of the picture that state something the user never said: not in this chat, in
-    what they asked of this task, nor in the chat the picture this changes was asked for in."""
+    what they asked of this task, nor in the chat the picture this changes was asked for in. One
+    already listed stays so while it shows, since asking for it to go is no way of giving it."""
     chats = [context.session_id, draft.asked_in]
     said: list[str] = []
     if (task := context.run_state.task) is not None:
@@ -300,7 +301,7 @@ def _not_given(draft: _Draft, drawn: _Drawn, context: ToolContext) -> list[str]:
         said += [task.instruction, first.instruction]
     for chat in dict.fromkeys(filter(None, chats)):
         said += typed_words.in_chat(context.database, chat)
-    return not_given(drawn.words, said)
+    return not_given(drawn.words, said, listed=draft.listed)
 
 
 def _faults(drawing: str, drawn: _Drawn) -> JsonObject:
