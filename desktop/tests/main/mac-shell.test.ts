@@ -11,9 +11,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { answerer, DeviceRefused } from "../../src/main/device/asks";
+import { sigkill } from "../../src/main/mac-commands/family";
 import { macShell, type MacShell, shellOf, stopTree } from "../../src/main/mac-commands/shell";
+import { leavesAProgram, missTheGroupOnce, stillRunning } from "./processes";
 
 // Real processes: through /bin/sh, as CI's Linux runs them (the app uses zsh on a Mac), and
 // through PowerShell on Windows, as the app runs them there.
@@ -70,6 +72,7 @@ beforeEach(() => {
 afterEach(
   async () => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
     const stopping = shells.splice(0);
     for (const each of stopping) each.stopAll();
     // Windows keeps a folder that is a process's working folder until that process has ended,
@@ -234,6 +237,25 @@ describe("commands that change the computer", { timeout: 90_000 }, () => {
       },
       { timeout: PROCESS_SECONDS * 1000 },
     );
+    await foreground;
+  });
+
+  it.skipIf(WINDOWS)("ends a program its first signal missed when Atlas quits", async () => {
+    const { handlers, stopAll } = shell();
+    const file = join(home, "left");
+    const foreground = handlers["commands.shell"]({
+      command: leavesAProgram(file),
+      seconds: 120,
+      background: false,
+      cwd: null,
+    });
+    const left = await pidWritten(file);
+    onTestFinished(() => sigkill(left));
+    missTheGroupOnce();
+
+    stopAll();
+
+    expect(await stillRunning(left)).toBe(false);
     await foreground;
   });
 

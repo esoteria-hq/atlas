@@ -3,12 +3,14 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import type { CodingRelay, CodingStartParams } from "../../src/contract/generated";
 import { PROGRAMS } from "../../src/main/coding-jobs/programs";
 import { foundBy } from "../../src/main/coding-jobs/user-tools";
+import { sigkill } from "../../src/main/mac-commands/family";
 import {
   BRANCH,
+  childOfAJobAtlasQuit,
   files,
   git,
   JOB,
@@ -134,6 +136,13 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("coding jobs on this Mac", { timeout: 30_000
     expect(await stillRunning(child)).toBe(false);
     expect(ended.map((each) => each.state)).toEqual(["stopped"]);
     expect(runner.busy()).toBe(false);
+  });
+
+  it("leaves nothing its coding agent ran in a process group of its own when Atlas quits", async () => {
+    const child = await childOfAJobAtlasQuit("apart");
+    onTestFinished(() => sigkill(child));
+
+    expect(await stillRunning(child)).toBe(false);
   });
 
   const THIRD = "job-0123456789abcdef0123456b";

@@ -1,9 +1,10 @@
 // Commands on this Mac, each run in zsh inside sandbox-exec's box.
-import { existsSync, mkdtempSync, realpathSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { boxProfile } from "../../src/main/mac-commands/box";
+import { sigkill } from "../../src/main/mac-commands/family";
 import {
   macCommands,
   type ProcessRun,
@@ -11,7 +12,13 @@ import {
   runProcess,
 } from "../../src/main/mac-commands/run";
 import { answerer, DeviceRefused } from "../../src/main/device/asks";
-import { LEAVES_ITS_SESSION, stillRunning } from "./processes";
+import {
+  LEAVES_ITS_SESSION,
+  leavesAProgram,
+  leavesAProgramApart,
+  missTheGroupOnce,
+  stillRunning,
+} from "./processes";
 import { ON_WINDOWS } from "./posix-only";
 
 const HOME = "/Users/dana";
@@ -330,6 +337,8 @@ describe("the box's profile", () => {
 });
 
 describe.skipIf(ON_WINDOWS)("running a process", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   const sh = (script: string, seconds = 5, keepBytes = 1024 * 1024, signal?: AbortSignal) =>
     runProcess("/bin/sh", ["-c", script], {
       cwd: tmpdir(),
@@ -382,6 +391,33 @@ describe.skipIf(ON_WINDOWS)("running a process", () => {
     expect(Date.now() - started).toBeLessThan(4000);
     expect(ran.timedOut).toBe(true);
     expect(await stillRunning(Number(ran.output.trim()))).toBe(false);
+  });
+
+  const stoppedAfterStarting = async (command: (file: string) => string) => {
+    const file = join(realpathSync(mkdtempSync(join(tmpdir(), "atlas-left-"))), "pid");
+    const controller = new AbortController();
+    const running = sh(command(file), 60, 1024, controller.signal);
+    while (!existsSync(file)) await new Promise((resolve) => setTimeout(resolve, 25));
+    const pid = Number(readFileSync(file, "utf8"));
+    onTestFinished(() => sigkill(pid));
+    return { pid, stop: () => (controller.abort(), running) };
+  };
+
+  it("stops a program its first signal missed", async () => {
+    const { pid, stop } = await stoppedAfterStarting(leavesAProgram);
+    missTheGroupOnce();
+
+    await stop();
+
+    expect(await stillRunning(pid)).toBe(false);
+  });
+
+  it("stops a program left in a process group of its own", async () => {
+    const { pid, stop } = await stoppedAfterStarting(leavesAProgramApart);
+
+    await stop();
+
+    expect(await stillRunning(pid)).toBe(false);
   });
 
   it("gives a character that falls where the kept start ends whole", async () => {
