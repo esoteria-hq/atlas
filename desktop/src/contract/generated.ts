@@ -7295,6 +7295,7 @@ export interface PictureParts {
   columns: number;
   rows: number;
   runs: number[];
+  not_given?: string[];
 }
 
 /** A picture's parts; None for one not drawn in code, or drawn with nothing named. */
@@ -7323,8 +7324,9 @@ export interface PictureDraftResult {
 
 /**
  * The picture in base64 (a JPEG when its PNG is too big to send), what a user can point at in
- * it, and what went wrong drawing it: the page's own `errors`, the words the picture's edge cuts
- * off, and whether the page said it was still drawing (`window.drawing`) when time ran out.
+ * it, the `words` it shows, a line each, and what went wrong drawing it: the page's own `errors`,
+ * the words the picture's edge cuts off, and whether the page said it was still drawing
+ * (`window.drawing`) when time ran out.
  */
 export interface PictureRenderResult {
   media_type: DrawnPictureType;
@@ -7333,6 +7335,7 @@ export interface PictureRenderResult {
   cut_off: string[];
   unfinished: boolean;
   parts?: PictureParts | null;
+  words?: string[];
 }
 
 export type DrawingMethod = "canvas.render" | "picture.render";

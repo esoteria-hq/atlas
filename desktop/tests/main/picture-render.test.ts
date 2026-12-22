@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { answerer } from "../../src/main/device/asks";
 import { PICTURE_FACES, withPictureFonts } from "../../src/main/picture-fonts";
 import { offscreenPictureRenderer, pictureRenderHandler } from "../../src/main/picture-render";
+import { WORDS } from "../../src/main/picture-words";
 import { SealedPages } from "../../src/main/sealed-pages";
 
 type Said = (event: { level: string; message: string }) => void;
@@ -13,6 +14,7 @@ const page = vi.hoisted(() => ({
   png: new Uint8Array([137, 80, 78, 71]),
   says: [] as { level: string; message: string }[],
   settled: { unfinished: false, cutOff: [] as string[] },
+  words: [] as unknown,
   options: null as null | Record<string, unknown>,
   size: { width: 1800, height: 2400 },
   destroyed: 0,
@@ -31,7 +33,7 @@ vi.mock("electron", () => ({
       loadURL: async () => {
         for (const each of page.says) this.said(each);
       },
-      executeJavaScript: async () => page.settled,
+      executeJavaScript: async (script: string) => (script === WORDS ? page.words : page.settled),
       capturePage: async () => ({
         getSize: () => page.size,
         toPNG: () => Buffer.from(page.png),
@@ -63,8 +65,17 @@ describe("picture.render", () => {
       errors: [],
       cut_off: [],
       unfinished: false,
+      words: [],
     });
     expect(page.destroyed).toBe(before + 1);
+  });
+
+  it("says the words the picture shows, and takes nothing else a page's scripts may answer", async () => {
+    page.words = ["Summer party", 7, "", null, "x".repeat(300)];
+    expect((await draw()).words).toEqual(["Summer party", "x".repeat(200)]);
+    page.words = { forged: true };
+    expect((await draw()).words).toEqual([]);
+    page.words = [];
   });
 
   it("tells the page's errors, but not Chromium's line about the sealed policy", async () => {

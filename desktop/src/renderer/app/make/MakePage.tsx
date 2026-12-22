@@ -81,6 +81,7 @@ import {
 } from "./make-words";
 import { type Piece, pieceHolding, piecesFrom, waitingMakes } from "./pieces";
 import { PieceView } from "./PieceView";
+import { picturePartsQuery } from "./picture-parts";
 import { PointedPicture } from "./PointedPicture";
 import { MAKE_READS, type MakeReads, useServedKinds } from "./served";
 import { newestOf, SiteView, useSite } from "./sites";
@@ -555,6 +556,10 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
                 notChanged={aside.notChanged}
                 quiet={!!writing || hasWords}
                 onOpenChat={() => navigator.go("session", { id: chatOf(shownFile) })}
+                onSay={(said) => {
+                  setChangeWords(said);
+                  focusBoxEnd();
+                }}
                 box={changeBox}
               />
             ) : null
@@ -678,6 +683,27 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   );
 }
 
+/** What the picture states that the user never said, each a press away from being taken out. */
+function NotGiven({ lines, onSay }: { lines: readonly string[]; onSay: (said: string) => void }) {
+  return (
+    <div data-not-given="" className="flex flex-wrap items-center gap-1.5 text-meta text-ink">
+      <span>{MAKE_WORDS.notGiven}</span>
+      {lines.map((line) => (
+        <button
+          key={line}
+          type="button"
+          data-raw="chip"
+          aria-label={MAKE_WORDS.takeOutKey(line)}
+          onClick={() => onSay(MAKE_WORDS.takeOut(line))}
+          className="inline-flex h-7 max-w-[260px] items-center rounded-full bg-paper-2 px-3 text-faint font-medium text-ink-2 shadow-(--shadow-line) transition-colors duration-150 hover:text-ink hover:shadow-(--shadow-edge) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        >
+          <span className="truncate">{line}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** The opened picture, what is pinned on it, and the box that changes it, all in one place. What
  * a change replaces keeps its room until the change is done, so the picture never moves. */
 function PictureToChange({
@@ -693,6 +719,7 @@ function PictureToChange({
   notChanged,
   quiet,
   onOpenChat,
+  onSay,
   box,
 }: {
   file: ArtifactView;
@@ -709,10 +736,13 @@ function PictureToChange({
   /** Another key than Apply is the one to press next. */
   quiet: boolean;
   onOpenChat: () => void;
+  /** Puts words in the box that changes the picture, for the user to send. */
+  onSay: (said: string) => void;
   box: ReactNode;
 }) {
   const now = useNow(SO_FAR_EVERY_MS);
   const said = useLastWords(chatOf(file), notChanged === MAKE_WORDS.notChanged);
+  const notGiven = useQuery(picturePartsQuery(useEngine(), file.id)).data?.not_given ?? [];
   return (
     <div className="flex w-full min-w-0 flex-col items-center gap-4">
       <PointedPicture
@@ -750,6 +780,8 @@ function PictureToChange({
               onClear={() => onRemove(new Set(comments.map((comment) => comment.id)))}
               onApply={onApply}
             />
+          ) : notGiven.length > 0 ? (
+            !notChanged && <NotGiven lines={notGiven} onSay={onSay} />
           ) : (
             !notChanged && <p className="m-0 text-meta text-ink-3">{MAKE_WORDS.pointAtIt}</p>
           )}

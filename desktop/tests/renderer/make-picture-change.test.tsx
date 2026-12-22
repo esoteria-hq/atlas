@@ -2,7 +2,7 @@
 // pin there and go together, and the new version shows when it lands.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { TaskView } from "../../src/contract/generated";
+import type { PictureParts, TaskView } from "../../src/contract/generated";
 import { MAKING_EVERY_MS } from "../../src/renderer/app/make/MakePage";
 import { FakeEngine } from "./fake-engine";
 import { makeTask, openMake, publish, sentIn, tiles } from "./make-world";
@@ -30,11 +30,11 @@ const job = (engine: FakeEngine, id: string, over: Partial<TaskView>) => {
   engine.tasks.set(id, { ...task, id, ...over });
 };
 
-async function openBoy(engine = new FakeEngine()) {
+async function openBoy(engine = new FakeEngine(), parts: PictureParts = PARTS) {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const file = publish(engine, { name: "boy.png", session_id: CHAT, created_at: MADE_AT });
   engine.handlers["artifact.picture_parts"] = ({ id }, { answer }) =>
-    answer({ parts: id === file.id ? PARTS : null });
+    answer({ parts: id === file.id ? parts : null });
   engine.seed(CHAT, [["rep", "a boy in a field"]]);
   job(engine, "made-it", { created_at: MADE_AT - 100 });
   const window = await openMake(engine);
@@ -347,4 +347,14 @@ it("says Atlas has a question about the change, and shows the version its answer
   await act(() => vi.advanceTimersByTimeAsync(MAKING_EVERY_MS * 2));
   await waitFor(() => expect(versions()).toEqual(["v1", "v2"]));
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("shows what Atlas added that nobody gave it, and a press asks for it to go", async () => {
+  const engine = new FakeEngine();
+  const { user } = await openBoy(engine, { ...PARTS, not_given: ["Doors 5.30pm"] });
+  expect(screen.getByText(/^Atlas added these itself/)).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Take out Doors 5.30pm" }));
+  const box = screen.getByRole("textbox", { name: "Say what to change" });
+  expect(box).toHaveValue("Take out “Doors 5.30pm”.");
+  await waitFor(() => expect(box).toHaveFocus());
 });

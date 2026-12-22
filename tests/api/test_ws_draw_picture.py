@@ -178,6 +178,24 @@ def test_a_placed_picture_must_be_one_the_chat_reaches(client: TestClient, draw:
     assert "No picture 'nobodys'" in out["error"]
 
 
+def test_a_fact_the_user_never_gave_is_pointed_out_and_said_when_it_stays(
+    client: TestClient, rpc: Rpc, draw: Draw
+) -> None:
+    parts = {"names": ["date"], "within": [0], "columns": 1, "rows": 1, "runs": [1, 1]}
+    # The user asked for "a poster for our dinner".
+    shown = {**DRAWN, "words": ["Our dinner", "12 March, 7pm"], "parts": parts}
+    with mac_on_the_line(client) as mac:
+        first = draw(mac, {"html": PAGE}, shown, look="Fine.")
+        assert first["facts_to_check"]["lines"] == ["12 March, 7pm"]
+        kept = draw(mac, {"drawing": first["drawing"], "finish": True}, shown)
+        assert kept["not_in_their_words"] == ["12 March, 7pm"]
+        found = rpc.call("artifact.picture_parts", {"id": kept["file"]["id"]})["parts"]
+        assert found["not_given"] == ["12 March, 7pm"]
+
+        # An app from before the words were sent, or a picture with nothing of the kind.
+        assert "facts_to_check" not in draw(mac, {"html": PAGE}, DRAWN, look="Fine.")
+
+
 def _asked(rpc: Rpc, model: FakeOpenAI, **said: object) -> Json:
     """What GenerateImage answers a chat that asks for a fox."""
     call_id = f"make-{len(model.requests)}"

@@ -84,6 +84,9 @@ export const MAKE_WORDS = {
   copiedPicture: "Copied. Paste it anywhere.",
   copyFailed: "Atlas couldn't copy this picture.",
   notChanged: "Atlas didn't change it.",
+  notGiven: "Atlas added these itself. Check them before it goes out:",
+  takeOut: (line: string) => `Take out “${line}”.`,
+  takeOutKey: (line: string) => `Take out ${line}`,
   // The picture viewer's own words (app/files/PictureViewer.tsx).
   openingPicture: "Opening the picture",
   pictureFailed: "Atlas couldn't open this picture.",
