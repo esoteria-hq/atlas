@@ -33,7 +33,7 @@ import {
 } from "../../contract/generated";
 import type { DeviceHandlers } from "../device/asks";
 import { DeviceRefused } from "../device/asks";
-import { sigkill, stopFamily } from "../mac-commands/family";
+import { stopFamily, stopFamilyNow } from "../mac-commands/family";
 import { stopStrays, stopStraysNow } from "./strays";
 import { NoBox, type BoxedJob, inBox, type JobBox } from "./job-box";
 import { served, tell } from "./atlas-agent-turns";
@@ -779,7 +779,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       for (const state of live.values()) {
         state.halted ??= "quit";
         const pid = state.child?.pid;
-        for (const target of pid === undefined ? [] : [-pid, pid]) sigkill(target);
+        if (pid !== undefined) stopFamilyNow(pid);
         strays?.now(placesOf(state.kept.job_id));
       }
     },

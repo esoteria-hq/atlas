@@ -2,6 +2,7 @@
 // Finder gets launchd's short PATH, without Homebrew's tools or `~/.local/bin`.
 import { spawn } from "node:child_process";
 import { posix } from "node:path";
+import { stopWhatIsLeft } from "./mac-commands/family";
 
 export type Environment = Record<string, string | undefined>;
 
@@ -42,6 +43,7 @@ export function loginEnvironment(
         } catch {
           child.kill();
         }
+        stopWhatIsLeft(child.pid);
       } else {
         child.kill();
       }
