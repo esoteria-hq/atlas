@@ -10,7 +10,7 @@ You have no image model, so you draw in code. Done well, nobody asks how it was 
 
 ## 1. Decide before you draw
 
-The user is waiting beside an empty tile. Settle these in a few lines of thought, then write the page at once: a rough draft you can see teaches more in ten seconds than minutes of planning, and the looks are there to catch what is off. Don't rehearse the code or work out coordinates in your head; let functions, loops and named points do the arithmetic. In this order:
+Settle these in your head, in this order, before any code:
 
 1. **The idea.** One sentence a stranger would say on seeing it. Find the one thing that makes this picture theirs: a detail of the place, trade or joke. The first idea is the one everybody has; look at two more. Keep the odd one only if it still reads in a second: a plain idea that lands beats a clever one that needs explaining.
 2. **The medium.** Name something real that could have made it: a two-ink screenprint, cut paper, a studio photograph, an engraving, gouache, an enamel sign. Pick it for this subject. "Flat vector with soft gradients" is what you do when you haven't chosen.
