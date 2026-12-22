@@ -25,6 +25,11 @@ export function ImagePane() {
 
   const settle = (next: ImageView) => queries.setQueryData(IMAGE_KEY, next);
   const active = view.models.find((m) => m.id === view.chosen) ?? null;
+  const without = view.on_plan
+    ? "Your ChatGPT plan · gpt-image-2"
+    : view.draws
+      ? "Atlas draws pictures itself, in code"
+      : null;
 
   return (
     <>
@@ -34,13 +39,11 @@ export function ImagePane() {
           <span className="truncate text-body font-medium text-ink">
             {active
               ? `${active.provider.name} · ${active.model || active.name}`
-              : view.draws
-                ? "Atlas draws pictures itself, in code"
-                : "Not configured"}
+              : (without ?? "Not configured")}
           </span>
         </div>
-        <StatusDot tone={active || view.draws ? "ok" : "muted"}>
-          {active ? "Connected" : view.draws ? "On" : "Inactive"}
+        <StatusDot tone={active || without ? "ok" : "muted"}>
+          {active ? "Connected" : without ? "On" : "Inactive"}
         </StatusDot>
       </div>
 
