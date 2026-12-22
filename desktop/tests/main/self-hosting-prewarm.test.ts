@@ -2,6 +2,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { stopWhatIsLeft } from "../../src/main/mac-commands/family";
 import type { SetUp } from "../../src/shared/self-hosting";
 import {
   createInstallerHarness,
@@ -296,6 +297,7 @@ describe("prewarming an upcoming engine update in the background", () => {
       const killedRun = setUp.prewarm(COMMIT_A);
       const killedPid = await waitForPid(killed.pidFile);
       process.kill(-killedPid, "SIGKILL");
+      stopWhatIsLeft(killedPid);
       await killedRun;
       expect(logged.join("\n")).toContain("exited SIGKILL");
 
