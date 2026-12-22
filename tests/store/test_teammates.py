@@ -67,7 +67,7 @@ def test_primary_seeding_is_idempotent_and_claims_unassigned_routines(
     assert orphan.teammate_id is None
 
     primary = teammates.ensure_primary(database, now=NOW)
-    assert primary.name == "Primary"
+    assert primary.name == "Atlas"
     assert primary.label == "Primary"
     assert primary.avatar_color == "ink"
     assert primary.is_primary is True

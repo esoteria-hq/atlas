@@ -389,7 +389,7 @@ async def test_a_take_with_no_key_leaves_one_warning_saying_so(
     assert "closed There is no Deepgram key" in line.getMessage()
 
 
-async def test_defaults_to_multilingual_auto_detect_when_no_language_is_set(
+async def test_defaults_to_english_and_uses_multi_when_auto_is_configured(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("ATLAS_HOME", str(tmp_path))
@@ -405,4 +405,16 @@ async def test_defaults_to_multilingual_auto_detect_when_no_language_is_set(
         stream = await stt.open()
         await stream.finish()
 
-    assert parse_qs(urlsplit(fake.paths[0]).query)["language"] == ["multi"]
+        (tmp_path / "config.yaml").write_text("voice:\n  language: auto\n")
+        auto_stt = deepgram_stt.from_config()
+        auto_stt = DeepgramStt(
+            api_key="dg-key",
+            model=auto_stt._model,  # pyright: ignore[reportPrivateUsage] - checks explicit auto
+            language=auto_stt._language,  # pyright: ignore[reportPrivateUsage] - checks explicit auto
+            url=fake.url,
+        )
+        stream = await auto_stt.open()
+        await stream.finish()
+
+    assert parse_qs(urlsplit(fake.paths[0]).query)["language"] == ["en"]
+    assert parse_qs(urlsplit(fake.paths[1]).query)["language"] == ["multi"]

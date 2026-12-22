@@ -24,7 +24,7 @@ def test_teammate_ws_rpcs_lifecycle_and_changed_events(rpc: Rpc) -> None:
     listed = rpc.call("teammate.list")["teammates"]
     assert len(listed) == 1
     primary = listed[0]
-    assert primary["name"] == "Primary"
+    assert primary["name"] == "Atlas"
     assert primary["is_primary"] is True
     assert primary["label"] == "Primary"
 

@@ -182,14 +182,15 @@ function VoiceAndLanguageSection({
               Speech language
             </label>
             <span className="text-faint text-ink-3">
-              Auto-detect listens across languages on Deepgram and cloud speech.
+              English by default. Choose Auto-detect to listen across languages on local
+              multilingual and cloud speech.
             </span>
           </div>
           <select
             id="speech-language-select"
             aria-label="Speech language"
             className={cn(MODEL_SELECT, "w-56 flex-none")}
-            value={view.language ?? "auto"}
+            value={view.language ?? "en"}
             disabled={offline || busy === "prefs-language"}
             onChange={(event) => {
               const next = event.target.value;

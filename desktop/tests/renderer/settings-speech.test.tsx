@@ -73,7 +73,8 @@ describe("Settings › Models › Speech", () => {
     const prefs = await section.findByRole("region", { name: "Voice and language" });
 
     const language = within(prefs).getByLabelText("Speech language");
-    expect(language).toHaveValue("auto");
+    expect(language).toHaveValue("en");
+    expect(within(prefs).getByText(/local multilingual and cloud speech/i)).toBeVisible();
     await user.selectOptions(language, "es");
     await waitFor(() => expect(engine.speech.language).toBe("es"));
     expect(language).toHaveValue("es");
