@@ -28,7 +28,9 @@ same skill and eight requests, ChatGPT and Gemini drew pictures worth keeping to
   sends them with the picture (`picture.render`'s `words`), and the engine finds the lines with a
   figure, a date or an address that is nowhere in the user's own words (`tools/picture_facts.py`).
   The model is told to take each out unless it looked it up or worked it out from theirs, and to say
-  so if one stays. Make lists what stayed under the picture, each a press away from going.
+  so if one stays. Make lists what stayed under the picture, each a press away from going, until
+  the user says it is right. The user's words are read generously (5:30pm is 17:30, 14/3 is 14 March),
+  since being told Atlas made up what they typed is worse than a miss.
 
 ## Considered options
 

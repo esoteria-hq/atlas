@@ -80,11 +80,16 @@ export const MAKE_WORDS = {
   moreParts: "More",
   changePart: (name: string) => `Change ${name}`,
   pointAtIt: "Click anything in the picture to change it, or say it below.",
+  pointAtPlace: "Click where something should change, or say it below.",
   copyPicture: "Copy",
   copiedPicture: "Copied. Paste it anywhere.",
   copyFailed: "Atlas couldn't copy this picture.",
   notChanged: "Atlas didn't change it.",
-  notGiven: "Atlas added these itself. Check them before it goes out:",
+  notGiven: (count: number) =>
+    count === 1
+      ? "Atlas added this itself. Check it before it goes out:"
+      : "Atlas added these itself. Check them before it goes out:",
+  rightFacts: (count: number) => (count === 1 ? "It's right" : "They're right"),
   takeOut: (line: string) => `Take out “${line}”.`,
   takeOutKey: (line: string) => `Take out ${line}`,
   // The picture viewer's own words (app/files/PictureViewer.tsx).

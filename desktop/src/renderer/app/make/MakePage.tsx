@@ -2,8 +2,8 @@
 // full-width focus reader when a piece is opened.
 import { useStore } from "@nanostores/react";
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import type { ArtifactView, CanvasSelection } from "../../../contract/generated";
+import { useEffect, useRef, useState } from "react";
+import type { CanvasSelection } from "../../../contract/generated";
 import { useEngine } from "../../api/engine-context";
 import { useModelOff } from "../../api/health";
 import { imageQuery } from "../../api/image";
@@ -20,29 +20,17 @@ import { useConversationTarget } from "../../store/conversation";
 import { useNavigator } from "../../store/nav";
 import { useReach } from "../../store/reach";
 import { PieceCanvas } from "../files/PieceCanvas";
-import { type QueuedComment, ReviewCommentsTray } from "../files/ReviewCommentsTray";
 import {
   jobWaitsOnUser,
   startSession,
-  StatusLine,
   useChatStores,
   useSessionsWaitingOnUser,
   useTasks,
 } from "../session";
 import { useScreenMeta } from "../shell/screen-meta";
 import { areaLabel } from "../work";
-import {
-  changeLanded,
-  editAside,
-  giveBack,
-  isOn,
-  leftOf,
-  NOTHING_SAID,
-  useAsides,
-  type Writing,
-  writingOf,
-} from "./asides";
-import { begun, type Changing, FollowChange } from "./change-piece";
+import { changeLanded, editAside, giveBack, isOn, leftOf, NOTHING_SAID, useAsides } from "./asides";
+import { begun, FollowChange } from "./change-piece";
 import { Gallery, type GalleryRead } from "./Gallery";
 import {
   ANY,
@@ -66,7 +54,6 @@ import {
   type VideoRatio,
 } from "./kinds";
 import { forgetMade, type MadeHere, markFailed, makeAgain, useMadeHere } from "./made-here";
-import { useLastWords } from "./last-words";
 import { MakeBox, referencesOf } from "./MakeBox";
 import { type Maker, makersOf } from "./makers";
 import { MakeModelStrip } from "./MakeModelStrip";
@@ -76,13 +63,10 @@ import {
   MAKE_PROMPTS,
   MAKE_WORDS,
   type MakePrompt,
-  SO_FAR_EVERY_MS,
-  soFar,
 } from "./make-words";
 import { type Piece, pieceHolding, piecesFrom, waitingMakes } from "./pieces";
 import { PieceView } from "./PieceView";
-import { picturePartsQuery } from "./picture-parts";
-import { PointedPicture } from "./PointedPicture";
+import { PictureToChange } from "./PictureToChange";
 import { MAKE_READS, type MakeReads, useServedKinds } from "./served";
 import { newestOf, SiteView, useSite } from "./sites";
 import { sendToPiece, startPiece } from "./start-piece";
@@ -556,8 +540,11 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
                 notChanged={aside.notChanged}
                 quiet={!!writing || hasWords}
                 onOpenChat={() => navigator.go("session", { id: chatOf(shownFile) })}
-                onSay={(said) => {
-                  setChangeWords(said);
+                onTakeOut={(line) => {
+                  const ask = MAKE_WORDS.takeOut(line);
+                  // Said beside whatever is typed already, so several can go in one change.
+                  if (!changeWords.includes(ask))
+                    setChangeWords([changeWords.trim(), ask].filter(Boolean).join(" "));
                   focusBoxEnd();
                 }}
                 box={changeBox}
@@ -680,114 +667,5 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
         </>
       )}
     </Page>
-  );
-}
-
-/** What the picture states that the user never said, each a press away from being taken out. */
-function NotGiven({ lines, onSay }: { lines: readonly string[]; onSay: (said: string) => void }) {
-  return (
-    <div data-not-given="" className="flex flex-wrap items-center gap-1.5 text-meta text-ink">
-      <span>{MAKE_WORDS.notGiven}</span>
-      {lines.map((line) => (
-        <button
-          key={line}
-          type="button"
-          data-raw="chip"
-          aria-label={MAKE_WORDS.takeOutKey(line)}
-          onClick={() => onSay(MAKE_WORDS.takeOut(line))}
-          className="inline-flex h-7 max-w-[260px] items-center rounded-full bg-paper-2 px-3 text-faint font-medium text-ink-2 shadow-(--shadow-line) transition-colors duration-150 hover:text-ink hover:shadow-(--shadow-edge) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-        >
-          <span className="truncate">{line}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** The opened picture, what is pinned on it, and the box that changes it, all in one place. What
- * a change replaces keeps its room until the change is done, so the picture never moves. */
-function PictureToChange({
-  file,
-  comments,
-  writing,
-  onWriting,
-  onComment,
-  onRemove,
-  onApply,
-  changing,
-  asks,
-  notChanged,
-  quiet,
-  onOpenChat,
-  onSay,
-  box,
-}: {
-  file: ArtifactView;
-  comments: readonly QueuedComment[];
-  writing: Writing | null;
-  onWriting: (writing: Writing | null) => void;
-  onComment: (comment: QueuedComment) => void;
-  onRemove: (ids: ReadonlySet<string>) => void;
-  onApply: () => void;
-  changing: Changing | null;
-  /** What the change waits on the user for, asked in its chat. */
-  asks: string | null;
-  notChanged: string | null;
-  /** Another key than Apply is the one to press next. */
-  quiet: boolean;
-  onOpenChat: () => void;
-  /** Puts words in the box that changes the picture, for the user to send. */
-  onSay: (said: string) => void;
-  box: ReactNode;
-}) {
-  const now = useNow(SO_FAR_EVERY_MS);
-  const said = useLastWords(chatOf(file), notChanged === MAKE_WORDS.notChanged);
-  const notGiven = useQuery(picturePartsQuery(useEngine(), file.id)).data?.not_given ?? [];
-  return (
-    <div className="flex w-full min-w-0 flex-col items-center gap-4">
-      <PointedPicture
-        key={file.id}
-        file={file}
-        comments={comments}
-        onComment={onComment}
-        writing={writing}
-        onWriting={onWriting}
-        changing={changing}
-      />
-      <div className="flex w-full max-w-[640px] flex-col gap-2.5">
-        <div className="flex min-h-[30px] flex-col justify-center gap-2">
-          {(asks || (notChanged && !changing)) && (
-            <p role="alert" className="m-0 flex items-center gap-2 text-meta text-ink">
-              <span className="min-w-0 flex-1">{asks ?? `${notChanged} ${said ?? ""}`}</span>
-              <Button variant="ghost" size="sm" className="flex-none" onClick={onOpenChat}>
-                {MAKE_WORDS.openChat}
-              </Button>
-            </p>
-          )}
-          {asks ? null : changing ? (
-            <StatusLine line={null} note={`${changing.line} · ${soFar(changing.startedAt, now)}`} />
-          ) : comments.length > 0 ? (
-            <ReviewCommentsTray
-              numbered
-              quiet={quiet}
-              comments={comments}
-              onEdit={(comment) => {
-                for (const left of leftOf(writing)) onComment(left);
-                onRemove(new Set([comment.id]));
-                onWriting(writingOf(comment));
-              }}
-              onRemove={(id) => onRemove(new Set([id]))}
-              onClear={() => onRemove(new Set(comments.map((comment) => comment.id)))}
-              onApply={onApply}
-            />
-          ) : notGiven.length > 0 ? (
-            !notChanged && <NotGiven lines={notGiven} onSay={onSay} />
-          ) : (
-            !notChanged && <p className="m-0 text-meta text-ink-3">{MAKE_WORDS.pointAtIt}</p>
-          )}
-        </div>
-        <div className={changing ? "invisible" : undefined}>{box}</div>
-      </div>
-    </div>
   );
 }

@@ -17,7 +17,7 @@ export const ATLAS_PICKS = "Atlas picks";
 const DRAWN: MakerChoice = {
   id: "drawing",
   word: "Drawn by Atlas",
-  note: "Click any part to change it",
+  note: "Change one part and the rest stays",
 };
 
 /** The choices, the one used unless another is picked first; none where only one can make it. */

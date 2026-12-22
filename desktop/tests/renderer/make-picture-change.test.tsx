@@ -349,12 +349,33 @@ it("says Atlas has a question about the change, and shows the version its answer
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
-it("shows what Atlas added that nobody gave it, and a press asks for it to go", async () => {
+it("asks for what Atlas added to go, beside what was typed, several in one change", async () => {
+  const engine = new FakeEngine();
+  const { user } = await openBoy(engine, { ...PARTS, not_given: ["Doors 5.30pm", "For 40"] });
+  expect(
+    screen.getByText("Atlas added these itself. Check them before it goes out:"),
+  ).toBeVisible();
+  const box = screen.getByRole("textbox", { name: "Say what to change" });
+  await user.type(box, "make the sun bigger.");
+  await user.click(screen.getByRole("button", { name: "Take out Doors 5.30pm" }));
+  await user.click(screen.getByRole("button", { name: "Take out For 40" }));
+  await user.click(screen.getByRole("button", { name: "Take out For 40" }));
+  expect(box).toHaveValue("make the sun bigger. Take out “Doors 5.30pm”. Take out “For 40”.");
+  await waitFor(() => expect(box).toHaveFocus());
+});
+
+it("asks no more about what Atlas added once the user says it is right", async () => {
   const engine = new FakeEngine();
   const { user } = await openBoy(engine, { ...PARTS, not_given: ["Doors 5.30pm"] });
-  expect(screen.getByText(/^Atlas added these itself/)).toBeVisible();
-  await user.click(screen.getByRole("button", { name: "Take out Doors 5.30pm" }));
-  const box = screen.getByRole("textbox", { name: "Say what to change" });
-  expect(box).toHaveValue("Take out “Doors 5.30pm”.");
-  await waitFor(() => expect(box).toHaveFocus());
+  expect(screen.getByText("Atlas added this itself. Check it before it goes out:")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "It's right" }));
+  expect(screen.queryByRole("button", { name: "Take out Doors 5.30pm" })).toBeNull();
+  await railTo(user, "Home");
+  await waitFor(() => expect(document.querySelector("[data-piece-open]")).toBeNull());
+  await railTo(user, "Make");
+  if (!document.querySelector("[data-piece-open]")) {
+    await waitFor(() => expect(tiles()).toHaveLength(1));
+    await user.click(tiles()[0] as HTMLElement);
+  }
+  expect(await screen.findByText(/^Click anything in the picture/)).toBeVisible();
 });
