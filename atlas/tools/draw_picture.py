@@ -55,6 +55,10 @@ NO_DESKTOP = (
     "the user to open Atlas there and ask again, or to pick who makes pictures in Settings › "
     "Models › Image."
 )
+OLD_DESKTOP = (
+    "The Atlas app on the user's computer is too old to draw pictures. Tell the user to update "
+    "Atlas there and ask again."
+)
 _CRITIC = (Path(__file__).parent / "drawn_picture_critic.txt").read_text()
 
 
@@ -293,7 +297,8 @@ async def _render(page: str, ratio: Ratio, context: ToolContext) -> _Drawn | str
     except NotAnswered as error:
         return tool_error(NO_DESKTOP if error.away else str(error))
     except Refused as error:
-        return tool_error(str(error))
+        # How an app from before `picture.render` answers it.
+        return tool_error(OLD_DESKTOP if error.code == "bad_request" else str(error))
     return _Drawn.model_validate(answered.result)
 
 

@@ -14,9 +14,9 @@ from pydantic import SecretStr
 
 from atlas.store import model_keys
 from atlas.store.db import connect
-from atlas.tools.draw_picture import NO_DESKTOP
+from atlas.tools.draw_picture import NO_DESKTOP, OLD_DESKTOP
 from atlas.tools.images import DRAW_IT
-from tests.api.fake_mac import FakeMac, mac_on_the_line
+from tests.api.fake_mac import FakeMac, mac_on_the_line, start_run, tool_output
 from tests.api.message_uploads import PIXEL
 from tests.api.rpc import Json, Rpc
 from tests.api.tool_results import result_item
@@ -148,6 +148,16 @@ def test_a_drawing_gets_three_looks(client: TestClient, draw: Draw) -> None:
 
 def test_with_no_desktop_app_on_the_line_it_says_to_open_atlas(draw: Draw) -> None:
     assert draw(None, {"html": PAGE})["error"] == NO_DESKTOP
+
+
+def test_an_app_too_old_to_draw_is_to_be_updated(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client) as mac:
+        start_run(fake_openai, rpc, "DrawPicture", {"html": PAGE})
+        mac.refuse(mac.next_ask(), "bad_request", "This computer can't do picture.render.")
+        rpc.events_until_complete()
+    assert tool_output(fake_openai)["error"] == OLD_DESKTOP
 
 
 def test_a_placed_picture_must_be_one_the_chat_reaches(client: TestClient, draw: Draw) -> None:
