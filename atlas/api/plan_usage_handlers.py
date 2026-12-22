@@ -41,10 +41,9 @@ async def usage(connection: RpcConnection, params: ModelKeyUsageParams) -> Model
         role: PlanRole = "backup" if asked else "primary"
         asked.append((name, role, _signed_in_with(database, name)))
     # An Atlas Code program works on its own sign-in, whichever the chats use.
-    signed_in = {(name, signed) for name, _, signed in asked}
-    for name in dict.fromkeys(params.programs):
-        if (name, "program") not in signed_in:
-            asked.append((name, "program", "program"))
+    own = {name for name, _, signed in asked if signed == "program"}
+    programs: list[SubscriptionName] = [each for each in params.programs if each not in own]
+    asked.extend((name, "program", "program") for name in dict.fromkeys(programs))
     readings = await asyncio.gather(
         *(plan_usage.read(name, signed, now=now) for name, _, signed in asked)
     )
