@@ -172,7 +172,6 @@ describe("the Rolodex on its pages", () => {
     expect(priyaRow).not.toHaveTextContent("Waiting on you");
     const dealPill = within(priyaRow).getByText("$48,000");
     expect(dealPill.className).toContain("text-ink");
-    expect(dealPill.className).toContain("tabular-nums");
     expect(dealPill.className).toContain("bg-grow-soft");
     expect(dealPill.className).not.toMatch(/text-grow|text-green|text-amber|text-yellow/);
     expect(dealPill.querySelector(".bg-grow")).not.toBeNull();

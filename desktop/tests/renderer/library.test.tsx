@@ -77,11 +77,8 @@ describe("Unified Library page", () => {
     await user.click(within(menu).getByRole("menuitem", { name: "Library" }));
     await waitFor(() => expect(document.querySelectorAll("[data-library-item]")).toHaveLength(5));
 
-    await user.click(screen.getByRole("button", { name: "List view" }));
-    expect(screen.getByRole("button", { name: "List view" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    await user.click(screen.getByRole("radio", { name: "List" }));
+    expect(screen.getByRole("radio", { name: "List" })).toBeChecked();
 
     await user.click(screen.getByRole("button", { name: /^Pin Acme Renewal/ }));
     expect(await screen.findByRole("region", { name: "Pinned" })).toBeVisible();

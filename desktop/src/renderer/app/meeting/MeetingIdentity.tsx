@@ -3,10 +3,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { MeetingRecord } from "../../api/meeting";
 import { useMeetingsApi } from "../../api/live-meetings";
+import { SectionLabel } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 import { useNavigator } from "../../store/nav";
-import { timeOfDay } from "../calendar";
+import { timeSpan } from "../calendar";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 export function MeetingIdentity({
   meetingId,
@@ -42,9 +44,12 @@ export function MeetingIdentity({
     } else setError("Name couldn't be saved. Try again.");
     setBusy(false);
   };
+  const recorded = timeSpan(record.startedAt, record.endedAt);
+  const planned = scheduled && timeSpan(scheduled.start, scheduled.end);
   return (
     <div role="group" aria-label="Meeting details" className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <SectionLabel as="h3">Recording</SectionLabel>
         <Button
           size="sm"
           disabled={busy}
@@ -57,16 +62,17 @@ export function MeetingIdentity({
         <RenameForm naming={naming} busy={busy} onNaming={setNaming} onSave={() => void rename()} />
       )}
       {record.calendar?.alsoOf && (
-        <p className="m-0 text-ink-3">
+        <p className="m-0 text-meta text-ink-3">
           Another recording of {record.calendar.alsoOf}; the calendar shows the longer one.
         </p>
       )}
       {record.calendar?.gone && (
-        <p className="m-0 text-ink-3">This recording’s calendar event is no longer available.</p>
+        <p className="m-0 text-meta text-ink-3">
+          This recording’s calendar event is no longer available.
+        </p>
       )}
-      <p className="m-0 text-ink-3">
-        Recorded {timeOfDay(record.startedAt)} to {timeOfDay(record.endedAt)}.
-        {scheduled && ` Scheduled ${timeOfDay(scheduled.start)} to ${timeOfDay(scheduled.end)}.`}
+      <p className="m-0 text-meta text-ink-3">
+        Recorded {recorded}.{planned && planned !== recorded && ` Scheduled ${planned}.`}
       </p>
       {busy && (
         <span role="status" className="text-ink-3">
@@ -115,7 +121,7 @@ function RenameForm({
         onKeyDown={(event) => {
           if (event.key === "Escape" && !busy) onNaming(null);
         }}
-        className="w-full rounded-inset bg-paper-2 px-3 py-2 text-body shadow-[inset_0_0_0_1px_var(--color-hair-2)] outline-none focus:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
+        className={`${FIELD_LOOK} w-full px-3 py-2 text-body`}
       />
       <div className="flex flex-wrap gap-2">
         <Button

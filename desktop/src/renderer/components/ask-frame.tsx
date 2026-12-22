@@ -43,7 +43,7 @@ export function AskFrame({
           attach ? "pl-[7px]" : "pl-3.5",
         )}
       >
-        {attach}
+        {attach && <span className="flex h-10 flex-none items-center">{attach}</span>}
         {children}
       </div>
     </form>

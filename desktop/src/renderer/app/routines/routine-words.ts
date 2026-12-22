@@ -305,10 +305,9 @@ function runsSaid(trigger: RoutineTrigger | null | undefined, nextAt: number | n
     weekday: "short",
     month: "short",
     day: "numeric",
-    ...(schedule ? {} : { hour: "numeric", minute: "2-digit" }),
     timeZone: timezone ?? undefined,
   });
-  return `${runs} · ${schedule ? "next " : ""}${next.replace(",", "").replace(/\s?(AM|PM)$/, (m) => m.toLowerCase())}`;
+  return `${runs} · ${schedule ? "next " : ""}${next.replace(",", "")}${schedule ? "" : `, ${clockIn(nextAt * 1000, timezone)}`}`;
 }
 
 export const PAGE_WORDS = {

@@ -1,4 +1,4 @@
-// Custom MCP connections beside Atlas's built-in connectors: the setup drawer and each connection's
+// Custom MCP connections beside Atlas's built-in connectors: the setup window and each connection's
 // Manage.
 import { useState } from "react";
 import type { McpConnectionView } from "../../../contract/generated";

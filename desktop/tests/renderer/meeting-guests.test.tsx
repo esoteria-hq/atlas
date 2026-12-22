@@ -126,8 +126,8 @@ describe("a meeting with many guests", () => {
     await user.click(seeAll);
 
     const panel = await screen.findByRole("dialog", { name: "12 people invited" });
-    const known = within(panel).getByRole("list", { name: "People you know (2)" });
-    const others = within(panel).getByRole("list", { name: "Others (10)" });
+    const known = within(panel).getByRole("list", { name: "People you know · 2" });
+    const others = within(panel).getByRole("list", { name: "Others · 10" });
     expect(
       within(known)
         .getAllByRole("listitem")
@@ -137,13 +137,13 @@ describe("a meeting with many guests", () => {
     expect(panel).not.toHaveTextContent(/jordan/i);
     const groups = within(panel).getAllByRole("heading", { level: 3 });
     expect(groups.map((group) => group.textContent)).toEqual([
-      "People you know (2)",
-      "Others (10)",
+      "People you know · 2",
+      "Others · 10",
     ]);
 
     await user.type(within(panel).getByRole("searchbox", { name: "Find someone" }), "guest10");
     expect(within(panel).queryByRole("list", { name: /People you know/ })).not.toBeInTheDocument();
-    const found = within(panel).getByRole("list", { name: "Others (1)" });
+    const found = within(panel).getByRole("list", { name: "Others · 1" });
     expect(within(found).getByRole("listitem")).toHaveTextContent("guest10example.org");
 
     await user.clear(within(panel).getByRole("searchbox", { name: "Find someone" }));
@@ -187,7 +187,7 @@ describe("a meeting with many guests", () => {
     await railTo(user, "Calendar");
     const day = await screen.findByRole("complementary", { name: "The day" });
     const row = await within(day).findByRole("button", { name: /Partner town hall/ });
-    await waitFor(() => expect(row).toHaveTextContent("2:30MLPSGPartner town hall"));
+    await waitFor(() => expect(row).toHaveTextContent("2:30 pm1 hrMLPSGPartner town hall"));
     expect(row).toHaveAttribute("aria-expanded", "true");
     const line = within(day).getByRole("group", { name: "Guests" });
     expect(line).toHaveTextContent("Marcus Lee, Priya Shah and 10 others");

@@ -6,7 +6,7 @@ import type { CodingJobArtifact } from "../../../../contract/generated";
 import { shownOf } from "../../../api/engine-reads";
 import { useEngine } from "../../../api/engine-context";
 import { Icon } from "../../../components/icon";
-import { Orb } from "../../../components/orb/Orb";
+import { WorkingDots } from "../../../components/working-dots";
 import { ROVING_ROW } from "../../../components/use-roving-list";
 import { useNearView } from "../../../lib/use-near-view";
 import { agoOf } from "../../../lib/time";
@@ -42,7 +42,7 @@ export function SiteFoot({ project }: { project: Project }): ReactNode {
         data-site-foot="working"
         className="flex min-w-0 items-center gap-1.5 text-faint text-ink-3"
       >
-        <Orb size={18} state="working" />
+        <WorkingDots />
         <span>{SITE_WORDS.onIt}</span>
       </span>
     );

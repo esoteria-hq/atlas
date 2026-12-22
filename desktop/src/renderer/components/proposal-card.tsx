@@ -18,7 +18,7 @@ import {
   undoHeard,
 } from "../store/voice";
 import { CardFoot, CardFrame, CardHead, CardHeading, type CardFrom } from "./card-frame";
-import { Icon, type IconName } from "./icon";
+import type { IconName } from "./icon";
 import { type Sayable, UndoBar } from "./say";
 import { after } from "../lib/timers";
 
@@ -224,12 +224,7 @@ export function ProposalCard({
   return (
     <CardFrame id={id} label={summary} lit={lit} aimable={waiting}>
       <CardHead icon={icon} kind={kind} from={from} meta={meta} tag={tag} />
-      {why && (
-        <p className="m-0 flex items-start gap-2 text-faint text-ink-2">
-          <Icon name="eye" size="s" className="mt-px flex-none" />
-          <span>{why}</span>
-        </p>
-      )}
+      {why && <p className="m-0 text-faint text-ink-2">{why}</p>}
       <CardHeading>{title}</CardHeading>
       {children}
       {heard && <SpokenBar heard={heard} doing={doing} />}

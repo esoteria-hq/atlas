@@ -17,6 +17,7 @@ import { CodeMachineMenu } from "./CodeMachineMenu";
 import { RenameField } from "./RenameField";
 import { SessionMenu } from "./SessionMenu";
 import { sessionName } from "./session-name";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 /** One coding thread as the rail draws it: from the chat list, or a new one not yet listed. */
 interface CodeThread {
@@ -434,7 +435,7 @@ function RepoPicker({
       {found.length > 0 && (
         <ul
           aria-label="Repositories"
-          className="m-0 flex max-h-40 list-none flex-col overflow-y-auto p-0"
+          className="m-0 flex max-h-72 list-none flex-col overflow-y-auto p-0"
         >
           {found.map((repo) => (
             <li key={repo.path}>
@@ -449,7 +450,7 @@ function RepoPicker({
                 <Icon name="folder" size="xs" />
                 <span className="min-w-0 flex-1 truncate">{repo.name}</span>
                 {repo.branch && (
-                  <span className="max-w-[40%] truncate font-mono text-faint text-ink-3">
+                  <span className="max-w-[32%] truncate font-mono text-faint text-ink-3">
                     {repo.branch}
                   </span>
                 )}
@@ -471,7 +472,7 @@ function RepoPicker({
           placeholder={selectedDeviceId ? "/path/to/remote/repo" : "/path/to/repo-or-worktree"}
           value={path}
           onChange={(event) => setPath(event.target.value)}
-          className="h-[28px] min-w-0 flex-1 rounded-md bg-paper px-2 font-mono text-faint text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] outline-none placeholder:text-ink-3 focus-visible:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
+          className={`${FIELD_LOOK} h-[28px] min-w-0 flex-1 px-2 font-mono text-faint`}
         />
         <Button type="submit" size="sm" disabled={busy || !path.trim()}>
           Open

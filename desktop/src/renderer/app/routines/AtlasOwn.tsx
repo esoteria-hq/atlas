@@ -90,7 +90,7 @@ export function AtlasOwn({
                   </span>
                   <span className="text-meta text-ink-3">{howOften(r)}</span>
                   <span className="text-faint text-ink-2">{line}</span>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                  <div className="-ml-3 mt-1 flex flex-wrap items-center gap-1.5 [&>:not(.btn-ghost):first-child]:ml-3">
                     {morning && <MorningBriefTime />}
                     {r.id === PRE_MEETING && <PreMeetingWhen />}
                     {r.id === POST_MEETING && <PostMeetingWhat />}

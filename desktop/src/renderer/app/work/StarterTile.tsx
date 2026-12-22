@@ -253,11 +253,7 @@ function Trailing({
         </span>
       )}
       {subject?.kind === "time" && (
-        <span
-          data-tile-visual=""
-          data-subject-time=""
-          className="flex-none text-meta text-ink-2 tabular-nums"
-        >
+        <span data-tile-visual="" data-subject-time="" className="flex-none text-meta text-ink-2">
           {subject.time}
         </span>
       )}

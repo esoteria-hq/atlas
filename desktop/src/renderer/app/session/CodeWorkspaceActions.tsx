@@ -16,7 +16,9 @@ import {
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { Select } from "../../components/ui/select";
 import { attempt } from "../../lib/attempt";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 export type GitActionExtras = {
   paths?: string[];
@@ -74,19 +76,20 @@ export function UndoTurnControl({
   return (
     <div data-code-undo-turn="" className="flex items-center gap-1">
       {checkpoints.length > 1 && (
-        <select
+        <Select
+          className="max-w-[160px]"
+          size="sm"
           aria-label="Turn checkpoint"
           value={active.checkpoint_id}
           disabled={restore.isPending}
           onChange={(event) => setPickedId(event.target.value)}
-          className="h-[26px] max-w-[160px] truncate rounded-md bg-paper px-1.5 text-faint text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)] outline-none"
         >
           {checkpoints.map((cp) => (
             <option key={cp.checkpoint_id} value={cp.checkpoint_id}>
               {checkpointLabel(cp)}
             </option>
           ))}
-        </select>
+        </Select>
       )}
       <Button
         type="button"
@@ -279,7 +282,7 @@ export function PushAndPrBar({
             placeholder="Pull request title"
             value={prTitle}
             onChange={(event) => setPrTitle(event.target.value)}
-            className="h-[28px] min-w-0 flex-1 rounded-md bg-paper px-2.5 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] outline-none placeholder:text-ink-3 focus-visible:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
+            className={`${FIELD_LOOK} h-[28px] min-w-0 flex-1 px-2.5 text-meta`}
           />
           <Button
             type="button"

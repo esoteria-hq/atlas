@@ -26,6 +26,7 @@ import { Chip } from "../../components/ui/chip";
 import { useNow } from "../../lib/use-now";
 import { useNavigator } from "../../store/nav";
 import { useCardRequest } from "./use-card-request";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 const MS_EPOCH_THRESHOLD = 1_000_000_000_000;
 const DEFAULT_PARTS: OnePasswordLoginPart[] = ["username", "password"];
@@ -315,7 +316,7 @@ function OnePasswordCardBody({
   if (handoffOpen) {
     return (
       <form
-        className="flex flex-col gap-2.5 rounded-[10px] border border-edge bg-paper p-3"
+        className="flex flex-col gap-2.5 rounded-[10px] border border-hair bg-paper p-3"
         autoComplete="off"
         onSubmit={(event) => {
           event.preventDefault();
@@ -337,7 +338,7 @@ function OnePasswordCardBody({
               const labelText = `${login.label} ${PART_LABELS[part]}`;
               return (
                 <div key={key} className="flex flex-col gap-1">
-                  <label htmlFor={inputId} className="text-faint font-medium text-ink-2">
+                  <label htmlFor={inputId} className="text-meta font-medium text-ink-2">
                     {labelText}
                   </label>
                   <input
@@ -353,7 +354,7 @@ function OnePasswordCardBody({
                       const nextValue = event.target.value;
                       setDrafts((current) => ({ ...current, [key]: nextValue }));
                     }}
-                    className="h-8 rounded-[6px] border border-edge bg-paper-2 px-2.5 text-body text-ink placeholder:text-ink-3 focus:outline-none focus:ring-1 focus:ring-ink"
+                    className={`${FIELD_LOOK} h-8 px-2.5 text-body`}
                   />
                 </div>
               );

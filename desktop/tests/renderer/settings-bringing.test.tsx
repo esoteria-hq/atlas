@@ -55,7 +55,7 @@ describe("Settings › What Atlas brings", () => {
       within(section)
         .getAllByRole("heading", { level: 3 })
         .map((heading) => heading.textContent),
-    ).toEqual(["Watching (1)", "Learned", "Event filter"]);
+    ).toEqual(["Watching · 1", "Learned", "Event filter"]);
     expect(within(section).queryByRole("region", { name: "Real-time webhooks" })).toBeNull();
   });
 

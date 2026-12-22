@@ -92,7 +92,7 @@ export function DocumentReader({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex items-center gap-1 rounded-[10px] border border-hair-2 bg-paper-2 px-1 py-0.5 text-meta text-ink-2">
             <Pager step={open.earlier} word="Earlier" icon="left" onStep={onStep} />
-            <span className="px-1 tabular-nums">{day}</span>
+            <span className="px-1">{day}</span>
             <Pager step={open.later} word="Later" icon="right" onStep={onStep} />
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -226,7 +226,7 @@ export function Sources({
             )}
           />
           {label}
-          <span className="font-normal text-ink-3 tabular-nums">· {records.length}</span>
+          <span className="font-normal text-ink-3">· {records.length}</span>
         </button>
       </h3>
       <div id={listId} hidden={!open} className="flex flex-col gap-1 pl-5">

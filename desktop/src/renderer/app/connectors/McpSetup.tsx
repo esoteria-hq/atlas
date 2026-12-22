@@ -1,6 +1,6 @@
 // Hosted MCP enrollment displays the server, authentication and selected tool contracts.
 import { useSelfHosted } from "../../api/self-hosted";
-import { Drawer } from "../../components/drawer";
+import { Modal } from "../../components/modal";
 import { Button } from "../../components/ui/button";
 import { categoryName, presetCategory } from "./connector-categories";
 import { ConnectorMark, type Fact, FactRows, PanelGroup } from "./connector-parts";
@@ -55,15 +55,15 @@ export function McpSetup({ onClose, target }: { onClose: () => void; target: Mcp
       ]
     : [];
   return (
-    <Drawer
+    <Modal
       title={
         preset
           ? `${reconnect ? "Reconnect" : "Connect"} ${preset.name}`
           : reconnect
-            ? "Reconnect custom MCP"
+            ? "Reconnect custom connector"
             : another
               ? "Add another account"
-              : "Add custom MCP"
+              : "Add a custom connector"
       }
       mark={
         preset ? (
@@ -81,12 +81,11 @@ export function McpSetup({ onClose, target }: { onClose: () => void; target: Mcp
       onClose={onClose}
       foot={
         <>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="quiet" onClick={onClose}>
             Cancel
           </Button>
           <Button
             variant="primary"
-            className="ml-auto"
             disabled={
               busy ||
               (setup !== null && !setup.ready) ||
@@ -140,6 +139,6 @@ export function McpSetup({ onClose, target }: { onClose: () => void; target: Mcp
           {error}
         </p>
       )}
-    </Drawer>
+    </Modal>
   );
 }

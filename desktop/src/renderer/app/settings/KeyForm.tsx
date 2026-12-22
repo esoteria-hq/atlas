@@ -26,6 +26,7 @@ import {
 import { useEngineComputer } from "../../api/self-hosted";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { Select } from "../../components/ui/select";
 import { attempt } from "../../lib/attempt";
 import { useTimer } from "../../lib/timers";
 import { useOffline } from "../../store/reach";
@@ -163,9 +164,9 @@ export function KeyForm({
       <Group title={shown.provider ? "Change your key" : "Your own key"} anchor="own-key">
         <ul className={ROWS}>
           <Row title="Provider">
-            <select
+            <Select
+              className="w-[260px]"
               aria-label="Provider"
-              className={FIELD}
               value={chosen.name}
               disabled={busy}
               onChange={(event) => pick(event.target.value)}
@@ -175,7 +176,7 @@ export function KeyForm({
                   {isModelServer(each) ? "My own model" : each.shown}
                 </option>
               ))}
-            </select>
+            </Select>
           </Row>
           {server && (
             <Row
@@ -203,7 +204,7 @@ export function KeyForm({
                           }}
                         >
                           {found.models.length > 0
-                            ? `Use ${found.name} (${found.models.length})`
+                            ? `Use ${found.name} · ${found.models.length}`
                             : `Use ${found.name}`}
                         </Button>
                       ))}

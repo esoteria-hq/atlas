@@ -121,7 +121,7 @@ export function CodingJobCardInChat({ card }: { card: CodingJobCard }) {
       />
       <div className="flex flex-col gap-1">
         <CardHeading>{card.title}</CardHeading>
-        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-meta text-ink-3 tabular-nums">
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-meta text-ink-3">
           <span>{whereSaid(card)}</span>
           <Sep />
           <span className="min-w-0 truncate text-ink-2">{card.project}</span>
@@ -328,7 +328,7 @@ function Sep() {
 function Changes({ changes }: { changes: NonNullable<CodingJobCard["changes"]> }) {
   const files = `${changes.files} ${changes.files === 1 ? "file" : "files"}`;
   return (
-    <span className="tabular-nums">
+    <span>
       {changes.added > 0 && <span className="text-done">+{changes.added} </span>}
       {changes.removed > 0 && <span className="text-ink">−{changes.removed} </span>}
       <span className="text-ink-3">· {files}</span>

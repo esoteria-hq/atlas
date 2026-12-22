@@ -1,5 +1,6 @@
 // A session's row as a field holding its name: Enter or leaving it renames, Escape keeps the name.
 import { type KeyboardEvent, useRef, useState } from "react";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 export function RenameField({
   name,
@@ -36,7 +37,7 @@ export function RenameField({
       onFocus={(event) => event.target.select()}
       onKeyDown={keyDown}
       onBlur={() => end(draft.trim())}
-      className="h-[30px] w-full rounded-lg bg-paper-2 px-2.5 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-ink-3)] outline-none"
+      className={`${FIELD_LOOK} h-[30px] w-full px-2.5 text-meta`}
     />
   );
 }

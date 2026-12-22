@@ -1,7 +1,7 @@
-// The month: six weeks from Monday, one Tab stop, the arrows moving by day and week.
+// The month: its weeks from Monday, a dot a meeting, one Tab stop, the arrows moving by day and
+// week.
 import { type KeyboardEvent, useRef } from "react";
 import type { CalendarMeeting } from "../../api/meetings";
-import { Icon } from "../../components/icon";
 import { cn } from "../../lib/utils";
 import {
   daysFrom,
@@ -16,6 +16,7 @@ import {
 import { showFocus } from "../../lib/keyboard-focus";
 import { nextFrame } from "../../lib/timers";
 
+const DOTS = 3;
 const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 
 export function MonthGrid({
@@ -34,7 +35,7 @@ export function MonthGrid({
   meetings: readonly CalendarMeeting[];
   state: "reading" | "failed" | "ready";
   now: number;
-  onPick: (day: number, open?: string | null) => void;
+  onPick: (day: number) => void;
   onMove: (to: Date) => void;
 }) {
   const grid = useRef<HTMLDivElement>(null);
@@ -75,7 +76,7 @@ export function MonthGrid({
               chosen={day === chosen}
               meetings={onDay(meetings, y, mo, day)}
               state={state}
-              onPick={(open) => onPick(day, open)}
+              onPick={() => onPick(day)}
             />
           ),
         )}
@@ -115,7 +116,7 @@ function DayCell({
   chosen: boolean;
   meetings: readonly CalendarMeeting[];
   state: "reading" | "failed" | "ready";
-  onPick: (open?: string | null) => void;
+  onPick: () => void;
 }) {
   const away = daysFrom(date.getTime(), now);
   const full = date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
@@ -126,7 +127,7 @@ function DayCell({
       : meetings.length
         ? `${calls ? `${calls} meeting${calls === 1 ? "" : "s"}` : "no meetings"}${meetings.length > calls ? `, ${meetings.length - calls} all day` : ""}`
         : "nothing scheduled";
-  const shown = meetings.length > 2 ? 1 : 2;
+  const names = meetings.map((m) => `${timeOf(m)}, ${meetingName(m)}`).join("\n");
   return (
     <div
       className={cn(
@@ -145,29 +146,20 @@ function DayCell({
         aria-label={`${full}${away === 0 ? ", today" : ""}${said ? `, ${said}` : ""}`}
         aria-current={away === 0 ? "date" : undefined}
         aria-pressed={chosen}
-        onClick={() => onPick()}
+        title={names || undefined}
+        onClick={onPick}
       />
       <span className="day-number" aria-hidden="true">
         {date.getDate()}
       </span>
-      {state === "reading" && <i className="relative h-2.5 w-3/5 rounded-[6px] bg-paper-3" />}
-      {meetings.slice(0, shown).map((m) => (
-        <button
-          key={m.id}
-          type="button"
-          tabIndex={-1}
-          className={cn("day-bar", isOver(m, now) && "over", isAllDay(m) && "all-day")}
-          title={`${m.flags?.offCalendar ? "Recorded, not on your calendar: " : ""}${timeOf(m)}, ${meetingName(m)}`}
-          onClick={(event) => {
-            event.stopPropagation();
-            onPick(m.id);
-          }}
-        >
-          {m.flags?.offCalendar && <Icon name="mic" size="xs" />}
-          <span className="tabular-nums">{timeOf(m)}</span>
-        </button>
-      ))}
-      {meetings.length > shown && <span className="day-more">+{meetings.length - shown} more</span>}
+      {state === "reading" && <i className="absolute bottom-1.5 h-1 w-3 rounded-full bg-paper-3" />}
+      {meetings.length > 0 && (
+        <span className="day-dots" aria-hidden="true">
+          {meetings.slice(0, DOTS).map((m) => (
+            <span key={m.id} className={cn("day-dot", isOver(m, now) && "over")} />
+          ))}
+        </span>
+      )}
     </div>
   );
 }

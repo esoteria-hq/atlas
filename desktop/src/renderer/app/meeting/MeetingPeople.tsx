@@ -1,4 +1,5 @@
-// Who is on a meeting: unboxed inline people side by side, linking to Rolodex where available.
+// Who is on a meeting, one under the other beside its papers, linking to People where Atlas knows
+// them.
 import { useState } from "react";
 import { useLinks } from "../shell/links";
 import { firstNameOf, initials } from "../rolodex";
@@ -11,6 +12,7 @@ import {
   shownAs,
   type Who,
 } from "../calendar";
+import { SectionLabel } from "../../components/page";
 import { ROVING_ROW, useRovingList } from "../../components/use-roving-list";
 
 export const PEOPLE_SHOWN = 3;
@@ -38,9 +40,10 @@ export function MeetingPeople({ who, me }: { who: readonly Who[]; me: string | n
       aria-label="Guests"
       onKeyDown={onKeyDown}
       onFocus={onFocus}
-      className="-mt-1"
+      className="flex flex-col gap-2.5"
     >
-      <ul className="m-0 flex list-none flex-wrap items-center gap-x-[18px] gap-y-2 p-0">
+      <SectionLabel>{ordered.length === 1 ? "With" : `With · ${ordered.length}`}</SectionLabel>
+      <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
         {shown.map((w, i) => {
           const shownName = shownAs(w);
           const name = w.you && me ? me : shownName.name;
@@ -59,13 +62,13 @@ export function MeetingPeople({ who, me }: { who: readonly Who[]; me: string | n
           const face = (
             <span
               aria-hidden="true"
-              className="grid size-6 flex-none place-items-center rounded-full bg-paper-3 text-[max(10px,0.6875rem)] font-medium text-ink-2"
+              className="grid size-8 flex-none place-items-center rounded-full bg-paper-3 text-label font-medium text-ink-2"
             >
               {initials(name)}
             </span>
           );
           const words = (
-            <span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+            <span className="flex min-w-0 flex-col">
               <span data-content="" className="text-body leading-5 font-medium text-ink">
                 {title}
               </span>
@@ -80,7 +83,7 @@ export function MeetingPeople({ who, me }: { who: readonly Who[]; me: string | n
             <li
               key={`${i}:${w.name}`}
               data-person-row=""
-              className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1"
+              className="flex min-w-0 max-w-full flex-col items-start gap-1"
             >
               {link && links.leads(link) ? (
                 <button
@@ -101,10 +104,12 @@ export function MeetingPeople({ who, me }: { who: readonly Who[]; me: string | n
                 </div>
               )}
               {deal?.amount != null && (
-                <DealStakePill amount={deal.amount} currency={deal.currency} />
+                <span className="ml-10 inline-flex">
+                  <DealStakePill amount={deal.amount} currency={deal.currency} />
+                </span>
               )}
               {leftOut && (
-                <span className="inline-flex flex-none items-center rounded-full bg-paper-3 px-2 py-0.5 text-faint text-ink-3 shadow-[inset_0_0_0_1px_var(--color-hair-2)]">
+                <span className="ml-10 inline-flex flex-none items-center rounded-full bg-paper-3 px-2 py-0.5 text-faint text-ink-3 shadow-[inset_0_0_0_1px_var(--color-hair-2)]">
                   Left out
                 </span>
               )}

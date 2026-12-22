@@ -15,7 +15,7 @@ from atlas.store.approvals import Card
 ALWAYS_ALLOW = "Always allow"
 NEVER_ALLOWED = (
     "The user chose Never allow for commands on that computer, so nothing ran, and none will until"
-    f" Execution is changed in the Commands drawer ({mac_app_tile('Commands')})."
+    f" Execution is changed in the Commands window ({mac_app_tile('Commands')})."
 )
 
 

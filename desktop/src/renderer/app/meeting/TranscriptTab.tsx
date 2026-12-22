@@ -5,7 +5,7 @@ import { useMeetingsApi, useRecordingActionsApi } from "../../api/live-meetings"
 import { Icon } from "../../components/icon";
 import { toast, toastWithUndo } from "../../components/toast";
 import { Button } from "../../components/ui/button";
-import { captureCaveats, turnClock } from "./record-words";
+import { captureCaveats, recordUsable, turnClock } from "./record-words";
 import { putBackWriteUp } from "./WriteUpTab";
 
 export function TranscriptTab({
@@ -16,7 +16,7 @@ export function TranscriptTab({
   onChanged: () => void;
 }) {
   const meetingsApi = useMeetingsApi();
-  const recordingActions = useRecordingActionsApi();
+  const usable: boolean = recordUsable(record);
   const [edit, setEdit] = useState<{ from: string; to: string } | null>(null);
   const [renamed, setRenamed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -46,26 +46,7 @@ export function TranscriptTab({
 
   return (
     <>
-      {recordingActions.downloadTranscript && (
-        <div className="flex">
-          <Button
-            size="sm"
-            onClick={() => {
-              void recordingActions.downloadTranscript?.(record.id).then(
-                () => toast("Transcript saved to Downloads."),
-                (error: unknown) =>
-                  toast(
-                    error instanceof Error
-                      ? error.message
-                      : "Atlas couldn't download the transcript.",
-                  ),
-              );
-            }}
-          >
-            Download transcript
-          </Button>
-        </div>
-      )}
+      {!usable && <DownloadTranscript recordId={record.id} />}
       {record.transcript?.only && record.turns.length === 0 && (
         <p>No speech was found in this recording.</p>
       )}
@@ -82,7 +63,7 @@ export function TranscriptTab({
         {record.turns.map((turn, i) => (
           <p
             key={i}
-            className="m-0 grid grid-cols-[48px_110px_1fr] gap-2.5 text-body [contain-intrinsic-size:auto_24px] [content-visibility:auto] [overflow-clip-margin:8px] max-[760px]:grid-cols-[44px_1fr] max-[760px]:[&>span:last-child]:col-span-full"
+            className="m-0 grid grid-cols-[48px_110px_1fr] items-baseline gap-2.5 text-body [contain-intrinsic-size:auto_24px] [content-visibility:auto] [overflow-clip-margin:8px] max-[760px]:grid-cols-[44px_1fr] max-[760px]:[&>span:last-child]:col-span-full"
           >
             <span className="text-faint text-ink-3 tabular-nums">
               {turnClock(turn.atSec, record.startedAt) ?? ""}
@@ -105,6 +86,28 @@ export function TranscriptTab({
         ))}
       </div>
     </>
+  );
+}
+
+export function DownloadTranscript({ recordId }: { recordId: string }) {
+  const { downloadTranscript } = useRecordingActionsApi();
+  if (!downloadTranscript) return null;
+  return (
+    <Button
+      size="sm"
+      className="self-start"
+      onClick={() => {
+        void downloadTranscript(recordId).then(
+          () => toast("Transcript saved to Downloads."),
+          (error: unknown) =>
+            toast(
+              error instanceof Error ? error.message : "Atlas couldn't download the transcript.",
+            ),
+        );
+      }}
+    >
+      Download transcript
+    </Button>
   );
 }
 

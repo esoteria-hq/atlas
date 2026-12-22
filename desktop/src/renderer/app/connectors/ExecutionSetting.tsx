@@ -1,4 +1,4 @@
-// Execution on this Mac (elsewhere, this computer), a setting in the Commands drawer: whether
+// Execution on this Mac (elsewhere, this computer), a setting in the Commands window: whether
 // Atlas may run commands that change this computer, asked every time (the default), always
 // allowed, or never.
 // The engine keeps it per computer (`mac_execution.*`); a command's card's Always allow and Never

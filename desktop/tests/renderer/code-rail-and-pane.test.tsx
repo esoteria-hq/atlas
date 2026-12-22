@@ -377,7 +377,7 @@ describe("the side pane's code workspace", () => {
 
     const files = await screen.findByRole("list", { name: "Changed files" });
     expect(screen.getByRole("tab", { name: /Changes/ })).toHaveTextContent("Changes3");
-    expect(screen.getByText("Changes (3)")).toBeInTheDocument();
+    expect(screen.getByText("Changes · 3")).toBeInTheDocument();
     expect(screen.getByText("Unified")).toBeInTheDocument();
     const appRow = within(files).getByRole("button", { name: "src/app.ts, M" });
     expect(appRow).toHaveAttribute("title", "src/app.ts");

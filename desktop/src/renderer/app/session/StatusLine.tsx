@@ -1,13 +1,13 @@
-// Atlas at work under its reply: the orb moving and, beside it, the Status line saying what Atlas
-// is doing ("is checking your calendar" shows as "Checking your calendar"), with dots moving after
-// the words, and the orb with the dots alone while it thinks. Each line stays at least `HOLD_MS`
+// Atlas at work under its reply: the Status line saying what Atlas is doing ("is checking your
+// calendar" shows as "Checking your calendar"), with dots moving after the words, and the dots
+// alone while it thinks; the page's orb moves meanwhile. Each line stays at least `HOLD_MS`
 // so quick steps don't flicker (`HeldLine`, which the Compose capsule shares); a note on the
 // conversation itself (compacting it) speaks over it. Shown only while the chat's turn state is at
 // work (`store/turns.ts`: a run going or its job working between runs, on its helpers; never while
-// it waits on the user), so the orb moves only then.
+// it waits on the user), so it moves only then.
 import { useEffect, useState } from "react";
 import { ariaLine, HeldLine, shownLine } from "../../../shared/status-line";
-import { Orb } from "../../components/orb/Orb";
+import { WorkingDots } from "../../components/working-dots";
 
 export function StatusLine({
   line,
@@ -26,9 +26,6 @@ export function StatusLine({
         aria-label="Stopping"
         className="flex min-w-0 items-center gap-2 text-meta text-ink-3"
       >
-        <span aria-hidden="true" className="grid size-[18px] flex-none place-items-center">
-          <Orb size={18} state="idle" />
-        </span>
         <span className="truncate">Stopping…</span>
       </div>
     );
@@ -39,13 +36,10 @@ export function StatusLine({
       aria-label={note ?? (held ? ariaLine(held) : "Atlas is working")}
       className="flex min-w-0 items-center gap-2 text-meta text-ink-3"
     >
-      <span aria-hidden="true" className="grid size-[18px] flex-none place-items-center">
-        <Orb size={18} state="working" />
-      </span>
       {note ? (
         <span className="truncate">{note}</span>
       ) : held ? (
-        <span className="flex min-w-0 items-baseline">
+        <span className="flex min-w-0 items-baseline gap-1">
           <span className="truncate">{shownLine(held).replace(/…$/, "")}</span>
           <WorkingDots />
         </span>
@@ -53,24 +47,6 @@ export function StatusLine({
         <WorkingDots />
       )}
     </div>
-  );
-}
-
-function WorkingDots() {
-  return (
-    <span
-      aria-hidden="true"
-      data-working-dots=""
-      className="ml-1 inline-flex items-center gap-[3px]"
-    >
-      {[0, 150, 300].map((delay) => (
-        <i
-          key={delay}
-          className="block size-[4px] rounded-full bg-ink-3 animate-[working-dot_1.2s_ease-in-out_infinite] motion-reduce:animate-none motion-reduce:opacity-50"
-          style={{ animationDelay: `${delay}ms` }}
-        />
-      ))}
-    </span>
   );
 }
 

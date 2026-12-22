@@ -98,10 +98,10 @@ describe("each routine's runs", () => {
     // Monday 3 am on this computer's clock (UTC) is Sunday 8 pm in Los Angeles.
     const monday = new Date("2026-09-28T03:00:00Z");
     const zone = "America/Los_Angeles";
-    expect(runWhen("2026-09-27T15:00:00Z", monday, zone)).toBe("8:00 am");
-    expect(runAt("2026-09-27T15:00:00Z", monday, zone)).toBe("Today, 8:00 am");
-    expect(runAt("2026-09-26T15:00:00Z", monday, zone)).toBe("Yesterday, 8:00 am");
-    expect(runAt("2026-09-25T15:00:00Z", monday, zone)).toBe("Friday, 8:00 am");
+    expect(runWhen("2026-09-27T15:00:00Z", monday, zone)).toBe("8 am");
+    expect(runAt("2026-09-27T15:00:00Z", monday, zone)).toBe("Today, 8 am");
+    expect(runAt("2026-09-26T15:00:00Z", monday, zone)).toBe("Yesterday, 8 am");
+    expect(runAt("2026-09-25T15:00:00Z", monday, zone)).toBe("Friday, 8 am");
     expect(runWhen("2026-09-10T06:00:00Z", monday, zone)).toBe("Sep 9");
   });
 
@@ -198,21 +198,21 @@ describe("each routine's runs", () => {
     expect(rows).toEqual([
       {
         taskId: "t3",
-        at: "Today, 9:00 am",
+        at: "Today, 9 am",
         outcome: "Nothing new",
         text: "Only newsletters since yesterday.",
         found: false,
       },
       {
         taskId: "t2",
-        at: "Monday, 9:00 am",
+        at: "Monday, 9 am",
         outcome: "3 emails worth a look",
         text: "Priya Shah asked to move the pilot review.",
         found: true,
       },
       {
         taskId: "t1",
-        at: "Sep 20, 9:00 am",
+        at: "Sep 20, 9 am",
         outcome: "Didn't finish",
         text: "It tries again on its next run.",
         found: false,
@@ -299,9 +299,9 @@ describe("when a routine runs next, in words", () => {
   const now = new Date(2026, 8, 28, 9, 0);
   it("today, tomorrow, a weekday this week, a date further out", () => {
     expect(nextWhen(new Date(2026, 8, 28, 22, 55).toISOString(), now)).toBe("today 10:55 pm");
-    expect(nextWhen(new Date(2026, 8, 29, 6, 0).toISOString(), now)).toBe("tomorrow 6:00 am");
-    expect(nextWhen(new Date(2026, 9, 2, 16, 0).toISOString(), now)).toBe("Fri 4:00 pm");
-    expect(nextWhen(new Date(2026, 9, 12, 9, 0).toISOString(), now)).toBe("Oct 12, 9:00 am");
+    expect(nextWhen(new Date(2026, 8, 29, 6, 0).toISOString(), now)).toBe("tomorrow 6 am");
+    expect(nextWhen(new Date(2026, 9, 2, 16, 0).toISOString(), now)).toBe("Fri 4 pm");
+    expect(nextWhen(new Date(2026, 9, 12, 9, 0).toISOString(), now)).toBe("Oct 12, 9 am");
     expect(nextWhen("not a date", now)).toBe("");
   });
 });
@@ -388,6 +388,6 @@ it("Edit reads an end in the routine's clock rather than this computer's", () =>
       },
     }),
   ).toBe(
-    "Every Monday at 7 am (Pacific/Honolulu), read the market sources. Stop on October 31, 2026 at 7:30 AM.",
+    "Every Monday at 7 am (Pacific/Honolulu), read the market sources. Stop on October 31, 2026 at 7:30 am.",
   );
 });

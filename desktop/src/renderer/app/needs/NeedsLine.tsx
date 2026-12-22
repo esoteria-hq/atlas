@@ -3,7 +3,6 @@ import { useStore } from "@nanostores/react";
 import { useEffect, useState } from "react";
 import { $openNeed, type Need, needCounts, needWorths } from "../../api/needs";
 import { inPlayWords } from "../../api/worth";
-import { Orb } from "../../components/orb/Orb";
 import { SayHint } from "../../components/say";
 import { firstUnblock } from "../../store/taught";
 import { after } from "../../lib/timers";
@@ -56,9 +55,6 @@ function useWorkingAgain(items: readonly Need[]): boolean {
   return working > shown;
 }
 
-const reducedMotion = () =>
-  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-
 export function NeedsLine({
   items,
   headOnly = false,
@@ -77,9 +73,6 @@ export function NeedsLine({
   return (
     <div className="-mt-3 flex flex-col gap-2">
       <div className="flex items-start gap-3">
-        <span className="mt-0.5 flex-none">
-          <Orb size={24} state={working && !reducedMotion() ? "working" : "idle"} />
-        </span>
         <p role="status" className="m-0 text-row leading-[1.55] text-ink-2">
           {working || !said ? (
             "Atlas is working again."
@@ -90,7 +83,7 @@ export function NeedsLine({
               {!headOnly && said.money && (
                 <>
                   {" "}
-                  <b className="font-medium text-ink tabular-nums">{said.money}</b> rides on them.
+                  <b className="font-medium text-ink">{said.money}</b> rides on them.
                 </>
               )}
             </>

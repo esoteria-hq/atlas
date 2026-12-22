@@ -72,7 +72,7 @@ it("shows only All, Set aside, and Done tabs once items exist outside the waitin
     within(tabs)
       .getAllByRole("tab")
       .map((tab) => tab.textContent),
-  ).toEqual(["All1", "Set aside1"]);
+  ).toEqual(["All 1", "Set aside 1"]);
   expect(within(tabs).queryByRole("tab", { name: /^Stopping/ })).toBeNull();
   expect(within(tabs).queryByRole("tab", { name: /^Approvals/ })).toBeNull();
   expect(within(tabs).queryByRole("tab", { name: /^Questions/ })).toBeNull();

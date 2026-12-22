@@ -5,7 +5,6 @@
 import { Fragment } from "react";
 import { financialWords } from "../../api/financial";
 import { BOOK, BookMark } from "../../components/book-mark";
-import { AtlasLine } from "../../components/page";
 import type { AreaMoney } from "./area-money";
 import type { Area } from "./areas";
 import { AREA_GUIDE, NOTHING_HERE } from "./work-words";
@@ -31,42 +30,39 @@ export function WorkLine({
   const hasMoney = !!money && books.length > 0;
   if (!said.length && !hasMoney) return null;
   return (
-    <AtlasLine
-      text={
-        <div data-area-account="" className="flex flex-col gap-0.5">
-          {said.length > 0 && (
-            <p className="m-0">
-              {said.map((sentence, i) => (
-                <Fragment key={sentence}>
-                  {i > 0 && " "}
-                  {i === 0 && said.length > 1 ? (
-                    <b className="font-medium">{sentence}</b>
-                  ) : i === 0 ? (
-                    sentence
-                  ) : (
-                    <span>{sentence}</span>
-                  )}
-                </Fragment>
-              ))}
-            </p>
-          )}
-          {guide && <p className="m-0 text-meta text-ink-3">{guide}</p>}
-          {money && hasMoney && (
-            <p
-              data-area-money=""
-              className="m-0 flex flex-wrap items-center gap-x-3 text-meta tabular-nums"
-            >
-              {books.map((book) => (
-                <span key={book} className="inline-flex items-center gap-1.5">
-                  <BookMark book={book} /> <span>{BOOK[book].word}</span>{" "}
-                  <b className="font-medium text-ink">{financialWords(money.figures, book)}</b>
-                </span>
-              ))}
-              <span>{basisWords(money)}</span>
-            </p>
-          )}
-        </div>
-      }
-    />
+    <div
+      data-area-account=""
+      className="flex flex-col gap-0.5 text-body text-ink [&_span]:text-ink-3"
+    >
+      {said.length > 0 && (
+        <p className="m-0">
+          {said.map((sentence, i) => (
+            <Fragment key={sentence}>
+              {i > 0 && " "}
+              {i === 0 && said.length > 1 ? (
+                <b className="font-medium">{sentence}</b>
+              ) : i === 0 ? (
+                sentence
+              ) : (
+                <span>{sentence}</span>
+              )}
+            </Fragment>
+          ))}
+        </p>
+      )}
+      {guide && <p className="m-0 text-meta text-ink-3">{guide}</p>}
+      {money && hasMoney && (
+        <p data-area-money="" className="m-0 flex flex-wrap items-center gap-x-3 text-meta">
+          {books.map((book) => (
+            <span key={book} className="inline-flex items-center gap-1.5">
+              <BookMark book={book} />{" "}
+              <b className="font-bold text-ink">{financialWords(money.figures, book)}</b>{" "}
+              <span>{BOOK[book].word}</span>
+            </span>
+          ))}
+          <span>{basisWords(money)}</span>
+        </p>
+      )}
+    </div>
   );
 }

@@ -45,7 +45,7 @@ import {
 import { SHELF } from "./board/board-words";
 import { AreaApps, connectTilesFor } from "./ConnectTile";
 import { nextFor } from "./next-moves";
-import { CARD_WIDTH, Noticed } from "./Noticed";
+import { Noticed } from "./Noticed";
 import { StartGallery } from "./StartGallery";
 import { subjectOf } from "./starter-subject";
 import { MOST_NEEDS, useArea } from "./use-area";
@@ -235,15 +235,15 @@ function AreaPage({ area }: { area: Area }) {
             {area.label}
           </h1>
           {subtitle && <p className="m-0 text-body text-ink-3">{subtitle}</p>}
+          <WorkLine
+            area={area}
+            sentences={sentences}
+            money={moneyOnBoard ? null : view.money}
+            quiet={!dayOne}
+          />
         </div>
       }
     >
-      <WorkLine
-        area={area}
-        sentences={sentences}
-        money={moneyOnBoard ? null : view.money}
-        quiet={!dayOne}
-      />
       <div className="flex flex-col gap-2">
         <AreaBox
           area={area}
@@ -274,17 +274,12 @@ function AreaPage({ area }: { area: Area }) {
         {hasLiveWork && (
           <div data-area-work="" className="flex min-w-0 flex-col gap-8">
             {!needsRead.bothListsRead ? (
-              <div className={CARD_WIDTH}>
+              <div>
                 <Skeleton rows={3} height={54} />
               </div>
             ) : (
               needs.length > 0 && (
-                <div
-                  ref={needsRef}
-                  onKeyDown={needsKeys}
-                  onFocus={needsFocus}
-                  className={CARD_WIDTH}
-                >
+                <div ref={needsRef} onKeyDown={needsKeys} onFocus={needsFocus}>
                   <HomeSection
                     label={SECTION.needs}
                     count={view.needs.length}
@@ -303,7 +298,7 @@ function AreaPage({ area }: { area: Area }) {
               ref={gridRef}
               onKeyDown={gridKeys}
               onFocus={gridFocus}
-              className="relative flex flex-col gap-8 empty:hidden"
+              className="relative flex flex-col gap-8 has-[>ul:only-child]:-mb-8"
             >
               <ul
                 ref={measure}
@@ -332,7 +327,7 @@ function AreaPage({ area }: { area: Area }) {
             )}
             {areaChats.length > 0 && <AreaChats area={area} chats={areaChats} />}
             {acts.length > 0 && (
-              <div ref={doneRef} onKeyDown={doneKeys} onFocus={doneFocus} className={CARD_WIDTH}>
+              <div ref={doneRef} onKeyDown={doneKeys} onFocus={doneFocus}>
                 <HomeSection label={SECTION.done}>
                   <ul className={TRAIL_ROWS}>
                     {acts.map((record) => (
@@ -423,7 +418,7 @@ function AreaChats({ area, chats }: { area: Area; chats: readonly SessionListEnt
       ? { label: expanded ? SHOW_FEWER : allOf(chats.length), go: () => setExpanded(!expanded) }
       : undefined;
   return (
-    <div ref={ref} onKeyDown={onKeyDown} onFocus={onFocus} className={CARD_WIDTH}>
+    <div ref={ref} onKeyDown={onKeyDown} onFocus={onFocus}>
       <HomeSection label={SECTION.chats} count={chats.length} more={more}>
         <HomeRows>
           {shown.map((chat) => {

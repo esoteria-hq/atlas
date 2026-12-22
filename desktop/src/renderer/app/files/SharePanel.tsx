@@ -6,8 +6,10 @@ import { reason } from "../../api";
 import { useFilesApi } from "../../api/published-files";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { Select } from "../../components/ui/select";
 import { attempt } from "../../lib/attempt";
 import { downloadFile, downloadWords } from "./download";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 const LINK_DAYS = [1, 7, 30] as const;
 
@@ -90,7 +92,7 @@ export function SharePanel({ file }: { file: SharedFile }) {
                 value={people}
                 onChange={(event) => setPeople(event.target.value)}
                 placeholder="dana@acme.com"
-                className="rounded-[6px] bg-paper px-3 py-1.5 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair)]"
+                className={`${FIELD_LOOK} px-3 py-1.5 text-meta`}
               />
             </label>
             <Button type="submit" variant="quiet" size="sm" disabled={busy || !people.trim()}>
@@ -100,17 +102,17 @@ export function SharePanel({ file }: { file: SharedFile }) {
           <div className="flex flex-wrap items-center gap-2 text-faint text-ink-3">
             <label className="flex items-center gap-2">
               Or a link that ends in
-              <select
+              <Select
+                size="sm"
                 value={days}
                 onChange={(event) => setDays(Number(event.target.value))}
-                className="rounded-[6px] bg-paper px-2 py-1 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair)]"
               >
                 {LINK_DAYS.map((count) => (
                   <option key={count} value={count}>
                     {count} {count === 1 ? "day" : "days"}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <Button
               variant="quiet"

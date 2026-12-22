@@ -1,6 +1,6 @@
 // cn: a later class wins over an earlier one of the same kind, and the theme's own sizes, corners
 // and shadows count as their kind, so a size beside a colour is never dropped.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { cn } from "../../src/renderer/lib/utils";
@@ -66,5 +66,49 @@ describe("joining class names", () => {
       `add each to the ${kind} list in extendTailwindMerge (src/renderer/lib/utils.ts), or ` +
         "tailwind-merge takes it for a colour or a class it doesn't know",
     ).toEqual([]);
+  });
+});
+
+/** Tailwind drops a class whose token doesn't exist and says nothing: `border-edge` drew a solid
+ * black box round 1Password's card, and `text-danger` coloured nothing. */
+describe("a colour or corner the renderer names", () => {
+  const KNOWN: Record<string, readonly string[]> = {
+    colour: ["transparent", "current", "inherit", "white", "black"],
+    corner: ["none", "xs", "sm", "md", "lg", "xl", "2xl", "3xl", "4xl", "full"],
+  };
+  const colours = new Set([...tokens("color"), ...(KNOWN["colour"] ?? [])]);
+  const corners = new Set([...tokens("radius"), ...(KNOWN["corner"] ?? [])]);
+  // `ink`, `ink-2`, `hair`: a single word, or one with a number; longer names are other utilities.
+  const NAMED =
+    /(?<![\w-])(bg|border|rounded|ring|fill|stroke|text)-(?:(?:t|r|b|l|x|y|s|e|tl|tr|bl|br)-)?([a-z]+(?:-\d+)?)(?:\/\d+)?(?=[\s"'`])/g;
+  const OTHER = new Set(
+    (
+      "inset cover center contain fixed bottom top right left clip dashed solid dotted collapse separate none " +
+      "start end justify wrap nowrap balance pretty ellipsis xs sm base lg xl spacing-0 offset-0 offset-1 offset-2 t r b l x y"
+    ).split(" "),
+  );
+  // Settings' own row anchors, which only look like classes.
+  for (const anchor of ["sends", "anyone", "people"]) OTHER.add(anchor);
+  const root = join(__dirname, "..", "..", "src", "renderer");
+  const files = readdirSync(root, { recursive: true, encoding: "utf8" }).filter((f) =>
+    f.endsWith(".tsx"),
+  );
+
+  it("is one the theme has", () => {
+    const sizes = new Set(tokens("text"));
+    const missing = files.flatMap((file) =>
+      readFileSync(join(root, file), "utf8")
+        .split("\n")
+        .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
+        .flatMap((line) => [...line.matchAll(NAMED)])
+        .filter(([, kind, name]) => {
+          if (!name || /^\d/.test(name) || OTHER.has(name)) return false;
+          if (kind === "border" && /^[trblxyse]-\d$/.test(name)) return false;
+          if (kind === "rounded") return !corners.has(name);
+          return !(colours.has(name) || (kind === "text" && sizes.has(name)));
+        })
+        .map(([word]) => `${file}: ${word}`),
+    );
+    expect(missing).toEqual([]);
   });
 });

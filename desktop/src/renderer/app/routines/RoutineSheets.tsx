@@ -15,7 +15,7 @@ import {
   useRunWords,
   watchingSaid,
 } from "../../api/routines";
-import { Drawer } from "../../components/drawer";
+import { Modal } from "../../components/modal";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { cap } from "../../lib/words";
@@ -34,6 +34,7 @@ import { RunMark } from "./RunMark";
 
 import { WorthLine } from "../approvals";
 import { Facts } from "../person";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 const OFFLINE = "Atlas hasn't answered yet. Try again when it's back.";
 
@@ -130,7 +131,7 @@ export function RoutineRuns({
     r.checkScript ??
     (schedule?.trigger?.kind === "schedule" ? (schedule.trigger.check_script ?? null) : null);
   return (
-    <Drawer
+    <Modal
       title={r.name}
       onClose={onClose}
       foot={
@@ -252,7 +253,7 @@ export function RoutineRuns({
                   rows={5}
                   value={draftInstruction}
                   onChange={(event) => setDraftInstruction(event.target.value)}
-                  className="w-full resize-y rounded-[10px] bg-paper-3 px-3 py-2 font-mono text-faint text-ink outline-none focus-visible:outline-2 focus-visible:outline-ink"
+                  className={`${FIELD_LOOK} w-full resize-y px-3 py-2 font-mono text-faint`}
                 />
                 {instructionProblem && (
                   <p role="alert" className="m-0 text-faint font-medium text-ink-2">
@@ -284,7 +285,7 @@ export function RoutineRuns({
               </>
             ) : (
               <>
-                <p className="m-0 rounded-lg border border-hairline bg-paper-2 p-2.5 text-faint whitespace-pre-wrap text-ink-2">
+                <p className="m-0 rounded-lg border border-hair bg-paper-2 p-2.5 text-faint whitespace-pre-wrap text-ink-2">
                   {r.editing.instruction}
                 </p>
                 {onSaveInstruction && (
@@ -344,7 +345,7 @@ export function RoutineRuns({
           );
         })}
       </ul>
-    </Drawer>
+    </Modal>
   );
 }
 
@@ -484,6 +485,7 @@ function RunsKeys({
       ) : r.on ? (
         <Button
           variant="primary"
+          className="order-last"
           disabled={offline || r.running}
           aria-busy={r.running || undefined}
           title={why}
@@ -522,9 +524,16 @@ function RunsKeys({
           </Button>
         )}
       {!r.builtIn && (
-        <Button variant="deny" disabled={offline} title={why} onClick={onDelete}>
+        <Button
+          variant="deny"
+          size="icon"
+          className="order-first mr-auto"
+          aria-label="Delete"
+          disabled={offline}
+          title={why ?? "Delete"}
+          onClick={onDelete}
+        >
           <Icon name="trash" size="s" />
-          Delete
         </Button>
       )}
     </>

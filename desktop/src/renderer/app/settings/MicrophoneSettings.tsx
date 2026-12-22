@@ -4,6 +4,7 @@ import type { AudioPreferences } from "../../../shared/audio-preferences";
 import type { AtlasBridge } from "../../../preload/bridge";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
+import { Select } from "../../components/ui/select";
 import { MicrophoneDialog } from "./MicrophoneDialog";
 import { AdvancedAudio } from "./AdvancedAudio";
 import {
@@ -62,7 +63,9 @@ function Choices({ audio, more }: { audio: NonNullable<AtlasBridge["audio"]>; mo
             </span>
           </span>
           {preferences && primary ? (
-            <select
+            <Select
+              className="max-w-[240px]"
+              size="sm"
               aria-label="Microphone"
               data-ui-anchor="microphone-choice"
               disabled={saving}
@@ -76,14 +79,13 @@ function Choices({ audio, more }: { audio: NonNullable<AtlasBridge["audio"]>; mo
                   }),
                 })
               }
-              className="max-w-[240px] cursor-pointer rounded-paper bg-paper px-3 py-1.5 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair)] outline-none focus-visible:outline-2 focus-visible:outline-ink disabled:opacity-60"
             >
               {choices.map((choice) => (
                 <option key={choiceValue(choice)} value={choiceValue(choice)}>
                   {choiceName(choice)}
                 </option>
               ))}
-            </select>
+            </Select>
           ) : (
             <span className="text-meta text-ink-3">Reading microphones…</span>
           )}

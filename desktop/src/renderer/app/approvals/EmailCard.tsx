@@ -20,6 +20,7 @@ import {
   useLeaveAfterPress,
   useReport,
 } from "./in-place";
+import { Select } from "../../components/ui/select";
 
 function EmailMeta({
   card,
@@ -56,18 +57,18 @@ function EmailMeta({
         <div className="contents">
           <dt className="text-ink-3">From</dt>{" "}
           <dd data-field="From" className="m-0 min-w-0 text-ink-2">
-            <select
+            <Select
+              size="sm"
               aria-label="From"
               value={selectedFrom}
               onChange={(event) => onFromChange(event.target.value)}
-              className="max-w-full rounded-[4px] border border-hair bg-paper px-1.5 py-0.5 text-meta text-ink-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink-3"
             >
               {fromOptions.map((option) => (
                 <option key={`${option.connection_id}:${option.address}`} value={option.address}>
                   {option.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </dd>
         </div>
       )}

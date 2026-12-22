@@ -10,10 +10,11 @@ import { useDecision, useDecisionActions } from "../../api/decision";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { Select } from "../../components/ui/select";
 import { Chip } from "../../components/ui/chip";
 import { attempt } from "../../lib/attempt";
 import { useOffline } from "../../store/reach";
-import { CUSTOM_VALUE, MODEL_INPUT, MODEL_SELECT } from "./model-fields";
+import { CUSTOM_VALUE, MODEL_INPUT } from "./model-fields";
 import { BOX, Group, NotReady, notSaved, StatusDot } from "./settings-parts";
 
 function activeDescription(view: DecisionView): string {
@@ -50,7 +51,7 @@ export function DecisionPane() {
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-sheet bg-paper px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-hair)]">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-faint font-medium text-ink-3">Active decision model</span>
+          <span>Active decision model</span>
           <span className="truncate text-body font-medium text-ink">{view.active_label}</span>
           <span className="text-faint text-ink-3">{activeDescription(view)}</span>
         </div>
@@ -283,12 +284,13 @@ function DecisionProviderForm({
       <div className="grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">
         <label className="flex flex-col gap-1 text-faint font-medium text-ink-2">
           <span>Model</span>
-          <select
+          <Select
+            className="w-full"
+            size="sm"
             aria-label={`${provider.name} decision model`}
             value={selected}
             disabled={locked}
             onChange={(event) => setSelected(event.target.value)}
-            className={MODEL_SELECT}
           >
             {provider.models.map((modelId) => (
               <option key={modelId} value={modelId}>
@@ -296,7 +298,7 @@ function DecisionProviderForm({
               </option>
             ))}
             <option value={CUSTOM_VALUE}>Custom model ID…</option>
-          </select>
+          </Select>
         </label>
 
         {provider.is_local ? (

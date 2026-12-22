@@ -5,13 +5,16 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, type ReactNode, useId, useRef, useState } from "react";
 import { failureWords } from "../../../shared/engine-client";
-import { Drawer } from "../../components/drawer";
+import { Modal } from "../../components/modal";
 import { Icon, type IconName } from "../../components/icon";
 import { ReadFailed, Skeleton } from "../../components/page";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { type Attempt, attempt } from "../../lib/attempt";
 import { useOffline } from "../../store/reach";
+import { FIELD_LOOK } from "../../components/ui/field";
+
+export { Segmented } from "../../components/ui/segmented";
 
 export type SettingsTab =
   | "account"
@@ -84,7 +87,7 @@ export const TABS: readonly (readonly [tab: SettingsTab, label: string, icon: Ic
   ["model", "Models", "bolt"],
   ["search", "Search", "search"],
   ["coding", "Coding", "term"],
-  ["safety", "Safety & spend", "stop"],
+  ["safety", "Safety & spend", "scale"],
   ["vault", "Vault", "lock"],
   ["privacy", "Privacy", "eye"],
   ["permissions", "This Mac", "computer"],
@@ -93,13 +96,12 @@ export const TABS: readonly (readonly [tab: SettingsTab, label: string, icon: Ic
   ["tellUs", "Tell us", "pen"],
 ];
 
-const SUBHEAD = "m-0 flex items-baseline gap-2 px-1 text-body font-bold text-ink";
+const SUBHEAD = "m-0 flex items-baseline gap-2 px-1 text-faint font-medium text-ink-3";
 
 export const NOTE = "m-0 px-1 text-faint text-ink-3";
 
 /** The field Settings' boxes use (Auto-review's rule box), sized to sit at a row's right end. */
-export const FIELD =
-  "w-[260px] max-w-full rounded-[10px] bg-paper-3 px-3 py-2 text-meta text-ink outline-none placeholder:text-ink-3 focus-visible:outline-2 focus-visible:outline-ink disabled:opacity-60";
+export const FIELD = `${FIELD_LOOK} w-[260px] max-w-full px-3 py-2 text-meta`;
 
 /** The items listed under a row of their kind (the people Atlas texts), set in a little and parted
  * by hairlines, inside the row's box. */
@@ -279,7 +281,8 @@ export function Confirm({
 }) {
   const keepRef = useRef<HTMLButtonElement>(null);
   return (
-    <Drawer
+    <Modal
+      size="sm"
       title={title}
       onClose={onKeep}
       initialFocusRef={keepRef}
@@ -295,7 +298,7 @@ export function Confirm({
       }
     >
       {children}
-    </Drawer>
+    </Modal>
   );
 }
 
@@ -304,52 +307,6 @@ export function BigKey({ children }: { children: string }) {
     <kbd className="kc h-[46px] min-w-[46px] rounded-[10px] px-3.5 text-[1rem] leading-[18px] kc-big">
       {children}
     </kbd>
-  );
-}
-
-/** Compact segmented control shared across Settings tabs. */
-export function Segmented<T extends string>({
-  label,
-  value,
-  options,
-  size = "md",
-  disabled = false,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: readonly { value: T; label: ReactNode }[];
-  size?: "sm" | "md";
-  disabled?: boolean;
-  onChange: (next: T) => void;
-}) {
-  return (
-    <div
-      role="radiogroup"
-      aria-label={label}
-      className="inline-flex items-center gap-0.5 rounded-[10px] bg-paper p-0.5 shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
-    >
-      {options.map((opt) => {
-        const active = opt.value === value;
-        return (
-          <button
-            key={opt.value}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            disabled={disabled}
-            onClick={() => !active && onChange(opt.value)}
-            className={
-              active
-                ? `rounded-[6px] bg-paper-2 font-medium text-ink shadow-(--shadow-sheet) transition-colors ${size === "sm" ? "px-2.5 py-1 text-faint" : "px-3 py-1 text-meta"}`
-                : `rounded-[6px] font-medium text-ink-3 transition-colors hover:text-ink ${size === "sm" ? "px-2.5 py-1 text-faint" : "px-3 py-1 text-meta"}`
-            }
-          >
-            {opt.label}
-          </button>
-        );
-      })}
-    </div>
   );
 }
 

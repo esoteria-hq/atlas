@@ -301,7 +301,7 @@ function GroupLine({
       {open && <ApprovalCardView part={part} compact letter />}
       {open && total > 1 && (
         <div className="flex items-center justify-between gap-2 px-0.5 text-faint text-ink-3">
-          <span className="tabular-nums">
+          <span>
             {index + 1} of {total}
           </span>
           <div className="flex items-center gap-1">

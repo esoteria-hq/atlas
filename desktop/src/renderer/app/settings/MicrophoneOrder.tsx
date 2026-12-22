@@ -1,6 +1,7 @@
 // The optional backup editor preserves the complete saved microphone order.
 import type { MicrophoneChoice } from "../../../shared/audio-preferences";
 import { Button } from "../../components/ui/button";
+import { Select } from "../../components/ui/select";
 
 export function MicrophoneOrder({
   label,
@@ -88,7 +89,9 @@ function AddMicrophone({
   onChange(order: MicrophoneChoice[]): void;
 }) {
   return (
-    <select
+    <Select
+      className="max-w-[240px]"
+      size="sm"
       aria-label={`Add ${label} microphone`}
       value=""
       onChange={(event) => {
@@ -111,6 +114,6 @@ function AddMicrophone({
             {name}
           </option>
         ))}
-    </select>
+    </Select>
   );
 }

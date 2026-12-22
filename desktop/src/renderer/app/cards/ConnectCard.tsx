@@ -40,13 +40,15 @@ import type { McpSetupTarget } from "../connectors/use-mcp-setup";
 import { Icon } from "../../components/icon";
 import { useSaid } from "../../components/say";
 import { Button } from "../../components/ui/button";
+import { Select } from "../../components/ui/select";
 import { ConnectorMark, SignInProblemNote } from "../connectors/connector-parts";
 import { SignInCodeShown } from "../connectors/SignInCodeShown";
 import { ADD_ACCOUNT } from "../../api/connectors";
 import { useNavigator } from "../../store/nav";
 import { useCardRequest } from "./use-card-request";
-import { NoticeDrawer } from "../connectors/data-notice";
+import { NoticeModal } from "../connectors/data-notice";
 import { useSignInHere } from "./use-sign-in-here";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 export function ConnectCardInChat({ card }: { card: ConnectCard }) {
   return card.key_help ? <KeyCard card={card} /> : <ConnectCardView card={card} />;
@@ -231,19 +233,19 @@ function ConnectCardView({ card }: { card: ConnectCard }) {
             !card.server_url &&
             !card.connection_id &&
             signIn.regionField && (
-              <select
+              <Select
+                size="sm"
                 aria-label={signIn.regionField.label}
                 value={signIn.selectedRegion}
                 disabled={readingSaved || waitingConnectors}
                 onChange={(e) => signIn.setSelectedRegion(e.target.value)}
-                className="h-[30px] rounded-[6px] border border-hair bg-paper px-2 text-meta text-ink outline-none focus-visible:outline-2 focus-visible:outline-ink"
               >
                 {signIn.regionField.choices.map((choice) => (
                   <option key={choice.value} value={choice.value}>
                     {choice.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
           {card.state === "waiting" && !signingIn && (
             <CardMainKey onClick={connect} disabled={readingSaved || waitingConnectors}>
@@ -300,7 +302,7 @@ function ConnectCardView({ card }: { card: ConnectCard }) {
       )}
       {setup && <McpSetup target={setup} onClose={() => setSetup(null)} />}
       {signIn.asking && (
-        <NoticeDrawer c={signIn.asking} onAgree={signIn.agree} onBack={signIn.back} />
+        <NoticeModal c={signIn.asking} onAgree={signIn.agree} onBack={signIn.back} />
       )}
     </div>
   );
@@ -404,7 +406,7 @@ function KeyCard({ card, note }: { card: ConnectCard; note?: string | null }) {
           </label>
           <input
             id={fieldId}
-            className="rounded-inset border border-hair bg-paper px-3 py-2 text-body text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink/30"
+            className={`${FIELD_LOOK} px-3 py-2 text-body`}
             type="password"
             autoComplete="off"
             spellCheck={false}

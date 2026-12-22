@@ -3,17 +3,17 @@ import { cn } from "../../lib/utils";
 import type { BrowserStatus, BrowserStatusKind } from "./screen-words";
 
 const DOT_TONE: Record<BrowserStatusKind, string> = {
-  browsing: "bg-grow animate-pulse motion-reduce:animate-none",
-  awake: "bg-ink",
+  browsing: "bg-ink animate-pulse motion-reduce:animate-none",
+  awake: "bg-ink-3",
   sleeping: "border-[1.5px] border-ink-3 bg-transparent",
-  yours: "bg-save",
+  yours: "bg-ink",
 };
 
 const PILL_TONE: Record<BrowserStatusKind, string> = {
-  browsing: "border-grow-line bg-grow-soft text-ink",
+  browsing: "border-hair bg-paper-2 text-ink",
   awake: "border-hair bg-paper text-ink-2",
   sleeping: "border-hair-2 bg-paper text-ink-3",
-  yours: "border-save-line bg-save-soft text-ink",
+  yours: "border-ink bg-paper-2 text-ink",
 };
 
 export function BrowserStatusDot({ kind }: { kind: BrowserStatusKind }) {

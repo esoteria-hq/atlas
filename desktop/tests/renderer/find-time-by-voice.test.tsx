@@ -18,7 +18,7 @@ async function findATime(...guests: string[]) {
   const page = await openMainWindow({ engine, served: { meetings: "engine" } });
   await railTo(page.user, "Calendar");
   await page.user.click(await screen.findByRole("button", { name: "New meeting" }));
-  const find = within(await screen.findByRole("region", { name: "Find a time" }));
+  const find = within(await screen.findByRole("dialog", { name: "Find a time" }));
   // The fake clock moves in 20 ms steps, so a pause between keys would wait a step each.
   const typist = page.user.setup({ delay: null });
   for (const guest of guests) {
@@ -134,7 +134,7 @@ it("with more than ten guests, a spoken “Send the invite” waits on its card 
   ).toBeInTheDocument();
   expect(creates(engine)).toEqual([expect.objectContaining({ by: "spoken", attendees: eleven })]);
   expect([...engine.cards.values()].map((card) => card.kind)).toEqual(["calendar.change"]);
-  expect(screen.queryByRole("region", { name: "Find a time" })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: "Find a time" })).toBeNull();
 }, 15_000);
 
 it("a click on “Send the invite” sends it at once, as pressed, with no Undo", async () => {

@@ -2,7 +2,7 @@
 import { Fragment, type ReactNode, useId, useState } from "react";
 import { type Person, usePeople } from "../../api/people";
 import { useRep } from "../../api/rep";
-import { Drawer } from "../../components/drawer";
+import { Modal } from "../../components/modal";
 import { Button } from "../../components/ui/button";
 import { useLinks } from "../shell/links";
 import {
@@ -18,6 +18,7 @@ import {
   whoOf,
 } from "./meeting-people";
 import { fmtAmount, initials } from "../rolodex";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 const FACE =
   "grid flex-none place-items-center rounded-full bg-paper-3 text-[max(10px,0.6875rem)] text-ink-2";
@@ -33,9 +34,9 @@ export function useMe(also?: string | null): Me {
 
 export function DealStakePill({ amount, currency }: { amount: number; currency?: string | null }) {
   return (
-    <span className="inline-flex flex-none items-center gap-1.5 rounded-full bg-grow-soft px-2 py-0.5 text-faint text-ink tabular-nums shadow-[inset_0_0_0_1px_var(--color-grow-line)]">
+    <span className="inline-flex flex-none items-center gap-1.5 rounded-full bg-grow-soft px-2 py-0.5 text-faint text-ink shadow-[inset_0_0_0_1px_var(--color-grow-line)]">
       <span aria-hidden="true" className="inline-block size-[7px] flex-none rounded-full bg-grow" />
-      <span className="font-medium text-ink tabular-nums">{fmtAmount(amount, currency)}</span>
+      <span className="font-medium text-ink">{fmtAmount(amount, currency)}</span>
       <span className="font-medium text-ink-2">Grow</span>
     </span>
   );
@@ -171,7 +172,7 @@ export function EveryoneInvited({ guests, onClose }: { guests: Guests; onClose: 
   const known = guests.known.filter((w) => answersTo(w, words));
   const others = guests.others.filter((w) => answersTo(w, words));
   return (
-    <Drawer title={`${countOf(guests)} people invited`} onClose={onClose}>
+    <Modal title={`${countOf(guests)} people invited`} onClose={onClose}>
       <input
         type="search"
         aria-label="Find someone"
@@ -179,20 +180,20 @@ export function EveryoneInvited({ guests, onClose }: { guests: Guests; onClose: 
         autoFocus
         value={typed}
         onChange={(event) => setTyped(event.target.value)}
-        className="w-full flex-none rounded-inset border-0 bg-paper-3 px-3 py-2 text-meta text-ink outline-none placeholder:text-ink-3 focus:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
+        className={`${FIELD_LOOK} w-full flex-none px-3 py-2 text-meta`}
       />
       {known.length > 0 && (
-        <GuestGroup label={`People you know (${known.length})`} who={known} onClose={onClose} />
+        <GuestGroup label={`People you know · ${known.length}`} who={known} onClose={onClose} />
       )}
       {others.length > 0 && (
-        <GuestGroup label={`Others (${others.length})`} who={others} onClose={onClose} />
+        <GuestGroup label={`Others · ${others.length}`} who={others} onClose={onClose} />
       )}
       {known.length + others.length === 0 && (
         <p role="status" className="m-0 text-meta text-ink-3">
           No one invited matches “{typed.trim()}”.
         </p>
       )}
-    </Drawer>
+    </Modal>
   );
 }
 

@@ -142,11 +142,7 @@ export function RoutinesPage() {
               <Section
                 label={PAGE_WORDS.yours}
                 anchor="your-routines"
-                right={
-                  mine?.length ? (
-                    <span className="text-meta text-ink-3">{mine.length}</span>
-                  ) : undefined
-                }
+                count={mine?.length || undefined}
               >
                 <YourRoutines
                   page={page}
@@ -217,10 +213,9 @@ function Summary({
       {lead}
       {found.length > 0 &&
         (mine.length ? (
-          <>
-            {" "}
-            · this month {who} put <Figures worth={found} /> in play
-          </>
+          <span className="block text-meta">
+            This month {who} put <Figures worth={found} /> in play
+          </span>
         ) : (
           <>
             {" "}

@@ -1,13 +1,10 @@
 // The time card in the sheet, in the questions' place: three or four times, best first.
+import { clockOf, weekdayOf } from "../../lib/time";
 import { useState } from "react";
 import type { TimeOption } from "../../../shared/time-options";
 import { CloseKey, Invite } from "./sheet-parts";
 
-const format = new Intl.DateTimeFormat("en-US", {
-  weekday: "short",
-  hour: "numeric",
-  minute: "2-digit",
-});
+const said = (start: number) => `${weekdayOf(start)} ${clockOf(start)}`;
 
 export function TimeCard({ lead, options }: { lead: string; options: readonly TimeOption[] }) {
   const [chosen, setChosen] = useState<TimeOption | null>(null);
@@ -30,7 +27,7 @@ export function TimeCard({ lead, options }: { lead: string; options: readonly Ti
             >
               <span className="time-card-dot" aria-hidden="true" />
               <span className="time-card-when">
-                <span>{format.format(Date.parse(option.start))}</span>
+                <span>{said(Date.parse(option.start))}</span>
                 {option.theirs && <span className="time-card-theirs">{option.theirs}</span>}
                 <span className="time-card-reason">{option.reason}</span>
               </span>

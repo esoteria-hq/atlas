@@ -161,7 +161,7 @@ export function PlacesMapGroup({ places }: { places: readonly PlaceCard[] }) {
         </div>
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-[6px] border border-hair-2 bg-paper-2 px-2 py-0.5 font-mono text-faint text-ink-3 tabular-nums"
+          className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-[6px] border border-hair-2 bg-paper-2 px-2 py-0.5 font-mono text-faint text-ink-3"
         >
           {view.centerLat.toFixed(3)}, {view.centerLng.toFixed(3)}
         </span>
@@ -180,7 +180,7 @@ export function PlacesMapGroup({ places }: { places: readonly PlaceCard[] }) {
               onClick={() => setSelected(index)}
               style={{ left: `${pos.left}%`, top: `${pos.top}%` }}
               className={cn(
-                "absolute flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border text-faint font-medium tabular-nums shadow-(--shadow-raise) transition-transform motion-reduce:transition-none",
+                "absolute flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border text-faint font-medium shadow-(--shadow-raise) transition-transform motion-reduce:transition-none",
                 isSelected
                   ? "z-20 scale-110 border-paper-2 bg-ink text-paper"
                   : "z-10 border-hair bg-paper-2 text-ink hover:bg-paper-3",
@@ -275,7 +275,7 @@ export function InteractivePlaceCard({
             <span
               aria-hidden="true"
               className={cn(
-                "grid size-8 flex-none place-items-center rounded-full border text-faint font-medium tabular-nums select-none",
+                "grid size-8 flex-none place-items-center rounded-full border text-faint font-medium select-none",
                 selected ? "border-ink bg-ink text-paper" : "border-hair-2 bg-paper text-ink-2",
               )}
             >

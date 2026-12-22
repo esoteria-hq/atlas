@@ -69,18 +69,18 @@ export function CategoryTag(of: CategoryOf): ReactNode {
           aria-hidden="true"
           className={cn("inline-block size-[7px] flex-none rounded-full", BOOK[book].dot)}
         />
-        <span className="font-medium text-ink-2">{BOOK[book].word}</span>
-        {mark && <span className="text-ink-3"> · {mark}</span>}{" "}
-        <span data-row-figure="" className="text-right font-bold text-ink tabular-nums">
+        <span data-row-figure="" className="font-bold text-ink">
           {amount}
-        </span>
+        </span>{" "}
+        <span className="font-medium text-ink-2">{BOOK[book].word}</span>
+        {mark && <span className="text-ink-3"> · {mark}</span>}
       </span>
     );
   // Spaces between the parts, so a screen reader hears "$14,000 Grow · Estimate".
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-faint tabular-nums",
+        "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-faint",
         book === "grow"
           ? "bg-grow-soft shadow-[inset_0_0_0_1px_var(--color-grow-line)]"
           : "bg-save-soft shadow-[inset_0_0_0_1px_var(--color-save-line)]",

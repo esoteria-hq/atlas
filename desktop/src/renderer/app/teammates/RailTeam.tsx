@@ -1,4 +1,4 @@
-// Persistent Team section in the left rail: clean names only, revolving working spinner,
+// Persistent Team section in the left rail: each teammate's mark, turning while they work,
 // unread dot, waiting badge, context menu, hidden disclosure, and New Teammate trigger.
 import { useStore } from "@nanostores/react";
 import { useState } from "react";
@@ -11,6 +11,7 @@ import {
 } from "../../api/teammates";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
+import { WorkingDots } from "../../components/working-dots";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -82,7 +83,7 @@ export function RailTeam({
           data-raw="row"
           aria-expanded={!collapsed}
           onClick={() => setCollapsed((was) => !was)}
-          className="inline-flex items-center gap-1 rounded-[6px] px-0.5 py-0.5 text-left outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-grow-line"
+          className="inline-flex items-center gap-1 rounded-[6px] px-0.5 py-0.5 text-left outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-ink"
         >
           <Icon
             name={collapsed ? "chev" : "down"}
@@ -124,7 +125,7 @@ export function RailTeam({
                 className="flex h-[26px] w-full items-center gap-1.5 rounded-lg px-2.5 text-left text-faint font-medium text-ink-3 hover:bg-paper-3 hover:text-ink"
               >
                 <Icon name={showHidden ? "down" : "chev"} size="xs" />
-                <span>Hidden ({hidden.length})</span>
+                <span>Hidden · {hidden.length}</span>
               </button>
               {showHidden &&
                 hidden.map((member) => (
@@ -200,7 +201,9 @@ function TeammateRow({
                 ? `${teammate.name}, ${waiting} waiting`
                 : unread && !current
                   ? `${teammate.name}, unread`
-                  : teammate.name
+                  : teammate.working
+                    ? `${teammate.name}, working`
+                    : teammate.name
           }
           aria-current={current ? "page" : undefined}
           onClick={onOpen}
@@ -217,7 +220,11 @@ function TeammateRow({
             muted && "opacity-65",
           )}
         >
-          <TeammateAvatar name={teammate.name} color={teammate.avatar_color} size="sm" />
+          <TeammateAvatar
+            color={teammate.avatar_color}
+            size="sm"
+            working={Boolean(teammate.working)}
+          />
           <span className="min-w-0 flex-1 truncate">
             {teammate.pinned && (
               <span aria-hidden="true" className="mr-1 text-ink-3">
@@ -230,7 +237,7 @@ function TeammateRow({
             <span
               data-teammate-voice-live=""
               aria-hidden="true"
-              className="mr-1 size-2 flex-none animate-pulse rounded-full bg-grow group-hover/row:hidden"
+              className="mr-1 size-2 flex-none animate-pulse rounded-full bg-[var(--color-rec)] group-hover/row:hidden"
             />
           ) : (
             <TeammateRowStatus
@@ -295,10 +302,7 @@ function TeammateRow({
                 >
                   Set as Primary
                 </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="text-danger focus:text-danger"
-                  onSelect={() => setConfirmDelete(true)}
-                >
+                <DropdownMenuItem className="text-ink" onSelect={() => setConfirmDelete(true)}>
                   Delete
                 </DropdownMenuItem>
               </>
@@ -381,7 +385,7 @@ function FoldedTeam({
             <span className="relative inline-flex">
               <RailIcon name="spark" />
               {totalWaiting > 0 && (
-                <span className="absolute -top-[7px] left-[calc(100%-2px)] grid h-[16px] min-w-[16px] place-items-center rounded-full bg-ink px-1 text-[11px] leading-none font-medium text-paper-2 ring-2 ring-paper tabular-nums">
+                <span className="absolute -top-[7px] left-[calc(100%-2px)] grid h-[16px] min-w-[16px] place-items-center rounded-full bg-ink px-1 text-[11px] leading-none font-medium text-paper-2 ring-2 ring-paper">
                   {totalWaiting}
                 </span>
               )}
@@ -400,7 +404,11 @@ function FoldedTeam({
               onSelect={() => onOpen(member)}
               className="min-w-0"
             >
-              <TeammateAvatar name={member.name} color={member.avatar_color} size="xs" />
+              <TeammateAvatar
+                color={member.avatar_color}
+                size="xs"
+                working={Boolean(member.working)}
+              />
               <span className="min-w-0 flex-1 truncate">{member.name}</span>
               <TeammateRowStatus
                 working={Boolean(member.working)}
@@ -437,11 +445,10 @@ function TeammateRowStatus({
         )}
       >
         {working && (
-          <span
-            data-teammate-working=""
-            aria-hidden="true"
-            className="size-3 flex-none animate-spin rounded-full border-[1.5px] border-hair border-t-ink-2 motion-reduce:animate-none"
-          />
+          // Their mark turns while they work; with motion off, this says it instead.
+          <span data-teammate-working-still="" className="hidden motion-reduce:inline-flex">
+            <WorkingDots />
+          </span>
         )}
         {waiting > 0 && <RailCount tone="ink">{waiting}</RailCount>}
       </span>
@@ -452,7 +459,7 @@ function TeammateRowStatus({
       data-teammate-unread=""
       aria-hidden="true"
       className={cn(
-        "mr-1 size-1.5 flex-none rounded-full bg-grow",
+        "mr-1 size-1.5 flex-none rounded-full bg-ink",
         hideOnHover && "group-hover/row:hidden",
       )}
     />

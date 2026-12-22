@@ -48,7 +48,7 @@ describe("meeting stakes and closed-loop write-ups", () => {
     const guests = screen.getByRole("group", { name: "Guests" });
     expect(guests).toHaveTextContent("Globex, VP Sales · Client");
     const amount = within(guests).getByText("$40,000");
-    expect(amount).toHaveClass("text-ink", "tabular-nums");
+    expect(amount).toHaveClass("text-ink");
     expect(guests).toHaveTextContent("Grow");
   });
 

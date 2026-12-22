@@ -10,7 +10,7 @@ import { Button } from "../../components/ui/button";
 import { useMailOfferDismissed } from "../../store/dismissed-lines";
 import { useNavigator } from "../../store/nav";
 import { useSignInHere } from "../cards/use-sign-in-here";
-import { NoticeDrawer, SignInProblemNote } from "../connectors";
+import { NoticeModal, SignInProblemNote } from "../connectors";
 
 const OFFERS: Record<AccountProvider, { key: string; brings: string[]; mark: string }> = {
   google: {
@@ -102,7 +102,7 @@ function AccountOffer({
           )}
         </span>
         {signIn.asking && (
-          <NoticeDrawer c={signIn.asking} onAgree={signIn.agree} onBack={signIn.back} />
+          <NoticeModal c={signIn.asking} onAgree={signIn.agree} onBack={signIn.back} />
         )}
       </section>
       {!signIn.waiting && signIn.problem && <SignInProblemNote problem={signIn.problem} />}

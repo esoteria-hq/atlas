@@ -37,12 +37,9 @@ import { Switch } from "../../components/ui/switch";
 import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
-import {
-  AVATAR_COLORS,
-  resolveAvatarColor,
-  TeammateAvatar,
-  type TeammateColorId,
-} from "../teammates/TeammateAvatar";
+import { markOf, type TeammateMarkId } from "./teammate-marks";
+import { MarkPicker, TeammateAvatar } from "./TeammateAvatar";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 const MEMORY_KINDS: readonly { id: TeammateMemoryKind; label: string }[] = [
   { id: "profile", label: "Rule" },
@@ -78,10 +75,7 @@ export function TeammateDetailsView({ teammate }: { teammate: TeammateView }) {
   const [editing, setEditing] = useState(false);
 
   return (
-    <div
-      data-teammate-details=""
-      className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-paper p-3.5"
-    >
+    <div data-teammate-details="" className="flex flex-none flex-col gap-3">
       <ProfileSection
         teammate={teammate}
         activeRoutineCount={activeRoutineCount}
@@ -114,14 +108,12 @@ function ProfileSection({
   const [confirm, setConfirm] = useState<"reset" | "delete" | null>(null);
   const [name, setName] = useState(teammate.name);
   const [description, setDescription] = useState(teammate.description);
-  const [color, setColor] = useState<TeammateColorId>(() =>
-    resolveAvatarColor(teammate.avatar_color),
-  );
+  const [mark, setMark] = useState<TeammateMarkId>(() => markOf(teammate.avatar_color));
 
   const startEditing = () => {
     setName(teammate.name);
     setDescription(teammate.description);
-    setColor(resolveAvatarColor(teammate.avatar_color));
+    setMark(markOf(teammate.avatar_color));
     onEditingChange(true);
   };
 
@@ -133,7 +125,7 @@ function ProfileSection({
         id: teammate.id,
         name: trimmed,
         description: description.trim(),
-        avatar_color: color,
+        avatar_color: mark,
         avatar_shape: "circle",
       }),
     );
@@ -172,14 +164,12 @@ function ProfileSection({
   };
 
   const isDelete = confirm === "delete";
-  const resolvedColor = editing ? color : resolveAvatarColor(teammate.avatar_color);
   return (
-    <section data-bento-card="profile" data-teammate-hero={resolvedColor} className={BENTO_CARD}>
+    <section data-bento-card="profile" className={BENTO_CARD}>
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <TeammateAvatar
-            name={editing ? name || teammate.name : teammate.name}
-            color={resolvedColor}
+            color={editing ? mark : teammate.avatar_color}
             size="lg"
             working={Boolean(teammate.working)}
           />
@@ -243,7 +233,7 @@ function ProfileSection({
             value={name}
             maxLength={80}
             onChange={(event) => setName(event.target.value)}
-            className="h-8 w-full rounded-[10px] border border-hair bg-paper px-2.5 text-body text-ink outline-none focus:border-ink"
+            className={`${FIELD_LOOK} h-8 w-full px-2.5 text-body`}
           />
           <textarea
             data-raw="field"
@@ -253,27 +243,9 @@ function ProfileSection({
             maxLength={8000}
             placeholder="Standing instructions for this teammate…"
             onChange={(event) => setDescription(event.target.value)}
-            className="w-full resize-none rounded-[10px] border border-hair bg-paper px-2.5 py-2 text-meta text-ink outline-none placeholder:text-ink-3 focus:border-ink"
+            className={`${FIELD_LOOK} w-full resize-none px-2.5 py-2 text-meta`}
           />
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Avatar color">
-            {AVATAR_COLORS.map((swatch) => (
-              <button
-                key={swatch.id}
-                type="button"
-                data-raw="chip"
-                data-teammate-color={swatch.id}
-                aria-label={swatch.label}
-                aria-pressed={color === swatch.id}
-                title={swatch.label}
-                onClick={() => setColor(swatch.id)}
-                className={cn(
-                  "size-5 rounded-full transition-transform outline-none focus-visible:ring-2 focus-visible:ring-grow-line",
-                  color === swatch.id &&
-                    "scale-110 ring-2 ring-ink ring-offset-2 ring-offset-paper-2",
-                )}
-              />
-            ))}
-          </div>
+          <MarkPicker value={mark} onChange={setMark} />
           <div className="flex items-center justify-end gap-1.5">
             <Button type="button" size="sm" variant="quiet" onClick={() => onEditingChange(false)}>
               Cancel
@@ -440,7 +412,8 @@ function RoutinesSection({
         <ul aria-label="Teammate routines" className="m-0 flex list-none flex-col gap-2 p-0">
           {routines.map((routine) => {
             const busy = busyId === routine.id;
-            const cadence = triggerSaid(routine.trigger) || "Scheduled";
+            // A built-in brief has no trigger of its own; its cadence says when it runs.
+            const cadence = routine.cadence ?? triggerSaid(routine.trigger);
             const statusText = busy
               ? "Running…"
               : routine.stuck
@@ -459,7 +432,7 @@ function RoutinesSection({
                       aria-hidden="true"
                       className={cn(
                         "mt-[6px] size-[7px] flex-none rounded-full",
-                        routine.stuck ? "bg-save" : routine.enabled ? "bg-grow" : "bg-ink-3/40",
+                        routine.stuck || routine.enabled ? "bg-ink" : "bg-ink-3/40",
                       )}
                     />
                     <div className="min-w-0 flex-1">
@@ -478,7 +451,7 @@ function RoutinesSection({
                   <span
                     className={cn(
                       "rounded-full bg-paper-3 px-2 py-0.5 text-[11px] font-medium",
-                      routine.stuck ? "text-save" : routine.enabled ? "text-ink-2" : "text-ink-3",
+                      routine.stuck ? "text-ink" : routine.enabled ? "text-ink-2" : "text-ink-3",
                     )}
                   >
                     {statusText}
@@ -590,7 +563,7 @@ function MemorySection({ teammate }: { teammate: TeammateView }) {
               key={item.id}
               className="group/mem flex items-start gap-2 rounded-[10px] border border-hair-2 bg-paper px-2.5 py-2"
             >
-              <span className="mt-0.5 flex-none rounded-[4px] bg-paper-3 px-1.5 py-0.5 text-[10px] font-medium tracking-[0.03em] text-ink-2 uppercase">
+              <span className="mt-0.5 flex-none rounded-[4px] bg-paper-3 px-1.5 py-0.5 text-[11px] font-medium text-ink-2">
                 {item.kind === "profile" ? "Rule" : "Journal"}
               </span>
               <p className="m-0 min-w-0 flex-1 text-meta leading-[1.45] whitespace-pre-wrap text-ink-2">
@@ -628,7 +601,7 @@ function MemorySection({ teammate }: { teammate: TeammateView }) {
           value={fact}
           placeholder={`Add a standing rule for ${teammate.name}…`}
           onChange={(event) => setFact(event.target.value)}
-          className="h-8 min-w-0 flex-1 rounded-[10px] border border-hair bg-paper px-2.5 text-meta text-ink outline-none placeholder:text-ink-3 focus:border-ink"
+          className={`${FIELD_LOOK} h-8 min-w-0 flex-1 px-2.5 text-meta`}
         />
         <Button
           type="submit"

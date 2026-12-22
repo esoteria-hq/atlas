@@ -7,7 +7,7 @@ import type { IconName } from "../../components/icon";
 import { dayKeyOf } from "../../lib/time";
 import { docIcon, headingOf, kindName, topLine } from "../documents";
 import { sizeOf } from "../files/file-words";
-import { type Piece, pieceKindOf, titleOf } from "../make";
+import { type Piece, pieceKindOf, projectsOf, siteFileIds, titleOf } from "../make";
 
 export type UnifiedLibraryTab = "all" | "briefs" | "canvases" | "docs" | "apps" | "media" | "files";
 
@@ -297,7 +297,10 @@ export function buildUnifiedLibrary({
   docs: readonly DocSummary[];
   jobs: readonly CodingJobCard[];
 }): UnifiedLibraryItem[] {
-  return [...briefItemsFrom(docs), ...appItemsFrom(jobs), ...pieceAndLinkItemsFrom(files)].sort(
+  // An app's own screenshots are its face, not files of their own.
+  const apps = siteFileIds(projectsOf(jobs));
+  const loose = files.filter((file) => !apps.has(file.id));
+  return [...briefItemsFrom(docs), ...appItemsFrom(jobs), ...pieceAndLinkItemsFrom(loose)].sort(
     (a, b) => b.at - a.at || a.title.localeCompare(b.title),
   );
 }

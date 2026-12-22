@@ -273,10 +273,10 @@ Atlas's pins, progress panel and cost quote are gone.
   it stretch by stretch from `voice_memo.segments` and `voice_memo.audio`, the next fetched while
   one plays, a seek bar, its words with the one being spoken marked, a pressed word played from,
   and a line when the memo was too long to play whole). It never shows Tool steps, thoughts, a step count or timer, or the plan checklist
-  (`docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md`): while Atlas works the orb
-  moves under the reply with the Status line beside it (`StatusLine.tsx`, `Reply.statusLine` from
+  (`docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md`): while Atlas works the
+  Status line stands under the reply with moving dots, and the page's orb moves (`StatusLine.tsx`, `Reply.statusLine` from
   `status_line.*` and `inflight.status_line`): "is checking your calendar" shows as "Checking
-  your calendar…", nothing beside the orb while Atlas thinks, each line held at least 800 ms
+  your calendar…", the dots alone while Atlas thinks, each line held at least 800 ms
   (`HeldLine`, shared with the capsule), a
   compaction note over it, unchanged by a follow-up the user sends, gone when the turn ends;
   Atlas's reaction (`message.reaction`, `RepMessage.reaction`) is a pill under the user's bubble
@@ -293,8 +293,8 @@ Atlas's pins, progress panel and cost quote are gone.
   What follows describes replies from before, and the step line Approvals' cards still use.
 
 - Tool steps (`StepLine.tsx`, worded by `steps.ts`): old Atlas's step line, one per run of
-  steps between the reply's words, the group "Atlas's steps". It says the step going (the still
-  orb, plum words) or the last one done (an ink check); with several, a key opens every step,
+  steps between the reply's words, the group "Atlas's steps". It says the step going (moving
+  dots, plum words) or the last one done (an ink check); with several, a key opens every step,
   saying the steps done and how long since the first began, "3 steps done · 2 min" while working
   and "5 steps · 4 min" after (never "N of M": a job's total isn't known ahead, and "22 of 23"
   kept growing), the time from the steps' own `at` once it passes 5 seconds. A step reads as the engine's words for it (`doing`

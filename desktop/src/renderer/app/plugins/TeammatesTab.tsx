@@ -14,10 +14,10 @@ import {
   useTeammateTemplates,
   useTeammates,
 } from "../../api/teammates";
-import { Drawer } from "../../components/drawer";
+import { Modal } from "../../components/modal";
 import { actsOnReturn } from "../../components/fresh-press-guard";
 import { Icon } from "../../components/icon";
-import { Empty, ReadFailed, Skeleton, Tabs } from "../../components/page";
+import { Empty, ReadFailed, Skeleton, Tabs, SectionLabel } from "../../components/page";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { SearchField } from "../../components/ui/search-field";
@@ -61,11 +61,14 @@ function findMatchingMember(
   return members.find((m) => m.name.trim().toLowerCase() === target);
 }
 
+/** The catalog's one category that names a publisher (`atlas/marketplace_templates`). */
+const PUBLISHER = "From Grok Bot Team";
+
 function primaryCategory(template: TeammateTemplateSummaryView): string {
   for (const cat of template.categories) {
-    if (cat !== "From Grok Bot Team") return cat;
+    if (cat !== PUBLISHER) return cat;
   }
-  return template.category ?? template.categories[0] ?? "Marketplace";
+  return "General";
 }
 
 function pluginStatusLabel(status: TeammateTemplatePluginView["status"]): string {
@@ -81,6 +84,7 @@ function pluginStatusLabel(status: TeammateTemplatePluginView["status"]): string
   }
 }
 
+/** A card has room for two counts; the template's panel gives its memories too. */
 function countsLine(template: TeammateTemplateSummaryView): string {
   const parts: string[] = [];
   if (template.skill_count > 0) {
@@ -90,9 +94,6 @@ function countsLine(template: TeammateTemplateSummaryView): string {
     parts.push(
       `${template.routine_count} ${template.routine_count === 1 ? "routine" : "routines"}`,
     );
-  }
-  if (template.memory_count > 0) {
-    parts.push(`${template.memory_count} ${template.memory_count === 1 ? "memory" : "memories"}`);
   }
   return parts.join(" · ") || primaryCategory(template);
 }
@@ -116,7 +117,8 @@ export function TeammatesTab() {
 
   const members = read.data ?? [];
   const templates = catalog.data?.templates ?? [];
-  const categories = catalog.data?.categories ?? [];
+  // Who first published a template is its credit line, not a kind of work to browse by.
+  const categories = (catalog.data?.categories ?? []).filter((one) => one !== PUBLISHER);
   const visibleMembers = members.filter((member) => matchesMember(member, find));
   const availableTemplates = templates.filter((template) => {
     if (findMatchingMember(template, members)) return false;
@@ -193,10 +195,7 @@ export function TeammatesTab() {
       {visibleMembers.length > 0 && (
         <section aria-label="On your team" className="flex flex-col gap-2.5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="m-0 text-row font-medium">
-              On your team{" "}
-              <span className="font-normal text-ink-3 tabular-nums">{visibleMembers.length}</span>
-            </h2>
+            <SectionLabel count={visibleMembers.length}>On your team</SectionLabel>
             <span className="text-faint text-ink-3">
               Pinned in your sidebar Team list with their own chat, memory, skills, and routines
             </span>
@@ -216,10 +215,7 @@ export function TeammatesTab() {
 
       <section aria-label="Add a specialist teammate" className="flex flex-col gap-3.5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h2 className="m-0 text-row font-medium">
-            Add a specialist teammate{" "}
-            <span className="font-normal text-ink-3 tabular-nums">{availableTemplates.length}</span>
-          </h2>
+          <SectionLabel count={availableTemplates.length}>Add a specialist teammate</SectionLabel>
           <SearchField
             value={find}
             onValue={setFind}
@@ -245,7 +241,6 @@ export function TeammatesTab() {
 
         <Tabs
           label="Teammate categories"
-          look="keys"
           fold={false}
           tabs={categoryTabs}
           current={category}
@@ -278,7 +273,7 @@ export function TeammatesTab() {
       </section>
 
       {preview?.kind === "template" && (
-        <TemplateDrawer
+        <TemplateModal
           template={preview.template}
           busy={addingSlug === preview.template.slug}
           offline={offline}
@@ -288,7 +283,7 @@ export function TeammatesTab() {
       )}
 
       {preview?.kind === "member" && (
-        <MemberDrawer
+        <MemberModal
           member={preview.member}
           busy={removingId === preview.member.id}
           offline={offline}
@@ -314,7 +309,8 @@ function ActiveTeammateCard({
   onOpenChat: () => void;
   onInspect: () => void;
 }) {
-  const statsBits: string[] = [member.label || (member.is_primary ? "Primary" : "Teammate")];
+  const role = member.label || (member.is_primary ? "Primary" : "Teammate");
+  const statsBits: string[] = role === member.name ? [] : [role];
   if ((member.skill_count ?? 0) > 0) statsBits.push(`${member.skill_count} skills`);
   if ((member.routine_count ?? 0) > 0) statsBits.push(`${member.routine_count} routines`);
 
@@ -336,12 +332,7 @@ function ActiveTeammateCard({
       className="flex min-w-0 cursor-pointer flex-col gap-2.5 rounded-paper bg-paper-2 p-3.5 shadow-edge transition-colors duration-150 ease-paper hover:bg-paper motion-reduce:transition-none"
     >
       <div className="flex min-w-0 items-center gap-2.5">
-        <TeammateAvatar
-          name={member.name}
-          color={member.avatar_color}
-          size="lg"
-          working={member.working}
-        />
+        <TeammateAvatar color={member.avatar_color} size="lg" working={member.working} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <b className="truncate text-body font-medium text-ink">{member.name}</b>
           <span className="truncate text-faint text-ink-3">{statsBits.join(" · ")}</span>
@@ -397,7 +388,7 @@ function TemplateCard({
       className="flex min-w-0 cursor-pointer flex-col gap-2.5 rounded-paper bg-paper-2 p-3.5 shadow-line transition-colors duration-150 ease-paper hover:bg-paper motion-reduce:transition-none"
     >
       <div className="flex min-w-0 items-center gap-2.5">
-        <TeammateAvatar name={template.name} color={template.avatar_color} size="lg" />
+        <TeammateAvatar color={template.avatar_color} size="lg" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <b className="truncate text-body font-medium text-ink">{template.name}</b>
           <span className="truncate text-faint text-ink-3">{countsLine(template)}</span>
@@ -427,7 +418,7 @@ function TemplateCard({
   );
 }
 
-function TemplateDrawer({
+function TemplateModal({
   template,
   busy,
   offline,
@@ -444,9 +435,9 @@ function TemplateDrawer({
   const detail = detailQuery.data;
 
   return (
-    <Drawer
+    <Modal
       title={template.name}
-      mark={<TeammateAvatar name={template.name} color={template.avatar_color} size="lg" />}
+      mark={<TeammateAvatar color={template.avatar_color} size="lg" />}
       sub={
         <span className="text-faint text-ink-3">
           {primaryCategory(template)}
@@ -459,7 +450,7 @@ function TemplateDrawer({
           <span className="text-faint text-ink-3">
             Saves memories, skills, and paused routines, then starts setup chat
           </span>
-          <Button variant="primary" className="ml-auto" disabled={offline || busy} onClick={onAdd}>
+          <Button variant="primary" disabled={offline || busy} onClick={onAdd}>
             <Icon name="plus" size="xs" />
             {busy ? "Adding" : "Add to team"}
           </Button>
@@ -482,7 +473,7 @@ function TemplateDrawer({
       />
 
       {template.plugins.length > 0 && (
-        <PanelGroup label={`Apps (${template.plugins.length})`}>
+        <PanelGroup label={`Apps · ${template.plugins.length}`}>
           <ul aria-label="Template apps" className={PANEL_BOX}>
             {template.plugins.map((plugin) => (
               <li
@@ -509,11 +500,11 @@ function TemplateDrawer({
       ) : (
         <>
           {detail && detail.memories.length > 0 && (
-            <PanelGroup label={`Memories (${detail.memories.length})`}>
+            <PanelGroup label={`Memories · ${detail.memories.length}`}>
               <ul aria-label="Template memories" className={PANEL_BOX}>
                 {detail.memories.map((memory, idx) => (
                   <li key={idx} className="flex flex-col gap-1 px-4 py-2.5">
-                    <span className="text-faint uppercase text-ink-3">
+                    <span className="text-faint text-ink-3">
                       {memory.kind === "profile" ? "Profile instruction" : "Journal"}
                     </span>
                     <p className="m-0 text-meta leading-relaxed whitespace-pre-wrap text-ink-2">
@@ -526,7 +517,7 @@ function TemplateDrawer({
           )}
 
           {detail && detail.skills.length > 0 && (
-            <PanelGroup label={`Skills (${detail.skills.length})`}>
+            <PanelGroup label={`Skills · ${detail.skills.length}`}>
               <ul aria-label="Template skills" className={PANEL_BOX}>
                 {detail.skills.map((skill) => (
                   <li key={skill.slug} className="px-4 py-2.5">
@@ -573,11 +564,11 @@ function TemplateDrawer({
           )}
         </>
       )}
-    </Drawer>
+    </Modal>
   );
 }
 
-function MemberDrawer({
+function MemberModal({
   member,
   busy,
   offline,
@@ -596,16 +587,9 @@ function MemberDrawer({
   const savedSkills = skillsQuery.data ?? [];
 
   return (
-    <Drawer
+    <Modal
       title={member.name}
-      mark={
-        <TeammateAvatar
-          name={member.name}
-          color={member.avatar_color}
-          size="lg"
-          working={member.working}
-        />
-      }
+      mark={<TeammateAvatar color={member.avatar_color} size="lg" working={member.working} />}
       sub={
         <span className="text-faint text-ink-3">
           {member.label || (member.is_primary ? "Primary teammate" : "Teammate")}
@@ -615,11 +599,16 @@ function MemberDrawer({
       foot={
         <>
           {!member.is_primary && (
-            <Button variant="sever" disabled={offline || busy} onClick={onRemove}>
+            <Button
+              variant="sever"
+              className="mr-auto"
+              disabled={offline || busy}
+              onClick={onRemove}
+            >
               {busy ? "Removing" : "Remove from team"}
             </Button>
           )}
-          <Button variant="primary" className="ml-auto" onClick={onOpenChat}>
+          <Button variant="primary" onClick={onOpenChat}>
             Open chat
           </Button>
         </>
@@ -641,7 +630,7 @@ function MemberDrawer({
         </PanelGroup>
       )}
       {savedSkills.length > 0 && (
-        <PanelGroup label={`Saved skills (${savedSkills.length})`}>
+        <PanelGroup label={`Saved skills · ${savedSkills.length}`}>
           <ul aria-label="Saved teammate skills" className={PANEL_BOX}>
             {savedSkills.map((skill) => (
               <li key={skill.slug} className="flex items-center justify-between gap-3 px-4 py-2.5">
@@ -652,6 +641,6 @@ function MemberDrawer({
           </ul>
         </PanelGroup>
       )}
-    </Drawer>
+    </Modal>
   );
 }

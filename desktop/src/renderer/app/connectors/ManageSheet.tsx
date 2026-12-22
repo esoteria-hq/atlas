@@ -145,12 +145,12 @@ export function ManageSheet({
               onClick={() => setChanging(true)}
             >
               <Icon name={signIn ? "plus" : "key"} size="xs" />
-              {signIn ? "Add another account" : "Change how it connects"}
+              {signIn ? "Add account" : "Change how it connects"}
             </Button>
           )}
           <Button
             variant="sever"
-            className="ml-auto"
+            className="order-first mr-auto"
             disabled={offline}
             title={offline ? `${WHEN_BACK} Disconnect when it's back.` : undefined}
             onClick={onDisconnect}

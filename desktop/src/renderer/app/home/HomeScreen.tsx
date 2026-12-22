@@ -9,7 +9,6 @@ import { useRep } from "../../api/rep";
 import { useTimeZone } from "../../api/settings";
 import { needCounts, useNeeds } from "../../api/needs";
 import { useModelOff } from "../../api/health";
-import { Orb } from "../../components/orb/Orb";
 import { OutOfDateNote, useOutOfDate } from "../../components/out-of-date";
 import { ReadFailed, READ_COLUMN } from "../../components/page";
 import { cn } from "../../lib/utils";
@@ -74,7 +73,6 @@ export function HomeScreen() {
       ? "looking"
       : null;
   const stopped = needCounts(items).stops > 0;
-  const orbState = items.length ? "alerting" : firstRun === "looking" ? "thinking" : "idle";
   const modelOff = useModelOff();
   const [openFirst, setOpenFirst] = useState<(() => void) | null>(null);
   const onShut = (open: (() => void) | null) => setOpenFirst(() => open);
@@ -110,15 +108,8 @@ export function HomeScreen() {
           firstRun && "mt-[8vh]",
         )}
       >
-        {firstRun && <Orb size={72} state={orbState} />}
         <div className="flex w-full flex-col gap-1.5">
           <div data-home-head="" className="flex items-center justify-center gap-0.5">
-            {/* Full-level orb draws at 0.36 radius, leaving 14% transparent canvas margin around the sphere. */}
-            {!firstRun && (
-              <span className={cn("flex-none", tight ? "-my-1" : "-my-1.5 -mr-px")}>
-                <Orb size={tight ? 36 : 48} state={orbState} level="full" />
-              </span>
-            )}
             <h1 className="m-0 min-h-[33px] min-w-0 font-display text-page" tabIndex={-1}>
               {greeting}
             </h1>
@@ -154,7 +145,11 @@ export function HomeScreen() {
                           : "Nothing needs you right now."))}
             </p>
           )}
-          {!day.length && asksForMail && <ConnectMail main={firstRun === "connect"} />}
+          {!day.length && asksForMail && (
+            <div className="mt-3 w-full empty:hidden">
+              <ConnectMail main={firstRun === "connect"} />
+            </div>
+          )}
           {discoveryOutOfDate &&
             !day.length &&
             discovering &&
@@ -230,7 +225,7 @@ function HomePulseFooter({ hasMeetings }: { hasMeetings: boolean }) {
       data-home-pulse-footer=""
       className="flex flex-wrap items-center justify-between gap-2 border-t border-hair-2 pt-3 text-meta text-ink-3"
     >
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <button
           type="button"
           onPointerEnter={() => readAhead("routines")}
@@ -293,7 +288,7 @@ function FinancialLines() {
     <p
       role="group"
       aria-label={moneyLine(summary) ?? undefined}
-      className="m-0 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-meta text-ink-3 tabular-nums"
+      className="m-0 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-meta text-ink-3"
     >
       {books.map((book) => (
         <button
@@ -302,8 +297,9 @@ function FinancialLines() {
           onClick={() => navigator.go("trail", { tab: book })}
           className="inline-flex items-center gap-1.5 rounded-[6px] px-1 transition-colors hover:text-ink"
         >
-          <BookMark book={book} /> {BOOK[book].word}{" "}
-          <b className="font-medium text-ink">{financialWords(basis.figures, book)}</b>
+          <BookMark book={book} />{" "}
+          <b className="font-bold text-ink">{financialWords(basis.figures, book)}</b>{" "}
+          {BOOK[book].word}
         </button>
       ))}
       <span aria-hidden="true">this month</span>

@@ -10,6 +10,8 @@ export {
   GRID,
   PieceTile,
 } from "./PieceTile";
-export { type Piece, pieceKindOf, piecesFrom, titleOf } from "./pieces";
+export { pinIdsOf, type Piece, pieceKindOf, piecesFrom, titleOf } from "./pieces";
+export { projectsOf, siteFileIds } from "./sites/projects";
 export { MAKE_PROMPTS, versionsWords } from "./make-words";
 export { CloseKey } from "./CloseKey";
+export { KIND_MARK } from "./kinds";

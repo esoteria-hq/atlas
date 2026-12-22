@@ -4,7 +4,7 @@ import { useId } from "react";
 import type { McpPresetView } from "../../../contract/generated";
 import type { Connector } from "../../api/connectors";
 import { Icon } from "../../components/icon";
-import { Empty, Tabs } from "../../components/page";
+import { Empty, Tabs, SectionLabel } from "../../components/page";
 import { useRovingList } from "../../components/use-roving-list";
 import { Button } from "../../components/ui/button";
 import { SearchField } from "../../components/ui/search-field";
@@ -103,15 +103,12 @@ export function AddAnApp({
       className="@container flex flex-col gap-3.5"
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h2 id={heading} className="m-0 text-row font-medium">
-          Add an app
-        </h2>
+        <SectionLabel id={heading}>Add an app</SectionLabel>
         <SearchBox value={find} onValue={onFind} />
       </div>
       {stocked.length > 0 && (
         <Tabs
           label="Sections"
-          look="keys"
           fold={false}
           tabs={[
             { key: "all", label: "All" },

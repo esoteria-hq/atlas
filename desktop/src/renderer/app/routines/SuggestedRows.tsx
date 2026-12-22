@@ -34,11 +34,7 @@ export function Suggested({
   if (list.length === 0) return null;
   const spoken = list.length === 1 ? list[0]?.id : inRow;
   return (
-    <Section
-      label={PAGE_WORDS.suggested}
-      anchor="suggested"
-      right={<span className="text-meta text-ink-3">{list.length}</span>}
-    >
+    <Section label={PAGE_WORDS.suggested} anchor="suggested" count={list.length}>
       <ul className="m-0 list-none rounded-sheet bg-paper-2 p-0 shadow-(--shadow-card)">
         {list.map((s) => (
           <SuggestionRow

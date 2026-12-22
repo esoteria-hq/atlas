@@ -16,11 +16,9 @@ import {
 } from "../../api/starters";
 import { usePlaceReports } from "../../api/suggestion-reports";
 import { Icon, type IconName } from "../../components/icon";
-import { Orb } from "../../components/orb/Orb";
 import { OutOfDateNote } from "../../components/out-of-date";
 import { clockOf } from "../../lib/time";
 import { useNow } from "../../lib/use-now";
-import { useShortWindow } from "../../lib/use-window-height";
 import { useToday } from "../home";
 import { useBoxHandles } from "./box-handle";
 
@@ -86,7 +84,7 @@ export function dayInvites(
   if (stop)
     fromDay.push({
       icon: "lock",
-      words: `Help me with “${stop.title}”`,
+      words: `Help me with “${stop.title.replace(/…$/, "")}”`,
       line: "Atlas is stopped on it",
     });
   return [...fromDay, ...fallbacks].slice(0, 2);
@@ -274,7 +272,6 @@ function TeammateGreeting({ teammate }: { teammate: TeammateView }) {
 
 function ChatInvite() {
   const box = useBoxHandles();
-  const short = useShortWindow();
   const today = useToday();
   const now = useNow(60_000);
   const { items } = useNeeds();
@@ -305,12 +302,9 @@ function ChatInvite() {
       aria-labelledby={headingId}
       className="mx-auto flex w-full max-w-[580px] flex-col items-center gap-5 px-5 py-10 text-center"
     >
-      <div className={short ? "flex items-center gap-3" : "flex flex-col items-center gap-3.5"}>
-        <Orb size={short ? 36 : 72} state="idle" />
-        <h2 id={headingId} className="m-0 font-display text-[24px] leading-8 text-ink">
-          What should we work on?
-        </h2>
-      </div>
+      <h2 id={headingId} className="m-0 font-display text-[24px] leading-8 text-ink">
+        What should we work on?
+      </h2>
       {fromDay.length > 0 && (
         <div className="w-full text-left">
           <span id={dayId} className="sr-only">
@@ -435,15 +429,12 @@ export function DirectNewChatFrame({
       >
         {centered ? (
           <div className="flex flex-col items-center gap-2 text-center">
-            <div className="flex items-center gap-3">
-              <Orb size={30} state="idle" />
-              <h2
-                id={headingId}
-                className="m-0 font-display text-[26px] leading-[1.15] tracking-[-0.02em] text-ink"
-              >
-                What should we work on?
-              </h2>
-            </div>
+            <h2
+              id={headingId}
+              className="m-0 font-display text-[26px] leading-[1.15] tracking-[-0.02em] text-ink"
+            >
+              What should we work on?
+            </h2>
             {outOfDate && <OutOfDateNote />}
           </div>
         ) : (

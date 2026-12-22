@@ -1,4 +1,4 @@
-// What the Connectors page and its drawers share: a connector's mark, its facts, an app's tile and
+// What the Connectors page and its windows share: a connector's mark, its facts, an app's tile and
 // the grid.
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsMarks.tsx and
 // ConnectorsSheet.tsx `Kv`.

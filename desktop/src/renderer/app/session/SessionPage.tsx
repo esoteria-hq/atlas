@@ -20,6 +20,7 @@ import { reason } from "../../api";
 import { useCodeSession, useCodeSessionDetach } from "../../api/code-sessions";
 import { SidePane } from "../side-pane/SidePane";
 import "../screen/screen.css";
+import { PageOrb } from "../shell/PageOrb";
 import { TopBarEnd, useScreenMeta } from "../shell/screen-meta";
 import { useConversationTarget } from "../../store/conversation";
 import { useNavigator } from "../../store/nav";
@@ -30,7 +31,7 @@ import { atWork, fallbackTurn, turnOf } from "../../store/turns";
 import { cloudComputerUse } from "../screen";
 import { ChatInspectorToggle } from "./ChatInspectorToggle";
 import { CloudComputerEntry } from "./CloudComputerEntry";
-import { TeammateHeaderToggle } from "./TeammateInspectorToggle";
+import { TeammateHeader } from "./TeammateHeader";
 import {
   useKickstartPrimaryOnOpen,
   useTeammateBySession,
@@ -59,7 +60,7 @@ import { modelKeyQuery } from "../../api/model-key";
 import { useSessionCart } from "../../store/cart";
 import { useChatViews } from "../views/use-chat-views";
 import { ViewKeeperContext } from "../views/view-keeper";
-import { CartDrawer } from "./CartDrawer";
+import { CartModal } from "./CartModal";
 import { CartHeaderButton } from "./CartHeaderButton";
 import { CodeHomeHero, CodeStarters, DirectNewChatFrame } from "./new-chat-invite";
 import { useSessionVoiceAction, VoiceCallComposerDock } from "../voice/VoiceCallDock";
@@ -372,7 +373,7 @@ export function SessionPage() {
   return (
     <ViewKeeperContext value={views}>
       <BoxHandlesContext value={boxHandles}>
-        {!isCodeSession && !teammate && state.chatMode === "direct" && !centeredNewChat && (
+        {!isCodeSession && (teammate || state.chatMode === "direct") && !centeredNewChat && (
           <TopBarEnd>
             <ChatInspectorToggle sessionId={sessionId} browsingNow={onComputerNow} />
           </TopBarEnd>
@@ -386,6 +387,8 @@ export function SessionPage() {
               paneTab={paneCodeTab}
               browserLive={browserLive}
               onToggleTab={handleToggleCodeTab}
+              // This bar stands in for the top bar, which a narrow window still shows.
+              end={<PageOrb className="max-[760px]:hidden" />}
             />
           )}
           <div
@@ -410,12 +413,7 @@ export function SessionPage() {
                 >
                   <div className="flex min-w-0 items-start gap-3">
                     {teammate ? (
-                      <TeammateHeaderToggle
-                        teammate={teammate}
-                        sessionId={sessionId}
-                        working={working}
-                        browsingNow={onComputerNow}
-                      />
+                      <TeammateHeader teammate={teammate} working={working} />
                     ) : (
                       <ChatHeading key={sessionId ?? ""} title={title} />
                     )}
@@ -540,7 +538,7 @@ export function SessionPage() {
                   }
                 />
               )}
-              <CartDrawer
+              <CartModal
                 sessionId={state.sessionId}
                 open={cartOpen}
                 onClose={() => setCartOpenFor(null)}

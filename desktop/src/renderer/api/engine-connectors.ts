@@ -1,5 +1,6 @@
 // Engine-backed Connectors API: connector list, sign-in (OAuth, device code, API key, own app,
 // admin invite), connection updates/removal, account switching, mailbox lookup, and health alerts.
+import { clockOf, weekdayOf } from "../lib/time";
 import { answerOf, type EngineClient } from "../../shared/engine-client";
 import type {
   ConnectionAddKeyResult,
@@ -314,13 +315,7 @@ function formatResetTime(resetsAtSeconds: number): string {
     date.getFullYear() === now.getFullYear() &&
     date.getMonth() === now.getMonth() &&
     date.getDate() === now.getDate();
-  if (sameDay)
-    return `at ${new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(date)}`;
-  return new Intl.DateTimeFormat("en-US", {
-    weekday: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(date);
+  return sameDay ? `at ${clockOf(date)}` : `${weekdayOf(date)} ${clockOf(date)}`;
 }
 
 async function browserHealth(engine: EngineClient): Promise<HealthAlert | null> {

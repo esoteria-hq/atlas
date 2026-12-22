@@ -178,6 +178,11 @@ const NAMED: readonly (readonly [string, string, string])[] = [
   ],
   ["components/long-list.tsx", "list.current?.scrollToIndex({", WITHIN],
   ["components/long-list.tsx", 'row?.scrollIntoView({ block: "nearest" });', WITHIN],
+  [
+    "components/ui/time-field.tsx",
+    `rows.current?.querySelector('[data-lit=""]')?.scrollIntoView({ block: "center" }),`,
+    WITHIN,
+  ],
   ["components/use-roving-list.ts", "arrowIntoView(row, aheads);", WITHIN],
   ["components/voice-keys.tsx", "if (target) target.scrollTop = target.scrollHeight;", WITHIN],
   ["lib/starting-scroll.ts", "if (given?.isConnected) bringIntoView(given);", START],

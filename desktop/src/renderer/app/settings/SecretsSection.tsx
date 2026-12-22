@@ -12,8 +12,8 @@ import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 import { useOffline } from "../../store/reach";
 import { BOX, Group, NOTE } from "./settings-parts";
-const INPUT =
-  "rounded-inset border border-hair bg-paper px-3 py-2 text-body text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink/30";
+import { FIELD_GROUP, FIELD_LOOK } from "../../components/ui/field";
+const INPUT = `${FIELD_LOOK} px-3 py-2 text-body`;
 
 export function SecretsSection() {
   const engine = useEngine();
@@ -121,7 +121,7 @@ function SecretForm({ name, onDone }: { name: string; onDone: () => void }) {
       autoComplete="off"
       onSubmit={(event) => void save(event)}
     >
-      <label className="flex flex-col gap-1 text-meta font-medium text-ink-2">
+      <label className={FIELD_GROUP}>
         Name
         <input
           className={INPUT}
@@ -132,7 +132,7 @@ function SecretForm({ name, onDone }: { name: string; onDone: () => void }) {
           onChange={(event) => setNamed(event.target.value)}
         />
       </label>
-      <label className="flex flex-col gap-1 text-meta font-medium text-ink-2">
+      <label className={FIELD_GROUP}>
         Value
         <input
           className={INPUT}

@@ -1,5 +1,6 @@
 // Needs you's lifecycle tabs (All, Set aside, Done), safe batch send for everyday drafts, queue
 // stepper, and inline Done today list.
+import { Tabs } from "../../components/page";
 import { useState } from "react";
 import { MOST_IN_A_PRESS } from "../../api/card-groups";
 import { useEngine } from "../../api/engine-context";
@@ -69,7 +70,7 @@ export function QueueStepper({
       >
         <Icon name="chevl" size="xs" />
       </button>
-      <span className="px-1.5 font-medium text-ink tabular-nums">
+      <span className="px-1.5 font-medium text-ink">
         {shown} / {total}
       </span>
       <button
@@ -148,19 +149,19 @@ export function NeedsToolbar({
     });
   };
 
-  const tabs: readonly { id: NeedsTab; label: string; count: number; show: boolean }[] = [
-    { id: "all", label: "All", count: counts.all, show: true },
+  const tabs: readonly { key: NeedsTab; label: string; count: number; show: boolean }[] = [
+    { key: "all", label: "All", count: counts.all, show: true },
     {
-      id: "aside",
+      key: "aside",
       label: "Set aside",
       count: setAsideCount,
       show: setAsideCount > 0 || tab === "aside",
     },
-    { id: "done", label: "Done", count: doneCount, show: doneCount > 0 || tab === "done" },
+    { key: "done", label: "Done", count: doneCount, show: doneCount > 0 || tab === "done" },
   ];
 
   return (
-    <div className="-mt-3 flex flex-col gap-2 border-b border-hair-2 pb-2.5">
+    <div className="-mt-1 flex flex-col gap-2">
       <div
         className={cn(
           "flex flex-wrap items-center gap-2",
@@ -168,41 +169,12 @@ export function NeedsToolbar({
         )}
       >
         {showTabs && (
-          <div
-            role="tablist"
-            aria-label="Filter Needs you"
-            className="flex flex-wrap items-center gap-1"
-          >
-            {tabs
-              .filter((entry) => entry.show)
-              .map((entry) => {
-                const active = tab === entry.id;
-                return (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    role="tab"
-                    data-raw="chip"
-                    aria-selected={active}
-                    onClick={() => onTab(entry.id)}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-meta font-medium transition-colors",
-                      active ? "bg-ink text-paper-2" : "text-ink-3 hover:bg-paper hover:text-ink",
-                    )}
-                  >
-                    <span>{entry.label}</span>
-                    <span
-                      className={cn(
-                        "text-faint tabular-nums",
-                        active ? "opacity-75" : "text-ink-3",
-                      )}
-                    >
-                      {entry.count}
-                    </span>
-                  </button>
-                );
-              })}
-          </div>
+          <Tabs
+            tabs={tabs.filter((entry) => entry.show)}
+            current={tab}
+            onPick={onTab}
+            label="Filter Needs you"
+          />
         )}
         {showBatch && !batchUndo.pending && (
           <Button size="sm" variant="quiet" disabled={sending} onClick={sendDrafts}>
@@ -265,9 +237,7 @@ export function DoneTodayList() {
                       ? "Sent on your yes"
                       : "Done"}
                   </span>
-                  {time && (
-                    <span className="flex-none text-meta text-ink-3 tabular-nums">{time}</span>
-                  )}
+                  {time && <span className="flex-none text-meta text-ink-3">{time}</span>}
                 </div>
               </button>
             </li>

@@ -2,6 +2,8 @@
 
 This guide is a map: one line per topic, naming the file that holds its detail.
 
+**Drawing or changing a screen:** read `docs/design.md` first.
+
 ## Map
 
 Each topic's detail, moved from this guide unchanged. `rg -l '<name>' docs/guides/desktop`, by a

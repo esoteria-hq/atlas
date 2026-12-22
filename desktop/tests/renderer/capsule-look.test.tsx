@@ -10,7 +10,7 @@ import type {
   CapsuleView,
 } from "../../src/preload/bridge";
 import { Capsule, orbStateFor } from "../../src/renderer/app/capsule/Capsule";
-import { meetingTimes } from "../../src/renderer/app/capsule/MeetingViews";
+import { spanWords } from "../../src/shared/clock-words";
 import type { Shown } from "../../src/renderer/app/capsule/stage";
 import { FakeKeys } from "./fake-keys";
 
@@ -101,8 +101,8 @@ describe("the meeting offer", () => {
 
   it("says its times with the word to and one meridiem, no dash", () => {
     const at = (h: number, m: number) => new Date(2026, 9, 10, h, m).getTime();
-    expect(meetingTimes(at(16, 3), at(16, 33))).toBe("4:03 to 4:33 PM");
-    expect(meetingTimes(at(11, 30), at(12, 15))).toBe("11:30 AM to 12:15 PM");
+    expect(spanWords(at(16, 3), at(16, 33))).toBe("4:03 to 4:33 pm");
+    expect(spanWords(at(11, 30), at(12, 15))).toBe("11:30 am to 12:15 pm");
     const { view } = openCapsule();
     view(offer(true));
     expect(document.body.textContent).not.toMatch(/[–—]/);

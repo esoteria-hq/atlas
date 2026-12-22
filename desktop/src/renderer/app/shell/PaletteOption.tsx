@@ -55,7 +55,7 @@ export function PaletteOption({
           aria-hidden="true"
           className={cn(
             "grid size-7 flex-none place-items-center rounded-[6px] transition-colors",
-            tone === "needs" ? "bg-save-soft text-save" : selected ? "text-ink" : "text-ink-2",
+            tone === "needs" ? "bg-paper-3 text-ink" : selected ? "text-ink" : "text-ink-2",
           )}
         >
           <Icon name={icon} size="s" />
@@ -70,7 +70,7 @@ export function PaletteOption({
           <span className="line-clamp-2 text-faint text-ink-3">
             {snippet.map((part, i) =>
               part.match ? (
-                <mark key={i} className="rounded-[4px] bg-grow-soft px-0.5 font-medium text-ink">
+                <mark key={i} className="rounded-[4px] bg-well px-0.5 font-medium text-ink">
                   {part.text}
                 </mark>
               ) : (
@@ -88,9 +88,9 @@ export function PaletteOption({
             {!selected && meta && (
               <span
                 className={cn(
-                  "flex-none text-faint figure",
+                  "flex-none text-faint",
                   tone === "needs"
-                    ? "rounded-full bg-save-soft px-2 py-0.5 font-medium text-save"
+                    ? "rounded-full bg-paper-3 px-2 py-0.5 font-medium text-ink"
                     : "text-ink-3",
                 )}
               >

@@ -69,13 +69,11 @@ export function InteractiveHotelCard({ card }: { card: HotelCard }) {
           </div>
           {stay && (
             <div className="flex flex-none flex-col items-end gap-0.5 text-right">
-              <span className="text-title font-medium text-ink tabular-nums select-text">
+              <span className="text-title font-medium text-ink select-text">
                 {formatTotalPrice(stay.total_price)}
               </span>
               {nightsLabel && (
-                <span className="text-faint text-ink-3 tabular-nums select-text">
-                  {nightsLabel}
-                </span>
+                <span className="text-faint text-ink-3 select-text">{nightsLabel}</span>
               )}
             </div>
           )}
@@ -99,7 +97,7 @@ export function InteractiveHotelCard({ card }: { card: HotelCard }) {
                     <img src={photo} alt={label} className="size-full rounded-[4px] object-cover" />
                   ) : (
                     <>
-                      <span className="font-mono text-label text-ink-3 tabular-nums">
+                      <span className="font-mono text-label text-ink-3">
                         {String(index + 1).padStart(2, "0")}
                       </span>
                       <span className="truncate text-faint text-ink-2">{photo}</span>
@@ -118,7 +116,7 @@ export function InteractiveHotelCard({ card }: { card: HotelCard }) {
             className="flex flex-col gap-2 rounded-[10px] border border-hair bg-paper p-3"
           >
             <div className="flex items-center justify-between gap-2 select-none">
-              <span className="text-faint font-medium text-ink-2 tabular-nums">
+              <span className="text-faint font-medium text-ink-2">
                 Photo {lightboxIndex + 1} of {photos.length}
               </span>
               <Button
@@ -194,7 +192,7 @@ export function HotelCompareBar({ hotels }: { hotels: readonly HotelCard[] }) {
           aria-expanded={open}
           onClick={() => setOpen((current) => !current)}
         >
-          Compare ({compared.length})
+          Compare · {compared.length}
         </Button>
       </div>
       {open && (
@@ -222,7 +220,7 @@ export function HotelCompareBar({ hotels }: { hotels: readonly HotelCard[] }) {
                 {compared.map((hotel, index) => (
                   <td
                     key={`total-${hotel.name}-${index}`}
-                    className="py-1.5 pr-3 font-medium text-ink tabular-nums select-text"
+                    className="py-1.5 pr-3 font-medium text-ink select-text"
                   >
                     {hotel.stay?.total_price ?? hotel.price ?? "Not listed"}
                   </td>
@@ -231,10 +229,7 @@ export function HotelCompareBar({ hotels }: { hotels: readonly HotelCard[] }) {
               <tr>
                 <td className="py-1.5 pr-3 text-faint text-ink-3 select-none">Nights</td>
                 {compared.map((hotel, index) => (
-                  <td
-                    key={`nights-${hotel.name}-${index}`}
-                    className="py-1.5 pr-3 tabular-nums select-text"
-                  >
+                  <td key={`nights-${hotel.name}-${index}`} className="py-1.5 pr-3 select-text">
                     {hotel.stay ? String(hotel.stay.nights) : "Not listed"}
                   </td>
                 ))}

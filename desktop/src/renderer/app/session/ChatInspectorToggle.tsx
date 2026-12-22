@@ -47,14 +47,14 @@ export function ChatInspectorToggle({
       title={paneShowing ? "Hide panel" : "Show files and browser"}
       onClick={toggle}
       className={cn(
-        "no-drag inline-flex h-7 min-w-7 flex-none items-center justify-center gap-1 rounded-[6px] px-1.5 text-meta transition-colors outline-none hover:bg-paper-3 hover:text-ink focus-visible:ring-2 focus-visible:ring-grow-line",
+        "no-drag inline-flex h-7 min-w-7 flex-none items-center justify-center gap-1 rounded-[6px] px-1.5 text-meta transition-colors outline-none hover:bg-paper-3 hover:text-ink focus-visible:ring-2 focus-visible:ring-ink",
         paneShowing || browsingNow ? "text-ink" : "text-ink-3",
         paneShowing && "bg-paper-3 shadow-[inset_0_0_0_1px_var(--color-hair-2)]",
       )}
     >
       <Icon name="panelRight" size="s" />
       {fileCount > 0 && (
-        <span data-file-count="" className="text-[11px] leading-none font-medium tabular-nums">
+        <span data-file-count="" className="text-[11px] leading-none font-medium">
           {fileCount}
         </span>
       )}

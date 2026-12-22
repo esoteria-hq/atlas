@@ -342,7 +342,7 @@ describe("a start's true subject", () => {
     expect(glyph?.compareDocumentPosition(faces[0] as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
-  it("draws the meeting's time beside the glyph, in meta ink-2, tabular", () => {
+  it("draws the meeting's time beside the glyph, in meta ink-2", () => {
     const button = tile(
       starter({ id: "pre-call-plan", title: "A plan for a call", kind: "calls" }),
       null,
@@ -351,7 +351,7 @@ describe("a start's true subject", () => {
     );
     const time = button.querySelector("[data-subject-time]");
     expect(time).toHaveTextContent("11:00 am");
-    expect(time).toHaveClass("text-meta", "text-ink-2", "tabular-nums");
+    expect(time).toHaveClass("text-meta", "text-ink-2");
     expect(time).not.toHaveClass("text-title");
     expect(time).toHaveAttribute("data-tile-visual");
     expect(button.querySelector("[data-kind-mark]")).not.toBeNull();

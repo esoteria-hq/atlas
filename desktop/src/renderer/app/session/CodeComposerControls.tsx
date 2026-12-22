@@ -94,7 +94,7 @@ function UsageRing({ percent }: { percent: number }) {
   return (
     <span
       title="Estimated context window usage"
-      className="flex items-center gap-1 text-faint text-ink-3 tabular-nums"
+      className="flex items-center gap-1 text-faint text-ink-3"
     >
       <svg width={14} height={14} viewBox="0 0 14 14" role="img" aria-label="Context used">
         <circle

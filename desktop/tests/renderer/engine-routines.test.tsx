@@ -344,11 +344,11 @@ it("the page says every engine time in the user's own time zone, not this comput
   await railTo(user, "Routines");
 
   const offer = await screen.findByRole("article", { name: "Deals gone cold" });
-  expect(offer).toHaveTextContent("Would run every Monday at 9 am · first tomorrow 2:00 am");
+  expect(offer).toHaveTextContent("Would run every Monday at 9 am · first tomorrow 2 am");
   expect(await screen.findByText(/next is Market read, tomorrow 7:30 am/)).toBeInTheDocument();
   expect(await rowNamed("Market read")).toHaveTextContent("tomorrow 7:30 am");
   const own = screen.getByRole("region", { name: "Atlas's own" });
-  expect(within(own).getByText(/^Last run today 8:00 am/)).toBeInTheDocument();
+  expect(within(own).getByText(/^Last run today 8 am/)).toBeInTheDocument();
 });
 
 function builtInBrief(engine: FakeEngine, kind: "pre" | "post", name: string) {

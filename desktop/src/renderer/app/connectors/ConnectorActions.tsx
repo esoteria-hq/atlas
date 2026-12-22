@@ -14,6 +14,8 @@ import { PANEL_BOX, PanelGroup } from "./connector-parts";
 import { Switch } from "../../components/ui/switch";
 import { attempt } from "../../lib/attempt";
 import { useOffline } from "../../store/reach";
+import { Select } from "../../components/ui/select";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 const LEVELS: readonly (readonly [level: PermissionLevelChoice, label: string])[] = [
   ["always_allow", "Always allow"],
@@ -81,7 +83,7 @@ export function ConnectorActions({
           placeholder="Find an action"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
-          className="rounded-[6px] bg-paper-3 px-3 py-2 text-meta text-ink outline-none placeholder:text-ink-3 focus-visible:outline-2 focus-visible:outline-ink"
+          className={`${FIELD_LOOK} px-3 py-2 text-meta`}
         />
       )}
       <ul aria-label="Actions" className={PANEL_BOX}>
@@ -139,21 +141,21 @@ function ActionRow({
           )}
         </div>
         {action.leveled ? (
-          <select
+          <Select
+            size="sm"
             aria-label={`${action.label}: level`}
             value={action.level}
             disabled={busy || !action.enabled}
             onChange={(e) => {
               if (isLevel(e.target.value)) void save({ level: e.target.value });
             }}
-            className="h-[30px] rounded-[6px] border-0 bg-paper px-2.5 text-meta text-ink disabled:text-ink-3"
           >
             {LEVELS.map(([level, label]) => (
               <option key={level} value={level}>
                 {label}
               </option>
             ))}
-          </select>
+          </Select>
         ) : (
           <span className="text-meta text-ink-3">{withoutALevel(action)}</span>
         )}

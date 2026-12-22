@@ -257,10 +257,14 @@ describe("Settings' Billing", () => {
     expect(within(billing).queryByRole("button")).toBeNull();
   });
 
-  it("with no gateway to ask (development), shows no Plan or Stripe rows", async () => {
+  it("with no gateway to ask (development), says there is no plan here, with no Stripe rows", async () => {
     const billing = await billingOf(new FakeAccount(null, null, null));
 
-    expect(within(billing).queryByRole("region", { name: "Your plan" })).toBeNull();
+    expect(
+      await within(billing).findByText(
+        "This Atlas has no plan or card to manage. Plans belong to an Atlas account.",
+      ),
+    ).toBeVisible();
     expect(within(billing).queryByRole("button", { name: "Update card" })).toBeNull();
   });
 

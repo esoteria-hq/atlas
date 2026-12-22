@@ -27,7 +27,6 @@ import {
   type PaneFile,
   type PaneItem,
   SCREEN_ITEM,
-  TEAMMATE_DETAILS_ITEM,
   sameItem,
   useSidePane,
 } from "../../store/side-pane";
@@ -58,7 +57,6 @@ import {
   waitsForRep,
 } from "../screen";
 import { ChatFilesView } from "./ChatFilesView";
-import { TeammateDetailsView } from "./TeammateDetailsView";
 import { useChatStores } from "../session/chat-context";
 import { CodeWorkspacePane } from "../session/CodeWorkspacePane";
 import { useTasks } from "../session/use-tasks";
@@ -95,7 +93,6 @@ export function SidePane({
   const onScreen = showing.kind === "screen";
   const onView = showing.kind === "view";
   const onChatFiles = showing.kind === "chat_files";
-  const onTeammateDetails = showing.kind === "teammate_details";
   const onCodeWorkspace = showing.kind === "code_workspace";
   const hasTabs = (isDirect || isTeammate) && !onCodeWorkspace;
   const editorialSurface = hasTabs || onCodeWorkspace;
@@ -224,7 +221,7 @@ export function SidePane({
               ) : (
                 showing.kind === "file" && <FileKeys file={showing} />
               )}
-              {!onView && !onChatFiles && !onTeammateDetails && !(onScreen && hasTabs) && (
+              {!onView && !onChatFiles && !(onScreen && hasTabs) && (
                 <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-hair" />
               )}
               {windowKeys}
@@ -238,8 +235,6 @@ export function SidePane({
             <CodingJobView jobId={showing.jobId} />
           ) : onChatFiles ? (
             <ChatFilesView sessionId={sessionId} />
-          ) : onTeammateDetails && teammate ? (
-            <TeammateDetailsView teammate={teammate} />
           ) : showing.kind === "file" ? (
             <PaneTools value={tools}>
               {hasTabs && (
@@ -251,7 +246,7 @@ export function SidePane({
                     type="button"
                     data-raw="chip"
                     onClick={() => pane.open(sessionId, CHAT_FILES_ITEM)}
-                    className="inline-flex flex-none items-center gap-1 rounded-[6px] px-1.5 py-0.5 text-faint font-medium text-ink-2 transition-colors outline-none hover:bg-paper-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-grow-line"
+                    className="inline-flex flex-none items-center gap-1 rounded-[6px] px-1.5 py-0.5 text-faint font-medium text-ink-2 transition-colors outline-none hover:bg-paper-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-ink"
                   >
                     <Icon name="left" size="xs" />
                     <span>All files</span>
@@ -275,7 +270,6 @@ const PANE_LABEL: Record<Exclude<PaneItem["kind"], "view" | "screen">, string> =
   coding_job: "Coding job",
   code_workspace: "Code workspace",
   chat_files: "Files",
-  teammate_details: "Details",
 };
 const PANE_ICON: Record<PaneItem["kind"], IconName> = {
   file: "doc",
@@ -284,7 +278,6 @@ const PANE_ICON: Record<PaneItem["kind"], IconName> = {
   code_workspace: "eng",
   view: "plug",
   chat_files: "folder",
-  teammate_details: "people",
 };
 
 function SegmentedPaneTabs({
@@ -328,13 +321,12 @@ function SegmentedPaneTabs({
     extraItems.push(showing);
   }
 
-  const detailsActive = showing.kind === "teammate_details";
   const filesActive = showing.kind === "chat_files" || showing.kind === "file";
   const browserActive = showing.kind === "screen";
   const tabClass = (active: boolean) =>
     cn(
-      "inline-flex min-w-0 items-center gap-1.5 rounded-[6px] px-2.5 py-1 text-faint font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-grow-line",
-      active ? "bg-paper-2 text-ink shadow-(--shadow-sheet)" : "text-ink-3 hover:text-ink",
+      "inline-flex min-w-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-faint font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ink",
+      active ? "bg-segment text-ink shadow-(--shadow-sheet)" : "text-ink-3 hover:text-ink",
     );
 
   return (
@@ -342,21 +334,8 @@ function SegmentedPaneTabs({
       role="tablist"
       data-pane-tabs="segmented"
       aria-label={showDetails ? "Teammate panel" : "Chat panel"}
-      className="inline-flex min-w-0 items-center gap-0.5 rounded-[10px] border border-hair-2 bg-paper-3 p-0.5"
+      className="inline-flex min-w-0 items-center gap-0.5 rounded-full bg-paper-3 p-[3px]"
     >
-      {showDetails && (
-        <button
-          type="button"
-          role="tab"
-          data-raw="chip"
-          aria-selected={detailsActive}
-          onClick={() => pane.open(sessionId, TEAMMATE_DETAILS_ITEM)}
-          className={tabClass(detailsActive)}
-        >
-          <Icon name="people" size="xs" className="flex-none" />
-          <span>Details</span>
-        </button>
-      )}
       <button
         type="button"
         role="tab"
@@ -370,7 +349,7 @@ function SegmentedPaneTabs({
         {sessionFiles.length > 0 && (
           <span
             data-tab-count=""
-            className="rounded-full bg-paper-3 px-1.5 py-0.5 text-[10px] leading-none font-medium text-ink-2 tabular-nums"
+            className="rounded-full bg-paper-3 px-1.5 py-0.5 text-[10px] leading-none font-medium text-ink-2"
           >
             {sessionFiles.length}
           </span>
@@ -559,9 +538,7 @@ function useItemName(): (item: PaneItem) => string {
       ? placeWords(browser).name
       : item.kind === "chat_files"
         ? "Files"
-        : item.kind === "teammate_details"
-          ? "Details"
-          : item.name;
+        : item.name;
 }
 
 function ScreenKeys() {

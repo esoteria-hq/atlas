@@ -18,6 +18,14 @@ UPDATE_TEAMMATE_PROFILE = "UpdateTeammateProfile"
 SEND_TO_TEAMMATE = "SendToTeammate"
 TEAMMATE_TOOLS = (CREATE_TEAMMATE, UPDATE_TEAMMATE_PROFILE, SEND_TO_TEAMMATE)
 
+# A mark is a figure of ink dots, never a colour; the ids are the ones teammates were first stored
+# with (desktop/src/renderer/app/teammates/teammate-marks.ts).
+MARK = (
+    "The Teammate's mark, a figure of ink dots: graphite (Seed), cobalt (Bloom), sky (Halo), "
+    "teal (Triad), emerald (Clover), amber (Comet), orange (Crown), crimson (Diamond), "
+    "orchid (Moon) or violet (Orbit). Marks have no colour, so say so when asked for one."
+)
+
 
 class StarterRoutineParam(BaseModel):
     """A starter routine created paused and owned by the new Teammate."""
@@ -42,7 +50,7 @@ class CreateTeammateParams(BaseModel):
         max_length=8000,
         description="Standing role instructions injected into every turn of this Teammate.",
     )
-    avatar_color: str = Field(default="ink", max_length=32, description="Avatar color token.")
+    avatar_color: str = Field(default="ink", max_length=32, description=MARK)
     avatar_shape: str = Field(default="circle", max_length=32, description="Avatar shape token.")
     starter_memories: list[str] = Field(
         default_factory=list[str],
@@ -101,7 +109,7 @@ class UpdateTeammateProfileParams(BaseModel):
         default=None,
         min_length=1,
         max_length=32,
-        description="Avatar color token for the Teammate.",
+        description=MARK,
     )
     avatar_shape: str | None = Field(
         default=None,

@@ -218,7 +218,7 @@ export function Row({
         </span>
         <span
           className={cn(
-            "flex flex-col items-end gap-0.5 text-right tabular-nums",
+            "flex flex-col items-end gap-0.5 text-right",
             !quiet &&
               "max-[640px]:col-start-2 max-[640px]:-mt-1 max-[640px]:flex-row max-[640px]:items-baseline max-[640px]:gap-2",
             narrow && "min-[901px]:hidden",

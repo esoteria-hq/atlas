@@ -1,6 +1,7 @@
 // Compact segmented version switcher (v1, v2, v3) and Changes toggle for Docs and Canvases.
 import { ROVING_ROW, useRovingList } from "../../components/use-roving-list";
 import { Button } from "../../components/ui/button";
+import { Select } from "../../components/ui/select";
 import { cn } from "../../lib/utils";
 
 interface VersionItem {
@@ -51,9 +52,9 @@ export function VersionHistoryBar({
               aria-pressed={active}
               onClick={() => onSelectVersion(entry.version)}
               className={cn(
-                "inline-flex h-6 items-center justify-center rounded-full px-2.5 text-label font-medium tabular-nums transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+                "inline-flex h-6 items-center justify-center rounded-full px-2.5 text-label font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
                 active
-                  ? "bg-paper-2 text-ink shadow-(--shadow-sheet)"
+                  ? "bg-segment text-ink shadow-(--shadow-sheet)"
                   : "text-ink-3 hover:text-ink",
               )}
             >
@@ -72,21 +73,21 @@ export function VersionHistoryBar({
         Changes
       </Button>
       {showingDiff && ordered.length > 2 && compareChoices.length > 0 && (
-        <select
+        <Select
+          size="sm"
           aria-label="Compare from version"
           value={compareFrom}
           onChange={(event) => {
             const parsed = Number(event.target.value);
             if (Number.isInteger(parsed)) onChangeCompareFrom(parsed);
           }}
-          className="h-7 rounded-inset border border-hair-2 bg-paper-2 px-2 text-label text-ink tabular-nums outline-none focus-visible:border-ink"
         >
           {compareChoices.map((entry) => (
             <option key={entry.version} value={entry.version}>
               From v{entry.version}
             </option>
           ))}
-        </select>
+        </Select>
       )}
     </div>
   );

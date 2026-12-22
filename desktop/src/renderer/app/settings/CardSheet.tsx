@@ -55,7 +55,7 @@ export function CardSheet({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="inset-x-0 top-[22vh] mx-auto flex w-[min(440px,calc(100vw-32px))] flex-col gap-3.5 rounded-sheet bg-paper p-5 shadow-pop">
+      <DialogContent size="sm" className="gap-3.5 overflow-y-auto p-5">
         <DialogTitle className="m-0 text-title">Update your card</DialogTitle>
         <p className="m-0 text-body text-ink-2">
           {owed

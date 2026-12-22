@@ -49,6 +49,7 @@ import { ConnectorMark } from "../connectors/connector-parts";
 import type { WorkNotNow } from "./use-card-attention";
 import { NotNowKey } from "../../components/not-now-key";
 import { useCardRequest } from "./use-card-request";
+import { FIELD_GROUP, FIELD_LOOK } from "../../components/ui/field";
 
 export const STRAIGHT_IN =
   "What you type goes straight into the page on your cloud computer. Atlas never sees it.";
@@ -275,7 +276,7 @@ function SecureFormPanel({ form, close }: { form: SecureForm; close: () => void 
         if (!open && !busy) close();
       }}
     >
-      <DialogContent className="inset-x-0 top-[15vh] mx-auto flex max-h-[70vh] w-[min(440px,calc(100vw-32px))] flex-col gap-3 overflow-y-auto rounded-paper-2 bg-paper p-5 shadow-pop">
+      <DialogContent size="sm" className="gap-3 overflow-y-auto p-5">
         <CardHead icon="lock" kind="Secure Form" meta={host} />
         <DialogTitle className="m-0 font-display text-title">{form.reason}</DialogTitle>
         {form.state === "waiting" ? (
@@ -444,10 +445,10 @@ function FieldInput({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="flex flex-col gap-1 text-meta font-medium text-ink-2">
+    <label className={FIELD_GROUP}>
       {field.label}
       <input
-        className="rounded-inset border border-hair bg-paper px-3 py-2 text-body text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink/30"
+        className={`${FIELD_LOOK} px-3 py-2 text-body`}
         type={field.secret ? "password" : "text"}
         autoComplete={field.kind === "otp" ? "one-time-code" : "off"}
         inputMode={field.kind === "otp" ? "numeric" : undefined}

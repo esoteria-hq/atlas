@@ -6,11 +6,11 @@ import type { Person } from "../../api/people";
 import { useMeetingsApi } from "../../api/live-meetings";
 import { usd } from "../../api/worth";
 import { Icon } from "../../components/icon";
-import { OpenLayer } from "../../components/open-layer";
+import { Modal } from "../../components/modal";
 import { type Sayable, SayHint } from "../../components/say";
 import { Button } from "../../components/ui/button";
+import { Select } from "../../components/ui/select";
 import { attempt } from "../../lib/attempt";
-import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { toast } from "../../components/toast";
 import type { CalendarAccount, DecisionBy } from "../../../contract/generated";
@@ -18,6 +18,8 @@ import { clockAt } from "../../../shared/clock-words";
 import { dayName, type FreeBlock, freeDays, holdsTime, unnamedBusy } from "./free-blocks";
 import { type Guest, GuestsField } from "./GuestsField";
 import { bestBlock, type DayBusy, WeekPicker } from "./WeekPicker";
+import { FIELD_LOOK } from "../../components/ui/field";
+import { Segmented } from "../../components/ui/segmented";
 
 const LENGTHS = [15, 30, 45, 60] as const;
 const OFFER_MAX = 3;
@@ -212,21 +214,18 @@ export function FindTime({
 
   const one = picked.length === 1 ? picked[0] : undefined;
   return (
-    <OpenLayer onClose={onClose}>
-      <section
-        aria-label="Find a time"
-        className="mb-5 flex flex-col gap-4 rounded-[16px] bg-paper-2 p-4 shadow-(--shadow-line)"
-      >
-        <div className="flex items-center gap-3">
-          <h2 className="m-0 flex-1 text-title font-medium">Find a time</h2>
-          <Button variant="ghost" size="sm" onClick={onByHand}>
-            Set the time by hand
-          </Button>
-          <Button variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose}>
-            <Icon name="x" size="s" />
-          </Button>
-        </div>
-
+    <Modal
+      title="Find a time"
+      size="lg"
+      dirty={guests.length > 0 || picked.length > 0}
+      onClose={onClose}
+      foot={
+        <Button variant="ghost" className="mr-auto" onClick={onByHand}>
+          Set the time by hand
+        </Button>
+      }
+    >
+      <div className="flex flex-none flex-col gap-4">
         <GuestsField
           people={people}
           guests={guests}
@@ -239,28 +238,15 @@ export function FindTime({
         />
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <div role="group" aria-label="How long" className="flex gap-1">
-            {LENGTHS.map((m) => (
-              <button
-                data-raw="chip"
-                key={m}
-                type="button"
-                aria-pressed={minutes === m}
-                onClick={() => {
-                  setMinutes(m);
-                  setPicked([]);
-                }}
-                className={cn(
-                  "h-7 rounded-full px-3 text-meta tabular-nums",
-                  minutes === m
-                    ? "bg-ink text-paper-2"
-                    : "text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)] hover:text-ink",
-                )}
-              >
-                {m} min
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="How long"
+            value={String(minutes)}
+            options={LENGTHS.map((m) => ({ value: String(m), label: `${m} min` }))}
+            onChange={(m) => {
+              setMinutes(Number(m));
+              setPicked([]);
+            }}
+          />
           <p className="m-0 text-meta text-ink-3">
             {ownRead === "failed"
               ? null
@@ -294,7 +280,7 @@ export function FindTime({
           ) : (
             <p className="m-0 text-row leading-[1.55] text-ink-3">No free time this week.</p>
           )}
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-[380px] flex-1 items-center gap-2">
             <SayHint
               say={weekPhrases(
                 pick && picked.length === 0 ? () => toggle(pick) : null,
@@ -304,6 +290,7 @@ export function FindTime({
             <Button
               variant="ghost"
               size="icon-sm"
+              className="ml-auto"
               aria-label="Earlier week"
               disabled={week === 0}
               onClick={() => setWeek(week - 1)}
@@ -364,7 +351,7 @@ export function FindTime({
                   {biggestDeal > 0 && (
                     <span className="text-ink-3">
                       {" "}
-                      · <b className="font-medium text-ink tabular-nums">{usd(biggestDeal)}</b> open
+                      · <b className="font-medium text-ink">{usd(biggestDeal)}</b> open
                     </span>
                   )}
                 </p>
@@ -374,7 +361,7 @@ export function FindTime({
                     value={title}
                     placeholder={defaultTitle}
                     onChange={(e) => setTitle(e.target.value)}
-                    className="h-8 w-[220px] rounded-inset bg-paper px-3 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)] outline-none placeholder:text-ink-3 focus:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
+                    className={`${FIELD_LOOK} h-8 w-[220px] px-3 text-meta`}
                   />
                 )}
               </div>
@@ -382,7 +369,8 @@ export function FindTime({
                 {!one && guests.length > 1 && (
                   <label className="flex items-center gap-2 text-meta text-ink-2">
                     Who picks the time
-                    <select
+                    <Select
+                      size="sm"
                       value={guests.includes(decider) ? decider : ""}
                       onChange={(event) => setDecider(event.target.value)}
                     >
@@ -392,7 +380,7 @@ export function FindTime({
                           {fullName(g) ?? g}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                 )}
                 <SendHint
@@ -438,8 +426,8 @@ export function FindTime({
             </p>
           )}
         </div>
-      </section>
-    </OpenLayer>
+      </div>
+    </Modal>
   );
 }
 

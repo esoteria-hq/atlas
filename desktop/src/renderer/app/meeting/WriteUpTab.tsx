@@ -26,14 +26,13 @@ import {
   commitmentState,
   unbackedFold,
 } from "./record-words";
-import { timeOfDay } from "../calendar";
 import { firstNameOf } from "../rolodex";
 import { FocusForPress } from "../shell/keep-place";
 import { actsOnReturn } from "../../components/fresh-press-guard";
 
-const LABEL = "label m-0 mt-2";
+const LABEL = "m-0 mt-3 -mb-1 text-meta font-medium text-ink-3 first:mt-0";
 const BOX =
-  "flex flex-col gap-1.5 rounded-paper px-3.5 py-3 shadow-[inset_0_0_0_1px_var(--color-hair-2)]";
+  "flex flex-col gap-2 rounded-[14px] bg-paper-2 px-4 py-3.5 text-meta shadow-(--shadow-card)";
 /** The engine's `NOTHING_NEEDED` (atlas/api/write_up_handlers.py), word for word. */
 const NOTHING_NEEDED = "Go ahead.";
 
@@ -55,7 +54,7 @@ export function WriteUpTab({
   onVerdict: (verdict: "up" | "down" | null) => void;
 }) {
   const unbacked = unbackedFold(record);
-  const nextSteps = record.yours.length + record.risks.length + record.theirs.length > 0;
+  const nextSteps = record.yours.length + record.unconfirmed.length + record.theirs.length > 0;
   return (
     <>
       {captureCaveats(record).map((caveat) => (
@@ -63,9 +62,6 @@ export function WriteUpTab({
           {caveat}
         </p>
       ))}
-      <p className="m-0 text-ink-3">
-        Recorded from {timeOfDay(record.startedAt)} to {timeOfDay(record.endedAt)}.
-      </p>
       {record.review?.rewritten && <PutBack recordId={record.id} onChanged={onChanged} />}
       <h2 className={LABEL}>Summary</h2>
       <Markdown text={record.summary} />
@@ -77,7 +73,7 @@ export function WriteUpTab({
           ))}
         </>
       )}
-      {nextSteps && <h2 className={LABEL}>Next steps</h2>}
+      {record.risks.length > 0 && <h2 className={LABEL}>Risks</h2>}
       {record.risks.map((risk) => (
         <div key={risk.text} className="flex flex-col gap-0.5">
           <Markdown text={risk.text} />
@@ -88,6 +84,7 @@ export function WriteUpTab({
           </span>
         </div>
       ))}
+      {nextSteps && <h2 className={LABEL}>Next steps</h2>}
       <Commitments record={record} meeting={meeting} onChanged={onChanged} />
       {record.unconfirmed.map((c) => (
         <div key={c.task} className={BOX}>
@@ -100,16 +97,20 @@ export function WriteUpTab({
       ))}
       {record.theirs.map((c) => (
         <div key={`${c.who}:${c.task}`} className={BOX}>
-          <p className="m-0 text-row leading-[1.55]">
-            <b>{firstNameOf(c.who)}:</b> {c.task}
+          <p className="m-0 flex items-center gap-2 text-faint text-ink-3">
+            <Icon name="clock" size="xs" className="flex-none text-ink-2" />
+            <span>
+              <span className="font-medium text-ink-2">{firstNameOf(c.who)}'s promise</span>
+              {c.due && <> · {dueSaid(c.due)}</>}
+            </span>
           </p>
           {c.quote && (
-            <span data-content="" className="text-faint text-ink-3">
+            <p data-content="" className="m-0 text-faint text-ink-2">
               “{c.quote}”
-            </span>
+            </p>
           )}
-          {c.condition && <span className="text-ink-3">{conditionSaid(c.condition)}</span>}
-          {c.due && <span className="text-ink-3">{dueSaid(c.due)}</span>}
+          <p className="m-0 text-row leading-[1.45] font-medium">{c.task}</p>
+          {c.condition && <span className="text-ink-2">{conditionSaid(c.condition)}</span>}
         </div>
       ))}
       <ReadyFromCall

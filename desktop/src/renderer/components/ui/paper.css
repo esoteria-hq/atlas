@@ -20,30 +20,15 @@
   .btn {
     --btn-ease: cubic-bezier(0.22, 1, 0.36, 1);
     --btn-lift: none;
-    --btn-hi: inset 0 1px 0 rgba(255, 255, 255, 0.16);
-    --btn-hi-h: inset 0 1px 0 rgba(255, 255, 255, 0.22);
-    --btn-lo: inset 0 -1px 0 rgba(0, 0, 0, 0.14);
-    --btn-lo-0: inset 0 -1px 0 rgba(0, 0, 0, 0);
-    --btn-contact: 0 1px 2px rgba(18, 17, 23, 0.2);
-    --btn-contact-h: 0 2px 3px rgba(18, 17, 23, 0.16);
-    --btn-contact-a: 0 1px 1px rgba(18, 17, 23, 0.14);
-    --btn-ambient: 0 3px 8px -3px rgba(18, 17, 23, 0.22);
-    --btn-ambient-h: 0 8px 18px -8px rgba(18, 17, 23, 0.34);
-    --btn-ambient-0: 0 0 0 rgba(18, 17, 23, 0);
-    --btn-sink: inset 0 2px 2px rgba(0, 0, 0, 0.28);
-    --btn-edge: rgba(18, 17, 23, 0.14);
-    --btn-edge-h: rgba(18, 17, 23, 0.2);
-    --btn-edge-a: rgba(18, 17, 23, 0.18);
-    --btn-paper:
-      inset 0 1px 0 #fff, inset 0 -1px 0 rgba(18, 17, 23, 0.04), 0 0 0 1px var(--btn-edge),
-      0 1px 2px rgba(18, 17, 23, 0.07), 0 3px 8px -4px rgba(18, 17, 23, 0.1);
-    --btn-paper-h:
-      inset 0 1px 0 #fff, inset 0 -1px 0 rgba(18, 17, 23, 0.04), 0 0 0 1px var(--btn-edge-h),
-      0 2px 3px rgba(18, 17, 23, 0.08), 0 8px 16px -8px rgba(18, 17, 23, 0.18);
-    --btn-paper-a: inset 0 1px 2px rgba(18, 17, 23, 0.12), 0 0 0 1px var(--btn-edge-a);
+    --btn-edge: rgba(18, 17, 23, 0.15);
+    --btn-edge-h: rgba(18, 17, 23, 0.26);
+    --btn-edge-a: rgba(18, 17, 23, 0.26);
+    --btn-paper: inset 0 0 0 1px var(--btn-edge);
+    --btn-paper-h: inset 0 0 0 1px var(--btn-edge-h);
+    --btn-paper-a: inset 0 0 0 1px var(--btn-edge-a);
     --btn-tint-h: rgba(18, 17, 23, 0.05);
     --btn-tint-a: rgba(18, 17, 23, 0.09);
-    --btn-flat-a: inset 0 1px 2px rgba(18, 17, 23, 0.1);
+    --btn-flat-a: none;
 
     position: relative;
     display: inline-flex;
@@ -75,6 +60,23 @@
     font-size: 0.8125rem;
     line-height: 18px;
     gap: 7px;
+  }
+  /* A mark beside a key's words is drawn to be read with them, not as a speck: 15px, its words
+     6px after it and its side of the pill a little tighter, so the pair sits centred to the eye. */
+  .btn:not(.btn-icon) > svg[width="13"] {
+    width: 15px;
+    height: 15px;
+  }
+  .btn:not(.btn-icon):has(> svg:first-child) {
+    gap: 6px;
+  }
+  .btn-sm:not(.btn-icon, .btn-link, .btn-picker, .btn-wash):has(> svg:first-child) {
+    padding-left: 10px;
+  }
+  .btn-sm:not(.btn-icon, .btn-link, .btn-picker, .btn-wash):has(> svg:last-child):not(
+      :has(> svg:first-child)
+    ) {
+    padding-right: 10px;
   }
   .btn-icon {
     width: 32px;
@@ -126,21 +128,16 @@
   .btn-primary,
   .btn-yes {
     --f: var(--color-ink);
+    --f-h: color-mix(in srgb, var(--color-ink) 86%, var(--color-paper-2));
     --f-a: #000;
-    --edge: #000;
     --btn-fg: var(--color-paper-2);
     --btn-bg: var(--f);
-    --btn-bg-h: var(--f);
+    --btn-bg-h: var(--f-h);
     --btn-bg-a: var(--f-a);
     --btn-y-h: var(--btn-lift);
-    --btn-sh:
-      var(--btn-hi), var(--btn-lo), 0 0 0 1px var(--edge), var(--btn-contact), var(--btn-ambient);
-    --btn-sh-h:
-      var(--btn-hi-h), var(--btn-lo), 0 0 0 1px var(--edge), var(--btn-contact-h),
-      var(--btn-ambient-h);
-    --btn-sh-a:
-      var(--btn-sink), var(--btn-lo-0), 0 0 0 1px var(--edge), var(--btn-contact-a),
-      var(--btn-ambient-0);
+    --btn-sh: none;
+    --btn-sh-h: none;
+    --btn-sh-a: none;
     --ring: var(--f);
   }
   .btn-yes::before {
@@ -157,9 +154,9 @@
   }
   .btn-quiet {
     --btn-bg: var(--color-paper-2);
-    --btn-fg: var(--color-ink-2);
+    --btn-fg: var(--color-ink);
     --btn-sh: var(--btn-paper);
-    --btn-bg-h: #fff;
+    --btn-bg-h: var(--color-paper);
     --btn-fg-h: var(--color-ink);
     --btn-sh-h: var(--btn-paper-h);
     --btn-bg-a: var(--color-paper);
@@ -304,17 +301,11 @@
     line-height: 12px;
     color: var(--color-ink-2);
     background: var(--color-paper-2);
-    box-shadow:
-      inset 0 1px 0 #fff,
-      inset 0 0 0 1px var(--color-hair),
-      0 1px 0 var(--color-hair);
+    box-shadow: inset 0 0 0 1px var(--color-hair);
     white-space: nowrap;
   }
   .kc-big {
-    box-shadow:
-      inset 0 1px 0 #fff,
-      inset 0 0 0 1px var(--color-hair),
-      0 2px 0 var(--color-hair);
+    box-shadow: inset 0 0 0 1px var(--color-hair);
   }
 
   .working {
@@ -433,32 +424,16 @@
   }
 
   :root[data-theme="dark"] .btn {
-    --btn-hi: inset 0 1px 0 rgba(255, 255, 255, 0.1);
-    --btn-hi-h: inset 0 1px 0 rgba(255, 255, 255, 0.16);
-    --btn-contact: 0 1px 2px rgba(0, 0, 0, 0.45);
-    --btn-contact-h: 0 2px 4px rgba(0, 0, 0, 0.5);
-    --btn-contact-a: 0 1px 1px rgba(0, 0, 0, 0.4);
-    --btn-ambient: 0 3px 8px -3px rgba(0, 0, 0, 0.55);
-    --btn-ambient-h: 0 8px 18px -8px rgba(0, 0, 0, 0.7);
     --btn-edge: rgba(255, 255, 255, 0.15);
     --btn-edge-h: rgba(255, 255, 255, 0.24);
     --btn-edge-a: rgba(255, 255, 255, 0.2);
-    --btn-paper:
-      inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 -1px 0 rgba(0, 0, 0, 0.25),
-      0 0 0 1px var(--btn-edge), 0 1px 2px rgba(0, 0, 0, 0.35);
-    --btn-paper-h:
-      inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 -1px 0 rgba(0, 0, 0, 0.25),
-      0 0 0 1px var(--btn-edge-h), 0 4px 12px -4px rgba(0, 0, 0, 0.55);
-    --btn-paper-a: inset 0 1px 2px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--btn-edge-a);
     --btn-tint-h: rgba(255, 255, 255, 0.08);
     --btn-tint-a: rgba(255, 255, 255, 0.14);
-    --btn-flat-a: inset 0 1px 2px rgba(0, 0, 0, 0.35);
   }
   :root[data-theme="dark"] .btn-primary,
   :root[data-theme="dark"] .btn-yes {
     --f: var(--color-ink);
     --f-a: var(--color-ink-2);
-    --edge: var(--color-ink);
     --btn-fg: var(--color-paper);
   }
   :root[data-theme="dark"] .btn-quiet {
@@ -483,4 +458,55 @@
       0 0 0 1px var(--color-hair),
       0 2px 0 rgba(0, 0, 0, 0.55);
   }
+}
+
+/* A checkbox and a radio: white with a hairline, ink once chosen, the tick or the dot cut out of it.
+   One drawing on every computer, where the system's differs on each. A range keeps the system's. */
+input[type="range"] {
+  accent-color: var(--color-ink);
+}
+input[type="checkbox"],
+input[type="radio"] {
+  appearance: none;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  vertical-align: -3px;
+  border-radius: 5px;
+  background: var(--color-paper-2);
+  box-shadow: inset 0 0 0 1.25px var(--color-ink-4);
+  cursor: pointer;
+}
+input[type="radio"] {
+  border-radius: 999px;
+}
+input[type="checkbox"]:hover:not(:disabled),
+input[type="radio"]:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1.25px var(--color-ink);
+}
+input[type="checkbox"]:checked::before,
+input[type="radio"]:checked::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: inherit;
+  background: var(--color-ink);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cmask id='m'%3E%3Cpath fill='%23fff' d='M0 0h16v16H0z'/%3E%3Cpath fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' d='m4.6 8.3 2.3 2.3 4.6-5'/%3E%3C/mask%3E%3Cpath mask='url(%23m)' d='M0 0h16v16H0z'/%3E%3C/svg%3E");
+}
+input[type="radio"]:checked::before {
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M0 0h16v16H0zM8 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6'/%3E%3C/svg%3E");
+}
+input[type="checkbox"]:disabled,
+input[type="radio"]:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+/* A number is typed; the steppers the system adds under the pointer only move its words. */
+input[type="number"] {
+  appearance: textfield;
+}
+input[type="number"]::-webkit-inner-spin-button {
+  appearance: none;
 }

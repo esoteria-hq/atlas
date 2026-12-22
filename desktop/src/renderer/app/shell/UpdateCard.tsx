@@ -260,10 +260,7 @@ function UpdateConfirm({
         if (!open) onClose();
       }}
     >
-      <DialogContent
-        scrim="blur"
-        className="top-1/2 left-1/2 flex max-h-[80vh] w-[min(420px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-[18px] border border-hair-2 bg-paper-2 p-5 shadow-pop"
-      >
+      <DialogContent scrim="blur" size="sm" className="gap-4 overflow-y-auto p-5">
         <div className="flex items-center gap-3">
           <img src={appIcon} alt="" className="size-10 flex-none rounded-[10px]" />
           <div className="min-w-0">
@@ -338,7 +335,7 @@ function WhatsNew({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="inset-x-0 top-[15vh] mx-auto flex max-h-[70vh] w-[min(480px,calc(100vw-32px))] flex-col gap-4 overflow-y-auto rounded-[16px] border border-hair-2 bg-paper-2 p-5 shadow-pop">
+      <DialogContent size="md" className="gap-4 overflow-y-auto p-5">
         <DialogTitle className="m-0 font-display text-title">
           What's new in Atlas {version}
         </DialogTitle>

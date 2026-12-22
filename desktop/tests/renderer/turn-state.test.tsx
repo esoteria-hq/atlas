@@ -66,6 +66,17 @@ describe("a chat's turn state", () => {
     expect(button("Talk live")).toBeInTheDocument();
   });
 
+  it("the page's orb is at work while a chat is, on any page, and rests after", async () => {
+    const engine = new FakeEngine();
+    const { run } = await atWork(engine);
+    expect(button("Atlas, at work")).toBeInTheDocument();
+
+    await engineDoes(() => sayTurn(engine, run.sessionId, { state: "idle", ended: "answered" }));
+
+    expect(button("Atlas, at work")).not.toBeInTheDocument();
+    expect(button("Atlas, ready")).toBeInTheDocument();
+  });
+
   it("a turn waiting on a card shows waiting: no moving orb and no Stop key", async () => {
     const engine = new FakeEngine();
     const { run } = await atWork(engine);

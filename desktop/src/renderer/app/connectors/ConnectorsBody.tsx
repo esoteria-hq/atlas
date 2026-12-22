@@ -17,7 +17,7 @@ import {
 } from "../../api/custom-mcp";
 import { useLocalConnectors } from "../../api/local-connectors";
 import { NeedsTheApp } from "../../components/needs-the-app";
-import { AtlasLine, ReadFailed, Skeleton, type Stat } from "../../components/page";
+import { AtlasLine, ReadFailed, Skeleton, type Stat, SectionLabel } from "../../components/page";
 import { useSaid } from "../../components/say";
 import { onTheWeb } from "../../lib/platform";
 import { useNavigator } from "../../store/nav";
@@ -224,9 +224,7 @@ export function ConnectorsContent({
               data-ui-anchor="connected"
               className="@container flex flex-col gap-2.5"
             >
-              <h2 className="m-0 text-row font-medium">
-                Connected <span className="font-normal text-ink-3 tabular-nums">{s.count}</span>
-              </h2>
+              <SectionLabel count={s.count}>Connected</SectionLabel>
               <ConnectedList
                 rows={s.connected}
                 custom={s.customs}

@@ -384,8 +384,7 @@ function WhoToShow({
         <Button variant="quiet" size="sm" onClick={withinReach.onJump} className="ml-auto">
           <span aria-hidden="true" className="size-[7px] flex-none rounded-full bg-grow" />
           <span>
-            Within reach <span className="text-ink-3">·</span>{" "}
-            <span className="tabular-nums">{withinReach.count}</span>
+            Within reach <span className="text-ink-3">·</span> <span>{withinReach.count}</span>
           </span>
         </Button>
       )}

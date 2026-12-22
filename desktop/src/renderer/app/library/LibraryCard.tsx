@@ -71,9 +71,7 @@ function PaperCover({ item }: { item: UnifiedLibraryItem }) {
       <div className="flex h-full flex-col gap-2 rounded-inset bg-paper-2 p-3 shadow-line">
         <div className="flex items-center gap-2 text-ink-2">
           <Icon name={item.icon} size="s" />
-          <span className="min-w-0 flex-1 truncate text-faint font-medium text-ink">
-            {item.title}
-          </span>
+          <span className="min-w-0 flex-1 truncate text-faint font-medium">{item.kindLabel}</span>
         </div>
         {item.kind === "brief" && item.doc.line ? (
           <p className="m-0 line-clamp-3 text-faint leading-snug text-ink-3">{item.doc.line}</p>
@@ -111,6 +109,7 @@ export function LibraryCard({
   onToggleSelect,
 }: ItemProps) {
   const when = item.at > 0 ? agoOf(new Date(item.at), new Date(now)) : "";
+  const pictured = item.kind === "piece" && (item.isPicture || !!item.thumbnail);
   return (
     <li className="group relative min-w-0" data-library-item={item.id}>
       <div
@@ -144,9 +143,10 @@ export function LibraryCard({
             </div>
             <div className="mt-auto flex items-center justify-between gap-2 pt-0.5 text-faint text-ink-3">
               <span className="min-w-0 truncate">
-                {[item.subtitle, when].filter(Boolean).join(" · ")}
+                {[pictured ? item.kindLabel : null, item.subtitle, when]
+                  .filter(Boolean)
+                  .join(" · ")}
               </span>
-              <span className="chip flex-none">{item.kindLabel}</span>
             </div>
           </div>
         </button>

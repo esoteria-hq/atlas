@@ -6,9 +6,11 @@ import { useModelOff } from "../../api/health";
 import type { MeetingView } from "../../api/meeting";
 import { TryAgain } from "./TryAgain";
 import { useRecordingActionsApi } from "../../api/live-meetings";
-import { Skeleton } from "../../components/page";
+import { Icon } from "../../components/icon";
+import { SectionLabel, Skeleton } from "../../components/page";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { cn } from "../../lib/utils";
 import { shortWebUrl, splitBubbleLinks } from "../../lib/web-links";
 import { useNavigator } from "../../store/nav";
 import { useShownReach } from "../../store/reach";
@@ -55,15 +57,13 @@ export function OnTheInvite({ view }: { view: MeetingView }) {
   const id = useId();
   if (!view.location && !view.agenda) return null;
   return (
-    <section aria-labelledby={id} className="flex max-w-[720px] flex-col gap-2.5">
-      <h2 id={id} className="label m-0 mt-2">
-        On the invite
-      </h2>
+    <section aria-labelledby={id} className="flex min-w-0 flex-col gap-2.5">
+      <SectionLabel id={id}>On the invite</SectionLabel>
       {view.location && (
         <Facts facts={[{ term: "Where", value: <InviteWords text={view.location} /> }]} />
       )}
       {view.agenda && (
-        <blockquote className="m-0 border-l-2 border-hair pl-3.5 text-row leading-[1.55] whitespace-pre-line [overflow-wrap:anywhere] text-ink-2">
+        <blockquote className="m-0 border-l-2 border-hair pl-3 text-meta leading-[1.55] whitespace-pre-line [overflow-wrap:anywhere] text-ink-2">
           <InviteWords text={view.agenda} />
         </blockquote>
       )}
@@ -103,12 +103,25 @@ export function BriefTab({
           ? `Atlas didn't write a brief for it before ${clockAt(startOf(view.meeting))}.`
           : `Atlas writes it before the call, from your threads with ${names}.`;
   return (
-    <>
-      <p className={row.state === "drafting" ? "m-0 text-work" : "m-0 text-ink-3"}>{said}</p>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-paper-2 px-4 py-4 shadow-(--shadow-line)">
+      <span
+        aria-hidden="true"
+        className="grid size-9 flex-none place-items-center rounded-paper bg-paper-3 text-ink-2"
+      >
+        <Icon name="doc" size="m" />
+      </span>
+      <p
+        className={cn(
+          "m-0 min-w-[220px] flex-1 text-body",
+          row.state === "drafting" ? "text-work" : "text-ink-2",
+        )}
+      >
+        {said}
+      </p>
       {(row.why === "beforeCall" || row.why === "notWritten") && (
         <WriteBriefNow meetingId={view.meeting.id} onChanged={onChanged} />
       )}
-    </>
+    </div>
   );
 }
 

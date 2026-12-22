@@ -21,6 +21,7 @@ import { howOften, runCountWords, runNowLabel, stopReasonLabel } from "./routine
 import { NavigatorContext } from "../../store/nav";
 import { openPiece } from "../make";
 import { AreaTag, Tag } from "./RoutineRows";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 export function RoutineRow({
   r,
@@ -146,7 +147,7 @@ export function Figures({ worth }: { worth: readonly CardWorth[] }) {
           {i > 0 && (worth.length === 2 ? " and " : i === worth.length - 1 ? ", and " : ", ")}
           <span
             title={w.basis || undefined}
-            className="inline-flex items-center gap-1 font-bold text-ink tabular-nums"
+            className="inline-flex items-center gap-1 font-bold text-ink"
           >
             <BookMark book={w.book} />
             {figure(w)}
@@ -183,7 +184,7 @@ function StuckLine({
           <input
             value={answer}
             onChange={(event) => setAnswer(event.target.value)}
-            className="rounded-[6px] bg-paper-2 px-2 py-1 shadow-(--shadow-edge)"
+            className={`${FIELD_LOOK} px-2 py-1 shadow-(--shadow-edge)`}
           />
         </label>
         <Button

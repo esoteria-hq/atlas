@@ -7,6 +7,7 @@ import { reason } from "../../api";
 import { Button } from "../../components/ui/button";
 import type { KeptOver } from "../../store/card-drafts";
 import { fieldLabel } from "./card-parts";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 export interface Revision {
   words: string;
@@ -184,7 +185,7 @@ export function ChangeInWords({
         autoFocus
         value={words}
         onChange={(event) => setWords(event.target.value)}
-        className="h-8 min-w-0 flex-1 rounded-[10px] bg-paper-2 px-2.5 text-body shadow-[inset_0_0_0_1px_var(--color-hair)] outline-none focus:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
+        className={`${FIELD_LOOK} h-8 min-w-0 flex-1 px-2.5 text-body`}
       />
       <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
         Cancel

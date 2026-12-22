@@ -14,6 +14,7 @@ import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { PILL } from "./CodingJobCard";
 import { CodingJobDiff } from "./CodingJobDiff";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 type PaneTab = "steps" | "changes";
 
@@ -108,7 +109,7 @@ export function CodingJobView({ jobId, plain = false }: { jobId: string; plain?:
                 onClick={() => setTab("changes")}
               >
                 {card.changes && card.changes.files > 0
-                  ? `Changes (${card.changes.files})`
+                  ? `Changes · ${card.changes.files}`
                   : "Changes"}
               </Button>
               {card.where === "mac" && (
@@ -175,7 +176,7 @@ export function CodingJobView({ jobId, plain = false }: { jobId: string; plain?:
                   ? "Give instructions to retry…"
                   : "Send a follow-up…"
             }
-            className="min-w-0 flex-1 rounded-m border border-hair bg-surface px-3 py-1.5 text-meta text-ink outline-none focus:border-ink-2"
+            className={`${FIELD_LOOK} min-w-0 flex-1 px-3 py-1.5 text-meta`}
           />
           <Button size="sm" variant="primary" type="submit" disabled={sending || !replyText.trim()}>
             {sending ? "Sending…" : card.state === "failed" ? "Retry" : "Send"}
@@ -289,7 +290,7 @@ function DiffSection({ diff }: { diff: string }) {
       </summary>
       <pre
         aria-label="Unified diff"
-        className="m-0 max-h-80 overflow-auto rounded-lg border border-hairline bg-paper-2 p-2.5 font-mono text-faint leading-5 text-ink"
+        className="m-0 max-h-80 overflow-auto rounded-lg border border-hair bg-paper-2 p-2.5 font-mono text-faint leading-5 text-ink"
       >
         {lines.map((line, at) => (
           <div key={at} className={diffLineClass(line)}>
@@ -337,7 +338,7 @@ function Step({ step }: { step: CodingJobStep }) {
       <div className="flex min-w-0 items-center gap-1.5 text-meta text-ink-2">{content}</div>
       <details className="ml-5 text-faint text-ink-3">
         <summary className="cursor-pointer select-none">Output</summary>
-        <pre className="mt-1 mb-0 max-h-48 overflow-auto rounded-md border border-hairline bg-paper-2 p-2 font-mono text-faint whitespace-pre-wrap text-ink-2">
+        <pre className="mt-1 mb-0 max-h-48 overflow-auto rounded-md border border-hair bg-paper-2 p-2 font-mono text-faint whitespace-pre-wrap text-ink-2">
           {output}
         </pre>
       </details>

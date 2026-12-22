@@ -61,9 +61,9 @@ describe("a Comeback in its chat", () => {
 
     expect(log.getByText("Atlas came back · Today 9:05 am")).toBeInTheDocument();
     expect(log.getByText(`Watching: ${ITEM}`)).toBeInTheDocument();
-    expect(log.getByText("Next look Sun 9:00 am")).toBeInTheDocument();
+    expect(log.getByText("Next look Sun 9 am")).toBeInTheDocument();
     expect(logText()).toMatch(
-      /I'll watch both prices\..*Atlas came back · Today 9:05 am.*Watching: .*The Harbour dropped to €180 a night\..*Next look Sun 9:00 am/,
+      /I'll watch both prices\..*Atlas came back · Today 9:05 am.*Watching: .*The Harbour dropped to €180 a night\..*Next look Sun 9 am/,
     );
   });
 
@@ -86,7 +86,7 @@ describe("a Comeback in its chat", () => {
     expect(log.getAllByText(/^Watching: /)).toHaveLength(1);
     expect(log.getAllByText(/^Next look /)).toHaveLength(1);
     expect(logText()).toMatch(
-      /Watching: .*The Harbour dropped to €180 a night\..*Want me to hold a room\?.*Next look Sun 9:00 am/,
+      /Watching: .*The Harbour dropped to €180 a night\..*Want me to hold a room\?.*Next look Sun 9 am/,
     );
   });
 
@@ -132,7 +132,7 @@ describe("a Comeback in its chat", () => {
 
     run.comeback = { ...run.comeback, next_check_at: seconds(new Date(2026, 9, 11, 9, 0)) };
     await engineDoes(() => run.complete());
-    expect(await log.findByText("Next look Sun 9:00 am")).toBeInTheDocument();
+    expect(await log.findByText("Next look Sun 9 am")).toBeInTheDocument();
     expect(log.getAllByText(/Atlas came back/)).toHaveLength(1);
   });
 
@@ -195,7 +195,7 @@ describe("a Comeback in its chat", () => {
     const log = within(sessionLog());
     await log.findByText("Noted 19.");
     await user.click(log.getByRole("button", { name: "Show earlier messages" }));
-    expect(await log.findByText("Next look Sun 9:00 am")).toBeInTheDocument();
+    expect(await log.findByText("Next look Sun 9 am")).toBeInTheDocument();
 
     const run = engine.continueElsewhere("lisbon");
     const later = seconds(new Date(2026, 9, 12, 9, 0));
@@ -206,7 +206,7 @@ describe("a Comeback in its chat", () => {
     await engineDoes(() => run.status(null));
     await engineDoes(() => run.complete(""));
 
-    expect(await log.findByText("Next look Mon 9:00 am")).toBeInTheDocument();
+    expect(await log.findByText("Next look Mon 9 am")).toBeInTheDocument();
     expect(log.getAllByText(/^Next look /)).toHaveLength(1);
   });
 
@@ -222,7 +222,7 @@ describe("a Comeback in its chat", () => {
     await engineDoes(() => run.status(null));
     await engineDoes(() => run.complete(""));
 
-    expect(within(sessionLog()).getByText("Next look Sun 9:00 am")).toBeInTheDocument();
+    expect(within(sessionLog()).getByText("Next look Sun 9 am")).toBeInTheDocument();
   });
 
   it("marks none of it on a reply the user asked for", async () => {

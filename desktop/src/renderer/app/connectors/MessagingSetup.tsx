@@ -4,6 +4,7 @@ import type { MessagingSetupView } from "../../../contract/generated";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
+import { FIELD_GROUP, FIELD_LOOK } from "../../components/ui/field";
 
 export function MessagingSetup({
   setup,
@@ -63,7 +64,7 @@ function SetupValue({
           </output>
         </div>
       ) : (
-        <label className="flex flex-col gap-1 text-meta">
+        <label className={FIELD_GROUP}>
           {label}
           <input
             aria-label={label}
@@ -72,7 +73,7 @@ function SetupValue({
             readOnly
             autoComplete="off"
             spellCheck={false}
-            className="min-w-0 rounded-inset bg-paper-2 px-3 py-2 text-ink outline-none shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
+            className={`${FIELD_LOOK} min-w-0 px-3 py-2`}
           />
         </label>
       )}

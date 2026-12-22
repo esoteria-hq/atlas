@@ -197,9 +197,7 @@ function Keys({
     case "download":
       return (
         <>
-          <span className="text-meta whitespace-nowrap text-ink-3 tabular-nums">
-            {sizeWords(state.bytes)}
-          </span>
+          <span className="text-meta whitespace-nowrap text-ink-3">{sizeWords(state.bytes)}</span>
           <Button
             size="sm"
             variant="quiet"
@@ -327,7 +325,7 @@ export function DownloadProgress({
             style={{ width: `${share}%` }}
           />
         </span>
-        <span className="text-faint text-ink-3 tabular-nums">{words}</span>
+        <span className="text-faint text-ink-3">{words}</span>
       </span>
       <Button
         size="sm"

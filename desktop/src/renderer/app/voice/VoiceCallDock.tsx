@@ -15,6 +15,7 @@ import { Icon } from "../../components/icon";
 import { READ_COLUMN } from "../../components/page";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { Select } from "../../components/ui/select";
 import { attempt } from "../../lib/attempt";
 import { prefersReducedMotion } from "../../lib/reduced-motion";
 import { usePopoverDismiss } from "../../lib/use-popover-dismiss";
@@ -36,9 +37,6 @@ import type { ComposerVoiceAction } from "../session/composer-controls";
 const FALLBACK_LANGUAGES: readonly SpeechLanguageOption[] = [{ code: "auto", name: "Auto-detect" }];
 
 const BAR_WEIGHTS = [0.55, 0.9, 1, 0.82, 0.5] as const;
-
-const POPOVER_SELECT =
-  "w-full min-w-0 cursor-pointer rounded-paper bg-paper-2 px-2.5 py-1.5 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair)] outline-none focus-visible:shadow-[inset_0_0_0_1.5px_var(--color-ink)]";
 
 function formatClock(totalSeconds: number): string {
   const safe = Math.max(0, Math.floor(totalSeconds));
@@ -169,9 +167,7 @@ function VoiceWaveform({
 
 function CallAvatar({ active, size }: { active: ActiveVoiceCall; size: "sm" | "md" }) {
   if (active.teammateId) {
-    return (
-      <TeammateAvatar name={active.agentName} color={active.avatarColor ?? undefined} size={size} />
-    );
+    return <TeammateAvatar color={active.avatarColor ?? undefined} size={size} />;
   }
   return (
     <span
@@ -228,10 +224,11 @@ function VoiceSettingsPopover({
             <label htmlFor={voiceSelectId} className="text-label font-medium text-ink-3">
               Voice
             </label>
-            <select
+            <Select
+              className="w-full"
+              size="sm"
               id={voiceSelectId}
               aria-label="Voice"
-              className={POPOVER_SELECT}
               value={active.voice || voices[0]?.id || ""}
               onChange={(event) => updateVoiceCallSettings({ voice: event.target.value })}
             >
@@ -240,7 +237,7 @@ function VoiceSettingsPopover({
                   {option.note ? `${option.name} · ${option.note}` : option.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         )}
 
@@ -274,10 +271,11 @@ function VoiceSettingsPopover({
           <label htmlFor={langSelectId} className="text-label font-medium text-ink-3">
             Language
           </label>
-          <select
+          <Select
+            className="w-full"
+            size="sm"
             id={langSelectId}
             aria-label="Language"
-            className={POPOVER_SELECT}
             value={active.language || "auto"}
             onChange={(event) => updateVoiceCallSettings({ language: event.target.value })}
           >
@@ -286,7 +284,7 @@ function VoiceSettingsPopover({
                 {option.name}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       </div>
     </div>
@@ -397,7 +395,7 @@ export function VoiceCallComposerDock({
                   aria-hidden="true"
                   className={cn(
                     "size-1.5 flex-none rounded-full",
-                    activeHere.muted ? "bg-paper-2/35" : "animate-pulse bg-grow",
+                    activeHere.muted ? "bg-paper-2/35" : "animate-pulse bg-[var(--color-rec)]",
                   )}
                 />
               </div>
@@ -405,7 +403,7 @@ export function VoiceCallComposerDock({
                 data-voice-call-status=""
                 className={cn(
                   "truncate text-faint",
-                  status.tone === "warn" ? "text-save" : "text-paper-2/75",
+                  status.tone === "warn" ? "font-medium text-paper-2" : "text-paper-2/75",
                 )}
               >
                 {status.text}

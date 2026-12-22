@@ -1,4 +1,5 @@
 // A file Atlas made, open beside the Trail's list: what it is, its preview and its keys.
+import "./pdf-preview.css";
 import { useQueryClient } from "@tanstack/react-query";
 import { lazy, type ReactNode, Suspense, useEffect, useId, useState } from "react";
 import type { DriveState } from "../../../contract/generated";
@@ -204,28 +205,14 @@ function PdfPreview({ file, zoom = true }: { file: OpenFile; zoom?: boolean }) {
   if (pdf.isFetching && !(pdf.data && !refused))
     return <PreviewWaiting office={file.kind === "office"} />;
   if (pdf.isError || refused || !pdf.data) {
-    const words = file.kind === "office" && file.meta.retained;
-    const drawn = isDeck(file.name) ? "these slides" : "these pages";
-    return (
-      <div className="flex flex-col items-start gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          {words ? (
-            <p role="status" className="m-0 text-meta text-ink-2">
-              Atlas couldn&apos;t draw {drawn} here, so these are their words.
-            </p>
-          ) : (
-            <p role="alert" className="m-0 text-meta text-ink-2">
-              {file.kind === "office"
-                ? "Could not render this preview. You can retry or export the original file."
-                : "Could not render this PDF. It may be damaged, protected or too large. You can retry or export the original."}
-            </p>
-          )}
-          <Button variant="quiet" size="sm" onClick={retry}>
-            Retry preview
-          </Button>
-        </div>
-        {words && <TextPreview file={file} />}
-      </div>
+    return file.kind === "office" && file.meta.retained ? (
+      <WordsInstead file={file} onRetry={retry} />
+    ) : (
+      <NoPreview onRetry={retry}>
+        {file.kind === "office"
+          ? "Could not render this preview. You can retry or export the original file."
+          : "Could not render this PDF. It may be damaged, protected or too large. You can retry or export the original."}
+      </NoPreview>
     );
   }
   return (
@@ -235,6 +222,47 @@ function PdfPreview({ file, zoom = true }: { file: OpenFile; zoom?: boolean }) {
         <PdfPages pdf={pdf.data.pdf} onFailed={onFailed} zoom={zoom} />
       </Suspense>
     </>
+  );
+}
+
+/** A preview that couldn't be drawn, in the middle of its room, with what to do about it. */
+function NoPreview({ onRetry, children }: { onRetry: () => void; children: ReactNode }) {
+  return (
+    <div className="m-auto flex max-w-[400px] flex-col items-center gap-3 p-6 text-center">
+      <Icon name="file" size="l" className="text-ink-4" />
+      <p role="alert" className="m-0 text-body text-ink-2">
+        {children}
+      </p>
+      <Button variant="quiet" size="sm" onClick={onRetry}>
+        Retry preview
+      </Button>
+    </div>
+  );
+}
+
+/** An office file's words where its pages couldn't be drawn; with no words either, it says only
+ * that. */
+function WordsInstead({ file, onRetry }: { file: OpenFile; onRetry: () => void }) {
+  const text = useFileText(file.id);
+  if (text.isError)
+    return (
+      <NoPreview onRetry={onRetry}>
+        Atlas couldn&apos;t show this file here. Download it to open it in its own app.
+      </NoPreview>
+    );
+  return (
+    <div className="flex min-w-0 flex-1 flex-col items-start gap-3 overflow-auto p-6">
+      <div className="flex flex-wrap items-center gap-3">
+        <p role="status" className="m-0 text-meta text-ink-2">
+          Atlas couldn&apos;t draw {isDeck(file.name) ? "these slides" : "these pages"} here, so
+          these are their words.
+        </p>
+        <Button variant="quiet" size="sm" onClick={onRetry}>
+          Retry preview
+        </Button>
+      </div>
+      <TextPreview file={file} />
+    </div>
   );
 }
 

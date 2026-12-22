@@ -54,7 +54,7 @@ export function PersonTile({
         name={entry.name}
         line={lineShown}
         footLeft={footLeft}
-        footRight={deal ? <b className="font-medium text-ink tabular-nums">{deal}</b> : undefined}
+        footRight={deal ? <b className="font-medium text-ink">{deal}</b> : undefined}
       />
     </BoardTile>
   );

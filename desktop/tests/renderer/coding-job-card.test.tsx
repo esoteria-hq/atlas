@@ -662,7 +662,7 @@ describe("the coding job card", () => {
     expect(pane).toHaveTextContent("Edited");
     expect(pane).toHaveTextContent("Read");
 
-    await user.click(within(pane).getByRole("button", { name: "Changes (1)" }));
+    await user.click(within(pane).getByRole("button", { name: "Changes · 1" }));
     await waitFor(() => expect(pane).toHaveTextContent("src/app.py"));
     expect(pane).toHaveTextContent("+new");
 

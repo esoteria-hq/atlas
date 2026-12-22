@@ -13,7 +13,7 @@ export class FakeTeammates {
   teammates: TeammateView[] = [
     {
       id: "tm_atlas",
-      name: "Primary",
+      name: "Atlas",
       label: "Primary",
       description: "",
       avatar_color: "ink",

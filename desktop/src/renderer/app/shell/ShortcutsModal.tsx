@@ -79,7 +79,8 @@ function ShortcutsSheet({ onClose }: { onClose: () => void }) {
     <DialogContent
       aria-label="Keyboard shortcuts"
       onCloseAutoFocus={restoreFocus}
-      className="inset-x-0 top-[min(6vh,48px)] mx-auto flex max-h-[calc(100dvh-80px)] w-[min(560px,calc(100vw-32px))] animate-cap-in flex-col overflow-hidden rounded-sheet border border-hair-2 bg-paper-2 shadow-pop motion-reduce:animate-none"
+      size="md"
+      className="overflow-hidden"
     >
       <div className="flex flex-none items-center justify-between gap-3 border-b border-hair-2 px-5 py-3">
         <DialogTitle className="m-0 text-title font-medium text-ink">
@@ -92,9 +93,7 @@ function ShortcutsSheet({ onClose }: { onClose: () => void }) {
       <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-5 py-3.5">
         {groups.map((group) => (
           <section key={group.title} className="flex flex-col gap-1">
-            <h3 className="m-0 text-faint font-medium tracking-wide text-ink-3 uppercase">
-              {group.title}
-            </h3>
+            <h3 className="m-0 text-faint font-medium text-ink-3">{group.title}</h3>
             <ul className="m-0 flex list-none flex-col divide-y divide-hair-2 rounded-inset border border-hair-2 bg-paper p-0">
               {group.rows.map((row) => (
                 <li

@@ -244,7 +244,7 @@ How a tool is registered and what it declares where it registers: the handler, i
   `server_url` instead of `connector` (catalog first:
   `connect_by_address.py`): a hosted catalog entry at that host is the card's server (switched off
   here, a finding with no card), one of Atlas's own apps reached through MCP at that host is its
-  connector's card, and any other address must pass Add custom MCP's checks
+  connector's card, and any other address must pass Add a custom connector's checks
   (`integrations.custom_mcp.endpoint`) and waits on a `custom_mcp` card carrying it, named by its
   host, which only a custom MCP connection at that address settles. For an app that connects with only a key (Instantly), the
   same call's card asks for the key in the chat and its Save connects it as the Connectors page

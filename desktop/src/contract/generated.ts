@@ -5474,7 +5474,7 @@ export interface ConnectCard {
   key_help?: KeyHelp | null;
   /**
    * For a card asked by a server's address (connector "custom_mcp"): the MCP server Connect opens
-   * Add custom MCP on, filled in, or its catalog entry's setup; "" for any other card.
+   * Add a custom connector on, filled in, or its catalog entry's setup; "" for any other card.
    */
   server_url?: string;
   /**

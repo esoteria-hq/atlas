@@ -196,7 +196,7 @@ describe("What Atlas did", () => {
     const row = title.closest("button") as HTMLElement;
     const figure = within(row).getByText("$40,000");
     expect(title.parentElement?.contains(figure)).toBe(false);
-    expect(figure.closest("[data-row-money]")).toHaveTextContent(/Grow\s*\$40,000/);
+    expect(figure.closest("[data-row-money]")).toHaveTextContent(/\$40,000\s*Grow/);
     expect(row.querySelector("button, [role=button]")).toBeNull();
     expect(row).toHaveAccessibleDescription(/Grow \$40,000/);
   });

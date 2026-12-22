@@ -29,7 +29,7 @@ export function ReachTab() {
       <FilesReachSection />
       <details className={`${CARD} overflow-hidden`}>
         <summary className="flex cursor-pointer list-none items-center justify-between bg-paper px-4 py-3 text-meta font-medium text-ink-2">
-          <span>Always asks before ({ALWAYS_ASKS.length} guardrails)</span>
+          <span>Always asks before · {ALWAYS_ASKS.length}</span>
           <Icon name="chev" size="xs" className="text-ink-4" />
         </summary>
         <div data-ui-anchor="always-asks" className="border-t border-hair-2 px-4 py-3">

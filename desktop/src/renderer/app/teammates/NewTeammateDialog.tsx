@@ -1,13 +1,13 @@
-// Modal dialog for creating a new persistent Teammate and kickstarting its greeting.
-import { type FormEvent, useState } from "react";
-import { useCreateTeammate } from "../../api/teammates";
-import { Icon } from "../../components/icon";
+// The window for creating a new persistent Teammate and kickstarting its greeting.
+import { type FormEvent, useId, useState } from "react";
+import { useCreateTeammate, useTeammates } from "../../api/teammates";
+import { Modal } from "../../components/modal";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
-import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
-import { AVATAR_COLORS, TeammateAvatar, type TeammateColorId } from "./TeammateAvatar";
+import { freeMark, type TeammateMarkId } from "./teammate-marks";
+import { MarkPicker, TeammateAvatar } from "./TeammateAvatar";
+import { FIELD_GROUP, FIELD_LABEL, FIELD_LOOK } from "../../components/ui/field";
 
 export function NewTeammateDialog({
   open,
@@ -16,13 +16,7 @@ export function NewTeammateDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="top-[18vh] left-1/2 w-[min(440px,calc(100vw-32px))] -translate-x-1/2 rounded-sheet border border-hair bg-paper-2 p-5 shadow-pop">
-        {open && <NewTeammateForm onClose={() => onOpenChange(false)} />}
-      </DialogContent>
-    </Dialog>
-  );
+  return open ? <NewTeammateForm onClose={() => onOpenChange(false)} /> : null;
 }
 
 function NewTeammateForm({ onClose }: { onClose: () => void }) {
@@ -30,8 +24,12 @@ function NewTeammateForm({ onClose }: { onClose: () => void }) {
   const create = useCreateTeammate();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [color, setColor] = useState<TeammateColorId>("cobalt");
+  const { data: team = [] } = useTeammates({ includeHidden: true });
+  const [picked, setPicked] = useState<TeammateMarkId | null>(null);
+  // Each new teammate starts with a mark nobody on the team wears yet.
+  const mark = picked ?? freeMark(team.map((member) => member.avatar_color));
   const [error, setError] = useState<string | null>(null);
+  const form = useId();
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -45,7 +43,7 @@ function NewTeammateForm({ onClose }: { onClose: () => void }) {
       const created = await create.mutateAsync({
         name: trimmed,
         description: description.trim(),
-        avatar_color: color,
+        avatar_color: mark,
         avatar_shape: "circle",
         kickstart: true,
       });
@@ -60,36 +58,46 @@ function NewTeammateForm({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <>
-      <div className="flex items-center justify-between gap-2 pb-3">
-        <DialogTitle className="m-0 font-display text-[17px] font-medium text-ink">
-          New teammate
-        </DialogTitle>
-        <Button type="button" variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose}>
-          <Icon name="x" size="s" />
-        </Button>
-      </div>
-      <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
+    <Modal
+      size="sm"
+      title="New teammate"
+      onClose={onClose}
+      foot={
+        <>
+          <Button type="button" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form={form} variant="primary" disabled={create.isPending}>
+            {create.isPending ? "Adding…" : "Add teammate"}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id={form}
+        onSubmit={(event) => void submit(event)}
+        className="flex flex-none flex-col gap-4"
+      >
         <div className="flex items-center gap-3">
-          <TeammateAvatar name={name || "T"} color={color} size="lg" className="flex-none" />
-          <label className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="text-faint font-medium text-ink-3">Name</span>
+          <TeammateAvatar color={mark} size="lg" className="flex-none" />
+          <label className={`${FIELD_GROUP} flex-1`}>
+            <span>Name</span>
             <input
               type="text"
               value={name}
               maxLength={80}
-              placeholder="Maya, Devon, Ops…"
+              placeholder="Research, Outreach, Ops…"
               onChange={(event) => {
                 setName(event.target.value);
                 if (error) setError(null);
               }}
-              className="h-9 w-full rounded-[10px] border border-hair bg-paper px-3 text-body text-ink outline-none placeholder:text-ink-3 focus:border-ink"
+              className={`${FIELD_LOOK} h-9 w-full px-3 text-body`}
             />
           </label>
         </div>
 
-        <label className="flex flex-col gap-1">
-          <span className="text-faint font-medium text-ink-3">
+        <label className={FIELD_GROUP}>
+          <span>
             Standing instructions <span className="font-normal text-ink-3">(optional)</span>
           </span>
           <textarea
@@ -99,48 +107,21 @@ function NewTeammateForm({ onClose }: { onClose: () => void }) {
             maxLength={8000}
             placeholder="What this teammate owns, which accounts to watch, or how they should report back."
             onChange={(event) => setDescription(event.target.value)}
-            className="w-full resize-none rounded-[10px] border border-hair bg-paper px-3 py-2 text-body text-ink outline-none placeholder:text-ink-3 focus:border-ink"
+            className={`${FIELD_LOOK} w-full resize-none px-3 py-2 text-body`}
           />
         </label>
 
         <div className="flex flex-col gap-1.5">
-          <span className="text-faint font-medium text-ink-3">Color</span>
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Avatar color">
-            {AVATAR_COLORS.map((swatch) => (
-              <button
-                key={swatch.id}
-                type="button"
-                data-raw="chip"
-                data-teammate-color={swatch.id}
-                aria-label={swatch.label}
-                aria-pressed={color === swatch.id}
-                title={swatch.label}
-                onClick={() => setColor(swatch.id)}
-                className={cn(
-                  "size-5 rounded-full transition-transform outline-none focus-visible:ring-2 focus-visible:ring-grow-line",
-                  color === swatch.id &&
-                    "scale-110 ring-2 ring-ink ring-offset-2 ring-offset-paper-2",
-                )}
-              />
-            ))}
-          </div>
+          <span className={FIELD_LABEL}>Mark</span>
+          <MarkPicker value={mark} onChange={setPicked} />
         </div>
 
         {error && (
-          <p role="alert" className="m-0 text-faint text-danger">
+          <p role="alert" className="m-0 text-faint text-ink">
             {error}
           </p>
         )}
-
-        <div className="flex items-center justify-end gap-2 pt-1">
-          <Button type="button" variant="quiet" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" variant="primary" disabled={create.isPending}>
-            {create.isPending ? "Adding…" : "Add teammate"}
-          </Button>
-        </div>
       </form>
-    </>
+    </Modal>
   );
 }

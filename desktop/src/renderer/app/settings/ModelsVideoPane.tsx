@@ -9,12 +9,14 @@ import { VIDEO_KEY, videoQuery } from "../../api/video";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { Select } from "../../components/ui/select";
 import { Chip } from "../../components/ui/chip";
 import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { useOffline } from "../../store/reach";
-import { CUSTOM_VALUE, MODEL_INPUT, MODEL_SELECT } from "./model-fields";
+import { CUSTOM_VALUE, MODEL_INPUT } from "./model-fields";
 import { BOX, Group, NotReady, StatusDot } from "./settings-parts";
+import { FIELD_GROUP } from "../../components/ui/field";
 
 export function VideoPane() {
   const engine = useEngine();
@@ -38,7 +40,7 @@ export function VideoPane() {
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-sheet bg-paper px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-hair)]">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-faint font-medium text-ink-3">Active video model</span>
+          <span>Active video model</span>
           <span className="truncate text-body font-medium text-ink">{activeLabel}</span>
         </div>
         <StatusDot tone={activeCloud || activeLocal ? "ok" : "muted"}>
@@ -228,8 +230,8 @@ function VideoProviderForm({
       }}
     >
       <div className="grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">
-        <label className="flex flex-col gap-1">
-          <span className="flex items-center justify-between text-faint font-medium text-ink-3">
+        <label className={FIELD_GROUP}>
+          <span className="flex items-center justify-between">
             <span>API key</span>
             <button
               data-raw="word"
@@ -254,11 +256,12 @@ function VideoProviderForm({
             onChange={(event) => setApiKey(event.target.value)}
           />
         </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-faint font-medium text-ink-3">Model</span>
-          <select
+        <label className={FIELD_GROUP}>
+          <span>Model</span>
+          <Select
+            className="w-full"
+            size="sm"
             aria-label={`${model.provider.name} video model`}
-            className={MODEL_SELECT}
             value={selected}
             disabled={busy}
             onChange={(event) => setSelected(event.target.value)}
@@ -269,12 +272,12 @@ function VideoProviderForm({
               </option>
             ))}
             <option value={CUSTOM_VALUE}>Custom model ID…</option>
-          </select>
+          </Select>
         </label>
       </div>
       {selected === CUSTOM_VALUE && (
-        <label className="flex flex-col gap-1">
-          <span className="text-faint font-medium text-ink-3">Custom model ID</span>
+        <label className={FIELD_GROUP}>
+          <span>Custom model ID</span>
           <input
             aria-label={`${model.provider.name} custom video model`}
             className={`${MODEL_INPUT} font-mono`}
@@ -482,8 +485,8 @@ function LocalVideoServerForm({
       }}
     >
       <div className="grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">
-        <label className="flex flex-col gap-1">
-          <span className="text-faint font-medium text-ink-3">Server address</span>
+        <label className={FIELD_GROUP}>
+          <span>Server address</span>
           <input
             aria-label="Local video server address"
             className={`${MODEL_INPUT} font-mono`}
@@ -495,11 +498,12 @@ function LocalVideoServerForm({
             onChange={(event) => setAddress(event.target.value)}
           />
         </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-faint font-medium text-ink-3">Vision model</span>
-          <select
+        <label className={FIELD_GROUP}>
+          <span>Vision model</span>
+          <Select
+            className="w-full"
+            size="sm"
             aria-label="Local video model"
-            className={MODEL_SELECT}
             value={selected}
             disabled={busy}
             onChange={(event) => setSelected(event.target.value)}
@@ -510,12 +514,12 @@ function LocalVideoServerForm({
               </option>
             ))}
             <option value={CUSTOM_VALUE}>Custom model ID…</option>
-          </select>
+          </Select>
         </label>
       </div>
       {selected === CUSTOM_VALUE && (
-        <label className="flex flex-col gap-1">
-          <span className="text-faint font-medium text-ink-3">Custom model ID</span>
+        <label className={FIELD_GROUP}>
+          <span>Custom model ID</span>
           <input
             aria-label="Custom local video model"
             className={`${MODEL_INPUT} font-mono`}
@@ -528,8 +532,8 @@ function LocalVideoServerForm({
           />
         </label>
       )}
-      <label className="flex flex-col gap-1">
-        <span className="text-faint font-medium text-ink-3">API key (optional)</span>
+      <label className={FIELD_GROUP}>
+        <span>API key (optional)</span>
         <input
           aria-label="Local video server key"
           className={`${MODEL_INPUT} font-mono`}

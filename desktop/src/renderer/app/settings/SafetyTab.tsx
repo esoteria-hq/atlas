@@ -10,6 +10,7 @@ import { useOffline } from "../../store/reach";
 import { PrivateNetworkSection } from "./PrivateNetworkSection";
 import { SettingsFrame } from "./SettingsFrame";
 import { FIELD, Group, NOT_ANSWERED, notSaved, Row, ROWS, useOneChange } from "./settings-parts";
+import { FIELD_LOOK } from "../../components/ui/field";
 
 const MAX_HOURLY_CAP = 10_000;
 const MAX_DAILY_CAP = 100_000;
@@ -40,7 +41,7 @@ function parseCap(
 }
 
 function meterWidth(spent: number, cap: number | null): number {
-  if (cap === null || cap <= 0) return spent > 0 ? 8 : 0;
+  if (cap === null || cap <= 0) return 0;
   return Math.min(100, Math.round((spent / cap) * 100));
 }
 
@@ -272,7 +273,7 @@ function SpendCapBox({
     <div className="flex flex-col gap-2 rounded-paper border border-hair-2 bg-paper p-3.5">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-meta font-medium text-ink-2">{label}</span>
-        <span className="text-meta font-bold text-ink tabular-nums">{figure}</span>
+        <span className="text-meta font-bold text-ink">{figure}</span>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-well">
         <div
@@ -290,7 +291,7 @@ function SpendCapBox({
           disabled={disabled}
           placeholder="No limit"
           onChange={(event) => onChange(event.target.value)}
-          className="w-24 rounded-paper border border-hair bg-paper-2 px-2.5 py-1.5 text-meta font-medium text-ink tabular-nums outline-none placeholder:text-ink-3 focus-visible:outline-2 focus-visible:outline-ink disabled:opacity-60"
+          className={`${FIELD_LOOK} w-24 px-2.5 py-1.5 text-meta font-medium`}
         />
       </label>
     </div>

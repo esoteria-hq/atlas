@@ -70,10 +70,19 @@ function RecordingOnThisComputer({ meetingId, head }: { meetingId: string | null
           ? "Starting to record…"
           : "Saving the recording. The transcript follows from it."
       : null;
+  // On the Calendar the key stands in the page's row of keys, so what went wrong goes on a line of
+  // its own under the whole row, and no key moves.
+  const inRow = meetingId === null;
   const problems = (
     <>
       {state.problem && (
-        <p role="status" className="m-0 text-meta text-ink-3">
+        <p
+          role="status"
+          className={cn(
+            "m-0 text-meta text-ink-3",
+            inRow && "order-last w-0 min-w-full text-right",
+          )}
+        >
           {state.problem}
         </p>
       )}
@@ -81,7 +90,7 @@ function RecordingOnThisComputer({ meetingId, head }: { meetingId: string | null
         <Button
           size="sm"
           variant="ghost"
-          className="self-start"
+          className={inRow ? "order-last ml-auto" : "self-start"}
           onClick={() => void window.atlas.grants.openSettings("mic")}
         >
           Open Microphone settings
@@ -126,7 +135,7 @@ function RecordingOnThisComputer({ meetingId, head }: { meetingId: string | null
   }
   const recording = active && state.state === "recording";
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className={inRow ? "contents" : "flex flex-col gap-1.5"}>
       <div className="flex flex-wrap items-center gap-2.5">
         {calendarLine && (
           <span role="status" className="inline-flex items-center text-meta text-ink-2">

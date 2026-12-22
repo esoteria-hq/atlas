@@ -79,7 +79,7 @@ describe("Settings › Models › Language", () => {
     const providers = await section.findByRole("region", { name: "API providers & local" });
 
     await user.click(within(providers).getByRole("button", { name: /Local server/ }));
-    await user.click(await within(providers).findByRole("button", { name: "Ollama (1)" }));
+    await user.click(await within(providers).findByRole("button", { name: "Ollama · 1" }));
     expect(within(providers).getByLabelText("Server URL")).toHaveValue("http://127.0.0.1:11434");
     await user.click(within(providers).getByRole("button", { name: "Connect" }));
 
@@ -119,7 +119,7 @@ describe("Settings › Models › Language", () => {
       bgForm.getByRole("combobox", { name: "Background provider" }),
       "My own model",
     );
-    await user.click(await bgForm.findByRole("button", { name: "Use Ollama (1)" }));
+    await user.click(await bgForm.findByRole("button", { name: "Use Ollama · 1" }));
     await user.click(bgForm.getByRole("button", { name: "Save background model" }));
     expect(await bgRegion.findByText("Your model server · qwen3:8b")).toBeInTheDocument();
 

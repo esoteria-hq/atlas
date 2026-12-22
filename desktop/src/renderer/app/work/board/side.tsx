@@ -117,7 +117,7 @@ export function TodaySide({
             lead={
               <span
                 data-meeting-time=""
-                className="w-14 flex-none text-meta font-medium text-ink-2 tabular-nums"
+                className="w-14 flex-none text-meta font-medium text-ink-2"
               >
                 {time}
               </span>

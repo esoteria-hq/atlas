@@ -16,14 +16,14 @@ import {
   Tabs,
 } from "../../components/page";
 import { Button } from "../../components/ui/button";
+import { Segmented } from "../../components/ui/segmented";
 import { SearchField } from "../../components/ui/search-field";
 import { useRovingList } from "../../components/use-roving-list";
 import { useNow } from "../../lib/use-now";
-import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
-import { syncTogglePinnedLibrary, usePinnedLibrary } from "../../store/sync-state";
+import { togglePinnedIds, usePinnedLibrary } from "../../store/sync-state";
 import { downloadBatch, type DownloadableItem } from "../files/download";
-import { GRID, openPiece } from "../make";
+import { GRID, openPiece, pinIdsOf } from "../make";
 import { useScreenMeta } from "../shell/screen-meta";
 import { LibraryCard, LibraryRow } from "./LibraryCard";
 import {
@@ -70,14 +70,17 @@ export function LibraryPage() {
 
   const pinnedIds = usePinnedLibrary();
   const pinnedSet = new Set(pinnedIds);
+  const idsOf = (item: UnifiedLibraryItem) =>
+    item.kind === "piece" ? pinIdsOf(item.piece) : [item.id];
+  const isPinned = (item: UnifiedLibraryItem) => idsOf(item).some((id) => pinnedSet.has(id));
 
   const files = publishedRead.data?.files ?? [];
   const docs = documentsRead.data?.documents ?? [];
   const allItems = buildUnifiedLibrary({ files, docs, jobs });
   const filtered = filterUnifiedLibrary(allItems, tab, query);
 
-  const pinnedItems = filtered.filter((item) => pinnedSet.has(item.id));
-  const unpinnedItems = filtered.filter((item) => !pinnedSet.has(item.id));
+  const pinnedItems = filtered.filter(isPinned);
+  const unpinnedItems = filtered.filter((item) => !isPinned(item));
   const shownUnpinned = unpinnedItems.slice(0, visibleCount);
   const remaining = Math.max(0, unpinnedItems.length - shownUnpinned.length);
   const shelves = groupIntoShelves(shownUnpinned, now);
@@ -100,7 +103,7 @@ export function LibraryPage() {
   const loading = publishedRead.isPending && documentsRead.isPending && allItems.length === 0;
   const bothFailed = publishedRead.isError && documentsRead.isError && allItems.length === 0;
 
-  const totalPinned = allItems.filter((item) => pinnedSet.has(item.id)).length;
+  const totalPinned = allItems.filter(isPinned).length;
   const totalBriefs = allItems.filter((item) => item.kind === "brief").length;
   const stats: Stat[] =
     allItems.length > 0
@@ -159,7 +162,7 @@ export function LibraryPage() {
       return;
     }
     if (item.kind === "piece") {
-      openPiece(navigator, item.piece.id);
+      openPiece(navigator, item.piece.id, "library");
       return;
     }
     if (item.kind === "app") {
@@ -259,44 +262,22 @@ export function LibraryPage() {
                   >
                     <Icon name="download" size="xs" />
                     {anySelected
-                      ? `Download selected (${selectedDownloadable.length})`
-                      : `Download all (${downloadableVisible.length})`}
+                      ? `Download selected · ${selectedDownloadable.length}`
+                      : `Download all · ${downloadableVisible.length}`}
                   </Button>
                 </div>
               )}
 
-              <div
-                role="group"
-                aria-label="Library view"
-                className="inline-flex rounded-[10px] bg-paper p-0.5 shadow-line"
-              >
-                <button
-                  type="button"
-                  data-raw="chip"
-                  aria-label="Grid view"
-                  aria-pressed={view === "grid"}
-                  onClick={() => setView("grid")}
-                  className={cn(
-                    "grid size-7 place-items-center rounded-[6px] text-ink-3 transition-colors",
-                    view === "grid" ? "bg-paper-2 text-ink shadow-line" : "hover:text-ink",
-                  )}
-                >
-                  <Icon name="grid" size="xs" />
-                </button>
-                <button
-                  type="button"
-                  data-raw="chip"
-                  aria-label="List view"
-                  aria-pressed={view === "list"}
-                  onClick={() => setView("list")}
-                  className={cn(
-                    "grid size-7 place-items-center rounded-[6px] text-ink-3 transition-colors",
-                    view === "list" ? "bg-paper-2 text-ink shadow-line" : "hover:text-ink",
-                  )}
-                >
-                  <Icon name="layers" size="xs" />
-                </button>
-              </div>
+              <Segmented
+                label="Library view"
+                value={view}
+                size="sm"
+                options={[
+                  { value: "grid", name: "Grid", label: <Icon name="grid" size="xs" /> },
+                  { value: "list", name: "List", label: <Icon name="list" size="xs" /> },
+                ]}
+                onChange={setView}
+              />
             </div>
           </div>
 
@@ -306,7 +287,6 @@ export function LibraryPage() {
             onPick={pickTab}
             label="Library categories"
             fold={false}
-            look="keys"
           />
         </div>
 
@@ -354,7 +334,7 @@ export function LibraryPage() {
                   selectedIds={selectedIds}
                   anySelected={anySelected}
                   onOpen={openItem}
-                  onTogglePin={(id) => void syncTogglePinnedLibrary(engine, id)}
+                  onTogglePin={(item) => void togglePinnedIds(engine, idsOf(item))}
                   onToggleSelect={toggleSelect}
                 />
               </section>
@@ -376,7 +356,7 @@ export function LibraryPage() {
                   selectedIds={selectedIds}
                   anySelected={anySelected}
                   onOpen={openItem}
-                  onTogglePin={(id) => void syncTogglePinnedLibrary(engine, id)}
+                  onTogglePin={(item) => void togglePinnedIds(engine, idsOf(item))}
                   onToggleSelect={toggleSelect}
                 />
               </section>
@@ -390,7 +370,7 @@ export function LibraryPage() {
                   size="sm"
                   onClick={() => setVisibleCount((count) => count + LIBRARY_PAGE_SIZE)}
                 >
-                  Load older ({remaining} more)
+                  Load older · {remaining} more
                 </Button>
               </div>
             )}
@@ -419,7 +399,7 @@ function LibraryShelfItems({
   selectedIds: ReadonlySet<string>;
   anySelected: boolean;
   onOpen: (item: UnifiedLibraryItem) => void;
-  onTogglePin: (id: string) => void;
+  onTogglePin: (item: UnifiedLibraryItem) => void;
   onToggleSelect: (id: string) => void;
 }) {
   if (view === "list") {
@@ -434,7 +414,7 @@ function LibraryShelfItems({
             selected={selectedIds.has(item.id)}
             anySelected={anySelected}
             onOpen={() => onOpen(item)}
-            onTogglePin={() => onTogglePin(item.id)}
+            onTogglePin={() => onTogglePin(item)}
             onToggleSelect={item.kind === "piece" ? () => onToggleSelect(item.id) : undefined}
           />
         ))}
@@ -452,7 +432,7 @@ function LibraryShelfItems({
           selected={selectedIds.has(item.id)}
           anySelected={anySelected}
           onOpen={() => onOpen(item)}
-          onTogglePin={() => onTogglePin(item.id)}
+          onTogglePin={() => onTogglePin(item)}
           onToggleSelect={item.kind === "piece" ? () => onToggleSelect(item.id) : undefined}
         />
       ))}

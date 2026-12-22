@@ -30,7 +30,7 @@ import { CARD_ICON } from "../approvals";
 import { logoOf } from "../connectors";
 import { ConnectMail, HomeRow, HomeRows, HomeSection, useConnectFirstRun } from "../home";
 import { KIND_ICON } from "../needs/NeedsList";
-import { MAKE_PROMPTS, piecesFrom } from "../make";
+import { KIND_MARK, MAKE_PROMPTS, piecesFrom } from "../make";
 import {
   AttachKey,
   FileChips,
@@ -218,7 +218,11 @@ function WorkBox({ disabled }: { disabled: boolean }) {
         onPaste={takesFiles && !disabled ? files.onPaste : undefined}
         className="flex-1 self-center py-2 text-base leading-6"
       />
-      {!disabled && <DictateKey controller={dictate} disabled={busy} />}
+      {!disabled && (
+        <span className="flex h-10 flex-none items-center empty:hidden">
+          <DictateKey controller={dictate} disabled={busy} />
+        </span>
+      )}
       <AskSend ready={ready} label={START} rest={false} busy={busy} />
     </AskFrame>
   );
@@ -329,7 +333,7 @@ function AreaCard({
           <span
             aria-hidden="true"
             data-work-count=""
-            className="grid h-5 min-w-5 place-items-center rounded-full bg-paper-3 px-1.5 text-faint font-medium text-ink shadow-(--shadow-line) tabular-nums"
+            className="grid h-5 min-w-5 place-items-center rounded-full bg-paper-3 px-1.5 text-faint font-medium text-ink shadow-(--shadow-line)"
           >
             {count}
           </span>
@@ -424,7 +428,7 @@ function MakeStudioSection({ waits }: { waits: boolean }) {
             <Button
               key={prompt.label}
               type="button"
-              variant="start"
+              variant="quiet"
               size="sm"
               aria-disabled={waits || undefined}
               onClick={() => {
@@ -434,7 +438,7 @@ function MakeStudioSection({ waits }: { waits: boolean }) {
                 });
               }}
             >
-              <Icon name="pen" size="s" />
+              <Icon name={KIND_MARK[prompt.kind]} size="xs" />
               {prompt.label}
             </Button>
           ))}

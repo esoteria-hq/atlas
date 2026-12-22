@@ -10,7 +10,19 @@ export function PlanSection({ onKeep }: { onKeep: () => void }) {
   const outOfDate = useOutOfDate([read]);
   const plan = read.data;
   const email = useAccountView().data?.email ?? null;
-  if (!plan) return null;
+  if (read.isPending) return null;
+  if (!plan)
+    return (
+      <Group title="Your plan" anchor="your-plan">
+        <div className={CARD}>
+          <p role="status" className="m-0 px-5 py-4 text-body text-ink-2">
+            {read.isError
+              ? "Atlas couldn't read your plan. It tries again on its own."
+              : "This Atlas has no plan or card to manage. Plans belong to an Atlas account."}
+          </p>
+        </div>
+      </Group>
+    );
   const paid = plan.kind === "paid";
   const cancelled = paid && !!plan.until && !plan.renews;
   return (
@@ -74,7 +86,7 @@ function Fact({ term, children }: { term: string; children: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5 px-5 py-3 [&+&]:border-l [&+&]:border-hair-2 max-[560px]:[&+&]:border-t max-[560px]:[&+&]:border-l-0">
       <dt className="text-faint text-ink-3">{term}</dt>
-      <dd className="m-0 truncate font-medium text-ink tabular-nums">{children}</dd>
+      <dd className="m-0 truncate font-medium text-ink">{children}</dd>
     </div>
   );
 }

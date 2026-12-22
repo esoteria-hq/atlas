@@ -1,4 +1,4 @@
-// The drawers a Rolodex page opens beside itself: a source note, and its History with Undo.
+// The windows a Rolodex page opens beside itself: a source note, and its History with Undo.
 import { useState } from "react";
 import {
   type RolodexChange,
@@ -6,7 +6,7 @@ import {
   useSourceNote,
   useUndoChange,
 } from "../../api/rolodex-pages";
-import { Drawer } from "../../components/drawer";
+import { Modal } from "../../components/modal";
 import { Markdown } from "../../components/markdown";
 import { Skeleton } from "../../components/page";
 import { toast } from "../../components/toast";
@@ -18,7 +18,7 @@ import { waitsForAtlas } from "../rolodex";
 export function SourceNote({ path, onClose }: { path: string; onClose: () => void }) {
   const note = useSourceNote(path);
   return (
-    <Drawer title="Source" onClose={onClose}>
+    <Modal title="Source" onClose={onClose}>
       {note.isPending ? (
         <Skeleton />
       ) : note.isError ? (
@@ -32,7 +32,7 @@ export function SourceNote({ path, onClose }: { path: string; onClose: () => voi
       ) : (
         <Markdown text={note.data ?? ""} variant="document" />
       )}
-    </Drawer>
+    </Modal>
   );
 }
 
@@ -62,7 +62,7 @@ export function PageHistory({
     });
   };
   return (
-    <Drawer title="Page history" onClose={onClose}>
+    <Modal title="Page history" onClose={onClose}>
       {refused && (
         <p role="alert" className="m-0 rounded-inset bg-paper-3 px-3 py-2 text-meta text-ink">
           Atlas couldn't undo that change. {refused}
@@ -112,7 +112,7 @@ export function PageHistory({
           Show older changes
         </Button>
       )}
-    </Drawer>
+    </Modal>
   );
 }
 
