@@ -88,7 +88,7 @@ async def forget_starts(
     return len(due)
 
 
-async def prune_local_traces(database: sqlite3.Connection, *, now: float) -> int:
+async def _prune_local_traces(database: sqlite3.Connection, *, now: float) -> int:
     """Prune expired side/job model calls, sessionless desktop beats, and one bounded batch of
     orphaned `trace_texts` off the event loop; returns how many rows went."""
     cutoff = now - finished_work.KEEP_DAYS * 86400.0
@@ -136,7 +136,7 @@ async def keep_expiring(
                 database, agent, sessions, computer, using=using, now=now, skipped=skipped
             )
             forgot = await forget_starts(database, now=now)
-            await prune_local_traces(database, now=now)
+            await _prune_local_traces(database, now=now)
             await reclaim_free_space(database)
             more = went + len(skipped) - before == EACH_PASS or forgot == STARTS_EACH_PASS
         except Exception:

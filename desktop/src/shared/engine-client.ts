@@ -659,7 +659,7 @@ export class EngineClient {
       } else {
         const quick = Date.now() - this.openedAt < STABLE_OPEN_MS;
         this.quickDrops = quick ? this.quickDrops + 1 : 0;
-        this.redial("failed", { reconnect: true, failures: Math.max(1, this.quickDrops) });
+        this.redial("failed", { reconnect: true, failures: Math.max(1, this.quickDrops - 1) });
       }
     });
   }

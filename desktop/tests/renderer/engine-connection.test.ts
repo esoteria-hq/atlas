@@ -177,15 +177,21 @@ describe("the chat socket's lifecycle", () => {
 
     peer.socket?.lose();
     await wait(1_000);
-    expect(peer.sockets).toHaveLength(2);
-    await wait(1_000);
     expect(peer.sockets).toHaveLength(3);
+    expect(client.state).toBe("open");
 
     peer.socket?.lose();
-    await wait(3_999);
+    await wait(1_999);
     expect(peer.sockets).toHaveLength(3);
     await wait(1);
     expect(peer.sockets).toHaveLength(4);
+    expect(client.state).toBe("open");
+
+    peer.socket?.lose();
+    await wait(3_999);
+    expect(peer.sockets).toHaveLength(4);
+    await wait(1);
+    expect(peer.sockets).toHaveLength(5);
   });
 
   it("says each state it moves to once, and closed once close() is called, dialling no more", async () => {
