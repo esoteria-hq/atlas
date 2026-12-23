@@ -43,7 +43,8 @@ terminal, Firefox, an editor drawn inside another app such as Slack) takes the w
 computers, below: inserted, else pasted with the clipboard given back, with no review and no
 Undo. That happens only when the checked write did nothing. Review and Copy last a
 minute. Words no field took then go to the clipboard, saying so, unless the user copied something meanwhile:
-the card then stays. When another press takes the capsule they come back once it is free. Only Close, Esc, lock or sign-out throws them away. If a write may have happened, inspect the app before trying again. The card keeps
+they then wait for the next press. When a press takes the capsule from them they come back once it is
+free. Only Close, Esc, lock or sign-out throws them away. If a write may have happened, inspect the app before trying again. The card keeps
 the words for Copy, as an app can accept an edit and drop it. Atlas never replays the write.
 
 After verified insertion the pill offers Undo for 15 seconds. This consumes a single local receipt,

@@ -147,6 +147,14 @@ enum WritingTests {
         time += 11 * 60
         precondition((try? session.write(spoken, "three")) != nil, "The longest dictation still goes in")
 
+        let still = Field()
+        let place = session.capture(still)!
+        precondition(session.stillThere(place) && !session.stillThere(place) && still.writes == 0)
+        let gone = Field()
+        let left = session.capture(gone)!
+        gone.range = NSRange(location: 0, length: 0)
+        precondition(!session.stillThere(left) && (try? session.write(left, "x")) == nil)
+
         let deaf = Field()
         deaf.drops = true
         let heard = session.capture(deaf)!

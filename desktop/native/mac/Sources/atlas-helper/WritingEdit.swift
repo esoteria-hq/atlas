@@ -163,6 +163,14 @@ final class WritingSession {
         }
     }
 
+    /// Whether the field is as it was captured, for a paste that goes wherever the caret is.
+    func stillThere(_ id: String) -> Bool {
+        guard let target = pending, target.id == id else { return false }
+        pending = nil
+        guard now() < target.deadline, let value = target.field.read() else { return false }
+        return target.matches(value)
+    }
+
     func write(_ id: String, _ text: String) throws -> String {
         guard let target = pending, target.id == id else { throw WritingFailure.changed }
         pending = nil

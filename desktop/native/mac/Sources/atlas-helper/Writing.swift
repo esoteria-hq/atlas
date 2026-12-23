@@ -32,6 +32,9 @@ enum Writing {
                 }
                 return ["ok": true, "app": field.name, "bundle_id": field.bundle,
                     "target": target, "has_selection": session.hasSelection]
+            case "check-writing":
+                guard let token = request["target"] as? String, !token.isEmpty else { return failure("bad_request") }
+                return session.stillThere(token) ? ["ok": true] : failure("target_changed")
             case "write-text":
                 guard let token = request["target"] as? String, !token.isEmpty,
                     let text = request["text"] as? String, !text.isEmpty

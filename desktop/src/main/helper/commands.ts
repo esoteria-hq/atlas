@@ -274,6 +274,11 @@ export class Helper implements ComposeHelper {
     return { kind: "uncertain" };
   }
 
+  async sameField(target: string): Promise<boolean> {
+    return (await this.client.request({ cmd: "check-writing", target, blocked: composeBlocked() }))
+      .ok;
+  }
+
   async undoWriting(receipt: string): Promise<"restored" | "changed" | "uncertain"> {
     const reply = await this.client.request({
       cmd: "undo-writing",

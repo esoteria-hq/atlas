@@ -57,7 +57,7 @@ const pendingRestores = new WeakMap<ClipboardPort, PendingRestore>();
  * takes in that app skip the ~200 ms AX readback failure and paste directly. */
 const pastePreferredApps = new WeakMap<DictateHelper, Set<string>>();
 
-export function prefersPaste(helper: DictateHelper, app: string | null): boolean {
+function prefersPaste(helper: DictateHelper, app: string | null): boolean {
   return app !== null && pastePreferredApps.get(helper)?.has(app) === true;
 }
 

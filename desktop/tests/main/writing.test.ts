@@ -15,6 +15,7 @@ function editor(selection = false) {
   const helper = {
     captureWriting: vi.fn(async (): Promise<typeof capture | "selection" | null> => capture),
     writeText: vi.fn(async () => ({ kind: "written" as const, receipt: "local" })),
+    sameField: vi.fn(async () => true),
     undoWriting: vi.fn(async () => "restored" as "restored" | "changed"),
   };
   let account = "one";
@@ -226,16 +227,86 @@ it("brings back the words of several presses together", async () => {
   expect(writing.active).toBe(false);
 });
 
-it("never writes over what the user copied since", async () => {
-  const { helper, speak, view, clipboard, capsule } = editor();
+it("never writes over what the user copied since, and never stays up for it", async () => {
+  const { writing, helper, speak, view, clipboard, capsule, escape } = editor();
   helper.writeText.mockResolvedValue({ kind: "changed" } as never);
   await speak(SAID);
   await vi.advanceTimersByTimeAsync(0);
   clipboard.text = "A paragraph the user just cut";
-  await vi.advanceTimersByTimeAsync(10 * 60_000);
-  expect(clipboard.text).toBe("A paragraph the user just cut");
+  await vi.advanceTimersByTimeAsync(61_000);
+  expect(capsule.views.at(-1)).toMatchObject({
+    kind: "notice",
+    text: "Kept your last words for the next press.",
+  });
+  expect(escape.armed).toBe(false);
+  writing.free();
+  await vi.advanceTimersByTimeAsync(60 * 60_000);
+  expect(writing.active).toBe(false);
+  writing.keepWords();
+  writing.free();
   expect(view()).toMatchObject({ stage: "held", text: SAID });
+  expect(clipboard.text).toBe("A paragraph the user just cut");
   expect(capsule.cues.filter((cue) => cue === "error")).toHaveLength(1);
+});
+
+it.each(["left there", "copied by the user"])(
+  "never puts earlier words over later ones Atlas has just %s",
+  async (how) => {
+    const { writing, helper, speak, view, clipboard } = editor();
+    helper.writeText.mockResolvedValue({ kind: "changed" } as never);
+    await speak("First.");
+    writing.keepWords();
+    await speak("Second.");
+    if (how === "left there") await vi.advanceTimersByTimeAsync(61_000);
+    else await writing.act(view().id, "copy");
+    expect(clipboard.text).toBe("Second.");
+    writing.free();
+    expect(view()).toMatchObject({ stage: "held", text: "First." });
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(clipboard.text).toBe("Second.");
+    writing.keepWords();
+    writing.free();
+    expect(view()).toMatchObject({ text: "First." });
+  },
+);
+
+it("holds the words when the user moved on from a field that only takes a paste", async () => {
+  const { writing, helper, view } = editor();
+  const t = harness(writing);
+  t.helper.apps = ["Notes"];
+  helper.writeText.mockResolvedValue({ kind: "dropped" } as never);
+  t.voice.final = async () => SAID;
+  const dictate = async () => {
+    t.controller.handle({ kind: "prepare" });
+    await vi.advanceTimersByTimeAsync(0);
+    t.controller.handle({ kind: "begin", latched: false });
+    t.controller.handle({ kind: "finish" });
+    await vi.advanceTimersByTimeAsync(0);
+  };
+  await dictate();
+  expect(t.helper.pastes).toBe(1);
+  helper.sameField.mockResolvedValue(false);
+  await dictate();
+  expect(t.helper.pastes).toBe(1);
+  expect(view()).toMatchObject({ stage: "held", text: SAID });
+});
+
+it("still checks a field in an app that was only ever pasted into for want of one", async () => {
+  const { writing, helper } = editor();
+  const t = harness(writing);
+  t.helper.apps = ["Notes"];
+  t.helper.insertResult = "not_insertable";
+  t.voice.final = async () => SAID;
+  helper.captureWriting.mockResolvedValueOnce(null);
+  for (const checked of [0, 1]) {
+    t.controller.handle({ kind: "prepare" });
+    await vi.advanceTimersByTimeAsync(0);
+    t.controller.handle({ kind: "begin", latched: false });
+    t.controller.handle({ kind: "finish" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.helper.pastes).toBe(1);
+    expect(helper.writeText).toHaveBeenCalledTimes(checked);
+  }
 });
 
 it("puts a card back that something else covered", async () => {
@@ -287,14 +358,17 @@ it("throws words away only for the user or a sign-out", async () => {
   }
 });
 
-it("keeps the words on their card when the clipboard won't take them", async () => {
-  const { helper, speak, view, clipboard } = editor();
+it("keeps the words for the next press when the clipboard won't take them", async () => {
+  const { writing, helper, speak, view, clipboard } = editor();
   helper.writeText.mockResolvedValue({ kind: "changed" } as never);
   await speak(SAID);
   clipboard.writeText = async () => {
     throw new Error("busy");
   };
   await vi.advanceTimersByTimeAsync(61_000);
+  expect(writing.active).toBe(false);
+  writing.keepWords();
+  writing.free();
   expect(view()).toMatchObject({ stage: "held", text: SAID });
 });
 

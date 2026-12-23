@@ -3,7 +3,7 @@ import Foundation
 
 enum Commands {
     private static let offMain = AppCommands.names.union(ScreenCommands.names.subtracting(["watch-screen-input"])).union([
-        "window-text", "clock", "capture-writing", "write-text", "undo-writing",
+        "window-text", "clock", "capture-writing", "check-writing", "write-text", "undo-writing",
     ])
     /// Requests are answered here one at a time, in order (main.swift).
     static let requests = DispatchQueue(label: "atlas.helper.requests")
@@ -33,7 +33,7 @@ enum Commands {
                 let dictate = Chord.parseDictate(request["dictate"])
             else { return failure("bad_request") }
             return KeyTap.shared.arm(compose: chord, dictate: dictate)
-        case "capture-writing", "write-text", "undo-writing":
+        case "capture-writing", "check-writing", "write-text", "undo-writing":
             return Writing.handle(cmd, request)
         case "insert-text":
             guard let text = request["text"] as? String, !text.isEmpty else {

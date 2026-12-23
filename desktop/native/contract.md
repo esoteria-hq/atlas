@@ -373,6 +373,9 @@ the clipboard alone.
   fifteen minutes, past the longest press, invalidate the target. `selection_unsupported`: a field it
   can check holds more than one selection or over 8,000 UTF-16 units of one, so nothing may be
   typed over it.
+- `check-writing` consumes a `target` and answers `ok` when the field, its contents and its selection
+  are as captured, else `target_changed`. It comes just before a paste into an app known to drop a
+  checked edit.
 - `write-text` consumes a `target` and takes nonempty `text`. A Compose target additionally requires
   its captured selection to match the replaced text exactly. Unknown formatting, selections
   of more than one style, invalid grapheme boundaries and selections over 8,000 UTF-16 units are refused. Inserted text is

@@ -16,13 +16,7 @@ import {
 } from "../listening";
 import type { GestureAction } from "../hotkeys";
 import { DictateRecovery } from "./recovery";
-import {
-  deliver,
-  deliveredView,
-  type PasteKey,
-  prefersPaste,
-  rememberPastePreferred,
-} from "./deliver";
+import { deliver, deliveredView, type PasteKey, rememberPastePreferred } from "./deliver";
 
 /** The line once a take's last words take a while to be heard. */
 const STILL_HEARING = "Still hearing you…";
@@ -132,7 +126,7 @@ export class TakeController {
       heard: async (text, app, voice) => {
         if (ports.writing) {
           ports.escape.arm(() => this.cancel());
-          const went = await ports.writing.finish(text, app, prefersPaste(ports.helper, app));
+          const went = await ports.writing.finish(text, app);
           if (went === "typed") voice.reportOutcome("typed");
           else if (went === "kept") voice.cancel();
           if (went === "typed" || went === "kept") return;

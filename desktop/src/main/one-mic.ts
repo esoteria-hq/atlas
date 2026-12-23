@@ -43,9 +43,9 @@ export function composeHears(
   dictate: Pick<DictateOnMic, "busy" | "cancel" | "recovering" | "keepWords">,
 ): (action: GestureAction) => void {
   return (action) => {
-    if (action.kind === "prepare" && (dictate.busy || dictate.recovering)) {
+    if (action.kind === "prepare") {
       dictate.keepWords?.();
-      dictate.cancel();
+      if (dictate.busy || dictate.recovering) dictate.cancel();
     }
     compose.handle(action);
   };
