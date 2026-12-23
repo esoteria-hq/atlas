@@ -126,9 +126,12 @@ export class TakeController {
       heard: async (text, app, voice) => {
         if (ports.writing) {
           ports.escape.arm(() => this.cancel());
-          if (await ports.writing.finish(text, app)) voice.reportOutcome("typed");
-          else voice.cancel();
-          return;
+          const went = await ports.writing.finish(text, app);
+          if (went === "typed") voice.reportOutcome("typed");
+          else if (went === "kept") voice.cancel();
+          if (went !== "unverified") return;
+          // A terminal, Firefox, or an editor drawn inside another app: nothing was written, so the
+          // words go in as they do on every other computer, by a paste the app itself takes.
         }
         const delivering = {};
         this.delivery = delivering;

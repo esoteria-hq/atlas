@@ -179,7 +179,7 @@ private struct FocusedField: WritingField {
 
     func canReplace(_ value: WritingValue) -> Bool {
         if value.range.length == 0 { return true }
-        // A plain string inverse cannot reconstruct styling, links, attachments or unknown runs.
+        // A plain string can't bring back mixed styling, links, attachments or unknown runs.
         var result: CFTypeRef?
         guard let range = Range(value.range, in: value.text), let selection = rangeValue(value.range),
             focused(), AXUIElementCopyParameterizedAttributeValue(field,
@@ -188,14 +188,11 @@ private struct FocusedField: WritingField {
             attributed.string.utf8.elementsEqual(value.text[range].utf8),
             !attributed.string.contains("\u{fffc}")
         else { return false }
-        var plain = true
-        attributed.enumerateAttributes(in: NSRange(location: 0, length: attributed.length)) { attrs, _, stop in
-            if attrs.keys.contains(where: { !["AXMisspelled", "AXMarkedMisspelled"].contains($0.rawValue) }) {
-                plain = false
-                stop.pointee = true
-            }
+        var runs: [[String: Any]] = []
+        attributed.enumerateAttributes(in: NSRange(location: 0, length: attributed.length)) { attrs, _, _ in
+            runs.append(Dictionary(uniqueKeysWithValues: attrs.map { ($0.key.rawValue, $0.value) }))
         }
-        return plain
+        return oneOrdinaryStyle(runs)
     }
 
     func select(_ range: NSRange) -> Bool {

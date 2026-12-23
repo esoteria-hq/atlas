@@ -111,6 +111,63 @@ it("never retries a dispatched mutation if the helper goes away", async () => {
   expect(helper.writeText).toHaveBeenCalledTimes(1);
 });
 
+it.each(["no field", "refused", "typed"] as const)(
+  "puts spoken words in the way it always did when it can't check the field (%s)",
+  async (why) => {
+    const { writing, helper } = editor();
+    const t = harness(writing);
+    t.helper.apps = ["Notes"];
+    if (why === "no field") helper.captureWriting.mockResolvedValue(null as never);
+    else helper.writeText.mockResolvedValue({ kind: "unavailable" } as never);
+    if (why !== "typed") t.helper.insertResult = "not_insertable";
+    t.voice.final = async () => "ls minus la";
+    t.controller.handle({ kind: "prepare" });
+    await vi.advanceTimersByTimeAsync(0);
+    t.controller.handle({ kind: "begin", latched: false });
+    t.controller.handle({ kind: "finish" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.helper.inserted).toEqual(["ls minus la"]);
+    expect(t.helper.pastes).toBe(why === "typed" ? 0 : 1);
+    expect(t.voice.outcome).toBe(why === "typed" ? "typed" : "pasted");
+    expect(writing.active).toBe(false);
+    expect(t.escape.armed).toBe(false);
+  },
+);
+
+it.each(["changed", "uncertain"] as const)(
+  "never tries a second way in after a write that was %s",
+  async (kind) => {
+    const { writing, helper, view } = editor();
+    const t = harness(writing);
+    t.helper.apps = ["Notes"];
+    helper.writeText.mockResolvedValue({ kind } as never);
+    t.voice.final = async () => "Hello";
+    t.controller.handle({ kind: "prepare" });
+    await vi.advanceTimersByTimeAsync(0);
+    t.controller.handle({ kind: "begin", latched: false });
+    t.controller.handle({ kind: "finish" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.helper.inserted).toEqual([]);
+    expect(t.helper.pastes).toBe(0);
+    expect(view()).toMatchObject({
+      stage: kind === "changed" ? "held" : "uncertain",
+      text: "Hello",
+    });
+  },
+);
+
+it("leaves Escape to the user's app once the words are in, and takes it for a question", async () => {
+  const { speak, view, escape, writing, helper } = editor();
+  await speak("Thursday");
+  expect(view().stage).toBe("undo");
+  writing.arm();
+  expect(escape.armed).toBe(false);
+  helper.writeText.mockResolvedValueOnce({ kind: "changed" } as never);
+  await speak("Friday");
+  expect(view().stage).toBe("held");
+  expect(escape.armed).toBe(true);
+});
+
 it("discards old previews on a new press, Escape, sign-out or expiry", async () => {
   const { helper, writing, speak, view, escape, signOut } = editor(true);
   await speak("One");

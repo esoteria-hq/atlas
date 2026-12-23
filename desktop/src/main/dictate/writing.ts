@@ -33,6 +33,9 @@ type Step =
   | { stage: "uncertain"; notice: string; text?: string }
   | { stage: "undo"; receipt: string; replace: boolean }
   | { stage: "restored" };
+/** `kept`: a card holds the words or asks about them, or the press was given up. `unverified`:
+ * nothing was written and no card shows, as Atlas can't check this field. */
+type Finished = "typed" | "kept" | "unverified";
 type Card = Step & { app: string; id: string; owner: string };
 
 const CHECK = "Check the app before trying again.";
@@ -66,16 +69,17 @@ export class Writing {
       this.capture = { owner, field: this.ports.helper.captureWriting().catch(() => null) };
   }
 
-  async finish(text: string, app: string | null): Promise<boolean> {
+  async finish(text: string, app: string | null): Promise<Finished> {
     const press = this.capture;
-    if (!press) return false;
+    if (!press) return "kept";
     const field = await press.field;
-    if (press !== this.capture) return false;
+    if (press !== this.capture) return "kept";
     this.capture = undefined;
-    if (press.owner !== this.ports.identity()) return false;
+    if (press.owner !== this.ports.identity()) return "kept";
+    if (app && !field) return "unverified";
     if (!app || !field || field.app !== app) {
       this.show(press.owner, app ?? "", { stage: "held", text, notice: field ? MOVED : NO_FIELD });
-      return false;
+      return "kept";
     }
     const polished = this.ports.polish(text, app);
     if (field.selection || polished !== text) {
@@ -86,9 +90,10 @@ export class Writing {
         target: field.target,
         replace: field.selection,
       });
-      return false;
+      return "kept";
     }
-    return this.insert(press.owner, app, field.target, text, false);
+    const { target } = field;
+    return this.insert({ owner: press.owner, app, target, text, replace: false, spoken: true });
   }
 
   // An answer must still belong to the sign-in that made the request.
@@ -106,7 +111,7 @@ export class Writing {
   ): Promise<void> {
     if (!owner || owner !== this.ports.identity() || !text.trim()) return;
     this.close();
-    await this.insert(owner, app, target, text, replace);
+    await this.insert({ owner, app, target, text, replace });
   }
 
   close(): void {
@@ -122,9 +127,12 @@ export class Writing {
     this.ports.capsule.show(view);
   }
 
+  /** Esc closes a card that asks for something. One that only tells what was done leaves Esc to
+   * the app the user is typing in. */
   arm(): void {
     const card = this.card;
-    if (card)
+    if (!card || card.stage === "undo" || card.stage === "restored") this.ports.escape.disarm();
+    else
       this.ports.escape.arm(() => {
         if (this.card === card) this.close();
       });
@@ -137,7 +145,8 @@ export class Writing {
     const { app, owner } = card;
     if (card.stage === "review" && (act === "accept" || act === "original")) {
       const text = act === "original" ? card.original : card.text;
-      if (text) await this.insert(owner, app, card.target, text, card.replace);
+      const { target, replace } = card;
+      if (text) await this.insert({ owner, app, target, text, replace });
     } else if (card.stage === "undo" && act === "undo") {
       const job = this.show(owner, app, { stage: "working", notice: "Restoring…" });
       if (!this.current(job)) return;
@@ -192,23 +201,36 @@ export class Writing {
     return card;
   }
 
-  private async insert(
-    owner: string,
-    app: string,
-    target: string,
-    text: string,
-    replace: boolean,
-  ): Promise<boolean> {
+  /** `spoken`: words straight from Dictate, which have another way in when this one can't be. */
+  private async insert({
+    owner,
+    app,
+    target,
+    text,
+    replace,
+    spoken = false,
+  }: {
+    owner: string;
+    app: string;
+    target: string;
+    text: string;
+    replace: boolean;
+    spoken?: boolean;
+  }): Promise<Finished> {
     const job = this.show(owner, app, { stage: "working", notice: "Inserting…" });
-    if (!this.current(job)) return false;
+    if (!this.current(job)) return "kept";
     const result = await this.ports.helper
       .writeText(target, text)
       .catch(() => ({ kind: "uncertain" as const }));
-    if (!this.current(job)) return false;
+    if (!this.current(job)) return "kept";
     if (result.kind === "written") {
       this.show(owner, app, { stage: "undo", receipt: result.receipt, replace });
       this.ports.capsule.cue("success");
-      return true;
+      return "typed";
+    }
+    if (result.kind === "unavailable" && spoken) {
+      this.close();
+      return "unverified";
     }
     if (result.kind === "uncertain")
       this.show(owner, app, { stage: "uncertain", text, notice: CHECK });
@@ -218,6 +240,6 @@ export class Writing {
         text,
         notice: result.kind === "changed" ? MOVED : NO_FIELD,
       });
-    return false;
+    return "kept";
   }
 }

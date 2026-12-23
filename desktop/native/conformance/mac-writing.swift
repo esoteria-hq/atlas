@@ -87,6 +87,18 @@ enum WritingTests {
         precondition((try? session.undo(styledReceipt)) == nil && styled.selects == 0)
         precondition(styled.writes == 1 && styled.text == "one three one")
 
+        let font = ["AXFontName": "Helvetica", "AXFontSize": 12] as [String: Any]
+        let plain: [String: Any] = ["AXFont": font, "AXForegroundColor": "black"]
+        precondition(oneOrdinaryStyle([]) && oneOrdinaryStyle([[:]]) && oneOrdinaryStyle([plain]))
+        // A misspelled word splits a run without styling it.
+        precondition(oneOrdinaryStyle([plain, plain.merging(["AXMisspelled": true]) { a, _ in a }, plain]))
+        let bold: [String: Any] = ["AXFont": ["AXFontName": "Helvetica-Bold", "AXFontSize": 12] as [String: Any],
+            "AXForegroundColor": "black"]
+        for runs in [[plain, bold], [plain, [:]], [plain.merging(["AXLink": "x"]) { a, _ in a }],
+                     [["AXAttachment": "x"]], [["AXUnderline": 1]], [["AXListItemPrefix": "1."]]] {
+            precondition(!oneOrdinaryStyle(runs), "\(runs)")
+        }
+
         let changedStyle = Field()
         let receipt2 = try session.write(session.capture(changedStyle)!, "three")
         changedStyle.afterSelection = { changedStyle.formatted = true }

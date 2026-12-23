@@ -16,6 +16,19 @@ struct WritingValue {
     }
 }
 
+/// Whether plain text put back in place of these runs looks as it did: every run has one ordinary
+/// style, which the field gives its replacement too. A text view reports a font and a colour even
+/// for plain text. A link, a list, an attachment or a second style can't be put back.
+func oneOrdinaryStyle(_ runs: [[String: Any]]) -> Bool {
+    let marks: Set<String> = ["AXMisspelled", "AXMarkedMisspelled", "AXAutocorrected"]
+    let styles: Set<String> = [
+        "AXFont", "AXForegroundColor", "AXBackgroundColor", "AXNaturalLanguageText",
+    ]
+    let kept = runs.map { run in run.filter { !marks.contains($0.key) } }
+    guard kept.allSatisfy({ $0.keys.allSatisfy(styles.contains) }) else { return false }
+    return kept.allSatisfy { NSDictionary(dictionary: $0).isEqual(to: kept[0]) }
+}
+
 protocol WritingField {
     func digest(_ text: String) -> Data
     func read() -> WritingValue?
