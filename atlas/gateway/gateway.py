@@ -529,6 +529,9 @@ class _Gateway:
             # An IT admin approving Atlas for their company: thanked here, whatever the state,
             # so the answer says nothing about which profiles exist.
             return None, await _page(sign_in_return.APPROVED, scope, receive, send)
+        if "error" in query and "state" not in query:
+            # OpenRouter's no names no sign-in, so it reaches no profile.
+            return None, await _page(sign_in_return.DECLINED, scope, receive, send)
         profile = sign_in_return.profile_of(query.get("state", [""])[0])
         return await self._without_token(profile, scope, receive, send)
 

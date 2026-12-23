@@ -112,6 +112,7 @@ describe("which pages Atlas opens in the rep's browser", () => {
     "https://calendly.com/oauth/authorize?client_id=x&state=y",
     "https://auth.gamma.app/oauth/authorize?client_id=x&scope=generate",
     "https://mcp.miro.com/authorize?client_id=x&scope=boards%3Aread%20boards%3Awrite",
+    "https://openrouter.ai/auth?callback_url=x&code_challenge=y&state=z",
   ])("opens a provider's sign-in page, an app's of the apps table among them: %s", (url) => {
     expect(isSignInPage(url)).toBe(true);
   });

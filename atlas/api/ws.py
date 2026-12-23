@@ -76,6 +76,7 @@ from atlas.api.custom_mcp import HostedMcp
 from atlas.api.drive_reads import Views
 from atlas.api.event_buffers import Outbox
 from atlas.api.history import chat_grouping, history_comebacks
+from atlas.api.image_sign_in import ImageSignIn
 from atlas.api.live_sessions import LiveSession, LiveSessions
 from atlas.api.method_answers import answered_by_name, answering, rpc
 from atlas.api.on_screen import as_heard
@@ -136,6 +137,7 @@ class Accounts:
 
     providers: Providers
     sign_ins: SignIns
+    image_sign_in: ImageSignIn
     admin_links: AdminLinks
     desk: ApprovalDesk
     clock: Clock

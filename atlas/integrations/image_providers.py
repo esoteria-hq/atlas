@@ -12,7 +12,7 @@ import binascii
 import logging
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 import httpx2
 
@@ -86,12 +86,60 @@ class NotMade(Exception):
         self.detail = detail or message
 
 
+# Why the user's account pays for no picture: it never bought credit, the credit is spent, or the
+# key has spent the limit the user gave it.
+type Short = Literal["never_bought", "spent", "key_limit"]
+
+
+class NoCredit(NotMade):
+    """The provider refused before it began, for want of credit (`short`); nothing was billed."""
+
+    def __init__(self, message: str, short: Short, *, detail: str | None = None) -> None:
+        super().__init__(message, 0.0, status=402, detail=detail)
+        self.short: Short = short
+
+
+# What each provider last said the user's credit is short of. A picture made clears it, and it goes
+# with the process: the next picture asked for hears it again, at no cost.
+_short: dict[ProviderId, Short] = {}
+
+
+def short_of_credit(provider: ImageProvider) -> Short | None:
+    """What the user's credit at `provider` is short of, as it last said; None when nothing."""
+    return _short.get(provider.id)
+
+
+def heard_credit(provider: ImageProvider, short: Short | None) -> None:
+    """Keep what `provider` just said of the credit behind the key in use. An account that never
+    bought any is refused a picture as one that spent it all is, and stays the first."""
+    if short is None:
+        _short.pop(provider.id, None)
+    elif not (short == "spent" and _short.get(provider.id) == "never_bought"):
+        _short[provider.id] = short
+
+
+@dataclass(frozen=True)
+class PutRight:
+    """What puts a want of credit right: the words of its key, and the page it opens."""
+
+    key: str
+    at: str
+
+
+def put_right(provider: ImageProvider, short: Short) -> PutRight:
+    if short == "key_limit":
+        return PutRight("Raise the limit", provider.keys_at)
+    return PutRight("Add credit", provider.credit_at)
+
+
 @dataclass(frozen=True)
 class KeyCheck:
-    """Whether a key worked, and what to tell the user about it in a sentence."""
+    """Whether a key worked, and what to tell the user about it in a sentence; `short` when the
+    provider says the credit behind it is."""
 
     works: bool
     said: str
+    short: Short | None = None
 
 
 def http_client(timeout: float = _WAIT_SECONDS) -> httpx2.AsyncClient:
@@ -444,6 +492,8 @@ async def _openrouter(
         headers={"Authorization": f"Bearer {key}"},
         json=body,
     )
+    if response.status_code == 402:
+        raise _openrouter_refusal(response, model.provider)
     said = _answer(response, model.provider)
     # An error after the picture was begun comes inside a 200.
     if (words := _at(said, "error", "message")) is not None:
@@ -455,6 +505,39 @@ async def _openrouter(
         media_type if isinstance(media_type, str) else "image/png",
         float(charged) if isinstance(charged, int | float) else _list_cost(model, len(references)),
     )
+
+
+def _openrouter_refusal(response: httpx2.Response, provider: ImageProvider) -> NotMade:
+    """A 402, by the limit it names (openrouter.ai/docs/api_reference/limits, Handling 402 errors,
+    read 2026-12-23). A small balance also caps what may be in the making at once, which passes by
+    itself."""
+    detail = _reason(response)
+    match _at(_json(response), "error", "metadata", "limit_source"):
+        case "openrouter_in_flight_budget":
+            return NotMade(
+                f"{provider.name} is still settling the last pictures, so it made none. Ask again "
+                "in a minute.",
+                0.0,
+                status=402,
+                detail=detail,
+            )
+        case "openrouter_key_limit":
+            return NoCredit(
+                f"Atlas's {provider.name} key has spent the limit you gave it.",
+                "key_limit",
+                detail=detail,
+            )
+        case _:
+            return NoCredit(f"{provider.name} is out of credit.", "spent", detail=detail)
+
+
+def _openrouter_short(response: httpx2.Response) -> Short | None:
+    """What a key's own read says of its credit: `is_free_tier` is an account that never paid."""
+    said = _at(_json(response), "data")
+    left = _at(said, "limit_remaining")
+    if isinstance(left, int | float) and left <= 0:
+        return "key_limit"
+    return "never_bought" if _at(said, "is_free_tier") is True else None
 
 
 def _openrouter_check(key: str) -> httpx2.Request:
@@ -484,12 +567,13 @@ def _list_most(model: ImageModel, _description: str, references: int) -> float:
 @dataclass(frozen=True)
 class _Provider:
     """How one provider is asked for a picture, the most one call can cost, the free request that
-    checks a key, and how it says it refused the key."""
+    checks a key, how it says it refused the key, and what the check says of the key's credit."""
 
     make: _Make
     check: Callable[[str], httpx2.Request]
     most: Callable[[ImageModel, str, int], float] = _list_most
     refuses: Callable[[httpx2.Response], bool] = _refuses_401_403
+    short: Callable[[httpx2.Response], Short | None] = lambda _: None
 
 
 _PROVIDERS: dict[ProviderId, _Provider] = {
@@ -497,7 +581,7 @@ _PROVIDERS: dict[ProviderId, _Provider] = {
     "gemini": _Provider(_gemini, _gemini_check, refuses=_gemini_refuses),
     "xai": _Provider(_xai, _xai_check, refuses=_xai_refuses),
     "bfl": _Provider(_bfl, _bfl_check, refuses=_bfl_refuses),
-    "openrouter": _Provider(_openrouter, _openrouter_check),
+    "openrouter": _Provider(_openrouter, _openrouter_check, short=_openrouter_short),
 }
 
 
@@ -519,15 +603,20 @@ async def make(
     provider = model.provider
     try:
         async with http_client() as client, asyncio.timeout(_WAIT_SECONDS):
-            return await _PROVIDERS[provider.id].make(
+            made = await _PROVIDERS[provider.id].make(
                 client, model, key, description, ratio, references
             )
+    except NoCredit as refused:
+        heard_credit(provider, refused.short)
+        raise
     except (httpx2.HTTPError, TimeoutError) as error:
         raise NotMade(
             f"{provider.name} didn't answer, so no picture was made.",
             None,
             detail=f"{type(error).__name__}: {error}",
         ) from error
+    heard_credit(provider, None)
+    return made
 
 
 async def check_key(provider: ImageProvider, key: str) -> KeyCheck:
@@ -547,7 +636,7 @@ async def check_key(provider: ImageProvider, key: str) -> KeyCheck:
             "%s couldn't check the image key: HTTP %d", provider.name, response.status_code
         )
         return KeyCheck(False, f"Atlas couldn't check the key: {_failure(response, provider)}.")
-    return KeyCheck(True, f"Your {provider.name} key works.")
+    return KeyCheck(True, f"Your {provider.name} key works.", entry.short(response))
 
 
 def _answer(response: httpx2.Response, provider: ImageProvider) -> Any:

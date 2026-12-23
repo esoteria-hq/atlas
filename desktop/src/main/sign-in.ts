@@ -222,9 +222,12 @@ const SIGN_IN_HOSTS: Record<Provider, readonly string[] | "own_address"> = {
   x: ["x.com"],
   linkedin_publish: ["www.linkedin.com"],
 };
-const HOSTS = new Set(
-  Object.values(SIGN_IN_HOSTS).flatMap((hosts) => (hosts === "own_address" ? [] : hosts)),
-);
+/** Where the user approves a key for Atlas instead of an account's connection (`image.sign_in`). */
+const KEY_HOSTS = ["openrouter.ai"];
+const HOSTS = new Set([
+  ...KEY_HOSTS,
+  ...Object.values(SIGN_IN_HOSTS).flatMap((hosts) => (hosts === "own_address" ? [] : hosts)),
+]);
 
 const bare = (host: string) => host.replace(/^\[|\]$/g, "");
 

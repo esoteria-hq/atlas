@@ -242,13 +242,7 @@ class HostedMcp:
         challenge = oauth.pkce()
         state = sign_in_return.mint_state(self.profile)
         attempt.verifier = challenge.verifier
-        parsed_public = urlsplit(public_url)
-        remote_plain_http = parsed_public.scheme == "http" and parsed_public.hostname not in {
-            "127.0.0.1",
-            "::1",
-            "localhost",
-        }
-        if relay_port and remote_plain_http:
+        if relay_port and sign_in_return.needs_relay(public_url):
             attempt.redirect_uri = sign_in_return.own_app_return(f"http://127.0.0.1:{relay_port}")
         else:
             attempt.redirect_uri = sign_in_return.own_app_return(public_url.rstrip("/"))
