@@ -66,6 +66,16 @@ clipboard.readText(0 arguments): invoke atlas:clipboard-text [] -> "answer on at
 clipboard.readText(3 arguments): invoke atlas:clipboard-text [] -> "answer on atlas:clipboard-text"
 clipboard.writeText(0 arguments): invoke atlas:clipboard-write-text [null] -> false
 clipboard.writeText(3 arguments): invoke atlas:clipboard-write-text ["a"] -> false
+codePty.create(0 arguments): invoke atlas:code-pty-create [null] -> "answer on atlas:code-pty-create"
+codePty.create(3 arguments): invoke atlas:code-pty-create ["a"] -> "answer on atlas:code-pty-create"
+codePty.kill(0 arguments): invoke atlas:code-pty-kill [null] -> "answer on atlas:code-pty-kill"
+codePty.kill(3 arguments): invoke atlas:code-pty-kill ["a"] -> "answer on atlas:code-pty-kill"
+codePty.onData(listener): on atlas:code-pty-data; main telling it: nothing, heard [["told on atlas:code-pty-data"]]; unsubscribing: off atlas:code-pty-data
+codePty.onExit(listener): on atlas:code-pty-exit; main telling it: nothing, heard [["told on atlas:code-pty-exit"]]; unsubscribing: off atlas:code-pty-exit
+codePty.resize(0 arguments): send atlas:code-pty-resize [null,null,null] -> undefined
+codePty.resize(3 arguments): send atlas:code-pty-resize ["a","b","c"] -> undefined
+codePty.write(0 arguments): send atlas:code-pty-write [null,null] -> undefined
+codePty.write(3 arguments): send atlas:code-pty-write ["a","b"] -> undefined
 compose.onCapsuleHolds(listener): on compose:capsule-holds; main telling it: nothing, heard [["told on compose:capsule-holds"]]; unsubscribing: off compose:capsule-holds
 compose.onHeard(listener): on compose:heard; on compose:drop; main telling it: send compose:taken ["w1"]; send compose:outcome ["w1",{"kind":"done"}], heard [[{"words":"draft it"}]]; unsubscribing: off compose:heard; off compose:drop
 compose.onPressing(listener): on compose:pressing; main telling it: nothing, heard [["told on compose:pressing"]]; unsubscribing: off compose:pressing
@@ -404,6 +414,16 @@ clipboard.readText(0 arguments): invoke atlas:clipboard-text [] -> "answer on at
 clipboard.readText(3 arguments): invoke atlas:clipboard-text [] -> "answer on atlas:clipboard-text"
 clipboard.writeText(0 arguments): invoke atlas:clipboard-write-text [null] -> false
 clipboard.writeText(3 arguments): invoke atlas:clipboard-write-text ["a"] -> false
+codePty.create(0 arguments): invoke atlas:code-pty-create [null] -> "answer on atlas:code-pty-create"
+codePty.create(3 arguments): invoke atlas:code-pty-create ["a"] -> "answer on atlas:code-pty-create"
+codePty.kill(0 arguments): invoke atlas:code-pty-kill [null] -> "answer on atlas:code-pty-kill"
+codePty.kill(3 arguments): invoke atlas:code-pty-kill ["a"] -> "answer on atlas:code-pty-kill"
+codePty.onData(listener): on atlas:code-pty-data; main telling it: nothing, heard [["told on atlas:code-pty-data"]]; unsubscribing: off atlas:code-pty-data
+codePty.onExit(listener): on atlas:code-pty-exit; main telling it: nothing, heard [["told on atlas:code-pty-exit"]]; unsubscribing: off atlas:code-pty-exit
+codePty.resize(0 arguments): send atlas:code-pty-resize [null,null,null] -> undefined
+codePty.resize(3 arguments): send atlas:code-pty-resize ["a","b","c"] -> undefined
+codePty.write(0 arguments): send atlas:code-pty-write [null,null] -> undefined
+codePty.write(3 arguments): send atlas:code-pty-write ["a","b"] -> undefined
 compose.onCapsuleHolds(listener): on compose:capsule-holds; main telling it: nothing, heard [["told on compose:capsule-holds"]]; unsubscribing: off compose:capsule-holds
 compose.onHeard(listener): on compose:heard; on compose:drop; main telling it: send compose:taken ["w1"]; send compose:outcome ["w1",{"kind":"done"}], heard [[{"words":"draft it"}]]; unsubscribing: off compose:heard; off compose:drop
 compose.onPressing(listener): on compose:pressing; main telling it: nothing, heard [["told on compose:pressing"]]; unsubscribing: off compose:pressing
