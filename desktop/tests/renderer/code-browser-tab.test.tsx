@@ -1,4 +1,5 @@
-// Component tests for CodeBrowserTab: native WebContentsView bridge, error capture, DevTools, screenshot, and iframe fallback.
+// Component tests for CodeBrowserTab: WebContentsView bridge, error tray, DevTools, screenshot,
+// and iframe fallback.
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";

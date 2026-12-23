@@ -1,4 +1,4 @@
-// Live embedded Chromium preview (Electron WebContentsView) with iframe fallback for Atlas Code's Browser tab.
+// Embedded Chromium preview (WebContentsView) with iframe fallback for Atlas Code's Browser tab.
 import { useStore } from "@nanostores/react";
 import { type ReactNode, use, useState } from "react";
 import type {

@@ -27,7 +27,7 @@ export interface CodeBrowserWebPreferences {
   readonly devTools: true;
 }
 
-export interface CodeBrowserCapturedImage {
+interface CodeBrowserCapturedImage {
   isEmpty(): boolean;
   toPNG(): Buffer;
   getSize(): { width: number; height: number };
@@ -97,7 +97,7 @@ export interface CodeBrowserHostWindow {
   };
 }
 
-export interface CodeBrowserManagerOptions {
+interface CodeBrowserManagerOptions {
   hostWindowFor(ownerId: number): CodeBrowserHostWindow | null;
   createView(webPreferences: CodeBrowserWebPreferences): CodeBrowserViewPort;
   onEvent(ownerId: number, event: CodeBrowserEvent): void;
@@ -313,7 +313,7 @@ export class CodeBrowserManager {
     if (this.instrumentedSessions.has(sess)) return;
     this.instrumentedSessions.add(sess);
 
-    // Deny privileged browser permissions (mic, camera, geolocation, clipboard-read) on preview pages.
+    // Deny privileged browser permissions (mic, camera, geolocation, clipboard-read) on previews.
     sess.setPermissionRequestHandler((_contents, _permission, callback) => {
       callback(false);
     });
@@ -528,13 +528,13 @@ function parseConsoleError(
       line: typeof first["lineNumber"] === "number" ? first["lineNumber"] : 0,
     };
   }
-  // Fallback for legacy positional (event, level, message, line, sourceId) signature.
-  const legacyLevel = args[1];
-  const legacyMessage = args[2];
-  if (legacyLevel === 3 && typeof legacyMessage === "string") {
+  // Also accept Electron's positional (event, level, message, line, sourceId) arguments.
+  const positionalLevel = args[1];
+  const positionalMessage = args[2];
+  if (positionalLevel === 3 && typeof positionalMessage === "string") {
     return {
       level: "error",
-      message: legacyMessage,
+      message: positionalMessage,
       source: typeof args[4] === "string" ? args[4] : "",
       line: typeof args[3] === "number" ? args[3] : 0,
     };
