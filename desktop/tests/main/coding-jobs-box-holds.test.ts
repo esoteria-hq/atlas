@@ -12,14 +12,16 @@ import {
 import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { jobTemp, makeTemp, removeTemp } from "../../src/main/coding-jobs/box";
 import { readText } from "../../src/main/coding-jobs/turn";
 import { answerer } from "../../src/main/device/asks";
+import { sigkill } from "../../src/main/mac-commands/family";
 import { isRecord } from "../../src/shared/narrow";
 import {
   boxed,
   BRANCH,
+  childOfAJobAtlasQuit,
   COMPUTER,
   JOB,
   testComputer,
@@ -322,6 +324,33 @@ describe.runIf(STANDS_IN_FOR_A_MAC)("a coding job's Stop on this Mac", { timeout
       expect(stopped.state).toBe("stopped");
       expect(await stillRunning(detached)).toBe(false);
       expect(ended.map((each) => each.state)).toEqual(["stopped"]);
+    },
+  );
+
+  it.runIf(process.platform === "darwin")(
+    "ends with a job that finishes what such a process started",
+    async () => {
+      const { scratch, runner, ended } = testComputer("detach-family");
+      await runner.handlers["coding.start"](START);
+      await until(() => readText(join(scratch, "child.pid")).trim() !== "");
+      const child = Number(readText(join(scratch, "child.pid")));
+      onTestFinished(() => sigkill(child));
+      expect(await stillRunning(child, 100)).toBe(true);
+
+      writeFileSync(join(scratch, "go"), "");
+      await until(() => ended.length === 1);
+
+      expect(await stillRunning(child)).toBe(false);
+    },
+  );
+
+  it.runIf(process.platform === "darwin")(
+    "leaves nothing such a process started when Atlas quits",
+    async () => {
+      const child = await childOfAJobAtlasQuit("detach-family");
+      onTestFinished(() => sigkill(child));
+
+      expect(await stillRunning(child)).toBe(false);
     },
   );
 

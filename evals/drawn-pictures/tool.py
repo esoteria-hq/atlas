@@ -127,6 +127,7 @@ class StandInDesktop:
                 "cut_off": answer.get("cut_off", []),
                 "unfinished": False,
                 "parts": answer.get("parts"),
+                "words": answer.get("words", []),
             },
         )
 

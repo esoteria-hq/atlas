@@ -7,6 +7,7 @@ import type { DeviceHandlers } from "./device/asks";
 import { DeviceRefused } from "./device/asks";
 import { withPictureFonts } from "./picture-fonts";
 import { PARTS } from "./picture-parts";
+import { WORDS } from "./picture-words";
 import type { SealedPages } from "./sealed-pages";
 import { within } from "./within";
 
@@ -93,6 +94,7 @@ async function drawnBy(
   });
   await page.loadURL(url);
   const settled = readSettled(await page.executeJavaScript(SETTLE));
+  const words = readWords(await page.executeJavaScript(WORDS));
   // CDP's own screenshot leaves out canvases drawn on the graphics card; this keeps them.
   const image = await page.capturePage();
   const { width, height } = image.getSize();
@@ -109,6 +111,7 @@ async function drawnBy(
     errors: [...errors],
     cut_off: settled.cutOff,
     unfinished: settled.unfinished,
+    words,
     ...(parts && { parts }),
   };
 }
@@ -128,6 +131,13 @@ function readParts(raw: unknown): PictureParts | null {
   if (cells !== columns * rows) return null;
   return { names: words, within: wholes, columns, rows, runs: counts };
 }
+
+/** As forgeable as the parts: lines of words, no more and no longer than the page was asked for. */
+const readWords = (raw: unknown): string[] =>
+  (Array.isArray(raw) ? raw : [])
+    .filter((line): line is string => typeof line === "string" && line !== "")
+    .slice(0, 200)
+    .map((line) => line.slice(0, 200));
 
 function readSettled(raw: unknown): { unfinished: boolean; cutOff: string[] } {
   if (!isRecord(raw)) return { unfinished: false, cutOff: [] };

@@ -352,12 +352,14 @@ def test_a_reference_that_isnt_a_users_or_atlass_picture_is_refused_by_name(
     assert images.requests == []
 
 
-def test_with_no_one_set_up_to_make_pictures_atlas_shows_a_model_setup_card_in_chat(
+def test_an_image_model_asked_for_with_none_set_up_shows_a_model_setup_card_in_chat(
     fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
 
-    asked = run_tool(fake_openai, rpc, "GenerateImage", {"description": ICON})
+    asked = run_tool(
+        fake_openai, rpc, "GenerateImage", {"description": ICON, "made_by": "image_model"}
+    )
 
     assert asked.result["model_setup_card"]
     assert asked.result["capability"] == "image"

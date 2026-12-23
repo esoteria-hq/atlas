@@ -35,6 +35,9 @@ class PictureParts(BaseModel):
     columns: int = Field(ge=1, le=240)
     rows: int = Field(ge=1, le=240)
     runs: list[int]
+    # The lines of the picture that state something the user never said, as the engine found them
+    # when the picture was kept (`tools.picture_facts`); a desktop app sends none.
+    not_given: list[str] = Field(default_factory=list, max_length=12)
 
 
 class PicturePartsResult(BaseModel):
@@ -72,8 +75,9 @@ class PictureDraftResult(BaseModel):
 
 class PictureRenderResult(BaseModel):
     """The picture in base64 (a JPEG when its PNG is too big to send), what a user can point at in
-    it, and what went wrong drawing it: the page's own `errors`, the words the picture's edge cuts
-    off, and whether the page said it was still drawing (`window.drawing`) when time ran out."""
+    it, the `words` it shows, a line each, and what went wrong drawing it: the page's own `errors`,
+    the words the picture's edge cuts off, and whether the page said it was still drawing
+    (`window.drawing`) when time ran out."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -83,6 +87,7 @@ class PictureRenderResult(BaseModel):
     cut_off: list[str]
     unfinished: bool
     parts: PictureParts | None = None
+    words: list[str] = Field(default_factory=list, max_length=200)
 
 
 # What a desktop app draws offscreen for the engine: a Canvas or a picture.

@@ -1,8 +1,10 @@
-"""Pictures on the user's ChatGPT plan: with no image model set up, `GenerateImage` in a chat on the
-plan has the user's own Codex make the picture with its own picture tool, the only one it is
-started with, and publishes it as any other. An image model the user picked stays in charge; on
-ChatGPT Free, whose Codex makes no pictures, and on a hosted Atlas the Model setup card shows as
-before (docs/adr/2026-12-22-a-chatgpt-plan-makes-its-own-pictures.md)."""
+"""Pictures on the user's ChatGPT plan: with no image model set up, one like a photograph that
+`GenerateImage` is asked for in a chat on the plan is made by the user's own Codex with its own
+picture tool, the only one it is started with, and published as any other; Atlas draws the rest. An
+image model the user picked stays in charge. ChatGPT Free, whose Codex makes no pictures, and a
+hosted Atlas have Atlas draw those too
+(docs/adr/2026-12-22-a-chatgpt-plan-makes-its-own-pictures.md,
+docs/adr/2026-12-22-every-model-draws-pictures-in-code.md)."""
 
 import io
 import json
@@ -20,6 +22,7 @@ from atlas.integrations import image_providers
 from atlas.store import runs
 from atlas.store.db import connect
 from atlas.tools.ask_to_connect import PLAN_MAKES_PICTURES
+from atlas.tools.images import DRAW_IT
 from tests.api.rpc import Rpc
 from tests.api.test_ws_message_files import send, upload
 from tests.fakes.fake_codex import Call, FakeCodex, Own, Step
@@ -58,7 +61,9 @@ def codex_home(
 
 
 def _asks(fake: FakeCodex, arguments: Json, call_id: str = "call_fox") -> None:
-    make = {"namespace": "atlas", "toolName": "GenerateImage", "arguments": arguments}
+    """Asks for a picture, one like a photograph unless `arguments` say otherwise."""
+    asked = {"like_a_photo": True, **arguments}
+    make = {"namespace": "atlas", "toolName": "GenerateImage", "arguments": asked}
     fake.turn(
         Step(Call("CallDynamicTool", make, call_id)),
         Step(Call("SendToUser", {"content": "Here you go.", "end_turn": True}, "call_said")),
@@ -167,13 +172,32 @@ def test_an_image_model_the_user_picked_makes_the_picture_instead_of_the_plan(
     assert fake_codex.picture_makers == []
 
 
-def test_on_chatgpt_free_the_setup_card_shows_and_no_picture_turn_is_spent(
+def test_on_the_plan_atlas_draws_what_is_no_photograph_unless_the_plan_is_asked_for(
+    rpc: Rpc, fake_codex: FakeCodex, codex_home: Path
+) -> None:
+    session, result = _made(fake_codex, rpc, {"description": FOX, "like_a_photo": False})
+    assert result["message"] == DRAW_IT
+    assert (_setup_cards(rpc, session), fake_codex.picture_makers) == ([], [])
+
+    _, result = _made(fake_codex, rpc, {"description": FOX, "made_by": "drawing"})
+    assert result["message"] == DRAW_IT
+
+    fake_codex.picture(PICTURE)
+    asked = {"description": FOX, "like_a_photo": False, "made_by": "image_model"}
+    session, _ = _made(fake_codex, rpc, asked)
+    assert len(_files(rpc, session)) == 1
+
+
+def test_on_chatgpt_free_atlas_draws_a_photograph_too_and_no_picture_turn_is_spent(
     rpc: Rpc, fake_codex: FakeCodex, codex_home: Path
 ) -> None:
     fake_codex.plan = "free"
 
     session, result = _made(fake_codex, rpc, {"description": FOX})
+    assert result["message"] == DRAW_IT
+    assert (_setup_cards(rpc, session), fake_codex.picture_makers) == ([], [])
 
+    session, result = _made(fake_codex, rpc, {"description": FOX, "made_by": "image_model"})
     [card] = _setup_cards(rpc, session)
     assert (card["capability"], card["state"]) == ("image", "waiting")
     assert result["model_setup_card"] == card["id"]
@@ -186,8 +210,10 @@ def test_a_hosted_atlas_never_makes_pictures_on_a_plan(
     # OpenAI never allows Codex's own sign-in in a hosted service (the ADR).
     monkeypatch.setattr(config, "self_hosted", lambda: False)
 
-    session, _ = _made(fake_codex, rpc, {"description": FOX})
+    session, result = _made(fake_codex, rpc, {"description": FOX})
+    assert result["message"] == DRAW_IT
 
+    session, _ = _made(fake_codex, rpc, {"description": FOX, "made_by": "image_model"})
     assert [card["capability"] for card in _setup_cards(rpc, session)] == ["image"]
     assert fake_codex.picture_makers == []
     assert rpc.call("image.get", {})["on_plan"] is False
@@ -264,7 +290,7 @@ def test_at_the_plans_picture_limit_atlas_says_so(
 
     assert result["error"] == (
         "Your ChatGPT plan has reached its limit for pictures for now. Try again once it resets,"
-        " or pick an image model in Settings › Models › Image."
+        " ask Atlas to draw it instead, or pick an image model in Settings › Models › Image."
     )
 
 

@@ -1,5 +1,6 @@
 // A computer of a coding job test's own, a Mac or Linux.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import {
   existsSync,
   chmodSync,
@@ -71,6 +72,9 @@ case "$FAKE_AGENT" in
     echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
   manager) { echo "TMPDIR=$TMPDIR"; "${python}" -c 'import multiprocessing as m, multiprocessing.util as u; m.Manager().shutdown(); print(u.get_temp_dir())'; } > ../state/manager.txt 2>&1
     echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
+  apart) perl -e 'setpgrp(0, 0); exec @ARGV' /bin/sh -c "$FAKE_STARTS_A_CHILD"; exit 0;;
+  detach-family) perl -MPOSIX -e 'exit if fork; POSIX::setsid(); exec @ARGV' /bin/sh -c "$FAKE_STARTS_A_CHILD"
+    until [ -e "$FAKE_AGENT_GO" ]; do sleep 0.1; done; exit 0;;
   detach|detach-temp|detach-late) [ "$FAKE_AGENT" = detach-temp ] && cd "$TMPDIR"
     [ "$FAKE_AGENT" = detach-late ] && sleep 2
     perl -MPOSIX -e 'exit if fork; POSIX::setsid(); exit if fork; open(my $f, ">", "$ENV{FAKE_AGENT_CHILD}.tmp"); print $f $$; close $f; rename("$ENV{FAKE_AGENT_CHILD}.tmp", $ENV{FAKE_AGENT_CHILD}); close STDOUT; close STDERR; sleep 300'
@@ -358,6 +362,7 @@ export function testComputer(
     FAKE_AGENT: mode,
     FAKE_AGENT_LOG: join(scratch, "agent.log"),
     FAKE_AGENT_CHILD: join(scratch, "child.pid"),
+    FAKE_STARTS_A_CHILD: `sleep 300 & echo $! > "$FAKE_AGENT_CHILD.tmp" && mv "$FAKE_AGENT_CHILD.tmp" "$FAKE_AGENT_CHILD"; wait`,
     FAKE_AGENT_DIE: join(scratch, "die"),
     FAKE_AGENT_GO: join(scratch, "go"),
     FAKE_AGENT_SHOWN: join(scratch, "shown.log"),
@@ -425,6 +430,33 @@ export function testComputer(
     ended,
     commands,
   };
+}
+
+/** The id a job's program wrote down (`FAKE_AGENT_CHILD`), once Atlas has quit under the job. That
+ * Atlas has a process of its own: one that lives on sweeps for what a job left as its turn ends. */
+export async function childOfAJobAtlasQuit(mode: string): Promise<number> {
+  const atlas = spawn(
+    process.execPath,
+    [
+      "-e",
+      `const { readFileSync, writeSync } = await import("node:fs");
+      const { START, testComputer, until } = await import(${JSON.stringify(join(__dirname, "coding-jobs-mac.ts"))});
+      const { scratch, runner } = testComputer(${JSON.stringify(mode)});
+      await runner.handlers["coding.start"](START);
+      const child = () => { try { return readFileSync(scratch + "/child.pid", "utf8"); } catch { return ""; } };
+      await until(() => child() !== "").finally(() => runner.stopAll());
+      writeSync(1, child());
+      process.exit(0);`,
+    ],
+    { stdio: ["ignore", "pipe", "inherit"] },
+  );
+  let said = "";
+  atlas.stdout.on("data", (chunk: Buffer) => (said += chunk.toString()));
+  await once(atlas, "close");
+  const child = Number(said);
+  // Killing process 0 as a test cleans up would kill the tests' own group.
+  if (!(child > 1)) throw new Error("the job's program never said its id");
+  return child;
 }
 
 /** A branch the user pushed to the test's GitHub, a commit past `main`: its commit. */

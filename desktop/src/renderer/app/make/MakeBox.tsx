@@ -18,6 +18,7 @@ import { PromptField } from "../../components/ui/prompt-field";
 import { appendMarkupPrompt } from "../../lib/image-markup";
 import { type CanvasSelection, REFERENCE_PICTURES } from "../../../contract/generated";
 import { FileChips, type MessageFiles, PickedChip } from "../session";
+import { ATLAS_PICKS, type Maker, type MakerChoice } from "./makers";
 import {
   AUDIO_VOICES,
   type AudioVoice,
@@ -98,6 +99,9 @@ export function MakeBox({
   onVideoDuration,
   audioVoice = DEFAULT_AUDIO_VOICE,
   onAudioVoice,
+  makers = [],
+  maker = "auto",
+  onMaker,
   words,
   onWords,
   references,
@@ -121,6 +125,10 @@ export function MakeBox({
   onVideoDuration?: (duration: VideoDuration) => void;
   audioVoice?: AudioVoice;
   onAudioVoice?: (voice: AudioVoice) => void;
+  /** Who can make a picture; fewer than two leave nothing to choose. */
+  makers?: readonly MakerChoice[];
+  maker?: Maker;
+  onMaker?: (maker: Maker) => void;
   words: string;
   onWords: (words: string) => void;
   references: MessageFiles;
@@ -204,6 +212,15 @@ export function MakeBox({
         )}
         {picture && (
           <RatioKey ratio={ratio} onRatio={onRatio} disabled={disabled} onPicked={toField} />
+        )}
+        {picture && makers.length > 1 && onMaker && (
+          <MakerKey
+            makers={makers}
+            maker={maker}
+            onMaker={onMaker}
+            disabled={disabled}
+            onPicked={toField}
+          />
         )}
         {picture && <ReferencesKey references={references} disabled={disabled} />}
         {video && onVideoRatio && (
@@ -425,6 +442,73 @@ function RatioKey({
                 {one !== "auto" && (
                   <span className="text-faint text-ink-3 tabular-nums">{one}</span>
                 )}
+              </span>
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function MakerKey({
+  makers,
+  maker,
+  onMaker,
+  disabled,
+  onPicked,
+}: {
+  makers: readonly MakerChoice[];
+  maker: Maker;
+  onMaker: (maker: Maker) => void;
+  disabled: boolean;
+  onPicked: () => void;
+}) {
+  const back = useBackToField(onPicked);
+  const now = makers.find((one) => one.id === maker) ?? makers[0];
+  if (!now) return null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={disabled}
+          aria-label={`${MAKE_WORDS.makerLabel}: ${now.word}`}
+          data-maker-key=""
+          className="mb-[5px] self-end"
+        >
+          <span className="max-w-[140px] flex-1 truncate text-left">
+            {now.word === ATLAS_PICKS ? MAKE_WORDS.makerKey : now.word}
+          </span>
+          <Icon name="down" size="xs" className="size-2.5 text-ink-3" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        aria-label={MAKE_WORDS.makerLabel}
+        onCloseAutoFocus={back.closed}
+      >
+        <DropdownMenuRadioGroup
+          value={now.id}
+          onValueChange={(picked) => {
+            const one = makers.find((each) => each.id === picked);
+            if (!one) return;
+            back.picked();
+            onMaker(one.id);
+          }}
+        >
+          {makers.map((one) => (
+            <DropdownMenuRadioItem
+              key={one.id}
+              value={one.id}
+              aria-label={`${one.word}. ${one.note}.`}
+              className="h-auto py-1.5"
+            >
+              <span className="flex flex-1 flex-col">
+                <span>{one.word}</span>
+                <span className="text-faint text-ink-3">{one.note}</span>
               </span>
             </DropdownMenuRadioItem>
           ))}

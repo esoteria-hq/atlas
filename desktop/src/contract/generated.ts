@@ -7295,6 +7295,7 @@ export interface PictureParts {
   columns: number;
   rows: number;
   runs: number[];
+  not_given?: string[];
 }
 
 /** A picture's parts; None for one not drawn in code, or drawn with nothing named. */
@@ -7323,8 +7324,9 @@ export interface PictureDraftResult {
 
 /**
  * The picture in base64 (a JPEG when its PNG is too big to send), what a user can point at in
- * it, and what went wrong drawing it: the page's own `errors`, the words the picture's edge cuts
- * off, and whether the page said it was still drawing (`window.drawing`) when time ran out.
+ * it, the `words` it shows, a line each, and what went wrong drawing it: the page's own `errors`,
+ * the words the picture's edge cuts off, and whether the page said it was still drawing
+ * (`window.drawing`) when time ran out.
  */
 export interface PictureRenderResult {
   media_type: DrawnPictureType;
@@ -7333,6 +7335,7 @@ export interface PictureRenderResult {
   cut_off: string[];
   unfinished: boolean;
   parts?: PictureParts | null;
+  words?: string[];
 }
 
 export type DrawingMethod = "canvas.render" | "picture.render";
@@ -8473,9 +8476,10 @@ export interface ImageModelView {
 
 /**
  * Every model Atlas can make pictures with, in the order Settings lists them, and the id of
- * the one it makes them with now. With none (`chosen` null), Atlas `draws` pictures itself in
- * code while its chats run on Claude, and the user's ChatGPT plan makes them where the chats run
- * `on_plan`; else a picture asked for says to pick one here.
+ * the one it makes them with now. Atlas `draws` pictures itself in code on every model but one on
+ * the user's own server: all of them with no image model (`chosen` null), and with one those the
+ * user asks to have drawn. `on_plan`: with none chosen, the user's ChatGPT plan makes the ones
+ * like photographs. With none of the three, a picture asked for says to pick one here.
  */
 export interface ImageView {
   chosen: string | null;

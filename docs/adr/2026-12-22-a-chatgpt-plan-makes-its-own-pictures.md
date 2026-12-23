@@ -3,6 +3,8 @@
 Status: accepted (2026-12-22). Amends `2026-12-07-the-user-picks-who-makes-atlass-pictures.md`,
 `2026-12-22-a-claude-atlas-draws-pictures-in-code.md` and
 `2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md`.
+Amended by `2026-12-22-every-model-draws-pictures-in-code.md`: the plan makes the photographs, and
+Atlas draws the rest.
 
 Someone whose Atlas runs on their ChatGPT plan, with no API key, got a setup card every time they
 asked for a picture. Their plan already includes one: Codex has a picture tool of its own, which

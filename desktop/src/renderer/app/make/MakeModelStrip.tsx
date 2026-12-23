@@ -1,6 +1,6 @@
 // Pre-submit setup strip under MakeBox when Picture is selected without an image model configured;
-// one quiet line instead where pictures are made without one: by the user's ChatGPT plan, or drawn
-// by Atlas itself (on Claude).
+// one quiet line instead where pictures are made without one: Atlas draws them, and the user's
+// ChatGPT plan makes the photographs.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { ImageView } from "../../../contract/generated";
@@ -37,7 +37,7 @@ export function MakeModelStrip({ image, kind = "picture" }: { image: ImageView; 
   };
 
   const without = image.on_plan
-    ? "Your ChatGPT plan makes pictures. Each uses more of its limit than a message. Or connect"
+    ? "Atlas draws pictures itself, in code. Your ChatGPT plan makes photos and people up close, which use more of its limit. Or connect"
     : image.draws && !reusable
       ? "Atlas draws pictures itself, in code. For photos and people up close, connect"
       : null;

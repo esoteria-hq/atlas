@@ -121,7 +121,11 @@ it("shows the pre-submit setup strip in Make only when Picture is selected witho
 
 it.each([
   ["draws", /Atlas draws pictures itself, in code/, "Atlas draws pictures itself, in code"],
-  ["onPlan", /Your ChatGPT plan makes pictures/, "Your ChatGPT plan · gpt-image-2"],
+  [
+    "onPlan",
+    /Your ChatGPT plan makes photos and people up close/,
+    "Atlas draws pictures, your ChatGPT plan makes photos",
+  ],
 ] as const)(
   "asks for no image model in Make where pictures are made without one (%s), and says where to add one",
   async (how, line, active) => {

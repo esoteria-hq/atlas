@@ -2,8 +2,8 @@
 // full-width focus reader when a piece is opened.
 import { useStore } from "@nanostores/react";
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import type { ArtifactView, CanvasSelection } from "../../../contract/generated";
+import { useEffect, useRef, useState } from "react";
+import type { CanvasSelection } from "../../../contract/generated";
 import { useEngine } from "../../api/engine-context";
 import { useModelOff } from "../../api/health";
 import { imageQuery } from "../../api/image";
@@ -20,29 +20,17 @@ import { useConversationTarget } from "../../store/conversation";
 import { useNavigator } from "../../store/nav";
 import { useReach } from "../../store/reach";
 import { PieceCanvas } from "../files/PieceCanvas";
-import { type QueuedComment, ReviewCommentsTray } from "../files/ReviewCommentsTray";
 import {
   jobWaitsOnUser,
   startSession,
-  StatusLine,
   useChatStores,
   useSessionsWaitingOnUser,
   useTasks,
 } from "../session";
 import { useScreenMeta } from "../shell/screen-meta";
 import { areaLabel } from "../work";
-import {
-  changeLanded,
-  editAside,
-  giveBack,
-  isOn,
-  leftOf,
-  NOTHING_SAID,
-  useAsides,
-  type Writing,
-  writingOf,
-} from "./asides";
-import { begun, type Changing, FollowChange } from "./change-piece";
+import { changeLanded, editAside, giveBack, isOn, leftOf, NOTHING_SAID, useAsides } from "./asides";
+import { begun, FollowChange } from "./change-piece";
 import { Gallery, type GalleryRead } from "./Gallery";
 import {
   ANY,
@@ -66,8 +54,8 @@ import {
   type VideoRatio,
 } from "./kinds";
 import { forgetMade, type MadeHere, markFailed, makeAgain, useMadeHere } from "./made-here";
-import { useLastWords } from "./last-words";
 import { MakeBox, referencesOf } from "./MakeBox";
+import { type Maker, makersOf } from "./makers";
 import { MakeModelStrip } from "./MakeModelStrip";
 import {
   aboutVersion,
@@ -75,12 +63,10 @@ import {
   MAKE_PROMPTS,
   MAKE_WORDS,
   type MakePrompt,
-  SO_FAR_EVERY_MS,
-  soFar,
 } from "./make-words";
 import { type Piece, pieceHolding, piecesFrom, waitingMakes } from "./pieces";
 import { PieceView } from "./PieceView";
-import { PointedPicture } from "./PointedPicture";
+import { PictureToChange } from "./PictureToChange";
 import { MAKE_READS, type MakeReads, useServedKinds } from "./served";
 import { newestOf, SiteView, useSite } from "./sites";
 import { sendToPiece, startPiece } from "./start-piece";
@@ -94,6 +80,7 @@ export const MAKING_EVERY_MS = 3_000;
 interface Draft {
   readonly kind: MakeKind;
   readonly ratio: Shape;
+  readonly maker: Maker;
   readonly words: string;
   readonly files: File[];
 }
@@ -113,6 +100,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   const [left] = useState(() => drafts.get(queries));
   const [kind, setKind] = useState<MakeKind>(left?.kind ?? ANY);
   const [ratio, setRatio] = useState<Shape>(left?.ratio ?? DEFAULT_SHAPE);
+  const [pickedMaker, setMaker] = useState<Maker>(left?.maker ?? "auto");
   const [videoRatio, setVideoRatio] = useState<VideoRatio>(DEFAULT_VIDEO_RATIO);
   const [videoDuration, setVideoDuration] = useState<VideoDuration>(DEFAULT_VIDEO_DURATION);
   const [audioVoice, setAudioVoice] = useState<AudioVoice>(DEFAULT_AUDIO_VOICE);
@@ -130,6 +118,8 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   const read = useQuery(allPublishedQuery(engine));
   const imageRead = useQuery(imageQuery(engine));
   const imageUnconfigured = imageRead.data !== undefined && imageRead.data.chosen === null;
+  const makers = makersOf(imageRead.data);
+  const maker = makers.some((one) => one.id === pickedMaker) ? pickedMaker : "auto";
   const madeWithout = imageRead.data?.draws || imageRead.data?.on_plan;
   const needsSetup = imageUnconfigured && !madeWithout ? new Set(["picture"]) : undefined;
   const madeHere = useMadeHere();
@@ -225,7 +215,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     });
   }, [reading, refetch]);
 
-  const draft = { kind, ratio, words, files };
+  const draft = { kind, ratio, maker, words, files };
   const leaving = useRef(draft);
   useEffect(() => {
     leaving.current = draft;
@@ -308,6 +298,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
             : takesShape(what, asked, files.length)
               ? ratio
               : DEFAULT_SHAPE,
+        maker: takesShape(what, asked, files.length) ? maker : "auto",
         words: asked,
         files: what.id === "picture" || what.id === "any" ? files : [],
         ...(again ? { after: again } : {}),
@@ -388,7 +379,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
 
   const tryAgain = (made: MadeHere, past?: string) => {
     // Its chat holds the words and the pictures sent with them: ask it again there, in one press.
-    const asked = askOf(kindById(made.kind, kinds), made.words, made.ratio);
+    const asked = askOf(kindById(made.kind, kinds), made.words, made.ratio, made.maker);
     const failed = (why: string) => markFailed(queries, made.id, why);
     if (made.session && sendToPiece({ engine }, made.session, asked, { failed })) {
       makeAgain(queries, made.id, past);
@@ -549,6 +540,14 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
                 notChanged={aside.notChanged}
                 quiet={!!writing || hasWords}
                 onOpenChat={() => navigator.go("session", { id: chatOf(shownFile) })}
+                onTakeOut={(line) => {
+                  const ask = MAKE_WORDS.takeOut(line);
+                  // Said beside whatever is typed already, so several can go in one change.
+                  const typed = changeWords.trim();
+                  const ended = !typed || /[.!?”]$/.test(typed) ? typed : `${typed}.`;
+                  if (!typed.includes(ask)) setChangeWords([ended, ask].filter(Boolean).join(" "));
+                  focusBoxEnd();
+                }}
                 box={changeBox}
               />
             ) : null
@@ -618,6 +617,9 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
               onVideoDuration={setVideoDuration}
               audioVoice={audioVoice}
               onAudioVoice={setAudioVoice}
+              makers={makers}
+              maker={maker}
+              onMaker={setMaker}
               words={words}
               onWords={setWords}
               references={references}
@@ -666,87 +668,5 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
         </>
       )}
     </Page>
-  );
-}
-
-/** The opened picture, what is pinned on it, and the box that changes it, all in one place. What
- * a change replaces keeps its room until the change is done, so the picture never moves. */
-function PictureToChange({
-  file,
-  comments,
-  writing,
-  onWriting,
-  onComment,
-  onRemove,
-  onApply,
-  changing,
-  asks,
-  notChanged,
-  quiet,
-  onOpenChat,
-  box,
-}: {
-  file: ArtifactView;
-  comments: readonly QueuedComment[];
-  writing: Writing | null;
-  onWriting: (writing: Writing | null) => void;
-  onComment: (comment: QueuedComment) => void;
-  onRemove: (ids: ReadonlySet<string>) => void;
-  onApply: () => void;
-  changing: Changing | null;
-  /** What the change waits on the user for, asked in its chat. */
-  asks: string | null;
-  notChanged: string | null;
-  /** Another key than Apply is the one to press next. */
-  quiet: boolean;
-  onOpenChat: () => void;
-  box: ReactNode;
-}) {
-  const now = useNow(SO_FAR_EVERY_MS);
-  const said = useLastWords(chatOf(file), notChanged === MAKE_WORDS.notChanged);
-  return (
-    <div className="flex w-full min-w-0 flex-col items-center gap-4">
-      <PointedPicture
-        key={file.id}
-        file={file}
-        comments={comments}
-        onComment={onComment}
-        writing={writing}
-        onWriting={onWriting}
-        changing={changing}
-      />
-      <div className="flex w-full max-w-[640px] flex-col gap-2.5">
-        <div className="flex min-h-[30px] flex-col justify-center gap-2">
-          {(asks || (notChanged && !changing)) && (
-            <p role="alert" className="m-0 flex items-center gap-2 text-meta text-ink">
-              <span className="min-w-0 flex-1">{asks ?? `${notChanged} ${said ?? ""}`}</span>
-              <Button variant="ghost" size="sm" className="flex-none" onClick={onOpenChat}>
-                {MAKE_WORDS.openChat}
-              </Button>
-            </p>
-          )}
-          {asks ? null : changing ? (
-            <StatusLine line={null} note={`${changing.line} · ${soFar(changing.startedAt, now)}`} />
-          ) : comments.length > 0 ? (
-            <ReviewCommentsTray
-              numbered
-              quiet={quiet}
-              comments={comments}
-              onEdit={(comment) => {
-                for (const left of leftOf(writing)) onComment(left);
-                onRemove(new Set([comment.id]));
-                onWriting(writingOf(comment));
-              }}
-              onRemove={(id) => onRemove(new Set([id]))}
-              onClear={() => onRemove(new Set(comments.map((comment) => comment.id)))}
-              onApply={onApply}
-            />
-          ) : (
-            !notChanged && <p className="m-0 text-meta text-ink-3">{MAKE_WORDS.pointAtIt}</p>
-          )}
-        </div>
-        <div className={changing ? "invisible" : undefined}>{box}</div>
-      </div>
-    </div>
   );
 }
