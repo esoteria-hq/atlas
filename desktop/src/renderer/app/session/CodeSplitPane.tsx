@@ -15,6 +15,7 @@ import { cn } from "../../lib/utils";
 import { createChat } from "../../store/chat";
 import { isStreaming } from "../../store/chat-transcript";
 import { useShownReach } from "../../store/reach";
+import { useNavigator } from "../../store/nav";
 import { atWork, fallbackTurn, turnOf } from "../../store/turns";
 import { type Decide, DecideContext } from "../approvals";
 import { AtlasAsks, SettledAsks, type ShownReply } from "./AtlasAsks";
@@ -55,6 +56,92 @@ export function useSplitSession(): {
     openSplit: (sessionId: string) => $split.set(sessionId),
     closeSplit: () => $split.set(null),
   };
+}
+
+/** Split-pane state, swap/focus navigation, and narrow-viewport fallback for SessionPage. */
+export function useCodeSplitHost({
+  primaryId,
+  isCodeSession,
+  known,
+}: {
+  primaryId: string | null;
+  isCodeSession: boolean;
+  known: readonly { id: string; title?: string }[];
+}) {
+  const navigator = useNavigator();
+  const { splitSessionId, openSplit, closeSplit } = useSplitSession();
+  const [narrowPane, setNarrowPane] = useState<"primary" | "split">("primary");
+  const active =
+    isCodeSession && Boolean(primaryId && splitSessionId && splitSessionId !== primaryId);
+  const splitTitle =
+    (splitSessionId && known.find((entry) => entry.id === splitSessionId)?.title) || "Split thread";
+  return {
+    active,
+    splitSessionId,
+    splitTitle,
+    narrowPane,
+    setNarrowPane,
+    closeSplit,
+    swap: () => {
+      if (!primaryId || !splitSessionId) return;
+      openSplit(primaryId);
+      navigator.go("session", { id: splitSessionId });
+    },
+    focus: () => {
+      if (!splitSessionId) return;
+      closeSplit();
+      navigator.go("session", { id: splitSessionId });
+    },
+  };
+}
+
+/** Narrow-viewport switcher bar letting single-pane viewports toggle between split threads. */
+export function CodeSplitNarrowBar({
+  primaryTitle,
+  splitTitle,
+  pane,
+  onSelect,
+}: {
+  primaryTitle: string;
+  splitTitle: string;
+  pane: "primary" | "split";
+  onSelect: (pane: "primary" | "split") => void;
+}) {
+  return (
+    <div
+      data-code-split-narrow-bar=""
+      className="hidden h-9 flex-none items-center gap-1 border-b border-hair bg-paper px-3 max-[959px]:flex"
+    >
+      <button
+        data-raw="tab"
+        type="button"
+        aria-pressed={pane === "primary"}
+        onClick={() => onSelect("primary")}
+        className={cn(
+          "min-w-0 flex-1 truncate rounded-[6px] px-2 py-1 text-left text-faint",
+          pane === "primary"
+            ? "bg-paper-2 font-medium text-ink shadow-(--shadow-line)"
+            : "text-ink-3 hover:text-ink",
+        )}
+      >
+        {primaryTitle}
+      </button>
+      <button
+        data-raw="tab"
+        type="button"
+        aria-pressed={pane === "split"}
+        onClick={() => onSelect("split")}
+        className={cn(
+          "min-w-0 flex-1 truncate rounded-[6px] px-2 py-1 text-left text-faint",
+          pane === "split"
+            ? "bg-paper-2 font-medium text-ink shadow-(--shadow-line)"
+            : "text-ink-3 hover:text-ink",
+        )}
+      >
+        {splitTitle}
+      </button>
+    </div>
+  );
 }
 
 const HARNESS_LABELS: Readonly<Record<string, string>> = {

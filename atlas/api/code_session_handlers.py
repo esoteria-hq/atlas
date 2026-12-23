@@ -230,7 +230,7 @@ def _worktree_target(workspace: WorkspaceIdentity, worktree_name: str | None) ->
 
 
 def _canonical_local_repo(workspace: WorkspaceIdentity) -> str:
-    """Keep the main worktree's folder name as the repo label when a local repo has no origin."""
+    """Keep the main worktree's folder name as the repo label when a workspace has no origin."""
     if "/" in workspace.repo:
         return workspace.repo
     with contextlib.suppress(code_git_ops.GitOpError, OSError):

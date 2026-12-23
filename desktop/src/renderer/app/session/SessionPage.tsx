@@ -37,7 +37,7 @@ import {
   useTeammateBySession,
   useUpdateTeammate,
 } from "../../api/teammates";
-import { CodeSplitPane, useSplitSession } from "./CodeSplitPane";
+import { CodeSplitNarrowBar, CodeSplitPane, useCodeSplitHost } from "./CodeSplitPane";
 import { CodeWorktreeBar, repoShortName } from "./CodeWorktreeBar";
 import { Composer } from "./Composer";
 import type { ChatContextUsage } from "./ComposerUsageRing";
@@ -140,33 +140,13 @@ export function SessionPage() {
       onError: (error) => toast(`Atlas couldn't detach that repo: ${reason(error)}`),
     });
   };
-  const { splitSessionId, openSplit, closeSplit } = useSplitSession();
-  const effectivePrimaryId = named ?? sessionId;
-  const splitActive =
-    isCodeSession &&
-    Boolean(effectivePrimaryId && splitSessionId && splitSessionId !== effectivePrimaryId);
-  const [narrowPane, setNarrowPane] = useState<"primary" | "split">("primary");
-  const splitTitle =
-    (splitSessionId && known.find((s) => s.id === splitSessionId)?.title) || "Split thread";
-  const handleSwapSplit = () => {
-    if (!effectivePrimaryId || !splitSessionId) return;
-    const nextPrimary = splitSessionId;
-    const nextSplit = effectivePrimaryId;
-    openSplit(nextSplit);
-    navigator.go("session", { id: nextPrimary });
-  };
-  const handleFocusSplit = () => {
-    if (!splitSessionId) return;
-    const target = splitSessionId;
-    closeSplit();
-    navigator.go("session", { id: target });
-  };
+  const split = useCodeSplitHost({ primaryId: named ?? sessionId, isCodeSession, known });
   const paneCodeTab = here.showing?.kind === "code_workspace" ? here.showing.tab : null;
   const handleToggleCodeTab = (tab: CodeWorkspaceTab) => {
     if (!sessionId) return;
     if (paneCodeTab === tab) sidePane.close(sessionId);
     else {
-      if (splitSessionId) closeSplit();
+      if (split.splitSessionId) split.closeSplit();
       sidePane.open(sessionId, codeWorkspaceItem(sessionId, tab));
     }
   };
@@ -406,7 +386,7 @@ export function SessionPage() {
             <CodeWorktreeBar
               sessionId={state.sessionId}
               title={sessionTitle}
-              lined={state.messages.length > 0 || paneShowing || splitActive}
+              lined={state.messages.length > 0 || paneShowing || split.active}
               paneTab={paneCodeTab}
               browserLive={browserLive}
               onToggleTab={handleToggleCodeTab}
@@ -414,40 +394,15 @@ export function SessionPage() {
               end={<PageOrb className="max-[760px]:hidden" />}
             />
           )}
-          {splitActive && (
-            <div
-              data-code-split-narrow-bar=""
-              className="hidden h-9 flex-none items-center gap-1 border-b border-hair bg-paper px-3 max-[959px]:flex"
-            >
-              <button
-                data-raw="tab"
-                type="button"
-                aria-pressed={narrowPane === "primary"}
-                onClick={() => setNarrowPane("primary")}
-                className={cn(
-                  "min-w-0 flex-1 truncate rounded-[6px] px-2 py-1 text-left text-faint",
-                  narrowPane === "primary"
-                    ? "bg-paper-2 font-medium text-ink shadow-(--shadow-line)"
-                    : "text-ink-3 hover:text-ink",
-                )}
-              >
-                {sessionTitle || (codeSession ? repoShortName(codeSession) : "Active thread")}
-              </button>
-              <button
-                data-raw="tab"
-                type="button"
-                aria-pressed={narrowPane === "split"}
-                onClick={() => setNarrowPane("split")}
-                className={cn(
-                  "min-w-0 flex-1 truncate rounded-[6px] px-2 py-1 text-left text-faint",
-                  narrowPane === "split"
-                    ? "bg-paper-2 font-medium text-ink shadow-(--shadow-line)"
-                    : "text-ink-3 hover:text-ink",
-                )}
-              >
-                {splitTitle}
-              </button>
-            </div>
+          {split.active && (
+            <CodeSplitNarrowBar
+              primaryTitle={
+                sessionTitle || (codeSession ? repoShortName(codeSession) : "Active thread")
+              }
+              splitTitle={split.splitTitle}
+              pane={split.narrowPane}
+              onSelect={split.setNarrowPane}
+            />
           )}
           <div
             className={cn(
@@ -461,7 +416,7 @@ export function SessionPage() {
               className={cn(
                 "flex h-full min-h-0 min-w-0 flex-1 flex-col max-[900px]:h-auto max-[900px]:min-h-full",
                 paneShowing && "max-[900px]:hidden",
-                splitActive && narrowPane === "split" && "max-[959px]:hidden",
+                split.active && split.narrowPane === "split" && "max-[959px]:hidden",
               )}
             >
               {!isCodeSession && (
@@ -610,14 +565,14 @@ export function SessionPage() {
                 }}
               />
             </div>
-            {splitActive && splitSessionId && !chatHidden && (
+            {split.active && split.splitSessionId && !chatHidden && (
               <CodeSplitPane
-                key={splitSessionId}
-                sessionId={splitSessionId}
-                hiddenOnNarrow={narrowPane !== "split"}
-                onSwap={handleSwapSplit}
-                onFocus={handleFocusSplit}
-                onClose={closeSplit}
+                key={split.splitSessionId}
+                sessionId={split.splitSessionId}
+                hiddenOnNarrow={split.narrowPane !== "split"}
+                onSwap={split.swap}
+                onFocus={split.focus}
+                onClose={split.closeSplit}
               />
             )}
             <CanvasHostContext value={canvasHost}>
