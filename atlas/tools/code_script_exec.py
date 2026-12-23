@@ -13,12 +13,11 @@ at the final return boundary.
 from __future__ import annotations
 
 import asyncio
-import codecs
 import contextlib
 import json
 import os
 import shutil
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -37,6 +36,13 @@ from atlas.tools.code_local_exec import (
     spill_if_large,
 )
 from atlas.tools.code_local_sandbox import build_shell_invocation, scrub_sandbox_env
+from atlas.tools.code_script_progress import (
+    RUNNER_JS,
+    describe_rpc_call,
+    describe_rpc_result,
+    drain_stream_bounded,
+    emit_progress,
+)
 
 type JsonObject = dict[str, Any]
 
@@ -47,168 +53,6 @@ _MAX_SCRIPT_SECONDS = 240
 _STREAM_LIMIT_BYTES = 4 * 1024 * 1024
 _SCRIPT_SPILL_LIMITS = SpillLimits(max_chars=16_000, head_chars=8_000, tail_chars=6_000)
 
-# Self-contained Node/Bun runner script. Receives `{"type":"run","code":...}` on stdin,
-# runs the code inside a locked-down `node:vm` context, forwards workspace RPC calls over
-# stdout, receives JSON responses on stdin, and emits `{"type":"done",...}` when finished.
-_RUNNER_JS = r"""
-"use strict";
-const vm = require("node:vm");
-const readline = require("node:readline");
-
-const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
-const pending = new Map();
-let nextId = 1;
-const logs = [];
-let started = false;
-
-function send(msg) {
-  process.stdout.write(JSON.stringify(msg) + "\n");
-}
-
-function hostRpc(method, argsJson, onResolve, onReject) {
-  const id = nextId++;
-  pending.set(id, { onResolve, onReject });
-  let parsedArgs;
-  try {
-    parsedArgs = JSON.parse(argsJson);
-  } catch {
-    parsedArgs = [];
-  }
-  send({ type: "rpc", id, method: String(method), args: parsedArgs });
-}
-Object.setPrototypeOf(hostRpc, null);
-
-function hostLog(line) {
-  const text = String(line);
-  logs.push(text);
-  send({ type: "log", line: text });
-}
-Object.setPrototypeOf(hostLog, null);
-
-const BOOTSTRAP = `
-(function(rpc, log) {
-  "use strict";
-  function formatArg(val) {
-    if (typeof val === "string") return val;
-    if (val === undefined) return "undefined";
-    if (val === null) return "null";
-    if (typeof val === "object") {
-      try { return JSON.stringify(val); } catch { return String(val); }
-    }
-    return String(val);
-  }
-  function emitLog(...args) {
-    log(args.map(formatArg).join(" "));
-  }
-  function call(method, args) {
-    return new Promise((resolve, reject) => {
-      rpc(
-        method,
-        JSON.stringify(args),
-        (resultJson) => {
-          try {
-            resolve(JSON.parse(resultJson));
-          } catch (err) {
-            reject(new Error("Failed to parse RPC response: " + String(err)));
-          }
-        },
-        (errorMsg) => {
-          reject(new Error(String(errorMsg)));
-        }
-      );
-    });
-  }
-  const tools = Object.freeze({
-    read: (path, opts) => call("read", [path, opts ?? null]),
-    grep: (pattern, opts) => call("grep", [pattern, opts ?? null]),
-    glob: (pattern, opts) => call("glob", [pattern ?? null, opts ?? null]),
-    edit: (path, opts) => call("edit", [path, opts ?? null]),
-    write: (path, content) => call("write", [path, content]),
-    shell: (command, opts) => call("shell", [command, opts ?? null]),
-    gitContext: () => call("gitContext", []),
-    webSearch: (query, opts) => call("webSearch", [query, opts ?? null]),
-    webFetch: (url) => call("webFetch", [url]),
-  });
-  return Object.freeze({
-    ...tools,
-    tools,
-    console: Object.freeze({ log: emitLog, info: emitLog, warn: emitLog, error: emitLog }),
-  });
-})
-`;
-
-async function executeCode(code) {
-  const sandbox = Object.create(null);
-  const ctx = vm.createContext(sandbox, {
-    codeGeneration: { strings: false, wasm: false },
-  });
-
-  const makeApi = vm.runInContext(BOOTSTRAP, ctx, { filename: "bootstrap.js" });
-  const api = makeApi(hostRpc, hostLog);
-
-  const wrappedSource =
-    "(async function(read, grep, glob, edit, write, shell, gitContext, " +
-    "webSearch, webFetch, tools, console) {\n" +
-    '"use strict";\n' +
-    code +
-    "\n})";
-  const fn = vm.runInContext(wrappedSource, ctx, { filename: "code-script.js" });
-  const value = await fn(
-    api.read, api.grep, api.glob, api.edit, api.write, api.shell,
-    api.gitContext, api.webSearch, api.webFetch, api.tools, api.console,
-  );
-
-  let serialized = null;
-  let hasValue = false;
-  if (value !== undefined) {
-    hasValue = true;
-    if (typeof value === "string") {
-      serialized = value;
-    } else {
-      try {
-        serialized = JSON.stringify(value, null, 2);
-      } catch {
-        serialized = String(value);
-      }
-    }
-  }
-  send({ type: "done", ok: true, has_value: hasValue, value: serialized, logs });
-}
-
-rl.on("line", (line) => {
-  if (!line.trim()) return;
-  let msg;
-  try {
-    msg = JSON.parse(line);
-  } catch {
-    return;
-  }
-  if (msg.type === "run" && !started) {
-    started = true;
-    executeCode(String(msg.code || "")).then(
-      () => rl.close(),
-      (err) => {
-        const message =
-          err && typeof err === "object" && "message" in err ? String(err.message) : String(err);
-        send({ type: "done", ok: false, error: message, logs });
-        rl.close();
-      },
-    );
-    return;
-  }
-  if (msg.type === "rpc_result") {
-    const entry = pending.get(msg.id);
-    if (!entry) return;
-    pending.delete(msg.id);
-    if (msg.ok) {
-      entry.onResolve(JSON.stringify(msg.result ?? null));
-    } else {
-      entry.onReject(String(msg.error || "Unknown error"));
-    }
-  }
-});
-"""
-
 
 def scrubbed_runner_env() -> dict[str, str]:
     """Return a minimal environment for the JS runner with secret keys stripped."""
@@ -217,10 +61,11 @@ def scrubbed_runner_env() -> dict[str, str]:
 
 @dataclass(frozen=True)
 class ScriptWebHandlers:
-    """Optional async web search/fetch hooks exposed inside sandboxed Code Mode scripts."""
+    """Optional async web search/fetch hooks and live progress callback for Code Mode scripts."""
 
     search: Callable[[str, int], Awaitable[JsonObject]] | None = None
     fetch: Callable[[str], Awaitable[JsonObject]] | None = None
+    on_output: Callable[[str], None] | None = None
 
 
 @dataclass
@@ -233,47 +78,6 @@ class _ScriptRunState:
     tool_calls: int = 0
     mutated: bool = False
     logs: list[str] = field(default_factory=list[str])
-
-
-def _emit(state: _ScriptRunState, chunk: str) -> None:
-    if state.on_output is None or not chunk:
-        return
-    with contextlib.suppress(Exception):
-        state.on_output(chunk)
-
-
-def _short_arg(value: object, *, limit: int = 80) -> str:
-    if not isinstance(value, str):
-        return ""
-    compact = " ".join(value.split())
-    return compact if len(compact) <= limit else compact[: limit - 3] + "..."
-
-
-def _describe_rpc_call(method: str, args: Sequence[object]) -> str:
-    if not args:
-        return f"{method}()"
-    first = _short_arg(args[0])
-    return f"{method}({first})" if first else f"{method}()"
-
-
-def _describe_rpc_result(method: str, result: JsonObject) -> str:
-    if method == "read":
-        if result.get("binary"):
-            return "binary"
-        return f"{int(result.get('total_lines') or 0)} lines"
-    if method == "grep":
-        return f"{int(result.get('total_matches') or 0)} matches"
-    if method == "glob":
-        return f"{int(result.get('total_files') or 0)} files"
-    if method in ("edit", "write"):
-        added = int(result.get("added") or 0)
-        removed = int(result.get("removed") or 0)
-        return f"+{added}/-{removed}"
-    if method == "shell":
-        if result.get("timed_out"):
-            return "timed out"
-        return f"exit {result.get('exit_code')}"
-    return "done"
 
 
 def _find_js_runtime() -> str | None:
@@ -509,47 +313,17 @@ async def _run_shell_untruncated(
         ),
     )
     timed_out = False
-    chunks: list[str] = []
-    captured_chars = 0
+    raw_text = ""
     truncated = False
-    decoder = codecs.getincrementaldecoder("utf-8")("replace")
-
-    async def _drain_stdout() -> None:
-        nonlocal captured_chars, truncated
-        assert proc.stdout is not None
-        while True:
-            piece = await proc.stdout.read(4096)
-            if not piece:
-                break
-            text_chunk = decoder.decode(piece)
-            if not text_chunk:
-                continue
-            _emit(state, text_chunk)
-            if not truncated:
-                remaining = _INTERNAL_MAX_CHARS - captured_chars
-                if len(text_chunk) > remaining:
-                    if remaining > 0:
-                        chunks.append(text_chunk[:remaining])
-                        captured_chars += remaining
-                    truncated = True
-                else:
-                    chunks.append(text_chunk)
-                    captured_chars += len(text_chunk)
-        tail = decoder.decode(b"", final=True)
-        if tail:
-            _emit(state, tail)
-            if not truncated:
-                remaining = _INTERNAL_MAX_CHARS - captured_chars
-                if len(tail) > remaining:
-                    if remaining > 0:
-                        chunks.append(tail[:remaining])
-                    truncated = True
-                else:
-                    chunks.append(tail)
-        await proc.wait()
-
+    assert proc.stdout is not None
     try:
-        await asyncio.wait_for(_drain_stdout(), timeout=float(cmd_seconds))
+        raw_text, truncated = await asyncio.wait_for(
+            drain_stream_bounded(
+                proc.stdout, max_chars=_INTERNAL_MAX_CHARS, on_output=state.on_output
+            ),
+            timeout=float(cmd_seconds),
+        )
+        await proc.wait()
     except TimeoutError:
         timed_out = True
         family.terminate()
@@ -564,7 +338,6 @@ async def _run_shell_untruncated(
     finally:
         family.stop()
 
-    raw_text = "".join(chunks)
     return {
         "exit_code": proc.returncode,
         "output": raw_text,
@@ -720,7 +493,7 @@ async def _drive_rpc(
         if msg_type == "log":
             log_line = str(msg.get("line") or "")
             state.logs.append(log_line)
-            _emit(state, f"{log_line}\n")
+            emit_progress(state.on_output, f"{log_line}\n")
             continue
 
         if msg_type == "rpc":
@@ -728,11 +501,13 @@ async def _drive_rpc(
             method = str(msg.get("method") or "")
             raw_args = msg.get("args")
             args: list[object] = cast(list[object], raw_args) if isinstance(raw_args, list) else []
-            label = _describe_rpc_call(method, args)
-            _emit(state, f"[script] {label}...\n")
+            label = describe_rpc_call(method, args)
+            emit_progress(state.on_output, f"[script] {label}...\n")
             try:
                 result = await _dispatch_rpc(state, method, args)
-                _emit(state, f"[script] {label} -> {_describe_rpc_result(method, result)}\n")
+                emit_progress(
+                    state.on_output, f"[script] {label} -> {describe_rpc_result(method, result)}\n"
+                )
                 reply: JsonObject = {
                     "type": "rpc_result",
                     "id": req_id,
@@ -740,7 +515,7 @@ async def _drive_rpc(
                     "result": result,
                 }
             except Exception as err:  # noqa: BLE001 - surface any binding error to sandboxed script
-                _emit(state, f"[script] {label} -> error: {err}\n")
+                emit_progress(state.on_output, f"[script] {label} -> error: {err}\n")
                 reply = {"type": "rpc_result", "id": req_id, "ok": False, "error": str(err)}
             proc.stdin.write((json.dumps(reply, ensure_ascii=False) + "\n").encode("utf-8"))
             await proc.stdin.drain()
@@ -753,7 +528,6 @@ async def run_script(
     allow_mutations: bool = False,
     seconds: int = 60,
     web_handlers: ScriptWebHandlers | None = None,
-    on_output: Callable[[str], None] | None = None,
 ) -> JsonObject:
     """Execute a sandboxed JavaScript Code Mode script against `workspace`."""
     if not code or not code.strip():
@@ -771,10 +545,10 @@ async def run_script(
         allow_mutations=allow_mutations,
         seconds=clamped_seconds,
         web_handlers=web_handlers,
-        on_output=on_output,
+        on_output=web_handlers.on_output if web_handlers is not None else None,
     )
     proc, family = await process_families.start_async(
-        [runtime, "-e", _RUNNER_JS],
+        [runtime, "-e", RUNNER_JS],
         cwd=root,
         env=scrubbed_runner_env(),
         options=process_families.SpawnOptions(

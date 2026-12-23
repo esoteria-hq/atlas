@@ -7,6 +7,7 @@ spill oversized outputs under `.atlas-code/outputs/`, and avoid real-clock reads
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextlib
 import fnmatch
 import json
@@ -30,7 +31,6 @@ from atlas.code_hashline import (
     line_hash,
     unified_diff,
 )
-from atlas.integrations import file_text
 from atlas.tools.code_diagnostics import collect_file_diagnostics
 
 type JsonObject = dict[str, Any]
@@ -314,8 +314,18 @@ def read_file(
     kind = classify_read_kind(rel)
     if kind == "pdf":
         _, _, raw = read_workspace_bytes(root, rel)
-        extracted = file_text.interactive_text(file_text.extract(raw, file_text.PDF))
-        return format_text_slice(root, rel, extracted, start_line=start_line, limit=limit)
+        if not raw.startswith(b"%PDF-"):
+            raise ValueError(f"File bytes do not match application/pdf: {rel}")
+        return {
+            "path": rel,
+            "content": f"data:application/pdf;base64,{base64.b64encode(raw).decode('ascii')}",
+            "total_lines": 0,
+            "start_line": 1,
+            "end_line": 0,
+            "truncated": False,
+            "binary": True,
+            "spilled_path": None,
+        }
     if kind == "image":
         _, _, raw = read_workspace_bytes(root, rel)
         prepared = pictures.for_model(raw)

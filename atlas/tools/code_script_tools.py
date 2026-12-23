@@ -145,6 +145,7 @@ def _build_web_handlers(context: ToolContext) -> ScriptWebHandlers:
         fetch=_make_web_fetch_hook(fetch_decl.handler, context)
         if has_fetch and fetch_decl is not None
         else None,
+        on_output=context.run_state.emit_output,
     )
 
 
@@ -187,7 +188,6 @@ async def _execute_code_script(
                 allow_mutations=allow_mutations,
                 seconds=seconds,
                 web_handlers=_build_web_handlers(context),
-                on_output=emit,
             )
         except (WorkspaceBoundaryError, ValueError, RuntimeError, OSError) as err:
             return tool_error(str(err))

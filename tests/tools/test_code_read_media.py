@@ -236,10 +236,10 @@ def test_code_read_local_pdf_extracts_text_and_supports_pages_and_limits(
     assert "Rate Limiter 500 RPS" in page2["content"]
     assert "Auth Gateway" not in page2["content"]
 
-    # Local executor read_file also extracts PDF text directly (for node/script parity).
+    # Local executor read_file returns bounded PDF data URI for remote/node parity.
     direct = code_local_exec.read_file(workspace, "spec.pdf")
-    assert direct["binary"] is False
-    assert "Auth Gateway" in direct["content"]
+    assert direct["binary"] is True
+    assert direct["content"].startswith("data:application/pdf;base64,")
 
     # Workspace boundary checks enforced on PDFs too.
     esc = json.loads(asyncio.run(code_read({"path": "link.pdf"}, _ctx(db))))
@@ -289,7 +289,8 @@ def test_code_read_remote_device_decodes_image_and_pdf_data_uris(
                 },
             )
 
-    async def fake_look(picture: Picture, _question: str, *, rep_file: bool = False) -> str:
+    async def fake_look(picture: Picture, question: str, *, rep_file: bool = False) -> str:
+        _ = question
         assert picture.media_type == "image/png"
         assert rep_file is True
         return "Remote UI screenshot"
