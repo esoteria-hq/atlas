@@ -4,7 +4,8 @@ that one."""
 import asyncio
 import json
 from contextlib import closing
-from typing import cast
+from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 from fastapi import WebSocket
@@ -12,8 +13,19 @@ from fastapi import WebSocket
 from atlas.api.device_ws import (
     _SocketLine,  # pyright: ignore[reportPrivateUsage] - the engine's end of a Device's line, given a socket whose send fails
 )
-from atlas.devices.devices import Devices, JsonObject, Line, LineLost, NotAnswered
+from atlas.devices.devices import (
+    LINE_CHANGED,
+    PRESS_REPLACED,
+    Devices,
+    JsonObject,
+    Line,
+    LineLost,
+    NotAnswered,
+    PressWindow,
+    Refused,
+)
 from atlas.store.db import connect
+from atlas.tools import mac_apps
 
 pytestmark = pytest.mark.anyio
 
@@ -306,3 +318,70 @@ async def test_a_received_click_result_still_wins_a_simultaneous_stop() -> None:
         reply = await devices.ask("mac_apps", "apps.click", _CLICK, within_s=5, stopped=stopped)
 
     assert reply.result == {"via": "ax_press"}
+
+
+def _bind(devices: Devices, task: str, device: str, told: list[tuple[str, str]]) -> None:
+    def lost(gone: str, _now: float, why: str) -> None:
+        told.append((gone, why))
+
+    window = PressWindow((7, 8, "org.example.paper", "Paper", "List"), lost)
+    devices.bind_press(
+        task, device_id=device, signed_in_as=None, blocked_apps=("vault",), window=window
+    )
+
+
+async def test_a_press_holds_the_very_line_it_was_made_on() -> None:
+    told: list[tuple[str, str]] = []
+    with closing(connect()) as database:
+        devices = Devices(database)
+        _two_macs(devices, _Line(), _Line())
+        _bind(devices, "at-home", "home", told)
+        _bind(devices, "at-work", "work", told)
+        assert devices.compose_window("at-home") and devices.compose_window("at-work")
+        assert not devices.compose_device("at-home", app="Vault")
+        # The same Mac, back on another line.
+        devices.attach("home", name="Home iMac", platform="macos", connectors=[], line=_Line())
+        assert devices.compose_device("at-home") is None and told == [("at-home", LINE_CHANGED)]
+        assert devices.compose_device("at-work")
+        _bind(devices, "again", "work", told)
+        assert devices.compose_device("at-work") is None and devices.compose_device("again")
+        assert told[1:] == [("at-work", PRESS_REPLACED)]
+
+
+@pytest.mark.parametrize("named", [True, False])
+async def test_a_window_that_changed_hands_is_refused_as_the_ask_goes_out(
+    monkeypatch: pytest.MonkeyPatch, named: bool
+) -> None:
+    device = SimpleNamespace(connectors={"mac_apps"})
+    identity = (7, 8, "org.example.paper", "Paper", "List")
+
+    def compose_window(_task: str) -> tuple[int, int, str, str, str]:
+        return identity
+
+    def desktop(_context: object) -> object:
+        return device
+
+    def still_allowed(_context: object, _pid: int) -> bool:
+        return True
+
+    holder = SimpleNamespace(compose_window=compose_window)
+    context: Any = SimpleNamespace(
+        run_state=SimpleNamespace(task=SimpleNamespace(id="press")),
+        services=SimpleNamespace(devices=holder),
+    )
+    monkeypatch.setattr(mac_apps.compose_control, "desktop", desktop)
+    monkeypatch.setattr(mac_apps, "still_allowed", still_allowed)
+    params: JsonObject = {"pid": 7, "window": 8, "expected_bundle_id": "org.example.paper"}
+    if named:
+        params["front_only"] = True
+    dispatch = mac_apps._before_dispatch(  # pyright: ignore[reportPrivateUsage]
+        context, cast(Any, device), "ReadComputerAppState", params
+    )
+    dispatch()
+    identity = (7, 9, "org.example.paper", "Paper", "List")
+    if named:
+        with pytest.raises(Refused) as refused:
+            dispatch()
+        assert refused.value.code == "access_revoked"
+    else:
+        dispatch()

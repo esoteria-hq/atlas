@@ -1,6 +1,7 @@
 """The exact Mac line that received a named press must still own its pending decision."""
 
 from contextlib import ExitStack
+from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -9,7 +10,8 @@ from tests.api.fake_mac import FakeMac, mac_on_the_line
 from tests.api.rpc import Json, Rpc, RpcError
 from tests.api.test_ws_approvals import decide
 from tests.api.test_ws_checkbox_pair import approve_one, click_card, grant_pair, screen
-from tests.api.test_ws_named_controls import BEFORE, ITEM, request_grant, state
+from tests.api.test_ws_named_controls import BEFORE, ITEM, PRESS, request_grant, state
+from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, prompt_sent
 from tests.fakes.side_calls import is_side_call
 from tests.waits import until
@@ -174,3 +176,69 @@ def test_losing_a_line_leaves_an_ordinary_chat_app_grant_alone(
         )
         assert grant["session_id"] == session
     assert _listed(rpc, grant["id"])["status"] == "pending"
+
+
+def _gone(rpc: Rpc, card: Json, why: str) -> None:
+    listed = until(
+        lambda: (found := _listed(rpc, card["id"]))["status"] == "dismissed" and found or None
+    )
+    assert listed["lifecycle"]["problem"] == why
+    with pytest.raises(RpcError):
+        decide(rpc, card, "approve")
+    [task] = [
+        t
+        for t in rpc.call("task.list", {"session_id": card["session_id"]})["tasks"]
+        if t["status"] == "stopped"
+    ]
+    assert not task.get("pending_approval_ids")
+
+
+@pytest.mark.parametrize("device", ["elsewhere", None])
+def test_a_press_elsewhere_leaves_this_macs_permission_one_that_still_works(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, device: str | None
+) -> None:
+    fake_openai.fallback_reply("[to read]\nA chart.", when=lambda body: not is_side_call(body))
+    with (
+        mac_on_the_line(client, "mac_apps", device_id="here") as here,
+        mac_on_the_line(client, "mac_apps", device_id="elsewhere") as there,
+        client.websocket_connect("/ws") as socket,
+    ):
+        first = request_grant(here, rpc)
+        later = Rpc(socket)
+        press: Json = {"instruction": "What is this?", "screen": {}}
+        if device:
+            press = {**PRESS, "instruction": "What is this?", "device_id": device}
+        later.call("compose.submit", press)
+        assert later.events_until_complete()[-1]["payload"]["text"] == "A chart."
+        # One session holds both, so this client hears that answer too.
+        assert rpc.events_until_complete()[-1]["payload"]["text"] == "A chart."
+        assert _listed(rpc, first["id"])["status"] == "pending"
+        _finish_new_press(here, rpc, first)
+        assert there.asks_nothing_for(0.05)
+
+
+def test_another_clients_press_on_this_mac_withdraws_the_first(
+    client: TestClient, rpc: Rpc
+) -> None:
+    with mac_on_the_line(client, "mac_apps", device_id="here") as mac, ExitStack() as sockets:
+        first = request_grant(mac, rpc)
+        later = Rpc(sockets.enter_context(client.websocket_connect("/ws")))
+        second = request_grant(mac, later)
+        assert second["id"] != first["id"]
+        _gone(rpc, first, "You started another request before answering this one.")
+        _finish_new_press(mac, later, second)
+
+
+@pytest.mark.parametrize("kind", ["app", "click"])
+def test_a_press_that_waited_too_long_stops_asking(
+    client: TestClient, rpc: Rpc, clock: MovableClock, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    monkeypatch.setenv("ATLAS_VOICE_CONFIRM_NAMED_CLICKS", "1")
+    with mac_on_the_line(client, "mac_apps", device_id="here") as mac:
+        waiting = _awaiting(mac, rpc, kind)
+        clock.now += timedelta(minutes=9)
+        assert _listed(rpc, waiting["id"])["status"] == "pending"
+        clock.now += timedelta(minutes=2)
+        why = "This waited too long to still be about what was on the screen. Ask again."
+        _gone(rpc, waiting, why)
+        assert mac.asks_nothing_for(0.05)

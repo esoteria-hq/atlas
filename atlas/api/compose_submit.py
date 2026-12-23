@@ -31,12 +31,15 @@ if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
 
 
-def _apps_lost(db: sqlite3.Connection, desk: ApprovalDesk, task_id: str, now: float) -> None:
-    """Withdraw a pending voice app permission or the next named click on this line."""
+def _apps_lost(
+    db: sqlite3.Connection, desk: ApprovalDesk, task_id: str, now: float, why: str
+) -> None:
+    """Withdraw what a press left waiting once nobody can approve it: an app or screen
+    permission, or its next named click."""
     card = db.execute(
         "SELECT a.id FROM approvals a JOIN action_reviews r ON r.card_id=a.id "
         "JOIN tasks t ON t.id=r.task_id WHERE t.id=? AND t.trigger='compose' "
-        "AND a.status='pending' AND (a.kind='mac_app.use' OR "
+        "AND a.status='pending' AND (a.kind IN ('mac_app.use','screen_control.lease') OR "
         "(a.kind='auto_review.action' AND a.tool_call_id GLOB 'named_control_*'))",
         (task_id,),
     ).fetchone()
@@ -45,13 +48,7 @@ def _apps_lost(db: sqlite3.Connection, desk: ApprovalDesk, task_id: str, now: fl
     with transaction(db):
         # Stopping the request also revokes Bring back and a late Always allow.
         tasks.stop(db, task_id, now=now, cancel_routines=False)
-        desk.dismiss(
-            card[0],
-            by=None,
-            problem=(
-                "The connection to this Mac changed. Check the app before starting a new request."
-            ),
-        )
+        desk.dismiss(card[0], by=None, problem=why)
 
 
 def _replace_app_grant(connection: RpcConnection, session_id: str, task_id: str) -> None:
