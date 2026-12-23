@@ -437,7 +437,7 @@ def test_a_chat_whose_free_gemini_allowance_is_used_up_today_waits_for_midnight(
     [task] = rpc.call("task.list", {"session_id": session})["tasks"]
     assert (task["status"], task["wait_reason"]) == ("waiting", "plan-limit")
     waits = task["plan_limit"]
-    assert waits["plan"] == "Gemini"
+    assert waits["plan"] == "your Gemini key"
     assert waits["said"].startswith(
         "Your free Gemini allowance for gemini-3.8-flash is used up for today. It renews at"
         " midnight Pacific time"

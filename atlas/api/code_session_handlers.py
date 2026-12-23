@@ -288,7 +288,8 @@ async def update(
         if device_changed or workspace.root != current.workspace_root:
             code_program_sessions.forget(connection.database, current.session_id)
     bound = code_sessions.upsert(connection.database, changed)
-    if bound.harness != current.harness:
+    runs_on = (bound.harness, bound.model_override)
+    if runs_on != (current.harness, current.model_override):
         plan_limit_waits.go_on_now(connection.database, bound.session_id, now=connection.now())
     return CodeSessionUpdateResult(session=_view(connection, bound))
 

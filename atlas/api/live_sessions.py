@@ -243,6 +243,7 @@ class LiveSession:
             text=inflight.text,
             parts=[part.model_copy() for part in inflight.parts],
             waiting=inflight.waiting,
+            ai_changes=list(inflight.ai_changes),
             call_ids=list(inflight.call_ids),
             status_line=self._status_line,
             on_cloud_computer=self._on_cloud_computer,

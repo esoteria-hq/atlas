@@ -412,7 +412,7 @@ def _plan_limit_hit(
         kind="plan_limit",
         resets_at=error.resets_at,
     )
-    met = PlanLimit(error.plan, str(error), error.resets_at)
+    met = PlanLimit(who_answers.key_name(run.connection), str(error), error.resets_at)
     return None if grace else plan_limit.waits(run, total, met)
 
 

@@ -152,8 +152,7 @@ export function SessionPage() {
   const said = useStore(chat.$turns).get(state.sessionId ?? "");
   const job = useChatJob({
     sessionId: state.sessionId,
-    // A turn that waits out a plan's limit keeps its reply open, to go on in it.
-    running: (streaming && said?.said?.state !== "held") || (!!said?.said && atWork(said.said)),
+    running: streaming || (!!said?.said && atWork(said.said)),
   });
   const statusLine = streamingReply
     ? (streamingReply.statusLine ?? state.statusLine)

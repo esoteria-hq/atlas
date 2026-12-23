@@ -377,9 +377,12 @@ class ModelKeySwapSubscriptionsParams(Keyed):
 
 class ModelKeyApprovePaidFallbackParams(Keyed):
     """Explicitly allow Atlas to use the saved paid API key while connected $0 subscriptions are
-    at their usage limits, automatically expiring once a subscription resets."""
+    at their usage limits, automatically expiring once a subscription resets. `task_id`: the turn
+    the user pressed it for, the one chat waiting on a limit that goes on now; with none, all do."""
 
     model_config = ConfigDict(extra="forbid")
+
+    task_id: str | None = None
 
 
 class ModelKeyRevokePaidFallbackParams(Keyed):

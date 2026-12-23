@@ -21,20 +21,31 @@ asked again in the user's name.
   (`2026-12-22-work-carries-on-with-another-ai.md`).
 - Giving the chat another model, or another program, sends a waiting turn on at once. Try now asks
   the plan again whatever it said last, for a user who raised their limit.
-- A limit that never said when it resets schedules nothing in a chat: it waits for the user.
-- `plan_limit_waits` keeps whose limit it is and when it resets. When the task goes on is
-  `task_retries`', as for every other wait.
-- Compose and a question asked outside a chat still end saying so: someone waits on the answer there
-  and then.
+- **A choice made on one card is that turn's.** One the user told to wait still waits when the plan
+  is back later than it said, and when they let their paid key answer in another chat. A new choice
+  in Settings reaches the chats that wait already.
+- With both plans used up the wait is for the first one back, whichever was tried last.
+- On `wait` and `ask` nothing of a chat goes to a plan the user didn't pick for it. One they moved
+  takes its Subagents and side calls along, or those would wait on the plan it left.
+- A limit that never said when it resets schedules nothing in a chat: it waits for the user, and
+  the chat is marked as needing them.
+- `plan_limit_waits` keeps whose limit it is, when it resets and whether the user chose to wait. When
+  the task goes on is `task_retries`', as for every other wait.
+- Compose and a question asked on a page or in a meeting still end saying so: they show no card, and
+  someone waits on the answer there and then. The `atlas code` command says it in words.
 
 **The chat keeps where another AI took over** (`store.ai_changes`), and why: "Claude is at its limit
 until 2:29 am. ChatGPT takes it from here". It sits where the new one's first words are, in the
-middle of a reply too. It is a table of its own: a new field on a message can't be read by the
-release before.
+middle of a reply too. What is stored is which AI answered from a message on, so an answer asked for
+again leaves no false line. It is a table of its own, since the release before can't read a new field
+on a message, and on the wire it is beside a reply's parts, since a desktop of that release stops on
+a part it doesn't know.
 
 **The next program can look up the whole chat.** The record it is told is cut to 20,000 characters.
 When that leaves something out, all of it, with what commands printed, is in a file for that turn,
-in a folder only the user can open, deleted when the turn ends.
+in a folder only the user can open, deleted when the turn ends (an engine that crashes leaves it to
+the system's own cleaning of temporary files). Claude Code and Codex can read it. Whether Antigravity
+can in Plan mode, where Atlas refuses what it asks, wasn't tried.
 
 ## Considered options
 

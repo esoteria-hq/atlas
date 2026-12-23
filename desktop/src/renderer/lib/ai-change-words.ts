@@ -7,7 +7,7 @@ import { cap } from "./words";
 export const resetWords = (at: number, now: number): string =>
   nextWhenOf(at * 1000, new Date(now)).replace(/^today /, "");
 
-export function aiChangeWords(change: Omit<HistoryAiChange, "kind">, now: number): string {
+export function aiChangeWords(change: Omit<HistoryAiChange, "at">, now: number): string {
   const { ai, before, at_its_limit, until } = change;
   if (!at_its_limit) return `${cap(ai)} takes it from here`;
   return until !== null && until * 1000 > now

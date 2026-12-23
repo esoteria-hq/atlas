@@ -3,6 +3,7 @@
 import type {
   EventPayloads,
   HistoryComeback,
+  HistoryAiChange,
   HistoryPart,
   InfoCard,
   InflightRun,
@@ -25,11 +26,18 @@ import type {
 const isUnstoredCorrection = (part: ReplyPart): part is Correction =>
   part.kind === "correction" && part.messageId === null;
 
+/** A stored or snapshot reply's parts, with each change of AI before the part it says. */
+export function storedParts(parts: HistoryPart[], changes: HistoryAiChange[] = []): ReplyPart[] {
+  const shown = parts.map(storedPart);
+  for (const { at, ...change } of [...changes].reverse())
+    shown.splice(at, 0, { kind: "ai_change", ...change });
+  return shown;
+}
+
 /** A stored or snapshot part as the reply shows it; a step with no stored result is unfinished. */
 export function storedPart(part: HistoryPart): ReplyPart {
   switch (part.kind) {
     case "text":
-    case "ai_change":
       return part;
     case "correction":
       return {
@@ -109,7 +117,7 @@ export function partKey(part: ReplyPart): string | null {
 /** The streaming reply as the snapshot has it, keeping the user's corrections the engine hasn't
  * stored: the snapshot can't hold them. */
 export const withSnapshot = (reply: Reply, inflight: InflightRun): Reply => {
-  const stored = inflight.parts.map(storedPart);
+  const stored = storedParts(inflight.parts, inflight.ai_changes);
   const parts = inflight.waiting ? withWaitingStep(stored, inflight.waiting) : stored;
   const { thoughts, thoughtDetails } = snapshotThoughts(inflight.thoughts);
   return {
@@ -320,7 +328,7 @@ export function withRunEvent(reply: Reply, event: SessionEvent): Partial<Reply> 
         }),
       };
     case "ai.changed":
-      return withPart(reply, { kind: "ai_change", ...event.payload });
+      return { parts: [...reply.parts, { kind: "ai_change", ...event.payload }] };
     case "message.correction":
       return { parts: withCorrection(reply.parts, event.payload), ...movedOn(reply) };
     case "message.complete": {

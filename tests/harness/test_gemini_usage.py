@@ -117,7 +117,13 @@ def test_a_limit_with_no_reset_due_says_none(reset: str | None) -> None:
 async def test_the_reset_of_a_used_up_plan_is_the_last_of_its_used_up_limits(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    says = json.dumps(_said(("Gemini models", [_bucket("weekly", 0.0), _bucket("5h", 0.4)])))
-    _agy(tmp_path, monkeypatch, version="1.6.2", says=says)
+    """Another model's limit, days longer, is no reason to wait for it."""
+    sooner = {"reset_time": "2026-12-23T03:00:00Z"}
+    ours = ("Gemini models", [_bucket("weekly", 0.4), _bucket("5h", 0.0, **sooner)])
+    others = ("Claude and GPT models", [_bucket("weekly", 0.0)])
+    _agy(tmp_path, monkeypatch, version="1.6.2", says=json.dumps(_said(ours, others)))
 
-    assert await plan_usage.used_up_until("gemini", now=lambda: 100.0) == RESETS_AT
+    assert (
+        await plan_usage.used_up_until("gemini", now=lambda: 100.0)
+        == RESETS_AT - 5 * 86_400 + 10_800
+    )

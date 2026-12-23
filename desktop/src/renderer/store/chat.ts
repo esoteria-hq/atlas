@@ -95,8 +95,8 @@ export interface Chat {
    * of the area page it was started `from` or the result `card` attached to it, if any. */
   startNew(from?: StartedFrom | null, card?: AttachedCard | null, options?: NewChatOptions): void;
   /** Set per-chat model and reasoning effort overrides; updates locally and persists via
-   * `session.set_model` when a session already exists. */
-  setModel(modelOverride: string | null, effortOverride: Effort | null): Promise<void>;
+   * `session.set_model` when a session already exists; false when the engine didn't take them. */
+  setModel(modelOverride: string | null, effortOverride: Effort | null): Promise<boolean>;
   /** Detach any result card waiting on a fresh chat's composer. */
   detachCard(): void;
   /** Load the open session's messages before those shown (`ChatState.older`). */

@@ -50,6 +50,7 @@ from atlas.api.task_views import view as task_view
 from atlas.connections import campaign_controls
 from atlas.connections.reach import Using
 from atlas.devices.devices import Devices
+from atlas.harness.who_answers import PLAN_LABEL
 from atlas.integrations.cloud_computer import CloudComputer
 from atlas.integrations.providers import Providers
 from atlas.store import (
@@ -197,6 +198,18 @@ async def read_todos(connection: TaskConnection, params: TaskTodosParams) -> Tas
     )
 
 
+def _ask_the_plan_again(connection: TaskConnection, task: tasks.Task, *, now: float) -> None:
+    """The user may have raised the limit of the plan the task waits on, so it is asked again
+    whatever it said last. While they let their own key stand in, that answers instead."""
+    database = connection.database
+    waiting = plan_limit_waits.of(database, task)
+    if waiting is None or subscription_waterfall.active_paid_fallback(database, now=now):
+        return
+    for name, plan in PLAN_LABEL.items():
+        if plan == waiting.met.plan:
+            subscription_waterfall.clear_cooldown(database, name)
+
+
 async def go_on_at_reset(
     connection: TaskConnection, params: TaskGoOnAtResetParams
 ) -> TaskContinueResult:
@@ -227,8 +240,7 @@ async def continue_task(
         return TaskContinueResult(accepted=False)
     now = connection.accounts.clock().timestamp()
     if task.wait_reason == waits.PLAN_LIMIT:
-        # The user may have raised the limit: the plan is asked again, whatever it said last.
-        subscription_waterfall.clear_cooldowns(connection.database)
+        _ask_the_plan_again(connection, task, now=now)
     with transaction(connection.database):
         accepted = tasks.continue_task(connection.database, params.task_id, now=now)
         if accepted and task.wait_reason == waits.LOGIN_CARD:

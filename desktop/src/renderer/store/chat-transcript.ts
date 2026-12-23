@@ -155,7 +155,9 @@ export interface ReplyScreenRequest {
 }
 
 /** Where another AI took over from the last to answer in the chat. */
-export type AiChange = HistoryAiChange;
+export interface AiChange extends Omit<HistoryAiChange, "at"> {
+  kind: "ai_change";
+}
 
 export type ReplyPart =
   | ReplyText
@@ -544,6 +546,12 @@ export function createTranscript(connection: SocketConnectionState) {
           waiting: null,
         };
       });
+    },
+    /** Take away a streaming reply that has said nothing. */
+    dropEmptyReply() {
+      update(({ messages }) => ({
+        messages: messages.filter((each) => !isStreaming(each) || each.parts.length > 0),
+      }));
     },
     /** A line in the transcript saying what went wrong outside any reply. */
     sayFailed: (error: string) =>

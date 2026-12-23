@@ -161,10 +161,12 @@ def history_messages(
     change: AiChange | None = None
     for message in stored:
         if message.role == "assistant" and change is not None:
-            _reply_for(shown, message).parts.append(
-                HistoryAiChange(kind="ai_change", **asdict(change))
-            )
-        change = (ai_changes or {}).get(message.id)
+            reply = _reply_for(shown, message)
+            reply.ai_changes.append(HistoryAiChange(at=len(reply.parts), **asdict(change)))
+        # A message the run took in on the way doesn't come between the change and its answer.
+        if message.role != "user" or not message.display_metadata.out_of_band:
+            change = None
+        change = (ai_changes or {}).get(message.id, change)
         match message.role:
             case "user" if message.display_metadata.out_of_band:
                 reply = _reply_for(shown, message)

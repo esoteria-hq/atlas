@@ -40,6 +40,7 @@ export function runEventListener(
   {
     $chat,
     updateReply,
+    dropEmptyReply,
     endReply,
     markCompacted,
     updateCard,
@@ -217,6 +218,12 @@ export function runEventListener(
         if (showsRun()) {
           updateReply((reply) => withRunEvent(reply, event));
           const comeback = $chat.get().messages.find(isStreaming)?.comeback;
+          if (status === "yielded" && held) {
+            // The turn waits out a plan's limit, as the card under it says: what comes later is
+            // read with the chat again.
+            dropEmptyReply();
+            endReply("complete", null);
+          }
           if (status !== "yielded")
             endReply(status, status === "error" ? failed : null, (parts) =>
               endedParts(parts, event.payload),

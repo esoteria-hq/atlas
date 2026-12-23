@@ -18,7 +18,8 @@ from atlas.harness import (
 from atlas.harness.events import MessageComplete, RunEvent, SubscriptionFallback
 from atlas.harness.model_errors import ModelError, PlanLimitFailover, PlanLimitHit
 from atlas.harness.who_answers import PLAN_LABEL, noted
-from atlas.store import model_holds, model_keys
+from atlas.store import model_holds, model_keys, tasks
+from atlas.store import sessions as stored_sessions
 from atlas.store import subscription_waterfall as store
 from atlas.store.model_keys import SubscriptionName
 from atlas.store.plan_limit_waits import PlanLimit
@@ -62,17 +63,33 @@ def answers_for(
     return tuple(sorted(connected, key=lambda each: each != name))
 
 
-def _for_every_chat(database: sqlite3.Connection | None) -> tuple[SubscriptionName, ...]:
-    """The plans that may answer a chat that picked none of its own, in order."""
+def _in_order(database: sqlite3.Connection | None) -> tuple[SubscriptionName, ...]:
+    """The plans that may answer a call that names none itself, in order."""
     connected = connected_subscriptions(database)
-    return answers_for(connected[0], connected) if connected else ()
+    return answers_for(_asked_first(database, connected), connected) if connected else ()
+
+
+def _asked_first(
+    database: sqlite3.Connection | None, connected: tuple[SubscriptionName, ...]
+) -> SubscriptionName:
+    """The user's primary plan. Where Atlas may not switch by itself, a chat the user moved to
+    another plan takes its Subagents and side calls along, so none waits on the plan it left."""
+    task_id = stored_sessions.model_task_context.get()
+    if database is None or task_id is None or at_plan_limit() == "switch":
+        return connected[0]
+    task = tasks.find(database, task_id)
+    chat = tasks.root(database, task).session_id if task is not None else ""
+    found = stored_sessions.find_session(database, chat)
+    picked = found.model_override if found is not None else None
+    plan = subscription_choice.plan_of(picked) if picked else None
+    return plan if plan is not None and plan in connected else connected[0]
 
 
 def ordered_subscriptions(
     database: sqlite3.Connection | None, *, now: float
 ) -> tuple[SubscriptionName, ...]:
     """Non-cooling-down connected $0 subscriptions in priority order."""
-    connected = _for_every_chat(database)
+    connected = _in_order(database)
     if not connected or database is None:
         return connected
     cooldowns = store.active_cooldowns(database, now=now)
@@ -81,7 +98,7 @@ def ordered_subscriptions(
 
 def active_fallback(database: sqlite3.Connection | None, *, now: float) -> ActiveFallback | None:
     """Active $0 failover state when primary is cooling down and backup is ready to serve."""
-    connected = _for_every_chat(database)
+    connected = _in_order(database)
     if len(connected) < 2 or database is None:
         return None
     primary, backup = connected[0], connected[1]
@@ -93,7 +110,7 @@ def active_fallback(database: sqlite3.Connection | None, *, now: float) -> Activ
 
 def earliest_reset(database: sqlite3.Connection | None, *, now: float) -> float | None:
     """Earliest effective reset time among active cooldowns of connected subscriptions."""
-    connected = _for_every_chat(database)
+    connected = _in_order(database)
     if not connected or database is None:
         return None
     cooldowns = store.active_cooldowns(database, now=now)
@@ -103,7 +120,7 @@ def earliest_reset(database: sqlite3.Connection | None, *, now: float) -> float 
 
 def all_limited(database: sqlite3.Connection | None, *, now: float) -> bool:
     """Whether at least one subscription is connected and every connected one is cooling down."""
-    connected = _for_every_chat(database)
+    connected = _in_order(database)
     if not connected or database is None:
         return False
     return not ordered_subscriptions(database, now=now)
@@ -125,7 +142,7 @@ def _all_limited_words(
     connected: tuple[SubscriptionName, ...] | None = None,
 ) -> str:
     """Plain words when every connected $0 subscription is at its usage limit."""
-    active = connected if connected is not None else _for_every_chat(database)
+    active = connected if connected is not None else _in_order(database)
     if len(active) >= 2:
         return (
             "Both your Claude and ChatGPT subscriptions have reached their usage limits for now."
@@ -160,7 +177,7 @@ def turns(
             return None
     if _paid_fallback_active(run.connection, now=now):
         return None
-    return _waterfall_turns(run, offered, request, answers_for(connected[0], connected))
+    return _waterfall_turns(run, offered, request, _in_order(run.connection))
 
 
 async def _waterfall_turns(
@@ -177,6 +194,10 @@ async def _waterfall_turns(
     if not candidates:
         first = min(connected, key=lambda name: cooldowns[name].effective_reset())
         resets_at = cooldowns[first].effective_reset()
+        # What the user reads is when the plan said, never Atlas's own guess at it.
+        met = PlanLimit(
+            label(first), _all_limited_words(run.connection, connected), cooldowns[first].resets_at
+        )
         words = _all_limited_words(run.connection, connected)
         model_holds.noted(
             run.connection,
@@ -187,7 +208,6 @@ async def _waterfall_turns(
             kind="plan_limit",
             resets_at=resets_at,
         )
-        met = PlanLimit(label(first), words, resets_at)
         if waiting := plan_limit.waits(run, Usage(), met):
             yield waiting
             return

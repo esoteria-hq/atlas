@@ -240,11 +240,13 @@ class HistoryScreenRequest(ScreenRequestedPayload):
 
 
 class HistoryAiChange(BaseModel):
-    """Where another AI took over from the last to answer in the chat."""
+    """Where in a reply another AI took over from the last to answer in the chat: before its part
+    `at`. Beside the parts and not one of them, as a desktop of an earlier release draws every part
+    it is given."""
 
     model_config = ConfigDict(extra="forbid")
 
-    kind: Literal["ai_change"]
+    at: int
     ai: str = Field(description='As the user knows it: "ChatGPT", "Codex", "your OpenAI key".')
     before: str
     at_its_limit: bool = Field(description="`before` was used up, which is why.")
@@ -255,7 +257,6 @@ type HistoryPart = (
     HistoryText
     | HistoryToolStep
     | HistoryCorrection
-    | HistoryAiChange
     | HistoryApproval
     | HistorySentMessage
     | HistoryInfoCards
@@ -320,6 +321,7 @@ class HistoryMessage(BaseModel):
         description="The files the user sent with it; a reply has none.",
     )
     rating: ReplyRating | None = None
+    ai_changes: list[HistoryAiChange] = Field(default_factory=list[HistoryAiChange])
     call_ids: list[str] = Field(
         default_factory=list[str],
         description=(

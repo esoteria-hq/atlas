@@ -7738,8 +7738,8 @@ export interface ReasoningThoughtPayload {
 }
 
 /**
- * Another AI answers from here on than the last to answer in the chat: where session.history
- * has its `ai_change` part.
+ * Another AI answers from here on than the last to answer in the chat: session.history has it
+ * in the reply's `ai_changes`.
  */
 export interface AiChangedPayload {
   /** As the user knows it: "ChatGPT", "Codex", "your OpenAI key". */
@@ -7828,9 +7828,10 @@ export interface MessageCompletePayload {
    */
   reason?: RunFailure | null;
   /**
-   * Set only with status error: the run's task waits for a model nobody can call and goes on by
-   * itself once it works, so the reply comes later rather than failing (a chat says "Atlas will
-   * answer this once its model is back."). A Compose press is never held.
+   * With status error: the run's task waits for a model nobody can call and goes on by itself once
+   * it works, so the reply comes later rather than failing (a chat says "Atlas will answer this
+   * once its model is back."). A Compose press is never held. With status yielded: it waits out a
+   * plan's limit (the task's `plan_limit`), so nothing more of it comes until then.
    */
   held?: boolean;
   usage: RunUsage;
@@ -11776,10 +11777,12 @@ export interface ModelKeySwapSubscriptionsParams {
 
 /**
  * Explicitly allow Atlas to use the saved paid API key while connected $0 subscriptions are
- * at their usage limits, automatically expiring once a subscription resets.
+ * at their usage limits, automatically expiring once a subscription resets. `task_id`: the turn
+ * the user pressed it for, the one chat waiting on a limit that goes on now; with none, all do.
  */
 export interface ModelKeyApprovePaidFallbackParams {
   request_key?: string | null;
+  task_id?: string | null;
 }
 
 /** Stop using the saved paid API key as a fallback for limited subscriptions. */
@@ -15218,6 +15221,7 @@ export interface InflightRun {
   text: string;
   parts: HistoryPart[];
   waiting: ToolWaitingPayload | null;
+  ai_changes?: HistoryAiChange[];
   /** Its tool calls it shows no step for, by id, as session.history's `call_ids`. */
   call_ids?: string[];
   /** What the Status line says now, as status_line.set last said; null when it says nothing. */
@@ -16028,9 +16032,13 @@ export interface HistoryScreenRequest {
   kind: "screen_request";
 }
 
-/** Where another AI took over from the last to answer in the chat. */
+/**
+ * Where in a reply another AI took over from the last to answer in the chat: before its part
+ * `at`. Beside the parts and not one of them, as a desktop of an earlier release draws every part
+ * it is given.
+ */
 export interface HistoryAiChange {
-  kind: "ai_change";
+  at: number;
   /** As the user knows it: "ChatGPT", "Codex", "your OpenAI key". */
   ai: string;
   before: string;
@@ -16044,7 +16052,6 @@ export type HistoryPart =
   | HistoryText
   | HistoryToolStep
   | HistoryCorrection
-  | HistoryAiChange
   | HistoryApproval
   | HistorySentMessage
   | HistoryInfoCards
@@ -16097,6 +16104,7 @@ export interface HistoryMessage {
   /** The files the user sent with it; a reply has none. */
   files?: MessageFileView[];
   rating?: ReplyRating | null;
+  ai_changes?: HistoryAiChange[];
   /**
    * A reply's tool calls it shows no step for (a chat's run, which talks through SendToUser), by
    * id: where a Connect card or Secure Form one of them asked for sits.

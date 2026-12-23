@@ -1,7 +1,10 @@
-"""Where in a chat another AI took over from the last to answer there, and why."""
+"""Where in a chat another AI took over from the last to answer there, and why. Worked out from
+which AI answered after each message the chat still has, so an answer edited away or asked for
+again leaves no note of its own behind."""
 
+import json
 import sqlite3
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from atlas.store.db import transaction
@@ -19,6 +22,9 @@ class AiChange:
     until: float | None = None
 
 
+type _Row = tuple[int, str, str | None, str]
+
+
 def answered(
     database: sqlite3.Connection,
     session_id: str,
@@ -31,28 +37,18 @@ def answered(
     """Record that `ai` answers in the chat from the message `after` on. The change, when another
     answered last, or none has yet and `ai` answers `instead_of` the one asked. `limits`: those
     used up now, and until when."""
-    row = database.execute(
-        "SELECT ai FROM answering_ai WHERE session_id = ?", (session_id,)
-    ).fetchone()
-    before = str(row[0]) if row is not None else instead_of
-    if row is not None and before == ai:
+    earlier = [row for row in _rows(database, session_id) if row[0] <= after]
+    if earlier and earlier[-1][1] == ai:
         return None
+    row: _Row = (after, ai, instead_of, json.dumps(limits))
     with transaction(database):
         database.execute(
-            "INSERT INTO answering_ai (session_id, ai) VALUES (?, ?)"
-            " ON CONFLICT (session_id) DO UPDATE SET ai = excluded.ai",
-            (session_id, ai),
+            "INSERT OR REPLACE INTO ai_answers"
+            " (after_message_id, session_id, ai, instead_of, used_up)"
+            " SELECT id, session_id, ?, ?, ? FROM messages WHERE id = ? AND session_id = ?",
+            (ai, instead_of, row[3], after, session_id),
         )
-        if before is None or before == ai:
-            return None
-        change = AiChange(ai, before, before in limits, limits.get(before))
-        database.execute(
-            "INSERT OR REPLACE INTO ai_changes"
-            " (after_message_id, session_id, ai, before, at_its_limit, until)"
-            " VALUES (?, ?, ?, ?, ?, ?)",
-            (after, session_id, ai, before, change.at_its_limit, change.until),
-        )
-    return change
+    return _changes([*(each for each in earlier if each[0] < after), row]).get(after)
 
 
 def newest_message(database: sqlite3.Connection, session_id: str) -> int:
@@ -65,11 +61,26 @@ def newest_message(database: sqlite3.Connection, session_id: str) -> int:
 
 def in_chat(database: sqlite3.Connection, session_id: str) -> dict[int, AiChange]:
     """The chat's changes, by the message each came after."""
-    return {
-        after: AiChange(ai, before, bool(at_its_limit), until)
-        for after, ai, before, at_its_limit, until in database.execute(
-            "SELECT after_message_id, ai, before, at_its_limit, until FROM ai_changes"
-            " WHERE session_id = ?",
-            (session_id,),
-        )
-    }
+    return _changes(_rows(database, session_id))
+
+
+def _rows(database: sqlite3.Connection, session_id: str) -> list[_Row]:
+    return database.execute(
+        "SELECT after_message_id, ai, instead_of, used_up FROM ai_answers"
+        " JOIN messages ON messages.id = after_message_id"
+        " WHERE ai_answers.session_id = ? AND (active = 1 OR compacted = 1)"
+        " ORDER BY after_message_id",
+        (session_id,),
+    ).fetchall()
+
+
+def _changes(rows: Iterable[_Row]) -> dict[int, AiChange]:
+    found: dict[int, AiChange] = {}
+    last: str | None = None
+    for after, ai, instead_of, used_up in rows:
+        before = last or instead_of
+        if before is not None and before != ai:
+            limits: dict[str, float | None] = json.loads(used_up)
+            found[after] = AiChange(ai, before, before in limits, limits.get(before))
+        last = ai
+    return found

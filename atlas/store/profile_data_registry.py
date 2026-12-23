@@ -185,7 +185,7 @@ TABLE_RETENTION: dict[str, RetentionKind] = _build_table_retention(
         """
         allowed_recipient_choices approval_attention approval_decisions approvals
         auto_review_blocks card_cancellations card_expiries card_redrafts checked_tries
-        ai_changes answering_ai code_program_sessions code_session_grants code_sessions
+        ai_answers code_program_sessions code_session_grants code_sessions
         code_turn_checkpoints connect_cards draft_rule_choices
         failed_card_dismissals
         info_card_ids kept_on_stop_cards mcp_app_cards memory_upkeep_read message_file_transcripts

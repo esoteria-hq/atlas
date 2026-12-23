@@ -52,18 +52,18 @@ def plans(
     codex_app_server.use_server(None)
 
 
-def _choose(rpc: Rpc, choice: str) -> None:
+def choose(rpc: Rpc, choice: str) -> None:
     shown = rpc.call("model_key.set_at_limit", {"request_key": choice, "at_limit": choice})
     assert shown["waterfall"]["at_limit"] == choice
 
 
-def _asked(rpc: Rpc, words: str = "Who is Dana?") -> tuple[str, str]:
+def asked(rpc: Rpc, words: str = "Who is Dana?") -> tuple[str, str]:
     """A direct chat's first message: how its run ended, and the chat."""
     session = rpc.call("session.create", {"chat_mode": "direct"})["session_id"]
     return rpc.submit(session, words)[-1]["payload"]["status"], session
 
 
-def _task(rpc: Rpc, session: str) -> Json:
+def task_in(rpc: Rpc, session: str) -> Json:
     [task] = rpc.call("task.list", {"session_id": session})["tasks"]
     return task
 
@@ -76,7 +76,7 @@ def test_by_default_another_plan_answers(
     codex.turn(fake_codex.Step("ChatGPT answers."))
 
     assert rpc.call("model_key.get")["waterfall"]["at_limit"] == "switch"
-    assert _asked(rpc)[0] == "complete"
+    assert asked(rpc)[0] == "complete"
 
 
 def test_the_chat_keeps_where_another_plan_took_over_and_why(
@@ -96,12 +96,11 @@ def test_the_chat_keeps_where_another_plan_took_over_and_why(
     change = {"ai": "ChatGPT", "before": "Claude", "at_its_limit": True, "until": resets}
     assert [e["payload"] for e in second if e["type"] == "ai.changed"] == [change]
     assert not [e for e in third if e["type"] == "ai.changed"]
-    replies = [
-        [part["kind"] for part in message["parts"]]
-        for message in rpc.call("session.history", {"session_id": session})["messages"]
-        if message["role"] == "atlas"
-    ]
-    assert replies == [["text"], ["ai_change", "text"], ["text"]]
+    history = rpc.call("session.history", {"session_id": session})["messages"]
+    replies = [message for message in history if message["role"] == "atlas"]
+    # Beside the parts: a desktop of an earlier release draws every part it is given.
+    assert [[part["kind"] for part in each["parts"]] for each in replies] == [["text"]] * 3
+    assert [each["ai_changes"] for each in replies] == [[], [{"at": 0, **change}], []]
 
 
 def test_with_every_plan_used_up_the_chat_waits_for_the_first_to_reset(
@@ -111,9 +110,9 @@ def test_with_every_plan_used_up_the_chat_waits_for_the_first_to_reset(
     first = clock.now + timedelta(hours=1)
     claude.at_its_limit((clock.now + timedelta(hours=2)).timestamp())
     codex.at_its_limit(first.timestamp())
-    status, session = _asked(rpc)
+    status, session = asked(rpc)
 
-    waits = _task(rpc, session)["plan_limit"]
+    waits = task_in(rpc, session)["plan_limit"]
     assert status == "yielded"
     assert (waits["plan"], waits["resets_at"]) == ("ChatGPT", first.timestamp())
     assert waits["goes_on_at"] == first.timestamp()
@@ -138,15 +137,15 @@ def test_the_wait_is_for_the_first_plan_back_whichever_was_tried_last(
     first = clock.now + timedelta(minutes=5)
     claude.at_its_limit(first.timestamp())
     codex.at_its_limit((clock.now + timedelta(days=3)).timestamp())
-    _, session = _asked(rpc)
+    _, session = asked(rpc)
 
-    waits = _task(rpc, session)["plan_limit"]
+    waits = task_in(rpc, session)["plan_limit"]
 
     assert (waits["plan"], waits["goes_on_at"]) == ("Claude", first.timestamp())
     claude.plan_resets()
     claude.turn(fake_claude.Step("Dana runs sales."))
     clock.now = first + timedelta(seconds=5)
-    done = until_status(rpc, _task(rpc, session)["id"], "completed", "failed")
+    done = until_status(rpc, task_in(rpc, session)["id"], "completed", "failed")
     assert done["status"] == "completed"
 
 
@@ -154,14 +153,14 @@ def test_told_to_wait_atlas_sends_nothing_to_the_other_plan(
     rpc: Rpc, plans: tuple[FakeClaude, FakeCodex], clock: MovableClock
 ) -> None:
     claude, codex = plans
-    _choose(rpc, "wait")
+    choose(rpc, "wait")
     resets = (clock.now + timedelta(hours=2)).timestamp()
     claude.at_its_limit(resets)
 
-    status, session = _asked(rpc)
+    status, session = asked(rpc)
 
     assert status == "yielded" and codex.runs == [] and codex.calls == []
-    assert _task(rpc, session)["plan_limit"]["goes_on_at"] >= resets
+    assert task_in(rpc, session)["plan_limit"]["goes_on_at"] >= resets
     assert rpc.call("model_key.get")["waterfall"]["active_fallback"] is None
 
 
@@ -172,11 +171,11 @@ def test_told_to_ask_the_chat_waits_until_the_user_says_to_wait(
     fake_openai: FakeOpenAI,
 ) -> None:
     claude, codex = plans
-    _choose(rpc, "ask")
+    choose(rpc, "ask")
     resets = clock.now + timedelta(hours=2)
     claude.at_its_limit(resets.timestamp())
-    status, session = _asked(rpc)
-    task = _task(rpc, session)
+    status, session = asked(rpc)
+    task = task_in(rpc, session)
     assert status == "yielded" and codex.runs == []
     assert (task["plan_limit"]["resets_at"], task["plan_limit"]["goes_on_at"]) == (
         resets.timestamp(),
@@ -186,7 +185,7 @@ def test_told_to_ask_the_chat_waits_until_the_user_says_to_wait(
     said = rpc.call("task.go_on_at_reset", {"request_key": "wait", "task_id": task["id"]})
 
     assert said == {"accepted": True}
-    assert _task(rpc, session)["plan_limit"]["goes_on_at"] == resets.timestamp()
+    assert task_in(rpc, session)["plan_limit"]["goes_on_at"] == resets.timestamp()
     claude.plan_resets()
     claude.turn(fake_claude.Step("Dana runs sales."))
     clock.now = resets + timedelta(minutes=2)
@@ -198,10 +197,10 @@ def test_given_another_plans_model_a_waiting_chat_goes_on_at_once(
     rpc: Rpc, plans: tuple[FakeClaude, FakeCodex], clock: MovableClock
 ) -> None:
     claude, codex = plans
-    _choose(rpc, "ask")
+    choose(rpc, "ask")
     claude.at_its_limit((clock.now + timedelta(hours=2)).timestamp())
-    _, session = _asked(rpc)
-    task = _task(rpc, session)
+    _, session = asked(rpc)
+    task = task_in(rpc, session)
     codex.turn(fake_codex.Step("ChatGPT carries on."))
 
     rpc.call(
@@ -218,10 +217,10 @@ def test_try_again_asks_the_plan_whatever_it_said_last(
 ) -> None:
     """A user who raised their limit doesn't wait for a reset that no longer matters."""
     claude, _ = plans
-    _choose(rpc, "ask")
+    choose(rpc, "ask")
     claude.at_its_limit((clock.now + timedelta(days=3)).timestamp())
-    _, session = _asked(rpc)
-    task = _task(rpc, session)
+    _, session = asked(rpc)
+    task = task_in(rpc, session)
     claude.plan_resets()
     claude.turn(fake_claude.Step("Dana runs sales."))
 
@@ -234,18 +233,18 @@ def test_stopping_a_waiting_chat_ends_the_wait(
     rpc: Rpc, plans: tuple[FakeClaude, FakeCodex], clock: MovableClock, fake_openai: FakeOpenAI
 ) -> None:
     claude, _ = plans
-    _choose(rpc, "wait")
+    choose(rpc, "wait")
     resets = clock.now + timedelta(hours=2)
     claude.at_its_limit(resets.timestamp())
-    _, session = _asked(rpc)
-    task = _task(rpc, session)
+    _, session = asked(rpc)
+    task = task_in(rpc, session)
 
     rpc.call("task.stop", {"request_key": "stop", "task_id": task["id"]})
     claude.plan_resets()
     clock.now = resets + timedelta(minutes=2)
     engine_passes(fake_openai)
 
-    stopped = _task(rpc, session)
+    stopped = task_in(rpc, session)
     assert (stopped["status"], stopped["plan_limit"]) == ("stopped", None)
     assert len(claude.sessions) == 1
 

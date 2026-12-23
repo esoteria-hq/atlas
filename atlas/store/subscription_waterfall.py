@@ -221,12 +221,6 @@ def clear_cooldown(database: sqlite3.Connection, name: SubscriptionName) -> None
         database.execute("DELETE FROM subscription_cooldown WHERE name = ?", (name,))
 
 
-def clear_cooldowns(database: sqlite3.Connection) -> None:
-    """Forget every plan's limit, as when the user asks for another try."""
-    with transaction(database):
-        database.execute("DELETE FROM subscription_cooldown")
-
-
 def active_cooldown(
     database: sqlite3.Connection, name: SubscriptionName, *, now: float
 ) -> Cooldown | None:

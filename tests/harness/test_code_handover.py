@@ -29,6 +29,7 @@ from atlas.store.sessions import (
     StoredMessage,
     ToolCall,
     active_history,
+    add_message,
     create_session,
 )
 
@@ -211,6 +212,12 @@ class Chat:
     def waiting(self) -> plan_limit_waits.LimitWait | None:
         task = tasks.latest_top_level(self.database, "c")
         return plan_limit_waits.of(self.database, task) if task is not None else None
+
+    def stop(self) -> None:
+        task = tasks.latest_top_level(self.database, "c")
+        assert task is not None
+        tasks.stop(self.database, task.id, now=NOW.timestamp())
+        self._agent.stop_descendants(task.id)
 
     async def ask(self, words: str) -> MessageComplete:
         """Send a message as the app does: one the chat's turn waits through carries it on."""
@@ -627,3 +634,68 @@ async def test_the_chat_keeps_where_another_program_took_over(
     assert [each.change for each in chat.events if isinstance(each, AiChanged)] == [
         AiChange("Claude Code", "Codex")
     ]
+
+
+async def test_stop_works_while_the_plan_is_asked_when_it_resets(
+    chat: Chat, programs: Programs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def stopped_meanwhile(*_: object, **__: object) -> None:
+        chat.stop()
+
+    monkeypatch.setattr(plan_usage, "used_up_until", stopped_meanwhile)
+    programs.says("claude", "limit half way")
+
+    assert (await chat.ask("Fix the totals")).status == "interrupted"
+    assert chat.waiting is None
+
+
+async def test_a_program_picked_while_the_plan_is_asked_is_not_left_waiting(
+    chat: Chat, programs: Programs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def switched_meanwhile(*_: object, **__: object) -> float:
+        chat.switch("codex")
+        return NOW.timestamp() + 3 * 86_400
+
+    monkeypatch.setattr(plan_usage, "used_up_until", switched_meanwhile)
+    programs.says("claude", "limit half way")
+
+    assert (await chat.ask("Fix the totals")).status == "yielded"
+
+    waiting = chat.waiting
+    assert waiting is not None and waiting.goes_on_at is not None
+    assert waiting.goes_on_at <= NOW.timestamp() + 60
+
+
+async def test_a_record_that_cannot_be_deleted_loses_none_of_the_turn(
+    chat: Chat, programs: Programs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On Windows a file still open can't be."""
+
+    def in_use(*_: object, **__: object) -> None:
+        raise PermissionError(13, "in use")
+
+    await chat.ask("Fix the totals")
+    chat.switch("codex")
+    with monkeypatch.context() as held:
+        held.setattr("os.unlink", in_use)
+        held.setattr("os.rmdir", in_use)
+        done = await chat.ask("Go on")
+
+    assert done.status == "complete"
+    assert active_history(chat.database, "c")[-1].message.content == "Codex: rounded it."
+
+
+async def test_a_turn_whose_ask_was_compressed_goes_on_from_its_own_words(
+    chat: Chat, programs: Programs
+) -> None:
+    programs.says("claude", "limit")
+    await chat.ask("Fix the totals")
+    message = active_history(chat.database, "c")[0]
+    summary = Message("user", "Earlier they talked of taxes.", summary=True)
+    chat.database.execute("UPDATE messages SET active = 0 WHERE id = ?", (message.id,))
+    add_message(chat.database, "c", summary, now=NOW.timestamp())
+    chat.switch("codex")
+
+    await chat.go_on()
+
+    assert "The user now asks:\n\nEarlier they" not in programs.turns[1]["told"]

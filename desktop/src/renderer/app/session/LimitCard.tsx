@@ -35,6 +35,7 @@ import { Button } from "../../components/ui/button";
 import { resetWords } from "../../lib/ai-change-words";
 import { attempt } from "../../lib/attempt";
 import { useNow } from "../../lib/use-now";
+import { cap } from "../../lib/words";
 import { useNavigator } from "../../store/nav";
 import { useChatStores } from "./chat-context";
 import { useSessionId } from "./FileCards";
@@ -61,8 +62,9 @@ function useOtherPrograms(sessionId: string | null, harness: string | null): rea
   const update = useCodeSessionUpdate();
   const offered = harness !== null;
   const installed = useCodeHarnesses(sessionId, offered).data ?? [];
-  const plans = usePlanUsage(["claude", "chatgpt", "gemini"], offered)?.plans ?? [];
-  if (!sessionId || harness === null) return [];
+  const plans = usePlanUsage(["claude", "chatgpt", "gemini"], offered)?.plans;
+  // Offered only once it is known which has room.
+  if (!sessionId || harness === null || !plans) return [];
   const chats = plans.filter((plan) => plan.role !== "program");
   const hasRoom = (id: string) =>
     id === "atlas"
@@ -78,7 +80,7 @@ function useOtherPrograms(sessionId: string | null, harness: string | null): rea
 }
 
 /** What else a chat can answer on: the user's other plan, their own key, or a plan to add. */
-function useOtherAnswers(limited: string, asked: boolean) {
+function useOtherAnswers(task: TaskView, limited: string, asked: boolean) {
   const engine = useEngine();
   const queries = useQueryClient();
   const navigator = useNavigator();
@@ -108,7 +110,10 @@ function useOtherAnswers(limited: string, asked: boolean) {
       return [
         {
           label: `Carry on with ${PLAN_NAME[name]}`,
-          go: async () => chat.setModel(await modelOn(name), effortOverride),
+          go: async () => {
+            if (!(await chat.setModel(await modelOn(name), effortOverride)))
+              throw new Error(`Atlas couldn't switch to ${PLAN_NAME[name]}. Try again.`);
+          },
         },
       ];
     });
@@ -122,7 +127,7 @@ function useOtherAnswers(limited: string, asked: boolean) {
     ways.push({
       label: `Use ${keyName} API key`,
       go: async () => {
-        const done = await engine.once("model_key.approve_paid_fallback", {});
+        const done = await engine.once("model_key.approve_paid_fallback", { task_id: task.id });
         if (done instanceof AlreadyDone) void queries.invalidateQueries({ queryKey: MODEL_KEY });
         else queries.setQueryData(MODEL_KEY, done);
       },
@@ -152,7 +157,7 @@ export function LimitCard({
   const bound = useCodeSession(sessionId);
   const program = bound.data && (bound.data.harness || "atlas") !== "atlas";
   const programs = useOtherPrograms(sessionId, program ? (bound.data?.harness ?? null) : null);
-  const answers = useOtherAnswers(waits.plan, bound.isFetched && !program);
+  const answers = useOtherAnswers(task, waits.plan, bound.isFetched && !program);
   const act = async (go: () => Promise<unknown>) => {
     setBusy(true);
     setProblem(null);
@@ -163,6 +168,7 @@ export function LimitCard({
   };
 
   const task_id = task.id;
+  const heading = `${cap(waits.plan)} is at its limit`;
   const resets = waits.resets_at !== null ? resetWords(waits.resets_at, now) : null;
   const byItself = waits.goes_on_at !== null;
   const wait: Way | null =
@@ -179,14 +185,14 @@ export function LimitCard({
   const rest = ways.filter((way) => way !== main).reverse();
 
   return (
-    <CardFrame id={task.id} label={`${waits.plan} is at its limit`} compact>
+    <CardFrame id={task.id} label={heading} compact>
       <CardHead
         icon="clock"
         kind={CARD_KIND.limit}
         tag={<CardStatePill state={{ word: byItself ? "Waiting" : "Paused", tone: "stopped" }} />}
       />
       <div className="flex flex-col gap-0.5">
-        <CardHeading>{waits.plan} is at its limit</CardHeading>
+        <CardHeading>{heading}</CardHeading>
         <p className="m-0 text-meta text-ink-2">{limitWords(waits, resets)}</p>
         {answers.keyName && (
           <p className="m-0 text-meta text-ink-3">

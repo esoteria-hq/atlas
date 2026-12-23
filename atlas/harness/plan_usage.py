@@ -93,15 +93,17 @@ async def read(
 
 async def used_up_until(name: PlanName, *, now: Callable[[], float]) -> float | None:
     """When the plan the program on this computer is signed in to can be used again, asked anew:
-    the last reset among its limits used up. None when it can't say, or none is."""
+    the last reset among its limits used up that hold for every model, or else the first among those
+    for one model alone, as which it ran on isn't known here. None when it can't say, or none is."""
     _last.pop((name, "program"), None)
     reading = await read(name, "program", now=now)
     ends = [
-        each.resets_at
+        (each.model, each.resets_at)
         for each in (reading.windows if reading is not None else ())
         if each.used_percent >= 100 and each.resets_at is not None and each.resets_at > now()
     ]
-    return max(ends) if ends else None
+    for_all = [at for model, at in ends if model is None]
+    return max(for_all) if for_all else min((at for _, at in ends), default=None)
 
 
 async def _read(key: _Key, sign_in: ClaudeSignIn, *, now: Callable[[], float]) -> Reading | None:

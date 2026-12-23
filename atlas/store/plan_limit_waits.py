@@ -2,8 +2,10 @@
 
 import random
 import sqlite3
+from collections.abc import Collection
 from dataclasses import dataclass
 
+from atlas.config_plan_limit import AtPlanLimit
 from atlas.store import task_progress, tasks, waits
 from atlas.store.db import transaction
 
@@ -42,14 +44,18 @@ def wait(
 ) -> bool:
     """Leave the task waiting on `met`, to go on by itself once it resets (within a minute of it,
     with `spread`, so that not all of the user's work starts at once), or with `by_itself` false
-    once the user says. False when the task no longer owns its run."""
+    once the user says, unless they chose to wait this turn out already. False when the task no
+    longer owns its run."""
     with transaction(database):
         jitter = random.random if spread else _none
         if not task_progress.wait_for_plan(
             database, task, now=now, resets_at=met.resets_at, jitter=jitter
         ):
             return False
-        if not by_itself:
+        chosen = database.execute(
+            "SELECT 1 FROM plan_limit_waits WHERE task_id = ? AND user_waits = 1", (task.id,)
+        ).fetchone()
+        if not by_itself and chosen is None:
             task_progress.reset_retry(database, task.id)
         database.execute(
             "INSERT INTO plan_limit_waits (task_id, plan, said, resets_at, met_at)"
@@ -96,12 +102,17 @@ def go_on_at_the_reset(database: sqlite3.Connection, task: tasks.Task) -> bool:
     if waiting is None or waiting.met.resets_at is None:
         return False
     with transaction(database):
-        database.execute(
-            "INSERT INTO task_retries (task_id, attempts, next_at) VALUES (?, 1, ?)"
-            " ON CONFLICT (task_id) DO UPDATE SET next_at = excluded.next_at",
-            (task.id, waiting.met.resets_at),
-        )
+        _go_on_at(database, task.id, waiting.met.resets_at)
+        database.execute("UPDATE plan_limit_waits SET user_waits = 1 WHERE task_id = ?", (task.id,))
     return True
+
+
+def _go_on_at(database: sqlite3.Connection, task_id: str, at: float) -> None:
+    database.execute(
+        "INSERT INTO task_retries (task_id, attempts, next_at) VALUES (?, 1, ?)"
+        " ON CONFLICT (task_id) DO UPDATE SET next_at = excluded.next_at",
+        (task_id, at),
+    )
 
 
 def go_on_now(database: sqlite3.Connection, session_id: str, *, now: float) -> bool:
@@ -110,7 +121,47 @@ def go_on_now(database: sqlite3.Connection, session_id: str, *, now: float) -> b
     task = tasks.latest_top_level(database, session_id)
     if task is None or task.status != "waiting" or task.wait_reason != waits.PLAN_LIMIT:
         return False
-    with transaction(database):
-        task_progress.reset_retry(database, task.id)
-        tasks.wake_waiting(database, [task.id], waits.PLAN_LIMIT, now=now)
+    _wake(database, task.id, now=now)
     return True
+
+
+def _wake(database: sqlite3.Connection, task_id: str, *, now: float) -> None:
+    with transaction(database):
+        task_progress.reset_retry(database, task_id)
+        database.execute("UPDATE plan_limit_waits SET user_waits = 0 WHERE task_id = ?", (task_id,))
+        tasks.wake_waiting(database, [task_id], waits.PLAN_LIMIT, now=now)
+
+
+_WAITING = (
+    "FROM plan_limit_waits JOIN tasks ON tasks.id = task_id"
+    " LEFT JOIN task_retries USING (task_id)"
+    f" WHERE status = 'waiting' AND wait_reason = '{waits.PLAN_LIMIT}' AND stop_requested = 0"
+)
+
+
+def on_the_user(database: sqlite3.Connection) -> set[str]:
+    """The tasks waiting for the user to say how to go on: nothing else will wake them."""
+    return {row[0] for row in database.execute(f"SELECT task_id {_WAITING} AND next_at IS NULL")}
+
+
+def chats(database: sqlite3.Connection) -> set[str]:
+    """The chats' own turns waiting on a limit, scheduled or not."""
+    rows = database.execute(f"SELECT task_id {_WAITING} AND trigger = 'chat' AND parent_id IS NULL")
+    return {row[0] for row in rows}
+
+
+def choice_made(
+    database: sqlite3.Connection, choice: AtPlanLimit, plans: Collection[str], *, now: float
+) -> None:
+    """The user changed what happens at a limit, so what waits follows it: told to switch, a turn
+    on one of `plans` tries the others now; told either that or to wait, one that waited for the
+    user goes on at the reset."""
+    if choice == "ask":
+        return
+    found = database.execute(f"SELECT task_id, plan, resets_at, next_at {_WAITING}").fetchall()
+    for task_id, plan, resets_at, next_at in found:
+        if choice == "switch" and plan in plans:
+            _wake(database, task_id, now=now)
+        elif next_at is None and resets_at is not None:
+            with transaction(database):
+                _go_on_at(database, task_id, resets_at)

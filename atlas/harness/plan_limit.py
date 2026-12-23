@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from atlas.config_plan_limit import at_plan_limit
 from atlas.harness.events import MessageComplete
 from atlas.harness.who_answers import PLAN_LABEL
-from atlas.store import plan_limit_waits, subscription_waterfall, tasks
+from atlas.store import plan_limit_waits, sessions, subscription_waterfall, tasks
 from atlas.store.plan_limit_waits import PlanLimit
 from atlas.store.usage import Usage
 
@@ -18,13 +18,14 @@ if TYPE_CHECKING:
 def waits(run: "RunContext", total: Usage, met: PlanLimit) -> MessageComplete | None:
     """The run's ending when its task now waits on `met`: a yield it carries on from, nothing it did
     lost or done again. None when the turn ends saying so instead: a Compose press, a question asked
-    outside a chat, or a task that no longer owns its run."""
+    on a page or in a meeting, which show no card, or a task that no longer owns its run."""
     task, of = run.tool_context.run_state.task, run.tool_context.run
     if task is None or of.in_compose:
         return None
     met = _first_back(run.connection, met, run.now())
     if task.trigger == "chat" and of.users_words:
-        waiting = of.in_chat and chat_waits(run.connection, task, met, now=run.now())
+        shown = sessions.in_chats(run.connection, [task.session_id])
+        waiting = bool(shown) and chat_waits(run.connection, task, met, now=run.now())
     else:
         waiting = plan_limit_waits.wait(run.connection, task, met, now=run.now(), by_itself=True)
     return MessageComplete("yielded", "", usage=total, retry_after=run.now()) if waiting else None

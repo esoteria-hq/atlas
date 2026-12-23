@@ -2,13 +2,15 @@
 // the chat keeps where another AI took over.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type {
-  ModelKeyView,
-  PlanLimitWaitView,
-  PlanUsageView,
-  PlanWindowView,
+import {
+  type ModelKeyView,
+  type PlanLimitWaitView,
+  type PlanUsageView,
+  type PlanWindowView,
+  RPC_ERROR_CODES,
 } from "../../src/contract/generated";
 import { aiChangeWords } from "../../src/renderer/lib/ai-change-words";
+import { storedParts } from "../../src/renderer/store/reply";
 import { FakeEngine } from "./fake-engine";
 import { sayTurn } from "./fake-turn-states";
 import { openMainWindow, railTo } from "./open-main-window";
@@ -88,8 +90,7 @@ function limited({ waits = {}, plans = [], view = {} }: Setting = {}) {
 async function openCard(engine: FakeEngine) {
   const { user } = await openMainWindow({ engine });
   await openFromRail("Acme");
-  const label = `${engine.tasks.get("task1")?.plan_limit?.plan} is at its limit`;
-  const card = within(await screen.findByRole("region", { name: label }));
+  const card = within(await screen.findByRole("region", { name: / is at its limit$/ }));
   return { user, card };
 }
 
@@ -116,7 +117,7 @@ describe("A chat at a plan's limit", () => {
     expect(engine.calls).not.toContain("prompt.submit");
   });
 
-  it("shows as soon as the turn in front of the user meets the limit, and goes when it goes on", async () => {
+  it("shows as soon as the turn in front of the user meets the limit, and Stop there ends that turn", async () => {
     const engine = limited();
     const task = engine.tasks.get("task1");
     engine.tasks.clear();
@@ -133,22 +134,25 @@ describe("A chat at a plan's limit", () => {
         reasoning_tokens: 0,
         cost_usd: 0,
       };
-      engine.publish(run.sessionId, "message.complete", { status: "yielded", text: "", usage });
+      engine.endRun(run.sessionId, {
+        status: "yielded",
+        text: "",
+        usage,
+        held: true,
+      });
       sayTurn(engine, run.sessionId, { state: "held" });
     });
 
-    expect(await screen.findByRole("region", { name: "Claude is at its limit" })).toBeVisible();
+    const card = await screen.findByRole("region", { name: "Claude is at its limit" });
     expect(screen.queryByText("Continuing…")).toBeNull();
 
-    await engineDoes(() => {
-      if (task) engine.tasks.set("task1", { ...task, status: "running", wait_reason: null });
-      sayTurn(engine, run.sessionId, { state: "working" });
-      run.send("Here is the sum.");
-    });
-    await waitFor(() =>
-      expect(screen.queryByRole("region", { name: "Claude is at its limit" })).toBeNull(),
-    );
-    expect(within(sessionLog()).getByText("Here is the sum.")).toBeVisible();
+    // Stopped there, the next message has a reply of its own.
+    await user.click(within(card).getByRole("button", { name: "Stop" }));
+    await waitFor(() => expect(engine.tasks.get("task1")?.status).toBe("stopped"));
+    await engineDoes(() => sayTurn(engine, run.sessionId, { state: "idle", ended: "stopped" }));
+    await user.type(messageBox(), "Something else{Enter}");
+    const next = await engine.nextRun();
+    expect(next.prompt).toBe("Something else");
   });
 
   it("waits for the reset when the user would rather, with no main key left to press", async () => {
@@ -180,6 +184,23 @@ describe("A chat at a plan's limit", () => {
 
     await waitFor(() => expect(engine.calls).toContain("model_key.usage"));
     expect(card.queryByRole("button", { name: /^Carry on with/ })).toBeNull();
+  });
+
+  it("says so when the switch didn't go through", async () => {
+    const engine = limited({ plans: [plan("chatgpt", "backup", 6)] });
+    engine.handlers["session.set_model"] = (_params, { refuse }) =>
+      refuse({ code: RPC_ERROR_CODES.INTERNAL_ERROR, message: "Not now." });
+    const { user, card } = await openCard(engine);
+
+    await user.click(await card.findByRole("button", { name: "Carry on with ChatGPT" }));
+
+    expect(await card.findByText("Atlas couldn't switch to ChatGPT. Try again.")).toBeVisible();
+  });
+
+  it("names the user's own key when that is what ran out", async () => {
+    const { card } = await openCard(limited({ waits: { plan: "your Gemini key" } }));
+
+    expect(card.getByText("Your Gemini key is at its limit")).toBeVisible();
   });
 
   it("asks before it spends on the user's own key", async () => {
@@ -293,7 +314,6 @@ describe("Where another AI took over", () => {
 
     await engineDoes(() => {
       const change = { ai: "ChatGPT", before: "Claude", at_its_limit: true, until: inHours(3) };
-      run.parts.push({ kind: "ai_change", ...change });
       engine.publish(run.sessionId, "ai.changed", change);
       run.send("Here is the sum.");
       run.complete();
@@ -305,6 +325,36 @@ describe("Where another AI took over", () => {
     );
     const words = await log.findByText("Here is the sum.");
     expect(note.compareDocumentPosition(words)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it("shows where it came in the middle of a reply, live and read again", async () => {
+    const change = { ai: "ChatGPT", before: "Claude", at_its_limit: false, until: null };
+    const text = (words: string) => ({ kind: "text" as const, text: words });
+    const order = () => {
+      const log = within(sessionLog());
+      return ["Half of it.", "ChatGPT takes it from here", "The rest."].map((words) =>
+        log.getByText(words),
+      );
+    };
+    const follows = (nodes: HTMLElement[]) =>
+      nodes.slice(1).every((node, index) => {
+        const before = nodes[index];
+        return before?.compareDocumentPosition(node) === Node.DOCUMENT_POSITION_FOLLOWING;
+      });
+
+    const engine = new FakeEngine();
+    const { user, messageBox } = await openSessionPage(engine);
+    await user.type(messageBox(), "Sum it up{Enter}");
+    const run = await engine.nextRun();
+    await engineDoes(() => {
+      engine.publish(run.sessionId, "message.delta", { text: "Half of it." });
+      engine.publish(run.sessionId, "ai.changed", change);
+      engine.publish(run.sessionId, "message.delta", { text: "The rest." });
+    });
+    await waitFor(() => expect(follows(order())).toBe(true));
+
+    const parts = storedParts([text("Half of it."), text("The rest.")], [{ at: 1, ...change }]);
+    expect(parts.map((part) => part.kind)).toEqual(["text", "ai_change", "text"]);
   });
 
   it("says no limit when the user switched, and none that is over", () => {

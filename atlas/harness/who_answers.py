@@ -61,12 +61,16 @@ def _answers(event: RunEvent) -> bool:
 
 def on_a_key(run: "RunContext", events: AsyncGenerator[RunEvent]) -> AsyncGenerator[RunEvent]:
     """A run off the user's plans: on their own key, or on Atlas's own model."""
-    own = model_keys.saved(run.connection)
-    chosen = provider(own.provider) if own is not None else None
-    ai = f"your {chosen.shown} key" if chosen is not None else "Atlas's own AI"
+    ai = key_name(run.connection)
     return noted(events, run.connection, run.tool_context.run_state.task, ai, now=run.now())
+
+
+def key_name(connection: sqlite3.Connection) -> str:
+    own = model_keys.saved(connection)
+    chosen = provider(own.provider) if own is not None else None
+    return f"your {chosen.shown} key" if chosen is not None else "Atlas's own AI"
 
 
 def _plans_used_up(connection: sqlite3.Connection, now: float) -> dict[str, float | None]:
     cooldowns = subscription_waterfall.active_cooldowns(connection, now=now)
-    return {PLAN_LABEL[name]: each.effective_reset() for name, each in cooldowns.items()}
+    return {PLAN_LABEL[name]: each.resets_at for name, each in cooldowns.items()}

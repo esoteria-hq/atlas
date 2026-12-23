@@ -191,11 +191,11 @@ export function createOpenSession(
         effortOverride: options.effortOverride ?? null,
       });
     },
-    async setModel(modelOverride: string | null, effortOverride: Effort | null): Promise<void> {
+    async setModel(modelOverride: string | null, effortOverride: Effort | null): Promise<boolean> {
       const nextModel = modelOverride?.trim() || null;
       const sessionId = $chat.get().sessionId;
       update(() => ({ modelOverride: nextModel, effortOverride }));
-      if (!sessionId) return;
+      if (!sessionId) return true;
       const myMutation = ++modelMutationId;
       pendingModelSession = sessionId;
       try {
@@ -218,8 +218,10 @@ export function createOpenSession(
           }
         }
         sessions?.refresh();
+        return true;
       } catch {
         if (myMutation === modelMutationId) pendingModelSession = null;
+        return false;
       }
     },
     isModelPending(): boolean {

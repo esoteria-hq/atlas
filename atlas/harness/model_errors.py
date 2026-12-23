@@ -117,9 +117,8 @@ class UsedUpUntil(ModelError):
     early: work nobody waits on waits for it to renew, as for a plan at its usage limit
     (`plan_limit.waits`), as a chat does."""
 
-    def __init__(self, message: str, *, plan: str, resets_at: float, now: float) -> None:
+    def __init__(self, message: str, *, resets_at: float, now: float) -> None:
         super().__init__(message, status=429, retryable=True, retry_after=resets_at - now)
-        self.plan = plan
         self.resets_at = resets_at
 
 

@@ -79,7 +79,7 @@ class WholeRecord:
 @contextmanager
 def whole_record() -> Generator[WholeRecord]:
     """A folder only the user can open, for one turn's whole record; gone at the turn's end."""
-    with tempfile.TemporaryDirectory(prefix="atlas-record-") as folder:
+    with tempfile.TemporaryDirectory(prefix="atlas-record-", ignore_cleanup_errors=True) as folder:
         yield WholeRecord(Path(folder))
 
 

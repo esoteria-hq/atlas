@@ -41,7 +41,15 @@ export function planOfModel(model: string | null): SubscriptionName | null {
 const planUsageQuery = (engine: EngineClient, programs: readonly UsagePlan[]) =>
   queryOptions({
     queryKey: [...PLAN_USAGE, ...programs],
-    queryFn: () => engine.request("model_key.usage", { programs: [...programs] }),
+    queryFn: () => {
+      const ask = (names: readonly UsagePlan[]) =>
+        engine.request("model_key.usage", { programs: [...names] });
+      // An engine of an earlier release knows no Gemini plan, and refuses the whole ask for it.
+      const known = programs.filter((name) => name !== "gemini");
+      return known.length === programs.length
+        ? ask(programs)
+        : ask(programs).catch(() => ask(known));
+    },
     staleTime: FRESH_MS,
   });
 

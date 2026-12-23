@@ -119,9 +119,7 @@ class _Failing:
         (YourKeyNeeded("save your key", cause="the user's key was refused"), "model_unavailable"),
         (AllowanceUsedUp(), "allowance_used_up"),
         (
-            UsedUpUntil(
-                "used up for today", plan="Gemini", resets_at=1_791_536_400.0, now=1_791_532_800.0
-            ),
+            UsedUpUntil("used up for today", resets_at=1_791_536_400.0, now=1_791_532_800.0),
             "used_up_today",
         ),
     ],

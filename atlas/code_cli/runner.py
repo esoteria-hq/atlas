@@ -7,6 +7,7 @@ import json
 import sys
 import uuid
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Literal, cast
 
@@ -219,7 +220,7 @@ class _TurnStream:
         kind = event.type
         payload = event.payload
         if kind == "message.complete":
-            return self._on_complete(payload)
+            return await self._on_complete(payload)
         if kind == "approval.request":
             await self._on_approval(payload)
         elif kind in ("message.delta", "message.sent_delta"):
@@ -292,8 +293,23 @@ class _TurnStream:
         )
         self.io.ui.line("  ✗ Rejected")
 
-    def _on_complete(self, payload: JsonObject) -> TurnOutcome:
+    async def _limit_met(self) -> str:
+        """The plan's limit the turn now waits out, in words: what the app says on its card."""
+        asked = {"session_id": self.session_id, "latest": True}
+        listed = await self.client.call("task.list", asked)
+        found = cast(list[JsonObject], listed.get("tasks") or [])
+        limit = cast(JsonObject, (found[0].get("plan_limit") if found else None) or {})
+        said = str(limit.get("said") or "The plan this runs on is used up for now.")
+        at = limit.get("goes_on_at")
+        if not isinstance(at, int | float):
+            return f"{said} Atlas kept its place: choose how to go on in the app, or write again."
+        when = datetime.fromtimestamp(at).astimezone().strftime("%a %H:%M")
+        return f"{said} Atlas carries on by itself {when}."
+
+    async def _on_complete(self, payload: JsonObject) -> TurnOutcome:
         final_text = str(payload.get("text") or self.last_text)
+        if payload.get("status") == "yielded" and payload.get("held"):
+            payload = {**payload, "error": await self._limit_met()}
         if final_text and not self.streamed_text:
             self.io.ui.line(final_text)
         elif self.streamed_text:

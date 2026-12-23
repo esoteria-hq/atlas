@@ -47,7 +47,7 @@ from atlas.harness.events import (
     ToolStart,
 )
 from atlas.harness.who_answers import noted
-from atlas.store import code_program_sessions, code_sessions, tasks
+from atlas.store import code_program_sessions, code_sessions, plan_limit_waits, tasks
 from atlas.store.code_program_sessions import ProgramSession
 from atlas.store.code_sessions import CodeSession
 from atlas.store.db import transaction
@@ -245,8 +245,9 @@ def _prompt_for_turn(connection: sqlite3.Connection, task: tasks.Task) -> str:
     """The user's newest words: a message sent while the turn waited carries it on, so they may not
     be the ones it began with."""
     for stored in reversed(active_history(connection, task.session_id)):
-        if stored.message.role == "user" and stored.message.content.strip():
-            return stored.message.content
+        message = stored.message
+        if message.role == "user" and not message.summary and message.content.strip():
+            return message.content
     return task.instruction
 
 
@@ -454,21 +455,38 @@ _PLAN: dict[str, plan_usage.PlanName] = {
 }
 
 
-async def _waits(
+async def _limited(
     connection: sqlite3.Connection,
     session: CodeSession,
     task: tasks.Task,
     ctx: _PumpContext,
     final: MessageComplete,
-) -> bool:
-    """Whether the turn now waits for the program's plan to reset, or for the user to say."""
-    if final.status != "error" or ctx.control.stop_requested:
-        return False
+) -> MessageComplete:
+    """How a turn at its program's limit ends: it waits for the plan to reset, or for the user to
+    say. Stop still stops it while the plan is asked when that is."""
+    if final.status != "error":
+        return final
     resets_at = ctx.done.resets_at if ctx.done is not None else None
     if resets_at is None and (plan := _PLAN.get(session.harness)) is not None:
         resets_at = await plan_usage.used_up_until(plan, now=lambda: ctx.clock().timestamp())
+    if ctx.control.stop_requested:
+        return MessageComplete("interrupted", final.text)
+    now = ctx.clock().timestamp()
     met = PlanLimit(_name_of(session.harness), final.error or "", resets_at)
-    return plan_limit.chat_waits(connection, task, met, now=ctx.clock().timestamp())
+    bound = code_sessions.get(connection, session.session_id)
+    if bound is not None and _runs_on(bound) != _runs_on(session):
+        # The user gave it another program or model meanwhile: it goes on there within a minute.
+        met = PlanLimit(met.plan, met.said, None)
+        waiting = plan_limit_waits.wait(
+            connection, task, met, now=now, by_itself=True, spread=False
+        )
+    else:
+        waiting = plan_limit.chat_waits(connection, task, met, now=now)
+    return MessageComplete("yielded", "", retry_after=now) if waiting else final
+
+
+def _runs_on(session: CodeSession) -> tuple[str, str | None]:
+    return session.harness, session.model_override
 
 
 def _lost_its_conversation(ctx: _PumpContext) -> bool:
@@ -603,8 +621,8 @@ async def stream_external_turn(
                 code_program_sessions.read_everything(
                     connection, session.session_id, session.harness, now=now
                 )
-        if _at_its_limit(ctx) and await _waits(connection, session, task, ctx, final):
-            final = MessageComplete("yielded", "", retry_after=clock().timestamp())
+        if _at_its_limit(ctx):
+            final = await _limited(connection, session, task, ctx, final)
         yield final
     finally:
         control.end()

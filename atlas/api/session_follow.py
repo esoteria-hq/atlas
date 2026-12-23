@@ -187,7 +187,8 @@ async def _session_set_model(
         )
         if update_model:
             connection.agent.warm_chats.evict(found.id)
-            plan_limit_waits.go_on_now(connection.database, found.id, now=connection.now())
+            if params.model_override != found.model_override:
+                plan_limit_waits.go_on_now(connection.database, found.id, now=connection.now())
         found = stored.find_session(connection.database, found.id)
     if found is not None:
         return SessionSetModelResult(

@@ -21,8 +21,8 @@ from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import MethodAnswer, rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.config_plan_limit import at_plan_limit, save_at_plan_limit
-from atlas.harness import codex_program, plan_usage, subscription_waterfall
-from atlas.store import model_holds, model_keys
+from atlas.harness import codex_program, plan_usage, subscription_waterfall, who_answers
+from atlas.store import model_holds, model_keys, plan_limit_waits
 from atlas.store import subscription_waterfall as waterfall_store
 from atlas.store.model_keys import KeyRefused
 from atlas.store.subscription_waterfall import SubscriptionSpec
@@ -125,7 +125,7 @@ def make_answers(
         return view_of(connection)
 
     async def approve_paid_fallback(
-        connection: RpcConnection, _: ModelKeyApprovePaidFallbackParams
+        connection: RpcConnection, params: ModelKeyApprovePaidFallbackParams
     ) -> ModelKeyView:
         database = connection.database
         now = connection.accounts.clock().timestamp()
@@ -139,7 +139,8 @@ def make_answers(
             now + waterfall_store.DEFAULT_COOLDOWN_SECONDS
         )
         waterfall_store.approve_paid_fallback(database, now=now, until_at=until)
-        model_holds.works(database, now=now, release_plan_limit=True)
+        others = plan_limit_waits.chats(database) - {params.task_id} if params.task_id else ()
+        model_holds.works(database, now=now, release_plan_limit=True, keep=others)
         connection.agent.warm_chats.evict_all()
         return view_of(connection)
 
@@ -147,6 +148,9 @@ def make_answers(
         connection: RpcConnection, params: ModelKeySetAtLimitParams
     ) -> ModelKeyView:
         save_at_plan_limit(params.at_limit)
+        now = connection.accounts.clock().timestamp()
+        plans = who_answers.PLAN_LABEL.values()
+        plan_limit_waits.choice_made(connection.database, params.at_limit, plans, now=now)
         return view_of(connection)
 
     async def revoke_paid_fallback(

@@ -62,6 +62,7 @@ class InflightReply:
     # The reply so far as its words, tool steps and the user's corrections, in order
     # (session.history's shape).
     parts: list[HistoryPart] = field(default_factory=list[HistoryPart])
+    ai_changes: list[HistoryAiChange] = field(default_factory=list[HistoryAiChange])
     # The step waiting on a busy provider now, if one is.
     waiting: ToolWaitingPayload | None = None
     # The steps of a quiet run, by id (session.history's `call_ids`).
@@ -162,7 +163,8 @@ class InflightReply:
                     if isinstance(part, HistoryCorrection) and part.message_id == message_id:
                         part.reaction = emoji
             case AiChanged(change=change):
-                self.parts.append(HistoryAiChange(kind="ai_change", **asdict(change)))
+                here = HistoryAiChange(at=len(self.parts), **asdict(change))
+                self.ai_changes.append(here)
             case Compacting() | Compacted() | MessageComplete() | SubscriptionFallback():
                 pass
 
