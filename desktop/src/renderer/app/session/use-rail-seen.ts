@@ -22,6 +22,30 @@ import {
   useSyncActiveRead,
 } from "../../store/sync-state";
 import { useChatStores } from "./chat-context";
+import type { TranscriptMessage } from "../../store/chat-transcript";
+
+const STORED_MESSAGE_ID = /^s\d+$/;
+
+function latestStoredMessageSec(messages: readonly TranscriptMessage[]): number | null {
+  let latest: number | null = null;
+  for (const message of messages) {
+    if (
+      !STORED_MESSAGE_ID.test(message.id) ||
+      message.sentAt === null ||
+      !Number.isFinite(message.sentAt)
+    )
+      continue;
+    const sec = message.sentAt / 1000;
+    if (latest === null || sec > latest) latest = sec;
+  }
+  return latest;
+}
+
+function maxTimestamp(a: number | null, b: number | null): number | null {
+  if (a === null) return b;
+  if (b === null) return a;
+  return Math.max(a, b);
+}
 
 export interface RailSeen {
   here: string | null;
@@ -37,17 +61,24 @@ export function useRailSeen(): RailSeen {
   const engine = use(EngineContext);
   const nav = useStore(navigator.$nav);
   const list = useStore(stores.sessions.$sessions);
-  const openSessionId = useStore(stores.chat.$sessionId);
+  const chat = useStore(stores.chat.$chat);
+  const openSessionId = chat.sessionId;
   const remoteSeen = useRemoteSeen();
   const here = nav.section === "session" ? openSessionId : null;
+  const hereEntry = here ? list.sessions.find((session) => session.id === here) : null;
+  const hereSeenAt = here
+    ? maxTimestamp(
+        hereEntry ? hereEntry.last_activity_at : null,
+        latestStoredMessageSec(chat.messages),
+      )
+    : null;
   const [seen, setSeen] = useState(loadSeen);
   const merged = mergeRemoteSeen(seen, remoteSeen);
-  const next = seenNow(merged, list.sessions, here);
+  const next = seenNow(merged, list.sessions, here, hereSeenAt);
   if (!seenEqual(seen, next)) setSeen(next);
   useEffect(() => saveSeen(seen), [seen]);
 
-  const hereEntry = here ? list.sessions.find((session) => session.id === here) : null;
-  useSyncActiveRead(engine, here, hereEntry ? hereEntry.last_activity_at : null, next.since);
+  useSyncActiveRead(engine, here, hereSeenAt, next.since);
 
   const { marks, outOfDate } = useSessionMarks();
   const [openedMark, setOpenedMark] = useState<{

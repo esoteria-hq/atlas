@@ -24,6 +24,7 @@ from atlas.store import (
     meetings,
     notifications,
     page_asks,
+    primary_deliveries,
     tasks,
 )
 from atlas.store.approvals import find_card
@@ -62,8 +63,10 @@ def _undelivered_for_session(
 ) -> list[tuple[str, str, str, str | None]]:
     rows = database.execute(
         "SELECT id, task_id, session_id, card_id FROM task_notifications "
-        "WHERE delivered=0 AND session_id=? ORDER BY created_at ASC, id ASC",
-        (session_id,),
+        "WHERE delivered=0 AND (session_id=? OR task_id IN ("
+        "SELECT task_id FROM primary_deliveries WHERE session_id=?)) "
+        "ORDER BY created_at ASC, id ASC",
+        (session_id, session_id),
     ).fetchall()
     return [
         (str(row[0]), str(row[1]), str(row[2]), str(row[3]) if row[3] is not None else None)
@@ -145,12 +148,35 @@ async def claim(
     waiting = [str(n.pop("waiting")) for n in notices]
     return NotificationClaimResult(
         notifications=[
-            TaskNotification.model_validate(n).model_copy(
-                update=destinations(connection, str(n["task_id"]), str(n["session_id"]))
-                | opened_card(connection, n, needed)
-            )
+            _build_notification(connection, n, needed)
             for n, needed in zip(notices, waiting, strict=True)
         ]
+    )
+
+
+def _build_notification(
+    connection: RpcConnection, notice: dict[str, object], waiting: str
+) -> TaskNotification:
+    task_id = str(notice["task_id"])
+    session_id = str(notice["session_id"])
+    if (
+        notice["kind"] == notifications.MESSAGE
+        and (delivery := primary_deliveries.find(connection.database, task_id)) is not None
+    ):
+        notice.pop("card_id", None)
+        return TaskNotification.model_validate(notice).model_copy(
+            update={
+                "session_id": delivery.session_id,
+                "execution_id": None,
+                "document_id": None,
+                "meeting_id": None,
+                "person_id": None,
+                "card_id": None,
+            }
+        )
+    return TaskNotification.model_validate(notice).model_copy(
+        update=destinations(connection, task_id, session_id)
+        | opened_card(connection, notice, waiting)
     )
 
 

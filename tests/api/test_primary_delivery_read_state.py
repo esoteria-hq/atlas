@@ -221,25 +221,17 @@ def test_reading_primary_settles_proactive_notifications_marks_brief_read_and_di
         )
 
         events_b = rpc_b.received()
-        dismissed = [e["payload"] for e in events_b if e["type"] == "notification.dismissed"]
-        assert len(dismissed) == 1
-        assert set(dismissed[0]["notification_ids"]) == {"notif-brief-1", "notif-wake-1"}
-        assert primary_sid in dismissed[0]["session_ids"]
-        assert bg_brief in dismissed[0]["session_ids"]
-        assert bg_wake in dismissed[0]["session_ids"]
-        assert bg_acked in dismissed[0]["session_ids"]
-        assert {"task-brief-1", "wake-1", "wake-acked"}.issubset(set(dismissed[0]["execution_ids"]))
-        assert "wake-later" not in dismissed[0]["execution_ids"]
-
-        pages_events = [
-            page for e in events_b if e["type"] == "pages.changed" for page in e["payload"]["pages"]
-        ]
-        assert "documents" in pages_events
-
+        [dismissed] = [e["payload"] for e in events_b if e["type"] == "notification.dismissed"]
+        assert set(dismissed["notification_ids"]) == {"notif-brief-1", "notif-wake-1"}
+        assert {primary_sid, bg_brief, bg_wake, bg_acked}.issubset(set(dismissed["session_ids"]))
+        assert {"task-brief-1", "wake-1", "wake-acked"}.issubset(set(dismissed["execution_ids"]))
+        assert "wake-later" not in dismissed["execution_ids"]
+        assert "documents" in {
+            p for e in events_b if e["type"] == "pages.changed" for p in e["payload"]["pages"]
+        }
         docs_after = {d["id"]: d for d in rpc_a.call("document.list")["documents"]}
         assert docs_after["brief-morning-1"]["read_at"] is not None
 
-        # Only the future notification delivered after seen_at stays claimable once clock passes it.
         clock.now += timedelta(seconds=120)
         claimed = rpc_a.call("notification.claim", {"device_id": "mac-b"})["notifications"]
         assert [n["id"] for n in claimed] == ["notif-wake-later"]

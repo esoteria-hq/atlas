@@ -2,6 +2,7 @@
 // bounce the dot back when session.list lags behind a stored message already seen in chat.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { EventFrame } from "../../src/contract/generated";
 import { atlasWork } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
 import { minutesAgo, output } from "./home-today-world";
@@ -245,5 +246,70 @@ describe("Primary delivery and teammate read-state unification", () => {
     await waitFor(() => {
       expect(within(team).queryByRole("button", { name: "Atlas, unread" })).toBeNull();
     });
+  });
+
+  it("dismisses an active in-app notification toast when notification.dismissed arrives for Primary", async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const engine = new FakeEngine();
+    let claimed = false;
+    engine.handlers["notification.claim"] = (_params, { answer }) => {
+      if (claimed) return answer({ notifications: [] });
+      claimed = true;
+      answer({
+        notifications: [
+          {
+            id: "notif-primary-1",
+            task_id: "wake-gdpx",
+            kind: "message",
+            heading: "GDPx offers a reference for your finance evals",
+            session_id: "session-atlas",
+            card_id: null,
+            execution_id: null,
+            document_id: null,
+            meeting_id: null,
+            person_id: null,
+            created_at: 1,
+          },
+        ],
+      });
+    };
+
+    await openMainWindow({ engine });
+    const showSpy = vi.spyOn(window.atlas.alerts, "show").mockResolvedValue(false);
+    try {
+      await act(() => vi.advanceTimersByTimeAsync(1_100));
+      await waitFor(() => {
+        expect(
+          screen.getByText("Atlas wrote: GDPx offers a reference for your finance evals"),
+        ).toBeVisible();
+      });
+
+      act(() => {
+        const frame = {
+          jsonrpc: "2.0",
+          method: "event",
+          params: {
+            type: "notification.dismissed",
+            payload: {
+              notification_ids: ["notif-primary-1"],
+              session_ids: ["session-atlas"],
+              card_ids: [],
+              execution_ids: ["wake-gdpx"],
+              reason: "session_read",
+            },
+          },
+        } as unknown as EventFrame;
+        for (const socket of engine.sockets) socket.deliver(frame);
+      });
+
+      await waitFor(() => {
+        expect(
+          screen.queryByText("Atlas wrote: GDPx offers a reference for your finance evals"),
+        ).toBeNull();
+      });
+    } finally {
+      showSpy.mockRestore();
+    }
   });
 });

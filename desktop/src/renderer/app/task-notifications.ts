@@ -1,9 +1,9 @@
 // Delivers notifications without repeating them after a reconnect or on another device.
-import type { NotificationTarget } from "../../contract/generated";
+import type { NotificationTarget, TaskNotification } from "../../contract/generated";
 import type { EngineClient } from "../api";
 import { onNotificationDismissed } from "../api/sync";
 import type { Navigator } from "../store/nav";
-import { toast } from "../components/toast";
+import { dismissToast, toast } from "../components/toast";
 import { displayedExecutions } from "../store/displayed-executions";
 import { NEEDS } from "../../shared/notification-words";
 import { oneTimer } from "../lib/timers";
@@ -32,7 +32,36 @@ export function taskNotifications(engine: EngineClient, navigator: Navigator): (
             ? navigator.go("person", { id: target.person_id })
             : openChat(target);
   const unsubscribe = window.atlas.alerts.onOpen(open);
+  const activeToasts = new Map<string, { toastId: number; notice: TaskNotification }>();
+  const dismissMatchingToasts = (filter: {
+    ids?: readonly string[];
+    sessionIds?: readonly string[];
+    cardIds?: readonly string[];
+    executionIds?: readonly string[];
+  }) => {
+    const ids = new Set(filter.ids ?? []);
+    const sessionIds = new Set(filter.sessionIds ?? []);
+    const cardIds = new Set(filter.cardIds ?? []);
+    const executionIds = new Set(filter.executionIds ?? []);
+    for (const [id, entry] of [...activeToasts.entries()]) {
+      const { notice } = entry;
+      const matches =
+        ids.has(id) ||
+        sessionIds.has(notice.session_id) ||
+        (notice.card_id != null && cardIds.has(notice.card_id)) ||
+        (notice.execution_id != null && executionIds.has(notice.execution_id));
+      if (!matches) continue;
+      activeToasts.delete(id);
+      dismissToast(entry.toastId);
+    }
+  };
   const offDismissed = onNotificationDismissed(engine, (payload) => {
+    dismissMatchingToasts({
+      ids: payload.notification_ids,
+      sessionIds: payload.session_ids,
+      cardIds: payload.card_ids,
+      executionIds: payload.execution_ids,
+    });
     window.atlas.alerts.dismiss?.({
       ids: payload.notification_ids,
       sessionIds: payload.session_ids,
@@ -42,6 +71,7 @@ export function taskNotifications(engine: EngineClient, navigator: Navigator): (
   });
   const offApprovalUpdate = engine.on("approval.update", ({ payload: { card } }) => {
     if (card.status !== "pending") {
+      dismissMatchingToasts({ cardIds: [card.id] });
       window.atlas.alerts.dismiss?.({ cardIds: [card.id] });
     }
   });
@@ -68,13 +98,21 @@ export function taskNotifications(engine: EngineClient, navigator: Navigator): (
       for (const notice of notifications) {
         if (!seen.has(notice.id)) {
           const displayed = await window.atlas.alerts.show(notice);
-          if (!displayed)
-            toast(`${NEEDS[notice.kind]}: ${notice.heading}`, {
+          if (!displayed) {
+            const toastId = toast(`${NEEDS[notice.kind]}: ${notice.heading}`, {
               action: {
                 label: "Open",
-                onClick: () => open(notice),
+                onClick: () => {
+                  activeToasts.delete(notice.id);
+                  open(notice);
+                },
+              },
+              onExpire: () => {
+                activeToasts.delete(notice.id);
               },
             });
+            activeToasts.set(notice.id, { toastId, notice });
+          }
           seen.add(notice.id);
         }
         acked.push(notice.id);

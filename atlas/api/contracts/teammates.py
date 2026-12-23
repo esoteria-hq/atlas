@@ -35,6 +35,7 @@ class PrimaryDeliveryLink(BaseModel):
     teammate_id: str
     session_id: str
     message_id: int
+    delivered_at: float | None = None
 
 
 class TeammateView(BaseModel):

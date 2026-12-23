@@ -122,6 +122,7 @@ def _primary_delivery_link(
         teammate_id=delivery.teammate_id,
         session_id=delivery.session_id,
         message_id=delivery.message_id,
+        delivered_at=delivery.delivered_at,
     )
 
 
