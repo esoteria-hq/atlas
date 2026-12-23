@@ -204,6 +204,7 @@ write_chrome_mac_service() {
   plist=$(chrome_plist)
   mkdir -p "$(dirname "$plist")" "$logs"
   write_log_writer
+  # ProcessType Interactive keeps launchd from throttling Atlas's Chrome under CPU or swap pressure.
   plist_tmp="${plist}.tmp.$$"
   {
     cat <<EOF
@@ -225,6 +226,7 @@ EOF
   <key>WorkingDirectory</key><string>$(xml "$atlas_home/atlas-chrome")</string>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
+  <key>ProcessType</key><string>Interactive</string>
   <key>ExitTimeOut</key><integer>$MAC_EXIT_TIMEOUT</integer>
   <key>Umask</key><integer>63</integer>
   <key>StandardOutPath</key><string>$(xml "$logs/chrome.log")</string>
@@ -375,6 +377,9 @@ chrome_unchanged() {
   [ -n "${chrome_port:-}" ] && [ "$chrome_port" != "$port" ] || return 1
   in_code diff --quiet "$prev_head" "$target_commit" -- cloud_computer/ scripts/install-unix/chrome.sh 2>/dev/null || return 1
   chrome_service_exists || return 1
+  if [ "$os" = macos ]; then
+    grep -q '<key>ProcessType</key><string>Interactive</string>' "$(chrome_plist)" 2>/dev/null || return 1
+  fi
   serving=$(service_chrome)
   [ -n "$serving" ] && [ -x "$serving" ] || return 1
   [ "$(chrome_at "$chrome_port")" = ours ] || return 1

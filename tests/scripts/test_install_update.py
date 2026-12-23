@@ -2,13 +2,22 @@
 reclamation, two-phase zero-live-mutation updates, and rollback on Phase 2 failure."""
 
 import os
+import plistlib
 import subprocess
 import time
 from pathlib import Path
 
 import pytest
 
-from tests.scripts.install_harness import a_program, alive, commit, computer, git
+from tests.scripts.install_harness import (
+    CHROME_LABEL,
+    MAC_LABEL,
+    a_program,
+    alive,
+    commit,
+    computer,
+    git,
+)
 from tests.waits import HANG_GUARD, until
 
 
@@ -399,6 +408,36 @@ def test_update_on_mac_uses_bootout_before_checkout_and_skips_unchanged_chrome(
         if line.startswith("launchctl bootstrap ") and "engine" in line
     )
     assert bootout_idx < checkout_idx < bootstrap_idx, log
+
+
+def test_update_on_mac_upgrades_existing_launch_agent_plists_to_interactive_process_type(
+    tmp_path: Path,
+) -> None:
+    mac = computer(tmp_path, "Darwin")
+    assert mac.install("--from", str(mac.source), "--no-app").returncode == 0
+    agents = mac.home / "Library" / "LaunchAgents"
+    engine_plist = agents / f"{MAC_LABEL}.plist"
+    chrome_plist = agents / f"{CHROME_LABEL}.plist"
+    for plist_path in (engine_plist, chrome_plist):
+        agent = plistlib.loads(plist_path.read_bytes())
+        agent.pop("ProcessType", None)
+        plist_path.write_bytes(plistlib.dumps(agent))
+    v2 = commit(mac.source, "v2")
+    Path(mac.env["LOG"]).write_text("")
+
+    updated = mac.install("--update", "--from", str(mac.source), "--ref", v2, "--no-app")
+
+    assert updated.returncode == 0, updated.stdout + updated.stderr
+    assert plistlib.loads(engine_plist.read_bytes())["ProcessType"] == "Interactive"
+    assert plistlib.loads(chrome_plist.read_bytes())["ProcessType"] == "Interactive"
+    log = mac.log()
+    assert any(line.startswith("launchctl bootout ") and CHROME_LABEL in line for line in log), log
+    assert any(
+        line.startswith("launchctl bootstrap ") and f"{CHROME_LABEL}.plist" in line for line in log
+    ), log
+    assert any(
+        line.startswith("launchctl bootstrap ") and f"{MAC_LABEL}.plist" in line for line in log
+    ), log
 
 
 def test_update_without_systemd_stops_only_engine_and_leaves_chrome_running(
