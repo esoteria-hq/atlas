@@ -23,6 +23,7 @@ from atlas.tools.tool_context import (
     ActionContext,
     DecisionContext,
     JsonObject,
+    RunContext,
     ServiceContext,
     ToolContext,
 )
@@ -70,12 +71,14 @@ def _ctx(
     session_id: str = "s-script",
     decision: DecisionContext | None = None,
     action: ActionContext | None = None,
+    run_state: RunContext | None = None,
 ) -> ToolContext:
     return ToolContext(
         session_id=session_id,
         memory=MemoryStore(),
         database=db,
         services=ServiceContext(),
+        run_state=run_state or RunContext(),
         decision=decision or DecisionContext(),
         action=action or ActionContext(),
     )
@@ -358,3 +361,138 @@ def test_code_script_shell_routes_through_build_shell_invocation(
     assert body["sandboxed"] is sandboxed
     if backend == "bwrap":
         assert sandboxed is True
+
+
+def test_code_script_streams_live_progress_and_console_logs_via_emit_output(
+    db: sqlite3.Connection, tmp_path: Path
+) -> None:
+    (tmp_path / "alpha.py").write_text("VALUE = 1\nVALUE = 2\n", encoding="utf-8")
+    _bind_session(db, tmp_path, session_id="s-stream", approval_mode="auto")
+
+    chunks: list[str] = []
+    script = """
+    console.log("phase-1-start");
+    await tools.glob("*.py");
+    await tools.read("alpha.py");
+    await tools.grep("VALUE");
+    await tools.shell("echo nested-shell-line");
+    console.log("phase-2-done");
+    return "ok";
+    """
+    res = json.loads(
+        asyncio.run(
+            code_script(
+                {"code": script},
+                _ctx(db, session_id="s-stream", run_state=RunContext(emit_output=chunks.append)),
+            )
+        )
+    )
+    assert res["ok"] is True
+    combined = "".join(chunks)
+    assert "phase-1-start" in combined
+    assert "glob" in combined
+    assert "read" in combined and "alpha.py" in combined
+    assert "grep" in combined and "VALUE" in combined
+    assert "shell" in combined and "nested-shell-line" in combined
+    assert "phase-2-done" in combined
+    assert combined.index("phase-1-start") < combined.index("alpha.py")
+    assert combined.index("alpha.py") < combined.index("phase-2-done")
+
+
+def test_code_script_streams_logs_even_before_timeout(
+    db: sqlite3.Connection, tmp_path: Path
+) -> None:
+    _bind_session(db, tmp_path, session_id="s-stream-timeout", approval_mode="auto")
+    chunks: list[str] = []
+    script = """
+    console.log("before-hang");
+    await new Promise(() => {});
+    """
+    res = json.loads(
+        asyncio.run(
+            code_script(
+                {"code": script, "seconds": 1},
+                _ctx(
+                    db,
+                    session_id="s-stream-timeout",
+                    run_state=RunContext(emit_output=chunks.append),
+                ),
+            )
+        )
+    )
+    assert res["ok"] is False
+    assert res["timed_out"] is True
+    assert "before-hang" in "".join(chunks)
+    assert "before-hang" in res["output"]
+
+
+def test_code_script_honors_session_grant_and_auto_mode_for_mutations(
+    db: sqlite3.Connection, tmp_path: Path
+) -> None:
+    _bind_session(db, tmp_path, session_id="s-grant", approval_mode="ask")
+    reviewed: list[str] = []
+
+    async def _fake_review(name: str, _args: JsonObject, _ctx_arg: ToolContext) -> str:
+        reviewed.append(name)
+        return json.dumps({"approval_id": "card-grant-1"})
+
+    review_decision = DecisionContext(prepare_review=_fake_review)
+
+    # Without a session grant, ask mode requires review.
+    blocked = json.loads(
+        asyncio.run(
+            code_script(
+                {"code": 'await write("a.txt", "1");', "allow_mutations": True},
+                _ctx(db, session_id="s-grant", decision=review_decision),
+            )
+        )
+    )
+    assert blocked["approval_id"] == "card-grant-1"
+    assert reviewed == ["CodeScript"]
+    assert not (tmp_path / "a.txt").exists()
+
+    # With a session-scoped CodeScript grant, ask mode runs without popping another review card.
+    code_sessions.grant_session_allow(db, "s-grant", "tool", "CodeScript", now=1_700_000_001.0)
+    granted = json.loads(
+        asyncio.run(
+            code_script(
+                {
+                    "code": 'await write("a.txt", "granted\\n"); return "done";',
+                    "allow_mutations": True,
+                },
+                _ctx(db, session_id="s-grant", decision=review_decision),
+            )
+        )
+    )
+    assert granted["ok"] is True
+    assert granted["mutated"] is True
+    assert reviewed == ["CodeScript"]
+    assert (tmp_path / "a.txt").read_text(encoding="utf-8") == "granted\n"
+
+    # Auto mode runs without review even when prepare_review is wired.
+    _bind_session(db, tmp_path, session_id="s-auto-review", approval_mode="auto")
+    auto_res = json.loads(
+        asyncio.run(
+            code_script(
+                {"code": 'await write("b.txt", "auto\\n"); return "ok";', "allow_mutations": True},
+                _ctx(db, session_id="s-auto-review", decision=review_decision),
+            )
+        )
+    )
+    assert auto_res["ok"] is True
+    assert reviewed == ["CodeScript"]
+    assert (tmp_path / "b.txt").read_text(encoding="utf-8") == "auto\n"
+
+    # Plan mode refuses mutations even if a session grant exists.
+    _bind_session(db, tmp_path, session_id="s-plan-grant", approval_mode="plan")
+    code_sessions.grant_session_allow(db, "s-plan-grant", "tool", "CodeScript", now=1_700_000_002.0)
+    plan_res = json.loads(
+        asyncio.run(
+            code_script(
+                {"code": 'await write("c.txt", "nope");', "allow_mutations": True},
+                _ctx(db, session_id="s-plan-grant", decision=review_decision),
+            )
+        )
+    )
+    assert plan_res["code"] == "plan_mode"
+    assert not (tmp_path / "c.txt").exists()

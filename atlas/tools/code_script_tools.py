@@ -16,7 +16,13 @@ from atlas.tools.action_cards import ActionCard, Line
 from atlas.tools.arguments import count, exact_text, flag
 from atlas.tools.code_local_exec import WorkspaceBoundaryError
 from atlas.tools.code_script_exec import ScriptWebHandlers
-from atlas.tools.code_tools import DeviceCall, ask_code_device, session_or_error, use_device
+from atlas.tools.code_tools import (
+    DeviceCall,
+    ask_code_device,
+    has_code_session_grant,
+    session_or_error,
+    use_device,
+)
 from atlas.tools.declarations import (
     AsItRuns,
     Effects,
@@ -150,6 +156,7 @@ async def _execute_code_script(
     allow_mutations: bool,
     seconds: int,
 ) -> str:
+    emit = context.run_state.emit_output
     if use_device(session, context):
         payload: JsonObject = {
             "workspace": session.workspace_root,
@@ -163,9 +170,15 @@ async def _execute_code_script(
             within_s=seconds + _DEVICE_ANSWER_BUFFER_S,
             changes=allow_mutations,
         )
+        if emit is not None:
+            emit("[script] running on connected device...\n")
         result = await ask_code_device(context, session, call)
         if isinstance(result, str):
             return result
+        if emit is not None:
+            tool_calls = int(result.get("tool_calls") or 0)
+            status = "done" if result.get("ok") else f"error: {result.get('error') or 'failed'}"
+            emit(f"[script] finished ({tool_calls} tool calls, {status})\n")
     else:
         try:
             result = await code_script_exec.run_script(
@@ -174,6 +187,7 @@ async def _execute_code_script(
                 allow_mutations=allow_mutations,
                 seconds=seconds,
                 web_handlers=_build_web_handlers(context),
+                on_output=emit,
             )
         except (WorkspaceBoundaryError, ValueError, RuntimeError, OSError) as err:
             return tool_error(str(err))
@@ -204,6 +218,7 @@ async def code_script(args: JsonObject, context: ToolContext) -> str:
         and session.approval_mode == "ask"
         and context.action.reviewed_card_id is None
         and context.decision.prepare_review is not None
+        and not has_code_session_grant(context, "tool", "CodeScript")
     ):
         return await context.decision.prepare_review("CodeScript", args, context)
 

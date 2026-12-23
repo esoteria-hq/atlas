@@ -33,6 +33,7 @@ interface ScriptOpsConfig {
   rgBinary?: string | null | undefined;
   tempsDir?: string | undefined;
   maxInlineChars: number;
+  onOutput?: ((chunk: string, meta: { workspace: string }) => void) | undefined;
 }
 
 interface CodeScriptOps {
@@ -74,7 +75,7 @@ const BOOTSTRAP_SOURCE = `
       );
     });
   }
-  return Object.freeze({
+  const tools = Object.freeze({
     read: (path, opts) => call("read", [path, opts ?? null]),
     grep: (pattern, opts) => call("grep", [pattern, opts ?? null]),
     glob: (pattern, opts) => call("glob", [pattern ?? null, opts ?? null]),
@@ -82,6 +83,10 @@ const BOOTSTRAP_SOURCE = `
     write: (path, content) => call("write", [path, content]),
     shell: (command, opts) => call("shell", [command, opts ?? null]),
     gitContext: () => call("gitContext", []),
+  });
+  return Object.freeze({
+    ...tools,
+    tools,
     console: Object.freeze({
       log: emitLog,
       info: emitLog,
@@ -102,6 +107,7 @@ interface ScriptApi {
   write: unknown;
   shell: unknown;
   gitContext: unknown;
+  tools: unknown;
   console: unknown;
 }
 
@@ -148,6 +154,34 @@ function parseHashlineEdits(raw: unknown): NonNullable<CodeEditParams["edits"]> 
   return edits;
 }
 
+function formatShortArg(value: unknown, limit = 80): string {
+  if (typeof value !== "string") return "";
+  const compact = value.replace(/\s+/g, " ").trim();
+  return compact.length <= limit ? compact : `${compact.slice(0, limit - 3)}...`;
+}
+
+function describeRpcCall(method: string, args: unknown[]): string {
+  const first = formatShortArg(args[0]);
+  return first ? `${method}(${first})` : `${method}()`;
+}
+
+function describeRpcResult(method: string, result: unknown): string {
+  if (!isRecord(result)) return "done";
+  if (method === "read") {
+    if (result["binary"]) return "binary";
+    return `${Number(result["total_lines"] ?? 0)} lines`;
+  }
+  if (method === "grep") return `${Number(result["total_matches"] ?? 0)} matches`;
+  if (method === "glob") return `${Number(result["total_files"] ?? 0)} files`;
+  if (method === "edit" || method === "write") {
+    return `+${Number(result["added"] ?? 0)}/-${Number(result["removed"] ?? 0)}`;
+  }
+  if (method === "shell") {
+    return result["timed_out"] ? "timed out" : `exit ${String(result["exit_code"] ?? "null")}`;
+  }
+  return "done";
+}
+
 /** Creates the sandboxed `code.script` handler and its internal shell lifecycle hooks. */
 export function createScriptOps(config: ScriptOpsConfig): CodeScriptOps {
   const internalFileOps = createFileOps({
@@ -170,6 +204,11 @@ export function createScriptOps(config: ScriptOpsConfig): CodeScriptOps {
     killNow: config.killNow,
     maxInlineChars: INTERNAL_MAX_INLINE_CHARS,
     tempsDir: config.tempsDir,
+    onOutput: config.onOutput
+      ? (chunk, meta) => {
+          config.onOutput?.(chunk, { workspace: meta.workspace });
+        }
+      : undefined,
   });
 
   const handlers: CodeScriptHandlers = {
@@ -194,6 +233,15 @@ export function createScriptOps(config: ScriptOpsConfig): CodeScriptOps {
           signal.addEventListener("abort", onExternalAbort, { once: true });
         }
       }
+
+      const emit = (chunk: string) => {
+        if (!config.onOutput || !chunk) return;
+        try {
+          config.onOutput(chunk, { workspace: root });
+        } catch {
+          // Best-effort live progress streaming; never abort script execution.
+        }
+      };
 
       const logs: string[] = [];
       let toolCalls = 0;
@@ -377,9 +425,13 @@ export function createScriptOps(config: ScriptOpsConfig): CodeScriptOps {
         } catch {
           parsedArgs = [];
         }
-        dispatch(String(method), parsedArgs).then(
+        const methodName = String(method);
+        const label = describeRpcCall(methodName, parsedArgs);
+        emit(`[script] ${label}...\n`);
+        dispatch(methodName, parsedArgs).then(
           (res) => {
             if (settled) return;
+            emit(`[script] ${label} -> ${describeRpcResult(methodName, res)}\n`);
             try {
               onResolve(JSON.stringify(res ?? null));
             } catch (err) {
@@ -388,14 +440,18 @@ export function createScriptOps(config: ScriptOpsConfig): CodeScriptOps {
           },
           (err) => {
             if (settled) return;
-            onReject(err instanceof Error ? err.message : String(err));
+            const msg = err instanceof Error ? err.message : String(err);
+            emit(`[script] ${label} -> error: ${msg}\n`);
+            onReject(msg);
           },
         );
       };
       Object.setPrototypeOf(hostRpc, null);
 
       const hostLog = (line: string) => {
-        logs.push(String(line));
+        const text = String(line);
+        logs.push(text);
+        emit(`${text}\n`);
       };
       Object.setPrototypeOf(hostLog, null);
 
@@ -412,7 +468,7 @@ export function createScriptOps(config: ScriptOpsConfig): CodeScriptOps {
         }
         const api = rawMakeApi(hostRpc, hostLog);
 
-        const wrappedSource = `(async function(read, grep, glob, edit, write, shell, gitContext, console) {\n"use strict";\n${params.code}\n})`;
+        const wrappedSource = `(async function(read, grep, glob, edit, write, shell, gitContext, tools, console) {\n"use strict";\n${params.code}\n})`;
         const userScript = new Script(wrappedSource, { filename: "code-script.js" });
         const rawFn: unknown = userScript.runInContext(ctx, { timeout: timeoutMs });
         if (!isUserScriptFn(rawFn)) {
@@ -428,6 +484,7 @@ export function createScriptOps(config: ScriptOpsConfig): CodeScriptOps {
             api.write,
             api.shell,
             api.gitContext,
+            api.tools,
             api.console,
           ),
         );
