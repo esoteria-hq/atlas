@@ -18,6 +18,7 @@ from atlas.store.db import connect
 from tests.api.comeback_chats import chat_with_item, ended, turn_of
 from tests.api.loop_passes import engine_passes
 from tests.api.rpc import Rpc
+from tests.api.task_statuses import task_of, until_status
 from tests.fakes import fake_claude as claude_code
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_claude import FakeClaude, Session, Step, Use, claude_program, reviewing
@@ -53,21 +54,6 @@ def _reported(session: Session) -> bool:
     return not _child(session) and REPORT in session.prompt
 
 
-def _task(rpc: Rpc, task_id: str) -> Json:
-    listed = rpc.call("task.list", {"task_id": task_id})["tasks"]
-    return next(task for task in listed if task["id"] == task_id)
-
-
-def _until(rpc: Rpc, task_id: str, *statuses: str) -> Json:
-    deadline = time.monotonic() + HANG_GUARD
-    while time.monotonic() < deadline:
-        task = _task(rpc, task_id)
-        if task["status"] in statuses:
-            return task
-        time.sleep(0.01)
-    raise AssertionError(f"the task never reached {statuses}")
-
-
 def _wait_for(found: Callable[[], tasks.Task | None]) -> tasks.Task:
     deadline = time.monotonic() + HANG_GUARD
     while (task := found()) is None:
@@ -100,7 +86,7 @@ def test_a_routines_run_at_the_plans_limit_waits_for_the_reset_then_finishes_by_
 
     task_id = rpc.call("routine.run", {"routine_id": routine})["task_id"]
 
-    waiting = _until(rpc, task_id, "waiting", "failed", "completed")
+    waiting = until_status(rpc, task_id, "waiting", "failed", "completed")
     assert (waiting["status"], waiting["wait_reason"]) == ("waiting", "plan-limit")
     assert len(fake_claude.sessions) == 1
     health = rpc.call("model.health")
@@ -110,13 +96,13 @@ def test_a_routines_run_at_the_plans_limit_waits_for_the_reset_then_finishes_by_
     assert health["problem"] == AT_ITS_LIMIT
     clock.now = resets - timedelta(minutes=1)
     engine_passes(fake_openai)
-    still = _task(rpc, task_id)
+    still = task_of(rpc, task_id)
     assert (still["status"], still["wait_reason"]) == ("waiting", "plan-limit")
     assert len(fake_claude.sessions) == 1
     fake_claude.plan_resets()
     clock.now = resets + timedelta(minutes=2)
 
-    done = _until(rpc, task_id, "completed", "failed")
+    done = until_status(rpc, task_id, "completed", "failed")
     assert done["status"] == "completed"
     assert len(fake_claude.sessions) == 2
     assert rpc.call("model.health")["problem"] is None
@@ -136,12 +122,12 @@ def test_a_wake_up_at_the_plans_limit_waits_for_the_reset_then_finishes_by_itsel
         wake_up = woken(database)
         tasks.requeue(database, wake_up, now=clock.now.timestamp())
 
-    waiting = _until(rpc, wake_up.id, "waiting", "failed", "completed")
+    waiting = until_status(rpc, wake_up.id, "waiting", "failed", "completed")
     assert (waiting["status"], waiting["wait_reason"]) == ("waiting", "plan-limit")
     fake_claude.plan_resets()
     clock.now = resets + timedelta(minutes=2)
 
-    assert _until(rpc, wake_up.id, "completed", "failed")["status"] == "completed"
+    assert until_status(rpc, wake_up.id, "completed", "failed")["status"] == "completed"
     assert len(fake_claude.sessions) == 2
 
 
@@ -165,12 +151,12 @@ def test_a_comeback_at_the_plans_limit_waits_for_the_reset_in_its_chat(
 
         clock.now = due + timedelta(minutes=5)
         comeback = _wait_for(lambda: turn_of(item))
-        waiting = _until(rpc, comeback.id, "waiting", "failed", "completed")
+        waiting = until_status(rpc, comeback.id, "waiting", "failed", "completed")
         assert (waiting["status"], waiting["wait_reason"]) == ("waiting", "plan-limit")
         claude.plan_resets()
         clock.now = resets + timedelta(minutes=2)
 
-        assert _until(rpc, comeback.id, "completed", "failed")["status"] == "completed"
+        assert until_status(rpc, comeback.id, "completed", "failed")["status"] == "completed"
         assert ended(item)
         assert len(claude.sessions) == 2
     finally:
@@ -193,9 +179,9 @@ def test_a_subagent_at_the_plans_limit_waits_and_its_parent_hears_its_report_aft
     rpc.submit(session, "Delegate the Acme research")
 
     [helper] = [task for task in rpc.call("task.list")["tasks"] if task["parent_id"]]
-    helper = _until(rpc, helper["id"], "waiting", "failed", "completed")
+    helper = until_status(rpc, helper["id"], "waiting", "failed", "completed")
     assert (helper["status"], helper["wait_reason"]) == ("waiting", "plan-limit")
-    parent = _task(rpc, helper["parent_id"])
+    parent = task_of(rpc, helper["parent_id"])
     assert (parent["status"], parent["wait_reason"]) == ("waiting", "children")
     fake_claude.plan_resets()
     clock.now = resets + timedelta(minutes=2)
@@ -204,22 +190,34 @@ def test_a_subagent_at_the_plans_limit_waits_and_its_parent_hears_its_report_aft
     assert [e["payload"]["content"] for e in events if e["type"] == "message.sent"] == [
         "Acme renews in March, per the research."
     ]
-    assert _task(rpc, helper["id"])["status"] == "completed"
-    assert _task(rpc, helper["parent_id"])["status"] == "completed"
+    assert task_of(rpc, helper["id"])["status"] == "completed"
+    assert task_of(rpc, helper["parent_id"])["status"] == "completed"
     assert [s for s in fake_claude.sessions if not _child(s)][-1].prompt.count(REPORT) == 1
 
 
-def test_the_users_chat_turn_at_the_plans_limit_still_ends_saying_so(
+def test_a_chat_at_the_plans_limit_waits_for_the_reset_then_answers_by_itself(
     rpc: Rpc, fake_claude: FakeClaude, clock: MovableClock
 ) -> None:
-    fake_claude.at_its_limit((clock.now + timedelta(hours=2)).timestamp())
+    resets = clock.now + timedelta(hours=2)
+    fake_claude.at_its_limit(resets.timestamp())
+    fake_claude.turn(Step(_said("Dana runs sales at Acme.")))
     session = rpc.call("session.create")["session_id"]
 
-    done = rpc.submit(session, "Who is Dana at Acme?")[-1]["payload"]
+    assert rpc.submit(session, "Who is Dana at Acme?")[-1]["payload"]["status"] == "yielded"
 
-    assert (done["status"], done["error"], done["reason"]) == ("error", AT_ITS_LIMIT, "model_busy")
     [task] = rpc.call("task.list", {"session_id": session})["tasks"]
-    assert task["wait_reason"] != "plan-limit"
+    assert (task["status"], task["wait_reason"]) == ("waiting", "plan-limit")
+    waits = task["plan_limit"]
+    assert (waits["plan"], waits["said"]) == ("Claude", AT_ITS_LIMIT)
+    assert waits["resets_at"] == resets.timestamp()
+    assert resets.timestamp() <= waits["goes_on_at"] <= resets.timestamp() + 60
+    fake_claude.plan_resets()
+    clock.now = resets + timedelta(minutes=2)
+
+    assert until_status(rpc, task["id"], "completed", "failed")["status"] == "completed"
+    [asked, answered] = rpc.call("session.history", {"session_id": session})["messages"]
+    assert asked["text"] == "Who is Dana at Acme?"
+    assert "Dana runs sales at Acme." in str(answered["parts"])
 
 
 def test_auto_review_at_the_plans_limit_fails_safe_into_its_card(

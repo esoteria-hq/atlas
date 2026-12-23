@@ -230,8 +230,7 @@ def test_exhausted_subscriptions_never_silently_use_paid_api_key_until_approved(
 
             events = _run_chat(db, now=now, prompt="Needs an answer")
             complete = [e for e in events if isinstance(e, MessageComplete)][-1]
-            assert complete.status == "error"
-            assert complete.reason == "model_busy"
+            assert complete.status == "yielded"
             assert len(fake_api.requests) == 0
 
             with pytest.raises(ModelError):

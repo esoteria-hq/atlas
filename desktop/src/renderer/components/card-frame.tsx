@@ -66,6 +66,7 @@ const FRAME =
  * Connect when the fix is an app. */
 export const CARD_KIND = {
   stuck: "Paused",
+  limit: "Plan limit",
   reconnect: "Reconnect",
   question: "Question",
   result: "Found",
@@ -657,7 +658,9 @@ export function CardFoot({
         ) : (
           <span />
         )}
-        <div className="ml-auto flex flex-none flex-wrap items-center gap-1.5">{children}</div>
+        <div className="ml-auto flex max-w-full flex-none flex-wrap items-center justify-end gap-1.5">
+          {children}
+        </div>
       </div>
     </div>
   );

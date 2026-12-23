@@ -26,6 +26,7 @@ import { underReply } from "../../store/reply";
 import { ApprovalCardView, CardGroupView, DecideContext, ReceiptCard } from "../approvals";
 import { AskedCardsFor } from "../cards/AskedCards";
 import { CodingJobCards } from "../cards/CodingJobCard";
+import { AiChangeNote } from "./AiChangeNote";
 import { InfoCards } from "../cards/InfoCards";
 import { type AskAgain, AnswerKeys, type Rating } from "./AnswerKeys";
 import { Bubble, ReactionPill } from "./bubble";
@@ -251,6 +252,8 @@ function CodeParts({
           </div>
         );
       }
+      case "ai_change":
+        return <AiChangeNote key={`ai:${at}`} change={part} />;
       case "correction":
         return <CodeCorrection key={part.id} correction={part} />;
       case "approval": {

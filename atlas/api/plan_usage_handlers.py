@@ -30,19 +30,20 @@ if TYPE_CHECKING:
     from atlas.api.contracts.plan_usage import PlanRole
     from atlas.api.ws import RpcConnection
     from atlas.harness.claude_subscription import ClaudeSignIn
+    from atlas.harness.plan_usage import PlanName
     from atlas.store.model_keys import SubscriptionName
 
 
 async def usage(connection: RpcConnection, params: ModelKeyUsageParams) -> ModelKeyUsageView:
     database, now = connection.database, connection.accounts.clock().timestamp
     connected = subscription_waterfall.connected_subscriptions(database)
-    asked: list[tuple[SubscriptionName, PlanRole, ClaudeSignIn]] = []
+    asked: list[tuple[PlanName, PlanRole, ClaudeSignIn]] = []
     for name in connected:
         role: PlanRole = "backup" if asked else "primary"
         asked.append((name, role, _signed_in_with(database, name)))
     # An Atlas Code program works on its own sign-in, whichever the chats use.
     own = {name for name, _, signed in asked if signed == "program"}
-    programs: list[SubscriptionName] = [each for each in params.programs if each not in own]
+    programs: list[PlanName] = [each for each in params.programs if each not in own]
     asked.extend((name, "program", "program") for name in dict.fromkeys(programs))
     readings = await asyncio.gather(
         *(plan_usage.read(name, signed, now=now) for name, _, signed in asked)

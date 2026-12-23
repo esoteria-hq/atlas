@@ -1,15 +1,16 @@
 """Work held while Atlas's AI model can't be called for anyone (its key missing or refused, its
 account out of credit)."""
 
+import json
 import sqlite3
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Final, Literal
 
-from atlas.store import tasks
+from atlas.store import tasks, waits
 from atlas.store.db import transaction
 
 MODEL: Final = "model"
-PLAN_LIMIT: Final = "plan-limit"
 ALLOWANCE_USED_UP: Final = "the free week's Model allowance is used up"
 TRY_EVERY = 60.0
 TRY_MAX = 3600.0
@@ -145,12 +146,19 @@ def held(database: sqlite3.Connection) -> int:
 def _plan_limit_waiting(database: sqlite3.Connection) -> int:
     return database.execute(
         "SELECT COUNT(*) FROM tasks WHERE status='waiting' AND wait_reason=? AND stop_requested=0",
-        (PLAN_LIMIT,),
+        (waits.PLAN_LIMIT,),
     ).fetchone()[0]
 
 
-def works(database: sqlite3.Connection, *, now: float, release_plan_limit: bool = False) -> None:
-    """Every held run goes on, in the order it was held; cheap while there is no problem."""
+def works(
+    database: sqlite3.Connection,
+    *,
+    now: float,
+    release_plan_limit: bool = False,
+    keep: Collection[str] = (),
+) -> None:
+    """Every held run goes on, in the order it was held; cheap while there is no problem. With
+    `release_plan_limit`, what waits on a plan's limit too, but for the tasks `keep`."""
     has_problem = problem(database) is not None
     if not has_problem and not (release_plan_limit and _plan_limit_waiting(database)):
         return
@@ -159,17 +167,20 @@ def works(database: sqlite3.Connection, *, now: float, release_plan_limit: bool 
             database.execute("DELETE FROM model_problem")
             _release(database, "", now)
         if release_plan_limit:
+            kept = json.dumps(sorted(keep))
             database.execute(
                 "DELETE FROM task_retries WHERE task_id IN "
                 "(SELECT id FROM tasks WHERE status='waiting' "
-                "AND wait_reason=? AND stop_requested=0)",
-                (PLAN_LIMIT,),
+                "AND wait_reason=? AND stop_requested=0) "
+                "AND task_id NOT IN (SELECT value FROM json_each(?))",
+                (waits.PLAN_LIMIT, kept),
             )
             database.execute(
                 "UPDATE tasks SET status='ready',wait_reason=NULL,updated_at=?,"
                 "queue_order=(SELECT COALESCE(MAX(queue_order),0)+1 FROM tasks) "
-                "WHERE status='waiting' AND wait_reason=? AND stop_requested=0",
-                (now, PLAN_LIMIT),
+                "WHERE status='waiting' AND wait_reason=? AND stop_requested=0 "
+                "AND id NOT IN (SELECT value FROM json_each(?))",
+                (now, waits.PLAN_LIMIT, kept),
             )
 
 

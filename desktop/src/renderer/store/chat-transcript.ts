@@ -6,6 +6,7 @@ import type {
   ApprovalCard,
   ApprovalDecision,
   ApprovalEdits,
+  HistoryAiChange,
   AttachedCard,
   ChatMode,
   CodeStepDetail,
@@ -153,8 +154,20 @@ export interface ReplyScreenRequest {
   offers?: ScreenHandoffOffer[] | undefined;
 }
 
+/** Where another AI took over from the last to answer in the chat. */
+export interface AiChange extends Omit<HistoryAiChange, "at"> {
+  kind: "ai_change";
+}
+
 export type ReplyPart =
-  ReplyText | ToolStep | Correction | CardPart | SentMessage | ReplyInfoCards | ReplyScreenRequest;
+  | ReplyText
+  | ToolStep
+  | Correction
+  | AiChange
+  | CardPart
+  | SentMessage
+  | ReplyInfoCards
+  | ReplyScreenRequest;
 
 /**
  * Atlas's answer from one run; `streaming` until the run ends, `interrupted` if the user stopped
@@ -533,6 +546,12 @@ export function createTranscript(connection: SocketConnectionState) {
           waiting: null,
         };
       });
+    },
+    /** Take away a streaming reply that has said nothing. */
+    dropEmptyReply() {
+      update(({ messages }) => ({
+        messages: messages.filter((each) => !isStreaming(each) || each.parts.length > 0),
+      }));
     },
     /** A line in the transcript saying what went wrong outside any reply. */
     sayFailed: (error: string) =>

@@ -10,6 +10,7 @@ from atlas.api.contracts.request_keys import Keyed
 from atlas.api.contracts.stored_sessions import (
     ChatMode,
     Effort,
+    HistoryAiChange,
     HistoryComeback,
     HistoryPart,
 )
@@ -73,6 +74,11 @@ class InflightRun(BaseModel):
     text: str
     parts: list[HistoryPart]
     waiting: ToolWaitingPayload | None
+    ai_changes: list[HistoryAiChange] = Field(
+        default_factory=list[HistoryAiChange],
+        exclude_if=lambda changes: not changes,
+        description="Where another AI took over in it; left out when none did.",
+    )
     call_ids: list[str] = Field(
         default_factory=list[str],
         description="Its tool calls it shows no step for, by id, as session.history's `call_ids`.",

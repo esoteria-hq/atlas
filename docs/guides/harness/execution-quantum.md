@@ -26,9 +26,11 @@ Task costs, the execution quantum, the private checkpoint and the Check-in, prov
   (`provider`, no card), a minute and doubling to ten, and pauses only a day after its first
   failure (live 2026-11-07 eleven cards stayed paused
   on the user after DeepSeek came back). Work on the user's own plan that met its usage limit
-  waits `plan-limit` instead (`task_progress.wait_for_plan`): until the reset the plan named, up
+  waits `plan-limit` instead (`plan_limit.waits`): until the reset the plan named, up
   to a minute past it, else a minute doubling to ten, never paused (`transport.md`, the user's
-  plan at its usage limit). Automatic wake never clears Stop or progress evidence.
+  plan at its usage limit). A chat's own turn waits so too, but with no reset named, or with
+  config.yaml's `at_plan_limit: ask`, until the user says
+  (docs/adr/2026-12-23-a-chat-waits-out-a-limit.md). Automatic wake never clears Stop or progress evidence.
 
 - **Loop guardrails** (`loop_guards.py`) port Hermes's tool guardrails and run in every
   run: notes appended to repeated results, refusals past `execution:` limits (recorded as the

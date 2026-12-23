@@ -3,6 +3,7 @@ import { type FormEvent, useRef, useState } from "react";
 import type { Effort } from "../../../contract/generated";
 import { useChatExtras } from "../../api/chat-extras";
 import { useModelOff } from "../../api/health";
+import { planOfModel } from "../../api/plan-usage";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { PromptField } from "../../components/ui/prompt-field";
@@ -145,7 +146,7 @@ export function AskBox() {
                 setEffortOverride(effort);
               }}
             />
-            <ComposerUsageRing />
+            <ComposerUsageRing runsOn={planOfModel(modelOverride)} />
             <DictateKey controller={dictate} disabled={busy} />
             <Button
               type="submit"

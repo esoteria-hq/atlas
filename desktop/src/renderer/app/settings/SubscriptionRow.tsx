@@ -46,6 +46,7 @@ export function SubscriptionRow({
   const active = shown.subscription?.name === name;
   const backup = shown.waterfall?.backup?.name === name;
   const connected = active || backup;
+  const switches = (shown.waterfall?.at_limit ?? "switch") === "switch";
   const savedModel = active
     ? (shown.subscription?.model ?? "")
     : backup
@@ -56,7 +57,9 @@ export function SubscriptionRow({
   const subtitle = active
     ? [savedModel || "Default model", account].filter(Boolean).join(" · ")
     : backup
-      ? [savedModel || "Default model", account, "Automatic fallback"].filter(Boolean).join(" · ")
+      ? [savedModel || "Default model", account, switches && "Automatic fallback"]
+          .filter(Boolean)
+          .join(" · ")
       : account || `${program} on this computer`;
 
   return (

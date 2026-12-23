@@ -69,7 +69,9 @@ def yielded(
     if event.retry_after is not None:
         with transaction(connection):
             task_states.yield_to_waiting(connection, task.id, task.owner, task.epoch)
-        return MessageComplete("yielded", "", usage=event.usage)
+        left = tasks.find(connection, task.id)
+        held = left is not None and left.wait_reason == waits.PLAN_LIMIT
+        return MessageComplete("yielded", "", usage=event.usage, model_held=held)
     if checkpoints.save_and_yield(
         connection, task, event.text, event.instruction_revision, now=now
     ):

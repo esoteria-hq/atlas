@@ -195,6 +195,8 @@ class TerminalRenderer:
         error = payload.get("error")
         if status == "error" and error:
             self.line(f"\n{self.style('Error:', _BOLD, _RED)} {error}")
+        elif status == "yielded" and error:
+            self.line(f"\n{self.style('Waiting:', _BOLD, _YELLOW)} {error}")
         elif status == "interrupted":
             self.line(self.style("\n(interrupted)", _YELLOW))
         usage = payload.get("usage")

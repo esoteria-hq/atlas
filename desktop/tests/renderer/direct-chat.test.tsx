@@ -494,6 +494,7 @@ describe("direct chat", () => {
         model: "claude-sonnet-5-5",
       },
       waterfall: {
+        at_limit: "switch",
         backup: {
           name: "chatgpt",
           since: 1_791_550_100,
@@ -592,6 +593,7 @@ describe("direct chat", () => {
         model: "claude-sonnet-5-5",
       },
       waterfall: {
+        at_limit: "switch",
         active_fallback: {
           primary: "claude",
           active: "chatgpt",

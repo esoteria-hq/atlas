@@ -185,8 +185,8 @@ TABLE_RETENTION: dict[str, RetentionKind] = _build_table_retention(
         """
         allowed_recipient_choices approval_attention approval_decisions approvals
         auto_review_blocks card_cancellations card_expiries card_redrafts checked_tries
-        code_program_sessions code_session_grants code_sessions code_turn_checkpoints
-        connect_cards draft_rule_choices
+        ai_answers code_program_sessions code_session_grants code_sessions
+        code_turn_checkpoints connect_cards draft_rule_choices
         failed_card_dismissals
         info_card_ids kept_on_stop_cards mcp_app_cards memory_upkeep_read message_file_transcripts
         message_files messages model_setup_cards notepad_pages offers passkey_challenges
@@ -212,8 +212,9 @@ TABLE_RETENTION: dict[str, RetentionKind] = _build_table_retention(
         routine_run_changes routine_run_starts saved_login_rows secret_requests
         secure_forms sent_messages status_cards stuck_cards task_authority
         task_checkpoint_attempts task_checkpoints task_fences task_notifications
-        task_progress task_resumes task_retries task_retry_starts task_source_origins
-        task_source_snapshots task_sources task_step_receipts task_steps task_todos
+        plan_limit_waits task_progress task_resumes task_retries task_retry_starts
+        task_source_origins task_source_snapshots task_sources task_step_receipts
+        task_steps task_todos
         thread_touches video_answers
         """,
     ),

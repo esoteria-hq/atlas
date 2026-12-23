@@ -14,15 +14,24 @@ from typing import Any
 import pytest
 
 from atlas import config, config_coding_agents
-from atlas.harness import code_handover
+from atlas.api import task_admission
+from atlas.harness import code_handover, plan_usage
 from atlas.harness.agent import Agent
 from atlas.harness.code_program_limits import refusal_of, takes_model
-from atlas.harness.events import MessageComplete, MessageDelta, RunEvent
-from atlas.store import code_program_sessions, code_sessions
+from atlas.harness.events import AiChanged, MessageComplete, MessageDelta, RunEvent
+from atlas.store import ai_changes, code_program_sessions, code_sessions, plan_limit_waits, tasks
+from atlas.store.ai_changes import AiChange
 from atlas.store.code_sessions import CodeSession
 from atlas.store.db import connect
 from atlas.store.display_metadata import DisplayMetadata
-from atlas.store.sessions import Message, StoredMessage, ToolCall, create_session
+from atlas.store.sessions import (
+    Message,
+    StoredMessage,
+    ToolCall,
+    active_history,
+    add_message,
+    create_session,
+)
 
 pytestmark = pytest.mark.anyio
 
@@ -76,9 +85,12 @@ CLAUDE = """
 import json, sys
 argv, log, say = sys.argv[1:], LOG, SAY
 resumed = argv[argv.index("--resume") + 1] if "--resume" in argv else None
+told = sys.stdin.read()
+kept = argv[argv.index("--add-dir") + 1] if "--add-dir" in argv else None
+whole = open(kept + "/record.md", encoding="utf-8").read() if kept else None
 with open(log, "a", encoding="utf-8") as fh:
-    fh.write(json.dumps({"by": "claude", "resumed": resumed, "argv": argv,
-                         "told": sys.stdin.read()}) + "\\n")
+    fh.write(json.dumps({"by": "claude", "resumed": resumed, "argv": argv, "told": told,
+                         "kept": kept, "whole": whole}) + "\\n")
 def out(each): print(json.dumps(each), flush=True)
 if say == "lost" and resumed:
     print(f"No conversation found with session ID: {resumed}", file=sys.stderr, flush=True)
@@ -86,6 +98,8 @@ if say == "lost" and resumed:
     sys.exit(1)
 out({"type": "system", "subtype": "init", "session_id": "claude-1"})
 if say == "limit":
+    hit = [{"type": "text", "text": "You've hit your session limit"}]
+    out({"type": "assistant", "error": "rate_limit", "message": {"content": hit}})
     out({"type": "result", "is_error": True, "session_id": "claude-1",
          "result": "You've hit your session limit \\u00b7 resets 3pm"})
     sys.exit(1)
@@ -167,6 +181,11 @@ def programs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Programs:
     folder = tmp_path / "bin"
     folder.mkdir()
     made = Programs(folder)
+
+    async def never_says(*_: object, **__: object) -> None:
+        return None
+
+    monkeypatch.setattr(plan_usage, "used_up_until", never_says)
     monkeypatch.setattr(config_coding_agents, "find_code_harness_binary", made.find)
     return made
 
@@ -189,8 +208,46 @@ class Chat:
         assert bound is not None
         code_sessions.upsert(self.database, replace(bound, harness=harness))
 
+    @property
+    def waiting(self) -> plan_limit_waits.LimitWait | None:
+        task = tasks.latest_top_level(self.database, "c")
+        return plan_limit_waits.of(self.database, task) if task is not None else None
+
+    def stop(self) -> None:
+        task = tasks.latest_top_level(self.database, "c")
+        assert task is not None
+        tasks.stop(self.database, task.id, now=NOW.timestamp())
+        self._agent.stop_descendants(task.id)
+
     async def ask(self, words: str) -> MessageComplete:
-        run = self._agent.run("c", words, trigger="chat", toolset="code", surface="code")
+        """Send a message as the app does: one the chat's turn waits through carries it on."""
+        waited = task_admission.resume_with_message(
+            self.database, "c", owner=self._agent.owner, now=lambda: NOW
+        )
+        return await self._run(words, waited, words if waited else None)
+
+    async def go_on(self) -> MessageComplete:
+        """The waiting turn picked up again, as at its plan's reset."""
+        task = tasks.latest_top_level(self.database, "c")
+        assert task is not None
+        at = NOW.timestamp()
+        assert plan_limit_waits.go_on_now(self.database, "c", now=at)
+        claimed = tasks.claim(self.database, task.id, self._agent.owner, now=at)
+        assert claimed is not None
+        return await self._run(claimed.instruction, claimed, None)
+
+    async def _run(
+        self, words: str, waited: tasks.Task | None, answer: str | None
+    ) -> MessageComplete:
+        run = self._agent.run(
+            "c",
+            words,
+            trigger="chat",
+            toolset="code",
+            surface="code",
+            resume_task=waited,
+            answer_text=answer,
+        )
         self.events: list[RunEvent] = [event async for event in run.events]
         return next(each for each in self.events if isinstance(each, MessageComplete))
 
@@ -290,17 +347,21 @@ async def test_a_used_up_plan_says_so_and_the_next_program_has_the_question(
     programs.says(program, "limit")
     stopped = await chat.ask("Fix the totals")
 
-    assert stopped.status == "error" and stopped.reason == "model_busy"
-    assert stopped.error is not None
-    assert stopped.error.startswith(f"{name} has reached its plan's usage limit")
-    assert f"{name} said: You've hit your" in stopped.error
+    assert stopped.status == "yielded"
+    waiting = chat.waiting
+    assert waiting is not None and waiting.met.plan == name
+    assert waiting.met.said.startswith(f"{name} has reached its plan's usage limit")
+    assert f"{name} said: You've hit your" in waiting.met.said
+    assert not [each for each in chat.events if isinstance(each, MessageDelta)]
+    # It never said when it resets, so the chat waits for the user to say.
+    assert waiting.met.resets_at is None and waiting.goes_on_at is None
 
 
 async def test_what_was_done_before_the_limit_goes_to_the_next_program(
     chat: Chat, programs: Programs
 ) -> None:
     programs.says("claude", "limit half way")
-    assert (await chat.ask("Fix the totals")).status == "error"
+    assert (await chat.ask("Fix the totals")).status == "yielded"
     chat.switch("codex")
     await chat.ask("Carry on from where this stopped.")
 
@@ -312,11 +373,47 @@ async def test_what_was_done_before_the_limit_goes_to_the_next_program(
 async def test_a_turn_the_program_refused_is_told_again(chat: Chat, programs: Programs) -> None:
     chat.switch("antigravity")
     programs.says("agy", "limit")
-    assert (await chat.ask("Fix the totals")).reason == "model_busy"
+    assert (await chat.ask("Fix the totals")).status == "yielded"
     programs.says("agy", "")
     await chat.ask("Go on now")
 
     assert "Fix the totals" in programs.turns[1]["told"]
+    assert programs.turns[1]["told"].endswith("Go on now")
+
+
+async def test_a_turn_that_waited_goes_on_by_itself_without_being_asked_twice(
+    chat: Chat, programs: Programs
+) -> None:
+    """Refused before it began, it is asked as at first; stopped half way, to carry on; and given
+    to another program, that one hears all of it."""
+    programs.says("claude", "limit")
+    assert (await chat.ask("Fix the totals")).status == "yielded"
+    programs.says("claude", "limit half way")
+    assert (await chat.go_on()).status == "yielded"
+    programs.says("claude", "")
+    assert (await chat.go_on()).status == "complete"
+
+    assert [each["told"] for each in programs.turns] == [
+        "Fix the totals",
+        "Fix the totals",
+        code_handover.CARRY_ON,
+    ]
+    asked = [each for each in active_history(chat.database, "c") if each.message.role == "user"]
+    assert [each.message.content for each in asked] == ["Fix the totals"]
+
+
+async def test_a_waiting_turn_given_to_another_program_tells_it_what_was_done(
+    chat: Chat, programs: Programs
+) -> None:
+    programs.says("claude", "limit half way")
+    await chat.ask("Fix the totals")
+    chat.switch("codex")
+
+    assert (await chat.go_on()).status == "complete"
+
+    told = programs.turns[1]["told"]
+    assert "Fix the totals" in told and "Claude: two tests fail." in told
+    assert told.endswith(code_handover.CARRY_ON)
 
 
 async def test_a_program_that_keeps_no_conversations_hears_all_of_it_each_time(
@@ -470,3 +567,135 @@ def test_moving_the_chat_forgets_every_programs_conversation(chat: Chat) -> None
     code_program_sessions.forget(chat.database, "c")
 
     assert code_program_sessions.get(chat.database, "c", "codex") is None
+
+
+def test_a_turn_that_waited_goes_on_from_what_it_had_done() -> None:
+    history = _stored(
+        Message("user", "Fix the totals"),
+        Message("assistant", "Half of them are right now."),
+    )
+
+    same = code_handover.prompt(history, "Fix the totals", seen_through=2)
+    another = code_handover.prompt(history, "Fix the totals", seen_through=0)
+
+    assert same == code_handover.CARRY_ON
+    assert "Fix the totals" in another and "Half of them are right now." in another
+    assert another.endswith(code_handover.CARRY_ON)
+
+
+def _gone(folder: str) -> bool:
+    return not Path(folder).exists()
+
+
+async def test_what_the_record_leaves_out_is_in_a_file_for_that_turn_only(
+    chat: Chat, programs: Programs
+) -> None:
+    """The next program is told where the rest is: all that was said, and what commands printed."""
+    chat.switch("codex")
+    await chat.ask("The supplier's code for Acme is QX-7741")
+    for at in range(12):
+        await chat.ask(f"Look at module {at}. " + "It should read well. " * 150)
+    chat.switch("claude_code")
+    await chat.ask("What is Acme's code?")
+
+    turn = programs.turns[-1]
+    assert str(Path(turn["kept"]) / "record.md") in turn["told"]
+    assert "Look at module 3." not in turn["told"] and "Look at module 3." in turn["whole"]
+    assert "QX-7741" in turn["whole"]
+    assert _gone(turn["kept"])
+
+
+async def test_a_program_that_missed_nothing_is_given_no_file(
+    chat: Chat, programs: Programs
+) -> None:
+    await chat.ask("Fix the totals")
+    await chat.ask("And the tests")
+
+    assert [each["kept"] for each in programs.turns] == [None, None]
+
+
+async def test_the_chat_keeps_where_another_program_took_over(
+    chat: Chat, programs: Programs
+) -> None:
+    await chat.ask("Fix the totals")
+    assert not [each for each in chat.events if isinstance(each, AiChanged)]
+    programs.says("claude", "limit")
+    await chat.ask("And the tests")
+    chat.switch("codex")
+    await chat.go_on()
+
+    [changed] = [each for each in chat.events if isinstance(each, AiChanged)]
+    assert changed.change == AiChange("Codex", "Claude Code", at_its_limit=True, until=None)
+    assert isinstance(chat.events[0], AiChanged)
+    assert list(ai_changes.in_chat(chat.database, "c").values()) == [changed.change]
+    chat.switch("claude_code")
+    programs.says("claude", "")
+    await chat.ask("Thanks")
+    assert [each.change for each in chat.events if isinstance(each, AiChanged)] == [
+        AiChange("Claude Code", "Codex")
+    ]
+
+
+async def test_stop_works_while_the_plan_is_asked_when_it_resets(
+    chat: Chat, programs: Programs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def stopped_meanwhile(*_: object, **__: object) -> None:
+        chat.stop()
+
+    monkeypatch.setattr(plan_usage, "used_up_until", stopped_meanwhile)
+    programs.says("claude", "limit half way")
+
+    assert (await chat.ask("Fix the totals")).status == "interrupted"
+    assert chat.waiting is None
+
+
+async def test_a_program_picked_while_the_plan_is_asked_is_not_left_waiting(
+    chat: Chat, programs: Programs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def switched_meanwhile(*_: object, **__: object) -> float:
+        chat.switch("codex")
+        return NOW.timestamp() + 3 * 86_400
+
+    monkeypatch.setattr(plan_usage, "used_up_until", switched_meanwhile)
+    programs.says("claude", "limit half way")
+
+    assert (await chat.ask("Fix the totals")).status == "yielded"
+
+    waiting = chat.waiting
+    assert waiting is not None and waiting.goes_on_at is not None
+    assert waiting.goes_on_at <= NOW.timestamp() + 60
+
+
+async def test_a_record_that_cannot_be_deleted_loses_none_of_the_turn(
+    chat: Chat, programs: Programs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On Windows a file still open can't be."""
+
+    def in_use(*_: object, **__: object) -> None:
+        raise PermissionError(13, "in use")
+
+    await chat.ask("Fix the totals")
+    chat.switch("codex")
+    with monkeypatch.context() as held:
+        held.setattr("os.unlink", in_use)
+        held.setattr("os.rmdir", in_use)
+        done = await chat.ask("Go on")
+
+    assert done.status == "complete"
+    assert active_history(chat.database, "c")[-1].message.content == "Codex: rounded it."
+
+
+async def test_a_turn_whose_ask_was_compressed_goes_on_from_its_own_words(
+    chat: Chat, programs: Programs
+) -> None:
+    programs.says("claude", "limit")
+    await chat.ask("Fix the totals")
+    message = active_history(chat.database, "c")[0]
+    summary = Message("user", "Earlier they talked of taxes.", summary=True)
+    chat.database.execute("UPDATE messages SET active = 0 WHERE id = ?", (message.id,))
+    add_message(chat.database, "c", summary, now=NOW.timestamp())
+    chat.switch("codex")
+
+    await chat.go_on()
+
+    assert "The user now asks:\n\nEarlier they" not in programs.turns[1]["told"]

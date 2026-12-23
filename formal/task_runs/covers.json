@@ -1,5 +1,5 @@
 {
-  "sync": "e164eb76ae0a62e1926473f49605432e6e270b7c",
+  "sync": "10f80c3a066c9edbdc22189fd3fac236da797b9d",
   "skill": "formal-task-runs",
   "covers": {
     "atlas/store/lifecycles.py": {
@@ -41,7 +41,7 @@
     },
     "atlas/harness/task_endings.py": {
       "lost": "b5ccea6f7726506a",
-      "yielded": "aeaa651c24dda339",
+      "yielded": "19f8c412341f932f",
       "finished": "db9cdb111fbb5a57"
     },
     "atlas/harness/loop.py": {
@@ -56,7 +56,7 @@
       "_fail": "99c3c83cd81d873d"
     },
     "atlas/api/task_methods.py": {
-      "continue_task": "4fe3ab6d7ccb2353",
+      "continue_task": "abebb2a0fb169d95",
       "stop": "e308e727e186328d"
     },
     "atlas/api/live_sessions.py": {
