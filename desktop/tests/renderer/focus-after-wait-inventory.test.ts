@@ -177,6 +177,12 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
     'else if (box?.put(text, path ? `Note on ${path}` : "Review note")) box.focus();',
     PRESS,
   ],
+  [
+    "app/session/CodePtyTerminal.tsx",
+    'if (focusFree(host.closest("main"))) terminal.focus();',
+    RULE,
+  ],
+  ["app/session/CodePtyTerminal.tsx", "term?.focus();", PRESS],
   ["app/session/Composer.tsx", "focus: () => field.current?.focus(),", PRESS],
   ["app/session/Composer.tsx", "target.focus();", FRAME],
   ["app/session/Composer.tsx", "field.current?.focus();", PRESS],
@@ -317,7 +323,7 @@ const listed = FOCUS_CALLS.map(([file, call]) => `${file}: ${call}`).sort();
 it("every .focus( in the renderer is behind the one rule or named and counted here", () => {
   const found = calls(/\.focus\(/);
   expect(found).toEqual(listed);
-  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(90);
+  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(92);
   expect(found.filter((call) => call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(7);
 });
 

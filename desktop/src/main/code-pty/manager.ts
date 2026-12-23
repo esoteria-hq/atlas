@@ -41,7 +41,7 @@ interface PtySession {
   exited: boolean;
 }
 
-export interface CodePtyManagerOptions {
+interface CodePtyManagerOptions {
   onData: (ownerId: number, event: CodePtyDataEvent) => void;
   onExit: (ownerId: number, event: CodePtyExitEvent) => void;
   platform?: NodeJS.Platform;

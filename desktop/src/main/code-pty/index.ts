@@ -4,7 +4,7 @@ import { codePtyEdge } from "../../preload/edges/code-pty";
 import { answer, tell } from "../answer";
 import { CodePtyManager } from "./manager";
 
-export interface CodePtyRuntime {
+interface CodePtyRuntime {
   /** Synchronously terminates every live PTY process tree on app quit. */
   killAllNow(): void;
 }
