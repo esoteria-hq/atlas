@@ -16608,6 +16608,7 @@ export interface PrimaryDeliveryLink {
   teammate_id: string;
   session_id: string;
   message_id: number;
+  delivered_at?: number | null;
 }
 
 /** One persistent Teammate as the desktop roster and settings show it. */

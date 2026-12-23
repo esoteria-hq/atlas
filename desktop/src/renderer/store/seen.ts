@@ -51,22 +51,39 @@ export function isFresh(
 }
 
 /** What has been seen once the user sees `listed` with `here` in front of them; an empty list
- * changes nothing. The same object when nothing changed. */
+ * changes nothing unless `here` already has a known timestamp. The same object when nothing
+ * changed. */
 export function seenNow(
   seen: Seen,
   listed: readonly SessionListEntry[],
   here: string | null,
+  hereSeenAt: number | null = null,
 ): Seen {
-  if (listed.length === 0) return seen;
-  const since = seen.since ?? Math.max(...listed.map((entry) => entry.last_activity_at));
+  if (listed.length === 0 && (here === null || hereSeenAt === null)) return seen;
+  const maxListed =
+    listed.length > 0 ? Math.max(...listed.map((entry) => entry.last_activity_at)) : null;
+  const since =
+    seen.since ??
+    (maxListed !== null && hereSeenAt !== null
+      ? Math.max(maxListed, hereSeenAt)
+      : (maxListed ?? hereSeenAt));
   const at: Record<string, number> = {};
   let changed = since !== seen.since;
   for (const entry of listed) {
     const was = seen.at[entry.id];
-    const now = entry.id === here ? entry.last_activity_at : was;
+    const now =
+      entry.id === here
+        ? Math.max(entry.last_activity_at, hereSeenAt ?? -Infinity, was ?? -Infinity)
+        : was;
     if (now === undefined) continue;
     at[entry.id] = now;
     if (now !== was) changed = true;
+  }
+  if (here !== null && hereSeenAt !== null && at[here] === undefined) {
+    const was = seen.at[here];
+    const nextHere = was === undefined ? hereSeenAt : Math.max(was, hereSeenAt);
+    at[here] = nextHere;
+    if (nextHere !== was) changed = true;
   }
   if (Object.keys(at).length !== Object.keys(seen.at).length) changed = true;
   return changed ? { since, at } : seen;

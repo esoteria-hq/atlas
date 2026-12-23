@@ -77,3 +77,37 @@ def for_tasks(database: sqlite3.Connection, task_ids: Sequence[str]) -> dict[str
             )
             found[delivery.task_id] = delivery
     return found
+
+
+def delivered_to_session(
+    database: sqlite3.Connection,
+    session_id: str,
+    *,
+    up_to: float | None = None,
+) -> list[PrimaryDelivery]:
+    """Return Primary deliveries routed to `session_id`, optionally capped at
+    `delivered_at <= up_to`."""
+    if up_to is None:
+        rows = database.execute(
+            "SELECT task_id, teammate_id, session_id, message_id, delivered_at "
+            "FROM primary_deliveries WHERE session_id = ? "
+            "ORDER BY delivered_at ASC, task_id ASC",
+            (session_id,),
+        ).fetchall()
+    else:
+        rows = database.execute(
+            "SELECT task_id, teammate_id, session_id, message_id, delivered_at "
+            "FROM primary_deliveries WHERE session_id = ? AND delivered_at <= ? "
+            "ORDER BY delivered_at ASC, task_id ASC",
+            (session_id, up_to),
+        ).fetchall()
+    return [
+        PrimaryDelivery(
+            task_id=str(row[0]),
+            teammate_id=str(row[1]),
+            session_id=str(row[2]),
+            message_id=int(row[3]),
+            delivered_at=float(row[4]),
+        )
+        for row in rows
+    ]

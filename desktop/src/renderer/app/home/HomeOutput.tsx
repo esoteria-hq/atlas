@@ -12,6 +12,8 @@ import type { TrailEntry } from "../../api/trail";
 import { useNavigator } from "../../store/nav";
 import { $target, dropRow, pickRow } from "../../store/voice";
 import { findingRead, foundToday, readFinding } from "../../store/found-today";
+import { useSyncState } from "../../store/sync-state";
+import type { SyncState } from "../../api/sync";
 import type {
   ExecutionCard,
   PrimaryDeliveryLink,
@@ -54,6 +56,23 @@ const keyOf = (line: OutputLine) =>
 
 const NONE: readonly string[] = [];
 
+function isPrimaryDeliveryRead(
+  delivery: PrimaryDeliveryLink | null | undefined,
+  sync: SyncState,
+  fallbackAtSec?: number,
+): boolean {
+  if (!delivery) return false;
+  const cursor = sync.seen_cursors[delivery.session_id];
+  if (cursor === undefined) return false;
+  const deliveredAt = delivery.delivered_at ?? fallbackAtSec;
+  return deliveredAt !== undefined && Number.isFinite(deliveredAt) && cursor >= deliveredAt;
+}
+
+function isDocRead(doc: DocSummary, sync: SyncState): boolean {
+  if (doc.readAt !== null) return true;
+  return isPrimaryDeliveryRead(doc.attachment?.primaryDelivery, sync, Date.parse(doc.at) / 1000);
+}
+
 /** How Today's output stands; "empty" only once every read has answered with nothing today. */
 export const $homeOutput = atom<"reading" | "failed" | "empty" | "some">("reading");
 const SINCE_LAST = 5;
@@ -64,6 +83,7 @@ export function HomeOutput() {
   const documentsApi = useDocumentsApi();
   const { data: teammates = [] } = useTeammates({ includeHidden: true });
   const primaryTeammate = teammates.find((member) => member.is_primary) ?? null;
+  const syncState = useSyncState();
   const now = useNow(60_000);
   const timeZone = useTimeZone();
   const zone = timeZone.data?.name;
@@ -113,7 +133,7 @@ export function HomeOutput() {
       today(Date.parse(doc.at)) &&
       !(doc.origin?.taskId && carded.has(doc.origin.taskId)),
   );
-  const brief = wrote.find((doc) => doc.kind === "morning" && !doc.readAt);
+  const brief = wrote.find((doc) => doc.kind === "morning" && !isDocRead(doc, syncState));
   const lines: OutputLine[] = [
     ...findings.map((work) => ({ kind: "found" as const, at: work.scheduled_at * 1000, work })),
     ...wrote
@@ -309,7 +329,8 @@ function Wrote({
   primary: TeammateView | null;
   onOpen: () => void;
 }) {
-  const read = doc.readAt !== null;
+  const syncState = useSyncState();
+  const read = isDocRead(doc, syncState);
   const at = clockIn(new Date(doc.at), useRepZone());
   const inPrimary = Boolean(doc.attachment?.primaryDelivery);
   return (
@@ -481,8 +502,11 @@ function Finding({
   const seen = useDiscoveryVisibility<HTMLSpanElement>(work.id);
   const lit = useStore($target) === rowKey;
   const zone = useRepZone();
+  const syncState = useSyncState();
   const delivery = work.primary_delivery ?? null;
-  const read = findingRead(work.id, zone) && (delivery !== null || !open);
+  const read =
+    (findingRead(work.id, zone) || isPrimaryDeliveryRead(delivery, syncState, work.scheduled_at)) &&
+    (delivery !== null || !open);
   const at = clockIn(work.scheduled_at * 1000, zone);
   const primaryName = primary?.name ?? "Atlas";
   if (delivery !== null) {
