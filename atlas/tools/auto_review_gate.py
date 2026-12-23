@@ -244,29 +244,31 @@ def _bind_computer_review(
 
 
 def _code_skips_auto_review(name: str, parsed: JsonObject, context: ToolContext) -> bool:
-    """Atlas Code sessions govern sandboxed mutations by `code_sessions.approval_mode`:
+    """Atlas Code sessions govern workspace mutations by `code_sessions.approval_mode`:
     `plan` and forbidden shell commands let the tool return its immediate refusal; `auto` runs
-    sandboxed edits, scripts, and commands directly while `unsandboxed=True` still goes through
-    review."""
+    workspace edits, scripts, and commands without LLM Auto Review; `ask` skips LLM Auto Review
+    when covered by a session grant or when the tool raises its own approval card via
+    `prepare_review`."""
     if name == "CodeScript" and not bool(parsed.get("allow_mutations")):
         return True
     if name == "CodeShell":
         raw_cmd = parsed.get("command")
-        if (
-            isinstance(raw_cmd, str)
-            and raw_cmd.strip()
-            and classify_shell_command(raw_cmd).safety == "forbidden"
-        ):
-            return True
+        if isinstance(raw_cmd, str) and raw_cmd.strip():
+            safety = classify_shell_command(raw_cmd).safety
+            if safety == "forbidden" or (
+                safety == "read_only" and not bool(parsed.get("unsandboxed"))
+            ):
+                return True
     session = code_sessions.get(context.database, context.session_id)
     if session is None:
         return False
     mode = session.approval_mode
-    if mode == "plan":
+    if mode in ("plan", "auto"):
         return True
-    if mode == "auto":
-        return not (name == "CodeShell" and bool(parsed.get("unsandboxed")))
-    return mode == "ask" and code_call_has_session_grant(name, parsed, context)
+    return mode == "ask" and (
+        code_call_has_session_grant(name, parsed, context)
+        or context.decision.prepare_review is not None
+    )
 
 
 async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Review | LetGo | None:
