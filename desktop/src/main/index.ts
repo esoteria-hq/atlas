@@ -23,6 +23,7 @@ import { CapsuleFront } from "./capsule-front";
 import { join } from "node:path";
 import { atlasHome } from "./atlas-home";
 import { answerClipboard } from "./clipboard-text";
+import { answerCodeBrowser } from "./code-browser";
 import { answerCodePty } from "./code-pty";
 import { clearLogFile, logWindow, startLogFile } from "./log-file";
 import { described, keepMainAlive } from "./main-faults";
@@ -225,6 +226,7 @@ function startAtlas(): void {
     answerPages(sealedPages);
     answerCanvases(sealedPages, downloads);
     answerMainWindow();
+    const codeBrowser = answerCodeBrowser();
     const codePty = answerCodePty();
     const login = openAtLogin({
       items: app,
@@ -396,6 +398,7 @@ function startAtlas(): void {
       },
     );
     app.on("will-quit", () => {
+      codeBrowser.destroyAllNow();
       codePty.killAllNow();
       selfHosting.stopAll();
       stopCrashReports();

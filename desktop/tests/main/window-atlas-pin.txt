@@ -66,6 +66,23 @@ clipboard.readText(0 arguments): invoke atlas:clipboard-text [] -> "answer on at
 clipboard.readText(3 arguments): invoke atlas:clipboard-text [] -> "answer on atlas:clipboard-text"
 clipboard.writeText(0 arguments): invoke atlas:clipboard-write-text [null] -> false
 clipboard.writeText(3 arguments): invoke atlas:clipboard-write-text ["a"] -> false
+codeBrowser.attach(0 arguments): invoke atlas:code-browser-attach [null] -> "answer on atlas:code-browser-attach"
+codeBrowser.attach(3 arguments): invoke atlas:code-browser-attach ["a"] -> "answer on atlas:code-browser-attach"
+codeBrowser.captureScreenshot(0 arguments): invoke atlas:code-browser-screenshot [null] -> "answer on atlas:code-browser-screenshot"
+codeBrowser.captureScreenshot(3 arguments): invoke atlas:code-browser-screenshot ["a"] -> "answer on atlas:code-browser-screenshot"
+codeBrowser.destroy(0 arguments): invoke atlas:code-browser-destroy [null] -> "answer on atlas:code-browser-destroy"
+codeBrowser.destroy(3 arguments): invoke atlas:code-browser-destroy ["a"] -> "answer on atlas:code-browser-destroy"
+codeBrowser.hide(0 arguments): send atlas:code-browser-hide [null] -> undefined
+codeBrowser.hide(3 arguments): send atlas:code-browser-hide ["a"] -> undefined
+codeBrowser.navigate(0 arguments): invoke atlas:code-browser-navigate [null,null] -> "answer on atlas:code-browser-navigate"
+codeBrowser.navigate(3 arguments): invoke atlas:code-browser-navigate ["a","b"] -> "answer on atlas:code-browser-navigate"
+codeBrowser.onEvent(listener): on atlas:code-browser-event; main telling it: nothing, heard [["told on atlas:code-browser-event"]]; unsubscribing: off atlas:code-browser-event
+codeBrowser.openDevTools(0 arguments): invoke atlas:code-browser-devtools [null] -> "answer on atlas:code-browser-devtools"
+codeBrowser.openDevTools(3 arguments): invoke atlas:code-browser-devtools ["a"] -> "answer on atlas:code-browser-devtools"
+codeBrowser.reload(0 arguments): send atlas:code-browser-reload [null] -> undefined
+codeBrowser.reload(3 arguments): send atlas:code-browser-reload ["a"] -> undefined
+codeBrowser.setBounds(0 arguments): send atlas:code-browser-bounds [null,null] -> undefined
+codeBrowser.setBounds(3 arguments): send atlas:code-browser-bounds ["a","b"] -> undefined
 codePty.create(0 arguments): invoke atlas:code-pty-create [null] -> "answer on atlas:code-pty-create"
 codePty.create(3 arguments): invoke atlas:code-pty-create ["a"] -> "answer on atlas:code-pty-create"
 codePty.kill(0 arguments): invoke atlas:code-pty-kill [null] -> "answer on atlas:code-pty-kill"
@@ -414,6 +431,23 @@ clipboard.readText(0 arguments): invoke atlas:clipboard-text [] -> "answer on at
 clipboard.readText(3 arguments): invoke atlas:clipboard-text [] -> "answer on atlas:clipboard-text"
 clipboard.writeText(0 arguments): invoke atlas:clipboard-write-text [null] -> false
 clipboard.writeText(3 arguments): invoke atlas:clipboard-write-text ["a"] -> false
+codeBrowser.attach(0 arguments): invoke atlas:code-browser-attach [null] -> "answer on atlas:code-browser-attach"
+codeBrowser.attach(3 arguments): invoke atlas:code-browser-attach ["a"] -> "answer on atlas:code-browser-attach"
+codeBrowser.captureScreenshot(0 arguments): invoke atlas:code-browser-screenshot [null] -> "answer on atlas:code-browser-screenshot"
+codeBrowser.captureScreenshot(3 arguments): invoke atlas:code-browser-screenshot ["a"] -> "answer on atlas:code-browser-screenshot"
+codeBrowser.destroy(0 arguments): invoke atlas:code-browser-destroy [null] -> "answer on atlas:code-browser-destroy"
+codeBrowser.destroy(3 arguments): invoke atlas:code-browser-destroy ["a"] -> "answer on atlas:code-browser-destroy"
+codeBrowser.hide(0 arguments): send atlas:code-browser-hide [null] -> undefined
+codeBrowser.hide(3 arguments): send atlas:code-browser-hide ["a"] -> undefined
+codeBrowser.navigate(0 arguments): invoke atlas:code-browser-navigate [null,null] -> "answer on atlas:code-browser-navigate"
+codeBrowser.navigate(3 arguments): invoke atlas:code-browser-navigate ["a","b"] -> "answer on atlas:code-browser-navigate"
+codeBrowser.onEvent(listener): on atlas:code-browser-event; main telling it: nothing, heard [["told on atlas:code-browser-event"]]; unsubscribing: off atlas:code-browser-event
+codeBrowser.openDevTools(0 arguments): invoke atlas:code-browser-devtools [null] -> "answer on atlas:code-browser-devtools"
+codeBrowser.openDevTools(3 arguments): invoke atlas:code-browser-devtools ["a"] -> "answer on atlas:code-browser-devtools"
+codeBrowser.reload(0 arguments): send atlas:code-browser-reload [null] -> undefined
+codeBrowser.reload(3 arguments): send atlas:code-browser-reload ["a"] -> undefined
+codeBrowser.setBounds(0 arguments): send atlas:code-browser-bounds [null,null] -> undefined
+codeBrowser.setBounds(3 arguments): send atlas:code-browser-bounds ["a","b"] -> undefined
 codePty.create(0 arguments): invoke atlas:code-pty-create [null] -> "answer on atlas:code-pty-create"
 codePty.create(3 arguments): invoke atlas:code-pty-create ["a"] -> "answer on atlas:code-pty-create"
 codePty.kill(0 arguments): invoke atlas:code-pty-kill [null] -> "answer on atlas:code-pty-kill"
