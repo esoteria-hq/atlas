@@ -1,10 +1,10 @@
 // The picture of a page drawn offscreen, sure to be of the page as it is now, and whole.
 //
 // Electron hands over the last frame it finished. Under load that is one from before the page's
-// heaviest layer was drawn: the sea with no boat on it. And Chromium leaves a square of a page heavy
-// with filters out of a frame now and then, another square each time. So every shot wears a mark in
-// a corner of its own, which only a frame drawn since can show; the picture is kept once two shots
-// agree; and each lends the other the corner its mark covers.
+// heaviest layer was drawn: the sea with no boat on it. And Chromium leaves a square of a page
+// heavy with filters out of a frame now and then, another square each time. So every shot wears a
+// mark in a corner of its own, which only a frame drawn since can show; the picture is kept once
+// two shots agree; and each lends the other the corner its mark covers.
 import { type NativeImage, nativeImage, type WebContents } from "electron";
 
 /** The page's pixels each of its own takes in the picture. */

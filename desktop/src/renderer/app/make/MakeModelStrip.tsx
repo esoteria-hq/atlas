@@ -1,6 +1,6 @@
 // Pre-submit setup strip under MakeBox when Picture is selected without an image model configured;
-// one quiet line instead where pictures are made without one, by the user's ChatGPT plan or drawn by
-// Atlas; none while a drawing is asked for on a plan, which the line would contradict.
+// one quiet line instead where pictures are made without one, by the user's ChatGPT plan or drawn
+// by Atlas; none while a drawing is asked for on a plan, which the line would contradict.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { ImageView } from "../../../contract/generated";
