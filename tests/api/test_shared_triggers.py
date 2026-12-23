@@ -152,7 +152,7 @@ def test_observation_sources_outside_messages_and_pending_pagerduty(
     )
     observations.receive(database, pd_obs, NOW_TS)
 
-    pending = observations.pending(database, [])
+    pending = observations.pending(database, [], now=NOW_TS)
     assert [(obs.source, obs.resource) for obs in pending] == [("pagerduty.incident", "PINC-99")]
 
     gh = connections.save_connection(
@@ -386,7 +386,7 @@ def test_mac_ambient_imessage_polls_groups_and_passes_device_event_context(
     # First pass establishes backlog guard without asking the Mac or emitting old messages.
     asyncio.run(mac_ambient.collect(using, devices))
     assert line.asks == []
-    assert observations.pending(database, []) == []
+    assert observations.pending(database, [], now=clock().timestamp()) == []
 
     # Second pass before READ_EVERY does nothing.
     clock.now = NOW + timedelta(seconds=60)
@@ -404,7 +404,7 @@ def test_mac_ambient_imessage_polls_groups_and_passes_device_event_context(
     asyncio.run(mac_ambient.collect(using, devices))
 
     assert len(line.asks) == 1 and line.asks[0][0] == "imessage.search"
-    pending = observations.pending(database, [])
+    pending = observations.pending(database, [], now=clock().timestamp())
     assert len(pending) == 1
     obs = pending[0]
     assert (obs.source, obs.connection_id, obs.resource, obs.version) == (
@@ -469,7 +469,7 @@ def test_untold_teams_polls_incrementally_and_passes_graph_fresh_read(
     pos = source_positions.find(database, ms.id, graph_observers.UNTOLD_TEAMS_KEY)
     assert pos is not None
     assert pos.next_at == pytest.approx(NOW_TS + graph_observers.UNTOLD_TEAMS_EVERY)
-    assert observations.pending(database, [ms.id]) == []
+    assert observations.pending(database, [ms.id], now=clock().timestamp()) == []
 
     # Before 5 minutes pass, nothing is polled again.
     clock.now = NOW + timedelta(minutes=2)
@@ -486,12 +486,12 @@ def test_untold_teams_polls_incrementally_and_passes_graph_fresh_read(
     fake.answer("GET", "/chats/chat-1/messages", {"value": [own_msg, new_msg, old_msg]})
     fake.answer("GET", "/chats/chat-1/messages/m-new", new_msg)
     asyncio.run(graph_observers.collect(reach))
-    assert observations.pending(database, [ms.id]) == []
+    assert observations.pending(database, [ms.id], now=clock().timestamp()) == []
 
     # After 5 minutes, new messages emit graph.teams observations and pass fresh read.
     clock.now = NOW + timedelta(minutes=6)
     asyncio.run(graph_observers.collect(reach))
-    pending = observations.pending(database, [ms.id])
+    pending = observations.pending(database, [ms.id], now=clock().timestamp())
     by_resource = {obs.resource: obs for obs in pending}
     assert "chats/chat-1/messages/m-new" in by_resource
     assert "chats/chat-1/messages/m-own" in by_resource

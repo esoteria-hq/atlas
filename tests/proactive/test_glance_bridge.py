@@ -77,7 +77,7 @@ def test_first_tick_initializes_cursor_without_flooding_backlog(
     bridge = GlanceBridge(database)
     assert bridge.tick(BASE) == 0
     assert glances.bridge_cursor(database) == glances.last_kept(database)
-    assert observations.pending(database, []) == []
+    assert observations.pending(database, [], now=BASE) == []
 
 
 def test_high_signal_glances_emit_device_glances_observations(
@@ -116,7 +116,7 @@ def test_high_signal_glances_emit_device_glances_observations(
     emitted = glance_bridge.run_pass(database, now=BASE + 60.0)
     assert emitted == 2
 
-    pending = observations.pending(database, [])
+    pending = observations.pending(database, [], now=BASE)
     assert len(pending) == 2
     by_resource = {obs.resource: obs for obs in pending}
     assert "WhatsApp: Dana Reyes" in by_resource
@@ -193,7 +193,7 @@ def test_low_signal_glances_advance_cursor_without_emitting(
     )
 
     assert glance_bridge.run_pass(database, now=BASE + 60.0) == 0
-    assert observations.pending(database, []) == []
+    assert observations.pending(database, [], now=BASE) == []
     assert glances.bridge_cursor(database) == glances.last_kept(database)
 
 
@@ -238,7 +238,7 @@ def test_per_window_cooldown_suppresses_repeats_and_recovers_after_window(
         at=BASE + 2000.0,
     )
     assert bridge_after_restart.tick(BASE + 2060.0) == 1
-    assert len(observations.pending(database, [])) == 2
+    assert len(observations.pending(database, [], now=BASE)) == 2
 
 
 def test_max_per_pass_caps_emissions_and_proactivity_disabled_skips_emitting(
@@ -258,7 +258,7 @@ def test_max_per_pass_caps_emissions_and_proactivity_disabled_skips_emitting(
         )
 
     assert glance_bridge.run_pass(database, now=BASE + 100.0) == glance_bridge.MAX_PER_PASS
-    assert len(observations.pending(database, [])) == glance_bridge.MAX_PER_PASS
+    assert len(observations.pending(database, [], now=BASE)) == glance_bridge.MAX_PER_PASS
     assert glances.bridge_cursor(database) == glances.last_kept(database)
 
     # When proactivity is disabled, cursor advances without emitting new observations.
@@ -274,7 +274,7 @@ def test_max_per_pass_caps_emissions_and_proactivity_disabled_skips_emitting(
     )
     assert glance_bridge.run_pass(database, now=BASE + 260.0) == 0
     assert glances.bridge_cursor(database) == glances.last_kept(database)
-    assert len(observations.pending(database, [])) == glance_bridge.MAX_PER_PASS
+    assert len(observations.pending(database, [], now=BASE)) == glance_bridge.MAX_PER_PASS
 
 
 def test_bridge_tick_respects_cadence(database: sqlite3.Connection) -> None:
@@ -294,11 +294,11 @@ def test_bridge_tick_respects_cadence(database: sqlite3.Connection) -> None:
     )
     # Within cadence: skipped.
     assert bridge.tick(BASE + 30.0) == 0
-    assert observations.pending(database, []) == []
+    assert observations.pending(database, [], now=BASE) == []
 
     # Past cadence: emits.
     assert bridge.tick(BASE + 60.0) == 1
-    assert len(observations.pending(database, [])) == 1
+    assert len(observations.pending(database, [], now=BASE)) == 1
 
 
 def test_device_glances_wired_into_ambient_decision_event_context_and_headings() -> None:

@@ -592,7 +592,7 @@ class LiveFixture:
                 ).fetchone()
                 for account in accounts
             )
-            waiting = observations.pending(database, [account.id for account in accounts])
+            waiting = observations.pending(database, [a.id for a in accounts], now=float("inf"))
         return {"connections": unreviewed, "observations": len(waiting)}
 
     def evidence(self) -> dict[str, object]:

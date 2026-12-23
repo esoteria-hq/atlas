@@ -309,7 +309,9 @@ async def _admit(
                     if account.state == "connected" and config.finance_switched_on(account.provider)
                 ]
                 _waiting_for_accounts(using, accounts, eligible)
-                batch = observations.pending(using.database, eligible)
+                batch = observations.pending(
+                    using.database, eligible, now=using.clock().timestamp()
+                )
                 await routine_filters.check(using, side, batch)
                 active_decider = decider() if callable(decider) else decider
                 await ambient_decision.check(using, active_decider, batch)
@@ -404,6 +406,8 @@ def _admit_one(
             observations.waiting(
                 using.database, observation, why=waits, now=using.clock().timestamp()
             )
+    elif routine_filters.unchecked(using.database, observation):
+        return  # `routine_filters.check` keeps what it waits for.
     elif _ambient(using, observation) and slack_startup.covered(using.database, observation):
         observations.cancel(using.database, observation, why=slack_startup.COVERED)
     else:
