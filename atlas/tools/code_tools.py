@@ -7,14 +7,19 @@ remote desktop device, or locally through `atlas.tools.code_local_exec` when `de
 from __future__ import annotations
 
 import asyncio
+import base64
+import binascii
 import json
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from atlas import pictures
 from atlas.code_hashline import HashlineEdit, HashlineMismatchError
 from atlas.devices.devices import NotAnswered, Refused
+from atlas.integrations import file_text
 from atlas.store import code_sessions
 from atlas.store.code_sessions import CodeSession
 from atlas.tools import code_local_exec
@@ -41,7 +46,8 @@ from atlas.tools.declarations import (
     Words,
     register,
 )
-from atlas.tools.tool_context import ToolContext
+from atlas.tools.file_words import file_words
+from atlas.tools.tool_context import LookFailed, ToolContext
 from atlas.tools.tool_outcome import tool_error
 from atlas.tools.typed_tools import schema_from_model
 from atlas.tools.untrusted import FROM_OTHERS
@@ -88,7 +94,12 @@ class HashlineEditParam(BaseModel):
 
 
 class CodeReadToolParams(BaseModel):
-    path: str = Field(description="Workspace-relative or workspace-bound file path to read.")
+    path: str = Field(
+        description=(
+            "Workspace-relative or workspace-bound file path to read (UTF-8 text, images "
+            ".png/.jpg/.jpeg/.webp/.gif, or .pdf)."
+        )
+    )
     start_line: int | None = Field(
         default=None,
         ge=1,
@@ -101,6 +112,14 @@ class CodeReadToolParams(BaseModel):
         description=(
             f"Maximum lines to return (default {_DEFAULT_READ_LIMIT}, at most {_MAX_READ_LIMIT})."
         ),
+    )
+    pages: str | None = Field(
+        default=None,
+        description='For PDF files: page range to read, such as "7", "1-5", or "10-".',
+    )
+    question: str | None = Field(
+        default=None,
+        description="Optional focus question when inspecting an image file.",
     )
 
 
@@ -235,6 +254,134 @@ def _needs_review(session: CodeSession, context: ToolContext, tool_name: str) ->
     )
 
 
+_IMAGE_LOOK_PROMPT = "Describe what this picture shows in detail, quoting any words in it exactly."
+_DATA_URI_BASE64_SEP = ";base64,"
+
+
+def _decode_media_data_uri(content: object) -> tuple[str, bytes] | None:
+    if not isinstance(content, str) or not content.startswith("data:"):
+        return None
+    header, sep, payload = content.partition(_DATA_URI_BASE64_SEP)
+    if not sep or not payload:
+        return None
+    mime = header[5:].strip().lower()
+    if not (mime.startswith("image/") or mime == file_text.PDF):
+        return None
+    try:
+        return mime, base64.b64decode(payload, validate=True)
+    except (ValueError, binascii.Error):
+        return None
+
+
+async def _read_image_bytes(
+    rel: str,
+    raw: bytes,
+    context: ToolContext,
+    *,
+    question: str | None,
+) -> JsonObject | str:
+    try:
+        prepared = await pictures.prepared(raw)
+    except pictures.Unreadable as err:
+        return tool_error(f"Could not read image {rel}: {err}.")
+    look_at = context.services.look_at
+    if look_at is None:
+        return tool_error("Atlas can't look at pictures here.")
+    prompt = (
+        f"{_IMAGE_LOOK_PROMPT}\n\nQuestion about the picture: {question}"
+        if question
+        else _IMAGE_LOOK_PROMPT
+    )
+    try:
+        seen = await look_at(prepared, prompt, rep_file=True)
+    except LookFailed as err:
+        return tool_error(str(err))
+    line_count = len(seen.splitlines())
+    return {
+        "path": rel,
+        "kind": "image",
+        "media_type": prepared.media_type,
+        "content": seen,
+        "picture": seen,
+        "total_lines": line_count,
+        "start_line": 1,
+        "end_line": line_count,
+        "truncated": False,
+        "binary": False,
+        "spilled_path": None,
+    }
+
+
+async def _read_pdf_bytes(
+    root: Path | None,
+    rel: str,
+    raw: bytes,
+    context: ToolContext,
+    *,
+    start_line: int,
+    limit: int,
+    pages: str | None,
+) -> JsonObject | str:
+    try:
+        extracted = await file_words(raw, file_text.PDF, context, pages=pages, tool="CodeRead")
+    except ValueError as err:
+        return tool_error(f"Could not read PDF {rel}: {err}")
+    sliced = await asyncio.to_thread(
+        code_local_exec.format_text_slice,
+        root,
+        rel,
+        extracted.text,
+        start_line=start_line,
+        limit=limit,
+    )
+    result: JsonObject = {**sliced, "kind": "pdf"}
+    if extracted.outline:
+        result["outline"] = extracted.outline
+    if extracted.said:
+        result["message"] = f"Read {rel}.{extracted.said}"
+    return result
+
+
+async def _read_local_file(
+    session: CodeSession,
+    path: str,
+    *,
+    start_line: int,
+    limit: int,
+    pages: str | None,
+    question: str | None,
+    context: ToolContext,
+) -> JsonObject | str:
+    kind = code_local_exec.classify_read_kind(path)
+    try:
+        if kind in ("image", "pdf"):
+            root, rel, raw = await asyncio.to_thread(
+                code_local_exec.read_workspace_bytes,
+                session.workspace_root,
+                path,
+            )
+            if kind == "image":
+                return await _read_image_bytes(rel, raw, context, question=question)
+            return await _read_pdf_bytes(
+                root, rel, raw, context, start_line=start_line, limit=limit, pages=pages
+            )
+        return await asyncio.to_thread(
+            code_local_exec.read_file,
+            session.workspace_root,
+            path,
+            start_line=start_line,
+            limit=limit,
+        )
+    except (
+        WorkspaceBoundaryError,
+        FileNotFoundError,
+        IsADirectoryError,
+        ValueError,
+        OSError,
+    ) as err:
+        return tool_error(str(err))
+
+
 async def code_read(args: JsonObject, context: ToolContext) -> str:
     session = session_or_error(context)
     if isinstance(session, str):
@@ -244,6 +391,8 @@ async def code_read(args: JsonObject, context: ToolContext) -> str:
         return tool_error("path is required.")
     start_line = count(args, "start_line", 1)
     limit = count(args, "limit", _DEFAULT_READ_LIMIT, at_most=_MAX_READ_LIMIT)
+    pages = text(args, "pages")
+    question = text(args, "question")
 
     if use_device(session, context):
         payload: JsonObject = {
@@ -255,23 +404,37 @@ async def code_read(args: JsonObject, context: ToolContext) -> str:
         result = await ask_code_device(context, session, DeviceCall("code.read", payload))
         if isinstance(result, str):
             return result
+        if result.get("binary") is True and (
+            decoded := _decode_media_data_uri(result.get("content"))
+        ):
+            mime, raw = decoded
+            rel = str(result.get("path") or path)
+            max_bytes = code_local_exec.effective_media_limit()
+            if len(raw) > max_bytes:
+                return tool_error(
+                    f"File exceeds the safe read limit ({len(raw):,} bytes > "
+                    f"{max_bytes:,} bytes): {rel}"
+                )
+            if mime.startswith("image/"):
+                result = await _read_image_bytes(rel, raw, context, question=question)
+            else:
+                result = await _read_pdf_bytes(
+                    None, rel, raw, context, start_line=start_line, limit=limit, pages=pages
+                )
+            if isinstance(result, str):
+                return result
     else:
-        try:
-            result = await asyncio.to_thread(
-                code_local_exec.read_file,
-                session.workspace_root,
-                path,
-                start_line=start_line,
-                limit=limit,
-            )
-        except (
-            WorkspaceBoundaryError,
-            FileNotFoundError,
-            IsADirectoryError,
-            ValueError,
-            OSError,
-        ) as err:
-            return tool_error(str(err))
+        result = await _read_local_file(
+            session,
+            path,
+            start_line=start_line,
+            limit=limit,
+            pages=pages,
+            question=question,
+            context=context,
+        )
+        if isinstance(result, str):
+            return result
 
     return json.dumps({**result, "untrusted": FROM_OTHERS}, ensure_ascii=False)
 
@@ -537,9 +700,11 @@ register(
     "CodeRead",
     schema_from_model(
         "Read a bounded slice of a workspace file with `<line>:<hash>|<text>` hashline anchors "
-        "used by `CodeEdit`. Prefer this over running `cat`, `head`, or `tail` in `CodeShell`; "
-        "not for searching across files (use `CodeGrep` instead). Returns the formatted content, "
-        "line range, total line count, truncation status, and any spilled output path.",
+        "used by `CodeEdit`, or inspect workspace images (`.png`, `.jpg`, `.jpeg`, `.webp`, "
+        "`.gif`) and PDF documents (`.pdf`, with optional `pages`). Prefer this over running "
+        "`cat`, `head`, or `tail` in `CodeShell`; not for searching across files (use `CodeGrep` "
+        "instead). Returns the formatted content, line range, total line count, truncation "
+        "status, and any spilled output path.",
         CodeReadToolParams,
     ),
     code_read,
