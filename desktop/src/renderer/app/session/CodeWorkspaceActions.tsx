@@ -216,14 +216,18 @@ export function MergeWorktreeControl({
   );
 }
 
-/** Quiet Push, Create PR, and worktree merge actions below the Commit bar in ChangesTab. */
+/** Quiet Push, Create PR / PR #N, and worktree merge actions below the Commit bar in ChangesTab. */
 export function PushAndPrBar({
   sessionId,
   busy,
+  prNumber,
+  onOpenPrTab,
   onRun,
 }: {
   sessionId?: string;
   busy: boolean;
+  prNumber?: number | null;
+  onOpenPrTab?: () => void;
   onRun: (kind: CodeGitActionKind, more: GitActionExtras) => Promise<CodeGitActionResult | null>;
 }) {
   const [creatingPr, setCreatingPr] = useState(false);
@@ -254,17 +258,24 @@ export function PushAndPrBar({
           <Icon name="upload" size="xs" />
           Push
         </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          aria-expanded={creatingPr}
-          disabled={busy}
-          onClick={() => setCreatingPr((open) => !open)}
-        >
-          <Icon name="link" size="xs" />
-          Create PR
-        </Button>
+        {prNumber != null && onOpenPrTab ? (
+          <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onOpenPrTab}>
+            <Icon name="link" size="xs" />
+            PR #{prNumber}
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            aria-expanded={creatingPr}
+            disabled={busy}
+            onClick={() => setCreatingPr((open) => !open)}
+          >
+            <Icon name="link" size="xs" />
+            Create PR
+          </Button>
+        )}
         {sessionId && <MergeWorktreeControl sessionId={sessionId} busy={busy} />}
       </div>
       {creatingPr && (
@@ -284,6 +295,20 @@ export function PushAndPrBar({
             onChange={(event) => setPrTitle(event.target.value)}
             className={`${FIELD_LOOK} h-[28px] min-w-0 flex-1 px-2.5 text-meta`}
           />
+          {onOpenPrTab && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => {
+                setCreatingPr(false);
+                onOpenPrTab();
+              }}
+            >
+              PR tab
+            </Button>
+          )}
           <Button
             type="button"
             size="sm"
@@ -318,6 +343,11 @@ export function PushAndPrBar({
               prBanner.summary
             )}
           </span>
+          {onOpenPrTab && (
+            <Button type="button" size="sm" variant="ghost" onClick={onOpenPrTab}>
+              Open PR
+            </Button>
+          )}
           <Button type="button" size="sm" variant="ghost" onClick={() => setPrBanner(null)}>
             Dismiss
           </Button>

@@ -37,6 +37,7 @@ import {
   formatDiffReviewComments,
 } from "./CodeDiffViewer";
 import { CodePtyTerminal } from "./CodePtyTerminal";
+import { CodePrPanel, useCodePrStatus } from "./CodePrPanel";
 import {
   buildExtendedGitActionParams,
   type GitActionExtras,
@@ -56,6 +57,7 @@ function detectDevServerUrl(steps: readonly ToolStep[], runs: readonly ManualRun
 }
 
 type TerminalMode = "interactive" | "log";
+type WorkspacePaneTab = CodeWorkspaceTab | "pr";
 
 const TERMINAL_MODE_OPTIONS = [
   { value: "interactive", label: "Interactive" },
@@ -75,7 +77,7 @@ export function CodeWorkspacePane({
   headerEnd,
 }: {
   sessionId: string;
-  initialTab?: CodeWorkspaceTab;
+  initialTab?: WorkspacePaneTab;
   onTabChange?: (tab: CodeWorkspaceTab) => void;
   /** Takes a review note the user wrote on the diff; else it goes into the chat's box. */
   onComment?: (text: string) => void;
@@ -83,8 +85,8 @@ export function CodeWorkspacePane({
   headerEnd?: ReactNode;
 }) {
   const ptyBridge = codePtyBridge();
-  const [tab, setTab] = useState<CodeWorkspaceTab>(initialTab);
-  const [asked, setAsked] = useState(initialTab);
+  const [tab, setTab] = useState<WorkspacePaneTab>(initialTab);
+  const [asked, setAsked] = useState<WorkspacePaneTab>(initialTab);
   const [prevSession, setPrevSession] = useState(sessionId);
   const [runs, setRuns] = useState<ManualRun[]>([]);
   const [activeUrl, setActiveUrl] = useState<string | null>(null);
@@ -105,6 +107,14 @@ export function CodeWorkspacePane({
     setTerminalMounted(tab === "terminal");
   }
   const status = useCodeGitStatus(sessionId);
+  const prSummary = useCodePrStatus(sessionId, {
+    enabled: tab === "changes" || tab === "pr",
+    includeLogs: false,
+  });
+  const prNumber = prSummary.data?.status === "ok" ? (prSummary.data.pr?.number ?? null) : null;
+  const hasFailingCi =
+    prSummary.data?.status === "ok" &&
+    (prSummary.data.checks ?? []).some((check) => check.bucket === "fail");
   const sessionFallback = useCodeSession(status.isError ? sessionId : null);
   const workspaceRoot =
     status.data?.root ??
@@ -117,10 +127,10 @@ export function CodeWorkspacePane({
   const previewUrl = activeUrl ?? detectedUrl;
   const effectiveTerminalMode: TerminalMode = ptyBridge ? terminalMode : "log";
 
-  const selectTab = (next: CodeWorkspaceTab) => {
+  const selectTab = (next: WorkspacePaneTab) => {
     setTab(next);
     if (next === "terminal") setTerminalMounted(true);
-    onTabChange?.(next);
+    if (next !== "pr") onTabChange?.(next);
   };
 
   const openBrowser = (url: string) => {
@@ -165,10 +175,31 @@ export function CodeWorkspacePane({
             <span>Browser</span>
             {previewUrl && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-done" />}
           </PaneTab>
+          <PaneTab selected={tab === "pr"} onSelect={() => selectTab("pr")}>
+            <span>PR</span>
+            {prNumber !== null && (
+              <span
+                data-tab-count=""
+                className="rounded-full bg-paper-2 px-1.5 py-0.5 font-mono text-[10px] leading-none text-ink-3"
+              >
+                #{prNumber}
+              </span>
+            )}
+            {hasFailingCi && (
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-ink" />
+            )}
+          </PaneTab>
         </div>
         {headerEnd && <div className="ml-auto flex flex-none items-center gap-1">{headerEnd}</div>}
       </header>
-      {tab === "changes" && <ChangesTab sessionId={sessionId} onComment={onComment} />}
+      {tab === "changes" && (
+        <ChangesTab
+          sessionId={sessionId}
+          prNumber={prNumber}
+          onOpenPrTab={() => selectTab("pr")}
+          onComment={onComment}
+        />
+      )}
       {ptyBridge && terminalMounted && (
         <div
           className={cn(
@@ -207,6 +238,7 @@ export function CodeWorkspacePane({
           onNavigate={setActiveUrl}
         />
       )}
+      {tab === "pr" && <CodePrPanel sessionId={sessionId} onComment={onComment} />}
     </div>
   );
 }
@@ -266,9 +298,13 @@ function statusTone(status: string): string {
 
 function ChangesTab({
   sessionId,
+  prNumber,
+  onOpenPrTab,
   onComment,
 }: {
   sessionId: string;
+  prNumber?: number | null;
+  onOpenPrTab?: () => void;
   onComment: ((text: string) => void) | undefined;
 }) {
   const engine = useEngine();
@@ -618,7 +654,13 @@ function ChangesTab({
           Commit
         </Button>
       </form>
-      <PushAndPrBar sessionId={sessionId} busy={action.isPending} onRun={run} />
+      <PushAndPrBar
+        sessionId={sessionId}
+        busy={action.isPending}
+        prNumber={prNumber ?? null}
+        {...(onOpenPrTab ? { onOpenPrTab } : {})}
+        onRun={run}
+      />
     </div>
   );
 }
