@@ -386,6 +386,7 @@
     "typescript/no-invalid-this": "error",
     "typescript/no-meaningless-void-operator": "error",
     "typescript/no-redeclare": "error",
+    "typescript/no-redundant-type-constituents": "error",
     "typescript/no-restricted-types": "error",
     "typescript/no-unnecessary-parameter-property-assignment": "error",
     "typescript/no-unused-private-class-members": "error",
