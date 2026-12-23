@@ -122,7 +122,17 @@ enum Capture {
             Target.clear()
             return failure("target_changed")
         }
+        if let number = picture["window_id"] as? Int {
+            guard let frame = currentWindow.frame, frame == window.frame,
+                let current = WindowPicture.windowNumber(pid: pid, frame: frame, requireUnique: true),
+                Int(current) == number
+            else {
+                Target.clear()
+                return failure("target_changed")
+            }
+        }
         if let selectionTarget {
+            Target.noteSelection(selectionTarget, reply["selection"] as? String)
             reply["selection_target"] = selectionTarget
             selectionPolicy = SelectionPolicy(target: selectionTarget, blocked: blocked)
         }
@@ -161,6 +171,7 @@ enum Capture {
         guard Target.selectionPID(for: target) != nil,
             privacyRefusal(app, window: FrontWindow(pid: pid), blocked: policy.blocked) == nil
         else { return changedTarget() }
+        Target.noteSelection(target, text)
         return text.map { ["ok": true, "selection": $0] } ?? ["ok": true]
     }
 
@@ -173,17 +184,21 @@ enum Capture {
     private static func picture(of window: FrontWindow, pid: pid_t) -> [String: Any] {
         guard
             let frame = window.frame,
-            let number = WindowPicture.windowNumber(pid: pid, frame: frame)
+            let found = WindowPicture.match(pid: pid, frame: frame)
         else { return ["no_image": "no_window"] }
         guard CGPreflightScreenCaptureAccess() else {
             return ["no_image": "screen_recording_denied"]
         }
-        guard let jpeg = WindowPicture.take(number) else {
+        guard let jpeg = WindowPicture.take(found.number) else {
             return ["no_image": System.screenRecordingNow() == false ? "screen_recording_denied" : "capture_failed"]
         }
-        return [
+        var reply: [String: Any] = [
             "image": ["media_type": "image/jpeg", "data": jpeg.base64EncodedString()],
             "bounds": wireBounds(frame),
         ]
+        // Another window of the app at the same place still leaves a picture to answer from, but no
+        // window a spoken control could name.
+        if found.unique { reply["window_id"] = Int(found.number) }
+        return reply
     }
 }

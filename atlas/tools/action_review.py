@@ -9,7 +9,7 @@ from atlas import files_computer
 from atlas.approvals import approvals, messaging_receipts, result_links
 from atlas.authority import AuthorityChanged, guarded
 from atlas.devices.devices import NotAnswered, Refused
-from atlas.store import action_reviews, read_names, returned_cards
+from atlas.store import action_reviews, devices, read_names, returned_cards
 from atlas.store.approvals import Card, create_card, finish
 from atlas.text_security import redact
 from atlas.tools import card_names
@@ -112,6 +112,19 @@ def _mac_named(args: JsonObject, context: ToolContext) -> str:
     )
 
 
+def _mac_click_refusal(card: Card, base: ToolContext, result: JsonObject) -> bool:
+    """Preserve a typed permission failure without turning device prose into UI advice."""
+    device_id = card.payload.get("device_id")
+    return (
+        card.tool_call_id.startswith("named_control_")
+        and card.payload.get("tool") == "ClickInComputerApp"
+        and result.get("code") == "accessibility_denied"
+        and isinstance(result.get("error"), str)
+        and isinstance(device_id, str)
+        and devices.platform_of(base.database, device_id) == "macos"
+    )
+
+
 async def execute(card: Card, base: ToolContext) -> Card:
     """Execute the stored call once, under its original task restrictions and exact review."""
     task = action_reviews.task_for(base.database, card.id)
@@ -168,6 +181,11 @@ async def execute(card: Card, base: ToolContext) -> Card:
             problem=str(error) if error else None,
             outcome={
                 "answer": output,
+                **(
+                    {"mac_accessibility_denied": True}
+                    if status == "failed" and _mac_click_refusal(card, base, result)
+                    else {}
+                ),
                 **({"provider_accepted": accepted.provider} if accepted else {}),
             },
         )

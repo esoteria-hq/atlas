@@ -29,6 +29,7 @@ enum ScreenCommands {
     private static let dragSteps = 12
     private static let longestEdge = 1400
     private static let longestText = 20_000
+    private static let typedPerWindowCheck = 20
     private static let source = CGEventSource(stateID: .privateState)
 
     static func handle(_ cmd: String, _ request: [String: Any]) -> [String: Any] {
@@ -44,6 +45,7 @@ enum ScreenCommands {
     private static func answer(_ cmd: String, _ fields: Fields, raw: [String: Any]) throws
         -> [String: Any]
     {
+        if cmd != "watch-screen-input" { try ScreenInputWatch.shared.checkInput() }
         switch cmd {
         case "watch-screen-input":
             guard let on = raw["on"] as? NSNumber, CFGetTypeID(on) == CFBooleanGetTypeID() else {
@@ -58,13 +60,16 @@ enum ScreenCommands {
             let point = CGPoint(x: try fields.number("x"), y: try fields.number("y"))
             let clicks = try fields.optionalInt("clicks") ?? 1
             guard (1...3).contains(clicks) else { throw Refusal("bad_request") }
+            try ScreenObservation.named(fields).requireSame(at: [point])
             return try click(at: point, button: try fields.button(), clicks: clicks)
         case "screen-drag":
             let from = try parsePoint(raw["from"])
             let to = try parsePoint(raw["to"])
+            try ScreenObservation.named(fields).requireSame(at: [from, to])
             return try drag(from: from, to: to, button: try fields.button())
         case "screen-move":
             let point = CGPoint(x: try fields.number("x"), y: try fields.number("y"))
+            try ScreenObservation.named(fields).requireSame(at: [point])
             return try move(to: point)
         case "screen-scroll":
             let point = CGPoint(x: try fields.number("x"), y: try fields.number("y"))
@@ -73,16 +78,17 @@ enum ScreenCommands {
             }
             let amount = try fields.optionalInt("amount") ?? 3
             guard (1...50).contains(amount) else { throw Refusal("bad_request") }
+            try ScreenObservation.named(fields).requireSame(at: [point])
             return try scroll(at: point, direction: direction, amount: amount)
         case "screen-key":
             guard let combo = KeyCombo.parse(try fields.string("key")) else {
                 throw Refusal("unknown_key")
             }
-            return try pressKey(combo)
+            return try pressKey(combo, seen: ScreenObservation.named(fields))
         case "screen-type":
             let text = try fields.string("text")
             guard text.count <= longestText else { throw Refusal("bad_request") }
-            return try typeText(text)
+            return try typeText(text, seen: ScreenObservation.named(fields))
         case "screen-hit-test":
             let point = CGPoint(x: try fields.number("x"), y: try fields.number("y"))
             return try hitTest(at: point)
@@ -119,20 +125,32 @@ enum ScreenCommands {
     }
 
     private static func screenshot(atlasRects: [CGRect], atlasPid: Int?) throws -> [String: Any] {
+        ScreenObservation.latest = nil
         guard CGPreflightScreenCaptureAccess() else { throw Refusal("screen_recording_denied") }
+        let seen = ScreenObservation(atlasPid: atlasPid)
         let displayId = CGMainDisplayID()
         let bounds = CGDisplayBounds(displayId)
         guard bounds.width > 0, bounds.height > 0 else { throw Refusal("capture_failed") }
-        let temp = FileManager.default.temporaryDirectory
-            .appendingPathComponent("atlas-screen-\(UUID().uuidString).png")
-        defer { try? FileManager.default.removeItem(at: temp) }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-        process.arguments = ["-x", "-m", "-t", "png", temp.path]
-        try? process.run()
-        process.waitUntilExit()
+        let maskedRects = exposedAtlasRects(atlasRects, atlasPid: atlasPid)
+        // Keep the unmasked frame private. A timed-out capture cannot recreate
+        // the file after the per-request directory has gone away.
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("atlas-screen-\(UUID().uuidString)", isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(
+                at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        } catch { throw Refusal("capture_failed") }
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let temp = directory.appendingPathComponent("display.png")
+        guard WindowPicture.screencapture(["-x", "-m", "-t", "png", temp.path]) else {
+            throw Refusal("capture_failed")
+        }
+        try ScreenInputWatch.shared.checkInput()
+        guard CGPreflightScreenCaptureAccess() else { throw Refusal("screen_recording_denied") }
         guard
-            process.terminationStatus == 0,
+            CGMainDisplayID() == displayId, CGDisplayBounds(displayId) == bounds,
+            maskedRects == exposedAtlasRects(atlasRects, atlasPid: atlasPid),
+            seen.sameFront,
             let imageSource = CGImageSourceCreateWithURL(temp as CFURL, nil),
             let captured = CGImageSourceCreateImageAtIndex(imageSource, 0, nil)
         else { throw Refusal("capture_failed") }
@@ -151,7 +169,6 @@ enum ScreenCommands {
 
         // Paint opaque exclusion masks only over exposed (unoccluded) portions of Atlas's windows
         // so Atlas pixels never leave the host without blacking out foreground apps in front of it.
-        let maskedRects = exposedAtlasRects(atlasRects, atlasPid: atlasPid)
         ctx.setFillColor(CGColor(red: 0.08, green: 0.08, blue: 0.1, alpha: 1.0))
         for rect in maskedRects {
             let localX = (rect.minX - bounds.minX) * scale
@@ -159,14 +176,17 @@ enum ScreenCommands {
             let localW = rect.width * scale
             let localH = rect.height * scale
             let flippedY = Double(outHeight) - localY - localH
-            ctx.fill(CGRect(x: localX, y: flippedY, width: localW, height: localH))
+            // Cover fractional edge pixels after display scaling.
+            ctx.fill(CGRect(x: localX, y: flippedY, width: localW, height: localH).integral)
         }
 
         guard let masked = ctx.makeImage(), let jpeg = encodeJpeg(masked) else {
             throw Refusal("capture_failed")
         }
+        ScreenObservation.latest = seen
         return [
             "ok": true,
+            "observation_id": seen.id,
             "image": ["media_type": "image/jpeg", "data": jpeg.base64EncodedString()],
             "width": outWidth,
             "height": outHeight,
@@ -282,6 +302,7 @@ enum ScreenCommands {
         let (down, _, up) = button.types
         try postMouse(.mouseMoved, at: point, button: button, clicks: 0)
         for n in 1...clicks {
+            try ScreenInputWatch.shared.checkInput()
             try postMouse(down, at: point, button: button, clicks: n)
             try postMouse(up, at: point, button: button, clicks: n)
         }
@@ -292,14 +313,23 @@ enum ScreenCommands {
         try requireAccessibility()
         let (down, dragged, up) = button.types
         try postMouse(.mouseMoved, at: start, button: button, clicks: 0)
+        try ScreenInputWatch.shared.checkInput()
         try postMouse(down, at: start, button: button, clicks: 1)
-        for step in 1...dragSteps {
-            let t = CGFloat(step) / CGFloat(dragSteps)
-            let pt = CGPoint(x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t)
-            try postMouse(dragged, at: pt, button: button, clicks: 1)
-            Thread.sleep(forTimeInterval: 0.008)
+        var last = start
+        do {
+            for step in 1...dragSteps {
+                try ScreenInputWatch.shared.checkInput()
+                let t = CGFloat(step) / CGFloat(dragSteps)
+                let pt = CGPoint(x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t)
+                try postMouse(dragged, at: pt, button: button, clicks: 1)
+                last = pt
+                Thread.sleep(forTimeInterval: 0.008)
+            }
+        } catch {
+            try? postMouse(up, at: last, button: button, clicks: 1)
+            throw error
         }
-        try postMouse(up, at: end, button: button, clicks: 1)
+        try postMouse(up, at: last, button: button, clicks: 1)
         return ["ok": true, "via": "events"]
     }
 
@@ -319,13 +349,14 @@ enum ScreenCommands {
             scrollWheelEvent2Source: source, units: .line, wheelCount: 2,
             wheel1: vertical, wheel2: horizontal, wheel3: 0)
         else { throw Refusal("input_failed") }
+        try ScreenInputWatch.shared.checkInput()
         event.location = point
         event.setIntegerValueField(.eventSourceUserData, value: syntheticTag)
         event.post(tap: .cghidEventTap)
         return ["ok": true, "via": "events"]
     }
 
-    private static func pressKey(_ combo: KeyCombo) throws -> [String: Any] {
+    private static func pressKey(_ combo: KeyCombo, seen: ScreenObservation) throws -> [String: Any] {
         try requireAccessibility()
         if IsSecureEventInputEnabled() { throw Refusal("secure_input") }
         guard
@@ -336,15 +367,24 @@ enum ScreenCommands {
         up.flags = combo.flags
         down.setIntegerValueField(.eventSourceUserData, value: syntheticTag)
         up.setIntegerValueField(.eventSourceUserData, value: syntheticTag)
+        try seen.requireSameFront()
         down.post(tap: .cghidEventTap)
         up.post(tap: .cghidEventTap)
         return ["ok": true, "via": "events"]
     }
 
-    private static func typeText(_ text: String) throws -> [String: Any] {
+    private static func typeText(_ text: String, seen: ScreenObservation) throws -> [String: Any] {
         try requireAccessibility()
         if IsSecureEventInputEnabled() { throw Refusal("secure_input") }
-        for scalar in text.unicodeScalars {
+        for (index, scalar) in text.unicodeScalars.enumerated() {
+            try ScreenInputWatch.shared.checkInput()
+            // The front app is a local read. Its window is a round trip to the app.
+            if index % typedPerWindowCheck == 0 {
+                try seen.requireSameFront()
+            } else {
+                try seen.requireSameFrontApp()
+            }
+            if IsSecureEventInputEnabled() { throw Refusal("secure_input") }
             var utf16 = Array(String(scalar).utf16)
             guard
                 let down = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: true),
@@ -424,6 +464,35 @@ final class ScreenInputWatch {
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
 
+    // The tap runs on the main loop while typing and drags run on the serial request queue.
+    // A queued "watch off" cannot reach that queue until the current input finishes.
+    private let lock = NSLock()
+    private var interrupted = false
+
+    func checkInput() throws {
+        lock.lock()
+        defer { lock.unlock() }
+        if interrupted { throw Refusal("user_aborted") }
+    }
+
+    private func setInterrupted(_ value: Bool) {
+        lock.lock()
+        interrupted = value
+        lock.unlock()
+    }
+
+    // Read and changed on the main run loop only. Use the same distance as
+    // PHYSICAL_MOVE_THRESHOLD_PX so a long native drag can yield before IPC returns.
+    private var anchor: CGPoint?
+
+    private func observePointer(_ point: CGPoint, synthetic: Bool) {
+        guard !synthetic, let anchor else {
+            self.anchor = point
+            return
+        }
+        if hypot(point.x - anchor.x, point.y - anchor.y) >= 24 { setInterrupted(true) }
+    }
+
     func turn(_ on: Bool) -> [String: Any] {
         if !on {
             stop()
@@ -431,27 +500,38 @@ final class ScreenInputWatch {
         }
         if tap != nil { return ["ok": true] }
         guard AXIsProcessTrusted() else { return failure("accessibility_denied") }
-        let mask: CGEventMask =
-            (1 << CGEventType.mouseMoved.rawValue)
-            | (1 << CGEventType.leftMouseDown.rawValue)
-            | (1 << CGEventType.rightMouseDown.rawValue)
-            | (1 << CGEventType.keyDown.rawValue)
+        let mask: CGEventMask = [
+            CGEventType.mouseMoved, .leftMouseDown, .rightMouseDown, .otherMouseDown,
+            .leftMouseDragged, .rightMouseDragged, .otherMouseDragged, .scrollWheel, .keyDown,
+        ].reduce(0) { mask, type in mask | (1 << type.rawValue) }
         let callback: CGEventTapCallBack = { _, type, event, _ in
-            if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-                if let port = ScreenInputWatch.shared.tap { CGEvent.tapEnable(tap: port, enable: true) }
+            let kind: String
+            switch type {
+            case .tapDisabledByTimeout, .tapDisabledByUserInput:
+                ScreenInputWatch.shared.setInterrupted(true)
+                Output.line(["event": "screen.input", "kind": "watch_lost"])
                 return Unmanaged.passUnretained(event)
+            case .mouseMoved: kind = "move"
+            case .leftMouseDown, .rightMouseDown, .otherMouseDown: kind = "click"
+            case .leftMouseDragged, .rightMouseDragged, .otherMouseDragged: kind = "drag"
+            case .scrollWheel: kind = "scroll"
+            case .keyDown: kind = "key"
+            default: return Unmanaged.passUnretained(event)
             }
-            let tag = event.getIntegerValueField(.eventSourceUserData)
-            let synthetic = tag == ScreenCommands.syntheticTag
-            if type == .keyDown {
-                Output.line(["event": "screen.input", "kind": "key", "synthetic": synthetic])
-            } else {
-                let loc = event.location
-                Output.line([
-                    "event": "screen.input", "kind": "mouse",
-                    "x": Double(loc.x), "y": Double(loc.y), "synthetic": synthetic,
-                ])
+            let synthetic = event.getIntegerValueField(.eventSourceUserData) == ScreenCommands.syntheticTag
+            // Atlas's own drag moves the pointer too. Without it, the user's next small
+            // movement would be measured from where the drag began and look like a takeover.
+            if type == .mouseMoved || synthetic && (kind == "click" || kind == "drag") {
+                ScreenInputWatch.shared.observePointer(event.location, synthetic: synthetic)
+            } else if !synthetic {
+                ScreenInputWatch.shared.setInterrupted(true)
             }
+            var line: [String: Any] = ["event": "screen.input", "kind": kind, "synthetic": synthetic]
+            if kind == "move" || kind == "click" || kind == "drag" {
+                line["x"] = Double(event.location.x)
+                line["y"] = Double(event.location.y)
+            }
+            Output.line(line)
             return Unmanaged.passUnretained(event)
         }
         guard let port = CGEvent.tapCreate(
@@ -460,6 +540,8 @@ final class ScreenInputWatch {
         else { return failure("tap_refused") }
         let runLoopSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, port, 0)
         CFRunLoopAddSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
+        anchor = CGEvent(source: nil)?.location
+        setInterrupted(false)
         CGEvent.tapEnable(tap: port, enable: true)
         tap = port
         source = runLoopSource
@@ -467,6 +549,8 @@ final class ScreenInputWatch {
     }
 
     private func stop() {
+        setInterrupted(true)
+        anchor = nil
         if let port = tap { CGEvent.tapEnable(tap: port, enable: false) }
         if let src = source { CFRunLoopRemoveSource(CFRunLoopGetMain(), src, .commonModes) }
         source = nil

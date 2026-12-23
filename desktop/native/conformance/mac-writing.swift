@@ -1,0 +1,166 @@
+// swiftc mac/Sources/atlas-helper/WritingEdit.swift conformance/mac-writing.swift -o /tmp/atlas-writing
+// A synthetic field. Only the adapter to Accessibility and CryptoKit is replaced here.
+import Foundation
+
+private final class Field: WritingField {
+    var text = "one two one"
+    var range = NSRange(location: 4, length: 3)
+    var reads = 0
+    var writes = 0
+    var selects = 0
+    var formatted = false
+    var lost = false
+    var changedAt = -1
+    var afterReplacement: () -> Void = {}
+    var afterSelection: () -> Void = {}
+
+    func digest(_ value: String) -> Data { Data(value.utf8) }
+
+    func read() -> WritingValue? {
+        reads += 1
+        if reads == changedAt { range = NSRange(location: 0, length: 0) }
+        if lost { return nil }
+        return WritingValue(text, range)
+    }
+
+    func canReplace(_ value: WritingValue) -> Bool { !formatted }
+
+    func select(_ newRange: NSRange) -> Bool {
+        selects += 1
+        range = newRange
+        afterSelection()
+        return true
+    }
+
+    func replace(_ newText: String) -> Bool {
+        writes += 1
+        text.replaceSubrange(Range(range, in: text)!, with: newText)
+        range = NSRange(location: range.location + newText.utf16.count, length: 0)
+        afterReplacement()
+        return true
+    }
+}
+
+@main
+enum WritingTests {
+    static func main() throws {
+        var time: TimeInterval = 0
+        let session = WritingSession(now: { time })
+        let field = Field()
+        let token = session.capture(field)!
+        let edit = try session.write(token, "🌎")
+        precondition(field.text == "one 🌎 one" && field.range == NSRange(location: 6, length: 0))
+        precondition((try? session.write(token, "again")) == nil)
+        try session.undo(edit)
+        precondition(field.text == "one two one" && field.writes == 2 && field.selects == 1)
+        precondition((try? session.undo(edit)) == nil && field.writes == 2)
+
+        for sample in ["", "é", "e\u{301}", "🧑🏾‍💻", "🇮🇳", "مرحبا", "a\r\nb", "हैलो"] {
+            let f = Field()
+            f.text = sample
+            f.range = NSRange(location: sample.utf16.count, length: 0)
+            let receipt = try session.write(session.capture(f)!, " 👋🏽\nשלום")
+            precondition(f.text.utf8.elementsEqual((sample + " 👋🏽\nשלום").utf8))
+            try session.undo(receipt)
+            precondition(f.text.utf8.elementsEqual(sample.utf8))
+        }
+        for range in [NSRange(location: 1, length: 1), NSRange(location: 0, length: 1),
+                      NSRange(location: 3, length: 0), NSRange(location: 0, length: Int.max),
+                      NSRange(location: -1, length: 0), NSRange(location: NSNotFound, length: 0)] {
+            precondition(WritingValue("👍🏽", range) == nil)
+        }
+        precondition(WritingValue("e\u{301}", NSRange(location: 1, length: 0)) == nil)
+        precondition(WritingValue("a\r\nb", NSRange(location: 2, length: 0)) == nil)
+        let styled = Field()
+        let styledReceipt = try session.write(session.capture(styled)!, "three")
+        styled.formatted = true
+        precondition((try? session.undo(styledReceipt)) == nil && styled.selects == 0)
+        precondition(styled.writes == 1 && styled.text == "one three one")
+
+        let changedStyle = Field()
+        let receipt2 = try session.write(session.capture(changedStyle)!, "three")
+        changedStyle.afterSelection = { changedStyle.formatted = true }
+        precondition((try? session.undo(receipt2)) == nil && changedStyle.writes == 1)
+
+        let oversized = String(repeating: "a", count: 8001)
+        let long = Field()
+        long.text = oversized
+        long.range = NSRange(location: 0, length: 8001)
+        precondition(session.capture(long) == nil)
+        long.range = NSRange(location: 0, length: 0)
+        let longEdit = try session.write(session.capture(long)!, oversized)
+        try session.undo(longEdit)
+        precondition(long.text == oversized)
+
+        for visible in [nil, "tw", "one", "two"] {
+            let f = Field()
+            let armed = session.compose("answer", field: f, digest: f.digest(f.text),
+                range: f.range, selection: visible.map(f.digest))
+            precondition(armed == (visible == "two"))
+            precondition(((try? session.write("answer", "three")) != nil) == armed)
+        }
+        let stale = Field()
+        let saved = session.capture(stale)!
+        time += 301
+        precondition((try? session.write(saved, "late")) == nil && stale.writes == 0)
+        let blank = Field()
+        blank.text = "one     one"
+        precondition(!session.compose("opaque", field: blank, digest: blank.digest(blank.text),
+            range: blank.range, selection: nil))
+
+        for change in 0..<6 {
+            let f = Field()
+            let saved = session.capture(f)!
+            switch change {
+            case 0: f.text = "one TWO one"
+            case 1: f.range = NSRange(location: 0, length: 3)
+            case 2: f.lost = true
+            case 3: f.changedAt = f.reads + 2
+            case 4: f.formatted = true
+            default: _ = session.capture(Field())
+            }
+            precondition((try? session.write(saved, "one")) == nil && f.writes == 0)
+        }
+        for change in 0..<4 {
+            let f = Field()
+            let saved = session.capture(f)!
+            f.afterReplacement = {
+                switch change {
+                case 0: f.text = "one two one"
+                case 1: f.range = NSRange(location: 0, length: 0)
+                case 2: f.lost = true
+                default: f.text = "one one!"
+                }
+            }
+            do {
+                _ = try session.write(saved, "one")
+                preconditionFailure("A matching substring cannot prove the edit")
+            } catch WritingFailure.uncertain {}
+            precondition((try? session.write(saved, "one")) == nil && f.writes == 1)
+        }
+        for change in 0..<6 {
+            let f = Field()
+            let receipt = try session.write(session.capture(f)!, "three")
+            switch change {
+            case 0: f.text += "!"
+            case 1: f.range = NSRange(location: 0, length: 0)
+            case 2: f.lost = true
+            case 3: f.afterSelection = { f.text += "!" }
+            case 4: time += 31
+            default: _ = session.capture(Field())
+            }
+            precondition((try? session.undo(receipt)) == nil && f.writes == 1)
+            precondition((try? session.undo(receipt)) == nil && f.writes == 1)
+            precondition(f.selects == (change == 3 ? 1 : 0))
+        }
+        let dropped = Field()
+        let receipt = try session.write(session.capture(dropped)!, "three")
+        dropped.afterReplacement = { dropped.text = "one three one" }
+        do {
+            try session.undo(receipt)
+            preconditionFailure("Undo requires exact restoration")
+        } catch WritingFailure.uncertain {}
+        precondition((try? session.undo(receipt)) == nil && dropped.writes == 2)
+        print("PASS Swift writing: UTF-16, exact replacement, stale and lost targets, single use, expiry and undo")
+    }
+}

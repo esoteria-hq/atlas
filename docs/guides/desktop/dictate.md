@@ -14,6 +14,41 @@ bindings require a working helper. The picker pauses both voice actions and nati
 configured keyboard/mouse triggers are otherwise consumed through their matching release.
 Modifiers and fn still reach the OS, including its configured globe-key action.
 
+On a Mac, Writing → Polish dictation opens two lists, both empty by default. Apps are exact
+menu-bar names, one per line, matched without case. Only those apps get suggestions. To turn
+them off, clear Apps and save. Custom spellings use one pair per line (`atlas labs => Atlas Labs`).
+Dictate suggests corrections between two weekdays, dropping an opening “um” or “uh”, and
+whole phrases in the user's list. Every suggested change gets a review with the original.
+Talk to Atlas never uses these lists. Main validates up to 32 app names and 64 pairs, keeps
+them on this Mac for the current sign-in, and clears them on sign-out and profile changes
+(`main/writing-preferences.ts`, `app/settings/WritingSettings.tsx`).
+
+## Writing on Mac
+
+Dictate treats even “click Send” as words. A fresh listening pill names the mode beside the
+starting pointer. The sheet docks for a decision. Onboarding, an existing sheet or a pointed
+selection can keep it docked from the start. Talk to Atlas handles requests separately.
+
+The helper must report secure input off before either key starts recording. Dictate then asks
+for one opaque field reference while the microphone opens. This asks for no picture and returns
+no document text. The helper reads the local field to check identity, contents and selection.
+An incomplete recording or transcription cannot trigger a write. The recognizer still uses
+the configured speech service.
+
+An unchanged, eligible empty selection takes the transcript directly. Selected text or a proposed
+correction opens a review first. Choose the edit, the recognized version when different, or
+Close. A changed or unverified destination keeps text for explicit Copy. Review and Copy expire
+after a minute. If a write may have happened, inspect the app before trying again. Atlas never
+replays the write. The clipboard changes only on an explicit Copy.
+
+After verified insertion the pill offers Undo for 15 seconds. This consumes a single local receipt,
+requires the same field, text, caret and a plain inserted range, and checks the restored content.
+Changing the field, switching documents or an inability to verify formatting can prevent Undo.
+Esc, lock, sign-out or a fresh press dismisses the sheet. Closing a dispatched operation cannot
+recall it. See `main/dictate/writing.ts` and the [helper contract](../../../desktop/native/contract.md).
+
+## Microphone and recovery
+
 Voice and keys also holds microphone preferences (`shared/audio-preferences.ts`, `main/audio-settings.ts`):
 one Microphone row shows Automatic or the chosen name. Change opens a device picker; Done saves,
 and Cancel or Escape discards its draft. Advanced audio starts collapsed and holds the
@@ -39,8 +74,8 @@ between samples, or an ended microphone track. Silent samples count as audio; cl
 health deadlines; shared worklet initialization prevents late setup from replacing a new take's
 capture node, and late browser results cannot affect a replacement take. These failures ask
 the user to reconnect and start again, preserving recognized Dictate words without incomplete
-replay. Cancellation drops audio. Delivery always settles after clipboard errors; if insertion
-and copying both fail, Dictate keeps the words in the capsule with Copy/Close/Esc and releases
+replay. Cancellation drops audio. Other platforms keep their existing paste and clipboard fallback.
+If both fail, Dictate keeps the words in the capsule with Copy/Close/Esc and releases
 the take for the next recording. A connection failure, including after key release, drains and
 keeps recognized words. Only an acknowledged microphone drain permits Retry; a timeout or mic
 failure keeps text without replaying an incomplete prefix. The complete audio buffer is capped at 19,200,000 bytes (ten minutes) in memory only. Retry dictation

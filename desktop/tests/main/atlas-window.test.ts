@@ -143,3 +143,18 @@ describe("words handed to Atlas's window", () => {
     expect(await settled(handOver.outcome)).toBe("pending");
   });
 });
+
+it("only the same page and press can deliver a pending answer", async () => {
+  const { window, main } = atlasWindow();
+  const hand = window.hand("What changed?", 1500);
+  window.took(main, "words-1");
+  window.answered(main, "words-1", { kind: "following", sent: { kind: "sent", to: "page" } });
+  const outcome = await hand.outcome;
+  if (outcome.kind !== "following") throw new Error("No answer expected");
+  const reply = { kind: "reply" as const, reply: { kind: "answer" as const, text: "A new date." } };
+  window.answered(new FakePage(), "words-1", reply);
+  window.answered(main, "words-2", reply);
+  expect(await settled(outcome.reply)).toBe("pending");
+  window.answered(main, "words-1", reply);
+  expect(await settled(outcome.reply)).toEqual(reply.reply);
+});

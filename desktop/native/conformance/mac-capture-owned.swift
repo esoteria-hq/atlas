@@ -27,6 +27,7 @@ final class CaptureFixture: NSObject, NSApplicationDelegate {
         let current = NSRunningApplication.current
         let ready: [String: Any] = [
             "pid": Int(current.processIdentifier),
+            "window_id": window.windowNumber,
             "app": current.localizedName ?? ProcessInfo.processInfo.processName,
         ]
         let line = try! JSONSerialization.data(withJSONObject: ready)

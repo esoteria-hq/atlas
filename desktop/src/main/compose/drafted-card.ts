@@ -23,17 +23,61 @@ import { NOT_SENT, OUT_OF_REACH, SAY_OUT_OF_REACH_MS } from "../../shared/reach"
 import { EngineError, NotSentError, reason } from "../../shared/engine-client";
 import { preciseMoney, spokenFigure } from "../../shared/money";
 
+function checksVoiceClick(card: ApprovalCard): boolean {
+  return (
+    card.kind === "auto_review.action" &&
+    card.body.kind === "auto_review.action" &&
+    card.body.resumes_voice_click === true
+  );
+}
+
+const MAC_CONNECTION_CHANGED =
+  "The connection to this Mac changed. Check the app before starting a new request.";
+
+function interruptedGrant(card: ApprovalCard): string | null {
+  if (card.status === "unknown" && checksVoiceClick(card))
+    return "The click may have gone through. Check the app before trying again.";
+  // This is a server withdrawal. Never render arbitrary device or app text as instructions.
+  if (
+    card.status === "dismissed" &&
+    card.lifecycle.status === "dismissed" &&
+    card.lifecycle.decided_by == null &&
+    (card.kind === "mac_app.use" || checksVoiceClick(card)) &&
+    card.lifecycle.problem === MAC_CONNECTION_CHANGED
+  )
+    return MAC_CONNECTION_CHANGED;
+  return null;
+}
+
+function failedVoiceClick(card: ApprovalCard): string {
+  if (
+    checksVoiceClick(card) &&
+    card.body.kind === "auto_review.action" &&
+    card.body.mac_accessibility_denied === true
+  ) {
+    return "A click may have gone through. Check the app first. In System Settings › Privacy & Security › Accessibility, allow this copy of Atlas.";
+  }
+  return "I couldn’t confirm the click. Check the app.";
+}
+
 function wordsOf(
   card: ApprovalCard,
 ): Pick<CapsuleCard, "summary" | "clickOnly" | "yes" | "book" | "figure"> {
   const worth = card.value;
   return {
-    summary: card.summary,
+    summary: clickSummary(card),
     clickOnly: card.click_only,
     yes: card.yes_word,
     book: worth ? worth.book : null,
     figure: worth ? preciseMoney(worth.amount_cents, worth.currency) : null,
   };
+}
+
+/** Name the decision the pill actually offers. Other drafts retain their normal count. */
+export function decisionLine(card: ApprovalCard | undefined, line: string | null): string | null {
+  if (line !== IN_APPROVALS || !card) return line;
+  if (card.kind === "mac_app.use") return "App access for this request";
+  return checksVoiceClick(card) ? "Confirm one click" : line;
 }
 
 export const IN_APPROVALS = "Drafted. It's waiting for you in Needs you.";
@@ -65,6 +109,16 @@ export function draftedLine(drafted: number, waiting: number): string | null {
   return `Drafted ${waiting}. ${wait} in Needs you.`;
 }
 
+function clickSummary(card: ApprovalCard): string {
+  if (!checksVoiceClick(card) || card.body.kind !== "auto_review.action") return card.summary;
+  const { lines } = card.body.auto_review;
+  const target = lines.find((line) => line.label === "Control")?.value;
+  const app = lines.find((line) => line.label === "App")?.value;
+  if (!target) return card.summary;
+  if (app) return `Click “${target}” in ${app}`;
+  return `Click “${target}”`;
+}
+
 export interface DraftedCardPorts {
   /** approval.decide on main's connection, pressed or spoken. */
   decide(
@@ -85,6 +139,8 @@ export interface DraftedCardPorts {
   settled(words: string): void;
   /** The decision went: the card leaves, and the capsule with it. */
   left(): void;
+  /** A grant resumed this same press on the engine. */
+  granted?(session: string): void;
   /** Hears every card the engine says changed (approval.update), whichever session's; returns
    * the unsubscribe. */
   onChange(listener: (card: ApprovalCard) => void): () => void;
@@ -99,6 +155,11 @@ const yesKeyOf = (card: ApprovalCard): Pick<CapsuleCard, "yesKey"> =>
 export class DraftedCard {
   private shown: CapsuleCard;
   private over = false;
+  private interrupted: string | null = null;
+
+  get interruption(): string | null {
+    return this.interrupted;
+  }
   private confirmId: string | undefined;
   private readonly stopHearing: () => void;
   private readonly stopReach: () => void;
@@ -127,6 +188,25 @@ export class DraftedCard {
     };
   }
 
+  get waitingForAppAccess(): boolean {
+    return this.computerGrant && this.card.kind === "mac_app.use" && this.shown.waiting;
+  }
+
+  get computerGrant(): boolean {
+    return (
+      !this.over &&
+      this.shown.asked &&
+      (this.card.kind === "mac_app.use" ||
+        this.card.kind === "screen_control.lease" ||
+        checksVoiceClick(this.card))
+    );
+  }
+
+  /** Stop accepting decisions here while the user reviews the grant in the main window. */
+  reviewing(): void {
+    this.update({ waiting: false, outcome: "Waiting for your decision in Atlas." });
+  }
+
   get id(): string {
     return this.card.id;
   }
@@ -148,7 +228,7 @@ export class DraftedCard {
    * now" sets any card aside. `saidTo`: the revision a spoken word was said to; reworded since, it
    * decides nothing. */
   decide(decision: CapsuleDecision, by: DecisionBy = "pressed", saidTo?: number): void {
-    if (!this.shown.waiting) return;
+    if (this.over || !this.shown.waiting) return;
     if (this.shown.unreached) {
       if (by === "spoken") this.ports.cue("error");
       return;
@@ -201,7 +281,12 @@ export class DraftedCard {
     this.update({ waiting: false, outcome: null });
     const spoken = this.spokenFields(by, confirming);
     this.ports.decide(this.card.id, decision, by, expectedRevision, spoken).then(
-      (card) => (decision === "not_now" ? this.setAside(card) : this.left()),
+      (card) => {
+        if (this.over) return;
+        if (decision === "not_now") this.setAside(card);
+        else if (this.computerGrant && decision === "approve") this.changed(card);
+        else this.left();
+      },
       (error: unknown) => {
         if (!this.confirmRefused(error, spoken, expectedRevision)) this.refused(error);
       },
@@ -317,8 +402,55 @@ export class DraftedCard {
     }
   }
 
+  /** After an expired event replay, the absence of a receipt is inconclusive. */
+  unverified(): void {
+    if (this.computerGrant)
+      this.interrupt("I couldn’t verify this request. Check the app before trying again.");
+  }
+
+  private interrupt(words: string): void {
+    this.interrupted = words;
+    this.shown = { ...this.shown, waiting: false, outcome: words };
+    this.stop();
+    this.ports.settled(words);
+  }
+
   private changed(card: ApprovalCard): void {
-    if (this.over || !this.shown.waiting) return;
+    if (
+      this.over ||
+      card.id !== this.card.id ||
+      card.session_id !== this.card.session_id ||
+      card.kind !== this.card.kind
+    )
+      return;
+    if (this.computerGrant) {
+      if (card.status === "sent" && this.ports.granted) {
+        this.ports.granted(card.session_id);
+        return;
+      }
+      if (card.status === "sending") {
+        const outcome = checksVoiceClick(this.card)
+          ? "Checking the result."
+          : "Waiting for permission.";
+        this.update({ waiting: false, outcome });
+        return;
+      }
+      if (!stillWaiting(card)) {
+        const interrupted = interruptedGrant(card);
+        if (interrupted) return this.interrupt(interrupted);
+        const message =
+          card.status === "failed"
+            ? checksVoiceClick(this.card)
+              ? failedVoiceClick(card)
+              : "Atlas couldn't start. Check the request in Atlas."
+            : "Permission wasn’t granted.";
+        this.update({ waiting: false, outcome: message });
+        this.stop();
+        this.ports.settled(message);
+        return;
+      }
+    }
+    if (!this.shown.waiting) return;
     const words = wordsOf(card);
     const before = wordsOf(this.card);
     const reworded =

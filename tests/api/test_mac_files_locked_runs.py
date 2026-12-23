@@ -109,3 +109,27 @@ def _observed() -> int:
         return database.execute(
             "SELECT count(*) FROM proactive_observations WHERE source = 'device.ready'"
         ).fetchone()[0]
+
+
+@pytest.mark.parametrize(
+    ("connectors", "assess"),
+    [
+        (("mac_apps",), False),
+        (("mac_screen_control",), False),
+        (("mac_apps", "mac_screen_control"), False),
+        (("mac_apps", "apple_notes"), True),
+    ],
+)
+def test_control_only_device_does_not_queue_a_background_read(
+    client: TestClient, connectors: tuple[str, ...], assess: bool
+) -> None:
+    from contextlib import closing
+
+    from atlas.store import observations
+    from atlas.store.db import connect
+
+    with mac_on_the_line(client, *connectors, device_id="first"), closing(connect()) as db:
+        assert (
+            observations.recently_received(db, "device.ready", "device:first", "first", since=0)
+            is assess
+        )

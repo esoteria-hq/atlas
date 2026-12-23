@@ -1,24 +1,27 @@
 """The Apps tools (`toolsets.DRIVES_THE_USERS_COMPUTER`): one app on the user's own computer
 driven in the background through Atlas there (the connector Apps), each call one ask over the
 device line that the desktop answers with a Helper command (`atlas/api/contracts/mac_apps.py`,
-desktop/native/contract.md). Only a chat's userComputerUse Subagent is given them
-(docs/adr/2026-10-30-atlas-drives-apps-on-the-users-computer-through-the-helper.md). A task's
-first call goes to the computer the user used last, and every later one to the computer that
-answered it, since an app's `pid` names it on that computer alone."""
+desktop/native/contract.md). A live Compose press or a chat's userComputerUse Subagent may use them
+(docs/adr/2026-10-30-atlas-drives-apps-on-the-users-computer-through-the-helper.md). Compose
+uses the Mac the user pressed on. Chat starts on the last computer used. Later calls stay
+on that computer since an app's `pid` only names it there."""
 
 import json
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from typing import Any, Literal, cast
 
 from pydantic import BaseModel, Field
 
-from atlas import files_computer
+from atlas import authority, files_computer
+from atlas.devices.devices import Refused
 from atlas.pictures import Picture
+from atlas.tools import compose_control
 from atlas.tools.arguments import text
-from atlas.tools.mac_app_permission import FIND_IT_FIRST, app_of
+from atlas.tools.mac_app_permission import FIND_IT_FIRST, USES_AN_APP, app_of, still_allowed
 from atlas.tools.mac_app_steps import pinned
-from atlas.tools.on_the_mac import ask_mac, on_mac, used_last
+from atlas.tools.on_the_mac import ask_mac, on_mac, used_last, wait_a_while
 from atlas.tools.registry import (
     AsItRuns,
     Effects,
@@ -33,7 +36,7 @@ from atlas.tools.registry import (
     schema_from_model,
     tool_error,
 )
-from atlas.tools.services import DeviceAnswer
+from atlas.tools.services import Device, DeviceAnswer
 from atlas.tools.status_line import on_your
 from atlas.tools.toolsets import USERS_APPS
 from atlas.tools.untrusted import FROM_OTHERS
@@ -255,6 +258,127 @@ def _aim_refusal(params: JsonObject) -> str | None:
     return None
 
 
+def _check_named_target(context: ToolContext, params: JsonObject) -> bool:
+    task = context.run_state.task
+    devices = context.services.devices
+    if task is None or not devices:
+        return False
+    identity = devices.compose_window(task.id)
+    if not identity:
+        return False
+    pid, window, bundle, _, _ = identity
+    return (params.get("pid"), params.get("window"), params.get("expected_bundle_id")) == (
+        pid,
+        window,
+        bundle,
+    )
+
+
+def _before_dispatch(
+    context: ToolContext, desktop: Device, name: str, params: JsonObject
+) -> Callable[[], None]:
+    def check() -> None:
+        current = compose_control.desktop(context)
+        if (
+            current is not desktop
+            or USERS_APPS not in desktop.connectors
+            or (name in USES_AN_APP and not still_allowed(context, params["pid"]))
+            or (params.get("front_only") and not _check_named_target(context, params))
+        ):
+            # A typed refusal ends this press without retrying on another Mac.
+            raise Refused("access_revoked", "Access changed before the request was sent.")
+
+    return check
+
+
+async def _ask(spec: _Spec, params: JsonObject, context: ToolContext) -> DeviceAnswer | str:
+    device_id = pinned(context)
+    scroll = False
+    guard = None
+    if context.run.in_compose:
+        desktop = compose_control.desktop(context)
+        if (
+            desktop is None
+            or USERS_APPS not in desktop.connectors
+            or (device_id is not None and device_id != desktop.device_id)
+        ):
+            return tool_error("This press can no longer use apps on that Mac.")
+        if spec.name == "FindComputerApp" and params.get("launch"):
+            return tool_error("Use an open app in Compose. Ask the user to open this one.")
+        named = context.run_state.tool_call_id.startswith("named_control_")
+        scroll = named and spec.name == "ScrollInComputerApp"
+        if (spec.name == "ClickInComputerApp" or scroll) and not still_allowed(
+            context, params["pid"]
+        ):
+            return tool_error("Access to this app is no longer available.")
+        if named and spec.name in {
+            "ReadComputerAppState",
+            "ClickInComputerApp",
+            "ScrollInComputerApp",
+        }:
+            if not _check_named_target(context, params) or (scroll and "element" not in params):
+                return tool_error("The original window is no longer available.")
+            params["front_only"] = True
+            if spec.name == "ReadComputerAppState" and context.run_state.tool_call_id.startswith(
+                "named_control_scroll_read_"
+            ):
+                params["check_scroll_support"] = True
+        device_id = desktop.device_id
+        guard = _before_dispatch(context, desktop, spec.name, params)
+    with authority.also_guarded(guard) if guard else nullcontext():
+        return await ask_mac(
+            context,
+            USERS_APPS,
+            spec.method,
+            params,
+            within_s=spec.within_s(params),
+            device_id=device_id or used_last(context, USERS_APPS),
+            changes=spec.changes or scroll,
+        )
+
+
+async def _front_at_press(
+    spec: _Spec, params: JsonObject, context: ToolContext, reply: DeviceAnswer
+) -> JsonObject | str:
+    """During a Mac overlay transition there can briefly be no active regular app.
+
+    Observe only. Never focus an app, retry input or wait past a different active app.
+    Only the app from the photographed window belongs in this named press's history.
+    """
+    devices, task = context.services.devices, context.run_state.task
+    if devices is None or task is None:
+        return tool_error("The original window is no longer available.")
+    identity = devices.compose_window(task.id)
+    if not identity:
+        return tool_error("The original window is no longer available.")
+    pid, _, bundle, app, _ = identity
+    device = reply.device_id
+    for delay in (0.14, 0.28, 0.44, 0.0):
+        apps = cast(list[JsonObject], reply.result.get("apps", []))
+        matches = [item for item in apps if item.get("pid") == pid]
+        if len(matches) != 1 or any(item.get("active") and item.get("pid") != pid for item in apps):
+            break
+        item = matches[0]
+        if (
+            item.get("bundle_id") != bundle
+            or item.get("name") != app
+            or item.get("checks_bundle_id") is not True
+            or item.get("hidden") is not False
+        ):
+            break
+        if item.get("active") is True:
+            return {"apps": matches}
+        if item.get("active") is not False or delay == 0:
+            break
+        if await wait_a_while(context, delay) or devices.compose_window(task.id) != identity:
+            break
+        checked = await _ask(spec, params, context)
+        if isinstance(checked, str) or checked.device_id != device:
+            break
+        reply = checked
+    return {"apps": []}
+
+
 def _handler(spec: _Spec) -> Callable[[JsonObject, ToolContext], Any]:
     async def invoke(args: JsonObject, context: ToolContext) -> str:
         params = _params(spec, args)
@@ -265,18 +389,19 @@ def _handler(spec: _Spec) -> Callable[[JsonObject, ToolContext], Any]:
             if app is None:
                 return tool_error(FIND_IT_FIRST)
             params["expected_bundle_id"] = app[1]
-        reply = await ask_mac(
-            context,
-            USERS_APPS,
-            spec.method,
-            params,
-            within_s=spec.within_s(params),
-            device_id=pinned(context) or used_last(context, USERS_APPS),
-            changes=spec.changes,
-        )
+        reply = await _ask(spec, params, context)
         if isinstance(reply, str):
             return reply
         result = _pruned(reply.result)
+        if (
+            spec.name == "ListComputerApps"
+            and context.run.in_compose
+            and context.run_state.tool_call_id.startswith("named_control_")
+        ):
+            front = await _front_at_press(spec, params, context, reply)
+            if isinstance(front, str):
+                return front
+            result = front
         if spec.name == "LookAtComputerApp":
             return await _looked(args, result, reply, context)
         said = spec.said(result, reply.device_name) if spec.said else result
@@ -390,9 +515,9 @@ _SPECS = (
         "apps.list",
         "List the apps running on the user's computer that have a Dock icon (on Windows, a "
         "taskbar button), each with its pid, bundle_id, whether it is in front and whether it is "
-        "hidden. Start here to find the app to drive. Not for Spotlight, Notification Center or "
-        "menu bar extras, or Windows's Start menu or tray icons: they aren't listed and can't be "
-        "driven. Returns the apps and the computer they run on.",
+        "hidden. Start here to find the app to drive. Not for the system's own search, "
+        "notifications, menu bar extras, Start menu or tray icons: they aren't listed and can't "
+        "be driven. Returns the apps and the computer they run on.",
         EmptyParams,
         {},
         said=_listed,
@@ -649,6 +774,7 @@ for _spec in _SPECS:
         status=lambda _: on_your(files_computer.apps_word()),
         step=_on_the_users_computer(_spec.step),
         effects=Effects(
+            acts=_spec.changes or _spec.name in {"FocusComputerApp", "ScrollInComputerApp"},
             users_computer_input=_spec.changes,
             auto_review=AsItRuns(USERS_COMPUTER_INPUT) if _spec.changes else None,
         ),

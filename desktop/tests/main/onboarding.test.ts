@@ -320,8 +320,16 @@ describe("onboarding, on main", () => {
     const restarted = vi.fn();
     mac.ports.helper.restart = restarted;
 
+    const fresh = vi.spyOn(mac.ports, "grantsNow");
+    const ask = vi.spyOn(mac.ports.helper, "grants");
+    const settings = vi.spyOn(mac.ports, "openExternal");
+    const reset = vi.spyOn(mac.ports, "clearSwitch");
     await mac.onboarding.observeAccessibilityDenied();
 
+    expect(fresh).toHaveBeenCalledTimes(2);
+    expect(ask).not.toHaveBeenCalled();
+    expect(settings).not.toHaveBeenCalled();
+    expect(reset).not.toHaveBeenCalled();
     expect(restarted).not.toHaveBeenCalled();
     expect(mac.onboarding.lost()).toEqual(["accessibility"]);
     expect(mac.shown).toEqual(["Let Atlas back in"]);

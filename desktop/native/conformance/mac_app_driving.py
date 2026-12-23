@@ -326,6 +326,7 @@ def drive(session: Session, report: Report, pid: int, can_picture: bool) -> None
     target = {"pid": pid, "window": window["id"]}
     window_text(session, report, pid, str(state["app"]["name"]))
     typing(session, report, pid, target, {"snapshot": state["snapshot"]}, field, secret)
+    guarded_clicks(session, report, target)
     clicks(session, report, pid, target)
     values_and_scrolling(session, report, pid, target)
     picture(session, report, target, can_picture)
@@ -520,6 +521,67 @@ def typing(
     )
     value = value_of(session, pid, "AXTextField", placeholder="Type here")
     report.check("the clicked field holds the typed text", "!" in str(value), {"value": value})
+
+
+def guarded_clicks(session: Session, report: Report, target: dict[str, Any]) -> None:
+    state = session.ask({"cmd": "app-state", **target})
+
+    def aimed(role: str, title: str) -> dict[str, Any]:
+        element = find(state, role, title=title)
+        return {**target, "snapshot": state.get("snapshot"), "element": element.get("id")}
+
+    report.check(
+        "app-state distinguishes enabled and disabled controls",
+        find(state, "AXButton", title="Count").get("enabled") is True
+        and find(state, "AXButton", title="Disabled").get("enabled") is False,
+    )
+    wrong = session.ask({"cmd": "app-click", **aimed("AXButton", "Count"), "window": 0})
+    report.check(
+        "an element click cannot disregard an explicit wrong window",
+        wrong == {"ok": False, "error": "window_not_found"},
+        wrong,
+    )
+    action = session.ask(
+        {"cmd": "app-action", **aimed("AXButton", "Count"), "window": 0, "action": "AXPress"}
+    )
+    report.check(
+        "AXPress also refuses a mismatched window",
+        action == {"ok": False, "error": "window_not_found"},
+        action,
+    )
+    disabled = session.ask({"cmd": "app-click", **aimed("AXButton", "Disabled")})
+    report.check(
+        "a disabled element cannot fall back to a coordinate click",
+        disabled == {"ok": False, "error": "element_not_found"},
+        disabled,
+    )
+    for role, title in (("AXButton", "Move"), ("AXCheckBox", "Flag")):
+        state = session.ask({"cmd": "app-state", **target})
+        aim = aimed(role, title)
+        changed = session.ask({"cmd": "app-action", **aim, "action": "AXPress"})
+        stale = session.ask({"cmd": "app-click", **aim})
+        report.check(
+            f"a changed {role} cannot be clicked using its earlier snapshot",
+            changed == {"ok": True, "via": "ax"}
+            and stale == {"ok": False, "error": "snapshot_expired"},
+            [changed, stale],
+        )
+    after = session.ask({"cmd": "app-state", **target})
+    report.check(
+        "neither a misplaced click nor a second toggle reached the fixture",
+        find(after, "AXStaticText", value="Pressed 0") != {}
+        and find(after, "AXCheckBox", title="Flag").get("value") == 1,
+        after.get("elements"),
+    )
+    state = after
+    toggle = session.ask({"cmd": "app-click", **aimed("AXCheckBox", "Flag")})
+    verified = session.ask({"cmd": "app-state", **target})
+    report.check(
+        "a fresh explicit window and checkbox snapshot permits one verified AX press",
+        toggle == {"ok": True, "via": "ax_press"}
+        and find(verified, "AXCheckBox", title="Flag").get("value") == 0,
+        toggle,
+    )
 
 
 def clicks(session: Session, report: Report, pid: int, target: dict[str, Any]) -> None:

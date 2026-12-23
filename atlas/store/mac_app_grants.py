@@ -34,6 +34,14 @@ def always_allow(
             " granted_at=excluded.granted_at",
             (bundle_id, app, card_id, now),
         )
+        # The worker may run after removal. Keep the original choice with the
+        # approval in the same transaction, independently of the live grant.
+        database.execute(
+            "UPDATE approvals SET outcome=json_set(coalesce(outcome,'{}'),"
+            " '$.always', json('true'))"
+            " WHERE id=? AND kind=? AND status='sending' AND json_extract(payload,'$.bundle_id')=?",
+            (card_id, MAC_APP_CARD, bundle_id),
+        )
 
 
 def always_allowed(database: sqlite3.Connection, bundle_id: str) -> bool:
@@ -74,7 +82,8 @@ def in_request(
     """The latest card for `bundle_id` that `task_ids` raised; None when none did, or nobody
     answered it."""
     row = database.execute(
-        "SELECT a.status, a.decided_by FROM approvals a JOIN action_reviews r ON r.card_id=a.id"
+        "SELECT a.status, a.decided_by, json_extract(a.outcome, '$.always'), a.id"
+        " FROM approvals a JOIN action_reviews r ON r.card_id=a.id"
         f" WHERE r.task_id IN ({','.join('?' * len(task_ids))}) AND a.kind=?"
         " AND json_extract(a.payload, '$.bundle_id')=?"
         " ORDER BY a.created_at DESC, a.rowid DESC LIMIT 1",
@@ -82,9 +91,12 @@ def in_request(
     ).fetchone()
     if row is None:
         return None
-    status, decided_by = row
+    status, decided_by, permanent, card = row
     if status in APPROVALS.group("in_play"):
         return "waiting"
     if status == "sent":
+        # A removed permanent grant is not a second, one-request permission.
+        if permanent and not granted_by(database, card):
+            return "not_allowed"
         return "allowed"
     return "not_allowed" if status == "dismissed" and decided_by is not None else None

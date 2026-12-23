@@ -1,6 +1,7 @@
 // The conversation target: where words said over Atlas's window go when they are no say phrase or
 // card word.
 import { useEffect, useId, useRef } from "react";
+import type { Hearing } from "../../preload/bridge";
 import type { OnScreen } from "../../contract/generated";
 
 /** question: Atlas waits on the user's answer in the chat on screen. chat: the chat on screen.
@@ -14,7 +15,7 @@ export type Took = boolean | { refused: string } | { acted: string };
 export interface ConversationTarget {
   kind: TargetKind;
   /** Takes the user's words, with what was on screen as they spoke, exactly as if typed there. */
-  take(words: string, onScreen: OnScreen): Took;
+  take(words: string, onScreen: OnScreen, follow?: Hearing["follow"]): Took;
 }
 
 const MOST_SPECIFIC: readonly TargetKind[] = ["question", "chat", "page"];
@@ -42,7 +43,10 @@ export function useConversationTarget(kind: TargetKind | null, take: Conversatio
   });
   useEffect(() => {
     if (!kind) return;
-    showing.set(owner, { kind, take: (words, onScreen) => latest.current(words, onScreen) });
+    showing.set(owner, {
+      kind,
+      take: (words, onScreen, follow) => latest.current(words, onScreen, follow),
+    });
     return () => void showing.delete(owner);
   }, [owner, kind]);
 }

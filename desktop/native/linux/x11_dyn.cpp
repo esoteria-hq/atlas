@@ -62,12 +62,21 @@ constexpr long kButton1MotionMask = 1L << 8;
 
 constexpr int kCompositeRedirectAutomatic = 0;
 
+// XGetImage on an XComposite pixmap has no Visual of its own. Its colour
+// channels belong to the source window. Keep this prefix aligned with Xlib's Visual.
+struct XVisual {
+  void* ext_data;
+  XID visualid;
+  int c_class;
+  unsigned long red_mask, green_mask, blue_mask;
+};
+
 struct XWindowAttributes {
   int x, y;
   int width, height;
   int border_width;
   int depth;
-  void* visual;
+  XVisual* visual;
   XWindow root;
   int c_class;
   int bit_gravity;
@@ -1062,16 +1071,36 @@ std::optional<X11CaptureImage> X11Client::capture_window(uint64_t window_id) {
   }
 
   if (!img) return std::nullopt;
+  if (!(img->red_mask | img->green_mask | img->blue_mask)) {
+    if (!attr.visual || !attr.visual->red_mask || !attr.visual->green_mask ||
+        !attr.visual->blue_mask) {
+      img->f.destroy_image(img);
+      return std::nullopt;
+    }
+    img->red_mask = attr.visual->red_mask;
+    img->green_mask = attr.visual->green_mask;
+    img->blue_mask = attr.visual->blue_mask;
+  }
 
   X11CaptureImage out;
   out.width = img->width;
   out.height = img->height;
   out.rgb.resize(static_cast<size_t>(out.width) * out.height * 3);
 
+  // XGetPixel has already normalized the pixel byte order. The common 8-bit
+  // TrueColor layout needs no per-channel search for the shift on every pixel.
+  const bool rgb8 = img->red_mask == 0xff0000 && img->green_mask == 0xff00 &&
+                    img->blue_mask == 0xff;
   for (int y = 0; y < out.height; ++y) {
     uint8_t* dst = out.rgb.data() + static_cast<size_t>(y) * out.width * 3;
     for (int x = 0; x < out.width; ++x) {
       unsigned long px = img->f.get_pixel(img, x, y);
+      if (rgb8) {
+        dst[x * 3 + 0] = static_cast<uint8_t>(px >> 16);
+        dst[x * 3 + 1] = static_cast<uint8_t>(px >> 8);
+        dst[x * 3 + 2] = static_cast<uint8_t>(px);
+        continue;
+      }
       dst[x * 3 + 0] = extract_channel(px, img->red_mask);
       dst[x * 3 + 1] = extract_channel(px, img->green_mask);
       dst[x * 3 + 2] = extract_channel(px, img->blue_mask);

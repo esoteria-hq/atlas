@@ -50,6 +50,7 @@ const PART_WORDS: Readonly<Record<NotForgotten, string>> = {
   glances: "Glances not yet sent",
   meetings: "meeting recordings not yet sent",
   "browser storage": "drafts and saved copies of pages",
+  "dictation settings": "dictation settings",
   log: "its log",
   "crash reports": "crash reports",
 };

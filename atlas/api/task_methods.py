@@ -160,8 +160,31 @@ def _task_view(connection: TaskConnection, task: tasks.Task) -> TaskView:
         and task.wait_reason == waits.CHILDREN
         else None
     )
+    compose_message_id = None
+    pending_approval_ids: list[str] = []
+    if not private and task.trigger == "compose" and task.parent_id is None:
+        # Answering a question adds a press to the same task. Its opening message is older.
+        compose_message_id = database.execute(
+            "SELECT max(id) FROM messages WHERE task_id=? AND session_id=? AND role='user'",
+            (task.id, task.session_id),
+        ).fetchone()[0]
+        if (
+            compose_message_id is not None
+            and task.status == "waiting"
+            and task.wait_reason == waits.APPROVAL
+        ):
+            pending_approval_ids = [
+                row[0]
+                for row in database.execute(
+                    "SELECT a.id FROM approvals a JOIN action_reviews r ON r.card_id=a.id "
+                    "WHERE r.task_id=? AND a.session_id=? AND a.status='pending' ORDER BY a.rowid",
+                    (task.id, task.session_id),
+                )
+            ]
     return task_view(database, task).model_copy(
         update={
+            "compose_message_id": compose_message_id,
+            "pending_approval_ids": pending_approval_ids,
             "checkpoint_generation": generation,
             "checkpoint": "" if private else checkpoint,
             "spent_usd": spent,

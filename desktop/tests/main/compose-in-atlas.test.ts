@@ -417,3 +417,87 @@ describe("the capsule first: while it still shows an answer or questions, the wo
     expect(compose.atlasWindow.handed).toEqual(["send it", "not now"]);
   });
 });
+
+describe("the window's own reply in the capsule", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("shows the spoken question's reply, with no second press or insertion target", async () => {
+    const compose = composeHarness();
+    compose.atlasInFront(true);
+    const reply = Promise.resolve({ kind: "answer" as const, text: "Thursday works." });
+    compose.atlasWindow.answer = {
+      kind: "following",
+      sent: { kind: "sent", to: "new-chat" },
+      reply,
+    };
+
+    await press(compose, "When can she meet?");
+
+    expect(compose.capsule.view).toMatchObject({
+      kind: "answer",
+      text: "Thursday works.",
+      insertable: false,
+    });
+    expect(compose.tab.armed).toBe(false);
+    expect(compose.helper.captures).toBe(0);
+    expect(compose.engine.presses).toEqual([]);
+    expect(compose.atlasWindow.handed).toEqual(["When can she meet?"]);
+
+    compose.atlasWindow.answer = {
+      kind: "following",
+      sent: { kind: "sent", to: "chat" },
+      reply: Promise.resolve({ kind: "answer", text: "At noon." }),
+    };
+    await press(compose, "What time?");
+    expect(compose.capsule.view).toMatchObject({ kind: "answer", text: "At noon." });
+    expect(compose.engine.presses).toEqual([]);
+    expect(compose.helper.captures).toBe(0);
+  });
+
+  it("a fresh press can address a waiting card while chat is still answering", async () => {
+    const compose = composeHarness();
+    compose.atlasInFront(true);
+    let finish = () => {};
+    compose.atlasWindow.answer = {
+      kind: "following",
+      sent: { kind: "sent", to: "chat" },
+      reply: new Promise((resolve) => {
+        finish = () => resolve({ kind: "answer", text: "Old answer" });
+      }),
+    };
+    await press(compose, "Prepare a reply");
+    compose.atlasWindow.answer = { kind: "refused", notice: "This one needs a click." };
+    await press(compose, "Send it");
+    finish();
+    await settle();
+    expect(compose.atlasWindow.handed).toEqual(["Prepare a reply", "Send it"]);
+    expect(compose.atlasWindow.forgotten).toEqual(["Prepare a reply"]);
+    expect(compose.atlasWindow.dropped).toEqual([]);
+    expect(compose.capsule.view).toMatchObject({ kind: "notice", text: "This one needs a click." });
+    expect(compose.engine.presses).toEqual([]);
+  });
+
+  it("Esc drops the pending answer, which cannot cover another press", async () => {
+    const compose = composeHarness();
+    compose.atlasInFront(true);
+    let finish = () => {};
+    compose.atlasWindow.answer = {
+      kind: "following",
+      sent: { kind: "sent", to: "page" },
+      reply: new Promise((resolve) => {
+        finish = () => resolve({ kind: "answer", text: "Late answer" });
+      }),
+    };
+    await press(compose, "Summarize this meeting");
+    expect(compose.capsule.view).toMatchObject({ kind: "working", going: true });
+    compose.escape.press();
+    expect(compose.atlasWindow.dropped).toEqual(["Summarize this meeting"]);
+    compose.atlasWindow.answer = { kind: "refused", notice: "This one needs a click." };
+    await press(compose, "Approve it");
+    finish();
+    await settle();
+    expect(compose.capsule.view).toMatchObject({ kind: "notice", text: "This one needs a click." });
+    expect(compose.engine.presses).toEqual([]);
+  });
+});

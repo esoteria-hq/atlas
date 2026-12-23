@@ -84,14 +84,15 @@ describe("Tab only where there is somewhere to type", () => {
 
 describe("never silent", () => {
   it("typing and pasting are reached only through Tab's insert()", () => {
-    for (const { name, text } of sources())
-      expect(text.match(/\bdeliver\(\{/g)?.length ?? 0, name).toBe(
-        name === "controller.ts" ? 1 : 0,
-      );
+    const calls = (pattern: RegExp) =>
+      sources().flatMap(({ name, text }) => (text.match(pattern) ?? []).map(() => name));
+    expect(calls(/\bdeliver\(\{/g)).toEqual(["insert-draft.ts"]);
+    expect(calls(/\bwriting\.draft\(/g)).toEqual(["insert-draft.ts"]);
+    expect(calls(/\bawait insertDraft\(/g)).toEqual(["controller.ts"]);
     const controller = readFileSync(join(COMPOSE, "controller.ts"), "utf8");
     const insert = controller.slice(controller.indexOf("protected async insert()"));
-    expect(insert.slice(0, insert.indexOf("\n  }\n"))).toContain("deliver({");
-    expect(sources().some(({ text }) => /helper\.(insertText|paste)\(/.test(text))).toBe(false);
+    expect(insert.slice(0, insert.indexOf("\n  }\n"))).toContain("await insertDraft(");
+    expect(calls(/helper\.(insertText|writeText|paste|undoWriting)\(/g)).toEqual([]);
   });
 
   it("nothing under main/compose reaches the user's app by itself", () => {

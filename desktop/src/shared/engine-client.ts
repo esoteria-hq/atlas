@@ -115,7 +115,11 @@ interface Pending {
 }
 
 type Followers = {
-  [M in RpcMethod]?: (params: RpcMethods[M]["params"], result: RpcMethods[M]["result"]) => void;
+  [M in RpcMethod]?: (
+    params: RpcMethods[M]["params"],
+    result: RpcMethods[M]["result"],
+    early?: ReadonlyMap<string, ReadonlySet<number>>,
+  ) => void;
 };
 
 const isEventOf = <T extends EventType>(event: SessionEvent, type: T): event is EventOf<T> =>
@@ -158,8 +162,14 @@ export class EngineClient {
   private readonly landedListeners = new Set<() => void>();
   private readonly followers: Followers = {
     "session.create": (_, result) => this.follow(result.session_id, result.epoch, 0),
-    "compose.submit": (_, result) =>
-      this.follow(result.session_id, result.epoch, result.latest_seq),
+    "compose.submit": (_, result, early) => {
+      // A keyed press may publish before its answer. Those events already reached the pill.
+      // Count only the contiguous prefix for this session, never a gap or another chat.
+      const seen = early?.get(result.session_id);
+      let seq = result.latest_seq;
+      while (seen?.has(seq + 1)) seq++;
+      this.follow(result.session_id, result.epoch, seq);
+    },
     "session.resume": (params, result) =>
       this.follow(params.session_id, result.epoch, result.latest_seq),
   };
@@ -334,7 +344,22 @@ export class EngineClient {
   ): Promise<RpcMethods[M]["result"] | AlreadyDone> {
     const send = async ({ value }: RequestKey) => {
       const sent = (await this.keysTaken()) ? { ...params, request_key: value } : params;
-      return this.call(method, sent, (result) => this.followers[method]?.(sent, result));
+      if (method !== "compose.submit")
+        return this.call(method, sent, (result) => this.followers[method]?.(sent, result));
+      // The answer first names this press's session. Keep numbers only, for this one RPC.
+      const early = new Map<string, Set<number>>();
+      const stop = this.onEvent(({ session_id, seq }) => {
+        const seen = early.get(session_id) ?? new Set<number>();
+        seen.add(seq);
+        early.set(session_id, seen);
+      });
+      try {
+        return await this.call(method, sent, (result) =>
+          this.followers[method]?.(sent, result, early),
+        );
+      } finally {
+        stop();
+      }
     };
     if (alone === undefined || "cancel" in alone)
       return this.command(method, params, send, {

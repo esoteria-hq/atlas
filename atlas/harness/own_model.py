@@ -222,7 +222,15 @@ class OwnModel:
         calls wait for a new one, and the user is told in plain words whose key it was."""
         slot: _Slot = self._made[0][0] if self._made else "primary"
         saved = self._saved_for(slot)
-        fast = self._fast_transport_for(request, slot, saved)
+        from atlas.harness import window_read
+
+        prepared, marker = await window_read.for_server(request, saved.server if saved else None)
+        if prepared is None:
+            delta, done = window_read.private_answer()
+            yield delta
+            yield done
+            return
+        fast = self._fast_transport_for(request, slot, saved) if prepared is request else None
         if fast is not None:
             answered = False
             async for part in self._stream_fast(fast, request, heard, saved):
@@ -231,7 +239,9 @@ class OwnModel:
             if answered:
                 return
         try:
-            async for part in own.stream(request, heard=heard):
+            parts = own.stream(prepared, heard=heard)
+            reply = parts if prepared is request else window_read.answer(parts, marker)
+            async for part in reply:
                 yield part
         except ModelNotSetUp as error:
             raise self._wrap_not_set_up(error, slot, saved) from error

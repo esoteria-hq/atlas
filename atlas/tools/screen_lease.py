@@ -1,6 +1,6 @@
 """Foreground full-desktop session grant card (`screen_control.lease`) and active lease gating.
 
-Only a chat request started by the user (`context.asked_by_the_user`, chat session/trigger) may
+Only a user-initiated chat request or a live Compose press on its original Mac may
 request foreground full-desktop control — never routines, Wake-ups, or Rounds — and the grant
 never offers Always allow across sessions. Approving the card starts a time-bounded lease on the
 device (`screen.lease_start`), which automatically suspends while any other approval card waits
@@ -15,6 +15,7 @@ from atlas.card_kinds import CardKind
 from atlas.store import action_reviews, tasks
 from atlas.store.approvals import JsonObject, create_card, find_card
 from atlas.store.lifecycles import APPROVALS
+from atlas.tools import compose_control
 from atlas.tools.action_decision.decision import Refused, WaitsOnCard
 from atlas.tools.registry import ToolContext
 from atlas.tools.services import ScreenLeaseInfo, ScreenLeaseTracker
@@ -24,15 +25,15 @@ SCREEN_CONTROL_CARD: CardKind = "screen_control.lease"
 SCREEN_CONTROL_CONNECTOR = USERS_SCREEN_CONTROL
 LEASE_TTL_SECONDS = 600
 
-# Foreground screen-control tools gated behind an approved chat-only session lease.
+# Foreground screen-control tools gated behind an approved per-request lease.
 SCREEN_CONTROL_TOOLS: frozenset[str] = DRIVES_THE_USERS_SCREEN
 
 type InRequest = Literal["allowed", "not_allowed", "waiting"]
 
 ASKED = "screen_lease"
 CHAT_ONLY_REFUSAL = (
-    "Full-screen control is only available in a chat you started, never in routines, Wake-ups, "
-    "or Rounds."
+    "Full-screen control needs a chat you started or a live press on your Mac. "
+    "It is unavailable in routines, Wake-ups, or Rounds."
 )
 DENIED_REFUSAL = (
     "The user didn't allow Atlas to control their screen for this task. Don't retry it; use "
@@ -43,7 +44,7 @@ ABORTED_REFUSAL = (
     "report where you stopped and ask the user how they'd like to continue."
 )
 _ASKING = (
-    "Nothing was done on the screen yet: the user is asked on a card in their chat whether Atlas "
+    "Nothing was done on the screen yet: the user is asked on a card whether Atlas "
     "may control their screen for this task. Your run ends here; you're woken with their answer, "
     "and on Allow you make this exact call again."
 )
@@ -130,20 +131,23 @@ def ensure_lease(
     """Ensure `context`'s root task holds an active approved foreground screen lease.
 
     Returns None when the task already holds a live lease and the call may proceed; otherwise
-    returns a refusal (non-chat run, aborted lease, denied card, unreachable device) or a
+    returns a refusal (ineligible run, aborted lease, denied card, unreachable device) or a
     `WaitsOnCard` holding the `screen_control.lease` card."""
-    if not is_chat_request(context):
+    press = compose_control.desktop(context)
+    if not is_chat_request(context) and not press:
         return Refused.because(CHAT_ONLY_REFUSAL, category="denied")
     task = context.run_state.task
     devices = context.services.devices
     if task is None or devices is None:
-        return Refused.because("Full-screen control requires an active chat task and device.")
+        return Refused.because("Full-screen control requires an active request and device.")
     database = context.database
     root = tasks.root(database, task)
     state = _existing_lease_state(database, devices.screen_leases, root.id)
     if state is not None:
         return None if state == "active" else state
     on_line = devices.switched_on(SCREEN_CONTROL_CONNECTOR)
+    if press is not None:
+        on_line = [device for device in on_line if device.device_id == press.device_id]
     if not on_line:
         return Refused.because(
             devices.unreachable(SCREEN_CONTROL_CONNECTOR), category="switched_off"
@@ -176,6 +180,25 @@ def ensure_lease(
     return WaitsOnCard(output, card.id, ends_run=True, takes_heading=False)
 
 
+def unseen_target(name: str, args: JsonObject, lease: ScreenLeaseInfo) -> str | None:
+    """Only global display points visible in the reviewed picture can receive pointer input."""
+    if name in {"TypeOnComputerScreen", "PressKeyOnComputerScreen"}:
+        return None
+    prefixes = ("start_", "end_") if name == "DragComputerScreen" else ("",)
+    for prefix in prefixes:
+        x, y = args.get(prefix + "x"), args.get(prefix + "y")
+        if (
+            not isinstance(x, (float, int))
+            or not isinstance(y, (float, int))
+            or not lease.visible_point(x, y)
+        ):
+            return (
+                "That point was outside the observed display or masked in the picture. "
+                "Call LookAtComputerScreen again and use a visible global screen coordinate."
+            )
+    return None
+
+
 def asked(name: str, parsed: JsonObject, context: ToolContext) -> WaitsOnCard | Refused | None:
     """Dispatch gate (`action_decision.before_a_call`): gates foreground screen tools behind a
     session lease card, and refuses stale observation_ids before Auto Review or cards run."""
@@ -194,7 +217,13 @@ def asked(name: str, parsed: JsonObject, context: ToolContext) -> WaitsOnCard | 
     leases = context.services.devices.screen_leases
     lease = leases.active_for_task(root.id)
     obs_id = str(parsed.get("observation_id") or "")
-    if lease is None or (obs_id and leases.is_observation_fresh(root.id, lease.lease_id, obs_id)):
+    if (
+        lease is not None
+        and obs_id
+        and leases.is_observation_fresh(root.id, lease.lease_id, obs_id)
+    ):
+        if reason := unseen_target(name, parsed, lease):
+            return Refused.because(reason, category="unseen_target")
         return None
     return Refused.because(
         "That observation_id is missing or stale. Call LookAtComputerScreen first to get a "

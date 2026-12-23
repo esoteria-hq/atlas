@@ -555,6 +555,7 @@ def _turn_ended_hook(
 
     def on_turn_ended(session_id: str) -> None:
         desk.turn_ended(session_id)
+        desk.screen_leases.turn_ended(session_id)
         turn_memory.on_turn_ended(session_id)
 
     return on_turn_ended

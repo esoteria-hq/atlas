@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import { after } from "../../lib/timers";
 import { useEngine } from "../../api/engine-context";
 import { useApprovals, waitingIds } from "../../store/approvals";
+import { followSpokenReply } from "../../store/spoken-reply";
 import { useNavigator } from "../../store/nav";
 import { useScreenStore } from "../../store/screen";
 import { useChatStores } from "../session/chat-context";
@@ -71,9 +72,16 @@ export function useHeard(takeover: boolean) {
               drafts: () => waitingIds(approvals.$approvals.get()),
               page: () => page.current,
               litAtKeyDown: () => litAtKeyDown.current,
-              newChat: (words, onScreen) =>
-                chat.$chat.get().connection === "open" &&
-                startSession(chat, navigator, words, { onScreen }),
+              follow: hearing.follow,
+              newChat: (words, onScreen) => {
+                if (
+                  chat.$chat.get().connection !== "open" ||
+                  !startSession(chat, navigator, words, { onScreen })
+                )
+                  return false;
+                followSpokenReply(chat, hearing.follow);
+                return true;
+              },
             }).then((outcome) => {
               noteHeard(outcome);
               return outcome;

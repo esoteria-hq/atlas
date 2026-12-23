@@ -6,12 +6,15 @@ import type {
   ApprovalValueParams,
   ComposeAppActResult,
   ComposeScreen,
+  ComposeSubmitResult,
+  ComposeWindow,
   DecisionBy,
   ModelKeyView,
   SessionEvent,
 } from "../../contract/generated";
 import type { NeedsSummary } from "../../shared/needs-summary";
 import type { Beat } from "../beats";
+import type { Writing } from "../dictate/writing";
 import type { PasteKey } from "../dictate/deliver";
 import type { ClipboardPort, DictateHelper } from "../dictate/take";
 import type { CapsulePort, EscapePort, OpenVoice, Refusal, Teaching } from "../listening";
@@ -25,17 +28,26 @@ export interface ComposeHelper extends DictateHelper {
 }
 
 export interface ComposeEngine {
-  /** Sends the press; resolves with its session's id, then that run's events follow. */
-  submit(instruction: string, screen: ComposeScreen): Promise<string>;
+  /** Only events newer than this session cursor belong to the new press. */
+  submit(
+    instruction: string,
+    screen: ComposeScreen,
+    atPress?: boolean,
+    frontWindow?: ComposeWindow,
+  ): Promise<Pick<ComposeSubmitResult, "session_id" | "message_id" | "latest_seq">>;
   /** What the words ask of the card the capsule shows (`compose.app_act`), whose yes word is
    * `yesWord`. */
   appAct(words: string, yesWord?: string): Promise<ComposeAppActResult>;
-  interrupt(sessionId: string): void;
+  /** A grant can outlive its turn. With a message id stop only the task that asked. */
+  interrupt(sessionId: string, messageId?: number): void;
   /** What Settings › Language says Atlas runs on (`model_key.get`): a press held on the user's own
    * AI names what that page offers. */
   modelKey(): Promise<Pick<ModelKeyView, "use" | "plan">>;
-  /** Every session event the engine sends; returns the unsubscribe. */
-  onEvent(listener: (event: SessionEvent) => void): () => void;
+  /** On a gap, clear stale drafts and identify the press to recover. */
+  onEvent(
+    listener: (event: SessionEvent) => void,
+    stale?: (sessionId: string) => number | undefined,
+  ): () => void;
   /** The user's decision on a card the capsule shows: approval.decide, clicked or said. */
   decide(
     card: string,
@@ -53,9 +65,12 @@ export interface ComposeEngine {
   /** A card still waiting, read to put it in the capsule for "what needs me?"; null once it
    * doesn't wait. */
   card?(id: string): Promise<ApprovalCard | null>;
-  /** Every card the engine says changed (approval.update), whichever session's; returns the
-   * unsubscribe. */
-  onCardChange(listener: (card: ApprovalCard) => void): () => void;
+  /** Follow approval.update. An expired replay also rechecks the shown computer grant. */
+  onCardChange(
+    listener: (card: ApprovalCard) => void,
+    shown?: ApprovalCard,
+    unverified?: () => void,
+  ): () => void;
   /** Main's connection to the engine opened (true) or stopped being open (false): a waiting card's
    * keys wait once it has been down for SAY_OUT_OF_REACH_MS. */
   onReach?(listener: (open: boolean) => void): () => void;
@@ -64,11 +79,13 @@ export interface ComposeEngine {
 }
 
 export interface ComposeCapsule extends CapsulePort {
+  dockReply?(): void;
   /** Whether a point on screen (global points) falls on the capsule. */
   contains(x: number, y: number): boolean;
 }
 
 export interface ComposePorts {
+  writing: Writing | undefined;
   helper: ComposeHelper;
   capsule: ComposeCapsule;
   openVoice: OpenVoice;
@@ -110,6 +127,7 @@ export interface ComposePorts {
    * Compose key tap finishes listening. */
   startLatched: () => void;
   newPressId: () => string;
+  typingOwner: () => string | null;
   /** The paste keys the user's computer uses, for the notices. */
   pasteKey: PasteKey;
   /** Atlas's own window: the capsule never takes focus, so it can be in front at the press. */

@@ -8,6 +8,7 @@ import AppKit
 final class Fixture: NSObject, NSApplicationDelegate {
     var window: NSWindow!
     let label = NSTextField(labelWithString: "Pressed 0")
+    let moving = NSButton(title: "Move", target: nil, action: nil)
     var presses = 0
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -24,6 +25,14 @@ final class Fixture: NSObject, NSApplicationDelegate {
         let button = NSButton(title: "Count", target: self, action: #selector(press))
         button.frame = NSRect(x: 340, y: 348, width: 100, height: 28)
         label.frame = NSRect(x: 460, y: 352, width: 160, height: 20)
+        moving.target = self
+        moving.action = #selector(moveButton)
+        moving.frame = NSRect(x: 340, y: 312, width: 80, height: 28)
+        let disabled = NSButton(title: "Disabled", target: self, action: #selector(press))
+        disabled.isEnabled = false
+        disabled.frame = NSRect(x: 444, y: 312, width: 96, height: 28)
+        let box = NSButton(checkboxWithTitle: "Flag", target: nil, action: nil)
+        box.frame = NSRect(x: 548, y: 312, width: 72, height: 28)
         let scroll = NSScrollView(frame: NSRect(x: 20, y: 20, width: 600, height: 280))
         scroll.hasVerticalScroller = true
         let text = NSTextView(frame: scroll.bounds)
@@ -31,7 +40,7 @@ final class Fixture: NSObject, NSApplicationDelegate {
         text.isVerticallyResizable = true
         text.autoresizingMask = [.width]
         scroll.documentView = text
-        for view in [field, secret, button, label, scroll] as [NSView] {
+        for view in [field, secret, button, label, scroll, moving, disabled, box] as [NSView] {
             window.contentView?.addSubview(view)
         }
         window.orderBack(nil)
@@ -43,6 +52,8 @@ final class Fixture: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async { NSApp.terminate(nil) }
         }
     }
+
+    @objc func moveButton() { moving.frame.origin.x += 12 }
 
     @objc func press() {
         presses += 1

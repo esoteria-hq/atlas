@@ -163,6 +163,21 @@ describe("the capsule window", () => {
     });
   });
 
+  it("sizes the writing sheet, accepts a decision and lets clicks through while writing", async () => {
+    const { capsule, window } = await openWindow();
+    const take = { kind: "writing", id: "1", app: "Mail", text: "Thursday works." } as const;
+    capsule.show({ ...take, stage: "working" });
+    expect(window.forwards).toBe(false);
+    for (const stage of ["review", "held", "uncertain"] as const) {
+      capsule.show({ ...take, stage });
+      expect(window.sent.at(-1)).toMatchObject({ sheetWidest: 480, sheetTallest: 525 });
+      expect(window.forwards).toBe(true);
+    }
+    capsule.show({ ...take, stage: "undo" });
+    expect(window.forwards).toBe(true);
+    expect(window.focusable).toBe(false);
+  });
+
   it("takes a click on a notice with a key, carries it out once, and goes; holds it at least 6 s", async () => {
     const { capsule, window } = await openWindow();
     const act = { label: "Open Settings", does: "mic-settings" } as const;
@@ -605,6 +620,7 @@ describe("only a press opens the capsule", () => {
   afterEach(() => vi.useRealTimers());
 
   const VIEWS = [
+    { kind: "writing", id: "1", app: "Mail", text: "Thursday works.", stage: "review" },
     { kind: "notice", text: "Atlas's keys aren't armed." },
     { kind: "answer", text: "Thursday works.", insertable: false, line: null },
     { kind: "working", going: true, line: "Checking your calendar" },

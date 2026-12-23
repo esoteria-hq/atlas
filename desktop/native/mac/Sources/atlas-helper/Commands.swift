@@ -29,6 +29,8 @@ enum Commands {
                 let dictate = Chord.parseDictate(request["dictate"])
             else { return failure("bad_request") }
             return KeyTap.shared.arm(compose: chord, dictate: dictate)
+        case "capture-writing", "write-text", "undo-writing":
+            return Writing.handle(cmd, request)
         case "insert-text":
             guard let text = request["text"] as? String, !text.isEmpty else {
                 return failure("bad_request")

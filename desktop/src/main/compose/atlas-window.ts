@@ -1,6 +1,12 @@
 // Atlas's own window as a Compose press reaches it
 // (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md).
-import type { CueKind, HeardOutcome, WordsHeard } from "../../preload/bridge";
+import type {
+  CueKind,
+  HeardOutcome,
+  WordsHeard,
+  WindowOutcome,
+  WindowReply,
+} from "../../preload/bridge";
 import type { CapsuleView } from "../listening";
 import { WHICH } from "./capsule-words";
 import { tell } from "../answer";
@@ -21,12 +27,15 @@ export interface AtlasWindowPort {
   capsuleHolds?(on: boolean): void;
 }
 
+export type Handed =
+  HeardOutcome | (Extract<WindowOutcome, { kind: "following" }> & { reply: Promise<WindowReply> });
+
 export interface HandOver {
   /** Resolves once the window has the words; never, when it can't take them (loading, hung). */
   readonly taken: Promise<void>;
-  readonly outcome: Promise<HeardOutcome>;
+  readonly outcome: Promise<Handed>;
   /** The press stopped: the window drops the words if it hasn't acted on them yet. */
-  drop(): void;
+  drop(forget?: "forget"): void;
 }
 
 /** How long the window has to take the words before they run as an ordinary press. */
@@ -48,7 +57,8 @@ export interface WindowPage {
 interface Waiting {
   page: WindowPage;
   take: () => void;
-  answer: (outcome: HeardOutcome) => void;
+  answer: (outcome: Handed) => void;
+  reply?: (reply: WindowReply) => void;
 }
 
 /**
@@ -90,9 +100,9 @@ export class AtlasWindow implements AtlasWindowPort {
     const page = this.ports.page();
     const id = this.ports.newId();
     let take: () => void = () => undefined;
-    let answer: (outcome: HeardOutcome) => void = () => undefined;
+    let answer: (outcome: Handed) => void = () => undefined;
     const taken = new Promise<void>((resolve) => (take = resolve));
-    const outcome = new Promise<HeardOutcome>((resolve) => (answer = resolve));
+    const outcome = new Promise<Handed>((resolve) => (answer = resolve));
     if (page) {
       this.waiting.set(id, { page, take, answer });
       const heard: WordsHeard = {
@@ -105,8 +115,12 @@ export class AtlasWindow implements AtlasWindowPort {
     return {
       taken,
       outcome,
-      drop: () => {
-        if (this.waiting.delete(id) && page) tell(page, composeEdge.channels.drop, id);
+      drop: (forget) => {
+        const waiting = this.waiting.get(id);
+        if (!waiting || !page) return;
+        this.waiting.delete(id);
+        waiting.reply?.({ kind: "interrupted" });
+        tell(page, composeEdge.channels.drop, forget ? { forget: id } : id);
       },
     };
   }
@@ -130,11 +144,22 @@ export class AtlasWindow implements AtlasWindowPort {
     if (waiting?.page === page) waiting.take();
   }
 
-  answered(page: WindowPage, id: string, outcome: HeardOutcome): void {
+  answered(page: WindowPage, id: string, outcome: WindowOutcome): void {
     const waiting = this.waiting.get(id);
     if (waiting?.page !== page) return;
-    this.waiting.delete(id);
-    waiting.answer(outcome);
+    if (waiting.reply) {
+      if (outcome.kind !== "reply") return;
+      this.waiting.delete(id);
+      waiting.reply(outcome.reply);
+    } else if (outcome.kind === "following") {
+      const reply = new Promise<WindowReply>((resolve) => {
+        waiting.reply = resolve;
+      });
+      waiting.answer({ ...outcome, reply });
+    } else if (outcome.kind !== "reply") {
+      this.waiting.delete(id);
+      waiting.answer(outcome);
+    }
   }
 }
 

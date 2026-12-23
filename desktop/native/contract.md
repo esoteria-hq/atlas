@@ -92,17 +92,24 @@ tag `0x41544C53` (`"ATLS"`) — via `CGEventField.eventSourceUserData` on macOS 
 `SendInput` `dwExtraInfo` on Windows — so `watch-screen-input` distinguishes synthetic Atlas input
 from physical user input (`synthetic: true` vs `false`).
 
-| `cmd`                | Mac | Windows | Request                                                                                                                                | Reply (`ok: true`)                                                                                          | Errors                                                                                                            |
-| -------------------- | --- | ------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `watch-screen-input` | —   | —       | `on`: boolean                                                                                                                          | — (then `{"event": "screen.input", "kind": "mouse" \| "key", "x"?, "y"?, "synthetic": bool}` lines stream)  | `bad_request`, `accessibility_denied`, `input_monitoring_denied`, `tap_refused`                                   |
-| `screen-screenshot`  | —   | —       | `atlas_rects`?: `[{x, y, width, height}]` exclusion rectangles for Atlas's own windows; `atlas_pid`?: integer PID for z-order clipping | `image`: `{media_type: "image/jpeg", data}`, `width`, `height`, `screen_bounds`, `scale`, `excluded_rects`? | `bad_request`, `screen_recording_denied`, `capture_failed`                                                        |
-| `screen-click`       | —   | —       | `x`, `y` (global screen coordinates); `button`?: `left` \| `right` \| `middle`; `clicks`?: 1–3                                         | `via`: `events`                                                                                             | `bad_request`, `accessibility_denied`, `input_failed`, `elevated_window` (Windows)                                |
-| `screen-drag`        | —   | —       | `from`, `to`: `{x, y}`; `button`?: `left` \| `right` \| `middle`                                                                       | `via`: `events`                                                                                             | `bad_request`, `accessibility_denied`, `input_failed`, `elevated_window` (Windows)                                |
-| `screen-move`        | —   | —       | `x`, `y`                                                                                                                               | `via`: `events`                                                                                             | `bad_request`, `accessibility_denied`, `input_failed`                                                             |
-| `screen-scroll`      | —   | —       | `x`, `y`; `direction`: `up` \| `down` \| `left` \| `right`; `amount`?: 1–50 (3)                                                        | `via`: `events`                                                                                             | `bad_request`, `accessibility_denied`, `input_failed`                                                             |
-| `screen-key`         | —   | —       | `key`: key name with optional modifiers joined by `+`                                                                                  | `via`: `events`                                                                                             | `bad_request`, `unknown_key`, `accessibility_denied`, `secure_input`, `input_failed`, `elevated_window` (Windows) |
-| `screen-type`        | —   | —       | `text`: 1–20,000 characters                                                                                                            | `via`: `events`                                                                                             | `bad_request`, `accessibility_denied`, `secure_input`, `input_failed`, `elevated_window` (Windows)                |
-| `screen-hit-test`    | —   | —       | `x`, `y`                                                                                                                               | `app`?, `pid`?, `bundle_id`?, `role`?, `subrole`?, `title`?, `description`?, `window_bounds`?               | `bad_request`, `accessibility_denied`                                                                             |
+After the watch succeeds, `screen.input` lines carry `kind` and `synthetic`. Pointer `move` and
+`click` carry global `x` and `y`, and so does a Mac `drag`: the user's movement is measured from
+where Atlas last put the pointer. A `key` needs no key text. On Mac, `drag` and `scroll` also
+signal takeover, including trackpad scrolling. The Mac helper sends `watch_lost` without
+coordinates or a synthetic flag when the tap stops. Older Mac helpers label clicks and moves
+alike as `mouse`, so the desktop yields on any physical `mouse` event.
+
+| `cmd`                | Mac     | Windows | Request                                                                                                                                | Reply (`ok: true`)                                                                                          | Errors                                                                                                            |
+| -------------------- | ------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `watch-screen-input` | written | written | `on`: boolean                                                                                                                          | — (then `screen.input` events described below)                                                              | `bad_request`, `accessibility_denied`, `input_monitoring_denied`, `tap_refused`                                   |
+| `screen-screenshot`  | —       | —       | `atlas_rects`?: `[{x, y, width, height}]` exclusion rectangles for Atlas's own windows; `atlas_pid`?: integer PID for z-order clipping | `image`: `{media_type: "image/jpeg", data}`, `width`, `height`, `screen_bounds`, `scale`, `excluded_rects`? | `bad_request`, `screen_recording_denied`, `capture_failed`                                                        |
+| `screen-click`       | —       | —       | `x`, `y` (global screen coordinates); `button`?: `left` \| `right` \| `middle`; `clicks`?: 1–3                                         | `via`: `events`                                                                                             | `bad_request`, `accessibility_denied`, `input_failed`, `elevated_window` (Windows)                                |
+| `screen-drag`        | —       | —       | `from`, `to`: `{x, y}`; `button`?: `left` \| `right` \| `middle`                                                                       | `via`: `events`                                                                                             | `bad_request`, `accessibility_denied`, `input_failed`, `elevated_window` (Windows)                                |
+| `screen-move`        | —       | —       | `x`, `y`                                                                                                                               | `via`: `events`                                                                                             | `bad_request`, `accessibility_denied`, `input_failed`                                                             |
+| `screen-scroll`      | —       | —       | `x`, `y`; `direction`: `up` \| `down` \| `left` \| `right`; `amount`?: 1–50 (3)                                                        | `via`: `events`                                                                                             | `bad_request`, `accessibility_denied`, `input_failed`                                                             |
+| `screen-key`         | —       | —       | `key`: key name with optional modifiers joined by `+`                                                                                  | `via`: `events`                                                                                             | `bad_request`, `unknown_key`, `accessibility_denied`, `secure_input`, `input_failed`, `elevated_window` (Windows) |
+| `screen-type`        | —       | —       | `text`: 1–20,000 characters                                                                                                            | `via`: `events`                                                                                             | `bad_request`, `accessibility_denied`, `secure_input`, `input_failed`, `elevated_window` (Windows)                |
+| `screen-hit-test`    | —       | —       | `x`, `y`                                                                                                                               | `app`?, `pid`?, `bundle_id`?, `role`?, `subrole`?, `title`?, `description`?, `window_bounds`?               | `bad_request`, `accessibility_denied`                                                                             |
 
 (Implemented in `ScreenCommands.swift`, `ScreenCommands.cs`, and `screen_commands.cpp`; columns stay `—` until foreground conformance cases are added to `conformance/run.py`.)
 
@@ -111,6 +118,12 @@ from physical user input (`synthetic: true` vs `false`).
   of `atlas_rects` (using `atlas_pid` z-order clipping on macOS so a foreground app in front of Atlas
   is not blacked out) so Atlas's own windows never enter the captured image, and scales the longest
   edge to at most 1400 px (`scale` is image pixels per screen unit).
+- `observation_id` (Mac): `screen-screenshot` answers with one, and every later input must name the
+  newest. The input is refused with `target_changed`, before it is sent, when what it would reach
+  isn't what the picture showed. For `screen-key` and `screen-type` that is the front app and its
+  focused window, checked again as text is typed, so some of it may already be there. For pointer
+  input it is the windows under the point, front to back down to the first ordinary one. Windows
+  and Linux send none: the desktop compares `frontmost`'s `pid` before a key or text.
 - `screen-key` and `screen-type`: refuse with `secure_input` whenever OS secure input / password
   focus is active, and with `elevated_window` on Windows when the foreground window is elevated.
 - `screen-hit-test`: queries the system-wide Accessibility / UI Automation element at `(x, y)` so
@@ -175,6 +188,14 @@ enabled?: false, focused?: true, selected?: true, frame?, actions?}`: `id` is wh
 - `app-scroll`: `amount` steps, each a tenth of the scroll area's visible size. The scroll area
   at the aim (or holding it) has its scroll bar moved (`ax`), else its page actions run, a page
   per 10 steps (`ax`), else a scroll wheel of 3 lines a step is posted (`events`).
+  On macOS a successful foreground `app-state` reports `front_scroll_supported` when
+  the helper accepts `app-scroll-front`. The bridge only returns this field to engines
+  asking for `check_scroll_support` on a foreground read. Voice scrolling requires it and sends
+  that distinct command with `front_only` set for a vertical scroll. It requires an explicit
+  `expected_bundle_id`, `window`, `element` and `snapshot` with a step count of 1 or 3.
+  The helper checks the focused window and revalidates both the area and its vertical bar.
+  It consumes the snapshot before trying one Accessibility value write. There is no page or wheel fallback. A successful
+  write still needs a new state read to confirm movement in the requested direction.
 - `app-key`: names ignore case, `_` and `-`: `return` (`enter`), `kpenter`, `tab`, `space`,
   `backspace` (`delete`), `forwarddelete`, `escape` (`esc`), `left`, `right`, `up`, `down`,
   `home`, `end`, `pageup`, `pagedown`, `f1`–`f12`, or one character, which is the key that types
@@ -330,6 +351,36 @@ the existing Dictate behavior applies. Windows currently supplies no target, so 
 matches, returning `ok: true` with optional non-empty `selection`, or `target_changed` /
 `bad_request`. Browser Copy fallback is skipped while Command/Option/Control/Shift is held;
 main can request this selection after release without reading a different destination.
+
+### Writing into one field (Mac)
+
+All three commands require Compose's nonempty `blocked.apps` and `blocked.hosts` lists.
+The helper declines unverified destinations, private windows, blocked hosts and apps, known
+terminals, secure fields, embedded web fields in other apps and browser fields outside the single
+checked web page. Each insertion and undo requires the same window title and document identity
+as the press, with at least one present. These commands use Accessibility directly. They take no picture, request no permission, send no keys and leave
+the clipboard alone.
+
+- `capture-writing` returns only `app`, `bundle_id`, `has_selection` and an opaque `target`. The helper
+  fingerprints the field locally, keeping the range and digest. A new capture, a helper restart or
+  five minutes invalidate the target.
+- `write-text` consumes a `target` and takes nonempty `text`. A Compose target additionally requires
+  its captured selection to match the replaced text exactly. Unknown formatting, styled selections,
+  invalid grapheme boundaries and selections over 8,000 UTF-16 units are refused. Inserted text is
+  limited to 20,000 UTF-16 units and the full field to 1,000,000. The helper returns a `receipt`
+  only after reading the exact new field and collapsed caret in the same destination.
+- `undo-writing` consumes that `receipt` within 30 seconds. It checks the field, contents and caret,
+  selects just the inserted range, checks again, restores the replaced fragment, and returns
+  `restored: true` only after verifying the restored text and caret. Only that fragment is kept
+  in memory for undo, discarded on use, expiry or a new writing capture.
+
+`bad_request` means malformed input, `accessibility_denied` means no Accessibility grant,
+`not_insertable` means an unsupported edit, and `target_changed` means the destination could
+not be confirmed before acting. `not_confirmed`, a missing reply or an ambiguous reply may
+follow a mutation. Never replay the request or try paste on an uncertain outcome.
+
+`conformance/mac_capture_context.py` runs the portable Swift edit and undo checks against
+synthetic fields before checking the Mac capture paths.
 
 ### `capture`: what's in front
 

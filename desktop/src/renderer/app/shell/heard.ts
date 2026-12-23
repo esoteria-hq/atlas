@@ -63,6 +63,7 @@ const WITH_UNDO = `in ${UNDO_MS / 1000} seconds. Undo is on the card.`;
 const ON_THE_PAGE = `in ${UNDO_MS / 1000} seconds. Undo is on the page.`;
 
 export interface HeardIn {
+  follow?: Hearing["follow"];
   read(asked: ComposeAppActParams): Promise<ComposeAppActResult>;
   drafts(): readonly string[];
   page(): string;
@@ -92,7 +93,7 @@ export async function heardInAtlas(hearing: Hearing, onPage: HeardIn): Promise<H
   const [phrase] = said;
   if (phrase && (!phrase.card || phrase.effect === "goes")) {
     dropAsking();
-    return onPhrase(phrase, words);
+    return onPhrase(phrase, words, onPage.follow);
   }
   const cardSaid = phrase?.card ?? null;
   const loose = new Map(
@@ -120,7 +121,7 @@ export async function heardInAtlas(hearing: Hearing, onPage: HeardIn): Promise<H
   if (reading.verb === "phrase") {
     dropAsking();
     const chosen = reading.phrase_ids.map((id) => loose.get(id));
-    return onLoose(chosen, words) ?? sendOrRefuse(cardSaid, words, onPage);
+    return onLoose(chosen, words, onPage.follow) ?? sendOrRefuse(cardSaid, words, onPage);
   }
   return onLitCard(reading, words, onPage, lit, cardSaid);
 }
@@ -132,7 +133,7 @@ function intoTheWindow(words: string, onPage: HeardIn): HeardOutcome {
   const onScreen = onScreenNow(onPage);
   const target = targetNow();
   if (target) {
-    const took = target.take(words, onScreen);
+    const took = target.take(words, onScreen, onPage.follow);
     if (took === true) return sentTo(target.kind);
     if (took && "acted" in took) {
       const doing = took.acted.replace(/\.$/, "");
@@ -168,20 +169,24 @@ const forReader = (id: string, phrase: ShownPhrase): SayPhraseShown => ({
   sends: phrase.effect === "sends",
 });
 
-function onLoose(chosen: readonly (ShownPhrase | undefined)[], words: string): HeardOutcome | null {
+function onLoose(
+  chosen: readonly (ShownPhrase | undefined)[],
+  words: string,
+  follow: Hearing["follow"],
+): HeardOutcome | null {
   const now = chosen.map((phrase) => phrase && shownNow(phrase));
   if (!now.every((phrase) => phrase !== undefined)) return null;
   const [only, ...more] = now;
   if (more.length > 0) return { kind: "which", phrases: now.map((phrase) => phrase.words) };
   if (!only) return null;
   if (phrasesSaid(only.words).length > 1) return refused(TWO_BY_ONE_NAME);
-  return sendsPlainly(words, only) ? onPhrase(only, words) : null;
+  return sendsPlainly(words, only) ? onPhrase(only, words, follow) : null;
 }
 
-function onPhrase(phrase: ShownPhrase, words: string): HeardOutcome {
+function onPhrase(phrase: ShownPhrase, words: string, follow: Hearing["follow"]): HeardOutcome {
   if (phrase.clickOnly) return refused(NEEDS_A_CLICK);
   if (phrase.effect === "goes") {
-    phrase.spoken();
+    phrase.spoken(follow);
     return acted(`${phrase.doing}.`, capsuleShort(phrase.doing));
   }
   waitOut(phrase, words);

@@ -178,3 +178,64 @@ describe("what main answers at once", () => {
     });
   });
 });
+
+it("keeps a spoken ask on its own handover until the answer arrives", async () => {
+  const atlas = await bridge();
+  atlas.compose.onHeard(async (hearing) => {
+    hearing.follow?.(Promise.resolve({ kind: "answer", text: "Noon." }));
+    return { kind: "sent", to: "chat" };
+  });
+  mainSends("compose:heard", { id: "ask-1", words: "What time?", takeBy: Date.now() + 1000 });
+  await new Promise((done) => setTimeout(done, 0));
+  expect(told).toEqual([
+    { channel: "compose:taken", args: ["ask-1"] },
+    {
+      channel: "compose:outcome",
+      args: ["ask-1", { kind: "following", sent: { kind: "sent", to: "chat" } }],
+    },
+    {
+      channel: "compose:outcome",
+      args: ["ask-1", { kind: "reply", reply: { kind: "answer", text: "Noon." } }],
+    },
+  ]);
+});
+
+it("a failed listener cannot cause a second dispatch after the page took the press", async () => {
+  const atlas = await bridge();
+  atlas.compose.onHeard(async () => {
+    throw new Error("couldn't display the receipt");
+  });
+  mainSends("compose:heard", { id: "ask-3", words: "Find a time", takeBy: Date.now() + 1000 });
+  await new Promise((done) => setTimeout(done, 0));
+  expect(told.at(-1)).toMatchObject({
+    channel: "compose:outcome",
+    args: ["ask-3", { kind: "refused" }],
+  });
+});
+
+it("a dropped reply never travels to main, and only user cancellation stops its turn", async () => {
+  const atlas = await bridge();
+  const cancel = vi.fn();
+  let finish = () => {};
+  atlas.compose.onHeard(async (hearing) => {
+    hearing.follow?.(
+      new Promise((resolve) => {
+        finish = () => resolve({ kind: "answer", text: "Too late" });
+      }),
+      cancel,
+    );
+    return { kind: "sent", to: "chat" };
+  });
+  for (const id of ["timeout", "stopped"]) {
+    mainSends("compose:heard", { id, words: "What time?", takeBy: Date.now() + 1000 });
+    await new Promise((done) => setTimeout(done, 0));
+    mainSends("compose:drop", id === "timeout" ? { forget: id } : id);
+    finish();
+    await new Promise((done) => setTimeout(done, 0));
+    expect(told.at(-1)).toMatchObject({
+      channel: "compose:outcome",
+      args: [id, { kind: "following" }],
+    });
+  }
+  expect(cancel.mock.calls).toEqual([[false], [true]]);
+});

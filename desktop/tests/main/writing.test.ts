@@ -1,0 +1,303 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { Writing } from "../../src/main/dictate/writing";
+import { composeHarness } from "./compose-harness";
+import { harness, FakeCapsule, FakeClipboard, FakeEscape } from "./take-harness";
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+function editor(selection = false) {
+  const capsule = new FakeCapsule();
+  const escape = new FakeEscape();
+  const clipboard = new FakeClipboard();
+  const capture = { app: "Notes", bundle: "org.example.notes", selection, target: "body" };
+  const helper = {
+    captureWriting: vi.fn(async () => capture),
+    writeText: vi.fn(async () => ({ kind: "written" as const, receipt: "local" })),
+    undoWriting: vi.fn(async () => "restored" as "restored" | "changed"),
+  };
+  let account = "one";
+  const writing = new Writing({
+    helper,
+    capsule,
+    clipboard,
+    escape,
+    identity: () => account,
+    polish: (text) => (text === "Tues, sorry, Fri" ? "Fri" : text),
+  });
+  const view = () => {
+    const last = capsule.views.at(-1);
+    if (last?.kind !== "writing") throw new Error("Missing writing view");
+    return last;
+  };
+  const speak = (text: string) => {
+    writing.begin();
+    return writing.finish(text, "Notes");
+  };
+  return {
+    helper,
+    writing,
+    speak,
+    view,
+    capsule,
+    clipboard,
+    escape,
+    signOut: () => {
+      account = "two";
+    },
+  };
+}
+
+it("writes an imperative verbatim to the field captured before speech, then undoes only once", async () => {
+  const { helper, speak, view, writing, clipboard } = editor();
+  await speak("Click Send.");
+  expect(helper.writeText).toHaveBeenCalledWith("body", "Click Send.");
+  expect(view()).toMatchObject({ stage: "undo", app: "Notes" });
+  expect(JSON.stringify(view())).not.toContain("local");
+  const id = view().id;
+  await writing.act(id, "undo");
+  await writing.act(id, "undo");
+  expect(helper.undoWriting).toHaveBeenCalledExactlyOnceWith("local");
+  expect(view().stage).toBe("restored");
+  expect(clipboard.written).toEqual([]);
+});
+
+it("requires a preview to overwrite even a one-word selection", async () => {
+  const { helper, speak, view, writing } = editor(true);
+  await speak("Thursday");
+  expect(view()).toMatchObject({ stage: "review", replace: true, text: "Thursday" });
+  expect(helper.writeText).not.toHaveBeenCalled();
+  const id = view().id;
+  await Promise.all([writing.act(id, "accept"), writing.act(id, "accept")]);
+  expect(helper.writeText).toHaveBeenCalledTimes(1);
+});
+
+it.each(["accept", "original"] as const)(
+  "reviews cleanup and honors %s at the same destination",
+  async (act) => {
+    const { helper, speak, view, writing } = editor();
+    await speak("Tues, sorry, Fri");
+    expect(view()).toMatchObject({ stage: "review", text: "Fri", original: "Tues, sorry, Fri" });
+    await writing.act(view().id, act);
+    expect(helper.writeText).toHaveBeenCalledExactlyOnceWith(
+      "body",
+      act === "accept" ? "Fri" : "Tues, sorry, Fri",
+    );
+  },
+);
+
+it("never copies on drift and only copies held words on request", async () => {
+  const { helper, writing, view, clipboard } = editor();
+  writing.begin();
+  await writing.finish("Do not send", "Messages");
+  expect(view().stage).toBe("held");
+  expect(helper.writeText).not.toHaveBeenCalled();
+  expect(clipboard.written).toEqual([]);
+  await writing.act(view().id, "accept");
+  await writing.act(view().id, "copy");
+  expect(clipboard.written).toEqual(["Do not send"]);
+});
+
+it("never retries a dispatched mutation if the helper goes away", async () => {
+  const { helper, writing, speak, view, clipboard } = editor();
+  helper.writeText.mockRejectedValueOnce(new Error("closed"));
+  await speak("hello");
+  expect(view().stage).toBe("uncertain");
+  await writing.act(view().id, "accept");
+  expect(helper.writeText).toHaveBeenCalledTimes(1);
+  expect(clipboard.written).toEqual([]);
+});
+
+it("discards old previews on a new press, Escape, sign-out or expiry", async () => {
+  const { helper, writing, speak, view, escape, signOut } = editor(true);
+  await speak("One");
+  const old = view().id;
+  await speak("Two");
+  await writing.act(old, "accept");
+  const id = view().id;
+  escape.press();
+  await writing.act(id, "accept");
+  await speak("Three");
+  const third = view().id;
+  vi.advanceTimersByTime(61000);
+  await writing.act(third, "accept");
+  await speak("Four");
+  signOut();
+  await writing.act(view().id, "accept");
+  expect(helper.writeText).not.toHaveBeenCalled();
+});
+
+it("cancelling while the capture is still in flight drops its result", async () => {
+  const { helper, writing, speak } = editor();
+  const done = speak("No");
+  writing.close();
+  await done;
+  expect(helper.writeText).not.toHaveBeenCalled();
+});
+
+it("routes a Dictate gesture through the captured field without calling the old paste path", async () => {
+  const { writing, helper } = editor();
+  const t = harness(writing);
+  t.helper.apps = ["Notes"];
+  t.voice.final = async () => "Click Send.";
+  t.controller.handle({ kind: "prepare" });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(helper.captureWriting).toHaveBeenCalledTimes(1);
+  t.controller.handle({ kind: "begin", latched: false });
+  t.controller.handle({ kind: "finish" });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(helper.writeText).toHaveBeenCalledWith("body", "Click Send.");
+  expect(t.helper.inserted).toEqual([]);
+  expect(t.helper.pastes).toBe(0);
+  expect(t.voice.outcome).toBe("typed");
+  expect(t.controller.recovering).toBe(true);
+  t.controller.cancel();
+  expect(writing.active).toBe(false);
+});
+
+async function request(
+  draft: boolean | null,
+  flags: { acted?: boolean; checked_in?: boolean } = {},
+) {
+  const e = editor();
+  const compose = composeHarness({ writing: e.writing });
+  compose.helper.capture = {
+    app: "Notes",
+    targets: { insert: "unique" },
+    page: { selection: "The original" },
+  };
+  compose.voice.final = async () => "Shorten this";
+  compose.controller.handle({ kind: "prepare" });
+  await vi.advanceTimersByTimeAsync(0);
+  compose.controller.handle({ kind: "begin", latched: false });
+  compose.controller.handle({ kind: "finish" });
+  await vi.advanceTimersByTimeAsync(0);
+  compose.engine.answer("Shorter.", "complete", { draft, ...flags });
+  return { ...e, compose };
+}
+
+it.each([false, null])("a reading or unclassified answer never arms Tab (%s)", async (draft) => {
+  const { compose, helper } = await request(draft);
+  expect(compose.tab.armed).toBe(false);
+  compose.controller.insertPressed();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(helper.writeText).not.toHaveBeenCalled();
+});
+
+it("only the current draft's Replace button can edit the selected text", async () => {
+  const { compose, helper, view } = await request(true);
+  const answer = compose.capsule.view;
+  if (answer?.kind !== "answer" || !answer.insertId) throw new Error("Missing draft");
+  expect(answer.replace).toBe(true);
+  compose.controller.insertPressed("old");
+  await vi.advanceTimersByTimeAsync(0);
+  expect(helper.writeText).not.toHaveBeenCalled();
+  compose.controller.insertPressed(answer.insertId);
+  compose.tab.press();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(helper.writeText).toHaveBeenCalledExactlyOnceWith("unique", "Shorter.");
+  expect(view().stage).toBe("undo");
+});
+
+it("keeps Escape live while waiting for the initial field check", async () => {
+  const { writing, helper } = editor();
+  const t = harness(writing);
+  t.helper.apps = ["Notes"];
+  let allow!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    allow = resolve;
+  });
+  const capture = helper.captureWriting.getMockImplementation();
+  if (!capture) throw new Error("Missing capture");
+  helper.captureWriting.mockImplementationOnce(async () => {
+    await pending;
+    return capture();
+  });
+  t.voice.final = async () => "One word";
+  t.controller.handle({ kind: "prepare" });
+  await vi.advanceTimersByTimeAsync(0);
+  t.controller.handle({ kind: "begin", latched: false });
+  t.controller.handle({ kind: "finish" });
+  await vi.advanceTimersByTimeAsync(0);
+  t.escape.press();
+  allow();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(helper.writeText).not.toHaveBeenCalled();
+  expect(t.controller.busy).toBe(false);
+});
+
+it("a failed recognition never types an incomplete sentence", async () => {
+  const { writing, helper } = editor();
+  const t = harness(writing);
+  t.helper.apps = ["Notes"];
+  t.voice.final = async () => {
+    throw new Error("offline");
+  };
+  t.controller.handle({ kind: "prepare" });
+  await vi.advanceTimersByTimeAsync(0);
+  t.controller.handle({ kind: "begin", latched: false });
+  t.voice.handlers?.onPartial("Make this public");
+  t.controller.handle({ kind: "finish" });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(helper.writeText).not.toHaveBeenCalled();
+  expect(t.controller.recovering).toBe(true);
+  expect(t.voice.outcome).toBeUndefined();
+});
+it("keeps the original intact on a stale Undo", async () => {
+  const { writing, helper, speak, view } = editor();
+  helper.undoWriting.mockResolvedValueOnce("changed");
+  await speak("One.");
+  await writing.act(view().id, "undo");
+  expect(view()).toMatchObject({ stage: "uncertain", notice: expect.stringContaining("changed") });
+  expect(helper.writeText).toHaveBeenCalledTimes(1);
+});
+
+it.each(["timeout", "unconfirmed"])(
+  "a missing audio drain (%s) can't authorize an edit",
+  async (kind) => {
+    const { writing, helper } = editor();
+    const t = harness(writing);
+    t.helper.apps = ["Notes"];
+    t.voice.final = async () => "Cancel the trip";
+    t.capsule.onCloseMic = (takeId) => {
+      if (kind !== "timeout") t.controller.micEvent({ takeId, kind: "closed", drained: false });
+    };
+    t.controller.handle({ kind: "prepare" });
+    await vi.advanceTimersByTimeAsync(0);
+    t.controller.handle({ kind: "begin", latched: false });
+    t.voice.handlers?.onPartial("Cancel the trip");
+    t.controller.handle({ kind: "finish" });
+    await vi.advanceTimersByTimeAsync(550);
+    expect(helper.writeText).not.toHaveBeenCalled();
+    expect(t.controller.recovering).toBe(true);
+  },
+);
+it("a protected input never requests a field or starts recording", async () => {
+  const { writing, helper } = editor();
+  const t = harness(writing);
+  t.helper.secureInput = true;
+  t.controller.handle({ kind: "prepare" });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(helper.captureWriting).not.toHaveBeenCalled();
+  expect(t.capsule.mic).toEqual([]);
+});
+it("changing the sign-in before accepting a draft revokes the edit", async () => {
+  const { compose, helper, signOut } = await request(true);
+  signOut();
+  compose.tab.press();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(helper.writeText).not.toHaveBeenCalled();
+});
+
+it.each(["acted", "checked_in"] as const)(
+  "a completed %s result cannot replace the selection even if tagged as a draft",
+  async (flag) => {
+    const { compose, helper } = await request(true, { [flag]: true });
+    expect(compose.tab.armed).toBe(false);
+    compose.tab.press();
+    compose.controller.insertPressed();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(helper.writeText).not.toHaveBeenCalled();
+    expect(compose.helper.inserted).toEqual([]);
+  },
+);

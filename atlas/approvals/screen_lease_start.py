@@ -36,6 +36,10 @@ async def start(card: Card, using: Using, devices: Devices) -> Card:
         card.payload.get("shortcut")
         or ("Cmd+Shift+Escape" if platform == "macos" else "Ctrl+Shift+Escape")
     )
+    if task and task.trigger == "compose":
+        pressed = devices.compose_device(root_id)
+        if not pressed or pressed.device_id != device_id or task.stop_requested or task.superseded:
+            return finish(card, using, "failed", problem="This press ended. Ask Atlas again.")
     lease_id = uuid.uuid4().hex
     try:
         answered = await devices.ask(
@@ -51,6 +55,14 @@ async def start(card: Card, using: Using, devices: Devices) -> Card:
             device_id=device_id,
             stopped=using.stopped,
         )
+        if (
+            answered.result.get("lease_id") != lease_id
+            or not answered.result.get("active")
+            or answered.result.get("suspended")
+        ):
+            return finish(
+                card, using, "failed", problem="This computer didn't start screen control."
+            )
         devices.screen_leases.start(
             StartScreenLease(
                 lease_id=lease_id,

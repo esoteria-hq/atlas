@@ -35,7 +35,7 @@ export const readPermissions = (reply: Fields): AppsPermissionsResult => ({
   screen_recording: flag(reply["screen_recording"]),
 });
 
-export function readState(reply: Fields): AppsStateResult {
+export function readState(reply: Fields, scrollSupport = false): AppsStateResult {
   const focused = reply["focused"];
   return {
     app: app(reply["app"]),
@@ -43,6 +43,7 @@ export function readState(reply: Fields): AppsStateResult {
     scale: number(reply["scale"]),
     windows: list(reply["windows"]).map(window),
     snapshot: text(reply["snapshot"]),
+    ...(scrollSupport ? optional(reply, "front_scroll_supported", flag) : {}),
     elements: list(reply["elements"]).map(element),
     ...(focused === undefined ? {} : { focused: number(focused) }),
     truncated: flag(reply["truncated"]),

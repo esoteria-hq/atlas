@@ -2,6 +2,7 @@
 
 import re
 import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from functools import partial
@@ -64,6 +65,7 @@ class Composer:
         screen: Screen,
         *,
         picture_prepared: bool = False,
+        bind_press: Callable[[str], None] | None = None,
     ) -> Run:
         """Store the user's words in the session and start its run; the caller keeps a session to
         one run at a time. Generated text passes the Rolodex exclusion check before delivery or
@@ -111,6 +113,7 @@ class Composer:
             resume_task=answer_task,
             answer_text=instruction if answer_task else None,
             input_kind="spoken",
+            bind_press=bind_press,
         )
 
 

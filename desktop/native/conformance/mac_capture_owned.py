@@ -73,6 +73,7 @@ def prove(binary: str, evidence: Path) -> None:
                 identity = ready(fixture)
                 private = capture(session, identity)
                 assert private.get("no_image") == "private_window", private
+                assert "window_id" not in private
                 assert not set(private).intersection(
                     {"title", "url", "selection", "target", "selection_target", "image", "bounds"}
                 ), private
@@ -83,6 +84,7 @@ def prove(binary: str, evidence: Path) -> None:
                 identity = ready(fixture)
                 public = capture(session, identity)
                 assert public.get("title") == "Atlas public capture fixture", public
+                assert public.get("window_id") == identity["window_id"], public
                 image = public.pop("image", None)
                 assert isinstance(image, dict), public
                 fields = cast(dict[str, object], image)

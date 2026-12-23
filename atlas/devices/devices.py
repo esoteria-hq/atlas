@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, Protocol
 
-from atlas import config, files_computer, time_zones
+from atlas import authority, config, files_computer, time_zones
 from atlas.connector_tiles import mac_app_tile
 from atlas.devices import local_folders
 from atlas.devices.screen_leases import ScreenLeases
@@ -116,6 +116,24 @@ class OnTheLine:
     files_changed_at: datetime | None = None
     # Whether this is a full desktop app ("desktop") or a headless `atlas node` worker ("node").
     kind: DeviceKind = "desktop"
+    signed_in_as: str | None = None
+
+
+@dataclass(frozen=True)
+class PressWindow:
+    """Withdraw app access on line loss even when the press lacks a named window."""
+
+    identity: tuple[int, int, str, str, str] | None
+    apps_lost: Callable[[str, float], None]
+
+
+@dataclass(frozen=True)
+class _Press:
+    task_id: str
+    desktop: OnTheLine
+    expires: datetime
+    blocked_apps: tuple[str, ...]
+    window: PressWindow | None
 
 
 class Devices:
@@ -131,6 +149,76 @@ class Devices:
         self._used: dict[str, int] = {}
         self._quiet: set[str] = set()
         self.screen_leases = ScreenLeases(clock=clock)
+        self._press: _Press | None = None
+
+    def bind_press(
+        self,
+        task_id: str,
+        *,
+        device_id: str | None,
+        signed_in_as: str | None,
+        blocked_apps: tuple[str, ...],
+        window: PressWindow | None = None,
+    ) -> None:
+        """Pin a readable press to its live desktop line. A later press replaces the pin,
+        including a refusal or a press from a client that supplies no device."""
+        previous, self._press = self._press, None
+        if not device_id:
+            return
+        desktop = next((d for d in self.connected_desktops() if d.device_id == device_id), None)
+        if desktop is None or desktop.platform != "macos":
+            return
+        if previous and previous.task_id == task_id and previous.desktop is not desktop:
+            return
+        if desktop.signed_in_as != signed_in_as:
+            return
+        self._press = _Press(
+            task_id, desktop, self._clock() + timedelta(minutes=10), blocked_apps, window
+        )
+
+    def release_press(self, owner: PressWindow) -> None:
+        """The capsule socket closed. A newer press may have the very same window and Mac."""
+        press = self._press
+        if press and press.window is owner:
+            self._press = None
+            owner.apps_lost(press.task_id, self._clock().timestamp())
+
+    def _lost_apps(self, device: OnTheLine) -> None:
+        """An older socket closing after a redial cannot revoke the replacement's press."""
+        press = self._press
+        if press and press.window and press.desktop is device:
+            press.window.apps_lost(press.task_id, self._clock().timestamp())
+
+    def compose_window(self, task_id: str) -> tuple[int, int, str, str, str] | None:
+        """PID, window, bundle, name and title from a press, scoped to its still-live line."""
+        press = self._press
+        if (
+            not press
+            or not press.window
+            or not press.window.identity
+            or not self.compose_device(task_id)
+        ):
+            return None
+        _, _, bundle, app, _ = press.window.identity
+        if not self.compose_device(task_id, app=app) or not self.compose_device(
+            task_id, app=bundle
+        ):
+            return None
+        return press.window.identity
+
+    def compose_device(self, task_id: str, *, app: str = "") -> OnTheLine | None:
+        """A grant may resume this press, but a disconnect, redial or abort ends control."""
+        press = self._press
+        if (
+            press is None
+            or press.task_id != task_id
+            or self._clock() >= press.expires
+            or self.screen_leases.aborted_reason(task_id)
+            or app.strip().lower().startswith(press.blocked_apps)
+            or not any(d is press.desktop for d in self._on_line)
+        ):
+            return None
+        return press.desktop
 
     def attach(
         self,
@@ -151,12 +239,16 @@ class Devices:
         device = OnTheLine(
             device_id, name, platform, owned, line, used, _folders(files_open), kind=kind
         )
+        for old in self._on_line:
+            if old.device_id == device_id:
+                self._lost_apps(old)
         self._on_line = [d for d in self._on_line if d.device_id != device_id] + [device]
         self._remember(device)
         return device
 
     def signed_in(self, device: OnTheLine, signed_in_as: str | None) -> None:
         """The gateway Device the line came through (None: the shared key, or no gateway)."""
+        device.signed_in_as = signed_in_as
         stored.signed_in(self._database, device.device_id, signed_in_as)
 
     def switched(
@@ -165,9 +257,11 @@ class Devices:
         connectors: Collection[str],
         files_open: Collection[str] | None = None,
     ) -> None:
-        had_screen = "mac_screen_control" in device.connectors
+        before = device.connectors
         device.connectors = _owned(device.device_id, device.platform, connectors)
-        if had_screen and "mac_screen_control" not in device.connectors:
+        if "mac_apps" in before and "mac_apps" not in device.connectors:
+            self._lost_apps(device)
+        if "mac_screen_control" in before and "mac_screen_control" not in device.connectors:
             self.screen_leases.device_lost(device.device_id, reason="switched_off")
         folders = _folders(files_open)
         if device.files_open is not None and folders != device.files_open:
@@ -212,6 +306,7 @@ class Devices:
     def detach(self, device: OnTheLine) -> None:
         """The Device's line closed; a newer line from the same Device stays."""
         self._on_line = [d for d in self._on_line if d is not device]
+        self._lost_apps(device)
         if not any(d.device_id == device.device_id for d in self._on_line):
             self.screen_leases.device_lost(device.device_id, reason="disconnect")
 
@@ -351,8 +446,20 @@ class Devices:
         within_s: float,
         stopped: asyncio.Event | None,
     ) -> Answered:
+        async def dispatch() -> JsonObject:
+            # Stop can run between scheduling this task and its first turn on the loop.
+            if stopped is not None and stopped.is_set():
+                raise NotAnswered(
+                    f"Stopped before asking {device.name}.", asked=False, stopped=True
+                )
+            # The scheduled task inherits the tool's dispatch guards. Revalidate here
+            # so a revoked grant cannot survive the yield between approval and this ask.
+            if method.startswith("apps."):
+                authority.check_research()
+            return await device.line.ask(method, params)
+
         try:
-            result = await _within(device.line.ask(method, params), within_s, stopped)
+            result = await _within(dispatch(), within_s, stopped)
         except LineLost as lost:
             if not lost.reached:
                 raise NotAnswered(

@@ -138,14 +138,22 @@ export function macApps(helper: AppsHelper): Pick<DeviceHandlers, AppsMethod> {
   const ask =
     <M extends AppsMethod>(
       method: M,
-      read: (reply: Record<string, unknown>) => DeviceMethods[M]["result"],
+      read: (
+        reply: Record<string, unknown>,
+        params: DeviceMethods[M]["params"],
+      ) => DeviceMethods[M]["result"],
     ) =>
     async (params: DeviceMethods[M]["params"]): Promise<DeviceMethods[M]["result"]> => {
       if ("pid" in params && params.pid === process.pid) throw new DeviceRefused(...ATLAS_ITSELF);
-      const reply = await helper.request({ cmd: COMMANDS[method], ...fields(params) });
+      // An older helper ignores unknown fields. Give it a command it must refuse.
+      const cmd =
+        method === "apps.scroll" && "front_only" in params && params.front_only === true
+          ? "app-scroll-front"
+          : COMMANDS[method];
+      const reply = await helper.request({ cmd, ...fields(params) });
       if (!reply.ok) throw refusal(reply.error);
       try {
-        return read(reply);
+        return read(reply, params);
       } catch (error) {
         if (!(error instanceof BadReply)) throw error;
         throw new DeviceRefused("failed", "Atlas's helper answered in a shape it doesn't know.");
@@ -162,7 +170,9 @@ export function macApps(helper: AppsHelper): Pick<DeviceHandlers, AppsMethod> {
       return resolved;
     }),
     "apps.permissions": ask("apps.permissions", readPermissions),
-    "apps.state": ask("apps.state", readState),
+    "apps.state": ask("apps.state", (reply, params) =>
+      readState(reply, params.front_only === true && params.check_scroll_support === true),
+    ),
     "apps.screenshot": ask("apps.screenshot", readScreenshot),
     "apps.click": ask("apps.click", readActed),
     "apps.drag": ask("apps.drag", readActed),

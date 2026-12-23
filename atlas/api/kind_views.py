@@ -148,7 +148,17 @@ def _tool_action(
 def _auto_review_body(card: Card) -> AutoReviewCardBody:
     block = auto_review_block(card)
     assert block is not None
-    return AutoReviewCardBody(auto_review=block)
+    return AutoReviewCardBody(
+        auto_review=block,
+        mac_accessibility_denied=(
+            card.status == "failed" and (card.outcome or {}).get("mac_accessibility_denied") is True
+        ),
+        resumes_voice_click=(
+            card.tool_call_id.startswith("named_control_")
+            and card.payload.get("tool") == "ClickInComputerApp"
+            and bool(card.payload.get("device_id"))
+        ),
+    )
 
 
 def _lessons_offer(payload: JsonObject) -> LessonsOffer:

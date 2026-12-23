@@ -658,3 +658,57 @@ article + .sheet-card {
   border-color: var(--ink);
   box-shadow: 0 0 0 1px var(--ink);
 }
+
+.sheet[data-kind="writing"] {
+  width: 420px;
+}
+
+.sheet[data-kind="writing"] .sheet-top .sheet-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sheet[data-kind="writing"] .sheet-key {
+  flex: none;
+}
+
+.sheet-writing-note {
+  margin: 0 0 10px;
+  font: 400 13px/18px var(--font);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.sheet-versions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.sheet-versions-head {
+  flex: none;
+  padding-right: 4px;
+  margin-bottom: 4px;
+  font: 500 12px/18px var(--font);
+}
+
+.sheet-versions > :first-child,
+.sheet-versions > :first-child .sheet-text {
+  color: var(--muted);
+}
+
+.sheet-versions mark {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  font-weight: 500;
+}
+
+.sheet-writing-keys [data-main-key] {
+  margin-left: auto;
+}
+
+.capsule[data-view="writing"] .sheet-key {
+  color: var(--ink-on-void);
+  margin: 0 -7px 0 -5px;
+}

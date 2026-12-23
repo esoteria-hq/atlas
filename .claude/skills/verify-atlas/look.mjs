@@ -105,6 +105,12 @@ const INSIDE = {
   Code: () => rail.getByRole("button", { name: "Code", exact: true }).click(),
 };
 const WINDOWS = {
+  ...(process.platform === "darwin" && {
+    "Window, Polish dictation": async () => {
+      await setting("Voice & keys");
+      await key("Choose apps").click();
+    },
+  }),
   "Window, Open a repository": async () => {
     await INSIDE.Code();
     await rail.getByRole("button", { name: "Attach a repository" }).click();

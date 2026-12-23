@@ -24,4 +24,7 @@ export type FocusEvent =
 export type ScreenInputEvent =
   | { event: "screen.input"; kind: "move"; x: number; y: number; synthetic?: boolean }
   | { event: "screen.input"; kind: "click"; x: number; y: number; synthetic?: boolean }
+  | { event: "screen.input"; kind: "watch_lost" }
+  | { event: "screen.input"; kind: "drag"; x?: number; y?: number; synthetic?: boolean }
+  | { event: "screen.input"; kind: "scroll"; synthetic?: boolean }
   | { event: "screen.input"; kind: "key"; key?: string; synthetic?: boolean };

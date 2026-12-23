@@ -1,9 +1,9 @@
 // Coordinates the foreground screen-control lease manager, persistent display border, resting
 // Capsule Stop pill, and instant abort watcher.
 import { screen } from "electron";
-import type { ScreenAbortReason } from "../../contract/generated";
+import type { ScreenAbortReason, ScreenLeaseStateResult } from "../../contract/generated";
 import type { CapsuleView } from "../../preload/bridge";
-import type { DeviceHandlers } from "../device/asks";
+import { type DeviceHandlers, DeviceRefused } from "../device/asks";
 import type { KeyPort } from "../global-key";
 import type { HelperRequest } from "../helper/client";
 import type { HelperReply } from "../helper/protocol";
@@ -43,6 +43,7 @@ export class ScreenControlController {
   readonly border: Pick<ScreenControlBorder, "show" | "hide" | "ownedWindowIds">;
   readonly abortWatcher: ScreenAbortWatcher;
   private readonly shortcut: string;
+  private confirmed = false;
 
   constructor(private readonly ports: ScreenControlPorts) {
     this.border = ports.border;
@@ -56,7 +57,35 @@ export class ScreenControlController {
   }
 
   handlers(): Pick<DeviceHandlers, ScreenLeaseMethod> {
-    return this.leases.handlers();
+    return {
+      ...this.leases.handlers(),
+      "screen.lease_start": async (params, signal) =>
+        this.confirmWatch(this.leases.start(params), signal),
+      "screen.lease_resume": async (params, signal) =>
+        this.confirmWatch(this.leases.resume(params), signal),
+    };
+  }
+
+  private async confirmWatch(
+    state: ScreenLeaseStateResult,
+    signal?: AbortSignal,
+  ): Promise<ScreenLeaseStateResult> {
+    const check = this.leases.checkpoint(state.lease_id);
+    const reply = await this.abortWatcher.watching?.catch(() => null);
+    check();
+    if (signal?.aborted) {
+      this.leases.abort("disconnect");
+      throw new DeviceRefused("user_aborted", "The screen control request was cancelled.");
+    }
+    if (!reply?.ok) {
+      this.leases.abort("disconnect");
+      throw new DeviceRefused(
+        "no_permission",
+        "Atlas couldn't monitor your input to stop screen control. Check Accessibility and Input Monitoring.",
+      );
+    }
+    this.confirmed = true;
+    return state;
   }
 
   actionHandlers(
@@ -65,6 +94,7 @@ export class ScreenControlController {
   ): Pick<DeviceHandlers, ScreenActionMethod> {
     return createScreenControlHandlers({
       leases: this.leases,
+      ready: () => this.confirmed,
       helper,
       windows: windows ?? electronAtlasWindows(() => this.border.ownedWindowIds()),
       noteSyntheticPointer: (x, y) => this.noteSyntheticPointer(x, y),
@@ -92,6 +122,7 @@ export class ScreenControlController {
   }
 
   private syncUi(lease: ScreenLease | null): void {
+    this.confirmed = false;
     if (!lease) {
       this.border.hide();
       this.ports.capsule.rest(null);
@@ -124,7 +155,7 @@ export function startScreenControl(ports: {
   platform: string;
   capsule: ScreenControlCapsule;
   chord: KeyPort;
-  setPhysicalWatch: (on: boolean) => void;
+  setPhysicalWatch: (on: boolean) => Promise<HelperReply>;
   sendAborted: (leaseId: string, reason: ScreenAbortReason) => void;
 }): ScreenControlController {
   let controller: ScreenControlController | null = null;
@@ -149,5 +180,11 @@ export function startScreenControl(ports: {
     },
     sendAborted: ports.sendAborted,
   });
+  // A dock, lid or scale change can put an old target over a different window.
+  // This controller, like Electron's screen, lives for the lifetime of the app.
+  const changed = () => controller?.onDisconnect();
+  screen.on("display-added", changed);
+  screen.on("display-removed", changed);
+  screen.on("display-metrics-changed", changed);
   return controller;
 }

@@ -19,6 +19,7 @@ export type Unseen =
   | "private_window"
   | "screen_recording_denied"
   | "no_window"
+  | "text_only"
   | "capture_failed";
 
 export type Seen =
@@ -32,6 +33,7 @@ const HELPER_REASONS: readonly Unseen[] = [
   "screen_recording_denied",
   "no_window",
   "capture_failed",
+  "text_only",
   "unchecked_browser",
 ];
 const reasonOf = (said: string | undefined): Unseen =>
@@ -96,6 +98,8 @@ export function seenRow(seen: Seen, accessibilityOn: boolean): SeenRow {
       return row(seen.name ? couldNotSee(seen.name) : COULD_NOT_SEE_SCREEN, "screen-settings");
     case "no_window":
       return accessibilityOn ? row(NO_WINDOW) : row(CANT_READ_WINDOWS, "typing-settings");
+    case "text_only":
+      return row(seen.name ? `${seen.name} · No screenshot` : "No screenshot");
     case "capture_failed":
       return row(PICTURE_FAILED);
   }

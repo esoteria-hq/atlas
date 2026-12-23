@@ -92,7 +92,7 @@ from atlas.bearer import authenticated_by_cookie, named_device
 from atlas.compose.compose import Composer
 from atlas.connections.instant_sources import InstantSources
 from atlas.connections.reach import Using
-from atlas.devices.devices import Devices
+from atlas.devices.devices import Devices, PressWindow
 from atlas.harness import onepassword_hint
 from atlas.harness.agent import Agent, Clock
 from atlas.harness.control import CorrectionRefused
@@ -182,6 +182,9 @@ class RpcConnection:
     views: Views = field(default_factory=Views)
     # The website Device this socket came from, as only the gateway names it; None elsewhere.
     website: str | None = None
+    desktop: str | None = None
+    # Task and device of the last bound Compose request on this socket only.
+    voice_app_press: tuple[str, str, PressWindow] | None = None
     # Which Atlas client opened this socket, so OAuth callbacks return the user there.
     client: SignInClient = "desktop"
     # Where people other than the user reach this engine, which a share's link starts with: the
@@ -661,6 +664,7 @@ def websocket_router(
             public_address or socket_address(socket.url),
             Outbox(sessions.buffers),
             website=website,
+            desktop=named_device(socket.headers, "desktop"),
             client=client,
             public_address=public_address,
         )
@@ -685,6 +689,8 @@ def websocket_router(
             sessions.disconnect(connection.outbox)
             if not connection.outbox.overflowed:
                 writer.cancel()
+            if connection.voice_app_press:
+                connection.devices.release_press(connection.voice_app_press[2])
             with contextlib.suppress(asyncio.CancelledError):
                 await writer
 

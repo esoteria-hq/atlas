@@ -1,4 +1,5 @@
 // One Dictate take at a time: the listening press, then its words typed where the user was.
+import type { Writing } from "./writing";
 import type { Connection } from "../connection";
 import type { TakeOutcome } from "../../contract/generated";
 import {
@@ -53,6 +54,7 @@ export interface ClipboardPort<Snapshot = unknown> {
 }
 
 export interface TakePorts {
+  writing?: Writing;
   helper: DictateHelper;
   connection(): Connection | null;
   capsule: CapsulePort;
@@ -77,21 +79,40 @@ export class TakeController {
   private readonly recovery: DictateRecovery;
   private recordingConnection: Connection | null = null;
 
+  readonly writing: Writing | undefined;
+
   constructor(ports: TakePorts) {
+    this.writing = ports.writing;
     this.recovery = new DictateRecovery(ports);
     this.listening = new Listening<VoiceTake>({
       ...ports,
       newPressId: ports.newTakeId,
-      onTakeEnded: () => {
+      ...(ports.writing && { mode: "dictate" as const }),
+      onTakeEnded: (end) => {
+        if (end.kind !== "heard") ports.writing?.close();
+        else ports.writing?.arm();
         ports.capsule.pressOver?.();
         ports.onTakeEnded();
         if (this.recovery.active) ports.escape.arm(() => this.closePressed());
       },
-      released: () => ports.capsule.show({ kind: "working", going: false, line: null }),
+      released: () =>
+        ports.capsule.show({
+          kind: "working",
+          ...(ports.writing && { mode: "dictate" as const }),
+          going: false,
+          line: null,
+        }),
       stillHearing: () =>
-        ports.capsule.show({ kind: "working", going: false, line: STILL_HEARING, escNow: true }),
+        ports.capsule.show({
+          kind: "working",
+          ...(ports.writing && { mode: "dictate" as const }),
+          going: false,
+          line: STILL_HEARING,
+          escNow: true,
+        }),
       prepared: () => {
         this.recordingConnection = ports.connection();
+        ports.writing?.begin();
       },
       heardNothing: (voice) => voice.reportOutcome("empty"),
       interrupted: ({ text, app, audio }) =>
@@ -103,6 +124,12 @@ export class TakeController {
           notice: "Some words may be missing.",
         }),
       heard: async (text, app, voice) => {
+        if (ports.writing) {
+          ports.escape.arm(() => this.cancel());
+          if (await ports.writing.finish(text, app)) voice.reportOutcome("typed");
+          else voice.cancel();
+          return;
+        }
         const delivering = {};
         this.delivery = delivering;
         const delivery = await deliver({
@@ -136,12 +163,14 @@ export class TakeController {
   }
 
   get recovering(): boolean {
-    return this.recovery.active;
+    return this.recovery.active || this.writing?.active === true;
   }
 
   handle(action: GestureAction): void {
     if (this.recovery.busy) return;
-    if (action.kind === "prepare" && !this.listening.busy) this.closePressed();
+    if (action.kind === "prepare" && !this.listening.busy) {
+      this.closePressed();
+    }
     this.listening.handle(action);
   }
 
@@ -156,6 +185,7 @@ export class TakeController {
   }
 
   closePressed(): void {
+    this.writing?.close();
     this.recovery.close();
   }
   copyPressed(selected?: string): void {

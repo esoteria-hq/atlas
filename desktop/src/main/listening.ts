@@ -34,7 +34,7 @@ export interface CapsulePort {
    * clock when the helper said when the key went down. */
   pressed?(at?: number): void;
   /** A press the user started: the capsule may open until `pressOver`. */
-  pressOpen?(): void;
+  pressOpen?(source?: "compose"): void;
   /** The press is over (its phase back to idle): its token lingers for its aftermath. */
   pressOver?(): void;
   /** The window the user works in, once the helper says: the capsule this press opened goes to
@@ -93,11 +93,12 @@ export interface Front {
 
 /** What a press checks first: a password field owning the keyboard, and where the user is. */
 export interface PressChecks {
-  secureInputOn(): Promise<boolean>;
+  secureInputOn(requireAnswer?: boolean): Promise<boolean>;
   frontmost(): Promise<Front>;
 }
 
 export interface ListeningPorts<Take extends VoiceTake> {
+  mode?: "dictate" | "ask";
   helper: PressChecks;
   capsule: CapsulePort;
   openVoice: OpenVoice<Take>;
@@ -114,6 +115,8 @@ export interface ListeningPorts<Take extends VoiceTake> {
   stillHearing?(): void;
   /** Runs beside microphone opening, after the press-time checks succeeded. */
   prepared?(app: string | null): void;
+  /** Compose can execute the words. Only a final transcript may reach its heard handler. */
+  requireFinal?: boolean;
   /** What was heard (never blank) in `app`; the press ends when it resolves. */
   heard(text: string, app: string | null, voice: Take): Promise<void>;
   /** Nothing was heard; the capsule then says so. */
@@ -417,10 +420,14 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     this.ports.capsule.pressOpen?.();
     if (this.ports.beadAtKeyDown?.()) {
       this.ports.capsule.pressed?.(keyAt);
-      this.ports.capsule.show({ kind: "listening", bead: true });
+      this.ports.capsule.show({
+        kind: "listening",
+        bead: true,
+        ...(this.ports.mode && { mode: this.ports.mode }),
+      });
     }
     const [secure, { app, window }] = await Promise.all([
-      this.ports.helper.secureInputOn(),
+      this.ports.helper.secureInputOn(this.ports.mode !== undefined),
       this.ports.helper.frontmost(),
     ]);
     if (this.press !== press) return;
@@ -451,7 +458,12 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
           : "hold"
         : undefined;
     press.teach = teach !== undefined;
-    this.ports.capsule.show(teach ? { kind: "listening", teach } : { kind: "listening" });
+    this.ports.capsule.show({
+      kind: "listening",
+      ...(teach && { teach }),
+      ...(this.ports.mode && { mode: this.ports.mode }),
+      ...(this.ports.mode === "dictate" && press.app && { app: press.app }),
+    });
     press.voice = this.ports.openVoice(
       { takeId: press.id, app: press.app },
       {
@@ -540,16 +552,27 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     this.ports.escape.arm(() => this.cancel());
     press.timers.stillHearing = setTimeout(() => this.ports.stillHearing?.(), STILL_HEARING_MS);
     const releasedAt = performance.now();
-    await this.closeMic(press);
+    const drained = await this.closeMic(press);
     if (this.press !== press || press.phase !== "transcribing") return;
+    if (this.ports.mode && !drained) return this.fail(NOTICES.micLost);
     const drainMs = Math.round(performance.now() - releasedAt);
     this.passToneEcho(press);
     const sttAt = performance.now();
     let refused = false;
-    const text = await voice.stop().catch((error: unknown) => {
-      refused = error instanceof Error && error.message === "stt_key_refused";
-      return press.heard;
-    });
+    let text: string;
+    try {
+      text = await voice.stop();
+    } catch (error) {
+      // A socket failure may already have ended this press or started Dictate recovery.
+      if (this.press !== press || press.phase !== "transcribing") return;
+      const code = error instanceof Error ? error.message : "";
+      if (this.ports.requireFinal || this.ports.mode) {
+        this.fail(FAILURE_NOTICES[code] ?? NOTICES.serverDown);
+        return;
+      }
+      refused = code === "stt_key_refused";
+      text = press.heard;
+    }
     if (this.press !== press || press.phase !== "transcribing") return;
     const sttMs = Math.round(performance.now() - sttAt);
     this.stopTimers(press);

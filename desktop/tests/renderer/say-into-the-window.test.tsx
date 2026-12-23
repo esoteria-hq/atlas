@@ -196,7 +196,7 @@ async function openBuyerCall() {
 
 describe("on a page with its own ask", () => {
   it("a meeting's: asked there as if typed, knowing the page, and answered on the page", async () => {
-    const { engine, say } = await openBuyerCall();
+    const { engine, say, compose } = await openBuyerCall();
 
     expect(await say("what did they push back on?")).toEqual({ kind: "sent", to: "page" });
 
@@ -215,6 +215,10 @@ describe("on a page with its own ask", () => {
     );
     const answers = await screen.findByRole("region", { name: "Answers on this page" });
     expect(await within(answers).findByText("They pushed back on the price.")).toBeVisible();
+    expect(await compose.replies[0]).toEqual({
+      kind: "answer",
+      text: "They pushed back on the price.",
+    });
     expect(submitted(engine)).toEqual([]);
   });
 });
@@ -427,4 +431,55 @@ it("words nothing can take while Atlas isn't reached are left to an ordinary pre
   expect(submitted(engine)).toEqual([]);
   expect(screen.queryByRole("log", { name: "Messages" })).toBeNull();
   expect(screen.queryByText(/Atlas hasn't answered yet/)).toBeNull();
+});
+
+it("returns each spoken chat answer to its own press, without repeating the send", async () => {
+  const { engine, say, compose } = await openMainWindow();
+  await say("What is new today?");
+  const first = await engine.nextRun();
+  act(() => first.complete("A new lead."));
+  expect(await compose.replies[0]).toEqual({ kind: "answer", text: "A new lead." });
+  await say("What is their name?");
+  const second = await engine.nextRun();
+  act(() => second.complete("Ravi."));
+  expect(await compose.replies[1]).toEqual({ kind: "answer", text: "Ravi." });
+  expect(submitted(engine).map((params) => params.text)).toEqual([
+    "What is new today?",
+    "What is their name?",
+  ]);
+  expect(engine.requests.filter((request) => request.method === "compose.submit")).toEqual([]);
+});
+
+it("mirrors only what the chat sent the user, excluding internal work", async () => {
+  const { engine, say, compose } = await openMainWindow();
+  await say("When can we meet?");
+  const run = await engine.nextRun();
+  act(() => {
+    run.thought("Check for conflicts");
+    run.send("Thursday.");
+    run.send("Noon is free.");
+    run.complete();
+  });
+  expect(await compose.replies[0]).toEqual({ kind: "answer", text: "Thursday.\n\nNoon is free." });
+});
+
+it("Esc stops only the spoken chat turn, without starting a second ask", async () => {
+  const { engine, say, compose } = await openMainWindow();
+  await say("Find a different date");
+  await engine.nextRun();
+  act(() => compose.cancelReply?.());
+  expect(await compose.replies[0]).toEqual({ kind: "interrupted" });
+  await waitFor(() =>
+    expect(engine.calls.filter((method) => method === "session.interrupt")).toHaveLength(1),
+  );
+  expect(submitted(engine)).toHaveLength(1);
+});
+
+it("a failed chat returns a failure without raw engine text or any duplicate submission", async () => {
+  const { engine, say, compose } = await openMainWindow();
+  await say("What changed?");
+  const run = await engine.nextRun();
+  act(() => run.fail("sensitive internal details"));
+  expect(await compose.replies[0]).toEqual({ kind: "failed" });
+  expect(submitted(engine)).toHaveLength(1);
 });

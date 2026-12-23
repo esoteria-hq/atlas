@@ -1,0 +1,586 @@
+"""Direct Compose controls through the normal tool loop, including review on every step.
+
+No model receives an invented instruction. Each decision is recomputed from this task's
+recorded tool steps, including failures. An input is never submitted twice.
+"""
+
+import json
+import sqlite3
+import uuid
+from collections.abc import AsyncGenerator
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, cast
+
+from atlas.harness import named_controls as controls
+from atlas.harness import voice_scroll
+from atlas.harness.compose_instructions import TO_READ
+from atlas.harness.openai_stream_events import ModelReply, StreamPart, TextDelta
+from atlas.store import mac_app_grants, tasks
+from atlas.store.lifecycles import APPROVALS
+from atlas.store.sessions import JsonObject, ToolCall
+from atlas.tools.registry import DRIVES_THE_USERS_COMPUTER, USERS_APPS, compose_control
+
+if TYPE_CHECKING:
+    from atlas.harness.loop import RunContext
+
+_LIST = "ListComputerApps"
+_READ = "ReadComputerAppState"
+_CLICK = "ClickInComputerApp"
+_SCROLL = "ScrollInComputerApp"
+_NO_AREA = "I couldn’t verify one scroll area in this window."
+_UNCERTAIN_SCROLL = "I couldn’t verify the scroll. Check the app before trying again."
+_CALL = "named_control_"
+_PAIR_CLICK = _CALL + "pair_"
+_MISSED = "I couldn’t verify that control. Check the app before trying again."
+_CHANGED = "The window changed or is no longer active. I stopped."
+_DENIED = "I don’t have permission to use this app for that request."
+_ACCESS = "In System Settings › Privacy & Security › Accessibility, allow this copy of Atlas."
+_MAC_OFF = "macOS denied access. " + _ACCESS
+_CHECK_FIRST = "A click may have gone through. Check the app first. " + _ACCESS
+_MODEL = "atlas-named-control"
+
+
+def _say(text: str) -> ModelReply:
+    return ModelReply(_MODEL, f"{TO_READ}\n{text}")
+
+
+def _call(
+    name: str, *, paired: bool = False, scroll_read: bool = False, **args: object
+) -> ModelReply:
+    prefix = _PAIR_CLICK if paired else _CALL
+    if scroll_read:
+        prefix += "scroll_read_"
+    return ModelReply(
+        _MODEL, "", tool_calls=[ToolCall(prefix + uuid.uuid4().hex, name, json.dumps(args))]
+    )
+
+
+@dataclass(frozen=True)
+class Window:
+    pid: int
+    window: int
+    bundle: str
+    app: str
+    title: str
+    device: str
+
+    def matches(self, item: JsonObject) -> bool:
+        return (
+            item.get("pid") == self.pid
+            and item.get("bundle_id") == self.bundle
+            and item.get("name") == self.app
+            and item.get("checks_bundle_id") is True
+            and item.get("active") is True
+            and item.get("hidden") is False
+        )
+
+    def elements(self, output: JsonObject) -> list[JsonObject] | None:
+        app = cast(JsonObject | None, output.get("app"))
+        window = cast(JsonObject | None, output.get("window"))
+        elements = cast(list[JsonObject] | None, output.get("elements"))
+        if (
+            output.get("machineId") != self.device
+            or not isinstance(app, dict)
+            or not self.matches(app)
+            or not isinstance(window, dict)
+            or window.get("id") != self.window
+            or (window.get("title") or "") != self.title
+            or output.get("truncated") is not False
+            or not isinstance(elements, list)
+            or not isinstance(output.get("snapshot"), str)
+            or not output["snapshot"]
+        ):
+            return None
+        return elements
+
+    def element(self, output: JsonObject, target: controls.Control) -> JsonObject | None:
+        return controls.find(self.elements(output) or [], target)
+
+    def read(self, *, scroll: bool = False) -> ModelReply:
+        return _call(_READ, scroll_read=scroll, pid=self.pid, window=self.window)
+
+
+def _verified(
+    window: Window, target: controls.Control, before: JsonObject, after: JsonObject
+) -> ModelReply:
+    item = window.element(after, target)
+    old = window.element(before, target)
+    if (
+        not old
+        or not item
+        or before.get("snapshot") == after.get("snapshot")
+        or before.get("window") != after.get("window")
+        or any(
+            old.get(key) != item.get(key)
+            for key in ("role", "title", "description", "frame", "parent")
+        )
+    ):
+        return _say(_MISSED)
+    if target.role == "AXButton":
+        return _say(f"I pressed {target.spelling(item)}. I couldn’t verify the effect.")
+    initial = controls.binary(old.get("value"))
+    value = controls.binary(item.get("value"))
+    if value is None or initial is None:
+        return _say(_MISSED)
+    if value == initial or (target.desired is not None and value != target.desired):
+        return _say(f"{target.spelling(item)} is still {target.word(value)}.")
+    return _say(f"{target.spelling(item)} is {target.word(value)}.")
+
+
+def _origin(window: Window, step: tuple[str, JsonObject]) -> bool:
+    name, listed = step
+    apps = cast(list[JsonObject] | None, listed.get("apps"))
+    if name != _LIST or listed.get("machineId") != window.device or not isinstance(apps, list):
+        return False
+    found = [a for a in apps if a.get("pid") == window.pid]
+    return len(found) == 1 and window.matches(found[0])
+
+
+def _input(window: Window, target: controls.Control, before: JsonObject) -> ModelReply:
+    first = window.element(before, target)
+    if not first:
+        return _say(_MISSED)
+    if target.role != "AXButton":
+        initial = controls.binary(first.get("value"))
+        if initial is None:
+            return _say(_MISSED)
+        if initial == target.desired:
+            return _say(f"{target.spelling(first)} is already {target.word(initial)}.")
+    return _call(
+        _CLICK,
+        pid=window.pid,
+        window=window.window,
+        element=first["id"],
+        snapshot=before["snapshot"],
+    )
+
+
+def _action(
+    window: Window, target: controls.Control, tail: list[tuple[str, JsonObject]]
+) -> ModelReply:
+    match [name for name, _ in tail]:
+        case ["ReadComputerAppState"]:
+            return _input(window, target, tail[0][1])
+        case ["ReadComputerAppState", "ClickInComputerApp"]:
+            return window.read()
+        case ["ReadComputerAppState", "ClickInComputerApp", "ReadComputerAppState"]:
+            return _verified(window, target, tail[0][1], tail[2][1])
+        case _:
+            return _say(_MISSED)
+
+
+@dataclass(frozen=True)
+class _Reading:
+    snapshot: str
+    items: list[JsonObject]
+    values: list[int]
+    window: object
+
+    def follows(self, previous: "_Reading", changed: int) -> bool:
+        expected = previous.values.copy()
+        expected[changed] = 1 - expected[changed]
+        return (
+            self.window == previous.window
+            and expected == self.values
+            and all(
+                a.get(key) == b.get(key)
+                for a, b in zip(previous.items, self.items, strict=True)
+                for key in ("role", "title", "description", "frame", "parent")
+            )
+        )
+
+
+def _pair_read(
+    window: Window, targets: tuple[controls.Control, controls.Control], step: tuple[str, JsonObject]
+) -> _Reading | None:
+    name, data = step
+    snap = data.get("snapshot")
+    if name != _READ or not isinstance(snap, str):
+        return None
+    items: list[JsonObject] = []
+    values: list[int] = []
+    for control in targets:
+        found = window.element(data, control)
+        value = controls.binary(found.get("value")) if found else None
+        if not found or value is None:
+            return None
+        items.append(found)
+        values.append(value)
+    if items[0]["id"] == items[1]["id"]:
+        return None
+    return _Reading(snap, items, values, data.get("window"))
+
+
+def _pair_action(
+    window: Window, target: controls.Pair, tail: list[tuple[str, JsonObject]]
+) -> ModelReply:
+    """Each verification doubles as a new observation for the next decision."""
+    targets = (target.first, target.second)
+    seen: set[str] = set()
+    previous: _Reading | None = None
+    changed = 0
+    while tail:
+        state = _pair_read(window, targets, tail[0])
+        if (
+            not state
+            or state.snapshot in seen
+            or (previous and not state.follows(previous, changed))
+        ):
+            break
+        seen.add(state.snapshot)
+        index = next((i for i, t in enumerate(targets) if state.values[i] != t.desired), None)
+        if index is None:
+            if len(tail) != 1:
+                break
+            return _say(
+                " ".join(
+                    f"{t.spelling(state.items[i])} is {t.word(state.values[i])}."
+                    for i, t in enumerate(targets)
+                )
+            )
+        args: JsonObject = dict(
+            pid=window.pid,
+            window=window.window,
+            element=state.items[index]["id"],
+            snapshot=state.snapshot,
+        )
+        if len(tail) == 1:
+            return _call(_CLICK, paired=True, **args)
+        click, card = tail[1]
+        if (
+            click != _CLICK
+            or card.get("device_id") != window.device
+            or card.get("tool") != _CLICK
+            or card.get("arguments") != args
+        ):
+            break
+        if len(tail) == 2:
+            return window.read()
+        previous, changed = state, index
+        tail = tail[2:]
+    return _say(_MISSED)
+
+
+def terminal_notice(reply: ModelReply) -> str:
+    """A paused write ends on the call itself, before the normal result and verification."""
+    if reply.model == _MODEL and not reply.text and len(reply.tool_calls) == 1:
+        call = reply.tool_calls[0]
+        if call.name == _SCROLL and call.call_id.startswith(_CALL):
+            return _UNCERTAIN_SCROLL
+    return ""
+
+
+def _scrolled(
+    window: Window, target: controls.Scroll, tail: list[tuple[str, JsonObject]]
+) -> ModelReply:
+    before = tail[0][1]
+    elements = window.elements(before)
+    if tail[0][0] != _READ or elements is None:
+        return _say(_NO_AREA)
+    if before.get("front_scroll_supported") is not True:
+        return _say("Update Atlas on this Mac to scroll by voice.")
+    start = voice_scroll.position(before, elements)
+    if not start:
+        return _say(_NO_AREA)
+    down = target.direction == "down"
+    if len(tail) == 1:
+        if start.value == (1 if down else 0):
+            return _say("Already at the bottom." if down else "Already at the top.")
+        return _call(
+            _SCROLL,
+            pid=window.pid,
+            window=window.window,
+            element=start.track.area,
+            snapshot=before["snapshot"],
+            direction=target.direction,
+            amount=target.amount,
+        )
+    return _verify_scroll(window, target, start, tail)
+
+
+def _verify_scroll(
+    window: Window,
+    target: controls.Scroll,
+    start: voice_scroll.Position,
+    tail: list[tuple[str, JsonObject]],
+) -> ModelReply:
+    before = tail[0][1]
+    down = target.direction == "down"
+    name, receipt = tail[1]
+    if name != _SCROLL or receipt.get("machineId") != window.device or receipt.get("via") != "ax":
+        return _say(_UNCERTAIN_SCROLL)
+    if len(tail) == 2:
+        return window.read(scroll=True)
+    name, after = tail[2]
+    end = voice_scroll.position(after, window.elements(after))
+    verified = (
+        len(tail) == 3
+        and name == _READ
+        and end is not None
+        and after.get("front_scroll_supported") is True
+        and end.track == start.track
+        and before["window"] == after["window"]
+        and before["scale"] == after["scale"]
+        and before["snapshot"] != after["snapshot"]
+        and (end.value > start.value if down else end.value < start.value)
+    )
+    return _say(f"Scrolled {target.direction}." if verified else _UNCERTAIN_SCROLL)
+
+
+def _advance(
+    window: Window,
+    target: controls.Request,
+    steps: list[tuple[str, JsonObject]],
+    grant: mac_app_grants.InRequest | None,
+    *,
+    permanent: bool,
+) -> ModelReply:
+    if not steps:
+        return _call(_LIST)
+    if not _origin(window, steps[0]):
+        return _say(_CHANGED)
+    tail = steps[1:]
+    # Losing access cannot undo an action already handed to the Mac.
+    action = _SCROLL if isinstance(target, controls.Scroll) else _CLICK
+    refusal = _unverified(action) if any(name == action for name, _ in tail) else _DENIED
+    if tail and tail[0][0] == _READ and "app_permission" in tail[0][1]:
+        if grant != "allowed" or tail[0][1]["app_permission"] != "asked":
+            return _say(refusal)
+        tail = tail[1:]
+    if grant in ("not_allowed", "waiting") or (tail and grant != "allowed" and not permanent):
+        return _say(refusal)
+    return (
+        _continue(window, target, tail)
+        if tail
+        else window.read(scroll=isinstance(target, controls.Scroll))
+    )
+
+
+def _continue(
+    window: Window, target: controls.Request, tail: list[tuple[str, JsonObject]]
+) -> ModelReply:
+    if isinstance(target, controls.Scroll):
+        return _scrolled(window, target, tail)
+    if isinstance(target, controls.Pair):
+        return _pair_action(window, target, tail)
+    return _action(window, target, tail)
+
+
+def _object(raw: object) -> JsonObject | None:
+    if not isinstance(raw, str):
+        return None
+    try:
+        data: object = json.loads(raw)
+    except (ValueError, RecursionError):
+        return None
+    return cast(JsonObject, data) if isinstance(data, dict) else None
+
+
+def _accessibility_denied(data: JsonObject | None) -> bool:
+    """Only a structured tool refusal can name a permission. Never quote the device message."""
+    return (
+        data is not None
+        and isinstance(data.get("error"), str)
+        and data.get("code") == "accessibility_denied"
+    )
+
+
+def _failed_click(result: JsonObject | None) -> ModelReply | JsonObject:
+    if _accessibility_denied(result):
+        return _say(_CHECK_FIRST)
+    if result and isinstance(result.get("error"), str) and result.get("code") == "access_revoked":
+        # The caller knows if another click already ran.
+        return result
+    return _say("The click wasn’t confirmed.")
+
+
+def _pending(
+    db: sqlite3.Connection, task_id: str, call_id: str, approval_id: object, *, mac: bool
+) -> ModelReply | JsonObject:
+    """An action card executes its own click. Wait until settled, then only read the state."""
+    if not isinstance(approval_id, str):
+        return _say(_MISSED)
+    row = db.execute(
+        "SELECT a.status,a.payload,a.outcome FROM approvals a "
+        "JOIN action_reviews r ON r.card_id=a.id "
+        "WHERE a.id=? AND r.task_id=? AND a.tool_call_id=? AND a.kind='auto_review.action'",
+        (approval_id, task_id, call_id),
+    ).fetchone()
+    if not row:
+        return _say(_MISSED)
+    if row[0] in APPROVALS.group("in_play"):
+        return _say("Review the click in Atlas. I’ll check the result after approval.")
+    payload = _object(row[1])
+    if row[0] == "sent":
+        return payload if payload is not None else _say(_MISSED)
+    if mac and row[0] == "failed" and payload and payload.get("tool") == _CLICK:
+        # action_review.execute stores the original tool output as a JSON string in answer.
+        outcome = _object(row[2])
+        return _failed_click(_object(outcome.get("answer")) if outcome else None)
+    return _say("The click wasn’t confirmed.")
+
+
+def _needs_card(data: JsonObject | None, *, paired: bool) -> bool:
+    return data is not None and "error" not in data and (paired or "approval_id" in data)
+
+
+def _unverified(action: str) -> str:
+    return _UNCERTAIN_SCROLL if action == _SCROLL else _MISSED
+
+
+def _records(
+    db: sqlite3.Connection,
+    task_id: str,
+    past: list[tuple[str, str, str, str | None]],
+    *,
+    target: controls.Request,
+    mac: bool,
+) -> list[tuple[str, JsonObject]] | ModelReply:
+    paired = isinstance(target, controls.Pair)
+    action = _SCROLL if isinstance(target, controls.Scroll) else _CLICK
+    steps: list[tuple[str, JsonObject]] = []
+    acted = False
+    for call_id, name, status, output in past:
+        if (
+            not call_id.startswith(_CALL)
+            or status != "completed"
+            or name not in {_LIST, _READ, action}
+            or (name == _CLICK and paired != call_id.startswith(_PAIR_CLICK))
+        ):
+            return _say(_MISSED)
+        data = _object(output)
+        previously_acted = acted
+        acted = acted or name == action
+        if mac and _accessibility_denied(data):
+            if acted and action == _SCROLL:
+                return _say("The scroll may have gone through. Check the app first. " + _ACCESS)
+            return _say(_CHECK_FIRST if acted else _MAC_OFF)
+        if name == _CLICK and _needs_card(data, paired=paired):
+            card = _pending(db, task_id, call_id, (data or {}).get("approval_id"), mac=mac)
+            if isinstance(card, ModelReply):
+                return card
+            # Use the server's copy of the approved action, never a device claim.
+            data = card
+        if data is None or "error" in data:
+            revoked = data is not None and data.get("code") == "access_revoked"
+            failure = _unverified(action) if acted else _MISSED
+            return _say(_DENIED if revoked and not previously_acted else failure)
+        steps.append((name, data))
+    return steps
+
+
+def _target(run: "RunContext") -> controls.Request | str | None:
+    context = run.tool_context
+    task = context.run_state.task
+    if (
+        not task
+        or task.trigger != "compose"
+        or not context.run.in_compose
+        or context.run.subagent
+        or run.tool_answers is not None
+    ):
+        return None
+    return (
+        controls.scroll(task.instruction)
+        or controls.pair(task.instruction)
+        or controls.parse(task.instruction)
+        or controls.checkbox_hold(task.instruction)
+    )
+
+
+def current_window_only(run: "RunContext") -> bool:
+    """A named press with a bound window never sends conversation history to a model."""
+    context = run.tool_context
+    task = context.run_state.task
+    devices = context.services.devices
+    target = _target(run)
+    return isinstance(target, (str, controls.Pair, controls.Scroll)) or bool(
+        target and task and devices and devices.compose_window(task.id)
+    )
+
+
+def used_computer(run: "RunContext") -> bool:
+    """Whether this press already called a tool on the user's computer, named or chosen."""
+    context = run.tool_context
+    task = context.run_state.task
+    if task is None or not context.run.in_compose or context.run.subagent:
+        return False
+    names = sorted(DRIVES_THE_USERS_COMPUTER)
+    return bool(
+        run.connection.execute(
+            f"SELECT 1 FROM task_steps WHERE task_id=? AND name IN ({','.join('?' * len(names))})"
+            " LIMIT 1",
+            (task.id, *names),
+        ).fetchone()
+    )
+
+
+def decide(run: "RunContext", offered: frozenset[str]) -> ModelReply | None:
+    task = run.tool_context.run_state.task
+    target = _target(run)
+    if task is None or target is None:
+        return None
+    if isinstance(target, str):
+        return _say(target)
+    return _for_press(run, offered, task, target)
+
+
+def _for_press(
+    run: "RunContext", offered: frozenset[str], task: tasks.Task, target: controls.Request
+) -> ModelReply | None:
+    context = run.tool_context
+    db = run.connection
+    past = db.execute(
+        "SELECT call_id,name,status,output FROM task_steps WHERE task_id=? ORDER BY rowid LIMIT 8",
+        (task.id,),
+    ).fetchall()
+    scrolling = isinstance(target, controls.Scroll)
+    devices = context.services.devices
+    identity = devices.compose_window(task.id) if devices else None
+    action = _SCROLL if scrolling else _CLICK
+    unverified = _unverified(action) if any(row[1] == action for row in past) else None
+    if not identity:
+        # Missing press metadata must not hand an interrupted plan to a model.
+        bound = (
+            scrolling
+            or isinstance(target, controls.Pair)
+            or any(row[0].startswith(_CALL) for row in past)
+        )
+        return _say(unverified or _CHANGED) if bound else None
+    desktop = compose_control.desktop(context)
+    if (
+        not desktop
+        or (scrolling and desktop.platform != "macos")
+        or USERS_APPS not in desktop.connectors
+        or not {_LIST, _READ, action} <= offered
+    ):
+        return _say(unverified or _DENIED)
+    window = Window(*identity, desktop.device_id)
+    if (
+        len(past) > 7
+        or not target.matches(window.app, window.title)
+        or window.app.casefold() in {"atlas", "atlas voice"}
+        or window.app.casefold().startswith("atlas voice ")
+        or window.bundle.casefold() == "ai.esoteria.atlas"
+        or window.bundle.casefold().startswith("ai.esoteria.atlas.")
+    ):
+        return _say(_MISSED)
+    if db.execute(
+        "SELECT 1 FROM messages WHERE session_id=? AND role='user' AND id>? LIMIT 1",
+        (task.session_id, task.message_id),
+    ).fetchone():
+        return _say(_MISSED)
+    steps = _records(db, task.id, past, target=target, mac=desktop.platform == "macos")
+    if isinstance(steps, ModelReply):
+        return steps
+    grant = mac_app_grants.in_request(db, [task.id], window.bundle)
+    return _advance(
+        window, target, steps, grant, permanent=mac_app_grants.always_allowed(db, window.bundle)
+    )
+
+
+async def answer(reply: ModelReply) -> AsyncGenerator[StreamPart]:
+    """A direct press uses no language generation. The tool loop still authorizes every call."""
+    if reply.text:
+        yield TextDelta(reply.text)
+    yield reply

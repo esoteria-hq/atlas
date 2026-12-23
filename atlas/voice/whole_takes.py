@@ -139,7 +139,14 @@ class WholeTakeStream:
                 self._problem = f"error {type(error).__name__}"
             else:
                 self._parts += [last] if last else []
-            if not self._parts and self._first_words and not self._problem:
+            # An early reading can omit a correction. Compose may change the user's
+            # computer, so a blank final reading must stay blank.
+            if (
+                self._kind != "compose"
+                and not self._parts
+                and self._first_words
+                and not self._problem
+            ):
                 self._parts = [self._first_words]
             # real clock: measures how long the finish took
             self._ended(f"finished in {time.monotonic() - finished:.1f} s")

@@ -78,6 +78,7 @@ def build(
     run: Sequence[str] = (),
     direct: bool = False,
     toolset: str = "chat",
+    rules: str | None = None,
 ) -> str:
     """The slim prompt of the user's chat (or a background run sharing its prompt) whose session
     pins `names`, with the full prompt's session context (`session_context`): the day it started,
@@ -88,7 +89,7 @@ def build(
         who_you_are(facts),
         (_DIRECT_HOW_A_TURN_WORKS if direct else _HOW_A_TURN_WORKS) if not run else "",
         _tools(names),
-        _rules(),
+        rules if rules is not None else default_rules(),
         _UNTRUSTED_CONTENT,
         _memory(names),
         time_section(
@@ -119,7 +120,7 @@ def _tools(names: frozenset[str]) -> str:
     return "\n".join(["## Tools", *said, _FIND_THE_REST])
 
 
-def _rules() -> str:
+def default_rules() -> str:
     return "\n".join(
         [
             "## Rules",

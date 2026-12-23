@@ -11,6 +11,7 @@ still holds for each). A denied call is refused until the user's next message; e
 (`store.auto_review_blocks`)."""
 
 import json
+import os
 from dataclasses import replace
 from typing import Literal, cast
 
@@ -34,7 +35,7 @@ from atlas.store.card_recipients import recipients
 from atlas.store.requested_actions import ASKED, Allowed
 from atlas.store.reviewed_calls import LetGo, on_the_cloud_computer
 from atlas.tool_names import PLATFORM
-from atlas.tools import file_write_review, screen_floor
+from atlas.tools import file_write_review, mac_app_steps, screen_floor
 from atlas.tools.action_decision import floor
 from atlas.tools.action_decision.decision import (
     AsksInChat,
@@ -298,6 +299,19 @@ async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Rev
     if isinstance(floor_check, Refused):
         return floor_check
     floor_reason, screen_target = floor_check
+    # Paired requests always need a decision per change. Single actions can opt in.
+    # Keep any stronger reason and the exact device, snapshot and element on the card.
+    if (
+        floor_reason is None
+        and name == "ClickInComputerApp"
+        and context.run.in_compose
+        and context.run_state.tool_call_id.startswith("named_control_")
+        and (
+            context.run_state.tool_call_id.startswith("named_control_pair_")
+            or os.getenv("ATLAS_VOICE_CONFIRM_NAMED_CLICKS") == "1"
+        )
+    ):
+        floor_reason = "This voice click needs your approval. Check the app and control first."
     if screen_target is not None:
         context = replace(
             context, action=replace(context.action, action_evidence={"target": screen_target})
@@ -670,6 +684,9 @@ def _card(
         forget_unseen(context.database, holds.id)
         holds = None
     arguments: JsonObject = json.loads(block.arguments)
+    reviewed_device = context.action.reviewed_device_id
+    if run.in_compose and block.tool == "ClickInComputerApp":
+        reviewed_device = reviewed_device or mac_app_steps.pinned(context)
     card = create_card(
         context.database,
         session_id=tasks.root(context.database, task).session_id
@@ -690,7 +707,7 @@ def _card(
             "holds": holds.id if holds else None,
             "evidence": context.action.expected_evidence,
             "context": context.action.action_evidence,
-            "device_id": context.action.reviewed_device_id,
+            "device_id": reviewed_device,
             RETRIED_IN_ITS_RUN_KEY: subagent,
         },
         summary=holds.summary if holds else asked(block.tool, arguments),

@@ -148,6 +148,11 @@ html.capsule-shell #root {
   transition: width 200ms var(--ease);
 }
 
+.capsule-mode {
+  max-width: 156px;
+  text-overflow: ellipsis;
+}
+
 .capsule-line-words {
   display: block;
   overflow: hidden;

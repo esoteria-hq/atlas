@@ -231,3 +231,78 @@ async def test_outer_cancellation_during_device_cancel_propagates_instead_of_sto
 
     assert [frame["type"] for frame in socket.sent] == ["ask", "cancel"]
     assert socket.sent[1]["id"] == socket.sent[0]["id"]
+
+
+_CLICK: JsonObject = {
+    "pid": 412,
+    "expected_bundle_id": "invalid.atlas.test",
+    "window": 17,
+    "front_only": True,
+    "element": 6,
+    "snapshot": "before",
+}
+
+
+@pytest.mark.parametrize("method", ["apps.scroll", "apps.click"])
+@pytest.mark.parametrize("queued", [False, True], ids=["already-stopped", "stop-before-send"])
+async def test_stop_before_dispatch_sends_no_app_input(method: str, queued: bool) -> None:
+    socket = _RecordingSocket()
+    line = _SocketLine(cast(WebSocket, socket))
+    stopped = asyncio.Event()
+    params = {**_CLICK, "direction": "down", "amount": 3} if method == "apps.scroll" else _CLICK
+    with closing(connect()) as database:
+        devices = Devices(database)
+        devices.attach("here", name="Mac", platform="macos", connectors=["mac_apps"], line=line)
+        if queued:
+            # The tool checked the press. Stop runs before the separate task that writes the ask.
+            asyncio.get_running_loop().call_soon(stopped.set)
+        else:
+            stopped.set()
+        with pytest.raises(NotAnswered) as error:
+            await devices.ask(
+                "mac_apps", method, params, within_s=5, device_id="here", stopped=stopped
+            )
+
+    assert socket.sent == []
+    assert error.value.stopped and not error.value.asked
+
+
+async def test_stop_after_dispatch_cancels_the_click_without_replaying_it() -> None:
+    socket = _RecordingSocket()
+    line = _SocketLine(cast(WebSocket, socket))
+    other = _Line(answers=True)
+    stopped = asyncio.Event()
+    with closing(connect()) as database:
+        devices = Devices(database)
+        devices.attach("other", name="Other", platform="macos", connectors=["mac_apps"], line=other)
+        devices.attach("here", name="Mac", platform="macos", connectors=["mac_apps"], line=line)
+        asking = asyncio.create_task(
+            devices.ask("mac_apps", "apps.click", _CLICK, within_s=5, stopped=stopped)
+        )
+        await socket.asked.wait()
+        stopped.set()
+        with pytest.raises(NotAnswered) as error:
+            await asking
+
+    assert error.value.stopped and error.value.asked
+    assert [frame["type"] for frame in socket.sent] == ["ask", "cancel"]
+    assert socket.sent[0]["id"] == socket.sent[1]["id"]
+    assert not other.asked
+
+
+async def test_a_received_click_result_still_wins_a_simultaneous_stop() -> None:
+    stopped = asyncio.Event()
+
+    class Replying:
+        async def ask(self, method: str, params: JsonObject) -> JsonObject:
+            stopped.set()
+            return {"via": "ax_press"}
+
+    with closing(connect()) as database:
+        devices = Devices(database)
+        devices.attach(
+            "here", name="Mac", platform="macos", connectors=["mac_apps"], line=Replying()
+        )
+        reply = await devices.ask("mac_apps", "apps.click", _CLICK, within_s=5, stopped=stopped)
+
+    assert reply.result == {"via": "ax_press"}

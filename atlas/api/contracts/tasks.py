@@ -69,6 +69,16 @@ class TaskView(BaseModel):
     checkpoint: str = ""
     checkpoint_generation: int = 0
     steps: list[TaskStepView] = Field(default_factory=list[TaskStepView])
+    compose_message_id: int | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="The latest compose.submit message_id for this root task in task.list.",
+    )
+    pending_approval_ids: list[str] = Field(
+        default_factory=list[str],
+        exclude_if=lambda value: not value,
+        description="Pending cards this Compose task is waiting on, omitted when empty.",
+    )
     id: str
     session_id: str
     area: WorkArea | None = Field(

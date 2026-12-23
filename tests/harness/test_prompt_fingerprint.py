@@ -37,6 +37,7 @@ STATE_ONLY: dict[str, str] = {
     "atlas.tools.registry": "the tool declarations, fingerprinted as declared",
     "atlas.tools.declarations": "the tool declarations, fingerprinted as declared",
     "atlas.tools.added_fields": "what each run is offered beyond the declared parameters",
+    "atlas.tools.compose_control": "which tools a live press can use after prompt assembly",
     "atlas.tools.tool_context": "what a tool call is handed",
     "atlas.tools.research_and_lookups": "the research sources and lookups the profile is offered",
     "atlas.tools.skill_guides": "the profile's connectors and their guides",

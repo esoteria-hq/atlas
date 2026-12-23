@@ -2,6 +2,12 @@
 
 Compose, its selection identity, the capsule's look, light and clock, the press flow over another app and sounds. Moved from `desktop/AGENTS.md`.
 
+A fresh press outside Atlas can name the device where it began only if that computer has
+app or screen access enabled and the capture has an allowed app and picture. Reused context
+alone never enables control. An app grant continues its original session. Full-screen control
+requires the click in the main window. Its Stop button takes priority over progress, even if a
+meeting ends. Moving the pointer, pressing Command Shift Escape or locking the Mac ends control.
+
 Compose retains a native selection identity separately from writable insertion permission. A
 read-only browser highlight can be copied after the shortcut is released without granting any
 right to insert there; the helper checks the captured app, window, tab and focused element again.
@@ -19,13 +25,18 @@ follow-up replaces the old capture, with no lazy selection read or insertion tar
 (`docs/adr/2026-11-14-compose-carries-why-a-window-was-not-read.md`). `compose.submit` on main's own `/ws` connection
 (`docs/adr/2026-10-10-compose-runs-from-main-on-its-own-socket.md`; `compose/engine.ts`), then
 the sheet's working, answer and questions views (`CapsuleView`; the renderer's
-`ComposeViews.tsx`, plain text). Tab (another
-`GlobalKey`, held only while an answer that can be typed in shows) delivers through Dictate's
-`deliver`, with the capture's native target identity, once per answer: Tab is disarmed before
-anything is awaited (a held Tab the system repeats finds nothing to do), and an answer it could not
-put in comes back with its line and Copy and no Tab. Changed or unknown targets copy instead.
-The original capture and destination stay together through refinements and questions. Failed
-copying keeps the answer visible. Esc stops a run or closes, one layer a press; the key while Atlas works stops nothing and says "Still on your last ask."; a press while an answer
+`ComposeViews.tsx`, plain text). On Mac, Ask Atlas offers Type on a fresh listening press. Choosing it
+cancels the voice take and opens a blank, focusable prompt. The typed request can use the original
+permitted app, title, URL and selection. It drops any image and the write destination. Ask can
+already have captured a picture before the switch. A stale or signed-out prompt cannot submit.
+The answer names the available context and says when no screenshot was sent.
+
+An answer offers Insert or Replace on Mac only for an explicit `to_type: true` draft with an
+insertion target. A read-only answer, missing classification, pending approval, action or check-in
+never arms that key. Clicking the current draft or pressing Tab disarms the key before awaiting
+the capture. Both enter the [checked writer](dictate.md) once. An old click cannot apply a new
+draft. Lost focus or a changed selection never triggers automatic Copy. Other platforms retain
+the existing delivery and fallback through `compose/insert-draft.ts`. Esc stops a run or closes, one layer a press; the key while Atlas works stops nothing and says "Still on your last ask."; a press while an answer
 shows follows it up, and one that ends with no words (Esc, spoiled, four silent seconds, nothing
 heard) brings back what stood with only the cancel tone: an answer with no Tab and at least 20 s,
 a card with its 60 s afresh, questions with their clock as it was (`bringBack`, P-R201); a click elsewhere closes an answer; Tab never types an answer after a run
@@ -78,13 +89,17 @@ when Atlas's window takes focus; while questions stand main sends `compose:capsu
 page hides its say lines in place, `data-capsule-holds` in paper.css; a notice doesn't count;
 `docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md`;
 `compose/atlas-window.ts`, the bridge's `compose.onHeard`). The window takes them at once
-(`compose:taken`) and answers what they did (`compose:outcome`, a `HeardOutcome`): `acted` and
-`refused` are said as a notice (the success cue only for `acted`, `cancel` otherwise), `which` says
-'Two phrases match. Say one in full.' (both are on the page; P34), `sent` closes the capsule quietly, and
-`unhandled` runs as an ordinary press about Atlas's window. Words the window doesn't take within
+(`compose:taken`) and answers what they did through `compose:outcome`. A page command or refusal
+gets its short acknowledgement. An ambiguous phrase asks for a choice. An accepted question
+returns `following` and then `reply` under the same press ID. A plain `sent` with no reply to
+follow gets the check alone. Only an explicit `unhandled` falls back to an ordinary press about
+Atlas's window. Words the window doesn't take within
 1.5 s (loading, hung) run as an ordinary press, and the window, told their `takeBy`, never takes
 them after that; once taken, the capsule works until the answer comes, Esc dropping them in the
-window, and a window that never answers fails the press after 45 s. In the window
+window. The first outcome has 45 seconds. Once the window accepts an ask, main waits up to five
+minutes for its answer. A new press lets go of that reply and can address a waiting card without
+stopping the chat. Esc stops the matching chat turn if it is still active. A page lookup stays
+on its page after Esc. In the window
 (`app/shell/heard.ts`) the say phrases showing come first: words that are one exactly (case,
 punctuation, apostrophes and "please" aside) do what clicking it does, before any reading, so "Do
 it" on a person's page hands the promise over rather than being read as a yes. The say registry
@@ -140,8 +155,11 @@ message, or a correction while a run goes), the page ask (`PageAsk` wherever
 ask; live, a meeting, a person and a document), else a new chat (`startSession`, which goes to it, so the top bar's Back returns
 to the page). Each carries `on_screen`: the page's name (`screen-meta.tsx` `pageName`, the window
 title less "Atlas", else the section's label) and the lit card's id, kind and summary
-(`Actable.kind`, `summary`), cut to the engine's bounds; typed words never carry it. The outcome
-is `sent` with where it went, and main closes the capsule quietly. `unhandled` is left for a
+(`Actable.kind`, `summary`), cut to the engine's bounds. Typed words never carry it. The window
+submits the ask once. For a chat or a spoken starter, `store/spoken-reply.ts` follows the local
+reply ID and returns only the visible words. For a page, `usePageAsk` shares its answer with the
+capsule. These replies have no insertion target. A stopped or replaced turn cannot write over
+a later press. `unhandled` is left for a
 press the user stopped, words nothing can take now (Atlas not reached; no toast) and words handed
 over while the screen doesn't take the key. Main's own
 `compose.app_act` sends the words alone (a lit card, no phrases) for the capsule's card. Tested
@@ -190,7 +208,10 @@ passes the mouse through it to the app behind (`setIgnoreMouseEvents(true, { for
 the page says when the pointer crosses onto the sheet or the bar (`glass`), and main takes the mouse
 only there; a click outside is measured against those boxes.
 
-A press opens the capsule on the display of the window the user works in: the press-time check
+A Compose press samples the pointer once. The orb stays there while the user talks and the
+sheet grows above it, or below it near the top edge. The work area bounds the panel. Dictate
+and meetings keep their original position. If the front window is on another display, its
+display takes priority. A press opens on the display of the window the user works in: the press-time check
 asks the helper's `frontmost`, whose `window_bounds` is the window `capture` would picture
 (`Front` in `listening.ts`). A bead shown at key-down, before the helper answers, opens under the
 pointer and moves once it does (`CapsuleWindow.frontWindow`); a view that stood before the press
@@ -228,7 +249,7 @@ this computer. The foot's left holds one thing: Connect (the catalog's Connect c
 the Tab hint (on a Mac only with the capture's field), the ask-more hint (the
 first three answers, `answers_taught`), else the look. A click outside never closes an answer: it
 settles (Esc, Tab and ⌘J go back to the app, at least 20 s left). A follow-up looks again
-over another app, keeping the first context when the new capture saw nothing. An answer
+over another app. Mac writing never reuses the first destination after a failed recapture. An answer
 is written out whole within 600 ms (`REVEAL_MOST_MS`). Engine fields not in the contract yet are
 read once each in `compose/engine-fields.ts` (`to_type`, `visual`, `bigger`, `openable`) and
 `shared/time-options.ts`, and drawn only when present: Atlas's own small visual

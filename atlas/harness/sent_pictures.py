@@ -39,6 +39,14 @@ def of(session_id: str) -> Mapping[int, Sequence[Picture]]:
     return dict(_kept[session_id])
 
 
+def withdraw(frame: Picture) -> None:
+    """A privacy refusal must also exclude this exact frame from later presses."""
+    for messages in _kept.values():
+        for message_id, pictures in list(messages.items()):
+            if any(picture is frame for picture in pictures):
+                messages[message_id] = tuple(p for p in pictures if p is not frame)
+
+
 def forget(session_id: str) -> None:
     _kept.pop(session_id, None)
 

@@ -1,8 +1,8 @@
 // The helper's commands as Dictate, Compose and onboarding use them, typed over the client.
-import { composeBlocked, onlyTheName } from "../compose/never-look";
+import { composeBlocked, neverLookMatch, onlyTheName } from "../compose/never-look";
 import { type KeyChoices, helperChord } from "../../shared/keys";
 import { isFiniteNumber, isRecord } from "../../shared/narrow";
-import type { ComposePicture } from "../../contract/generated";
+import type { ComposePicture, ComposeWindow } from "../../contract/generated";
 import type { Bounds, Capture, ComposeHelper } from "../compose/controller";
 import type { InsertResult, PasteResult } from "../dictate/take";
 import type { Front } from "../listening";
@@ -141,7 +141,13 @@ export class Helper implements ComposeHelper {
   }
 
   request(request: HelperRequest): Promise<HelperReply> {
-    return this.client.request(request);
+    const pending = this.client.request(request);
+    if (!request.cmd.startsWith("app-")) return pending;
+    // Apps use raw commands. Refresh the same status as typing, leaving the refusal intact.
+    return pending.then((reply) => {
+      if (!reply.ok && reply.error === "accessibility_denied") this.accessibilityDenied();
+      return reply;
+    });
   }
 
   suspendKeys(on: boolean): Promise<HelperReply> {
@@ -156,11 +162,12 @@ export class Helper implements ComposeHelper {
     return this.client.keysArmed;
   }
 
-  /** Fails open: a broken probe must not stop dictation. */
-  async secureInputOn(): Promise<boolean> {
+  /** Mac writing requires an explicit all-clear. Other platforms may lack a helper. */
+  async secureInputOn(requireAnswer = false): Promise<boolean> {
     const reply = await this.client.request({ cmd: "secure-input" });
     if (reply.ok && typeof reply["screen_recording"] === "boolean")
       this.screenRecording({ allowed: reply["screen_recording"], source: "preflight" });
+    if (requireAnswer) return !reply.ok || reply["enabled"] !== false;
     return reply.ok && reply["enabled"] === true;
   }
 
@@ -197,6 +204,78 @@ export class Helper implements ComposeHelper {
   /** Asks macOS to make app `pid` active (a Mac only); whether the helper took the request. */
   async activate(pid: number): Promise<boolean> {
     return (await this.client.request({ cmd: "activate", pid })).ok;
+  }
+
+  /** An opaque field reference only. No screen or text travels back with it. */
+  async captureWriting(): Promise<{
+    target: string;
+    app: string;
+    bundle: string;
+    selection: boolean;
+  } | null> {
+    const reply = await this.client.request({ cmd: "capture-writing", blocked: composeBlocked() });
+    if (!reply.ok) {
+      if (reply.error === "accessibility_denied") this.accessibilityDenied();
+      return null;
+    }
+    const { app, bundle_id: bundle, target, has_selection: selection } = reply;
+    if (
+      typeof app !== "string" ||
+      !app.trim() ||
+      typeof bundle !== "string" ||
+      !bundle.trim() ||
+      typeof target !== "string" ||
+      !target.trim() ||
+      typeof selection !== "boolean" ||
+      reply["no_image"] !== undefined ||
+      neverLookMatch({ app, bundleId: bundle })
+    )
+      return null;
+    return { app, bundle, target, selection };
+  }
+
+  async writeText(
+    target: string,
+    text: string,
+  ): Promise<
+    { kind: "written"; receipt: string } | { kind: "changed" | "unavailable" | "uncertain" }
+  > {
+    const reply = await this.client.request({
+      cmd: "write-text",
+      target,
+      text,
+      blocked: composeBlocked(),
+    });
+    if (reply.ok) {
+      const receipt = reply["receipt"];
+      if (typeof receipt === "string" && receipt.trim()) return { kind: "written", receipt };
+    } else {
+      if (reply.error === "target_changed") return { kind: "changed" };
+      if (reply.error === "accessibility_denied") this.accessibilityDenied();
+      if (
+        [
+          "accessibility_denied",
+          "not_insertable",
+          "unknown_command",
+          "helper_missing",
+          "bad_request",
+        ].includes(reply.error)
+      )
+        return { kind: "unavailable" };
+    }
+    // A lost reply may follow a successful edit. It must never trigger a second write.
+    return { kind: "uncertain" };
+  }
+
+  async undoWriting(receipt: string): Promise<"restored" | "changed" | "uncertain"> {
+    const reply = await this.client.request({
+      cmd: "undo-writing",
+      receipt,
+      blocked: composeBlocked(),
+    });
+    if (reply.ok && reply["restored"] === true) return "restored";
+    if (!reply.ok && reply.error === "target_changed") return "changed";
+    return "uncertain";
   }
 
   async insertText({ text, target }: { text: string; target?: string }): Promise<InsertResult> {
@@ -264,9 +343,11 @@ export class Helper implements ComposeHelper {
       const image = reply["image"];
       if (isPicture(image)) {
         const bounds = reply["bounds"];
+        const frontWindow = capturedWindow(reply);
         capture.picture = {
           kind: "image",
-          image,
+          image: { media_type: image.media_type, data: image.data },
+          ...(frontWindow && { frontWindow }),
           ...(isBounds(bounds) && { bounds: this.points ? this.points.rect(bounds) : bounds }),
         };
       }
@@ -328,10 +409,30 @@ function isBounds(value: unknown): value is Bounds {
   );
 }
 
+/** A partial or incompatible native identity must leave an otherwise usable picture alone. */
+function capturedWindow(reply: Record<string, unknown>): ComposeWindow | undefined {
+  const { pid, window_id: windowId, bundle_id: bundleId } = reply;
+  if (
+    !isFiniteNumber(pid) ||
+    !Number.isInteger(pid) ||
+    pid <= 0 ||
+    pid > 2_147_483_647 ||
+    !isFiniteNumber(windowId) ||
+    !Number.isInteger(windowId) ||
+    windowId <= 0 ||
+    windowId > 4_294_967_295 ||
+    typeof bundleId !== "string" ||
+    !/^[A-Za-z0-9.-]{1,256}$/.test(bundleId)
+  )
+    return undefined;
+  return { pid, window_id: windowId, bundle_id: bundleId };
+}
+
 function isPicture(value: unknown): value is ComposePicture {
   return (
     isRecord(value) &&
     (value["media_type"] === "image/jpeg" || value["media_type"] === "image/png") &&
-    typeof value["data"] === "string"
+    typeof value["data"] === "string" &&
+    value["data"].trim().length > 0
   );
 }

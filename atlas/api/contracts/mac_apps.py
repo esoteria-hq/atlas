@@ -147,6 +147,8 @@ class AppsStateParams(AppTargetParams):
     With `menus`, the menu bar's items too. No `window`: the app's focused window, else its
     first."""
 
+    front_only: bool | None = None
+    check_scroll_support: bool | None = None
     window: int | None = None
     menus: bool | None = None
 
@@ -162,6 +164,7 @@ class AppsStateResult(BaseModel):
     elements: list[AppElement] = Field(
         description="In reading order, a parent before its children, at most 400."
     )
+    front_scroll_supported: bool | None = Field(default=None, strict=True)
     focused: int | None = None
     truncated: bool = Field(description="The walk stopped short of the whole tree.")
 
@@ -198,6 +201,7 @@ class AppActed(BaseModel):
 
 
 class AppsClickParams(AppTargetParams):
+    front_only: bool | None = None
     window: int | None = None
     element: int | None = None
     snapshot: str | None = None
@@ -239,6 +243,7 @@ type ScrollDirection = Literal["up", "down", "left", "right"]
 class AppsScrollParams(AppTargetParams):
     """`amount` steps (3 when null), each a tenth of the scroll area's visible size."""
 
+    front_only: bool | None = None
     window: int | None = None
     element: int | None = None
     snapshot: str | None = None

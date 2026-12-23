@@ -11,6 +11,9 @@ import { DictateGesture } from "../hotkeys";
 import { type ComposeOnMic, dictateHears } from "../one-mic";
 import { createElectronClipboard } from "./clipboard";
 import type { PasteKey } from "./deliver";
+import { Writing } from "./writing";
+import { signInOf } from "../whose-sign-in";
+import { polishDictation } from "../writing-preferences";
 import { TakeController } from "./take";
 import { voiceOpener } from "./voice";
 
@@ -29,6 +32,19 @@ export function startDictate(shared: {
   teach?: Teaching;
 }): Dictate {
   const controller: TakeController = new TakeController({
+    ...(process.platform === "darwin" && {
+      writing: new Writing({
+        helper: shared.helper,
+        capsule: shared.capsule,
+        escape: shared.escape,
+        clipboard: electronClipboard,
+        polish: polishDictation,
+        identity: () => {
+          const connection = readConnection();
+          return connection?.token ? signInOf(connection) : null;
+        },
+      }),
+    }),
     helper: shared.helper,
     capsule: shared.capsule,
     openVoice: voiceOpener(readConnection),

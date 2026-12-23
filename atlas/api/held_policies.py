@@ -224,8 +224,7 @@ MAC_APP = KindPolicy(
     always_allow=lambda database, card, now: mac_app_cards.always_allow(database, card, now=now),
     always_allowed=lambda _database, card: mac_app_cards.always_allowed(card),
 )
-# Foreground full-screen control is granted per task in chat only: never Always allow across
-# sessions.
+# Screen control lasts one user request in chat or Compose. No Always allow.
 SCREEN_CONTROL = KindPolicy(
     title=lambda _card, _view, _does: screen_lease.title(),
     yes=YesWords(beside_always=ALLOW, alone=ALLOW),

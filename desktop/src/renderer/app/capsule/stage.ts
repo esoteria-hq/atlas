@@ -7,6 +7,7 @@ import {
   CLOSE_FAST_MS,
   CLOSE_WITH_SHEET_MS,
 } from "../../../shared/capsule-pace";
+import { hasSheet } from "../../../shared/capsule-place";
 import { useTimer } from "../../lib/timers";
 
 export type Shown = Exclude<CapsuleView, { kind: "hidden" }>;
@@ -16,18 +17,9 @@ export type Stage =
   | { kind: "closing"; view: Shown; withSheet: boolean; fast: boolean }
   | { kind: "parked"; view: Shown };
 
-export function hasSheet(view: Shown): boolean {
-  return (
-    view.kind === "meeting-offer" ||
-    view.kind === "answer" ||
-    view.kind === "questions" ||
-    view.kind === "point-ask" ||
-    (view.kind === "listening" && Boolean(view.under))
-  );
-}
-
 export const isBead = (view: Shown): boolean =>
   (view.kind === "listening" && view.bead === true) ||
+  (view.kind === "writing" && hasSheet(view)) ||
   view.kind === "answer" ||
   view.kind === "questions" ||
   view.kind === "meeting-offer";
@@ -75,15 +67,20 @@ export function useStage(): {
     setUnfurling(false);
     if (was.kind === "parked" || (next.closing && was.kind === "closing")) return;
     closeTimer.cancel();
+    // Once the receipt leaves, retain neither the words nor a live Undo key.
+    const parked: Stage = {
+      kind: "parked",
+      view: was.view.kind === "writing" ? { kind: "done", words: null } : was.view,
+    };
     if (!next.closing) {
-      enter({ kind: "parked", view: was.view });
+      enter(parked);
       return;
     }
     const withSheet = hasSheet(was.view);
     const fast = next.closing === "fast";
     enter({ kind: "closing", view: was.view, withSheet, fast });
     closeTimer.start(fast ? CLOSE_FAST_MS : withSheet ? CLOSE_WITH_SHEET_MS : CLOSE_ALONE_MS, () =>
-      enter({ kind: "parked", view: was.view }),
+      enter(parked),
     );
   };
   return { stage, opening, unfurling, hear };

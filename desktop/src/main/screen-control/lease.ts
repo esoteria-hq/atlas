@@ -26,6 +26,14 @@ export interface ScreenLease {
   summary?: string;
 }
 
+/** What the latest look on a lease saw. `helperChecks`: the helper compares the screen itself. */
+export interface ScreenObservation {
+  id: string;
+  helperChecks: boolean;
+  /** The front app's pid when the helper can't compare; null when no app was in front. */
+  frontPid: number | null;
+}
+
 interface ScreenLeaseManagerPorts {
   now?: () => number;
   onStateChange?: (lease: ScreenLease | null) => void;
@@ -37,6 +45,7 @@ const MAX_ABORTED_HISTORY = 64;
 
 export class ScreenLeaseManager {
   private current: ScreenLease | null = null;
+  private latest: { leaseId: string; seen: ScreenObservation } | null = null;
   private expiryTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly aborted = new Map<string, ScreenAbortReason>();
   private readonly now: () => number;
@@ -118,8 +127,8 @@ export class ScreenLeaseManager {
   resume(params: ScreenLeaseResumeParams): ScreenLeaseStateResult {
     const lease = this.requireLive(params.lease_id);
     if (lease.suspended) {
-      lease.suspended = false;
-      this.ports.onStateChange?.({ ...lease });
+      this.current = { ...lease, suspended: false };
+      this.ports.onStateChange?.({ ...this.current });
     }
     return {
       lease_id: lease.leaseId,
@@ -149,6 +158,31 @@ export class ScreenLeaseManager {
     this.ports.onStateChange?.(null);
     this.ports.onAbort?.(leaseId, reason);
     return true;
+  }
+
+  /** Recheck after asynchronous work. Even a brief pause invalidates earlier observations. */
+  checkpoint(leaseId: string): () => void {
+    this.validateActive(leaseId);
+    const active = this.current;
+    return () => {
+      this.validateActive(leaseId);
+      if (this.current !== active)
+        throw new DeviceRefused(
+          "lease_expired",
+          "Screen control changed. Look again before acting.",
+        );
+    };
+  }
+
+  /** Keep only the newest look: null as one starts, so a failed look leaves none to act on. */
+  observe(leaseId: string, seen: ScreenObservation | null): void {
+    this.latest = seen && { leaseId, seen };
+  }
+
+  /** The look `observationId` names, when it is the newest on this lease. */
+  observed(leaseId: string, observationId: string): ScreenObservation | null {
+    const latest = this.latest;
+    return latest?.leaseId === leaseId && latest.seen.id === observationId ? latest.seen : null;
   }
 
   /** Enforce an active (non-suspended, non-expired, non-aborted) lease for foreground actions. */

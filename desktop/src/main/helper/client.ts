@@ -282,6 +282,16 @@ function keyEvent(line: Record<string, unknown>): KeyEvent | undefined {
 function screenInputEvent(line: Record<string, unknown>): ScreenInputEvent | undefined {
   if (line.event !== "screen.input") return undefined;
   const synthetic = line.synthetic === true ? true : undefined;
+  if (line.kind === "watch_lost") return { event: "screen.input", kind: line.kind };
+  if (line.kind === "scroll" || line.kind === "drag")
+    return {
+      event: "screen.input",
+      kind: line.kind,
+      ...(line.kind === "drag" && typeof line.x === "number" && typeof line.y === "number"
+        ? { x: line.x, y: line.y }
+        : {}),
+      ...(synthetic ? { synthetic } : {}),
+    };
   if (
     (line.kind === "move" || line.kind === "click" || line.kind === "mouse") &&
     typeof line.x === "number" &&
@@ -289,7 +299,8 @@ function screenInputEvent(line: Record<string, unknown>): ScreenInputEvent | und
   ) {
     return {
       event: "screen.input",
-      kind: line.kind === "mouse" ? "move" : line.kind,
+      // Older helpers report both motion and clicks as "mouse". Yield on either.
+      kind: line.kind === "mouse" ? "click" : line.kind,
       x: line.x,
       y: line.y,
       ...(synthetic ? { synthetic } : {}),

@@ -20,6 +20,7 @@ export function saidLine(said) {
         return `asked: ${said.notice ?? "confirming on the card; the capsule closed"}`;
       }
       const into = SENT_INTO[said.outcome.to] ?? said.outcome.to;
+      if (said.following) return `sent: into ${into ?? "a new chat"}; awaiting the reply in the capsule`;
       return `${said.outcome.kind}: ${said.notice ?? `into ${into}; the capsule closed`}`;
     }
     case "press":

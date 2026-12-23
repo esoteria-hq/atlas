@@ -376,7 +376,7 @@ _MAC_FILE_CHANGES = (
     "CopyToCloudComputer",
 )
 
-# A chat's userComputerUse Subagent's alone
+# A chat's userComputerUse Subagent and a live Compose press on its own device.
 # (docs/adr/2026-10-30-atlas-drives-apps-on-the-users-computer-through-the-helper.md).
 USERS_APPS = "mac_apps"
 USERS_SCREEN_CONTROL = "mac_screen_control"
@@ -469,6 +469,7 @@ _TOOLSETS: dict[str, tuple[str, ...]] = {
     # (docs/adr/2026-10-30-atlas-coordinates-and-delegates-past-two-rounds.md,
     # docs/adr/2026-11-04-compose-works-without-the-cloud-computer.md).
     "compose": (
+        *_DRIVES_THE_USERS_COMPUTER,
         *(
             name
             for name in _READS_WITHOUT_FORM

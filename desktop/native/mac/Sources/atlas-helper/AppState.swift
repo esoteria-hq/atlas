@@ -27,12 +27,15 @@ enum AppState {
 
     /// The reply: the app, the window and the canvas scale, every window on screen, a new
     /// `snapshot` and its `elements` in reading order (a parent before its children).
-    static func read(pid: pid_t, window id: Int?, menus: Bool) throws -> [String: Any] {
+    static func read(pid: pid_t, window id: Int?, menus: Bool, frontOnly: Bool = false)
+        throws -> [String: Any]
+    {
         let app = try AppTarget.app(pid)
         let appElement = Accessibility.application(pid)
         // Electron builds its tree only when asked; Chromium and Cocoa ignore the attribute.
         AXUIElementSetAttributeValue(appElement, "AXManualAccessibility" as CFString, kCFBooleanTrue)
         let window = try AppWindow.resolve(pid: pid, id: id)
+        if frontOnly { try window.requireFront(pid) }
         var walk = walkWindow(window)
         if isHollowTree(walk.listed) {
             // CEF/Chromium apps (e.g. Spotify) ignore AXManualAccessibility and only populate
@@ -52,14 +55,16 @@ enum AppState {
         if menus, let menuBar = Accessibility.element(appElement, kAXMenuBarAttribute) {
             walk.visit(menuBar, parent: nil, depth: 0, inMenu: true)
         }
-        let snapshot = AppSnapshots.save(pid: pid, elements: walk.handles)
+        if frontOnly { try window.requireFront(pid) }
+        let snapshot = AppSnapshots.save(pid: pid, window: window, elements: walk.handles)
         var reply: [String: Any] = [
             "ok": true, "app": AppTarget.describe(app), "window": window.described,
             "scale": window.scale, "windows": AppWindow.all(pid: pid).map(\.described),
             "snapshot": snapshot, "elements": walk.listed, "truncated": walk.truncated,
         ]
+        if frontOnly { reply["front_scroll_supported"] = true }
         if let focused = Accessibility.element(appElement, kAXFocusedUIElementAttribute),
-            let index = walk.handles.firstIndex(where: { CFEqual($0, focused) })
+            let index = walk.handles.firstIndex(where: { CFEqual($0.element, focused) })
         {
             reply["focused"] = index
         }
@@ -86,7 +91,7 @@ enum AppState {
     private struct Walk {
         let window: AppWindow
         let deadline: Date
-        var handles: [AXUIElement] = []
+        var handles: [ObservedElement] = []
         var listed: [[String: Any]] = []
         var visited = 0
         var truncated = false
@@ -125,7 +130,7 @@ enum AppState {
                 if let parent { fields["parent"] = parent }
                 fields["id"] = handles.count
                 childParent = handles.count
-                handles.append(element)
+                handles.append(ObservedElement(element, values: values))
                 listed.append(fields)
             }
             guard depth < maxDepth else { return }
@@ -162,12 +167,19 @@ enum AppState {
         // A password field's value is never read.
         if subrole != "AXSecureTextField", let value = values[kAXValueAttribute] {
             if let text = value as? String, !text.isEmpty { fields["value"] = clip(text) }
-            if let number = value as? NSNumber { fields["value"] = number }
+            if let number = value as? NSNumber {
+                if CFGetTypeID(number) == CFBooleanGetTypeID() {
+                    // The desktop accepts numeric AX values, including checkbox and switch state.
+                    fields["value"] = number.intValue
+                } else {
+                    fields["value"] = number
+                }
+            }
         }
         if values[kAXValueAttribute] != nil, settable(element, kAXValueAttribute) {
             fields["settable"] = true
         }
-        if (values[kAXEnabledAttribute] as? Bool) == false { fields["enabled"] = false }
+        if let enabled = values[kAXEnabledAttribute] as? Bool { fields["enabled"] = enabled }
         if (values[kAXFocusedAttribute] as? Bool) == true { fields["focused"] = true }
         if (values[kAXSelectedAttribute] as? Bool) == true { fields["selected"] = true }
         if let frame { fields["frame"] = window.canvasRect(frame) }
@@ -195,26 +207,85 @@ enum AppState {
 
 /// Each app's latest `app-state`: the elements its ids name. A newer state for the app replaces it.
 enum AppSnapshots {
-    private static var latest: [pid_t: (token: String, elements: [AXUIElement])] = [:]
+    private struct Snapshot {
+        let token: String
+        let window: AppWindow
+        let elements: [ObservedElement]
+    }
 
-    static func save(pid: pid_t, elements: [AXUIElement]) -> String {
+    private static var latest: [pid_t: Snapshot] = [:]
+
+    static func save(pid: pid_t, window: AppWindow, elements: [ObservedElement]) -> String {
         latest = latest.filter { NSRunningApplication(processIdentifier: $0.key) != nil }
         let token = String(UUID().uuidString.prefix(8)).lowercased()
-        latest[pid] = (token, elements)
+        latest[pid] = Snapshot(token: token, window: window, elements: elements)
         return token
     }
 
     /// `snapshot_expired` for a state that isn't the app's latest, `element_not_found` for an id
     /// outside it or an element the app has since removed.
     static func element(pid: pid_t, snapshot: String, id: Int) throws -> AXUIElement {
+        let saved = try checked(pid: pid, snapshot: snapshot, id: id)
+        return saved.elements[id].element
+    }
+
+    /// An AX press must still address the actual window and control that were observed.
+    static func pressTarget(pid: pid_t, window: Int?, snapshot: String, id: Int) throws
+        -> (element: AXUIElement, window: AppWindow)
+    {
+        let saved = try checked(pid: pid, snapshot: snapshot, id: id)
+        if let window, window != Int(saved.window.number) { throw Refusal("window_not_found") }
+        guard Accessibility.string(saved.window.element, kAXTitleAttribute) == saved.window.title,
+            Accessibility.string(saved.window.element, kAXSubroleAttribute) == saved.window.subrole
+        else { throw Refusal("snapshot_expired") }
+        let observed = saved.elements[id]
+        try observed.validatePress(in: saved.window, strict: window != nil)
+        return (observed.element, saved.window)
+    }
+
+    /// A voice scroll must still have the very same window, scroll area and vertical bar.
+    /// Cocoa scroll areas can omit AXEnabled. The bar itself must be enabled and unchanged.
+    static func scrollTarget(pid: pid_t, window: Int, snapshot: String, id: Int) throws
+        -> (area: AXUIElement, bar: AXUIElement, window: AppWindow)
+    {
+        let saved = try checked(pid: pid, snapshot: snapshot, id: id)
+        let observed = saved.elements[id]
+        let area = observed.element
+        guard window == Int(saved.window.number),
+            Accessibility.string(area, kAXRoleAttribute) == kAXScrollAreaRole,
+            let owner = Accessibility.element(area, kAXWindowAttribute),
+            CFEqual(owner, saved.window.element),
+            (Accessibility.value(area, kAXEnabledAttribute) as? Bool) != false,
+            let bar = Accessibility.element(area, kAXVerticalScrollBarAttribute),
+            let index = saved.elements.firstIndex(where: { CFEqual($0.element, bar) })
+        else { throw Refusal("snapshot_expired") }
+        try observed.validatePress(in: saved.window, strict: false)
+        let target = try pressTarget(pid: pid, window: window, snapshot: snapshot, id: index)
+        return (area, target.element, target.window)
+    }
+
+    /// Requests are serialized. Retire the observation before any scroll write, even one
+    /// for which the result may never reach the caller.
+    static func consumeScroll(pid: pid_t, snapshot: String) throws {
+        guard latest[pid]?.token == snapshot else { throw Refusal("snapshot_expired") }
+        latest.removeValue(forKey: pid)
+    }
+
+    private static func checked(pid: pid_t, snapshot: String, id: Int) throws -> Snapshot {
         guard let saved = latest[pid], saved.token == snapshot else {
             throw Refusal("snapshot_expired")
         }
         guard saved.elements.indices.contains(id) else { throw Refusal("element_not_found") }
-        let element = saved.elements[id]
+        let window = saved.window
+        // The action goes to the element itself, so another window at the same frame is no doubt
+        // here. A spoken control, which must own its window, asks `requireFront` as well.
+        guard let frame = Accessibility.frame(window.element), frame == window.frame,
+            WindowPicture.windowNumber(pid: pid, frame: frame) == window.number
+        else { throw Refusal("snapshot_expired") }
+        let element = saved.elements[id].element
         var role: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &role) == .success
         else { throw Refusal("element_not_found") }
-        return element
+        return saved
     }
 }

@@ -108,3 +108,19 @@ describe("capsule Point and Chat", () => {
     expect(pressed().at(-1)).toEqual({ kind: "point-repick" });
   });
 });
+
+it("switches Ask Atlas to a plain, focused prompt, scoped to one listening press", async () => {
+  const { view, user, pressed } = openCapsule();
+  view({ kind: "listening", canPoint: true, typeId: "first" });
+  await user.click(screen.getByRole("button", { name: "Type" }));
+  expect(pressed()).toContainEqual({ kind: "type-start", id: "first" });
+  view({ kind: "point-ask", typeId: "first" });
+  expect(screen.queryByText("Pick again")).toBeNull();
+  expect(screen.getByRole("textbox", { name: "Ask Atlas" })).toHaveFocus();
+  await user.keyboard("Explain this{Enter}");
+  expect(pressed()).toContainEqual({ kind: "point-submit", text: "Explain this", id: "first" });
+  view({ kind: "point-ask", typeId: "second" });
+  expect(screen.getByRole("textbox")).toHaveValue("");
+  await user.click(screen.getByRole("button", { name: "Close" }));
+  expect(pressed()).toContainEqual({ kind: "type-cancel", id: "second" });
+});

@@ -607,6 +607,10 @@ export interface OfferCardBody {
 export interface AutoReviewCardBody {
   kind: "auto_review.action";
   auto_review: AutoReviewBlock;
+  /** The press that proposed this click will report a fresh observation after it. */
+  resumes_voice_click?: boolean;
+  /** macOS denied Accessibility during this failed named voice click. */
+  mac_accessibility_denied?: boolean;
 }
 
 /** The Mac app Atlas asks to use on a mac_app.use card. */
@@ -4997,11 +5001,21 @@ export interface ComposeScreen {
   unseen?: "private" | "never_look" | null;
 }
 
+/** Native identity of the captured window for the lifetime of this desktop press only. */
+export interface ComposeWindow {
+  pid: number;
+  window_id: number;
+  bundle_id: string;
+}
+
 export interface ComposeSubmitParams {
   request_key?: string | null;
   /** What the user said, as transcribed. */
   instruction: string;
   screen: ComposeScreen;
+  front_window?: ComposeWindow | null;
+  /** The desktop that captured this press. Without it no app or screen control is available. */
+  device_id?: string | null;
 }
 
 /**
@@ -9481,6 +9495,8 @@ export interface AppTargetParams {
 export interface AppsStateParams {
   pid: Pid;
   expected_bundle_id?: string | null;
+  front_only?: boolean | null;
+  check_scroll_support?: boolean | null;
   window?: number | null;
   menus?: boolean | null;
 }
@@ -9494,6 +9510,7 @@ export interface AppsStateResult {
   snapshot: string;
   /** In reading order, a parent before its children, at most 400. */
   elements: AppElement[];
+  front_scroll_supported?: boolean | null;
   focused?: number | null;
   /** The walk stopped short of the whole tree. */
   truncated: boolean;
@@ -9528,6 +9545,7 @@ export interface AppActed {
 export interface AppsClickParams {
   pid: Pid;
   expected_bundle_id?: string | null;
+  front_only?: boolean | null;
   window?: number | null;
   element?: number | null;
   snapshot?: string | null;
@@ -9569,6 +9587,7 @@ export type ScrollDirection = "up" | "down" | "left" | "right";
 export interface AppsScrollParams {
   pid: Pid;
   expected_bundle_id?: string | null;
+  front_only?: boolean | null;
   window?: number | null;
   element?: number | null;
   snapshot?: string | null;
@@ -16327,6 +16346,10 @@ export interface TaskView {
   checkpoint?: string;
   checkpoint_generation?: number;
   steps?: TaskStepView[];
+  /** The latest compose.submit message_id for this root task in task.list. */
+  compose_message_id?: number | null;
+  /** Pending cards this Compose task is waiting on, omitted when empty. */
+  pending_approval_ids?: string[];
   id: string;
   session_id: string;
   /** The work area of the chat it works in, a Subagent's its chat's; null for none. */

@@ -14,7 +14,7 @@ import type {
 import { type DeviceHandlers, DeviceRefused } from "../device/asks";
 import type { HelperRequest } from "../helper/client";
 import type { HelperReply } from "../helper/protocol";
-import type { ScreenLeaseManager } from "./lease";
+import type { ScreenLeaseManager, ScreenObservation } from "./lease";
 
 export type ScreenActionMethod = Extract<
   keyof DeviceMethods,
@@ -40,7 +40,8 @@ export interface AtlasWindowState {
 }
 
 interface ScreenHandlerPorts {
-  leases: Pick<ScreenLeaseManager, "validateActive">;
+  leases: Pick<ScreenLeaseManager, "checkpoint" | "abort" | "observe" | "observed">;
+  ready?: () => boolean;
   helper: ScreenHelper;
   windows: AtlasWindowState;
   noteSyntheticPointer?: (x: number, y: number) => void;
@@ -71,6 +72,10 @@ const REFUSALS: Record<string, [DeviceRefusalCode, string]> = {
   screen_recording_denied: [
     "screen_recording_denied",
     `This computer doesn't let Atlas see the screen yet: in ${SETTINGS}, turn on Atlas under Screen Recording, then reopen Atlas.`,
+  ],
+  target_changed: [
+    "changed",
+    "The app or window there changed since Atlas looked at the screen, so it stopped. Some of the input may already have been sent: look at the screen again before acting.",
   ],
   bad_request: ["bad_request", "That foreground screen request was malformed."],
   unknown_key: ["bad_request", "That isn't a key Atlas can press."],
@@ -156,7 +161,13 @@ function asRect(value: unknown): ScreenRect | null {
     typeof value["x"] === "number" &&
     typeof value["y"] === "number" &&
     typeof value["width"] === "number" &&
-    typeof value["height"] === "number"
+    typeof value["height"] === "number" &&
+    Number.isFinite(value["x"]) &&
+    Number.isFinite(value["y"]) &&
+    Number.isFinite(value["width"]) &&
+    Number.isFinite(value["height"]) &&
+    value["width"] > 0 &&
+    value["height"] > 0
   ) {
     return { x: value["x"], y: value["y"], width: value["width"], height: value["height"] };
   }
@@ -177,6 +188,12 @@ function readScreenshot(
     typeof reply["width"] !== "number" ||
     typeof reply["height"] !== "number" ||
     typeof reply["scale"] !== "number" ||
+    !Number.isFinite(reply["scale"]) ||
+    reply["scale"] <= 0 ||
+    !Number.isSafeInteger(reply["width"]) ||
+    !Number.isSafeInteger(reply["height"]) ||
+    reply["width"] <= 0 ||
+    reply["height"] <= 0 ||
     !bounds
   ) {
     throw new DeviceRefused(
@@ -184,9 +201,13 @@ function readScreenshot(
       "Atlas's helper answered screen-screenshot in an unknown shape.",
     );
   }
-  const helperExcluded = Array.isArray(reply["excluded_rects"])
-    ? reply["excluded_rects"].map(asRect).filter((rect): rect is ScreenRect => rect !== null)
-    : null;
+  const masks = reply["excluded_rects"];
+  if (masks !== undefined && !Array.isArray(masks)) throw mapRefusal("capture_failed");
+  const helperExcluded = masks?.map((value: unknown) => {
+    const rect = asRect(value);
+    if (!rect) throw mapRefusal("capture_failed");
+    return rect;
+  });
   return {
     observation_id:
       typeof reply["observation_id"] === "string" && reply["observation_id"]
@@ -228,9 +249,30 @@ export function createScreenControlHandlers(
   const atlasPid = ports.atlasPid ?? process.pid;
   const nextObservationId = ports.newObservationId ?? (() => randomUUID());
 
-  const callHelper = async (request: HelperRequest): Promise<Record<string, unknown>> => {
+  const checkpoint = (leaseId: string, signal?: AbortSignal) => {
+    const check = ports.leases.checkpoint(leaseId);
+    if (ports.ready && !ports.ready())
+      throw new DeviceRefused("locked", "Waiting for the computer's input monitor.");
+    return () => {
+      check();
+      if (signal?.aborted) throw mapRefusal("user_aborted");
+    };
+  };
+
+  const callHelper = async (
+    check: () => void,
+    request: HelperRequest,
+  ): Promise<Record<string, unknown>> => {
+    check();
     const reply = await ports.helper.request(request);
-    if (!reply.ok) throw mapRefusal(reply.error);
+    check();
+    if (!reply.ok) {
+      if (reply.error === "accessibility_denied" || reply.error === "screen_recording_denied")
+        ports.leases.abort("disconnect");
+      // The helper refuses everything from here on, so the border and Stop must not stay up.
+      if (reply.error === "user_aborted") ports.leases.abort("physical_input");
+      throw mapRefusal(reply.error);
+    }
     return reply;
   };
 
@@ -251,7 +293,7 @@ export function createScreenControlHandlers(
     return ports.windows.isAnyFocused() || pointInAnyRect(x, y, onTop);
   };
 
-  const guardPoint = async (x: number, y: number): Promise<void> => {
+  const guardPoint = async (check: () => void, x: number, y: number): Promise<void> => {
     const visible = ports.windows.visibleRects();
     if (!pointInAnyRect(x, y, visible)) return;
     if (pointHitsKnownTopAtlas(x, y, visible)) refuseAtlasPoint();
@@ -259,12 +301,20 @@ export function createScreenControlHandlers(
     // Confirm the topmost window via live hit-test, failing closed if Atlas or unknown.
     let hit: ScreenHitTestResult | null = null;
     try {
-      const reply = await callHelper({ cmd: "screen-hit-test", x, y });
+      const reply = await callHelper(check, { cmd: "screen-hit-test", x, y });
       hit = readHitTest(reply, atlasPid);
-    } catch {
+    } catch (error) {
+      if (error instanceof DeviceRefused && error.code !== "failed") throw error;
       refuseAtlasPoint();
     }
     if (hit === null || hit.is_atlas || hit.pid === null) refuseAtlasPoint();
+  };
+
+  const guardDispatch = (check: () => void, ...points: { x: number; y: number }[]): void => {
+    check();
+    const visible = ports.windows.visibleRects();
+    for (const point of points)
+      if (pointHitsKnownTopAtlas(point.x, point.y, visible)) refuseAtlasPoint();
   };
 
   const guardKeyboard = (): void => {
@@ -276,81 +326,148 @@ export function createScreenControlHandlers(
     }
   };
 
+  const frontPid = async (check: () => void): Promise<number | null> => {
+    check();
+    const reply = await ports.helper.request({ cmd: "frontmost" });
+    check();
+    return reply.ok && typeof reply["pid"] === "number" ? reply["pid"] : null;
+  };
+
+  /** Input acts only on the newest look. A helper that can compare the screen is told which. */
+  const seenIn = (params: { lease_id: string; observation_id: string }) => {
+    const seen = ports.leases.observed(params.lease_id, params.observation_id);
+    if (!seen) throw mapRefusal("target_changed");
+    return { seen, sent: seen.helperChecks ? { observation_id: seen.id } : {} };
+  };
+
+  const guardFront = async (check: () => void, seen: ScreenObservation): Promise<void> => {
+    if (!seen.helperChecks && (await frontPid(check)) !== seen.frontPid)
+      throw mapRefusal("target_changed");
+  };
+
   return {
-    "screen.screenshot": async (params) => {
-      ports.leases.validateActive(params.lease_id);
-      const excluded = [...ports.windows.visibleRects(), ...(params.atlas_rects ?? [])];
-      const reply = await callHelper({
+    "screen.screenshot": async (params, signal) => {
+      const check = checkpoint(params.lease_id, signal);
+      ports.leases.observe(params.lease_id, null);
+      const before = ports.windows.visibleRects();
+      const excluded = [...before, ...(params.atlas_rects ?? [])];
+      const front = await frontPid(check);
+      const reply = await callHelper(check, {
         cmd: "screen-screenshot",
         atlas_rects: excluded,
         atlas_pid: atlasPid,
       });
-      return readScreenshot(reply, nextObservationId(), excluded);
+      // The helper masked the original rectangles. A window may have moved or
+      // appeared while the OS was composing the frame. Never publish that image.
+      const after = ports.windows.visibleRects();
+      if (
+        after.length !== before.length ||
+        after.some((rect, i) => {
+          const old = before[i];
+          return (
+            !old ||
+            old.x !== rect.x ||
+            old.y !== rect.y ||
+            old.width !== rect.width ||
+            old.height !== rect.height
+          );
+        })
+      )
+        throw mapRefusal("capture_failed");
+      const shown = readScreenshot(reply, nextObservationId(), excluded);
+      ports.leases.observe(params.lease_id, {
+        id: shown.observation_id,
+        helperChecks: shown.observation_id === reply["observation_id"],
+        frontPid: front,
+      });
+      return shown;
     },
-    "screen.click": async (params) => {
-      ports.leases.validateActive(params.lease_id);
-      await guardPoint(params.x, params.y);
+    "screen.click": async (params, signal) => {
+      const check = checkpoint(params.lease_id, signal);
+      const { sent } = seenIn(params);
+      await guardPoint(check, params.x, params.y);
+      guardDispatch(check, params);
       ports.noteSyntheticPointer?.(params.x, params.y);
-      const reply = await callHelper({
+      const reply = await callHelper(check, {
         cmd: "screen-click",
         x: params.x,
         y: params.y,
         button: params.button ?? "left",
         clicks: params.clicks ?? 1,
+        ...sent,
       });
       return readActed(reply);
     },
-    "screen.drag": async (params) => {
-      ports.leases.validateActive(params.lease_id);
-      await guardPoint(params.start.x, params.start.y);
-      await guardPoint(params.end.x, params.end.y);
+    "screen.drag": async (params, signal) => {
+      const check = checkpoint(params.lease_id, signal);
+      const { sent } = seenIn(params);
+      await guardPoint(check, params.start.x, params.start.y);
+      await guardPoint(check, params.end.x, params.end.y);
+      guardDispatch(check, params.start, params.end);
       ports.noteSyntheticPointer?.(params.start.x, params.start.y);
-      const reply = await callHelper({
+      const reply = await callHelper(check, {
         cmd: "screen-drag",
         from: params.start,
         to: params.end,
         button: params.button ?? "left",
+        ...sent,
       });
       ports.noteSyntheticPointer?.(params.end.x, params.end.y);
       return readActed(reply);
     },
-    "screen.move": async (params) => {
-      ports.leases.validateActive(params.lease_id);
-      await guardPoint(params.x, params.y);
+    "screen.move": async (params, signal) => {
+      const check = checkpoint(params.lease_id, signal);
+      const { sent } = seenIn(params);
+      await guardPoint(check, params.x, params.y);
+      guardDispatch(check, params);
       ports.noteSyntheticPointer?.(params.x, params.y);
-      const reply = await callHelper({ cmd: "screen-move", x: params.x, y: params.y });
+      const reply = await callHelper(check, {
+        cmd: "screen-move",
+        x: params.x,
+        y: params.y,
+        ...sent,
+      });
       return readActed(reply);
     },
-    "screen.scroll": async (params) => {
-      ports.leases.validateActive(params.lease_id);
-      await guardPoint(params.x, params.y);
+    "screen.scroll": async (params, signal) => {
+      const check = checkpoint(params.lease_id, signal);
+      const { sent } = seenIn(params);
+      await guardPoint(check, params.x, params.y);
+      guardDispatch(check, params);
       ports.noteSyntheticPointer?.(params.x, params.y);
-      const reply = await callHelper({
+      const reply = await callHelper(check, {
         cmd: "screen-scroll",
         x: params.x,
         y: params.y,
         direction: params.direction,
         amount: params.amount ?? 3,
+        ...sent,
       });
       return readActed(reply);
     },
-    "screen.key": async (params) => {
-      ports.leases.validateActive(params.lease_id);
+    "screen.key": async (params, signal) => {
+      const check = checkpoint(params.lease_id, signal);
+      const { seen, sent } = seenIn(params);
       guardKeyboard();
-      const reply = await callHelper({ cmd: "screen-key", key: params.key });
+      await guardFront(check, seen);
+      guardKeyboard();
+      const reply = await callHelper(check, { cmd: "screen-key", key: params.key, ...sent });
       return readActed(reply);
     },
-    "screen.type": async (params) => {
-      ports.leases.validateActive(params.lease_id);
+    "screen.type": async (params, signal) => {
+      const check = checkpoint(params.lease_id, signal);
+      const { seen, sent } = seenIn(params);
       guardKeyboard();
-      const reply = await callHelper({ cmd: "screen-type", text: params.text });
+      await guardFront(check, seen);
+      guardKeyboard();
+      const reply = await callHelper(check, { cmd: "screen-type", text: params.text, ...sent });
       return readActed(reply);
     },
-    "screen.hit_test": async (params) => {
-      ports.leases.validateActive(params.lease_id);
+    "screen.hit_test": async (params, signal) => {
+      const check = checkpoint(params.lease_id, signal);
       const visible = ports.windows.visibleRects();
       if (pointHitsKnownTopAtlas(params.x, params.y, visible)) refuseAtlasPoint();
-      const reply = await callHelper({ cmd: "screen-hit-test", x: params.x, y: params.y });
+      const reply = await callHelper(check, { cmd: "screen-hit-test", x: params.x, y: params.y });
       const hit = readHitTest(reply, atlasPid);
       if (hit.is_atlas || (pointInAnyRect(params.x, params.y, visible) && hit.pid === null)) {
         throw new DeviceRefused(

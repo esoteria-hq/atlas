@@ -67,12 +67,27 @@ export type CapsuleView =
    * the cropped region docked inside the capsule pill while listening hands-free. */
   | ({
       kind: "listening";
+      mode?: "dictate" | "ask";
+      app?: string;
       under?: string;
       bead?: true;
       teach?: "hold" | "tap";
       canPoint?: true;
+      typeId?: string;
       pointed?: PointedTarget;
     } & SheetRoom)
+  /** A writing decision, the result of the edit, or words kept for the user to copy. */
+  | ({
+      kind: "writing";
+      id: string;
+      app: string;
+      stage: "review" | "undo" | "held" | "uncertain" | "restored" | "working";
+      text: string;
+      original?: string;
+      replace?: boolean;
+      notice?: string;
+    } & SheetRoom)
+  | ({ kind: "point-ask"; typeId: string; line?: string | null } & SheetRoom)
   /** Point and Chat fallback prompt sheet: shown when voice is unavailable or catches no words,
    * with the cropped screen target still pinned so the user can type or speak again. */
   | ({
@@ -100,6 +115,8 @@ export type CapsuleView =
    * works rather than thinks. */
   | {
       kind: "working";
+      mode?: "dictate" | "ask";
+      app?: string;
       going: boolean;
       line: string | null;
       /**
@@ -120,6 +137,9 @@ export type CapsuleView =
       kind: "answer";
       text: string;
       insertable: boolean;
+      /** A delivery bound to this exact answer and its captured selection. */
+      insertId?: string;
+      replace?: boolean;
       line: string | null;
       /** The first card this press drafted, when it drafted any: the sheet offers its yes right
        * there, so a card is approved from the capsule. */
@@ -270,6 +290,7 @@ export type PressOutcome =
       went: "window";
       outcome: Exclude<HeardOutcome, { kind: "unhandled" }>;
       notice: string | null;
+      following?: true;
     }
   | { went: "press" }
   | { went: "card"; card: CapsuleCard }
@@ -278,9 +299,23 @@ export type PressOutcome =
 /** Words the user said with the Compose key over Atlas's window, as the window hears them.
  * `dropped()` turns true once the user stopped the press: the window then acts on nothing. */
 export interface Hearing {
+  /** Desktop only. Observe the same answer the window is already getting. */
+  follow?(answer: Promise<WindowReply>, release?: (stop: boolean) => void): void;
   words: string;
   dropped(): boolean;
 }
+
+/** A single visible reply, with no tool output, reasoning, card data or insertion target. */
+export type WindowReply =
+  | { kind: "answer"; text: string }
+  | { kind: "failed" }
+  | { kind: "interrupted" }
+  | { kind: "done" };
+
+export type WindowOutcome =
+  | HeardOutcome
+  | { kind: "following"; sent: Extract<HeardOutcome, { kind: "sent" | "acted" }> }
+  | { kind: "reply"; reply: WindowReply };
 
 /** Main → the main window's preload: the user's words for the window to act on. `takeBy` (ms since
  * the epoch): words that reach the window later are left alone, since main runs them as an
@@ -296,8 +331,28 @@ export interface WordsHeard {
  * refusal, `recording-stopped` when a meeting's recording stops. */
 export type CueKind = "start" | "success" | "clipboard" | "cancel" | "error" | "recording-stopped";
 
+const WRITING_CHOICES = ["accept", "original", "undo", "copy", "close"] as const;
+type WritingAction = { kind: "writing"; id: string; act: (typeof WRITING_CHOICES)[number] };
+
+/** The renderer may choose from the current take. Only main knows its text and target. */
+export function isWritingAction(value: unknown): value is WritingAction {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "kind" in value &&
+    value.kind === "writing" &&
+    "id" in value &&
+    typeof value.id === "string" &&
+    value.id.trim().length > 0 &&
+    "act" in value &&
+    WRITING_CHOICES.some((choice) => value.act === choice) &&
+    Object.keys(value).length === 3
+  );
+}
+
 /** Capsule renderer → main: what the user did in the big capsule. */
 export type CapsuleAction =
+  | WritingAction
   | { kind: "meeting-answer"; yes: boolean }
   | { kind: "meeting-stop" }
   /** Keep recording: the answer to "Still in the meeting?". */
@@ -315,7 +370,7 @@ export type CapsuleAction =
   /** `text`: the part of the answer the user selected; the whole answer when left out. */
   | { kind: "copy"; text?: string }
   /** Insert button clicked on an insertable answer: types or pastes it into the user's app. */
-  | { kind: "insert" }
+  | { kind: "insert"; id?: string }
   /** The user's answers to the questions, one per question, in order. */
   | { kind: "answers"; answers: string[] }
   /** How tall the capsule's content is now, in CSS pixels; `solid`: the sheet's and the bar's boxes
@@ -341,7 +396,9 @@ export type CapsuleAction =
   /** Point button clicked on the listening capsule: enters screen-picking mode. */
   | { kind: "point-start" }
   /** User submitted a typed prompt for the picked screen target. */
-  | { kind: "point-submit"; text: string }
+  | { kind: "point-submit"; text: string; id?: string }
+  | { kind: "type-start"; id: string }
+  | { kind: "type-cancel"; id: string }
   /** User asked to pick a different screen region from the point-ask sheet. */
   | { kind: "point-repick" }
   /** A mouse button went down on the sheet or the bar, and then up again (anywhere): macOS makes

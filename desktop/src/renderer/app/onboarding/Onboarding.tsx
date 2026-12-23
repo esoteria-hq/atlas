@@ -21,6 +21,7 @@ import { useReach } from "../../store/reach";
 import { isPlanVerdict } from "../../../shared/sign-in-verdict";
 import { useScreenMeta } from "../shell/screen-meta";
 import { ConnectMailAndCalendar } from "./ConnectMailAndCalendar";
+import { ComputerControl, useComputerControl } from "./ComputerControl";
 import { GrantRows, useGrantChecklist } from "./GrantChecklist";
 import { onboardingRows, readyToGoOn } from "./grant-rows";
 import { OnboardingProgress } from "./OnboardingProgress";
@@ -182,6 +183,7 @@ function LetAtlasIn({
   progress?: PageProgress | undefined;
 }) {
   const windows = asksOnlyTheMic();
+  const control = useComputerControl();
   const checklist = useGrantChecklist();
   const rows = onboardingRows(windows);
   const needed = rows.filter((row) => !row.optional);
@@ -196,9 +198,19 @@ function LetAtlasIn({
       foot={
         <TakeoverFoot
           left={<WhereTheyAre progress={progress} />}
-          next={() => onFinish(ready)}
-          canGoOn={!finishing}
-          nextLabel={finishing ? "Opening Atlas" : ready ? "Open Atlas" : "Skip for now"}
+          next={() => void control.save(() => onFinish(ready))}
+          canGoOn={!finishing && !control.saving}
+          nextLabel={
+            finishing
+              ? "Opening Atlas"
+              : control.saving
+                ? "Saving"
+                : control.change
+                  ? "Save and open Atlas"
+                  : ready
+                    ? "Open Atlas"
+                    : "Skip for now"
+          }
         />
       }
     >
@@ -224,6 +236,15 @@ function LetAtlasIn({
           </Button>
         )}
       </div>
+      {!windows && (
+        <ComputerControl
+          control={control}
+          ready={
+            checklist.states?.accessibility === "granted" &&
+            checklist.states.screen_recording === "granted"
+          }
+        />
+      )}
       <GrantRows rows={needed} checklist={checklist} />
       {later.length > 0 && (
         <section aria-label={LATER} className="flex flex-col gap-2">

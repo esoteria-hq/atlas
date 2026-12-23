@@ -2,6 +2,7 @@
 // Key it by what the page shows, so another page starts afresh.
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import type { Hearing } from "../../../preload/bridge";
 import type { OnScreen } from "../../../contract/generated";
 import { useModelOff } from "../../api/health";
 import { useToastFloor } from "../../components/toast";
@@ -58,13 +59,13 @@ export function PageAsk({
     `${page.asks.length}:${newest?.answer !== null || !!newest?.failed}`,
   );
   useKeepToColumn(dock, column);
-  const asked = (words: string, onScreen?: OnScreen) => {
+  const asked = (words: string, onScreen?: OnScreen, follow?: Hearing["follow"]) => {
     if (!page.available) {
       const trimmed = words.trim();
       if (trimmed) void startSession(chat, navigator, trimmed);
       return;
     }
-    page.ask(words, onScreen);
+    page.ask(words, onScreen, follow);
     conversation?.onAsked();
   };
   useWordsSaidHere(page, take, asked);
@@ -120,15 +121,11 @@ export function PageAsk({
   );
 }
 
-function useWordsSaidHere(
-  page: Asking,
-  take: Take | undefined,
-  asked: (words: string, onScreen?: OnScreen) => void,
-) {
-  useConversationTarget(page.available ? "page" : null, (words, onScreen) => {
+function useWordsSaidHere(page: Asking, take: Take | undefined, asked: Asking["ask"]) {
+  useConversationTarget(page.available ? "page" : null, (words, onScreen, follow) => {
     if (take?.(words)) return true;
     if (page.refusal) return { refused: page.refusal };
-    asked(words, onScreen);
+    asked(words, onScreen, follow);
     return true;
   });
 }

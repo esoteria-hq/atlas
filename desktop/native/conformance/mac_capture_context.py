@@ -63,6 +63,12 @@ def main() -> int:
     if evidence:
         Path(evidence).mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="atlas-capture-context-") as folder:
+        writing = build(
+            folder,
+            "writing",
+            [SOURCES / "WritingEdit.swift", HERE / "mac-writing.swift"],
+        )
+        subprocess.run([writing], check=True, timeout=30)
         binary = build(
             folder,
             "capture-context",

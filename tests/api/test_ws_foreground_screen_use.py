@@ -243,10 +243,11 @@ def test_atlas_window_blocked_refuses_immediately_without_raising_a_card(
             with closing(connect()) as db:
                 return await before_a_call.decide_call(
                     "ClickComputerScreen",
-                    {"observation_id": "obs-1", "x": 50, "y": 50},
+                    {"observation_id": "obs-1", "x": 350, "y": 50},
                     _context(db, chat_task, devices, clock),
                 )
 
+        # Atlas moved over this initially visible point after the screenshot.
         def refuse_hit_test() -> None:
             ask = mac.next_ask()
             assert ask["method"] == "screen.hit_test"
@@ -385,7 +386,7 @@ def test_unlabeled_click_in_known_app_routes_through_auto_review_with_target_and
 
         args = {
             "observation_id": "obs-1",
-            "x": 86,
+            "x": 386,
             "y": 60,
             "step": "Focus Spotify to play English playlist",
         }

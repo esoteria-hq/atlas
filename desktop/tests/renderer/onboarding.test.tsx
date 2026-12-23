@@ -267,7 +267,7 @@ describe("onboarding", () => {
     await heading("Let Atlas in on this Mac.");
 
     expect(row("Screen Recording")).toHaveTextContent(
-      "When you hold ⌥Space, Atlas looks at the window you're in, so you can ask about what's on your screen.",
+      "When you hold ⌥Space, Atlas looks at the window you're in. Approving a full-screen task lets Atlas see the whole display.",
     );
     await user.click(
       within(row("Screen Recording")).getByRole("button", { name: "Turn on: Screen Recording" }),

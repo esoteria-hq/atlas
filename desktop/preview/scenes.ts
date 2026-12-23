@@ -65,7 +65,13 @@ export function computerIn(scene: Scene): FakeComputer {
   const computer = new FakeComputer({ onboarded: scene !== "onboarding" });
   // Onboarding: each switch opened in System Settings is turned on there.
   computer.turnsOnInSettings = scene === "onboarding";
-  if (scene === "onboarding") return computer;
+  if (scene === "onboarding") {
+    computer.macApps = [
+      { connector: "mac_apps", on: false, needsPermission: false },
+      { connector: "mac_screen_control", on: false, needsPermission: false },
+    ];
+    return computer;
+  }
   computer.allowAll();
   computer.addFiles({ on: true });
   if (scene === "back-in") {

@@ -16,7 +16,10 @@ and the Never send bullet, a press being the user's own run. Compose's surface a
 opens with `[to type]` or `[to read]`, which the loop takes off, so Tab offers to type only text to
 put somewhere (engine ask 44, V11; the model declares it rather than a check after the run, costing
 no call), and "Keep your thinking brief and go straight to the answer or the first needed lookup."
-beside Compose's dedicated `effort.compose: low` setting to keep press latency low. Every other run
+beside Compose's dedicated `effort.compose: low` setting to keep press latency low. When the pinned
+toolset includes local computer tools, `_COMPUTER` distinguishes directions, drafts and explicit
+requests to act. It asks for an observed result after each change and keeps the answer in the
+capsule. Tool availability is checked again for each press in `frozen_prompt.on_the_line`. Every other run
 keeps the main
 instructions (`prompt.py`) until its own ticket. This file lists what changed from the
 artifact.
@@ -314,3 +317,40 @@ the artifact's "Atlas lines left out" (rewritten, not pasted). They follow Time,
 The standing job, its examples and "you may not have the full picture" (the artifact's
 "Moved to the wake-up and round surfaces") stay out of the chat: they are the Coordinator's and
 the rounds'.
+
+
+## Compose on a user’s model server, 22 December 2026
+
+A local vision model spent minutes processing instructions for tools and prior work before
+answering a simple question about a window. For explicit, self-contained questions about a
+visible window, offer the current picture without tools. Preserve the session instructions,
+safety policy and credential boundaries. The read-only text treats the picture as evidence
+and asks for a short answer in the pill. Keep earlier pictures in the session for follow-ups.
+Connected records, selections, commands and ambiguous requests keep their normal tools.
+Compose on model servers uses the shared slim prompt with the Compose response and approval
+rules. Other providers keep their existing prompts.
+
+The compact Compose rules use the same authorization wording and approval steps as other
+Compose runs. Only the built-in rules are adapted. Session context stays intact. Read-only
+replies omit tool calls and are always delivered as answers, even when a server proposes
+an action or labels an answer for insertion.
+
+Repeated window questions should preserve the full conversation without summarizing earlier
+pictures before a request that omits them. Use only the current frame for a standalone read.
+A visual trial returned the window title instead of a requested field value. The read-only
+instructions now specify how to locate a value alongside its label.
+
+On a model server with local OCR data, a single unambiguous multi-word label with a
+single aligned value can narrow the transient picture. This happens after the usual
+capture exclusions. No OCR output is added to the transcript. For a missing label,
+ambiguity or worker failure the model receives the original approved window.
+
+One response inserted spaces around a hyphen in a short identifier. Read-only responses
+should preserve punctuation and spacing exactly so the answer can be copied as written.
+
+### Empty replies in Compose
+
+A local model returned only a reply marker after a request to change a checkbox. The pill had
+nothing to display. For a finished Compose reply with no tool calls or body, Atlas now
+supplies a short read-only message that the result could not be confirmed. This applies after
+generation. The model instructions, waiting cards and permission checks are unchanged.

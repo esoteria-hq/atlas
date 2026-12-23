@@ -30,6 +30,7 @@ import mac_announce
 import mac_app_driving
 import mac_app_readiness
 import press_start
+import watch_cases
 import windows_app_driving
 from capture_contract import is_bounds, is_capture
 from helper_replies import replies
@@ -581,6 +582,7 @@ def is_contact(value: object) -> bool:
 
 
 CASES.extend(activate_cases.CASES)
+CASES.extend(watch_cases.CASES)
 
 # The Mac's Contacts: never a prompt here (no `request`), so a Mac that hasn't let the helper in
 # answers contacts_denied, and one that has answers each command's shape.

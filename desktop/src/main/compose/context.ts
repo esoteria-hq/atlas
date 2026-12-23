@@ -1,11 +1,12 @@
 // The native capture kept beside a Compose press, and the context sent to the engine.
-import type { ComposePicture, ComposeScreen } from "../../contract/generated";
+import type { ComposePicture, ComposeScreen, ComposeWindow } from "../../contract/generated";
 import { onlyTheName } from "./never-look";
 import type { Bounds } from "./capture-ring";
 
 /** The native photograph of the front window, or why no picture was taken. */
 export type CapturePicture =
-  { kind: "image"; image: ComposePicture; bounds?: Bounds } | { kind: "none"; reason: string };
+  | { kind: "image"; image: ComposePicture; bounds?: Bounds; frontWindow?: ComposeWindow }
+  | { kind: "none"; reason: string };
 
 /** Opaque native destination identities kept on this computer, never sent. */
 export interface CaptureTargets {
@@ -28,7 +29,7 @@ export interface CapturePage {
 /** What the helper's `capture` saw; a field absent is unknown. */
 export interface Capture {
   app?: string;
-  /** The app's bundle id, when the helper knows it: kept on this computer, never sent. */
+  /** Used for local privacy checks. Only a fresh Mac photo may send it in front_window. */
   bundleId?: string;
   page?: CapturePage;
   targets?: CaptureTargets;

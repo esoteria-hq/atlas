@@ -47,6 +47,11 @@ export async function forgetTyped(): Promise<void> {
   forgetOfflineQueue();
   clearPinnedChats();
   resetSyncState();
+  if (!$signingOut.get() && window.atlas?.platform === "darwin") {
+    await window.atlas.writing
+      ?.forget()
+      .catch(() => console.warn("[sign-out] couldn't erase dictation settings"));
+  }
   await forgetPageCopy();
   await forgetUnsent();
 }
@@ -66,7 +71,11 @@ export async function forgetOnSignOut(): Promise<readonly NotForgotten[]> {
     );
     return await window.atlas.signIn.forget().catch((error: unknown) => {
       console.warn(`[sign-out] forgetting what this computer kept failed: ${String(error)}`);
-      return NOT_FORGOTTEN;
+      return NOT_FORGOTTEN.filter(
+        (part) =>
+          part !== "dictation settings" ||
+          (window.atlas.platform === "darwin" && window.atlas.writing),
+      );
     });
   } finally {
     for (const back of putBack) back();

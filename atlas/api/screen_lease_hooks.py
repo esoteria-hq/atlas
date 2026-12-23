@@ -47,6 +47,14 @@ class ScreenLeaseHooks:
         if lease is not None:
             self._one_offs.spawn("screen_lease", self._resume(lease))
 
+    def turn_ended(self, session_id: str) -> None:
+        """Release a press's screen before its answer. A grant or question can still be waiting."""
+        current = tasks.current(self._database, session_id)
+        if current and current.trigger == "compose" and tasks.terminal(current):
+            lease = self._devices.screen_leases.end_for_task(current.id)
+            if lease is not None:
+                self._one_offs.spawn("screen_lease", self._end(lease, "finished"))
+
     def task_withdrawn(self, task_id: str) -> None:
         task = tasks.find(self._database, task_id)
         if task is None:

@@ -22,6 +22,7 @@ import {
   type AudioPreferences,
 } from "../shared/audio-preferences";
 import { atlasHome } from "./atlas-home";
+import type { WritingDraft } from "../shared/writing-preferences";
 import type { WindowBounds } from "./window-bounds";
 
 export interface DesktopState {
@@ -127,7 +128,7 @@ function writeRaw(
     whileHeld(() => {
       const kept = fieldsToKeep(path);
       const fields = { ...kept, ...changeOf(kept) };
-      writeFileSync(next, JSON.stringify(fields, null, 2));
+      writeFileSync(next, JSON.stringify(fields, null, 2), { mode: 0o600 });
       renameSync(next, path);
       lastKnown.set(path, fields);
     });
@@ -383,4 +384,18 @@ export function readUpdateChannel(path = PATH): ReleaseChannel {
 export function writeUpdateChannel(channel: ReleaseChannel, path = PATH): ReleaseChannel {
   writeRaw(path, { update_channel: channel });
   return readUpdateChannel(path);
+}
+
+/** Spellings belong to one sign-in. An unreadable file leaves Dictate literal. */
+export function readWriting(owner: string, path = PATH): unknown {
+  const saved = fieldsToKeep(path)["writing"];
+  return isRecord(saved) && saved.owner === owner ? saved.draft : undefined;
+}
+
+export function writeWriting(owner: string, draft: WritingDraft, path = PATH): void {
+  writeRaw(path, { writing: { owner, draft } });
+}
+
+export function forgetWriting(path = PATH): void {
+  if (fieldsToKeep(path)["writing"]) writeRaw(path, { writing: null });
 }

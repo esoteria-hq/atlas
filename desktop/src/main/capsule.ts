@@ -1,5 +1,4 @@
-// The capsule window: at the bottom-centre of the screen, as tall as what its renderer shows (the
-// capsule, and Compose's sheet above it); it never takes focus.
+// The capsule listens near the pointer on Mac and docks at the foot of the display for decisions.
 import { join } from "node:path";
 import { app, BrowserWindow, screen, type WebContents } from "electron";
 import type {
@@ -24,6 +23,8 @@ import {
   CAPSULE_TOP_MARGIN,
   CAPSULE_WIDTH,
   capsuleBounds,
+  hasSheet,
+  listeningBounds,
   sheetRoom,
 } from "../shared/capsule-place";
 import { noticeWords } from "../shared/notice-words";
@@ -71,6 +72,7 @@ export const PRESS_LINGER_MS = 10_000;
 
 const pressable = (view: CapsuleView): boolean =>
   (view.kind === "notice" && view.act !== undefined) ||
+  (view.kind === "writing" && (hasSheet(view) || view.stage === "undo")) ||
   (view.kind === "listening" && (view.canPoint === true || Boolean(view.pointed)) && !view.bead) ||
   view.kind === "point-ask" ||
   view.kind === "answer" ||
@@ -78,13 +80,6 @@ const pressable = (view: CapsuleView): boolean =>
   view.kind === "meeting-offer" ||
   view.kind === "meeting-check-in" ||
   view.kind === "screen-control";
-
-const withSheet = (view: CapsuleView): boolean =>
-  view.kind === "meeting-offer" ||
-  view.kind === "answer" ||
-  view.kind === "questions" ||
-  view.kind === "point-ask" ||
-  (view.kind === "listening" && Boolean(view.under));
 
 /**
  * How a parked capsule leaves the screen: transparent on a Mac and Windows, as ordering a panel out
@@ -120,12 +115,15 @@ export class CapsuleWindow implements ComposeCapsule {
   private view: CapsuleView = { kind: "hidden" };
   private readonly micListeners = new Set<(open: boolean) => void>();
   private resting: CapsuleView | null = null;
+  private behindControl: CapsuleView | null = null;
   private height = LEAST_HEIGHT;
   private solid: SolidBox[] = [];
   private overGlass = true;
   private pressing = false;
   private pressWindow: Area | null = null;
   private atPointer = false;
+  private pressPoint: { x: number; y: number } | null = null;
+  private anchor: { x: number; y: number } | null = null;
   private sounds = true;
   private inRecordings = false;
   private lingerUntil = 0;
@@ -156,10 +154,28 @@ export class CapsuleWindow implements ComposeCapsule {
 
   /** A press the user started (the key, the menu bar's item, a verify call): the capsule may open
    * until it is over. */
-  pressOpen(): void {
+  pressOpen(source?: "compose"): void {
+    if (source !== "compose") this.anchor = null;
+    else if (this.view.kind === "hidden") this.anchor = screen.getCursorScreenPoint();
     this.pressing = true;
     this.pressWindow = null;
     this.atPointer = false;
+    this.pressPoint =
+      this.platform === "darwin" && !hasSheet(this.view)
+        ? (this.anchor ?? screen.getCursorScreenPoint())
+        : null;
+  }
+
+  private get listeningPoint() {
+    const view = this.view;
+    return view.kind === "listening" && view.mode && !view.teach && !view.under && !view.pointed
+      ? this.pressPoint
+      : null;
+  }
+
+  // Keep the listening bead by the cursor, then move the reply clear of the chat text.
+  dockReply(): void {
+    this.anchor = null;
   }
 
   /** The window the user works in for this press: a capsule this press opened under the pointer
@@ -174,6 +190,8 @@ export class CapsuleWindow implements ComposeCapsule {
   pressOver(): void {
     if (!this.pressing) return;
     this.pressing = false;
+    this.pressPoint = null;
+    this.anchor = null;
     this.pressWindow = null;
     this.lingerUntil = Date.now() + PRESS_LINGER_MS;
   }
@@ -285,13 +303,37 @@ export class CapsuleWindow implements ComposeCapsule {
   rest(view: CapsuleView | null): void {
     const was = this.resting;
     this.resting = view;
+    if (this.controlling) return;
     if (view && this.idle) this.show(view, "meeting");
     else if (!view && was && this.view === was) this.show({ kind: "hidden" });
+  }
+
+  private controlling = false;
+
+  /** A meeting ending must not clear the control session's Stop button. */
+  control(view: CapsuleView | null): void {
+    if (view?.kind === "screen-control") {
+      if (!this.controlling && this.view.kind !== "hidden" && this.pressing)
+        this.behindControl = this.view;
+      this.controlling = true;
+      this.show(view, "meeting");
+    } else if (this.controlling) {
+      this.controlling = false;
+      const waiting = this.behindControl;
+      this.behindControl = null;
+      if (waiting && this.pressing) this.show(waiting);
+      else this.show(this.resting ?? { kind: "hidden" }, "meeting");
+    }
   }
 
   /** Show `view`. Hiding what was showing plays the capsule's exit and parks the window once it is
    * over; a view shown meanwhile keeps it up. Hiding while a view rests shows that view instead. */
   show(next: CapsuleView, from: "press" | "meeting" = "press"): void {
+    // The physical Stop button stays reachable even while a press streams its answer.
+    if (this.controlling && next.kind !== "screen-control") {
+      this.behindControl = this.pressing && next.kind !== "hidden" ? next : null;
+      return;
+    }
     const view = next.kind === "hidden" && this.resting ? this.resting : next;
     if (
       this.view.kind === "hidden" &&
@@ -299,7 +341,8 @@ export class CapsuleWindow implements ComposeCapsule {
       !this.prompted &&
       !(
         from === "meeting" &&
-        (UNPROMPTED_D1_EXEMPT.includes(view.kind) ||
+        ((view.kind === "screen-control" && this.controlling) ||
+          UNPROMPTED_D1_EXEMPT.includes(view.kind) ||
           view.kind === "notice" ||
           view === this.resting)
       )
@@ -314,7 +357,13 @@ export class CapsuleWindow implements ComposeCapsule {
     clearTimeout(this.revealTimer);
     const was = this.view;
     const wasShown = was.kind !== "hidden";
+    const wasAnchored = this.listeningPoint !== null;
+    if (from === "meeting" || view === this.resting || view.kind === "hidden") this.anchor = null;
     this.view = view;
+    if (view.kind !== "listening") this.pressPoint = null;
+    if (wasAnchored && view.kind !== "listening") this.anchor = null;
+    // A pointer on another display must not take the decision away from the captured app.
+    const stay = wasShown && !(wasAnchored && !this.listeningPoint && this.pressWindow);
     if (!wasShown) this.overGlass = true;
     this.syncFocusable(view.kind === "point-ask");
     this.mouse();
@@ -330,13 +379,13 @@ export class CapsuleWindow implements ComposeCapsule {
             ? CAPSULE_FADE_MS + 40
             : closing === "fast"
               ? CLOSE_FAST_MS
-              : withSheet(was)
+              : hasSheet(was)
                 ? CLOSE_WITH_SHEET_MS
                 : CLOSE_ALONE_MS,
         );
       return;
     }
-    this.send(capsuleEdge.part.onView, this.withRoom(view, wasShown));
+    this.send(capsuleEdge.part.onView, this.withRoom(view, stay));
     if (view.kind === "notice") this.announce(noticeWords(view));
     if (view.kind === "listening" && view.bead && this.marks && this.marks.sent === null)
       this.marks.sent = performance.now();
@@ -347,7 +396,7 @@ export class CapsuleWindow implements ComposeCapsule {
       (!wasShown || was.kind !== "answer" || was.streaming)
     )
       this.answerMarks = { sent: performance.now(), painted: null };
-    this.place(wasShown);
+    this.place(stay);
     // A view out of nothing waits, transparent, to be drawn at its size: macOS stretches what a
     // growing
     // window holds.
@@ -382,6 +431,7 @@ export class CapsuleWindow implements ComposeCapsule {
     if (
       view.kind !== "answer" &&
       view.kind !== "questions" &&
+      view.kind !== "writing" &&
       view.kind !== "point-ask" &&
       view.kind !== "listening"
     )
@@ -390,12 +440,14 @@ export class CapsuleWindow implements ComposeCapsule {
   }
 
   private area(stay: boolean): Area {
+    const point = this.listeningPoint;
+    if (point) return screen.getDisplayNearestPoint(point).workArea;
     if (stay && this.made) {
       const { x, y } = this.made.getBounds();
       return screen.getDisplayNearestPoint({ x, y }).workArea;
     }
     if (this.pressWindow) return screen.getDisplayMatching(this.pressWindow).workArea;
-    return screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+    return screen.getDisplayNearestPoint(this.anchor ?? screen.getCursorScreenPoint()).workArea;
   }
 
   glass(over: boolean): void {
@@ -561,9 +613,21 @@ export class CapsuleWindow implements ComposeCapsule {
   private place(stay: boolean): void {
     const window = this.open();
     const area = this.area(stay);
+    const point = this.listeningPoint;
+    if (point) {
+      this.atPointer = false;
+      window.setBounds(listeningBounds(area, point));
+      return;
+    }
     if (!stay) this.atPointer = this.pressWindow === null;
     window.setBounds(
-      capsuleBounds({ area, height: this.height, width: WIDTH, topMargin: TOP_MARGIN }),
+      capsuleBounds({
+        area,
+        height: this.height,
+        width: WIDTH,
+        topMargin: TOP_MARGIN,
+        pointer: this.anchor,
+      }),
     );
   }
 }

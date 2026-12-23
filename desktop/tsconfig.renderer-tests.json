@@ -26,6 +26,7 @@
     "src/main/app-page.ts",
     "src/main/atlas-home.ts",
     "src/main/dictate/take.ts",
+    "src/main/dictate/writing.ts",
     "src/main/dictate/deliver.ts",
     "src/main/dictate/recovery.ts",
     "src/main/helper/protocol.ts",

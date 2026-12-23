@@ -80,6 +80,7 @@ import { answerPasskey, passkeyPlace } from "./passkey";
 import type { KeyEvent, ScreenInputEvent } from "./helper/protocol";
 import type { ScreenAbortReason } from "../contract/generated";
 import { startAudioSettings } from "./audio-settings";
+import { answerWritingPreferences, forgetWritingPreferences } from "./writing-preferences";
 import { answerKeyWatch, KeyWatch, routeKeyEvent } from "./keys";
 import { answerLinks } from "./links";
 import { installDeepLinks } from "./deep-link";
@@ -287,11 +288,15 @@ function startAtlas(): void {
     answerThisDevice();
     answerPasskey(() => passkeyPlace(helperPath(), readThisDevice().deviceId));
     answerAccount();
+    answerWritingPreferences();
     answerSignOut({
       deviceLine,
       updates,
       sendMeetings: sendMeetingsBeforeSignOut,
-      onSignedOut: () => profiles.syncSignedOutToken(),
+      onSignedOut: () => {
+        keys.clearVoice();
+        return profiles.syncSignedOutToken();
+      },
       onReopen: () => profiles.markRelaunching(),
       forget: {
         glances: async () => {
@@ -300,6 +305,7 @@ function startAtlas(): void {
         },
         meetings: forgetMeetings,
         "browser storage": () => emptyBrowserStorage(session.defaultSession),
+        "dictation settings": forgetWritingPreferences,
         log: async () => clearLogFile(),
         "crash reports": () => forgetCrashReports(app.getPath("crashDumps")),
       },
@@ -420,6 +426,7 @@ function startAtlas(): void {
 
 interface VoiceRuntime {
   stop(): void;
+  clearVoice(): void;
   stopWork(): Promise<void>;
   busy(): boolean;
   pressing(): boolean;
@@ -481,9 +488,9 @@ function startKeys({
   borrowKeys(escape, tab, door, screenAbortKey);
   const screenControl = startScreenControl({
     platform: process.platform,
-    capsule,
+    capsule: { rest: (view) => capsule.control(view) },
     chord: screenAbortKey.port(),
-    setPhysicalWatch: (on) => void client.request({ cmd: "watch-screen-input", on }),
+    setPhysicalWatch: (on) => client.request({ cmd: "watch-screen-input", on }),
     sendAborted: onScreenAborted,
   });
   onScreenInput = (event) => screenControl.handlePhysicalInput(event);
@@ -544,6 +551,7 @@ function startKeys({
   const grantPorts = systemGrantPorts(helper);
   const keyWatch = startKeyWatch(helper, grantPorts, dictate, keyChoices, keysChanged);
   interruptKeys = () => {
+    screenControl.onDisconnect();
     dictate.gesture.interrupt();
     compose.gesture.interrupt();
   };
@@ -574,7 +582,14 @@ function startKeys({
   bindCapsule(capsule, dictate, compose, meetings, front, helper, () =>
     screenControl.abort("stop_button"),
   );
-  pauseOnSleep(dictate, compose, capsule);
+  const clearVoice = () => {
+    screenControl.abort("disconnect");
+    dictate.controller.cancel();
+    controller.cancel();
+  };
+  powerMonitor.on("suspend", clearVoice);
+  powerMonitor.on("lock-screen", clearVoice);
+  capsule.onRendererGone = clearVoice;
   tellOnWake([compose.engine]);
   offerEsoteriaAppsOver(compose.engine);
 
@@ -638,10 +653,9 @@ function startKeys({
       controller.active ||
       ["starting", "recording", "saving"].includes(meetings.state.state),
     pressing: () => dictate.controller.busy || controller.active,
+    clearVoice,
     stopWork: async () => {
-      dictate.controller.cancel();
-      controller.cancel();
-      screenControl.abort("disconnect");
+      clearVoice();
       await meetings.stop("quit");
     },
     stop: () => {
@@ -688,16 +702,6 @@ function startKeyChoices(
   });
   answerKeyChoices(runner);
   return runner;
-}
-
-function pauseOnSleep(dictate: Dictate, compose: Compose, capsule: CapsuleWindow): void {
-  const pause = () => {
-    dictate.controller.cancel();
-    compose.controller.cancel();
-  };
-  powerMonitor.on("suspend", pause);
-  powerMonitor.on("lock-screen", pause);
-  capsule.onRendererGone = pause;
 }
 
 function keyName(choices: KeyChoices, which: KeyName): string {

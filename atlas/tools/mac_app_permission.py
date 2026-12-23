@@ -15,6 +15,7 @@ from typing import cast
 from atlas.store import action_reviews, mac_app_grants, tasks
 from atlas.store.approvals import create_card
 from atlas.store.mac_app_grants import MAC_APP_CARD
+from atlas.tools import compose_control
 from atlas.tools.action_decision.decision import Refused, WaitsOnCard
 from atlas.tools.mac_app_steps import answered, device_platform
 from atlas.tools.registry import JsonObject, ToolContext
@@ -46,7 +47,7 @@ NOT_ALLOWED = (
     "another way or ask what they'd like."
 )
 _ASKING = (
-    "Nothing was done in {app} yet: the user is asked on a card in their chat whether Atlas may "
+    "Nothing was done in {app} yet: the user is asked on a card whether Atlas may "
     "use {app} on their computer. Your run ends here; you're woken with their answer, and on "
     "Allow you make this exact call again."
 )
@@ -80,6 +81,10 @@ def asked(name: str, parsed: JsonObject, context: ToolContext) -> WaitsOnCard | 
     if found is None:
         return Refused.because(FIND_IT_FIRST)
     app, bundle_id = found
+    if context.run.in_compose and any(
+        compose_control.desktop(context, app=label) is None for label in (app, bundle_id)
+    ):
+        return Refused.because("Atlas cannot use this app from Compose.", category="denied")
     database = context.database
     if mac_app_grants.always_allowed(database, bundle_id):
         return None
@@ -133,3 +138,20 @@ def app_of(pid: int, context: ToolContext) -> tuple[str, str] | None:
             ):
                 return str(app.get("name") or app["bundle_id"]), str(app["bundle_id"])
     return None
+
+
+def still_allowed(context: ToolContext, pid: int) -> bool:
+    """A reviewed click can outlive the grant on which its app read depended."""
+    task = context.run_state.task
+    found = app_of(pid, context)
+    if (
+        task is None
+        or not found
+        or any(compose_control.desktop(context, app=key) is None for key in found)
+    ):
+        return False
+    _, bundle = found
+    decision = mac_app_grants.in_request(context.database, [task.id], bundle)
+    if decision is not None:
+        return decision == "allowed"
+    return mac_app_grants.always_allowed(context.database, bundle)

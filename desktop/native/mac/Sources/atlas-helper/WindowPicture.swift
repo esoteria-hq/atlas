@@ -13,21 +13,32 @@ enum WindowPicture {
 
     /// The window server's id for the window Accessibility chose, matched by owner and frame: both
     /// read global top-left points. Needs no grant.
-    static func windowNumber(pid: pid_t, frame: CGRect) -> CGWindowID? {
+    /// Two windows of one app can overlap exactly. `requireUnique` then gives none, for a press
+    /// that names its window; the picture takes the one in front.
+    static func windowNumber(pid: pid_t, frame: CGRect, requireUnique: Bool = false) -> CGWindowID? {
+        guard let found = match(pid: pid, frame: frame) else { return nil }
+        return requireUnique && !found.unique ? nil : found.number
+    }
+
+    /// The front window of `pid` at `frame`, and whether it is the only one there.
+    static func match(pid: pid_t, frame: CGRect) -> (number: CGWindowID, unique: Bool)? {
         let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
         let list = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] ?? []
+        var matched: CGWindowID?
         for info in list where (info[kCGWindowOwnerPID as String] as? Int) == Int(pid) {
             guard
                 let bounds = (info[kCGWindowBounds as String] as? NSDictionary).flatMap({
                     CGRect(dictionaryRepresentation: $0 as CFDictionary)
                 }),
-                let number = info[kCGWindowNumber as String] as? Int,
+                let raw = info[kCGWindowNumber as String] as? Int,
+                let number = CGWindowID(exactly: raw), number != kCGNullWindowID,
                 abs(bounds.minX - frame.minX) <= 1, abs(bounds.minY - frame.minY) <= 1,
                 abs(bounds.width - frame.width) <= 1, abs(bounds.height - frame.height) <= 1
             else { continue }
-            return CGWindowID(number)
+            if let matched { return (matched, false) }
+            matched = number
         }
-        return nil
+        return matched.map { ($0, true) }
     }
 
     /// Whether the window server holds a normal titled window for `pid` outside the current Space
@@ -89,7 +100,7 @@ enum WindowPicture {
         return read(file)
     }
 
-    private static func screencapture(_ arguments: [String]) -> Bool {
+    static func screencapture(_ arguments: [String]) -> Bool {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
         process.arguments = arguments
