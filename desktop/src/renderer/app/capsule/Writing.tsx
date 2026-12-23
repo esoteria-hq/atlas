@@ -82,7 +82,8 @@ export function WritingSheet({ view }: { view: Writing }) {
   const { stage, text, original, replace, id } = view;
   const heard = stage === "review" && original && original !== text ? original : null;
   const detail = explanation(view);
-  const main = stage === "held" ? "Copy" : replace ? "Replace" : "Insert";
+  const copies = stage === "held" || (stage === "uncertain" && text !== "");
+  const main = copies ? "Copy" : replace ? "Replace" : "Insert";
   return (
     <>
       <div className="sheet-top">
@@ -114,7 +115,7 @@ export function WritingSheet({ view }: { view: Writing }) {
           </div>
         </div>
       </div>
-      {(stage === "review" || stage === "held") && (
+      {(stage === "review" || copies) && (
         <div className="sheet-foot sheet-writing-keys">
           {heard && (
             <button
@@ -130,7 +131,7 @@ export function WritingSheet({ view }: { view: Writing }) {
             type="button"
             className="sheet-act"
             data-main-key=""
-            onClick={() => choose(id, stage === "held" ? "copy" : "accept")}
+            onClick={() => choose(id, copies ? "copy" : "accept")}
           >
             {main}
           </button>

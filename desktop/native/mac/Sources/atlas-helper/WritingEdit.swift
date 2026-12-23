@@ -53,9 +53,25 @@ final class WritingSession {
     private var pending: Target?
     private var inverse: Undo?
     private let now: () -> TimeInterval
+    private let pause: () -> Void
 
-    init(now: @escaping () -> TimeInterval = { Date.timeIntervalSinceReferenceDate }) {
+    init(now: @escaping () -> TimeInterval = { Date.timeIntervalSinceReferenceDate },
+        pause: @escaping () -> Void = { Thread.sleep(forTimeInterval: 0.025) })
+    {
         self.now = now
+        self.pause = pause
+    }
+
+    /// Chromium, React and Electron show an edit a moment after they accept it. Reading again is
+    /// safe. Nothing here ever writes again.
+    private func settled(_ field: WritingField, text: String, range: NSRange) -> WritingValue? {
+        for attempt in 0..<8 {
+            if attempt > 0 { pause() }
+            if let value = field.read(), value.range == range,
+                value.text.utf8.elementsEqual(text.utf8)
+            { return value }
+        }
+        return nil
     }
 
     func clear() {
@@ -113,8 +129,7 @@ final class WritingSession {
         else { throw WritingFailure.unavailable }
         guard let checked = field.read(), target.matches(checked), now() < target.deadline
         else { throw WritingFailure.changed }
-        guard field.replace(text), let after = field.read(), after.range == caret,
-            after.text.utf8.elementsEqual(expected.utf8)
+        guard field.replace(text), let after = settled(field, text: expected, range: caret)
         else { throw WritingFailure.uncertain }
         let receipt = UUID().uuidString
         let post = Target(id: receipt, field: field, digest: field.digest(after.text),
@@ -140,12 +155,12 @@ final class WritingSession {
             length: 0)
         guard let current = field.read(), target.matches(current), now() < target.deadline
         else { throw WritingFailure.changed }
-        guard field.select(undo.inserted), let selected = field.read(),
-            selected.range == undo.inserted, selected.text.utf8.elementsEqual(after.text.utf8),
+        guard field.select(undo.inserted),
+            let selected = settled(field, text: after.text, range: undo.inserted),
             field.canReplace(selected), let checked = field.read(),
             checked.range == undo.inserted, checked.text.utf8.elementsEqual(after.text.utf8),
-            now() < target.deadline, field.replace(undo.original), let restored = field.read(),
-            restored.range == caret, restored.text.utf8.elementsEqual(expected.utf8)
+            now() < target.deadline, field.replace(undo.original),
+            settled(field, text: expected, range: caret) != nil
         else { throw WritingFailure.uncertain }
     }
 }

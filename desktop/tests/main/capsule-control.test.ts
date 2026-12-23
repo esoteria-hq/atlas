@@ -82,4 +82,28 @@ describe("the capsule during computer use", () => {
     capsule.control(null);
     expect(capsule.inspect().view).toBe("answer");
   });
+
+  it("shows a writing card once control ends, long after its press", async () => {
+    const { capsule } = await openWindow();
+    capsule.control({ kind: "screen-control", suspended: false, shortcut: "Cmd+Shift+Esc" });
+    const card = {
+      kind: "writing",
+      id: "1",
+      app: "Notes",
+      stage: "held",
+      text: "My words",
+    } as const;
+    capsule.show(card);
+    capsule.pressOver();
+    vi.advanceTimersByTime(30_000);
+    capsule.control(null);
+    expect(capsule.inspect().view).toBe("writing");
+    capsule.show({ kind: "hidden" });
+    capsule.control({ kind: "screen-control", suspended: false, shortcut: "Cmd+Shift+Esc" });
+    capsule.show(card);
+    // Its minute ran out behind the Stop button.
+    capsule.show({ kind: "hidden" });
+    capsule.control(null);
+    expect(capsule.inspect().view).toBe("hidden");
+  });
 });

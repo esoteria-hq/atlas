@@ -11,6 +11,10 @@ private final class Field: WritingField {
     var formatted = false
     var lost = false
     var changedAt = -1
+    // How many reads an edit takes to show, as Chromium's do.
+    var delay = 0
+    private var shown: (text: String, range: NSRange)?
+    private var hidden = 0
     var afterReplacement: () -> Void = {}
     var afterSelection: () -> Void = {}
 
@@ -20,6 +24,10 @@ private final class Field: WritingField {
         reads += 1
         if reads == changedAt { range = NSRange(location: 0, length: 0) }
         if lost { return nil }
+        if hidden > 0, let shown {
+            hidden -= 1
+            return WritingValue(shown.text, shown.range)
+        }
         return WritingValue(text, range)
     }
 
@@ -27,6 +35,7 @@ private final class Field: WritingField {
 
     func select(_ newRange: NSRange) -> Bool {
         selects += 1
+        (shown, hidden) = ((text, range), delay)
         range = newRange
         afterSelection()
         return true
@@ -34,6 +43,7 @@ private final class Field: WritingField {
 
     func replace(_ newText: String) -> Bool {
         writes += 1
+        (shown, hidden) = ((text, range), delay)
         text.replaceSubrange(Range(range, in: text)!, with: newText)
         range = NSRange(location: range.location + newText.utf16.count, length: 0)
         afterReplacement()
@@ -45,7 +55,7 @@ private final class Field: WritingField {
 enum WritingTests {
     static func main() throws {
         var time: TimeInterval = 0
-        let session = WritingSession(now: { time })
+        let session = WritingSession(now: { time }, pause: {})
         let field = Field()
         let token = session.capture(field)!
         let edit = try session.write(token, "🌎")
@@ -107,6 +117,16 @@ enum WritingTests {
         blank.text = "one     one"
         precondition(!session.compose("opaque", field: blank, digest: blank.digest(blank.text),
             range: blank.range, selection: nil))
+
+        for delay in [1, 7, 8] {
+            let slow = Field()
+            slow.delay = delay
+            let receipt = try? session.write(session.capture(slow)!, "three")
+            precondition((receipt != nil) == (delay < 8) && slow.writes == 1)
+            guard let receipt else { continue }
+            try session.undo(receipt)
+            precondition(slow.text == "one two one" && slow.writes == 2 && slow.selects == 1)
+        }
 
         for change in 0..<6 {
             let f = Field()

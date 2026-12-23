@@ -309,6 +309,7 @@ export class CapsuleWindow implements ComposeCapsule {
   }
 
   private controlling = false;
+  private resumed: CapsuleView | null = null;
 
   /** A meeting ending must not clear the control session's Stop button. */
   control(view: CapsuleView | null): void {
@@ -321,7 +322,12 @@ export class CapsuleWindow implements ComposeCapsule {
       this.controlling = false;
       const waiting = this.behindControl;
       this.behindControl = null;
-      if (waiting && this.pressing) this.show(waiting);
+      // A writing card outlives its press: it may hold the only copy of what the user said.
+      if (waiting?.kind === "writing") {
+        this.resumed = waiting;
+        this.show(waiting, "meeting");
+        this.resumed = null;
+      } else if (waiting && this.pressing) this.show(waiting);
       else this.show(this.resting ?? { kind: "hidden" }, "meeting");
     }
   }
@@ -331,7 +337,8 @@ export class CapsuleWindow implements ComposeCapsule {
   show(next: CapsuleView, from: "press" | "meeting" = "press"): void {
     // The physical Stop button stays reachable even while a press streams its answer.
     if (this.controlling && next.kind !== "screen-control") {
-      this.behindControl = this.pressing && next.kind !== "hidden" ? next : null;
+      this.behindControl =
+        (this.pressing || next.kind === "writing") && next.kind !== "hidden" ? next : null;
       return;
     }
     const view = next.kind === "hidden" && this.resting ? this.resting : next;
@@ -344,7 +351,8 @@ export class CapsuleWindow implements ComposeCapsule {
         ((view.kind === "screen-control" && this.controlling) ||
           UNPROMPTED_D1_EXEMPT.includes(view.kind) ||
           view.kind === "notice" ||
-          view === this.resting)
+          view === this.resting ||
+          view === this.resumed)
       )
     ) {
       if (!app.isPackaged) console.info(`capsule: unprompted ${view.kind} dropped`);

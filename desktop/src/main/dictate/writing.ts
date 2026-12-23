@@ -28,7 +28,9 @@ interface Ports {
 type Step =
   | { stage: "review"; target: string; text: string; original?: string; replace: boolean }
   | { stage: "held"; text: string; notice: string }
-  | { stage: "working" | "uncertain"; notice: string }
+  | { stage: "working"; notice: string }
+  /** `text`: the words that may not have arrived, kept for Copy. An unconfirmed Undo has none. */
+  | { stage: "uncertain"; notice: string; text?: string }
   | { stage: "undo"; receipt: string; replace: boolean }
   | { stage: "restored" };
 type Card = Step & { app: string; id: string; owner: string };
@@ -39,7 +41,7 @@ const MOVED = "The field changed. Nothing was inserted.";
 
 function display(card: Card): View {
   const view: View = { kind: "writing", id: card.id, stage: card.stage, app: card.app, text: "" };
-  if ("text" in card) view.text = card.text;
+  if ("text" in card && card.text) view.text = card.text;
   if ("replace" in card) view.replace = card.replace;
   if ("notice" in card) view.notice = card.notice;
   if ("original" in card) view.original = card.original;
@@ -154,17 +156,18 @@ export class Writing {
                   : "Check the selection before typing.",
             },
       );
-    } else if (card.stage === "held" && act === "copy") {
+    } else if ((card.stage === "held" || card.stage === "uncertain") && act === "copy") {
+      const { stage, text } = card;
+      if (!text) return;
       const job = this.show(owner, app, { stage: "working", notice: "Copying…" });
       if (!this.current(job)) return;
       try {
-        await this.ports.clipboard.writeText(card.text);
+        await this.ports.clipboard.writeText(text);
         if (this.current(job)) {
           this.retire({ kind: "notice", text: "Copied." });
         }
       } catch {
-        if (this.current(job))
-          this.show(owner, app, { stage: "held", text: card.text, notice: "Couldn't copy." });
+        if (this.current(job)) this.show(owner, app, { stage, text, notice: "Couldn't copy." });
       }
     }
   }
@@ -207,7 +210,8 @@ export class Writing {
       this.ports.capsule.cue("success");
       return true;
     }
-    if (result.kind === "uncertain") this.show(owner, app, { stage: "uncertain", notice: CHECK });
+    if (result.kind === "uncertain")
+      this.show(owner, app, { stage: "uncertain", text, notice: CHECK });
     else
       this.show(owner, app, {
         stage: "held",

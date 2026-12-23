@@ -102,10 +102,13 @@ it("never retries a dispatched mutation if the helper goes away", async () => {
   const { helper, writing, speak, view, clipboard } = editor();
   helper.writeText.mockRejectedValueOnce(new Error("closed"));
   await speak("hello");
-  expect(view().stage).toBe("uncertain");
+  expect(view()).toMatchObject({ stage: "uncertain", text: "hello" });
   await writing.act(view().id, "accept");
   expect(helper.writeText).toHaveBeenCalledTimes(1);
   expect(clipboard.written).toEqual([]);
+  await writing.act(view().id, "copy");
+  expect(clipboard.written).toEqual(["hello"]);
+  expect(helper.writeText).toHaveBeenCalledTimes(1);
 });
 
 it("discards old previews on a new press, Escape, sign-out or expiry", async () => {

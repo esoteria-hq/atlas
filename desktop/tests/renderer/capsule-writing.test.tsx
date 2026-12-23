@@ -100,12 +100,19 @@ describe("when writing finishes", () => {
     expect(capsule.pressed()).toEqual([{ kind: "writing", id: review.id, act: "copy" }]);
   });
 
-  it("gives no retry, copy or success cue if the effect is uncertain", async () => {
+  it("keeps the words for Copy, never a retry, if the effect is uncertain", async () => {
     const capsule = openCapsule();
     const notice = "Check the app before trying again.";
     capsule.view({ ...review, stage: "uncertain", notice });
     expect(screen.getByText(notice)).toBeVisible();
     expect(screen.getByRole("status")).toHaveTextContent(notice);
+    expect(screen.getByText(review.text)).toBeVisible();
+    expect(screen.getAllByRole("button").map((key) => key.textContent || "Close")).toEqual([
+      "Close",
+      "Copy",
+    ]);
+    // An unconfirmed Undo has no words of its own to keep.
+    capsule.view({ ...review, text: "", stage: "uncertain", notice });
     expect(screen.getAllByRole("button")).toHaveLength(1);
     await capsule.user.click(screen.getByRole("button", { name: "Close" }));
     expect(capsule.pressed()).toEqual([{ kind: "writing", id: review.id, act: "close" }]);

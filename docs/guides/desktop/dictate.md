@@ -38,8 +38,8 @@ the configured speech service.
 An unchanged, eligible empty selection takes the transcript directly. Selected text or a proposed
 correction opens a review first. Choose the edit, the recognized version when different, or
 Close. A changed or unverified destination keeps text for explicit Copy. Review and Copy expire
-after a minute. If a write may have happened, inspect the app before trying again. Atlas never
-replays the write. The clipboard changes only on an explicit Copy.
+after a minute. If a write may have happened, inspect the app before trying again. The card keeps
+the words for Copy, as an app can accept an edit and drop it. Atlas never replays the write. The clipboard changes only on an explicit Copy.
 
 After verified insertion the pill offers Undo for 15 seconds. This consumes a single local receipt,
 requires the same field, text, caret and a plain inserted range, and checks the restored content.
