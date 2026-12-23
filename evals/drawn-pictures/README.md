@@ -27,12 +27,14 @@ and the side look goes through `claude` too. Pictures, pages, looks and reports 
   like. Never open a test picture or read a test brief while a change is being made, and run them
   once, on the version you mean to ship. A test brief that shaped the skill is train from then on,
   and new ones are written.
-- **`judge.py` is the one to move.** It sets two versions' pictures side by side, blind, and scores
-  each of 14 qualities on its own, 0 to 10 with what a 2, a 5 and an 8 look like written down
-  (`qualities.py`): detail, texture, light, depth, realism, anatomy, finish, colour, composition and
-  life, with the request left out; then what was asked, true words, type and the idea. The judge
-  sees each picture whole and its four quarters close up (`eyes.py`), in both orders, and says how
-  many of 100 people would pick each. The five marks only say whether something is broken.
+- **A person's blind picks decide what ships; `judge.py` says what to show them.** Between two
+  drawings by one model it picked what the person did only 21 times of 36 ("A richer guide", below).
+  It sets two versions' pictures side by side, blind, and scores each of 14 qualities on its own, 0
+  to 10 with what a 2, a 5 and an 8 look like written down (`qualities.py`): detail, texture, light,
+  depth, realism, anatomy, finish, colour, composition and life, with the request left out; then
+  what was asked, true words, type and the idea. The judge sees each picture whole and its four
+  quarters close up (`eyes.py`), in both orders, and says how many of 100 people would pick each.
+  The five marks only say whether something is broken.
 - **`people.py` holds the judge to real people** before anyone trusts it: a new judge model or
   wording must pick what they picked.
 - **A picture the computer spoiled is not a bad picture.** On a machine with no graphics card a
@@ -79,6 +81,37 @@ model makes the picture where there is one, and Atlas gives it the idea and the 
 (`docs/adr/2026-12-23-an-image-model-makes-the-picture-where-there-is-one.md`). ChatGPT and Gemini
 drawing in code with the same skill lose to both image models too (HPS: 0 and 1 of 8 each).
 
+**What the brief changes.** The same eight requests, made by ChatGPT's image model from the bare
+words and from Atlas's art director's brief: level on looks (4 to 3, 1 tie), while true words went
+from 4.5 to 9.0 and the idea from 3.6 to 7.9. Looked at by eye, 5 of the 8 had made-up words or
+facts before and none after. Its two clearest losses were pictures whose subject came out smaller
+or plainer.
+
+## A richer guide, 2026-12-23: not shipped
+
+Two rewrites of the drawing guide aimed at what image models do better: texture, detail and light.
+Each was drawn once on briefs it had never seen, beside the shipped guide, and the person who asked
+for this work picked blind. The rule for the second, 8 of 12, was set before the picks.
+
+| Rewrite | The person's picks | This judge | HPS |
+|---|---|---|---|
+| Rich all over, 24 briefs | 13 new, 11 old | 19 new, 2 old, 3 ties | 13 new, 11 old |
+| Rich in one big subject, the rest quiet, 12 briefs | **7 new, 5 old**; 8 were needed | 10 new, 1 old, 1 tie | 8 new, 4 old |
+
+**So the first guide stays.** Together that is 20 of 36, which luck alone would often give. The
+second rewrite also cost more: 11 minutes a picture against 7 at the median, and $1.31 against
+$0.96. It was sound less often, 33% against 58%, though an idea was chosen more often, 58% against
+33%.
+
+- **The judges can't settle this kind of choice.** The person's pick was this judge's in 21 of 36
+  and HPS's in 19, where a coin gets 18. This judge likes added texture and detail more than the
+  person did: use it to find faults and to compare a drawing with an image model's picture.
+- Over both rounds the richer pictures were kept in scenes (3 of 3) and explainers (4 of 5), and
+  least with people (5 of 14). The counts are small: a lead for whoever goes on, not a finding.
+- The first rewrite lost where its subject shrank among added props or the one big thing stopped
+  being the biggest. The second mostly mended that, by eye, and still wasn't clearly better.
+- Three rewrites have now failed on new briefs. The next gain isn't in this guide's wording: what
+  moved the picture most was who makes it.
 
 ## What was tried on 2026-12-22, by the first judge
 
