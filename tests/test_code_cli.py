@@ -337,3 +337,27 @@ async def test_open_or_resume_session_create_and_resume(tmp_path: Path) -> None:
     )
     assert resumed["session_id"] == "resumed-9"
     assert any(m == "session.resume" and p["session_id"] == "resumed-9" for m, p in fake.calls)
+
+
+@pytest.mark.parametrize("goes_on_at", [1_798_416_000.0, None])
+async def test_a_turn_at_its_plans_limit_says_so_and_what_happens_next(
+    goes_on_at: float | None,
+) -> None:
+    fake: Any = _FakeWsClient()
+    limit = {"plan": "Claude Code", "resets_at": goes_on_at, "goes_on_at": goes_on_at}
+    fake.responses["task.list"] = {"tasks": [{"id": "t", "plan_limit": limit}]}
+    ended = {"status": "yielded", "text": "", "held": True}
+    fake.events.put_nowait(SessionEvent("message.complete", "s", 1, ended))
+    buf = io.StringIO()
+
+    async def nobody(_prompt: str) -> str | None:
+        return None
+
+    ui = TerminalRenderer(out=buf, color=False)
+    hooks = TurnIO(ui=ui, interactive=False, read_line=nobody)
+    outcome = await run_turn(fake, "s", "Fix bug", hooks)
+
+    assert outcome.status == "yielded"
+    assert outcome.error is not None and outcome.error.startswith("Claude Code is at its limit")
+    goes_on = "carries on by itself" if goes_on_at else "choose how to go on"
+    assert goes_on in outcome.error and outcome.error in buf.getvalue()

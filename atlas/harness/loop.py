@@ -29,6 +29,7 @@ from atlas.harness import (
     subscription_waterfall,
     task_endings,
     undelivered_reply,
+    who_answers,
 )
 from atlas.harness.async_compaction import AsyncCompactor
 from atlas.harness.async_compaction import compress as _compress
@@ -89,6 +90,7 @@ from atlas.store import (
 )
 from atlas.store.db import transaction
 from atlas.store.model_keys import SubscriptionName
+from atlas.store.plan_limit_waits import PlanLimit
 from atlas.store.sessions import JsonObject, active_history, add_message
 from atlas.store.usage import Usage, record_usage
 from atlas.tools.registry import (
@@ -201,7 +203,7 @@ async def run_turns(run: RunContext) -> AsyncGenerator[RunEvent]:
     else:
         if run.warm_chats is not None:
             run.warm_chats.evict(run.session_id)
-        turns = _turns(run, offered)
+        turns = who_answers.on_a_key(run, _turns(run, offered))
     if run.speaks:
         turns = spoken(
             turns,
@@ -410,7 +412,8 @@ def _plan_limit_hit(
         kind="plan_limit",
         resets_at=error.resets_at,
     )
-    return None if grace else plan_limit.waits(run, total, error.resets_at)
+    met = PlanLimit(who_answers.key_name(run.connection), str(error), error.resets_at)
+    return None if grace else plan_limit.waits(run, total, met)
 
 
 def _tried_later(run: RunContext, task: tasks.Task, error: ModelError) -> bool:

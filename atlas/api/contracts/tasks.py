@@ -60,6 +60,19 @@ class TaskTodosParams(BaseModel):
     limit: int = Field(default=50, ge=1, le=50)
 
 
+class PlanLimitWaitView(BaseModel):
+    """A plan's limit the task waits out: the plan as the user knows it ("Claude", "Codex"), what
+    was said of it, when it resets (None: it never said) and when the task goes on by itself
+    (None: not until the user says)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    plan: str
+    said: str
+    resets_at: float | None
+    goes_on_at: float | None
+
+
 class TaskView(BaseModel):
     model_config = ConfigDict(extra="forbid", from_attributes=True)
     campaigns: list[CampaignView] = Field(default_factory=list[CampaignView])
@@ -104,6 +117,11 @@ class TaskView(BaseModel):
             "None when nothing holds it "
             "(docs/adr/2026-11-09-forget-everything-holds-new-work.md)."
         ),
+    )
+    plan_limit: PlanLimitWaitView | None = Field(
+        default=None,
+        exclude_if=lambda limit: limit is None,
+        description="Sent only while the task waits out a plan's limit.",
     )
     status_line: str | None = Field(
         default=None,
@@ -168,6 +186,13 @@ class TaskContinueChangeParams(Keyed, TaskContinueParams):
 class TaskContinueResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
     accepted: bool
+
+
+class TaskGoOnAtResetParams(Keyed):
+    """The chat's turn waiting on a plan's limit goes on by itself once it resets."""
+
+    model_config = ConfigDict(extra="forbid")
+    task_id: str
 
 
 type TaskResolveOutcome = Literal["completed", "failed"]

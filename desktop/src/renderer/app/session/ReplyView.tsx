@@ -29,6 +29,7 @@ import { CodingJobCards } from "../cards/CodingJobCard";
 import { InfoCards } from "../cards/InfoCards";
 import { askIn } from "../screen";
 import { useChatStores } from "./chat-context";
+import { AiChangeNote } from "./AiChangeNote";
 import { worthOf } from "../../api/worth";
 import { type AskAgain, AnswerKeys, type Rating, WIDEST_KEYS } from "./AnswerKeys";
 import { Bubble, ReactionPill } from "./bubble";
@@ -259,6 +260,8 @@ function ReplyParts({
       }
       case "text":
         return <ReplyWords key={index} text={part.text} streaming={streaming} />;
+      case "ai_change":
+        return <AiChangeNote key={index} change={part} />;
       case "correction":
         return <CorrectionView key={part.id} correction={part} />;
       case "approval": {

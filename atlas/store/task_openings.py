@@ -11,6 +11,7 @@ from atlas.store.tasks import Task
 POINTING = frozenset(
     {
         ("approvals", "reported_in"),
+        ("ai_answers", "after_message_id"),
         ("closing_word_jobs", "message_id"),
         ("compaction_coverage", "message_id"),
         ("compaction_coverage", "summary_id"),

@@ -387,6 +387,18 @@ class ReasoningThoughtPayload(BaseModel):
     detail: str | None = None
 
 
+class AiChangedPayload(BaseModel):
+    """Another AI answers from here on than the last to answer in the chat: session.history has it
+    in the reply's `ai_changes`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ai: str = Field(description='As the user knows it: "ChatGPT", "Codex", "your OpenAI key".')
+    before: str
+    at_its_limit: bool = Field(description="`before` was used up, which is why.")
+    until: float | None = Field(description="When its limit resets, if it said (Unix seconds).")
+
+
 class MessageCorrectionPayload(BaseModel):
     """The run took in a message the user sent while it worked; the reply goes on with it.
 
@@ -478,10 +490,11 @@ class MessageCompletePayload(BaseModel):
     held: bool = Field(
         default=False,
         description=(
-            "Set only with status error: the run's task waits for a model nobody can call "
+            "With status error: the run's task waits for a model nobody can call "
             "and goes on by itself once it works, so the reply comes later rather than "
             'failing (a chat says "Atlas will answer this once its model is back."). A '
-            "Compose press is never held."
+            "Compose press is never held. With status yielded: it waits out a plan's limit "
+            "(the task's `plan_limit`), so nothing more of it comes until then."
         ),
     )
     usage: RunUsage

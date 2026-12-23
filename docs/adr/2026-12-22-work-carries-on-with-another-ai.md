@@ -18,8 +18,8 @@ Atlas's own record of a chat is the whole of it. Whichever AI works next is told
   all along hears only the new message.
 - **At a coding program's limit the user presses to carry on**; Atlas doesn't switch by itself. The
   next program has its own permissions and account, and sends the code to another company.
-  Pressing sends a message of its own. Asking the question again would take back what the stopped
-  turn had done.
+  The turn waits meanwhile, and goes on with the program they pick
+  (`2026-12-23-a-chat-waits-out-a-limit.md`).
 - A turn a program refused doesn't count as read: it is told that part again.
 - The prompt goes on stdin. A command line is cut at 32 KiB on Windows and any program can read it.
 - A program that no longer has its conversation (they are cleaned up after some weeks) is started

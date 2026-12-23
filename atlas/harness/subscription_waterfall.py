@@ -8,6 +8,7 @@ from contextlib import aclosing
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from atlas.config_supplies import at_plan_limit
 from atlas.harness import (
     claude_subscription,
     codex_subscription,
@@ -16,17 +17,18 @@ from atlas.harness import (
 )
 from atlas.harness.events import MessageComplete, RunEvent, SubscriptionFallback
 from atlas.harness.model_errors import ModelError, PlanLimitFailover, PlanLimitHit
-from atlas.store import model_holds, model_keys
+from atlas.harness.who_answers import PLAN_LABEL, Answering, noted
+from atlas.store import model_holds, model_keys, tasks
+from atlas.store import sessions as stored_sessions
 from atlas.store import subscription_waterfall as store
 from atlas.store.model_keys import SubscriptionName
+from atlas.store.plan_limit_waits import PlanLimit
 from atlas.store.usage import Usage
 
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
     from atlas.harness.openai_transport import ModelReply, ModelRequest
     from atlas.harness.side_workers import SideCallPool
-
-_PLAN_LABEL: dict[SubscriptionName, str] = {"claude": "Claude", "chatgpt": "ChatGPT"}
 
 
 @dataclass(frozen=True)
@@ -51,11 +53,43 @@ def connected_subscriptions(database: sqlite3.Connection | None) -> tuple[Subscr
     return (primary,)
 
 
+def _answers_for(
+    name: SubscriptionName, connected: tuple[SubscriptionName, ...]
+) -> tuple[SubscriptionName, ...]:
+    """The plans that may answer what `name` is asked, in order: `name`, then the others where the
+    user has Atlas switch when a plan is used up (`config_supplies.at_plan_limit`)."""
+    if at_plan_limit() != "switch":
+        return (name,)
+    return tuple(sorted(connected, key=lambda each: each != name))
+
+
+def _in_order(database: sqlite3.Connection | None) -> tuple[SubscriptionName, ...]:
+    """The plans that may answer a call that names none itself, in order."""
+    connected = connected_subscriptions(database)
+    return _answers_for(_asked_first(database, connected), connected) if connected else ()
+
+
+def _asked_first(
+    database: sqlite3.Connection | None, connected: tuple[SubscriptionName, ...]
+) -> SubscriptionName:
+    """The user's primary plan. Where Atlas may not switch by itself, a chat the user moved to
+    another plan takes its Subagents and side calls along, so none waits on the plan it left."""
+    task_id = stored_sessions.model_task_context.get()
+    if database is None or task_id is None or at_plan_limit() == "switch":
+        return connected[0]
+    task = tasks.find(database, task_id)
+    chat = tasks.root(database, task).session_id if task is not None else ""
+    found = stored_sessions.find_session(database, chat)
+    picked = found.model_override if found is not None else None
+    plan = subscription_choice.plan_of(picked) if picked else None
+    return plan if plan is not None and plan in connected else connected[0]
+
+
 def ordered_subscriptions(
     database: sqlite3.Connection | None, *, now: float
 ) -> tuple[SubscriptionName, ...]:
     """Non-cooling-down connected $0 subscriptions in priority order."""
-    connected = connected_subscriptions(database)
+    connected = _in_order(database)
     if not connected or database is None:
         return connected
     cooldowns = store.active_cooldowns(database, now=now)
@@ -64,7 +98,7 @@ def ordered_subscriptions(
 
 def active_fallback(database: sqlite3.Connection | None, *, now: float) -> ActiveFallback | None:
     """Active $0 failover state when primary is cooling down and backup is ready to serve."""
-    connected = connected_subscriptions(database)
+    connected = _in_order(database)
     if len(connected) < 2 or database is None:
         return None
     primary, backup = connected[0], connected[1]
@@ -76,7 +110,7 @@ def active_fallback(database: sqlite3.Connection | None, *, now: float) -> Activ
 
 def earliest_reset(database: sqlite3.Connection | None, *, now: float) -> float | None:
     """Earliest effective reset time among active cooldowns of connected subscriptions."""
-    connected = connected_subscriptions(database)
+    connected = _in_order(database)
     if not connected or database is None:
         return None
     cooldowns = store.active_cooldowns(database, now=now)
@@ -86,7 +120,7 @@ def earliest_reset(database: sqlite3.Connection | None, *, now: float) -> float 
 
 def all_limited(database: sqlite3.Connection | None, *, now: float) -> bool:
     """Whether at least one subscription is connected and every connected one is cooling down."""
-    connected = connected_subscriptions(database)
+    connected = _in_order(database)
     if not connected or database is None:
         return False
     return not ordered_subscriptions(database, now=now)
@@ -108,7 +142,7 @@ def _all_limited_words(
     connected: tuple[SubscriptionName, ...] | None = None,
 ) -> str:
     """Plain words when every connected $0 subscription is at its usage limit."""
-    active = connected if connected is not None else connected_subscriptions(database)
+    active = connected if connected is not None else _in_order(database)
     if len(active) >= 2:
         return (
             "Both your Claude and ChatGPT subscriptions have reached their usage limits for now."
@@ -137,14 +171,13 @@ def turns(
     if run.model_override and not run.tool_context.run.subagent:
         target = subscription_choice.plan_of(run.model_override)
         if target is not None and target in connected:
-            order = sorted(connected, key=lambda name: name != target)
-            return _waterfall_turns(run, offered, request, tuple(order))
+            return _waterfall_turns(run, offered, request, _answers_for(target, connected))
         own = model_keys.saved(run.connection)
         if own is not None and own.refused_at is None:
             return None
     if _paid_fallback_active(run.connection, now=now):
         return None
-    return _waterfall_turns(run, offered, request, connected)
+    return _waterfall_turns(run, offered, request, _in_order(run.connection))
 
 
 async def _waterfall_turns(
@@ -159,8 +192,12 @@ async def _waterfall_turns(
         name for name in connected if name not in cooldowns
     )
     if not candidates:
-        resets = [cooldowns[name].effective_reset() for name in connected if name in cooldowns]
-        resets_at = min(resets) if resets else None
+        first = min(connected, key=lambda name: cooldowns[name].effective_reset())
+        resets_at = cooldowns[first].effective_reset()
+        # What the user reads is when the plan said, never Atlas's own guess at it.
+        met = PlanLimit(
+            label(first), _all_limited_words(run.connection, connected), cooldowns[first].resets_at
+        )
         words = _all_limited_words(run.connection, connected)
         model_holds.noted(
             run.connection,
@@ -171,7 +208,7 @@ async def _waterfall_turns(
             kind="plan_limit",
             resets_at=resets_at,
         )
-        if waiting := plan_limit.waits(run, Usage(), resets_at):
+        if waiting := plan_limit.waits(run, Usage(), met):
             yield waiting
             return
         yield MessageComplete("error", "", words, usage=Usage(), reason="model_busy")
@@ -194,8 +231,11 @@ async def _waterfall_turns(
             if name == "claude"
             else codex_subscription.turns(run, offered, request, allow_failover=has_next)
         )
+        asked = candidates[index - 1] if index else primary
+        by = Answering(label(name), now, instead_of=label(asked) if asked != name else None)
+        noting = noted(runner, run.connection, run.tool_context.run_state.task, by)
         try:
-            async with aclosing(runner) as events:
+            async with aclosing(noting) as events:
                 async for event in events:
                     if isinstance(event, MessageComplete) and total != Usage():
                         yield MessageComplete(
@@ -270,4 +310,4 @@ async def side_reply(
 
 
 def label(name: SubscriptionName) -> str:
-    return _PLAN_LABEL[name]
+    return PLAN_LABEL[name]

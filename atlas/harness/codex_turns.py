@@ -79,6 +79,7 @@ from atlas.store import model_holds, runs, task_progress
 from atlas.store import sessions as stored
 from atlas.store import subscription_waterfall as waterfall_store
 from atlas.store.model_keys import SignInFolder
+from atlas.store.plan_limit_waits import PlanLimit
 from atlas.store.sessions import JsonObject, ToolCall
 from atlas.store.usage import Usage
 
@@ -713,7 +714,8 @@ class _Turn:
                     kind="plan_limit",
                     resets_at=self._resets_at,
                 )
-                if waiting := plan_limit.waits(self._run, self.total, self._resets_at):
+                met = PlanLimit("ChatGPT", AT_ITS_LIMIT, self._resets_at)
+                if waiting := plan_limit.waits(self._run, self.total, met):
                     logger.info(
                         "ChatGPT's plan is at its Codex usage limit until %s", self._resets_at
                     )

@@ -163,6 +163,7 @@ export class FakeTaskEngine {
     | "task.todos"
     | "task.continue"
     | "task.stop"
+    | "task.go_on_at_reset"
   > = {
     "task.questions": (_params, { answer }) => answer({ questions: [] }),
     "task.answered": ({ session_id }, { answer }) =>
@@ -387,6 +388,11 @@ export class FakeTaskEngine {
         });
       if (task) task.status = "ready";
       answer({ accepted: !!task });
+    },
+    "task.go_on_at_reset": ({ task_id }, { answer }) => {
+      const limit = this.tasks.get(task_id)?.plan_limit;
+      if (limit) limit.goes_on_at = limit.resets_at;
+      answer({ accepted: !!limit });
     },
     "task.stop": ({ task_id }, { answer }) => {
       const task = this.tasks.get(task_id);

@@ -155,7 +155,9 @@ export function ChatModelPicker({
     : undefined;
   // At its plan's limit another plan answers, on a model of its own: the pill says which.
   const chosenPlan = modelOverride ? planOfModel(modelOverride) : (plans[0]?.name ?? null);
-  const answering = chosenPlan ? planAnswering(plans, chosenPlan) : null;
+  const answering = chosenPlan
+    ? planAnswering(plans, chosenPlan, keyQuery.data?.waterfall?.at_limit)
+    : null;
   const pillModelLabel =
     answering && answering !== chosenPlan && plans.some((plan) => plan.name === chosenPlan)
       ? `${PLAN_NAME[answering]} for now`

@@ -9,7 +9,8 @@ What each plan says is in the profile's `two-plans.json`, read at every ask. Cha
 
     uv run python .claude/skills/verify-atlas/two-plans-engine.py --set chatgpt.limited=true
 
-Keys: `claude.used` and `chatgpt.used` (`[5-hour, weekly]`), `.limited`, and `claude.live`."""
+Keys: `claude.used` and `chatgpt.used` (`[5-hour, weekly]`), `.limited`, `.limited_for` (at its
+limit for that many seconds, then back by itself), and `claude.live`."""
 
 import argparse
 import importlib.util
@@ -47,8 +48,8 @@ type Json = dict[str, Any]
 
 STATE = "two-plans.json"
 START: Json = {
-    "claude": {"used": [12, 54], "limited": False, "live": False},
-    "chatgpt": {"used": [6, 31], "limited": False},
+    "claude": {"used": [12, 54], "limited": False, "back_at": None, "live": False},
+    "chatgpt": {"used": [6, 31], "limited": False, "back_at": None},
 }
 FIVE_HOURS, WEEK = 5 * 60 * 60, 7 * 24 * 60 * 60
 CLAUDE = '''#!{python}
@@ -57,10 +58,18 @@ import json, os, re, sys, time
 from datetime import UTC, datetime
 
 argv = sys.argv[1:]
-with open({state!r}) as kept:
-    said = json.load(kept)["claude"]
-now = int(time.time())
-resets = [now + 3 * 60 * 60, now + 3 * 24 * 60 * 60]
+def now_says():
+    """The plan as it stands at each ask: one process answers a whole chat."""
+    with open({state!r}) as kept:
+        says, now = json.load(kept)["claude"], int(time.time())
+    back = says["back_at"]
+    if back and now >= back:
+        says.update(limited=False, used=[0, says["used"][1]])
+        back = None
+    return says, [back or now + 3 * 60 * 60, now + 3 * 24 * 60 * 60]
+
+
+said, resets = now_says()
 
 
 def out(each):
@@ -77,6 +86,7 @@ def limits():
 
 
 def answer(told):
+    said, resets = now_says()
     started = {{"type": "system", "subtype": "init", "session_id": "claude-1"}}
     out({{**started, "model": "claude-opus-5-5"}})
     if said["limited"]:
@@ -128,6 +138,14 @@ def _state() -> Json:
     return json.loads((paths.atlas_home() / STATE).read_text())
 
 
+def _chatgpt() -> Json:
+    """What the ChatGPT plan says now: past `back_at`, it is no longer at its limit."""
+    said = _state()["chatgpt"]
+    if said["back_at"] and time.time() >= said["back_at"]:
+        said.update(limited=False, used=[0, said["used"][1]], back_at=None)
+    return said
+
+
 class _OpenAI(chatgpt._OpenAI):
     """OpenAI for a Codex signed in to a plan with limits: what is used of it, and a refusal once it
     is at one."""
@@ -137,11 +155,12 @@ class _OpenAI(chatgpt._OpenAI):
         if not self.path.endswith("/usage"):
             super().do_GET()
             return
-        five, week = _state()["chatgpt"]["used"]
-        now = int(time.time())
+        said, now = _chatgpt(), int(time.time())
+        five, week = said["used"]
 
         def window(used: float, lasts: int) -> Json:
-            left = lasts // 2
+            back = said["back_at"] if lasts == FIVE_HOURS else None
+            left = back - now if back else lasts // 2
             return {
                 "used_percent": used,
                 "limit_window_seconds": lasts,
@@ -163,9 +182,9 @@ class _OpenAI(chatgpt._OpenAI):
             super().do_POST()
             return
         body = json.loads(self.rfile.read(int(self.headers.get("content-length") or 0)))
-        if _state()["chatgpt"]["limited"]:
+        if (said := _chatgpt())["limited"]:
             self._note("refused at its limit")
-            resets = int(time.time()) + FIVE_HOURS // 2
+            resets = said["back_at"] or int(time.time()) + FIVE_HOURS // 2
             error = {"type": "usage_limit_reached", "plan_type": "plus", "resets_at": resets}
             self._send(json.dumps({"error": error}).encode(), status=429)
             return
@@ -241,9 +260,14 @@ def change(setting: str) -> None:
     where, _, value = setting.partition("=")
     plan, _, key = where.partition(".")
     state = _state()
-    if key not in state.get(plan, {}):
+    if plan not in state or key not in {*state[plan], "limited_for"}:
         raise SystemExit(f"No {where!r}. {__doc__}")
-    state[plan][key] = json.loads(value)
+    if key == "limited_for":
+        week = state[plan]["used"][1]
+        back_at = int(time.time()) + json.loads(value)
+        state[plan].update(limited=True, used=[100, week], back_at=back_at)
+    else:
+        state[plan][key] = json.loads(value)
     (paths.atlas_home() / STATE).write_text(json.dumps(state))
     print(json.dumps(state))
 

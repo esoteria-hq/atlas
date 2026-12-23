@@ -5,7 +5,7 @@ See docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md."""
 
 import sqlite3
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from functools import partial
 from typing import Any
 
@@ -16,6 +16,7 @@ from atlas.api.contracts.approvals import ApprovalCard
 from atlas.api.contracts.events import CodeStepDetail, SentFileView
 from atlas.api.contracts.info_cards import InfoCard
 from atlas.api.contracts.stored_sessions import (
+    HistoryAiChange,
     HistoryApproval,
     HistoryComeback,
     HistoryCorrection,
@@ -31,7 +32,9 @@ from atlas.api.contracts.stored_sessions import (
 from atlas.api.contracts.teammates import MessageHandoffView
 from atlas.api.task_views import take_over_details
 from atlas.harness.code_step_detail import extract_code_detail
+from atlas.store import ai_changes as ai_changes_store
 from atlas.store import asked_calls, closing_word_jobs, info_card_ids
+from atlas.store.ai_changes import AiChange
 from atlas.store.comebacks import ComebackFor, in_chat
 from atlas.store.question_steps import Question
 from atlas.store.sessions import DisplayMessage, display_turn
@@ -139,13 +142,15 @@ def history_messages(
     closing_jobs: Mapping[int, Sequence[str]] | None = None,
     asked: Collection[str] | None = None,
     comebacks: Mapping[int, ComebackFor] | None = None,
+    ai_changes: Mapping[int, AiChange] | None = None,
 ) -> list[HistoryMessage]:
     """Group the stored messages the way the user saw them live: each run's assistant and tool
     messages become one reply, its text and tool steps in order, and a message the user sent
     while the run worked sits where the run took it in. The approval cards a step proposed
     (`cards`) follow that step, and the info cards a message showed (`shown_cards`) follow that
     message. A reply a hidden wake started is left out when it shows nothing, and is a `comeback`
-    when that wake is one of `comebacks`."""
+    when that wake is one of `comebacks`. Each of `ai_changes` sits in the reply that went on
+    after its message."""
     cards = cards or {}
     shown_cards = shown_cards or {}
     closing_jobs = closing_jobs or {}
@@ -153,7 +158,10 @@ def history_messages(
     sends: dict[str, dict[str, Any]] = {}
     private_cards: dict[str, tuple[str, JsonObject]] = {}
     woken: set[int] = set()
+    change: AiChange | None = None
     for message in stored:
+        change = _note_change(shown, message, change)
+        change = (ai_changes or {}).get(message.id, change)
         match message.role:
             case "user" if message.display_metadata.out_of_band:
                 reply = _reply_for(shown, message)
@@ -242,6 +250,7 @@ def chat_grouping(
         shown_cards=info_card_ids.shown_in(database, session_id),
         closing_jobs=closing_word_jobs.in_session(database, session_id),
         asked=asked_calls.in_session(database, session_id),
+        ai_changes=ai_changes_store.in_chat(database, session_id),
     )
 
 
@@ -278,6 +287,19 @@ def history_comeback(came: ComebackFor) -> HistoryComeback:
 def _shows_something(reply: HistoryMessage, asked: Collection[str] | None) -> bool:
     cards = any(call in asked for call in reply.call_ids) if asked is not None else reply.call_ids
     return bool(reply.text or reply.parts or cards or reply.interrupted)
+
+
+def _note_change(
+    shown: list[HistoryMessage], message: DisplayMessage, change: AiChange | None
+) -> AiChange | None:
+    """Put `change`, met just before, into the reply `message` belongs to. What still waits for its
+    answer: a message the run took in on the way doesn't come between the two."""
+    if message.role == "user" and message.display_metadata.out_of_band:
+        return change
+    if message.role == "assistant" and change is not None:
+        reply = _reply_for(shown, message)
+        reply.ai_changes.append(HistoryAiChange(at=len(reply.parts), **asdict(change)))
+    return None
 
 
 def _add_private_card(
