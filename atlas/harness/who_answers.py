@@ -9,7 +9,14 @@ from typing import TYPE_CHECKING
 
 from atlas.harness.events import AiChanged, MessageComplete, MessageDelta, RunEvent, ToolStart
 from atlas.model_providers import provider
-from atlas.store import ai_changes, model_keys, plan_limit_waits, subscription_waterfall, tasks
+from atlas.store import (
+    ai_changes,
+    model_keys,
+    plan_limit_waits,
+    sessions,
+    subscription_waterfall,
+    tasks,
+)
 from atlas.store.model_keys import SubscriptionName
 
 if TYPE_CHECKING:
@@ -36,7 +43,7 @@ async def noted(
 ) -> AsyncGenerator[RunEvent]:
     """`events`, which `by` makes, with the change it is when another AI answered the user last. A
     run that isn't the user's own turn in a chat, or that says and does nothing, notes none."""
-    if task is None or task.trigger != "chat" or task.parent_id is not None:
+    if task is None or not _users_own(connection, task):
         async with aclosing(events) as stream:
             async for event in stream:
                 yield event
@@ -57,6 +64,14 @@ async def noted(
                 if change is not None:
                     yield AiChanged(change)
             yield event
+
+
+def _users_own(connection: sqlite3.Connection, task: tasks.Task) -> bool:
+    return (
+        task.trigger == "chat"
+        and task.parent_id is None
+        and not sessions.started_by_atlas(connection, task.message_id)
+    )
 
 
 def _answers(event: RunEvent) -> bool:

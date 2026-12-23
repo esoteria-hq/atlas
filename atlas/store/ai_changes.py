@@ -57,9 +57,11 @@ def answered(database: sqlite3.Connection, session_id: str, answer: Answer) -> A
 
 
 def newest_message(database: sqlite3.Connection, session_id: str) -> int:
-    """The id of the chat's newest message; 0 with none."""
+    """The id of the newest message the chat shows; 0 with none. Never a summary, which it leaves
+    out."""
     [newest] = database.execute(
-        "SELECT COALESCE(MAX(id), 0) FROM messages WHERE session_id = ?", (session_id,)
+        "SELECT COALESCE(MAX(id), 0) FROM messages WHERE session_id = ? AND summary = 0",
+        (session_id,),
     ).fetchone()
     return int(newest)
 

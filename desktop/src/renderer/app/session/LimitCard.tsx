@@ -111,14 +111,17 @@ function useOtherAnswers(task: TaskView, limited: string, asked: boolean) {
         {
           label: `Carry on with ${PLAN_NAME[name]}`,
           go: async () => {
-            if (!(await chat.setModel(await modelOn(name), effortOverride)))
-              throw new Error(`Atlas couldn't switch to ${PLAN_NAME[name]}. Try again.`);
+            // Already the chat's own choice, so choosing it again would change nothing.
+            if (name === primary && modelOverride === null)
+              return engine.once("task.continue", { task_id: task.id });
+            if (await chat.setModel(await modelOn(name), effortOverride)) return null;
+            throw new Error(`Atlas couldn't switch to ${PLAN_NAME[name]}. Try again.`);
           },
         },
       ];
     });
   // A chat the user put on a plan stays on it: their key's model is theirs to pick for it.
-  const free = planOfModel(modelOverride) === null && !shown.waterfall?.paid_fallback;
+  const free = planOfModel(modelOverride) === null;
   const keyName =
     primary && shown.provider && !shown.refused && free
       ? (shown.providers.find((each) => each.name === shown.provider)?.shown ?? shown.provider)

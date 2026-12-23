@@ -186,6 +186,39 @@ describe("A chat at a plan's limit", () => {
     expect(card.queryByRole("button", { name: /^Carry on with/ })).toBeNull();
   });
 
+  it("goes on with the primary plan, which the chat is on already, by asking it again", async () => {
+    const engine = limited({
+      waits: { plan: "ChatGPT" },
+      plans: [plan("claude", "primary", 6), plan("chatgpt", "backup", 100)],
+    });
+    const { user, card } = await openCard(engine);
+
+    await user.click(await card.findByRole("button", { name: "Carry on with Claude" }));
+
+    await waitFor(() => expect(asked(engine, "task.continue")).toHaveLength(1));
+    expect(asked(engine, "session.set_model")).toEqual([]);
+  });
+
+  it("offers the key by name, with its cost, though another chat uses it already", async () => {
+    const paid_fallback = {
+      provider: "openai" as const,
+      model: "gpt-6-luna",
+      approved_until: inHours(3),
+    };
+    const engine = limited({
+      view: {
+        provider: "openai",
+        model: "gpt-6-luna",
+        saved_at: 1,
+        waterfall: { at_limit: "ask", backup: null, paid_fallback },
+      },
+    });
+    const { card } = await openCard(engine);
+
+    expect(await card.findByRole("button", { name: "Use OpenAI API key" })).toBeVisible();
+    expect(card.getByText(/costs money, so Atlas asks before it uses it/)).toBeVisible();
+  });
+
   it("says so when the switch didn't go through", async () => {
     const engine = limited({ plans: [plan("chatgpt", "backup", 6)] });
     engine.handlers["session.set_model"] = (_params, { refuse }) =>

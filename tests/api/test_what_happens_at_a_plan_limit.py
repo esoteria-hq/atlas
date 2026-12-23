@@ -149,6 +149,34 @@ def test_the_wait_is_for_the_first_plan_back_whichever_was_tried_last(
     assert done["status"] == "completed"
 
 
+def test_a_plan_that_never_said_when_is_tried_again_before_one_days_away(
+    rpc: Rpc,
+    plans: tuple[FakeClaude, FakeCodex],
+    clock: MovableClock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def never(_: Json) -> None:
+        return None
+
+    monkeypatch.setattr(codex_turns, "resets_at", never)
+    claude, codex = plans
+    days = (clock.now + timedelta(days=3)).timestamp()
+    claude.at_its_limit(days)
+    codex.at_its_limit(days)
+    _, session = asked(rpc)
+    task = task_in(rpc, session)
+    waits = task["plan_limit"]
+    assert (waits["plan"], waits["resets_at"]) == ("Claude", days)
+    assert waits["goes_on_at"] <= (clock.now + timedelta(minutes=30)).timestamp()
+    codex.plan_resets()
+    codex.turn(fake_codex.Step("Dana runs sales."))
+
+    clock.now += timedelta(minutes=31)
+
+    done = until_status(rpc, task["id"], "completed", "failed")
+    assert done["status"] == "completed" and len(claude.sessions) == 1
+
+
 def test_told_to_wait_atlas_sends_nothing_to_the_other_plan(
     rpc: Rpc, plans: tuple[FakeClaude, FakeCodex], clock: MovableClock
 ) -> None:

@@ -35,16 +35,22 @@ def waits(run: "RunContext", total: Usage, met: PlanLimit) -> MessageComplete | 
 
 def _first_back(connection: sqlite3.Connection, met: PlanLimit, now: float) -> PlanLimit:
     """The limit to wait out: where Atlas may switch, no plan of the user's has room when a run gets
-    here, so it is whichever is back first, not the last one tried."""
+    here, so it is whichever is back first, not the last one tried. One that never said when may be
+    back before that, so it is asked again once its cooldown is over."""
     if met.plan not in PLAN_LABEL.values() or at_plan_limit() != "switch":
         return met
-    back = [
-        PlanLimit(PLAN_LABEL[name], met.said, each.resets_at)
+    limited = [
+        each
         for name, each in subscription_waterfall.active_cooldowns(connection, now=now).items()
-        if each.resets_at is not None
-        and subscription_waterfall.subscription_for(connection, name) is not None
+        if subscription_waterfall.subscription_for(connection, name) is not None
     ]
-    return min(back, key=lambda each: each.resets_at or 0.0, default=met)
+    dated = [each for each in limited if each.resets_at is not None]
+    if not dated:
+        return met
+    first = min(dated, key=lambda each: each.effective_reset())
+    undated = [each.effective_reset() for each in limited if each.resets_at is None]
+    ask_again_at = min(undated, default=None)
+    return PlanLimit(PLAN_LABEL[first.name], met.said, first.resets_at, ask_again_at)
 
 
 def chat_waits(

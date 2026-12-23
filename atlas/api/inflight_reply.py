@@ -92,7 +92,8 @@ class InflightReply:
                 self._close_thought_block()
                 self.text += text
                 last = self.parts[-1] if self.parts else None
-                if isinstance(last, HistoryText):
+                another = bool(self.ai_changes) and self.ai_changes[-1].at == len(self.parts)
+                if isinstance(last, HistoryText) and not another:
                     last.text += text
                 else:
                     self.parts.append(HistoryText(kind="text", text=text))

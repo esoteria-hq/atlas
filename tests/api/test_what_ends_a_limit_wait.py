@@ -160,6 +160,36 @@ def test_trying_one_plan_again_leaves_the_approved_key_in_use(
     assert asked(rpc, "Another chat")[0] == "complete"
 
 
+@pytest.mark.parametrize("on", ["claude", "chatgpt"])
+def test_trying_a_plan_again_asks_the_plan_though_a_key_is_approved(
+    rpc: Rpc, plans: Plans, clock: MovableClock, paid_key: FakeProviders, on: str
+) -> None:
+    """Its user raised the limit, and pressed for the plan and not for what costs them."""
+    claude, codex = plans
+    choose(rpc, "ask")
+    _limited(claude, clock)
+    codex.at_its_limit((clock.now + timedelta(hours=3)).timestamp())
+    model = {"model_override": "gpt-5.4"} if on == "chatgpt" else {}
+    waits = rpc.call("session.create", {"chat_mode": "direct", **model})["session_id"]
+    rpc.submit(waits, "Chat A")
+    _, pays = asked(rpc, "Chat B")
+    pressed = task_in(rpc, pays)["id"]
+    rpc.call("model_key.approve_paid_fallback", {"request_key": "pay", "task_id": pressed})
+    until_status(rpc, pressed, "completed", "failed")
+    paid = len(paid_key.requests)
+    claude.plan_resets()
+    codex.plan_resets()
+    claude.turn(fake_claude.Step("Dana runs sales."))
+    codex.turn(fake_codex.Step("Dana runs sales."))
+
+    rpc.call("task.continue", {"request_key": "again", "task_id": task_in(rpc, waits)["id"]})
+
+    done = until_status(rpc, task_in(rpc, waits)["id"], "completed", "failed")
+    assert done["status"] == "completed"
+    asked_with_tools = [body for _, body in paid_key.requests[paid:] if "tools" in body]
+    assert asked_with_tools == []
+
+
 def test_a_chat_the_user_moved_takes_its_helpers_along(
     rpc: Rpc, plans: Plans, clock: MovableClock
 ) -> None:

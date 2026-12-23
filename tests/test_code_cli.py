@@ -344,8 +344,7 @@ async def test_a_turn_at_its_plans_limit_says_so_and_what_happens_next(
     goes_on_at: float | None,
 ) -> None:
     fake: Any = _FakeWsClient()
-    said = "Claude Code has reached its plan's usage limit for now."
-    limit = {"plan": "Claude Code", "said": said, "resets_at": None, "goes_on_at": goes_on_at}
+    limit = {"plan": "Claude Code", "resets_at": goes_on_at, "goes_on_at": goes_on_at}
     fake.responses["task.list"] = {"tasks": [{"id": "t", "plan_limit": limit}]}
     ended = {"status": "yielded", "text": "", "held": True}
     fake.events.put_nowait(SessionEvent("message.complete", "s", 1, ended))
@@ -359,6 +358,6 @@ async def test_a_turn_at_its_plans_limit_says_so_and_what_happens_next(
     outcome = await run_turn(fake, "s", "Fix bug", hooks)
 
     assert outcome.status == "yielded"
-    assert outcome.error is not None and outcome.error.startswith(said)
+    assert outcome.error is not None and outcome.error.startswith("Claude Code is at its limit")
     goes_on = "carries on by itself" if goes_on_at else "choose how to go on"
     assert goes_on in outcome.error and outcome.error in buf.getvalue()

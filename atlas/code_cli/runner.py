@@ -207,6 +207,10 @@ async def _grant_for_session(client: AtlasWsClient, session_id: str, card: JsonO
         )
 
 
+def _clock(at: float) -> str:
+    return datetime.fromtimestamp(at).astimezone().strftime("%a %H:%M")
+
+
 @dataclass
 class _TurnStream:
     client: AtlasWsClient
@@ -299,12 +303,13 @@ class _TurnStream:
         listed = await self.client.call("task.list", asked)
         found = cast(list[JsonObject], listed.get("tasks") or [])
         limit = cast(JsonObject, (found[0].get("plan_limit") if found else None) or {})
-        said = str(limit.get("said") or "The plan this runs on is used up for now.")
-        at = limit.get("goes_on_at")
-        if not isinstance(at, int | float):
-            return f"{said} Atlas kept its place: choose how to go on in the app, or write again."
-        when = datetime.fromtimestamp(at).astimezone().strftime("%a %H:%M")
-        return f"{said} Atlas carries on by itself {when}."
+        plan = str(limit.get("plan") or "The plan this runs on")
+        resets, goes_on = limit.get("resets_at"), limit.get("goes_on_at")
+        until = f" until {_clock(resets)}" if isinstance(resets, int | float) else ""
+        said = f"{plan[:1].upper()}{plan[1:]} is at its limit{until}."
+        if isinstance(goes_on, int | float):
+            return f"{said} Atlas carries on by itself {_clock(goes_on)}."
+        return f"{said} Atlas kept its place: choose how to go on in the app, or write again."
 
     async def _on_complete(self, payload: JsonObject) -> TurnOutcome:
         final_text = str(payload.get("text") or self.last_text)

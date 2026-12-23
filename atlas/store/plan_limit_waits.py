@@ -14,11 +14,13 @@ from atlas.store.db import transaction
 @dataclass(frozen=True)
 class PlanLimit:
     """A plan or a program's limit as the user knows it: its name ("Claude", "Codex"), what was said
-    of it, and when it resets (Unix seconds; None when it didn't say)."""
+    of it, and when it resets (Unix seconds; None when it didn't say). `ask_again_at`: when another
+    plan that didn't say may have room, so the work is tried by then."""
 
     plan: str
     said: str
     resets_at: float | None
+    ask_again_at: float | None = None
 
 
 @dataclass(frozen=True)
@@ -33,6 +35,12 @@ class LimitWait:
 # How a waiting task goes on: by itself once its limit resets, at once or, so that not all of the
 # user's work starts together, within a minute of it; or only once the user says.
 type GoesOn = Literal["at_once", "about_then", "once_told"]
+
+
+def _tried_at(met: PlanLimit) -> float | None:
+    if met.resets_at is None or met.ask_again_at is None:
+        return met.resets_at
+    return min(met.resets_at, met.ask_again_at)
 
 
 def _none() -> float:
@@ -52,7 +60,7 @@ def wait(
     with transaction(database):
         jitter = random.random if goes_on == "about_then" else _none
         if not task_progress.wait_for_plan(
-            database, task, now=now, resets_at=met.resets_at, jitter=jitter
+            database, task, now=now, resets_at=_tried_at(met), jitter=jitter
         ):
             return False
         chosen = database.execute(
