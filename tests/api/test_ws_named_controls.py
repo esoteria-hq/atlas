@@ -246,6 +246,27 @@ def test_a_slow_app_is_read_again_and_never_clicked_again(
         assert mac.asks_nothing_for(0.05)
 
 
+@pytest.mark.parametrize(
+    ("title", "said"),
+    [
+        ("Check list — Edited", "Dark theme is checked."),
+        ("• Check list", "Dark theme is checked."),
+        ("Inbox", "I couldn’t verify that control. Check the app before trying again."),
+        ("", "I couldn’t verify that control. Check the app before trying again."),
+    ],
+)
+def test_a_click_may_mark_the_windows_title_but_not_change_its_document(
+    client: TestClient, rpc: Rpc, title: str, said: str
+) -> None:
+    with mac_on_the_line(client, "mac_apps", device_id="here") as mac:
+        state(mac, rpc, BEFORE)
+        mac.answer(mac.next_ask(), {"via": "ax_press"})
+        after = {**BEFORE, "snapshot": "after", "window": {**WIN, "title": title}}
+        mac.answer(mac.next_ask(), {**after, "elements": [{**ITEM, "value": 1}]})
+        assert rpc.events_until_complete()[-1]["payload"]["text"] == said
+        assert mac.asks_nothing_for(0.05)
+
+
 @pytest.mark.parametrize("why", ["truncated", "missing", "another_app", "button_title"])
 def test_a_control_it_cannot_tell_apart_goes_to_the_model(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, why: str

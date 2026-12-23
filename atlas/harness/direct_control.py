@@ -105,11 +105,21 @@ class Window:
             and window.get("id") == self.window
         )
 
-    def elements(self, output: JsonObject) -> list[JsonObject] | None:
+    def titled(self, title: str) -> bool:
+        """The title a document has once it was changed keeps the one it had ("Notes — Edited")."""
+        ours, now = self.title.strip().casefold(), title.strip().casefold()
+        return ours == now or (bool(ours and now) and (ours in now or now in ours))
+
+    def elements(self, output: JsonObject, *, acted: bool = False) -> list[JsonObject] | None:
+        """What the window shows. `acted`: after an input, which may have marked its title."""
         elements = cast(list[JsonObject] | None, output.get("elements"))
         if (
             not self.in_front(output)
-            or (output["window"].get("title") or "") != self.title
+            or not (
+                self.titled(output["window"].get("title") or "")
+                if acted
+                else (output["window"].get("title") or "") == self.title
+            )
             or output.get("truncated") is not False
             or not isinstance(elements, list)
             or not isinstance(output.get("snapshot"), str)
@@ -118,8 +128,10 @@ class Window:
             return None
         return elements
 
-    def element(self, output: JsonObject, target: controls.Control) -> JsonObject | None:
-        return controls.find(self.elements(output) or [], target)
+    def element(
+        self, output: JsonObject, target: controls.Control, *, acted: bool = False
+    ) -> JsonObject | None:
+        return controls.find(self.elements(output, acted=acted) or [], target)
 
     def read(self, *, scroll: bool = False, again: bool = False) -> ModelReply:
         return _call(_READ, scroll_read=scroll, again=again, pid=self.pid, window=self.window)
@@ -127,6 +139,12 @@ class Window:
     def leave(self, output: JsonObject) -> ModelReply | None:
         """Nothing was sent: the model may work in this window, but never follow the user out."""
         return None if self.in_front(output) else _say(_CHANGED)
+
+
+def _place(output: JsonObject) -> JsonObject:
+    """The window's identity and frame. `Window.titled` judges its title."""
+    window = cast(JsonObject, output.get("window") or {})
+    return {key: value for key, value in window.items() if key != "title"}
 
 
 def _settling(tail: list[tuple[str, JsonObject]]) -> tuple[list[tuple[str, JsonObject]], int]:
@@ -157,13 +175,13 @@ def _verified(
     after: JsonObject,
     readings: int,
 ) -> ModelReply:
-    item = window.element(after, target)
+    item = window.element(after, target, acted=True)
     old = window.element(before, target)
     if (
         not old
         or not item
         or before.get("snapshot") == after.get("snapshot")
-        or before.get("window") != after.get("window")
+        or _place(before) != _place(after)
         or any(
             old.get(key) != item.get(key)
             for key in ("role", "title", "description", "frame", "parent")
@@ -250,7 +268,11 @@ class _Reading:
 
 
 def _pair_read(
-    window: Window, targets: tuple[controls.Control, controls.Control], step: tuple[str, JsonObject]
+    window: Window,
+    targets: tuple[controls.Control, controls.Control],
+    step: tuple[str, JsonObject],
+    *,
+    acted: bool = False,
 ) -> _Reading | None:
     name, data = step
     snap = data.get("snapshot")
@@ -259,7 +281,7 @@ def _pair_read(
     items: list[JsonObject] = []
     values: list[int] = []
     for control in targets:
-        found = window.element(data, control)
+        found = window.element(data, control, acted=acted)
         value = controls.binary(found.get("value")) if found else None
         if not found or value is None:
             return None
@@ -267,7 +289,7 @@ def _pair_read(
         values.append(value)
     if items[0]["id"] == items[1]["id"]:
         return None
-    return _Reading(snap, items, values, data.get("window"))
+    return _Reading(snap, items, values, _place(data))
 
 
 def _pair_waits(
@@ -306,7 +328,7 @@ def _pair_step(
     previous: _Reading | None = None
     changed = 0
     while tail:
-        state = _pair_read(window, targets, tail[0])
+        state = _pair_read(window, targets, tail[0], acted=previous is not None)
         if len(tail) == 1 and (
             waits := _pair_waits(window, targets, changed, (previous, state), readings)
         ):
@@ -402,14 +424,14 @@ def _verify_scroll(
     if len(tail) == 2:
         return window.read(scroll=True)
     name, after = tail[2]
-    end = voice_scroll.position(after, window.elements(after), area=start.track.area)
+    end = voice_scroll.position(after, window.elements(after, acted=True), area=start.track.area)
     same = (
         len(tail) == 3
         and name == _READ
         and end is not None
         and after.get("front_scroll_supported") is True
         and end.track == start.track
-        and before["window"] == after["window"]
+        and _place(before) == _place(after)
         and before["scale"] == after["scale"]
         and before["snapshot"] != after["snapshot"]
     )
@@ -669,8 +691,9 @@ def _for_press(
         return bound
     window, mac = bound
     if db.execute(
-        "SELECT 1 FROM messages WHERE session_id=? AND role='user' AND id>? LIMIT 1",
-        (task.session_id, task.message_id),
+        # Newer words on this request. One made on another desktop shares the session.
+        "SELECT 1 FROM messages WHERE session_id=? AND task_id=? AND role='user' AND id>? LIMIT 1",
+        (task.session_id, task.id, task.message_id),
     ).fetchone():
         return _say(_MISSED)
     steps = _records(db, task.id, past, target=target, mac=mac)
