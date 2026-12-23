@@ -19,9 +19,11 @@ from atlas.api.history import code_detail, history_messages
 from atlas.config import Efforts, LanguageModelConfig
 from atlas.harness.agent import Agent
 from atlas.harness.code_external_drivers import (
+    AcpMcpServer,
     AcpPermissionOption,
     PermissionRequestEvent,
     TurnLaunchConfig,
+    acp_mcp_servers_payload,
     acp_permission_response,
     build_driver,
     canonical_tool_name,
@@ -522,8 +524,9 @@ async def test_pi_e2e_streaming_and_plan_mode(
         "\n".join(
             [
                 "import json, sys",
+                "first = json.loads(sys.stdin.readline())",
                 f'with open({str(argv_log)!r}, "a", encoding="utf-8") as fh:',
-                '    fh.write(json.dumps(sys.argv[1:]) + "\\n")',
+                '    fh.write(json.dumps({"argv": sys.argv[1:], "stdin": first}) + "\\n")',
                 f"for ln in json.loads({payload!r}):",
                 "    print(json.dumps(ln), flush=True)",
             ]
@@ -535,7 +538,8 @@ async def test_pi_e2e_streaming_and_plan_mode(
         _setup_session(conn, "s-pi", repo, harness="pi", approval_mode="plan")
         agent = Agent(conn, None, language_model=_model_config(), profile="test", clock=lambda: NOW)
 
-        events = await _collect(agent, "s-pi", "Search for prints")
+        long_prompt = "Search for prints\n" + ("x" * 200_000)
+        events = await _collect(agent, "s-pi", long_prompt)
         completes = [e for e in events if isinstance(e, ToolComplete)]
         deltas = [e for e in events if isinstance(e, ToolOutputDelta)]
         final = next(e for e in events if isinstance(e, MessageComplete))
@@ -550,7 +554,12 @@ async def test_pi_e2e_streaming_and_plan_mode(
         await agent.aclose()
 
     logged = json.loads(argv_log.read_text(encoding="utf-8").splitlines()[0])
-    assert "--tools" in logged and "read,grep,find,ls" in logged
+    assert "--mode" in logged["argv"] and "rpc" in logged["argv"]
+    assert "--tools" in logged["argv"] and "read,grep,find,ls" in logged["argv"]
+    assert "-p" not in logged["argv"]
+    assert not any(len(arg) > 1024 for arg in logged["argv"])
+    assert logged["stdin"]["type"] == "prompt"
+    assert logged["stdin"]["message"] == long_prompt
 
 
 def _acp_mock_script(perm_log: Path) -> str:
@@ -1007,3 +1016,151 @@ async def test_nonzero_exit_surfaces_stderr_and_stored_detail_roundtrips(
         "CodeShell", json.dumps({"output": "ok", "exit_code": 0, "sandboxed": False})
     )
     assert extracted is not None and code_detail(extracted) is not None
+
+
+async def test_acp_forwards_connected_custom_mcp_servers_and_respects_capabilities(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from atlas import paths
+    from atlas.integrations.tokens import Tokens, save_tokens, write_private
+    from atlas.store import custom_mcp
+
+    servers = (
+        AcpMcpServer(
+            name="Local FS",
+            transport="stdio",
+            command="/usr/bin/mcp-fs",
+            args=("--stdio",),
+            env=(("API_KEY", "secret-1"),),
+        ),
+        AcpMcpServer(
+            name="Linear",
+            transport="http",
+            url="https://mcp.linear.app/mcp",
+            headers=(("Authorization", "Bearer lin-tok"),),
+        ),
+        AcpMcpServer(
+            name="Docs SSE",
+            transport="sse",
+            url="https://docs.example.com/sse",
+            headers=(("Authorization", "Bearer sse-tok"),),
+        ),
+    )
+    stdio_only = acp_mcp_servers_payload(servers, {})
+    assert len(stdio_only) == 1
+    assert stdio_only[0] == {
+        "name": "Local FS",
+        "command": "/usr/bin/mcp-fs",
+        "args": ["--stdio"],
+        "env": [{"name": "API_KEY", "value": "secret-1"}],
+    }
+    full = acp_mcp_servers_payload(servers, {"mcpCapabilities": {"http": True, "sse": True}})
+    assert len(full) == 3
+    assert full[1] == {
+        "type": "http",
+        "name": "Linear",
+        "url": "https://mcp.linear.app/mcp",
+        "headers": [{"name": "Authorization", "value": "Bearer lin-tok"}],
+    }
+    assert full[2]["type"] == "sse"
+
+    repo = tmp_path / "repo"
+    _init_git_repo(repo)
+    perm_log = tmp_path / "acp_mcp.jsonl"
+    cli = _write_mock_cli(tmp_path / "mock-agy-mcp", _acp_mock_script(perm_log))
+    _patch_binary(monkeypatch, "agy", cli)
+
+    with closing(connect()) as conn:
+        _setup_session(conn, "s-acp-mcp", repo, harness="antigravity", approval_mode="auto")
+        stdio_saved = custom_mcp.save(
+            conn,
+            name="Chrome MCP",
+            url="",
+            auth="anonymous",
+            tools=[],
+            now=NOW.timestamp(),
+            transport="stdio",
+            command="/usr/local/bin/chrome-mcp",
+            args=("--headless",),
+            env_keys=("CHROME_TOKEN",),
+        )
+        write_private(
+            paths.credentials_dir() / f"{stdio_saved.credential_id}.json",
+            {"secrets": {"CHROME_TOKEN": "chrome-secret"}},
+        )
+        http_saved = custom_mcp.save(
+            conn,
+            name="Linear MCP",
+            url="https://mcp.linear.app/mcp",
+            auth="bearer",
+            tools=[],
+            now=NOW.timestamp(),
+            transport="http",
+        )
+        save_tokens(
+            http_saved.credential_id,
+            Tokens(
+                access_token="lin-bearer-99",
+                refresh_token="",
+                expires_at=None,
+                scopes=(),
+            ),
+        )
+
+        agent = Agent(conn, None, language_model=_model_config(), profile="test", clock=lambda: NOW)
+        events = await _collect(agent, "s-acp-mcp", "Use MCP")
+        assert next(e for e in events if isinstance(e, MessageComplete)).status == "complete"
+        await agent.aclose()
+
+    records = [json.loads(ln) for ln in perm_log.read_text(encoding="utf-8").splitlines()]
+    sess_new = next(r for r in records if r.get("session_method") == "session/new")
+    sent_servers = sess_new["params"]["mcpServers"]
+    by_name = {srv["name"]: srv for srv in sent_servers}
+    assert set(by_name) == {"Chrome MCP", "Linear MCP"}
+    assert by_name["Chrome MCP"]["command"] == "/usr/local/bin/chrome-mcp"
+    assert by_name["Chrome MCP"]["args"] == ["--headless"]
+    assert by_name["Chrome MCP"]["env"] == [{"name": "CHROME_TOKEN", "value": "chrome-secret"}]
+    assert by_name["Linear MCP"] == {
+        "type": "http",
+        "name": "Linear MCP",
+        "url": "https://mcp.linear.app/mcp",
+        "headers": [{"name": "Authorization", "value": "Bearer lin-bearer-99"}],
+    }
+
+
+async def test_pi_rpc_cancel_sends_abort(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    _init_git_repo(repo)
+    abort_flag = tmp_path / "pi_abort.txt"
+    cli = _write_mock_cli(
+        tmp_path / "mock-pi-slow",
+        "\n".join(
+            [
+                "import json, sys",
+                "for raw in sys.stdin:",
+                "    msg = json.loads(raw)",
+                '    if msg.get("type") == "prompt":',
+                '        print(json.dumps({"type": "message_update", "assistantMessageEvent":',
+                '              {"type": "text_delta", "delta": "Working..."}}), flush=True)',
+                '    elif msg.get("type") == "abort":',
+                f'        with open({str(abort_flag)!r}, "w", encoding="utf-8") as fh:',
+                '            fh.write("aborted")',
+                "        break",
+            ]
+        ),
+    )
+    _patch_binary(monkeypatch, "pi", cli)
+
+    with closing(connect()) as conn:
+        _setup_session(conn, "s-pi-stop", repo, harness="pi")
+        agent = Agent(conn, None, language_model=_model_config(), profile="test", clock=lambda: NOW)
+        run = agent.run("s-pi-stop", "Do long work", trigger="chat", toolset="code", surface="code")
+        seen: list[RunEvent] = []
+        async for event in run.events:
+            seen.append(event)
+            if isinstance(event, MessageDelta):
+                run.control.stop()
+        final = next(e for e in seen if isinstance(e, MessageComplete))
+        assert final.status == "interrupted"
+        assert abort_flag.read_text(encoding="utf-8") == "aborted"
+        await agent.aclose()

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import sqlite3
 from collections.abc import AsyncGenerator, Callable, Mapping
@@ -20,9 +21,11 @@ from atlas import config_coding_agents, paths, process_families
 from atlas.card_kinds import AUTO_REVIEW_CARD
 from atlas.coding_agent_kinds import ATLAS
 from atlas.config_coding_agents import CodeHarnessDescriptor
+from atlas.connections import custom_mcp as custom_mcp_conn
 from atlas.files_computer import ENGINE_MACHINE_ID
 from atlas.harness import code_handover, code_run, plan_limit, plan_usage
 from atlas.harness.code_external_drivers import (
+    AcpMcpServer,
     AcpPermissionDecision,
     DriverEvent,
     DriverParser,
@@ -52,11 +55,14 @@ from atlas.harness.events import (
     ToolStart,
 )
 from atlas.harness.who_answers import Answering, noted
+from atlas.integrations.providers import Providers
+from atlas.integrations.tokens import CredentialsShut, load_tokens
 from atlas.store import (
     approvals,
     auto_review_blocks,
     code_program_sessions,
     code_sessions,
+    custom_mcp,
     plan_limit_waits,
     tasks,
 )
@@ -69,6 +75,8 @@ from atlas.store.sessions import DisplayMetadata, Message, ToolCall, active_hist
 from atlas.tools.registry import CardDesk, DeviceLine, ProviderAccess
 
 type Clock = Callable[[], datetime]
+
+logger = logging.getLogger(__name__)
 
 _STDOUT_LIMIT = 4 * 1024 * 1024
 _SHUTDOWN_GRACE_S = 2.0
@@ -545,7 +553,14 @@ async def _handle_stdout_line(
         if isinstance(drv_event, StdinWrite):
             await _write_json_line(proc.stdin, drv_event.payload)
         elif isinstance(drv_event, PermissionRequestEvent):
-            decision = await _resolve_acp_permission(ctx, drv_event)
+            try:
+                decision = await _resolve_acp_permission(ctx, drv_event)
+            except CallCancelled:
+                cancelled_reply = acp_permission_response(
+                    drv_event.request_id, drv_event.options, "cancelled"
+                )
+                await _write_json_line(proc.stdin, cancelled_reply)
+                raise
             reply = acp_permission_response(drv_event.request_id, drv_event.options, decision)
             await _write_json_line(proc.stdin, reply)
         elif (run_event := _translate_event(drv_event, ctx, now)) is not None:
@@ -682,12 +697,64 @@ class _Program:
     whole: code_handover.WholeRecord
 
 
+async def _load_acp_mcp_servers(
+    connection: sqlite3.Connection,
+    *,
+    providers: ProviderAccess | None,
+    now: float,
+    include_stdio: bool,
+) -> tuple[AcpMcpServer, ...]:
+    """Load connected Atlas `custom_mcp` servers for forwarding into an ACP session."""
+    loaded: list[AcpMcpServer] = []
+    for saved in custom_mcp.listing(connection):
+        if saved.state != "connected":
+            continue
+        if saved.transport == "stdio":
+            if not include_stdio or not saved.command.strip():
+                continue
+            try:
+                env_map = custom_mcp_conn.load_stdio_env(saved)
+            except (ValueError, OSError, CredentialsShut) as error:
+                logger.warning("skipping stdio MCP %s for ACP: %s", saved.name, error)
+                continue
+            loaded.append(
+                AcpMcpServer(
+                    name=saved.name,
+                    transport="stdio",
+                    command=saved.command,
+                    args=saved.args,
+                    env=tuple(sorted(env_map.items())),
+                )
+            )
+            continue
+        if not saved.url.strip():
+            continue
+        access = ""
+        if saved.auth != "anonymous":
+            try:
+                if isinstance(providers, Providers):
+                    access = await custom_mcp_conn.token(connection, providers, saved, now)
+                else:
+                    stored = load_tokens(saved.credential_id)
+                    access = stored.access_token if stored is not None else ""
+            except (ValueError, OSError, CredentialsShut) as error:
+                logger.warning("skipping HTTP MCP %s for ACP: %s", saved.name, error)
+                continue
+        headers = (("Authorization", f"Bearer {access}"),) if access else ()
+        transport = "sse" if saved.transport == "sse" else "http"
+        loaded.append(
+            AcpMcpServer(name=saved.name, transport=transport, url=saved.url, headers=headers)
+        )
+    return tuple(loaded)
+
+
 def _launch_config(
     connection: sqlite3.Connection,
     session: CodeSession,
     task: tasks.Task,
     program: _Program,
     kept: ProgramSession | None,
+    mcp_servers: tuple[AcpMcpServer, ...] = (),
 ) -> TurnLaunchConfig:
     """The turn as the program is started on it: its own conversation resumed when it has one, and
     what it missed told before what the user asks."""
@@ -708,6 +775,7 @@ def _launch_config(
         approval_mode=session.approval_mode,
         model_override=model if model and takes_model(session.harness, model) else None,
         external_session_id=kept.program_session_id if kept is not None else None,
+        mcp_servers=mcp_servers,
     )
 
 
@@ -767,19 +835,29 @@ async def stream_external_turn(
 ) -> AsyncGenerator[RunEvent]:
     """Run one turn on an external CLI harness and stream normalized Atlas Code `RunEvent`s. A
     program that no longer has its conversation is started afresh, once, on Atlas's record."""
-    del devices, providers
+    del devices
     try:
         validated = _validate_target(session)
         if isinstance(validated, str):
             yield MessageComplete("error", "", error=validated)
             return
         code_run.turn_settings(connection, task, "auto")
+        mcp_servers = (
+            await _load_acp_mcp_servers(
+                connection,
+                providers=providers,
+                now=clock().timestamp(),
+                include_stdio=True,
+            )
+            if validated[0].kind == "acp"
+            else ()
+        )
         with code_handover.whole_record() as whole:
             program = _Program(*validated, whole)
             while True:
                 kept = code_program_sessions.get(connection, session.session_id, session.harness)
                 seen = kept.seen_through if kept is not None else 0
-                cfg = _launch_config(connection, session, task, program, kept)
+                cfg = _launch_config(connection, session, task, program, kept, mcp_servers)
                 ctx = _PumpContext(
                     connection,
                     session.session_id,

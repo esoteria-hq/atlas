@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import difflib
 import json
+import os
+import shutil
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Literal, Protocol, cast
@@ -56,6 +58,22 @@ _ARG_ALIASES: dict[str, tuple[str, tuple[str, ...]]] = {
 }
 
 
+type AcpMcpTransport = Literal["stdio", "http", "sse"]
+
+
+@dataclass(frozen=True)
+class AcpMcpServer:
+    """One Atlas MCP server forwarded into an ACP `session/new` or `session/load` request."""
+
+    name: str
+    transport: AcpMcpTransport
+    command: str = ""
+    args: tuple[str, ...] = ()
+    env: tuple[tuple[str, str], ...] = ()
+    url: str = ""
+    headers: tuple[tuple[str, str], ...] = ()
+
+
 @dataclass(frozen=True)
 class TurnLaunchConfig:
     """Inputs needed to launch one external coding harness turn."""
@@ -69,6 +87,7 @@ class TurnLaunchConfig:
     external_session_id: str | None = None
     # A folder outside the workspace the program may read, on top of it.
     readable: str | None = None
+    mcp_servers: tuple[AcpMcpServer, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -527,6 +546,9 @@ class _PiParser(_BaseParser):
         super().__init__()
         self._streamed_text = False
 
+    def cancel_messages(self) -> list[JsonObject]:
+        return [{"id": "a-1", "type": "abort"}]
+
     def feed_line(self, line: str) -> list[DriverEvent] | None:
         return self._dispatch(
             line,
@@ -537,12 +559,18 @@ class _PiParser(_BaseParser):
                 "tool_execution_update": self._tool_update,
                 "tool_execution_end": self._tool_end,
                 "message_end": self._message_end,
+                "response": self._response_event,
                 "agent_end": self._agent_end,
             },
         )
 
-    def _agent_end(self, _obj: JsonObject) -> list[DriverEvent]:
-        return [TurnDoneEvent()]
+    def _response_event(self, obj: JsonObject) -> list[DriverEvent]:
+        if obj.get("command") in {"prompt", "steer"} and obj.get("success") is False:
+            return [_failed(text_at(obj, "error") or "Pi refused the prompt.")]
+        return []
+
+    def _agent_end(self, obj: JsonObject) -> list[DriverEvent]:
+        return [] if obj.get("willRetry") else [TurnDoneEvent()]
 
     def _session_event(self, obj: JsonObject) -> list[DriverEvent]:
         sid = text_at(obj, "id")
@@ -644,6 +672,48 @@ def acp_permission_response(
     return {"jsonrpc": "2.0", "id": request_id, "result": {"outcome": outcome}}
 
 
+def acp_mcp_servers_payload(servers: Sequence[AcpMcpServer], caps: JsonObject) -> list[JsonObject]:
+    """Map connected Atlas MCP servers onto the ACP `session/new` `mcpServers` schema."""
+    mcp_caps = as_dict(caps.get("mcpCapabilities")) or {}
+    supports_http = bool(mcp_caps.get("http"))
+    supports_sse = bool(mcp_caps.get("sse"))
+    seen_names: set[str] = set()
+    out: list[JsonObject] = []
+    for server in servers:
+        name = server.name.strip()
+        if not name or name in seen_names:
+            continue
+        if server.transport == "stdio":
+            command = server.command.strip()
+            if not command:
+                continue
+            resolved = command if os.path.isabs(command) else (shutil.which(command) or command)
+            seen_names.add(name)
+            out.append(
+                {
+                    "name": name,
+                    "command": resolved,
+                    "args": list(server.args),
+                    "env": [{"name": k, "value": v} for k, v in server.env],
+                }
+            )
+            continue
+        url = server.url.strip()
+        if not url:
+            continue
+        headers: list[JsonObject] = [{"name": k, "value": v} for k, v in server.headers]
+        if server.transport == "http" and supports_http:
+            seen_names.add(name)
+            out.append({"type": "http", "name": name, "url": url, "headers": headers})
+        elif (
+            server.transport == "sse"
+            or (server.transport == "http" and url.rstrip("/").endswith("/sse"))
+        ) and supports_sse:
+            seen_names.add(name)
+            out.append({"type": "sse", "name": name, "url": url, "headers": headers})
+    return out
+
+
 class _AcpParser(_BaseParser):
     def __init__(self, cfg: TurnLaunchConfig) -> None:
         super().__init__()
@@ -686,7 +756,10 @@ class _AcpParser(_BaseParser):
 
     def _open_session(self, caps: JsonObject) -> DriverEvent:
         """The program's own conversation of the chat, or a new one."""
-        base: JsonObject = {"cwd": self._cfg.workspace_root, "mcpServers": []}
+        base: JsonObject = {
+            "cwd": self._cfg.workspace_root,
+            "mcpServers": acp_mcp_servers_payload(self._cfg.mcp_servers, caps),
+        }
         kept = self._cfg.external_session_id
         if kept is None:
             return StdinWrite(_rpc("session/new", base, _ACP_SESS))
@@ -856,8 +929,12 @@ def build_driver(cfg: TurnLaunchConfig) -> tuple[LaunchSpec, DriverParser]:
     if kind == "pi":
         tools = ("--tools", "read,grep,find,ls") if cfg.approval_mode == "plan" else ()
         opts = (*_opt("--session", cfg.external_session_id), *_opt("--model", cfg.model_override))
+        # Use RPC mode over stdin so long handover prompts never hit OS ARG_MAX or appear in argv.
+        prompt_cmd: JsonObject = {"id": "p-1", "type": "prompt", "message": cfg.prompt}
         return LaunchSpec(
-            argv=(cfg.binary, "--mode", "json", "-p", cfg.prompt, *opts, *tools)
+            argv=(cfg.binary, "--mode", "rpc", *opts, *tools),
+            initial_stdin=(prompt_cmd,),
+            keep_stdin_open=True,
         ), _PiParser()
     if kind == "acp":
         init = _rpc("initialize", _ACP_CLIENT_INFO, _ACP_INIT)
