@@ -167,6 +167,26 @@ describe("the device line", () => {
     ]);
   });
 
+  it("says a press may have landed only to an engine that asks to be told", async () => {
+    const answer = async () => {
+      throw new DeviceRefused("unconfirmed", "It may have been done.");
+    };
+    const { latest } = line(answer);
+    latest().opens();
+
+    const click = { type: "ask", method: "apps.click" };
+    latest().says({ ...click, id: "1", params: { pid: 412 } });
+    latest().says({ ...click, id: "2", params: { pid: 412, tell_unconfirmed: null } });
+    latest().says({ ...click, id: "3", params: { pid: 412, tell_unconfirmed: true } });
+    await vi.waitFor(() => expect(latest().sent).toHaveLength(4));
+
+    expect(latest().sent.slice(1)).toMatchObject([
+      { id: "1", code: "failed", message: "It may have been done." },
+      { id: "2", code: "failed" },
+      { id: "3", code: "unconfirmed" },
+    ]);
+  });
+
   it("refuses an ask for a method this app doesn't know, without doing anything", async () => {
     const answer = vi.fn(async () => ({ notes: [], more: false }));
     const { latest } = line(answer);

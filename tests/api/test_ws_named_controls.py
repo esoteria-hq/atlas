@@ -165,6 +165,7 @@ def test_an_action_card_waits_for_its_own_decision(
                 **PARAMS,
                 "snapshot": "before",
                 "element": 6,
+                "tell_unconfirmed": True,
             }
             mac.answer(click, {"via": "ax_press"})
             read = mac.next_ask()

@@ -139,6 +139,10 @@ class AppTargetParams(BaseModel):
 
     pid: Pid
     expected_bundle_id: str | None = None
+    tell_unconfirmed: bool | None = Field(
+        default=None,
+        description="Answer `unconfirmed`, not `failed`, when it may have been done anyway.",
+    )
 
 
 class AppsStateParams(AppTargetParams):

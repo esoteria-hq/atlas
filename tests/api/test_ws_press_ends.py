@@ -200,7 +200,7 @@ def test_a_click_that_may_have_landed_is_never_offered_again(
         held = card_of(rpc.events_until_complete())
         decide(rpc, held, "approve")
         click = mac.next_ask()
-        assert click["method"] == "apps.click"
+        assert click["method"] == "apps.click" and click["params"]["tell_unconfirmed"] is True
         mac.refuse(click, "unconfirmed", "The app may have taken that press.")
         until(lambda: _card(rpc, held)["status"] == "unknown")
         with pytest.raises(RpcError):
@@ -263,3 +263,40 @@ def test_each_macs_screen_control_ends_with_its_own_press(
         assert end["method"] == "screen.lease_end"
         assert end["params"]["lease_id"] == start["params"]["lease_id"]
         assert other.asks_nothing_for(0.05)
+
+
+@pytest.mark.parametrize("code", ["failed", "a code from a newer app"])
+def test_a_run_looks_and_carries_on_after_a_press_it_cannot_confirm(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, code: str
+) -> None:
+    aim = {"pid": 412, "element": 6, "snapshot": "s1"}
+    fake_openai.reply(ToolCall("ListComputerApps", {}, call_id="list"))
+    fake_openai.reply(ToolCall("ReadComputerAppState", {"pid": 412}, call_id="ask"))
+    fake_openai.reply(ToolCall("ReadComputerAppState", {"pid": 412}, call_id="read"))
+    fake_openai.reply(ToolCall("ClickInComputerApp", aim, call_id="click"))
+    fake_openai.reply(ToolCall("ReadComputerAppState", {"pid": 412}, call_id="look"))
+    _model(fake_openai)
+    with mac_on_the_line(client, "mac_apps", device_id="here") as mac:
+        rpc.call("compose.submit", SCREEN_PRESS)
+        mac.answer(mac.next_ask(), {"apps": [{**NOTES, "hidden": False}]})
+        decide(rpc, card_of(rpc.events_until_complete()), "approve")
+        mac.answer(mac.next_ask(), STATE)
+        click = mac.next_ask()
+        # Nobody is offered this click again, so an app of any age answers as it always did.
+        assert click["method"] == "apps.click" and not click["params"].get("tell_unconfirmed")
+        mac.refuse(click, code, "It may have been done: look before trying again.")
+        look = mac.next_ask()
+        assert look["method"] == "apps.state"
+        mac.answer(look, {**STATE, "snapshot": "s2"})
+        assert rpc.events_until_complete()[-1]["payload"]["text"] == "MODEL"
+
+
+def test_a_spoken_click_that_may_have_landed_says_so(client: TestClient, rpc: Rpc) -> None:
+    with mac_on_the_line(client, "mac_apps", device_id="here") as mac:
+        state(mac, rpc, BEFORE)
+        click = mac.next_ask()
+        assert click["method"] == "apps.click" and not click["params"].get("tell_unconfirmed")
+        mac.refuse(click, "failed", "It may have been done: look before trying again.")
+        said = rpc.events_until_complete()[-1]["payload"]["text"]
+        assert said == "I couldn’t verify that control. Check the app before trying again."
+        assert mac.asks_nothing_for(0.1)

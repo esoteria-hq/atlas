@@ -9,8 +9,10 @@ from atlas.tools.coding_tool_homes import refused_there
 from atlas.tools.computer_away import without_the_users_computer
 from atlas.tools.registry import ToolContext, tool_error
 from atlas.tools.services import DeviceAnswer, DeviceLine
+from atlas.tools.toolsets import USERS_APPS, USERS_SCREEN_CONTROL
 
 PERMISSION_WAIT_S = 600
+_MAY_LAND_UNSEEN = frozenset({USERS_APPS, USERS_SCREEN_CONTROL})
 LOOK_AGAIN_S = 10
 _PERMISSIONS: dict[str, tuple[str, str]] = {
     "apple_notes": ("automation", "Automation for Notes"),
@@ -47,6 +49,10 @@ async def ask_mac(
     devices = context.services.devices
     if devices is None:
         return tool_error("This Atlas can't reach the user's computers.")
+    if changes and connector in _MAY_LAND_UNSEEN and context.action.reviewed_card_id:
+        # A card offers Try again on what failed, so it must not call this one failed. A run looks
+        # at the app and carries on, as the refusal's words tell it to.
+        params = {**params, "tell_unconfirmed": True}
     try:
         if context.decision.authority_guard:
             context.decision.authority_guard()

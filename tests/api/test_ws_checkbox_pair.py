@@ -80,6 +80,7 @@ def approve_one(
         **PARAMS,
         "element": element,
         "snapshot": snapshot,
+        "tell_unconfirmed": True,
     }
     mac.answer(click, {"via": "ax_press"})
     read_state(mac, after)

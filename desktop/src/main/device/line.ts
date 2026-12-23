@@ -105,7 +105,7 @@ export function openDeviceLine(ports: LinePorts): DeviceLine {
           if (!controller.signal.aborted) sendOn(mine, { type: "answer", id: ask.id, result });
         },
         (error: unknown) => {
-          if (!controller.signal.aborted) sendOn(mine, refusal(ask.id, error));
+          if (!controller.signal.aborted) sendOn(mine, refusal(ask.id, error, ask.params));
         },
       )
       .finally(() => {
@@ -270,9 +270,12 @@ function switchesOf({ connectors, files_open }: Omit<DeviceHello, "type">): stri
   return JSON.stringify(frame);
 }
 
-function refusal(id: string, error: unknown): DeviceRefusal {
+function refusal(id: string, error: unknown, asked: object = {}): DeviceRefusal {
   if (error instanceof DeviceRefused) {
-    return { type: "refusal", id, code: error.code, message: error.message };
+    // An engine that doesn't ask for this one may not know it, and would drop the line.
+    const told = "tell_unconfirmed" in asked && asked.tell_unconfirmed === true;
+    const code = error.code === "unconfirmed" && !told ? "failed" : error.code;
+    return { type: "refusal", id, code, message: error.message };
   }
   const why = error instanceof Error ? error.message : String(error);
   return {
