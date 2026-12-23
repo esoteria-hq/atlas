@@ -633,6 +633,33 @@ describe("foreground screen-control handlers and self-click guard", () => {
     });
   });
 
+  it("notes where the pointer went only once it went there", async () => {
+    let refuse = true;
+    const h = makeHarness({
+      helperReply: () =>
+        refuse ? { ok: false, error: "target_changed" } : { ok: true, via: "events" },
+    });
+    h.startLease();
+    const on = { lease_id: "lease-1", observation_id: "obs-1" };
+    const act = [
+      () => h.handlers["screen.click"]({ ...on, x: 900, y: 600, button: "left", clicks: 1 }),
+      () => h.handlers["screen.move"]({ ...on, x: 901, y: 600 }),
+      () => h.handlers["screen.scroll"]({ ...on, x: 902, y: 600, direction: "down", amount: 3 }),
+      () =>
+        h.handlers["screen.drag"]({
+          ...on,
+          start: { x: 700, y: 600 },
+          end: { x: 903, y: 600 },
+          button: "left",
+        }),
+    ];
+    for (const input of act) await expectRefusedCode(input(), "changed");
+    expect(h.syntheticPoints).toEqual([]);
+    refuse = false;
+    for (const input of act) await input();
+    expect(h.syntheticPoints.map(({ x }) => x)).toEqual([900, 901, 902, 903]);
+  });
+
   it("ends the lease when the helper says the user took over", async () => {
     const h = makeHarness({ helperReply: () => ({ ok: false, error: "user_aborted" }) });
     h.startLease();

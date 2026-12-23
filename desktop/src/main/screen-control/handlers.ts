@@ -259,6 +259,19 @@ export function createScreenControlHandlers(
     };
   };
 
+  // Only once it is there: a refused input never moved the pointer, and measuring the user's next
+  // movement from where it would have gone looks like a takeover. Until the reply, the helper's own
+  // events say where it is.
+  const pointed = async (
+    check: () => void,
+    { x, y }: { x: number; y: number },
+    request: HelperRequest,
+  ): Promise<ScreenActedResult> => {
+    const reply = await callHelper(check, request);
+    ports.noteSyntheticPointer?.(x, y);
+    return readActed(reply);
+  };
+
   const callHelper = async (
     check: () => void,
     request: HelperRequest,
@@ -387,8 +400,7 @@ export function createScreenControlHandlers(
       const { sent } = seenIn(params);
       await guardPoint(check, params.x, params.y);
       guardDispatch(check, params);
-      ports.noteSyntheticPointer?.(params.x, params.y);
-      const reply = await callHelper(check, {
+      return pointed(check, params, {
         cmd: "screen-click",
         x: params.x,
         y: params.y,
@@ -396,7 +408,6 @@ export function createScreenControlHandlers(
         clicks: params.clicks ?? 1,
         ...sent,
       });
-      return readActed(reply);
     },
     "screen.drag": async (params, signal) => {
       const check = checkpoint(params.lease_id, signal);
@@ -404,38 +415,32 @@ export function createScreenControlHandlers(
       await guardPoint(check, params.start.x, params.start.y);
       await guardPoint(check, params.end.x, params.end.y);
       guardDispatch(check, params.start, params.end);
-      ports.noteSyntheticPointer?.(params.start.x, params.start.y);
-      const reply = await callHelper(check, {
+      return pointed(check, params.end, {
         cmd: "screen-drag",
         from: params.start,
         to: params.end,
         button: params.button ?? "left",
         ...sent,
       });
-      ports.noteSyntheticPointer?.(params.end.x, params.end.y);
-      return readActed(reply);
     },
     "screen.move": async (params, signal) => {
       const check = checkpoint(params.lease_id, signal);
       const { sent } = seenIn(params);
       await guardPoint(check, params.x, params.y);
       guardDispatch(check, params);
-      ports.noteSyntheticPointer?.(params.x, params.y);
-      const reply = await callHelper(check, {
+      return pointed(check, params, {
         cmd: "screen-move",
         x: params.x,
         y: params.y,
         ...sent,
       });
-      return readActed(reply);
     },
     "screen.scroll": async (params, signal) => {
       const check = checkpoint(params.lease_id, signal);
       const { sent } = seenIn(params);
       await guardPoint(check, params.x, params.y);
       guardDispatch(check, params);
-      ports.noteSyntheticPointer?.(params.x, params.y);
-      const reply = await callHelper(check, {
+      return pointed(check, params, {
         cmd: "screen-scroll",
         x: params.x,
         y: params.y,
@@ -443,7 +448,6 @@ export function createScreenControlHandlers(
         amount: params.amount ?? 3,
         ...sent,
       });
-      return readActed(reply);
     },
     "screen.key": async (params, signal) => {
       const check = checkpoint(params.lease_id, signal);
