@@ -316,10 +316,12 @@ def problems_for(
     return problems
 
 
-def keep_own_cards(database: sqlite3.Connection, task_id: str) -> None:
+def keep_own_cards(
+    database: sqlite3.Connection, task_id: str, *, but: Collection[str] = ()
+) -> None:
     """Keep a chat reply's own pending standalone cards approvable when the user presses Stop
-    mid-reply (`session.interrupt`). Cards that carry the stopped run on or rely on a revoked cloud
-    browser page stay excluded."""
+    mid-reply (`session.interrupt`), except those in `but`. Cards that carry the stopped run on or
+    rely on a revoked cloud browser page stay excluded."""
     task = tasks.find(database, task_id)
     if task is None or not answers_in_chat(task):
         return
@@ -335,7 +337,8 @@ def keep_own_cards(database: sqlite3.Connection, task_id: str) -> None:
     kept = [
         (str(card_id),)
         for card_id, kind, payload in rows
-        if _can_keep_on_stop(database, cast(CardKind, kind), json.loads(payload))
+        if card_id not in but
+        and _can_keep_on_stop(database, cast(CardKind, kind), json.loads(payload))
     ]
     if not kept:
         return

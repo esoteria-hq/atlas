@@ -731,6 +731,7 @@ type DeviceRefusalCode = Literal[
     "atlas_window_blocked",
     "secure_input",
     "elevated_window",
+    "unconfirmed",
 ]
 
 

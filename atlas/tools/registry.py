@@ -195,6 +195,7 @@ from atlas.tools.toolsets import SEND_TO_USER as SEND_TO_USER
 from atlas.tools.toolsets import SENT_UNFINISHED as SENT_UNFINISHED
 from atlas.tools.toolsets import SUBAGENT_TOOLS as SUBAGENT_TOOLS
 from atlas.tools.toolsets import USERS_APPS as USERS_APPS
+from atlas.tools.toolsets import USERS_SCREEN_CONTROL as USERS_SCREEN_CONTROL
 from atlas.tools.toolsets import drives_the_screen as drives_the_screen
 from atlas.tools.toolsets import tools_in as tools_in
 from atlas.tools.typed_tools import EmptyParams as EmptyParams

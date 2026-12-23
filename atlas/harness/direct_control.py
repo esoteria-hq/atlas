@@ -24,6 +24,7 @@ from atlas.store.sessions import JsonObject, ToolCall
 from atlas.tools.registry import (
     DRIVES_THE_USERS_COMPUTER,
     USERS_APPS,
+    USERS_SCREEN_CONTROL,
     capability_names,
     compose_control,
 )
@@ -634,7 +635,8 @@ def decide(run: "RunContext", offered: frozenset[str]) -> ModelReply | None:
         # Only a press that could act is held back from it. Anyone else is just asking.
         devices = run.tool_context.services.devices
         device = devices.compose_device(task.id) if devices else None
-        return _say(target) if device and USERS_APPS in device.connectors else None
+        able = device.connectors & {USERS_APPS, USERS_SCREEN_CONTROL} if device else None
+        return _say(target) if able else None
     return _for_press(run, offered, task, target)
 
 

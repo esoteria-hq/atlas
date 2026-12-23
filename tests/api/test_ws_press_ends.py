@@ -9,13 +9,16 @@ from tests.api.fake_mac import mac_on_the_line
 from tests.api.rpc import Json, Rpc, RpcError
 from tests.api.test_ws_approvals import card_of, decide
 from tests.api.test_ws_checkbox_pair import click_card
+from tests.api.test_ws_compose import connect_microsoft
 from tests.api.test_ws_compose_computer import PRESS as SCREEN_PRESS
 from tests.api.test_ws_compose_picture import PICTURE
 from tests.api.test_ws_named_controls import BEFORE, request_grant, state
 from tests.api.test_ws_user_computer_use_subagent import NOTES, STATE
+from tests.fakes.fake_microsoft import FakeMicrosoft
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.reviewer import blocked, review
 from tests.fakes.side_calls import is_side_call, is_vision_call
+from tests.waits import until
 
 LOOK: Json = {
     "observation_id": "seen",
@@ -127,7 +130,7 @@ def test_nothing_a_press_left_waiting_can_be_allowed_once_it_ended(
         if how == "release":
             assert pill.call("compose.release") == {"released": True}
             assert pill.call("compose.release") == {"released": False}
-            why = "The Mac was locked, asleep or signed out before you answered."
+            why = "This Mac was locked, asleep or signed out, or Atlas restarted there, first."
         else:
             press = {"instruction": "Never mind, what is this?", "screen": {"app": "Mail"}}
             pill.call("compose.submit", press)
@@ -140,19 +143,69 @@ def test_nothing_a_press_left_waiting_can_be_allowed_once_it_ended(
         assert mac.asks_nothing_for(0.1)
 
 
-def test_letting_go_of_a_press_leaves_a_drafted_email_waiting(
+@pytest.mark.parametrize("how", ["release", "unreadable press"])
+def test_an_email_the_press_also_drafted_can_still_be_sent(
+    client: TestClient,
+    rpc: Rpc,
+    browser: TestClient,
+    fake_openai: FakeOpenAI,
+    fake_microsoft: FakeMicrosoft,
+    how: str,
+) -> None:
+    connect_microsoft(rpc, browser, fake_microsoft, "rowan@contoso.com")
+    send = {"to": ["priya@acme.com"], "subject": "Thursday", "body": "Thursday at 3 works."}
+    fake_openai.reply(
+        ToolCall("email_send", send, call_id="send"),
+        ToolCall("ListComputerApps", {}, call_id="list"),
+    )
+    fake_openai.reply(ToolCall("ReadComputerAppState", {"pid": 412}, call_id="read"))
+    _model(fake_openai)
+    with mac_on_the_line(client, "mac_apps", device_id="here") as mac:
+        words = "Email Priya that Thursday at 3 works, then open the Acme note here"
+        rpc.call("compose.submit", {**SCREEN_PRESS, "instruction": words})
+        mac.answer(mac.next_ask(), {"apps": [{**NOTES, "hidden": False}]})
+        rpc.events_until_complete()
+        cards = {card["kind"]: card for card in rpc.call("approval.list")["cards"]}
+        permission = cards.pop("mac_app.use")
+        [email] = cards.values()
+        if how == "release":
+            rpc.call("compose.release")
+        else:
+            rpc.call("compose.submit", {"instruction": "What is this?", "screen": {"app": "Mail"}})
+            rpc.events_until_complete()
+        assert _card(rpc, permission)["status"] == "dismissed"
+        with pytest.raises(RpcError):
+            decide(rpc, permission, "approve")
+        assert _card(rpc, email)["status"] == "pending"
+        decide(rpc, email, "approve")
+        until(lambda: _card(rpc, email)["status"] == "sent")
+        assert mac.asks_nothing_for(0.05)
+
+
+def test_a_click_that_may_have_landed_is_never_offered_again(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     review(fake_openai, blocked("Check with the user.", None))
-    routine = {"action": "create", "name": "Digest", "prompt": "Email me", "schedule": "0 9 * * *"}
-    fake_openai.reply(ToolCall("UpdateRoutine", routine, call_id="routine"))
+    aim = {"pid": 412, "element": 6, "snapshot": "s1"}
+    fake_openai.reply(ToolCall("ListComputerApps", {}, call_id="list"))
+    fake_openai.reply(ToolCall("ReadComputerAppState", {"pid": 412}, call_id="ask"))
+    fake_openai.reply(ToolCall("ReadComputerAppState", {"pid": 412}, call_id="read"))
+    fake_openai.reply(ToolCall("ClickInComputerApp", aim, call_id="click"))
     _model(fake_openai)
-    with mac_on_the_line(client, "mac_apps", device_id="here"):
-        rpc.call("compose.submit", {**SCREEN_PRESS, "instruction": "Set up a digest"})
-        rpc.events_until_complete()
-        before = [(c["id"], c["status"]) for c in rpc.call("approval.list")["cards"]]
-        rpc.call("compose.release")
-        assert [(c["id"], c["status"]) for c in rpc.call("approval.list")["cards"]] == before
+    with mac_on_the_line(client, "mac_apps", device_id="here") as mac:
+        rpc.call("compose.submit", SCREEN_PRESS)
+        mac.answer(mac.next_ask(), {"apps": [{**NOTES, "hidden": False}]})
+        decide(rpc, card_of(rpc.events_until_complete()), "approve")
+        mac.answer(mac.next_ask(), STATE)
+        held = card_of(rpc.events_until_complete())
+        decide(rpc, held, "approve")
+        click = mac.next_ask()
+        assert click["method"] == "apps.click"
+        mac.refuse(click, "unconfirmed", "The app may have taken that press.")
+        until(lambda: _card(rpc, held)["status"] == "unknown")
+        with pytest.raises(RpcError):
+            decide(rpc, held, "try_again")
+        assert mac.asks_nothing_for(0.3)
 
 
 @pytest.mark.parametrize("how", ["stop", "another press", "no answer"])

@@ -106,6 +106,7 @@ def test_two_explicit_changes_in_one_window(join: str) -> None:
         "Select A checkbox and then select B checkbox",
         "Check A checkbox and then press Next button",
         "Check A checkbox then and check B checkbox",
+        "Check the A checkbox and on check the B checkbox",
     ],
 )
 def test_unsafe_pairs_stop_without_a_model(words: str) -> None:

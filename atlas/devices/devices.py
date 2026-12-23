@@ -122,7 +122,7 @@ class OnTheLine:
 # Why a press no longer holds its Mac, as the card it left waiting says.
 LINE_CHANGED = "The connection to this Mac changed. Check the app before starting a new request."
 PRESS_REPLACED = "You started another request before answering this one."
-PRESS_WITHDRAWN = "The Mac was locked, asleep or signed out before you answered."
+PRESS_WITHDRAWN = "This Mac was locked, asleep or signed out, or Atlas restarted there, first."
 PRESS_EXPIRED = "This waited too long to still be about what was on the screen. Ask again."
 
 

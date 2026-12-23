@@ -74,7 +74,7 @@ async def ask_mac(
                 within_s=within_s,
                 changes=changes,
             )
-        return tool_error(refused.message, code=refused.code)
+        return _refusal(refused, changes=changes)
     except NotAnswered as error:
         if changes and error.asked:
             return tool_error(
@@ -83,6 +83,14 @@ async def ask_mac(
                 uncertain=True,
             )
         return tool_error(str(error), **without_the_mac(error))
+
+
+def _refusal(refused: Refused, *, changes: bool) -> str:
+    """What the Mac said no to. One that may have been done anyway is `uncertain`, so nothing asks
+    for it again by itself or offers to."""
+    if changes and refused.code == "unconfirmed":
+        return tool_error(refused.message, code=refused.code, uncertain=True)
+    return tool_error(refused.message, code=refused.code)
 
 
 def without_the_mac(error: NotAnswered) -> dict[str, str]:
@@ -144,7 +152,7 @@ async def _until_allowed(
                 )
             except Refused as again:
                 if again.code != "no_permission":
-                    return tool_error(again.message, code=again.code)
+                    return _refusal(again, changes=changes)
             except NotAnswered as error:
                 if changes and error.asked:
                     return tool_error(

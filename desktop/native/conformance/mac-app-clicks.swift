@@ -104,7 +104,7 @@ enum AppClickTests {
         }
         for answer in [AXError.cannotComplete, .failure] {
             Tree.answer = answer
-            precondition(click(2, window: 17) == "not_confirmed" && Tree.pressed == [2] && Tree.posted == 0,
+            precondition(click(2, window: 17) == "press_unconfirmed" && Tree.pressed == [2] && Tree.posted == 0,
                 "A press that may have landed is never followed by the mouse")
         }
         Tree.answer = .actionUnsupported

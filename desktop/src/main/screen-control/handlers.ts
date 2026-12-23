@@ -84,11 +84,11 @@ const REFUSALS: Record<string, [DeviceRefusalCode, string]> = {
   unknown_command: ["failed", "Atlas on this computer doesn't support full-screen control yet."],
   helper_missing: ["failed", "Atlas's helper isn't running on this computer, so nothing was done."],
   helper_exited: [
-    "failed",
+    "unconfirmed",
     "Atlas's helper stopped before answering: look at the screen again before trying again.",
   ],
   helper_timeout: [
-    "failed",
+    "unconfirmed",
     "Atlas's helper didn't answer in time: look at the screen again before trying again.",
   ],
   wayland_unsupported: [
@@ -346,7 +346,10 @@ export function createScreenControlHandlers(
     check();
     if (reply.ok && typeof reply["pid"] === "number") return reply["pid"];
     if (!reply.ok && reply.error === "no_frontmost_app") return null;
-    throw mapRefusal(reply.ok ? "target_changed" : reply.error);
+    throw new DeviceRefused(
+      "failed",
+      "Atlas couldn't tell which app is in front, so nothing was done. Look at the screen again.",
+    );
   };
 
   /** Input acts only on the newest look. A helper that can compare the screen is told which. */

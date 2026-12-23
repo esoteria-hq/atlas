@@ -324,7 +324,7 @@ describe("Apps on this computer", () => {
     expect([elevated.code, modifiers.code, stuck.code]).toEqual([
       "off_limits",
       "bad_request",
-      "failed",
+      "unconfirmed",
     ]);
     expect(elevated.message).toContain("as administrator");
     expect(modifiers.message).toContain("Ctrl");

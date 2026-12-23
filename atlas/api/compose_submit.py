@@ -26,7 +26,7 @@ from atlas.compose.compose import Screen, prepare_screen
 from atlas.devices.devices import PRESS_REPLACED, PRESS_WITHDRAWN, PressWindow
 from atlas.harness.app_act_reading import Phrase, Shown
 from atlas.pictures import Picture
-from atlas.store import tasks
+from atlas.store import action_reviews, tasks
 from atlas.store.db import transaction
 from atlas.tools.toolsets import DRIVES_THE_USERS_COMPUTER
 
@@ -56,7 +56,9 @@ def _apps_lost(
     if not ours:
         return
     with transaction(db):
-        # Stopping the request also revokes Bring back and a late Always allow.
+        # What else the press drafted, an email say, waits on as it does after Stop. Stopping the
+        # request revokes the rest, Bring back and a late Always allow too.
+        action_reviews.keep_own_cards(db, task_id, but=ours)
         tasks.stop(db, task_id, now=now, cancel_routines=False)
         for card_id in ours:
             desk.dismiss(card_id, by=None, problem=why)

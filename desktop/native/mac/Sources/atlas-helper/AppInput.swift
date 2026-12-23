@@ -209,12 +209,12 @@ enum AppInput {
     }
 
     /// Whether `element` took `action`. An app too slow to answer, or one the press opened a dialog
-    /// in, may have taken it and still fail: that is `not_confirmed`, never a second press by mouse.
+    /// in, may have taken it and still fail: that is `press_unconfirmed`, never a second press by mouse.
     private static func took(_ action: String, on element: AXUIElement) throws -> Bool {
         switch AXUIElementPerformAction(element, action as CFString) {
         case .success: return true
         case .actionUnsupported, .notImplemented, .invalidUIElement: return false
-        default: throw Refusal("not_confirmed")
+        default: throw Refusal("press_unconfirmed")
         }
     }
 

@@ -80,7 +80,11 @@ const REFUSALS: Record<string, [DeviceRefusalCode, string]> = {
   not_insertable: ["failed", "The field didn't take the words."],
   not_confirmed: [
     "failed",
-    "The app may have taken that, but Atlas couldn't confirm it: look before trying again.",
+    "The app reads back something other than what was asked: look before trying again.",
+  ],
+  press_unconfirmed: [
+    "unconfirmed",
+    "The app may have taken that press, but didn't say so: look before trying again.",
   ],
   not_settable: ["bad_request", "That element's value can't be set."],
   action_unsupported: ["bad_request", "That element doesn't have that action."],
@@ -108,7 +112,7 @@ const REFUSALS: Record<string, [DeviceRefusalCode, string]> = {
     "Desktop accessibility (AT-SPI2) isn't running on this computer: turn on desktop accessibility in your desktop settings and reopen the app.",
   ],
   automation_failed: [
-    "failed",
+    "unconfirmed",
     "The app didn't answer Atlas in time: it may or may not have done it, so look before trying again.",
   ],
   app_not_responding: [
@@ -118,11 +122,11 @@ const REFUSALS: Record<string, [DeviceRefusalCode, string]> = {
   unknown_command: ["failed", "Atlas on this computer can't drive apps yet."],
   helper_missing: ["failed", "Atlas's helper isn't running on this computer, so nothing was done."],
   helper_exited: [
-    "failed",
+    "unconfirmed",
     "Atlas's helper on this computer stopped before it answered: it may or may not have done it, so look before trying again.",
   ],
   helper_timeout: [
-    "failed",
+    "unconfirmed",
     "Atlas's helper on this computer didn't answer in time: it may or may not have done it, so look before trying again.",
   ],
 };

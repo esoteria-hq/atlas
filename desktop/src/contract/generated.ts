@@ -7133,7 +7133,8 @@ export type DeviceRefusalCode =
   | "user_aborted"
   | "atlas_window_blocked"
   | "secure_input"
-  | "elevated_window";
+  | "elevated_window"
+  | "unconfirmed";
 
 /** The Device didn't do the ask with this id; `message` says why in the user's words. */
 export interface DeviceRefusal {

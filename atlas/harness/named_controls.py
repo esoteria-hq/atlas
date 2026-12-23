@@ -142,7 +142,8 @@ _EXPLICIT = re.compile(
 
 
 _UNSURE = re.compile(
-    r"^(?:(?:(?:can|could|would) you |please |and |an |in |then |do not |don['’]t |never ))+", re.I
+    r"^(?:(?:(?:can|could|would) you |please |and |an |in |on |then |do not |don['’]t |never ))+",
+    re.I,
 )
 
 
