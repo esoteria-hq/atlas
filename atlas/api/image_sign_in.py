@@ -37,6 +37,10 @@ _RAN_OUT = (
     f"Not connected: {_NAME}'s approval ran out before Atlas could use it. Connect it again from "
     "Atlas."
 )
+_NOT_KEPT = (
+    f"Not connected: Atlas couldn't save the key {_NAME} made. Delete it at "
+    "openrouter.ai/settings/keys, then connect again from Atlas."
+)
 _NO_ANSWER = f"Not connected: {_NAME} didn't answer. Connect it again from Atlas."
 
 
@@ -132,7 +136,11 @@ class ImageSignIn:
                 except openrouter_sign_in.NoAnswer:
                     return self._not_connected(502, _NO_ANSWER)
                 # Kept before anything else is asked: it is the user's only copy.
-                provider_keys.save(MODEL.key, key)
+                try:
+                    provider_keys.save(MODEL.key, key)
+                except OSError:
+                    logger.exception("could not keep the key %s made", _NAME)
+                    return self._not_connected(500, _NOT_KEPT)
                 logger.info("connected %s by signing in", _NAME)
                 check = await image_providers.check_key(MODEL.provider, key)
                 image_providers.heard_credit(MODEL.provider, check.short)

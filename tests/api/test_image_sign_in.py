@@ -238,6 +238,27 @@ def test_openrouter_not_answering_says_so(
     assert "didn't answer" in _provider(rpc.call("image.get", {}))["sign_in"]["problem"]
 
 
+def test_a_key_atlas_cant_keep_says_to_delete_it_at_openrouter(
+    rpc: Rpc,
+    browser: TestClient,
+    openrouter: FakeImageProviders,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    def full(_name: str, _key: str) -> None:
+        raise OSError(28, "No space left on device")
+
+    url = _start(rpc)
+    monkeypatch.setattr(provider_keys, "save", full)
+
+    status, page = _come_back(browser, url, code=openrouter.approve(url))
+
+    assert (status, "couldn't save the key" in page) == (500, True)
+    sign_in = _provider(rpc.call("image.get", {}))["sign_in"]
+    assert "Delete it at openrouter.ai/settings/keys" in sign_in["problem"]
+    assert GOOD_KEY not in page + caplog.text
+
+
 def test_pressed_twice_either_page_connects_and_the_other_then_makes_no_key(
     rpc: Rpc, browser: TestClient, openrouter: FakeImageProviders
 ) -> None:
@@ -308,6 +329,12 @@ def test_the_price_comes_from_the_models_own_row(rpc: Rpc, openrouter: FakeImage
 
     row = next(m for m in view["models"] if m["provider"]["id"] == "openrouter")
     assert row["price"] == "about 3¢ a picture"
+    provider_keys.save(KEY, GOOD_KEY)
+    rpc.call("image.save_key", {"provider": "openrouter", "model": "openai/gpt-image-1"})
+    other = next(
+        m for m in rpc.call("image.get", {})["models"] if m["provider"]["id"] == "openrouter"
+    )
+    assert (other["model"], other["price"]) == ("openai/gpt-image-1", "")
     assert "$5.80" in row["provider"]["sign_in"]["pays"]
     assert "about 150 pictures" in row["provider"]["sign_in"]["pays"]
     assert all(

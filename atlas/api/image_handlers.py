@@ -205,7 +205,8 @@ def _model(
             sign_in=signs_in,
         ),
         cannot=selected.cannot,
-        price=image_models.price_said(model),
+        # Another model's price isn't known here.
+        price=image_models.price_said(model) if selected.model == model.model else "",
         model=selected.model,
         models=choices,
     )
