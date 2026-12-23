@@ -89,10 +89,12 @@ from atlas.harness.pricing import Price, price_of, price_or
 from atlas.harness.relay_model import NO_MESSAGES_KEY, RelayModel
 from atlas.harness.request_size import input_tokens, override_budget, usable_tokens
 from atlas.harness.responses_errors import missing_key as missing_key
+from atlas.harness.summary_wire import compaction_cap_for, summary_message_items
+from atlas.harness.summary_wire import placeholder_thought as placeholder_thought
 from atlas.harness.wall_clock import utc_now
 from atlas.model_providers import ModelWire
 from atlas.pictures import Picture
-from atlas.source_evidence import ContextNote, summary_evidence, tool_result
+from atlas.source_evidence import ContextNote, tool_result
 from atlas.store import allowances, emergency_stop, model_keys, traces
 from atlas.store.sessions import JsonObject, Message, StoredNote
 from atlas.store.usage import Usage
@@ -512,6 +514,10 @@ class OpenAITransport:
             return own.usable_tokens(answer_tokens, reasoning_tokens)
         return usable_tokens(self.model, answer_tokens, reasoning_tokens, budget=self._budget)
 
+    def compaction_cap(self) -> int | None:
+        """Upper bound on compaction threshold for local model servers; None for cloud models."""
+        return compaction_cap_for(self._own, has_server=self._server is not None)
+
     def _unavailable(self, request: ModelRequest) -> bool:
         return request.reasoning_summary != "none" and self._summaries_refused
 
@@ -531,6 +537,7 @@ class OpenAITransport:
         reasoning = self._reasoning(request) if include_effort else omit
         encrypted = self._api.encrypted_reasoning and not isinstance(reasoning, openai.Omit)
         offered = self._tools(request)
+        as_tool = bool(offered)
         body: dict[str, Any] = {
             "model": self.model,
             "instructions": redact(instructions),
@@ -541,7 +548,9 @@ class OpenAITransport:
                         item
                         for message in request.history
                         for item in [
-                            *_input_items(message, self.model, self._api, sees=self._sees),
+                            *_input_items(
+                                message, self.model, self._api, sees=self._sees, as_tool=as_tool
+                            ),
                             *_written(message.notes),
                         ]
                     ],
@@ -624,15 +633,14 @@ class OpenAITransport:
         )
 
 
-_EARLIER_STEPS = "These steps were taken earlier in the conversation, before I took it over."
-
-
 def _input_items(
-    message: Message, model: str, api: ModelApi, *, sees: bool = True
+    message: Message, model: str, api: ModelApi, *, sees: bool = True, as_tool: bool = True
 ) -> list[ResponseInputItemParam]:
-    sent = redact(message.content if message.api_content is None else message.api_content)
     if message.summary:
-        sent = summary_evidence(sent, message.source_refs)
+        return summary_message_items(
+            message, reasoning_with_calls=api.reasoning_with_calls, as_tool=as_tool
+        )
+    sent = redact(message.content if message.api_content is None else message.api_content)
     match message.role:
         case "user":
             if message.pictures and not sees:
@@ -694,19 +702,6 @@ def _input_items(
 def anonymous_id(profile: str) -> str:
     """The profile's id for an API that takes one: the same on every call, never its name."""
     return hashlib.sha256(f"atlas-profile:{profile}".encode()).hexdigest()[:32]
-
-
-def placeholder_thought(call_id: str) -> ResponseReasoningItemParam:
-    """One per message, so a history of several carries no repeated id."""
-    return cast(
-        ResponseReasoningItemParam,
-        {
-            "type": "reasoning",
-            "id": f"rs_earlier_{call_id}",
-            "summary": [],
-            "content": [{"type": "reasoning_text", "text": _EARLIER_STEPS}],
-        },
-    )
 
 
 def _sent(body: dict[str, Any]) -> dict[str, Any]:

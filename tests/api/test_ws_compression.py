@@ -73,10 +73,19 @@ def test_past_250k_input_tokens_the_next_request_carries_a_summary_and_the_recen
     assert summary_call["reasoning"] == {"effort": "high"}
     assert "[USER]: How is Acme doing?" in asked and "Remember that I cover" not in asked
     assert "Today is Monday, October 12, 2026." in asked
-    assert said[0][0] == "user" and SUMMARY in said[0][1]
-    assert said[0][1].startswith("[EARLIER CONVERSATION, SUMMARISED]")
-    assert [who for who, _ in said] == ["user", "user", "call", "output", "assistant", "user"]
-    assert [what.split("\n\n[Now:")[0] for who, what in said[1:] if who != "output"] == [
+    assert said[0] == ("call", "compact_conversation")
+    assert said[1][0] == "output" and SUMMARY in said[1][1]
+    assert said[1][1].startswith("[EARLIER CONVERSATION, SUMMARISED]")
+    assert [who for who, _ in said] == [
+        "call",
+        "output",
+        "user",
+        "call",
+        "output",
+        "assistant",
+        "user",
+    ]
+    assert [what.split("\n\n[Now:")[0] for who, what in said[2:] if who != "output"] == [
         "Remember that I cover the Nordics",
         "UpdateMemory",
         "Saved.",
@@ -169,7 +178,9 @@ def test_after_a_compaction_the_exact_note_is_the_newest_once(
 
     sent = fake_openai.requests[-1]["input"]
     assert sent[0]["content"].startswith(session_context.OPEN)
-    assert sent[1]["content"].startswith("[EARLIER CONVERSATION, SUMMARISED]")
+    assert sent[1]["type"] == "function_call" and sent[1]["name"] == "compact_conversation"
+    assert sent[2]["type"] == "function_call_output"
+    assert sent[2]["output"].startswith("[EARLIER CONVERSATION, SUMMARISED]")
     assert sent[-3]["content"].startswith("And Globex?")
     assert '"atlas_context_evidence"' in sent[-2]["content"]
     assert sent[-1]["role"] == "developer" and sent[-1]["content"].startswith("[CURRENT TASK]")
@@ -202,8 +213,17 @@ def test_a_tool_call_and_its_result_stay_together_on_one_side_of_the_boundary(
     rpc.submit(session_id, "And Globex?")
 
     said = [reply_item(item) for item in conversation(fake_openai.requests[-1])]
-    assert [who for who, _ in said] == ["user", "assistant", "call", "output", "assistant", "user"]
-    assert SUMMARY in said[0][1] and said[1][1] == LONG_BRIEF
+    assert [who for who, _ in said] == [
+        "call",
+        "output",
+        "assistant",
+        "call",
+        "output",
+        "assistant",
+        "user",
+    ]
+    assert said[0] == ("call", "compact_conversation")
+    assert SUMMARY in said[1][1] and said[2][1] == LONG_BRIEF
     assert all("Who is Acme?" not in what and "Brief me" not in what for _, what in said)
 
 
@@ -249,9 +269,10 @@ def test_a_stopped_reply_keeps_its_call_and_the_cancelled_result_together(
     rpc.submit(session_id, "And Globex?")
 
     said = [reply_item(item) for item in conversation(fake_openai.requests[-1])]
-    assert [who for who, _ in said] == ["user", "assistant", "call", "output", "user"]
-    assert SUMMARY in said[0][1] and said[1][1] == LONG_BRIEF
-    assert said[3][1].startswith("[Stopped by the user: UpdateMemory did not run.")
+    assert [who for who, _ in said] == ["call", "output", "assistant", "call", "output", "user"]
+    assert said[0] == ("call", "compact_conversation")
+    assert SUMMARY in said[1][1] and said[2][1] == LONG_BRIEF
+    assert said[4][1].startswith("[Stopped by the user: UpdateMemory did not run.")
 
 
 def test_compaction_retains_the_current_authorized_objective_without_another_rep_turn(
@@ -274,6 +295,8 @@ def test_compaction_retains_the_current_authorized_objective_without_another_rep
     sent = fake_openai.requests[-1]
     assert objective in task_note(sent)
     assert objective not in prompt_sent(sent)
-    summary = conversation(sent)[0]["content"]
+    items = conversation(sent)
+    assert items[0]["type"] == "function_call" and items[0]["name"] == "compact_conversation"
+    summary = items[1]["output"]
     assert "If no message from the rep appears AFTER this summary, do nothing" not in summary
     assert events[-1]["payload"]["text"] == "Renewal risks assessed."

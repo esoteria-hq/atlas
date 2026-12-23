@@ -45,6 +45,7 @@ NOTHING = Price(
     long_context_output=Decimal(1),
 )
 SETTINGS = "Settings › Language"
+LOCAL_MODEL_COMPACTION_CAP = 100_000
 _ANTHROPIC_VERSION = "2023-06-01"
 _http: list[httpx2.AsyncBaseTransport | None] = [None]
 
@@ -84,6 +85,10 @@ class OwnKeyRoute:
     price: Price
     budget: int
     server: ServerModel | None = None
+
+    def local_compaction_cap(self) -> int | None:
+        """Cap compaction at `LOCAL_MODEL_COMPACTION_CAP` on a local model server; None on cloud."""
+        return LOCAL_MODEL_COMPACTION_CAP if self.server is not None else None
 
 
 type Checked = Literal["works", "refused", "unreached"]
@@ -148,6 +153,24 @@ class OwnModel:
         self._made = None
         self._fast_made: tuple[tuple[str, str, float], OwnTransport] | None = None
         self._fast_refused: set[tuple[str, str, float]] = set()
+
+    def local_compaction_cap(self) -> int | None:
+        """Cap compaction at `LOCAL_MODEL_COMPACTION_CAP` when the active slot routes to a local
+        model server; None for cloud models or when no usable own key is configured."""
+        if self._slot == "subagent":
+            sub = model_keys.saved_subagent(self._database)
+            if sub is not None and sub.mode == "provider" and sub.refused_at is None:
+                return LOCAL_MODEL_COMPACTION_CAP if sub.server is not None else None
+        if self._slot == "background" or (
+            self._slot == "side" and subscription_choice.chosen(self._database) is not None
+        ):
+            bg = model_keys.saved_background(self._database)
+            if bg is not None and bg.refused_at is None:
+                return LOCAL_MODEL_COMPACTION_CAP if bg.server is not None else None
+        own, plan = model_keys.saved(self._database), model_keys.plan(self._database)
+        if model_keys.use(plan, own, atlas_key=self._atlas_key) != "own-key" or own is None:
+            return None
+        return LOCAL_MODEL_COMPACTION_CAP if own.server is not None else None
 
     def transport(self) -> "OwnTransport | None":
         """The transport a call goes out on with the user's key; None for Atlas's own. Raises
