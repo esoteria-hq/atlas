@@ -13,15 +13,21 @@ import pytest
 from atlas import config_coding_agents
 from atlas.devices.devices import Devices
 from atlas.harness.agent import Agent
+from atlas.harness.code_external_harness import ExternalTurnDeps, maybe_stream_turn
+from atlas.harness.control import RunControl
 from atlas.harness.events import (
     CorrectionTaken,
     MessageComplete,
     MessageDelta,
     RunEvent,
+    ToolComplete,
+    ToolStart,
 )
 from atlas.node.handlers import NodeDispatcher
+from atlas.store import code_sessions
 from atlas.store.db import connect
 from atlas.store.sessions import display_history
+from atlas.tools.registry import CodeAdvisorPhase, CodeAdvisorReply
 from tests.harness.external_harness_helpers import (
     NOW,
 )
@@ -488,3 +494,183 @@ async def test_remote_node_acp_steering_and_claude_followup_queuing(
     cl_records = [json.loads(ln) for ln in claude_log.read_text(encoding="utf-8").splitlines()]
     assert len(cl_records) == 2
     assert "--resume" in cl_records[1]["argv"] and "rcl-1" in cl_records[1]["argv"]
+
+
+def _editing_claude_script(repo: Path, *, touch_file: bool) -> str:
+    edit_line = (
+        f'open({str(repo / "app.py")!r}, "w", encoding="utf-8").write("print(\'updated\')\\n")'
+        if touch_file
+        else "pass"
+    )
+    return "\n".join(
+        [
+            "import json, sys",
+            "_ = sys.stdin.read()",
+            edit_line,
+            'print(json.dumps({"type": "system", "subtype": "init", '
+            '"session_id": "cl-rev-1"}), flush=True)',
+            'ev = {"type": "content_block_delta", '
+            '"delta": {"type": "text_delta", "text": "Updated app.py."}}',
+            'print(json.dumps({"type": "stream_event", "event": ev}), flush=True)',
+            'print(json.dumps({"type": "result", "subtype": "success", "session_id": "cl-rev-1",',
+            '      "is_error": False, "result": "Updated app.py."}), flush=True)',
+        ]
+    )
+
+
+async def test_external_turn_runs_fusion_code_advisor_when_diff_and_advisor_enabled(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    repo = tmp_path / "repo"
+    _init_git_repo(repo)
+    cli = _write_mock_cli(
+        tmp_path / "mock-claude-edit", _editing_claude_script(repo, touch_file=True)
+    )
+    _patch_binary(monkeypatch, "claude", cli)
+
+    advisor_calls: list[tuple[str, str, CodeAdvisorPhase | None]] = []
+
+    async def _fake_advisor(
+        question: str,
+        *,
+        context_note: str = "",
+        phase: CodeAdvisorPhase | None = None,
+    ) -> CodeAdvisorReply:
+        advisor_calls.append((question, context_note, phase))
+        return CodeAdvisorReply(
+            guidance="LGTM: app.py cleanly prints updated.",
+            model="gpt-6-luna",
+            effort="max",
+            phase=phase,
+            cross_family=True,
+        )
+
+    with closing(connect()) as conn:
+        _setup_session(conn, "s-rev", repo, harness="claude_code", approval_mode="auto")
+        code_sessions.set_advisor_model(conn, "s-rev", "auto", now=NOW.timestamp())
+        agent = Agent(conn, None, language_model=_model_config(), profile="test", clock=lambda: NOW)
+        task = agent.admit("s-rev", "Update app.py", trigger="chat", toolset="code", surface="code")
+        stream = maybe_stream_turn(
+            conn,
+            task,
+            RunControl(),
+            clock=lambda: NOW,
+            deps=ExternalTurnDeps(ask_advisor=_fake_advisor),
+        )
+        assert stream is not None
+        events = [ev async for ev in stream]
+
+        assert len(advisor_calls) == 1
+        assert advisor_calls[0][2] == "verify"
+        assert "Claude Code" in advisor_calls[0][1]
+
+        starts = [e for e in events if isinstance(e, ToolStart) and e.name == "CodeAdvisor"]
+        completes = [e for e in events if isinstance(e, ToolComplete) and e.name == "CodeAdvisor"]
+        assert len(starts) == 1
+        assert len(completes) == 1 and completes[0].ok is True
+        assert completes[0].detail is not None
+        assert completes[0].detail["kind"] == "advisor"
+        assert completes[0].detail["advisor_model"] == "gpt-6-luna"
+
+        deltas = "".join(e.text for e in events if isinstance(e, MessageDelta))
+        assert "Updated app.py." in deltas
+        assert "LGTM: app.py cleanly prints updated." in deltas
+        final = next(e for e in events if isinstance(e, MessageComplete))
+        assert final.status == "complete"
+        assert "LGTM: app.py cleanly prints updated." in final.text
+
+        history = display_history(conn, "s-rev")
+        assert any(
+            m.role == "assistant" and "LGTM: app.py cleanly prints updated." in m.content
+            for m in history
+        )
+        await agent.aclose()
+
+
+async def test_external_turn_skips_fusion_advisor_when_no_diff_or_off_or_unavailable(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    repo = tmp_path / "repo"
+    _init_git_repo(repo)
+    advisor_calls: list[str] = []
+
+    async def _counting_advisor(
+        question: str,
+        *,
+        context_note: str = "",
+        phase: CodeAdvisorPhase | None = None,
+    ) -> CodeAdvisorReply:
+        del context_note
+        advisor_calls.append(question)
+        return CodeAdvisorReply(
+            guidance="CodeAdvisor is currently unavailable: no key",
+            model="gpt-6-luna",
+            effort="max",
+            phase=phase,
+            cross_family=False,
+        )
+
+    cli_clean = _write_mock_cli(
+        tmp_path / "mock-claude-clean", _editing_claude_script(repo, touch_file=False)
+    )
+    _patch_binary(monkeypatch, "claude", cli_clean)
+
+    with closing(connect()) as conn:
+        _setup_session(conn, "s-no-diff", repo, harness="claude_code", approval_mode="auto")
+        code_sessions.set_advisor_model(conn, "s-no-diff", "auto", now=NOW.timestamp())
+        agent = Agent(conn, None, language_model=_model_config(), profile="test", clock=lambda: NOW)
+        t1 = agent.admit(
+            "s-no-diff", "Inspect only", trigger="chat", toolset="code", surface="code"
+        )
+        s1 = maybe_stream_turn(
+            conn,
+            t1,
+            RunControl(),
+            clock=lambda: NOW,
+            deps=ExternalTurnDeps(ask_advisor=_counting_advisor),
+        )
+        assert s1 is not None
+        e1 = [ev async for ev in s1]
+        assert next(e for e in e1 if isinstance(e, MessageComplete)).status == "complete"
+        assert advisor_calls == []
+
+        cli_dirty = _write_mock_cli(
+            tmp_path / "mock-claude-dirty", _editing_claude_script(repo, touch_file=True)
+        )
+        _patch_binary(monkeypatch, "claude", cli_dirty)
+
+        _setup_session(conn, "s-off", repo, harness="claude_code", approval_mode="auto")
+        code_sessions.set_advisor_model(conn, "s-off", "off", now=NOW.timestamp())
+        t2 = agent.admit("s-off", "Edit with off", trigger="chat", toolset="code", surface="code")
+        s2 = maybe_stream_turn(
+            conn,
+            t2,
+            RunControl(),
+            clock=lambda: NOW,
+            deps=ExternalTurnDeps(ask_advisor=_counting_advisor),
+        )
+        assert s2 is not None
+        e2 = [ev async for ev in s2]
+        assert next(e for e in e2 if isinstance(e, MessageComplete)).status == "complete"
+        assert advisor_calls == []
+
+        _setup_session(conn, "s-unavail", repo, harness="claude_code", approval_mode="auto")
+        code_sessions.set_advisor_model(conn, "s-unavail", "auto", now=NOW.timestamp())
+        t3 = agent.admit(
+            "s-unavail", "Edit unavail", trigger="chat", toolset="code", surface="code"
+        )
+        s3 = maybe_stream_turn(
+            conn,
+            t3,
+            RunControl(),
+            clock=lambda: NOW,
+            deps=ExternalTurnDeps(ask_advisor=_counting_advisor),
+        )
+        assert s3 is not None
+        e3 = [ev async for ev in s3]
+        assert len(advisor_calls) == 1
+        final3 = next(e for e in e3 if isinstance(e, MessageComplete))
+        assert final3.status == "complete"
+        assert "Updated app.py." in final3.text
+        assert "currently unavailable" not in final3.text
+        await agent.aclose()

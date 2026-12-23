@@ -26,7 +26,9 @@ from atlas.harness import code_handover, code_run, events, plan_limit, plan_usag
 from atlas.harness.code_external_acp import AcpMcpServer, PermissionRequestEvent
 from atlas.harness.code_external_drivers import DriverEvent, DriverParser, TurnLaunchConfig
 from atlas.harness.code_external_remote import (
-    DEFAULT_APPROVAL_TIMEOUT_S,
+    DEFAULT_APPROVAL_TIMEOUT_S as DEFAULT_APPROVAL_TIMEOUT_S,
+)
+from atlas.harness.code_external_remote import (
     ExternalTurnDeps,
     JsonWriter,
     TurnRecorder,
@@ -703,7 +705,22 @@ async def _run_with_resume(
             if prompt_override:
                 continue
         break
-    yield await _finish_turn(req, ctx, final)
+    settled = await _finish_turn(req, ctx, final)
+    if settled.status == "complete" and not req.control.stop_requested:
+        review_events, review_text = await ext_remote.run_external_advisor_review(
+            req.connection,
+            req.session,
+            req.task,
+            req.control,
+            req.deps,
+            harness_name=target.descriptor.name,
+            now=lambda: req.clock().timestamp(),
+        )
+        for ev in review_events:
+            yield ev
+        if review_text:
+            settled = MessageComplete("complete", settled.text + review_text)
+    yield settled
 
 
 async def _stream_remote_turns(req: _TurnRequest) -> AsyncGenerator[RunEvent]:
@@ -770,18 +787,7 @@ async def stream_external_turn(
     *,
     clock: Clock,
 ) -> AsyncGenerator[RunEvent]:
-    """Run one turn on an external CLI harness (locally or on a paired remote `atlas node`) and
-    stream normalized Atlas Code `RunEvent`s."""
+    """Run one turn on an external CLI harness (locally or on a paired remote `atlas node`)."""
     req = _TurnRequest(connection, session, task, control, clock, ExternalTurnDeps())
     async for event in _stream_turn(req):
         yield event
-
-
-__all__ = [
-    "DEFAULT_APPROVAL_TIMEOUT_S",
-    "ExternalTurnDeps",
-    "build_child_environment",
-    "external_session_for",
-    "maybe_stream_turn",
-    "stream_external_turn",
-]

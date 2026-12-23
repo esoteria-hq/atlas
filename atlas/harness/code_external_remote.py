@@ -6,7 +6,7 @@ from __future__ import annotations
 import asyncio
 import json
 import sqlite3
-from collections.abc import AsyncGenerator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from datetime import datetime
@@ -15,22 +15,16 @@ from typing import Protocol, cast
 from atlas.card_kinds import AUTO_REVIEW_CARD
 from atlas.config import calendar_timezone
 from atlas.config_coding_agents import CodeHarnessDescriptor
-from atlas.harness import sent_pictures
+from atlas.files_computer import ENGINE_MACHINE_ID
+from atlas.harness import code_advisor, sent_pictures
+from atlas.harness import code_external_acp as acp
+from atlas.harness import code_external_drivers as drv
+from atlas.harness import events as ev
 from atlas.harness.code_advisor import CodeAdvisorCallable
-from atlas.harness.code_external_acp import (
-    AcpMcpServer,
-    AcpPermissionDecision,
-    PermissionRequestEvent,
-    acp_permission_response,
-)
-from atlas.harness.code_external_drivers import (
-    DriverParser,
-    ToolBeginEvent,
-    ToolEndEvent,
-    TurnLaunchConfig,
-    build_driver,
-)
+from atlas.harness.code_external_acp import AcpMcpServer, PermissionRequestEvent
+from atlas.harness.code_external_drivers import DriverParser, TurnLaunchConfig
 from atlas.harness.code_program_json import JsonObject
+from atlas.harness.code_step_detail import extract_code_detail
 from atlas.harness.control import (
     ENDED_FIRST,
     CallCancelled,
@@ -40,11 +34,20 @@ from atlas.harness.control import (
 )
 from atlas.harness.events import CorrectionTaken, MessageComplete, RunEvent
 from atlas.harness.rep_time import api_content
-from atlas.store import approvals, auto_review_blocks, code_sessions, custom_mcp, tasks
+from atlas.store import (
+    approvals,
+    auto_review_blocks,
+    code_program_sessions,
+    code_sessions,
+    custom_mcp,
+    tasks,
+)
 from atlas.store.auto_review_blocks import RETRIED_IN_ITS_RUN_KEY
+from atlas.store.code_sessions import CodeSession
 from atlas.store.db import subscribe, transaction
 from atlas.store.sessions import DisplayMetadata, Message, ToolCall, add_message
-from atlas.tools.registry import CardDesk, DeviceLine, ProviderAccess
+from atlas.tools.registry import CardDesk, CodeAdvisorReply, DeviceLine, ProviderAccess
+from atlas.tools.registry import code_checkpoints as _code_checkpoints
 
 DEFAULT_APPROVAL_TIMEOUT_S = 300.0
 _APPROVAL_WAIT_SLICE_S = 0.05
@@ -80,7 +83,7 @@ class _McpCapableDesk(Protocol):
 class _ToolSegment:
     lead_text: str = ""
     calls: list[ToolCall] = field(default_factory=list[ToolCall])
-    ends: dict[str, ToolEndEvent] = field(default_factory=dict[str, ToolEndEvent])
+    ends: dict[str, drv.ToolEndEvent] = field(default_factory=dict[str, drv.ToolEndEvent])
 
 
 class TurnRecorder:
@@ -100,7 +103,7 @@ class TurnRecorder:
         self._pending_text.append(chunk)
         self._active_segment = None
 
-    def add_tool_begin(self, event: ToolBeginEvent) -> None:
+    def add_tool_begin(self, event: drv.ToolBeginEvent) -> None:
         args_json = json.dumps(event.arguments, ensure_ascii=False)
         call = ToolCall(event.call_id, event.name, args_json)
         if self._active_segment is None or self._pending_text:
@@ -112,7 +115,7 @@ class TurnRecorder:
         self._active_segment.calls.append(call)
         self._call_segment[event.call_id] = self._active_segment
 
-    def add_tool_end(self, event: ToolEndEvent) -> None:
+    def add_tool_end(self, event: drv.ToolEndEvent) -> None:
         segment = self._call_segment.get(event.call_id)
         if segment is None:
             segment = _ToolSegment(calls=[ToolCall(event.call_id, event.name, "{}")])
@@ -129,12 +132,7 @@ class TurnRecorder:
         return bool(self._segments or self._all_text)
 
     def persist(
-        self,
-        connection: sqlite3.Connection,
-        task: tasks.Task,
-        *,
-        now: float,
-        interrupted: bool,
+        self, connection: sqlite3.Connection, task: tasks.Task, *, now: float, interrupted: bool
     ) -> None:
         trailing = "".join(self._pending_text)
         if not self._segments and not trailing and not interrupted:
@@ -152,34 +150,23 @@ class TurnRecorder:
                 )
                 for call in segment.calls:
                     end = segment.ends.get(call.call_id)
-                    ok = end.ok if end is not None else False
-                    summary = end.summary if end is not None else "Stopped before finishing."
-                    output = end.stored_output if end is not None else ""
-                    add_message(
-                        connection,
-                        task.session_id,
-                        Message(
-                            "tool",
-                            output,
-                            tool_call_id=call.call_id,
-                            tool_name=call.name,
-                            display_metadata=DisplayMetadata(ok=ok, summary=summary),
-                        ),
-                        now=now,
-                        task_id=task.id,
+                    meta = DisplayMetadata(
+                        ok=end.ok if end is not None else False,
+                        summary=end.summary if end is not None else "Stopped before finishing.",
                     )
+                    msg = Message(
+                        "tool",
+                        end.stored_output if end is not None else "",
+                        tool_call_id=call.call_id,
+                        tool_name=call.name,
+                        display_metadata=meta,
+                    )
+                    add_message(connection, task.session_id, msg, now=now, task_id=task.id)
             if trailing or interrupted:
-                add_message(
-                    connection,
-                    task.session_id,
-                    Message(
-                        "assistant",
-                        trailing,
-                        display_metadata=DisplayMetadata(interrupted=interrupted),
-                    ),
-                    now=now,
-                    task_id=task.id,
+                done_msg = Message(
+                    "assistant", trailing, display_metadata=DisplayMetadata(interrupted=interrupted)
                 )
+                add_message(connection, task.session_id, done_msg, now=now, task_id=task.id)
 
 
 @dataclass(frozen=True)
@@ -341,7 +328,7 @@ def _create_acp_approval_card(target: ApprovalTarget, event: PermissionRequestEv
 
 def _poll_card_decision(
     target: ApprovalTarget, card_id: str, tool_name: str
-) -> AcpPermissionDecision | None:
+) -> acp.AcpPermissionDecision | None:
     card = approvals.find_card(target.connection, card_id)
     if card is None:
         return "cancelled"
@@ -363,7 +350,7 @@ def _poll_card_decision(
 
 async def resolve_acp_permission(
     target: ApprovalTarget, event: PermissionRequestEvent
-) -> AcpPermissionDecision:
+) -> acp.AcpPermissionDecision:
     """Create an Atlas approval card for `event` and wait for Allow/Always/Deny/Stop/timeout."""
     if code_sessions.has_session_allow(
         target.connection, target.session_id, "tool", event.tool_name
@@ -405,9 +392,9 @@ async def answer_acp_permission(
     try:
         decision = await resolve_acp_permission(target, event)
     except CallCancelled:
-        await write_json(acp_permission_response(event.request_id, event.options, "cancelled"))
+        await write_json(acp.acp_permission_response(event.request_id, event.options, "cancelled"))
         raise
-    await write_json(acp_permission_response(event.request_id, event.options, decision))
+    await write_json(acp.acp_permission_response(event.request_id, event.options, decision))
 
 
 async def load_acp_mcp_servers(
@@ -429,14 +416,10 @@ async def load_acp_mcp_servers(
         if saved.state != "connected":
             continue
         if saved.transport == "stdio" and include_stdio and saved.command.strip():
-            loaded.append(
-                AcpMcpServer(
-                    name=saved.name, transport="stdio", command=saved.command, args=saved.args
-                )
-            )
+            loaded.append(AcpMcpServer(saved.name, "stdio", saved.command, saved.args))
         elif saved.transport in {"http", "sse"} and saved.auth == "anonymous" and saved.url.strip():
-            transport = "sse" if saved.transport == "sse" else "http"
-            loaded.append(AcpMcpServer(name=saved.name, transport=transport, url=saved.url))
+            tr = "sse" if saved.transport == "sse" else "http"
+            loaded.append(AcpMcpServer(name=saved.name, transport=tr, url=saved.url))
     return tuple(loaded)
 
 
@@ -663,7 +646,7 @@ async def _poll_with_steer(
 
 async def run_remote_program(req: RemoteRunRequest) -> AsyncGenerator[RunEvent]:
     """Drive one external harness turn on a connected remote `atlas node` or desktop device."""
-    spec, parser = build_driver(req.cfg)
+    spec, parser = drv.build_driver(req.cfg)
     req.state.keep_stdin_open = spec.keep_stdin_open
     started = await _start_remote_job(req)
     if isinstance(started, MessageComplete):
@@ -703,3 +686,109 @@ async def run_remote_program(req: RemoteRunRequest) -> AsyncGenerator[RunEvent]:
         if running or req.state.interrupted or req.state.keep_stdin_open:
             await _stop_remote_job(req.devices, req.device_id, job_id, cancel_lines)
     yield req.build_final(req.descriptor, exit_code)
+
+
+async def _workspace_has_diff(session: CodeSession, deps: ExternalTurnDeps) -> bool:
+    if not session.workspace_root:
+        return False
+    if session.device_id is None or session.device_id == ENGINE_MACHINE_ID:
+        snap = await asyncio.to_thread(
+            _code_checkpoints.workspace_diff_snapshot,
+            session.workspace_root,
+            max_diff_chars=code_advisor.MAX_DIFF_CHARS,
+        )
+        return snap is not None and bool(snap.diff.strip())
+    if deps.devices is None:
+        return False
+    try:
+        answered = await deps.devices.ask(
+            "mac_commands",
+            "code.diff_snapshot",
+            {"workspace": session.workspace_root, "max_diff_chars": code_advisor.MAX_DIFF_CHARS},
+            within_s=15.0,
+            device_id=session.device_id,
+        )
+    except Exception:  # noqa: BLE001 - best-effort diff probe never blocks turn completion
+        return False
+    raw = getattr(answered, "result", answered)
+    return isinstance(raw, Mapping) and bool(
+        str(cast(Mapping[str, object], raw).get("diff") or "").strip()
+    )
+
+
+def _is_advisor_unavailable(guidance: str) -> bool:
+    low = guidance.strip().lower()
+    return not low or low.startswith(
+        ("codeadvisor could not", "codeadvisor is currently unavailable")
+    )
+
+
+async def run_external_advisor_review(
+    connection: sqlite3.Connection,
+    session: CodeSession,
+    task: tasks.Task,
+    control: RunControl,
+    deps: ExternalTurnDeps,
+    *,
+    harness_name: str,
+    now: Callable[[], float],
+) -> tuple[list[RunEvent], str]:
+    """Run an optional read-only Fusion `CodeAdvisor` verify pass over external workspace diffs."""
+    current = code_sessions.get(connection, session.session_id) or session
+    cfg = (current.advisor_model or "").strip()
+    if not cfg or cfg.lower() == "off" or deps.ask_advisor is None or _stop_signalled(control):
+        return [], ""
+    if not await _workspace_has_diff(current, deps) or _stop_signalled(control):
+        return [], ""
+    question = (
+        f"Review the working-tree diff produced by {harness_name} against the user's request."
+    )
+    call_id, args = f"ext-advisor-{task.id[:8]}", {"phase": "verify", "question": question}
+    out: list[RunEvent] = [ev.ToolStart(call_id, "CodeAdvisor", args, at=now())]
+    try:
+        raw_reply = await deps.ask_advisor(
+            question, context_note=f"External harness: {harness_name}", phase="verify"
+        )
+    except Exception:  # noqa: BLE001 - reviewer failure must not fail a completed external turn
+        out.append(ev.ToolComplete(call_id, "CodeAdvisor", False, "Reviewer unavailable", at=now()))
+        return out, ""
+    if isinstance(raw_reply, CodeAdvisorReply):
+        guidance, model, effort, cross = (
+            raw_reply.guidance.strip(),
+            raw_reply.model,
+            raw_reply.effort,
+            raw_reply.cross_family,
+        )
+    else:
+        guidance, model, effort, cross = str(raw_reply).strip(), "", "", False
+    if _is_advisor_unavailable(guidance):
+        out.append(ev.ToolComplete(call_id, "CodeAdvisor", False, "Reviewer unavailable", at=now()))
+        return out, ""
+    meta = {
+        "guidance": guidance,
+        "model": model,
+        "effort": effort,
+        "phase": "verify",
+        "cross_family": cross,
+    }
+    stored = json.dumps(meta, ensure_ascii=False)
+    detail, label = extract_code_detail("CodeAdvisor", stored), model or "Fusion"
+    summary, done_at = f"Reviewed diff ({label})", now()
+    review_text = f"\n\n**Reviewer ({label})**\n{guidance}"
+    out.extend(
+        [
+            ev.ToolComplete(call_id, "CodeAdvisor", True, summary, at=done_at, detail=detail),
+            ev.MessageDelta(review_text),
+        ]
+    )
+    rec = TurnRecorder()
+    rec.add_tool_begin(drv.ToolBeginEvent(call_id, "CodeAdvisor", args))
+    rec.add_tool_end(
+        drv.ToolEndEvent(call_id, "CodeAdvisor", True, summary, detail=detail, stored_output=stored)
+    )
+    rec.add_text(review_text.lstrip("\n"))
+    rec.persist(connection, task, now=done_at, interrupted=False)
+    code_program_sessions.read_everything(
+        connection, current.session_id, current.harness, now=done_at
+    )
+    return out, review_text

@@ -159,7 +159,8 @@ export function CodeComposerInnerControls({
       <div className="ml-auto flex flex-none items-center gap-1.5">
         <ModelEffortPicker
           codeSession={codeSession}
-          showReviewer={isAtlasHarness}
+          showReviewer
+          reviewerNote={isAtlasHarness ? undefined : "Cross-family review over the diff"}
           onUpdate={onUpdate}
         />
         <ComposerUsageRing

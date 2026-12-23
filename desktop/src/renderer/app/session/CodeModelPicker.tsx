@@ -54,6 +54,13 @@ function familyOfModel(modelId: string | null): CodeModelFamily | null {
   return "other";
 }
 
+function familyOfHarness(harness: string | null | undefined): CodeModelFamily | null {
+  if (harness === "claude_code") return "claude";
+  if (harness === "codex") return "openai";
+  if (harness === "antigravity") return "gemini";
+  return null;
+}
+
 function sortReviewerChoices(
   models: readonly CodeModelChoice[],
   writerFamily: CodeModelFamily | null,
@@ -74,6 +81,7 @@ function ReviewerSection({
   suggestedAdvisor,
   reviewerModels,
   writerFamily,
+  reviewerNote,
   onUpdate,
   close,
 }: {
@@ -82,6 +90,7 @@ function ReviewerSection({
   suggestedAdvisor: string | null;
   reviewerModels: readonly CodeModelChoice[];
   writerFamily: CodeModelFamily | null;
+  reviewerNote?: string;
   onUpdate: (patch: CodeSessionPatch) => void;
   close: () => void;
 }) {
@@ -96,7 +105,10 @@ function ReviewerSection({
     <>
       <DropdownMenuSeparator />
       <DropdownMenuItem variant="quiet" disabled>
-        Reviewer
+        <span>Reviewer</span>
+        {reviewerNote && (
+          <span className="ml-auto shrink-0 text-faint text-ink-3">{reviewerNote}</span>
+        )}
       </DropdownMenuItem>
       <DropdownMenuItem
         onSelect={() => {
@@ -190,10 +202,12 @@ function ReviewerSection({
 export function ModelEffortPicker({
   codeSession,
   showReviewer,
+  reviewerNote,
   onUpdate,
 }: {
   codeSession: CodeSessionView;
   showReviewer: boolean;
+  reviewerNote?: string;
   onUpdate: (patch: CodeSessionPatch) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -218,7 +232,9 @@ export function ModelEffortPicker({
   const triggerText = effortLabel ? `${modelLabel} · ${effortLabel}` : modelLabel;
 
   const activeWriterId = override ?? catalog?.default_model ?? key?.model ?? null;
-  const writerFamily = familyOfModel(activeWriterId);
+  const writerFamily =
+    (override ? familyOfModel(override) : familyOfHarness(codeSession.harness)) ??
+    familyOfModel(activeWriterId);
   const reviewerModels = sortReviewerChoices(models, writerFamily);
   const hasCustomOverride = override !== null && activeOverrideChoice === undefined;
 
@@ -307,6 +323,7 @@ export function ModelEffortPicker({
               suggestedAdvisor={suggestedAdvisor}
               reviewerModels={reviewerModels}
               writerFamily={writerFamily}
+              reviewerNote={reviewerNote}
               onUpdate={onUpdate}
               close={close}
             />
