@@ -450,17 +450,7 @@ async def test_node_cancel_and_1008_signout_and_backoff(
     assert delays == [1.0, 2.0, 4.0, 8.0, 16.0, 30.0, 30.0]
 
 
-async def test_loopback_node_external_harness_lifecycle_and_stop(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    fake_openai: FakeOpenAI,
-) -> None:
-    import json
-
-    from atlas import config_coding_agents
-
-    repo = _make_git_repo(tmp_path / "ext-repo")
-    cancel_flag = tmp_path / "remote_cancelled.txt"
+def _write_mock_node_acp(tmp_path: Path, cancel_flag: Path) -> Path:
     mock_bin = tmp_path / "mock-node-acp"
     mock_bin.write_text(
         f"#!{sys.executable}\n"
@@ -486,12 +476,89 @@ async def test_loopback_node_external_harness_lifecycle_and_stop(
         encoding="utf-8",
     )
     mock_bin.chmod(mock_bin.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    return mock_bin
+
+
+async def _exercise_remote_acp(
+    ask: Callable[[str, dict[str, Any]], Awaitable[dict[str, Any]]],
+    repo: Path,
+    cancel_flag: Path,
+) -> None:
+    import json
+
+    with pytest.raises(Refused) as missing:
+        await ask(
+            "code.external_start",
+            {
+                "workspace": str(repo),
+                "harness_id": "codex",
+                "harness_name": "Codex",
+                "kind": "codex",
+                "command": "codex",
+                "prompt": "hi",
+                "approval_mode": "ask",
+            },
+        )
+    assert missing.value.code == "not_found"
+
+    started = await ask(
+        "code.external_start",
+        {
+            "workspace": str(repo),
+            "harness_id": "antigravity",
+            "harness_name": "Antigravity",
+            "kind": "acp",
+            "command": "agy",
+            "args": ["acp"],
+            "prompt": "hello",
+            "approval_mode": "ask",
+        },
+    )
+    job_id = str(started["job_id"])
+    assert started["running"] is True
+    polled = await ask("code.external_poll", {"job_id": job_id, "cursor": 0, "seconds": 5.0})
+    assert json.loads(polled["lines"][0])["id"] == "init-1"
+
+    new_req = json.dumps(
+        {
+            "jsonrpc": "2.0",
+            "id": "sess-1",
+            "method": "session/new",
+            "params": {"cwd": str(repo), "mcpServers": []},
+        }
+    )
+    assert (await ask("code.external_stdin", {"job_id": job_id, "lines": [new_req]}))[
+        "written"
+    ] == 1
+    polled2 = await ask(
+        "code.external_poll",
+        {"job_id": job_id, "cursor": polled["next_cursor"], "seconds": 5.0},
+    )
+    assert json.loads(polled2["lines"][0])["result"]["sessionId"] == "r-1"
+
+    cancel_line = json.dumps(
+        {"jsonrpc": "2.0", "method": "session/cancel", "params": {"sessionId": "r-1"}}
+    )
+    stopped = await ask("code.external_stop", {"job_id": job_id, "cancel_lines": [cancel_line]})
+    assert stopped["stopped"] is True
+    assert await asyncio.to_thread(cancel_flag.read_text, encoding="utf-8") == "r-1"
+
+
+async def test_loopback_node_external_harness_lifecycle_and_stop(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    fake_openai: FakeOpenAI,
+) -> None:
+    from atlas import config_coding_agents
+
+    repo = _make_git_repo(tmp_path / "ext-repo")
+    cancel_flag = tmp_path / "remote_cancelled.txt"
+    mock_bin = _write_mock_node_acp(tmp_path, cancel_flag)
 
     def _find_agy(cmd: str) -> Path | None:
         return mock_bin if cmd == "agy" else None
 
     monkeypatch.setattr(config_coding_agents, "find_code_harness_binary", _find_agy)
-
     auth.save_token("primary-token")
     _, node_token = profile_tokens.create_device_token("Ext Node")
 
@@ -517,70 +584,7 @@ async def test_loopback_node_external_harness_lifecycle_and_stop(
                 )
                 return ans.result
 
-            with pytest.raises(Refused) as missing:
-                await ask(
-                    "code.external_start",
-                    {
-                        "workspace": str(repo),
-                        "harness_id": "codex",
-                        "harness_name": "Codex",
-                        "kind": "codex",
-                        "command": "codex",
-                        "prompt": "hi",
-                        "approval_mode": "ask",
-                    },
-                )
-            assert missing.value.code == "not_found"
-
-            started = await ask(
-                "code.external_start",
-                {
-                    "workspace": str(repo),
-                    "harness_id": "antigravity",
-                    "harness_name": "Antigravity",
-                    "kind": "acp",
-                    "command": "agy",
-                    "args": ["acp"],
-                    "prompt": "hello",
-                    "approval_mode": "ask",
-                },
-            )
-            job_id = str(started["job_id"])
-            assert started["running"] is True
-
-            polled = await ask(
-                "code.external_poll", {"job_id": job_id, "cursor": 0, "seconds": 5.0}
-            )
-            assert len(polled["lines"]) >= 1
-            init_resp = json.loads(polled["lines"][0])
-            assert init_resp["id"] == "init-1"
-
-            new_req = json.dumps(
-                {
-                    "jsonrpc": "2.0",
-                    "id": "sess-1",
-                    "method": "session/new",
-                    "params": {"cwd": str(repo), "mcpServers": []},
-                }
-            )
-            written = await ask("code.external_stdin", {"job_id": job_id, "lines": [new_req]})
-            assert written["written"] == 1
-
-            polled2 = await ask(
-                "code.external_poll",
-                {"job_id": job_id, "cursor": polled["next_cursor"], "seconds": 5.0},
-            )
-            sess_resp = json.loads(polled2["lines"][0])
-            assert sess_resp["result"]["sessionId"] == "r-1"
-
-            cancel_line = json.dumps(
-                {"jsonrpc": "2.0", "method": "session/cancel", "params": {"sessionId": "r-1"}}
-            )
-            stopped = await ask(
-                "code.external_stop", {"job_id": job_id, "cancel_lines": [cancel_line]}
-            )
-            assert stopped["stopped"] is True
-            assert cancel_flag.read_text(encoding="utf-8") == "r-1"
+            await _exercise_remote_acp(ask, repo, cancel_flag)
         finally:
             stop.set()
             assert await asyncio.wait_for(worker_task, timeout=HANG_GUARD) == 0

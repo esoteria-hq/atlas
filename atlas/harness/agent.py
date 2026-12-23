@@ -34,7 +34,7 @@ from atlas.harness import (
     warm_chat_sessions,
 )
 from atlas.harness.auto_review_runs import RunReviews
-from atlas.harness.code_external_harness import maybe_stream_turn
+from atlas.harness.code_external_harness import ExternalTurnDeps, maybe_stream_turn
 from atlas.harness.compression import Compressor
 from atlas.harness.control import Correction, CorrectionRefused, HandedOver, RunControl
 from atlas.harness.delegation import Delegations
@@ -520,15 +520,8 @@ class Agent:
         tools, run = frozen_prompt.on_the_line(tools, catalog, self._tool_context(task, control))
         message_id, sent = pictures
         sent_pictures.remember(task.session_id, message_id, sent)
-        if ext := maybe_stream_turn(
-            self._connection,
-            task,
-            control,
-            clock=self._clock,
-            devices=self._devices,
-            card_desk=self._card_desk,
-            providers=self._providers,
-        ):
+        deps = ExternalTurnDeps(self._devices, self._card_desk, self._providers)
+        if ext := maybe_stream_turn(self._connection, task, control, clock=self._clock, deps=deps):
             return ext
         model_override, effort = model_transports.resolve_turn_effort(
             task,

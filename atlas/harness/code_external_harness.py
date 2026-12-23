@@ -1,36 +1,30 @@
 """Async subprocess runner for external Atlas Code harnesses (`claude_code`, `codex`, `pi`, and
 `acp:*`): scrubbed child environment, `process_families.Family` lifecycle, `RunControl` stop
 handling, turn checkpoints, resuming the program's own conversation (`store.code_program_sessions`)
-or telling it what it missed (`code_handover`), and SQLite message persistence."""
+or telling it what it missed (`code_handover`), SQLite message persistence, interactive ACP approval
+bridging, and remote execution over WS `/device` (`code_external_remote`)."""
 
 from __future__ import annotations
 
 import asyncio
 import json
-import logging
 import os
 import sqlite3
-from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import aclosing, suppress
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Protocol, cast
 
 from atlas import config_coding_agents, paths, process_families
-from atlas.card_kinds import AUTO_REVIEW_CARD
 from atlas.coding_agent_kinds import ATLAS
 from atlas.config_coding_agents import CodeHarnessDescriptor
-from atlas.connections import custom_mcp as custom_mcp_conn
-from atlas.devices.devices import NotAnswered, Refused
 from atlas.files_computer import ENGINE_MACHINE_ID
 from atlas.harness import code_handover, code_run, plan_limit, plan_usage
+from atlas.harness.code_external_acp import AcpMcpServer, PermissionRequestEvent
 from atlas.harness.code_external_drivers import (
-    AcpMcpServer,
-    AcpPermissionDecision,
     DriverEvent,
     DriverParser,
-    PermissionRequestEvent,
     SessionCaptured,
     StdinWrite,
     TextEvent,
@@ -40,8 +34,18 @@ from atlas.harness.code_external_drivers import (
     ToolEndEvent,
     TurnDoneEvent,
     TurnLaunchConfig,
-    acp_permission_response,
     build_driver,
+)
+from atlas.harness.code_external_remote import (
+    DEFAULT_APPROVAL_TIMEOUT_S,
+    ApprovalTarget,
+    ExternalTurnDeps,
+    JsonWriter,
+    RemoteRunRequest,
+    RemoteRunState,
+    answer_acp_permission,
+    load_acp_mcp_servers,
+    run_remote_program,
 )
 from atlas.harness.code_program_json import JsonObject
 from atlas.harness.code_program_limits import refusal_of, takes_model
@@ -56,48 +60,19 @@ from atlas.harness.events import (
     ToolStart,
 )
 from atlas.harness.who_answers import Answering, noted
-from atlas.integrations.providers import Providers
-from atlas.integrations.tokens import CredentialsShut, load_tokens
-from atlas.store import (
-    approvals,
-    auto_review_blocks,
-    code_program_sessions,
-    code_sessions,
-    custom_mcp,
-    plan_limit_waits,
-    tasks,
-)
-from atlas.store.auto_review_blocks import RETRIED_IN_ITS_RUN_KEY
+from atlas.store import code_program_sessions, code_sessions, plan_limit_waits, tasks
 from atlas.store.code_program_sessions import ProgramSession
 from atlas.store.code_sessions import CodeSession
-from atlas.store.db import subscribe, transaction
+from atlas.store.db import transaction
 from atlas.store.plan_limit_waits import PlanLimit
 from atlas.store.sessions import DisplayMetadata, Message, ToolCall, active_history, add_message
-from atlas.tools.registry import CardDesk, DeviceLine, ProviderAccess
 
 type Clock = Callable[[], datetime]
-
-logger = logging.getLogger(__name__)
 
 _STDOUT_LIMIT = 4 * 1024 * 1024
 _SHUTDOWN_GRACE_S = 2.0
 _CANCEL_GRACE_S = 0.5
 _MAX_STDERR_LINES = 20
-_REMOTE_START_TIMEOUT_S = 30.0
-_REMOTE_POLL_WAIT_S = 15.0
-_REMOTE_POLL_RPC_TIMEOUT_S = 25.0
-_REMOTE_STDIN_TIMEOUT_S = 15.0
-_REMOTE_STOP_TIMEOUT_S = 10.0
-DEFAULT_APPROVAL_TIMEOUT_S = 300.0
-_APPROVAL_POLL_INTERVAL_S = 0.25
-
-type _JsonWriter = Callable[[JsonObject], Awaitable[None]]
-
-
-class _CardPublisher(Protocol):
-    def request_card(self, card_id: str) -> None: ...
-    def publish_card(self, card_id: str) -> None: ...
-
 
 _USER_BIN_DIRS: tuple[str, ...] = (
     "~/.local/bin",
@@ -125,25 +100,15 @@ def maybe_stream_turn(
     control: RunControl,
     *,
     clock: Clock,
-    devices: DeviceLine | None = None,
-    card_desk: CardDesk | None = None,
-    providers: ProviderAccess | None = None,
+    deps: ExternalTurnDeps | None = None,
 ) -> AsyncGenerator[RunEvent] | None:
     """Return an external harness turn stream when `task` targets a non-Atlas Code harness."""
     session = external_session_for(connection, task)
     if session is None:
         return None
+    req = _TurnRequest(connection, session, task, control, clock, deps or ExternalTurnDeps())
     return noted(
-        stream_external_turn(
-            connection,
-            session,
-            task,
-            control,
-            clock=clock,
-            devices=devices,
-            card_desk=card_desk,
-            providers=providers,
-        ),
+        _stream_turn(req),
         connection,
         task,
         Answering(_name_of(session.harness), clock().timestamp()),
@@ -286,13 +251,25 @@ class _PumpContext:
     seen_through: int
     control: RunControl
     clock: Clock
-    card_desk: CardDesk | None = None
-    approval_timeout_s: float = DEFAULT_APPROVAL_TIMEOUT_S
+    deps: ExternalTurnDeps = field(default_factory=ExternalTurnDeps)
     keep_stdin_open: bool = False
     recorder: _TurnRecorder = field(default_factory=_TurnRecorder)
     non_json: list[str] = field(default_factory=list[str])
     done: TurnDoneEvent | None = None
     interrupted: bool = False
+
+    def approval_target(self) -> ApprovalTarget:
+        return ApprovalTarget(
+            connection=self.connection,
+            session_id=self.session_id,
+            task_id=self.task_id,
+            harness_name=self.harness_name,
+            device_id=self.device_id,
+            control=self.control,
+            now=lambda: self.clock().timestamp(),
+            card_desk=self.deps.card_desk,
+            timeout_s=self.deps.approval_timeout_s,
+        )
 
 
 def _prompt_for_turn(connection: sqlite3.Connection, task: tasks.Task) -> str:
@@ -413,141 +390,8 @@ def _translate_event(event: DriverEvent, ctx: _PumpContext, now: float) -> RunEv
     return out
 
 
-def _card_publisher(card_desk: CardDesk | None) -> _CardPublisher | None:
-    if card_desk is None:
-        return None
-    if callable(getattr(card_desk, "request_card", None)) and callable(
-        getattr(card_desk, "publish_card", None)
-    ):
-        return cast(_CardPublisher, card_desk)
-    return None
-
-
-def _dismiss_pending_acp_card(
-    ctx: _PumpContext, card_id: str, *, problem: str | None = None
-) -> None:
-    now = ctx.clock().timestamp()
-    current = approvals.find_card(ctx.connection, card_id)
-    if current is not None and current.status == "pending":
-        approvals.dismiss(ctx.connection, card_id, now=now, by=None, problem=problem)
-    approvals.heard(ctx.connection, card_id, now=now)
-    if (pub := _card_publisher(ctx.card_desk)) is not None:
-        pub.publish_card(card_id)
-
-
-async def _resolve_acp_permission(
-    ctx: _PumpContext, event: PermissionRequestEvent
-) -> AcpPermissionDecision:
-    if code_sessions.has_session_allow(ctx.connection, ctx.session_id, "tool", event.tool_name):
-        return "allow_always"
-    now = ctx.clock().timestamp()
-    offers_always = any(opt.kind == "allow_always" for opt in event.options)
-    rule_text = f"Allow {ctx.harness_name} to run {event.title}" if offers_always else None
-    reason = f"{ctx.harness_name} requested permission to run {event.title}."
-    block = auto_review_blocks.record(
-        ctx.connection,
-        session_id=ctx.session_id,
-        task_id=ctx.task_id,
-        tool=event.tool_name,
-        arguments=event.arguments,
-        account=ctx.harness_name,
-        effect=event.tool_kind or "action",
-        site=None,
-        reason=reason,
-        proposed_allow_rule=rule_text,
-        verdict={"decision": "ACP_PERMISSION", "reason": reason},
-        review_failed=False,
-        review_id="",
-        run_id=None,
-        now=now,
-    )
-    card = approvals.create_card(
-        ctx.connection,
-        session_id=ctx.session_id,
-        tool_call_id=event.tool_call_id,
-        connection_id=None,
-        account=ctx.harness_name,
-        kind=AUTO_REVIEW_CARD,
-        payload={
-            "tool": event.tool_name,
-            "arguments": event.arguments,
-            "reason": reason,
-            "rule": rule_text,
-            "replaces": None,
-            "review_failed": False,
-            "failure": None,
-            "holds": None,
-            "evidence": None,
-            "context": None,
-            "device_id": ctx.device_id,
-            RETRIED_IN_ITS_RUN_KEY: True,
-        },
-        summary=f"{ctx.harness_name}: {event.title}",
-        now=now,
-    )
-    auto_review_blocks.carded(ctx.connection, block.id, card.id)
-    if (pub := _card_publisher(ctx.card_desk)) is not None:
-        pub.request_card(card.id)
-    return await _wait_for_acp_card(ctx, card.id, event.tool_name)
-
-
-async def _wait_for_acp_card(
-    ctx: _PumpContext, card_id: str, tool_name: str
-) -> AcpPermissionDecision:
-    loop = asyncio.get_running_loop()
-    changed = asyncio.Event()
-    deadline = loop.time() + max(0.0, ctx.approval_timeout_s)
-
-    def _wake() -> None:
-        loop.call_soon_threadsafe(changed.set)
-
-    unsub = subscribe(ctx.connection, _wake)
-    try:
-        while True:
-            changed.clear()
-            card = approvals.find_card(ctx.connection, card_id)
-            if card is None:
-                return "cancelled"
-            if card.status in {"sending", "sent"}:
-                now = ctx.clock().timestamp()
-                approvals.heard(ctx.connection, card_id, now=now)
-                block = auto_review_blocks.of_card(ctx.connection, card_id)
-                if block is not None and block.decision == "always_allowed":
-                    code_sessions.grant_session_allow(
-                        ctx.connection, ctx.session_id, "tool", tool_name, now=now
-                    )
-                    return "allow_always"
-                return "allow_once"
-            if card.status in {"dismissed", "failed", "unknown"}:
-                approvals.heard(ctx.connection, card_id, now=ctx.clock().timestamp())
-                return "reject_once"
-            if ctx.control.stop_requested or ctx.control.stopped.is_set():
-                _dismiss_pending_acp_card(ctx, card_id)
-                raise CallCancelled
-            remaining = deadline - loop.time()
-            if remaining <= 0:
-                _dismiss_pending_acp_card(ctx, card_id, problem="Approval request timed out.")
-                return "cancelled"
-            db_wait = asyncio.create_task(changed.wait())
-            stop_wait = asyncio.create_task(ctx.control.stopped.wait())
-            try:
-                await asyncio.wait(
-                    {db_wait, stop_wait},
-                    timeout=min(remaining, _APPROVAL_POLL_INTERVAL_S),
-                    return_when=asyncio.FIRST_COMPLETED,
-                )
-            finally:
-                for waiter in (db_wait, stop_wait):
-                    if not waiter.done():
-                        waiter.cancel()
-                        with suppress(asyncio.CancelledError):
-                            await waiter
-    finally:
-        unsub()
-
-
 async def _handle_decoded_line(
-    write_json: _JsonWriter,
+    write_json: JsonWriter,
     parser: DriverParser,
     ctx: _PumpContext,
     text: str,
@@ -566,33 +410,10 @@ async def _handle_decoded_line(
         if isinstance(drv_event, StdinWrite):
             await write_json(drv_event.payload)
         elif isinstance(drv_event, PermissionRequestEvent):
-            try:
-                decision = await _resolve_acp_permission(ctx, drv_event)
-            except CallCancelled:
-                cancelled_reply = acp_permission_response(
-                    drv_event.request_id, drv_event.options, "cancelled"
-                )
-                await write_json(cancelled_reply)
-                raise
-            reply = acp_permission_response(drv_event.request_id, drv_event.options, decision)
-            await write_json(reply)
+            await answer_acp_permission(write_json, ctx.approval_target(), drv_event)
         elif (run_event := _translate_event(drv_event, ctx, now)) is not None:
             out.append(run_event)
     return out
-
-
-async def _handle_stdout_line(
-    proc: asyncio.subprocess.Process,
-    parser: DriverParser,
-    ctx: _PumpContext,
-    raw: bytes,
-) -> list[RunEvent]:
-    text = raw.decode("utf-8", errors="replace").rstrip("\r\n")
-
-    async def _write(payload: JsonObject) -> None:
-        await _write_json_line(proc.stdin, payload)
-
-    return await _handle_decoded_line(_write, parser, ctx, text)
 
 
 async def _pump_stdout(
@@ -601,10 +422,15 @@ async def _pump_stdout(
     ctx: _PumpContext,
 ) -> AsyncGenerator[RunEvent]:
     assert proc.stdout is not None
+
+    async def _write(payload: JsonObject) -> None:
+        await _write_json_line(proc.stdin, payload)
+
     try:
         async with aclosing(ctx.control.model_call(_stdout_lines(proc.stdout))) as lines:
             async for raw in lines:
-                for run_event in await _handle_stdout_line(proc, parser, ctx, raw):
+                text = raw.decode("utf-8", errors="replace").rstrip("\r\n")
+                for run_event in await _handle_decoded_line(_write, parser, ctx, text):
                     yield run_event
                 if ctx.done is not None and ctx.keep_stdin_open:
                     _close_stdin(proc.stdin)
@@ -714,100 +540,53 @@ def _lost_its_conversation(ctx: _PumpContext) -> bool:
 
 
 @dataclass(frozen=True)
-class _Program:
-    """The program this turn runs, where it is, the folder it works in and where the whole record of
-    the chat is kept for it."""
+class _TurnRequest:
+    connection: sqlite3.Connection
+    session: CodeSession
+    task: tasks.Task
+    control: RunControl
+    clock: Clock
+    deps: ExternalTurnDeps
 
+
+@dataclass(frozen=True)
+class _LaunchTarget:
     descriptor: CodeHarnessDescriptor
-    binary: Path
-    workspace: Path
-    whole: code_handover.WholeRecord
+    binary: str
+    workspace_root: str
+    whole: code_handover.WholeRecord | None = None
 
 
-async def _load_acp_mcp_servers(
-    connection: sqlite3.Connection,
-    *,
-    providers: ProviderAccess | None,
-    now: float,
-    include_stdio: bool,
-) -> tuple[AcpMcpServer, ...]:
-    """Load connected Atlas `custom_mcp` servers for forwarding into an ACP session."""
-    loaded: list[AcpMcpServer] = []
-    for saved in custom_mcp.listing(connection):
-        if saved.state != "connected":
-            continue
-        if saved.transport == "stdio":
-            if not include_stdio or not saved.command.strip():
-                continue
-            try:
-                env_map = custom_mcp_conn.load_stdio_env(saved)
-            except (ValueError, OSError, CredentialsShut) as error:
-                logger.warning("skipping stdio MCP %s for ACP: %s", saved.name, error)
-                continue
-            loaded.append(
-                AcpMcpServer(
-                    name=saved.name,
-                    transport="stdio",
-                    command=saved.command,
-                    args=saved.args,
-                    env=tuple(sorted(env_map.items())),
-                )
-            )
-            continue
-        if not saved.url.strip():
-            continue
-        access = ""
-        if saved.auth != "anonymous":
-            try:
-                if isinstance(providers, Providers):
-                    access = await custom_mcp_conn.token(connection, providers, saved, now)
-                else:
-                    stored = load_tokens(saved.credential_id)
-                    access = stored.access_token if stored is not None else ""
-            except (ValueError, OSError, CredentialsShut) as error:
-                logger.warning("skipping HTTP MCP %s for ACP: %s", saved.name, error)
-                continue
-        headers = (("Authorization", f"Bearer {access}"),) if access else ()
-        transport = "sse" if saved.transport == "sse" else "http"
-        loaded.append(
-            AcpMcpServer(name=saved.name, transport=transport, url=saved.url, headers=headers)
-        )
-    return tuple(loaded)
-
-
-def _launch_config(
-    connection: sqlite3.Connection,
-    session: CodeSession,
-    task: tasks.Task,
-    program: _Program,
+def _build_launch_config(
+    req: _TurnRequest,
+    target: _LaunchTarget,
     kept: ProgramSession | None,
-    mcp_servers: tuple[AcpMcpServer, ...] = (),
+    mcp_servers: tuple[AcpMcpServer, ...],
 ) -> TurnLaunchConfig:
-    """The turn as the program is started on it: its own conversation resumed when it has one, and
-    what it missed told before what the user asks."""
-    model = session.model_override
+    model = req.session.model_override
     prompt = code_handover.prompt(
-        active_history(connection, session.session_id),
-        _prompt_for_turn(connection, task),
+        active_history(req.connection, req.session.session_id),
+        _prompt_for_turn(req.connection, req.task),
         seen_through=kept.seen_through if kept is not None else 0,
-        whole=program.whole,
+        whole=target.whole,
     )
-    whole = program.whole
     return TurnLaunchConfig(
-        descriptor=program.descriptor,
-        binary=str(program.binary),
+        descriptor=target.descriptor,
+        binary=target.binary,
         prompt=prompt,
-        readable=str(whole.folder) if whole.kept else None,
-        workspace_root=str(program.workspace),
-        approval_mode=session.approval_mode,
-        model_override=model if model and takes_model(session.harness, model) else None,
+        readable=str(target.whole.folder)
+        if target.whole is not None and target.whole.kept
+        else None,
+        workspace_root=target.workspace_root,
+        approval_mode=req.session.approval_mode,
+        model_override=model if model and takes_model(req.session.harness, model) else None,
         external_session_id=kept.program_session_id if kept is not None else None,
         mcp_servers=mcp_servers,
     )
 
 
 async def _run_program(
-    program: _Program, cfg: TurnLaunchConfig, ctx: _PumpContext
+    target: _LaunchTarget, cfg: TurnLaunchConfig, ctx: _PumpContext
 ) -> AsyncGenerator[RunEvent]:
     """Start the program on the turn and stream what it does into `ctx`; ends with one
     MessageComplete."""
@@ -824,13 +603,12 @@ async def _run_program(
     try:
         proc, family = await process_families.start_async(
             spec.argv,
-            cwd=program.workspace,
+            cwd=Path(target.workspace_root),
             env=build_child_environment(spec.extra_env),
             options=options,
         )
     except OSError as exc:
-        name = program.descriptor.name
-        yield MessageComplete("error", "", error=f"Could not start {name}: {exc}")
+        yield MessageComplete("error", "", error=f"Could not start {target.descriptor.name}: {exc}")
         return
     try:
         for initial in spec.initial_stdin:
@@ -845,188 +623,152 @@ async def _run_program(
     finally:
         _close_stdin(proc.stdin)
         await _shutdown_process(proc, family)
-    yield _final_event(program.descriptor, ctx, proc.returncode)
+    yield _final_event(target.descriptor, ctx, proc.returncode)
 
 
-def _remote_launch_config(
-    connection: sqlite3.Connection,
-    session: CodeSession,
-    task: tasks.Task,
+async def _run_remote_attempt(
+    req: _TurnRequest,
     descriptor: CodeHarnessDescriptor,
-    kept: ProgramSession | None,
-    mcp_servers: tuple[AcpMcpServer, ...] = (),
-) -> TurnLaunchConfig:
-    model = session.model_override
-    prompt = code_handover.prompt(
-        active_history(connection, session.session_id),
-        _prompt_for_turn(connection, task),
-        seen_through=kept.seen_through if kept is not None else 0,
-        whole=None,
-    )
-    return TurnLaunchConfig(
-        descriptor=descriptor,
-        binary=descriptor.command,
-        prompt=prompt,
-        readable=None,
-        workspace_root=session.workspace_root,
-        approval_mode=session.approval_mode,
-        model_override=model if model and takes_model(session.harness, model) else None,
-        external_session_id=kept.program_session_id if kept is not None else None,
-        mcp_servers=mcp_servers,
-    )
-
-
-async def _stop_remote_job(
-    devices: DeviceLine, device_id: str, job_id: str, cancel_lines: list[str]
-) -> None:
-    with suppress(Exception):
-        await devices.ask(
-            "mac_commands",
-            "code.external_stop",
-            {"job_id": job_id, "cancel_lines": cancel_lines},
-            within_s=_REMOTE_STOP_TIMEOUT_S,
-            device_id=device_id,
-            any_switch=True,
-        )
-
-
-async def _run_remote_program(
-    descriptor: CodeHarnessDescriptor,
-    device_id: str,
-    devices: DeviceLine,
     cfg: TurnLaunchConfig,
     ctx: _PumpContext,
 ) -> AsyncGenerator[RunEvent]:
-    """Drive one external harness turn on a connected remote `atlas node` or desktop device."""
-    spec, parser = build_driver(cfg)
-    ctx.keep_stdin_open = spec.keep_stdin_open
-    start_params: JsonObject = {
-        "workspace": cfg.workspace_root,
-        "harness_id": descriptor.id,
-        "harness_name": descriptor.name,
-        "kind": descriptor.kind,
-        "command": descriptor.command,
-        "args": list(descriptor.args),
-        "prompt": cfg.prompt,
-        "approval_mode": cfg.approval_mode,
-        "model_override": cfg.model_override,
-        "default_model": descriptor.default_model,
-        "external_session_id": cfg.external_session_id,
-    }
-    try:
-        started = await devices.ask(
-            "mac_commands",
-            "code.external_start",
-            start_params,
-            within_s=_REMOTE_START_TIMEOUT_S,
-            device_id=device_id,
-            stopped=ctx.control.stopped,
+    assert req.deps.devices is not None and req.session.device_id is not None
+    state = RemoteRunState(reply_text=lambda: ctx.recorder.reply_text)
+
+    async def _on_line(writer: JsonWriter, parser: DriverParser, text: str) -> list[RunEvent]:
+        events = await _handle_decoded_line(writer, parser, ctx, text)
+        state.done = ctx.done is not None
+        return events
+
+    def _finish(desc: CodeHarnessDescriptor, code: int | None) -> MessageComplete:
+        ctx.interrupted = ctx.interrupted or state.interrupted
+        return _final_event(desc, ctx, code)
+
+    remote_req = RemoteRunRequest(
+        descriptor=descriptor,
+        device_id=req.session.device_id,
+        devices=req.deps.devices,
+        cfg=cfg,
+        control=ctx.control,
+        state=state,
+        handle_line=_on_line,
+        build_final=_finish,
+    )
+    async for event in run_remote_program(remote_req):
+        yield event
+
+
+async def _finish_turn(
+    req: _TurnRequest, ctx: _PumpContext, final: MessageComplete
+) -> MessageComplete:
+    if final.status in {"complete", "interrupted"} or ctx.recorder.has_content:
+        now = ctx.clock().timestamp()
+        ctx.recorder.persist(
+            req.connection, req.task, now=now, interrupted=final.status == "interrupted"
         )
-    except NotAnswered as error:
-        if error.stopped or ctx.control.stop_requested:
-            ctx.interrupted = True
-            yield MessageComplete("interrupted", "")
-            return
-        yield MessageComplete("error", "", error=str(error))
-        return
-    except Refused as error:
-        yield MessageComplete("error", "", error=str(error))
-        return
-
-    job_id = str(started.result["job_id"])
-    cursor = 0
-    exit_code: int | None = None
-    running = bool(started.result.get("running", True))
-
-    async def _write_remote(payload: JsonObject) -> None:
-        encoded = json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
-        await devices.ask(
-            "mac_commands",
-            "code.external_stdin",
-            {"job_id": job_id, "lines": [encoded], "close_stdin": False},
-            within_s=_REMOTE_STDIN_TIMEOUT_S,
-            device_id=device_id,
-            stopped=ctx.control.stopped,
-        )
-
-    try:
-        while True:
-            if ctx.control.stop_requested or ctx.control.stopped.is_set():
-                ctx.interrupted = True
-                break
-            try:
-                polled = await devices.ask(
-                    "mac_commands",
-                    "code.external_poll",
-                    {"job_id": job_id, "cursor": cursor, "seconds": _REMOTE_POLL_WAIT_S},
-                    within_s=_REMOTE_POLL_RPC_TIMEOUT_S,
-                    device_id=device_id,
-                    changes=False,
-                    stopped=ctx.control.stopped,
-                )
-            except NotAnswered as error:
-                if error.stopped or ctx.control.stop_requested:
-                    ctx.interrupted = True
-                    break
-                yield MessageComplete("error", ctx.recorder.reply_text, error=str(error))
-                return
-            except Refused as error:
-                yield MessageComplete("error", ctx.recorder.reply_text, error=str(error))
-                return
-
-            res = polled.result
-            raw_lines = res.get("lines")
-            lines = (
-                [str(ln) for ln in cast(list[object], raw_lines)]
-                if isinstance(raw_lines, list)
-                else []
+        if final.status == "complete" or ctx.recorder.has_content:
+            code_program_sessions.read_everything(
+                req.connection, req.session.session_id, req.session.harness, now=now
             )
-            cursor = int(res.get("next_cursor", cursor + len(lines)))
-            running = bool(res.get("running", False))
-            raw_exit = res.get("exit_code")
-            exit_code = int(raw_exit) if isinstance(raw_exit, int) else None
+    if _at_its_limit(ctx):
+        return await _limited(req.connection, req.session, req.task, ctx, final)
+    return final
 
-            try:
-                for line in lines:
-                    for run_event in await _handle_decoded_line(_write_remote, parser, ctx, line):
-                        yield run_event
-                    if ctx.done is not None and ctx.keep_stdin_open:
-                        with suppress(Exception):
-                            await devices.ask(
-                                "mac_commands",
-                                "code.external_stdin",
-                                {"job_id": job_id, "lines": [], "close_stdin": True},
-                                within_s=_REMOTE_STDIN_TIMEOUT_S,
-                                device_id=device_id,
-                            )
-                        running = False
-                        break
-            except CallCancelled:
-                ctx.interrupted = True
-                break
-            except NotAnswered as error:
-                if error.stopped or ctx.control.stop_requested:
-                    ctx.interrupted = True
-                    break
-                yield MessageComplete("error", ctx.recorder.reply_text, error=str(error))
-                return
 
-            if ctx.done is not None and ctx.keep_stdin_open:
-                break
-            if not running:
-                break
-    finally:
-        cancel_lines = (
-            [
-                json.dumps(msg, separators=(",", ":"), ensure_ascii=False)
-                for msg in parser.cancel_messages()
-            ]
-            if ctx.interrupted
-            else []
+def _new_ctx(req: _TurnRequest, harness_name: str, seen: int) -> _PumpContext:
+    return _PumpContext(
+        req.connection,
+        req.session.session_id,
+        req.task.id,
+        req.session.harness,
+        harness_name,
+        req.session.device_id,
+        seen,
+        req.control,
+        req.clock,
+        deps=req.deps,
+    )
+
+
+async def _run_with_resume(
+    req: _TurnRequest,
+    target: _LaunchTarget,
+    mcp_servers: tuple[AcpMcpServer, ...],
+    attempt: Callable[[TurnLaunchConfig, _PumpContext], AsyncGenerator[RunEvent]],
+) -> AsyncGenerator[RunEvent]:
+    while True:
+        kept = code_program_sessions.get(
+            req.connection, req.session.session_id, req.session.harness
         )
-        if running or ctx.interrupted or ctx.keep_stdin_open:
-            await _stop_remote_job(devices, device_id, job_id, cancel_lines)
-    yield _final_event(descriptor, ctx, exit_code)
+        seen = kept.seen_through if kept is not None else 0
+        cfg = _build_launch_config(req, target, kept, mcp_servers)
+        ctx = _new_ctx(req, target.descriptor.name, seen)
+        final = MessageComplete("error", "")
+        async for ev in attempt(cfg, ctx):
+            if isinstance(ev, MessageComplete):
+                final = ev
+            else:
+                yield ev
+        if cfg.external_session_id is None or not _lost_its_conversation(ctx):
+            break
+        code_program_sessions.forget(req.connection, req.session.session_id, req.session.harness)
+    yield await _finish_turn(req, ctx, final)
+
+
+async def _stream_remote_turns(req: _TurnRequest) -> AsyncGenerator[RunEvent]:
+    descriptor = _resolve_descriptor(req.session)
+    if isinstance(descriptor, str):
+        yield MessageComplete("error", "", error=descriptor)
+        return
+    if req.deps.devices is None or req.session.device_id is None:
+        yield MessageComplete(
+            "error", "", error="No remote device connection is available for this session."
+        )
+        return
+    await code_run.capture_remote_turn_checkpoint(req.connection, req.deps.devices, req.task)
+    mcp_servers = (
+        await load_acp_mcp_servers(
+            req.connection, deps=req.deps, now=req.clock().timestamp(), include_stdio=False
+        )
+        if descriptor.kind == "acp"
+        else ()
+    )
+    target = _LaunchTarget(descriptor, descriptor.command, req.session.workspace_root)
+    async for ev in _run_with_resume(
+        req, target, mcp_servers, lambda cfg, ctx: _run_remote_attempt(req, descriptor, cfg, ctx)
+    ):
+        yield ev
+
+
+async def _stream_local_turns(req: _TurnRequest) -> AsyncGenerator[RunEvent]:
+    validated = _validate_target(req.session)
+    if isinstance(validated, str):
+        yield MessageComplete("error", "", error=validated)
+        return
+    code_run.turn_settings(req.connection, req.task, "auto")
+    mcp_servers = (
+        await load_acp_mcp_servers(
+            req.connection, deps=req.deps, now=req.clock().timestamp(), include_stdio=True
+        )
+        if validated[0].kind == "acp"
+        else ()
+    )
+    with code_handover.whole_record() as whole:
+        descriptor, binary, workspace = validated
+        target = _LaunchTarget(descriptor, str(binary), str(workspace), whole)
+        async for ev in _run_with_resume(
+            req, target, mcp_servers, lambda cfg, ctx: _run_program(target, cfg, ctx)
+        ):
+            yield ev
+
+
+async def _stream_turn(req: _TurnRequest) -> AsyncGenerator[RunEvent]:
+    try:
+        runner = _stream_remote_turns if _is_remote(req.session) else _stream_local_turns
+        async for event in runner(req):
+            yield event
+    finally:
+        req.control.end()
 
 
 async def stream_external_turn(
@@ -1036,129 +778,19 @@ async def stream_external_turn(
     control: RunControl,
     *,
     clock: Clock,
-    devices: DeviceLine | None = None,
-    card_desk: CardDesk | None = None,
-    providers: ProviderAccess | None = None,
-    approval_timeout_s: float = DEFAULT_APPROVAL_TIMEOUT_S,
 ) -> AsyncGenerator[RunEvent]:
     """Run one turn on an external CLI harness (locally or on a paired remote `atlas node`) and
-    stream normalized Atlas Code `RunEvent`s. A program that no longer has its conversation is
-    started afresh, once, on Atlas's record."""
-    try:
-        remote = _is_remote(session)
-        if remote:
-            descriptor = _resolve_descriptor(session)
-            if isinstance(descriptor, str):
-                yield MessageComplete("error", "", error=descriptor)
-                return
-            if devices is None or session.device_id is None:
-                yield MessageComplete(
-                    "error",
-                    "",
-                    error=(
-                        "No remote device connection is available for this session. "
-                        "Reconnect your remote device and try again."
-                    ),
-                )
-                return
-            await code_run.capture_remote_turn_checkpoint(connection, devices, task)
-            mcp_servers = (
-                await _load_acp_mcp_servers(
-                    connection,
-                    providers=providers,
-                    now=clock().timestamp(),
-                    include_stdio=False,
-                )
-                if descriptor.kind == "acp"
-                else ()
-            )
-            while True:
-                kept = code_program_sessions.get(connection, session.session_id, session.harness)
-                seen = kept.seen_through if kept is not None else 0
-                cfg = _remote_launch_config(
-                    connection, session, task, descriptor, kept, mcp_servers
-                )
-                ctx = _PumpContext(
-                    connection,
-                    session.session_id,
-                    task.id,
-                    session.harness,
-                    descriptor.name,
-                    session.device_id,
-                    seen,
-                    control,
-                    clock,
-                    card_desk=card_desk,
-                    approval_timeout_s=approval_timeout_s,
-                )
-                final = MessageComplete("error", "")
-                async for event in _run_remote_program(
-                    descriptor, session.device_id, devices, cfg, ctx
-                ):
-                    if isinstance(event, MessageComplete):
-                        final = event
-                    else:
-                        yield event
-                if cfg.external_session_id is None or not _lost_its_conversation(ctx):
-                    break
-                code_program_sessions.forget(connection, session.session_id, session.harness)
-        else:
-            validated = _validate_target(session)
-            if isinstance(validated, str):
-                yield MessageComplete("error", "", error=validated)
-                return
-            code_run.turn_settings(connection, task, "auto")
-            mcp_servers = (
-                await _load_acp_mcp_servers(
-                    connection,
-                    providers=providers,
-                    now=clock().timestamp(),
-                    include_stdio=True,
-                )
-                if validated[0].kind == "acp"
-                else ()
-            )
-            with code_handover.whole_record() as whole:
-                program = _Program(*validated, whole)
-                while True:
-                    kept = code_program_sessions.get(
-                        connection, session.session_id, session.harness
-                    )
-                    seen = kept.seen_through if kept is not None else 0
-                    cfg = _launch_config(connection, session, task, program, kept, mcp_servers)
-                    ctx = _PumpContext(
-                        connection,
-                        session.session_id,
-                        task.id,
-                        session.harness,
-                        program.descriptor.name,
-                        session.device_id,
-                        seen,
-                        control,
-                        clock,
-                        card_desk=card_desk,
-                        approval_timeout_s=approval_timeout_s,
-                    )
-                    final = MessageComplete("error", "")
-                    async for event in _run_program(program, cfg, ctx):
-                        if isinstance(event, MessageComplete):
-                            final = event
-                        else:
-                            yield event
-                    if cfg.external_session_id is None or not _lost_its_conversation(ctx):
-                        break
-                    code_program_sessions.forget(connection, session.session_id, session.harness)
-        if final.status in {"complete", "interrupted"} or ctx.recorder.has_content:
-            now = clock().timestamp()
-            ctx.recorder.persist(
-                connection, task, now=now, interrupted=final.status == "interrupted"
-            )
-            if final.status == "complete" or ctx.recorder.has_content:
-                code_program_sessions.read_everything(
-                    connection, session.session_id, session.harness, now=now
-                )
-        if _at_its_limit(ctx):
-            final = await _limited(connection, session, task, ctx, final)
-        yield final
-    finally:
-        control.end()
+    stream normalized Atlas Code `RunEvent`s."""
+    req = _TurnRequest(connection, session, task, control, clock, ExternalTurnDeps())
+    async for event in _stream_turn(req):
+        yield event
+
+
+__all__ = [
+    "DEFAULT_APPROVAL_TIMEOUT_S",
+    "ExternalTurnDeps",
+    "build_child_environment",
+    "external_session_for",
+    "maybe_stream_turn",
+    "stream_external_turn",
+]
