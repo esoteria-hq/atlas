@@ -591,8 +591,9 @@ _SEARCH_SCHEMA: JsonObject = schema_from_model(
 )
 
 _FETCH_SCHEMA: JsonObject = schema_from_model(
-    "Fetch a URL as readable markdown (read-only, no auth or binary files except a WebSearch"
-    " picture kept when no cloud computer is set; one page per call, parallel calls allowed).\n\n"
+    "Fetch a URL and return its content as readable markdown (read-only, no auth or binary files"
+    " except a WebSearch picture kept when no cloud computer is set; one page per call, parallel"
+    " calls allowed).\n\n"
     "Pass purpose on long pages to extract only relevant verbatim passages within budget"
     " (low/medium/high); without purpose, start and end come back. Full pages are saved in saved/"
     f" for SearchFiles/Read. max_chars defaults to {PAGE_CHARS:,} ({_LEAST_PAGE_CHARS:,} to"
