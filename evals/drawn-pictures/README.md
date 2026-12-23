@@ -134,7 +134,8 @@ times of 3 from the brief, and wrong with words: "Focaccia with Fak" at 19 for f
 - **HPS marks down Atlas's brief, whoever makes the picture**, since it is asked about the user's
   words. Compare like with like.
 - `open_model.py` makes the pictures again with the 4-bit copies a 16 GB computer runs. The Z-Image
-  pictures above came from the full-precision model. No open model was timed on a real Mac or PC.
+  pictures above came from the full-precision model; the one portrait made both ways is as good at 4
+  bits. No open model was timed on a real Mac or PC.
 
 ## What was tried on 2026-12-23: nothing shipped
 
