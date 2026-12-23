@@ -164,10 +164,13 @@ def test_a_mic_that_hears_no_bleed_is_kept_as_recorded(tmp_path: Path) -> None:
 
 
 # getrusage's peak in a child starts at its parent's (pytest's), so the peak is read from /proc.
+# The first clean also loads ffmpeg's libraries, whose share of the peak differs by kernel and by
+# install (29 to 46 MB for the same clean), so a short recording is cleaned before the peak is read.
 @pytest.mark.skipif(sys.platform != "linux", reason="reads the peak from Linux's /proc")
 def test_a_long_recording_is_cleaned_a_piece_at_a_time(tmp_path: Path) -> None:
-    source, cleaned = tmp_path / "long.flac", tmp_path / "cleaned.flac"
-    write_in_pieces(source, minutes=5, rate=48_000)
+    short, long, cleaned = (tmp_path / f"{name}.flac" for name in ("short", "long", "cleaned"))
+    write_in_pieces(short, minutes=1, rate=48_000)
+    write_in_pieces(long, minutes=5, rate=48_000)
     measure = f"""
 from pathlib import Path
 import numpy as np
@@ -176,8 +179,9 @@ def peak_mb():
     status = Path("/proc/self/status").read_text().splitlines()
     return next(int(line.split()[1]) for line in status if line.startswith("VmHWM")) / 1024
 bleed._Canceller.stretch = lambda self, far, mic: mic.astype(np.float32)
+bleed.cancel_bleed(Path({str(short)!r}), Path({str(cleaned)!r}))
 before = peak_mb()
-late = bleed.cancel_bleed(Path({str(source)!r}), Path({str(cleaned)!r}))
+late = bleed.cancel_bleed(Path({str(long)!r}), Path({str(cleaned)!r}))
 print(late, peak_mb() - before)
 """
     root = Path(__file__).parents[2]
@@ -186,8 +190,11 @@ print(late, peak_mb() - before)
     )
 
     late, grew_mb = ran.stdout.split()
+    whole_mb = 5 * 60 * RATE * 2 * 2 / 2**20
     assert float(late) == pytest.approx(0.06, abs=0.002)
-    assert float(grew_mb) < 40, f"cleaning five minutes took {float(grew_mb):.0f} MB more"
+    assert float(grew_mb) < whole_mb / 3, (
+        f"five minutes took {float(grew_mb):.1f} MB more than one, of {whole_mb:.0f} MB in all"
+    )
 
 
 def write_in_pieces(path: Path, minutes: int, rate: int) -> None:
