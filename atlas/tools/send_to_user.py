@@ -208,26 +208,16 @@ class SendToUserParams(BaseModel):
 
 
 SCHEMA: JsonObject = schema_from_model(
-    'Send a message to the user. Follow "How a turn works" in your instructions for when to '
-    'reply, update, and finish, and "Autonomy" and "Asking for decisions" before asking the '
-    'user anything. Say "done" only once the end state is verified; otherwise name the '
-    "actual state (drafted, sent, waiting, blocked). The final send delivers everything "
-    "asked for, in the form asked: the result itself or a plain statement that it is "
-    "unavailable, never a pointer to an earlier message or process notes. For an OS "
-    "permission (a protected folder, screen recording, microphone, camera), just attempt "
-    "the action and let the OS show its own dialog; don't announce it or invent a "
-    "permission card. A cloud computer desktop step only the user can do (SSO, a passkey, "
-    "2FA, a captcha the subagent could not get past, a payment confirmation, a login you "
-    "can't fill) goes to the user through Take over (RequestTakeOver). "
-    "Attach a file you made on the cloud computer by its file:// URL in the home folder "
-    "(file:///data/home/…; it is published as it is sent), a file Atlas made (WriteDocument "
-    "and the like, yours or one a Subagent reported) by its id, or a file on the user's "
-    "computer by the path a tool there returned, which the user opens on that computer. A "
-    "path a tool gave (a tool on the user's computer, or a coding job's end or "
-    "list_artifacts) goes exactly as given, ~/… "
-    "included: never write ~ out as a folder or make it a file:// URL. Not for a message to "
-    "anyone else (DraftExternalMessage). Returns that "
-    "the message was sent, or why it wasn't (a file that couldn't be attached).",
+    'Send a message to the user (follow "How a turn works", "Autonomy", and "Asking for '
+    'decisions"). Say "done" only once verified; otherwise state the real status (drafted, sent, '
+    "waiting, blocked). Final sends deliver the complete result directly without pointers or "
+    "process notes. Let OS permission dialogs appear naturally; hand off cloud-desktop logins, "
+    "2FA, captchas, or payments with RequestTakeOver.\n"
+    "Attachments: use `file:///data/home/…` for cloud-computer files (published on send), file "
+    "id for Atlas-made files (WriteDocument, etc.), or a file on the user's computer by the path "
+    "a tool there returned. Any tool-returned path (Mac tools or coding-job outputs) goes "
+    "exactly as given, ~/… included (never expand `~` or add `file://`). Not for external "
+    "messages (use DraftExternalMessage). Returns confirmation or why sending/attaching failed.",
     SendToUserParams,
 )
 
