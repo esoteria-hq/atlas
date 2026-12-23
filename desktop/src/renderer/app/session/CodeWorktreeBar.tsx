@@ -6,9 +6,11 @@ import { atom } from "nanostores";
 import { use } from "react";
 import type { CodeSessionView } from "../../../contract/generated";
 import { useCodeGitStatus } from "../../api/code-sessions";
+import { useTeammates } from "../../api/teammates";
 import { Icon } from "../../components/icon";
 import { useModKey } from "../../lib/use-window-key";
 import { cn } from "../../lib/utils";
+import { useNavigator } from "../../store/nav";
 import { type CodeWorkspaceTab, SidePaneContext, type SidePaneState } from "../../store/side-pane";
 import { BarLine } from "../shell/TopBar";
 import { MergeWorktreeControl } from "./CodeWorkspaceActions";
@@ -27,6 +29,8 @@ export function repoShortName(codeSession: CodeSessionView): string {
 export function CodeWorktreeBar({
   sessionId,
   title,
+  teammateId = null,
+  teammateName = null,
   lined,
   paneTab,
   lastTab,
@@ -38,6 +42,8 @@ export function CodeWorktreeBar({
   end?: ReactNode;
   sessionId: string;
   title: string;
+  teammateId?: string | null | undefined;
+  teammateName?: string | null | undefined;
   lined: boolean;
   paneTab: CodeWorkspaceTab | null;
   lastTab?: CodeWorkspaceTab | undefined;
@@ -45,6 +51,10 @@ export function CodeWorktreeBar({
   onToggleTab: (tab: CodeWorkspaceTab) => void;
 }) {
   useModKey("j", () => onToggleTab("terminal"));
+  const navigator = useNavigator();
+  const roster = useTeammates({ includeHidden: true }).data ?? [];
+  const owner = teammateId ? (roster.find((member) => member.id === teammateId) ?? null) : null;
+  const ownerLabel = teammateName?.trim() || owner?.name || null;
   const sidePane = use(SidePaneContext);
   const paneState = useStore(sidePane?.$pane ?? NO_PANE);
   const rememberedTab =
@@ -74,6 +84,24 @@ export function CodeWorktreeBar({
       >
         {heading}
       </h1>
+      {ownerLabel && (
+        <button
+          type="button"
+          data-raw="chip"
+          data-code-teammate-link=""
+          disabled={!owner}
+          title={owner ? `Open ${ownerLabel}` : `Started by ${ownerLabel}`}
+          onClick={() => {
+            if (owner) navigator.go("session", { id: owner.session_id });
+          }}
+          className={cn(
+            "inline-flex flex-none items-center rounded-[6px] border border-hair bg-paper px-2 py-0.5 text-faint text-ink-3 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ink",
+            owner && "hover:bg-paper-3 hover:text-ink",
+          )}
+        >
+          From {ownerLabel}
+        </button>
+      )}
       <div aria-hidden="true" className="drag mx-2 min-w-[16px] flex-1 self-stretch" />
       <BarLine />
       <MergeWorktreeControl sessionId={sessionId} />

@@ -303,6 +303,81 @@ describe("the rail's Code section", () => {
       }),
     );
   });
+
+  it("shows Teammate provenance in the Code rail and jumps back to the Teammate chat", async () => {
+    const owner = { id: "tm-proto", name: "Proto Bot" };
+    const { engine } = codeEngine(
+      {
+        "code-delegated": { workspace: ATLAS, branch: "main", teammate: owner },
+      },
+      [
+        {
+          session_id: "code-delegated",
+          workspace_root: ATLAS,
+          repo: "esoteria-hq/atlas",
+          branch: "main",
+          approval_mode: "ask",
+          teammate: owner,
+        },
+      ],
+    );
+    engine.handlers["teammate.list"] = (_params, { answer }) =>
+      answer({
+        teammates: [
+          {
+            id: "tm-proto",
+            name: "Proto Bot",
+            label: "Engineering",
+            description: "Owns coding tasks.",
+            avatar_color: "ink",
+            avatar_shape: "circle",
+            is_primary: false,
+            hidden: false,
+            pinned: false,
+            session_id: "tm-proto-chat",
+            working: false,
+            waiting_count: 0,
+            routine_count: 0,
+            created_at: 1,
+            updated_at: 1,
+          },
+        ],
+      });
+    engine.handlers["code_session.get"] = (params, { answer }) =>
+      answer({
+        session:
+          params.session_id === "code-delegated"
+            ? {
+                session_id: "code-delegated",
+                workspace_root: ATLAS,
+                repo: "esoteria-hq/atlas",
+                branch: "main",
+                approval_mode: "ask",
+                teammate: owner,
+              }
+            : null,
+      });
+    engine.seed("tm-proto-chat", [["rep", "Fix the build"]], "Proto Bot");
+    engine.seed("code-delegated", [["rep", "Fix the build in atlas"]], "Fix the build");
+    const { user } = await openSessionPage(engine);
+    await switchRailMode(user, "Code");
+
+    const atlas = await waitFor(() => {
+      const repo = codeGroup().querySelector<HTMLElement>('[data-rail-repo="esoteria-hq/atlas"]');
+      expect(repo).not.toBeNull();
+      return repo as HTMLElement;
+    });
+    const pill = atlas.querySelector<HTMLElement>("[data-rail-code-teammate]");
+    expect(pill).not.toBeNull();
+    expect(pill?.textContent).toBe("Proto Bot");
+
+    await user.click(within(atlas).getByRole("button", { name: /Fix the build/ }));
+    const backLink = await screen.findByRole("button", { name: "From Proto Bot" });
+    expect(backLink).toHaveAttribute("data-code-teammate-link", "");
+
+    await user.click(backLink);
+    await waitFor(() => expect(document.title).toBe("Proto Bot · Team · Atlas"));
+  });
 });
 
 const FILES: CodeGitFileEntry[] = [
