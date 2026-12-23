@@ -14,15 +14,19 @@ from contextlib import aclosing, suppress
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import Protocol, cast
 
 from atlas import config_coding_agents, paths, process_families
+from atlas.card_kinds import AUTO_REVIEW_CARD
 from atlas.coding_agent_kinds import ATLAS
 from atlas.config_coding_agents import CodeHarnessDescriptor
 from atlas.files_computer import ENGINE_MACHINE_ID
 from atlas.harness import code_handover, code_run, plan_limit, plan_usage
 from atlas.harness.code_external_drivers import (
+    AcpPermissionDecision,
     DriverEvent,
     DriverParser,
+    PermissionRequestEvent,
     SessionCaptured,
     StdinWrite,
     TextEvent,
@@ -32,6 +36,7 @@ from atlas.harness.code_external_drivers import (
     ToolEndEvent,
     TurnDoneEvent,
     TurnLaunchConfig,
+    acp_permission_response,
     build_driver,
 )
 from atlas.harness.code_program_json import JsonObject
@@ -47,12 +52,21 @@ from atlas.harness.events import (
     ToolStart,
 )
 from atlas.harness.who_answers import Answering, noted
-from atlas.store import code_program_sessions, code_sessions, plan_limit_waits, tasks
+from atlas.store import (
+    approvals,
+    auto_review_blocks,
+    code_program_sessions,
+    code_sessions,
+    plan_limit_waits,
+    tasks,
+)
+from atlas.store.auto_review_blocks import RETRIED_IN_ITS_RUN_KEY
 from atlas.store.code_program_sessions import ProgramSession
 from atlas.store.code_sessions import CodeSession
-from atlas.store.db import transaction
+from atlas.store.db import subscribe, transaction
 from atlas.store.plan_limit_waits import PlanLimit
 from atlas.store.sessions import DisplayMetadata, Message, ToolCall, active_history, add_message
+from atlas.tools.registry import CardDesk, DeviceLine, ProviderAccess
 
 type Clock = Callable[[], datetime]
 
@@ -60,6 +74,14 @@ _STDOUT_LIMIT = 4 * 1024 * 1024
 _SHUTDOWN_GRACE_S = 2.0
 _CANCEL_GRACE_S = 0.5
 _MAX_STDERR_LINES = 20
+DEFAULT_APPROVAL_TIMEOUT_S = 300.0
+_APPROVAL_POLL_INTERVAL_S = 0.25
+
+
+class _CardPublisher(Protocol):
+    def request_card(self, card_id: str) -> None: ...
+    def publish_card(self, card_id: str) -> None: ...
+
 
 _USER_BIN_DIRS: tuple[str, ...] = (
     "~/.local/bin",
@@ -87,13 +109,25 @@ def maybe_stream_turn(
     control: RunControl,
     *,
     clock: Clock,
+    devices: DeviceLine | None = None,
+    card_desk: CardDesk | None = None,
+    providers: ProviderAccess | None = None,
 ) -> AsyncGenerator[RunEvent] | None:
     """Return an external harness turn stream when `task` targets a non-Atlas Code harness."""
     session = external_session_for(connection, task)
     if session is None:
         return None
     return noted(
-        stream_external_turn(connection, session, task, control, clock=clock),
+        stream_external_turn(
+            connection,
+            session,
+            task,
+            control,
+            clock=clock,
+            devices=devices,
+            card_desk=card_desk,
+            providers=providers,
+        ),
         connection,
         task,
         Answering(_name_of(session.harness), clock().timestamp()),
@@ -228,11 +262,16 @@ class _TurnRecorder:
 class _PumpContext:
     connection: sqlite3.Connection
     session_id: str
+    task_id: str
     harness: str
+    harness_name: str
+    device_id: str | None
     # The last message the program's own conversation had before this turn; 0 for a new one.
     seen_through: int
     control: RunControl
     clock: Clock
+    card_desk: CardDesk | None = None
+    approval_timeout_s: float = DEFAULT_APPROVAL_TIMEOUT_S
     keep_stdin_open: bool = False
     recorder: _TurnRecorder = field(default_factory=_TurnRecorder)
     non_json: list[str] = field(default_factory=list[str])
@@ -347,9 +386,142 @@ def _translate_event(event: DriverEvent, ctx: _PumpContext, now: float) -> RunEv
             if event.fallback_text and not ctx.recorder.reply_text:
                 ctx.recorder.add_text(event.fallback_text)
                 out = MessageDelta(event.fallback_text)
-        case StdinWrite():
+        case StdinWrite() | PermissionRequestEvent():
             pass
     return out
+
+
+def _card_publisher(card_desk: CardDesk | None) -> _CardPublisher | None:
+    if card_desk is None:
+        return None
+    if callable(getattr(card_desk, "request_card", None)) and callable(
+        getattr(card_desk, "publish_card", None)
+    ):
+        return cast(_CardPublisher, card_desk)
+    return None
+
+
+def _dismiss_pending_acp_card(
+    ctx: _PumpContext, card_id: str, *, problem: str | None = None
+) -> None:
+    now = ctx.clock().timestamp()
+    current = approvals.find_card(ctx.connection, card_id)
+    if current is not None and current.status == "pending":
+        approvals.dismiss(ctx.connection, card_id, now=now, by=None, problem=problem)
+    approvals.heard(ctx.connection, card_id, now=now)
+    if (pub := _card_publisher(ctx.card_desk)) is not None:
+        pub.publish_card(card_id)
+
+
+async def _resolve_acp_permission(
+    ctx: _PumpContext, event: PermissionRequestEvent
+) -> AcpPermissionDecision:
+    if code_sessions.has_session_allow(ctx.connection, ctx.session_id, "tool", event.tool_name):
+        return "allow_always"
+    now = ctx.clock().timestamp()
+    offers_always = any(opt.kind == "allow_always" for opt in event.options)
+    rule_text = f"Allow {ctx.harness_name} to run {event.title}" if offers_always else None
+    reason = f"{ctx.harness_name} requested permission to run {event.title}."
+    block = auto_review_blocks.record(
+        ctx.connection,
+        session_id=ctx.session_id,
+        task_id=ctx.task_id,
+        tool=event.tool_name,
+        arguments=event.arguments,
+        account=ctx.harness_name,
+        effect=event.tool_kind or "action",
+        site=None,
+        reason=reason,
+        proposed_allow_rule=rule_text,
+        verdict={"decision": "ACP_PERMISSION", "reason": reason},
+        review_failed=False,
+        review_id="",
+        run_id=None,
+        now=now,
+    )
+    card = approvals.create_card(
+        ctx.connection,
+        session_id=ctx.session_id,
+        tool_call_id=event.tool_call_id,
+        connection_id=None,
+        account=ctx.harness_name,
+        kind=AUTO_REVIEW_CARD,
+        payload={
+            "tool": event.tool_name,
+            "arguments": event.arguments,
+            "reason": reason,
+            "rule": rule_text,
+            "replaces": None,
+            "review_failed": False,
+            "failure": None,
+            "holds": None,
+            "evidence": None,
+            "context": None,
+            "device_id": ctx.device_id,
+            RETRIED_IN_ITS_RUN_KEY: True,
+        },
+        summary=f"{ctx.harness_name}: {event.title}",
+        now=now,
+    )
+    auto_review_blocks.carded(ctx.connection, block.id, card.id)
+    if (pub := _card_publisher(ctx.card_desk)) is not None:
+        pub.request_card(card.id)
+    return await _wait_for_acp_card(ctx, card.id, event.tool_name)
+
+
+async def _wait_for_acp_card(
+    ctx: _PumpContext, card_id: str, tool_name: str
+) -> AcpPermissionDecision:
+    loop = asyncio.get_running_loop()
+    changed = asyncio.Event()
+    deadline = loop.time() + max(0.0, ctx.approval_timeout_s)
+
+    def _wake() -> None:
+        loop.call_soon_threadsafe(changed.set)
+
+    unsub = subscribe(ctx.connection, _wake)
+    try:
+        while True:
+            changed.clear()
+            card = approvals.find_card(ctx.connection, card_id)
+            if card is None:
+                return "cancelled"
+            if card.status in {"sending", "sent"}:
+                now = ctx.clock().timestamp()
+                approvals.heard(ctx.connection, card_id, now=now)
+                block = auto_review_blocks.of_card(ctx.connection, card_id)
+                if block is not None and block.decision == "always_allowed":
+                    code_sessions.grant_session_allow(
+                        ctx.connection, ctx.session_id, "tool", tool_name, now=now
+                    )
+                    return "allow_always"
+                return "allow_once"
+            if card.status in {"dismissed", "failed", "unknown"}:
+                approvals.heard(ctx.connection, card_id, now=ctx.clock().timestamp())
+                return "reject_once"
+            if ctx.control.stop_requested or ctx.control.stopped.is_set():
+                _dismiss_pending_acp_card(ctx, card_id)
+                raise CallCancelled
+            remaining = deadline - loop.time()
+            if remaining <= 0:
+                _dismiss_pending_acp_card(ctx, card_id, problem="Approval request timed out.")
+                return "cancelled"
+            db_wait = asyncio.create_task(changed.wait())
+            stop_wait = asyncio.create_task(ctx.control.stopped.wait())
+            try:
+                await asyncio.wait(
+                    {db_wait, stop_wait},
+                    timeout=min(remaining, _APPROVAL_POLL_INTERVAL_S),
+                    return_when=asyncio.FIRST_COMPLETED,
+                )
+            finally:
+                for waiter in (db_wait, stop_wait):
+                    if not waiter.done():
+                        waiter.cancel()
+                        with suppress(asyncio.CancelledError):
+                            await waiter
+    finally:
+        unsub()
 
 
 async def _handle_stdout_line(
@@ -372,6 +544,10 @@ async def _handle_stdout_line(
     for drv_event in parsed:
         if isinstance(drv_event, StdinWrite):
             await _write_json_line(proc.stdin, drv_event.payload)
+        elif isinstance(drv_event, PermissionRequestEvent):
+            decision = await _resolve_acp_permission(ctx, drv_event)
+            reply = acp_permission_response(drv_event.request_id, drv_event.options, decision)
+            await _write_json_line(proc.stdin, reply)
         elif (run_event := _translate_event(drv_event, ctx, now)) is not None:
             out.append(run_event)
     return out
@@ -584,9 +760,14 @@ async def stream_external_turn(
     control: RunControl,
     *,
     clock: Clock,
+    devices: DeviceLine | None = None,
+    card_desk: CardDesk | None = None,
+    providers: ProviderAccess | None = None,
+    approval_timeout_s: float = DEFAULT_APPROVAL_TIMEOUT_S,
 ) -> AsyncGenerator[RunEvent]:
     """Run one turn on an external CLI harness and stream normalized Atlas Code `RunEvent`s. A
     program that no longer has its conversation is started afresh, once, on Atlas's record."""
+    del devices, providers
     try:
         validated = _validate_target(session)
         if isinstance(validated, str):
@@ -600,7 +781,17 @@ async def stream_external_turn(
                 seen = kept.seen_through if kept is not None else 0
                 cfg = _launch_config(connection, session, task, program, kept)
                 ctx = _PumpContext(
-                    connection, session.session_id, session.harness, seen, control, clock
+                    connection,
+                    session.session_id,
+                    task.id,
+                    session.harness,
+                    program.descriptor.name,
+                    session.device_id,
+                    seen,
+                    control,
+                    clock,
+                    card_desk=card_desk,
+                    approval_timeout_s=approval_timeout_s,
                 )
                 final = MessageComplete("error", "")
                 async for event in _run_program(program, cfg, ctx):

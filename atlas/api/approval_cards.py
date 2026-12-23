@@ -779,6 +779,15 @@ class ApprovalDesk:
     async def _release(self, card: Card) -> None:
         await approvals.release(card, self._using)
 
+    def request_card(self, card_id: str) -> None:
+        """Announce a newly created pending approval card to live clients."""
+        self._publications.request(card_id)
+
+    def publish_card(self, card_id: str) -> None:
+        """Publish an updated approval card to live clients if it still exists."""
+        if card := find_card(self._using.database, card_id):
+            self.published(card)
+
     def published(self, card: Card) -> None:
         """Publish `approval.update` and record press traces, failed yeses, and settled outcomes."""
         now = self._using.clock().timestamp()

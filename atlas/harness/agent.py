@@ -520,7 +520,15 @@ class Agent:
         tools, run = frozen_prompt.on_the_line(tools, catalog, self._tool_context(task, control))
         message_id, sent = pictures
         sent_pictures.remember(task.session_id, message_id, sent)
-        if ext := maybe_stream_turn(self._connection, task, control, clock=self._clock):
+        if ext := maybe_stream_turn(
+            self._connection,
+            task,
+            control,
+            clock=self._clock,
+            devices=self._devices,
+            card_desk=self._card_desk,
+            providers=self._providers,
+        ):
             return ext
         model_override, effort = model_transports.resolve_turn_effort(
             task,

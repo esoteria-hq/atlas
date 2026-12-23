@@ -40,6 +40,12 @@ class DeskCards:
             ensure_ascii=False,
         )
 
+    def request_card(self, card_id: str) -> None:
+        self._desk.request_card(card_id)
+
+    def publish_card(self, card_id: str) -> None:
+        self._desk.publish_card(card_id)
+
     def settled(self, output: str, context: ToolContext, *, waiting: bool) -> str:
         result = keep_one_reply(self._desk, output, context) if waiting else output
         self._followers.check()

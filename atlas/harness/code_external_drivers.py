@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import difflib
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Literal, Protocol, cast
 
@@ -128,6 +128,31 @@ class StdinWrite:
     payload: JsonObject
 
 
+type AcpPermissionDecision = Literal["allow_once", "allow_always", "reject_once", "cancelled"]
+
+
+@dataclass(frozen=True)
+class AcpPermissionOption:
+    """One selectable permission choice offered by an ACP agent."""
+
+    option_id: str
+    kind: str
+    name: str = ""
+
+
+@dataclass(frozen=True)
+class PermissionRequestEvent:
+    """An ACP `session/request_permission` prompt awaiting interactive user approval in ask mode."""
+
+    request_id: object
+    tool_call_id: str
+    tool_name: str
+    title: str
+    tool_kind: str
+    arguments: JsonObject
+    options: tuple[AcpPermissionOption, ...]
+
+
 @dataclass(frozen=True)
 class TurnDoneEvent:
     error: str | None = None
@@ -146,6 +171,7 @@ type DriverEvent = (
     | ToolDeltaEvent
     | ToolEndEvent
     | StdinWrite
+    | PermissionRequestEvent
     | TurnDoneEvent
 )
 
@@ -574,26 +600,48 @@ def _rpc_error_text(error: object) -> str:
     return msg or (str(error) if error else "ACP harness error.")
 
 
-def _select_option(options: list[JsonObject], kinds: tuple[str, ...]) -> JsonObject:
-    chosen = next((opt for opt in options if opt.get("kind") in kinds), None)
-    oid = (text_at(chosen, "optionId") or text_at(chosen, "id")) if chosen is not None else ""
-    return {"outcome": "selected", "optionId": oid} if oid else {"outcome": "cancelled"}
+def _parse_acp_options(params: JsonObject | None) -> tuple[AcpPermissionOption, ...]:
+    raw_opts = as_list(params.get("options")) if params else []
+    parsed: list[AcpPermissionOption] = []
+    for raw in raw_opts:
+        opt = as_dict(raw)
+        if opt is None:
+            continue
+        oid = text_at(opt, "optionId") or text_at(opt, "id")
+        if not oid:
+            continue
+        parsed.append(
+            AcpPermissionOption(option_id=oid, kind=text_at(opt, "kind"), name=text_at(opt, "name"))
+        )
+    return tuple(parsed)
 
 
-def _acp_permission_outcome(params: object, approval_mode: CodeApprovalMode) -> JsonObject:
-    payload = as_dict(params)
-    raw_opts = as_list(payload.get("options")) if payload else []
-    options = [opt for raw in raw_opts if (opt := as_dict(raw)) is not None]
-    if not options:
-        return {"outcome": "cancelled"}
-    allow, reject = ("allow_once", "allow_always"), ("reject_once", "reject_always")
-    if approval_mode in {"auto", "plan"}:
-        return _select_option(options, allow if approval_mode == "auto" else reject)
-    tc = as_dict(payload.get("toolCall")) if payload else None
-    tc_kind = text_at(tc or {}, "kind").lower()
-    tc_name = canonical_tool_name(text_at(tc or {}, "title"), tool_kind=tc_kind)
-    is_ro = tc_kind in _ACP_READONLY_KINDS or tc_name in _ACP_READONLY_TOOLS
-    return _select_option(options, allow if is_ro else reject)
+def _select_acp_option(
+    options: Sequence[AcpPermissionOption], kinds: tuple[str, ...]
+) -> JsonObject:
+    chosen = next((opt for kind in kinds for opt in options if opt.kind == kind), None)
+    return (
+        {"outcome": "selected", "optionId": chosen.option_id}
+        if chosen
+        else {"outcome": "cancelled"}
+    )
+
+
+def acp_permission_response(
+    request_id: object,
+    options: Sequence[AcpPermissionOption],
+    decision: AcpPermissionDecision,
+) -> JsonObject:
+    """Build the JSON-RPC 2.0 response payload for an ACP `session/request_permission` request."""
+    if decision == "cancelled" or not options:
+        outcome: JsonObject = {"outcome": "cancelled"}
+    elif decision == "allow_always":
+        outcome = _select_acp_option(options, ("allow_always", "allow_once"))
+    elif decision == "allow_once":
+        outcome = _select_acp_option(options, ("allow_once", "allow_always"))
+    else:
+        outcome = _select_acp_option(options, ("reject_once", "reject_always"))
+    return {"jsonrpc": "2.0", "id": request_id, "result": {"outcome": outcome}}
 
 
 class _AcpParser(_BaseParser):
@@ -669,10 +717,39 @@ class _AcpParser(_BaseParser):
     def _agent_request(self, obj: JsonObject) -> list[DriverEvent]:
         req_id = obj["id"]
         if obj.get("method") == "session/request_permission":
-            outcome = _acp_permission_outcome(obj.get("params"), self._cfg.approval_mode)
-            return [StdinWrite({"jsonrpc": "2.0", "id": req_id, "result": {"outcome": outcome}})]
+            return self._permission_request(req_id, obj.get("params"))
         err: JsonObject = {"code": -32601, "message": "Unsupported client method."}
         return [StdinWrite({"jsonrpc": "2.0", "id": req_id, "error": err})]
+
+    def _permission_request(self, req_id: object, raw_params: object) -> list[DriverEvent]:
+        params = as_dict(raw_params)
+        options = _parse_acp_options(params)
+        if not options:
+            return [StdinWrite(acp_permission_response(req_id, (), "cancelled"))]
+        mode = self._cfg.approval_mode
+        if mode == "auto":
+            return [StdinWrite(acp_permission_response(req_id, options, "allow_once"))]
+        if mode == "plan":
+            return [StdinWrite(acp_permission_response(req_id, options, "reject_once"))]
+        tc = as_dict(params.get("toolCall")) if params else None
+        tc_kind = text_at(tc or {}, "kind").lower()
+        tc_title = text_at(tc or {}, "title")
+        tc_name = canonical_tool_name(tc_title, tool_kind=tc_kind)
+        if tc_kind in _ACP_READONLY_KINDS or tc_name in _ACP_READONLY_TOOLS:
+            return [StdinWrite(acp_permission_response(req_id, options, "allow_once"))]
+        tc_id = text_at(tc or {}, "toolCallId") or self._next_id("acp-perm")
+        tc_args = normalize_tool_arguments(tc_name, (tc or {}).get("rawInput"))
+        return [
+            PermissionRequestEvent(
+                request_id=req_id,
+                tool_call_id=tc_id,
+                tool_name=tc_name,
+                title=tc_title or tc_name,
+                tool_kind=tc_kind,
+                arguments=tc_args,
+                options=options,
+            )
+        ]
 
     def _session_update(self, obj: JsonObject) -> list[DriverEvent]:
         # `session/load` plays the old conversation back before it answers; the chat has it already.

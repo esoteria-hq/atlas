@@ -19,7 +19,10 @@ from atlas.api.history import code_detail, history_messages
 from atlas.config import Efforts, LanguageModelConfig
 from atlas.harness.agent import Agent
 from atlas.harness.code_external_drivers import (
+    AcpPermissionOption,
+    PermissionRequestEvent,
     TurnLaunchConfig,
+    acp_permission_response,
     build_driver,
     canonical_tool_name,
     normalize_tool_arguments,
@@ -562,10 +565,15 @@ def _acp_mock_script(perm_log: Path) -> str:
             '        fh.write(json.dumps(obj) + "\\n")',
             "def upd(u):",
             '    send({"jsonrpc": "2.0", "method": "session/update", "params": {"update": u}})',
-            "def ask_perm(pid, kind, title, allow_id, deny_id):",
-            '    opts = [{"optionId": allow_id, "kind": "allow_once"},',
-            '            {"optionId": deny_id, "kind": "reject_once"}]',
-            '    params = {"toolCall": {"kind": kind, "title": title}, "options": opts}',
+            "def ask_perm(pid, kind, title, allow_id, deny_id, always_id=None):",
+            '    opts = [{"optionId": allow_id, "kind": "allow_once", "name": "Allow once"}]',
+            "    if always_id:",
+            '        opts.append({"optionId": always_id, "kind": "allow_always",',
+            '                     "name": "Always"})',
+            '    opts.append({"optionId": deny_id, "kind": "reject_once", "name": "Deny"})',
+            '    tc = {"toolCallId": f"tc-{pid}", "kind": kind, "title": title,',
+            '          "rawInput": {"command": "echo hi"}}',
+            '    params = {"toolCall": tc, "options": opts}',
             '    send({"jsonrpc": "2.0", "id": pid, "method": "session/request_permission",',
             '          "params": params})',
             '    return json.loads(sys.stdin.readline())["result"]["outcome"]',
@@ -573,8 +581,8 @@ def _acp_mock_script(perm_log: Path) -> str:
             "    msg = json.loads(raw)",
             '    method, req_id = msg.get("method"), msg.get("id")',
             '    if method == "initialize":',
-            '        res(req_id, {"protocolVersion": 1,',
-            '                     "agentCapabilities": {"loadSession": True}})',
+            '        caps = {"loadSession": True, "mcpCapabilities": {"http": True, "sse": True}}',
+            '        res(req_id, {"protocolVersion": 1, "agentCapabilities": caps})',
             '    elif method in ("session/new", "session/load"):',
             '        log({"session_method": method, "params": msg.get("params")})',
             '        sid = msg["params"].get("sessionId") or "acp-sess-1"',
@@ -586,7 +594,7 @@ def _acp_mock_script(perm_log: Path) -> str:
             '        upd({"sessionUpdate": "agent_thought_chunk",',
             '             "content": {"type": "text", "text": "Planning"}})',
             '        r_perm = ask_perm("p1", "read", "Read app.py", "allow-1", "deny-1")',
-            '        e_perm = ask_perm("p2", "execute", "Bash", "allow-2", "deny-2")',
+            '        e_perm = ask_perm("p2", "execute", "Bash", "allow-2", "deny-2", "always-2")',
             '        log({"read_perm": r_perm, "exec_perm": e_perm})',
             '        upd({"sessionUpdate": "tool_call", "toolCallId": "tc-1", "kind": "execute",',
             '             "title": "Bash", "rawInput": {"command": "echo hi"},',
@@ -605,6 +613,10 @@ def _acp_mock_script(perm_log: Path) -> str:
 async def test_acp_opencode_e2e_permissions_and_resume(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    import asyncio
+
+    from atlas.store import approvals
+
     repo = tmp_path / "repo"
     _init_git_repo(repo)
     perm_log = tmp_path / "acp_perms.jsonl"
@@ -622,7 +634,20 @@ async def test_acp_opencode_e2e_permissions_and_resume(
         )
         agent = Agent(conn, None, language_model=_model_config(), profile="test", clock=lambda: NOW)
 
+        async def _deny_first_card() -> None:
+            for _ in range(100):
+                cards = [
+                    c for c in approvals.cards_of_session(conn, "s-acp") if c.status == "pending"
+                ]
+                if cards:
+                    approvals.dismiss(conn, cards[0].id, now=NOW.timestamp(), by="pressed")
+                    return
+                await asyncio.sleep(0.02)
+            raise AssertionError("Expected pending ACP approval card in ask mode")
+
+        decider = asyncio.create_task(_deny_first_card())
         turn1 = await _collect(agent, "s-acp", "Check repo")
+        await decider
         assert [e.text for e in turn1 if isinstance(e, Thinking)] == ["Planning"]
         assert [e.chunk for e in turn1 if isinstance(e, ToolOutputDelta)] == ["hi\n"]
         completes = [e for e in turn1 if isinstance(e, ToolComplete)]
@@ -652,6 +677,214 @@ async def test_acp_opencode_e2e_permissions_and_resume(
     assert perms[1]["exec_perm"]["optionId"] == "allow-2"
     assert perms[2]["read_perm"]["optionId"] == "deny-1"
     assert perms[2]["exec_perm"]["optionId"] == "deny-2"
+
+
+async def test_acp_interactive_approval_allow_once_always_and_cancel(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import asyncio
+
+    from atlas.store import approvals, auto_review_blocks
+
+    repo = tmp_path / "repo"
+    _init_git_repo(repo)
+    perm_log = tmp_path / "acp_interactive.jsonl"
+    cli = _write_mock_cli(tmp_path / "mock-agy", _acp_mock_script(perm_log))
+    _patch_binary(monkeypatch, "agy", cli)
+
+    requested_cards: list[str] = []
+
+    class _FakeCardDesk:
+        async def apply(self, proposal: Any, output: str, context: Any) -> str:
+            return output
+
+        def request_card(self, card_id: str) -> None:
+            requested_cards.append(card_id)
+
+        def publish_card(self, card_id: str) -> None:
+            pass
+
+    desc = config_coding_agents.resolve_code_harness("antigravity")
+    assert desc is not None
+    _, parser = build_driver(
+        TurnLaunchConfig(
+            descriptor=desc,
+            binary="/bin/agy",
+            prompt="hi",
+            workspace_root=str(repo),
+            approval_mode="ask",
+        )
+    )
+    req_line = json.dumps(
+        {
+            "jsonrpc": "2.0",
+            "id": "p9",
+            "method": "session/request_permission",
+            "params": {
+                "toolCall": {
+                    "toolCallId": "tc-9",
+                    "kind": "execute",
+                    "title": "Bash",
+                    "rawInput": {"command": "pytest"},
+                },
+                "options": [
+                    {"optionId": "allow-1", "kind": "allow_once", "name": "Allow once"},
+                    {"optionId": "always-1", "kind": "allow_always", "name": "Always"},
+                    {"optionId": "deny-1", "kind": "reject_once", "name": "Deny"},
+                ],
+            },
+        }
+    )
+    parsed = parser.feed_line(req_line)
+    assert parsed is not None and len(parsed) == 1
+    assert isinstance(parsed[0], PermissionRequestEvent)
+    assert parsed[0].tool_name == "CodeShell"
+    assert parsed[0].arguments["command"] == "pytest"
+    assert acp_permission_response(
+        "p9",
+        (
+            AcpPermissionOption("allow-1", "allow_once"),
+            AcpPermissionOption("always-1", "allow_always"),
+            AcpPermissionOption("deny-1", "reject_once"),
+        ),
+        "allow_always",
+    )["result"]["outcome"] == {"outcome": "selected", "optionId": "always-1"}
+    assert acp_permission_response("p9", (), "cancelled")["result"]["outcome"] == {
+        "outcome": "cancelled"
+    }
+
+    with closing(connect()) as conn:
+        _setup_session(conn, "s-agy", repo, harness="antigravity", approval_mode="ask")
+        agent = Agent(
+            conn,
+            None,
+            language_model=_model_config(),
+            profile="test",
+            clock=lambda: NOW,
+            card_desk=_FakeCardDesk(),
+        )
+
+        async def _approve_next(*, always: bool) -> str:
+            from atlas.api.card_views import card_viewed
+
+            for _ in range(100):
+                pending = [
+                    c for c in approvals.cards_of_session(conn, "s-agy") if c.status == "pending"
+                ]
+                if pending:
+                    card = pending[0]
+                    view = card_viewed(conn, card, now=NOW.timestamp())
+                    assert view.id == card.id
+                    if always:
+                        auto_review_blocks.decided(
+                            conn, card.id, "always_allowed", now=NOW.timestamp()
+                        )
+                    else:
+                        auto_review_blocks.decided(
+                            conn, card.id, "allowed_once", now=NOW.timestamp()
+                        )
+                    approvals.start_sending(conn, card.id, card.payload, now=NOW.timestamp())
+                    return card.id
+                await asyncio.sleep(0.02)
+            raise AssertionError("Timed out waiting for pending ACP approval card")
+
+        t1_decider = asyncio.create_task(_approve_next(always=False))
+        turn1 = await _collect(agent, "s-agy", "Run command once")
+        card1_id = await t1_decider
+        assert next(e for e in turn1 if isinstance(e, MessageComplete)).status == "complete"
+        assert card1_id in requested_cards
+
+        t2_decider = asyncio.create_task(_approve_next(always=True))
+        turn2 = await _collect(agent, "s-agy", "Always allow command")
+        card2_id = await t2_decider
+        assert next(e for e in turn2 if isinstance(e, MessageComplete)).status == "complete"
+        assert card2_id in requested_cards
+
+        # Third turn should reuse the session grant without creating another pending card.
+        before_count = len(requested_cards)
+        turn3 = await _collect(agent, "s-agy", "Run again with session grant")
+        assert next(e for e in turn3 if isinstance(e, MessageComplete)).status == "complete"
+        assert len(requested_cards) == before_count
+        await agent.aclose()
+
+    records = [json.loads(ln) for ln in perm_log.read_text(encoding="utf-8").splitlines()]
+    perms = [r for r in records if "exec_perm" in r]
+    assert perms[0]["exec_perm"]["optionId"] == "allow-2"
+    assert perms[1]["exec_perm"]["optionId"] == "always-2"
+    assert perms[2]["exec_perm"]["optionId"] == "always-2"
+
+
+async def test_acp_approval_stop_and_timeout_cleanup(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import asyncio
+
+    from atlas.store import approvals
+
+    repo = tmp_path / "repo"
+    _init_git_repo(repo)
+    perm_log = tmp_path / "acp_timeout.jsonl"
+    cli = _write_mock_cli(tmp_path / "mock-agy-wait", _acp_mock_script(perm_log))
+    _patch_binary(monkeypatch, "agy", cli)
+
+    with closing(connect()) as conn:
+        _setup_session(conn, "s-agy-stop", repo, harness="antigravity", approval_mode="ask")
+        agent = Agent(conn, None, language_model=_model_config(), profile="test", clock=lambda: NOW)
+        run = agent.run(
+            "s-agy-stop", "Wait then stop", trigger="chat", toolset="code", surface="code"
+        )
+
+        async def _stop_once_card_appears() -> str:
+            for _ in range(100):
+                pending = [
+                    c
+                    for c in approvals.cards_of_session(conn, "s-agy-stop")
+                    if c.status == "pending"
+                ]
+                if pending:
+                    run.control.stop()
+                    return pending[0].id
+                await asyncio.sleep(0.02)
+            raise AssertionError("Expected pending card before stop")
+
+        stopper = asyncio.create_task(_stop_once_card_appears())
+        events = [ev async for ev in run.events]
+        card_id = await stopper
+        final = next(e for e in events if isinstance(e, MessageComplete))
+        assert final.status == "interrupted"
+        card = approvals.find_card(conn, card_id)
+        assert card is not None and card.status == "dismissed"
+
+        _setup_session(conn, "s-agy-timeout", repo, harness="antigravity", approval_mode="ask")
+        task = agent.admit(
+            "s-agy-timeout",
+            "Timeout check",
+            trigger="chat",
+            toolset="code",
+            surface="code",
+        )
+        bound = code_sessions.get(conn, "s-agy-timeout")
+        assert bound is not None
+        timeout_events = [
+            ev
+            async for ev in stream_external_turn(
+                conn,
+                bound,
+                task,
+                RunControl(),
+                clock=lambda: NOW,
+                approval_timeout_s=0.1,
+            )
+        ]
+        assert isinstance(timeout_events[-1], MessageComplete)
+        assert timeout_events[-1].status == "complete"
+        cards = approvals.cards_of_session(conn, "s-agy-timeout")
+        assert len(cards) == 1 and cards[0].status == "dismissed"
+        await agent.aclose()
+
+    records = [json.loads(ln) for ln in perm_log.read_text(encoding="utf-8").splitlines()]
+    perms = [r for r in records if "exec_perm" in r]
+    assert perms[-1]["exec_perm"] == {"outcome": "cancelled"}
 
 
 async def test_stop_interrupts_acp_and_sends_session_cancel(
