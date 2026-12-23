@@ -43,7 +43,10 @@ async def fetch_connected_activity(args: JsonObject, context: ToolContext) -> st
         return tool_error("source must be claude_code or codex.")
     devices = context.services.devices
     if devices is None:
-        return tool_error("This Atlas can't reach the user's computers.")
+        return tool_error(
+            "This Atlas can't reach the user's computers. Do not retry until a Mac is connected; "
+            "ask the user to open Atlas on the user's Mac with Files switched on."
+        )
     if context.action.reviewed_card_id is None:
         macs = [d.device_id for d in devices.switched_on(CONNECTOR) if d.platform == "macos"]
         if not macs:

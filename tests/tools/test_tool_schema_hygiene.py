@@ -6,6 +6,8 @@ from __future__ import annotations
 import json
 import warnings
 
+import pytest
+
 from atlas.tools.registry import assemble_tools
 
 SCHEMA_WARNING_CHARS = 4_000
@@ -56,3 +58,35 @@ def test_oversized_schemas_over_4000_chars_emit_warning() -> None:
     assert unexpected == [], (
         f"Unexpected eager chat tool schema(s) over {SCHEMA_WARNING_CHARS:,} chars: {unexpected}"
     )
+
+
+@pytest.mark.anyio
+async def test_actionable_tool_errors_state_no_retry_and_next_step() -> None:
+    from contextlib import closing
+    from datetime import UTC, datetime
+
+    from atlas.memory.store import MemoryStore
+    from atlas.store.db import connect
+    from atlas.tools import briefs, coding_tool_setup, computer, open_items, routines
+    from atlas.tools.registry import ToolContext
+
+    now = datetime(2026, 12, 23, 12, 0, tzinfo=UTC)
+    with closing(connect()) as connection:
+        ctx = ToolContext(
+            session_id="err-check",
+            memory=MemoryStore(),
+            database=connection,
+            clock=lambda: now,
+        )
+        answers = [
+            json.loads(await briefs.generate({"kind": "morning"}, ctx)),
+            json.loads(await briefs.read({"kind": "morning"}, ctx)),
+            json.loads(await open_items.open_items({"action": "read"}, ctx)),
+            json.loads(await routines.update_routine({"action": "get"}, ctx)),
+            json.loads(await coding_tool_setup.fetch_connected_activity({"source": "codex"}, ctx)),
+            json.loads(await computer.observe({}, ctx)),
+        ]
+        for answer in answers:
+            error = str(answer.get("error") or "")
+            assert "Do not retry" in error, answer
+            assert ";" in error, answer

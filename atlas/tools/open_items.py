@@ -49,7 +49,10 @@ from atlas.tools.untrusted import carries_a_secret
 
 async def open_items(args: JsonObject, context: ToolContext) -> str:
     if context.decision.routine_control is None:
-        return tool_error("Open items continuation is unavailable on this surface.")
+        return tool_error(
+            "Open items continuation is unavailable on this surface. Do not retry "
+            "UpdateOpenItems here; carry on with the available tools."
+        )
     return await context.decision.routine_control("UpdateOpenItems", args, context)
 
 

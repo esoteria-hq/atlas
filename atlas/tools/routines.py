@@ -62,7 +62,10 @@ _SIGN_INS = (
 
 async def invoke(args: JsonObject, context: ToolContext, name: str) -> str:
     if context.decision.routine_control is None:
-        return tool_error("Routine controls are unavailable on this surface.")
+        return tool_error(
+            "Routine controls are unavailable on this surface. Do not retry UpdateRoutine here; "
+            "tell the user to manage the routine in their main chat or on Routines."
+        )
     return await context.decision.routine_control(name, args, context)
 
 
