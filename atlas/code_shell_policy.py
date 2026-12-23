@@ -169,18 +169,7 @@ _GH_READ_ONLY_ACTIONS: dict[str, frozenset[str]] = {
     "run": frozenset({"list", "view"}),
 }
 _GH_API_VALUE_FLAGS = frozenset(
-    {
-        "-H",
-        "--header",
-        "-q",
-        "--jq",
-        "-t",
-        "--template",
-        "-p",
-        "--preview",
-        "--hostname",
-        "--cache",
-    }
+    {"-H", "--header", "-q", "--jq", "-t", "--template", "-p", "--preview", "--hostname", "--cache"}
 )
 _GH_API_SHORT_VALUE_CHARS = frozenset({"H", "q", "t", "p"})
 _GH_API_MUTATING_LONG_FLAGS = frozenset({"--raw-field", "--field", "--input"})
@@ -644,14 +633,10 @@ def _is_read_only_git_branch(args: Sequence[str]) -> tuple[bool, str]:
 
 
 def _is_read_only_git_remote(args: Sequence[str]) -> tuple[bool, str]:
-    idx = 0
-    while idx < len(args) and args[idx] in ("-v", "--verbose"):
-        idx += 1
-    if idx >= len(args):
+    rest = [a for a in args if a not in ("-v", "--verbose")]
+    if not rest or rest[0] in ("show", "get-url"):
         return True, ""
-    if args[idx] in ("show", "get-url"):
-        return True, ""
-    return False, f"`git remote {args[idx]}` is not read-only."
+    return False, f"`git remote {rest[0]}` is not read-only."
 
 
 def _has_short_flag(args: Sequence[str], flag_char: str, long_flag: str) -> bool:
@@ -672,53 +657,42 @@ def _check_gh_api_short_flags(arg: str, args: Sequence[str], idx: int) -> tuple[
             return False, idx, "`gh api` with `-f`/`-F` sends a mutating request."
         if ch == "X":
             rest = flags[pos + 1 :]
-            if rest:
-                method, step = rest, 1
-            elif idx + 1 < len(args):
-                method, step = args[idx + 1], 2
-            else:
-                return False, idx, "`gh api -X` requires an HTTP method."
+            method = rest or (args[idx + 1] if idx + 1 < len(args) else "")
             if method.upper() != "GET":
                 return False, idx, f"`gh api -X {method}` is not a read-only GET."
-            return True, idx + step, ""
+            return True, idx + (1 if rest else 2), ""
         if ch in _GH_API_SHORT_VALUE_CHARS:
-            step = 1 if pos + 1 < len(flags) else 2
-            return True, idx + step, ""
+            return True, idx + (1 if pos + 1 < len(flags) else 2), ""
     return True, idx + 1, ""
 
 
+def _step_gh_api_long_flag(arg: str, args: Sequence[str], idx: int) -> tuple[bool, int, str]:
+    if arg == "--method" or arg.startswith("--method="):
+        method = (
+            arg.split("=", 1)[1] if "=" in arg else (args[idx + 1] if idx + 1 < len(args) else "")
+        )
+        if method.upper() != "GET":
+            return False, idx, f"`gh api {arg}` is only read-only for GET."
+        return True, idx + (1 if "=" in arg else 2), ""
+    if arg in _GH_API_MUTATING_LONG_FLAGS or arg.startswith(_GH_API_MUTATING_LONG_PREFIXES):
+        return False, idx, f"`gh api {arg}` sends a mutating request body."
+    return True, idx + (2 if arg in _GH_API_VALUE_FLAGS else 1), ""
+
+
 def _is_read_only_gh_api(args: Sequence[str]) -> tuple[bool, str]:
-    idx = 0
-    total = len(args)
-    has_endpoint = False
+    idx, total, has_endpoint = 0, len(args), False
     while idx < total:
         arg = args[idx]
         if arg == "--":
             has_endpoint = has_endpoint or (idx + 1 < total)
             break
-        if arg.startswith("--method="):
-            method = arg.split("=", 1)[1]
-            if method.upper() != "GET":
-                return False, f"`gh api --method={method}` is not a read-only GET."
-            idx += 1
-        elif arg == "--method":
-            if idx + 1 >= total or args[idx + 1].upper() != "GET":
-                return False, "`gh api --method` is only read-only for GET."
-            idx += 2
-        elif arg in _GH_API_MUTATING_LONG_FLAGS or arg.startswith(_GH_API_MUTATING_LONG_PREFIXES):
-            return False, f"`gh api {arg}` sends a mutating request body."
-        elif arg in _GH_API_VALUE_FLAGS:
-            idx += 2
-        elif arg.startswith("--"):
-            idx += 1
-        elif arg.startswith("-") and len(arg) > 1:
-            ok, next_idx, reason = _check_gh_api_short_flags(arg, args, idx)
+        if arg.startswith("--") or (arg.startswith("-") and len(arg) > 1):
+            step = _step_gh_api_long_flag if arg.startswith("--") else _check_gh_api_short_flags
+            ok, idx, reason = step(arg, args, idx)
             if not ok:
                 return False, reason
-            idx = next_idx
         else:
-            has_endpoint = True
-            idx += 1
+            has_endpoint, idx = True, idx + 1
     if not has_endpoint:
         return False, "`gh api` without an endpoint cannot be verified as read-only."
     return True, ""
@@ -727,14 +701,12 @@ def _is_read_only_gh_api(args: Sequence[str]) -> tuple[bool, str]:
 def _is_read_only_gh(args: Sequence[str]) -> tuple[bool, str]:
     if not args:
         return False, "`gh` without a read-only subcommand."
-    group = args[0]
-    rest = args[1:]
+    group, rest = args[0], args[1:]
     if group == "api":
         return _is_read_only_gh_api(rest)
     allowed_actions = _GH_READ_ONLY_ACTIONS.get(group)
     if allowed_actions is None or not rest or rest[0] not in allowed_actions:
-        shown = " ".join(args[:2])
-        return False, f"`gh {shown}` is not in the read-only gh allowlist."
+        return False, f"`gh {' '.join(args[:2])}` is not in the read-only gh allowlist."
     action, action_args = rest[0], rest[1:]
     if group == "auth" and action == "status" and _has_short_flag(action_args, "t", "--show-token"):
         return False, "`gh auth status --show-token` prints credentials."
