@@ -104,7 +104,14 @@ enum Capture {
         if let reason = privacyRefusal(app, window: FrontWindow(pid: pid), blocked: blocked) {
             return refused(reason, app: app)
         }
-        let picture = picture(of: window, pid: pid)
+        let (picture, pictured) = picture(of: window, pid: pid)
+        // The checks above read the window Accessibility names. With another at the same frame the
+        // picture may be of that one, which in a browser can be a private window.
+        if isBrowser, pictured?.unique == false,
+            let reason = privacyRefusal(app, beside: window, blocked: blocked)
+        {
+            return refused(reason, app: app)
+        }
         let currentWindow = FrontWindow(pid: pid)
         if let reason = privacyRefusal(app, window: currentWindow, blocked: blocked) {
             return refused(reason, app: app)
@@ -122,10 +129,9 @@ enum Capture {
             Target.clear()
             return failure("target_changed")
         }
-        if let number = picture["window_id"] as? Int {
+        if let pictured {
             guard let frame = currentWindow.frame, frame == window.frame,
-                let current = WindowPicture.windowNumber(pid: pid, frame: frame, requireUnique: true),
-                Int(current) == number
+                let current = WindowPicture.match(pid: pid, frame: frame), current == pictured
             else {
                 Target.clear()
                 return failure("target_changed")
@@ -155,6 +161,28 @@ enum Capture {
         return nil
     }
 
+    /// Why another of a browser's windows at `window`'s frame keeps the picture from being taken.
+    private static func privacyRefusal(
+        _ app: NSRunningApplication, beside window: FrontWindow, blocked: Blocklist
+    ) -> String? {
+        let element = Accessibility.application(app.processIdentifier)
+        for other in Accessibility.elements(element, kAXWindowsAttribute) {
+            if let pictured = window.pictured, CFEqual(other, pictured) { continue }
+            guard let frame = window.frame, let its = Accessibility.frame(other) else {
+                return "private_window"
+            }
+            guard frame.insetBy(dx: -1, dy: -1).contains(its) && its.insetBy(dx: -1, dy: -1).contains(frame)
+            else { continue }
+            let controls = BrowserControls(scanning: other)
+            if let reason = Browsers.captureRefusal(
+                bundleId: app.bundleIdentifier, title: Accessibility.string(other, kAXTitleAttribute),
+                saysPrivate: controls.saysPrivate, scanCompleted: controls.completed
+            ) { return reason }
+            if controls.hosts.contains(where: blocked.blocksHost) { return "blocked_app" }
+        }
+        return nil
+    }
+
     private static func refused(_ reason: String, app: NSRunningApplication) -> [String: Any] {
         Target.clear()
         selectionPolicy = nil
@@ -181,16 +209,20 @@ enum Capture {
         return failure("target_changed")
     }
 
-    private static func picture(of window: FrontWindow, pid: pid_t) -> [String: Any] {
+    /// The picture's fields, and the window it is of once one was taken.
+    private static func picture(of window: FrontWindow, pid: pid_t)
+        -> ([String: Any], (number: CGWindowID, unique: Bool)?)
+    {
         guard
             let frame = window.frame,
             let found = WindowPicture.match(pid: pid, frame: frame)
-        else { return ["no_image": "no_window"] }
+        else { return (["no_image": "no_window"], nil) }
         guard CGPreflightScreenCaptureAccess() else {
-            return ["no_image": "screen_recording_denied"]
+            return (["no_image": "screen_recording_denied"], nil)
         }
         guard let jpeg = WindowPicture.take(found.number) else {
-            return ["no_image": System.screenRecordingNow() == false ? "screen_recording_denied" : "capture_failed"]
+            let denied = System.screenRecordingNow() == false
+            return (["no_image": denied ? "screen_recording_denied" : "capture_failed"], nil)
         }
         var reply: [String: Any] = [
             "image": ["media_type": "image/jpeg", "data": jpeg.base64EncodedString()],
@@ -199,6 +231,6 @@ enum Capture {
         // Another window of the app at the same place still leaves a picture to answer from, but no
         // window a spoken control could name.
         if found.unique { reply["window_id"] = Int(found.number) }
-        return reply
+        return (reply, found)
     }
 }
