@@ -3660,9 +3660,18 @@ export type CodeGrantScope = "tool" | "shell_prefix" | "unsandboxed_denied";
 export type CodeHarnessKind = "atlas" | "claude_code" | "codex" | "pi" | "acp";
 
 export type CodeModelSource =
-  "subscription_claude" | "subscription_chatgpt" | "saved_key" | "api_key" | "profile_default";
+  | "subscription_claude"
+  | "subscription_chatgpt"
+  | "subscription_gemini"
+  | "saved_key"
+  | "api_key"
+  | "profile_default";
 
 export type CodeModelFamily = "claude" | "openai" | "gemini" | "deepseek" | "kimi" | "other";
+
+export type CodeSubscriptionPlan = "claude" | "chatgpt" | "gemini";
+
+export type CodeSubscriptionRole = "primary" | "backup" | "program";
 
 /** One Atlas Code session bound to a local or device workspace. */
 export interface CodeSessionView {
@@ -3975,13 +3984,29 @@ export interface CodeSessionModelsParams {
   session_id?: string | null;
 }
 
-/** Selectable writer and reviewer models plus the active default and suggested Fusion critic. */
+/** One connected or locally available $0 subscription plan and its Atlas Code capabilities. */
+export interface CodeSubscriptionCapability {
+  name: CodeSubscriptionPlan;
+  role: CodeSubscriptionRole;
+  cli_available: boolean;
+  native_harness: boolean;
+  external_harness: string;
+  cooling_down?: boolean;
+  resets_at?: number | null;
+  active_fallback?: "claude" | "chatgpt" | null;
+}
+
+/**
+ * Selectable writer and reviewer models plus the active default, suggested Fusion critic,
+ * and connected subscription capabilities.
+ */
 export interface CodeSessionModelsResult {
   default_model: string;
   default_label: string;
   default_source_label: string;
   suggested_advisor_model: string;
   models?: CodeModelChoice[];
+  subscriptions?: CodeSubscriptionCapability[];
 }
 
 // atlas.api.contracts.code_tools: Atlas Code workspace tool wire contracts over the device line (WS
