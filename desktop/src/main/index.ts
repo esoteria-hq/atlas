@@ -591,7 +591,7 @@ function startKeys({
     screenControl.abort("disconnect");
     dictate.controller.forget();
     controller.cancel();
-    compose.engine.request("compose.release", {}).catch(() => undefined);
+    compose.letGo();
   };
   powerMonitor.on("suspend", clearVoice);
   powerMonitor.on("lock-screen", clearVoice);

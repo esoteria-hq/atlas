@@ -117,7 +117,7 @@ class SayPhraseShown(BaseModel):
     )
 
 
-class ComposeReleaseParams(BaseModel):
+class ComposeReleaseParams(Keyed):
     """The Mac locks, sleeps or signs out: the last press lets go of it, and every permission or
     action on the computer it left waiting is withdrawn."""
 

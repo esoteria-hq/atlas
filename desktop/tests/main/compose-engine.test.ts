@@ -7,7 +7,7 @@ import type {
   SessionEvent,
   TaskView,
 } from "../../src/contract/generated";
-import { composeEngine } from "../../src/main/compose/engine";
+import { composeEngine, letGo } from "../../src/main/compose/engine";
 import { EngineClient, NotSentError } from "../../src/shared/engine-client";
 import { FakeSocket, type SocketPeer } from "../renderer/fake-socket";
 import { composeHarness, draftedCard } from "./compose-harness";
@@ -24,6 +24,7 @@ class Peer implements SocketPeer {
   readonly decided: unknown[] = [];
   readonly changed: unknown[] = [];
   readonly presses: unknown[] = [];
+  readonly released: unknown[] = [];
   task: TaskView = {
     id: "task",
     session_id: "compose",
@@ -73,6 +74,10 @@ class Peer implements SocketPeer {
             error: { code: -32603, message: "Try again" },
           });
         } else answer({ tasks: [this.task] });
+        break;
+      case "compose.release":
+        // Never answered, as when the Mac sleeps first.
+        this.released.push(request.params);
         break;
       case "approval.decide":
         this.decided.push(request.params);
@@ -421,3 +426,15 @@ it.each([true, false])(
     expect(heard.filter((e) => e.session_id === "other")).toHaveLength(1);
   },
 );
+
+it("lets go under a new key each time, so a lost answer never stands in for a later lock", async () => {
+  const peer = new Peer();
+  await accepted(peer, []);
+  await vi.advanceTimersByTimeAsync(2_000);
+  letGo(client);
+  letGo(client);
+  await settle();
+  const keyed = { request_key: expect.any(String) };
+  expect(peer.released).toEqual([keyed, keyed]);
+  expect(peer.released[0]).not.toEqual(peer.released[1]);
+});

@@ -5044,7 +5044,9 @@ export interface SayPhraseShown {
  * The Mac locks, sleeps or signs out: the last press lets go of it, and every permission or
  * action on the computer it left waiting is withdrawn.
  */
-export type ComposeReleaseParams = Record<string, never>;
+export interface ComposeReleaseParams {
+  request_key?: string | null;
+}
 
 export interface ComposeReleaseResult {
   /** Whether this connection had a press to let go of. */

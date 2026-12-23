@@ -24,6 +24,12 @@ export function composeConnection(connection: () => Connection | null): EngineCl
   return client;
 }
 
+/** Each lock, sleep or sign-out goes under a key of its own: under one kept from a lost answer, a
+ * later one would hear that answer and withdraw nothing. */
+export function letGo(client: EngineClient): void {
+  client.once("compose.release", {}, { fresh: true }).catch(() => undefined);
+}
+
 export function composeEngine(client: EngineClient, deviceId?: () => string | null): ComposeEngine {
   const decisions = new Map<string, string>();
   const decide: ComposeEngine["decide"] = async (

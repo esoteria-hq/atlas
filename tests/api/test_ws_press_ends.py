@@ -128,8 +128,8 @@ def test_nothing_a_press_left_waiting_can_be_allowed_once_it_ended(
             assert waiting["kind"] == "auto_review.action"
         _model(fake_openai)
         if how == "release":
-            assert pill.call("compose.release") == {"released": True}
-            assert pill.call("compose.release") == {"released": False}
+            assert pill.call("compose.release", {"request_key": "lock"}) == {"released": True}
+            assert pill.call("compose.release", {"request_key": "sleep"}) == {"released": False}
             why = "This Mac was locked, asleep or signed out, or Atlas restarted there, first."
         else:
             press = {"instruction": "Never mind, what is this?", "screen": {"app": "Mail"}}

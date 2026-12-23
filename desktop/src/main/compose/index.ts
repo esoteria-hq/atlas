@@ -30,7 +30,7 @@ import { Beats, beatErrors } from "../beats";
 import { onLoggedError } from "../log-file";
 import { AtlasWindow } from "./atlas-window";
 import { ComposeController } from "./controller";
-import { composeConnection, composeEngine } from "./engine";
+import { composeConnection, composeEngine, letGo } from "./engine";
 import { createPointPicker } from "./point-picker";
 import { createCaptureRing } from "./ring-window";
 import { KeyShortcut, composeAccelerator } from "../key-shortcut";
@@ -45,6 +45,8 @@ import {
 } from "../windows";
 
 export interface Compose {
+  /** The last press lets go of the computer: the Mac locks, sleeps or signs out. */
+  letGo(): void;
   gesture: KeyGesture;
   controller: ComposeController;
   shortcut: KeyShortcut;
@@ -179,6 +181,7 @@ export function startCompose(shared: {
     shortcut,
     connectionState: () => client.state,
     engine: client,
+    letGo: () => letGo(client),
     stop: () => {
       pointPicker.cancel();
       ring.dispose();
