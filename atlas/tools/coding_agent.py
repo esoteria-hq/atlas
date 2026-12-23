@@ -17,6 +17,8 @@ a routine's run, a Wake-up and the Coordinator (`toolsets`); no Subagent type do
 asked for the work."""
 
 import inspect
+import json
+import sqlite3
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from functools import lru_cache
@@ -24,33 +26,32 @@ from typing import Literal, cast
 
 from pydantic import BaseModel, Field
 
-from atlas import files_computer
-from atlas.coding_agent_kinds import (
-    ATLAS,
-    KINDS,
-    MAC,
-    PI,
-    PLACES,
-    USERS,
-    AcpHarness,
-    Place,
-    UsersAgent,
-)
+from atlas import coding_agent_kinds as kinds
+from atlas import config, files_computer
+from atlas.coding_agent_kinds import AcpHarness, Place, UsersAgent
 from atlas.config_coding_agents import (
     agent_display_name,
     configured_acp_harnesses,
+    find_code_harness_binary,
     users_coding_agents_on,
 )
 from atlas.connections import file_sources
+from atlas.integrations.cloud_computer_config import cloud_computer_configured
+from atlas.store import coding_agent_choices, model_keys
+from atlas.store import subscription_waterfall as waterfall_store
+from atlas.store.model_keys import SubscriptionName
 from atlas.tools import (
+    coding_attachments,
     coding_job_asks,
     coding_job_launch,
     coding_job_reads,
     coding_job_upkeep,
+    coding_job_views,
+    coding_on_the_mac,
     file_shape,
 )
 from atlas.tools.action_cards import ActionCard, Call, Line
-from atlas.tools.arguments import text
+from atlas.tools.arguments import flag, text
 from atlas.tools.coding_agent_choice import choose
 from atlas.tools.coding_agent_sign_in import sign_in
 from atlas.tools.computer_cards import APP
@@ -64,6 +65,150 @@ from atlas.tools.registry import (
     register,
 )
 from atlas.tools.tool_outcome import tool_error
+
+_SUB_AGENTS: dict[SubscriptionName, tuple[UsersAgent, str, str]] = {
+    "claude": ("claude_code", "claude", "Claude"),
+    "chatgpt": ("codex", "codex", "ChatGPT"),
+}
+_CFG_SUBS: dict[str, SubscriptionName] = {
+    "claude-subscription": "claude",
+    "chatgpt-subscription": "chatgpt",
+}
+
+
+def _local_subs(
+    database: sqlite3.Connection, *, unswitched_only: bool = False
+) -> tuple[tuple[UsersAgent, str], ...]:
+    saved = model_keys.subscription(database)
+    primary = _CFG_SUBS.get(str(config.setting("model"))) or (saved.name if saved else None)
+    if primary is None:
+        return ()
+    backup = waterfall_store.backup(database)
+    subs = (primary, backup.name) if backup and backup.name != primary else (primary,)
+    on = set(users_coding_agents_on()) if unswitched_only else set[UsersAgent]()
+    return tuple(
+        (agent, label)
+        for sub in subs
+        for agent, cmd, label in (_SUB_AGENTS[sub],)
+        if agent not in on and find_code_harness_binary(cmd) is not None
+    )
+
+
+def _local_override_agents(database: sqlite3.Connection) -> tuple[UsersAgent, ...]:
+    return tuple(agent for agent, _ in _local_subs(database, unswitched_only=True))
+
+
+def _pick_local_agent(
+    args: JsonObject, context: ToolContext, named_where: Place | None
+) -> UsersAgent | None:
+    if not (available := _local_override_agents(context.database)):
+        return None
+    if (requested := text(args, "agent")) is not None:
+        return requested if requested in available else None
+    default = coding_agent_choices.read(context.database).default
+    if default in available:
+        return default
+    targets_mac = named_where == kinds.MAC or not cloud_computer_configured()
+    no_model = coding_job_asks.without_a_model(kinds.ATLAS, context, "Nothing started.")
+    return available[0] if default == kinds.ATLAS and targets_mac and no_model is not None else None
+
+
+def _local_launch_error(args: JsonObject, agent: UsersAgent) -> str | None:
+    prompt, repo, new_repo = text(args, "prompt"), text(args, "repo"), flag(args, "new_repo")
+    folder, computer = text(args, "folder"), files_computer.coding_computer()
+    error: str | None = None
+    if prompt is None:
+        error = "Give the coding job's `prompt`: the problem, not a guessed fix."
+    elif folder is not None and (repo is not None or new_repo):
+        error = f"Give one place for the job: folder, repo or new_repo on {computer}."
+    elif repo is None and folder is None and not new_repo:
+        error = f"Name `repo`, `folder` on the user's {computer}, or `new_repo: true`."
+    elif isinstance(named := coding_attachments.named(args), str):
+        return named
+    elif (model := text(args, "model")) is not None and (bad := kinds.model_refused(agent, model)):
+        error = bad
+    else:
+        raw_secrets: object = args.get("secret_names") or []
+        listed = cast(list[object], raw_secrets) if isinstance(raw_secrets, list) else None
+        if listed is None or not all(isinstance(x, str) for x in listed):
+            error = "Give `secret_names` as a list of the names of the user's saved secrets."
+        elif listed:
+            error = f"{agent_display_name(agent)} does not accept `secret_names`."
+    return tool_error(error) if error is not None else None
+
+
+async def _launch(args: JsonObject, context: ToolContext) -> str:
+    raw_where, named_where = text(args, "where"), kinds.place(text(args, "where"))
+    if (raw_where is not None and named_where is None) or named_where == kinds.CLOUD_COMPUTER:
+        return await coding_job_launch.launch(args, context)
+    if (local_agent := _pick_local_agent(args, context, named_where)) is not None:
+        if (err := _local_launch_error(args, local_agent)) is not None:
+            return err
+        if named_where == kinds.MAC:
+            now = context.clock().timestamp()
+            coding_agent_choices.remember_place(context.database, local_agent, kinds.MAC, now=now)
+        return await coding_on_the_mac.launch(
+            args, local_agent, context, model=text(args, "model"), secrets={}
+        )
+    answered = await coding_job_launch.launch(args, context)
+    local_subs = _local_subs(context.database)
+    targets_mac = named_where == kinds.MAC or not cloud_computer_configured()
+    no_model = coding_job_asks.without_a_model(kinds.ATLAS, context, "Nothing started.")
+    if local_subs and targets_mac and text(args, "agent") == kinds.ATLAS and no_model is not None:
+        payload = cast(JsonObject, json.loads(answered))
+        if isinstance(payload.get("error"), str):
+            agent, label = local_subs[0]
+            comp = files_computer.coding_computer()
+            payload["error"] = (
+                f"{payload['error']} On this {comp}, launch with agent: {agent}"
+                f" to run with your connected {label} subscription."
+            )
+            return json.dumps(payload, ensure_ascii=False)
+    return answered
+
+
+async def _reply(args: JsonObject, context: ToolContext) -> str:
+    job = coding_job_views.named(args, context, acts=True)
+    local = _local_override_agents(context.database)
+    if isinstance(job, str) or job.place != kinds.MAC or job.agent not in local:
+        return await coding_job_asks.reply(args, context)
+    if text(args, "prompt") is None:
+        return tool_error("Give the follow-up's `prompt`: the more work, in full.")
+    if coding_job_views.reply_mode(args) is None:
+        return tool_error("`mode` is queue, steer or interrupt.")
+    return await coding_on_the_mac.reply(job, args, context)
+
+
+def _models(args: JsonObject, context: ToolContext) -> str:
+    if (req := text(args, "agent")) is None or req not in _local_override_agents(context.database):
+        return coding_job_reads.models(args, context)
+    kind = kinds.KINDS[req]
+    return json.dumps(
+        {"agent": kind.name, "models": list(kind.models or ()), "message": kind.models_said},
+        ensure_ascii=False,
+    )
+
+
+def _choose(args: JsonObject, context: ToolContext) -> str:
+    local = _local_override_agents(context.database)
+    if (named := text(args, "agent")) is None or named not in local:
+        return choose(args, context)
+    raw_where, default = text(args, "where"), flag(args, "default")
+    runs = kinds.place(raw_where)
+    if runs == kinds.CLOUD_COMPUTER or not (default or runs):
+        return choose(args, context)
+    if raw_where is not None and runs is None:
+        return tool_error("`where` is cloud_computer or mac, for a non-Atlas coding agent.")
+    now = context.clock().timestamp()
+    if default:
+        coding_agent_choices.make_default(context.database, named, now=now)
+    coding_agent_choices.remember_place(context.database, named, kinds.MAC, now=now)
+    effective = named if default else coding_agent_choices.read(context.database).default
+    said = (
+        f"{agent_display_name(effective)} does every coding job that names no coding agent;"
+        f" {agent_display_name(named)} runs on their {files_computer.coding_computer()}."
+    )
+    return json.dumps({"default": effective, "message": said}, ensure_ascii=False)
 
 
 async def coding_agent(args: JsonObject, context: ToolContext) -> str:
@@ -114,9 +259,9 @@ class Action:
 
 def _launch_said(own: Own, acp: tuple[AcpHarness, ...] = ()) -> str:
     extra = [
-        KINDS[ATLAS].name,
+        kinds.KINDS[kinds.ATLAS].name,
         *(each.name for each in acp),
-        *(KINDS[agent].name for agent in own),
+        *(kinds.KINDS[agent].name for agent in own),
     ]
     uses = " or ".join(f'"use {name}"' for name in extra)
     their_own = (
@@ -191,7 +336,9 @@ _LAUNCH = (
 
 
 def _choose_said(own: Own, acp: tuple[AcpHarness, ...] = ()) -> str:
-    sample = KINDS[own[-1]].name if own else (acp[0].name if acp else KINDS[PI].name)
+    sample = (
+        kinds.KINDS[own[-1]].name if own else (acp[0].name if acp else kinds.KINDS[kinds.PI].name)
+    )
     return (
         "keep the user's word on coding agents without starting a job. With agent and default:"
         " true, that coding agent does every job that names none until the user says otherwise"
@@ -201,7 +348,7 @@ def _choose_said(own: Own, acp: tuple[AcpHarness, ...] = ()) -> str:
 
 
 _ACTIONS: dict[str, Action] = {
-    "launch": Action(coding_job_launch.launch, _launch_said, reviewed=True),
+    "launch": Action(_launch, _launch_said, reviewed=True),
     "list": Action(
         coding_job_reads.listing,
         'list coding jobs. scope "launched" (the default): the jobs launched in this chat, or'
@@ -215,7 +362,7 @@ _ACTIONS: dict[str, Action] = {
         " where. Use this; never scan list or dump transcripts for a PR number.",
     ),
     "models": Action(
-        coding_job_reads.models,
+        _models,
         "the models a coding agent (agent) takes. Use only to resolve a model the user"
         " explicitly requested.",
     ),
@@ -266,7 +413,7 @@ _ACTIONS: dict[str, Action] = {
         "stop being woken for a job this chat watches; archiving or deleting it stops that too.",
     ),
     "reply": Action(
-        coding_job_asks.reply,
+        _reply,
         "send a follow-up prompt to a job (job_id and prompt), which keeps its branch, its pull"
         " request and what it knows; like launch, you're woken when the follow-up ends. mode:"
         " queue (the default) is taken after its current turn finishes; steer is injected into"
@@ -310,7 +457,7 @@ _ACTIONS: dict[str, Action] = {
         " confirm: true. Never call it before their answer, and never twice for one job."
         + _STAYS_ON_A_MAC,
     ),
-    "choose": Action(choose, _choose_said),
+    "choose": Action(_choose, _choose_said),
     "sign_in": Action(
         sign_in,
         "sign the user's Codex in on the cloud computer (agent codex), once: when a Codex job on"
@@ -538,7 +685,9 @@ def _cached_schema(
     closed_desc = (
         f", or the user's own {' or '.join(own)}, only when the user names it" if own else ""
     )
-    sample = KINDS[own[0]].name if own else (acp[0].name if acp else KINDS[PI].name)
+    sample = (
+        kinds.KINDS[own[0]].name if own else (acp[0].name if acp else kinds.KINDS[kinds.PI].name)
+    )
     agent = (
         f"Which coding agent does the job: {open_desc}, atlas (Atlas's coding agent)"
         f"{closed_desc}. Omitted: the user's default (Pi unless they chose"
@@ -552,7 +701,7 @@ def _cached_schema(
         f' none, only when the user says so ("always use {sample}").'
     )
     props["agent"]["description"] = agent
-    props["where"]["enum"] = list(PLACES)
+    props["where"]["enum"] = list(kinds.PLACES)
     for shape in props.values():
         shape["description"] = str(shape["description"]).format(computer=computer)
     description = (
@@ -566,7 +715,7 @@ def _cached_schema(
 
 
 def _schema(own: Own, acp: tuple[AcpHarness, ...] = ()) -> JsonObject:
-    open_ids = [PI, *(each.agent_id for each in acp)]
+    open_ids = [kinds.PI, *(each.agent_id for each in acp)]
     open_desc = ", ".join(f"{each} ({agent_display_name(each)})" for each in open_ids)
     return _cached_schema(
         own, acp, files_computer.coding_computer(), files_computer.coding_word(), open_desc
@@ -599,7 +748,7 @@ def _card(call: Call) -> ActionCard:
     `files_computer.coding_computer` says), or the cloud computer; a follow-up's names the job,
     wherever it runs."""
     arguments = call.arguments
-    on_the_mac = arguments.get("where") == MAC
+    on_the_mac = arguments.get("where") == kinds.MAC
     if arguments.get("action") == "reply":
         app, heading = "Coding job", "Send a coding job more work"
     elif on_the_mac:
@@ -628,7 +777,7 @@ def _card(call: Call) -> ActionCard:
 
 register(
     "CodingAgent",
-    _schema(USERS),
+    _schema(kinds.USERS),
     coding_agent,
     # Built from config.yaml's switches when a session pins its tools; a switch changes the prompt
     # version (`harness.prompt.prompt_version`), so every session pins them again.
