@@ -622,7 +622,7 @@ def test_sensitive_window_read_is_local_and_not_retained_for_followup(
         )
         done = rpc.events_until_complete()[-1]["payload"]
         assert len(server.calls) == 1
-        assert "private" in done["text"] and not done["to_type"] and not done["acted"]
+        assert "a password or a code" in done["text"] and not done["to_type"] and not done["acted"]
         _press(rpc, "Explain the previous answer.", {"app": "Paper"})
         assert len(server.calls) == 2
         assert _sent_pictures(server.calls[-1][1]) == [f"data:image/jpeg;base64,{JPEG}"]

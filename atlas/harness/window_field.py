@@ -1,4 +1,8 @@
-"""Locate a uniquely named field on a single screen without persisting OCR text."""
+"""Locate a uniquely named field on a single screen without persisting OCR text.
+
+A reading aid for the user's own model server, not a privacy boundary: it runs only where the text
+recognition data is, and an unclear or slow reading sends the whole picture. What keeps a window
+from being pictured at all is the capture's own rules (`desktop/native/contract.md`)."""
 
 import asyncio
 import base64
@@ -24,7 +28,14 @@ class Line:
 
 _SENSITIVE = re.compile(
     r"\b(?:password|one[- ]time|passcode|security|verification|authentication|pin|"
-    r"login|sign[ -]?in|secret|token|private key|api key|recovery code|backup code|otp|2fa)\b",
+    r"login|sign[ -]?in|secret|token|private key|api key|recovery codes?|backup codes?|otp|2fa)\b",
+    re.IGNORECASE,
+)
+# A page that shows a credential isn't sent. A "Sign in" link or a "Security" menu is on most pages
+# and shows nothing: such a page is only never narrowed.
+_CREDENTIAL = re.compile(
+    r"\b(?:password|passcode|passphrase|one[- ]time|verification code|recovery codes?|"
+    r"backup codes?|private key|api key|secret key|otp|2fa)\b",
     re.IGNORECASE,
 )
 type Box = tuple[float, float, float, float]
@@ -76,6 +87,10 @@ def _adjacent(label: Line, item: Line) -> bool:
 
 def _sensitive(lines: list[Line]) -> bool:
     return _SENSITIVE.search(" ".join(item.text for item in lines)) is not None
+
+
+def _shows_a_credential(lines: list[Line]) -> bool:
+    return _CREDENTIAL.search(" ".join(item.text for item in lines)) is not None
 
 
 def _field(words: str, lines: list[Line], width: float, height: float) -> tuple[Box, str] | None:
@@ -191,7 +206,7 @@ def _read() -> None:
     try:
         page = reader.parse(raw).pages[0]
         lines = [Line(i.text, i.x, i.y, i.width, i.height) for i in page.text_items]
-        if _sensitive(lines):
+        if _shows_a_credential(lines):
             sys.stdout.buffer.write(b"private")
             return
         found = _field(words, lines, page.width, page.height)
@@ -223,6 +238,8 @@ async def detail(message: Message) -> tuple[Message | None, bytes | None]:
         data = base64.b64decode(picture.data, validate=True)
         proc = await asyncio.create_subprocess_exec(
             sys.executable,
+            # Never a module from the folder the engine happens to run in.
+            "-P",
             "-m",
             "atlas.harness.window_field",
             str(directory),

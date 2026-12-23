@@ -62,7 +62,7 @@ def private_answer() -> tuple["StreamPart", "StreamPart"]:
     from atlas.harness.compose_instructions import TO_READ
     from atlas.harness.openai_stream_events import ModelReply, TextDelta
 
-    text = f"{TO_READ}\nI stopped because this window may contain private information."
+    text = f"{TO_READ}\nI stopped because this window shows a password or a code."
     return TextDelta(text), ModelReply("atlas-window-read", text)
 
 

@@ -202,7 +202,7 @@ _COMPUTER = (
 _VISIBLE = re.compile(
     r"(?:(?:please|can you|could you) )?"
     r"(?:what(?:'s| is| are| do you see| does)|which|how many|read(?: me)?|"
-    r"tell me what(?:'s| is)) "
+    r"tell me what(?:'s| is)|tell me) "
     r"[\w' -]{0,105}\b(?:"
     r"(?:in|on|from|of|according to) (?:this |the |my )?"
     r"(?:current |active |front )?(?:window|screen|image|picture|screenshot|page|"
