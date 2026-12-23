@@ -708,6 +708,13 @@ article + .sheet-card {
   margin-left: auto;
 }
 
+/* The key it answers to, on the dark key itself. */
+.sheet-writing-keys [data-main-key] .sheet-cap {
+  margin-left: 8px;
+  color: inherit;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 60%, transparent);
+}
+
 .capsule[data-view="writing"] .sheet-key {
   color: var(--ink-on-void);
   margin: 0 -7px 0 -5px;
