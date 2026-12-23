@@ -12,7 +12,7 @@ from atlas.api.task_cleanup import forget_session
 from atlas.connections.reach import Using
 from atlas.harness.agent import Agent, Clock
 from atlas.integrations.cloud_computer import CloudComputer
-from atlas.store import desktop_beats, finished_work, traces
+from atlas.store import desktop_beats, finished_work, trace_outbox, traces
 from atlas.store.db import FREE_PAGES_AT_ONCE, give_back_free_pages, run_off_loop
 
 logger = logging.getLogger(__name__)
@@ -89,13 +89,14 @@ async def forget_starts(
 
 
 async def _prune_local_traces(database: sqlite3.Connection, *, now: float) -> int:
-    """Prune expired side/job model calls, sessionless desktop beats, and one bounded batch of
-    orphaned `trace_texts` off the event loop; returns how many rows went."""
-    cutoff = now - finished_work.KEEP_DAYS * 86400.0
+    """Prune expired side/job model calls, 90-day sessionless desktop beats, and one bounded batch
+    of orphaned `trace_texts` off the event loop; returns how many rows went."""
+    trace_cutoff = now - finished_work.KEEP_DAYS * 86400.0
+    beat_cutoff = now - trace_outbox.KEPT_THERE
 
     def _prune(conn: sqlite3.Connection) -> int:
-        dropped = traces.drop_job_calls_before(conn, cutoff)
-        dropped += desktop_beats.drop_sessionless_before(conn, cutoff)
+        dropped = traces.drop_job_calls_before(conn, trace_cutoff)
+        dropped += desktop_beats.drop_sessionless_before(conn, beat_cutoff)
         dropped += traces.drop_unused_texts_batch(conn)
         return dropped
 

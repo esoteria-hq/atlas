@@ -25,7 +25,8 @@ logger = logging.getLogger(__name__)
 _EACH_RUN = 50
 # Seconds between the engine's copies.
 EVERY = 5.0
-# Local retention for job/side calls and sessionless beats matches Atlas's own finished work.
+# Local retention for job/side calls matches Atlas's own finished work (30 days); sessionless
+# desktop beats keep their 90-day retention (`trace_outbox.KEPT_THERE`).
 _LOCAL_KEEP_SECONDS = finished_work.KEEP_DAYS * 86400.0
 # Run local retention pruning at most hourly instead of every 5-second copy tick.
 _PRUNE_EVERY = 3600.0
@@ -71,8 +72,7 @@ class _Copier:
             or now < self._last_pruned
         ):
             self._last_pruned = now
-            cutoff = now - _LOCAL_KEEP_SECONDS
-            await run_off_loop(using.database, lambda conn: _prune_local(conn, cutoff))
+            await run_off_loop(using.database, lambda conn: _prune_local(conn, now))
         if not self._looked_for_jobs_left:
             profile = config.profile_name()
             left = await run_off_loop(
@@ -97,9 +97,9 @@ class _Copier:
             raise
 
 
-def _prune_local(database: sqlite3.Connection, cutoff: float) -> int:
-    dropped = traces.drop_job_calls_before(database, cutoff)
-    dropped += desktop_beats.drop_sessionless_before(database, cutoff)
+def _prune_local(database: sqlite3.Connection, now: float) -> int:
+    dropped = traces.drop_job_calls_before(database, now - _LOCAL_KEEP_SECONDS)
+    dropped += desktop_beats.drop_sessionless_before(database, now - trace_outbox.KEPT_THERE)
     if dropped:
         while give_back_free_pages(database, pages=FREE_PAGES_AT_ONCE):
             pass
