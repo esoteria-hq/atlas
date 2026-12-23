@@ -135,9 +135,11 @@ describe("The composer's ring", () => {
     await user.click(await screen.findByRole("button", { name: "Choose model" }));
     await user.click(await screen.findByRole("option", { name: /Luna/ }));
 
-    expect(screen.getByRole("button", { name: "Usage" })).toHaveAttribute(
-      "title",
-      "ChatGPT 5-hour limit: 6% used",
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Usage" })).toHaveAttribute(
+        "title",
+        "ChatGPT 5-hour limit: 6% used",
+      ),
     );
   });
 
