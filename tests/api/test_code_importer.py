@@ -526,7 +526,11 @@ def test_scan_and_import_antigravity_and_gemini_cli_with_live_resume(tmp_path: P
                 "type": "USER_INPUT",
                 "created_at": "2026-12-21T10:01:00Z",
                 "cwd": str(workspace),
-                "content": "<USER_REQUEST>\nRefactor the diff viewer\n</USER_REQUEST>",
+                "content": (
+                    "<USER_REQUEST>\nRefactor the diff viewer\n</USER_REQUEST>\n"
+                    "<ADDITIONAL_METADATA>\nThe current local time is: 2026-12-21.\n"
+                    "</ADDITIONAL_METADATA>"
+                ),
             },
             {
                 "step_index": 2,

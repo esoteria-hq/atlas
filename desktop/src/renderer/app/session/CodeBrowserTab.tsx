@@ -208,6 +208,27 @@ function createBrowserPreviewController({
   let lastNavigatedUrl: string | null = null;
   let lastBounds: CodeBrowserBounds | null = null;
   let nextErrorId = 1;
+  let pendingEvents: CodeBrowserEvent[] = [];
+
+  const handleEvent = (event: CodeBrowserEvent) => {
+    if (event.kind === "navigated") {
+      onNavigated(event.url);
+      return;
+    }
+    if (event.kind === "loading") {
+      onLoading(event.loading);
+      return;
+    }
+    if (event.kind === "devtools") {
+      onDevTools(event.open);
+      return;
+    }
+    const captured = formatErrorEvent(event, nextErrorId);
+    if (captured) {
+      nextErrorId += 1;
+      onError(captured);
+    }
+  };
 
   const syncBounds = (force = false) => {
     if (disposed || !viewId || !slotEl || !targetUrl) return;
@@ -231,6 +252,8 @@ function createBrowserPreviewController({
       })
       .then((result) => {
         attaching = false;
+        const queued = pendingEvents;
+        pendingEvents = [];
         if (!result.ok) {
           if (!disposed) toast(result.error);
           return;
@@ -242,6 +265,9 @@ function createBrowserPreviewController({
         viewId = result.viewId;
         lastNavigatedUrl = initialUrl;
         lastBounds = initialBounds;
+        for (const event of queued) {
+          if (event.viewId === viewId) handleEvent(event);
+        }
         onReady(true);
         if (!targetUrl) {
           lastNavigatedUrl = null;
@@ -262,24 +288,13 @@ function createBrowserPreviewController({
     disposed = false;
     slotEl = slot;
     const offEvent = bridge.onEvent((event) => {
-      if (disposed || !viewId || event.viewId !== viewId) return;
-      if (event.kind === "navigated") {
-        onNavigated(event.url);
+      if (disposed) return;
+      if (!viewId) {
+        if (attaching && pendingEvents.length < 200) pendingEvents.push(event);
         return;
       }
-      if (event.kind === "loading") {
-        onLoading(event.loading);
-        return;
-      }
-      if (event.kind === "devtools") {
-        onDevTools(event.open);
-        return;
-      }
-      const captured = formatErrorEvent(event, nextErrorId);
-      if (captured) {
-        nextErrorId += 1;
-        onError(captured);
-      }
+      if (event.viewId !== viewId) return;
+      handleEvent(event);
     });
 
     const onResize = () => syncBounds(false);
@@ -294,6 +309,7 @@ function createBrowserPreviewController({
       slotEl = null;
       lastBounds = null;
       lastNavigatedUrl = null;
+      pendingEvents = [];
       observer?.disconnect();
       window.removeEventListener("resize", onResize);
       offEvent();

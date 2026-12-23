@@ -104,7 +104,9 @@ describe("CodeImportDialog from the Code rail", () => {
 
     const codeSection = screen.getByRole("region", { name: "Code" });
     await user.click(
-      within(codeSection).getByRole("button", { name: "Import from Claude Code or Codex" }),
+      within(codeSection).getByRole("button", {
+        name: "Import from Claude Code, Codex, or Antigravity",
+      }),
     );
 
     const dialog = await screen.findByRole("dialog");
@@ -168,7 +170,9 @@ describe("CodeImportDialog from the Code rail", () => {
 
     const codeSection = screen.getByRole("region", { name: "Code" });
     await user.click(
-      within(codeSection).getByRole("button", { name: "Import from Claude Code or Codex" }),
+      within(codeSection).getByRole("button", {
+        name: "Import from Claude Code, Codex, or Antigravity",
+      }),
     );
 
     const dialog = await screen.findByRole("dialog");

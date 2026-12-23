@@ -29,7 +29,8 @@ _HEAD_META_BYTES = 16 * 1024
 _MAX_CHAT_MESSAGES = 500
 _MAX_MESSAGE_CHARS = 32_768
 _MAX_AGY_DIRS = 128
-_USER_REQ_RE = re.compile(r"^\s*<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>\s*$", re.DOTALL)
+_USER_REQ_RE = re.compile(r"<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>", re.DOTALL)
+_USER_REQ_OPEN_RE = re.compile(r"^\s*<USER_REQUEST>\s*")
 
 type ChatMsg = tuple[Literal["user", "assistant"], str]
 
@@ -247,8 +248,9 @@ def _parse_codex_jsonl(path: Path, existing_ids: frozenset[str]) -> ScannedChat 
 
 
 def _unwrap_user_request(text: str) -> str:
-    match = _USER_REQ_RE.match(text)
-    return match.group(1).strip() if match else text.strip()
+    if match := _USER_REQ_RE.search(text):
+        return match.group(1).strip()
+    return _USER_REQ_OPEN_RE.sub("", text).strip()
 
 
 def _first_nonempty(rec: Mapping[str, Any], keys: tuple[str, ...]) -> str:

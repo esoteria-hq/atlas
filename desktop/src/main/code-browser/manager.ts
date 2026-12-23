@@ -196,7 +196,9 @@ export class CodeBrowserManager {
     }
 
     if (initialUrl) {
-      await this.loadUrlSafely(view.webContents, initialUrl);
+      // Kick off navigation without blocking attach() so the renderer receives viewId promptly
+      // and stays responsive to resize, reload, and live console/network events during first load.
+      void this.loadUrlSafely(view.webContents, initialUrl);
     }
 
     return { ok: true, viewId, url: initialUrl };

@@ -212,8 +212,8 @@ export function CodeRailSection({
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Import from Claude Code or Codex"
-            title="Import from Claude Code or Codex"
+            aria-label="Import from Claude Code, Codex, or Antigravity"
+            title="Import from Claude Code, Codex, or Antigravity"
             onClick={() => setImporting(true)}
           >
             <Icon name="download" size="s" />

@@ -312,6 +312,53 @@ describe("CodeBrowserTab with native window.atlas.codeBrowser", () => {
     expect(screen.getByRole("button", { name: "Errors" })).toBeInTheDocument();
   });
 
+  it("buffers initial-load errors emitted before attach() resolves and flushes them once viewId arrives", async () => {
+    const browser = makeFakeBrowser();
+    let resolveAttach: ((result: { ok: true; viewId: string; url: string }) => void) | null = null;
+    browser.bridge.attach = (params) => {
+      browser.attached.push(params);
+      return new Promise((resolve) => {
+        resolveAttach = resolve;
+      });
+    };
+
+    const { user } = renderTab({
+      browser,
+      activeUrl: "http://127.0.0.1:45765/",
+    });
+
+    // Simulate initial-load console error arriving over IPC before attach() resolves.
+    act(() => {
+      browser.emit({
+        kind: "console-error",
+        viewId: "view-early",
+        level: "error",
+        message: "ATLAS_PREVIEW_ERR_TEST",
+        source: "http://127.0.0.1:45765/",
+        line: 13,
+        timestamp: 1_700_000_000_000,
+      });
+      browser.emit({
+        kind: "console-error",
+        viewId: "view-other",
+        level: "error",
+        message: "IGNORE_OTHER_VIEW",
+        source: "http://127.0.0.1:9999/",
+        line: 1,
+        timestamp: 1_700_000_000_001,
+      });
+    });
+
+    await act(async () => {
+      resolveAttach?.({ ok: true, viewId: "view-early", url: "http://127.0.0.1:45765/" });
+    });
+
+    const errorsToggle = await screen.findByRole("button", { name: "Errors · 1" });
+    await user.click(errorsToggle);
+    expect(screen.getByText(/ATLAS_PREVIEW_ERR_TEST/)).toBeInTheDocument();
+    expect(screen.queryByText(/IGNORE_OTHER_VIEW/)).not.toBeInTheDocument();
+  });
+
   it("captures a PNG screenshot and stages it into the active composer via box.stageMarkup", async () => {
     const browser = makeFakeBrowser();
     const { boxCalls, user } = renderTab({
