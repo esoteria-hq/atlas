@@ -103,18 +103,6 @@ def _paid_fallback_active(database: sqlite3.Connection | None, *, now: float) ->
     return own is not None and own.refused_at is None
 
 
-def _override_subscription(model: str) -> SubscriptionName | None:
-    """Subscription family a per-chat `model_override` belongs to, or None for API/custom models."""
-    name = model.strip().lower()
-    if not name or "/" in name:
-        return None
-    if name.startswith("claude-") or name in {"claude", "sonnet", "opus", "haiku"}:
-        return "claude"
-    if name.startswith(("gpt-", "o1", "o3", "o4", "codex")):
-        return "chatgpt"
-    return None
-
-
 def _all_limited_words(
     database: sqlite3.Connection | None,
     connected: tuple[SubscriptionName, ...] | None = None,
@@ -147,9 +135,10 @@ def turns(
     if not connected:
         return None
     if run.model_override and not run.tool_context.run.subagent:
-        target = _override_subscription(run.model_override)
+        target = subscription_choice.plan_of(run.model_override)
         if target is not None and target in connected:
-            return _waterfall_turns(run, offered, request, (target,))
+            order = sorted(connected, key=lambda name: name != target)
+            return _waterfall_turns(run, offered, request, tuple(order))
         own = model_keys.saved(run.connection)
         if own is not None and own.refused_at is None:
             return None

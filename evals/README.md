@@ -14,6 +14,8 @@ problems.
   and use the computer only when needed? Paid runs are explicitly pending.
 - `compression-summaries/`: does a compression summary keep ids, emails, amounts, the user's
   exact words and open to-dos? Six made-up long sessions; paid runs pending.
+- `code_handover/`: does a coding program carry on work another began, when the user switches? A real
+  Claude Code on five jobs, against the newest message alone.
 - `chat-titles/`: does a chat's first message name it? Every question or request, however casual,
   must; only a bare greeting, thanks or a test waits for the next message.
 - `chat-next-steps/`: does a chat reply offer the useful next step, ask to connect the app that

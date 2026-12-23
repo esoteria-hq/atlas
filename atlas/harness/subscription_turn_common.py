@@ -12,6 +12,7 @@ from atlas.harness import (
     code_run,
     conversation_notes,
     stopped_calls,
+    subscription_choice,
     task_endings,
     warm_chat_sessions,
 )
@@ -39,11 +40,11 @@ if TYPE_CHECKING:
 
 def chosen_subscription_model(run: RunContext, subscription: SubscriptionName) -> str | None:
     if not run.tool_context.run.subagent:
-        if run.model_override:
-            return run.model_override
         session = stored.find_session(run.connection, run.session_id)
-        if session is not None and session.model_override:
-            return session.model_override
+        picked = run.model_override or (session.model_override if session is not None else None)
+        # At one plan's limit the other carries the chat on, on a model of its own.
+        if picked and subscription_choice.plan_of(picked) in (subscription, None):
+            return picked
     sub = model_keys.saved_subagent(run.connection) if run.tool_context.run.subagent else None
     if sub is not None and sub.mode == "subscription" and sub.subscription == subscription:
         return sub.model

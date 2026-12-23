@@ -40,7 +40,7 @@ from atlas.harness.events import (
     ToolOutputDelta,
     ToolStart,
 )
-from atlas.store import code_checkpoints, code_sessions, tasks
+from atlas.store import code_checkpoints, code_program_sessions, code_sessions, tasks
 from atlas.store.code_sessions import CodeApprovalMode, CodeSession
 from atlas.store.db import connect
 from atlas.store.sessions import create_session, display_history
@@ -127,6 +127,13 @@ def _setup_session(
     )
 
 
+def _program_session(connection: Any, session_id: str) -> str | None:
+    bound = code_sessions.get(connection, session_id)
+    assert bound is not None
+    kept = code_program_sessions.get(connection, session_id, bound.harness)
+    return kept.program_session_id if kept is not None else None
+
+
 def test_canonical_tool_names_and_arguments() -> None:
     assert canonical_tool_name("Read") == "CodeRead"
     assert canonical_tool_name("view_file") == "CodeRead"
@@ -150,9 +157,9 @@ def test_canonical_tool_names_and_arguments() -> None:
         ("claude_code", "plan", ("--permission-mode", "plan")),
         ("claude_code", "ask", ("--permission-mode", "acceptEdits")),
         ("claude_code", "auto", ("--dangerously-skip-permissions",)),
-        ("codex", "plan", ("--sandbox", "read-only")),
-        ("codex", "ask", ("--sandbox", "workspace-write")),
-        ("codex", "auto", ("--full-auto",)),
+        ("codex", "plan", ("-c", 'sandbox_mode="read-only"')),
+        ("codex", "ask", ("-c", 'sandbox_mode="workspace-write"')),
+        ("codex", "auto", ("-c", 'sandbox_mode="workspace-write"')),
         ("pi", "plan", ("--tools", "read,grep,find,ls")),
     ],
 )
@@ -331,9 +338,7 @@ async def test_claude_code_e2e_streaming_tools_resume_and_history(
         assert final.status == "complete"
         assert final.text == "Fixed app.py."
 
-        bound = code_sessions.get(conn, "s-claude")
-        assert bound is not None
-        assert bound.external_session_id == "claude-sess-42"
+        assert _program_session(conn, "s-claude") == "claude-sess-42"
         assert len(code_checkpoints.list_for_session(conn, "s-claude")) == 1
 
         stored = display_history(conn, "s-claude")
@@ -447,8 +452,7 @@ async def test_codex_e2e_shell_streaming_file_change_and_resume(
         assert code_detail(completes[1].detail) is not None
         assert completes[1].detail is not None and completes[1].detail["added"] == 1
         assert final.status == "complete" and final.text == "Codex done."
-        bound = code_sessions.get(conn, "s-codex")
-        assert bound is not None and bound.external_session_id == "thr-99"
+        assert _program_session(conn, "s-codex") == "thr-99"
 
         await _collect(agent, "s-codex", "Second turn")
         await agent.aclose()
@@ -539,8 +543,7 @@ async def test_pi_e2e_streaming_and_plan_mode(
         assert code_detail(completes[1].detail) is not None
         assert len(deltas) == 1
         assert final.status == "complete" and final.text == "Pi finished."
-        bound = code_sessions.get(conn, "s-pi")
-        assert bound is not None and bound.external_session_id == "pi-sess-7"
+        assert _program_session(conn, "s-pi") == "pi-sess-7"
         await agent.aclose()
 
     logged = json.loads(argv_log.read_text(encoding="utf-8").splitlines()[0])
@@ -626,8 +629,7 @@ async def test_acp_opencode_e2e_permissions_and_resume(
         assert len(completes) == 1 and completes[0].name == "CodeShell"
         assert code_detail(completes[0].detail) is not None
         assert next(e for e in turn1 if isinstance(e, MessageComplete)).text == "OpenCode reply."
-        bound = code_sessions.get(conn, "s-acp")
-        assert bound is not None and bound.external_session_id == "acp-sess-1"
+        assert _program_session(conn, "s-acp") == "acp-sess-1"
 
         code_sessions.set_approval_mode(conn, "s-acp", "auto", now=NOW.timestamp())
         await _collect(agent, "s-acp", "Run automatically")
@@ -752,7 +754,7 @@ async def test_nonzero_exit_surfaces_stderr_and_stored_detail_roundtrips(
         "\n".join(
             [
                 "import sys",
-                'print("Error: not signed in to Codex", file=sys.stderr, flush=True)',
+                'print("Error: the config file is broken", file=sys.stderr, flush=True)',
                 "sys.exit(2)",
             ]
         ),
@@ -765,7 +767,7 @@ async def test_nonzero_exit_surfaces_stderr_and_stored_detail_roundtrips(
         events = await _collect(agent, "s-fail", "hello")
         final = next(e for e in events if isinstance(e, MessageComplete))
         assert final.status == "error"
-        assert final.error is not None and "not signed in to Codex" in final.error
+        assert final.error is not None and "the config file is broken" in final.error
         await agent.aclose()
 
     extracted = extract_code_detail(

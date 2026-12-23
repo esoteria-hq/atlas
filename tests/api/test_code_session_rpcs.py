@@ -14,7 +14,8 @@ from atlas import config_coding_agents
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.coding_agent_kinds import AcpHarness
 from atlas.harness.agent import Agent
-from atlas.store import code_sessions
+from atlas.store import code_program_sessions
+from atlas.store.code_program_sessions import ProgramSession
 from atlas.store.db import connect
 from tests.api.rpc import Rpc, RpcError
 from tests.fakes.fake_openai import FakeOpenAI
@@ -297,7 +298,7 @@ def test_create_defaults_harness_accepts_explicit_and_rejects_unknown(rpc: Rpc, 
     assert len(rpc.call("code_session.list")["sessions"]) == before
 
 
-def test_update_harness_and_workspace_reset_external_session_id(
+def test_each_program_keeps_its_conversation_until_the_chat_moves(
     rpc: Rpc, repo: Path, tmp_path: Path
 ) -> None:
     session_id = rpc.call(
@@ -306,7 +307,8 @@ def test_update_harness_and_workspace_reset_external_session_id(
     )["session"]["session_id"]
 
     with connect() as db:
-        assert code_sessions.set_external_session_id(db, session_id, "ext-thread-1", now=10.0)
+        kept = ProgramSession("claude_code", "ext-thread-1", seen_through=0)
+        code_program_sessions.save(db, session_id, kept, now=10.0)
 
     kept = rpc.call(
         "code_session.update",
@@ -329,8 +331,11 @@ def test_update_harness_and_workspace_reset_external_session_id(
     assert switched["harness"] == "codex"
     assert switched["external_session_id"] is None
 
-    with connect() as db:
-        assert code_sessions.set_external_session_id(db, session_id, "ext-thread-2", now=20.0)
+    back = rpc.call(
+        "code_session.update",
+        {"session_id": session_id, "harness": "claude_code"},
+    )["session"]
+    assert back["external_session_id"] == "ext-thread-1"
 
     other = _repo(tmp_path / "second-repo", branch="dev")
     moved = rpc.call(
@@ -338,7 +343,7 @@ def test_update_harness_and_workspace_reset_external_session_id(
         {"session_id": session_id, "workspace_root": str(other)},
     )["session"]
     assert moved["workspace_root"] == str(other)
-    assert moved["harness"] == "codex"
+    assert moved["harness"] == "claude_code"
     assert moved["external_session_id"] is None
 
     with pytest.raises(RpcError) as invalid:

@@ -1,6 +1,7 @@
 """Async subprocess runner for external Atlas Code harnesses (`claude_code`, `codex`, `pi`, and
 `acp:*`): scrubbed child environment, `process_families.Family` lifecycle, `RunControl` stop
-handling, turn checkpoints, `external_session_id` resume, and SQLite message persistence."""
+handling, turn checkpoints, resuming the program's own conversation (`store.code_program_sessions`)
+or telling it what it missed (`code_handover`), and SQLite message persistence."""
 
 from __future__ import annotations
 
@@ -18,11 +19,10 @@ from atlas import config_coding_agents, paths, process_families
 from atlas.coding_agent_kinds import ATLAS
 from atlas.config_coding_agents import CodeHarnessDescriptor
 from atlas.files_computer import ENGINE_MACHINE_ID
-from atlas.harness import code_run
+from atlas.harness import code_handover, code_run
 from atlas.harness.code_external_drivers import (
     DriverEvent,
     DriverParser,
-    JsonObject,
     SessionCaptured,
     StdinWrite,
     TextEvent,
@@ -34,6 +34,8 @@ from atlas.harness.code_external_drivers import (
     TurnLaunchConfig,
     build_driver,
 )
+from atlas.harness.code_program_json import JsonObject
+from atlas.harness.code_program_limits import refusal_of, takes_model
 from atlas.harness.control import CallCancelled, RunControl
 from atlas.harness.events import (
     MessageComplete,
@@ -44,7 +46,8 @@ from atlas.harness.events import (
     ToolOutputDelta,
     ToolStart,
 )
-from atlas.store import code_sessions, tasks
+from atlas.store import code_program_sessions, code_sessions, tasks
+from atlas.store.code_program_sessions import ProgramSession
 from atlas.store.code_sessions import CodeSession
 from atlas.store.db import transaction
 from atlas.store.sessions import DisplayMetadata, Message, ToolCall, active_history, add_message
@@ -213,9 +216,12 @@ class _TurnRecorder:
 class _PumpContext:
     connection: sqlite3.Connection
     session_id: str
+    harness: str
+    # The last message the program's own conversation had before this turn; 0 for a new one.
+    seen_through: int
     control: RunControl
     clock: Clock
-    keep_stdin_open: bool
+    keep_stdin_open: bool = False
     recorder: _TurnRecorder = field(default_factory=_TurnRecorder)
     non_json: list[str] = field(default_factory=list[str])
     done: TurnDoneEvent | None = None
@@ -263,6 +269,15 @@ async def _write_json_line(stdin: asyncio.StreamWriter | None, payload: JsonObje
         await stdin.drain()
 
 
+async def _tell(stdin: asyncio.StreamWriter | None, prompt: str) -> None:
+    """The whole prompt and nothing after it, as `echo prompt | program` gives it."""
+    assert stdin is not None
+    with suppress(BrokenPipeError, ConnectionResetError, OSError):
+        stdin.write(prompt.encode("utf-8"))
+        await stdin.drain()
+    _close_stdin(stdin)
+
+
 def _close_stdin(stdin: asyncio.StreamWriter | None) -> None:
     if stdin is not None and not stdin.is_closing():
         with suppress(OSError):
@@ -298,7 +313,9 @@ def _translate_event(event: DriverEvent, ctx: _PumpContext, now: float) -> RunEv
     out: RunEvent | None = None
     match event:
         case SessionCaptured(external_session_id=sid):
-            code_sessions.set_external_session_id(ctx.connection, ctx.session_id, sid, now=now)
+            # It has read this turn once it answers (`read_everything`), not once it is asked.
+            kept = ProgramSession(ctx.harness, sid, seen_through=ctx.seen_through)
+            code_program_sessions.save(ctx.connection, ctx.session_id, kept, now=now)
         case ThoughtEvent(text=text):
             out = Thinking(text, at=now)
         case TextEvent(text=text):
@@ -372,6 +389,15 @@ async def _pump_stdout(
                 await asyncio.wait_for(proc.wait(), timeout=_CANCEL_GRACE_S)
 
 
+_MOST_SAID = 200
+_REFUSED = {
+    "limit": "{name} has reached its plan's usage limit for now. Carry on with another coding"
+    " agent, or send this again once it resets.",
+    "signed_out": "Nobody is signed in to {name} on this computer. Run `{command}` in a terminal"
+    " and sign in, then send this again.",
+}
+
+
 def _final_event(
     descriptor: CodeHarnessDescriptor,
     ctx: _PumpContext,
@@ -384,13 +410,106 @@ def _final_event(
         or (ctx.done is not None and ctx.done.cancelled)
     ):
         return MessageComplete("interrupted", reply)
+    tail = "\n".join(ctx.non_json[-5:]).strip()
     if ctx.done is not None and ctx.done.error:
-        return MessageComplete("error", reply, error=ctx.done.error)
-    if ctx.done is None and returncode not in (0, None):
-        tail = "\n".join(ctx.non_json[-5:]).strip()
+        msg, refusal = ctx.done.error, ctx.done.refusal
+    elif ctx.done is None and returncode not in (0, None):
         msg = tail or f"{descriptor.name} exited with code {returncode}."
-        return MessageComplete("error", reply, error=msg)
-    return MessageComplete("complete", reply)
+        refusal = refusal_of(msg)
+    else:
+        return MessageComplete("complete", reply)
+    if refusal in _REFUSED:
+        words = _REFUSED[refusal].format(name=descriptor.name, command=descriptor.command)
+        said = " ".join(msg.split())[:_MOST_SAID]
+        words = f"{words} {descriptor.name} said: {said}"
+        reason = "model_busy" if refusal == "limit" else "other"
+        return MessageComplete("error", reply, error=words, reason=reason)
+    return MessageComplete("error", reply, error=msg)
+
+
+def _lost_its_conversation(ctx: _PumpContext) -> bool:
+    """The program no longer has the conversation it was asked to resume, and did nothing."""
+    if ctx.recorder.has_content:
+        return False
+    if ctx.done is not None and ctx.done.refusal == "lost":
+        return True
+    return any(refusal_of(line) == "lost" for line in ctx.non_json)
+
+
+@dataclass(frozen=True)
+class _Program:
+    """The program this turn runs, where it is and the folder it works in."""
+
+    descriptor: CodeHarnessDescriptor
+    binary: Path
+    workspace: Path
+
+
+def _launch_config(
+    connection: sqlite3.Connection,
+    session: CodeSession,
+    task: tasks.Task,
+    program: _Program,
+    kept: ProgramSession | None,
+) -> TurnLaunchConfig:
+    """The turn as the program is started on it: its own conversation resumed when it has one, and
+    what it missed told before what the user asks."""
+    model = session.model_override
+    return TurnLaunchConfig(
+        descriptor=program.descriptor,
+        binary=str(program.binary),
+        prompt=code_handover.prompt(
+            active_history(connection, session.session_id),
+            _prompt_for_turn(connection, task),
+            seen_through=kept.seen_through if kept is not None else 0,
+        ),
+        workspace_root=str(program.workspace),
+        approval_mode=session.approval_mode,
+        model_override=model if model and takes_model(session.harness, model) else None,
+        external_session_id=kept.program_session_id if kept is not None else None,
+    )
+
+
+async def _run_program(
+    program: _Program, cfg: TurnLaunchConfig, ctx: _PumpContext
+) -> AsyncGenerator[RunEvent]:
+    """Start the program on the turn and stream what it does into `ctx`; ends with one
+    MessageComplete."""
+    spec, parser = build_driver(cfg)
+    ctx.keep_stdin_open = spec.keep_stdin_open
+    options = process_families.SpawnOptions(
+        stdin=asyncio.subprocess.PIPE
+        if spec.keep_stdin_open or spec.told is not None
+        else asyncio.subprocess.DEVNULL,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.STDOUT,
+        limit=_STDOUT_LIMIT,
+    )
+    try:
+        proc, family = await process_families.start_async(
+            spec.argv,
+            cwd=program.workspace,
+            env=build_child_environment(spec.extra_env),
+            options=options,
+        )
+    except OSError as exc:
+        name = program.descriptor.name
+        yield MessageComplete("error", "", error=f"Could not start {name}: {exc}")
+        return
+    try:
+        for initial in spec.initial_stdin:
+            await _write_json_line(proc.stdin, initial)
+        if spec.told is not None:
+            await _tell(proc.stdin, spec.told)
+        async for event in _pump_stdout(proc, parser, ctx):
+            yield event
+        if not ctx.interrupted and proc.returncode is None:
+            with suppress(TimeoutError):
+                await asyncio.wait_for(proc.wait(), timeout=_SHUTDOWN_GRACE_S)
+    finally:
+        _close_stdin(proc.stdin)
+        await _shutdown_process(proc, family)
+    yield _final_event(program.descriptor, ctx, proc.returncode)
 
 
 async def stream_external_turn(
@@ -401,60 +520,40 @@ async def stream_external_turn(
     *,
     clock: Clock,
 ) -> AsyncGenerator[RunEvent]:
-    """Run one turn on an external CLI harness and stream normalized Atlas Code `RunEvent`s."""
+    """Run one turn on an external CLI harness and stream normalized Atlas Code `RunEvent`s. A
+    program that no longer has its conversation is started afresh, once, on Atlas's record."""
     try:
         validated = _validate_target(session)
         if isinstance(validated, str):
             yield MessageComplete("error", "", error=validated)
             return
-        descriptor, binary, workspace = validated
+        program = _Program(*validated)
         code_run.turn_settings(connection, task, "auto")
-        cfg = TurnLaunchConfig(
-            descriptor=descriptor,
-            binary=str(binary),
-            prompt=_prompt_for_turn(connection, task),
-            workspace_root=str(workspace),
-            approval_mode=session.approval_mode,
-            model_override=session.model_override,
-            external_session_id=session.external_session_id,
-        )
-        spec, parser = build_driver(cfg)
-        options = process_families.SpawnOptions(
-            stdin=asyncio.subprocess.PIPE if spec.keep_stdin_open else asyncio.subprocess.DEVNULL,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.STDOUT,
-            limit=_STDOUT_LIMIT,
-        )
-        try:
-            proc, family = await process_families.start_async(
-                spec.argv,
-                cwd=workspace,
-                env=build_child_environment(spec.extra_env),
-                options=options,
+        while True:
+            kept = code_program_sessions.get(connection, session.session_id, session.harness)
+            seen = kept.seen_through if kept is not None else 0
+            cfg = _launch_config(connection, session, task, program, kept)
+            ctx = _PumpContext(
+                connection, session.session_id, session.harness, seen, control, clock
             )
-        except OSError as exc:
-            yield MessageComplete("error", "", error=f"Could not start {descriptor.name}: {exc}")
-            return
-        ctx = _PumpContext(connection, session.session_id, control, clock, spec.keep_stdin_open)
-        try:
-            for initial in spec.initial_stdin:
-                await _write_json_line(proc.stdin, initial)
-            async for event in _pump_stdout(proc, parser, ctx):
-                yield event
-            if not ctx.interrupted and proc.returncode is None:
-                with suppress(TimeoutError):
-                    await asyncio.wait_for(proc.wait(), timeout=_SHUTDOWN_GRACE_S)
-        finally:
-            _close_stdin(proc.stdin)
-            await _shutdown_process(proc, family)
-        final = _final_event(descriptor, ctx, proc.returncode)
+            final = MessageComplete("error", "")
+            async for event in _run_program(program, cfg, ctx):
+                if isinstance(event, MessageComplete):
+                    final = event
+                else:
+                    yield event
+            if cfg.external_session_id is None or not _lost_its_conversation(ctx):
+                break
+            code_program_sessions.forget(connection, session.session_id, session.harness)
         if final.status in {"complete", "interrupted"} or ctx.recorder.has_content:
+            now = clock().timestamp()
             ctx.recorder.persist(
-                connection,
-                task,
-                now=clock().timestamp(),
-                interrupted=final.status == "interrupted",
+                connection, task, now=now, interrupted=final.status == "interrupted"
             )
+            if final.status == "complete" or ctx.recorder.has_content:
+                code_program_sessions.read_everything(
+                    connection, session.session_id, session.harness, now=now
+                )
         yield final
     finally:
         control.end()

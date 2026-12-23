@@ -198,6 +198,8 @@ class FakeCodex:
     config_plugins: Json = field(default_factory=dict[str, Any])
     config_apps: Json = field(default_factory=dict[str, Any])
     models_list: list[Json] = field(default_factory=list[Json])
+    # What `account/rateLimits/read` says of the plan; None: Codex can't say.
+    rate_limits: Json | None = None
     pictures: deque[Picture | Own | Hold] = field(default_factory=deque[Picture | Own | Hold])
 
     def picture(
@@ -314,6 +316,10 @@ class _Server:
                 self._reply(asked, {"account": self._account(), "requiresOpenaiAuth": True})
             case "model/list":
                 self._reply(asked, {"data": list(self._fake.models_list)})
+            case "account/rateLimits/read" if self._fake.rate_limits is None:
+                self._refuse(asked, "codex account authentication required to read rate limits")
+            case "account/rateLimits/read":
+                self._reply(asked, {"rateLimits": self._fake.rate_limits})
             case "config/read":
                 self._reply(
                     asked,
@@ -413,6 +419,9 @@ class _Server:
 
     def _reply(self, asked: object, result: Json) -> None:
         self._out.put_nowait({"jsonrpc": "2.0", "id": asked, "result": result})
+
+    def _refuse(self, asked: object, why: str) -> None:
+        self._out.put_nowait({"jsonrpc": "2.0", "id": asked, "error": {"code": -1, "message": why}})
 
     def _tell(self, method: str, params: Json) -> None:
         self._out.put_nowait({"jsonrpc": "2.0", "method": method, "params": params})

@@ -69,7 +69,8 @@ from atlas.api.session_follow import observable_session
 from atlas.code_shell_policy import classify_shell_command
 from atlas.devices.devices import NotAnswered, Refused
 from atlas.harness.code_advisor_pairing import suggest_fusion_advisor
-from atlas.store import code_checkpoints, code_sessions
+from atlas.harness.code_program_limits import takes_model
+from atlas.store import code_checkpoints, code_program_sessions, code_sessions
 from atlas.store import devices as stored_devices
 from atlas.store import sessions as stored
 from atlas.store.code_sessions import AUTO_ADVISOR_MODEL, DEFAULT_CODE_HARNESS, CodeSession
@@ -119,6 +120,7 @@ def _device_name(connection: RpcConnection, device_id: str | None) -> str:
 def _view(connection: RpcConnection, bound: CodeSession) -> CodeSessionView:
     found = stored.find_session(connection.database, bound.session_id)
     suggested = suggest_fusion_advisor(connection.database, writer_model=bound.model_override).model
+    kept = code_program_sessions.get(connection.database, bound.session_id, bound.harness)
     return CodeSessionView(
         session_id=bound.session_id,
         workspace_root=bound.workspace_root,
@@ -137,7 +139,7 @@ def _view(connection: RpcConnection, bound: CodeSession) -> CodeSessionView:
         title=(found.title or "") if found else "",
         last_activity_at=found.last_activity_at if found else None,
         harness=bound.harness,
-        external_session_id=bound.external_session_id,
+        external_session_id=kept.program_session_id if kept is not None else None,
     )
 
 
@@ -247,7 +249,9 @@ async def update(
     )
     next_device_id = _next_device_id(current, params)
     device_changed = next_device_id != current.device_id
-    reset_external = next_harness != current.harness or device_changed
+    model = _picked(
+        current.model_override, params.model_override, clear=params.clear_model_override
+    )
     changed = dataclasses.replace(
         current,
         approval_mode=params.approval_mode or current.approval_mode,
@@ -257,15 +261,13 @@ async def update(
         advisor_effort=(
             None if params.clear_advisor_effort else params.advisor_effort or current.advisor_effort
         ),
-        model_override=_picked(
-            current.model_override, params.model_override, clear=params.clear_model_override
-        ),
+        # The last program's model is no use to one that can't run it: it starts on its own.
+        model_override=model if model and takes_model(next_harness, model) else None,
         effort_override=None
         if params.clear_effort_override
         else params.effort_override or current.effort_override,
         step_budget=params.step_budget or current.step_budget,
         harness=next_harness,
-        external_session_id=None if reset_external else current.external_session_id,
         updated_at=connection.now(),
     )
     if params.workspace_root is not None or device_changed:
@@ -277,10 +279,9 @@ async def update(
             workspace_root=workspace.root,
             branch=workspace.branch,
             repo=workspace.repo,
-            external_session_id=None
-            if device_changed or workspace.root != current.workspace_root
-            else changed.external_session_id,
         )
+        if device_changed or workspace.root != current.workspace_root:
+            code_program_sessions.forget(connection.database, current.session_id)
     bound = code_sessions.upsert(connection.database, changed)
     return CodeSessionUpdateResult(session=_view(connection, bound))
 
