@@ -42,7 +42,6 @@ _FENCES = ("<<<MESSAGE", "MESSAGE>>>")
 _READ_AGAIN_FOR = 3600.0
 _READ_AGAIN_AFTER = 60.0
 _UNREAD = "Atlas couldn't read who it is from; it will try again"
-NEEDS_RECONNECTING = "the connection needs reconnecting"
 
 INSTRUCTIONS = """\
 You decide whether one message (an email or a Slack message) is about what a routine the user set \
@@ -190,16 +189,14 @@ def _left_unchecked(
 ) -> str | None:
     """Why a message whose read failed keeps its filters for a later read, in an Admin's words;
     None when none is coming, so they are settled without its sender. An account that can't be
-    used says nothing of the message, so waiting for it never counts towards the limit."""
-    now = using.clock().timestamp()
+    used says nothing of the message: admission waits for it or drops the message, and that wait
+    never counts towards the limit."""
     refused = source_authority.refused(using.database, observation)
-    if refused == NEEDS_RECONNECTING:
-        why = refused + "; waiting until it is"
-        observations.waiting(using.database, observation, why=why, now=now)
     if refused is not None:
         return refused
     if not any(owner.filters and owner.filters.needs_the_sender for owner in owners):
         return None
+    now = using.clock().timestamp()
     since = observations.waiting_since(using.database, receipt, _UNREAD)
     waited = 0.0 if since is None else now - since
     if waited >= _READ_AGAIN_FOR:

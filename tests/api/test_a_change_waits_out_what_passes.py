@@ -37,7 +37,7 @@ def app_options(decision_model: HeldDecisions) -> dict[str, Any]:
     return {"observe_sources": True, "decider": decision_model}
 
 
-def _signed_out(account: str) -> None:
+def signed_out(account: str) -> None:
     with closing(db.connect()) as database:
         seen = connections.find_connection(database, account)
         assert connections.mark_needs_reconnect(database, seen, "Google signed it out.")
@@ -53,7 +53,7 @@ def _fewer_permissions(account: str) -> None:
         connections.save_settings(database, account, {"calendar": "off"})
 
 
-def _proactivity_off(_account: str) -> None:
+def proactivity_off(_account: str) -> None:
     paths.config_file().write_text("proactivity:\n  enabled: false\n")
 
 
@@ -120,8 +120,8 @@ def _email_id() -> str:
 @pytest.mark.parametrize(
     ("stops", "words"),
     [
-        (_signed_out, "the connection needs reconnecting; waiting until it is"),
-        (_proactivity_off, "proactivity is off"),
+        (signed_out, "the connection needs reconnecting; waiting until it is"),
+        (proactivity_off, "proactivity is off"),
     ],
     ids=["needs-reconnecting", "proactivity-off"],
 )

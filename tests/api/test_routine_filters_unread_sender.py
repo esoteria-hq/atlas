@@ -2,12 +2,16 @@
 it can be read: never handed over unchecked, never given to ambient work while a later read could
 still say who it is from, and handled once whichever takes it."""
 
+from collections.abc import Callable
 from contextlib import closing
 from datetime import timedelta
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+from atlas import paths
+from atlas.api import routine_filters
 from atlas.store import connections, db, event_ownership, observations
 from tests.api.event_routine_cases import warm
 from tests.api.google_accounts import connect_microsoft
@@ -15,12 +19,13 @@ from tests.api.model_calls import wait_calls
 from tests.api.routine_filter_cases import INSTRUCTION, slack_routine
 from tests.api.routine_filter_cases import app_options as app_options
 from tests.api.rpc import Rpc
+from tests.api.test_a_change_waits_out_what_passes import proactivity_off, signed_out
 from tests.api.test_graph_events import ROUTE, SECRET
 from tests.api.test_graph_mail_catchup import bind, mail_health
 from tests.api.test_slack_events import ROOT, deliver, payload
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_microsoft import FakeMicrosoft, OutlookMail
-from tests.fakes.fake_openai import FakeOpenAI
+from tests.fakes.fake_openai import FakeOpenAI, Hold
 from tests.fakes.fake_slack import FakeSlack
 from tests.waits import quiet_for, until
 
@@ -29,6 +34,7 @@ EMAIL = "buyer-po"
 FROM_BUYER = {"sent_by": ["buyer@contoso.com"]}
 FROM_SOMEONE_ELSE = {"sent_by": ["someone@contoso.com"]}
 SIGNED_OUT = "the connection needs reconnecting; waiting until it is"
+OFF = "proactivity is off"
 UNREAD = "Atlas couldn't read who it is from; it will try again"
 THREAD = "C0DEAL:" + ROOT
 ALWAYS = 1000
@@ -189,6 +195,77 @@ def test_an_email_whose_sender_cant_be_read_for_an_hour_goes_to_ambient_work_onc
 
     clock.now += timedelta(minutes=31)
     _handled_once(rpc, routine, "me/messages/" + EMAIL, before, by_routine=False)
+
+
+def _atlas_can_go_on(
+    rpc: Rpc, browser: TestClient, microsoft: FakeMicrosoft, clock: MovableClock
+) -> None:
+    paths.config_file().write_text("proactivity:\n  enabled: true\n")
+    connect_microsoft(rpc, browser, microsoft, ME)
+    clock.now += timedelta(seconds=1)
+
+
+def test_an_email_whose_sender_is_being_read_as_proactivity_goes_off_waits_for_it(
+    rpc: Rpc,
+    browser: TestClient,
+    fake_microsoft: FakeMicrosoft,
+    clock: MovableClock,
+    outlook: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    routine, before = _outlook_routine(rpc, outlook, FROM_BUYER), _work()
+    fake_microsoft.throttle(ALWAYS, status=500, only=EMAIL)
+    hold = Hold()
+    read = routine_filters._read  # pyright: ignore[reportPrivateUsage] - holds the check's own read
+
+    async def held(*args: Any) -> Any:
+        await hold.reach()
+        return await read(*args)
+
+    monkeypatch.setattr(routine_filters, "_read", held)
+    _outlook_tells_atlas(browser)
+    hold.wait_reached()
+    proactivity_off(outlook)
+    hold.release()
+
+    assert _waits("me/messages/" + EMAIL) == OFF
+    assert quiet_for(0.5, lambda: _work() != before)
+
+    fake_microsoft.throttle(0)
+    _atlas_can_go_on(rpc, browser, fake_microsoft, clock)
+    _handled_once(rpc, routine, "me/messages/" + EMAIL, before, by_routine=True)
+
+
+@pytest.mark.parametrize(
+    ("stops", "words"),
+    [(signed_out, SIGNED_OUT), (proactivity_off, OFF)],
+    ids=["needs-reconnecting", "proactivity-off"],
+)
+def test_the_time_atlas_cant_use_the_account_never_counts_towards_the_hour(
+    rpc: Rpc,
+    browser: TestClient,
+    fake_microsoft: FakeMicrosoft,
+    clock: MovableClock,
+    outlook: str,
+    stops: Callable[[str], None],
+    words: str,
+) -> None:
+    item = "me/messages/" + EMAIL
+    routine, before = _outlook_routine(rpc, outlook, FROM_BUYER), _work()
+    fake_microsoft.throttle(ALWAYS, status=500, only=EMAIL)
+    _outlook_tells_atlas(browser)
+    assert _waits(item) == UNREAD
+
+    stops(outlook)
+    clock.now += timedelta(hours=3)
+    until(lambda: _waits(item) == words)
+    _atlas_can_go_on(rpc, browser, fake_microsoft, clock)
+    until(lambda: _waits(item) == UNREAD)
+    assert quiet_for(0.5, lambda: _work() != before)
+
+    fake_microsoft.throttle(0)
+    clock.now += timedelta(seconds=61)
+    _handled_once(rpc, routine, item, before, by_routine=True)
 
 
 def test_an_email_gone_before_its_sender_was_read_isnt_held(

@@ -395,8 +395,6 @@ def _admit_one(
                 why="the promise or meeting is no longer current",
             )
         return
-    if _filters_wait(using, observation):
-        return
     if (
         event_context.uses_connected_account(observation)
         and (refused := source_authority.refused(using.database, observation)) is not None
@@ -408,21 +406,12 @@ def _admit_one(
             observations.waiting(
                 using.database, observation, why=waits, now=using.clock().timestamp()
             )
+    elif routine_filters.unchecked(using.database, observation):
+        return  # `routine_filters.check` keeps what it waits for.
     elif _ambient(using, observation) and slack_startup.covered(using.database, observation):
         observations.cancel(using.database, observation, why=slack_startup.COVERED)
     else:
         event_dispatch.enqueue(agent, using.database, observation, using.clock().timestamp())
-
-
-def _filters_wait(using: Using, observation: observations.Observation) -> bool:
-    """Whether a routine's filters still wait on reading the observation, and its account is one
-    to wait for (`routine_filters.check` keeps what it waits for)."""
-    return bool(
-        routine_filters.unchecked(using.database, observation)
-    ) and source_authority.refused(using.database, observation) in (
-        None,
-        routine_filters.NEEDS_RECONNECTING,
-    )
 
 
 def _ambient(using: Using, observation: observations.Observation) -> bool:
