@@ -186,6 +186,7 @@ def build_system_prompt(
     git_status: str | None = None,
     remote_instructions: tuple[tuple[str, str], ...] = (),
     remote_skill_index: str = "",
+    delegating_teammate: str = "",
 ) -> str:
     """The system prompt frozen for a session, built again when its version or model changes.
     Sections are joined by blank lines, most stable first, so prompts share the longest possible
@@ -212,6 +213,7 @@ def build_system_prompt(
         git_status,
         remote_instructions,
         remote_skill_index,
+        delegating_teammate,
     )
     build = _OWN_PROMPTS.get(shown) or (
         _subagent if kind.subagent or kind.background else _SURFACE_PROMPTS.get(shown, _main)
@@ -241,6 +243,7 @@ class _Request:
     git_status: str | None = None
     remote_instructions: tuple[tuple[str, str], ...] = ()
     remote_skill_index: str = ""
+    delegating_teammate: str = ""
 
     @property
     def started(self) -> str:
@@ -523,6 +526,7 @@ def _code(request: _Request) -> str:
             readonly=request.readonly,
             remote_instructions=request.remote_instructions,
             remote_skill_index=request.remote_skill_index,
+            delegating_teammate=request.delegating_teammate,
         )
     )
 

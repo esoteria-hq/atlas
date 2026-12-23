@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Literal, cast
 
-from atlas.api import chat_wakes, primary_proactivity
+from atlas.api import chat_wakes, primary_proactivity, teammate_code_sessions
 from atlas.api.contracts.routines import RoutineSaveParams
 from atlas.api.contracts.teammates import TeammateChangedPayload
 from atlas.api.live_sessions import LiveSessions
@@ -134,11 +134,12 @@ def notify_routine_changed(
 def pass_for(
     agent: Agent, live_sessions: LiveSessions, database: sqlite3.Connection
 ) -> Callable[[float], int]:
-    """Build a pass callback for `own_work._recovery_upkeep`: delivers both Teammate-owned
-    routine runs and curated ambient Primary findings/briefs."""
+    """Build a pass callback for `own_work._recovery_upkeep`: delivers Teammate-owned routine runs,
+    curated ambient Primary findings/briefs, and Teammate-delegated Atlas Code outcomes."""
     return lambda now: (
         deliver(agent, live_sessions, database, now=now)
         + primary_proactivity.deliver(agent, live_sessions, database, now=now)
+        + teammate_code_sessions.deliver(agent, live_sessions, database, now=now)
     )
 
 

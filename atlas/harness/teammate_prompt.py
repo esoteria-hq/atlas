@@ -37,7 +37,13 @@ _TEAMMATE_TOOLS_GUIDANCE = (
     "with the new name right away.\n"
     "- Use SendToTeammate to hand off work asynchronously to another Teammate on the Team roster. "
     "When replying to an inbound Teammate handoff, reply back via SendToTeammate and stay silent "
-    "to the user (no SendToUser) unless user approval or input is needed."
+    "to the user (no SendToUser) unless user approval or input is needed.\n"
+    '- Use AtlasCode (CallDynamicTool namespace="atlas", toolName="AtlasCode") to delegate '
+    "repository coding tasks to Atlas's own coding harness. Discover local repositories with "
+    "action='repos', launch a coding session with action='launch' using an outcome-first brief "
+    "(symptoms, goal, constraints, verification criteria; not line-by-line edits), and send "
+    "follow-ups to the same session with action='reply'. Launch returns immediately and wakes you "
+    "automatically when finished, so never poll get in a loop."
 )
 _PRIMARY_TEAMMATE_TOOLS_GUIDANCE = (
     "- As the Primary teammate, you can also pass target_name or teammate_id (and hidden) to "
@@ -165,6 +171,32 @@ def _last_seen_block(frozen_prompt: str, history: Sequence[Message]) -> str | No
             if found is not None:
                 return found
     return _extract_block(frozen_prompt)
+
+
+def delegated_code_context(database: sqlite3.Connection, teammate_id: str | None) -> str:
+    """Compact delegating-teammate context injected into an Atlas Code session prompt."""
+    if not teammate_id:
+        return ""
+    member = teammates.get_teammate(database, teammate_id)
+    if member is None:
+        return ""
+    role = f" ({member.label})" if member.label else ""
+    parts = [
+        "## Delegated by teammate",
+        f"You were launched by Teammate {member.name}{role} to complete a coding task on its "
+        "behalf. Work autonomously, verify changes with real commands and tests, and end your "
+        "turn with a concise final report covering what changed, files touched, exact verification "
+        "results, and any blockers or questions so the teammate can review and update the user.",
+    ]
+    if member.description:
+        desc = member.description.strip()
+        if len(desc) > 1500:
+            desc = desc[:1499].rstrip() + "…"
+        parts.append(f"### Teammate standing context\n{desc}")
+    mem_block = teammate_memories.prompt_block(database, member.id)
+    if mem_block:
+        parts.append(mem_block)
+    return "\n\n".join(parts)
 
 
 def teammate_context_now(

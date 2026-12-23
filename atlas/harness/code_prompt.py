@@ -234,6 +234,7 @@ class CodePromptInput:
     readonly: bool = False
     remote_instructions: tuple[tuple[str, str], ...] = ()
     remote_skill_index: str = ""
+    delegating_teammate: str = ""
 
 
 def build_code_prompt(prompt_input: CodePromptInput) -> str:
@@ -271,6 +272,7 @@ def build_code_prompt(prompt_input: CodePromptInput) -> str:
             remote_instructions=prompt_input.remote_instructions,
             remote_skill_index=prompt_input.remote_skill_index,
         ),
+        prompt_input.delegating_teammate,
         prompt_input.instructions or "",
     ]
     return session_context.appended("\n\n".join(section for section in stable if section), context)

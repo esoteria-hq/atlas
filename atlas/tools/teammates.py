@@ -1,6 +1,8 @@
-"""Teammate tools: `CreateTeammate`, `UpdateTeammateProfile`, and `SendToTeammate`."""
+"""Teammate tools: `CreateTeammate`, `UpdateTeammateProfile`, `SendToTeammate`, and `AtlasCode`."""
 
 from __future__ import annotations
+
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -16,7 +18,8 @@ from atlas.tools.registry import (
 CREATE_TEAMMATE = "CreateTeammate"
 UPDATE_TEAMMATE_PROFILE = "UpdateTeammateProfile"
 SEND_TO_TEAMMATE = "SendToTeammate"
-TEAMMATE_TOOLS = (CREATE_TEAMMATE, UPDATE_TEAMMATE_PROFILE, SEND_TO_TEAMMATE)
+ATLAS_CODE = "AtlasCode"
+TEAMMATE_TOOLS = (CREATE_TEAMMATE, UPDATE_TEAMMATE_PROFILE, SEND_TO_TEAMMATE, ATLAS_CODE)
 
 # A mark is a figure of ink dots, never a colour; the ids are the ones teammates were first stored
 # with (desktop/src/renderer/app/teammates/teammate-marks.ts).
@@ -151,6 +154,97 @@ class SendToTeammateParams(BaseModel):
     )
 
 
+class AtlasCodeParams(BaseModel):
+    action: Literal["repos", "launch", "reply", "list", "get", "stop"] = Field(
+        description=(
+            "What to do: repos (discover local and recently used git repositories), "
+            "launch (spawn a new Atlas Code session with your full instructions; wakes you "
+            "automatically when finished), reply (send follow-up instructions to an existing "
+            "Atlas Code session, keeping its workspace and context), list (list Atlas Code "
+            "sessions), get (inspect current status, last summary, and git status without "
+            "interrupting), or stop (cancel an active run)."
+        ),
+    )
+    workspace_root: str | None = Field(
+        default=None,
+        min_length=1,
+        description="Required for launch: path to the git repository or workspace folder.",
+    )
+    device_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=120,
+        description=(
+            "Optional connected desktop device id when the workspace lives on another machine."
+        ),
+    )
+    prompt: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=24000,
+        description=(
+            "Required for launch and reply: self-contained, outcome-first coding instructions "
+            "(goal, context, constraints, acceptance criteria, and how to verify)."
+        ),
+    )
+    title: str | None = Field(
+        default=None,
+        max_length=120,
+        description="Optional short title shown in the Code bar for a launched session.",
+    )
+    code_session_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=120,
+        description="Required for reply, get, and stop: the Atlas Code session id.",
+    )
+    approval_mode: Literal["plan", "ask", "auto"] | None = Field(
+        default=None,
+        description=(
+            "Optional for launch: 'auto' (default for delegated coding so routine workspace edits "
+            "run autonomously), 'plan' (read-only investigation), or 'ask' (prompt on mutations)."
+        ),
+    )
+    harness: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=64,
+        description=(
+            "Optional coding harness id for launch (defaults to 'atlas', Atlas's own harness)."
+        ),
+    )
+    model: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=120,
+        description="Optional model override for launch, only when explicitly requested.",
+    )
+    mode: Literal["queue", "steer", "interrupt"] = Field(
+        default="queue",
+        description=(
+            "For reply: 'queue' runs after the current turn, 'steer' injects mid-turn without "
+            "losing in-flight work, and 'interrupt' stops the active turn and starts fresh."
+        ),
+    )
+    scope: Literal["mine", "all"] = Field(
+        default="mine",
+        description="For list: 'mine' (default) shows your coding sessions; 'all' shows every one.",
+    )
+    confirm: bool = Field(
+        default=False,
+        description=(
+            "Required true for reply or stop on an Atlas Code session you did not launch, "
+            "only when the user explicitly asked you to act on that session."
+        ),
+    )
+    limit: int = Field(
+        default=20,
+        ge=1,
+        le=100,
+        description="Maximum entries to return for repos or list.",
+    )
+
+
 async def _invoke(name: str, args: JsonObject, context: ToolContext) -> str:
     if context.decision.routine_control is None:
         return tool_error("Teammate tools are unavailable on this surface.")
@@ -167,6 +261,10 @@ async def update_teammate_profile(args: JsonObject, context: ToolContext) -> str
 
 async def send_to_teammate(args: JsonObject, context: ToolContext) -> str:
     return await _invoke(SEND_TO_TEAMMATE, args, context)
+
+
+async def atlas_code(args: JsonObject, context: ToolContext) -> str:
+    return await _invoke(ATLAS_CODE, args, context)
 
 
 register(
@@ -217,5 +315,21 @@ register(
     send_to_teammate,
     namespace="atlas",
     step=("send", "a handoff to a Teammate"),
+    effects=Effects(acts=True),
+)
+
+register(
+    ATLAS_CODE,
+    schema_from_model(
+        "Delegate repository coding work to Atlas's own coding harness (Atlas Code). "
+        "Spawns a dedicated Atlas Code session that runs asynchronously in the Code bar while "
+        "you stay free to keep talking to the user, and automatically wakes you with the final "
+        "report when it finishes so you can follow up or inform the user. "
+        "Hand off the problem and desired outcome, not line-by-line edits; never poll get.",
+        AtlasCodeParams,
+    ),
+    atlas_code,
+    namespace="atlas",
+    step=("work", "with Atlas Code"),
     effects=Effects(acts=True),
 )
