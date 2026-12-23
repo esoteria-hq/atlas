@@ -29,7 +29,8 @@ def test_scroll_rejects_private_context() -> None:
     request = scroll(" PLEASE   SCROLL   up a little? ")
     assert request and (request.direction, request.amount) == ("up", 1)
     assert request.matches("Paper", "Practice")
-    assert not request.matches("Paper", "Payment")
+    # What a document is called says nothing about scrolling it.
+    assert request.matches("Paper", "Payment terms and conditions")
     assert not request.matches("Private", "Practice")
 
 
@@ -124,3 +125,74 @@ def test_one_vertical_bar_with_an_observable_horizontal_sibling() -> None:
     for change in ({"id": 10}, {"value": 0.43}):
         revised = position(WINDOW, [AREA, VERTICAL, {**CROSS, **change}])
         assert revised and revised.track != initial.track
+
+
+def _pane(key: int, x: int, width: int, value: float = 0.5, parent: int = 0) -> list[JsonObject]:
+    """A scroll area and its bar, which has the next id."""
+    area = {"x": x, "y": 40, "width": width, "height": 700}
+    return [
+        {**AREA, "id": key, "parent": parent, "frame": area},
+        {
+            **BAR,
+            "id": key + 1,
+            "parent": key,
+            "frame": {**area, "x": x + width - 16, "width": 16},
+            "value": value,
+        },
+    ]
+
+
+SIDE, PAGE = _pane(20, 0, 200), _pane(30, 200, 700)
+ROW: JsonObject = {"role": "AXRow", "id": 50, "parent": 20}
+
+
+def _area(elements: list[JsonObject], **output: object) -> int | None:
+    found = position({**WINDOW, **output}, elements)
+    return found.track.area if found else None
+
+
+def test_the_page_beside_a_sidebar_scrolls_unless_the_focus_is_in_the_sidebar() -> None:
+    both = [*SIDE, *PAGE, ROW]
+    assert _area(both) == 30
+    assert _area(both, focused=50) == 20
+    assert _area(both, focused=31) == 30
+    # A focus outside any scroll area, or one the tree doesn't list, says nothing.
+    assert _area([*both, {"role": "AXButton", "id": 60, "parent": 0}], focused=60) == 30
+    assert _area(both, focused=999) == 30
+
+
+def test_two_panes_of_a_similar_size_are_a_guess() -> None:
+    left, right = _pane(20, 0, 440), _pane(30, 440, 460)
+    assert _area([*left, *right]) is None
+    assert _area([*left, *right], focused=30) == 30
+
+
+def test_the_main_pane_is_never_swapped_for_a_smaller_one_that_can_be_measured() -> None:
+    page, bar = PAGE
+    assert _area([*SIDE, page, {**bar, "enabled": False}]) is None
+    assert _area([*SIDE, page]) is None
+
+
+def test_the_focus_inside_a_box_that_cannot_scroll_means_the_area_around_it() -> None:
+    box = {
+        **AREA,
+        "id": 40,
+        "parent": 30,
+        "frame": {"x": 300, "y": 100, "width": 200, "height": 90},
+    }
+    assert _area([*SIDE, *PAGE, box], focused=40) == 30
+
+
+def test_a_parent_loop_ends() -> None:
+    loop: list[JsonObject] = [
+        {"role": "AXGroup", "id": 70, "parent": 71},
+        {"role": "AXGroup", "id": 71, "parent": 70},
+    ]
+    assert _area([*SIDE, *PAGE, *loop], focused=70) == 30
+
+
+def test_the_scrolled_area_is_found_again_wherever_the_focus_went() -> None:
+    after = [*SIDE, *PAGE, ROW]
+    again = position({**WINDOW, "focused": 50}, after, area=30)
+    assert again and again.track.area == 30
+    assert position(WINDOW, after, area=31) is None

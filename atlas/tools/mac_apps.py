@@ -83,6 +83,8 @@ def _boolean() -> _Field:
     return _Field(bool, "true or false")
 
 
+# Between a named press's readings of an app that shows no change yet.
+_SETTLES_S = 0.3
 _PID_DESC = "The app's pid, from ListComputerApps or FindComputerApp. Required."
 _WINDOW_DESC = "A window's id from ReadComputerAppState; default the app's focused window."
 _ELEMENT_DESC = "An element's id from the app's latest ReadComputerAppState."
@@ -323,6 +325,12 @@ async def _ask(spec: _Spec, params: JsonObject, context: ToolContext) -> DeviceA
                 "named_control_scroll_read_"
             ):
                 params["check_scroll_support"] = True
+            if compose_control.READ_AGAIN in context.run_state.tool_call_id:
+                # The app may be about to show what the input changed. Only look again.
+                if await wait_a_while(context, _SETTLES_S):
+                    return tool_error("Atlas stopped waiting: the user pressed Stop.")
+                if not _check_named_target(context, params):
+                    return tool_error("The original window is no longer available.")
         device_id = desktop.device_id
         guard = _before_dispatch(context, desktop, spec.name, params)
     with authority.also_guarded(guard) if guard else nullcontext():

@@ -128,7 +128,7 @@ def test_a_different_device_error_cannot_ask_for_accessibility_in_its_message(
             mac,
             rpc,
             "apps.state",
-            "I couldn’t verify that control. Check the app before trying again.",
+            "I couldn’t read that window. I didn’t change anything.",
             "off_limits",
         )
 

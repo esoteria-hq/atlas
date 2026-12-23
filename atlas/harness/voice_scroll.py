@@ -1,6 +1,7 @@
 """A scroll is observable only on the same visible vertical track in two fresh app reads."""
 
 import math
+from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import TypeGuard, cast
 
@@ -116,24 +117,83 @@ def _axes(bars: list[JsonObject], area: int, frame: _Rect) -> tuple[_Rail, _Rail
     return vertical, horizontal
 
 
-def position(output: JsonObject, elements: list[JsonObject] | None) -> Position | None:
-    if not elements:
+def _position(output: JsonObject, elements: list[JsonObject], area: JsonObject) -> Position | None:
+    """Where `area` is scrolled to, when it and each of its bars can be told apart and measured."""
+    frame = _rect(area)
+    if area.get("enabled") is False or not frame or not _visible(output, frame):
         return None
-    areas = [e for e in elements if e.get("role") == "AXScrollArea"]
-    bars = [e for e in elements if e.get("role") == "AXScrollBar"]
-    if len(areas) != 1 or len(bars) not in (1, 2):
+    areas = {e.get("id") for e in elements if e.get("role") == "AXScrollArea"}
+    bars = [
+        e
+        for e in elements
+        if e.get("role") == "AXScrollBar"
+        and (
+            e.get("parent") == area.get("id")
+            # A bar here that belongs to no other area leaves this one's own in doubt.
+            or (e.get("parent") not in areas and not _elsewhere(e, frame))
+        )
+    ]
+    if len(bars) not in (1, 2):
         return None
-    area = areas[0]
     for element in (area, *bars):
         key = element.get("id")
         if type(key) is not int or key < 0 or sum(e.get("id") == key for e in elements) != 1:
             return None
-    frame = _rect(area)
-    if area.get("enabled") is False or not frame or not _visible(output, frame):
-        return None
     rails = _axes(bars, area["id"], frame)
     if not rails:
         return None
     vertical, horizontal = rails
     track = Track(area["id"], area.get("parent"), frame, vertical.bar, vertical.frame, horizontal)
     return Position(track, vertical.value)
+
+
+def _elsewhere(bar: JsonObject, area: _Rect) -> bool:
+    rect = _rect(bar)
+    return rect is not None and (
+        rect.x >= area.x + area.width
+        or rect.y >= area.y + area.height
+        or rect.x + rect.width <= area.x
+        or rect.y + rect.height <= area.y
+    )
+
+
+def _around_focus(output: JsonObject, elements: list[JsonObject]) -> Iterator[JsonObject]:
+    """The scroll areas holding the focused element, innermost first."""
+    by_id = {e.get("id"): e for e in elements}
+    key, seen = output.get("focused"), set[object]()
+    while key is not None and key not in seen and (element := by_id.get(key)):
+        seen.add(key)
+        if element.get("role") == "AXScrollArea":
+            yield element
+        key = element.get("parent")
+
+
+def _main(output: JsonObject, elements: list[JsonObject]) -> JsonObject | None:
+    """The one scroll area, or the one at least twice the size of any other: a page beside its
+    sidebar. Two panes of a similar size are a guess."""
+    sized = [
+        (rect.width * rect.height, index)
+        for index, e in enumerate(elements)
+        if e.get("role") == "AXScrollArea" and (rect := _rect(e)) and _visible(output, rect)
+    ]
+    sized.sort(reverse=True)
+    if not sized or (len(sized) > 1 and sized[0][0] < 2 * sized[1][0]):
+        return None
+    return elements[sized[0][1]]
+
+
+def position(
+    output: JsonObject, elements: list[JsonObject] | None, *, area: int | None = None
+) -> Position | None:
+    """The scroll area a spoken "scroll down" means, as the keyboard would: the one around the
+    focus, else the window's main one. `area` names the one already scrolled."""
+    if not elements:
+        return None
+    if area is not None:
+        found = [e for e in elements if e.get("role") == "AXScrollArea" and e.get("id") == area]
+        return _position(output, elements, found[0]) if len(found) == 1 else None
+    for around in _around_focus(output, elements):
+        if place := _position(output, elements, around):
+            return place
+    main = _main(output, elements)
+    return _position(output, elements, main) if main else None

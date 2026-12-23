@@ -9,6 +9,10 @@ from atlas.tools.toolsets import (
     USERS_SCREEN_CONTROL,
 )
 
+# In a named press's call id: look once more after a moment, as the app may still be about to show
+# what the last input changed.
+READ_AGAIN = "again_"
+
 
 def desktop(context: ToolContext, *, app: str = "") -> Device | None:
     """Only the live desktop the user pressed on. A resumed task keeps its original pin."""

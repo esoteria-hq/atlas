@@ -9,6 +9,7 @@ from tests.api.test_ws_approvals import card_of, decide
 from tests.api.test_ws_compose_picture import PICTURE
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.reviewer import blocked, review
+from tests.fakes.side_calls import is_side_call
 
 APP: Json = {
     "name": "Paper",
@@ -200,7 +201,6 @@ def test_no_blind_click(client: TestClient, rpc: Rpc, change: Json) -> None:
 @pytest.mark.parametrize(
     "after",
     [
-        {**BEFORE, "snapshot": "other"},
         {**BEFORE, "elements": [{**ITEM, "value": 1}]},
         {
             **BEFORE,
@@ -221,6 +221,49 @@ def test_bad_confirmation_never_clicks_twice(client: TestClient, rpc: Rpc, after
         mac.answer(read, after)
         reply = rpc.events_until_complete()[-1]["payload"]
         assert reply["text"] and reply["text"] != "Dark theme is checked."
+        assert mac.asks_nothing_for(0.05)
+
+
+@pytest.mark.parametrize("shows", [2, 4, None])
+def test_a_slow_app_is_read_again_and_never_clicked_again(
+    client: TestClient, rpc: Rpc, shows: int | None
+) -> None:
+    with mac_on_the_line(client, "mac_apps", device_id="here") as mac:
+        state(mac, rpc, BEFORE)
+        click = mac.next_ask()
+        assert click["method"] == "apps.click"
+        mac.answer(click, {"via": "ax_press"})
+        for reading in range(1, (shows or 4) + 1):
+            read = mac.next_ask()
+            assert read["method"] == "apps.state"
+            item = {**ITEM, "value": 1.0 if reading == shows else 0.0}
+            mac.answer(read, {**BEFORE, "snapshot": f"after-{reading}", "elements": [item]})
+        assert rpc.events_until_complete()[-1]["payload"]["text"] == (
+            "Dark theme is checked."
+            if shows
+            else "I clicked Dark theme, but it still looks unchecked. Check it before trying again."
+        )
+        assert mac.asks_nothing_for(0.05)
+
+
+@pytest.mark.parametrize("why", ["truncated", "missing", "another_app", "button_title"])
+def test_a_control_it_cannot_tell_apart_goes_to_the_model(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, why: str
+) -> None:
+    fake_openai.fallback_reply("[to read]\nMODEL", when=lambda body: not is_side_call(body))
+    with mac_on_the_line(client, "mac_apps", device_id="here") as mac:
+        if why in ("another_app", "button_title"):
+            words = (
+                "Check the Dark theme checkbox in Preview."
+                if why == "another_app"
+                else "Press the Next button."
+            )
+            screen: Json = {"app": "Paper", "title": "Order and pay", "image": PICTURE}
+            rpc.call("compose.submit", {**PRESS, "instruction": words, "screen": screen})
+        else:
+            change: Json = {"truncated": True} if why == "truncated" else {"elements": []}
+            state(mac, rpc, {**BEFORE, **change})
+        assert rpc.events_until_complete()[-1]["payload"]["text"] == "MODEL"
         assert mac.asks_nothing_for(0.05)
 
 

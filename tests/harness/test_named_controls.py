@@ -70,6 +70,14 @@ def test_private_window_and_misleading_description() -> None:
     assert find([item, {"id": 2, "role": "AXTextField"}], control) is None
 
 
+def test_a_documents_name_only_holds_a_button() -> None:
+    box, button = parse("Check the Dark theme checkbox"), parse("Press the Next button")
+    assert box and button
+    for title in ("Terms and conditions", "Order of service", "Tom and Ann"):
+        assert box.matches("View", title) and not button.matches("View", title)
+    assert not box.matches("View", "Password settings")
+
+
 @pytest.mark.parametrize("value", [None, "2", "0.0", False, True, 2.0, -1, "Off"])
 def test_unknown_never_means_unchecked(value: object) -> None:
     assert binary(value) is None

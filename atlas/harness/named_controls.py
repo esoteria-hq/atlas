@@ -50,9 +50,10 @@ class Control:
     def matches(self, app: str, title: str) -> bool:
         if self.app and self.app.casefold() != app.casefold():
             return False
-        if _PRIVATE.search(f"{app} {title} {self.label}") or _SENSITIVE.search(
-            f"{title} {self.label}"
-        ):
+        # A button does whatever its window is about. A checkbox, switch or radio button changes
+        # only itself, so a document called "Terms and conditions" says nothing against it.
+        about = f"{title} {self.label}" if self.role == "AXButton" else self.label
+        if _PRIVATE.search(f"{app} {title} {self.label}") or _SENSITIVE.search(about):
             return False
         return self.confirmation is None or (
             self.desired is not None and self.confirmation.casefold() == self.word(self.desired)
@@ -118,7 +119,7 @@ class Scroll:
     amount: int
 
     def matches(self, app: str, title: str) -> bool:
-        return not (_PRIVATE.search(f"{app} {title}") or _SENSITIVE.search(title))
+        return not _PRIVATE.search(f"{app} {title}")
 
 
 def scroll(words: str) -> Scroll | None:

@@ -126,7 +126,7 @@ def test_scroll_needs_explicit_helper_support(
 
 
 @pytest.mark.parametrize("case", ["no_window", "no_device", "non_mac"])
-def test_scroll_needs_a_bound_window(
+def test_scroll_without_a_bound_window_is_an_ordinary_press(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, case: str
 ) -> None:
     fake_openai.fallback_reply("[to read]\nModel route.", when=lambda body: not is_side_call(body))
@@ -138,7 +138,7 @@ def test_scroll_needs_a_bound_window(
     platform = "linux" if case == "non_mac" else "macos"
     with mac_on_the_line(client, "mac_apps", device_id="here", platform=platform) as mac:
         rpc.call("compose.submit", press)
-        assert answer(mac, rpc) == "The window changed or is no longer active. I stopped."
+        assert answer(mac, rpc) == "Model route."
 
 
 @pytest.mark.parametrize(
@@ -197,9 +197,6 @@ def test_abandoned_app_grant_cannot_scroll(client: TestClient, rpc: Rpc, ending:
 @pytest.mark.parametrize(
     "bad",
     [
-        {"app": {**APP, "active": False}},
-        {"app": {**APP, "bundle_id": "different.app"}},
-        {"window": {**WIN, "id": 18}},
         {"truncated": True},
         {"snapshot": ""},
         {"elements": [AREA]},
@@ -216,20 +213,71 @@ def test_abandoned_app_grant_cannot_scroll(client: TestClient, rpc: Rpc, ending:
         {"elements": [AREA, {**BAR, "frame": {**BAR["frame"], "x": 450}}]},
     ],
 )
-def test_scroll_needs_one_unambiguous_vertical_target(
-    client: TestClient, rpc: Rpc, bad: Json
+def test_scroll_leaves_an_unclear_target_to_the_model_without_guessing(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, bad: Json
 ) -> None:
+    fake_openai.fallback_reply("[to read]\nModel route.", when=lambda body: not is_side_call(body))
     with mac_on_the_line(client, "mac_apps", device_id="here") as mac:
         decide(rpc, grant(mac, rpc), "approve")
         read_state(mac, {**view(), **bad})
-        assert "verify" in answer(mac, rpc)
+        assert answer(mac, rpc) == "Model route."
+
+
+@pytest.mark.parametrize(
+    "gone",
+    [
+        {"app": {**APP, "active": False}},
+        {"app": {**APP, "bundle_id": "different.app"}},
+        {"window": {**WIN, "id": 18}},
+    ],
+)
+def test_scroll_stops_when_the_user_left_the_window(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, gone: Json
+) -> None:
+    fake_openai.fallback_reply("[to read]\nModel route.", when=lambda body: not is_side_call(body))
+    with mac_on_the_line(client, "mac_apps", device_id="here") as mac:
+        decide(rpc, grant(mac, rpc), "approve")
+        read_state(mac, {**view(), **gone})
+        assert answer(mac, rpc) == "The window changed or is no longer active. I stopped."
+
+
+@pytest.mark.parametrize("shows", [2, 4, None])
+def test_a_slow_scroll_is_read_again_and_never_sent_again(
+    client: TestClient, rpc: Rpc, shows: int | None
+) -> None:
+    with mac_on_the_line(client, "mac_apps", device_id="here") as mac:
+        mac.answer(scroll(mac, rpc), {"via": "ax"})
+        for reading in range(1, (shows or 4) + 1):
+            read_state(mac, view(f"after-{reading}", 0.6 if reading == shows else 0.4))
+        assert answer(mac, rpc) == (
+            "Scrolled down."
+            if shows
+            else "I couldn’t verify the scroll. Check the app before trying again."
+        )
+
+
+def test_the_model_keeps_a_press_it_took_over(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    def run(body: Json) -> bool:
+        return not is_side_call(body)
+
+    target = {"pid": 412, "x": 80, "y": 160, "direction": "down"}
+    fake_openai.reply(ToolCall("ScrollInComputerApp", target, call_id="scroll"), when=run)
+    fake_openai.reply("[to read]\nScrolled the list.", when=run)
+    with mac_on_the_line(client, "mac_apps", device_id="here") as mac:
+        decide(rpc, grant(mac, rpc), "approve")
+        read_state(mac, {**view(), "truncated": True})
+        request = mac.next_ask()
+        assert request["method"] == "apps.scroll" and not request["params"].get("front_only")
+        mac.answer(request, {"via": "events"})
+        assert answer(mac, rpc) == "Scrolled the list."
 
 
 @pytest.mark.parametrize(
     "after",
     [
         view("before", 0.6),
-        view("after", 0.4),
         view("after", 0.2),
         {**view("after", 0.6), "window": {**WIN, "id": 18}},
         {**view("after", 0.6), "app": {**APP, "active": False}},

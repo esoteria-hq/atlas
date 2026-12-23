@@ -11,6 +11,8 @@ from tests.api.fake_mac import FakeMac, mac_on_the_line
 from tests.api.rpc import Json, Rpc
 from tests.api.test_ws_approvals import card_of, decide
 from tests.api.test_ws_named_controls import APP, BEFORE, ITEM, PARAMS, PRESS
+from tests.fakes.fake_openai import FakeOpenAI
+from tests.fakes.side_calls import is_side_call
 
 WORDS = "Turn on the dark theme checkbox, then turn off the music checkbox."
 OTHER: Json = {
@@ -109,7 +111,10 @@ def test_only_needed_clicks_get_distinct_reviews(
 @pytest.mark.parametrize(
     "bad", ["missing", "ambiguous", "disabled", "mixed", "same_element", "sensitive"]
 )
-def test_check_both_targets_before_the_first_click(client: TestClient, rpc: Rpc, bad: str) -> None:
+def test_check_both_targets_before_the_first_click(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, bad: str
+) -> None:
+    fake_openai.fallback_reply("[to read]\nMODEL", when=lambda body: not is_side_call(body))
     with mac_on_the_line(client, "mac_apps", device_id="here") as mac:
         data = screen("start", 0, 1)
         elements = data["elements"]
@@ -128,13 +133,13 @@ def test_check_both_targets_before_the_first_click(client: TestClient, rpc: Rpc,
             elements[1]["description"] = "Allow access"
         grant_pair(mac, rpc, data)
         result = rpc.events_until_complete()[-1]["payload"]
-        assert "verify" in result["text"] and not result["to_type"]
+        assert result["text"] == "MODEL" and not result["to_type"]
         assert mac.asks_nothing_for(0.1)
 
 
 @pytest.mark.parametrize(
     "bad",
-    ["stale", "not_changed", "other_changed", "focus", "moved", "renamed", "lost", "duplicate"],
+    ["stale", "other_changed", "focus", "moved", "renamed", "lost", "duplicate"],
 )
 def test_invalid_readback_ends_the_plan(client: TestClient, rpc: Rpc, bad: str) -> None:
     with mac_on_the_line(client, "mac_apps", device_id="here") as mac:
@@ -142,8 +147,6 @@ def test_invalid_readback_ends_the_plan(client: TestClient, rpc: Rpc, bad: str) 
         data = screen("middle", 1, 1)
         if bad == "stale":
             data["snapshot"] = "start"
-        elif bad == "not_changed":
-            data["elements"][0]["value"] = 0
         elif bad == "other_changed":
             data["elements"][1]["value"] = 0
         elif bad == "focus":
@@ -195,17 +198,46 @@ def test_new_snapshot_renumbers_elements(client: TestClient, rpc: Rpc) -> None:
         assert mac.asks_nothing_for(0.05)
 
 
+@pytest.mark.parametrize("shows", [3, None])
+def test_a_slow_first_change_is_read_again_before_the_second_click(
+    client: TestClient, rpc: Rpc, shows: int | None
+) -> None:
+    with mac_on_the_line(client, "mac_apps", device_id="here") as mac:
+        grant_pair(mac, rpc, screen("start", 0, 1))
+        approve_one(mac, rpc, "Dark theme", "start", 6, screen("slow-1", 0, 1))
+        for reading in range(2, (shows or 4) + 1):
+            read_state(mac, screen(f"slow-{reading}", int(reading == shows), 1))
+        if shows:
+            approve_one(mac, rpc, "Music", "slow-3", 8, screen("late", 1, 1))
+            read_state(mac, screen("end", 1, 0))
+        text = rpc.events_until_complete()[-1]["payload"]["text"]
+        assert text == (
+            DONE
+            if shows
+            else "I clicked Dark theme, but it still looks unchecked. Check it before trying again."
+        )
+        assert mac.asks_nothing_for(0.1)
+
+
 @pytest.mark.parametrize(
-    "instruction", [WORDS, "Check Dark theme checkbox and check Music checkbox."]
+    ("instruction", "said"),
+    [
+        (WORDS, "MODEL"),
+        (
+            "Check Dark theme checkbox and check Music checkbox.",
+            "I couldn’t verify both instructions. I left the controls alone.",
+        ),
+    ],
 )
 def test_two_targets_without_window_never_guess(
-    client: TestClient, rpc: Rpc, instruction: str
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, instruction: str, said: str
 ) -> None:
+    fake_openai.fallback_reply("[to read]\nMODEL", when=lambda body: not is_side_call(body))
     with mac_on_the_line(client, "mac_apps", device_id="here") as mac:
         req = {k: v for k, v in PRESS.items() if k != "front_window"}
         rpc.call("compose.submit", {**req, "instruction": instruction})
         result = rpc.events_until_complete()[-1]["payload"]
-        assert any(text in result["text"] for text in ["I stopped", "I left the controls alone"])
+        assert result["text"] == said
         assert not result["to_type"] and mac.asks_nothing_for(0.05)
 
 
