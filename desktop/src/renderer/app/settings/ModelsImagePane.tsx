@@ -125,7 +125,7 @@ function ImageProviderRow({
             {connected
               ? currentModel
               : model.provider.sign_in
-                ? `Sign in or paste a key, ${model.price}`
+                ? `Sign in or paste a key · ${model.price}`
                 : "Select model & API key"}
           </span>
         </span>

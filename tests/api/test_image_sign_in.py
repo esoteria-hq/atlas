@@ -340,6 +340,7 @@ def test_with_no_credit_atlas_draws_and_says_where_to_add_it(
 
     assert "call DrawPicture" in drawn.result["message"]
     assert words in drawn.result["message"]
+    assert ", so Atlas drew this one itself. " in drawn.result["message"]
     assert at in drawn.result["message"]
     shown = rpc.call("image.get", {})["credit"]
     assert (words in shown["said"], shown["at"]) == (True, at)

@@ -147,8 +147,9 @@ def _without_credit(
     where = f"{right.key} at {right.at}"
     if text(args, "made_by") == "image_model" or not _can_draw(context):
         return tool_error(f"{failed} No picture was made. {where}.")
+    short = str(failed).removesuffix(".")
     tell = (
-        f"Tell the user in one line, with the link: {failed} You're drawing this one yourself. "
+        f"Tell the user in one line, with the link: {short}, so Atlas drew this one itself. "
         f"{where}."
     )
     return json.dumps({"message": f"{DRAW_IT} {tell}"}, ensure_ascii=False)

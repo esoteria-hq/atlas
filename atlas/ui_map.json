@@ -1001,7 +1001,7 @@
           "anchor": "image-providers",
           "label": "Providers",
           "path": "Settings › Models › Image › Providers",
-          "about": "Image generation providers (OpenAI, Gemini, xAI, FLUX, OpenRouter) with selectable or custom model IDs.",
+          "about": "Image generation providers (OpenAI, Gemini, xAI, FLUX, OpenRouter) with selectable or custom model IDs, each on a pasted key; OpenRouter also connects by signing in, with no key to copy.",
           "link": "#atlas/settings/model/image-providers",
           "source": "settings/ModelsImagePane.tsx"
         }

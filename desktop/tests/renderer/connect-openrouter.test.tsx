@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ModelSetupCard } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { APPROVAL_PAGE, NO_CREDIT_YET } from "./fake-image";
-import { openMake } from "./make-world";
+import { makeTask, openMake } from "./make-world";
 import { openMainWindow, railTo } from "./open-main-window";
 import { engineDoes, openSessionPage } from "./open-session";
 
@@ -45,7 +45,7 @@ describe("connecting OpenRouter from Make", () => {
 
     const waits = within(await screen.findByRole("dialog", { name: "Waiting for OpenRouter" }));
     expect(openSignIn).toHaveBeenCalledExactlyOnceWith(APPROVAL_PAGE);
-    expect(waits.getByText(/It calls Atlas localhost:8700/)).toBeVisible();
+    expect(waits.getByText(/shows Atlas as localhost:8700/)).toBeVisible();
 
     engine.image.approved();
     await comesBack();
@@ -78,6 +78,25 @@ describe("connecting OpenRouter from Make", () => {
 
     await waitFor(() => expect(screen.queryByText(new RegExp(NO_CREDIT_YET.said))).toBeNull());
   });
+
+  it.each(["its turn ends", "it lands"])(
+    "says a picture was drawn for want of credit once %s",
+    async (when) => {
+      const engine = drawing();
+      engine.image.approved();
+      const { user } = await makeAPicture(engine);
+      await user.type(screen.getByRole("textbox", { name: "Say what to make" }), "A fox{Enter}");
+      const run = await engine.nextRun();
+      const said = "OpenRouter was out of credit for your last picture, so Atlas drew it itself.";
+      engine.image.credit = { ...NO_CREDIT_YET, said, watch: false };
+
+      if (when === "its turn ends") makeTask(engine, run.sessionId, "completed");
+      await act(() => vi.advanceTimersByTimeAsync(when === "its turn ends" ? 1_100 : 3_100));
+
+      expect(await screen.findByText(new RegExp(said), undefined, { timeout: 500 })).toBeVisible();
+      expect(screen.getByRole("button", { name: "Add credit" })).toBeVisible();
+    },
+  );
 
   it("says why when the user says no, and asks again from there", async () => {
     const engine = drawing();
@@ -168,6 +187,14 @@ it("connects from a chat's Image model card, where pasting a key still works", a
   await user.click(screen.getByRole("button", { name: "Continue to OpenRouter" }));
 
   expect(await screen.findByRole("dialog", { name: "Waiting for OpenRouter" })).toBeVisible();
+
+  // The card says it from here, and the chat carries on under it.
+  engine.image.approved();
+  await engineDoes(() =>
+    engine.modelSetupCards.settled("model-card-1", "OpenRouter · google/gemini-nano-banana-2.1"),
+  );
+  expect(await screen.findByRole("region", { name: "Image model ready" })).toBeVisible();
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 it("signs in from OpenRouter's row in Settings › Image, beside its key field", async () => {

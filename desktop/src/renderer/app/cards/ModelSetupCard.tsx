@@ -249,7 +249,7 @@ export function ModelSetupCardInChat({ card }: { card: ModelSetupCard }) {
           </div>
         </form>
       )}
-      {connecting}
+      {waiting && connecting}
     </section>
   );
 }

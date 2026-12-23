@@ -107,8 +107,8 @@ class ImageSignIn:
                 f"card, before tax, buys ${KEY_LIMIT_USD}: about {pictures} pictures."
             ),
             asks=(
-                f"To let Atlas use your account. Its ${KEY_LIMIT_USD} limit is filled in, and you "
-                "can change it there."
+                f"To let Atlas use your account, up to a ${KEY_LIMIT_USD} limit you can change "
+                "there."
             ),
         )
 

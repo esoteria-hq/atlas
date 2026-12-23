@@ -67,7 +67,7 @@ function ConnectOpenRouter({ onClose }: { onClose: () => void }) {
 
   const trouble = failed ?? signIn.problem;
   const alert = trouble && (
-    <p role="alert" className="m-0 text-meta text-ink">
+    <p role="alert" className="m-0 text-body text-ink">
       {trouble}
     </p>
   );
@@ -88,15 +88,18 @@ function ConnectOpenRouter({ onClose }: { onClose: () => void }) {
           </>
         }
       >
-        <p className="m-0 flex items-start gap-2.5 text-body">
-          <WorkingDots />
-          <span className="min-w-0">
-            Press Authorize on the page in your browser.
-            {shownAs && ` It calls Atlas ${shownAs}, Atlas's own address.`}
+        <div className="flex items-start gap-2.5 text-body">
+          <span className="flex h-[1.55em] flex-none items-center">
+            <WorkingDots />
           </span>
-        </p>
+          <p className="m-0 min-w-0">
+            Press Authorize on the page in your browser.
+            {shownAs && ` It shows Atlas as ${shownAs}, which is Atlas's own address.`}
+          </p>
+        </div>
         <p className="m-0 text-meta text-ink-3">
-          New to {name}? Make an account first; its page comes back to this one.
+          New to {name}? It asks you to make an account first. If the page to authorize Atlas
+          doesn't come after that, open it again from here.
         </p>
         {alert}
       </Modal>
@@ -123,11 +126,12 @@ function ConnectOpenRouter({ onClose }: { onClose: () => void }) {
         </>
       }
     >
-      <p className="m-0 text-body">
-        {name} opens in your browser and makes Atlas a key, so there is none to copy.
-      </p>
+      {alert || (
+        <p className="m-0 text-body">
+          {name} opens in your browser and makes Atlas a key, so there is none to copy.
+        </p>
+      )}
       <Kv rows={facts} />
-      {alert}
     </Modal>
   );
 }
