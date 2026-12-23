@@ -197,6 +197,31 @@ it("connects from a chat's Image model card, where pasting a key still works", a
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
+it.each([
+  ["image", "Connect OpenRouter", false],
+  ["audio", "Set up", true],
+] as const)(
+  "says all of why the %s card is there beside its keys",
+  async (capability, key, cut) => {
+    const engine = new FakeEngine();
+    const { user, messageBox } = await openSessionPage(engine);
+    await user.type(messageBox(), "Make me a poster{Enter}");
+    const run = await engine.nextRun();
+    const why = "to make the hero photograph for your spring dinner invitation";
+    await engineDoes(() => {
+      run.toolStart("call-img-1", "GenerateImage", { description: "poster" });
+      run.toolComplete("call-img-1", "GenerateImage", true, "Setup card shown.");
+      engine.modelSetupCards.ask({ ...CARD, capability, why, session_id: run.sessionId });
+      run.complete("That needs a model.");
+    });
+
+    await screen.findByRole("button", { name: key });
+
+    // With one key beside it the line stays one line, its words in full on hover.
+    expect(screen.getByText(why).classList.contains("truncate")).toBe(cut);
+  },
+);
+
 it("signs in from OpenRouter's row in Settings › Image, beside its key field", async () => {
   const engine = new FakeEngine();
   const { user, openSignIn } = await openMainWindow({ engine });
