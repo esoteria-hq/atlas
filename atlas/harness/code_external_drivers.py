@@ -10,32 +10,14 @@ from dataclasses import dataclass, field, replace
 from typing import Literal, Protocol, cast
 
 from atlas.config_coding_agents import CodeHarnessDescriptor
+from atlas.harness import code_external_acp as acp
 from atlas.harness.code_external_acp import (
-    ACP_CLIENT_INFO,
-    ACP_INIT,
-    ACP_MODEL,
-    ACP_SESS,
-    ACP_TURN,
     AcpMcpServer,
-    AcpMcpTransport,
-    AcpPermissionDecision,
-    AcpPermissionKind,
-    AcpPermissionOption,
     PermissionRequestEvent,
-    acp_after_session_messages,
-    acp_mcp_servers_payload,
-    acp_open_session_message,
-    acp_output_delta,
-    acp_output_text,
-    acp_permission_action,
     acp_permission_response,
-    acp_session_update_fields,
-    acp_unsupported_method_error,
-    is_readonly_acp_tool,
-    is_terminal_acp_status,
-    rpc_error_text,
-    rpc_message,
 )
+from atlas.harness.code_external_acp import AcpPermissionOption as AcpPermissionOption
+from atlas.harness.code_external_acp import acp_mcp_servers_payload as acp_mcp_servers_payload
 from atlas.harness.code_program_json import (
     JsonObject,
     as_dict,
@@ -56,8 +38,8 @@ _TOOL_ALIASES: dict[str, str] = {
         ("CodeRead", "read read_file view_file coderead"),
         (
             "CodeEdit",
-            "edit multiedit multi_edit apply_patch file_change str_replace str_replace_editor "
-            "codeedit",
+            "edit multiedit multi_edit apply_patch file_change "
+            "str_replace str_replace_editor codeedit",
         ),
         ("CodeWrite", "write write_file create_file codewrite"),
         ("CodeGrep", "grep search grep_search ripgrep codegrep"),
@@ -178,6 +160,8 @@ class DriverParser(Protocol):
 
     def feed_line(self, line: str) -> list[DriverEvent] | None: ...
     def cancel_messages(self) -> list[JsonObject]: ...
+    def can_steer(self) -> bool: ...
+    def followup_messages(self, prompt: str) -> list[JsonObject]: ...
 
 
 def _failed(error: str) -> TurnDoneEvent:
@@ -265,8 +249,14 @@ def _build_tool_end(
         )
         stored = json.dumps({key: count, "output": raw_output[:4000]}, ensure_ascii=False)
         summary = f"Found {count} {unit}{'' if count == 1 else suf}" if ok else "Search failed"
-        det: JsonObject = {"kind": "search", "match_count": count}
-        return ToolEndEvent(cid, name, ok, summary, detail=det, stored_output=stored)
+        return ToolEndEvent(
+            cid,
+            name,
+            ok,
+            summary,
+            detail={"kind": "search", "match_count": count},
+            stored_output=stored,
+        )
     if name == "CodeShell":
         code = exit_code if exit_code is not None else (0 if ok else 1)
         tail = (
@@ -276,9 +266,14 @@ def _build_tool_end(
         )
         payload: JsonObject = {"output": tail, "exit_code": code, "sandboxed": False}
         summary = "Ran command" if ok and code == 0 else f"Command exited {code}"
-        stored = json.dumps(payload, ensure_ascii=False)
-        det = {"kind": "shell", **payload}
-        return ToolEndEvent(cid, name, ok, summary, detail=det, stored_output=stored)
+        return ToolEndEvent(
+            cid,
+            name,
+            ok,
+            summary,
+            detail={"kind": "shell", **payload},
+            stored_output=json.dumps(payload, ensure_ascii=False),
+        )
     return ToolEndEvent(
         cid, name, ok, f"Completed {name}" if ok else f"{name} failed", stored_output=raw_output
     )
@@ -291,6 +286,12 @@ class _BaseParser:
 
     def cancel_messages(self) -> list[JsonObject]:
         return []
+
+    def can_steer(self) -> bool:
+        return False
+
+    def followup_messages(self, prompt: str) -> list[JsonObject]:
+        return [] if prompt else []
 
     def _next_id(self, prefix: str) -> str:
         self._seq += 1
@@ -307,8 +308,7 @@ class _BaseParser:
         return started
 
     def _dispatch(self, line: str, handlers: dict[str, _Handler]) -> list[DriverEvent] | None:
-        obj = parse_object(line)
-        if obj is None:
+        if (obj := parse_object(line)) is None:
             return None
         handler = handlers.get(text_at(obj, "type"))
         return handler(obj) if handler is not None else []
@@ -327,17 +327,18 @@ class _ClaudeCodeParser(_BaseParser):
         self._resets_at: float | None = None
 
     def feed_line(self, line: str) -> list[DriverEvent] | None:
-        return self._dispatch(
-            line,
-            {
-                "system": self._system_event,
-                "stream_event": self._stream_event,
-                "assistant": self._assistant_message,
-                "user": self._user_message,
-                "result": self._result_event,
-                "rate_limit_event": self._limit_event,
-            },
-        )
+        return self._dispatch(line, self._handlers)
+
+    @property
+    def _handlers(self) -> dict[str, _Handler]:
+        return {
+            "system": self._system_event,
+            "stream_event": self._stream_event,
+            "assistant": self._assistant_message,
+            "user": self._user_message,
+            "result": self._result_event,
+            "rate_limit_event": self._limit_event,
+        }
 
     def _limit_event(self, obj: JsonObject) -> list[DriverEvent]:
         info = as_dict(obj.get("rate_limit_info")) or {}
@@ -347,12 +348,10 @@ class _ClaudeCodeParser(_BaseParser):
         return []
 
     def _system_event(self, obj: JsonObject) -> list[DriverEvent]:
-        sid = text_at(obj, "session_id")
-        return [SessionCaptured(sid)] if sid else []
+        return [SessionCaptured(sid)] if (sid := text_at(obj, "session_id")) else []
 
     def _stream_event(self, obj: JsonObject) -> list[DriverEvent]:
-        event = as_dict(obj.get("event"))
-        if event is None:
+        if (event := as_dict(obj.get("event"))) is None:
             return []
         if event.get("type") == "message_start":
             self._streamed_text = self._streamed_thinking = False
@@ -360,14 +359,13 @@ class _ClaudeCodeParser(_BaseParser):
         delta = as_dict(event.get("delta")) if event.get("type") == "content_block_delta" else None
         if delta is None:
             return []
-        out: list[DriverEvent] = []
         if delta.get("type") == "text_delta" and (text := text_at(delta, "text")):
             self._streamed_text = self._any_text = True
-            out.append(TextEvent(text))
-        elif delta.get("type") == "thinking_delta" and (thought := text_at(delta, "thinking")):
+            return [TextEvent(text)]
+        if delta.get("type") == "thinking_delta" and (thought := text_at(delta, "thinking")):
             self._streamed_thinking = True
-            out.append(ThoughtEvent(thought))
-        return out
+            return [ThoughtEvent(thought)]
+        return []
 
     def _blocks(self, obj: JsonObject) -> list[JsonObject]:
         msg = as_dict(obj.get("message"))
@@ -394,25 +392,31 @@ class _ClaudeCodeParser(_BaseParser):
         return out
 
     def _user_message(self, obj: JsonObject) -> list[DriverEvent]:
-        out: list[DriverEvent] = []
-        for block in self._blocks(obj):
-            if block.get("type") == "tool_result":
-                cid = text_at(block, "tool_use_id")
-                ok, raw = not bool(block.get("is_error")), text_in(block.get("content"))
-                out.append(self._finish_tool(cid, "tool", ok=ok, raw_output=raw))
-        return out
+        return [
+            self._finish_tool(
+                text_at(b, "tool_use_id"),
+                "tool",
+                ok=not bool(b.get("is_error")),
+                raw_output=text_in(b.get("content")),
+            )
+            for b in self._blocks(obj)
+            if b.get("type") == "tool_result"
+        ]
 
     def _result_event(self, obj: JsonObject) -> list[DriverEvent]:
-        out: list[DriverEvent] = []
-        if sid := text_at(obj, "session_id"):
-            out.append(SessionCaptured(sid))
+        out: list[DriverEvent] = (
+            [SessionCaptured(sid)] if (sid := text_at(obj, "session_id")) else []
+        )
         result_text = text_at(obj, "result")
         if obj.get("is_error"):
             failed = _failed(result_text or "Claude Code reported an error.")
             out.append(replace(failed, resets_at=self._resets_at))
         else:
-            fallback = result_text if (result_text and not self._any_text) else ""
-            out.append(TurnDoneEvent(fallback_text=fallback))
+            out.append(
+                TurnDoneEvent(
+                    fallback_text=result_text if (result_text and not self._any_text) else ""
+                )
+            )
         return out
 
 
@@ -424,48 +428,41 @@ class _CodexParser(_BaseParser):
         self._reasoned: set[str] = set()
 
     def feed_line(self, line: str) -> list[DriverEvent] | None:
-        obj = parse_object(line)
-        if obj is None:
+        if (obj := parse_object(line)) is None:
             return None
         kind = text_at(obj, "type")
         if kind == "thread.started":
-            tid = text_at(obj, "thread_id")
-            return [SessionCaptured(tid)] if tid else []
+            return [SessionCaptured(tid)] if (tid := text_at(obj, "thread_id")) else []
         if kind in {"item.started", "item.updated", "item.completed"}:
             item = as_dict(obj.get("item"))
             return self._item_event(kind, item) if item is not None else []
         if kind == "turn.completed":
             return [TurnDoneEvent()]
         if kind in {"turn.failed", "error"}:
-            err_dict = as_dict(obj.get("error"))
-            raw_msg: object = (
-                err_dict.get("message") if err_dict else (obj.get("message") or obj.get("error"))
-            )
-            return [_failed(str(raw_msg or "Codex reported an error."))]
+            err = as_dict(obj.get("error"))
+            raw = err.get("message") if err else (obj.get("message") or obj.get("error"))
+            return [_failed(str(raw or "Codex reported an error."))]
         return []
 
     def _item_event(self, ev_type: str, item: JsonObject) -> list[DriverEvent]:
         item_id = text_at(item, "id") or self._next_id("codex-item")
         itype, completed = text_at(item, "type"), ev_type == "item.completed"
-        out: list[DriverEvent] = []
         if itype == "reasoning":
-            text = text_at(item, "text")
-            if text and item_id not in self._reasoned:
+            if (text := text_at(item, "text")) and item_id not in self._reasoned:
                 self._reasoned.add(item_id)
-                out.append(ThoughtEvent(text))
+                return [ThoughtEvent(text)]
         elif itype == "agent_message":
-            text = text_at(item, "text")
-            prev = self._msg_len.get(item_id, 0)
+            text, prev = text_at(item, "text"), self._msg_len.get(item_id, 0)
             if len(text) > prev:
                 self._msg_len[item_id] = len(text)
-                out.append(TextEvent(text[prev:]))
+                return [TextEvent(text[prev:])]
         elif itype == "command_execution":
-            out = self._command_item(item_id, item, completed=completed)
+            return self._command_item(item_id, item, completed=completed)
         elif itype == "file_change":
-            out = self._file_change_item(item_id, item, completed=completed)
+            return self._file_change_item(item_id, item, completed=completed)
         elif itype in {"mcp_tool_call", "web_search"}:
-            out = self._generic_item(item_id, itype, item, completed=completed)
-        return out
+            return self._generic_item(item_id, itype, item, completed=completed)
+        return []
 
     def _command_item(
         self, item_id: str, item: JsonObject, *, completed: bool
@@ -523,9 +520,20 @@ class _PiParser(_BaseParser):
     def __init__(self) -> None:
         super().__init__()
         self._streamed_text = False
+        self._prompt_seq = 1
+        self._abort_seq = 0
+
+    def can_steer(self) -> bool:
+        return True
 
     def cancel_messages(self) -> list[JsonObject]:
-        return [{"id": "a-1", "type": "abort"}]
+        self._abort_seq += 1
+        return [{"id": f"a-{self._abort_seq}", "type": "abort"}]
+
+    def followup_messages(self, prompt: str) -> list[JsonObject]:
+        self._streamed_text = False
+        self._prompt_seq += 1
+        return [{"id": f"p-{self._prompt_seq}", "type": "prompt", "message": prompt}]
 
     def feed_line(self, line: str) -> list[DriverEvent] | None:
         return self._dispatch(
@@ -551,8 +559,7 @@ class _PiParser(_BaseParser):
         return [] if obj.get("willRetry") else [TurnDoneEvent()]
 
     def _session_event(self, obj: JsonObject) -> list[DriverEvent]:
-        sid = text_at(obj, "id")
-        return [SessionCaptured(sid)] if sid else []
+        return [SessionCaptured(sid)] if (sid := text_at(obj, "id")) else []
 
     def _message_update(self, obj: JsonObject) -> list[DriverEvent]:
         ame = as_dict(obj.get("assistantMessageEvent"))
@@ -567,8 +574,7 @@ class _PiParser(_BaseParser):
     def _tool_start(self, obj: JsonObject) -> list[DriverEvent]:
         cid = text_at(obj, "toolCallId") or self._next_id("pi-call")
         raw_name = text_at(obj, "toolName") or text_at(obj, "tool") or "tool"
-        started = self._start_tool(cid, raw_name, obj.get("args"))
-        return [started] if started is not None else []
+        return [s] if (s := self._start_tool(cid, raw_name, obj.get("args"))) else []
 
     def _tool_update(self, obj: JsonObject) -> list[DriverEvent]:
         cid = text_at(obj, "toolCallId")
@@ -600,11 +606,27 @@ class _AcpParser(_BaseParser):
         self._session_id: str | None = None
         self._loading = False
         self._outputs: dict[str, str] = {}
+        self._turn_seq = 1
+        self._active_turn_id = acp.ACP_TURN
+
+    def can_steer(self) -> bool:
+        return self._session_id is not None
 
     def cancel_messages(self) -> list[JsonObject]:
         if not self._session_id:
             return []
-        return [rpc_message("session/cancel", {"sessionId": self._session_id})]
+        return [acp.rpc_message("session/cancel", {"sessionId": self._session_id})]
+
+    def followup_messages(self, prompt: str) -> list[JsonObject]:
+        if not self._session_id:
+            return []
+        self._turn_seq += 1
+        self._active_turn_id = f"turn-{self._turn_seq}"
+        body: JsonObject = {
+            "sessionId": self._session_id,
+            "prompt": [{"type": "text", "text": prompt}],
+        }
+        return [acp.rpc_message("session/prompt", body, self._active_turn_id)]
 
     def feed_line(self, line: str) -> list[DriverEvent] | None:
         obj = parse_object(line)
@@ -619,25 +641,23 @@ class _AcpParser(_BaseParser):
     def _rpc_response(self, obj: JsonObject) -> list[DriverEvent]:
         req_id = obj.get("id")
         if "error" in obj:
-            if req_id == ACP_MODEL:
+            if req_id == acp.ACP_MODEL:
                 return []
-            failed = _failed(rpc_error_text(obj["error"]))
-            resuming = req_id == ACP_SESS and self._loading
+            failed = _failed(acp.rpc_error_text(obj["error"]))
+            resuming = req_id == acp.ACP_SESS and self._loading
             return [replace(failed, refusal=failed.refusal or "lost") if resuming else failed]
         result = as_dict(obj.get("result")) or {}
-        if req_id == ACP_INIT:
+        if req_id == acp.ACP_INIT:
             return [self._open_session(as_dict(result.get("agentCapabilities")) or {})]
-        if req_id == ACP_SESS:
+        if req_id == acp.ACP_SESS:
             return self._after_session(result)
-        return (
-            [TurnDoneEvent(cancelled=text_at(result, "stopReason") == "cancelled")]
-            if req_id == ACP_TURN
-            else []
-        )
+        if req_id == self._active_turn_id:
+            return [TurnDoneEvent(cancelled=text_at(result, "stopReason") == "cancelled")]
+        return []
 
     def _open_session(self, caps: JsonObject) -> DriverEvent:
         """The program's own conversation of the chat, or a new one."""
-        msg, loading = acp_open_session_message(
+        msg, loading = acp.acp_open_session_message(
             self._cfg.workspace_root, self._cfg.mcp_servers, self._cfg.external_session_id, caps
         )
         if msg is None:
@@ -653,22 +673,23 @@ class _AcpParser(_BaseParser):
         model = self._cfg.model_override or self._cfg.descriptor.default_model
         return [
             SessionCaptured(sid),
-            *(StdinWrite(m) for m in acp_after_session_messages(sid, model, self._cfg.prompt)),
+            *(StdinWrite(m) for m in acp.acp_after_session_messages(sid, model, self._cfg.prompt)),
         ]
 
     def _agent_request(self, obj: JsonObject) -> list[DriverEvent]:
-        req_id = obj["id"]
         if obj.get("method") == "session/request_permission":
-            return self._permission_request(req_id, obj.get("params"))
-        return [StdinWrite(acp_unsupported_method_error(req_id))]
+            return self._permission_request(obj["id"], obj.get("params"))
+        return [StdinWrite(acp.acp_unsupported_method_error(obj["id"]))]
 
     def _permission_request(self, req_id: object, raw_params: object) -> list[DriverEvent]:
-        immediate, options, tc = acp_permission_action(req_id, raw_params, self._cfg.approval_mode)
+        immediate, options, tc = acp.acp_permission_action(
+            req_id, raw_params, self._cfg.approval_mode
+        )
         if immediate is not None:
             return [StdinWrite(immediate)]
         tc_kind, tc_title = text_at(tc or {}, "kind").lower(), text_at(tc or {}, "title")
         tc_name = canonical_tool_name(tc_title, tool_kind=tc_kind)
-        if is_readonly_acp_tool(tc_kind, tc_name):
+        if acp.is_readonly_acp_tool(tc_kind, tc_name):
             return [StdinWrite(acp_permission_response(req_id, options, "allow_once"))]
         tc_id = text_at(tc or {}, "toolCallId") or self._next_id("acp-perm")
         tc_args = normalize_tool_arguments(tc_name, (tc or {}).get("rawInput"))
@@ -680,17 +701,14 @@ class _AcpParser(_BaseParser):
 
     def _session_update(self, obj: JsonObject) -> list[DriverEvent]:
         # `session/load` plays the old conversation back before it answers; the chat has it already.
-        parsed = acp_session_update_fields(obj) if self._session_id is not None else None
+        parsed = acp.acp_session_update_fields(obj) if self._session_id is not None else None
         if parsed is None:
             return []
         kind, update = parsed
         if kind in {"agent_thought_chunk", "agent_message_chunk"}:
             text = text_in(update.get("content") or update.get("text"))
-            return (
-                [ThoughtEvent(text) if kind == "agent_thought_chunk" else TextEvent(text)]
-                if text
-                else []
-            )
+            cls = ThoughtEvent if kind == "agent_thought_chunk" else TextEvent
+            return [cls(text)] if text else []
         if kind == "tool_call":
             return self._acp_tool_call(update)
         return self._acp_tool_update(update) if kind == "tool_call_update" else []
@@ -701,10 +719,10 @@ class _AcpParser(_BaseParser):
         started = self._start_tool(
             cid, raw_name, update.get("rawInput"), tool_kind=text_at(update, "kind")
         )
-        output = acp_output_text(update)
+        output = acp.acp_output_text(update)
         self._outputs[cid] = output
         out: list[DriverEvent] = [started] if started is not None else []
-        if is_terminal_acp_status(status := text_at(update, "status")):
+        if acp.is_terminal_acp_status(status := text_at(update, "status")):
             self._outputs.pop(cid, None)
             out.append(
                 self._finish_tool(cid, raw_name, ok=status == "completed", raw_output=output)
@@ -716,10 +734,12 @@ class _AcpParser(_BaseParser):
         if cid not in self._pending:
             return []
         status = text_at(update, "status")
-        prev, delta = acp_output_delta(self._outputs.get(cid, ""), acp_output_text(update), status)
+        prev, delta = acp.acp_output_delta(
+            self._outputs.get(cid, ""), acp.acp_output_text(update), status
+        )
         self._outputs[cid] = prev
         out: list[DriverEvent] = [ToolDeltaEvent(cid, delta, "stdout")] if delta else []
-        if is_terminal_acp_status(status):
+        if acp.is_terminal_acp_status(status):
             self._outputs.pop(cid, None)
             out.append(self._finish_tool(cid, "tool", ok=status == "completed", raw_output=prev))
         return out
@@ -763,37 +783,14 @@ def build_driver(cfg: TurnLaunchConfig) -> tuple[LaunchSpec, DriverParser]:
         opts = (*_opt("--session", cfg.external_session_id), *_opt("--model", cfg.model_override))
         # Use RPC mode over stdin so long handover prompts never hit OS ARG_MAX or appear in argv.
         cmd: JsonObject = {"id": "p-1", "type": "prompt", "message": cfg.prompt}
-        argv = (cfg.binary, "--mode", "rpc", *opts, *tools)
-        return LaunchSpec(argv=argv, initial_stdin=(cmd,), keep_stdin_open=True), _PiParser()
+        return LaunchSpec(
+            argv=(cfg.binary, "--mode", "rpc", *opts, *tools),
+            initial_stdin=(cmd,),
+            keep_stdin_open=True,
+        ), _PiParser()
     if kind == "acp":
-        init = rpc_message("initialize", ACP_CLIENT_INFO, ACP_INIT)
-        argv = (cfg.binary, *cfg.descriptor.args)
-        return LaunchSpec(argv=argv, initial_stdin=(init,), keep_stdin_open=True), _AcpParser(cfg)
+        init = acp.rpc_message("initialize", acp.ACP_CLIENT_INFO, acp.ACP_INIT)
+        return LaunchSpec(
+            argv=(cfg.binary, *cfg.descriptor.args), initial_stdin=(init,), keep_stdin_open=True
+        ), _AcpParser(cfg)
     raise ValueError(f"External driver requested for non-external harness {cfg.descriptor.id!r}")
-
-
-__all__ = [
-    "AcpMcpServer",
-    "AcpMcpTransport",
-    "AcpPermissionDecision",
-    "AcpPermissionKind",
-    "AcpPermissionOption",
-    "DriverEvent",
-    "DriverParser",
-    "LaunchSpec",
-    "PermissionRequestEvent",
-    "SessionCaptured",
-    "StdinWrite",
-    "TextEvent",
-    "ThoughtEvent",
-    "ToolBeginEvent",
-    "ToolDeltaEvent",
-    "ToolEndEvent",
-    "TurnDoneEvent",
-    "TurnLaunchConfig",
-    "acp_mcp_servers_payload",
-    "acp_permission_response",
-    "build_driver",
-    "canonical_tool_name",
-    "normalize_tool_arguments",
-]

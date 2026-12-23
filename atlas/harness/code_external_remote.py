@@ -8,11 +8,15 @@ import json
 import sqlite3
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
+from datetime import datetime
 from typing import Protocol, cast
 
 from atlas.card_kinds import AUTO_REVIEW_CARD
+from atlas.config import calendar_timezone
 from atlas.config_coding_agents import CodeHarnessDescriptor
+from atlas.harness import sent_pictures
+from atlas.harness.code_advisor import CodeAdvisorCallable
 from atlas.harness.code_external_acp import (
     AcpMcpServer,
     AcpPermissionDecision,
@@ -21,19 +25,31 @@ from atlas.harness.code_external_acp import (
 )
 from atlas.harness.code_external_drivers import (
     DriverParser,
+    ToolBeginEvent,
+    ToolEndEvent,
     TurnLaunchConfig,
     build_driver,
 )
 from atlas.harness.code_program_json import JsonObject
-from atlas.harness.control import CallCancelled, RunControl
-from atlas.harness.events import MessageComplete, RunEvent
-from atlas.store import approvals, auto_review_blocks, code_sessions, custom_mcp
+from atlas.harness.control import (
+    ENDED_FIRST,
+    CallCancelled,
+    Correction,
+    CorrectionRefused,
+    RunControl,
+)
+from atlas.harness.events import CorrectionTaken, MessageComplete, RunEvent
+from atlas.harness.rep_time import api_content
+from atlas.store import approvals, auto_review_blocks, code_sessions, custom_mcp, tasks
 from atlas.store.auto_review_blocks import RETRIED_IN_ITS_RUN_KEY
-from atlas.store.db import subscribe
+from atlas.store.db import subscribe, transaction
+from atlas.store.sessions import DisplayMetadata, Message, ToolCall, add_message
 from atlas.tools.registry import CardDesk, DeviceLine, ProviderAccess
 
 DEFAULT_APPROVAL_TIMEOUT_S = 300.0
 _APPROVAL_WAIT_SLICE_S = 0.05
+STEER_POLL_SLICE_S = 0.05
+STEER_CANCEL_GRACE_S = 1.0
 _REMOTE_START_TIMEOUT_S = 30.0
 _REMOTE_POLL_WAIT_S = 15.0
 _REMOTE_POLL_RPC_TIMEOUT_S = 25.0
@@ -43,6 +59,7 @@ _REMOTE_STOP_TIMEOUT_S = 10.0
 type JsonWriter = Callable[[JsonObject], Awaitable[None]]
 type LineHandler = Callable[[JsonWriter, DriverParser, str], Awaitable[list[RunEvent]]]
 type FinalEventBuilder = Callable[[CodeHarnessDescriptor, int | None], MessageComplete]
+type SteerHandler = Callable[[DriverParser, JsonWriter], Awaitable[tuple[list[RunEvent], bool]]]
 type McpServerLoader = Callable[
     [sqlite3.Connection, float, bool], Awaitable[tuple[AcpMcpServer, ...]]
 ]
@@ -59,6 +76,112 @@ class _McpCapableDesk(Protocol):
     ) -> tuple[AcpMcpServer, ...]: ...
 
 
+@dataclass
+class _ToolSegment:
+    lead_text: str = ""
+    calls: list[ToolCall] = field(default_factory=list[ToolCall])
+    ends: dict[str, ToolEndEvent] = field(default_factory=dict[str, ToolEndEvent])
+
+
+class TurnRecorder:
+    """Accumulates streamed text and tool steps in chronological order for SQLite persistence."""
+
+    def __init__(self) -> None:
+        self._segments: list[_ToolSegment] = []
+        self._pending_text: list[str] = []
+        self._all_text: list[str] = []
+        self._call_segment: dict[str, _ToolSegment] = {}
+        self._active_segment: _ToolSegment | None = None
+
+    def add_text(self, chunk: str) -> None:
+        if not chunk:
+            return
+        self._all_text.append(chunk)
+        self._pending_text.append(chunk)
+        self._active_segment = None
+
+    def add_tool_begin(self, event: ToolBeginEvent) -> None:
+        args_json = json.dumps(event.arguments, ensure_ascii=False)
+        call = ToolCall(event.call_id, event.name, args_json)
+        if self._active_segment is None or self._pending_text:
+            lead = "".join(self._pending_text)
+            self._pending_text.clear()
+            segment = _ToolSegment(lead_text=lead)
+            self._segments.append(segment)
+            self._active_segment = segment
+        self._active_segment.calls.append(call)
+        self._call_segment[event.call_id] = self._active_segment
+
+    def add_tool_end(self, event: ToolEndEvent) -> None:
+        segment = self._call_segment.get(event.call_id)
+        if segment is None:
+            segment = _ToolSegment(calls=[ToolCall(event.call_id, event.name, "{}")])
+            self._segments.append(segment)
+            self._call_segment[event.call_id] = segment
+        segment.ends[event.call_id] = event
+
+    @property
+    def reply_text(self) -> str:
+        return "".join(self._all_text)
+
+    @property
+    def has_content(self) -> bool:
+        return bool(self._segments or self._all_text)
+
+    def persist(
+        self,
+        connection: sqlite3.Connection,
+        task: tasks.Task,
+        *,
+        now: float,
+        interrupted: bool,
+    ) -> None:
+        trailing = "".join(self._pending_text)
+        if not self._segments and not trailing and not interrupted:
+            return
+        with transaction(connection):
+            if not tasks.same_execution(connection, task):
+                return
+            for segment in self._segments:
+                add_message(
+                    connection,
+                    task.session_id,
+                    Message("assistant", segment.lead_text, tool_calls=tuple(segment.calls)),
+                    now=now,
+                    task_id=task.id,
+                )
+                for call in segment.calls:
+                    end = segment.ends.get(call.call_id)
+                    ok = end.ok if end is not None else False
+                    summary = end.summary if end is not None else "Stopped before finishing."
+                    output = end.stored_output if end is not None else ""
+                    add_message(
+                        connection,
+                        task.session_id,
+                        Message(
+                            "tool",
+                            output,
+                            tool_call_id=call.call_id,
+                            tool_name=call.name,
+                            display_metadata=DisplayMetadata(ok=ok, summary=summary),
+                        ),
+                        now=now,
+                        task_id=task.id,
+                    )
+            if trailing or interrupted:
+                add_message(
+                    connection,
+                    task.session_id,
+                    Message(
+                        "assistant",
+                        trailing,
+                        display_metadata=DisplayMetadata(interrupted=interrupted),
+                    ),
+                    now=now,
+                    task_id=task.id,
+                )
+
+
 @dataclass(frozen=True)
 class ExternalTurnDeps:
     """Optional runtime dependencies handed into external harness turns by `Agent`."""
@@ -68,6 +191,63 @@ class ExternalTurnDeps:
     providers: ProviderAccess | None = None
     approval_timeout_s: float = DEFAULT_APPROVAL_TIMEOUT_S
     load_mcp_servers: McpServerLoader | None = None
+    ask_advisor: CodeAdvisorCallable | None = None
+
+
+async def drain_external_corrections(
+    connection: sqlite3.Connection,
+    session_id: str,
+    task_id: str,
+    control: RunControl,
+    *,
+    now: datetime,
+) -> tuple[list[CorrectionTaken], str]:
+    """Drain waiting mid-turn user corrections, store each in SQLite, and resolve its future."""
+    corrections = control.take_corrections()
+    if not corrections:
+        return [], ""
+    accepted: list[tuple[Correction, int]] = []
+    cal_zone = calendar_timezone()
+    for index, correction in enumerate(corrections):
+        try:
+            with transaction(connection):
+                prepared = (
+                    replace(correction, told=correction.prepare())
+                    if correction.prepare is not None
+                    else correction
+                )
+                sent_text = prepared.told or prepared.text
+                msg = Message(
+                    "user",
+                    prepared.text,
+                    api_content=api_content(sent_text, now=now, zone=None, calendar_zone=cal_zone),
+                    display_metadata=DisplayMetadata(out_of_band=True),
+                )
+                message_id = add_message(
+                    connection, session_id, msg, now=now.timestamp(), task_id=task_id
+                )
+                if correction.on_recorded is not None:
+                    correction.on_recorded(message_id)
+            if correction.pictures:
+                sent_pictures.remember(session_id, message_id, correction.pictures)
+        except CorrectionRefused as refused:
+            if not correction.taken.done():
+                correction.taken.set_exception(refused)
+            continue
+        except BaseException:
+            for left in corrections[index:]:
+                if not left.taken.done():
+                    left.taken.set_exception(CorrectionRefused(ENDED_FIRST))
+            raise
+        accepted.append((prepared, message_id))
+        if not correction.taken.done():
+            correction.taken.set_result(message_id)
+    if not accepted:
+        return [], ""
+    await asyncio.sleep(0)  # noqa: TID251 - yields to the event loop, waits for nothing
+    events = [CorrectionTaken(mid, corr.text) for corr, mid in accepted]
+    prompt = "\n\n".join((corr.told or corr.text) for corr, _ in accepted)
+    return events, prompt
 
 
 @dataclass(frozen=True)
@@ -301,6 +481,8 @@ class RemoteRunState:
     keep_stdin_open: bool = False
     interrupted: bool = False
     done: bool = False
+    steered: bool = False
+    awaiting_steer_cancel: bool = False
     reply_text: Callable[[], str] = lambda: ""
 
 
@@ -314,6 +496,7 @@ class RemoteRunRequest:
     state: RemoteRunState
     handle_line: LineHandler
     build_final: FinalEventBuilder
+    on_steer: SteerHandler | None = None
 
 
 async def _poll_remote_batch(
@@ -407,10 +590,75 @@ async def _handle_remote_lines(
     out: list[RunEvent] = []
     for line in lines:
         out.extend(await req.handle_line(writer, parser, line))
-        if req.state.done and req.state.keep_stdin_open:
+        if not req.state.done:
+            continue
+        wants_steer = (
+            req.state.awaiting_steer_cancel
+            or (req.state.keep_stdin_open and parser.can_steer() and req.control.has_corrections)
+        ) and not _stop_signalled(req.control)
+        if wants_steer and req.on_steer is not None:
+            steer_events, continued = await req.on_steer(parser, writer)
+            out.extend(steer_events)
+            if continued:
+                req.state.done = False
+                req.state.awaiting_steer_cancel = False
+                req.state.steered = False
+                continue
+        if req.state.keep_stdin_open:
             await _close_remote_stdin(req, job_id)
             return out, True
     return out, False
+
+
+async def _poll_with_steer(
+    req: RemoteRunRequest,
+    parser: DriverParser,
+    writer: JsonWriter,
+    job_id: str,
+    cursor: int,
+) -> tuple[list[str], int, bool, int | None] | None:
+    if not req.state.keep_stdin_open:
+        return await _poll_remote_batch(req, job_id, cursor)
+    loop = asyncio.get_running_loop()
+    poll_task = asyncio.create_task(_poll_remote_batch(req, job_id, cursor))
+    stop_task = asyncio.create_task(req.control.stopped.wait())
+    cancel_deadline: float | None = (
+        loop.time() + STEER_CANCEL_GRACE_S if req.state.awaiting_steer_cancel else None
+    )
+    try:
+        while True:
+            if (
+                not req.state.awaiting_steer_cancel
+                and parser.can_steer()
+                and req.control.has_corrections
+                and not _stop_signalled(req.control)
+            ):
+                req.state.awaiting_steer_cancel = True
+                req.state.steered = True
+                cancel_deadline = loop.time() + STEER_CANCEL_GRACE_S  # real clock: cancel grace
+                for msg in parser.cancel_messages():
+                    await writer(msg)
+            done, _ = await asyncio.wait(
+                {poll_task, stop_task},
+                timeout=STEER_POLL_SLICE_S,
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+            if stop_task in done or _stop_signalled(req.control):
+                raise CallCancelled
+            if poll_task in done:
+                return poll_task.result()
+            if (
+                req.state.awaiting_steer_cancel
+                and cancel_deadline is not None
+                and loop.time() >= cancel_deadline
+            ):
+                return None
+    finally:
+        for task in (poll_task, stop_task):
+            if not task.done():
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
 
 
 async def run_remote_program(req: RemoteRunRequest) -> AsyncGenerator[RunEvent]:
@@ -428,7 +676,10 @@ async def run_remote_program(req: RemoteRunRequest) -> AsyncGenerator[RunEvent]:
     try:
         while running and not _stop_signalled(req.control):
             try:
-                lines, cursor, running, exit_code = await _poll_remote_batch(req, job_id, cursor)
+                batch = await _poll_with_steer(req, parser, writer, job_id, cursor)
+                if batch is None:
+                    break
+                lines, cursor, running, exit_code = batch
                 events, finished = await _handle_remote_lines(req, parser, writer, job_id, lines)
                 for ev in events:
                     yield ev
@@ -445,7 +696,10 @@ async def run_remote_program(req: RemoteRunRequest) -> AsyncGenerator[RunEvent]:
                 return
         req.state.interrupted = req.state.interrupted or _stop_signalled(req.control)
     finally:
-        cancel_lines = _remote_cancel_lines(parser, interrupted=req.state.interrupted)
+        send_cancel = req.state.interrupted or (
+            req.state.steered and not req.state.awaiting_steer_cancel
+        )
+        cancel_lines = _remote_cancel_lines(parser, interrupted=send_cancel)
         if running or req.state.interrupted or req.state.keep_stdin_open:
             await _stop_remote_job(req.devices, req.device_id, job_id, cancel_lines)
     yield req.build_final(req.descriptor, exit_code)

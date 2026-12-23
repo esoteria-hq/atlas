@@ -11,7 +11,7 @@ import json
 import os
 import sqlite3
 from collections.abc import AsyncGenerator, Callable, Mapping
-from contextlib import aclosing, suppress
+from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -20,52 +20,27 @@ from atlas import config_coding_agents, paths, process_families
 from atlas.coding_agent_kinds import ATLAS
 from atlas.config_coding_agents import CodeHarnessDescriptor
 from atlas.files_computer import ENGINE_MACHINE_ID
-from atlas.harness import code_handover, code_run, plan_limit, plan_usage
+from atlas.harness import code_external_drivers as drv
+from atlas.harness import code_external_remote as ext_remote
+from atlas.harness import code_handover, code_run, events, plan_limit, plan_usage
 from atlas.harness.code_external_acp import AcpMcpServer, PermissionRequestEvent
-from atlas.harness.code_external_drivers import (
-    DriverEvent,
-    DriverParser,
-    SessionCaptured,
-    StdinWrite,
-    TextEvent,
-    ThoughtEvent,
-    ToolBeginEvent,
-    ToolDeltaEvent,
-    ToolEndEvent,
-    TurnDoneEvent,
-    TurnLaunchConfig,
-    build_driver,
-)
+from atlas.harness.code_external_drivers import DriverEvent, DriverParser, TurnLaunchConfig
 from atlas.harness.code_external_remote import (
     DEFAULT_APPROVAL_TIMEOUT_S,
-    ApprovalTarget,
     ExternalTurnDeps,
     JsonWriter,
-    RemoteRunRequest,
-    RemoteRunState,
-    answer_acp_permission,
-    load_acp_mcp_servers,
-    run_remote_program,
+    TurnRecorder,
 )
 from atlas.harness.code_program_json import JsonObject
 from atlas.harness.code_program_limits import refusal_of, takes_model
 from atlas.harness.control import CallCancelled, RunControl
-from atlas.harness.events import (
-    MessageComplete,
-    MessageDelta,
-    RunEvent,
-    Thinking,
-    ToolComplete,
-    ToolOutputDelta,
-    ToolStart,
-)
+from atlas.harness.events import MessageComplete, RunEvent
 from atlas.harness.who_answers import Answering, noted
 from atlas.store import code_program_sessions, code_sessions, plan_limit_waits, tasks
 from atlas.store.code_program_sessions import ProgramSession
 from atlas.store.code_sessions import CodeSession
-from atlas.store.db import transaction
 from atlas.store.plan_limit_waits import PlanLimit
-from atlas.store.sessions import DisplayMetadata, Message, ToolCall, active_history, add_message
+from atlas.store.sessions import active_history
 
 type Clock = Callable[[], datetime]
 
@@ -134,112 +109,6 @@ def build_child_environment(extra_env: Mapping[str, str] | None = None) -> dict[
 
 
 @dataclass
-class _ToolSegment:
-    lead_text: str = ""
-    calls: list[ToolCall] = field(default_factory=list[ToolCall])
-    ends: dict[str, ToolEndEvent] = field(default_factory=dict[str, ToolEndEvent])
-
-
-class _TurnRecorder:
-    """Accumulates streamed text and tool steps in chronological order for SQLite persistence."""
-
-    def __init__(self) -> None:
-        self._segments: list[_ToolSegment] = []
-        self._pending_text: list[str] = []
-        self._all_text: list[str] = []
-        self._call_segment: dict[str, _ToolSegment] = {}
-        self._active_segment: _ToolSegment | None = None
-
-    def add_text(self, chunk: str) -> None:
-        if not chunk:
-            return
-        self._all_text.append(chunk)
-        self._pending_text.append(chunk)
-        self._active_segment = None
-
-    def add_tool_begin(self, event: ToolBeginEvent) -> None:
-        args_json = json.dumps(event.arguments, ensure_ascii=False)
-        call = ToolCall(event.call_id, event.name, args_json)
-        if self._active_segment is None or self._pending_text:
-            lead = "".join(self._pending_text)
-            self._pending_text.clear()
-            segment = _ToolSegment(lead_text=lead)
-            self._segments.append(segment)
-            self._active_segment = segment
-        self._active_segment.calls.append(call)
-        self._call_segment[event.call_id] = self._active_segment
-
-    def add_tool_end(self, event: ToolEndEvent) -> None:
-        segment = self._call_segment.get(event.call_id)
-        if segment is None:
-            segment = _ToolSegment(calls=[ToolCall(event.call_id, event.name, "{}")])
-            self._segments.append(segment)
-            self._call_segment[event.call_id] = segment
-        segment.ends[event.call_id] = event
-
-    @property
-    def reply_text(self) -> str:
-        return "".join(self._all_text)
-
-    @property
-    def has_content(self) -> bool:
-        return bool(self._segments or self._all_text)
-
-    def persist(
-        self,
-        connection: sqlite3.Connection,
-        task: tasks.Task,
-        *,
-        now: float,
-        interrupted: bool,
-    ) -> None:
-        trailing = "".join(self._pending_text)
-        if not self._segments and not trailing and not interrupted:
-            return
-        with transaction(connection):
-            if not tasks.same_execution(connection, task):
-                return
-            for segment in self._segments:
-                add_message(
-                    connection,
-                    task.session_id,
-                    Message("assistant", segment.lead_text, tool_calls=tuple(segment.calls)),
-                    now=now,
-                    task_id=task.id,
-                )
-                for call in segment.calls:
-                    end = segment.ends.get(call.call_id)
-                    ok = end.ok if end is not None else False
-                    summary = end.summary if end is not None else "Stopped before finishing."
-                    output = end.stored_output if end is not None else ""
-                    add_message(
-                        connection,
-                        task.session_id,
-                        Message(
-                            "tool",
-                            output,
-                            tool_call_id=call.call_id,
-                            tool_name=call.name,
-                            display_metadata=DisplayMetadata(ok=ok, summary=summary),
-                        ),
-                        now=now,
-                        task_id=task.id,
-                    )
-            if trailing or interrupted:
-                add_message(
-                    connection,
-                    task.session_id,
-                    Message(
-                        "assistant",
-                        trailing,
-                        display_metadata=DisplayMetadata(interrupted=interrupted),
-                    ),
-                    now=now,
-                    task_id=task.id,
-                )
-
-
-@dataclass
 class _PumpContext:
     connection: sqlite3.Connection
     session_id: str
@@ -253,13 +122,17 @@ class _PumpContext:
     clock: Clock
     deps: ExternalTurnDeps = field(default_factory=ExternalTurnDeps)
     keep_stdin_open: bool = False
-    recorder: _TurnRecorder = field(default_factory=_TurnRecorder)
+    recorder: TurnRecorder = field(default_factory=TurnRecorder)
     non_json: list[str] = field(default_factory=list[str])
-    done: TurnDoneEvent | None = None
+    done: drv.TurnDoneEvent | None = None
     interrupted: bool = False
+    steered: bool = False
+    awaiting_steer_cancel: bool = False
+    pending_followup: str | None = None
+    on_steer: ext_remote.SteerHandler | None = None
 
-    def approval_target(self) -> ApprovalTarget:
-        return ApprovalTarget(
+    def approval_target(self) -> ext_remote.ApprovalTarget:
+        return ext_remote.ApprovalTarget(
             connection=self.connection,
             session_id=self.session_id,
             task_id=self.task_id,
@@ -335,14 +208,6 @@ def _close_stdin(stdin: asyncio.StreamWriter | None) -> None:
             stdin.close()
 
 
-async def _stdout_lines(stdout: asyncio.StreamReader) -> AsyncGenerator[bytes]:
-    while True:
-        raw = await stdout.readline()
-        if not raw:
-            return
-        yield raw
-
-
 async def _shutdown_process(
     proc: asyncio.subprocess.Process, family: process_families.Family
 ) -> None:
@@ -363,29 +228,29 @@ async def _shutdown_process(
 def _translate_event(event: DriverEvent, ctx: _PumpContext, now: float) -> RunEvent | None:
     out: RunEvent | None = None
     match event:
-        case SessionCaptured(external_session_id=sid):
+        case drv.SessionCaptured(external_session_id=sid):
             # It has read this turn once it answers (`read_everything`), not once it is asked.
             kept = ProgramSession(ctx.harness, sid, seen_through=ctx.seen_through)
             code_program_sessions.save(ctx.connection, ctx.session_id, kept, now=now)
-        case ThoughtEvent(text=text):
-            out = Thinking(text, at=now)
-        case TextEvent(text=text):
+        case drv.ThoughtEvent(text=text):
+            out = events.Thinking(text, at=now)
+        case drv.TextEvent(text=text):
             ctx.recorder.add_text(text)
-            out = MessageDelta(text)
-        case ToolBeginEvent(call_id=cid, name=name, arguments=args):
+            out = events.MessageDelta(text)
+        case drv.ToolBeginEvent(call_id=cid, name=name, arguments=args):
             ctx.recorder.add_tool_begin(event)
-            out = ToolStart(cid, name, args, at=now)
-        case ToolDeltaEvent(call_id=cid, chunk=chunk, stream=stream):
-            out = ToolOutputDelta(cid, chunk, stream=stream, at=now)
-        case ToolEndEvent(call_id=cid, name=name, ok=ok, summary=summary, detail=detail):
+            out = events.ToolStart(cid, name, args, at=now)
+        case drv.ToolDeltaEvent(call_id=cid, chunk=chunk, stream=stream):
+            out = events.ToolOutputDelta(cid, chunk, stream=stream, at=now)
+        case drv.ToolEndEvent(call_id=cid, name=name, ok=ok, summary=summary, detail=detail):
             ctx.recorder.add_tool_end(event)
-            out = ToolComplete(cid, name, ok, summary, at=now, detail=detail)
-        case TurnDoneEvent():
+            out = events.ToolComplete(cid, name, ok, summary, at=now, detail=detail)
+        case drv.TurnDoneEvent():
             ctx.done = event
             if event.fallback_text and not ctx.recorder.reply_text:
                 ctx.recorder.add_text(event.fallback_text)
-                out = MessageDelta(event.fallback_text)
-        case StdinWrite() | PermissionRequestEvent():
+                out = events.MessageDelta(event.fallback_text)
+        case drv.StdinWrite() | PermissionRequestEvent():
             pass
     return out
 
@@ -407,10 +272,10 @@ async def _handle_decoded_line(
     now = ctx.clock().timestamp()
     out: list[RunEvent] = []
     for drv_event in parsed:
-        if isinstance(drv_event, StdinWrite):
+        if isinstance(drv_event, drv.StdinWrite):
             await write_json(drv_event.payload)
         elif isinstance(drv_event, PermissionRequestEvent):
-            await answer_acp_permission(write_json, ctx.approval_target(), drv_event)
+            await ext_remote.answer_acp_permission(write_json, ctx.approval_target(), drv_event)
         elif (run_event := _translate_event(drv_event, ctx, now)) is not None:
             out.append(run_event)
     return out
@@ -422,19 +287,63 @@ async def _pump_stdout(
     ctx: _PumpContext,
 ) -> AsyncGenerator[RunEvent]:
     assert proc.stdout is not None
+    loop = asyncio.get_running_loop()
 
     async def _write(payload: JsonObject) -> None:
         await _write_json_line(proc.stdin, payload)
 
+    stop_task = asyncio.create_task(ctx.control.stopped.wait())
+    read_task: asyncio.Task[bytes] | None = None
+    cancel_deadline: float | None = None
     try:
-        async with aclosing(ctx.control.model_call(_stdout_lines(proc.stdout))) as lines:
-            async for raw in lines:
-                text = raw.decode("utf-8", errors="replace").rstrip("\r\n")
-                for run_event in await _handle_decoded_line(_write, parser, ctx, text):
-                    yield run_event
-                if ctx.done is not None and ctx.keep_stdin_open:
+        while True:
+            if ctx.control.stop_requested or ctx.control.stopped.is_set():
+                raise CallCancelled
+            if not ctx.awaiting_steer_cancel and parser.can_steer() and ctx.control.has_corrections:
+                ctx.awaiting_steer_cancel = True
+                ctx.steered = True
+                cancel_deadline = loop.time() + ext_remote.STEER_CANCEL_GRACE_S  # real clock
+                for msg in parser.cancel_messages():
+                    await _write(msg)
+            if read_task is None:
+                read_task = asyncio.create_task(proc.stdout.readline())
+            timeout = ext_remote.STEER_POLL_SLICE_S if ctx.keep_stdin_open else None
+            done, _ = await asyncio.wait(
+                {read_task, stop_task}, timeout=timeout, return_when=asyncio.FIRST_COMPLETED
+            )
+            if stop_task in done or ctx.control.stop_requested:
+                raise CallCancelled
+            if read_task not in done:
+                if (
+                    ctx.awaiting_steer_cancel
+                    and cancel_deadline is not None
+                    and loop.time() >= cancel_deadline
+                ):
                     _close_stdin(proc.stdin)
                     return
+                continue
+            raw, read_task = read_task.result(), None
+            if not raw:
+                return
+            text = raw.decode("utf-8", errors="replace").rstrip("\r\n")
+            for run_event in await _handle_decoded_line(_write, parser, ctx, text):
+                yield run_event
+            if ctx.done is None:
+                continue
+            wants_steer = (
+                ctx.awaiting_steer_cancel
+                or (ctx.keep_stdin_open and parser.can_steer() and ctx.control.has_corrections)
+            ) and not ctx.control.stop_requested
+            if wants_steer and ctx.on_steer is not None:
+                steer_events, continued = await ctx.on_steer(parser, _write)
+                for ev in steer_events:
+                    yield ev
+                if continued:
+                    cancel_deadline = None
+                    continue
+            if ctx.keep_stdin_open:
+                _close_stdin(proc.stdin)
+                return
     except CallCancelled:
         ctx.interrupted = True
         cancel_msgs = parser.cancel_messages()
@@ -444,6 +353,12 @@ async def _pump_stdout(
         if cancel_msgs and proc.returncode is None:
             with suppress(TimeoutError):
                 await asyncio.wait_for(proc.wait(), timeout=_CANCEL_GRACE_S)
+    finally:
+        for task in (read_task, stop_task):
+            if task is not None and not task.done():
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
 
 
 _MOST_SAID = 200
@@ -562,14 +477,19 @@ def _build_launch_config(
     target: _LaunchTarget,
     kept: ProgramSession | None,
     mcp_servers: tuple[AcpMcpServer, ...],
+    *,
+    prompt_override: str | None = None,
 ) -> TurnLaunchConfig:
     model = req.session.model_override
-    prompt = code_handover.prompt(
-        active_history(req.connection, req.session.session_id),
-        _prompt_for_turn(req.connection, req.task),
-        seen_through=kept.seen_through if kept is not None else 0,
-        whole=target.whole,
-    )
+    if prompt_override is not None and kept is not None:
+        prompt = prompt_override
+    else:
+        prompt = code_handover.prompt(
+            active_history(req.connection, req.session.session_id),
+            prompt_override or _prompt_for_turn(req.connection, req.task),
+            seen_through=kept.seen_through if kept is not None else 0,
+            whole=target.whole,
+        )
     return TurnLaunchConfig(
         descriptor=target.descriptor,
         binary=target.binary,
@@ -590,7 +510,7 @@ async def _run_program(
 ) -> AsyncGenerator[RunEvent]:
     """Start the program on the turn and stream what it does into `ctx`; ends with one
     MessageComplete."""
-    spec, parser = build_driver(cfg)
+    spec, parser = drv.build_driver(cfg)
     ctx.keep_stdin_open = spec.keep_stdin_open
     options = process_families.SpawnOptions(
         stdin=asyncio.subprocess.PIPE
@@ -633,18 +553,19 @@ async def _run_remote_attempt(
     ctx: _PumpContext,
 ) -> AsyncGenerator[RunEvent]:
     assert req.deps.devices is not None and req.session.device_id is not None
-    state = RemoteRunState(reply_text=lambda: ctx.recorder.reply_text)
+    state = ext_remote.RemoteRunState(reply_text=lambda: ctx.recorder.reply_text)
 
     async def _on_line(writer: JsonWriter, parser: DriverParser, text: str) -> list[RunEvent]:
-        events = await _handle_decoded_line(writer, parser, ctx, text)
+        events_out = await _handle_decoded_line(writer, parser, ctx, text)
         state.done = ctx.done is not None
-        return events
+        return events_out
 
     def _finish(desc: CodeHarnessDescriptor, code: int | None) -> MessageComplete:
         ctx.interrupted = ctx.interrupted or state.interrupted
+        ctx.steered = ctx.steered or state.steered
         return _final_event(desc, ctx, code)
 
-    remote_req = RemoteRunRequest(
+    remote_req = ext_remote.RemoteRunRequest(
         descriptor=descriptor,
         device_id=req.session.device_id,
         devices=req.deps.devices,
@@ -653,8 +574,9 @@ async def _run_remote_attempt(
         state=state,
         handle_line=_on_line,
         build_final=_finish,
+        on_steer=ctx.on_steer,
     )
-    async for event in run_remote_program(remote_req):
+    async for event in ext_remote.run_remote_program(remote_req):
         yield event
 
 
@@ -675,8 +597,48 @@ async def _finish_turn(
     return final
 
 
+def _persist_segment(req: _TurnRequest, ctx: _PumpContext, *, interrupted: bool) -> None:
+    if not ctx.recorder.has_content and not interrupted:
+        return
+    now = ctx.clock().timestamp()
+    ctx.recorder.persist(req.connection, req.task, now=now, interrupted=interrupted)
+    if ctx.recorder.has_content:
+        code_program_sessions.read_everything(
+            req.connection, req.session.session_id, req.session.harness, now=now
+        )
+
+
+def _make_steer_handler(req: _TurnRequest, ctx: _PumpContext) -> ext_remote.SteerHandler:
+    async def _on_steer(parser: DriverParser, writer: JsonWriter) -> tuple[list[RunEvent], bool]:
+        if ctx.recorder.has_content:
+            was_cancelled = ctx.awaiting_steer_cancel or bool(ctx.done and ctx.done.cancelled)
+            _persist_segment(req, ctx, interrupted=was_cancelled)
+            ctx.recorder = TurnRecorder()
+        taken, prompt = await ext_remote.drain_external_corrections(
+            req.connection,
+            req.session.session_id,
+            req.task.id,
+            req.control,
+            now=req.clock(),
+        )
+        if not taken:
+            return [], False
+        followups = parser.followup_messages(prompt)
+        if not followups:
+            ctx.pending_followup = prompt
+            return list(taken), False
+        ctx.done = None
+        ctx.awaiting_steer_cancel = False
+        ctx.steered = False
+        for msg in followups:
+            await writer(msg)
+        return list(taken), True
+
+    return _on_steer
+
+
 def _new_ctx(req: _TurnRequest, harness_name: str, seen: int) -> _PumpContext:
-    return _PumpContext(
+    ctx = _PumpContext(
         req.connection,
         req.session.session_id,
         req.task.id,
@@ -688,6 +650,8 @@ def _new_ctx(req: _TurnRequest, harness_name: str, seen: int) -> _PumpContext:
         req.clock,
         deps=req.deps,
     )
+    ctx.on_steer = _make_steer_handler(req, ctx)
+    return ctx
 
 
 async def _run_with_resume(
@@ -696,12 +660,13 @@ async def _run_with_resume(
     mcp_servers: tuple[AcpMcpServer, ...],
     attempt: Callable[[TurnLaunchConfig, _PumpContext], AsyncGenerator[RunEvent]],
 ) -> AsyncGenerator[RunEvent]:
+    prompt_override: str | None = None
     while True:
         kept = code_program_sessions.get(
             req.connection, req.session.session_id, req.session.harness
         )
         seen = kept.seen_through if kept is not None else 0
-        cfg = _build_launch_config(req, target, kept, mcp_servers)
+        cfg = _build_launch_config(req, target, kept, mcp_servers, prompt_override=prompt_override)
         ctx = _new_ctx(req, target.descriptor.name, seen)
         final = MessageComplete("error", "")
         async for ev in attempt(cfg, ctx):
@@ -709,9 +674,35 @@ async def _run_with_resume(
                 final = ev
             else:
                 yield ev
-        if cfg.external_session_id is None or not _lost_its_conversation(ctx):
-            break
-        code_program_sessions.forget(req.connection, req.session.session_id, req.session.harness)
+        if cfg.external_session_id is not None and _lost_its_conversation(ctx):
+            code_program_sessions.forget(
+                req.connection, req.session.session_id, req.session.harness
+            )
+            continue
+        if not req.control.stop_requested and (
+            ctx.pending_followup is not None
+            or (
+                req.control.has_corrections
+                and (final.status in {"complete", "interrupted"} or ctx.steered)
+            )
+        ):
+            if ctx.recorder.has_content:
+                _persist_segment(req, ctx, interrupted=ctx.steered)
+            if ctx.pending_followup is not None:
+                prompt_override = ctx.pending_followup
+            else:
+                taken, prompt_override = await ext_remote.drain_external_corrections(
+                    req.connection,
+                    req.session.session_id,
+                    req.task.id,
+                    req.control,
+                    now=req.clock(),
+                )
+                for ev in taken:
+                    yield ev
+            if prompt_override:
+                continue
+        break
     yield await _finish_turn(req, ctx, final)
 
 
@@ -727,7 +718,7 @@ async def _stream_remote_turns(req: _TurnRequest) -> AsyncGenerator[RunEvent]:
         return
     await code_run.capture_remote_turn_checkpoint(req.connection, req.deps.devices, req.task)
     mcp_servers = (
-        await load_acp_mcp_servers(
+        await ext_remote.load_acp_mcp_servers(
             req.connection, deps=req.deps, now=req.clock().timestamp(), include_stdio=False
         )
         if descriptor.kind == "acp"
@@ -747,7 +738,7 @@ async def _stream_local_turns(req: _TurnRequest) -> AsyncGenerator[RunEvent]:
         return
     code_run.turn_settings(req.connection, req.task, "auto")
     mcp_servers = (
-        await load_acp_mcp_servers(
+        await ext_remote.load_acp_mcp_servers(
             req.connection, deps=req.deps, now=req.clock().timestamp(), include_stdio=True
         )
         if validated[0].kind == "acp"
