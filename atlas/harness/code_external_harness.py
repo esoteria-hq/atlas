@@ -10,7 +10,7 @@ import json
 import logging
 import os
 import sqlite3
-from collections.abc import AsyncGenerator, Callable, Mapping
+from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
 from contextlib import aclosing, suppress
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -22,6 +22,7 @@ from atlas.card_kinds import AUTO_REVIEW_CARD
 from atlas.coding_agent_kinds import ATLAS
 from atlas.config_coding_agents import CodeHarnessDescriptor
 from atlas.connections import custom_mcp as custom_mcp_conn
+from atlas.devices.devices import NotAnswered, Refused
 from atlas.files_computer import ENGINE_MACHINE_ID
 from atlas.harness import code_handover, code_run, plan_limit, plan_usage
 from atlas.harness.code_external_drivers import (
@@ -82,8 +83,15 @@ _STDOUT_LIMIT = 4 * 1024 * 1024
 _SHUTDOWN_GRACE_S = 2.0
 _CANCEL_GRACE_S = 0.5
 _MAX_STDERR_LINES = 20
+_REMOTE_START_TIMEOUT_S = 30.0
+_REMOTE_POLL_WAIT_S = 15.0
+_REMOTE_POLL_RPC_TIMEOUT_S = 25.0
+_REMOTE_STDIN_TIMEOUT_S = 15.0
+_REMOTE_STOP_TIMEOUT_S = 10.0
 DEFAULT_APPROVAL_TIMEOUT_S = 300.0
 _APPROVAL_POLL_INTERVAL_S = 0.25
+
+type _JsonWriter = Callable[[JsonObject], Awaitable[None]]
 
 
 class _CardPublisher(Protocol):
@@ -297,15 +305,21 @@ def _prompt_for_turn(connection: sqlite3.Connection, task: tasks.Task) -> str:
     return task.instruction
 
 
-def _validate_target(session: CodeSession) -> tuple[CodeHarnessDescriptor, Path, Path] | str:
-    if session.device_id is not None and session.device_id != ENGINE_MACHINE_ID:
-        return (
-            "External coding harnesses run locally on this computer right now. "
-            "Switch this session to Atlas Code to run on a paired remote device."
-        )
+def _is_remote(session: CodeSession) -> bool:
+    return session.device_id is not None and session.device_id != ENGINE_MACHINE_ID
+
+
+def _resolve_descriptor(session: CodeSession) -> CodeHarnessDescriptor | str:
     descriptor = config_coding_agents.resolve_code_harness(session.harness)
     if descriptor is None or descriptor.kind == "atlas":
         return f"Unknown external coding harness: {session.harness}."
+    return descriptor
+
+
+def _validate_target(session: CodeSession) -> tuple[CodeHarnessDescriptor, Path, Path] | str:
+    descriptor = _resolve_descriptor(session)
+    if isinstance(descriptor, str):
+        return descriptor
     binary = config_coding_agents.find_code_harness_binary(descriptor.command)
     if binary is None:
         return (
@@ -532,13 +546,12 @@ async def _wait_for_acp_card(
         unsub()
 
 
-async def _handle_stdout_line(
-    proc: asyncio.subprocess.Process,
+async def _handle_decoded_line(
+    write_json: _JsonWriter,
     parser: DriverParser,
     ctx: _PumpContext,
-    raw: bytes,
+    text: str,
 ) -> list[RunEvent]:
-    text = raw.decode("utf-8", errors="replace").rstrip("\r\n")
     if not text:
         return []
     parsed = parser.feed_line(text)
@@ -551,7 +564,7 @@ async def _handle_stdout_line(
     out: list[RunEvent] = []
     for drv_event in parsed:
         if isinstance(drv_event, StdinWrite):
-            await _write_json_line(proc.stdin, drv_event.payload)
+            await write_json(drv_event.payload)
         elif isinstance(drv_event, PermissionRequestEvent):
             try:
                 decision = await _resolve_acp_permission(ctx, drv_event)
@@ -559,13 +572,27 @@ async def _handle_stdout_line(
                 cancelled_reply = acp_permission_response(
                     drv_event.request_id, drv_event.options, "cancelled"
                 )
-                await _write_json_line(proc.stdin, cancelled_reply)
+                await write_json(cancelled_reply)
                 raise
             reply = acp_permission_response(drv_event.request_id, drv_event.options, decision)
-            await _write_json_line(proc.stdin, reply)
+            await write_json(reply)
         elif (run_event := _translate_event(drv_event, ctx, now)) is not None:
             out.append(run_event)
     return out
+
+
+async def _handle_stdout_line(
+    proc: asyncio.subprocess.Process,
+    parser: DriverParser,
+    ctx: _PumpContext,
+    raw: bytes,
+) -> list[RunEvent]:
+    text = raw.decode("utf-8", errors="replace").rstrip("\r\n")
+
+    async def _write(payload: JsonObject) -> None:
+        await _write_json_line(proc.stdin, payload)
+
+    return await _handle_decoded_line(_write, parser, ctx, text)
 
 
 async def _pump_stdout(
@@ -821,6 +848,187 @@ async def _run_program(
     yield _final_event(program.descriptor, ctx, proc.returncode)
 
 
+def _remote_launch_config(
+    connection: sqlite3.Connection,
+    session: CodeSession,
+    task: tasks.Task,
+    descriptor: CodeHarnessDescriptor,
+    kept: ProgramSession | None,
+    mcp_servers: tuple[AcpMcpServer, ...] = (),
+) -> TurnLaunchConfig:
+    model = session.model_override
+    prompt = code_handover.prompt(
+        active_history(connection, session.session_id),
+        _prompt_for_turn(connection, task),
+        seen_through=kept.seen_through if kept is not None else 0,
+        whole=None,
+    )
+    return TurnLaunchConfig(
+        descriptor=descriptor,
+        binary=descriptor.command,
+        prompt=prompt,
+        readable=None,
+        workspace_root=session.workspace_root,
+        approval_mode=session.approval_mode,
+        model_override=model if model and takes_model(session.harness, model) else None,
+        external_session_id=kept.program_session_id if kept is not None else None,
+        mcp_servers=mcp_servers,
+    )
+
+
+async def _stop_remote_job(
+    devices: DeviceLine, device_id: str, job_id: str, cancel_lines: list[str]
+) -> None:
+    with suppress(Exception):
+        await devices.ask(
+            "mac_commands",
+            "code.external_stop",
+            {"job_id": job_id, "cancel_lines": cancel_lines},
+            within_s=_REMOTE_STOP_TIMEOUT_S,
+            device_id=device_id,
+            any_switch=True,
+        )
+
+
+async def _run_remote_program(
+    descriptor: CodeHarnessDescriptor,
+    device_id: str,
+    devices: DeviceLine,
+    cfg: TurnLaunchConfig,
+    ctx: _PumpContext,
+) -> AsyncGenerator[RunEvent]:
+    """Drive one external harness turn on a connected remote `atlas node` or desktop device."""
+    spec, parser = build_driver(cfg)
+    ctx.keep_stdin_open = spec.keep_stdin_open
+    start_params: JsonObject = {
+        "workspace": cfg.workspace_root,
+        "harness_id": descriptor.id,
+        "harness_name": descriptor.name,
+        "kind": descriptor.kind,
+        "command": descriptor.command,
+        "args": list(descriptor.args),
+        "prompt": cfg.prompt,
+        "approval_mode": cfg.approval_mode,
+        "model_override": cfg.model_override,
+        "default_model": descriptor.default_model,
+        "external_session_id": cfg.external_session_id,
+    }
+    try:
+        started = await devices.ask(
+            "mac_commands",
+            "code.external_start",
+            start_params,
+            within_s=_REMOTE_START_TIMEOUT_S,
+            device_id=device_id,
+            stopped=ctx.control.stopped,
+        )
+    except NotAnswered as error:
+        if error.stopped or ctx.control.stop_requested:
+            ctx.interrupted = True
+            yield MessageComplete("interrupted", "")
+            return
+        yield MessageComplete("error", "", error=str(error))
+        return
+    except Refused as error:
+        yield MessageComplete("error", "", error=str(error))
+        return
+
+    job_id = str(started.result["job_id"])
+    cursor = 0
+    exit_code: int | None = None
+    running = bool(started.result.get("running", True))
+
+    async def _write_remote(payload: JsonObject) -> None:
+        encoded = json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
+        await devices.ask(
+            "mac_commands",
+            "code.external_stdin",
+            {"job_id": job_id, "lines": [encoded], "close_stdin": False},
+            within_s=_REMOTE_STDIN_TIMEOUT_S,
+            device_id=device_id,
+            stopped=ctx.control.stopped,
+        )
+
+    try:
+        while True:
+            if ctx.control.stop_requested or ctx.control.stopped.is_set():
+                ctx.interrupted = True
+                break
+            try:
+                polled = await devices.ask(
+                    "mac_commands",
+                    "code.external_poll",
+                    {"job_id": job_id, "cursor": cursor, "seconds": _REMOTE_POLL_WAIT_S},
+                    within_s=_REMOTE_POLL_RPC_TIMEOUT_S,
+                    device_id=device_id,
+                    changes=False,
+                    stopped=ctx.control.stopped,
+                )
+            except NotAnswered as error:
+                if error.stopped or ctx.control.stop_requested:
+                    ctx.interrupted = True
+                    break
+                yield MessageComplete("error", ctx.recorder.reply_text, error=str(error))
+                return
+            except Refused as error:
+                yield MessageComplete("error", ctx.recorder.reply_text, error=str(error))
+                return
+
+            res = polled.result
+            raw_lines = res.get("lines")
+            lines = (
+                [str(ln) for ln in cast(list[object], raw_lines)]
+                if isinstance(raw_lines, list)
+                else []
+            )
+            cursor = int(res.get("next_cursor", cursor + len(lines)))
+            running = bool(res.get("running", False))
+            raw_exit = res.get("exit_code")
+            exit_code = int(raw_exit) if isinstance(raw_exit, int) else None
+
+            try:
+                for line in lines:
+                    for run_event in await _handle_decoded_line(_write_remote, parser, ctx, line):
+                        yield run_event
+                    if ctx.done is not None and ctx.keep_stdin_open:
+                        with suppress(Exception):
+                            await devices.ask(
+                                "mac_commands",
+                                "code.external_stdin",
+                                {"job_id": job_id, "lines": [], "close_stdin": True},
+                                within_s=_REMOTE_STDIN_TIMEOUT_S,
+                                device_id=device_id,
+                            )
+                        running = False
+                        break
+            except CallCancelled:
+                ctx.interrupted = True
+                break
+            except NotAnswered as error:
+                if error.stopped or ctx.control.stop_requested:
+                    ctx.interrupted = True
+                    break
+                yield MessageComplete("error", ctx.recorder.reply_text, error=str(error))
+                return
+
+            if ctx.done is not None and ctx.keep_stdin_open:
+                break
+            if not running:
+                break
+    finally:
+        cancel_lines = (
+            [
+                json.dumps(msg, separators=(",", ":"), ensure_ascii=False)
+                for msg in parser.cancel_messages()
+            ]
+            if ctx.interrupted
+            else []
+        )
+        if running or ctx.interrupted or ctx.keep_stdin_open:
+            await _stop_remote_job(devices, device_id, job_id, cancel_lines)
+    yield _final_event(descriptor, ctx, exit_code)
+
+
 async def stream_external_turn(
     connection: sqlite3.Connection,
     session: CodeSession,
@@ -833,37 +1041,49 @@ async def stream_external_turn(
     providers: ProviderAccess | None = None,
     approval_timeout_s: float = DEFAULT_APPROVAL_TIMEOUT_S,
 ) -> AsyncGenerator[RunEvent]:
-    """Run one turn on an external CLI harness and stream normalized Atlas Code `RunEvent`s. A
-    program that no longer has its conversation is started afresh, once, on Atlas's record."""
-    del devices
+    """Run one turn on an external CLI harness (locally or on a paired remote `atlas node`) and
+    stream normalized Atlas Code `RunEvent`s. A program that no longer has its conversation is
+    started afresh, once, on Atlas's record."""
     try:
-        validated = _validate_target(session)
-        if isinstance(validated, str):
-            yield MessageComplete("error", "", error=validated)
-            return
-        code_run.turn_settings(connection, task, "auto")
-        mcp_servers = (
-            await _load_acp_mcp_servers(
-                connection,
-                providers=providers,
-                now=clock().timestamp(),
-                include_stdio=True,
+        remote = _is_remote(session)
+        if remote:
+            descriptor = _resolve_descriptor(session)
+            if isinstance(descriptor, str):
+                yield MessageComplete("error", "", error=descriptor)
+                return
+            if devices is None or session.device_id is None:
+                yield MessageComplete(
+                    "error",
+                    "",
+                    error=(
+                        "No remote device connection is available for this session. "
+                        "Reconnect your remote device and try again."
+                    ),
+                )
+                return
+            await code_run.capture_remote_turn_checkpoint(connection, devices, task)
+            mcp_servers = (
+                await _load_acp_mcp_servers(
+                    connection,
+                    providers=providers,
+                    now=clock().timestamp(),
+                    include_stdio=False,
+                )
+                if descriptor.kind == "acp"
+                else ()
             )
-            if validated[0].kind == "acp"
-            else ()
-        )
-        with code_handover.whole_record() as whole:
-            program = _Program(*validated, whole)
             while True:
                 kept = code_program_sessions.get(connection, session.session_id, session.harness)
                 seen = kept.seen_through if kept is not None else 0
-                cfg = _launch_config(connection, session, task, program, kept, mcp_servers)
+                cfg = _remote_launch_config(
+                    connection, session, task, descriptor, kept, mcp_servers
+                )
                 ctx = _PumpContext(
                     connection,
                     session.session_id,
                     task.id,
                     session.harness,
-                    program.descriptor.name,
+                    descriptor.name,
                     session.device_id,
                     seen,
                     control,
@@ -872,7 +1092,9 @@ async def stream_external_turn(
                     approval_timeout_s=approval_timeout_s,
                 )
                 final = MessageComplete("error", "")
-                async for event in _run_program(program, cfg, ctx):
+                async for event in _run_remote_program(
+                    descriptor, session.device_id, devices, cfg, ctx
+                ):
                     if isinstance(event, MessageComplete):
                         final = event
                     else:
@@ -880,6 +1102,52 @@ async def stream_external_turn(
                 if cfg.external_session_id is None or not _lost_its_conversation(ctx):
                     break
                 code_program_sessions.forget(connection, session.session_id, session.harness)
+        else:
+            validated = _validate_target(session)
+            if isinstance(validated, str):
+                yield MessageComplete("error", "", error=validated)
+                return
+            code_run.turn_settings(connection, task, "auto")
+            mcp_servers = (
+                await _load_acp_mcp_servers(
+                    connection,
+                    providers=providers,
+                    now=clock().timestamp(),
+                    include_stdio=True,
+                )
+                if validated[0].kind == "acp"
+                else ()
+            )
+            with code_handover.whole_record() as whole:
+                program = _Program(*validated, whole)
+                while True:
+                    kept = code_program_sessions.get(
+                        connection, session.session_id, session.harness
+                    )
+                    seen = kept.seen_through if kept is not None else 0
+                    cfg = _launch_config(connection, session, task, program, kept, mcp_servers)
+                    ctx = _PumpContext(
+                        connection,
+                        session.session_id,
+                        task.id,
+                        session.harness,
+                        program.descriptor.name,
+                        session.device_id,
+                        seen,
+                        control,
+                        clock,
+                        card_desk=card_desk,
+                        approval_timeout_s=approval_timeout_s,
+                    )
+                    final = MessageComplete("error", "")
+                    async for event in _run_program(program, cfg, ctx):
+                        if isinstance(event, MessageComplete):
+                            final = event
+                        else:
+                            yield event
+                    if cfg.external_session_id is None or not _lost_its_conversation(ctx):
+                        break
+                    code_program_sessions.forget(connection, session.session_id, session.harness)
         if final.status in {"complete", "interrupted"} or ctx.recorder.has_content:
             now = clock().timestamp()
             ctx.recorder.persist(

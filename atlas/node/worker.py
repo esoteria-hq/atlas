@@ -129,6 +129,7 @@ class _SessionRunner:
                 with contextlib.suppress(asyncio.CancelledError, Exception):
                     await stopper
             await self._cancel_all_in_flight()
+            await self._dispatcher.close_all()
 
     async def _close_on_stop(self, stop_event: asyncio.Event) -> None:
         await stop_event.wait()

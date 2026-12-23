@@ -3624,13 +3624,88 @@ export interface CodeWorktreeFinalizeResult {
   summary: string;
 }
 
+export type CodeExternalHarnessKind = "claude_code" | "codex" | "pi" | "acp";
+
+export type CodeExternalApprovalMode = "plan" | "ask" | "auto";
+
+/**
+ * Start an external coding harness subprocess (`claude_code`, `codex`, `pi`, or ACP) inside
+ * a remote workspace.
+ */
+export interface CodeExternalStartParams {
+  workspace: string;
+  harness_id: string;
+  harness_name: string;
+  kind: CodeExternalHarnessKind;
+  command: string;
+  args?: string[];
+  prompt: string;
+  approval_mode: CodeExternalApprovalMode;
+  model_override?: string | null;
+  default_model?: string | null;
+  external_session_id?: string | null;
+}
+
+/** Handle for a running external coding harness turn on a remote device. */
+export interface CodeExternalStartResult {
+  job_id: string;
+  running: boolean;
+}
+
+/** Long-poll new stdout/stderr lines from a running remote external coding harness job. */
+export interface CodeExternalPollParams {
+  job_id: string;
+  cursor?: number;
+  seconds?: number;
+}
+
+/** Batch of newly emitted protocol lines and liveness state for a remote external job. */
+export interface CodeExternalPollResult {
+  job_id: string;
+  lines?: string[];
+  next_cursor?: number;
+  running?: boolean;
+  exit_code?: number | null;
+}
+
+/** Write JSON-RPC or RPC lines to a running remote external coding harness's stdin. */
+export interface CodeExternalStdinParams {
+  job_id: string;
+  lines?: string[];
+  close_stdin?: boolean;
+}
+
+/** Confirmation of lines written to a remote external coding harness's stdin. */
+export interface CodeExternalStdinResult {
+  job_id: string;
+  written?: number;
+  running?: boolean;
+}
+
+/** Cancel and terminate a remote external coding harness job and its process group. */
+export interface CodeExternalStopParams {
+  job_id: string;
+  cancel_lines?: string[];
+}
+
+/** Outcome of stopping a remote external coding harness job. */
+export interface CodeExternalStopResult {
+  job_id: string;
+  stopped: boolean;
+  exit_code?: number | null;
+}
+
 export type CodeRemoteParityMethod =
   | "code.checkpoint_snapshot"
   | "code.checkpoint_restore"
   | "code.diff_snapshot"
   | "code.archive_segment"
   | "code.worktree_create"
-  | "code.worktree_finalize";
+  | "code.worktree_finalize"
+  | "code.external_start"
+  | "code.external_poll"
+  | "code.external_stdin"
+  | "code.external_stop";
 
 export type CodeRemoteParityParams =
   | CodeCheckpointSnapshotParams
@@ -3638,7 +3713,11 @@ export type CodeRemoteParityParams =
   | CodeDiffSnapshotParams
   | CodeArchiveSegmentParams
   | CodeWorktreeCreateParams
-  | CodeWorktreeFinalizeParams;
+  | CodeWorktreeFinalizeParams
+  | CodeExternalStartParams
+  | CodeExternalPollParams
+  | CodeExternalStdinParams
+  | CodeExternalStopParams;
 
 export type CodeRemoteParityResult =
   | CodeCheckpointSnapshotResult
@@ -3646,7 +3725,11 @@ export type CodeRemoteParityResult =
   | CodeDiffSnapshotResult
   | CodeArchiveSegmentResult
   | CodeWorktreeCreateResult
-  | CodeWorktreeFinalizeResult;
+  | CodeWorktreeFinalizeResult
+  | CodeExternalStartResult
+  | CodeExternalPollResult
+  | CodeExternalStdinResult
+  | CodeExternalStopResult;
 
 // atlas.api.contracts.code_sessions: WebSocket contracts for Atlas Code sessions (`code_session.*`)
 // and git workspace operations (`code_git.*`).
@@ -20645,6 +20728,14 @@ export interface DeviceMethods {
   "code.diff_snapshot": { params: CodeDiffSnapshotParams; result: CodeDiffSnapshotResult };
   /** Apply hashline-anchored or exact-match edits atomically inside an Atlas Code workspace. */
   "code.edit": { params: CodeEditParams; result: CodeEditResult };
+  /** Long-poll new protocol lines and liveness state from a remote external harness job. */
+  "code.external_poll": { params: CodeExternalPollParams; result: CodeExternalPollResult };
+  /** Start an external coding harness subprocess inside a remote workspace. */
+  "code.external_start": { params: CodeExternalStartParams; result: CodeExternalStartResult };
+  /** Write JSON-RPC or RPC lines to a running remote external harness process. */
+  "code.external_stdin": { params: CodeExternalStdinParams; result: CodeExternalStdinResult };
+  /** Cancel and terminate a remote external coding harness process group. */
+  "code.external_stop": { params: CodeExternalStopParams; result: CodeExternalStopResult };
   /**
    * Run an explicit user-triggered git action (stage, unstage, revert, revert_hunk, commit, branch,
    * checkout, worktree_create, worktree_remove, merge_worktree, push, create_pr) inside an Atlas

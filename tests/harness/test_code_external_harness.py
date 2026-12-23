@@ -971,7 +971,7 @@ async def test_missing_binary_remote_device_and_direct_stream_errors(
         remote_events = await _collect(agent, "s-remote", "hello")
         remote_final = next(e for e in remote_events if isinstance(e, MessageComplete))
         assert remote_final.status == "error"
-        assert remote_final.error is not None and "locally" in remote_final.error
+        assert remote_final.error is not None and "device" in remote_final.error.lower()
 
         task = tasks.latest_top_level(conn, "s-remote")
         assert task is not None
@@ -1164,3 +1164,127 @@ async def test_pi_rpc_cancel_sends_abort(monkeypatch: pytest.MonkeyPatch, tmp_pa
         assert final.status == "interrupted"
         assert abort_flag.read_text(encoding="utf-8") == "aborted"
         await agent.aclose()
+
+
+async def test_remote_node_external_harness_streaming_resume_approval_and_stop(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import asyncio
+
+    from atlas.devices.devices import Devices
+    from atlas.node.handlers import NodeDispatcher
+    from atlas.store import approvals
+
+    repo = tmp_path / "remote-repo"
+    _init_git_repo(repo)
+    claude_log = tmp_path / "remote_claude.jsonl"
+    fresh_json = json.dumps(_claude_events(resumed=False))
+    resumed_json = json.dumps(_claude_events(resumed=True))
+    claude_cli = _write_mock_cli(
+        tmp_path / "mock-remote-claude",
+        "\n".join(
+            [
+                "import json, sys",
+                f'with open({str(claude_log)!r}, "a", encoding="utf-8") as fh:',
+                '    fh.write(json.dumps(sys.argv[1:]) + "\\n")',
+                f"fresh = json.loads({fresh_json!r})",
+                f"resumed = json.loads({resumed_json!r})",
+                'for ev in (resumed if "--resume" in sys.argv else fresh):',
+                "    print(json.dumps(ev), flush=True)",
+            ]
+        ),
+    )
+    acp_log = tmp_path / "remote_acp.jsonl"
+    acp_cli = _write_mock_cli(tmp_path / "mock-remote-agy", _acp_mock_script(acp_log))
+    bins = {"claude": claude_cli, "agy": acp_cli}
+
+    def _find_remote(cmd: str) -> Path | None:
+        return bins.get(cmd)
+
+    monkeypatch.setattr(config_coding_agents, "find_code_harness_binary", _find_remote)
+
+    dispatcher = NodeDispatcher(root=tmp_path)
+
+    class _DirectNodeLine:
+        async def ask(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
+            return await dispatcher.dispatch(method, params)
+
+    with closing(connect()) as conn:
+        devices = Devices(conn, clock=lambda: NOW)
+        devices.attach(
+            "ssh-node-1",
+            name="GPU Box",
+            platform="linux",
+            connectors=("mac_commands",),
+            line=_DirectNodeLine(),
+            kind="node",
+        )
+        _setup_session(
+            conn,
+            "s-remote-claude",
+            repo,
+            harness="claude_code",
+            approval_mode="auto",
+            device_id="ssh-node-1",
+        )
+        _setup_session(
+            conn,
+            "s-remote-agy",
+            repo,
+            harness="antigravity",
+            approval_mode="ask",
+            device_id="ssh-node-1",
+        )
+        agent = Agent(
+            conn,
+            None,
+            language_model=_model_config(),
+            profile="test",
+            clock=lambda: NOW,
+            devices=devices,
+        )
+
+        # 1. Remote Claude Code turn 1 + turn 2 (resumed session ID persisted across remote turns).
+        turn1 = await _collect(agent, "s-remote-claude", "Fix app.py on remote")
+        final1 = next(e for e in turn1 if isinstance(e, MessageComplete))
+        assert final1.status == "complete"
+        assert final1.text == "Fixed app.py."
+        assert _program_session(conn, "s-remote-claude") == "claude-sess-42"
+
+        turn2 = await _collect(agent, "s-remote-claude", "Follow up on remote")
+        final2 = next(e for e in turn2 if isinstance(e, MessageComplete))
+        assert final2.status == "complete"
+        assert final2.text == "Resumed app.py."
+
+        # 2. Remote Antigravity ACP with interactive approval bridged over code.external_stdin.
+        async def _approve_remote_card() -> None:
+            for _ in range(100):
+                pending = [
+                    c
+                    for c in approvals.cards_of_session(conn, "s-remote-agy")
+                    if c.status == "pending"
+                ]
+                if pending:
+                    approvals.start_sending(
+                        conn, pending[0].id, pending[0].payload, now=NOW.timestamp()
+                    )
+                    return
+                await asyncio.sleep(0.02)
+            raise AssertionError("Expected pending approval card for remote ACP session")
+
+        decider = asyncio.create_task(_approve_remote_card())
+        acp_events = await _collect(agent, "s-remote-agy", "Run command on remote")
+        await decider
+        acp_final = next(e for e in acp_events if isinstance(e, MessageComplete))
+        assert acp_final.status == "complete"
+        assert acp_final.text == "OpenCode reply."
+        assert _program_session(conn, "s-remote-agy") == "acp-sess-1"
+        await agent.aclose()
+        await dispatcher.close_all()
+
+    claude_argvs = [json.loads(ln) for ln in claude_log.read_text(encoding="utf-8").splitlines()]
+    assert "--resume" not in claude_argvs[0]
+    assert "--resume" in claude_argvs[1] and "claude-sess-42" in claude_argvs[1]
+    acp_records = [json.loads(ln) for ln in acp_log.read_text(encoding="utf-8").splitlines()]
+    acp_perms = [r for r in acp_records if "exec_perm" in r]
+    assert acp_perms[0]["exec_perm"]["optionId"] == "allow-2"
