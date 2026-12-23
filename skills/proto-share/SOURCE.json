@@ -1,0 +1,22 @@
+{
+  "name": "proto-share",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "proto-bot",
+      "skill": "proto-share",
+      "category": "Product",
+      "exact_copy": true,
+      "appearances": [
+        "proto-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "dca48b420c5a39a02de39d561ff82146af47c8a68febc8d95fff30950512f318"
+      }
+    }
+  ]
+}

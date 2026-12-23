@@ -1,0 +1,22 @@
+{
+  "name": "proto-scripts",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "proto-bot",
+      "skill": "proto-scripts",
+      "category": "Product",
+      "exact_copy": true,
+      "appearances": [
+        "proto-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "74bbf202f79ca49d79f7c335efbb81d399ec6777995d28b33ecfb2c20fab0f1e"
+      }
+    }
+  ]
+}

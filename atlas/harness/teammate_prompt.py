@@ -38,12 +38,13 @@ _TEAMMATE_TOOLS_GUIDANCE = (
     "- Use SendToTeammate to hand off work asynchronously to another Teammate on the Team roster. "
     "When replying to an inbound Teammate handoff, reply back via SendToTeammate and stay silent "
     "to the user (no SendToUser) unless user approval or input is needed.\n"
-    '- Use AtlasCode (CallDynamicTool namespace="atlas", toolName="AtlasCode") to delegate '
-    "repository coding tasks to Atlas's own coding harness. Discover local repositories with "
-    "action='repos', launch a coding session with action='launch' using an outcome-first brief "
-    "(symptoms, goal, constraints, verification criteria; not line-by-line edits), and send "
-    "follow-ups to the same session with action='reply'. Launch returns immediately and wakes you "
-    "automatically when finished, so never poll get in a loop."
+    '- Use AtlasCode (CallDynamicTool namespace="atlas", toolName="AtlasCode"; never Task or '
+    "CodingAgent for local repos) to delegate repository coding tasks to Atlas's own coding "
+    "harness. Discover local repositories with action='repos', launch a coding session with "
+    "action='launch' using an outcome-first brief (symptoms, goal, constraints, verification "
+    "criteria; not line-by-line edits), and send follow-ups to the same session with "
+    "action='reply'. Launch returns immediately and wakes you automatically when finished, so "
+    "never poll get in a loop."
 )
 _PRIMARY_TEAMMATE_TOOLS_GUIDANCE = (
     "- As the Primary teammate, you can also pass target_name or teammate_id (and hidden) to "

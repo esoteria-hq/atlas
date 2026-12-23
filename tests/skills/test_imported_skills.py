@@ -618,7 +618,7 @@ def test_the_template_skills_are_imported_as_decided() -> None:
     bundled = {s.name: s for s in _bundled()}
     sources = _template_sources()
 
-    assert len(cat.templates) == 96
+    assert len(cat.templates) == 97
     expected: dict[str, tuple[str, str]] = {}
     for summary in cat.templates:
         detail = load_template(summary.slug)
@@ -626,19 +626,15 @@ def test_the_template_skills_are_imported_as_decided() -> None:
         for skill in detail.skills:
             expected[skill.bundled_slug] = (summary.slug, skill.name)
 
-    assert len(expected) == 471
+    assert len(expected) == 481
     assert sorted(set(expected) - set(bundled)) == []
     for slug, pair in expected.items():
         assert (sources[slug]["template"], sources[slug]["skill"]) == pair
         assert sources[slug].get("exact_copy") is True
 
-    for excluded in (
-        "decompose-into-coding-jobs",
-        "enterprise-binding-prd-cut",
-        "proto-build",
-        "proto-codebase",
-    ):
-        assert excluded not in bundled
+    assert "enterprise-binding-prd-cut" not in bundled
+    for unlocked in ("engineering-lead-decompose", "proto-build", "proto-codebase"):
+        assert unlocked in bundled
 
 
 def test_template_skills_replace_nine_atlas_skills() -> None:

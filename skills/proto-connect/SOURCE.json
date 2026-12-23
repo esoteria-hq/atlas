@@ -1,0 +1,22 @@
+{
+  "name": "proto-connect",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "proto-bot",
+      "skill": "proto-connect",
+      "category": "Product",
+      "exact_copy": true,
+      "appearances": [
+        "proto-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "25210e23e5321772112789ebbbc8b11a881a78cc8ad7839573f8519a195dab03"
+      }
+    }
+  ]
+}

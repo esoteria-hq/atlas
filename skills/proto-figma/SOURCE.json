@@ -1,0 +1,22 @@
+{
+  "name": "proto-figma",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "proto-bot",
+      "skill": "proto-figma",
+      "category": "Product",
+      "exact_copy": true,
+      "appearances": [
+        "proto-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "2f42dfccdd0bc9b9ec18ff3360defd2abd7862297f391b6a39c04fb52dba8295"
+      }
+    }
+  ]
+}
