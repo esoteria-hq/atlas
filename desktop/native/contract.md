@@ -121,9 +121,13 @@ alike as `mouse`, so the desktop yields on any physical `mouse` event.
 - `observation_id` (Mac): `screen-screenshot` answers with one, and every later input must name the
   newest. The input is refused with `target_changed`, before it is sent, when what it would reach
   isn't what the picture showed. For `screen-key` and `screen-type` that is the front app and its
-  focused window, checked again as text is typed, so some of it may already be there. For pointer
-  input it is the windows under the point, front to back down to the first ordinary one. Windows
-  and Linux send none: the desktop compares `frontmost`'s `pid` before a key or text.
+  focused window, checked again as text is typed, so some of it may already be there, and before
+  the first key which panels show (Spotlight, a menu), as one takes the keys from the front app and
+  gives them back as it closes. For pointer input it is the windows under the point, front to back
+  down to the first ordinary one, before each click of several. Windows and Linux send none: the
+  desktop takes no look unless `frontmost`'s `pid` is the same before and after it, and compares it
+  again before a key or text. It doesn't compare what is under the pointer there.
+  `conformance/mac_screen_input.py` checks this against stand-ins, on a Mac or on Linux.
 - `screen-key` and `screen-type`: refuse with `secure_input` whenever OS secure input / password
   focus is active, and with `elevated_window` on Windows when the foreground window is elevated.
 - `screen-hit-test`: queries the system-wide Accessibility / UI Automation element at `(x, y)` so
@@ -140,7 +144,7 @@ under "On Windows" below.
   `elements` is the window's accessibility tree in reading order, a parent before its children,
   at most 400 (and 3000 visited, depth 40, 2 s; `truncated` says it stopped short). Each is
   `{id, parent?, role, subrole?, title?, description?, placeholder?, value?, settable?,
-enabled?: false, focused?: true, selected?: true, frame?, actions?}`: `id` is what an aim's
+enabled?: boolean, focused?: true, selected?: true, frame?, actions?}`: `id` is what an aim's
   `element` names, `frame` is in canvas pixels (it may fall outside the canvas), `value` is a
   string (at most 200 characters, then `…`) or a number, `settable` means `app-set-value` can
   change it, `actions` are what `app-action` takes. Layout groups with no text and no action of
@@ -151,7 +155,9 @@ enabled?: false, focused?: true, selected?: true, frame?, actions?}`: `id` is wh
 - `app-click`: a point is hit-tested for the app's element there. One left click presses that
   element, or the nearest of its three closest ancestors that can be pressed (a button's label is
   its own element). On Mac, an editable field is focused instead and one right click opens its
-  menu; other clicks are posted as mouse events. Windows native EDIT fields set their caret or
+  menu; other clicks are posted as mouse events. With `front_only` (Mac), a spoken control's, one
+  left click presses exactly the enabled, visible element of that front window or answers
+  `not_confirmed`. Windows native EDIT fields set their caret or
   word/line selection without focus; right and middle clicks there are refused. Repeated clicks on a Windows
   Button invoke it repeatedly. Other Windows controls retain their posted mouse events. The
   clicked or selected element is where `app-type` writes next.
@@ -365,8 +371,8 @@ the clipboard alone.
   fingerprints the field locally, keeping the range and digest. A new capture, a helper restart or
   five minutes invalidate the target.
 - `write-text` consumes a `target` and takes nonempty `text`. A Compose target additionally requires
-  its captured selection to match the replaced text exactly. Unknown formatting, styled selections,
-  invalid grapheme boundaries and selections over 8,000 UTF-16 units are refused. Inserted text is
+  its captured selection to match the replaced text exactly. Unknown formatting, selections
+  of more than one style, invalid grapheme boundaries and selections over 8,000 UTF-16 units are refused. Inserted text is
   limited to 20,000 UTF-16 units and the full field to 1,000,000. The helper returns a `receipt`
   only after reading the exact new field and collapsed caret in the same destination, reading again
   for up to 0.2 s as Chromium shows an edit late.

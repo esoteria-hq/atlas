@@ -109,6 +109,12 @@ export class ScreenControlController {
     this.leases.abort("disconnect");
   }
 
+  /** The user pressed one of Atlas's keys. fn is no key press to the helper's input watch. While a
+   * card pauses control, the user may use the computer freely. */
+  onVoiceKey(): void {
+    if (this.leases.isActive()) this.leases.abort("physical_input");
+  }
+
   onSwitchedOff(): void {
     this.leases.abort("switched_off");
   }
@@ -185,6 +191,9 @@ export function startScreenControl(ports: {
   const changed = () => controller?.onDisconnect();
   screen.on("display-added", changed);
   screen.on("display-removed", changed);
-  screen.on("display-metrics-changed", changed);
+  // The Dock or menu bar taking its place moves no window and no point.
+  screen.on("display-metrics-changed", (_event, _display, metrics: string[] = []) => {
+    if (metrics.length === 0 || metrics.some((metric) => metric !== "workArea")) changed();
+  });
   return controller;
 }

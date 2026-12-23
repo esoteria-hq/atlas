@@ -160,7 +160,9 @@ export class ScreenLeaseManager {
     return true;
   }
 
-  /** Recheck after asynchronous work. Even a brief pause invalidates earlier observations. */
+  /** Recheck after asynchronous work: a pause meanwhile stops what was under way. A look taken
+   * before a pause still counts, as an approved click is the one the user saw on its card; the
+   * helper compares the screen with it before anything is sent. */
   checkpoint(leaseId: string): () => void {
     this.validateActive(leaseId);
     const active = this.current;

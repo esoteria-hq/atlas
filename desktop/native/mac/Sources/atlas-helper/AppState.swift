@@ -230,7 +230,10 @@ enum AppSnapshots {
     }
 
     /// An AX press must still address the actual window and control that were observed.
-    static func pressTarget(pid: pid_t, window: Int?, snapshot: String, id: Int) throws
+    /// `strict`: a spoken control, which must also be enabled, visible and in that very window.
+    static func pressTarget(
+        pid: pid_t, window: Int?, snapshot: String, id: Int, strict: Bool = false
+    ) throws
         -> (element: AXUIElement, window: AppWindow)
     {
         let saved = try checked(pid: pid, snapshot: snapshot, id: id)
@@ -239,7 +242,7 @@ enum AppSnapshots {
             Accessibility.string(saved.window.element, kAXSubroleAttribute) == saved.window.subrole
         else { throw Refusal("snapshot_expired") }
         let observed = saved.elements[id]
-        try observed.validatePress(in: saved.window, strict: window != nil)
+        try observed.validatePress(in: saved.window, strict: strict)
         return (observed.element, saved.window)
     }
 
@@ -260,7 +263,8 @@ enum AppSnapshots {
             let index = saved.elements.firstIndex(where: { CFEqual($0.element, bar) })
         else { throw Refusal("snapshot_expired") }
         try observed.validatePress(in: saved.window, strict: false)
-        let target = try pressTarget(pid: pid, window: window, snapshot: snapshot, id: index)
+        let target = try pressTarget(
+            pid: pid, window: window, snapshot: snapshot, id: index, strict: true)
         return (area, target.element, target.window)
     }
 

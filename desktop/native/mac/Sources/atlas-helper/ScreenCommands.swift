@@ -60,8 +60,8 @@ enum ScreenCommands {
             let point = CGPoint(x: try fields.number("x"), y: try fields.number("y"))
             let clicks = try fields.optionalInt("clicks") ?? 1
             guard (1...3).contains(clicks) else { throw Refusal("bad_request") }
-            try ScreenObservation.named(fields).requireSame(at: [point])
-            return try click(at: point, button: try fields.button(), clicks: clicks)
+            let seen = try ScreenObservation.named(fields)
+            return try click(at: point, button: try fields.button(), clicks: clicks, seen: seen)
         case "screen-drag":
             let from = try parsePoint(raw["from"])
             let to = try parsePoint(raw["to"])
@@ -150,7 +150,7 @@ enum ScreenCommands {
         guard
             CGMainDisplayID() == displayId, CGDisplayBounds(displayId) == bounds,
             maskedRects == exposedAtlasRects(atlasRects, atlasPid: atlasPid),
-            seen.sameFront,
+            seen.sameFront, seen.samePanels,
             let imageSource = CGImageSourceCreateWithURL(temp as CFURL, nil),
             let captured = CGImageSourceCreateImageAtIndex(imageSource, 0, nil)
         else { throw Refusal("capture_failed") }
@@ -297,12 +297,17 @@ enum ScreenCommands {
         event.post(tap: .cghidEventTap)
     }
 
-    private static func click(at point: CGPoint, button: MouseButton, clicks: Int) throws -> [String: Any] {
+    private static func click(
+        at point: CGPoint, button: MouseButton, clicks: Int, seen: ScreenObservation
+    ) throws -> [String: Any] {
         try requireAccessibility()
+        try seen.requireSame(at: [point])
         let (down, _, up) = button.types
         try postMouse(.mouseMoved, at: point, button: button, clicks: 0)
         for n in 1...clicks {
             try ScreenInputWatch.shared.checkInput()
+            // The first click may have opened something for the second to land in.
+            if n > 1 { try seen.requireSame(at: [point]) }
             try postMouse(down, at: point, button: button, clicks: n)
             try postMouse(up, at: point, button: button, clicks: n)
         }
@@ -367,7 +372,7 @@ enum ScreenCommands {
         up.flags = combo.flags
         down.setIntegerValueField(.eventSourceUserData, value: syntheticTag)
         up.setIntegerValueField(.eventSourceUserData, value: syntheticTag)
-        try seen.requireSameFront()
+        try seen.requireSameKeyTarget()
         down.post(tap: .cghidEventTap)
         up.post(tap: .cghidEventTap)
         return ["ok": true, "via": "events"]
@@ -376,6 +381,7 @@ enum ScreenCommands {
     private static func typeText(_ text: String, seen: ScreenObservation) throws -> [String: Any] {
         try requireAccessibility()
         if IsSecureEventInputEnabled() { throw Refusal("secure_input") }
+        try seen.requireSameKeyTarget()
         for (index, scalar) in text.unicodeScalars.enumerated() {
             try ScreenInputWatch.shared.checkInput()
             // The front app is a local read. Its window is a round trip to the app.

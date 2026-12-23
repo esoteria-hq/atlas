@@ -17,6 +17,7 @@ struct ScreenObservation {
 
     private struct Window: Equatable {
         let number: Int
+        let owner: Int
         let layer: Int
         let bounds: CGRect
     }
@@ -39,10 +40,22 @@ struct ScreenObservation {
     var sameFront: Bool {
         guard Self.frontApp() == frontPid else { return false }
         switch (focused, Self.focusedWindow(frontPid)) {
-        case (nil, nil): return true
+        case (nil, nil):
+            // The app doesn't say which window has the keys, so its top one stands for it.
+            return Self.top(windows, of: frontPid) == Self.top(Self.onScreen(except: atlasPid), of: frontPid)
         case (let before?, let now?): return CFEqual(before, now)
         default: return false
         }
+    }
+
+    /// Spotlight, a menu or another panel takes the keys while its app isn't in front, and gives them
+    /// to the window behind as it goes. Only which panels show counts: one grows as it is used.
+    var samePanels: Bool {
+        Self.panels(windows) == Self.panels(Self.onScreen(except: atlasPid))
+    }
+
+    func requireSameKeyTarget() throws {
+        guard sameFront, samePanels else { throw Refusal("target_changed") }
     }
 
     func requireSameFront() throws {
@@ -67,6 +80,14 @@ struct ScreenObservation {
         let holding = windows.filter { $0.bounds.contains(point) }
         guard let ordinary = holding.firstIndex(where: { $0.layer <= 0 }) else { return holding }
         return Array(holding[...ordinary])
+    }
+
+    private static func panels(_ windows: [Window]) -> Set<Int> {
+        Set(windows.filter { $0.layer > 0 }.map(\.number))
+    }
+
+    private static func top(_ windows: [Window], of pid: pid_t?) -> Int? {
+        windows.first { $0.layer == 0 && $0.owner == pid.map(Int.init) }?.number
     }
 
     private static func frontApp() -> pid_t? {
@@ -97,7 +118,7 @@ struct ScreenObservation {
             let layer = (entry[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0
             let alpha = (entry[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1
             guard layer < cursor, alpha > 0.01 else { return nil }
-            return Window(number: number, layer: layer, bounds: bounds)
+            return Window(number: number, owner: owner, layer: layer, bounds: bounds)
         }
     }
 }

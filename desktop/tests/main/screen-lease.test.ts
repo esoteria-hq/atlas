@@ -45,6 +45,29 @@ it("ends foreground control when a display changes underneath an observation", a
     expect(controller.leases.hasLease()).toBe(false);
   }
   expect(aborted).toEqual(["disconnect", "disconnect", "disconnect"]);
+  await controller.handlers()["screen.lease_start"]({ lease_id: "dock", task_id: "test" });
+  screen.emit("display-metrics-changed", {}, { id: 1 }, ["workArea"]);
+  expect(controller.leases.hasLease()).toBe(true);
+  screen.emit("display-metrics-changed", {}, { id: 1 }, ["workArea", "bounds"]);
+  expect(controller.leases.hasLease()).toBe(false);
+});
+
+it("ends control at one of Atlas's keys, but not while a card has paused it", async () => {
+  const controller = startScreenControl({
+    platform: "darwin",
+    capsule: { rest() {} },
+    chord: { arm() {}, disarm() {} },
+    setPhysicalWatch: async () => ({ ok: true }),
+    sendAborted() {},
+  });
+  const handlers = controller.handlers();
+  await handlers["screen.lease_start"]({ lease_id: "fn", task_id: "test" });
+  await handlers["screen.lease_suspend"]({ lease_id: "fn", reason: "approval_card" });
+  controller.onVoiceKey();
+  expect(controller.leases.hasLease()).toBe(true);
+  await handlers["screen.lease_resume"]({ lease_id: "fn" });
+  controller.onVoiceKey();
+  expect(controller.leases.abortedReason("fn")).toBe("physical_input");
 });
 
 function fakeShortcuts(): Shortcuts & {

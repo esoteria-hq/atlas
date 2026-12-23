@@ -40,10 +40,11 @@ enum AppInput {
         switch aim {
         case .element(let snapshot, let elementID):
             let checked = try AppSnapshots.pressTarget(
-                pid: pid, window: id, snapshot: snapshot, id: elementID)
+                pid: pid, window: id, snapshot: snapshot, id: elementID, strict: frontOnly)
             target = checked.element
             window = checked.window
-            strict = id != nil
+            // A chat's click on a row, a label or a cell may press a parent or post the mouse.
+            strict = frontOnly
             if strict { try refuseSecure(checked.element) }
         case .point:
             window = try AppWindow.resolve(pid: pid, id: id)
@@ -52,7 +53,7 @@ enum AppInput {
             strict = false
         }
         if frontOnly {
-            guard strict, clicks == 1, button == .left else { throw Refusal("bad_request") }
+            guard strict, id != nil, clicks == 1, button == .left else { throw Refusal("bad_request") }
             try window.requireFront(pid)
         }
         if clicks == 1, let target,

@@ -30,6 +30,7 @@ function makeHarness(options?: {
       request: async (req) => {
         helperCalls.push(req);
         if (options?.helperReply) return options.helperReply(req);
+        if (req.cmd === "frontmost") return { ok: true, app: "Notes", pid: 4242 };
         if (req.cmd === "screen-screenshot") {
           return {
             ok: true,
@@ -308,6 +309,7 @@ describe("foreground screen-control handlers and self-click guard", () => {
         if (req.cmd === "screen-hit-test") {
           return { ok: true, app: "Atlas", pid: 9999, role: "AXButton", title: "Allow" };
         }
+        if (req.cmd === "frontmost") return { ok: true, app: "Notes", pid: 4242 };
         return {
           ok: true,
           image: { media_type: "image/jpeg", data: "ZmFrZQ==" },
@@ -631,6 +633,45 @@ describe("foreground screen-control handlers and self-click guard", () => {
         for (const input of keys) await expectRefusedCode(act(h, input), "changed");
       expect(sent(h)).toHaveLength(2);
     });
+  });
+
+  it("takes no look it can't tie to one app when the helper can't compare", async () => {
+    const picture = {
+      ok: true as const,
+      image: { media_type: "image/jpeg", data: "ZmFrZQ==" },
+      width: 1400,
+      height: 875,
+      screen_bounds: { x: 0, y: 0, width: 1440, height: 900 },
+      scale: 1400 / 1440,
+    };
+    const app = (pid: number): HelperReply => ({ ok: true, pid });
+    const none: HelperReply = { ok: false, error: "no_frontmost_app" };
+    const lost: HelperReply = { ok: false, error: "helper_timeout" };
+    for (const [before, after, taken] of [
+      [app(1), app(1), true],
+      [none, none, true],
+      [app(1), app(2), false],
+      [app(1), none, false],
+      [lost, lost, false],
+      [app(1), lost, false],
+    ] as const) {
+      const fronts = [before, after];
+      const h = makeHarness({
+        helperReply: ({ cmd }) => (cmd === "frontmost" ? (fronts.shift() ?? lost) : picture),
+      });
+      h.startLease();
+      const look = h.handlers["screen.screenshot"]({ lease_id: "lease-1" });
+      if (!taken) await expectRefusedCode(look, "failed");
+      else {
+        const { observation_id } = await look;
+        // Not knowing what is in front now is no reason to type.
+        await expectRefusedCode(
+          h.handlers["screen.type"]({ lease_id: "lease-1", observation_id, text: "draft" }),
+          "failed",
+        );
+        expect(h.helperCalls.some(({ cmd }) => cmd === "screen-type")).toBe(false);
+      }
+    }
   });
 
   it("notes where the pointer went only once it went there", async () => {

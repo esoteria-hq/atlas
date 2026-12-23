@@ -339,11 +339,14 @@ export function createScreenControlHandlers(
     }
   };
 
+  /** Null when no app is in front, which is an answer; not knowing is a refusal. */
   const frontPid = async (check: () => void): Promise<number | null> => {
     check();
     const reply = await ports.helper.request({ cmd: "frontmost" });
     check();
-    return reply.ok && typeof reply["pid"] === "number" ? reply["pid"] : null;
+    if (reply.ok && typeof reply["pid"] === "number") return reply["pid"];
+    if (!reply.ok && reply.error === "no_frontmost_app") return null;
+    throw mapRefusal(reply.ok ? "target_changed" : reply.error);
   };
 
   /** Input acts only on the newest look. A helper that can compare the screen is told which. */
@@ -364,7 +367,7 @@ export function createScreenControlHandlers(
       ports.leases.observe(params.lease_id, null);
       const before = ports.windows.visibleRects();
       const excluded = [...before, ...(params.atlas_rects ?? [])];
-      const front = await frontPid(check);
+      const front = await frontPid(check).catch(() => undefined);
       const reply = await callHelper(check, {
         cmd: "screen-screenshot",
         atlas_rects: excluded,
@@ -388,11 +391,12 @@ export function createScreenControlHandlers(
       )
         throw mapRefusal("capture_failed");
       const shown = readScreenshot(reply, nextObservationId(), excluded);
-      ports.leases.observe(params.lease_id, {
-        id: shown.observation_id,
-        helperChecks: shown.observation_id === reply["observation_id"],
-        frontPid: front,
-      });
+      const id = shown.observation_id;
+      const helperChecks = id === reply["observation_id"];
+      // The picture is of the app in front both before and after it, or of neither for certain.
+      if (!helperChecks && (front === undefined || (await frontPid(check)) !== front))
+        throw mapRefusal("capture_failed");
+      ports.leases.observe(params.lease_id, { id, helperChecks, frontPid: front ?? null });
       return shown;
     },
     "screen.click": async (params, signal) => {

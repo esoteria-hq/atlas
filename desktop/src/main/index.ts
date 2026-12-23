@@ -559,6 +559,7 @@ function startKeys({
     if (event.event === "click") moved({ event: "click" });
     onUse();
     if (keyChoices.capturing) return;
+    if (event.event.endsWith(".down")) screenControl.onVoiceKey();
     routeKeyEvent(
       event,
       {
