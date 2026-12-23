@@ -100,7 +100,7 @@ def test_the_chat_keeps_where_another_plan_took_over_and_why(
     replies = [message for message in history if message["role"] == "atlas"]
     # Beside the parts: a desktop of an earlier release draws every part it is given.
     assert [[part["kind"] for part in each["parts"]] for each in replies] == [["text"]] * 3
-    assert [each["ai_changes"] for each in replies] == [[], [{"at": 0, **change}], []]
+    assert [each.get("ai_changes", []) for each in replies] == [[], [{"at": 0, **change}], []]
 
 
 def test_with_every_plan_used_up_the_chat_waits_for_the_first_to_reset(
@@ -273,7 +273,7 @@ def test_stopping_a_waiting_chat_ends_the_wait(
     engine_passes(fake_openai)
 
     stopped = task_in(rpc, session)
-    assert (stopped["status"], stopped["plan_limit"]) == ("stopped", None)
+    assert (stopped["status"], stopped.get("plan_limit")) == ("stopped", None)
     assert len(claude.sessions) == 1
 
 

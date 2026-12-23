@@ -119,7 +119,9 @@ class TaskView(BaseModel):
         ),
     )
     plan_limit: PlanLimitWaitView | None = Field(
-        default=None, description="Set while the task waits out a plan's limit."
+        default=None,
+        exclude_if=lambda limit: limit is None,
+        description="Sent only while the task waits out a plan's limit.",
     )
     status_line: str | None = Field(
         default=None,

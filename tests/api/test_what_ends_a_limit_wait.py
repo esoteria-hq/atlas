@@ -319,7 +319,7 @@ def test_an_answer_asked_for_again_leaves_the_right_note(
     def noted() -> list[list[str]]:
         messages = rpc.call("session.history", {"session_id": session})["messages"]
         replies = [each for each in messages if each["role"] == "atlas"]
-        return [[change["ai"] for change in each["ai_changes"]] for each in replies]
+        return [[change["ai"] for change in each.get("ai_changes", [])] for each in replies]
 
     on("gpt-5.4", "to-chatgpt")
     rpc.submit(session, "Since when?")

@@ -16104,6 +16104,7 @@ export interface HistoryMessage {
   /** The files the user sent with it; a reply has none. */
   files?: MessageFileView[];
   rating?: ReplyRating | null;
+  /** Where another AI took over in it; left out when none did. */
   ai_changes?: HistoryAiChange[];
   /**
    * A reply's tool calls it shows no step for (a chat's run, which talks through SendToUser), by
@@ -16411,7 +16412,7 @@ export interface TaskView {
    * holds it (docs/adr/2026-11-09-forget-everything-holds-new-work.md).
    */
   held_line?: string | null;
-  /** Set while the task waits out a plan's limit. */
+  /** Sent only while the task waits out a plan's limit. */
   plan_limit?: PlanLimitWaitView | null;
   /**
    * What the Status line says for this task while it waits on background work; null when it says
