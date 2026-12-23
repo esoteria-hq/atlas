@@ -12,12 +12,12 @@ import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
-from typing import Protocol, assert_never, runtime_checkable
+from typing import assert_never
 
 from atlas.config import Effort, execution_policy, rep_timezone
 from atlas.harness import code_run
 from atlas.harness.browser_history import enabled as browser_history_enabled
-from atlas.harness.compaction_ledger import build_ledger, strip_ledger
+from atlas.harness.compaction_ledger import build_ledger, strip_ledger, transport_cap
 from atlas.harness.compression_text import (
     CURRENT_TASK,
     FIRST_SUMMARY_REQUEST,
@@ -31,6 +31,7 @@ from atlas.harness.compression_text import (
     UPDATED_SUMMARY_REQUEST,
     summarizer_instructions,
 )
+from atlas.harness.compression_text import PREFIX_SUMMARY_REQUEST as PREFIX_SUMMARY_REQUEST
 from atlas.harness.openai_transport import (
     ContextOverflow,
     InputTooLarge,
@@ -83,34 +84,7 @@ SUMMARY_MAX_TOKENS = 10_000
 SUMMARY_ANSWER_TOKENS = 16_000
 ASYNC_COMPACTION_RATIO = 0.70
 
-# The last message of a compaction that reuses the run's own request as its start: everything above
-# it is the conversation to checkpoint, and the rules the summarizer's own system prompt would carry
-# come with it.
-PREFIX_SUMMARY_REQUEST = """\
-Pause the work. Do not call tools or continue any task. Everything above this message, up to \
-and including message {last}, is the conversation to checkpoint, and an earlier checkpoint may \
-open it. Reply with the checkpoint only.
-
-{rules}
-
-{current}Atlas attaches the source message ids after your checkpoint as `[source message_id=N]` \
-lines: never invent an id, and say "earlier in this chat" when pointing at something older.
-
-{target}"""
-
 type PromptBuilder = Callable[[str], str]
-
-
-@runtime_checkable
-class _CompactionCapTransport(Protocol):
-    def compaction_cap(self) -> int | None: ...
-
-
-def _transport_cap(transport: object) -> int | None:
-    if not isinstance(transport, _CompactionCapTransport):
-        return None
-    cap = transport.compaction_cap()
-    return cap if cap is not None and cap > 0 else None
 
 
 @dataclass(frozen=True)
@@ -234,7 +208,7 @@ class Compressor:
             else self._threshold
         )
         limit = min(self._threshold, capacity)
-        cap = _transport_cap(self._transport)
+        cap = transport_cap(self._transport)
         return min(limit, cap) if cap is not None else limit
 
     def try_prune(self, session_id: str, plan: CompressionPlan) -> bool:

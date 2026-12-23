@@ -3,7 +3,7 @@
 import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import cast
+from typing import Protocol, cast, runtime_checkable
 
 from atlas.harness.compression_text import COMPACTION_COUNT_PREFIX, READ_SOURCES_HEADER
 from atlas.store.sessions import StoredMessage
@@ -217,3 +217,16 @@ def strip_ledger(text: str) -> str:
         skipped_any = False
         kept.append(line)
     return "\n".join(kept).strip()
+
+
+@runtime_checkable
+class CompactionCapTransport(Protocol):
+    def compaction_cap(self) -> int | None: ...
+
+
+def transport_cap(transport: object) -> int | None:
+    """Return a positive per-transport compaction token cap (e.g. local model server), or None."""
+    if not isinstance(transport, CompactionCapTransport):
+        return None
+    cap = transport.compaction_cap()
+    return cap if cap is not None and cap > 0 else None

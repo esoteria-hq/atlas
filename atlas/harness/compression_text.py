@@ -143,3 +143,18 @@ Today is {today}. Write work already carried out as dated past facts, for exampl
 proposal email to John (2026-10-12)", using the date recorded in the turns; write "date unknown" \
 when there isn't one. Never date past work today and never invent an outcome. Keep exact \
 identifiers, file paths, receipts and references for finding things again."""
+
+# The last message of a compaction that reuses the run's own request as its start: everything above
+# it is the conversation to checkpoint, and the rules the summarizer's own system prompt would carry
+# come with it.
+PREFIX_SUMMARY_REQUEST = """\
+Pause the work. Do not call tools or continue any task. Everything above this message, up to \
+and including message {last}, is the conversation to checkpoint, and an earlier checkpoint may \
+open it. Reply with the checkpoint only.
+
+{rules}
+
+{current}Atlas attaches the source message ids after your checkpoint as `[source message_id=N]` \
+lines: never invent an id, and say "earlier in this chat" when pointing at something older.
+
+{target}"""
