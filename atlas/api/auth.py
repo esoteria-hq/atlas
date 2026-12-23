@@ -91,7 +91,9 @@ class OpenSockets:
 
         async def receiving() -> Message:
             message = await receive()
-            if ended.is_set():
+            # Keep websocket.connect intact so WebSocket.accept() finishes its handshake state
+            # machine before the next receive sees the disconnect.
+            if ended.is_set() and message["type"] != "websocket.connect":
                 return {"type": "websocket.disconnect", "code": TOKEN_ENDED}
             return message
 

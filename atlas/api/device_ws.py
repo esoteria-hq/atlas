@@ -14,7 +14,7 @@ from typing import Any, cast
 
 from fastapi import FastAPI, WebSocket
 from pydantic import TypeAdapter, ValidationError
-from starlette.websockets import WebSocketState
+from starlette.websockets import WebSocketDisconnect, WebSocketDisconnected, WebSocketState
 
 from atlas.api.auth import accept_with_bearer
 from atlas.api.contracts.device import (
@@ -155,8 +155,8 @@ async def _serve(
                 await line.send(DeviceCodingJobHeard(job_id=frame.job.job_id))
             elif isinstance(frame, DeviceScreenAborted):
                 callbacks.screen_aborted(device, frame)
-    except _Gone as gone:
-        if gone.code == _SIGNED_OUT:
+    except (_Gone, LineLost) as gone:
+        if isinstance(gone, _Gone) and gone.code == _SIGNED_OUT:
             devices.signed_out(device)
     finally:
         devices.detach(device)
@@ -268,12 +268,17 @@ class _SocketLine:
                 else None
             )
             await self._socket.send_text(frame.model_dump_json(exclude=exclude))
-        except (RuntimeError, OSError) as error:
+        except (WebSocketDisconnect, RuntimeError, OSError) as error:
             # The socket buffers a frame and then drains it, so one that failed may have gone out.
             raise LineLost from error
 
     async def receive(self) -> DeviceFrame | _Answer:
-        message = await self._socket.receive()
+        try:
+            message = await self._socket.receive()
+        except WebSocketDisconnect as error:
+            raise _Gone(error.code) from error
+        except WebSocketDisconnected as error:
+            raise _Gone(1006) from error
         if message["type"] == "websocket.disconnect":
             raise _Gone(int(message.get("code", 1000)))
         text = message.get("text")
@@ -305,4 +310,5 @@ def _answer(raw: object) -> _Answer | None:
 
 async def _close(socket: WebSocket, code: int) -> None:
     if WebSocketState.DISCONNECTED not in (socket.client_state, socket.application_state):
-        await socket.close(code)
+        with suppress(WebSocketDisconnect, RuntimeError, OSError):
+            await socket.close(code)
