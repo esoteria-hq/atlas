@@ -125,7 +125,11 @@ describe("The composer's ring", () => {
 
   it("says nothing of another plan's limit in a chat on one with room", async () => {
     const engine = onPlans([{ ...CLAUDE, limited_until: soon() }, CHATGPT]);
-    engine.modelKey.view.waterfall = { at_limit: "ask", limited_until: soon() };
+    engine.modelKey.view.waterfall = {
+      ...engine.modelKey.view.waterfall,
+      at_limit: "ask",
+      limited_until: soon(),
+    };
     const { user } = await openMainWindow({ engine });
     await user.click(await screen.findByRole("button", { name: "Choose model" }));
     const models = await screen.findByRole("listbox", { name: "Available models" });
