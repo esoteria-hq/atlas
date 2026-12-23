@@ -130,13 +130,10 @@ describe("The composer's ring", () => {
       at_limit: "ask",
       limited_until: soon(),
     };
+    engine.modelKey.codexChoices = [{ name: "gpt-6-luna", shown: "Luna", recommended: true }];
     const { user } = await openMainWindow({ engine });
     await user.click(await screen.findByRole("button", { name: "Choose model" }));
-    const models = await screen.findByRole("listbox", { name: "Available models" });
-    const onChatGPT = models.querySelector<HTMLElement>('[data-model-group="sub:chatgpt"]');
-    if (!onChatGPT) throw new Error("ChatGPT's models aren't listed");
-    const [first] = await within(onChatGPT).findAllByRole("option");
-    if (first) await user.click(first);
+    await user.click(await screen.findByRole("option", { name: /Luna/ }));
 
     expect(screen.getByRole("button", { name: "Usage" })).toHaveAttribute(
       "title",
