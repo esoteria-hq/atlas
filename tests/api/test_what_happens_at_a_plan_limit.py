@@ -10,7 +10,13 @@ from typing import Any
 import pytest
 
 from atlas import config
-from atlas.harness import claude_subscription, claude_turns, codex_app_server, codex_subscription
+from atlas.harness import (
+    claude_subscription,
+    claude_turns,
+    codex_app_server,
+    codex_subscription,
+    codex_turns,
+)
 from atlas.store import model_keys
 from atlas.store import subscription_waterfall as waterfall
 from atlas.store.db import connect
@@ -110,6 +116,38 @@ def test_with_every_plan_used_up_the_chat_waits_for_the_first_to_reset(
     waits = _task(rpc, session)["plan_limit"]
     assert status == "yielded"
     assert (waits["plan"], waits["resets_at"]) == ("ChatGPT", first.timestamp())
+    assert waits["goes_on_at"] == first.timestamp()
+
+
+@pytest.mark.parametrize("last_says_when", [True, False])
+def test_the_wait_is_for_the_first_plan_back_whichever_was_tried_last(
+    rpc: Rpc,
+    plans: tuple[FakeClaude, FakeCodex],
+    clock: MovableClock,
+    monkeypatch: pytest.MonkeyPatch,
+    last_says_when: bool,
+) -> None:
+    """The last one tried resets days later, or never said when."""
+
+    def never(_: Json) -> None:
+        return None
+
+    if not last_says_when:
+        monkeypatch.setattr(codex_turns, "resets_at", never)
+    claude, codex = plans
+    first = clock.now + timedelta(minutes=5)
+    claude.at_its_limit(first.timestamp())
+    codex.at_its_limit((clock.now + timedelta(days=3)).timestamp())
+    _, session = _asked(rpc)
+
+    waits = _task(rpc, session)["plan_limit"]
+
+    assert (waits["plan"], waits["goes_on_at"]) == ("Claude", first.timestamp())
+    claude.plan_resets()
+    claude.turn(fake_claude.Step("Dana runs sales."))
+    clock.now = first + timedelta(seconds=5)
+    done = until_status(rpc, _task(rpc, session)["id"], "completed", "failed")
+    assert done["status"] == "completed"
 
 
 def test_told_to_wait_atlas_sends_nothing_to_the_other_plan(

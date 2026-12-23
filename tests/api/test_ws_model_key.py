@@ -5,8 +5,9 @@ import json
 import time
 from collections.abc import Iterator
 from contextlib import closing
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -421,7 +422,7 @@ def test_the_chat_answers_on_the_users_gemini_key(
     assert fake_openai.requests == []
 
 
-def test_a_chat_whose_free_gemini_allowance_is_used_up_today_says_so_plainly(
+def test_a_chat_whose_free_gemini_allowance_is_used_up_today_waits_for_midnight(
     rpc: Rpc, fake_openai: FakeOpenAI, providers: FakeProviders
 ) -> None:
     _save_gemini(rpc, providers)
@@ -431,14 +432,20 @@ def test_a_chat_whose_free_gemini_allowance_is_used_up_today_says_so_plainly(
 
     done = rpc.submit(session, "Who renews first?")[-1]["payload"]
 
-    assert (done["status"], done["reason"]) == ("error", "model_busy")
-    assert done["error"].startswith(
+    assert done["status"] == "yielded"
+    assert fake_openai.requests == []
+    [task] = rpc.call("task.list", {"session_id": session})["tasks"]
+    assert (task["status"], task["wait_reason"]) == ("waiting", "plan-limit")
+    waits = task["plan_limit"]
+    assert waits["plan"] == "Gemini"
+    assert waits["said"].startswith(
         "Your free Gemini allowance for gemini-3.8-flash is used up for today. It renews at"
         " midnight Pacific time"
     )
-    assert fake_openai.requests == []
-    [task] = rpc.call("task.list", {"session_id": session})["tasks"]
-    assert task["status"] != "waiting", "trying again before the allowance renews can't work"
+    # Trying again before the allowance renews can't work.
+    assert waits["goes_on_at"] == waits["resets_at"]
+    renews = datetime.fromtimestamp(waits["resets_at"], ZoneInfo("America/Los_Angeles"))
+    assert (renews.hour, renews.minute) == (0, 0)
 
 
 def _title_tries(session: str) -> int:

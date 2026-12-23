@@ -1,5 +1,6 @@
 """The plan limit a waiting task met: whose, when it resets, and when the task goes on."""
 
+import random
 import sqlite3
 from dataclasses import dataclass
 
@@ -26,13 +27,27 @@ class LimitWait:
     goes_on_at: float | None
 
 
+def _none() -> float:
+    return 0.0
+
+
 def wait(
-    database: sqlite3.Connection, task: tasks.Task, met: PlanLimit, *, now: float, by_itself: bool
+    database: sqlite3.Connection,
+    task: tasks.Task,
+    met: PlanLimit,
+    *,
+    now: float,
+    by_itself: bool,
+    spread: bool = True,
 ) -> bool:
-    """Leave the task waiting on `met`, to go on by itself once it resets, or with `by_itself` false
+    """Leave the task waiting on `met`, to go on by itself once it resets (within a minute of it,
+    with `spread`, so that not all of the user's work starts at once), or with `by_itself` false
     once the user says. False when the task no longer owns its run."""
     with transaction(database):
-        if not task_progress.wait_for_plan(database, task, now=now, resets_at=met.resets_at):
+        jitter = random.random if spread else _none
+        if not task_progress.wait_for_plan(
+            database, task, now=now, resets_at=met.resets_at, jitter=jitter
+        ):
             return False
         if not by_itself:
             task_progress.reset_retry(database, task.id)
