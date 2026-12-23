@@ -127,3 +127,72 @@ async def test_the_reset_of_a_used_up_plan_is_the_last_of_its_used_up_limits(
         await plan_usage.used_up_until("gemini", now=lambda: 100.0)
         == RESETS_AT - 5 * 86_400 + 10_800
     )
+
+
+@pytest.mark.parametrize(
+    ("version_text", "expected"),
+    [
+        ("agy 1.6.2", True),
+        ("agy v1.6", True),
+        ("v1.5.22-rc.1", True),
+        ("agy 2.0", True),
+        ("agy 1.5.21", False),
+        ("agy 1.4", False),
+        ("unknown", False),
+    ],
+)
+def test_version_check_handles_two_part_v_prefix_and_prereleases(
+    version_text: str, expected: bool
+) -> None:
+    assert gemini_usage.is_supported_version(version_text) is expected
+
+
+async def test_agy_usage_tolerates_leading_diagnostic_lines_before_json(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    payload = json.dumps(_said(("Gemini models", [_bucket("5h", 0.6)])))
+    _agy(
+        tmp_path,
+        monkeypatch,
+        version="agy v1.7",
+        says=f"Warning: experimental command\n{payload}",
+    )
+
+    reading = await plan_usage.read("gemini", "program", now=lambda: 100.0)
+
+    assert reading is not None
+    assert reading.windows == (Window("5-hour limit", 40.0, RESETS_AT),)
+
+
+def test_agy_windows_supports_newer_cli_window_names_used_fraction_and_numeric_reset() -> None:
+    said = _said(
+        (
+            "Gemini models",
+            [
+                {"window": "daily", "used_fraction": 0.35, "reset_time": RESETS_AT},
+                {"window": "7d", "used_percent": 42, "reset_time": RESETS},
+                {"window": "2h", "remaining_fraction": 0.75, "reset_time": RESETS},
+            ],
+        )
+    )
+
+    assert gemini_usage.agy_windows(said) == (
+        Window("2-hour limit", 25.0, RESETS_AT),
+        Window("Daily limit", 35.0, RESETS_AT),
+        Window("Weekly limit", 42.0, RESETS_AT),
+    )
+
+
+def test_installed_reflects_whether_agy_binary_is_present(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def _missing(_cmd: str) -> Path | None:
+        return None
+
+    def _present(_cmd: str) -> Path | None:
+        return tmp_path / "agy"
+
+    monkeypatch.setattr(config_coding_agents, "find_code_harness_binary", _missing)
+    assert gemini_usage.installed() is False
+    monkeypatch.setattr(config_coding_agents, "find_code_harness_binary", _present)
+    assert gemini_usage.installed() is True

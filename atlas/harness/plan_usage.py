@@ -91,12 +91,17 @@ async def read(
         return await _read(key, sign_in, now=now)
 
 
-async def used_up_until(name: PlanName, *, now: Callable[[], float]) -> float | None:
+async def used_up_until(
+    name: PlanName,
+    *,
+    now: Callable[[], float],
+    sign_in: ClaudeSignIn = "program",
+) -> float | None:
     """When the plan the program on this computer is signed in to can be used again, asked anew:
     the last reset among its limits used up that hold for every model, or else the first among those
     for one model alone, as which it ran on isn't known here. None when it can't say, or none is."""
-    _last.pop((name, "program"), None)
-    reading = await read(name, "program", now=now)
+    _last.pop((name, sign_in_digest(sign_in)), None)
+    reading = await read(name, sign_in, now=now)
     ends = [
         (each.model, each.resets_at)
         for each in (reading.windows if reading is not None else ())
@@ -106,11 +111,20 @@ async def used_up_until(name: PlanName, *, now: Callable[[], float]) -> float | 
     return max(for_all) if for_all else min((at for _, at in ends), default=None)
 
 
+def _has_reset(reading: Reading | None, current_now: float) -> bool:
+    if reading is None:
+        return False
+    return any(
+        window.resets_at is not None and window.resets_at <= current_now
+        for window in reading.windows
+    )
+
+
 async def _read(key: _Key, sign_in: ClaudeSignIn, *, now: Callable[[], float]) -> Reading | None:
     name = key[0]
     asked = time.monotonic()  # real clock: how old a reading of the outside program is
     kept = _last.get(key)
-    if kept is not None and asked - kept[0] < FRESH_SECONDS:
+    if kept is not None and asked - kept[0] < FRESH_SECONDS and not _has_reset(kept[1], now()):
         return kept[1]
     if name != "gemini" and subscription_choice.atlas_folder_gone(name, sign_in):
         return None
@@ -160,11 +174,19 @@ async def _claude_says(program: asyncio.subprocess.Process) -> JsonObject:
     program.stdin.write((json.dumps(asked) + "\n").encode())
     await program.stdin.drain()
     while line := await program.stdout.readline():
-        said: object = json.loads(line) if line.lstrip().startswith(b"{") else None
+        if not line.lstrip().startswith(b"{"):
+            continue
+        try:
+            said: object = json.loads(line)
+        except ValueError:
+            continue
         match said:
             case {"type": "control_response", "response": {"request_id": "usage"}}:
                 answer = cast(JsonObject, cast(JsonObject, said)["response"])
                 found = answer.get("response")
+                return cast(JsonObject, found) if isinstance(found, dict) else {}
+            case {"type": "control_response", "request_id": "usage"}:
+                found = cast(JsonObject, said).get("response")
                 return cast(JsonObject, found) if isinstance(found, dict) else {}
             case _:
                 pass
@@ -212,43 +234,61 @@ def _claude_windows(said: JsonObject) -> tuple[Window, ...] | None:
                 found.append(_claude_window("Weekly limit", each, model=named))
             case _:
                 pass
-    return tuple(each for each in found if each is not None)
+    return tuple(each for each in found if each is not None) or None
+
+
+def _parse_reset_timestamp(raw: object) -> float | None:
+    if (numeric := number(raw)) is not None:
+        return numeric / 1000.0 if numeric > 10_000_000_000 else (numeric if numeric > 0 else None)
+    if isinstance(raw, str):
+        try:
+            at = datetime.fromisoformat(raw).timestamp()
+        except ValueError:
+            return None
+        return at if at > 0 else None
+    return None
 
 
 def _claude_window(label: str, said: object, *, model: str | None = None) -> Window | None:
     if not isinstance(said, dict):
         return None
     said = cast(JsonObject, said)
-    used, resets = number(said.get("utilization")), said.get("resets_at")
+    used = number(said.get("utilization"))
     if used is None:
         return None
-    try:
-        at = datetime.fromisoformat(resets).timestamp() if isinstance(resets, str) else None
-    except ValueError:
-        at = None
-    return Window(label, percent(used), at, model)
+    return Window(label, percent(used), _parse_reset_timestamp(said.get("resets_at")), model)
 
 
 def codex_windows(said: JsonObject) -> tuple[Window, ...] | None:
-    """The limits in Codex's `account/rateLimits/read` (0.172.0), the shorter first; None when it
+    """The limits in Codex's `account/rateLimits/read` (0.172.0+), the shorter first; None when it
     gives none."""
-    limits = said.get("rateLimits")
-    if not isinstance(limits, dict):
+    raw_limits = said.get("rateLimits") if "rateLimits" in said else said.get("rate_limits")
+    if not isinstance(raw_limits, dict):
         return None
+    limits = cast(JsonObject, raw_limits)
     found: list[tuple[float, Window]] = []
     for key in ("primary", "secondary"):
-        window = cast(JsonObject, limits).get(key)
-        if not isinstance(window, dict):
+        raw_window = limits.get(key)
+        if not isinstance(raw_window, dict):
             continue
-        window = cast(JsonObject, window)
-        used, minutes = (
-            number(window.get("usedPercent")),
-            number(window.get("windowDurationMins")),
+        window = cast(JsonObject, raw_window)
+        used = number(
+            window.get("usedPercent") if "usedPercent" in window else window.get("used_percent")
+        )
+        minutes = number(
+            window.get("windowDurationMins")
+            if "windowDurationMins" in window
+            else window.get("window_duration_mins")
         )
         if used is None:
             continue
-        label = _length(minutes)
-        found.append((minutes or 0, Window(label, percent(used), number(window.get("resetsAt")))))
+        resets_raw = window.get("resetsAt") if "resetsAt" in window else window.get("resets_at")
+        found.append(
+            (
+                minutes or 0,
+                Window(_length(minutes), percent(used), _parse_reset_timestamp(resets_raw)),
+            )
+        )
     return tuple(window for _, window in sorted(found, key=lambda each: each[0])) or None
 
 
