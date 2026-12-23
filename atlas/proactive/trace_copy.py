@@ -5,6 +5,7 @@ own Langfuse, oldest first
 import asyncio
 import hashlib
 import logging
+import sqlite3
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 
@@ -16,13 +17,18 @@ from atlas.integrations.langfuse import Langfuse, LangfuseUnavailable
 from atlas.langfuse_config import langfuse_settings
 from atlas.proactive import trace_spans
 from atlas.proactive.jobs import Counts
-from atlas.store import desktop_beats, run_marks, runs, trace_outbox, traces
+from atlas.store import desktop_beats, finished_work, run_marks, runs, trace_outbox, traces
+from atlas.store.db import FREE_PAGES_AT_ONCE, give_back_free_pages, run_off_loop
 
 logger = logging.getLogger(__name__)
 
 _EACH_RUN = 50
 # Seconds between the engine's copies.
 EVERY = 5.0
+# Local retention for job/side calls and sessionless beats matches Atlas's own finished work.
+_LOCAL_KEEP_SECONDS = finished_work.KEEP_DAYS * 86400.0
+# Run local retention pruning at most hourly instead of every 5-second copy tick.
+_PRUNE_EVERY = 3600.0
 _CLIENT_LIMITS = httpx.Limits(
     max_connections=10,
     max_keepalive_connections=5,
@@ -43,6 +49,7 @@ class _Copier:
         self._client: httpx.AsyncClient | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
         self._looked_for_jobs_left = False
+        self._last_pruned: float | None = None
 
     def _persistent_client(self) -> httpx.AsyncClient:
         loop = asyncio.get_running_loop()
@@ -58,17 +65,26 @@ class _Copier:
 
     async def __call__(self, using: Using) -> Counts:
         now = using.clock().timestamp()
-        traces.drop_job_calls_before(using.database, now - trace_outbox.KEPT_THERE)
-        desktop_beats.drop_sessionless_before(using.database, now - trace_outbox.KEPT_THERE)
+        if (
+            self._last_pruned is None
+            or now - self._last_pruned >= _PRUNE_EVERY
+            or now < self._last_pruned
+        ):
+            self._last_pruned = now
+            cutoff = now - _LOCAL_KEEP_SECONDS
+            await run_off_loop(using.database, lambda conn: _prune_local(conn, cutoff))
         if not self._looked_for_jobs_left:
             profile = config.profile_name()
-            left = trace_outbox.queue_jobs_left(
-                using.database, lambda job_run_id: traces.job_trace_id(profile, job_run_id), now=now
+            left = await run_off_loop(
+                using.database,
+                lambda conn: trace_outbox.queue_jobs_left(
+                    conn, lambda job_run_id: traces.job_trace_id(profile, job_run_id), now=now
+                ),
             )
             if left:
                 logger.warning("queued %d job runs a killed worker never queued for Langfuse", left)
             self._looked_for_jobs_left = True
-        settings = langfuse_settings()
+        settings = await asyncio.to_thread(langfuse_settings)
         if settings is None:
             await self.aclose()
             return {"sent": 0, "failed": 0}
@@ -79,6 +95,15 @@ class _Copier:
         except asyncio.CancelledError:
             await self.aclose()
             raise
+
+
+def _prune_local(database: sqlite3.Connection, cutoff: float) -> int:
+    dropped = traces.drop_job_calls_before(database, cutoff)
+    dropped += desktop_beats.drop_sessionless_before(database, cutoff)
+    if dropped:
+        while give_back_free_pages(database, pages=FREE_PAGES_AT_ONCE):
+            pass
+    return dropped
 
 
 def copier(http: Callable[[], httpx.AsyncClient] | None = None) -> Copier:

@@ -51,6 +51,7 @@ class RolodexChecks:
         self._agent, self._database = agent, database
         self._applying: asyncio.Task[tuple[str, Applied | None]] | None = None
         self._landing: str | None = None
+        self._last_copies: list[str] | None = None
         self.clashed: dict[str, set[str]] = {}
 
     def tick(self, local: datetime) -> bool:
@@ -58,6 +59,7 @@ class RolodexChecks:
         one, so the next reading waits until its changes are in the Rolodex."""
         if self._applying is not None:
             if not self._applying.done():
+                self._last_copies = None
                 return True
             if not self._applying.cancelled() and self._applying.exception() is None:
                 task, applied = self._applying.result()
@@ -65,6 +67,7 @@ class RolodexChecks:
                     self.clashed[task] = set(applied.kept_real) | set(applied.refused)
             self._applying, self._landing = None, None
         copies = rolodex_held.readings()
+        self._last_copies = list(copies)
         if not copies:
             return False
         rows = rolodex_readings.held(self._database, copies)
@@ -77,6 +80,8 @@ class RolodexChecks:
             if step == "drop" or row is None:
                 logger.warning("dropped the Rolodex's held copy of %s, which can't be read", task)
                 rolodex_held.drop(task)
+                if task in self._last_copies:
+                    self._last_copies.remove(task)
                 continue
             waiting = True
             if step == "check":
@@ -129,7 +134,8 @@ class RolodexChecks:
         with a held copy, and the one landing until what applying did (its `clashed`) is
         recorded, though applying drops its copy before it returns."""
         landing = {self._landing} if self._landing is not None else set[str]()
-        return set(rolodex_held.readings()) | landing
+        copies = self._last_copies if self._last_copies is not None else rolodex_held.readings()
+        return set(copies) | landing
 
     def settled(self) -> None:
         """The batches of the readings applied so far are settled: forget their clashes."""

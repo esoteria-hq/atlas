@@ -45,7 +45,7 @@ def save(name: str, text: str, *, kind: UploadKind, continues: bool, now: float)
             "That isn't LinkedIn's connections file: drop the zip LinkedIn sent you, or the"
             " Connections.csv in it."
         )
-    folder = _folder()
+    folder = _ensure_folder()
     newest = _newest(kind) if continues else None
     if newest is not None and newest.id not in _read():
         part = text.split("\n", 1)[1] if "\n" in text else ""
@@ -65,13 +65,17 @@ def save(name: str, text: str, *, kind: UploadKind, continues: bool, now: float)
     record = folder / f"{upload.id}.json.writing"
     record.write_text(json.dumps(upload.__dict__), encoding="utf-8")
     record.replace(folder / f"{upload.id}.json")
+    _UPLOADS_CACHE.pop(folder, None)
     return upload
 
 
 def waiting() -> list[Upload]:
     """The files no reading has read yet, oldest first."""
+    found = _all()
+    if not found:
+        return []
     read = _read()
-    return [upload for upload in _all() if upload.id not in read]
+    return [upload for upload in found if upload.id not in read]
 
 
 def lines(upload_id: str, start: int, count: int) -> tuple[Upload, list[str]] | None:
@@ -79,7 +83,7 @@ def lines(upload_id: str, start: int, count: int) -> tuple[Upload, list[str]] | 
     upload = next((u for u in _all() if u.id == upload_id), None)
     if upload is None:
         return None
-    text = (_folder() / f"{upload_id}.csv").read_text(encoding="utf-8")
+    text = (_folder_path() / f"{upload_id}.csv").read_text(encoding="utf-8")
     kept = [line for line in text.splitlines() if line.strip()]
     return upload, kept[max(start, 1) - 1 : max(start, 1) - 1 + count]
 
@@ -87,7 +91,7 @@ def lines(upload_id: str, start: int, count: int) -> tuple[Upload, list[str]] | 
 def rows(upload: Upload) -> int:
     """The people or rows of the file the user handed in, and those of the parts of the same file
     kept before it."""
-    text = (_folder() / f"{upload.id}.csv").read_text(encoding="utf-8")
+    text = (_folder_path() / f"{upload.id}.csv").read_text(encoding="utf-8")
     try:
         records = [
             ",".join(record)
@@ -108,7 +112,9 @@ def last_linkedin() -> Upload | None:
 
 
 def forget_all() -> None:
-    delete_folder(paths.rolodex_uploads_dir())
+    folder = _folder_path()
+    _UPLOADS_CACHE.pop(folder, None)
+    delete_folder(folder)
 
 
 def _read() -> set[str]:
@@ -120,14 +126,32 @@ def _read() -> set[str]:
     }
 
 
+type _FolderStamp = tuple[int, int, int]
+_UPLOADS_CACHE: dict[Path, tuple[_FolderStamp, tuple[Upload, ...]]] = {}
+
+
 def _all() -> list[Upload]:
+    folder = _folder_path()
+    try:
+        st = folder.stat()
+    except OSError:
+        _UPLOADS_CACHE.pop(folder, None)
+        return []
+    stamp = (st.st_ino, st.st_mtime_ns, st.st_ctime_ns)
+    cached = _UPLOADS_CACHE.get(folder)
+    if cached is not None and cached[0] == stamp:
+        return list(cached[1])
     found: list[Upload] = []
-    for file in _folder().glob("*.json"):
+    for file in folder.glob("*.json"):
         try:
             found.append(Upload(**json.loads(file.read_text(encoding="utf-8"))))
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OSError):
             continue
-    return sorted(found, key=lambda upload: upload.at)
+    ordered = tuple(sorted(found, key=lambda upload: upload.at))
+    if len(_UPLOADS_CACHE) >= 16:
+        _UPLOADS_CACHE.clear()
+    _UPLOADS_CACHE[folder] = (stamp, ordered)
+    return list(ordered)
 
 
 def _newest(kind: UploadKind) -> Upload | None:
@@ -139,8 +163,12 @@ def _count(text: str) -> int:
     return sum(1 for line in text.splitlines() if line.strip())
 
 
-def _folder() -> Path:
-    folder = paths.rolodex_uploads_dir()
+def _folder_path() -> Path:
+    return paths.rolodex_uploads_dir()
+
+
+def _ensure_folder() -> Path:
+    folder = _folder_path()
     folder.mkdir(parents=True, exist_ok=True)
     os.chmod(folder, 0o700)
     return folder
