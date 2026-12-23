@@ -1,7 +1,8 @@
-// Settings › Models › Image: image generation providers with selectable or custom models.
+// Settings › Models › Image: image generation providers with selectable or custom models, each on a
+// pasted key, or on one OpenRouter makes once the user signs in to it.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
-import type { ImageModelView, ImageView } from "../../../contract/generated";
+import type { ImageCreditView, ImageModelView, ImageView } from "../../../contract/generated";
 import { AlreadyDone, answerOf, reason } from "../../../shared/engine-client";
 import { useEngine } from "../../api/engine-context";
 import { IMAGE_KEY, imageQuery } from "../../api/image";
@@ -13,6 +14,7 @@ import { Chip } from "../../components/ui/chip";
 import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { useOffline } from "../../store/reach";
+import { connectWords, useConnectOpenRouter } from "../connectors";
 import { CUSTOM_VALUE, MODEL_INPUT } from "./model-fields";
 import { BOX, Group, NotReady, StatusDot } from "./settings-parts";
 import { FIELD_GROUP } from "../../components/ui/field";
@@ -22,6 +24,7 @@ export function ImagePane() {
   const queries = useQueryClient();
   const read = useQuery(imageQuery(engine));
   const [openId, setOpenId] = useState<string | null>(null);
+  const { open: connect, connecting } = useConnectOpenRouter();
   const view = read.data;
   if (!view) return <NotReady failed={read.isError} onRetry={() => void read.refetch()} />;
 
@@ -48,6 +51,8 @@ export function ImagePane() {
           {active ? "Connected" : without ? "On" : "Inactive"}
         </StatusDot>
       </div>
+      {connecting}
+      {view.credit && <CreditLine credit={view.credit} />}
 
       <Group title="Providers" anchor="image-providers">
         <div className={BOX}>
@@ -62,11 +67,23 @@ export function ImagePane() {
               }
               onClose={() => setOpenId(null)}
               onUpdate={settle}
+              onSignIn={connect}
             />
           ))}
         </div>
       </Group>
     </>
+  );
+}
+
+function CreditLine({ credit }: { credit: ImageCreditView }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <p className="m-0 min-w-0 flex-1 text-meta text-ink-2">{credit.said}</p>
+      <Button size="sm" variant="quiet" onClick={() => window.atlas.links.open(credit.at)}>
+        {credit.key}
+      </Button>
+    </div>
   );
 }
 
@@ -77,6 +94,7 @@ function ImageProviderRow({
   onToggle,
   onClose,
   onUpdate,
+  onSignIn,
 }: {
   model: ImageModelView;
   active: boolean;
@@ -84,6 +102,7 @@ function ImageProviderRow({
   onToggle: () => void;
   onClose: () => void;
   onUpdate: (next: ImageView) => void;
+  onSignIn: () => void;
 }) {
   const connected = model.provider.key_from !== null;
   const currentModel = model.model || model.name;
@@ -103,7 +122,11 @@ function ImageProviderRow({
             {active && <Chip tone="ok">Active</Chip>}
           </span>
           <span className="truncate text-faint text-ink-3">
-            {connected ? currentModel : "Select model & API key"}
+            {connected
+              ? currentModel
+              : model.provider.sign_in
+                ? `Sign in or paste a key, ${model.price}`
+                : "Select model & API key"}
           </span>
         </span>
         <span className="flex flex-none items-center gap-2.5">
@@ -118,7 +141,13 @@ function ImageProviderRow({
         </span>
       </button>
       {open && (
-        <ImageProviderForm model={model} active={active} onClose={onClose} onUpdate={onUpdate} />
+        <ImageProviderForm
+          model={model}
+          active={active}
+          onClose={onClose}
+          onUpdate={onUpdate}
+          onSignIn={onSignIn}
+        />
       )}
     </div>
   );
@@ -129,11 +158,13 @@ function ImageProviderForm({
   active,
   onClose,
   onUpdate,
+  onSignIn,
 }: {
   model: ImageModelView;
   active: boolean;
   onClose: () => void;
   onUpdate: (next: ImageView) => void;
+  onSignIn: () => void;
 }) {
   const engine = useEngine();
   const offline = useOffline();
@@ -145,6 +176,8 @@ function ImageProviderForm({
   const [customModel, setCustomModel] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+
+  const signsIn = !connected && Boolean(model.provider.sign_in);
 
   const effectiveModel = selected === CUSTOM_VALUE ? customModel.trim() : selected.trim();
 
@@ -215,6 +248,22 @@ function ImageProviderForm({
         void save();
       }}
     >
+      {signsIn && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="m-0 min-w-0 flex-1 text-meta text-ink-2">
+            Sign in and {model.provider.name} makes Atlas a key. Or paste one of your own below.
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant={apiKey.trim() ? "quiet" : "primary"}
+            disabled={busy || offline}
+            onClick={onSignIn}
+          >
+            {connectWords(model)}
+          </Button>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">
         <label className={FIELD_GROUP}>
           <span className="flex items-center justify-between">
@@ -307,8 +356,13 @@ function ImageProviderForm({
               Set active
             </Button>
           )}
-          <Button type="submit" size="sm" variant="primary" disabled={busy || offline}>
-            {busy ? "Checking…" : connected ? "Save" : "Connect"}
+          <Button
+            type="submit"
+            size="sm"
+            variant={signsIn && !apiKey.trim() ? "quiet" : "primary"}
+            disabled={busy || offline}
+          >
+            {busy ? "Checking…" : connected || signsIn ? "Save" : "Connect"}
           </Button>
         </div>
       </div>

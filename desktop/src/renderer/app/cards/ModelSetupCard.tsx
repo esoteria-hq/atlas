@@ -1,20 +1,22 @@
 // Model setup card in a chat: one quiet row under Atlas's reply when a request needs an image,
 // video or audio model that isn't configured yet, with 1-click reuse when a compatible key is
-// already saved or an inline key window + link to Settings › Models.
-import { useQueryClient } from "@tanstack/react-query";
+// already saved, OpenRouter by signing in for pictures, or an inline key window + link to
+// Settings › Models.
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
 import type { ModelCapability, ModelSetupCard } from "../../../contract/generated";
 import { answerOf } from "../../api";
 import { useKeepAskedCard } from "../../api/asked-cards";
 import { AUDIO_KEY } from "../../api/audio";
 import { useEngine } from "../../api/engine-context";
-import { IMAGE_KEY } from "../../api/image";
+import { IMAGE_KEY, imageQuery, offeredSignIn } from "../../api/image";
 import { VIDEO_KEY } from "../../api/video";
 import { CardMainKey, CardProblem, CardStatePill } from "../../components/card-frame";
 import { Icon, type IconName } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
+import { connectWords, useConnectOpenRouter } from "../connectors/ConnectOpenRouter";
 import { useCardRequest } from "./use-card-request";
 import { FIELD_LOOK } from "../../components/ui/field";
 
@@ -53,6 +55,13 @@ export function ModelSetupCardInChat({ card }: { card: ModelSetupCard }) {
   const providers = card.providers ?? [];
   const chosen = providers.find((each) => each.id === pickedId) ?? reusable ?? providers[0] ?? null;
 
+  const { open: connect, connecting } = useConnectOpenRouter();
+  const image = useQuery({
+    ...imageQuery(engine),
+    enabled: waiting && !reusable && card.capability === "image",
+  }).data;
+  const offered = waiting && !reusable && !image?.on_plan ? offeredSignIn(image) : null;
+
   const refreshCapability = () =>
     void queries.invalidateQueries({ queryKey: CAPABILITY_KEY[card.capability] });
 
@@ -89,6 +98,11 @@ export function ModelSetupCardInChat({ card }: { card: ModelSetupCard }) {
       setRefused(null);
       keep(answer.card);
     }, "Atlas couldn't take that.");
+
+  const toggleKeys = () => {
+    if (providers.length === 0) nav.go("settings", { tab: card.capability });
+    else setDrawerOpen((open) => !open);
+  };
 
   const title =
     card.state === "configured"
@@ -143,14 +157,17 @@ export function ModelSetupCardInChat({ card }: { card: ModelSetupCard }) {
                 <CardMainKey disabled={busy} onClick={() => void submitKey(reusable.id, null)}>
                   Use {reusable.name}
                 </CardMainKey>
+              ) : offered ? (
+                <>
+                  <Button size="sm" variant="quiet" disabled={busy} onClick={toggleKeys}>
+                    {drawerOpen ? "Close" : "Paste a key"}
+                  </Button>
+                  <CardMainKey disabled={busy} onClick={connect}>
+                    {connectWords(offered)}
+                  </CardMainKey>
+                </>
               ) : (
-                <CardMainKey
-                  disabled={busy}
-                  onClick={() => {
-                    if (providers.length === 0) nav.go("settings", { tab: card.capability });
-                    else setDrawerOpen((open) => !open);
-                  }}
-                >
+                <CardMainKey disabled={busy} onClick={toggleKeys}>
                   {drawerOpen ? "Close" : "Set up"}
                 </CardMainKey>
               )}
@@ -232,6 +249,7 @@ export function ModelSetupCardInChat({ card }: { card: ModelSetupCard }) {
           </div>
         </form>
       )}
+      {connecting}
     </section>
   );
 }

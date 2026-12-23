@@ -632,8 +632,8 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
               onUnpick={() => setPicked(null)}
               {...(needsSetup ? { needsSetup } : {})}
             />
-            {!disabled && kind.id === "picture" && imageUnconfigured && imageRead.data && (
-              <MakeModelStrip image={imageRead.data} kind={kind.id} maker={maker} />
+            {!disabled && kind.id === "picture" && imageRead.data && (
+              <MakeModelStrip image={imageRead.data} maker={maker} />
             )}
             {!disabled && (
               <div className="flex flex-wrap items-center gap-2" data-make-prompts="">

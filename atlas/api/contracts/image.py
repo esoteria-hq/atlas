@@ -17,14 +17,16 @@ type ImageKeyFrom = Literal["key_file", "environment"]
 
 class ImageSignInView(BaseModel):
     """A provider that makes Atlas a key once the user signs in to it, with none to copy: whether
-    Atlas is `waiting` for the user's browser to come back, why the last try didn't connect, in the
-    user's words, and what they pay whom, said before they go."""
+    Atlas is `waiting` for the user's browser to come back, and why the last try didn't connect, in
+    the user's words. Said before they go: what they pay whom (`pays`), and what the page asks
+    (`asks`)."""
 
     model_config = ConfigDict(extra="forbid")
 
     waiting: bool
     problem: str | None
     pays: str
+    asks: str
 
 
 class ImageProviderView(BaseModel):

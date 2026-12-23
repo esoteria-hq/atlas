@@ -103,8 +103,12 @@ class ImageSignIn:
             waiting=waits and self._problem is None,
             problem=self._problem,
             pays=(
-                f"You pay {_NAME}, not Atlas. {CREDIT_BY_CARD} by card, before tax, buys "
-                f"${KEY_LIMIT_USD} of credit, about {pictures} pictures."
+                f"{_NAME}, not Atlas, from an account there with credit on it. {CREDIT_BY_CARD} by "
+                f"card, before tax, buys ${KEY_LIMIT_USD}: about {pictures} pictures."
+            ),
+            asks=(
+                f"To let Atlas use your account. Its ${KEY_LIMIT_USD} limit is filled in, and you "
+                "can change it there."
             ),
         )
 
