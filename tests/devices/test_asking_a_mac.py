@@ -374,7 +374,7 @@ async def test_a_window_that_changed_hands_is_refused_as_the_ask_goes_out(
     params: JsonObject = {"pid": 7, "window": 8, "expected_bundle_id": "org.example.paper"}
     if named:
         params["front_only"] = True
-    dispatch = mac_apps._before_dispatch(  # pyright: ignore[reportPrivateUsage]
+    dispatch = mac_apps._before_dispatch(  # pyright: ignore[reportPrivateUsage] - the rule itself is what is tested
         context, cast(Any, device), "ReadComputerAppState", params
     )
     dispatch()

@@ -236,7 +236,7 @@ def _engine(
     web, instant, discover_mail, decider, restart_within, followers, link_name, local = rest
     broker, one_offs, look_every = runtime
     connection, clock = using.database, using.clock
-    jobs = _engine_jobs(using, desk, sessions, devices, side, look_every=look_every)
+    jobs = _engine_jobs(core, side, look_every=look_every)
     sign_ins = _sign_ins(using, link_name, voice, instant, sessions, agent, desk, one_offs)
     hosted = HostedMcp(connection, using.providers, clock, link_name)
     relay = broker if isinstance(broker, RelayBroker) else None
@@ -694,14 +694,12 @@ def _desk(
 
 
 def _engine_jobs(
-    using: Using,
-    desk: ApprovalDesk,
-    sessions: LiveSessions,
-    devices: Devices,
+    core: tuple[BackgroundLoops, Using, Agent, LiveSessions, Devices, ApprovalDesk],
     rolodex: SideModel,
     *,
     look_every: float,
 ) -> EngineJobs:
+    _, using, _, sessions, devices, desk = core
     return EngineJobs(
         using,
         desk.published,

@@ -120,6 +120,6 @@ def test_the_parser_process_gets_the_language_folder_and_none_of_the_engines_key
 )
 def test_only_a_page_that_shows_a_credential_is_withheld(text: str, shown: bool) -> None:
     lines = [LABEL, VALUE, Line(text, 20, 150, 120, 12)]
-    assert window_field._shows_a_credential(lines) is shown  # pyright: ignore[reportPrivateUsage]
+    assert window_field._shows_a_credential(lines) is shown  # pyright: ignore[reportPrivateUsage] - the rule itself is what is tested
     # Either way it is never narrowed to one field.
     assert region(QUESTION, lines, 250, 200) is None

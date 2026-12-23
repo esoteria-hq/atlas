@@ -705,7 +705,13 @@ def _for_press(
     )
 
 
-async def answer(reply: ModelReply) -> AsyncGenerator[StreamPart]:
+def stream(run: "RunContext", offered: frozenset[str]) -> AsyncGenerator[StreamPart] | None:
+    """This step without a model, or None for the model to take."""
+    reply = decide(run, offered)
+    return _answer(reply) if reply else None
+
+
+async def _answer(reply: ModelReply) -> AsyncGenerator[StreamPart]:
     """A direct press uses no language generation. The tool loop still authorizes every call."""
     if reply.text:
         yield TextDelta(reply.text)

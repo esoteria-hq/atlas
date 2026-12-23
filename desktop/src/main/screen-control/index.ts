@@ -192,8 +192,8 @@ export function startScreenControl(ports: {
   screen.on("display-added", changed);
   screen.on("display-removed", changed);
   // The Dock or menu bar taking its place moves no window and no point.
-  screen.on("display-metrics-changed", (_event, _display, metrics: string[] = []) => {
-    if (metrics.length === 0 || metrics.some((metric) => metric !== "workArea")) changed();
+  screen.on("display-metrics-changed", (_event, _display, metrics?: string[]) => {
+    if (!metrics || metrics.some((metric) => metric !== "workArea")) changed();
   });
   return controller;
 }

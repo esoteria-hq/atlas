@@ -67,9 +67,7 @@ def main() -> int:
         links = [] if sys.platform == "darwin" else stand_ins(folder)
         imports = "import AppKit\nimport ApplicationServices\n"
         pointer = folder / "Pointer.swift"
-        pointer.write_text(
-            imports + declared("AppPointer.swift", "MouseButton", "ScrollDirection")
-        )
+        pointer.write_text(imports + declared("AppPointer.swift", "MouseButton", "ScrollDirection"))
         fields = folder / "Fields.swift"
         fields.write_text(
             imports + declared("AppInput.swift", "Aim") + declared("AppCommands.swift", "Fields")

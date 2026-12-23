@@ -656,7 +656,6 @@ def _closing_answer(run: RunContext, reply: ModelReply) -> bool:
 async def _model_call(
     run: RunContext, *, grace: bool
 ) -> AsyncIterator[StreamPart | Compacting | Compacted | CorrectionTaken]:
-    # Defer summaries until a call uses history. A named press uses only its own observations.
     if grace or not direct_control.current_window_only(run):
         async for event in compress_due(run, grace=grace):
             yield event
@@ -755,14 +754,12 @@ async def _call(run: RunContext, *, grace: bool) -> AsyncIterator[StreamPart | C
     request = model_request(run, grace=grace)
     run.last_request = (request, grace)
     run.turn_chars = 0
-    direct = None if grace else direct_control.decide(run, offered)
     stream = (
         checkpoint_stream(run, request)
         if grace
         else run.control.model_call(
-            direct_control.answer(direct)
-            if direct
-            else run.transport.stream(request, heard=run.control.heard),
+            direct_control.stream(run, offered)
+            or run.transport.stream(request, heard=run.control.heard),
             cut_when_stuck=run.transport.reports_events,
         )
     )
