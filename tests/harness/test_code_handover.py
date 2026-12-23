@@ -97,6 +97,8 @@ if say == "lost" and resumed:
     sys.exit(1)
 out({"type": "system", "subtype": "init", "session_id": "claude-1"})
 if say == "limit":
+    hit = [{"type": "text", "text": "You've hit your session limit"}]
+    out({"type": "assistant", "error": "rate_limit", "message": {"content": hit}})
     out({"type": "result", "is_error": True, "session_id": "claude-1",
          "result": "You've hit your session limit \\u00b7 resets 3pm"})
     sys.exit(1)
@@ -343,6 +345,7 @@ async def test_a_used_up_plan_says_so_and_the_next_program_has_the_question(
     assert waiting is not None and waiting.met.plan == name
     assert waiting.met.said.startswith(f"{name} has reached its plan's usage limit")
     assert f"{name} said: You've hit your" in waiting.met.said
+    assert not [each for each in chat.events if isinstance(each, MessageDelta)]
     # It never said when it resets, so the chat waits for the user to say.
     assert waiting.met.resets_at is None and waiting.goes_on_at is None
 

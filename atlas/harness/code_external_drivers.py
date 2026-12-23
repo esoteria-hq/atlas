@@ -351,6 +351,8 @@ class _ClaudeCodeParser(_BaseParser):
         return [b for raw in (as_list(msg.get("content")) if msg else []) if (b := as_dict(raw))]
 
     def _assistant_message(self, obj: JsonObject) -> list[DriverEvent]:
+        if text_at(obj, "error"):
+            return []  # Its own notice in the model's place; the result says it as the failure.
         out: list[DriverEvent] = []
         for block in self._blocks(obj):
             btype = block.get("type")
