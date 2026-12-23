@@ -4,6 +4,7 @@ or a verb on its lit card."""
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from functools import partial
 from typing import TYPE_CHECKING
@@ -11,6 +12,8 @@ from typing import TYPE_CHECKING
 from atlas.api.contracts.compose import (
     ComposeAppActParams,
     ComposeAppActResult,
+    ComposeReleaseParams,
+    ComposeReleaseResult,
     ComposeScreen,
     ComposeSubmitParams,
     ComposeSubmitResult,
@@ -20,11 +23,12 @@ from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.compose.blocklist import BLOCKED_APPS, unseen_reason
 from atlas.compose.compose import Screen, prepare_screen
-from atlas.devices.devices import PressWindow
+from atlas.devices.devices import PRESS_REPLACED, PRESS_WITHDRAWN, PressWindow
 from atlas.harness.app_act_reading import Phrase, Shown
 from atlas.pictures import Picture
 from atlas.store import tasks
 from atlas.store.db import transaction
+from atlas.tools.toolsets import DRIVES_THE_USERS_COMPUTER
 
 if TYPE_CHECKING:
     from atlas.api.approval_cards import ApprovalDesk
@@ -36,35 +40,34 @@ def _apps_lost(
 ) -> None:
     """Withdraw what a press left waiting once nobody can approve it: an app or screen
     permission, or its next named click."""
-    card = db.execute(
-        "SELECT a.id FROM approvals a JOIN action_reviews r ON r.card_id=a.id "
+    cards = db.execute(
+        "SELECT a.id,a.kind,a.payload FROM approvals a JOIN action_reviews r ON r.card_id=a.id "
         "JOIN tasks t ON t.id=r.task_id WHERE t.id=? AND t.trigger='compose' "
-        "AND a.status='pending' AND (a.kind IN ('mac_app.use','screen_control.lease') OR "
-        "(a.kind='auto_review.action' AND a.tool_call_id GLOB 'named_control_*'))",
+        "AND a.status='pending' AND a.kind IN "
+        "('mac_app.use','screen_control.lease','auto_review.action')",
         (task_id,),
-    ).fetchone()
-    if card is None:
+    ).fetchall()
+    ours = [
+        card_id
+        for card_id, kind, payload in cards
+        if kind != "auto_review.action"
+        or json.loads(payload).get("tool") in DRIVES_THE_USERS_COMPUTER
+    ]
+    if not ours:
         return
     with transaction(db):
         # Stopping the request also revokes Bring back and a late Always allow.
         tasks.stop(db, task_id, now=now, cancel_routines=False)
-        desk.dismiss(card[0], by=None, problem=why)
+        for card_id in ours:
+            desk.dismiss(card_id, by=None, problem=why)
 
 
-def _replace_app_grant(connection: RpcConnection, session_id: str, task_id: str) -> None:
-    """Only a waiting app permission is abandoned. Never cancel a sent or executing action."""
-    db = connection.database
-    card = db.execute(
-        "SELECT a.id FROM approvals a JOIN action_reviews r ON r.card_id=a.id "
-        "JOIN tasks t ON t.id=r.task_id WHERE t.id=? AND t.session_id=? "
-        "AND t.trigger='compose' AND t.parent_id IS NULL AND t.status='waiting' "
-        "AND t.wait_reason='approval' AND a.status='pending' AND a.kind='mac_app.use'",
-        (task_id, session_id),
-    ).fetchone()
-    if card is not None:
-        with transaction(db):
-            tasks.stop(db, task_id, now=connection.now(), cancel_routines=False)
-            connection.accounts.desk.dismiss(card[0], by=None)
+async def release(connection: RpcConnection, params: ComposeReleaseParams) -> ComposeReleaseResult:
+    """The Mac locks, sleeps or signs out: what this press asked can't be allowed from elsewhere."""
+    press, connection.voice_app_press = connection.voice_app_press, None
+    if press:
+        connection.devices.release_press(press[2], PRESS_WITHDRAWN)
+    return ComposeReleaseResult(released=press is not None)
 
 
 async def submit(connection: RpcConnection, params: ComposeSubmitParams) -> ComposeSubmitResult:
@@ -106,7 +109,8 @@ async def submit(connection: RpcConnection, params: ComposeSubmitParams) -> Comp
         )
         device = connection.devices.compose_device(task_id)
         if previous and previous[0] != task_id and params.device_id in (None, previous[1]):
-            _replace_app_grant(connection, session.id, previous[0])
+            # A window that couldn't be read names no desktop, but it is still this one's new press.
+            connection.devices.release_press(previous[2], PRESS_REPLACED)
         connection.voice_app_press = (task_id, device.device_id, target) if device else None
 
     run = composer.press(
@@ -171,6 +175,11 @@ COMPOSE_ANSWERS = (
             " follow the answer. Refused with SESSION_BUSY while that session's run is still"
             " going."
         ),
+    ),
+    rpc(
+        "compose.release",
+        release,
+        "The Mac locks, sleeps or signs out: the last press's computer permissions are withdrawn.",
     ),
     rpc(
         "compose.app_act",

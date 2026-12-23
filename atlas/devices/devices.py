@@ -122,6 +122,7 @@ class OnTheLine:
 # Why a press no longer holds its Mac, as the card it left waiting says.
 LINE_CHANGED = "The connection to this Mac changed. Check the app before starting a new request."
 PRESS_REPLACED = "You started another request before answering this one."
+PRESS_WITHDRAWN = "The Mac was locked, asleep or signed out before you answered."
 PRESS_EXPIRED = "This waited too long to still be about what was on the screen. Ask again."
 
 
@@ -192,9 +193,10 @@ class Devices:
             if press.window:
                 press.window.apps_lost(press.task_id, self._clock().timestamp(), why)
 
-    def release_press(self, owner: PressWindow) -> None:
-        """The capsule socket closed. A newer press may have the very same window and Mac."""
-        self._let_go([p for p in self._presses.values() if p.window is owner], LINE_CHANGED)
+    def release_press(self, owner: PressWindow, why: str = LINE_CHANGED) -> None:
+        """The capsule let go of its press, or its socket closed. A newer press may have the very
+        same window and Mac."""
+        self._let_go([p for p in self._presses.values() if p.window is owner], why)
 
     def expire_presses(self) -> None:
         now = self._clock()

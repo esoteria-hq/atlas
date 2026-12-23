@@ -20,7 +20,7 @@ public final class AXUIElement: Hashable {
 public final class AXValue {}
 public enum AXValueType { case cgPoint, cgSize, cfRange, axError }
 public struct CFRange { public var location = 0; public var length = 0; public init() {}; public init(location: Int, length: Int) { self.location = location; self.length = length } }
-public enum AXError { case success, failure }
+public enum AXError { case success, failure, cannotComplete, actionUnsupported, notImplemented, invalidUIElement }
 public func AXValueGetTypeID() -> CFTypeID { 3 }
 public func AXUIElementGetTypeID() -> CFTypeID { 4 }
 public func AXValueGetValue<T>(_ v: AXValue, _ t: AXValueType, _ out: inout T) -> Bool { false }

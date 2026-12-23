@@ -141,19 +141,35 @@ _EXPLICIT = re.compile(
 )
 
 
+_UNSURE = re.compile(
+    r"^(?:(?:(?:can|could|would) you |please |and |an |in |then |do not |don['’]t |never ))+", re.I
+)
+
+
+def _asks_for_a_control(part: str) -> bool:
+    return parse(_UNSURE.sub("", part.strip())) is not None
+
+
 def pair(words: str) -> Pair | str | None:
     """Two explicit state changes in order. Ambiguous control sequences stop here."""
     text = " ".join(words.split())
-    if len(_KINDS.findall(text)) < 2 or not _JOIN.search(text):
-        return None
-    if not re.match(
-        r"(?:(?:can|could|would) you )?(?:please )?"
-        r"(?:do not|don['’]t|never|check|uncheck|clear|select|turn|press|click|toggle|and check) ",
-        text,
-        re.I,
+    if (
+        len(_KINDS.findall(text)) < 2
+        or not _JOIN.search(text)
+        or not re.match(
+            r"(?:(?:can|could|would) you )?(?:please )?"
+            r"(?:do not|don['’]t|never|check|uncheck|clear|select|turn|press|click|"
+            r"toggle|and check) ",
+            text,
+            re.I,
+        )
     ):
         return None
     parts = _JOIN.split(text)
+    # Words about buttons and switches ("turn the button copy and switch copy into two bullets") are
+    # no request to press any: every part must name a control to act on.
+    if not all(_asks_for_a_control(part) for part in parts[::2]):
+        return None
     if len(parts) != 3:
         return _PAIR_HOLD
     left, join, right = parts

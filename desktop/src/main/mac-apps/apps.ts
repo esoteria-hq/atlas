@@ -80,7 +80,7 @@ const REFUSALS: Record<string, [DeviceRefusalCode, string]> = {
   not_insertable: ["failed", "The field didn't take the words."],
   not_confirmed: [
     "failed",
-    "The app reads back something other than what was asked: look before trying again.",
+    "The app may have taken that, but Atlas couldn't confirm it: look before trying again.",
   ],
   not_settable: ["bad_request", "That element's value can't be set."],
   action_unsupported: ["bad_request", "That element doesn't have that action."],

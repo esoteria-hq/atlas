@@ -5041,6 +5041,17 @@ export interface SayPhraseShown {
 }
 
 /**
+ * The Mac locks, sleeps or signs out: the last press lets go of it, and every permission or
+ * action on the computer it left waiting is withdrawn.
+ */
+export type ComposeReleaseParams = Record<string, never>;
+
+export interface ComposeReleaseResult {
+  /** Whether this connection had a press to let go of. */
+  released: boolean;
+}
+
+/**
  * The user's words, with the say phrases, lit card and question they may be about.
  *
  * Sent with the words alone (the capsule's own card), a card is lit and nothing else shows.
@@ -19046,6 +19057,8 @@ export interface RpcMethods {
    * with `approval.decide` `by: spoken`.
    */
   "compose.app_act": { params: ComposeAppActParams; result: ComposeAppActResult };
+  /** The Mac locks, sleeps or signs out: the last press's computer permissions are withdrawn. */
+  "compose.release": { params: ComposeReleaseParams; result: ComposeReleaseResult };
   /**
    * A Compose press: the user's words and what was in front. It runs in the user's Compose session
    * (the latest one active in the last 3 hours, else a new one), never listed or opened from chat;

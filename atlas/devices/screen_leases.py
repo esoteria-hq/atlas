@@ -137,6 +137,11 @@ class ScreenLeases:
             return None
         return lease
 
+    def live(self) -> list[ActiveScreenLease]:
+        now = self._clock().timestamp()
+        self._expire_stale(now)
+        return [lease for lease in self._by_id.values() if self._is_live(lease, now)]
+
     def by_id(self, lease_id: str) -> ActiveScreenLease | None:
         now = self._clock().timestamp()
         self._expire_stale(now)

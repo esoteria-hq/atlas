@@ -22,6 +22,12 @@ struct ObservedElement {
         let labels: [String?]
         let value: SHA256.Digest?
 
+        /// The same control, whatever it shows now: a player's button may read its running time.
+        func isStill(_ other: Identity) -> Bool {
+            role == other.role && subrole == other.subrole && frame == other.frame
+                && labels == other.labels
+        }
+
         init(_ values: [String: Any]) {
             role = values[kAXRoleAttribute] as? String
             subrole = values[kAXSubroleAttribute] as? String
@@ -58,7 +64,8 @@ struct ObservedElement {
             throw Refusal("element_not_found")
         }
         let current = Identity(values)
-        guard current.role != nil, current == observed else { throw Refusal("snapshot_expired") }
+        guard current.role != nil, strict ? current == observed : current.isStill(observed)
+        else { throw Refusal("snapshot_expired") }
         if strict {
             guard current.enabled == true else { throw Refusal("element_not_found") }
             guard let frame = current.frame, frame.width > 0, frame.height > 0,

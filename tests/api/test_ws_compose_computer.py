@@ -338,6 +338,10 @@ def test_a_click_alone_does_not_start_screen_control_if_the_mac_did_not_confirm(
         assert started["method"] == "screen.lease_start"
         lease = started["params"]["lease_id"]
         mac.answer(started, {"lease_id": lease, "active": True, "suspended": False, **status})
+        # Whatever it did start is given back.
+        end = mac.next_ask()
+        assert (end["method"], end["params"]["lease_id"]) == ("screen.lease_end", lease)
+        mac.answer(end, {"lease_id": lease, "ended": True})
         assert updates_until_settled(rpc)[-1]["status"] == "failed"
         assert mac.asks_nothing_for(0.05)
 

@@ -631,7 +631,10 @@ def decide(run: "RunContext", offered: frozenset[str]) -> ModelReply | None:
     if task is None or target is None:
         return None
     if isinstance(target, str):
-        return _say(target)
+        # Only a press that could act is held back from it. Anyone else is just asking.
+        devices = run.tool_context.services.devices
+        device = devices.compose_device(task.id) if devices else None
+        return _say(target) if device and USERS_APPS in device.connectors else None
     return _for_press(run, offered, task, target)
 
 

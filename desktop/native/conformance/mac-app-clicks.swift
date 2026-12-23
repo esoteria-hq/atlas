@@ -23,6 +23,7 @@ enum Tree {
     static var pressed: [pid_t] = []
     static var posted = 0
     static var front = true
+    static var answer = AXError.success
     static func id(_ element: AXUIElement) -> pid_t? {
         nodes.keys.first { CFEqual(element, AXUIElementCreateApplication($0)) }
     }
@@ -57,8 +58,8 @@ enum AppPointer {
 }
 enum Typing { static func insert(_ text: String, into field: AXUIElement) -> [String: Any] { ["ok": true] } }
 func AXUIElementPerformAction(_ e: AXUIElement, _ action: CFString) -> AXError {
-    if let id = Tree.id(e) { Tree.pressed.append(id) }
-    return .success
+    if let id = Tree.id(e), Tree.answer != .actionUnsupported { Tree.pressed.append(id) }
+    return Tree.answer
 }
 func AXUIElementCopyActionNames(_ e: AXUIElement, _ names: inout CFArray?) -> AXError {
     names = (Tree.id(e).flatMap { Tree.nodes[$0]?.actions } ?? []) as CFArray
@@ -72,12 +73,16 @@ func AXUIElementSetAttributeValue(_ e: AXUIElement, _ name: CFString, _ value: C
 
 @main
 enum AppClickTests {
-    static func click(_ id: pid_t, window: Int?, clicks: Int = 1, spoken: Bool = false) -> String {
+    static func click(_ id: pid_t, window: Int?, clicks: Int = 1, spoken: Bool = false,
+        showing value: String? = nil) -> String {
         Tree.pressed = []
         Tree.posted = 0
         let element = AXUIElementCreateApplication(id)
         let snapshot = AppSnapshots.save(pid: 9, window: .window,
             elements: [ObservedElement(element, values: Tree.nodes[id]!.values)])
+        let was = Tree.nodes[id]
+        defer { Tree.nodes[id] = was }
+        if let value { Tree.nodes[id]?.values[kAXValueAttribute] = value }
         do {
             return try AppInput.click(pid: 9, window: window, aim: .element(snapshot: snapshot, id: 0),
                 button: .left, clicks: clicks, frontOnly: spoken)["via"] as? String ?? "?"
@@ -97,6 +102,16 @@ enum AppClickTests {
             precondition(click(4, window: window) == "events" && Tree.posted == 1, "A row takes the mouse")
             precondition(click(2, window: window, clicks: 2) == "events" && Tree.posted == 2, "So does a double-click")
         }
+        for answer in [AXError.cannotComplete, .failure] {
+            Tree.answer = answer
+            precondition(click(2, window: 17) == "not_confirmed" && Tree.pressed == [2] && Tree.posted == 0,
+                "A press that may have landed is never followed by the mouse")
+        }
+        Tree.answer = .actionUnsupported
+        precondition(click(2, window: 17) == "events" && Tree.posted == 1, "One that can't have landed is")
+        Tree.answer = .success
+        precondition(click(2, window: nil, showing: "0:02") == "ax_press", "A running time is still that button")
+        precondition(click(2, window: 17, spoken: true, showing: "0:02") == "snapshot_expired")
         precondition(click(2, window: 18) == "window_not_found" && Tree.pressed.isEmpty && Tree.posted == 0)
         precondition(click(2, window: 17, spoken: true) == "ax_press" && Tree.pressed == [2])
         for (id, code) in [(3, "element_not_found"), (4, "element_not_found"), (5, "element_not_found")] as [(pid_t, String)] {

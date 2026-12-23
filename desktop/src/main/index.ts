@@ -588,6 +588,8 @@ function startKeys({
     screenControl.abort("disconnect");
     dictate.controller.cancel();
     controller.cancel();
+    // What a press asked to do here must not be allowed from another device meanwhile.
+    compose.engine.request("compose.release", {}).catch(() => undefined);
   };
   powerMonitor.on("suspend", clearVoice);
   powerMonitor.on("lock-screen", clearVoice);

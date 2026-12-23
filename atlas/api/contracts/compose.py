@@ -117,6 +117,19 @@ class SayPhraseShown(BaseModel):
     )
 
 
+class ComposeReleaseParams(BaseModel):
+    """The Mac locks, sleeps or signs out: the last press lets go of it, and every permission or
+    action on the computer it left waiting is withdrawn."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class ComposeReleaseResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    released: bool = Field(description="Whether this connection had a press to let go of.")
+
+
 class ComposeAppActParams(BaseModel):
     """The user's words, with the say phrases, lit card and question they may be about.
 

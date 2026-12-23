@@ -57,7 +57,7 @@ enum AppInput {
             try window.requireFront(pid)
         }
         if clicks == 1, let target,
-            let (clicked, via) = accessibilityClick(target, button: button, strict: strict)
+            let (clicked, via) = try accessibilityClick(target, button: button, strict: strict)
         {
             clickSelected[pid] = clicked
             return ["ok": true, "via": via]
@@ -208,8 +208,18 @@ enum AppInput {
         return (names as? [String]) ?? []
     }
 
+    /// Whether `element` took `action`. An app too slow to answer, or one the press opened a dialog
+    /// in, may have taken it and still fail: that is `not_confirmed`, never a second press by mouse.
+    private static func took(_ action: String, on element: AXUIElement) throws -> Bool {
+        switch AXUIElementPerformAction(element, action as CFString) {
+        case .success: return true
+        case .actionUnsupported, .notImplemented, .invalidUIElement: return false
+        default: throw Refusal("not_confirmed")
+        }
+    }
+
     private static func accessibilityClick(_ element: AXUIElement, button: MouseButton, strict: Bool)
-        -> (AXUIElement, String)?
+        throws -> (AXUIElement, String)?
     {
         switch button {
         case .left:
@@ -217,9 +227,7 @@ enum AppInput {
             let pressable = (strict || editable ? [element] : lineage(element)).first {
                 actions($0).contains(kAXPressAction)
             }
-            if let pressable,
-                AXUIElementPerformAction(pressable, kAXPressAction as CFString) == .success
-            {
+            if let pressable, try took(kAXPressAction, on: pressable) {
                 return (pressable, "ax_press")
             }
             let role = Accessibility.string(element, kAXRoleAttribute) ?? ""
@@ -233,7 +241,7 @@ enum AppInput {
             return nil
         case .right:
             guard actions(element).contains(kAXShowMenuAction),
-                AXUIElementPerformAction(element, kAXShowMenuAction as CFString) == .success
+                try took(kAXShowMenuAction, on: element)
             else { return nil }
             return (element, "ax_menu")
         case .middle:
