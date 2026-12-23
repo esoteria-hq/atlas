@@ -47,7 +47,8 @@ _WALK_SKIP_DIRS: frozenset[str] = frozenset(
 )
 _SAFE_PREFIX_RE = re.compile(r"[^a-z0-9_-]+")
 
-# Lean Atlas Code toolset: repo-scoped coding tools, advisor, subagents, skills, todos, and web.
+# Lean Atlas Code toolset: repo-scoped coding tools, advisor, MCP apps, user questions,
+# subagents, skills, todos, and web.
 CODE_TOOLSET: tuple[str, ...] = (
     "CodeRead",
     "CodeEdit",
@@ -59,6 +60,9 @@ CODE_TOOLSET: tuple[str, ...] = (
     "CodeScript",
     "CodeSkill",
     "CodeAdvisor",
+    "AskUserQuestion",
+    "SearchAppActions",
+    "RunAppAction",
     "Task",
     "CheckSubagent",
     "MessageSubagent",
