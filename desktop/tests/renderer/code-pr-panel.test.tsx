@@ -45,27 +45,23 @@ const OPEN_PR_STATUS: CodePrStatusResult = {
   checks: [
     {
       name: "pytest",
-      state: "FAILURE",
+      state: "fail",
       conclusion: "FAILURE",
-      bucket: "fail",
       workflow: "CI",
       details_url: "https://github.com/acme/atlas/actions/runs/1234/job/1",
-      run_id: "1234",
       failed_log: "AssertionError: expected 200, got 500",
     },
     {
       name: "typecheck",
-      state: "SUCCESS",
+      state: "pass",
       conclusion: "SUCCESS",
-      bucket: "pass",
       workflow: "CI",
       details_url: "https://github.com/acme/atlas/actions/runs/1234/job/2",
-      run_id: "1234",
     },
     {
       name: "vercel/preview",
-      state: "PENDING",
-      bucket: "pending",
+      state: "pending",
+      conclusion: "PENDING",
     },
   ],
   threads: [
@@ -287,6 +283,7 @@ describe("CodePrPanel and PR workspace tab", () => {
       status: "no_pr",
       branch: "feat/new-thing",
       default_base_branch: "main",
+      repo: "acme/atlas",
       checks: [],
       threads: [],
     });
@@ -316,6 +313,8 @@ describe("CodePrPanel and PR workspace tab", () => {
     renderPrWorkspace({
       status: "gh_missing",
       branch: "feat/new-thing",
+      default_base_branch: "main",
+      repo: "acme/atlas",
       detail: "Install GitHub CLI (`gh`) to view pull requests.",
       checks: [],
       threads: [],

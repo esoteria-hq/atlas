@@ -37,9 +37,11 @@ import {
   formatDiffReviewComments,
 } from "./CodeDiffViewer";
 import { CodePtyTerminal } from "./CodePtyTerminal";
-import { CodePrPanel, useCodePrStatus } from "./CodePrPanel";
+import { CodePrPanel } from "./CodePrPanel";
 import {
   buildExtendedGitActionParams,
+  CodePaneTab,
+  CodePrTabLabel,
   type GitActionExtras,
   PushAndPrBar,
   UndoTurnControl,
@@ -107,14 +109,6 @@ export function CodeWorkspacePane({
     setTerminalMounted(tab === "terminal");
   }
   const status = useCodeGitStatus(sessionId);
-  const prSummary = useCodePrStatus(sessionId, {
-    enabled: tab === "changes" || tab === "pr",
-    includeLogs: false,
-  });
-  const prNumber = prSummary.data?.status === "ok" ? (prSummary.data.pr?.number ?? null) : null;
-  const hasFailingCi =
-    prSummary.data?.status === "ok" &&
-    (prSummary.data.checks ?? []).some((check) => check.bucket === "fail");
   const sessionFallback = useCodeSession(status.isError ? sessionId : null);
   const workspaceRoot =
     status.data?.root ??
@@ -157,7 +151,7 @@ export function CodeWorkspacePane({
           aria-label="Code workspace"
           className="inline-flex h-full min-w-0 items-stretch gap-4"
         >
-          <PaneTab selected={tab === "changes"} onSelect={() => selectTab("changes")}>
+          <CodePaneTab selected={tab === "changes"} onSelect={() => selectTab("changes")}>
             <span>Changes</span>
             {changed > 0 && (
               <span
@@ -167,35 +161,23 @@ export function CodeWorkspacePane({
                 {changed}
               </span>
             )}
-          </PaneTab>
-          <PaneTab selected={tab === "terminal"} onSelect={() => selectTab("terminal")}>
+          </CodePaneTab>
+          <CodePaneTab selected={tab === "terminal"} onSelect={() => selectTab("terminal")}>
             <span>Terminal</span>
-          </PaneTab>
-          <PaneTab selected={tab === "browser"} onSelect={() => selectTab("browser")}>
+          </CodePaneTab>
+          <CodePaneTab selected={tab === "browser"} onSelect={() => selectTab("browser")}>
             <span>Browser</span>
             {previewUrl && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-done" />}
-          </PaneTab>
-          <PaneTab selected={tab === "pr"} onSelect={() => selectTab("pr")}>
-            <span>PR</span>
-            {prNumber !== null && (
-              <span
-                data-tab-count=""
-                className="rounded-full bg-paper-2 px-1.5 py-0.5 font-mono text-[10px] leading-none text-ink-3"
-              >
-                #{prNumber}
-              </span>
-            )}
-            {hasFailingCi && (
-              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-ink" />
-            )}
-          </PaneTab>
+          </CodePaneTab>
+          <CodePaneTab selected={tab === "pr"} onSelect={() => selectTab("pr")}>
+            <CodePrTabLabel sessionId={sessionId} enabled={tab === "changes" || tab === "pr"} />
+          </CodePaneTab>
         </div>
         {headerEnd && <div className="ml-auto flex flex-none items-center gap-1">{headerEnd}</div>}
       </header>
       {tab === "changes" && (
         <ChangesTab
           sessionId={sessionId}
-          prNumber={prNumber}
           onOpenPrTab={() => selectTab("pr")}
           onComment={onComment}
         />
@@ -243,38 +225,6 @@ export function CodeWorkspacePane({
   );
 }
 
-function PaneTab({
-  selected,
-  onSelect,
-  children,
-}: {
-  selected: boolean;
-  onSelect: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      data-raw="tab"
-      type="button"
-      role="tab"
-      aria-selected={selected}
-      onClick={onSelect}
-      className={cn(
-        "relative inline-flex min-w-0 items-center gap-1.5 px-0.5 text-meta font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ink",
-        selected ? "text-ink" : "text-ink-3 hover:text-ink",
-      )}
-    >
-      {children}
-      {selected && (
-        <span
-          aria-hidden="true"
-          className="absolute inset-x-0 bottom-0 h-[2px] rounded-t-full bg-ink"
-        />
-      )}
-    </button>
-  );
-}
-
 const errorWords = (error: unknown, fallback: string) =>
   error instanceof Error && error.message ? error.message : fallback;
 
@@ -298,12 +248,10 @@ function statusTone(status: string): string {
 
 function ChangesTab({
   sessionId,
-  prNumber,
   onOpenPrTab,
   onComment,
 }: {
   sessionId: string;
-  prNumber?: number | null;
   onOpenPrTab?: () => void;
   onComment: ((text: string) => void) | undefined;
 }) {
@@ -657,7 +605,6 @@ function ChangesTab({
       <PushAndPrBar
         sessionId={sessionId}
         busy={action.isPending}
-        prNumber={prNumber ?? null}
         {...(onOpenPrTab ? { onOpenPrTab } : {})}
         onRun={run}
       />

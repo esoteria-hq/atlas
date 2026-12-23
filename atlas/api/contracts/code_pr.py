@@ -25,12 +25,10 @@ class CodePrCheckRun(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str
-    state: str
-    conclusion: str | None = None
-    bucket: CodePrCheckBucket
-    workflow: str | None = None
+    state: CodePrCheckBucket
+    conclusion: str
+    workflow: str = ""
     details_url: str | None = None
-    run_id: str | None = None
     failed_log: str | None = None
 
 
@@ -67,9 +65,9 @@ class CodePrInfo(BaseModel):
 
     number: int
     title: str
-    body: str = ""
+    body: str
     state: CodePrState
-    is_draft: bool = False
+    is_draft: bool
     url: str
     head_branch: str
     base_branch: str
@@ -94,13 +92,13 @@ class CodePrStatusResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     status: CodePrStatusKind
-    branch: str | None = None
-    default_base_branch: str | None = None
-    repo: str | None = None
+    branch: str
+    default_base_branch: str
+    repo: str
+    checks: list[CodePrCheckRun]
+    threads: list[CodePrReviewThread]
     detail: str | None = None
     pr: CodePrInfo | None = None
-    checks: list[CodePrCheckRun] = Field(default_factory=list[CodePrCheckRun])
-    threads: list[CodePrReviewThread] = Field(default_factory=list[CodePrReviewThread])
 
 
 class CodePrCreateParams(Keyed):
@@ -123,10 +121,10 @@ class CodePrCreateResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     ok: bool
+    summary: str
     number: int | None = None
     url: str | None = None
     branch: str | None = None
-    summary: str
 
 
 class CodePrReplyParams(Keyed):
@@ -149,10 +147,10 @@ class CodePrReplyResult(BaseModel):
 
     ok: bool
     thread_id: str
+    is_resolved: bool
+    summary: str
     comment_id: str | None = None
     comment_url: str | None = None
-    is_resolved: bool = False
-    summary: str
 
 
 class CodePrResolveThreadParams(Keyed):

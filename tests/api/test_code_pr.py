@@ -85,11 +85,8 @@ def _stub_gh(
     return captured
 
 
-def test_pr_status_reads_metadata_checks_failed_logs_and_threads(
-    repo_with_remote: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    repo, _ = repo_with_remote
-    pr_view_payload = {
+def _sample_pr_view() -> Json:
+    return {
         "number": 88,
         "title": "Add PR & CI finish-line panel",
         "body": "Ships the PR panel.",
@@ -125,7 +122,10 @@ def test_pr_status_reads_metadata_checks_failed_logs_and_threads(
             },
         ],
     }
-    graphql_threads_payload = {
+
+
+def _sample_threads_payload() -> Json:
+    return {
         "data": {
             "repository": {
                 "pullRequest": {
@@ -157,13 +157,19 @@ def test_pr_status_reads_metadata_checks_failed_logs_and_threads(
         }
     }
 
+
+def test_pr_status_reads_metadata_checks_failed_logs_and_threads(
+    repo_with_remote: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, _ = repo_with_remote
+
     def responder(argv: list[str]) -> tuple[int, str, str]:
         if argv[1:3] == ["pr", "view"]:
-            return 0, json.dumps(pr_view_payload), ""
+            return 0, json.dumps(_sample_pr_view()), ""
         if argv[1:4] == ["run", "view", "1234567"]:
             return 0, "\x1b[31mAssertionError: expected 200, got 500\x1b[0m\n", ""
         if argv[1:3] == ["api", "graphql"]:
-            return 0, json.dumps(graphql_threads_payload), ""
+            return 0, json.dumps(_sample_threads_payload()), ""
         raise AssertionError(f"unexpected gh argv: {argv}")
 
     captured = _stub_gh(monkeypatch, responder)
@@ -178,13 +184,13 @@ def test_pr_status_reads_metadata_checks_failed_logs_and_threads(
     assert result.pr.review_decision == "CHANGES_REQUESTED"
     assert len(result.checks) == 3
     assert result.checks[0].name == "pytest"
-    assert result.checks[0].bucket == "fail"
-    assert result.checks[0].run_id == "1234567"
+    assert result.checks[0].state == "fail"
+    assert result.checks[0].conclusion == "FAILURE"
     assert result.checks[0].failed_log == "AssertionError: expected 200, got 500"
-    assert result.checks[1].bucket == "pass"
+    assert result.checks[1].state == "pass"
     assert result.checks[1].failed_log is None
     assert result.checks[2].name == "vercel/preview"
-    assert result.checks[2].bucket == "pending"
+    assert result.checks[2].state == "pending"
     assert len(result.threads) == 1
     assert result.threads[0].id == "PRRT_kwDO123"
     assert result.threads[0].path == "atlas/api/code_pr_ops.py"

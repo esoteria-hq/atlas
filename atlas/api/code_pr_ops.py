@@ -13,7 +13,7 @@ import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from typing import Literal, cast
 
 from atlas import paths as atlas_paths
 from atlas.api.contracts.code_pr import (
@@ -130,6 +130,15 @@ class _Ran:
     ok: bool
     stdout: str
     stderr: str
+
+
+@dataclass(frozen=True)
+class _PrContext:
+    root: Path
+    gh: str
+    branch: str
+    base_branch: str
+    repo: str
 
 
 def _as_obj(value: object) -> JsonObj:
@@ -280,7 +289,7 @@ def _is_no_pr_error(text: str) -> bool:
     )
 
 
-def _pr_state(raw_state: str, is_draft: bool) -> CodePrState:
+def _pr_state(raw_state: str, *, is_draft: bool) -> CodePrState:
     upper = raw_state.upper()
     if upper == "MERGED":
         return "merged"
@@ -311,20 +320,22 @@ def _parse_checks(raw_checks: object) -> list[CodePrCheckRun]:
         conclusion_raw = _opt_text(entry.get("conclusion"))
         conclusion = conclusion_raw.upper() if conclusion_raw else None
         details_url = _opt_text(entry.get("detailsUrl")) or _opt_text(entry.get("targetUrl"))
-        workflow = _opt_text(entry.get("workflowName"))
-        run_match = _RUN_ID_RE.search(details_url) if details_url else None
+        workflow = _text(entry.get("workflowName"))
         checks.append(
             CodePrCheckRun(
                 name=name,
-                state=conclusion or raw_state or "PENDING",
-                conclusion=conclusion,
-                bucket=_check_bucket(raw_state, conclusion),
+                state=_check_bucket(raw_state, conclusion),
+                conclusion=conclusion or raw_state or "PENDING",
                 workflow=workflow,
                 details_url=details_url,
-                run_id=run_match.group(1) if run_match else None,
             )
         )
     return checks
+
+
+def _run_id_of(check: CodePrCheckRun) -> str | None:
+    match = _RUN_ID_RE.search(check.details_url) if check.details_url else None
+    return match.group(1) if match else None
 
 
 def _clean_log_excerpt(raw: str) -> str | None:
@@ -339,8 +350,9 @@ def _clean_log_excerpt(raw: str) -> str | None:
 def _attach_failed_logs(root: Path, gh: str, checks: list[CodePrCheckRun]) -> list[CodePrCheckRun]:
     run_ids: list[str] = []
     for check in checks:
-        if check.bucket == "fail" and check.run_id and check.run_id not in run_ids:
-            run_ids.append(check.run_id)
+        run_id = _run_id_of(check) if check.state == "fail" else None
+        if run_id and run_id not in run_ids:
+            run_ids.append(run_id)
             if len(run_ids) >= MAX_FAILED_LOG_RUNS:
                 break
     if not run_ids:
@@ -353,12 +365,14 @@ def _attach_failed_logs(root: Path, gh: str, checks: list[CodePrCheckRun]) -> li
             logs_by_run[run_id] = excerpt
     if not logs_by_run:
         return checks
-    return [
-        check.model_copy(update={"failed_log": logs_by_run[check.run_id]})
-        if check.bucket == "fail" and check.run_id in logs_by_run
-        else check
-        for check in checks
-    ]
+    updated: list[CodePrCheckRun] = []
+    for check in checks:
+        run_id = _run_id_of(check) if check.state == "fail" else None
+        if run_id and run_id in logs_by_run:
+            updated.append(check.model_copy(update={"failed_log": logs_by_run[run_id]}))
+        else:
+            updated.append(check)
+    return updated
 
 
 def _parse_review_threads(payload: JsonObj) -> list[CodePrReviewThread]:
@@ -448,106 +462,119 @@ def _fetch_review_threads(
     return _parse_review_threads(_as_obj(parsed))
 
 
-def pr_status(workspace: str, *, include_logs: bool = True) -> CodePrStatusResult:
-    """Read current branch PR metadata, CI check runs, failing logs, and review threads."""
-    root = _resolve_repo_root(workspace)
-    if root is None:
-        return CodePrStatusResult(
-            status="not_git_repo",
-            detail="This workspace isn't inside a git repository.",
-        )
-    branch = _current_branch(root)
-    base_branch = _default_base_branch(root)
-    repo = _origin_repo(root)
-    if branch is None:
-        return CodePrStatusResult(
-            status="not_git_repo",
-            default_base_branch=base_branch,
-            repo=repo,
-            detail="Detached HEAD: check out a branch to inspect or open a pull request.",
-        )
-    gh = _gh_bin()
-    if gh is None:
-        return CodePrStatusResult(
-            status="gh_missing",
-            branch=branch,
-            default_base_branch=base_branch,
-            repo=repo,
-            detail=(
-                "Install GitHub CLI (`gh`) to view pull requests, CI checks, and review threads."
-            ),
-        )
-    viewed = _run_cmd(root, [gh, "pr", "view", "--json", _PR_VIEW_FIELDS], timeout=PR_TIMEOUT_S)
+def _status_empty(
+    kind: Literal["no_pr", "gh_missing", "gh_auth_required", "not_git_repo", "unavailable"],
+    *,
+    branch: str = "",
+    base_branch: str = "main",
+    repo: str = "",
+    detail: str | None = None,
+) -> CodePrStatusResult:
+    return CodePrStatusResult(
+        status=kind,
+        branch=branch,
+        default_base_branch=base_branch,
+        repo=repo,
+        checks=[],
+        threads=[],
+        detail=detail,
+    )
+
+
+def _status_from_view(ctx: _PrContext, viewed: _Ran, *, include_logs: bool) -> CodePrStatusResult:
     if not viewed.ok:
         err_text = f"{viewed.stderr}\n{viewed.stdout}"
         if _is_auth_error(err_text):
-            return CodePrStatusResult(
-                status="gh_auth_required",
-                branch=branch,
-                default_base_branch=base_branch,
-                repo=repo,
+            return _status_empty(
+                "gh_auth_required",
+                branch=ctx.branch,
+                base_branch=ctx.base_branch,
+                repo=ctx.repo,
                 detail="Run `gh auth login` to connect GitHub CLI.",
             )
         if _is_no_pr_error(err_text):
-            return CodePrStatusResult(
-                status="no_pr",
-                branch=branch,
-                default_base_branch=base_branch,
-                repo=repo,
+            return _status_empty(
+                "no_pr", branch=ctx.branch, base_branch=ctx.base_branch, repo=ctx.repo
             )
-        return CodePrStatusResult(
-            status="unavailable",
-            branch=branch,
-            default_base_branch=base_branch,
-            repo=repo,
+        return _status_empty(
+            "unavailable",
+            branch=ctx.branch,
+            base_branch=ctx.base_branch,
+            repo=ctx.repo,
             detail=_failure_line(viewed, "GitHub CLI couldn't read this branch's pull request."),
         )
     try:
         raw_data: object = json.loads(viewed.stdout)
     except json.JSONDecodeError:
-        return CodePrStatusResult(
-            status="unavailable",
-            branch=branch,
-            default_base_branch=base_branch,
-            repo=repo,
+        return _status_empty(
+            "unavailable",
+            branch=ctx.branch,
+            base_branch=ctx.base_branch,
+            repo=ctx.repo,
             detail="GitHub CLI returned unreadable pull request data.",
         )
     data = _as_obj(raw_data)
     raw_number = data.get("number")
     if not isinstance(raw_number, int) or isinstance(raw_number, bool):
-        return CodePrStatusResult(
-            status="no_pr",
-            branch=branch,
-            default_base_branch=base_branch,
-            repo=repo,
-        )
+        return _status_empty("no_pr", branch=ctx.branch, base_branch=ctx.base_branch, repo=ctx.repo)
     is_draft = bool(data.get("isDraft"))
     body_raw = data.get("body")
     pr = CodePrInfo(
         number=raw_number,
         title=_text(data.get("title")),
         body=body_raw if isinstance(body_raw, str) else "",
-        state=_pr_state(_text(data.get("state")) or "OPEN", is_draft),
+        state=_pr_state(_text(data.get("state")) or "OPEN", is_draft=is_draft),
         is_draft=is_draft,
         url=_text(data.get("url")),
-        head_branch=_text(data.get("headRefName")) or branch,
-        base_branch=_text(data.get("baseRefName")) or base_branch,
+        head_branch=_text(data.get("headRefName")) or ctx.branch,
+        base_branch=_text(data.get("baseRefName")) or ctx.base_branch,
         mergeable=_opt_text(data.get("mergeable")),
         review_decision=_opt_text(data.get("reviewDecision")),
     )
     checks = _parse_checks(data.get("statusCheckRollup"))
     if include_logs:
-        checks = _attach_failed_logs(root, gh, checks)
-    threads = _fetch_review_threads(root, gh, pr.url, repo, pr.number)
+        checks = _attach_failed_logs(ctx.root, ctx.gh, checks)
+    threads = _fetch_review_threads(ctx.root, ctx.gh, pr.url, ctx.repo or None, pr.number)
     return CodePrStatusResult(
         status="ok",
-        branch=branch,
-        default_base_branch=base_branch,
-        repo=repo,
+        branch=ctx.branch,
+        default_base_branch=ctx.base_branch,
+        repo=ctx.repo,
         pr=pr,
         checks=checks,
         threads=threads,
     )
+
+
+def pr_status(workspace: str, *, include_logs: bool = True) -> CodePrStatusResult:
+    """Read current branch PR metadata, CI check runs, failing logs, and review threads."""
+    root = _resolve_repo_root(workspace)
+    if root is None:
+        return _status_empty("not_git_repo", detail="This workspace isn't inside a git repository.")
+    branch = _current_branch(root)
+    base_branch = _default_base_branch(root)
+    repo = _origin_repo(root) or ""
+    if branch is None:
+        return _status_empty(
+            "not_git_repo",
+            base_branch=base_branch,
+            repo=repo,
+            detail="Detached HEAD: check out a branch to inspect or open a pull request.",
+        )
+    gh = _gh_bin()
+    if gh is None:
+        return _status_empty(
+            "gh_missing",
+            branch=branch,
+            base_branch=base_branch,
+            repo=repo,
+            detail=(
+                "Install GitHub CLI (`gh`) to view pull requests, CI checks, and review threads."
+            ),
+        )
+    viewed = _run_cmd(root, [gh, "pr", "view", "--json", _PR_VIEW_FIELDS], timeout=PR_TIMEOUT_S)
+    ctx = _PrContext(root=root, gh=gh, branch=branch, base_branch=base_branch, repo=repo)
+    return _status_from_view(ctx, viewed, include_logs=include_logs)
 
 
 def _push_branch_if_needed(root: Path, branch: str) -> str | None:

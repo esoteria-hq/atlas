@@ -1,8 +1,16 @@
-// Turn checkpoint undo, worktree merge, and Push / Create PR controls for Atlas Code.
-import { useState } from "react";
+// Turn checkpoint undo, worktree merge, pane tab, PR status hook, and Push / Create PR controls.
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type ReactNode, useState } from "react";
 import type {
   CodeGitActionKind,
   CodeGitActionResult,
+  CodePrCheckRun,
+  CodePrCreateParams,
+  CodePrInfo,
+  CodePrMergeParams,
+  CodePrReplyParams,
+  CodePrResolveThreadParams,
+  CodePrReviewThread,
   CodeSessionGitActionParams,
   CodeTurnCheckpointView,
 } from "../../../contract/generated";
@@ -13,11 +21,13 @@ import {
   useCodeRestoreCheckpoint,
   useCodeSessionCheckpoints,
 } from "../../api/code-sessions";
+import { useEngine } from "../../api/engine-context";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { Select } from "../../components/ui/select";
 import { attempt } from "../../lib/attempt";
+import { cn } from "../../lib/utils";
 import { FIELD_LOOK } from "../../components/ui/field";
 
 export type GitActionExtras = {
@@ -34,6 +44,167 @@ const errorWords = (error: unknown, fallback: string) =>
 function checkpointLabel(checkpoint: CodeTurnCheckpointView): string {
   const label = checkpoint.label?.trim();
   return label ? `Turn ${checkpoint.turn_index}: ${label}` : `Turn ${checkpoint.turn_index}`;
+}
+
+/** Read PR metadata, CI checks, and review threads for the current session branch. */
+export function useCodePrStatus(
+  sessionId: string | null,
+  options: { enabled?: boolean; includeLogs?: boolean } = {},
+) {
+  const engine = useEngine();
+  const includeLogs = options.includeLogs ?? true;
+  return useQuery({
+    queryKey: ["code_pr.status", sessionId ?? "", includeLogs ? "full" : "summary"] as const,
+    queryFn: () =>
+      engine.request("code_pr.status", { session_id: sessionId ?? "", include_logs: includeLogs }),
+    enabled: (options.enabled ?? true) && sessionId !== null,
+    staleTime: 15_000,
+  });
+}
+
+/** Mutations for creating, replying to, resolving threads on, and merging a branch PR. */
+export function useCodePrMutations(sessionId: string) {
+  const engine = useEngine();
+  const queries = useQueryClient();
+  const refreshPr = () => {
+    void queries.invalidateQueries({ queryKey: ["code_pr.status", sessionId] });
+  };
+  const refreshPrAndGit = () => {
+    refreshPr();
+    void queries.invalidateQueries({ queryKey: ["code_git.status", sessionId] });
+  };
+  return {
+    create: useMutation({
+      mutationFn: (params: Omit<CodePrCreateParams, "request_key">) =>
+        engine.once("code_pr.create", params),
+      onSuccess: refreshPrAndGit,
+    }),
+    reply: useMutation({
+      mutationFn: (params: Omit<CodePrReplyParams, "request_key">) =>
+        engine.once("code_pr.reply", params),
+      onSuccess: refreshPr,
+    }),
+    resolve: useMutation({
+      mutationFn: (params: Omit<CodePrResolveThreadParams, "request_key">) =>
+        engine.once("code_pr.resolve_thread", params),
+      onSuccess: refreshPr,
+    }),
+    merge: useMutation({
+      mutationFn: (params: Omit<CodePrMergeParams, "request_key">) =>
+        engine.once("code_pr.merge", params),
+      onSuccess: refreshPrAndGit,
+    }),
+  };
+}
+
+/** Label + optional `#number` chip and failing-CI dot for the Code workspace PR tab. */
+export function CodePrTabLabel({ sessionId, enabled }: { sessionId: string; enabled: boolean }) {
+  const summary = useCodePrStatus(sessionId, { enabled, includeLogs: false });
+  const prNumber = summary.data?.status === "ok" ? (summary.data.pr?.number ?? null) : null;
+  const hasFail =
+    summary.data?.status === "ok" && summary.data.checks.some((check) => check.state === "fail");
+  return (
+    <>
+      <span>PR</span>
+      {prNumber !== null && (
+        <span
+          data-tab-count=""
+          className="rounded-full bg-paper-2 px-1.5 py-0.5 font-mono text-[10px] leading-none text-ink-3"
+        >
+          #{prNumber}
+        </span>
+      )}
+      {hasFail && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-ink" />}
+    </>
+  );
+}
+
+/** Run one PR mutation, toast its outcome, and call `onSuccess` when it succeeds. */
+export async function runPrOp<T extends object>(
+  work: () => Promise<T>,
+  failWords: string,
+  okWords: string,
+  onSuccess: () => void,
+): Promise<boolean> {
+  const res = await attempt(work());
+  if (!res.ok) {
+    toast(errorWords(res.error, failWords));
+    return false;
+  }
+  const done = res.value as { ok?: boolean; summary?: string };
+  if (done.ok === false) {
+    toast(done.summary || failWords);
+    return false;
+  }
+  toast(done.summary || okWords);
+  onSuccess();
+  return true;
+}
+
+/** Build a focused prompt with failing CI check names and log excerpts for the active agent. */
+export function buildFixFailingCiPrompt(
+  pr: CodePrInfo,
+  failingChecks: readonly CodePrCheckRun[],
+): string {
+  const blocks = failingChecks.map((check) => {
+    const lines = [`- ${check.name} (${check.conclusion})`];
+    if (check.details_url) lines.push(`  URL: ${check.details_url}`);
+    if (check.failed_log) lines.push("  Log excerpt:", "  ```", check.failed_log, "  ```");
+    return lines.join("\n");
+  });
+  return [
+    `Fix the failing CI checks on PR #${pr.number} (${pr.title}, branch ${pr.head_branch}):`,
+    "",
+    ...blocks,
+    "",
+    "Diagnose the root cause, fix the code or tests, and run the failing checks locally to verify.",
+  ].join("\n");
+}
+
+/** Build a focused prompt for a PR review thread so the active agent can address it. */
+export function buildAddressThreadPrompt(pr: CodePrInfo, thread: CodePrReviewThread): string {
+  const location = thread.line ? `${thread.path}:${thread.line}` : thread.path || "PR comment";
+  const notes = (thread.comments ?? []).map((comment) => `@${comment.author}: ${comment.body}`);
+  return [
+    `Address this review thread on PR #${pr.number} at ${location}:`,
+    "",
+    ...notes,
+    "",
+    "Make the requested fix cleanly and run the relevant checks to verify.",
+  ].join("\n");
+}
+
+/** Tab button in the Code workspace header strip. */
+export function CodePaneTab({
+  selected,
+  onSelect,
+  children,
+}: {
+  selected: boolean;
+  onSelect: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      data-raw="tab"
+      type="button"
+      role="tab"
+      aria-selected={selected}
+      onClick={onSelect}
+      className={cn(
+        "relative inline-flex min-w-0 items-center gap-1.5 px-0.5 text-meta font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ink",
+        selected ? "text-ink" : "text-ink-3 hover:text-ink",
+      )}
+    >
+      {children}
+      {selected && (
+        <span
+          aria-hidden="true"
+          className="absolute inset-x-0 bottom-0 h-[2px] rounded-t-full bg-ink"
+        />
+      )}
+    </button>
+  );
 }
 
 /** 1-click Undo turn button (with a turn picker when multiple checkpoints exist). */
@@ -220,16 +391,19 @@ export function MergeWorktreeControl({
 export function PushAndPrBar({
   sessionId,
   busy,
-  prNumber,
   onOpenPrTab,
   onRun,
 }: {
   sessionId?: string;
   busy: boolean;
-  prNumber?: number | null;
   onOpenPrTab?: () => void;
   onRun: (kind: CodeGitActionKind, more: GitActionExtras) => Promise<CodeGitActionResult | null>;
 }) {
+  const prSummary = useCodePrStatus(sessionId ?? null, {
+    enabled: Boolean(sessionId && onOpenPrTab),
+    includeLogs: false,
+  });
+  const prNumber = prSummary.data?.status === "ok" ? (prSummary.data.pr?.number ?? null) : null;
   const [creatingPr, setCreatingPr] = useState(false);
   const [prTitle, setPrTitle] = useState("");
   const [prBanner, setPrBanner] = useState<{ url: string | null; summary: string } | null>(null);

@@ -3554,12 +3554,10 @@ export type CodePrMergeMethod = "squash" | "merge" | "rebase";
 /** One CI check run or commit status on the current pull request. */
 export interface CodePrCheckRun {
   name: string;
-  state: string;
-  conclusion?: string | null;
-  bucket: CodePrCheckBucket;
-  workflow?: string | null;
+  state: CodePrCheckBucket;
+  conclusion: string;
+  workflow?: string;
   details_url?: string | null;
-  run_id?: string | null;
   failed_log?: string | null;
 }
 
@@ -3587,9 +3585,9 @@ export interface CodePrReviewThread {
 export interface CodePrInfo {
   number: number;
   title: string;
-  body?: string;
+  body: string;
   state: CodePrState;
-  is_draft?: boolean;
+  is_draft: boolean;
   url: string;
   head_branch: string;
   base_branch: string;
@@ -3608,13 +3606,13 @@ export interface CodePrStatusParams {
 /** Pull request status for the current branch, degrading cleanly when gh or a PR is absent. */
 export interface CodePrStatusResult {
   status: CodePrStatusKind;
-  branch?: string | null;
-  default_base_branch?: string | null;
-  repo?: string | null;
+  branch: string;
+  default_base_branch: string;
+  repo: string;
+  checks: CodePrCheckRun[];
+  threads: CodePrReviewThread[];
   detail?: string | null;
   pr?: CodePrInfo | null;
-  checks?: CodePrCheckRun[];
-  threads?: CodePrReviewThread[];
 }
 
 /** Push the current branch if needed and open a pull request on GitHub. */
@@ -3632,10 +3630,10 @@ export interface CodePrCreateParams {
 /** Outcome of creating a pull request for the current branch. */
 export interface CodePrCreateResult {
   ok: boolean;
+  summary: string;
   number?: number | null;
   url?: string | null;
   branch?: string | null;
-  summary: string;
 }
 
 /** Post a reply to a pull request review thread, optionally resolving it. */
@@ -3653,10 +3651,10 @@ export interface CodePrReplyParams {
 export interface CodePrReplyResult {
   ok: boolean;
   thread_id: string;
+  is_resolved: boolean;
+  summary: string;
   comment_id?: string | null;
   comment_url?: string | null;
-  is_resolved?: boolean;
-  summary: string;
 }
 
 /** Resolve or unresolve a pull request review thread via GitHub GraphQL. */

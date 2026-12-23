@@ -147,6 +147,7 @@ export const codeSessionHandlers: { [M in CodeSessionMethods]: Handler<M> } = {
       status: "no_pr",
       branch: "main",
       default_base_branch: "main",
+      repo: "",
       checks: [],
       threads: [],
     }),

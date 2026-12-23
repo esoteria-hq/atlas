@@ -69,6 +69,11 @@ async def status(connection: RpcConnection, params: CodePrStatusParams) -> CodeP
     if remote_device(target.device_id) is not None:
         return CodePrStatusResult(
             status="unavailable",
+            branch="",
+            default_base_branch="main",
+            repo="",
+            checks=[],
+            threads=[],
             detail="PR and CI status is available for workspaces on this computer.",
         )
     return await _run_local(
