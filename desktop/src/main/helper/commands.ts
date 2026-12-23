@@ -243,7 +243,8 @@ export class Helper implements ComposeHelper {
     target: string,
     text: string,
   ): Promise<
-    { kind: "written"; receipt: string } | { kind: "changed" | "unavailable" | "uncertain" }
+    | { kind: "written"; receipt: string }
+    | { kind: "changed" | "unavailable" | "uncertain" | "dropped" }
   > {
     const reply = await this.client.request({
       cmd: "write-text",
@@ -256,6 +257,7 @@ export class Helper implements ComposeHelper {
       if (typeof receipt === "string" && receipt.trim()) return { kind: "written", receipt };
     } else {
       if (reply.error === "target_changed") return { kind: "changed" };
+      if (reply.error === "not_applied") return { kind: "dropped" };
       if (reply.error === "accessibility_denied") this.accessibilityDenied();
       if (
         [
@@ -264,7 +266,6 @@ export class Helper implements ComposeHelper {
           "unknown_command",
           "helper_missing",
           "bad_request",
-          "not_applied",
         ].includes(reply.error)
       )
         return { kind: "unavailable" };

@@ -27,6 +27,12 @@ function editor(selection = false) {
     identity: () => account,
     polish: (text) => (text === "Tues, sorry, Fri" ? "Fri" : text),
   });
+  // As the capsule does: it tells the writer what it shows.
+  const draw = capsule.show;
+  capsule.show = (next) => {
+    draw(next);
+    writing.shown(next);
+  };
   const view = () => {
     const last = capsule.views.at(-1);
     if (last?.kind !== "writing") throw new Error("Missing writing view");
@@ -177,40 +183,105 @@ it.each(["changed", "uncertain", "selection", "review"] as const)(
   "keeps the user's words past the card that held them (%s)",
   async (why) => {
     for (const end of ["expiry", "another press", "a Compose press"] as const) {
-      const { writing, helper, speak, clipboard, capsule } = editor(why === "review");
+      const { writing, helper, speak, clipboard, capsule, view } = editor(why === "review");
+      const own = clipboard.text;
       if (why === "selection") helper.captureWriting.mockResolvedValue("selection");
       else if (why !== "review") helper.writeText.mockResolvedValue({ kind: why } as never);
       const t = harness(writing);
       await speak(SAID);
-      expect(clipboard.written).toEqual([]);
-      if (end === "expiry") await vi.advanceTimersByTimeAsync(61_000);
-      else if (end === "another press") t.controller.handle({ kind: "prepare" });
-      else {
-        t.controller.keepWords();
-        t.controller.cancel();
-      }
-      await vi.advanceTimersByTimeAsync(0);
-      expect(clipboard.written).toEqual([SAID]);
-      expect(writing.active).toBe(false);
-      if (end === "expiry")
+      if (end === "expiry") {
+        await vi.advanceTimersByTimeAsync(61_000);
+        expect(clipboard.text).toBe(SAID);
         expect(capsule.views.at(-1)).toMatchObject({
           kind: "notice",
           text: "Copied your last words. Press ⌘V.",
         });
+        continue;
+      }
+      if (end === "another press") t.controller.handle({ kind: "prepare" });
+      else {
+        t.controller.keepWords();
+        t.controller.cancel();
+      }
+      expect(writing.active).toBe(false);
+      t.controller.cancel();
+      writing.free();
+      expect(view()).toMatchObject({ stage: "held", text: SAID });
+      expect(clipboard.text).toBe(own);
     }
   },
 );
 
+it("brings back the words of several presses together", async () => {
+  const { writing, helper, speak, view } = editor();
+  helper.writeText.mockResolvedValue({ kind: "changed" } as never);
+  await speak("One.");
+  writing.keepWords();
+  await speak("Two.");
+  writing.keepWords();
+  writing.free();
+  expect(view()).toMatchObject({ stage: "held", text: "One.\nTwo." });
+  await writing.act(view().id, "close");
+  writing.free();
+  expect(writing.active).toBe(false);
+});
+
+it("never writes over what the user copied since", async () => {
+  const { helper, speak, view, clipboard, capsule } = editor();
+  helper.writeText.mockResolvedValue({ kind: "changed" } as never);
+  await speak(SAID);
+  await vi.advanceTimersByTimeAsync(0);
+  clipboard.text = "A paragraph the user just cut";
+  await vi.advanceTimersByTimeAsync(10 * 60_000);
+  expect(clipboard.text).toBe("A paragraph the user just cut");
+  expect(view()).toMatchObject({ stage: "held", text: SAID });
+  expect(capsule.cues.filter((cue) => cue === "error")).toHaveLength(1);
+});
+
+it("puts a card back that something else covered", async () => {
+  const { writing, helper, speak, view, capsule } = editor();
+  helper.writeText.mockResolvedValue({ kind: "changed" } as never);
+  await speak(SAID);
+  const { id } = view();
+  capsule.show({ kind: "notice", text: "Recording saved." });
+  capsule.show({ kind: "hidden" });
+  writing.free();
+  expect(view().id).toBe(id);
+});
+
+it("pastes, and pastes from then on, where an app takes a checked edit and drops it", async () => {
+  const { writing, helper } = editor();
+  const t = harness(writing);
+  t.helper.apps = ["Notes"];
+  helper.writeText.mockResolvedValue({ kind: "dropped" } as never);
+  t.voice.final = async () => SAID;
+  for (const take of [1, 2]) {
+    t.controller.handle({ kind: "prepare" });
+    await vi.advanceTimersByTimeAsync(0);
+    t.controller.handle({ kind: "begin", latched: false });
+    t.controller.handle({ kind: "finish" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.helper.pastes).toBe(take);
+    // Never the same Accessibility edit again: a slow app would show both.
+    expect(t.helper.inserted).toEqual([]);
+    expect(helper.writeText).toHaveBeenCalledTimes(1);
+  }
+});
+
 it("throws words away only for the user or a sign-out", async () => {
-  for (const end of ["close", "Escape", "sign-out", "lock"] as const) {
+  for (const end of ["close", "Escape", "sign-out", "lock", "kept, then lock"] as const) {
     const { writing, helper, speak, view, clipboard, escape, signOut } = editor();
     helper.writeText.mockResolvedValue({ kind: "changed" } as never);
     await speak(SAID);
     if (end === "close") await writing.act(view().id, "close");
     else if (end === "Escape") escape.press();
-    else if (end === "lock") writing.close();
-    else signOut();
-    if (end === "sign-out") await vi.advanceTimersByTimeAsync(61_000);
+    else if (end === "lock") writing.forget();
+    else if (end === "kept, then lock") {
+      writing.keepWords();
+      writing.forget();
+    } else signOut();
+    await vi.advanceTimersByTimeAsync(61_000);
+    writing.free();
     expect(clipboard.written).toEqual([]);
     expect(writing.active).toBe(false);
   }
@@ -254,6 +325,25 @@ it("takes a review's main choice with Tab, and Tab for nothing else", async () =
   expect(helper.writeText).toHaveBeenCalledExactlyOnceWith("body", "Thursday");
   expect(view().stage).toBe("undo");
   expect(tab.armed).toBe(false);
+});
+
+it("gives Tab back wherever the review isn't what the user is looking at", async () => {
+  const covers = [
+    ({ capsule }: ReturnType<typeof editor>) =>
+      capsule.show({ kind: "screen-control", suspended: false, shortcut: "x" }),
+    ({ capsule }: ReturnType<typeof editor>) =>
+      capsule.show({ kind: "notice", text: "Atlas's keys aren't armed." }),
+    ({ writing }: ReturnType<typeof editor>) => writing.clickedElsewhere(),
+    () => vi.advanceTimersByTimeAsync(31_000),
+  ];
+  for (const cover of covers) {
+    const e = editor(true);
+    await e.speak("Thursday");
+    expect(e.tab.armed).toBe(true);
+    await cover(e);
+    expect(e.tab.armed).toBe(false);
+    expect(e.writing.active).toBe(true);
+  }
 });
 
 it("clears the pill when the sign-in changed as the user spoke", async () => {

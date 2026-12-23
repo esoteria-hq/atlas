@@ -195,6 +195,7 @@ export class CapsuleWindow implements ComposeCapsule {
     this.anchor = null;
     this.pressWindow = null;
     this.lingerUntil = Date.now() + PRESS_LINGER_MS;
+    this.settle();
   }
 
   private get prompted(): boolean {
@@ -309,8 +310,19 @@ export class CapsuleWindow implements ComposeCapsule {
     else if (!view && was && this.view === was) this.show({ kind: "hidden" });
   }
 
+  /** Hears each view as it shows. */
+  onShown: ((view: CapsuleView) => void) | undefined;
+  /** Hears when nothing needs the capsule any more: no press, no control, no card. */
+  onFree: (() => void) | undefined;
+
+  private settle(): void {
+    queueMicrotask(() => {
+      const idle = this.view.kind === "hidden" || this.view === this.resting;
+      if (idle && !this.pressing && !this.controlling) this.onFree?.();
+    });
+  }
+
   private controlling = false;
-  private resumed: CapsuleView | null = null;
 
   /** A meeting ending must not clear the control session's Stop button. */
   control(view: CapsuleView | null): void {
@@ -324,12 +336,10 @@ export class CapsuleWindow implements ComposeCapsule {
       const waiting = this.behindControl;
       this.behindControl = null;
       // A writing card outlives its press: it may hold the only copy of what the user said.
-      if (waiting?.kind === "writing") {
-        this.resumed = waiting;
-        this.show(waiting, "meeting");
-        this.resumed = null;
-      } else if (waiting && this.pressing) this.show(waiting);
+      if (waiting?.kind === "writing") this.show(waiting, "meeting");
+      else if (waiting && this.pressing) this.show(waiting);
       else this.show(this.resting ?? { kind: "hidden" }, "meeting");
+      this.settle();
     }
   }
 
@@ -354,8 +364,9 @@ export class CapsuleWindow implements ComposeCapsule {
         ((view.kind === "screen-control" && this.controlling) ||
           UNPROMPTED_D1_EXEMPT.includes(view.kind) ||
           view.kind === "notice" ||
-          view === this.resting ||
-          view === this.resumed)
+          // The user's own words, coming back once the capsule is free.
+          view.kind === "writing" ||
+          view === this.resting)
       )
     ) {
       if (!app.isPackaged) console.info(`capsule: unprompted ${view.kind} dropped`);
@@ -371,6 +382,8 @@ export class CapsuleWindow implements ComposeCapsule {
     const wasAnchored = this.listeningPoint !== null;
     if (from === "meeting" || view === this.resting || view.kind === "hidden") this.anchor = null;
     this.view = view;
+    this.onShown?.(view);
+    this.settle();
     if (view.kind !== "listening") this.pressPoint = null;
     if (wasAnchored && view.kind !== "listening") this.anchor = null;
     // A pointer on another display must not take the decision away from the captured app.
@@ -398,7 +411,11 @@ export class CapsuleWindow implements ComposeCapsule {
     }
     this.send(capsuleEdge.part.onView, this.withRoom(view, stay));
     if (view.kind === "notice") this.announce(noticeWords(view));
-    if (view.kind === "writing" && view.stage !== "working") this.announce(writingStatus(view));
+    if (view.kind === "writing" && view.stage !== "working") {
+      const key =
+        view.stage === "review" ? ` Press Tab to ${view.replace ? "replace" : "insert"}.` : "";
+      this.announce(writingStatus(view) + key);
+    }
     if (view.kind === "listening" && view.bead && this.marks && this.marks.sent === null)
       this.marks.sent = performance.now();
     if (

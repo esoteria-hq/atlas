@@ -13,7 +13,8 @@ interface Mac {
     target: string,
     text: string,
   ): Promise<
-    { kind: "written"; receipt: string } | { kind: "changed" | "unavailable" | "uncertain" }
+    | { kind: "written"; receipt: string }
+    | { kind: "changed" | "unavailable" | "uncertain" | "dropped" }
   >;
   undoWriting(receipt: string): Promise<"restored" | "changed" | "uncertain">;
 }
@@ -25,7 +26,7 @@ interface Ports {
   escape: EscapePort;
   /** Tab takes a review's main choice, as it takes an Ask Atlas draft. */
   tab?: EscapePort;
-  clipboard: Pick<ClipboardPort, "writeText">;
+  clipboard: Pick<ClipboardPort, "readText" | "writeText">;
   identity(): string | null;
   polish(text: string, app: string): string;
 }
@@ -39,15 +40,27 @@ type Step =
   | { stage: "undo"; receipt: string; replace: boolean }
   | { stage: "restored" };
 /** `kept`: a card holds the words or asks about them, or the press was given up. `unverified`:
- * nothing was written and no card shows, as Atlas can't check this field. */
-type Finished = "typed" | "kept" | "unverified";
+ * nothing was written and no card shows, as Atlas can't check this field.
+ * `dropped`: the app took the words and showed none of them, so nothing but a paste goes in. */
+type Finished = "typed" | "kept" | "unverified" | "dropped";
 /** `said`: the user's own words that no field is known to have, kept until they are dealt with. */
-type Card = Step & { app: string; id: string; owner: string; said?: string };
+type Card = Step & {
+  app: string;
+  id: string;
+  owner: string;
+  said?: string;
+  clipboard?: Promise<string | null>;
+};
 
 const CHECK = "Check the app before trying again.";
 const NO_FIELD = "No verified text field. Copy the words to keep them.";
 const SELECTED = "Too much is selected to replace safely. Nothing was changed.";
 const LEFT = "Copied your last words. Press ⌘V.";
+const DROPPED = "The app didn't take it. Nothing was changed.";
+const EARLIER = "From before. Copy the words to keep them.";
+const CARD_MS = 60_000;
+/** As long as Tab takes an Ask Atlas draft. */
+const TAB_MS = 30_000;
 const MOVED = "The field changed. Nothing was inserted.";
 
 function display(card: Card): View {
@@ -63,6 +76,10 @@ export class Writing {
   private capture?: { owner: string; field: ReturnType<Mac["captureWriting"]> } | undefined;
   private card: Card | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private tabTimer: ReturnType<typeof setTimeout> | undefined;
+  private visible = false;
+  /** What earlier cards held as another press took the capsule. */
+  private kept: { owner: string; app: string; text: string } | undefined;
 
   constructor(private readonly ports: Ports) {}
 
@@ -77,9 +94,10 @@ export class Writing {
       this.capture = { owner, field: this.ports.helper.captureWriting().catch(() => null) };
   }
 
-  async finish(text: string, app: string | null): Promise<Finished> {
+  /** `pastes`: an app known to take a checked edit and drop it. */
+  async finish(text: string, app: string | null, pastes = false): Promise<Finished> {
     const press = this.capture;
-    if (!press) return "kept";
+    if (!press) return "unverified";
     const field = await press.field;
     if (press !== this.capture) return "kept";
     this.capture = undefined;
@@ -112,6 +130,7 @@ export class Writing {
       );
       return "kept";
     }
+    if (pastes) return "dropped";
     const { target } = field;
     return this.insert({ owner: press.owner, app, target, text, replace: false, spoken: true });
   }
@@ -138,12 +157,60 @@ export class Writing {
     this.retire({ kind: "hidden" });
   }
 
-  /** Another press is taking the capsule. Words no field took go to the clipboard, as Dictate
-   * leaves them wherever it can't type. Only the user, or a sign-out, throws them away. */
+  /** The Mac locks, or the user signs out: nobody else may read or use any of it. */
+  forget(): void {
+    this.kept = undefined;
+    this.close();
+  }
+
+  /** What the capsule shows now. Tab is the user's again wherever this card isn't to be seen. */
+  shown(view: CapsuleView): void {
+    const visible = view.kind === "writing" && view.id === this.card?.id;
+    if (visible === this.visible) return;
+    this.visible = visible;
+    this.syncTab();
+  }
+
+  /** The capsule has nothing to show: a card something else covered, else words from before. */
+  free(): void {
+    const { card, kept } = this;
+    if (card) {
+      if (!this.visible && this.current(card)) this.ports.capsule.show(display(card), "meeting");
+    } else if (kept && !this.capture) {
+      this.kept = undefined;
+      if (kept.owner === this.ports.identity())
+        this.show(
+          kept.owner,
+          kept.app,
+          { stage: "held", text: kept.text, notice: EARLIER },
+          kept.text,
+          "meeting",
+        );
+    }
+  }
+
+  /** The user clicked somewhere else, so Tab is for what they clicked. */
+  clickedElsewhere(): void {
+    clearTimeout(this.tabTimer);
+    this.ports.tab?.disarm();
+  }
+
+  private syncTab(): void {
+    this.clickedElsewhere();
+    const card = this.card;
+    if (!this.visible || card?.stage !== "review") return;
+    this.ports.tab?.arm(() => void this.act(card.id, "accept"));
+    this.tabTimer = setTimeout(() => this.clickedElsewhere(), TAB_MS);
+  }
+
+  /** Another press is taking the capsule. Words no field took come back once it is free. Only the
+   * user, or a sign-out, throws them away. */
   keepWords(): void {
     const card = this.card;
     if (!card?.said || card.owner !== this.ports.identity()) return;
-    void this.ports.clipboard.writeText(card.said).catch(() => undefined);
+    const { owner, app, said } = card;
+    const text = this.kept?.owner === owner ? `${this.kept.text}\n${said}` : said;
+    this.kept = { owner, app, text };
     this.close();
   }
 
@@ -157,8 +224,9 @@ export class Writing {
     if (!this.card) return;
     clearTimeout(this.timer);
     this.card = undefined;
+    this.visible = false;
     this.ports.escape.disarm();
-    this.ports.tab?.disarm();
+    this.clickedElsewhere();
     this.ports.capsule.show(view);
   }
 
@@ -224,39 +292,42 @@ export class Writing {
     return false;
   }
 
-  private show(owner: string, app: string, step: Step, said?: string): Card {
+  private show(owner: string, app: string, step: Step, said?: string, from?: "meeting"): Card {
     clearTimeout(this.timer);
-    const card: Card = { ...step, id: randomUUID(), app, owner, ...(said && { said }) };
+    const card: Card = { ...step, id: randomUUID(), app, owner };
+    if (said) {
+      card.said = said;
+      card.clipboard = this.ports.clipboard.readText().catch(() => null);
+    }
     this.card = card;
-    const ms = step.stage === "restored" ? 2500 : step.stage === "undo" ? 15000 : 60000;
+    const ms = step.stage === "restored" ? 2500 : step.stage === "undo" ? 15000 : CARD_MS;
     this.timer = setTimeout(() => {
-      if (this.card === card) this.expire(card);
+      if (this.card === card) void this.expire(card);
     }, ms);
     this.arm();
-    if (card.stage === "review") this.ports.tab?.arm(() => void this.act(card.id, "accept"));
-    else this.ports.tab?.disarm();
-    this.ports.capsule.show(display(card));
+    this.visible = false;
+    this.clickedElsewhere();
+    this.ports.capsule.show(display(card), from);
     return card;
   }
 
-  private expire(card: Card): void {
+  /** Nobody dealt with the words, so they go to the clipboard, saying so. One the user has copied
+   * to since, or that won't take them, is left alone and the card stays. */
+  private async expire(card: Card): Promise<void> {
     if (!card.said || !this.current(card)) return this.close();
-    const job = this.show(
-      card.owner,
-      card.app,
-      { stage: "working", notice: "Copying…" },
-      card.said,
-    );
-    void this.ports.clipboard.writeText(card.said).then(
-      () => {
-        if (this.current(job)) this.retire({ kind: "notice", text: LEFT });
-      },
-      () => {
-        // Nowhere else to put them, so they stay where they are.
-        if (this.current(job) && card.said)
-          this.hold(card.owner, card.app, card.said, "Couldn't copy. Your words are kept here.");
-      },
-    );
+    const { clipboard } = this.ports;
+    const [then, now] = await Promise.all([card.clipboard, clipboard.readText().catch(() => null)]);
+    if (this.card !== card) return;
+    if (now && now === then) {
+      try {
+        await clipboard.writeText(card.said);
+        if (this.card === card) this.retire({ kind: "notice", text: LEFT });
+        return;
+      } catch {
+        if (this.card !== card) return;
+      }
+    }
+    this.timer = setTimeout(() => void this.expire(card), CARD_MS);
   }
 
   /** `spoken`: words straight from Dictate, which have another way in when this one can't be. */
@@ -288,9 +359,9 @@ export class Writing {
       this.ports.capsule.cue("success");
       return "typed";
     }
-    if (result.kind === "unavailable" && spoken) {
+    if (spoken && (result.kind === "unavailable" || result.kind === "dropped")) {
       this.close();
-      return "unverified";
+      return result.kind === "dropped" ? "dropped" : "unverified";
     }
     if (result.kind === "uncertain")
       this.show(owner, app, { stage: "uncertain", text, notice: CHECK }, said);
@@ -298,7 +369,12 @@ export class Writing {
       this.show(
         owner,
         app,
-        { stage: "held", text, notice: result.kind === "changed" ? MOVED : NO_FIELD },
+        {
+          stage: "held",
+          text,
+          notice:
+            result.kind === "changed" ? MOVED : result.kind === "dropped" ? DROPPED : NO_FIELD,
+        },
         said,
       );
     this.ports.capsule.cue("error");

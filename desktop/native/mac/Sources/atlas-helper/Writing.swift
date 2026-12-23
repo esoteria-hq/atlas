@@ -92,7 +92,7 @@ private struct FocusedField: WritingField {
         let pid = app.processIdentifier
         let front = FrontWindow(pid: pid)
         guard let window = front.pictured,
-            let context = Target.WindowContext(window, blocked: blocked), context.matches(front),
+            let context = Target.WindowContext(window, page: browser, blocked: blocked), context.matches(front),
             let field = Accessibility.element(Accessibility.application(pid), kAXFocusedUIElementAttribute),
             Self.ordinary(field)
         else { return nil }
@@ -145,7 +145,7 @@ private struct FocusedField: WritingField {
             let front = Accessibility.element(app, kAXFocusedWindowAttribute), CFEqual(front, window),
             let owner = Accessibility.element(field, kAXWindowAttribute), CFEqual(owner, window),
             Target.belongs(field, to: window, page: url),
-            Target.WindowContext(window, blocked: blocked) == context,
+            Target.WindowContext(window, page: url != nil, blocked: blocked) == context,
             let current = Accessibility.element(app, kAXFocusedUIElementAttribute), CFEqual(current, field),
             NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, !System.secureInputEnabled
         else { return false }

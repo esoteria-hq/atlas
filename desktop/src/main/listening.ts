@@ -29,7 +29,7 @@ export interface Refusal {
 }
 
 export interface CapsulePort {
-  show(view: CapsuleView): void;
+  show(view: CapsuleView, from?: "press" | "meeting"): void;
   /** A press went down: the start of its key-to-paint timing (verify runs), at `at` on main's
    * clock when the helper said when the key went down. */
   pressed?(at?: number): void;
@@ -560,6 +560,8 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     // A request that may have lost its end must not run. Dictated words are kept for the user.
     if (this.ports.mode && !drained) {
       if (!this.ports.requireFinal) {
+        // The first moments of a short take may still be waiting here.
+        this.passToneEcho(press);
         const last = await voice.stop().catch(() => "");
         if (this.press !== press || press.phase !== "transcribing") return;
         if (spoken(last)) press.heard = last;

@@ -132,6 +132,43 @@ describe("the capsule during computer use", () => {
     capsule.show({ ...card, stage: "working", notice: "Inserting…" });
     capsule.show({ ...card, stage: "review", replace: true });
     capsule.show({ ...card, stage: "undo", text: "" });
-    expect(said).toEqual(["Replace selection in Notes?", "Inserted in Notes"]);
+    expect(said).toEqual([
+      "Replace selection in Notes? Press Tab to replace.",
+      "Inserted in Notes",
+    ]);
+  });
+
+  it("says when it is free only once no press, card or control needs it", async () => {
+    const { capsule } = await openWindow();
+    let free = 0;
+    const settled = async () => {
+      await Promise.resolve();
+      const was = free;
+      free = 0;
+      return was;
+    };
+    capsule.onFree = () => {
+      free += 1;
+    };
+    capsule.show({ kind: "listening" });
+    capsule.show({ kind: "hidden" });
+    expect(await settled()).toBe(0);
+    capsule.pressOver();
+    expect(await settled()).toBe(1);
+    capsule.pressOpen();
+    capsule.show({ kind: "answer", text: "Yes.", insertable: false, line: null });
+    capsule.pressOver();
+    expect(await settled()).toBe(0);
+    capsule.control({ kind: "screen-control", suspended: false, shortcut: "x" });
+    expect(await settled()).toBe(0);
+    capsule.control(null);
+    expect(await settled()).toBeGreaterThan(0);
+    // Long after its press, the user's own words may still come back.
+    vi.advanceTimersByTime(60_000);
+    const card = { kind: "writing", id: "1", app: "Notes", stage: "held", text: "Mine" } as const;
+    capsule.show(card);
+    expect(capsule.inspect().view).toBe("hidden");
+    capsule.show(card, "meeting");
+    expect(capsule.inspect().view).toBe("writing");
   });
 });

@@ -57,11 +57,11 @@ const pendingRestores = new WeakMap<ClipboardPort, PendingRestore>();
  * takes in that app skip the ~200 ms AX readback failure and paste directly. */
 const pastePreferredApps = new WeakMap<DictateHelper, Set<string>>();
 
-function prefersPaste(helper: DictateHelper, app: string | null): boolean {
+export function prefersPaste(helper: DictateHelper, app: string | null): boolean {
   return app !== null && pastePreferredApps.get(helper)?.has(app) === true;
 }
 
-function rememberPastePreferred(helper: DictateHelper, app: string | null): void {
+export function rememberPastePreferred(helper: DictateHelper, app: string | null): void {
   if (app === null) return;
   let apps = pastePreferredApps.get(helper);
   if (!apps) {
@@ -197,11 +197,14 @@ export async function deliver({
 
     if (!active()) return null;
     await clipboard.writeText(text);
-    if (!active()) return null;
+    if (!active()) {
+      if (!keep) await clipboard.restore(saved);
+      return null;
+    }
     const pasted = await helper.paste(target);
     // Esc after the paste went out still owes the user their own clipboard.
     if (!active()) {
-      if (pasted === "pasted" && !keep) restoreLater();
+      if (!keep) restoreLater();
       return null;
     }
     if (pasted === "accessibility_denied") return leaveOnClipboard(NOTICES.noAccessibility);

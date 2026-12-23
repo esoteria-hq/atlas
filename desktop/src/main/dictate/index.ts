@@ -59,6 +59,8 @@ export function startDictate(shared: {
     ...(shared.beadAtKeyDown && { beadAtKeyDown: shared.beadAtKeyDown }),
     ...(shared.teach && { teach: shared.teach }),
   });
+  shared.capsule.onShown = (view) => controller.writing?.shown(view);
+  shared.capsule.onFree = () => controller.writing?.free();
   const gesture: DictateGesture = new DictateGesture(
     dictateHears(controller, () => gesture, shared.compose),
   );

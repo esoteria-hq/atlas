@@ -326,10 +326,10 @@ enum CaptureContextTests {
         reset()
         let policy = Blocklist(apps: [], hosts: ["1password.com"])
         Fixture.document = "https://vault.1password.com/signin"
-        precondition(Target.WindowContext(Fixture.window, blocked: policy) == nil)
+        precondition(Target.WindowContext(Fixture.window, page: true, blocked: policy) == nil)
         Fixture.document = nil
         FrontWindow.windowTitle = ""
-        precondition(Target.WindowContext(Fixture.window) == nil)
+        precondition(Target.WindowContext(Fixture.window, page: true) == nil)
         reset()
         precondition(Target.belongs(Fixture.field, to: Fixture.window, page: nil))
         Fixture.embedded = true

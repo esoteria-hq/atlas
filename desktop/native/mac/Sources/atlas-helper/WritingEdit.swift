@@ -29,13 +29,16 @@ func oneOrdinaryStyle(_ runs: [[String: Any]]) -> Bool {
     return kept.allSatisfy { NSDictionary(dictionary: $0).isEqual(to: kept[0]) }
 }
 
-/// A title without what comes and goes while its document stays: an unread count in front and an
-/// edited mark at either end.
-func steadyTitle(_ title: String) -> String {
+/// A title without what comes and goes while its document stays: an edited mark at either end and, on
+/// a web page, whose address is compared as well, an unread count. Elsewhere "(2) Contract" may be
+/// a document of its own.
+func steadyTitle(_ title: String, page: Bool) -> String {
     var title = title.trimmingCharacters(in: .whitespacesAndNewlines)
-    for mark in [#"^(?:[•●*]\s*)?(?:\([0-9]{1,6}\+?\)\s*)?"#, #"\s*(?:[—–-]\s*Edited|[•●*])$"#] {
+    var marks = [#"^[•●*]\s*"#, #"\s*(?:[—–-]\s*Edited|[•●*])$"#]
+    if page { marks.insert(#"\s*\([0-9]{1,6}\+?\)\s*"#, at: 0) }
+    for mark in marks {
         if let found = title.range(of: mark, options: .regularExpression), found != title.startIndex..<title.endIndex {
-            title.removeSubrange(found)
+            title.replaceSubrange(found, with: found.lowerBound == title.startIndex || found.upperBound == title.endIndex ? "" : " ")
         }
     }
     return title

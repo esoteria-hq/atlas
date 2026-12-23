@@ -21,11 +21,13 @@ enum Target {
     struct WindowContext: Equatable {
         private let title: Data?
         private let document: Data?
+        private let page: Bool
 
-        init?(_ window: AXUIElement, blocked: Blocklist? = nil) {
+        init?(_ window: AXUIElement, page: Bool, blocked: Blocklist? = nil) {
+            self.page = page
             guard let values = Accessibility.completeValues(window, [kAXTitleAttribute, "AXDocument"])
             else { return nil }
-            let label = (values[kAXTitleAttribute] as? String).map(steadyTitle)
+            let label = (values[kAXTitleAttribute] as? String).map { steadyTitle($0, page: page) }
             let raw = values["AXDocument"]
             let address = (raw as? URL)?.absoluteString ?? raw as? String
             guard values[kAXTitleAttribute] == nil || label != nil,
@@ -37,7 +39,7 @@ enum Target {
             if title == nil && document == nil { return nil }
         }
 
-        func matches(_ front: FrontWindow) -> Bool { title == Self.digest(front.title.map(steadyTitle)) }
+        func matches(_ front: FrontWindow) -> Bool { title == Self.digest(front.title.map { steadyTitle($0, page: page) }) }
 
         private static func digest(_ value: String?) -> Data? {
             guard let value, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -101,7 +103,7 @@ enum Target {
             !browser || url != nil
         else { return nil }
         let token = UUID().uuidString
-        let context = WindowContext(pictured)
+        let context = WindowContext(pictured, page: browser)
         if let context, !context.matches(window) { return nil }
         let insertion: Insertion?
         if context != nil, belongs(field, to: pictured, page: browser ? url : nil),
@@ -140,7 +142,7 @@ enum Target {
         else { return nil }
         let window = FrontWindow(pid: saved.pid)
         guard let currentWindow = window.pictured, CFEqual(currentWindow, saved.window),
-            WindowContext(currentWindow) == saved.context, saved.context?.matches(window) != false,
+            WindowContext(currentWindow, page: saved.browser) == saved.context, saved.context?.matches(window) != false,
             (saved.browser ? window.tabURL() : nil) == saved.url,
             let current = focused(saved.pid), CFEqual(current, saved.field),
             saved.insertion == nil || belongs(current, to: currentWindow, page: saved.url),

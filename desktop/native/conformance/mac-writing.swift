@@ -169,10 +169,12 @@ enum WritingTests {
         let stay = session.capture(moved)!
         moved.title = "Inbox"
         precondition((try? session.write(stay, "three")) == nil && moved.writes == 0)
-        for (title, steady) in [("(3) Inbox", "Inbox"), ("(12+) Chat", "Chat"), ("Notes — Edited", "Notes"),
-            ("• main.swift", "main.swift"), ("report *", "report"), ("(2024) Plan", "Plan"), ("Edited", "Edited"),
-            ("(3)", "(3)"), ("*", "*"), ("Self-Edited notes", "Self-Edited notes"), ("", "")] {
-            precondition(steadyTitle(title) == steady, title)
+        for (title, page, steady) in [("(3) Inbox", true, "Inbox"), ("(12+) Chat", true, "Chat"),
+            ("Inbox (3) - me - Gmail", true, "Inbox - me - Gmail"), ("(3) Inbox", false, "(3) Inbox"),
+            ("Notes — Edited", false, "Notes"), ("• main.swift", false, "main.swift"), ("report *", false, "report"),
+            ("Edited", false, "Edited"), ("(3)", true, "(3)"), ("*", false, "*"),
+            ("Self-Edited notes", true, "Self-Edited notes"), ("", true, "")] {
+            precondition(steadyTitle(title, page: page) == steady, "\(title): \(steadyTitle(title, page: page))")
         }
 
         for delay in [1, 7, 8] {

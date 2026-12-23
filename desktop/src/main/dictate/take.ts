@@ -16,7 +16,13 @@ import {
 } from "../listening";
 import type { GestureAction } from "../hotkeys";
 import { DictateRecovery } from "./recovery";
-import { deliver, deliveredView, type PasteKey } from "./deliver";
+import {
+  deliver,
+  deliveredView,
+  type PasteKey,
+  prefersPaste,
+  rememberPastePreferred,
+} from "./deliver";
 
 /** The line once a take's last words take a while to be heard. */
 const STILL_HEARING = "Still hearing you…";
@@ -126,12 +132,14 @@ export class TakeController {
       heard: async (text, app, voice) => {
         if (ports.writing) {
           ports.escape.arm(() => this.cancel());
-          const went = await ports.writing.finish(text, app);
+          const went = await ports.writing.finish(text, app, prefersPaste(ports.helper, app));
           if (went === "typed") voice.reportOutcome("typed");
           else if (went === "kept") voice.cancel();
-          if (went !== "unverified") return;
-          // A terminal, Firefox, or an editor drawn inside another app: nothing was written, so the
-          // words go in as they do on every other computer, by a paste the app itself takes.
+          if (went === "typed" || went === "kept") return;
+          // The same edit once more could put the words in twice, when a slow app shows the first.
+          if (went === "dropped") rememberPastePreferred(ports.helper, app);
+          // A terminal, Firefox, or an editor inside another app. Nothing was written, so the words
+          // go in as they do on every other computer, by a paste the app itself takes.
           ports.escape.arm(() => this.cancel());
           ports.capsule.show({ kind: "working", mode: "dictate", going: false, line: null });
         }
@@ -178,6 +186,12 @@ export class TakeController {
       this.closePressed();
     }
     this.listening.handle(action);
+  }
+
+  /** The Mac locks or the user signs out. */
+  forget(): void {
+    this.cancel();
+    this.writing?.forget();
   }
 
   keepWords(): void {

@@ -566,7 +566,10 @@ function startKeys({
       {
         dictate: dictate.gesture,
         compose: compose.gesture,
-        click: (x, y) => compose.controller.click(x, y),
+        click: (x, y) => {
+          if (!capsule.contains(x, y)) dictate.controller.writing?.clickedElsewhere();
+          compose.controller.click(x, y);
+        },
       },
       helper.points,
       helper,
@@ -586,9 +589,8 @@ function startKeys({
   );
   const clearVoice = () => {
     screenControl.abort("disconnect");
-    dictate.controller.cancel();
+    dictate.controller.forget();
     controller.cancel();
-    // What a press asked to do here must not be allowed from another device meanwhile.
     compose.engine.request("compose.release", {}).catch(() => undefined);
   };
   powerMonitor.on("suspend", clearVoice);
