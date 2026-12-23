@@ -131,7 +131,7 @@ def _parse_args(raw: str) -> Mapping[str, object] | None:
     return {str(key): value for key, value in raw_dict.items()}
 
 
-def extract_read_sources(messages: Sequence[StoredMessage]) -> list[str]:
+def _extract_read_sources(messages: Sequence[StoredMessage]) -> list[str]:
     """Extract redacted, single-line file paths and URLs read/searched by assistant tool calls."""
     found: list[str] = []
     for stored in messages:
@@ -150,7 +150,7 @@ def extract_read_sources(messages: Sequence[StoredMessage]) -> list[str]:
     return found
 
 
-def parse_previous_count(text: str) -> int | None:
+def _parse_previous_count(text: str) -> int | None:
     """Read the carried compaction count from an earlier summary body, if present."""
     for line in text.splitlines():
         if not line.startswith(COMPACTION_COUNT_PREFIX):
@@ -161,7 +161,7 @@ def parse_previous_count(text: str) -> int | None:
     return None
 
 
-def parse_previous_sources(text: str) -> list[str]:
+def _parse_previous_sources(text: str) -> list[str]:
     """Read carried `Files and sources already read:` bullet entries from an earlier summary."""
     sources: list[str] = []
     in_section = False
@@ -183,12 +183,12 @@ def build_ledger(
 ) -> CompactionLedger:
     """Build the incremented compaction counter and deduplicated, capped read-sources ledger."""
     previous_text = previous_summary.message.content if previous_summary is not None else ""
-    previous_count = parse_previous_count(previous_text)
+    previous_count = _parse_previous_count(previous_text)
     if previous_count is not None:
         count = previous_count + 1
     else:
         count = 2 if previous_summary is not None else 1
-    combined = [*parse_previous_sources(previous_text), *extract_read_sources(compacted)]
+    combined = [*_parse_previous_sources(previous_text), *_extract_read_sources(compacted)]
     deduped = list(dict.fromkeys(combined))
     return CompactionLedger(compaction_count=count, read_sources=tuple(deduped[-MAX_READ_SOURCES:]))
 

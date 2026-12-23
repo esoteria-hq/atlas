@@ -32,18 +32,18 @@ def placeholder_thought(call_id: str) -> ResponseReasoningItemParam:
     )
 
 
-def summary_call_id(output: str) -> str:
+def _summary_call_id(output: str) -> str:
     """Deterministic tool call id for a compacted summary payload to keep prefixes stable."""
     digest = hashlib.sha256(output.encode()).hexdigest()[:_CALL_ID_HEX_CHARS]
     return f"{COMPACT_TOOL_NAME}_{digest}"
 
 
-def summary_items(
+def _summary_items(
     output: str, *, reasoning_with_calls: bool = False
 ) -> list[ResponseInputItemParam]:
     """Render a prepared summary payload as a virtual `compact_conversation` tool call/result
     pair, preceded by a placeholder thought on APIs that require reasoning before calls."""
-    call_id = summary_call_id(output)
+    call_id = _summary_call_id(output)
     thought: list[ResponseInputItemParam] = (
         [placeholder_thought(call_id)] if reasoning_with_calls else []
     )
@@ -73,7 +73,7 @@ def summary_message_items(
     output = summary_evidence(redact(raw), message.source_refs)
     if not as_tool:
         return [{"type": "message", "role": "user", "content": output}]
-    return summary_items(output, reasoning_with_calls=reasoning_with_calls)
+    return _summary_items(output, reasoning_with_calls=reasoning_with_calls)
 
 
 def summary_wire_overhead_bytes() -> int:
