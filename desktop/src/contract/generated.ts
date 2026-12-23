@@ -3539,6 +3539,161 @@ export interface CodeImportApplyResult {
   imported_session_ids?: string[];
 }
 
+// atlas.api.contracts.code_pr: WebSocket contracts for Atlas Code pull request, CI checks, and
+// review threads (`code_pr.*`).
+
+export type CodePrStatusKind =
+  "ok" | "no_pr" | "gh_missing" | "gh_auth_required" | "not_git_repo" | "unavailable";
+
+export type CodePrState = "open" | "draft" | "merged" | "closed";
+
+export type CodePrCheckBucket = "pass" | "fail" | "pending" | "neutral";
+
+export type CodePrMergeMethod = "squash" | "merge" | "rebase";
+
+/** One CI check run or commit status on the current pull request. */
+export interface CodePrCheckRun {
+  name: string;
+  state: string;
+  conclusion?: string | null;
+  bucket: CodePrCheckBucket;
+  workflow?: string | null;
+  details_url?: string | null;
+  run_id?: string | null;
+  failed_log?: string | null;
+}
+
+/** One comment inside a pull request review thread. */
+export interface CodePrReviewComment {
+  id: string;
+  author: string;
+  body: string;
+  created_at: string;
+  url?: string | null;
+}
+
+/** One inline review thread on a pull request file and line. */
+export interface CodePrReviewThread {
+  id: string;
+  path: string;
+  line?: number | null;
+  original_line?: number | null;
+  is_resolved?: boolean;
+  is_outdated?: boolean;
+  comments?: CodePrReviewComment[];
+}
+
+/** Current branch pull request metadata from GitHub. */
+export interface CodePrInfo {
+  number: number;
+  title: string;
+  body?: string;
+  state: CodePrState;
+  is_draft?: boolean;
+  url: string;
+  head_branch: string;
+  base_branch: string;
+  mergeable?: string | null;
+  review_decision?: string | null;
+}
+
+/** Read current branch pull request metadata, CI checks, and review threads. */
+export interface CodePrStatusParams {
+  session_id?: string | null;
+  workspace_root?: string | null;
+  device_id?: string | null;
+  include_logs?: boolean;
+}
+
+/** Pull request status for the current branch, degrading cleanly when gh or a PR is absent. */
+export interface CodePrStatusResult {
+  status: CodePrStatusKind;
+  branch?: string | null;
+  default_base_branch?: string | null;
+  repo?: string | null;
+  detail?: string | null;
+  pr?: CodePrInfo | null;
+  checks?: CodePrCheckRun[];
+  threads?: CodePrReviewThread[];
+}
+
+/** Push the current branch if needed and open a pull request on GitHub. */
+export interface CodePrCreateParams {
+  request_key?: string | null;
+  session_id?: string | null;
+  workspace_root?: string | null;
+  device_id?: string | null;
+  title: string;
+  body?: string;
+  base_branch?: string | null;
+  draft?: boolean;
+}
+
+/** Outcome of creating a pull request for the current branch. */
+export interface CodePrCreateResult {
+  ok: boolean;
+  number?: number | null;
+  url?: string | null;
+  branch?: string | null;
+  summary: string;
+}
+
+/** Post a reply to a pull request review thread, optionally resolving it. */
+export interface CodePrReplyParams {
+  request_key?: string | null;
+  session_id?: string | null;
+  workspace_root?: string | null;
+  device_id?: string | null;
+  thread_id: string;
+  body: string;
+  resolve?: boolean;
+}
+
+/** Outcome of replying to a pull request review thread. */
+export interface CodePrReplyResult {
+  ok: boolean;
+  thread_id: string;
+  comment_id?: string | null;
+  comment_url?: string | null;
+  is_resolved?: boolean;
+  summary: string;
+}
+
+/** Resolve or unresolve a pull request review thread via GitHub GraphQL. */
+export interface CodePrResolveThreadParams {
+  request_key?: string | null;
+  session_id?: string | null;
+  workspace_root?: string | null;
+  device_id?: string | null;
+  thread_id: string;
+  resolved?: boolean;
+}
+
+/** Outcome of toggling resolution on a pull request review thread. */
+export interface CodePrResolveThreadResult {
+  ok: boolean;
+  thread_id: string;
+  is_resolved: boolean;
+  summary: string;
+}
+
+/** Merge the current branch's open pull request on GitHub. */
+export interface CodePrMergeParams {
+  request_key?: string | null;
+  session_id?: string | null;
+  workspace_root?: string | null;
+  device_id?: string | null;
+  method?: CodePrMergeMethod;
+  delete_branch?: boolean;
+}
+
+/** Outcome of merging the current pull request. */
+export interface CodePrMergeResult {
+  ok: boolean;
+  method: CodePrMergeMethod;
+  summary: string;
+}
+
 // atlas.api.contracts.code_remote_ops: Remote-parity Atlas Code device methods over WS /device:
 // turn checkpoints, live git diff snapshots for CodeAdvisor, pre-compaction transcript archiving,
 // and isolated task worktrees.
@@ -19007,6 +19162,22 @@ export interface RpcMethods {
    * chats.
    */
   "code_import.scan": { params: CodeImportScanParams; result: CodeImportScanResult };
+  /** Push the current branch if needed and open a pull request on GitHub. */
+  "code_pr.create": { params: CodePrCreateParams; result: CodePrCreateResult };
+  /** Merge the current branch's open pull request using squash, merge, or rebase. */
+  "code_pr.merge": { params: CodePrMergeParams; result: CodePrMergeResult };
+  /** Post a reply to a pull request review thread and optionally resolve it. */
+  "code_pr.reply": { params: CodePrReplyParams; result: CodePrReplyResult };
+  /** Resolve or reopen a pull request review thread via GitHub GraphQL. */
+  "code_pr.resolve_thread": {
+    params: CodePrResolveThreadParams;
+    result: CodePrResolveThreadResult;
+  };
+  /**
+   * Read the current branch's pull request metadata, CI checks (with failing log excerpts), and
+   * GitHub review threads for an Atlas Code workspace.
+   */
+  "code_pr.status": { params: CodePrStatusParams; result: CodePrStatusResult };
   /** List turn-level workspace checkpoints recorded for an Atlas Code session, newest first. */
   "code_session.checkpoints": {
     params: CodeSessionCheckpointsParams;

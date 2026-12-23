@@ -34,6 +34,7 @@ from atlas.api.area_handlers import AREA_ANSWERS
 from atlas.api.auth import accept_with_bearer
 from atlas.api.background_loops import BackgroundLoops
 from atlas.api.canvas_selections import as_selected
+from atlas.api.code_pr_handlers import CODE_PR_ANSWERS
 from atlas.api.contracts.connection import PingParams, PingResult
 from atlas.api.contracts.registry_types import by_name
 from atlas.api.contracts.rpc import (
@@ -615,7 +616,7 @@ _ANSWERS = (
     ),
 )
 
-_ALL_ANSWERS = (*AREA_ANSWERS, *FOLLOW_ANSWERS, *_ANSWERS)
+_ALL_ANSWERS = (*AREA_ANSWERS, *CODE_PR_ANSWERS, *FOLLOW_ANSWERS, *_ANSWERS)
 # Built at import: every /ws method is declared once with `rpc(...)` right beside its handler.
 METHODS = by_name(*(each.method for each in _ALL_ANSWERS))
 HANDLERS = answered_by_name(METHODS, _ALL_ANSWERS)
