@@ -30,6 +30,7 @@ from atlas.store import (
     open_item_checks,
     page_asks,
     page_suggestions,
+    parsed_sidecars,
     passed_over,
     references,
     reps_words,
@@ -90,6 +91,7 @@ DECLARED: tuple[Declaration, ...] = (
     *search_embeddings.FORGETTING,
     *self_improvement_forget.FORGETTING,
     *references.FORGETTING,
+    *parsed_sidecars.FORGETTING,
     *teammates.FORGETTING,
 )
 

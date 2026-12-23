@@ -372,6 +372,12 @@ def saved_dir(home: Path | None = None) -> Path:
     return (home or atlas_home()) / "saved"
 
 
+def parsed_docs_dir(home: Path | None = None) -> Path:
+    """parsed-docs/: content-addressed parsed text sidecars and `parse-manifest.json` for binary
+    documents (`atlas.store.parsed_sidecars`)."""
+    return (home or atlas_home()) / "parsed-docs"
+
+
 def references_dir(home: Path | None = None) -> Path:
     """references/: files the user saved as durable references (`atlas.store.references`)."""
     return (home or atlas_home()) / "references"

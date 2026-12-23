@@ -7,7 +7,7 @@ what failed (`ReviewFailure`): the model, or no reviewer in the run."""
 import asyncio
 import sqlite3
 import uuid
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -130,6 +130,19 @@ class Look(Protocol):
     ) -> Awaitable[str]: ...
 
 
+class WebExtractFailed(Exception):
+    """Selecting verbatim excerpts from a web page failed; callers fall back to lexical ranking."""
+
+
+class WebExcerpt(Protocol):
+    """Selects 1-based verbatim block indices from a fetched web page for `purpose` in a fast side
+    call. Raises WebExtractFailed when selection fails or is unavailable."""
+
+    def __call__(
+        self, purpose: str, blocks: Sequence[str], max_chars: int
+    ) -> Awaitable[tuple[int, ...]]: ...
+
+
 type Authorizer = Callable[[str, JsonObject, ToolContext], Awaitable[str | bool | None]]
 type Delegator = Callable[[str, JsonObject, ToolContext], Awaitable[str]]
 type ActionInspector = Callable[[str, JsonObject, ToolContext], Awaitable[JsonObject]]
@@ -237,6 +250,7 @@ class ServiceContext:
     transcriber: Transcriber | None = None
     devices: DeviceLine | None = None
     look_at: Look | None = None
+    extract_web: WebExcerpt | None = None
     # The API a new coding job's calls go through the model relay on; None where nothing asks before
     # a launch.
     coding_wire: CodingWireLookup | None = None
