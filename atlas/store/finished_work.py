@@ -183,6 +183,8 @@ GOES_WITH_IT = frozenset(
         "code_program_sessions.session_id",
         "code_program_sessions.program_session_id",
         "code_turn_checkpoints.session_id",
+        "teammate_code_runs.code_session_id",
+        "teammate_code_runs.code_task_id",
         "card_estimates.task_id",
         "card_quiet.task_id",
         "card_urgency.task_id",
