@@ -26,13 +26,16 @@ and the side look goes through `claude` too. Pictures, pages, looks and reports 
   who hadn't read the skill, 8 of them people and hands close up. Look at train pictures all you
   like. Never open a test picture or read a test brief while a change is being made, and run them
   once, on the version you mean to ship. A test brief that shaped the skill is train from then on,
-  and new ones are written.
-- **`judge.py` is the one to move.** It sets two versions' pictures side by side, blind, and scores
-  each of 14 qualities on its own, 0 to 10 with what a 2, a 5 and an 8 look like written down
-  (`qualities.py`): detail, texture, light, depth, realism, anatomy, finish, colour, composition and
-  life, with the request left out; then what was asked, true words, type and the idea. The judge
-  sees each picture whole and its four quarters close up (`eyes.py`), in both orders, and says how
-  many of 100 people would pick each. The five marks only say whether something is broken.
+  and new ones are written. These 24 are spent: write new ones for the next exam.
+- **A change must win on HPS and lose on none of the others** ("Which judge to believe", below).
+  `judge.py` sets two versions' pictures side by side, blind, and scores each of 14 qualities on its
+  own, 0 to 10 with what a 2, a 5 and an 8 look like written down (`qualities.py`): detail, texture,
+  light, depth, realism, anatomy, finish, colour, composition and life, with the request left out;
+  then what was asked, true words, type and the idea. It sees each picture whole and its four
+  quarters close up (`eyes.py`), in both orders. It says why; it is too fond of texture to say
+  which. `keep.py` asks three models which picture they would keep, shown what a user is shown.
+- **Write the rule for shipping down before the pictures are judged**, on at least 24 briefs nobody
+  has read. Five wins in a row on practice briefs have turned into 8 of 14.
 - **`people.py` holds the judge to real people** before anyone trusts it: a new judge model or
   wording must pick what they picked.
 - **A picture the computer spoiled is not a bad picture.** On a machine with no graphics card a
@@ -64,6 +67,24 @@ settled on half and asked the other half once.
 - HPS is a second opinion from outside the Claude family: `xswu/HPSv2` on Hugging Face, read with
   open_clip on this computer. Atlas doesn't ship it.
 
+## Which judge to believe, 2026-12-23
+
+The person who asked for this work picked blind between two drawings, both Claude's, 36 times. No
+judge can say which one they would pick: the best agree 21 times, where a coin gets 18. Over a whole
+set it is another matter, and that is what a version is chosen on:
+
+| | Their picks | HPS | `keep.py`, most of three | `judge.py` |
+|---|---|---|---|---|
+| First rewrite over the shipped guide, 24 pairs | 13 | 13 | 8 | 19, 3 ties |
+| Second rewrite over it, 12 pairs | 7 | 8 | 7 | 10, 1 tie |
+| ChatGPT's image model over drawings, 8 pairs | "far superior" | 8 | 5 | 6 |
+| A good picture over the same one spoiled, 24 | | | 24 | 24 |
+
+- **HPS is the number to move**: it is the only one that sided with the person all three times.
+- `keep.py` finds what is odd, stiff or creepy, and says no to a change `judge.py` is taken with. It
+  is too kind to a clever drawing beside an image model's picture.
+- Of `judge.py`'s qualities only realism and anatomy went with the person's picks at all.
+
 ## Drawings against image models
 
 Eight train briefs, one picture each. What each averages, out of 10:
@@ -79,6 +100,49 @@ model makes the picture where there is one, and Atlas gives it the idea and the 
 (`docs/adr/2026-12-23-an-image-model-makes-the-picture-where-there-is-one.md`). ChatGPT and Gemini
 drawing in code with the same skill lose to both image models too (HPS: 0 and 1 of 8 each).
 
+**What the brief changes.** The same eight requests, made by ChatGPT's image model from the bare
+words and from Atlas's art director's brief: level on looks (4 to 3, 1 tie), while true words went
+from 4.5 to 9.0 and the idea from 3.6 to 7.9. Looked at by eye, 5 of the 8 had made-up words or
+facts before and none after. Its two clearest losses were pictures whose subject came out smaller
+or plainer.
+
+## What was tried on 2026-12-23: nothing shipped
+
+**Two rewrites of the guide** aimed at what image models do better: texture, detail and light. Each
+was drawn once on briefs it had never seen, beside the shipped guide, and the person who asked for
+this work picked blind.
+
+| Rewrite | Their picks | `judge.py` | HPS |
+|---|---|---|---|
+| Rich all over, 24 briefs | 13 new, 11 old | 19 new, 2 old, 3 ties | 13 new, 11 old |
+| Rich in one big subject, the rest quiet, 12 briefs | 7 new, 5 old; 8 were needed | 10 new, 1 old, 1 tie | 8 new, 4 old |
+
+That is 20 of 36, which luck alone would often give. The second also took 11 minutes a picture
+against 7 at the median, and was sound less often, 33% against 58%.
+
+**Real 3D.** A studio on three.js inside the page: true light and shadow, surfaces, shapes that melt
+into each other, and people whose joints were worked out once. On 8 train briefs of people and
+scenes HPS chose it once, and most of the keep judges never. People came out as clay puppets, and
+the hand-made warmth of the drawings was gone. That it could be done at all made it look better than
+it was, until it stood beside the shipped guide's pictures.
+
+**More thinking.** The same guide at effort `xhigh` in place of `high`, on 24 sealed briefs. The
+rule, written first, asked for 15 points more pictures that pass all five marks and 10 more that are
+sound, with HPS and the keep judges not against it, in under twice the time.
+
+| | `high` | `xhigh` |
+|---|---|---|
+| Pass all five marks | 33% | 38%: **not met** |
+| Sound | 54% | 71% |
+| HPS prefers it | 10 of 24 | 14 of 24 |
+| Most keep judges would keep it | 9 of 24 | 15 of 24 |
+| Median time, cost | 7.7 min, $1.11 | 12.6 min, $1.83 |
+
+So it stays at `high`. One lead for whoever goes on, seen only afterwards: HPS chose `xhigh` for all
+7 pictures of people in the exam and 3 of 4 in practice, though no more of them were sound.
+
+- Five ideas have now failed on briefs they hadn't seen, the rewrite of the 22nd among them. What
+  has moved the picture most is who makes it: an image model.
 
 ## What was tried on 2026-12-22, by the first judge
 

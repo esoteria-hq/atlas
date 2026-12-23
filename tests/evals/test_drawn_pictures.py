@@ -27,7 +27,7 @@ def _loaded(name: str, monkeypatch: pytest.MonkeyPatch) -> ModuleType:
     assert specification is not None and specification.loader is not None
     loaded = importlib.util.module_from_spec(specification)
     specification.loader.exec_module(loaded)
-    for each in ("claude_cli", "eyes", "qualities", "suite"):
+    for each in ("claude_cli", "eyes", "judge", "qualities", "suite"):
         monkeypatch.delitem(sys.modules, each, raising=False)
     return loaded
 
@@ -35,6 +35,11 @@ def _loaded(name: str, monkeypatch: pytest.MonkeyPatch) -> ModuleType:
 @pytest.fixture
 def judge(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
     return _loaded("judge", monkeypatch)
+
+
+@pytest.fixture
+def keep(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
+    return _loaded("keep", monkeypatch)
 
 
 @pytest.fixture
@@ -80,6 +85,27 @@ def test_the_place_a_picture_was_shown_in_decides_nothing(
         None,
     )
     assert shown == [10, 10]  # each picture whole and its four quarters
+
+
+def test_a_judge_that_always_keeps_the_first_picture_shown_keeps_neither(
+    keep: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def first(*_: object, **__: object) -> str:
+        return '{"why": "it came first", "a": 90}'
+
+    monkeypatch.setattr(keep, "ask", first)
+    share, why = keep.second_kept("a judge", "a cup", tmp_path / "1.png", tmp_path / "2.png")
+    assert (share, why) == (0.5, "it came first")
+
+
+@pytest.mark.parametrize(
+    ("shares", "kept"),
+    [((0.9, 0.6, 0.1), True), ((0.9, 0.5, 0.1), False), ((0.5, 0.5, 0.5), False)],
+)
+def test_most_judges_must_keep_the_new_picture(
+    keep: ModuleType, shares: tuple[float, ...], kept: bool
+) -> None:
+    assert keep.kept(dict(zip("abc", shares, strict=True))) is kept
 
 
 def test_no_request_people_voted_on_is_in_both_halves(
