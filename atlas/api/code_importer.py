@@ -1,5 +1,5 @@
-"""Read-only scanner and idempotent importer for Claude Code and Codex MCP servers, skills, and
-recent chats.
+"""Read-only scanner and idempotent importer for Claude Code, Codex, and Antigravity / Gemini CLI
+MCP servers, skills, and recent chats.
 
 Secrets from local configurations (environment variables and bearer headers) are never returned in
 scan results; on import they are registered with the redactor and sealed with `write_private`.
@@ -15,51 +15,33 @@ import shutil
 import sqlite3
 import tomllib
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal, cast
 from urllib.parse import urlsplit, urlunsplit
 
 from atlas import config, paths
 from atlas.api.code_git_ops import GitOpError, workspace_identity
+from atlas.api.code_import_chats import ScannedChat, safe_within, scan_chats
+from atlas.api.contracts import code_import as ci
 from atlas.api.contracts.code_import import (
     CodeImportApplyParams,
     CodeImportApplyResult,
-    CodeImportChatItem,
-    CodeImportCounts,
-    CodeImportErrorCategory,
-    CodeImportErrorItem,
-    CodeImportMcpItem,
     CodeImportScanResult,
-    CodeImportSkillItem,
     CodeImportSource,
     CodeImportSourceFilter,
 )
+from atlas.coding_agent_kinds import ATLAS
 from atlas.credential_values import remember
 from atlas.integrations import custom_mcp as custom_mcp_client
-from atlas.integrations import mcp_stdio
-from atlas.integrations.tokens import (
-    CredentialsShut,
-    Tokens,
-    delete_tokens,
-    save_tokens,
-    write_private,
-)
+from atlas.integrations import mcp_stdio, tokens
 from atlas.store import code_program_sessions, code_sessions, custom_mcp, sessions
 from atlas.store.code_sessions import CodeSession
 from atlas.store.db import transaction
 from atlas.store.sessions import Message
-from atlas.tools.code_skills import (
-    _parse_frontmatter,  # pyright: ignore[reportPrivateUsage] - reuses shared SKILL.md parser
-)
+from atlas.tools.code_skills import _parse_frontmatter  # pyright: ignore[reportPrivateUsage]
 
-_MAX_CHATS = 20
-_MAX_CHAT_FILES = 200
-_MAX_CHAT_BYTES = 4 * 1024 * 1024
-_MAX_CHAT_MESSAGES = 200
-_MAX_MESSAGE_CHARS = 32_768
 _MAX_SKILL_FILES = 64
 _MAX_SKILL_BYTES = 8 * 1024 * 1024
 _SAFE_SLUG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$")
@@ -67,10 +49,18 @@ _SENSITIVE_ARG_RE = re.compile(
     r"^(--?(?:token|api[-_]?key|secret|password|auth(?:orization)?|key)=)(.+)$", re.IGNORECASE
 )
 
-type ChatMsg = tuple[Literal["user", "assistant"], str]
 type OriginSpec = tuple[CodeImportSource, str, str]
 
-_SOURCE_OF = {"claude_code": "claude", "codex": "codex"}
+_SOURCE_OF: dict[str, CodeImportSource] = {
+    "claude_code": "claude",
+    "codex": "codex",
+    "antigravity": "antigravity",
+}
+_HARNESS_OF: dict[CodeImportSource, str] = {
+    "claude": "claude_code",
+    "codex": "codex",
+    "antigravity": "antigravity",
+}
 
 
 @dataclass(frozen=True)
@@ -93,7 +83,7 @@ class ExistingState:
 
 @dataclass(frozen=True)
 class ScannedMcp:
-    item: CodeImportMcpItem
+    item: ci.CodeImportMcpItem
     url: str = ""
     command: str = ""
     args: tuple[str, ...] = ()
@@ -103,16 +93,9 @@ class ScannedMcp:
 
 @dataclass(frozen=True)
 class ScannedSkill:
-    item: CodeImportSkillItem
+    item: ci.CodeImportSkillItem
     folder_name: str
     source_dir: Path
-
-
-@dataclass(frozen=True)
-class ScannedChat:
-    item: CodeImportChatItem
-    external_id: str
-    messages: tuple[ChatMsg, ...]
 
 
 @dataclass(frozen=True)
@@ -129,14 +112,6 @@ class ScanSnapshot:
             skills=[e.item for e in self.skills],
             chats=[e.item for e in self.chats],
         )
-
-
-def _safe_within(root: Path, candidate: Path) -> Path | None:
-    try:
-        resolved = candidate.resolve(strict=True)
-        return resolved if resolved.is_relative_to(root.resolve(strict=True)) else None
-    except OSError:
-        return None
 
 
 def _read_mapping(path: Path, *, fmt: Literal["json", "toml"]) -> dict[str, Any] | None:
@@ -162,15 +137,16 @@ def _norm_url(raw_url: str) -> str:
 
 def _extract_bearer(entry: Mapping[str, Any]) -> str:
     headers = entry.get("headers") or entry.get("http_headers")
-    if isinstance(headers, Mapping):
-        for key, val in cast(Mapping[object, object], headers).items():
-            if (
-                isinstance(key, str)
-                and key.casefold() == "authorization"
-                and isinstance(val, str)
-                and val.strip().lower().startswith("bearer ")
-            ):
-                return val.strip()[7:].strip()
+    if not isinstance(headers, Mapping):
+        return ""
+    for key, val in cast(Mapping[object, object], headers).items():
+        if (
+            isinstance(key, str)
+            and key.casefold() == "authorization"
+            and isinstance(val, str)
+            and val.strip().lower().startswith("bearer ")
+        ):
+            return val.strip()[7:].strip()
     return ""
 
 
@@ -184,8 +160,9 @@ def read_existing_state(database: sqlite3.Connection) -> ExistingState:
             (i.command.strip(), i.args) for i in saved if i.transport == "stdio" and i.command
         ),
         chat_ids=frozenset(
-            f"import:{_SOURCE_OF.get(harness)}:{kept}"
+            f"import:{src}:{kept}"
             for harness, kept in code_program_sessions.imported(database)
+            if (src := _SOURCE_OF.get(harness)) is not None
         ),
     )
 
@@ -199,7 +176,7 @@ def _parse_mcp_entry(
     source, label, prefix = origin
     raw_url = cfg.get("url")
     if isinstance(raw_url, str) and (url := raw_url.strip()):
-        item = CodeImportMcpItem(
+        item = ci.CodeImportMcpItem(
             id=f"{prefix}:mcp:{clean}",
             source=source,
             name=clean,
@@ -229,7 +206,7 @@ def _parse_mcp_entry(
     )
     shown = [f"{m.group(1)}***" if (m := _SENSITIVE_ARG_RE.match(a)) else a for a in args]
     target = " ".join([command, *shown])
-    item = CodeImportMcpItem(
+    item = ci.CodeImportMcpItem(
         id=f"{prefix}:mcp:{clean}",
         source=source,
         name=clean,
@@ -261,6 +238,9 @@ def _scan_mcp_servers(
     if source_filter in ("all", "codex"):
         cx: OriginSpec = ("codex", "~/.codex/config.toml", "codex")
         specs.append((home / ".codex/config.toml", "toml", "mcp_servers", cx))
+    if source_filter in ("all", "antigravity"):
+        ag: OriginSpec = ("antigravity", "~/.gemini/settings.json", "antigravity")
+        specs.append((home / ".gemini/settings.json", "json", "mcpServers", ag))
     seen: set[str] = set()
     found: list[ScannedMcp] = []
     for path, fmt, key, origin in specs:
@@ -284,7 +264,7 @@ def _existing_skill_keys(dest_dir: Path) -> set[str]:
         return keys
     with contextlib.suppress(OSError):
         for entry in dest_dir.iterdir():
-            skill_file = _safe_within(dest_dir, entry / "SKILL.md")
+            skill_file = safe_within(dest_dir, entry / "SKILL.md")
             if skill_file is None or not skill_file.is_file():
                 continue
             keys.add(entry.name.casefold())
@@ -300,20 +280,20 @@ def _scan_skills(
 ) -> tuple[ScannedSkill, ...]:
     existing_keys = _existing_skill_keys(skills_dest)
     found: list[ScannedSkill] = []
-    roots: tuple[tuple[CodeImportSource, str, str], ...] = (
-        ("claude", ".claude", "~/.claude/skills"),
-        ("codex", ".codex", "~/.codex/skills"),
+    roots: tuple[tuple[CodeImportSource, Path, str], ...] = (
+        ("claude", home / ".claude/skills", "~/.claude/skills"),
+        ("codex", home / ".codex/skills", "~/.codex/skills"),
+        ("antigravity", home / ".gemini/config/skills", "~/.gemini/config/skills"),
     )
-    for source, rel, label in roots:
-        root = home / rel / "skills"
+    for source, root, label in roots:
         if source_filter not in ("all", source) or not root.is_dir():
             continue
         with contextlib.suppress(OSError):
             for entry in sorted(root.iterdir(), key=lambda p: p.name):
                 if not _SAFE_SLUG_RE.match(entry.name):
                     continue
-                sdir = _safe_within(root, entry)
-                sfile = _safe_within(sdir, sdir / "SKILL.md") if sdir and sdir.is_dir() else None
+                sdir = safe_within(root, entry)
+                sfile = safe_within(sdir, sdir / "SKILL.md") if sdir and sdir.is_dir() else None
                 if sdir is None or sfile is None or not sfile.is_file():
                     continue
                 with contextlib.suppress(OSError):
@@ -323,7 +303,7 @@ def _scan_skills(
                     already = (
                         entry.name.casefold() in existing_keys or name.casefold() in existing_keys
                     )
-                    item = CodeImportSkillItem(
+                    item = ci.CodeImportSkillItem(
                         id=f"{source}:skill:{entry.name}",
                         source=source,
                         name=name,
@@ -333,220 +313,6 @@ def _scan_skills(
                     )
                     found.append(ScannedSkill(item=item, folder_name=entry.name, source_dir=sdir))
     return tuple(found)
-
-
-def _parse_ts(raw: object) -> float | None:
-    if isinstance(raw, (int, float)) and raw > 0:
-        return float(raw) / 1000.0 if raw > 1e12 else float(raw)
-    if isinstance(raw, str) and (text := raw.strip()):
-        text = text[:-1] + "+00:00" if text.endswith("Z") else text
-        with contextlib.suppress(ValueError):
-            return datetime.fromisoformat(text).timestamp()
-    return None
-
-
-def _extract_text(content: object) -> str:
-    if isinstance(content, str):
-        return content.strip()
-    if not isinstance(content, list):
-        return ""
-    parts: list[str] = []
-    for block in cast(list[object], content):
-        if isinstance(block, str):
-            parts.append(block)
-        elif isinstance(block, Mapping):
-            bmap = cast(Mapping[str, Any], block)
-            text = bmap.get("text")
-            if isinstance(text, str) and bmap.get("type") in (
-                None,
-                "text",
-                "input_text",
-                "output_text",
-            ):
-                parts.append(text)
-    return "\n".join(p.strip() for p in parts if p and p.strip()).strip()
-
-
-def _read_jsonl(path: Path) -> list[dict[str, Any]]:
-    try:
-        text = path.read_bytes()[:_MAX_CHAT_BYTES].decode("utf-8", errors="replace")
-    except OSError:
-        return []
-    records: list[dict[str, Any]] = []
-    for line in text.splitlines():
-        if stripped := line.strip():
-            with contextlib.suppress(ValueError):
-                if isinstance(obj := json.loads(stripped), dict):
-                    records.append(cast(dict[str, Any], obj))
-    return records
-
-
-def _extract_codex_msg(rec: Mapping[str, Any]) -> tuple[ChatMsg | None, bool]:
-    rec_type, raw_payload = rec.get("type"), rec.get("payload")
-    payload = cast(Mapping[str, Any], raw_payload) if isinstance(raw_payload, Mapping) else None
-    if rec_type == "response_item" and payload is not None:
-        role = payload.get("role")
-        if (
-            payload.get("type") == "message"
-            and role in ("user", "assistant")
-            and (text := _extract_text(payload.get("content")))
-        ):
-            return (role, text[:_MAX_MESSAGE_CHARS]), False
-        return None, False
-    if rec_type == "event_msg" and payload is not None:
-        ev_type, msg_text = payload.get("type"), payload.get("message")
-        if (
-            ev_type in ("user_message", "agent_message")
-            and isinstance(msg_text, str)
-            and (cleaned := msg_text.strip())
-        ):
-            ev_role: Literal["user", "assistant"] = (
-                "user" if ev_type == "user_message" else "assistant"
-            )
-            return (ev_role, cleaned[:_MAX_MESSAGE_CHARS]), True
-        return None, True
-    role_raw = rec.get("role")
-    if role_raw in ("user", "assistant") and (text := _extract_text(rec.get("content"))):
-        return (role_raw, text[:_MAX_MESSAGE_CHARS]), False
-    return None, False
-
-
-def _finalize_chat(
-    source: CodeImportSource,
-    path: Path,
-    messages: list[ChatMsg],
-    meta: tuple[str, str, str, float | None],
-    existing_ids: frozenset[str],
-) -> ScannedChat | None:
-    if not messages:
-        return None
-    raw_id, summary_title, cwd, latest_ts = meta
-    try:
-        mtime = path.stat().st_mtime
-    except OSError:
-        mtime = 0.0
-    ws_dir = ""
-    if cwd.strip():
-        with contextlib.suppress(OSError):
-            if (cand := Path(cwd.strip())).is_dir():
-                ws_dir = str(cand.resolve())
-    first_user = next((text for role, text in messages if role == "user"), messages[0][1])
-    external_id = f"import:{source}:{raw_id}"
-    item = CodeImportChatItem(
-        id=external_id,
-        source=source,
-        title=sessions.preview(summary_title or first_user or path.stem) or path.stem,
-        workspace_root=ws_dir,
-        message_count=len(messages),
-        updated_at=latest_ts if latest_ts is not None else mtime,
-        already_imported=external_id in existing_ids,
-    )
-    return ScannedChat(item=item, external_id=external_id, messages=tuple(messages))
-
-
-def _parse_claude_jsonl(path: Path, existing_ids: frozenset[str]) -> ScannedChat | None:
-    records = _read_jsonl(path)
-    if not records:
-        return None
-    raw_id, cwd, summary_title, latest_ts = path.stem, "", "", None
-    messages: list[ChatMsg] = []
-    for rec in records:
-        if isinstance(sid := rec.get("sessionId"), str) and sid.strip():
-            raw_id = sid.strip()
-        if not cwd and isinstance(rcwd := rec.get("cwd"), str) and rcwd.strip():
-            cwd = rcwd.strip()
-        if (ts := _parse_ts(rec.get("timestamp"))) is not None:
-            latest_ts = ts if latest_ts is None else max(latest_ts, ts)
-        if rec.get("type") == "summary" and isinstance(rec.get("summary"), str):
-            summary_title = rec["summary"].strip()
-            continue
-        if rec.get("isMeta") is True:
-            continue
-        msg = rec.get("message")
-        holder = cast(Mapping[str, Any], msg) if isinstance(msg, Mapping) else rec
-        role_raw = holder.get("role")
-        if role_raw in ("user", "assistant") and (text := _extract_text(holder.get("content"))):
-            messages.append((role_raw, text[:_MAX_MESSAGE_CHARS]))
-            if len(messages) >= _MAX_CHAT_MESSAGES:
-                break
-    return _finalize_chat(
-        "claude", path, messages, (raw_id, summary_title, cwd, latest_ts), existing_ids
-    )
-
-
-def _update_codex_meta(
-    rec: Mapping[str, Any], raw_id: str, cwd: str, latest_ts: float | None, stem: str
-) -> tuple[str, str, float | None, bool]:
-    raw_payload = rec.get("payload")
-    is_meta = rec.get("type") == "session_meta" and isinstance(raw_payload, Mapping)
-    src = cast(Mapping[str, Any], raw_payload) if is_meta else rec
-    if isinstance(cid := src.get("id"), str) and cid.strip() and (is_meta or raw_id == stem):
-        raw_id = cid.strip()
-    if not cwd and isinstance(ccwd := src.get("cwd"), str) and ccwd.strip():
-        cwd = ccwd.strip()
-    if (ts := _parse_ts(src.get("timestamp"))) is not None:
-        latest_ts = ts if latest_ts is None else max(latest_ts, ts)
-    return raw_id, cwd, latest_ts, is_meta
-
-
-def _parse_codex_jsonl(path: Path, existing_ids: frozenset[str]) -> ScannedChat | None:
-    records = _read_jsonl(path)
-    if not records:
-        return None
-    raw_id, cwd, latest_ts = path.stem, "", None
-    primary: list[ChatMsg] = []
-    events: list[ChatMsg] = []
-    for rec in records:
-        raw_id, cwd, latest_ts, is_meta = _update_codex_meta(rec, raw_id, cwd, latest_ts, path.stem)
-        if is_meta:
-            continue
-        msg, is_event = _extract_codex_msg(rec)
-        if msg is not None:
-            bucket = events if is_event else primary
-            if len(bucket) < _MAX_CHAT_MESSAGES:
-                bucket.append(msg)
-    return _finalize_chat(
-        "codex", path, primary or events, (raw_id, "", cwd, latest_ts), existing_ids
-    )
-
-
-def _scan_chats(
-    existing_ids: frozenset[str], *, home: Path, source_filter: CodeImportSourceFilter
-) -> tuple[ScannedChat, ...]:
-    candidates: list[tuple[float, CodeImportSource, Path]] = []
-    roots: tuple[tuple[CodeImportSource, Path], ...] = (
-        ("claude", home / ".claude/projects"),
-        ("codex", home / ".codex/sessions"),
-    )
-    for source, root in roots:
-        if source_filter not in ("all", source) or not root.is_dir():
-            continue
-        for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
-            dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
-            for fname in filenames:
-                if fname.endswith(".jsonl"):
-                    full = Path(dirpath) / fname
-                    with contextlib.suppress(OSError):
-                        if not full.is_symlink():
-                            candidates.append((full.stat().st_mtime, source, full))
-    candidates.sort(key=lambda e: e[0], reverse=True)
-
-    chats: list[ScannedChat] = []
-    seen_ids: set[str] = set()
-    for _, source, path in candidates[:_MAX_CHAT_FILES]:
-        parsed = (
-            _parse_claude_jsonl(path, existing_ids)
-            if source == "claude"
-            else _parse_codex_jsonl(path, existing_ids)
-        )
-        if parsed is None or parsed.external_id in seen_ids:
-            continue
-        seen_ids.add(parsed.external_id)
-        chats.append(parsed)
-        if len(chats) >= _MAX_CHATS:
-            break
-    chats.sort(key=lambda e: e.item.updated_at, reverse=True)
-    return tuple(chats)
 
 
 def scan_disk_sources(
@@ -562,7 +328,7 @@ def scan_disk_sources(
     ws = paths.expand_user_path(workspace_root) if workspace_root else None
     mcps = _scan_mcp_servers(existing, home=home, workspace_root=ws, source_filter=source)
     skills = _scan_skills(home=home, skills_dest=dest, source_filter=source)
-    chats = _scan_chats(existing.chat_ids, home=home, source_filter=source)
+    chats = scan_chats(existing.chat_ids, home=home, source_filter=source)
     return ScanSnapshot(mcps, skills, chats, home, dest)
 
 
@@ -573,7 +339,7 @@ def scan_code_import(
     source: CodeImportSourceFilter = "all",
     home_dir: Path | None = None,
 ) -> CodeImportScanResult:
-    """Scan local Claude Code and Codex configurations and return sanitized contract items."""
+    """Scan local Claude Code, Codex, and Antigravity configs and return sanitized items."""
     state = read_existing_state(database)
     return scan_disk_sources(
         state, workspace_root=workspace_root, source=source, home_dir=home_dir
@@ -616,14 +382,16 @@ def _import_one_mcp(database: sqlite3.Connection, entry: ScannedMcp, *, now: flo
                 env_keys=env_keys,
             )
             if entry.item.transport == "stdio" and clean_env:
-                write_private(
+                tokens.write_private(
                     paths.credentials_dir() / f"{saved.credential_id}.json", {"secrets": clean_env}
                 )
             elif entry.item.transport == "http" and entry.bearer_token:
-                save_tokens(saved.credential_id, Tokens(entry.bearer_token, "", None, ()))
+                tokens.save_tokens(
+                    saved.credential_id, tokens.Tokens(entry.bearer_token, "", None, ())
+                )
     except Exception:
         if saved is not None:
-            delete_tokens(saved.credential_id)
+            tokens.delete_tokens(saved.credential_id)
         raise
     return ""
 
@@ -668,6 +436,16 @@ def _import_one_skill(entry: ScannedSkill, *, skills_dest: Path) -> str | None:
     return ""
 
 
+def _should_preserve_harness(params: CodeImportApplyParams, chats: Sequence[ScannedChat]) -> bool:
+    if params.preserve_harness is not None:
+        return params.preserve_harness
+    if params.source != "all":
+        return True
+    wanted = set(params.chat_ids)
+    selected = [c for c in chats if params.import_all or c.item.id in wanted]
+    return len({c.item.source for c in selected}) == 1
+
+
 def _import_one_chat(
     database: sqlite3.Connection,
     entry: ScannedChat,
@@ -675,6 +453,7 @@ def _import_one_chat(
     now: float,
     fallback_workspace: Path | None,
     home: Path,
+    preserve_harness: bool,
 ) -> str | None:
     if entry.external_id in read_existing_state(database).chat_ids:
         return None
@@ -692,49 +471,56 @@ def _import_one_chat(
     session_id = uuid.uuid4().hex
     model = config.language_model().model
     base_time = entry.item.updated_at if entry.item.updated_at > 0 else now
+    upstream_harness = _HARNESS_OF[entry.item.source]
     with transaction(database):
         sessions.create_session(
             database, session_id, source="chat", model=model, now=base_time, surface="code"
         )
         sessions.set_title(database, session_id, entry.item.title, source="derived")
         for idx, (role, content) in enumerate(entry.messages):
-            msg = Message(role=role, content=content)
-            sessions.add_message(database, session_id, msg, now=base_time + idx * 0.001)
-        bound = CodeSession(
-            session_id=session_id,
-            workspace_root=ws_root,
-            branch=branch,
-            repo=repo,
-            approval_mode="ask",
-            updated_at=now,
+            sessions.add_message(
+                database,
+                session_id,
+                Message(role=role, content=content),
+                now=base_time + idx * 0.001,
+            )
+        code_sessions.upsert(
+            database,
+            CodeSession(
+                session_id=session_id,
+                workspace_root=ws_root,
+                branch=branch,
+                repo=repo,
+                approval_mode="ask",
+                harness=upstream_harness if preserve_harness else ATLAS,
+                updated_at=now,
+            ),
         )
-        code_sessions.upsert(database, bound)
         kept = entry.external_id.split(":", 2)[2]
-        by = "claude_code" if entry.item.source == "claude" else "codex"
-        code_program_sessions.keep_imported(database, session_id, by, kept, now=now)
+        code_program_sessions.keep_imported(database, session_id, upstream_harness, kept, now=now)
     return session_id
 
 
 def _run_batch[T: (ScannedMcp, ScannedSkill, ScannedChat)](
-    category: CodeImportErrorCategory,
+    category: ci.CodeImportErrorCategory,
     items: tuple[T, ...],
     selected: list[str],
     worker: Callable[[T], str | None],
     *,
     import_all: bool,
-) -> tuple[int, int, list[str], list[CodeImportErrorItem]]:
+) -> tuple[int, int, list[str], list[ci.CodeImportErrorItem]]:
     wanted = set(selected)
     imported = skipped = 0
     created_ids: list[str] = []
-    errors: list[CodeImportErrorItem] = []
+    errors: list[ci.CodeImportErrorItem] = []
     for entry in items:
         if not import_all and entry.item.id not in wanted:
             continue
         try:
             outcome = worker(entry)
-        except (ValueError, OSError, sqlite3.Error, CredentialsShut) as error:
+        except (ValueError, OSError, sqlite3.Error, tokens.CredentialsShut) as error:
             errors.append(
-                CodeImportErrorItem(id=entry.item.id, category=category, message=str(error))
+                ci.CodeImportErrorItem(id=entry.item.id, category=category, message=str(error))
             )
             continue
         if outcome is None:
@@ -756,6 +542,7 @@ def apply_scanned_import(
     """Apply selections from a pre-scanned snapshot on the database thread."""
     fb = paths.expand_user_path(params.workspace_root) if params.workspace_root else None
     all_flag = params.import_all
+    preserve = _should_preserve_harness(params, snapshot.chats)
     im, sm, _, em = _run_batch(
         "mcp",
         snapshot.mcp_servers,
@@ -774,12 +561,19 @@ def apply_scanned_import(
         "chat",
         snapshot.chats,
         params.chat_ids,
-        lambda e: _import_one_chat(database, e, now=now, fallback_workspace=fb, home=snapshot.home),
+        lambda e: _import_one_chat(
+            database,
+            e,
+            now=now,
+            fallback_workspace=fb,
+            home=snapshot.home,
+            preserve_harness=preserve,
+        ),
         import_all=all_flag,
     )
     return CodeImportApplyResult(
-        imported=CodeImportCounts(mcp_servers=im, skills=is_, chats=ic),
-        skipped=CodeImportCounts(mcp_servers=sm, skills=ss, chats=sc),
+        imported=ci.CodeImportCounts(mcp_servers=im, skills=is_, chats=ic),
+        skipped=ci.CodeImportCounts(mcp_servers=sm, skills=ss, chats=sc),
         errors=[*em, *es, *ec],
         imported_session_ids=sids,
     )

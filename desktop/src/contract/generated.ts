@@ -3450,11 +3450,11 @@ export interface CodeDeviceCreateNodeCommandResult {
 }
 
 // atlas.api.contracts.code_import: WebSocket contracts for importing MCP servers, skills, and
-// recent chats from Claude Code and Codex (`code_import.scan`, `code_import.apply`).
+// recent chats from Claude Code, Codex, and Antigravity (`code_import.scan`, `code_import.apply`).
 
-export type CodeImportSource = "claude" | "codex";
+export type CodeImportSource = "claude" | "codex" | "antigravity";
 
-export type CodeImportSourceFilter = "all" | "claude" | "codex";
+export type CodeImportSourceFilter = "all" | "claude" | "codex" | "antigravity";
 
 export type CodeImportMcpTransport = "http" | "stdio";
 
@@ -3482,18 +3482,20 @@ export interface CodeImportSkillItem {
   already_imported?: boolean;
 }
 
-/** One recent coding chat discovered in Claude Code or Codex session logs. */
+/** One recent coding chat discovered in Claude Code, Codex, or Antigravity session logs. */
 export interface CodeImportChatItem {
   id: string;
   source: CodeImportSource;
   title: string;
   workspace_root?: string;
   message_count: number;
+  total_message_count?: number | null;
+  trimmed?: boolean;
   updated_at: number;
   already_imported?: boolean;
 }
 
-/** Scan local Claude Code and Codex configurations for importable items. */
+/** Scan local Claude Code, Codex, and Antigravity configurations for importable items. */
 export interface CodeImportScanParams {
   workspace_root?: string | null;
   source?: CodeImportSourceFilter;
@@ -3515,6 +3517,7 @@ export interface CodeImportApplyParams {
   skill_ids?: string[];
   chat_ids?: string[];
   import_all?: boolean;
+  preserve_harness?: boolean | null;
 }
 
 /** Per-category counts for imported or skipped items. */
@@ -19153,11 +19156,14 @@ export interface RpcMethods {
   "code_git.status": { params: CodeSessionGitStatusParams; result: CodeGitStatusResult };
   /** List the git worktrees and local branches of an Atlas Code workspace's repository. */
   "code_git.worktrees": { params: CodeSessionGitWorktreesParams; result: CodeGitWorktreesResult };
-  /** Import selected MCP servers, skills, and recent chats from Claude Code or Codex into Atlas. */
+  /**
+   * Import selected MCP servers, skills, and recent chats from Claude Code, Codex, or Antigravity
+   * into Atlas.
+   */
   "code_import.apply": { params: CodeImportApplyParams; result: CodeImportApplyResult };
   /**
-   * Scan local Claude Code and Codex configurations for importable MCP servers, skills, and recent
-   * chats.
+   * Scan local Claude Code, Codex, and Antigravity configurations for importable MCP servers,
+   * skills, and recent chats.
    */
   "code_import.scan": { params: CodeImportScanParams; result: CodeImportScanResult };
   /** Push the current branch if needed and open a pull request on GitHub. */

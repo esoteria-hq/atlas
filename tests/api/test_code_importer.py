@@ -493,3 +493,182 @@ async def test_cli_import_flags_runner_and_slash_command(tmp_path: Path) -> None
     assert outcome == "continue"
     assert "Imported 1 MCP servers" in slash_buf.getvalue()
     assert any(method == "code_import.apply" for method, _ in fake.calls)
+
+
+def test_scan_and_import_antigravity_and_gemini_cli_with_live_resume(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    workspace = _git_repo(tmp_path / "repo")
+
+    agy_transcript = (
+        home
+        / ".orca"
+        / "agy-sessions"
+        / "sess-abc"
+        / "brain"
+        / "agy-conv-99"
+        / ".system_generated"
+        / "logs"
+        / "transcript.jsonl"
+    )
+    _write_jsonl(
+        agy_transcript,
+        [
+            {
+                "step_index": 0,
+                "source": "SYSTEM",
+                "type": "SYSTEM_MESSAGE",
+                "created_at": "2026-12-21T10:00:00Z",
+                "content": "System prompt noise",
+            },
+            {
+                "step_index": 1,
+                "source": "USER_EXPLICIT",
+                "type": "USER_INPUT",
+                "created_at": "2026-12-21T10:01:00Z",
+                "cwd": str(workspace),
+                "content": "<USER_REQUEST>\nRefactor the diff viewer\n</USER_REQUEST>",
+            },
+            {
+                "step_index": 2,
+                "source": "MODEL",
+                "type": "PLANNER_RESPONSE",
+                "created_at": "2026-12-21T10:02:00Z",
+                "content": "Refactored diff viewer cleanly.",
+            },
+        ],
+    )
+    gemini_chat = home / ".gemini" / "tmp" / "proj-hash" / "chats" / "session-2026-12-21.json"
+    _write_json(
+        gemini_chat,
+        {
+            "sessionId": "gem-sess-42",
+            "cwd": str(workspace),
+            "lastUpdated": "2026-12-21T11:00:00Z",
+            "messages": [
+                {"type": "user", "content": "Add unit tests for parser"},
+                {"type": "gemini", "content": [{"text": "Added 4 unit tests."}]},
+            ],
+        },
+    )
+
+    with closing(connect()) as db:
+        scanned = scan_code_import(
+            db, workspace_root=workspace, source="antigravity", home_dir=home
+        )
+        by_id = {chat.id: chat for chat in scanned.chats}
+        assert set(by_id) == {"import:antigravity:agy-conv-99", "import:antigravity:gem-sess-42"}
+        assert by_id["import:antigravity:agy-conv-99"].title == "Refactor the diff viewer"
+        assert by_id["import:antigravity:agy-conv-99"].message_count == 2
+        assert by_id["import:antigravity:agy-conv-99"].total_message_count == 2
+        assert by_id["import:antigravity:agy-conv-99"].trimmed is False
+        assert by_id["import:antigravity:gem-sess-42"].title == "Add unit tests for parser"
+
+        applied = apply_code_import(
+            db,
+            CodeImportApplyParams(
+                workspace_root=str(workspace),
+                source="antigravity",
+                chat_ids=["import:antigravity:agy-conv-99"],
+            ),
+            now=NOW.timestamp(),
+            home_dir=home,
+        )
+        assert applied.imported.chats == 1
+        assert len(applied.imported_session_ids) == 1
+        sid = applied.imported_session_ids[0]
+        bound = code_sessions.get(db, sid)
+        assert bound is not None
+        assert bound.harness == "antigravity"
+        kept = code_program_sessions.get(db, sid, "antigravity")
+        assert kept is not None and kept.program_session_id == "agy-conv-99"
+        history = sessions.display_history(db, sid)
+        assert [(m.role, m.content) for m in history] == [
+            ("user", "Refactor the diff viewer"),
+            ("assistant", "Refactored diff viewer cleanly."),
+        ]
+
+        rescan = scan_code_import(db, workspace_root=workspace, source="antigravity", home_dir=home)
+        rescan_by_id = {chat.id: chat for chat in rescan.chats}
+        assert rescan_by_id["import:antigravity:agy-conv-99"].already_imported is True
+        assert rescan_by_id["import:antigravity:gem-sess-42"].already_imported is False
+
+
+def test_long_chat_preserves_most_recent_500_messages_and_total_count(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    workspace = _git_repo(tmp_path / "repo")
+    rows = [
+        {
+            "type": "user" if i % 2 == 0 else "assistant",
+            "sessionId": "claude-long-1",
+            "cwd": str(workspace),
+            "timestamp": 1_700_000_000 + i,
+            "message": {
+                "role": "user" if i % 2 == 0 else "assistant",
+                "content": f"Message #{i}",
+            },
+        }
+        for i in range(620)
+    ]
+    _write_jsonl(home / ".claude" / "projects" / "long" / "claude-long-1.jsonl", rows)
+
+    with closing(connect()) as db:
+        scanned = scan_code_import(db, workspace_root=workspace, source="claude", home_dir=home)
+        assert len(scanned.chats) == 1
+        chat = scanned.chats[0]
+        assert chat.message_count == 500
+        assert chat.total_message_count == 620
+        assert chat.trimmed is True
+
+        applied = apply_code_import(
+            db,
+            CodeImportApplyParams(
+                workspace_root=str(workspace),
+                source="claude",
+                chat_ids=[chat.id],
+            ),
+            now=NOW.timestamp(),
+            home_dir=home,
+        )
+        sid = applied.imported_session_ids[0]
+        bound = code_sessions.get(db, sid)
+        assert bound is not None and bound.harness == "claude_code"
+        kept = code_program_sessions.get(db, sid, "claude_code")
+        assert kept is not None and kept.program_session_id == "claude-long-1"
+        history = sessions.display_history(db, sid)
+        assert len(history) == 500
+        assert history[0].content == "Message #120"
+        assert history[-1].content == "Message #619"
+
+
+def test_preserve_harness_flag_controls_upstream_harness_binding(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    workspace = _git_repo(tmp_path / "repo")
+    _seed_chats(home, workspace)
+
+    with closing(connect()) as db:
+        res_off = apply_code_import(
+            db,
+            CodeImportApplyParams(
+                workspace_root=str(workspace),
+                source="claude",
+                chat_ids=["import:claude:claude-sess-1"],
+                preserve_harness=False,
+            ),
+            now=NOW.timestamp(),
+            home_dir=home,
+        )
+        bound_off = code_sessions.get(db, res_off.imported_session_ids[0])
+        assert bound_off is not None and bound_off.harness == "atlas"
+
+        res_on = apply_code_import(
+            db,
+            CodeImportApplyParams(
+                workspace_root=str(workspace),
+                source="all",
+                chat_ids=["import:codex:codex-sess-1"],
+            ),
+            now=NOW.timestamp() + 1,
+            home_dir=home,
+        )
+        bound_on = code_sessions.get(db, res_on.imported_session_ids[0])
+        assert bound_on is not None and bound_on.harness == "codex"

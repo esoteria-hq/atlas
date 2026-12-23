@@ -1,5 +1,5 @@
-"""WebSocket contracts for importing MCP servers, skills, and recent chats from Claude Code and
-Codex (`code_import.scan`, `code_import.apply`)."""
+"""WebSocket contracts for importing MCP servers, skills, and recent chats from Claude Code,
+Codex, and Antigravity (`code_import.scan`, `code_import.apply`)."""
 
 from typing import Literal
 
@@ -7,8 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.api.contracts.request_keys import Keyed
 
-type CodeImportSource = Literal["claude", "codex"]
-type CodeImportSourceFilter = Literal["all", "claude", "codex"]
+type CodeImportSource = Literal["claude", "codex", "antigravity"]
+type CodeImportSourceFilter = Literal["all", "claude", "codex", "antigravity"]
 type CodeImportMcpTransport = Literal["http", "stdio"]
 type CodeImportErrorCategory = Literal["mcp", "skill", "chat"]
 
@@ -42,7 +42,7 @@ class CodeImportSkillItem(BaseModel):
 
 
 class CodeImportChatItem(BaseModel):
-    """One recent coding chat discovered in Claude Code or Codex session logs."""
+    """One recent coding chat discovered in Claude Code, Codex, or Antigravity session logs."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -51,12 +51,14 @@ class CodeImportChatItem(BaseModel):
     title: str
     workspace_root: str = ""
     message_count: int
+    total_message_count: int | None = None
+    trimmed: bool = False
     updated_at: float
     already_imported: bool = False
 
 
 class CodeImportScanParams(BaseModel):
-    """Scan local Claude Code and Codex configurations for importable items."""
+    """Scan local Claude Code, Codex, and Antigravity configurations for importable items."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -85,6 +87,7 @@ class CodeImportApplyParams(Keyed):
     skill_ids: list[str] = Field(default_factory=list[str])
     chat_ids: list[str] = Field(default_factory=list[str])
     import_all: bool = False
+    preserve_harness: bool | None = None
 
 
 class CodeImportCounts(BaseModel):
