@@ -247,9 +247,12 @@ def recently_received(
     return row is not None
 
 
-def pending(database: sqlite3.Connection, connection_ids: list[str]) -> list[Observation]:
-    """Oldest unadmitted observations, fairly per connection; held ones and the Wake-ups of a round
-    (`atlas.round`) or a Next check (`atlas.check`) are left out."""
+def pending(
+    database: sqlite3.Connection, connection_ids: list[str], *, now: float
+) -> list[Observation]:
+    """Oldest unadmitted observations, fairly per connection; held ones, those waiting until later
+    than `now` (`waiting`) and the Wake-ups of a round (`atlas.round`) or a Next check
+    (`atlas.check`) are left out."""
     marks = ",".join("?" for _ in connection_ids)
     return [
         Observation(row[0], row[1], row[2], row[3], row[4], json.loads(row[5]), row[6])
@@ -258,6 +261,7 @@ def pending(database: sqlite3.Connection, connection_ids: list[str]) -> list[Obs
             "ORDER BY received_at,id) AS position FROM proactive_observations o "
             f"WHERE stage IN {WAKE_UPS.sql('unadmitted')} "
             "AND source NOT IN ('atlas.round','atlas.check') "
+            "AND (waiting_until IS NULL OR waiting_until<=?) "
             "AND (stage<>'held' OR EXISTS(SELECT 1 FROM "
             "json_each(o.held_owners) h LEFT JOIN routines r "
             "ON r.id=json_extract(h.value,'$.routine_id') "
@@ -268,7 +272,7 @@ def pending(database: sqlite3.Connection, connection_ids: list[str]) -> list[Obs
             "'device.file','device.glances','device.imessage','device.note','device.obsidian'))) "
             "SELECT source,connection_id,resource,version,occurred_at,context_json,origin_kind "
             "FROM eligible ORDER BY position,received_at,id LIMIT 20",
-            connection_ids,
+            [now, *connection_ids],
         )
     ]
 
@@ -323,7 +327,7 @@ def _move(
 ) -> bool:
     sets: dict[str, object]
     if to == "waiting" or (to == "held" and held_owners is None):
-        sets = {"waiting_reason": why, "waiting_since": since}
+        sets = {"waiting_reason": why, "waiting_since": since, "waiting_until": None}
     elif to == "held":
         sets = {"held_owners": held_owners}
     elif to == "admitted":
@@ -445,13 +449,33 @@ def first_written(
 
 
 def waiting(
-    database: sqlite3.Connection, observation: Observation, *, why: str, now: float
+    database: sqlite3.Connection,
+    observation: Observation,
+    *,
+    why: str,
+    now: float,
+    until: float | None = None,
 ) -> None:
-    """It waits to be admitted, for `why`: kept once, from when that began, until it changes."""
+    """It waits to be admitted, for `why`: kept once, from when that began, until it changes.
+    Admission leaves it alone `until` then, or looks at it on every pass."""
     with transaction(database):
         receipt = receipt_id(database, observation)
         if receipt is not None:
             _wait(database, receipt, why, now)
+            database.execute(
+                "UPDATE proactive_observations SET waiting_until=? "
+                "WHERE id=? AND waiting_reason=? AND waiting_until IS NOT ?",
+                (until, receipt, why, until),
+            )
+
+
+def waiting_since(database: sqlite3.Connection, receipt_id: str, why: str) -> float | None:
+    """When it began to wait for `why`; None when it isn't waiting for that."""
+    row = database.execute(
+        "SELECT waiting_since FROM proactive_observations WHERE id=? AND waiting_reason=?",
+        (receipt_id, why),
+    ).fetchone()
+    return row[0] if row else None
 
 
 def waiting_on(

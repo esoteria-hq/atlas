@@ -1,7 +1,8 @@
-"""config.yaml's settings for what the operator supplies a profile and what it costs: the dated
+"""config.yaml's settings for what a profile is supplied with and what it costs: the dated
 research rates and quotas of the paid sources a profile reads (`research_rates:`,
-`youtube_projects:`, `reddit_access:`) and whether an invited guest's Model allowance is used up
-(`model_allowance_used_up:`), each read on every call (`atlas.config` describes the file)."""
+`youtube_projects:`, `reddit_access:`), whether an invited guest's Model allowance is used up
+(`model_allowance_used_up:`) and what happens when the user's own plan is (`at_plan_limit:`), each
+read on every call (`atlas.config` describes the file)."""
 
 import math
 from datetime import date
@@ -22,6 +23,20 @@ def model_allowance_used_up(config_file: Path | None = None) -> bool:
     """Whether the builder found this profile's Model allowance used up: no model call goes out on
     Esoteria's key until it lifts the line. `config_file`: another profile's, as root reads it."""
     return load(config_file or paths.config_file()).get(MODEL_ALLOWANCE_USED_UP) is True
+
+
+# "switch": another connected plan answers, and with none left the work waits for the reset.
+# "wait": the work waits for the reset. "ask": it waits for the user to say which.
+type AtPlanLimit = Literal["switch", "wait", "ask"]
+_AT_PLAN_LIMIT: tuple[AtPlanLimit, ...] = ("switch", "wait", "ask")
+
+
+def at_plan_limit() -> AtPlanLimit:
+    """What Atlas does when the plan its work runs on is used up. Anything else in the file is
+    "switch"."""
+    given = load(paths.config_file()).get("at_plan_limit")
+    chosen: AtPlanLimit | None = next((each for each in _AT_PLAN_LIMIT if each == given), None)
+    return chosen or "switch"
 
 
 class ResearchRate(BaseModel):

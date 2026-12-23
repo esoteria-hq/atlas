@@ -309,7 +309,9 @@ async def _admit(
                     if account.state == "connected" and config.finance_switched_on(account.provider)
                 ]
                 _waiting_for_accounts(using, accounts, eligible)
-                batch = observations.pending(using.database, eligible)
+                batch = observations.pending(
+                    using.database, eligible, now=using.clock().timestamp()
+                )
                 await routine_filters.check(using, side, batch)
                 active_decider = decider() if callable(decider) else decider
                 await ambient_decision.check(using, active_decider, batch)
@@ -397,7 +399,15 @@ def _admit_one(
         event_context.uses_connected_account(observation)
         and (refused := source_authority.refused(using.database, observation)) is not None
     ):
-        observations.cancel(using.database, observation, why=refused)
+        waits = source_authority.waits_for(refused)
+        if waits is None:
+            observations.cancel(using.database, observation, why=refused)
+        else:
+            observations.waiting(
+                using.database, observation, why=waits, now=using.clock().timestamp()
+            )
+    elif routine_filters.unchecked(using.database, observation):
+        return  # `routine_filters.check` keeps what it waits for.
     elif _ambient(using, observation) and slack_startup.covered(using.database, observation):
         observations.cancel(using.database, observation, why=slack_startup.COVERED)
     else:
@@ -657,12 +667,10 @@ def _waiting_for_accounts(
     for account in accounts:
         if account.id in eligible:
             continue
-        why = (
-            "the app is switched off"
-            if account.state == "connected"
-            else "the connection needs reconnecting; waiting until it is"
-        )
-        observations.waiting_on(using.database, [account.id], why=why, now=now)
+        refused = source_authority.why_not(using.database, account.id, None)
+        waits = source_authority.waits_for(refused) if refused else None
+        if waits is not None:
+            observations.waiting_on(using.database, [account.id], why=waits, now=now)
 
 
 def _passed_over_mail(

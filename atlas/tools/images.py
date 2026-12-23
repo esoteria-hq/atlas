@@ -3,11 +3,11 @@
 file, which the chat shows under the answer, and costed as a model call: held and settled against
 the task's spending (`allowances`), and recorded as a traced call of its run (`paid_calls`), which
 the run's Trace, `atlas cost` and the spend alarm read
-(docs/adr/2026-12-07-the-user-picks-who-makes-atlass-pictures.md). With no image model set up, a
-the chat's own model draws it in code (`DrawPicture`), and on the user's ChatGPT plan one like a
-photograph is made by the plan, at no cost to record
-(docs/adr/2026-12-22-every-model-draws-pictures-in-code.md,
-docs/adr/2026-12-22-a-chatgpt-plan-makes-its-own-pictures.md)."""
+(docs/adr/2026-12-07-the-user-picks-who-makes-atlass-pictures.md). With no image model set up, the
+user's ChatGPT plan makes it, at no cost to record, and on any other account the chat's own model
+draws it in code (`DrawPicture`), as it does for whoever asks for that
+(docs/adr/2026-12-23-an-image-model-makes-the-picture-where-there-is-one.md,
+docs/adr/2026-12-22-every-model-draws-pictures-in-code.md)."""
 
 import asyncio
 import hashlib
@@ -138,9 +138,8 @@ def _can_draw(context: ToolContext) -> bool:
 
 
 def _atlas_draws(args: JsonObject, context: ToolContext, *, picked: bool) -> bool:
-    """Whether the chat's own model draws this picture in code. The user's word goes first; then
-    the image model they `picked` makes theirs, and with none Atlas draws, but for what a ChatGPT
-    plan does better: a picture like a photograph, or one made from the user's own pictures."""
+    """Whether the chat's own model draws this picture in code: where the user asks for that, and
+    where there is no image model, neither one they `picked` nor their ChatGPT plan's."""
     if not _can_draw(context):
         return False
     asked = text(args, "made_by")
@@ -149,8 +148,7 @@ def _atlas_draws(args: JsonObject, context: ToolContext, *, picked: bool) -> boo
     if picked or asked == "image_model":
         return False
     plan = context.services.plan_pictures
-    for_the_plan = args.get("like_a_photo") is True or bool(args.get("reference_images"))
-    return not (for_the_plan and plan is not None and plan.available())
+    return plan is None or not plan.available()
 
 
 async def _made_with_no_model(
@@ -323,12 +321,6 @@ class GenerateImageParams(BaseModel):
             "(its published_id)."
         ),
     )
-    like_a_photo: bool = Field(
-        default=False,
-        description=(
-            "True when it must pass for a photograph, or shows someone's face or hands close up."
-        ),
-    )
     made_by: Literal["drawing", "image_model"] | None = Field(
         default=None,
         description=(
@@ -343,10 +335,14 @@ _SCHEMA: JsonObject = schema_from_model(
     "Only when the user explicitly asks for a picture (an icon, a mockup, an illustration, a "
     "visual asset); never just to be helpful. Not for data visualizations such as charts, "
     "plots or tables: build those from the data with code or a Canvas.\n"
-    "Describe it concretely: the subjects, layout, style, colours, any words in it exactly, "
-    "and constraints. Set aspect_ratio when the user asks for one. When the user gives "
-    "pictures to make it from (a photo they sent, a picture you made), name them in "
-    "reference_images.\n"
+    "Describe it as an art director briefs a photographer or illustrator, in 80 to 200 words. "
+    "First the idea: what makes this picture theirs and not the first one anybody would think of, "
+    "still plain at a glance. Then the moment and viewpoint; what it is made as (a photograph with "
+    "its lens and light, or a named kind of illustration); the materials, light and colours; what "
+    "the user asked for, all of it. Give any words in it exactly, with where they go, and say it "
+    "shows no others: an image model fills space with names, prices, slogans and faces of its own. "
+    "Set aspect_ratio when the user asks for one. When the user gives pictures to make it from (a "
+    "photo they sent, a picture you made), name them in reference_images.\n"
     "Returns the picture file, shown under your answer. Atlas can't "
     "make videos: say so if asked for one.",
     GenerateImageParams,

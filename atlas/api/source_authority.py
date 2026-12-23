@@ -3,11 +3,20 @@
 import sqlite3
 from collections.abc import Callable
 from dataclasses import replace
+from typing import Literal
 
 from atlas import config
 from atlas.authority import AuthorityChanged
 from atlas.connections.reach import Reach, Using, reach_by_id
 from atlas.store import connections, observations, tasks
+
+type Refusal = Literal[
+    "the connection was removed",
+    "the connection needs reconnecting",
+    "proactivity is off",
+    "the app is switched off",
+    "the connection's permissions changed",
+]
 
 
 def current(
@@ -29,7 +38,7 @@ def why_not(
     grants: object,
     *,
     proactivity_required: bool = True,
-) -> str | None:
+) -> Refusal | None:
     """What stops the account's work now, in an Admin's words; None when nothing does."""
     account = connections.find_connection(database, connection_id)
     if account is None:
@@ -45,12 +54,24 @@ def why_not(
     return None
 
 
+def waits_for(refused: Refusal) -> str | None:
+    """What a change that hasn't started work waits for while its account is `refused`, in an
+    Admin's words; None when nothing brings the account back as it was, so the change is dropped."""
+    match refused:
+        case "the connection needs reconnecting":
+            return "the connection needs reconnecting; waiting until it is"
+        case "proactivity is off" | "the app is switched off":
+            return refused
+        case "the connection was removed" | "the connection's permissions changed":
+            return None
+
+
 def admitted(database: sqlite3.Connection, observation: observations.Observation) -> bool:
     """`current` for the account and grants the observation was admitted under."""
     return refused(database, observation) is None
 
 
-def refused(database: sqlite3.Connection, observation: observations.Observation) -> str | None:
+def refused(database: sqlite3.Connection, observation: observations.Observation) -> Refusal | None:
     """`why_not` for the account and grants the observation was admitted under."""
     return why_not(
         database, observation.connection_id, observations.admission_of(observation).account_grants

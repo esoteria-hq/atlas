@@ -252,7 +252,12 @@ routine's `sent_by` and `about` ride on its match until
 (`INSTRUCTIONS`, fail-open once sender checks pass); Slack callbacks and startup catchup retain
 the changed message timestamp so filters read that message even after newer replies arrive.
 An unavailable topic check keeps any sender authentication and sender match already read; a match
-they turn away is dropped before dispatch. `event_dispatch` admits
+they turn away is dropped before dispatch. A message whose sender can't be read passes no filter
+that needs it, and isn't turned away while a later read could tell: its filters stay unchecked, so
+no routine and no ambient work takes it. A signed-out account is waited for however long that
+takes; any other failed read is tried again after a minute, then after as long again as it has
+waited, for an hour (`_READ_AGAIN_FOR`), and then the routines that need the sender lose it to
+those left or to ambient work. A message that is gone settles at once. `event_dispatch` admits
 only current accepted revisions through the normal scheduler; conflicts ask a card choice.
 `event_choices` admits a fresh scoped task and maps its communication to the original card,
 leaving the configuration task's frozen prompt and authority intact. Stop/edit/delete never

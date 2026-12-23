@@ -249,8 +249,6 @@ def test_with_no_image_model_the_chats_own_model_draws_and_asks_for_no_setup(
 ) -> None:
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     assert _asked(rpc, fake_openai) == {"message": DRAW_IT}
-    # Nobody else could make a photograph here, so Atlas draws its best.
-    assert _asked(rpc, fake_openai, like_a_photo=True) == {"message": DRAW_IT}
     assert _asked(rpc, fake_openai, made_by="image_model")["model_setup_card"]
     view = rpc.call("image.get")
     assert (view["chosen"], view["draws"]) == (None, True)

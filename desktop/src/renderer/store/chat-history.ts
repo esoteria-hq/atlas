@@ -3,7 +3,7 @@
 import type { HistoryMessage, InflightRun, NextLook } from "../../contract/generated";
 import { messageFile } from "./chat-files";
 import { isStreaming, type Reply, type TranscriptMessage } from "./chat-transcript";
-import { comebackOf, joinedReply, storedPart, withSnapshot } from "./reply";
+import { comebackOf, joinedReply, storedParts, withSnapshot } from "./reply";
 
 /** A stored message as the transcript shows it; its id is `s<stored id>`. */
 export const fromHistory = ({
@@ -11,6 +11,7 @@ export const fromHistory = ({
   role,
   text,
   parts,
+  ai_changes,
   interrupted,
   compacted,
   created_at,
@@ -40,7 +41,7 @@ export const fromHistory = ({
     : {
         id: `s${id}`,
         role: "atlas",
-        parts: parts.map(storedPart),
+        parts: storedParts(parts, ai_changes),
         status: interrupted ? "interrupted" : "complete",
         error: null,
         note: null,

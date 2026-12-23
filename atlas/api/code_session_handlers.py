@@ -70,7 +70,12 @@ from atlas.code_shell_policy import classify_shell_command
 from atlas.devices.devices import NotAnswered, Refused
 from atlas.harness.code_advisor_pairing import suggest_fusion_advisor
 from atlas.harness.code_program_limits import takes_model
-from atlas.store import code_checkpoints, code_program_sessions, code_sessions
+from atlas.store import (
+    code_checkpoints,
+    code_program_sessions,
+    code_sessions,
+    plan_limit_waits,
+)
 from atlas.store import devices as stored_devices
 from atlas.store import sessions as stored
 from atlas.store.code_sessions import AUTO_ADVISOR_MODEL, DEFAULT_CODE_HARNESS, CodeSession
@@ -283,6 +288,9 @@ async def update(
         if device_changed or workspace.root != current.workspace_root:
             code_program_sessions.forget(connection.database, current.session_id)
     bound = code_sessions.upsert(connection.database, changed)
+    runs_on = (bound.harness, bound.model_override)
+    if runs_on != (current.harness, current.model_override):
+        plan_limit_waits.go_on_now(connection.database, bound.session_id, now=connection.now())
     return CodeSessionUpdateResult(session=_view(connection, bound))
 
 

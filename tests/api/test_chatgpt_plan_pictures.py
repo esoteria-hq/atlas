@@ -61,9 +61,7 @@ def codex_home(
 
 
 def _asks(fake: FakeCodex, arguments: Json, call_id: str = "call_fox") -> None:
-    """Asks for a picture, one like a photograph unless `arguments` say otherwise."""
-    asked = {"like_a_photo": True, **arguments}
-    make = {"namespace": "atlas", "toolName": "GenerateImage", "arguments": asked}
+    make = {"namespace": "atlas", "toolName": "GenerateImage", "arguments": arguments}
     fake.turn(
         Step(Call("CallDynamicTool", make, call_id)),
         Step(Call("SendToUser", {"content": "Here you go.", "end_turn": True}, "call_said")),
@@ -172,23 +170,20 @@ def test_an_image_model_the_user_picked_makes_the_picture_instead_of_the_plan(
     assert fake_codex.picture_makers == []
 
 
-def test_on_the_plan_atlas_draws_what_is_no_photograph_unless_the_plan_is_asked_for(
+def test_on_the_plan_atlas_draws_only_what_it_is_asked_to_draw(
     rpc: Rpc, fake_codex: FakeCodex, codex_home: Path
 ) -> None:
-    session, result = _made(fake_codex, rpc, {"description": FOX, "like_a_photo": False})
+    session, result = _made(fake_codex, rpc, {"description": FOX, "made_by": "drawing"})
     assert result["message"] == DRAW_IT
     assert (_setup_cards(rpc, session), fake_codex.picture_makers) == ([], [])
 
-    _, result = _made(fake_codex, rpc, {"description": FOX, "made_by": "drawing"})
-    assert result["message"] == DRAW_IT
-
-    fake_codex.picture(PICTURE)
-    asked = {"description": FOX, "like_a_photo": False, "made_by": "image_model"}
-    session, _ = _made(fake_codex, rpc, asked)
-    assert len(_files(rpc, session)) == 1
+    for asked in ({"description": FOX}, {"description": FOX, "made_by": "image_model"}):
+        fake_codex.picture(PICTURE)
+        session, _ = _made(fake_codex, rpc, asked)
+        assert len(_files(rpc, session)) == 1
 
 
-def test_on_chatgpt_free_atlas_draws_a_photograph_too_and_no_picture_turn_is_spent(
+def test_on_chatgpt_free_atlas_draws_and_no_picture_turn_is_spent(
     rpc: Rpc, fake_codex: FakeCodex, codex_home: Path
 ) -> None:
     fake_codex.plan = "free"

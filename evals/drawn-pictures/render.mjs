@@ -1,7 +1,7 @@
 // render.mjs <page.html> <out.png> <width> <height>: draws a page as the desktop app's
 // picture.render does (the sealed policy, the bundled typefaces, twice the size) in the desktop's
 // own Playwright Chromium, and prints what went wrong as JSON.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
@@ -103,7 +103,14 @@ try {
     return cut;
   });
   const words = await tab.evaluate(WORDS);
-  await tab.screenshot({ path: out, timeout: 90_000 });
+  // As the desktop app does: Chromium leaves a square out of some drawings, so two have to agree.
+  const seen = [];
+  let shot = await tab.screenshot({ timeout: 90_000 });
+  while (seen.length < 4 && !seen.some((one) => one.equals(shot))) {
+    seen.push(shot);
+    shot = await tab.screenshot({ timeout: 90_000 });
+  }
+  writeFileSync(out, shot);
   const parts = await tab.evaluate(PARTS);
   const said = { drawn: true, errors: [...errors].slice(0, 5), cut_off: cutOff, words, parts };
   console.log(JSON.stringify(said));

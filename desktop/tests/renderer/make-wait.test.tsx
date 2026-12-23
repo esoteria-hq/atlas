@@ -156,14 +156,18 @@ it("lets someone with an image model have a picture drawn, so its parts can be c
   );
 });
 
-it("lets someone on a ChatGPT plan send a picture to its image model", async () => {
-  const engine = new FakeEngine();
-  engine.image.draws = true;
-  engine.image.onPlan = true;
-  expect(await posterMade(engine, "Atlas picks", /^ChatGPT's image model\./)).toBe(
-    "a poster for the spring fair Use the image model.",
-  );
-});
+it.each([
+  [/^ChatGPT\./, "a poster for the spring fair"],
+  [/^Drawn by Atlas\./, "a poster for the spring fair Draw it in code."],
+])(
+  "has a ChatGPT plan's image model make it unless it is asked to be drawn",
+  async (pick, told) => {
+    const engine = new FakeEngine();
+    engine.image.draws = true;
+    engine.image.onPlan = true;
+    expect(await posterMade(engine, "ChatGPT", pick)).toBe(told);
+  },
+);
 
 it("offers no choice of maker where Atlas's drawing is the only one", async () => {
   const engine = new FakeEngine();

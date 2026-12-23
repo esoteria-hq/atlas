@@ -672,6 +672,7 @@ function messageChars(message: TranscriptMessage): number {
         }
         break;
       }
+      case "ai_change":
       case "info_cards":
       case "screen_request":
         break;

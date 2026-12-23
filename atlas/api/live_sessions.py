@@ -235,14 +235,14 @@ class LiveSession:
     @property
     def inflight(self) -> InflightRun | None:
         """The run going now as of the latest event: the user's message and the reply so far."""
-        if self._inflight is None:
+        if (inflight := self._inflight) is None:
             return None
-        inflight = self._inflight
         return InflightRun(
             prompt=inflight.prompt,
             text=inflight.text,
             parts=[part.model_copy() for part in inflight.parts],
             waiting=inflight.waiting,
+            ai_changes=list(inflight.ai_changes),
             call_ids=list(inflight.call_ids),
             status_line=self._status_line,
             on_cloud_computer=self._on_cloud_computer,

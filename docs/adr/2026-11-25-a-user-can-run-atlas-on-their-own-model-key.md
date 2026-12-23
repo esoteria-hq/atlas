@@ -113,9 +113,9 @@ profile (`config.secret`, `harness/model_apis.py`). A profile had no key of its 
     is retried as any busy model's is, no sooner than Google's `RetryInfo` delay, and says
     "Gemini's free tier takes only so many calls a minute" when the tries run out. A day's renews
     at midnight Pacific time, so trying sooner can't work: it is `UsedUpUntil`, held as a plan at
-    its usage limit is (`plan_limit.waits`): work nobody waits on waits `plan-limit` until then,
-    and the user's own chat turn ends at once saying the allowance is used up for that model,
-    when it renews, and that another Gemini model may still have some. A model the free tier
+    its usage limit is (`plan_limit.waits`): work waits `plan-limit` until then,
+    and the user's own chat turn does too since `2026-12-23-a-chat-waits-out-a-limit.md`, saying the
+    allowance is used up for that model and when it renews. A model the free tier
     doesn't include answers a 429 naming every free-tier quota with no `quotaValue` ("limit:
     0"); no wait renews it, so it waits on the user as a refused key does, saying the free tier
     doesn't include that model. Google's 503 "high demand" names the busy model and another

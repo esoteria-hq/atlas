@@ -1,11 +1,12 @@
 """The reply currently being built, including its cards and tool steps."""
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 
 from atlas.api import run_payloads
 from atlas.api.contracts.approvals import ApprovalCard
 from atlas.api.contracts.events import ReasoningThoughtPayload, ToolWaitingPayload
 from atlas.api.contracts.stored_sessions import (
+    HistoryAiChange,
     HistoryApproval,
     HistoryCorrection,
     HistoryPart,
@@ -22,6 +23,7 @@ from atlas.api.history import (
     tool_step,
 )
 from atlas.harness.events import (
+    AiChanged,
     Compacted,
     Compacting,
     CorrectionTaken,
@@ -60,6 +62,7 @@ class InflightReply:
     # The reply so far as its words, tool steps and the user's corrections, in order
     # (session.history's shape).
     parts: list[HistoryPart] = field(default_factory=list[HistoryPart])
+    ai_changes: list[HistoryAiChange] = field(default_factory=list[HistoryAiChange])
     # The step waiting on a busy provider now, if one is.
     waiting: ToolWaitingPayload | None = None
     # The steps of a quiet run, by id (session.history's `call_ids`).
@@ -89,7 +92,8 @@ class InflightReply:
                 self._close_thought_block()
                 self.text += text
                 last = self.parts[-1] if self.parts else None
-                if isinstance(last, HistoryText):
+                another = bool(self.ai_changes) and self.ai_changes[-1].at == len(self.parts)
+                if isinstance(last, HistoryText) and not another:
                     last.text += text
                 else:
                     self.parts.append(HistoryText(kind="text", text=text))
@@ -159,6 +163,9 @@ class InflightReply:
                 for part in self.parts:
                     if isinstance(part, HistoryCorrection) and part.message_id == message_id:
                         part.reaction = emoji
+            case AiChanged(change=change):
+                here = HistoryAiChange(at=len(self.parts), **asdict(change))
+                self.ai_changes.append(here)
             case Compacting() | Compacted() | MessageComplete() | SubscriptionFallback():
                 pass
 

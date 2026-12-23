@@ -7752,6 +7752,20 @@ export interface ReasoningThoughtPayload {
 }
 
 /**
+ * Another AI answers from here on than the last to answer in the chat: session.history has it
+ * in the reply's `ai_changes`.
+ */
+export interface AiChangedPayload {
+  /** As the user knows it: "ChatGPT", "Codex", "your OpenAI key". */
+  ai: string;
+  before: string;
+  /** `before` was used up, which is why. */
+  at_its_limit: boolean;
+  /** When its limit resets, if it said (Unix seconds). */
+  until: number | null;
+}
+
+/**
  * The run took in a message the user sent while it worked; the reply goes on with it.
  *
  * `message_id` is the message as stored, the id session.history and an edit name it by.
@@ -7828,9 +7842,10 @@ export interface MessageCompletePayload {
    */
   reason?: RunFailure | null;
   /**
-   * Set only with status error: the run's task waits for a model nobody can call and goes on by
-   * itself once it works, so the reply comes later rather than failing (a chat says "Atlas will
-   * answer this once its model is back."). A Compose press is never held.
+   * With status error: the run's task waits for a model nobody can call and goes on by itself once
+   * it works, so the reply comes later rather than failing (a chat says "Atlas will answer this
+   * once its model is back."). A Compose press is never held. With status yielded: it waits out a
+   * plan's limit (the task's `plan_limit`), so nothing more of it comes until then.
    */
   held?: boolean;
   usage: RunUsage;
@@ -8478,8 +8493,8 @@ export interface ImageModelView {
  * Every model Atlas can make pictures with, in the order Settings lists them, and the id of
  * the one it makes them with now. Atlas `draws` pictures itself in code on every model but one on
  * the user's own server: all of them with no image model (`chosen` null), and with one those the
- * user asks to have drawn. `on_plan`: with none chosen, the user's ChatGPT plan makes the ones
- * like photographs. With none of the three, a picture asked for says to pick one here.
+ * user asks to have drawn. `on_plan`: with none chosen, the user's ChatGPT plan makes them.
+ * With none of the three, a picture asked for says to pick one here.
  */
 export interface ImageView {
   chosen: string | null;
@@ -11636,12 +11651,15 @@ export interface PaidFallbackView {
   model: string;
 }
 
+export type AtPlanLimit = "switch" | "wait" | "ask";
+
 /** Backup subscription, active $0 failover notice, and explicit paid API-key fallback state. */
 export interface SubscriptionWaterfallView {
   backup?: SubscriptionView | null;
   active_fallback?: SubscriptionFallbackView | null;
   paid_fallback?: PaidFallbackView | null;
   limited_until?: number | null;
+  at_limit: AtPlanLimit;
 }
 
 /**
@@ -11778,15 +11796,26 @@ export interface ModelKeySwapSubscriptionsParams {
 
 /**
  * Explicitly allow Atlas to use the saved paid API key while connected $0 subscriptions are
- * at their usage limits, automatically expiring once a subscription resets.
+ * at their usage limits, automatically expiring once a subscription resets. `task_id`: the turn
+ * the user pressed it for, the one chat waiting on a limit that goes on now; with none, all do.
  */
 export interface ModelKeyApprovePaidFallbackParams {
   request_key?: string | null;
+  task_id?: string | null;
 }
 
 /** Stop using the saved paid API key as a fallback for limited subscriptions. */
 export interface ModelKeyRevokePaidFallbackParams {
   request_key?: string | null;
+}
+
+/**
+ * What Atlas does when the plan its work runs on is used up: another connected plan answers
+ * (`switch`), the work waits for the reset (`wait`), or it waits for the user to say (`ask`).
+ */
+export interface ModelKeySetAtLimitParams {
+  request_key?: string | null;
+  at_limit: AtPlanLimit;
 }
 
 /**
@@ -12734,9 +12763,11 @@ export interface PlanView {
 
 export type PlanRole = "primary" | "backup" | "program";
 
+export type UsagePlan = SubscriptionName | "gemini";
+
 export interface ModelKeyUsageParams {
   /** Plans whose own program works in an Atlas Code chat, connected or not. */
-  programs?: SubscriptionName[];
+  programs?: UsagePlan[];
 }
 
 /**
@@ -12756,7 +12787,7 @@ export interface PlanWindowView {
  * now. `limited_until`: Atlas met the plan's limit and works without it until then.
  */
 export interface PlanUsageView {
-  name: SubscriptionName;
+  name: UsagePlan;
   role: PlanRole;
   windows: PlanWindowView[];
   read_at: number | null;
@@ -15209,6 +15240,8 @@ export interface InflightRun {
   text: string;
   parts: HistoryPart[];
   waiting: ToolWaitingPayload | null;
+  /** Where another AI took over in it; left out when none did. */
+  ai_changes?: HistoryAiChange[];
   /** Its tool calls it shows no step for, by id, as session.history's `call_ids`. */
   call_ids?: string[];
   /** What the Status line says now, as status_line.set last said; null when it says nothing. */
@@ -16019,6 +16052,22 @@ export interface HistoryScreenRequest {
   kind: "screen_request";
 }
 
+/**
+ * Where in a reply another AI took over from the last to answer in the chat: before its part
+ * `at`. Beside the parts and not one of them, as a desktop of an earlier release draws every part
+ * it is given.
+ */
+export interface HistoryAiChange {
+  at: number;
+  /** As the user knows it: "ChatGPT", "Codex", "your OpenAI key". */
+  ai: string;
+  before: string;
+  /** `before` was used up, which is why. */
+  at_its_limit: boolean;
+  /** When its limit resets, if it said (Unix seconds). */
+  until: number | null;
+}
+
 export type HistoryPart =
   | HistoryText
   | HistoryToolStep
@@ -16075,6 +16124,8 @@ export interface HistoryMessage {
   /** The files the user sent with it; a reply has none. */
   files?: MessageFileView[];
   rating?: ReplyRating | null;
+  /** Where another AI took over in it; left out when none did. */
+  ai_changes?: HistoryAiChange[];
   /**
    * A reply's tool calls it shows no step for (a chat's run, which talks through SendToUser), by
    * id: where a Connect card or Secure Form one of them asked for sits.
@@ -16338,6 +16389,18 @@ export interface TaskTodosParams {
   limit?: number;
 }
 
+/**
+ * A plan's limit the task waits out: the plan as the user knows it ("Claude", "Codex"), what
+ * was said of it, when it resets (None: it never said) and when the task goes on by itself
+ * (None: not until the user says).
+ */
+export interface PlanLimitWaitView {
+  plan: string;
+  said: string;
+  resets_at: number | null;
+  goes_on_at: number | null;
+}
+
 export interface TaskView {
   campaigns?: CampaignView[];
   todos?: TaskTodoPageView | null;
@@ -16373,6 +16436,8 @@ export interface TaskView {
    * holds it (docs/adr/2026-11-09-forget-everything-holds-new-work.md).
    */
   held_line?: string | null;
+  /** Sent only while the task waits out a plan's limit. */
+  plan_limit?: PlanLimitWaitView | null;
   /**
    * What the Status line says for this task while it waits on background work; null when it says
    * nothing.
@@ -16425,6 +16490,12 @@ export interface TaskContinueChangeParams {
 
 export interface TaskContinueResult {
   accepted: boolean;
+}
+
+/** The chat's turn waiting on a plan's limit goes on by itself once it resets. */
+export interface TaskGoOnAtResetParams {
+  request_key?: string | null;
+  task_id: string;
 }
 
 export type TaskResolveOutcome = "completed" | "failed";
@@ -19444,6 +19515,8 @@ export interface RpcMethods {
    * changing the primary chat model or active subscription.
    */
   "model_key.save_subagent": { params: ModelKeySaveSubagentParams; result: ModelKeyView };
+  /** Choose what Atlas does when the plan its work runs on is used up. */
+  "model_key.set_at_limit": { params: ModelKeySetAtLimitParams; result: ModelKeyView };
   /**
    * Set the reasoning effort used for chats and background runs (Low, Medium, High, or Max) across
    * subscriptions, API keys, and local servers.
@@ -20080,6 +20153,8 @@ export interface RpcMethods {
    * to carry on without an answer.
    */
   "task.dismiss_question": { params: TaskDismissQuestionParams; result: TaskContinueResult };
+  /** Have a turn waiting on a plan's limit go on by itself once the plan resets. */
+  "task.go_on_at_reset": { params: TaskGoOnAtResetParams; result: TaskContinueResult };
   /** Inspect persistent task progress. */
   "task.list": { params: TaskListParams; result: TaskListResult };
   /** Read a task's persisted pending questions. */
@@ -20299,6 +20374,8 @@ export interface RpcMethods {
 }
 
 export interface EventPayloads {
+  /** Another AI answers from here on than the last to answer in the chat. */
+  "ai.changed": AiChangedPayload;
   /**
    * A tool step proposed something that waits for the user's yes: the card follows that step's
    * tool.complete. Every client gets it, attached to the session or not.

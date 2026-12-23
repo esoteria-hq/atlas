@@ -16,8 +16,12 @@ Each plan's own program is asked how much is used, and Atlas shows its figures a
   running out of that stops the work. Opened, it shows every plan at any time.
 - Claude calls `get_usage` experimental. An answer Atlas doesn't recognise counts as no answer.
 
-A pasted Claude token (`claude setup-token`) can't see the plan's limits. Antigravity's `agy usage`
-isn't read yet: its answer was never seen on a signed-in plan.
+- Antigravity answers `agy usage` with the Gemini plan's limits, asked only while an Atlas Code chat
+  runs on it. From 1.5.22 that signs in silently; an older one may open the browser or spend a turn,
+  so it is never asked (`harness.gemini_usage`).
+
+A pasted Claude token (`claude setup-token`) can't see the plan's limits. The shape of `agy usage` was
+read in Orca's source (MIT, github.com/stablyai/orca) and never seen on a signed-in plan.
 
 ## Considered options
 

@@ -3,6 +3,9 @@
 Status: accepted (2026-12-22). Amends `2026-12-22-a-claude-atlas-draws-pictures-in-code.md`,
 `2026-12-22-a-chatgpt-plan-makes-its-own-pictures.md` and
 `2026-12-07-the-user-picks-who-makes-atlass-pictures.md`.
+Amended by `2026-12-23-an-image-model-makes-the-picture-where-there-is-one.md`: a paid ChatGPT plan
+makes every picture unless a drawing is asked for, and the comparison below came from a judge that
+couldn't see detail.
 
 Atlas drew pictures in code on Claude alone, since the other companies sell image models. That left
 someone on a Gemini key with a setup card, and someone on a ChatGPT plan with a picture whose parts

@@ -34,16 +34,20 @@ vi.mock("electron", () => ({
         for (const each of page.says) this.said(each);
       },
       executeJavaScript: async (script: string) => (script === WORDS ? page.words : page.settled),
-      capturePage: async () => ({
-        getSize: () => page.size,
-        toPNG: () => Buffer.from(page.png),
-        toJPEG: () => Buffer.from("jpeg"),
-      }),
     };
     destroy = () => {
       page.destroyed += 1;
     };
   },
+}));
+
+// How the shot is taken has tests of its own (picture-shot.test.ts).
+vi.mock("../../src/main/picture-shot", () => ({
+  shotOf: async () => ({
+    getSize: () => page.size,
+    toPNG: () => Buffer.from(page.png),
+    toJPEG: () => Buffer.from("jpeg"),
+  }),
 }));
 
 const draw = () => offscreenPictureRenderer.draw("atlas-page://1/", { width: 900, height: 1200 });

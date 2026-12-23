@@ -348,6 +348,7 @@ export function takeEvent(working: Working, event: SessionEvent): EventOutcome {
     case "info_cards.shown":
     case "secret_request.card":
     case "onepassword.login_request":
+    case "ai.changed":
     case "message.correction":
     case "message.posted":
     case "message.sent_delta":

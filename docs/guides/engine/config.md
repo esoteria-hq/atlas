@@ -16,7 +16,8 @@
   Settings › Language's Claude or ChatGPT subscription (`store/model_keys.py`'s `model_subscription`
   row, named `claude` or `chatgpt`), or the profile's `config.yaml` saying
   `model: claude-subscription` or `model: chatgpt-subscription` (the way in without the app,
-  which Settings can't undo; `harness/subscription_choice.py` reads both, config.yaml first),
+  which Settings can't undo; `harness/subscription_choice.py` reads both, config.yaml first;
+  `at_plan_limit: switch`, `wait` or `ask` is what happens at its limit, `config_supplies.py`),
   runs a Self-hosted Atlas's runs and model calls on the user's Claude login (`harness/claude_subscription.py`,
   docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md) or their
   own Codex signed in with ChatGPT (`harness/codex_subscription.py`, `chatgpt_model:` naming

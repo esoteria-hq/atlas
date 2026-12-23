@@ -1,8 +1,11 @@
 """A run's events as the wire payloads a live session sends its clients (`live_sessions`)."""
 
+from dataclasses import asdict
+
 from pydantic import BaseModel
 
 from atlas.api.contracts.events import (
+    AiChangedPayload,
     MacPermissionWait,
     MessageCompletePayload,
     MessageCorrectionPayload,
@@ -23,6 +26,7 @@ from atlas.api.contracts.events import (
 )
 from atlas.api.history import code_detail, file_view
 from atlas.harness.events import (
+    AiChanged,
     Compacted,
     Compacting,
     CorrectionTaken,
@@ -109,6 +113,8 @@ def payload(event: RunEvent) -> BaseModel:
                 text=f"{first} hit its usage limit. Continuing on your {second} subscription.",
                 compacted_through=None,
             )
+        case AiChanged(change=change):
+            return AiChangedPayload(**asdict(change))
         case CorrectionTaken(message_id=message_id, text=text):
             return MessageCorrectionPayload(message_id=message_id, text=text)
         case MessageComplete(

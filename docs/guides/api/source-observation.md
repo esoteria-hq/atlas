@@ -67,12 +67,15 @@ again, since the collectors retry only while it runs). Its task waits `connect`,
 never runs a model (Try again re-checks, running failed source checks now); it settles out of
 sight once the connection is well. Event work fenced only because its connection needs
 reconnecting is held (`store/lost_access.py`, wait `lost-access`, no notice) instead of stopped,
-and is ready again once the user connects the account. So is a routine's run, timed or not, that
-can't go on until the user reconnects an account (`lost_access.wait_for`, kept in
-`reconnect_waits`): before it starts, its event's account; part way, the Connect fix it published
-through `PublishResultCard`, for the accounts of that connector needing reconnecting that its tool
-calls reached (every one when it reached none). Its card stays quiet, with no stuck reason and no
-notice: the connection's card is the one notice for every run waiting on it, and a later run of
+and is ready again once the user connects the account. A change not yet admitted waits the same
+way, whether its account stopped before admission took it up or while the Decision model read it:
+for a reconnect, for proactivity or for its app to be switched on again. Only a removed connection
+or changed permissions drop it (`source_authority.waits_for`). A routine's run, timed or not, that
+can't go on until the user reconnects an account is held as event work is (`lost_access.wait_for`,
+kept in `reconnect_waits`): before it starts, its event's account; part way, the Connect fix it
+published through `PublishResultCard`, for the accounts of that connector needing reconnecting that
+its tool calls reached (every one when it reached none). Its card stays quiet, with no stuck reason
+and no notice: the connection's card is the one notice for every run waiting on it, and a later run of
 the same routine joins the wait (`scheduler.enqueue`'s "running"). The recovery loop
 (`lost_access.resume`) makes it ready once every account it waits on is connected, a run that had
 started told "I connected HubSpot: carry on.", and stops it once one is removed. A connection's first review is remembered by provider account identity and

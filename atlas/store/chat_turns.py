@@ -3,7 +3,7 @@ and whether a chat's current turn is still open (`open_now`)."""
 
 import sqlite3
 
-from atlas.store import comebacks, tasks, waits
+from atlas.store import comebacks, plan_limit_waits, tasks, waits
 from atlas.store.approvals import proposed_by
 from atlas.store.comebacks import passed_over
 from atlas.store.lifecycles import TASKS
@@ -32,11 +32,14 @@ def marks(database: sqlite3.Connection, *, now: float) -> dict[str, str]:
             tuple(waits.ON_THE_REP),
         )
     }
+    # A chat at a plan's limit goes on by itself, unless nothing but the user will wake it.
+    at_a_limit = plan_limit_waits.on_the_user(database)
     set_aside = _sessions_set_aside(database, now)
     questions_aside = _questions_set_aside(database, now)
     return {
         session: "needs_you"
-        if status == "waiting" and (reason in waits.ON_THE_REP or task_id in helpers_waiting)
+        if status == "waiting"
+        and (reason in waits.ON_THE_REP or task_id in helpers_waiting or task_id in at_a_limit)
         else "working"
         for task_id, session, status, reason in rows
         if not (

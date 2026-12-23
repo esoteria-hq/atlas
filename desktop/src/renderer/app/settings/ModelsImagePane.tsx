@@ -28,7 +28,7 @@ export function ImagePane() {
   const settle = (next: ImageView) => queries.setQueryData(IMAGE_KEY, next);
   const active = view.models.find((m) => m.id === view.chosen) ?? null;
   const without = view.on_plan
-    ? "Atlas draws pictures, your ChatGPT plan makes photos"
+    ? "Your ChatGPT plan makes the pictures"
     : view.draws
       ? "Atlas draws pictures itself, in code"
       : null;

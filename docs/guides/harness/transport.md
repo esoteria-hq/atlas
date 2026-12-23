@@ -65,8 +65,7 @@ One history format and three transports (the Responses API's, the Messages API's
   the first call of a turn another model made goes with Google's `skip_thought_signature_validator`.
   Google refuses a key with a 400 `API_KEY_INVALID`, read as refused like a 401. Its free tier's
   429 names the quota: a minute's is retryable after the `RetryInfo` delay, and a day's is
-  `UsedUpUntil` midnight Pacific time, which work nobody waits on waits out as `plan-limit` and
-  the user's own turn ends on, saying so. Every quota with no `quotaValue` is a model the free
+  `UsedUpUntil` midnight Pacific time, which a run waits out as `plan-limit`, a chat's too. Every quota with no `quotaValue` is a model the free
   tier doesn't include: `ModelNotSetUp`, waiting on the user to choose another. Its 503 for a
   model too busy carries the row's `busy_tries` (`ModelError.busy_tries`), since Google counts
   each 503 against the day: `ModelError.most_tries` gives a run's call two tries

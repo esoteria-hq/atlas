@@ -67,6 +67,8 @@ class TurnLaunchConfig:
     approval_mode: CodeApprovalMode
     model_override: str | None = None
     external_session_id: str | None = None
+    # A folder outside the workspace the program may read, on top of it.
+    readable: str | None = None
 
 
 @dataclass(frozen=True)
@@ -132,6 +134,8 @@ class TurnDoneEvent:
     fallback_text: str = ""
     cancelled: bool = False
     refusal: Refusal | None = None
+    # When the limit it refused at resets (Unix seconds), when the program said so in its data.
+    resets_at: float | None = None
 
 
 type DriverEvent = (
@@ -297,6 +301,7 @@ class _ClaudeCodeParser(_BaseParser):
     def __init__(self) -> None:
         super().__init__()
         self._streamed_text = self._streamed_thinking = self._any_text = False
+        self._resets_at: float | None = None
 
     def feed_line(self, line: str) -> list[DriverEvent] | None:
         return self._dispatch(
@@ -307,8 +312,16 @@ class _ClaudeCodeParser(_BaseParser):
                 "assistant": self._assistant_message,
                 "user": self._user_message,
                 "result": self._result_event,
+                "rate_limit_event": self._limit_event,
             },
         )
+
+    def _limit_event(self, obj: JsonObject) -> list[DriverEvent]:
+        info = as_dict(obj.get("rate_limit_info")) or {}
+        at = info.get("resetsAt")
+        if info.get("status") == "rejected" and isinstance(at, int | float):
+            self._resets_at = float(at)
+        return []
 
     def _system_event(self, obj: JsonObject) -> list[DriverEvent]:
         sid = text_at(obj, "session_id")
@@ -338,6 +351,8 @@ class _ClaudeCodeParser(_BaseParser):
         return [b for raw in (as_list(msg.get("content")) if msg else []) if (b := as_dict(raw))]
 
     def _assistant_message(self, obj: JsonObject) -> list[DriverEvent]:
+        if text_at(obj, "error"):
+            return []  # Its own notice in the model's place; the result says it as the failure.
         out: list[DriverEvent] = []
         for block in self._blocks(obj):
             btype = block.get("type")
@@ -370,7 +385,8 @@ class _ClaudeCodeParser(_BaseParser):
             out.append(SessionCaptured(sid))
         result_text = text_at(obj, "result")
         if obj.get("is_error"):
-            out.append(_failed(result_text or "Claude Code reported an error."))
+            failed = _failed(result_text or "Claude Code reported an error.")
+            out.append(replace(failed, resets_at=self._resets_at))
         else:
             fallback = result_text if (result_text and not self._any_text) else ""
             out.append(TurnDoneEvent(fallback_text=fallback))
@@ -747,7 +763,8 @@ def build_driver(cfg: TurnLaunchConfig) -> tuple[LaunchSpec, DriverParser]:
     if kind == "claude_code":
         head = (cfg.binary, "-p", "--output-format", "stream-json", "--verbose")
         tail = (*_opt("--resume", cfg.external_session_id), *_CLAUDE_MODES[cfg.approval_mode])
-        argv = (*head, "--include-partial-messages", *tail, *_opt("--model", cfg.model_override))
+        more = (*_opt("--model", cfg.model_override), *_opt("--add-dir", cfg.readable))
+        argv = (*head, "--include-partial-messages", *tail, *more)
         env = {"DISABLE_AUTOUPDATER": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}
         return LaunchSpec(argv=argv, extra_env=env, told=cfg.prompt), _ClaudeCodeParser()
     if kind == "codex":

@@ -108,5 +108,5 @@ def test_unchanged_link_purchase_does_not_write_to_the_database_on_every_collect
             ('{"provider": "link", "link_status": "denied"}', card.id),
         )
         declared_lifecycle.collect(reach)
-        found = observations.pending(database, [account.id])
+        found = observations.pending(database, [account.id], now=clock().timestamp())
         assert any(o.resource == f"link.purchase:{card.id}" for o in found)

@@ -1,9 +1,9 @@
-// Who makes a picture, where the user has a choice: Atlas's own drawing, whose parts they can click
-// to change, or an image model, which is better at photographs and people.
+// Who makes a picture, where the user has a choice: an image model, which is far ahead on detail,
+// texture and realism, or Atlas's own drawing, whose parts they can click to change.
 import type { ImageView } from "../../../contract/generated";
 
-/** `auto`: as Atlas's settings have it, with nothing said of it in the ask. */
-export type Maker = "auto" | "drawing" | "image_model";
+/** `auto`: the image model Atlas's settings have, with nothing said of it in the ask. */
+export type Maker = "auto" | "drawing";
 
 export interface MakerChoice {
   readonly id: Maker;
@@ -11,8 +11,7 @@ export interface MakerChoice {
   readonly note: string;
 }
 
-/** Said while the choice is left to Atlas, which its key then doesn't repeat. */
-export const ATLAS_PICKS = "Atlas picks";
+const RICHEST = "Richest detail and realism";
 
 const DRAWN: MakerChoice = {
   id: "drawing",
@@ -24,15 +23,9 @@ const DRAWN: MakerChoice = {
 export function makersOf(image: ImageView | undefined): readonly MakerChoice[] {
   if (!image?.draws) return [];
   const model = image.models.find((one) => one.id === image.chosen);
-  if (model) return [{ id: "auto", word: model.name, note: "Best for photos and people" }, DRAWN];
-  if (!image.on_plan) return [];
-  return [
-    { id: "auto", word: ATLAS_PICKS, note: "ChatGPT for photos and people, drawn for the rest" },
-    DRAWN,
-    { id: "image_model", word: "ChatGPT's image model", note: "Uses more of your plan's limit" },
-  ];
+  if (model) return [{ id: "auto", word: model.name, note: RICHEST }, DRAWN];
+  return image.on_plan ? [{ id: "auto", word: "ChatGPT", note: RICHEST }, DRAWN] : [];
 }
 
 /** How the ask says it, for the chat's model to pass on. */
-export const saysMaker = (maker: Maker): string =>
-  ({ auto: "", drawing: " Draw it in code.", image_model: " Use the image model." })[maker];
+export const saysMaker = (maker: Maker): string => (maker === "drawing" ? " Draw it in code." : "");

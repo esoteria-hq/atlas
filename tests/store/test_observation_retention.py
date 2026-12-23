@@ -45,7 +45,10 @@ def test_upkeep_and_admission_visit_only_the_observations_they_can_change() -> N
             received(database, "mail.changed", "m" + str(number), START)
         observations.forget_context(database, START + 2 * DAY)
         assert steps(database, lambda: observations.forget_context(database, START + 3 * DAY)) < 400
-        assert steps(database, lambda: observations.pending(database, ["acme"])) < 400
+        assert (
+            steps(database, lambda: observations.pending(database, ["acme"], now=START + 3 * DAY))
+            < 400
+        )
 
 
 def test_old_handled_observations_are_pruned_but_promise_identities_and_recent_ones_stay() -> None:

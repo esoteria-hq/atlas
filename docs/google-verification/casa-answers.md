@@ -498,7 +498,7 @@ Evidence: `atlas/store/message_files.py`, `atlas/file_kinds.py`, `atlas/file_lim
 
 Evidence: `scripts/check_advisories.py` and `scripts/cvss_scores.py`, run by `scripts/check` and
 daily by `.github/workflows/advisories.yml`; the advisory check's output in the evidence pack. The
-upgrades it called for (pypdf 6.21.4, aiohttp 3.14.5, certifi, pyasn1, soupsieve, Electron 44.12.1,
+upgrades it called for (pypdf 7.4.2, aiohttp 3.14.5, certifi, pyasn1, soupsieve, Electron 44.12.1,
 and the app's build tools) are in `uv.lock`, `cloud_computer/uv.lock` and `desktop/bun.lock`.
 
 `CHECK:` re-run `python3 scripts/check_advisories.py --always` on the release commit and attach
