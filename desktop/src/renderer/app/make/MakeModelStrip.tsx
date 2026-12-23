@@ -1,6 +1,6 @@
 // Pre-submit setup strip under MakeBox when Picture is selected without an image model configured;
-// one quiet line instead where pictures are made without one: Atlas draws them, and the user's
-// ChatGPT plan makes the photographs.
+// one quiet line instead where pictures are made without one, by the user's ChatGPT plan or drawn
+// by Atlas; none while a drawing is asked for on a plan, which the line would contradict.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { ImageView } from "../../../contract/generated";
@@ -12,14 +12,23 @@ import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 import { useNavigator } from "../../store/nav";
+import type { Maker } from "./makers";
 
-export function MakeModelStrip({ image, kind = "picture" }: { image: ImageView; kind?: string }) {
+export function MakeModelStrip({
+  image,
+  kind = "picture",
+  maker = "auto",
+}: {
+  image: ImageView;
+  kind?: string;
+  maker?: Maker;
+}) {
   const engine = useEngine();
   const queries = useQueryClient();
   const navigator = useNavigator();
   const [busy, setBusy] = useState(false);
 
-  if (kind !== "picture") return null;
+  if (kind !== "picture" || (image.on_plan && maker === "drawing")) return null;
 
   const reusable = image.models.find((model) => model.provider.key_from !== null) ?? null;
 
@@ -37,9 +46,9 @@ export function MakeModelStrip({ image, kind = "picture" }: { image: ImageView; 
   };
 
   const without = image.on_plan
-    ? "Atlas draws pictures itself, in code. Your ChatGPT plan makes photos and people up close, which use more of its limit. Or connect"
+    ? "Your ChatGPT plan makes the pictures. Or connect"
     : image.draws && !reusable
-      ? "Atlas draws pictures itself, in code. For photos and people up close, connect"
+      ? "Atlas draws pictures itself, in code. For a photo's detail and realism, connect"
       : null;
   if (without) {
     return (

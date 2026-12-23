@@ -34,7 +34,7 @@ export class FakeImage {
   chosen: string | null = null;
   /** Whether Atlas draws pictures itself, as on every model but one on the user's own server. */
   draws = false;
-  /** Whether the user's ChatGPT plan makes the photographs, with none chosen. */
+  /** Whether the user's ChatGPT plan makes the pictures, with none chosen. */
   onPlan = false;
   readonly models: ImageModelView[] = [
     model("openai-gpt-image-2", "GPT Image 2", "openai", "OpenAI"),

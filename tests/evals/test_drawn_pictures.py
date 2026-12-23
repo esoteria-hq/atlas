@@ -9,6 +9,7 @@ from types import ModuleType
 from typing import Any
 
 import pytest
+from PIL import Image
 
 HERE = Path(__file__).parents[2] / "evals" / "drawn-pictures"
 RUN: dict[str, Any] = {
@@ -26,7 +27,7 @@ def _loaded(name: str, monkeypatch: pytest.MonkeyPatch) -> ModuleType:
     assert specification is not None and specification.loader is not None
     loaded = importlib.util.module_from_spec(specification)
     specification.loader.exec_module(loaded)
-    for each in ("claude_cli", "suite"):
+    for each in ("claude_cli", "eyes", "qualities", "suite"):
         monkeypatch.delitem(sys.modules, each, raising=False)
     return loaded
 
@@ -49,11 +50,50 @@ def _case(marks: dict[str, bool], explanation: str = "judge votes: PASS") -> dic
     return {"cases": [{"name": "raccoon", "arms": {"with": [{**RUN, "graders": graders}]}}]}
 
 
-def test_a_win_needs_both_orders_to_agree(judge: ModuleType) -> None:
-    assert judge.settled("second", "first") == "after"
-    assert judge.settled("first", "second") == "before"
-    assert judge.settled("first", "first") == "tie"
-    assert judge.settled("tie", "first") == "tie"
+def test_nobody_wins_on_a_share_two_orders_could_differ_by(judge: ModuleType) -> None:
+    shares = (0.8, 0.54, 0.5, 0.46, 0.2)
+    assert [judge.winner(share) for share in shares] == ["before", "tie", "tie", "tie", "after"]
+
+
+def test_the_place_a_picture_was_shown_in_decides_nothing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A judge who always likes the first more, and can't tell the two apart, ends up level."""
+    eyes = _loaded("eyes", monkeypatch)
+    said: dict[str, Any] = {name: {"a": "", "b": "", "scores": [7, 5]} for name in eyes.LOOKS}
+    said["life"]["scores"] = [None, None]
+    shown: list[int] = []
+
+    def answer(model: str, system: str, parts: list[str | Path], *, side: int) -> str:
+        shown.append(sum(isinstance(part, Path) for part in parts))
+        return "Here: " + json.dumps(said | {"of_100": 70, "why": "brighter"})
+
+    monkeypatch.setattr(eyes, "ask", answer)
+    for name in ("one", "other"):
+        folder = tmp_path / name / "0"
+        folder.mkdir(parents=True)
+        Image.new("RGB", (64, 48), "red").save(folder / "picture.png")
+    found = eyes.looks("a-model", *sorted(tmp_path.glob("*/0/picture.png")))
+    assert (found["share"], found["scores"]["detail"], found["scores"]["life"]) == (
+        0.5,
+        [6, 6],
+        None,
+    )
+    assert shown == [10, 10]  # each picture whole and its four quarters
+
+
+def test_no_request_people_voted_on_is_in_both_halves(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    people = _loaded("people", monkeypatch)
+    monkeypatch.setattr(people, "_PAIRS", tmp_path)
+    for number in range(24):
+        folder = tmp_path / f"code-{number:03d}"
+        folder.mkdir()
+        votes = {"request": f"a cat, number {number % 12}", "share": 0.9}
+        (folder / "votes.json").write_text(json.dumps(votes))
+    tune, exam = ({v["request"] for v in people.half(h).values()} for h in ("tune", "exam"))
+    assert tune and exam and not tune & exam
 
 
 @pytest.mark.parametrize(
