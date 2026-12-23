@@ -3790,6 +3790,8 @@ export interface CodeSessionCreateParams {
   model_override?: string | null;
   step_budget?: number;
   harness?: string;
+  create_worktree?: boolean;
+  worktree_name?: string | null;
 }
 
 /** The created or attached Atlas Code session and its live event epoch. */

@@ -71,6 +71,8 @@ class CodeSessionCreateParams(Keyed):
     model_override: str | None = Field(default=None, min_length=1, max_length=120)
     step_budget: Annotated[int, Field(ge=1, le=500)] = 90
     harness: Annotated[str, Field(min_length=1, max_length=64)] = "atlas"
+    create_worktree: bool = False
+    worktree_name: str | None = Field(default=None, min_length=1, max_length=120)
 
 
 class CodeSessionCreateResult(BaseModel):
