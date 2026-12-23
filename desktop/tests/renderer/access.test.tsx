@@ -5,7 +5,11 @@ import { describe, expect, it, vi } from "vitest";
 import type { AtlasBridge } from "../../src/preload/bridge";
 import { HIDDEN_MS, SOON_MS } from "../../src/renderer/store/reach";
 import { LONGEST_WAIT_MS, NETWORK_BACK_MS } from "../../src/shared/redial";
-import { OFFLINE_AFTER_MS, SAY_OUT_OF_REACH_MS } from "../../src/shared/reach";
+import {
+  OFFLINE_AFTER_MS,
+  SAY_OUT_OF_REACH_MS,
+  STALLED_OFFLINE_AFTER_MS,
+} from "../../src/shared/reach";
 import { FakeDocuments } from "./fake-documents";
 import { FakeEngine } from "./fake-engine";
 import {
@@ -88,6 +92,63 @@ describe("reaching Atlas", () => {
     composeSocket("reconnecting");
     await wait(0);
     expect(banner("Reconnecting")).toHaveTextContent("Reconnecting to Atlas…");
+  });
+
+  it("when main's own socket stays open while this window's socket stays down for 20 s, the banner moves from Connecting to Offline", async () => {
+    vi.useFakeTimers();
+    const engine = new FakeEngine();
+    await openMainWindow({ engine });
+    composeSocket("open");
+    signIn.verdict = "signed-in";
+    engine.refusing = true;
+
+    await act(async () => engine.drop());
+    await wait(SAY_OUT_OF_REACH_MS);
+    expect(banner("Connecting")).toHaveTextContent("Connecting to Atlas…");
+    expect(main.atlasReach.reach).toBe("open");
+
+    await wait(OFFLINE_AFTER_MS - SAY_OUT_OF_REACH_MS - 1);
+    expect(banner("Connecting")).toBeInTheDocument();
+    expect(banner("Offline")).not.toBeInTheDocument();
+
+    await wait(1);
+    expect(banner("Connecting")).not.toBeInTheDocument();
+    expect(banner("Offline")).toHaveTextContent(
+      "Atlas can't be reached. Showing what it last had.",
+    );
+    expect(main.atlasReach.reach).toBe("open");
+
+    engine.refusing = false;
+    await wait(LONGEST_WAIT_MS);
+    expect(banner("Offline")).not.toBeInTheDocument();
+    expect(banner("Connecting")).not.toBeInTheDocument();
+  });
+
+  it("when /health keeps answering signed-in while the chat socket refuses, backoff holds and the banner reaches Offline after a prolonged stall", async () => {
+    vi.useFakeTimers();
+    const engine = new FakeEngine();
+    engine.refusing = true;
+    signIn.verdict = "signed-in";
+    await openMainWindow({ engine });
+
+    await wait(SOON_MS + SAY_OUT_OF_REACH_MS);
+    expect(banner("Connecting")).toHaveTextContent("Connecting to Atlas…");
+
+    await wait(STALLED_OFFLINE_AFTER_MS - SOON_MS - SAY_OUT_OF_REACH_MS - 1);
+    expect(banner("Connecting")).toBeInTheDocument();
+    expect(banner("Offline")).not.toBeInTheDocument();
+
+    await wait(1);
+    expect(banner("Connecting")).not.toBeInTheDocument();
+    expect(banner("Offline")).toHaveTextContent(
+      "Atlas can't be reached. Showing what it last had.",
+    );
+
+    const dialsBefore = engine.sockets.length;
+    const checksBefore = signIn.asked;
+    await wait(120_000);
+    expect(engine.sockets.length - dialsBefore).toBeLessThanOrEqual(4);
+    expect(signIn.asked - checksBefore).toBeLessThanOrEqual(25);
   });
 
   it("when main's own socket is back first, Offline goes at once, the window's socket dials now and Atlas is back once it opens", async () => {

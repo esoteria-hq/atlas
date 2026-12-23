@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from itertools import count
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from starlette.websockets import WebSocketState
+from starlette.websockets import WebSocketDisconnected, WebSocketState
 
 from atlas.api.auth import accept_with_bearer
 from atlas.integrations.cloud_computer_tunnel import (
@@ -133,7 +133,10 @@ class MacRouteRelay:
 
     async def _from_mac(self, line: _MacLine) -> _Ending:
         while True:
-            message = await line.socket.receive()
+            try:
+                message = await line.socket.receive()
+            except (WebSocketDisconnect, WebSocketDisconnected):
+                return None
             if message["type"] == "websocket.disconnect":
                 return None
             line.heard_mac.set()
@@ -204,7 +207,7 @@ async def _replaced(line: _MacLine) -> _Ending:
 
 async def _close(socket: WebSocket, code: int, reason: str) -> None:
     if WebSocketState.DISCONNECTED not in (socket.client_state, socket.application_state):
-        with suppress(RuntimeError, OSError):
+        with suppress(WebSocketDisconnect, RuntimeError, OSError):
             await socket.close(code, reason)
 
 
@@ -214,7 +217,8 @@ def add_mac_route(app: FastAPI, relay: MacRouteRelay) -> None:
     @app.websocket("/mac-route")
     async def mac_route(socket: WebSocket) -> None:
         if socket.query_params.get("resume") == "1" and relay.carrying:
-            await socket.close(code=REPLACED)
+            with suppress(WebSocketDisconnect, RuntimeError, OSError):
+                await socket.close(code=REPLACED)
             return
         await accept_with_bearer(socket)
         await relay.carry(socket)

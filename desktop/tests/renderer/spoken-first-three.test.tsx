@@ -53,7 +53,6 @@ const POST: ApprovalCard = {
 };
 
 afterEach(() => {
-  vi.useRealTimers();
   $target.set(null);
   $inView.set(null);
   $heard.set({});

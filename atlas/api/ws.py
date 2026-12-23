@@ -10,6 +10,7 @@ from typing import Literal
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, ValidationError
 from starlette.datastructures import URL
+from starlette.websockets import WebSocketDisconnected
 
 from atlas import sign_in_return
 from atlas.api import (
@@ -675,7 +676,9 @@ def websocket_router(
                 if not task.done():
                     answering.add(task)
                     task.add_done_callback(answering.discard)
-        except WebSocketDisconnect:
+        # Starlette marks application_state DISCONNECTED if _write fails first, so the next
+        # receive_text() raises WebSocketDisconnected (a RuntimeError subclass).
+        except (WebSocketDisconnect, WebSocketDisconnected):
             pass
         finally:
             for task in answering:
@@ -701,7 +704,7 @@ _TOO_FAR_BEHIND = 1013
 
 
 async def _write(socket: WebSocket, outbox: Outbox) -> None:
-    with contextlib.suppress(WebSocketDisconnect):
+    with contextlib.suppress(WebSocketDisconnect, WebSocketDisconnected, OSError):
         while (frame := await outbox.next_frame()) is not None:
             await socket.send_text(frame)
         await socket.close(code=_TOO_FAR_BEHIND)

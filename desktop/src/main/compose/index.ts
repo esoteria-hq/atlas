@@ -2,7 +2,7 @@
 // Atlas's own window, which a press over it hands the words to.
 import { currentNeeds } from "../needs";
 import type { SocketConnectionState, EngineClient } from "../../shared/engine-client";
-import { PLAN_WORDS, isPlanVerdict } from "../../shared/sign-in-verdict";
+import { PLAN_WORDS, type SignInVerdict, isPlanVerdict } from "../../shared/sign-in-verdict";
 import { randomUUID } from "node:crypto";
 import { app, globalShortcut, net } from "electron";
 import { askGrant } from "../grants";
@@ -71,11 +71,20 @@ export function startCompose(shared: {
     beats.beat("desktop.long_frame", chatOf(from), detail),
   );
   shared.signIn.follow(client, readConnection);
+  let lastVerdict: SignInVerdict | null = null;
+  const stopClientState = client.onState((state) => {
+    if (state === "open") lastVerdict = null;
+  });
   const checkConnection = () => {
-    if (client.state !== "open")
-      void shared.signIn.check(readConnection()).then((verdict) => {
-        if (verdict === "signed-in") client.reachable();
-      });
+    if (client.state === "open") {
+      lastVerdict = null;
+      return;
+    }
+    void shared.signIn.check(readConnection()).then((verdict) => {
+      const was = lastVerdict;
+      lastVerdict = verdict;
+      if (verdict === "signed-in" && was !== "signed-in") client.reachable();
+    });
   };
   const firstCheck = setTimeout(checkConnection, 1_000);
   const checks = setInterval(checkConnection, 10_000);
@@ -171,6 +180,7 @@ export function startCompose(shared: {
       pointPicker.cancel();
       ring.dispose();
       stopLongFrames();
+      stopClientState();
       clearTimeout(firstCheck);
       clearInterval(checks);
       online.stop();

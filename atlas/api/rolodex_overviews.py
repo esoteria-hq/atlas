@@ -133,7 +133,7 @@ async def follow(writer: Writer) -> None:
     handled: str | None = ""
     while True:
         passed()
-        head = pages.head()
+        head = await asyncio.to_thread(pages.head)
         if head != handled:
             path = await asyncio.to_thread(_next_waiting, writer.clock().timestamp())
             if path is not None:
@@ -161,7 +161,7 @@ async def write(writer: Writer, path: str) -> bool:
     """Write the overview of the shown page at `path` if it has no fresh one and its words weren't
     asked about in this process; whether one was written (one saying nothing among them).
     Forget everything cutting it off leaves the words to be asked about again."""
-    page = pages.read(path)
+    page = await asyncio.to_thread(pages.read, path)
     if page is None or kind_of_path(path) not in SHOWN_KINDS:
         return False
     raw, body = split_page(page.text)
@@ -174,9 +174,8 @@ async def write(writer: Writer, path: str) -> bool:
     _failed_at.pop(asked, None)
     _asked.add(asked)
     try:
-        overview = await _asked_overview(
-            writer, page.text, _heading(path), _headings(path, page.text)
-        )
+        heading = await asyncio.to_thread(_heading, path)
+        overview = await _asked_overview(writer, page.text, heading, _headings(path, page.text))
     except asyncio.CancelledError:
         _asked.discard(asked)
         raise
@@ -187,7 +186,7 @@ async def write(writer: Writer, path: str) -> bool:
         return False
     if overview is None:
         return False
-    if not _saved(path, overview):
+    if not await asyncio.to_thread(_saved, path, overview):
         _asked.discard(asked)
         _failed_at[asked] = writer.clock().timestamp()
         return False

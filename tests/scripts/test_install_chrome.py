@@ -79,6 +79,7 @@ def test_the_mac_launch_agent_for_atlas_chrome_runs_it_at_login_before_the_engin
     assert agent["Label"] == CHROME_LABEL
     assert mac_chrome_service(mac) == chrome_service_arguments(mac)
     assert agent["RunAtLoad"] is True and agent["KeepAlive"] is True
+    assert agent["ProcessType"] == "Interactive"
     assert agent["StandardErrorPath"] == str(mac.home / "Library" / "Logs" / "Atlas" / "chrome.log")
     bootstraps = [line for line in mac.log() if line.startswith("launchctl bootstrap")]
     assert bootstraps == [

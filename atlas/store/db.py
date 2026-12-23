@@ -1,12 +1,13 @@
 """WAL connections, nested transactions and migrations with explicit atomic batches."""
 
+import asyncio
 import json
 import logging
 import re
 import sqlite3
 import threading
 from collections.abc import Callable, Generator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
@@ -19,6 +20,8 @@ MIGRATIONS = Path(__file__).parent / "migrations"
 # SQLite's auto_vacuum mode that keeps free pages until `PRAGMA incremental_vacuum` gives them back.
 INCREMENTAL_AUTO_VACUUM = 2
 FREE_PAGES_AT_ONCE = 1024
+# Cap WAL retention after checkpoints so large deletes/vacuums don't leave a bloated -wal file.
+JOURNAL_SIZE_LIMIT = 64 * 1024 * 1024
 # By connection id: a sqlite3 connection takes no attributes or weak references.
 _transaction_threads: dict[int, int] = {}
 _write_lock = threading.Lock()
@@ -119,7 +122,12 @@ def open_database() -> sqlite3.Connection:
     """Open the profile's database as it is, creating it if missing; `connect()` migrates it. One
     thread at a time may use it, from any thread; a write outside a `transaction` block lands at
     once."""
-    path = paths.database()
+    return open_at(paths.database())
+
+
+def open_at(path: Path) -> sqlite3.Connection:
+    """Open a SQLite file at `path` with WAL mode, bounded WAL size, incremental auto-vacuum on
+    fresh files, and foreign keys enforced."""
     path.parent.mkdir(parents=True, exist_ok=True)
     # Else Python's sqlite3 opens transactions itself that nothing closes, holding the write lock.
     connection = sqlite3.connect(
@@ -131,9 +139,44 @@ def open_database() -> sqlite3.Connection:
     if pages == 0:
         connection.execute(f"PRAGMA auto_vacuum={INCREMENTAL_AUTO_VACUUM}")
     connection.execute("PRAGMA journal_mode=WAL")
+    connection.execute(f"PRAGMA journal_size_limit={JOURNAL_SIZE_LIMIT}")
     connection.execute("PRAGMA synchronous=NORMAL")
     connection.execute("PRAGMA foreign_keys=ON")
     return connection
+
+
+def database_path(connection: sqlite3.Connection) -> Path | None:
+    """Filesystem path of `connection`'s main database, or None for in-memory connections."""
+    if isinstance(connection, _WatchedConnection) and connection.atlas_db_path is not None:
+        return connection.atlas_db_path
+    for _seq, name, filename in connection.execute("PRAGMA database_list").fetchall():
+        if name == "main" and filename and filename != ":memory:":
+            return Path(filename)
+    return None
+
+
+async def run_off_loop[T](
+    connection: sqlite3.Connection,
+    work: Callable[[sqlite3.Connection], T],
+    *,
+    read_only: bool = False,
+) -> T:
+    """Run synchronous SQLite work on a worker thread with a dedicated connection when `connection`
+    is file-backed and outside a transaction; fall back to `connection` directly for `:memory:` or
+    open transactions."""
+    if connection.in_transaction:
+        return work(connection)
+    path = database_path(connection)
+    if path is None:
+        return work(connection)
+
+    def _run() -> T:
+        with closing(open_at(path)) as dedicated:
+            if read_only:
+                dedicated.execute("PRAGMA query_only=ON")
+            return work(dedicated)
+
+    return await asyncio.to_thread(_run)
 
 
 def open_readonly(path: Path, *, immutable: bool = False) -> sqlite3.Connection:
@@ -174,9 +217,15 @@ def give_back_free_pages(connection: sqlite3.Connection, *, pages: int) -> bool:
     (mode,) = connection.execute("PRAGMA auto_vacuum").fetchone()
     if mode != INCREMENTAL_AUTO_VACUUM:
         return False
+    (before,) = connection.execute("PRAGMA freelist_count").fetchone()
+    if not before:
+        return False
     # Each row the pragma steps through frees one page, so every row is read.
     connection.execute(f"PRAGMA incremental_vacuum({int(pages)})").fetchall()
     (left,) = connection.execute("PRAGMA freelist_count").fetchone()
+    if not left:
+        with suppress(sqlite3.OperationalError):
+            connection.execute("PRAGMA wal_checkpoint(PASSIVE)").fetchall()
     return bool(left)
 
 
