@@ -639,6 +639,15 @@ https://huggingface.co/Xenova/bge-base-en-v1.5, https://huggingface.co/Xenova/bg
 
 MIT License — Copyright (c) 2023 Beijing Academy of Artificial Intelligence (BAAI)
 
+## xtermjs/xterm.js (`@xterm/xterm` and `@xterm/addon-fit`)
+
+Atlas Code's embedded interactive PTY terminal (`desktop/src/renderer/app/session/CodePtyTerminal.tsx`)
+renders ANSI terminal output and fits its grid to the pane using `@xterm/xterm` and `@xterm/addon-fit`
+(https://github.com/xtermjs/xterm.js), dependencies in `desktop/package.json`.
+
+MIT License — Copyright (c) 2017-2019, The xterm.js authors; Copyright (c) 2014-2016, SourceLair
+Private Company; Copyright (c) 2012-2013, Christopher Jeffrey
+
 ---
 
 ### MIT License (applies to every entry above)
