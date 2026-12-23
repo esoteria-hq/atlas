@@ -118,7 +118,6 @@ export const MAKE_WORDS = {
   ratioLabel: "Picture shape",
   shapeKey: "Shape",
   makerLabel: "Who makes it",
-  makerKey: "Made by",
   videoRatioLabel: "Video shape",
   videoDurationLabel: "Video length",
   audioVoiceLabel: "Audio style",

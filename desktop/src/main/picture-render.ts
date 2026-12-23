@@ -7,6 +7,7 @@ import type { DeviceHandlers } from "./device/asks";
 import { DeviceRefused } from "./device/asks";
 import { withPictureFonts } from "./picture-fonts";
 import { PARTS } from "./picture-parts";
+import { shotOf } from "./picture-shot";
 import { WORDS } from "./picture-words";
 import type { SealedPages } from "./sealed-pages";
 import { within } from "./within";
@@ -95,8 +96,7 @@ async function drawnBy(
   await page.loadURL(url);
   const settled = readSettled(await page.executeJavaScript(SETTLE));
   const words = readWords(await page.executeJavaScript(WORDS));
-  // CDP's own screenshot leaves out canvases drawn on the graphics card; this keeps them.
-  const image = await page.capturePage();
+  const image = await shotOf(page);
   const { width, height } = image.getSize();
   if (width !== asked.width * SCALE || height !== asked.height * SCALE) {
     throw new Error(`it came out ${width} by ${height} pixels, not the size asked for`);
