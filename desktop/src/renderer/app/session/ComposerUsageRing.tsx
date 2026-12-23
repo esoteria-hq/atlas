@@ -15,6 +15,7 @@ import { type HealthAlert, useHealth } from "../../api/health";
 import { modelKeyQuery } from "../../api/model-key";
 import {
   isNearlyUsedUp,
+  isUsedUp,
   PLAN_NAME,
   planAnswering,
   planNamed,
@@ -79,7 +80,8 @@ export function ComposerUsageRing({
   const usage = usePlanUsage(programs);
 
   const plans = plansShown(usage, programs[0] ?? null);
-  const inUse = program === "unknown" ? null : (program ?? planAnswering(plans, runsOn));
+  const atLimit = keyQuery.data?.waterfall?.at_limit;
+  const inUse = program === "unknown" ? null : (program ?? planAnswering(plans, runsOn, atLimit));
   const model = buildUsageModel({
     keyView: keyQuery.data,
     context,
@@ -251,7 +253,9 @@ function buildUsageModel({
   nowMs: number;
 }): UsageRingModel | null {
   const activeContext = context && context.usedTokens > 0 ? context : null;
-  const limit = buildLimitSignal(keyView, health, nowMs / 1000);
+  // Another plan's limit is no news in a chat that runs on one with room.
+  const hasRoom = plan !== undefined && !isUsedUp(plan);
+  const limit = buildLimitSignal(keyView, hasRoom ? null : health, nowMs / 1000, hasRoom);
   const nearest = tightest(plan);
   if (!limit && !activeContext && !nearest) return null;
 
@@ -291,6 +295,7 @@ function buildLimitSignal(
   keyView: ModelKeyView | undefined,
   health: HealthAlert | null,
   nowSec: number,
+  hasRoom: boolean,
 ): LimitSignal | null {
   const waterfall = keyView?.waterfall;
   const activeFallback = waterfall?.active_fallback ?? null;
@@ -341,7 +346,7 @@ function buildLimitSignal(
     };
   }
 
-  if (limitedUntil) {
+  if (limitedUntil && !hasRoom) {
     return {
       progress: 1,
       providerLabel,

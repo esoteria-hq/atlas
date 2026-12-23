@@ -4,6 +4,7 @@
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import type {
+  AtPlanLimit,
   UsagePlan,
   PlanUsageView,
   PlanWindowView,
@@ -67,14 +68,15 @@ export const planNamed = (
 ): PlanUsageView | undefined => plans?.filter((plan) => plan.name === name).at(-1);
 
 /** The plan whose turn it is in a chat whose user chose `picked`: that one, or at its limit the
- * other their chats run on. */
+ * other their chats run on, when Atlas may switch by itself (`atLimit`). */
 export function planAnswering(
   plans: readonly PlanUsageView[],
   picked: UsagePlan | null,
+  atLimit: AtPlanLimit = "switch",
 ): UsagePlan | null {
   const chats = plans.filter((plan) => plan.role !== "program");
   const own = chats.find((plan) => plan.name === picked) ?? chats[0];
-  if (!own?.limited_until) return own?.name ?? null;
+  if (!own?.limited_until || atLimit !== "switch") return own?.name ?? null;
   return chats.find((plan) => plan.name !== own.name && !plan.limited_until)?.name ?? own.name;
 }
 

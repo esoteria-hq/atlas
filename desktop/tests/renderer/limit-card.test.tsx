@@ -10,6 +10,7 @@ import type {
 } from "../../src/contract/generated";
 import { aiChangeWords } from "../../src/renderer/lib/ai-change-words";
 import { FakeEngine } from "./fake-engine";
+import { sayTurn } from "./fake-turn-states";
 import { openMainWindow, railTo } from "./open-main-window";
 import { engineDoes, openFromRail, openSessionPage, sessionLog } from "./open-session";
 
@@ -113,6 +114,41 @@ describe("A chat at a plan's limit", () => {
     );
     // The waiting turn goes on: nothing is asked again for the user.
     expect(engine.calls).not.toContain("prompt.submit");
+  });
+
+  it("shows as soon as the turn in front of the user meets the limit, and goes when it goes on", async () => {
+    const engine = limited();
+    const task = engine.tasks.get("task1");
+    engine.tasks.clear();
+    const { user, messageBox } = await openSessionPage(engine);
+    await user.type(messageBox(), "Sum it up{Enter}");
+    const run = await engine.nextRun();
+    await engineDoes(() => {
+      if (task) engine.tasks.set("task1", { ...task, session_id: run.sessionId });
+      const usage = {
+        input_tokens: 0,
+        cached_tokens: 0,
+        cache_write_tokens: 0,
+        output_tokens: 0,
+        reasoning_tokens: 0,
+        cost_usd: 0,
+      };
+      engine.publish(run.sessionId, "message.complete", { status: "yielded", text: "", usage });
+      sayTurn(engine, run.sessionId, { state: "held" });
+    });
+
+    expect(await screen.findByRole("region", { name: "Claude is at its limit" })).toBeVisible();
+    expect(screen.queryByText("Continuing…")).toBeNull();
+
+    await engineDoes(() => {
+      if (task) engine.tasks.set("task1", { ...task, status: "running", wait_reason: null });
+      sayTurn(engine, run.sessionId, { state: "working" });
+      run.send("Here is the sum.");
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Claude is at its limit" })).toBeNull(),
+    );
+    expect(within(sessionLog()).getByText("Here is the sum.")).toBeVisible();
   });
 
   it("waits for the reset when the user would rather, with no main key left to press", async () => {

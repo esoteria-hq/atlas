@@ -123,6 +123,23 @@ describe("The composer's ring", () => {
     );
   });
 
+  it("says nothing of another plan's limit in a chat on one with room", async () => {
+    const engine = onPlans([{ ...CLAUDE, limited_until: soon() }, CHATGPT]);
+    engine.modelKey.view.waterfall = { at_limit: "ask", limited_until: soon() };
+    const { user } = await openMainWindow({ engine });
+    await user.click(await screen.findByRole("button", { name: "Choose model" }));
+    const models = await screen.findByRole("listbox", { name: "Available models" });
+    const onChatGPT = models.querySelector<HTMLElement>('[data-model-group="sub:chatgpt"]');
+    if (!onChatGPT) throw new Error("ChatGPT's models aren't listed");
+    const [first] = await within(onChatGPT).findAllByRole("option");
+    if (first) await user.click(first);
+
+    expect(screen.getByRole("button", { name: "Usage" })).toHaveAttribute(
+      "title",
+      "ChatGPT 5-hour limit: 6% used",
+    );
+  });
+
   it("leads to the plans in Settings", async () => {
     const { user, details } = await openRing(onPlans([CLAUDE]));
     await user.click(details.getByRole("button", { name: "Plans and models" }));
@@ -173,6 +190,9 @@ describe("Which plan has room", () => {
     expect(planAnswering([limited(CLAUDE), limited(CHATGPT)], "claude")).toBe("claude");
     expect(planAnswering([limited(CLAUDE)], null)).toBe("claude");
     expect(planAnswering([], "claude")).toBeNull();
+    // Told to wait or to ask, Atlas doesn't switch, so nothing says it did.
+    expect(planAnswering([limited(CLAUDE), CHATGPT], "claude", "wait")).toBe("claude");
+    expect(planAnswering([limited(CLAUDE), CHATGPT], "claude", "ask")).toBe("claude");
   });
 
   it("is judged by the limits that hold for any model", () => {

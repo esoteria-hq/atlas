@@ -66,6 +66,7 @@ const FRAME =
  * Connect when the fix is an app. */
 export const CARD_KIND = {
   stuck: "Paused",
+  limit: "Plan limit",
   reconnect: "Reconnect",
   question: "Question",
   result: "Found",

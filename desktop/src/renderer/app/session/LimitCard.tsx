@@ -182,7 +182,7 @@ export function LimitCard({
     <CardFrame id={task.id} label={`${waits.plan} is at its limit`} compact>
       <CardHead
         icon="clock"
-        kind={CARD_KIND.stuck}
+        kind={CARD_KIND.limit}
         tag={<CardStatePill state={{ word: byItself ? "Waiting" : "Paused", tone: "stopped" }} />}
       />
       <div className="flex flex-col gap-0.5">

@@ -1,8 +1,14 @@
 // Waterfall status strips inside Settings › Models › Language's ActiveLanguageBar.
 import { clockAt } from "../../../shared/clock-words";
-import type { ModelKeyView } from "../../../contract/generated";
+import type { AtPlanLimit, ModelKeyView } from "../../../contract/generated";
 import { Button } from "../../components/ui/button";
 import { PLAN_PROGRAM } from "./PlanAccount";
+
+const BACKUP_WORDS: Record<AtPlanLimit, (primary: string) => string> = {
+  switch: (primary) => `Automatic $0 fallback when ${primary} hits its usage limit.`,
+  wait: () => "Used only in a chat where you pick one of its models.",
+  ask: (primary) => `Offered when ${primary} hits its usage limit.`,
+};
 
 function formatReset(epochSeconds: number | null | undefined): string {
   return epochSeconds ? ` (resets at ${clockAt(epochSeconds * 1000)})` : "";
@@ -50,7 +56,7 @@ export function SubscriptionFallbackBar({
             <span className="text-faint text-ink-3">
               {activeFallback
                 ? `Atlas will automatically return to ${PLAN_PROGRAM[activeFallback.primary].plan} once its limit resets.`
-                : `Automatic $0 fallback when ${primaryLabel} hits its usage limit.`}
+                : BACKUP_WORDS[waterfall?.at_limit ?? "switch"](primaryLabel)}
             </span>
           </div>
           {!shown.subscription?.in_config && (
