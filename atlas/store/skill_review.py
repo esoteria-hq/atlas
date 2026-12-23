@@ -14,11 +14,88 @@ from atlas.store.approvals import JsonObject
 from atlas.store.comebacks import text_sent, was_sent
 from atlas.store.lifecycles import APPROVALS
 from atlas.store.question_steps import SEND_TO_USER
+from atlas.store.review_visibility import SAVED_BY_ATLAS_SQL
 from atlas.store.sessions import shown as _shown
 from atlas.tool_names import current_name
 
 JOB = "skill.review"
 UNDO_COOLDOWN_SECONDS = 14 * 86_400
+MAX_AUTO_SKILLS = 10
+
+_UUID_RE = re.compile(
+    r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", re.IGNORECASE
+)
+_EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b")
+_URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
+_HEX_ID_RE = re.compile(r"\b(?:cus|inv|sub|pi|ch|evt|req|tok|org|usr|msg|proj)_[A-Za-z0-9]{4,}\b")
+_NUM_RE = re.compile(r"\b\d+(?:\.\d+)?\b")
+_QUOTED_RE = re.compile(r"'[^']{1,60}'|\"[^\"]{1,60}\"")
+_CAPS_TOKEN_RE = re.compile(r"\b[A-Z][A-Z0-9_]{1,15}\b")
+_KEEP_CAPS = frozenset(
+    {
+        "UUID",
+        "JSON",
+        "ISO",
+        "UTC",
+        "HTTP",
+        "HTTPS",
+        "API",
+        "URL",
+        "URI",
+        "SQL",
+        "CSV",
+        "PDF",
+        "HTML",
+        "XML",
+        "UTF",
+        "NULL",
+        "TRUE",
+        "FALSE",
+        "GET",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE",
+        "ID",
+    }
+)
+_TRANSIENT_ERROR_MARKERS = (
+    "timeout",
+    "timed out",
+    "rate limit",
+    "429",
+    "502",
+    "503",
+    "504",
+    "bad gateway",
+    "service unavailable",
+    "temporarily unavailable",
+    "connection reset",
+    "network down",
+    "econnreset",
+    "sign-in missing",
+    "not connected",
+)
+
+
+@dataclass(frozen=True)
+class FailureRecoveryEpisode:
+    """One traced tool failure strictly followed by a successful recovery call in the same run."""
+
+    session_id: str
+    run_id: str
+    user_request: str
+    failed_tool: str
+    failed_args: str
+    error_detail: str
+    error_signature: str
+    failure_at: float
+    recovery_tool: str
+    recovery_args: str
+    recovery_summary: str
+    recovery_at: float
+    loaded_skills: tuple[str, ...]
+
 
 type Where = Literal["chat", "compose", "card_discussion"]
 
@@ -474,3 +551,199 @@ def undone_said(payload: JsonObject) -> str:
     if payload.get("replaced") is None:
         return f"Atlas forgot how to do “{called(payload)}”."
     return f"Atlas does “{called(payload)}” as it did before."
+
+
+def auto_authored_skill_names(database: sqlite3.Connection) -> list[str]:
+    """Distinct skill names Atlas auto-authored (oldest save first), excluding failed or undone
+    saves. Callers intersect with active personal skills on disk to enforce `MAX_AUTO_SKILLS`."""
+    rows = database.execute(
+        "SELECT json_extract(payload, '$.name') AS skill_name, MIN(created_at) AS first_at"
+        " FROM approvals"
+        f" WHERE {SAVED_BY_ATLAS_SQL}"
+        "  AND status = 'sent'"
+        "  AND json_extract(payload, '$.action') = 'save'"
+        "  AND json_extract(outcome, '$.undone_at') IS NULL"
+        "  AND json_extract(payload, '$.name') IS NOT NULL"
+        " GROUP BY skill_name"
+        " ORDER BY first_at ASC, skill_name ASC"
+    ).fetchall()
+    return [str(name) for name, _ in rows if name]
+
+
+def _normalize_error_signature(tool: str, error_detail: str) -> str:
+    text = error_detail.strip()
+    text = _UUID_RE.sub("<id>", text)
+    text = _URL_RE.sub("<url>", text)
+    text = _EMAIL_RE.sub("<email>", text)
+    text = _HEX_ID_RE.sub("<id>", text)
+    text = _QUOTED_RE.sub("<val>", text)
+    text = _CAPS_TOKEN_RE.sub(lambda m: m.group(0) if m.group(0) in _KEEP_CAPS else "<tok>", text)
+    text = _NUM_RE.sub("<num>", text).lower()
+    text = " ".join(text.split())
+    return f"{tool.lower()}:{text[:96]}"
+
+
+def _is_transient_identical_retry(
+    failed_tool: str,
+    failed_args: str,
+    error_detail: str,
+    recovery_tool: str,
+    recovery_args: str,
+) -> bool:
+    if failed_tool != recovery_tool or failed_args.strip() != recovery_args.strip():
+        return False
+    lowered = error_detail.lower()
+    return any(marker in lowered for marker in _TRANSIENT_ERROR_MARKERS)
+
+
+_META_TOOLS = frozenset({"Skill", SEND_TO_USER, "ReactToMessage"})
+
+
+type _TracedStep = tuple[str, str, str, str, int, int, float]
+
+
+def _load_run_tool_calls(
+    database: sqlite3.Connection, since: float
+) -> tuple[dict[str, list[_TracedStep]], dict[str, str]]:
+    rows = database.execute(
+        "SELECT r.session_id, tc.run_id, tc.name, tc.arguments, tc.output, tc.summary,"
+        " tc.ok, tc.failed_in_its_result, tc.ended_at"
+        " FROM trace_tool_calls tc"
+        " JOIN runs r ON r.id = tc.run_id"
+        " JOIN sessions s ON s.id = r.session_id"
+        " WHERE tc.ended_at >= ? AND s.source != 'job'"
+        " ORDER BY tc.run_id, tc.ended_at ASC, tc.rowid ASC",
+        (since,),
+    ).fetchall()
+    by_run: dict[str, list[_TracedStep]] = {}
+    session_for_run: dict[str, str] = {}
+    for session_id, run_id, name, arguments, output, summary, ok, failed_inside, ended_at in rows:
+        run_key = str(run_id)
+        session_for_run[run_key] = str(session_id)
+        by_run.setdefault(run_key, []).append(
+            (
+                current_name(str(name or "")),
+                str(arguments or ""),
+                str(summary or ""),
+                _error_of(str(output or "")),
+                int(ok),
+                int(failed_inside or 0),
+                float(ended_at),
+            )
+        )
+    return by_run, session_for_run
+
+
+def _load_session_context(
+    database: sqlite3.Connection, session_ids: list[str]
+) -> tuple[dict[str, str], dict[str, tuple[str, ...]]]:
+    if not session_ids:
+        return {}, {}
+    places = ",".join("?" * len(session_ids))
+    user_prompts: dict[str, str] = {}
+    for session_id, content in database.execute(
+        "SELECT m.session_id, m.content FROM messages m"
+        f" WHERE m.session_id IN ({places}) AND m.role = 'user'"
+        "  AND COALESCE(json_extract(m.display_metadata, '$.from_atlas'), 0) = 0"
+        " ORDER BY m.id ASC",
+        session_ids,
+    ).fetchall():
+        user_prompts.setdefault(str(session_id), str(content or "").strip())
+    skills_map: dict[str, list[str]] = {}
+    for session_id, content in database.execute(
+        "SELECT m.session_id, m.content FROM messages m"
+        f" WHERE m.session_id IN ({places}) AND m.role = 'tool' AND m.tool_name = 'Skill'"
+        " ORDER BY m.id ASC",
+        session_ids,
+    ).fetchall():
+        skill_name = _loaded(str(content or ""))
+        if skill_name:
+            seen = skills_map.setdefault(str(session_id), [])
+            if skill_name not in seen:
+                seen.append(skill_name)
+    return user_prompts, {sid: tuple(names) for sid, names in skills_map.items()}
+
+
+def _find_recovery_after(
+    steps: list[_TracedStep], start_idx: int, failure_at: float
+) -> tuple[str, str, str, float] | None:
+    for step in steps[start_idx:]:
+        next_tool, next_args, next_summary, _err, next_ok, next_fi, next_at = step
+        if next_tool in _META_TOOLS:
+            continue
+        if next_ok == 1 and not next_fi and next_at >= failure_at:
+            return next_tool, next_args, next_summary, next_at
+    return None
+
+
+def _extract_run_episodes(
+    run_id: str,
+    session_id: str,
+    steps: list[_TracedStep],
+    *,
+    prompt: str,
+    skills: tuple[str, ...],
+) -> list[FailureRecoveryEpisode]:
+    found: list[FailureRecoveryEpisode] = []
+    for idx, (tool, args, summary, err, ok, failed_inside, ended_at) in enumerate(steps):
+        if tool in _META_TOOLS or not (ok == 0 or bool(failed_inside)):
+            continue
+        detail = (summary or err).strip()
+        if not detail:
+            continue
+        recovery = _find_recovery_after(steps, idx + 1, ended_at)
+        if recovery is None:
+            continue
+        rec_tool, rec_args, rec_summary, rec_at = recovery
+        if _is_transient_identical_retry(tool, args, detail, rec_tool, rec_args):
+            continue
+        found.append(
+            FailureRecoveryEpisode(
+                session_id=session_id,
+                run_id=run_id,
+                user_request=prompt,
+                failed_tool=tool,
+                failed_args=args,
+                error_detail=detail,
+                error_signature=_normalize_error_signature(tool, detail),
+                failure_at=ended_at,
+                recovery_tool=rec_tool,
+                recovery_args=rec_args,
+                recovery_summary=rec_summary,
+                recovery_at=rec_at,
+                loaded_skills=skills,
+            )
+        )
+    return found
+
+
+def tool_failure_recoveries_since(
+    database: sqlite3.Connection,
+    since: float,
+    *,
+    limit: int = 80,
+) -> list[FailureRecoveryEpisode]:
+    """Mine traced tool calls since `since` for episodes where a tool failed and a strictly later
+    call in the same run succeeded. Enforces temporal ordering (`failure_at <= recovery_at`) and
+    drops pure transient identical-argument network retries."""
+    by_run, session_for_run = _load_run_tool_calls(database, since)
+    if not by_run:
+        return []
+    user_prompts, loaded_by_session = _load_session_context(
+        database, sorted(set(session_for_run.values()))
+    )
+    episodes: list[FailureRecoveryEpisode] = []
+    for run_id, steps in by_run.items():
+        session_id = session_for_run[run_id]
+        episodes.extend(
+            _extract_run_episodes(
+                run_id,
+                session_id,
+                steps,
+                prompt=user_prompts.get(session_id, ""),
+                skills=loaded_by_session.get(session_id, ()),
+            )
+        )
+        if len(episodes) >= limit:
+            return episodes[:limit]
+    return episodes
