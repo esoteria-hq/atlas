@@ -6,14 +6,15 @@
 // would, keeping nothing.
 // The Claude subscription is chosen once the user's Claude Code (`claude`) is found signed in, or a
 // token in `takesTokens` is pasted (kept only in `token`); the ChatGPT subscription once their
-// Codex (`codex`) is found signed in with ChatGPT, named when it isn't the version Atlas was
-// proven with (`codexNote`). Choosing one leaves the other; saving a key or leaving switches back.
-// Each program says the account it is signed in to (`claudeAccount`, `codexAccount`; a pasted token
+// Codex (`codex`) is found signed in with ChatGPT, named when it isn't the version Atlas was proven
+// with (`codexNote`). Choosing one leaves the other; saving a key or leaving switches back. Each
+// program says the account it is signed in to (`claudeAccount`, `codexAccount`; a pasted token
 // names none), and the account it keeps for Atlas alone, once the user signed one in there
-// (`claudeForAtlas`, `codexForAtlas`); a subscription chosen on that one says so (`sign_in`). The user's own model server is kept once one of `servers` answers at its address with the model,
-// its `/v1` address and `serverNotes` beside it; any other is refused in the engine's words.
-// A provider's models are listed from `lists` for a key it takes, typed or saved, and a server's
-// from what it has; otherwise Atlas's suggestions. A model in `missing` is refused at Save, as the
+// (`claudeForAtlas`, `codexForAtlas`); a subscription chosen on that one says so (`sign_in`). The
+// user's own model server is kept once one of `servers` answers at its address with the model, its
+// `/v1` address and `serverNotes` beside it; any other is refused in the engine's words. A
+// provider's models are listed from `lists` for a key it takes, typed or saved, and a server's from
+// what it has; otherwise Atlas's suggestions. A model in `missing` is refused at Save, as the
 // engine's try refuses one the provider doesn't have.
 import {
   type LocalModelServerView,
@@ -229,7 +230,7 @@ export class FakeModelKey {
     this.view = this.saved !== null ? this.view : this.atlasKey();
   }
 
-  /** What `model_key.usage` answers, and the `programs` each ask named. */
+  // What `model_key.usage` answers, and the `programs` each ask named.
   usage: ModelKeyUsageView = { plans: [], key: null };
   readonly usageAsked: string[][] = [];
 
@@ -707,10 +708,8 @@ export class FakeModelKey {
       this.view = { ...this.view, effort };
       answer(structuredClone(this.view));
     },
-    "model_key.set_at_limit": ({ at_limit }, { answer }) => {
-      this.view = { ...this.view, waterfall: { ...this.view.waterfall, at_limit } };
-      answer(structuredClone(this.view));
-    },
+    "model_key.set_at_limit": ({ at_limit }, { answer }) =>
+      answer((this.view = { ...this.view, waterfall: { ...this.view.waterfall, at_limit } })),
     "model_key.leave_subscription": (params, { answer }) => {
       const targeted = leaveTargetedView(this.view, params?.name ?? null);
       if (targeted) {

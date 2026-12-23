@@ -4,8 +4,9 @@ import random
 import sqlite3
 from collections.abc import Collection
 from dataclasses import dataclass
+from typing import Literal
 
-from atlas.config_plan_limit import AtPlanLimit
+from atlas.config_supplies import AtPlanLimit
 from atlas.store import task_progress, tasks, waits
 from atlas.store.db import transaction
 
@@ -29,6 +30,11 @@ class LimitWait:
     goes_on_at: float | None
 
 
+# How a waiting task goes on: by itself once its limit resets, at once or, so that not all of the
+# user's work starts together, within a minute of it; or only once the user says.
+type GoesOn = Literal["at_once", "about_then", "once_told"]
+
+
 def _none() -> float:
     return 0.0
 
@@ -39,15 +45,12 @@ def wait(
     met: PlanLimit,
     *,
     now: float,
-    by_itself: bool,
-    spread: bool = True,
+    goes_on: GoesOn,
 ) -> bool:
-    """Leave the task waiting on `met`, to go on by itself once it resets (within a minute of it,
-    with `spread`, so that not all of the user's work starts at once), or with `by_itself` false
-    once the user says, unless they chose to wait this turn out already. False when the task no
-    longer owns its run."""
+    """Leave the task waiting on `met`, unless the user chose to wait this turn out already. False
+    when the task no longer owns its run."""
     with transaction(database):
-        jitter = random.random if spread else _none
+        jitter = random.random if goes_on == "about_then" else _none
         if not task_progress.wait_for_plan(
             database, task, now=now, resets_at=met.resets_at, jitter=jitter
         ):
@@ -55,7 +58,7 @@ def wait(
         chosen = database.execute(
             "SELECT 1 FROM plan_limit_waits WHERE task_id = ? AND user_waits = 1", (task.id,)
         ).fetchone()
-        if not by_itself and chosen is None:
+        if goes_on == "once_told" and chosen is None:
             task_progress.reset_retry(database, task.id)
         database.execute(
             "INSERT INTO plan_limit_waits (task_id, plan, said, resets_at, met_at)"

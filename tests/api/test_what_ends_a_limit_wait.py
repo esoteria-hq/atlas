@@ -253,7 +253,7 @@ def test_another_model_of_the_same_program_sends_a_coding_turn_on(
             now=now,
         )
         met = PlanLimit("Claude Code", "You've hit your Opus limit", None)
-        assert plan_limit_waits.wait(database, task, met, now=now, by_itself=False)
+        assert plan_limit_waits.wait(database, task, met, now=now, goes_on="once_told")
         with transaction(database):
             task_states.yield_to_waiting(database, task.id, task.owner, task.epoch)
     assert task_of(rpc, task.id)["wait_reason"] == "plan-limit"

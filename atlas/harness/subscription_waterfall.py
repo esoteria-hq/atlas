@@ -8,7 +8,7 @@ from contextlib import aclosing
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from atlas.config_plan_limit import at_plan_limit
+from atlas.config_supplies import at_plan_limit
 from atlas.harness import (
     claude_subscription,
     codex_subscription,
@@ -17,7 +17,7 @@ from atlas.harness import (
 )
 from atlas.harness.events import MessageComplete, RunEvent, SubscriptionFallback
 from atlas.harness.model_errors import ModelError, PlanLimitFailover, PlanLimitHit
-from atlas.harness.who_answers import PLAN_LABEL, noted
+from atlas.harness.who_answers import PLAN_LABEL, Answering, noted
 from atlas.store import model_holds, model_keys, tasks
 from atlas.store import sessions as stored_sessions
 from atlas.store import subscription_waterfall as store
@@ -53,11 +53,11 @@ def connected_subscriptions(database: sqlite3.Connection | None) -> tuple[Subscr
     return (primary,)
 
 
-def answers_for(
+def _answers_for(
     name: SubscriptionName, connected: tuple[SubscriptionName, ...]
 ) -> tuple[SubscriptionName, ...]:
     """The plans that may answer what `name` is asked, in order: `name`, then the others where the
-    user has Atlas switch when a plan is used up (`config_plan_limit`)."""
+    user has Atlas switch when a plan is used up (`config_supplies.at_plan_limit`)."""
     if at_plan_limit() != "switch":
         return (name,)
     return tuple(sorted(connected, key=lambda each: each != name))
@@ -66,7 +66,7 @@ def answers_for(
 def _in_order(database: sqlite3.Connection | None) -> tuple[SubscriptionName, ...]:
     """The plans that may answer a call that names none itself, in order."""
     connected = connected_subscriptions(database)
-    return answers_for(_asked_first(database, connected), connected) if connected else ()
+    return _answers_for(_asked_first(database, connected), connected) if connected else ()
 
 
 def _asked_first(
@@ -171,7 +171,7 @@ def turns(
     if run.model_override and not run.tool_context.run.subagent:
         target = subscription_choice.plan_of(run.model_override)
         if target is not None and target in connected:
-            return _waterfall_turns(run, offered, request, answers_for(target, connected))
+            return _waterfall_turns(run, offered, request, _answers_for(target, connected))
         own = model_keys.saved(run.connection)
         if own is not None and own.refused_at is None:
             return None
@@ -232,14 +232,8 @@ async def _waterfall_turns(
             else codex_subscription.turns(run, offered, request, allow_failover=has_next)
         )
         asked = candidates[index - 1] if index else primary
-        noting = noted(
-            runner,
-            run.connection,
-            run.tool_context.run_state.task,
-            label(name),
-            now=now,
-            instead_of=label(asked) if asked != name else None,
-        )
+        by = Answering(label(name), now, instead_of=label(asked) if asked != name else None)
+        noting = noted(runner, run.connection, run.tool_context.run_state.task, by)
         try:
             async with aclosing(noting) as events:
                 async for event in events:

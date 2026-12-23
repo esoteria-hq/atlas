@@ -46,7 +46,7 @@ from atlas.harness.events import (
     ToolOutputDelta,
     ToolStart,
 )
-from atlas.harness.who_answers import noted
+from atlas.harness.who_answers import Answering, noted
 from atlas.store import code_program_sessions, code_sessions, plan_limit_waits, tasks
 from atlas.store.code_program_sessions import ProgramSession
 from atlas.store.code_sessions import CodeSession
@@ -96,8 +96,7 @@ def maybe_stream_turn(
         stream_external_turn(connection, session, task, control, clock=clock),
         connection,
         task,
-        _name_of(session.harness),
-        now=clock().timestamp(),
+        Answering(_name_of(session.harness), clock().timestamp()),
     )
 
 
@@ -477,9 +476,7 @@ async def _limited(
     if bound is not None and _runs_on(bound) != _runs_on(session):
         # The user gave it another program or model meanwhile: it goes on there within a minute.
         met = PlanLimit(met.plan, met.said, None)
-        waiting = plan_limit_waits.wait(
-            connection, task, met, now=now, by_itself=True, spread=False
-        )
+        waiting = plan_limit_waits.wait(connection, task, met, now=now, goes_on="at_once")
     else:
         waiting = plan_limit.chat_waits(connection, task, met, now=now)
     return MessageComplete("yielded", "", retry_after=now) if waiting else final
@@ -500,11 +497,13 @@ def _lost_its_conversation(ctx: _PumpContext) -> bool:
 
 @dataclass(frozen=True)
 class _Program:
-    """The program this turn runs, where it is and the folder it works in."""
+    """The program this turn runs, where it is, the folder it works in and where the whole record of
+    the chat is kept for it."""
 
     descriptor: CodeHarnessDescriptor
     binary: Path
     workspace: Path
+    whole: code_handover.WholeRecord
 
 
 def _launch_config(
@@ -513,7 +512,6 @@ def _launch_config(
     task: tasks.Task,
     program: _Program,
     kept: ProgramSession | None,
-    whole: code_handover.WholeRecord,
 ) -> TurnLaunchConfig:
     """The turn as the program is started on it: its own conversation resumed when it has one, and
     what it missed told before what the user asks."""
@@ -522,8 +520,9 @@ def _launch_config(
         active_history(connection, session.session_id),
         _prompt_for_turn(connection, task),
         seen_through=kept.seen_through if kept is not None else 0,
-        whole=whole,
+        whole=program.whole,
     )
+    whole = program.whole
     return TurnLaunchConfig(
         descriptor=program.descriptor,
         binary=str(program.binary),
@@ -593,13 +592,13 @@ async def stream_external_turn(
         if isinstance(validated, str):
             yield MessageComplete("error", "", error=validated)
             return
-        program = _Program(*validated)
         code_run.turn_settings(connection, task, "auto")
         with code_handover.whole_record() as whole:
+            program = _Program(*validated, whole)
             while True:
                 kept = code_program_sessions.get(connection, session.session_id, session.harness)
                 seen = kept.seen_through if kept is not None else 0
-                cfg = _launch_config(connection, session, task, program, kept, whole)
+                cfg = _launch_config(connection, session, task, program, kept)
                 ctx = _PumpContext(
                     connection, session.session_id, session.harness, seen, control, clock
                 )

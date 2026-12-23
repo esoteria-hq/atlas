@@ -4,6 +4,7 @@ thing the new one says or does."""
 import sqlite3
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from atlas.harness.events import AiChanged, MessageComplete, MessageDelta, RunEvent, ToolStart
@@ -17,16 +18,23 @@ if TYPE_CHECKING:
 PLAN_LABEL: dict[SubscriptionName, str] = {"claude": "Claude", "chatgpt": "ChatGPT"}
 
 
+@dataclass(frozen=True)
+class Answering:
+    """The AI a turn runs on, from `since` on, as the user knows it, and whose place it takes if
+    that one was asked first."""
+
+    ai: str
+    since: float
+    instead_of: str | None = None
+
+
 async def noted(
     events: AsyncGenerator[RunEvent],
     connection: sqlite3.Connection,
     task: tasks.Task | None,
-    ai: str,
-    *,
-    now: float,
-    instead_of: str | None = None,
+    by: Answering,
 ) -> AsyncGenerator[RunEvent]:
-    """`events`, which `ai` makes, with the change it is when another AI answered the user last. A
+    """`events`, which `by` makes, with the change it is when another AI answered the user last. A
     run that isn't the user's own turn in a chat, or that says and does nothing, notes none."""
     if task is None or task.trigger != "chat" or task.parent_id is not None:
         async with aclosing(events) as stream:
@@ -38,15 +46,14 @@ async def noted(
         async for event in stream:
             if silent and _answers(event):
                 silent = False
-                met = plan_limit_waits.met_in(connection, task.session_id, now=now)
-                change = ai_changes.answered(
-                    connection,
-                    task.session_id,
-                    ai,
-                    after=after,
-                    limits={**met, **_plans_used_up(connection, now)},
-                    instead_of=instead_of or next(iter(met), None),
+                met = plan_limit_waits.met_in(connection, task.session_id, now=by.since)
+                answer = ai_changes.Answer(
+                    after,
+                    by.ai,
+                    by.instead_of or next(iter(met), None),
+                    {**met, **_plans_used_up(connection, by.since)},
                 )
+                change = ai_changes.answered(connection, task.session_id, answer)
                 if change is not None:
                     yield AiChanged(change)
             yield event
@@ -61,8 +68,8 @@ def _answers(event: RunEvent) -> bool:
 
 def on_a_key(run: "RunContext", events: AsyncGenerator[RunEvent]) -> AsyncGenerator[RunEvent]:
     """A run off the user's plans: on their own key, or on Atlas's own model."""
-    ai = key_name(run.connection)
-    return noted(events, run.connection, run.tool_context.run_state.task, ai, now=run.now())
+    by = Answering(key_name(run.connection), run.now())
+    return noted(events, run.connection, run.tool_context.run_state.task, by)
 
 
 def key_name(connection: sqlite3.Connection) -> str:

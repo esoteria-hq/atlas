@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from atlas import config
 from atlas.api.contracts.model_key import (
     ModelKeyApprovePaidFallbackParams,
     ModelKeyRevokePaidFallbackParams,
@@ -20,7 +21,7 @@ from atlas.api.contracts.model_key import (
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import MethodAnswer, rpc
 from atlas.api.rpc_errors import RpcError
-from atlas.config_plan_limit import at_plan_limit, save_at_plan_limit
+from atlas.config_supplies import at_plan_limit
 from atlas.harness import codex_program, plan_usage, subscription_waterfall, who_answers
 from atlas.store import model_holds, model_keys, plan_limit_waits
 from atlas.store import subscription_waterfall as waterfall_store
@@ -147,7 +148,7 @@ def make_answers(
     async def set_at_limit(
         connection: RpcConnection, params: ModelKeySetAtLimitParams
     ) -> ModelKeyView:
-        save_at_plan_limit(params.at_limit)
+        config.save_value("at_plan_limit", params.at_limit)
         now = connection.accounts.clock().timestamp()
         plans = who_answers.PLAN_LABEL.values()
         plan_limit_waits.choice_made(connection.database, params.at_limit, plans, now=now)

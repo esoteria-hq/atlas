@@ -160,12 +160,7 @@ def history_messages(
     woken: set[int] = set()
     change: AiChange | None = None
     for message in stored:
-        if message.role == "assistant" and change is not None:
-            reply = _reply_for(shown, message)
-            reply.ai_changes.append(HistoryAiChange(at=len(reply.parts), **asdict(change)))
-        # A message the run took in on the way doesn't come between the change and its answer.
-        if message.role != "user" or not message.display_metadata.out_of_band:
-            change = None
+        change = _note_change(shown, message, change)
         change = (ai_changes or {}).get(message.id, change)
         match message.role:
             case "user" if message.display_metadata.out_of_band:
@@ -292,6 +287,19 @@ def history_comeback(came: ComebackFor) -> HistoryComeback:
 def _shows_something(reply: HistoryMessage, asked: Collection[str] | None) -> bool:
     cards = any(call in asked for call in reply.call_ids) if asked is not None else reply.call_ids
     return bool(reply.text or reply.parts or cards or reply.interrupted)
+
+
+def _note_change(
+    shown: list[HistoryMessage], message: DisplayMessage, change: AiChange | None
+) -> AiChange | None:
+    """Put `change`, met just before, into the reply `message` belongs to. What still waits for its
+    answer: a message the run took in on the way doesn't come between the two."""
+    if message.role == "user" and message.display_metadata.out_of_band:
+        return change
+    if message.role == "assistant" and change is not None:
+        reply = _reply_for(shown, message)
+        reply.ai_changes.append(HistoryAiChange(at=len(reply.parts), **asdict(change)))
+    return None
 
 
 def _add_private_card(

@@ -4,7 +4,7 @@ once the plan resets or the user says so (docs/adr/2026-12-23-a-chat-waits-out-a
 import sqlite3
 from typing import TYPE_CHECKING
 
-from atlas.config_plan_limit import at_plan_limit
+from atlas.config_supplies import at_plan_limit
 from atlas.harness.events import MessageComplete
 from atlas.harness.who_answers import PLAN_LABEL
 from atlas.store import plan_limit_waits, sessions, subscription_waterfall, tasks
@@ -27,7 +27,9 @@ def waits(run: "RunContext", total: Usage, met: PlanLimit) -> MessageComplete | 
         shown = sessions.in_chats(run.connection, [task.session_id])
         waiting = bool(shown) and chat_waits(run.connection, task, met, now=run.now())
     else:
-        waiting = plan_limit_waits.wait(run.connection, task, met, now=run.now(), by_itself=True)
+        waiting = plan_limit_waits.wait(
+            run.connection, task, met, now=run.now(), goes_on="about_then"
+        )
     return MessageComplete("yielded", "", usage=total, retry_after=run.now()) if waiting else None
 
 
@@ -51,4 +53,5 @@ def chat_waits(
     """Leave a chat's own turn waiting on `met`. It goes on by itself as soon as the plan resets,
     unless the user wants to be asked or the plan never said when."""
     by_itself = met.resets_at is not None and at_plan_limit() != "ask"
-    return plan_limit_waits.wait(connection, task, met, now=now, by_itself=by_itself, spread=False)
+    goes_on = "at_once" if by_itself else "once_told"
+    return plan_limit_waits.wait(connection, task, met, now=now, goes_on=goes_on)

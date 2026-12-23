@@ -235,9 +235,8 @@ class LiveSession:
     @property
     def inflight(self) -> InflightRun | None:
         """The run going now as of the latest event: the user's message and the reply so far."""
-        if self._inflight is None:
+        if (inflight := self._inflight) is None:
             return None
-        inflight = self._inflight
         return InflightRun(
             prompt=inflight.prompt,
             text=inflight.text,

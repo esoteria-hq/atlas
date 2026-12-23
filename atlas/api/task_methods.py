@@ -199,8 +199,8 @@ async def read_todos(connection: TaskConnection, params: TaskTodosParams) -> Tas
 
 
 def _ask_the_plan_again(connection: TaskConnection, task: tasks.Task, *, now: float) -> None:
-    """The user may have raised the limit of the plan the task waits on, so it is asked again
-    whatever it said last. While they let their own key stand in, that answers instead."""
+    """The user may have raised the limit of the plan the task waits on, if it does, so that is
+    asked again whatever it said last. While their own key stands in, that answers instead."""
     database = connection.database
     waiting = plan_limit_waits.of(database, task)
     if waiting is None or subscription_waterfall.active_paid_fallback(database, now=now):
@@ -239,8 +239,7 @@ async def continue_task(
     if held:
         return TaskContinueResult(accepted=False)
     now = connection.accounts.clock().timestamp()
-    if task.wait_reason == waits.PLAN_LIMIT:
-        _ask_the_plan_again(connection, task, now=now)
+    _ask_the_plan_again(connection, task, now=now)
     with transaction(connection.database):
         accepted = tasks.continue_task(connection.database, params.task_id, now=now)
         if accepted and task.wait_reason == waits.LOGIN_CARD:

@@ -220,7 +220,7 @@ class PaidFallbackView(BaseModel):
     model: str
 
 
-# What Atlas does when the plan its work runs on is used up (`config_plan_limit.AtPlanLimit`).
+# What Atlas does when the plan its work runs on is used up (`config_supplies.AtPlanLimit`).
 type AtPlanLimit = Literal["switch", "wait", "ask"]
 
 

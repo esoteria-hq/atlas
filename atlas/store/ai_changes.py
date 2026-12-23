@@ -22,33 +22,38 @@ class AiChange:
     until: float | None = None
 
 
-type _Row = tuple[int, str, str | None, str]
+@dataclass(frozen=True)
+class Answer:
+    """`ai` answers in a chat from the message `after` on. `instead_of`: the one asked first, whose
+    place it took. `limits`: those used up just then, and until when."""
+
+    after: int
+    ai: str
+    instead_of: str | None
+    limits: Mapping[str, float | None]
 
 
-def answered(
-    database: sqlite3.Connection,
-    session_id: str,
-    ai: str,
-    *,
-    after: int,
-    limits: Mapping[str, float | None],
-    instead_of: str | None,
-) -> AiChange | None:
-    """Record that `ai` answers in the chat from the message `after` on. The change, when another
-    answered last, or none has yet and `ai` answers `instead_of` the one asked. `limits`: those
-    used up now, and until when."""
-    earlier = [row for row in _rows(database, session_id) if row[0] <= after]
-    if earlier and earlier[-1][1] == ai:
+def answered(database: sqlite3.Connection, session_id: str, answer: Answer) -> AiChange | None:
+    """Record it. The change it makes, when another answered last, or none has yet and it took one's
+    place."""
+    earlier = [each for each in _answers(database, session_id) if each.after <= answer.after]
+    if earlier and earlier[-1].ai == answer.ai:
         return None
-    row: _Row = (after, ai, instead_of, json.dumps(limits))
     with transaction(database):
         database.execute(
             "INSERT OR REPLACE INTO ai_answers"
             " (after_message_id, session_id, ai, instead_of, used_up)"
             " SELECT id, session_id, ?, ?, ? FROM messages WHERE id = ? AND session_id = ?",
-            (ai, instead_of, row[3], after, session_id),
+            (
+                answer.ai,
+                answer.instead_of,
+                json.dumps(dict(answer.limits)),
+                answer.after,
+                session_id,
+            ),
         )
-    return _changes([*(each for each in earlier if each[0] < after), row]).get(after)
+    before = [each for each in earlier if each.after < answer.after]
+    return _changes([*before, answer]).get(answer.after)
 
 
 def newest_message(database: sqlite3.Connection, session_id: str) -> int:
@@ -61,26 +66,27 @@ def newest_message(database: sqlite3.Connection, session_id: str) -> int:
 
 def in_chat(database: sqlite3.Connection, session_id: str) -> dict[int, AiChange]:
     """The chat's changes, by the message each came after."""
-    return _changes(_rows(database, session_id))
+    return _changes(_answers(database, session_id))
 
 
-def _rows(database: sqlite3.Connection, session_id: str) -> list[_Row]:
-    return database.execute(
+def _answers(database: sqlite3.Connection, session_id: str) -> list[Answer]:
+    rows = database.execute(
         "SELECT after_message_id, ai, instead_of, used_up FROM ai_answers"
         " JOIN messages ON messages.id = after_message_id"
         " WHERE ai_answers.session_id = ? AND (active = 1 OR compacted = 1)"
         " ORDER BY after_message_id",
         (session_id,),
-    ).fetchall()
+    )
+    return [Answer(after, ai, asked, json.loads(limits)) for after, ai, asked, limits in rows]
 
 
-def _changes(rows: Iterable[_Row]) -> dict[int, AiChange]:
+def _changes(answers: Iterable[Answer]) -> dict[int, AiChange]:
     found: dict[int, AiChange] = {}
     last: str | None = None
-    for after, ai, instead_of, used_up in rows:
-        before = last or instead_of
-        if before is not None and before != ai:
-            limits: dict[str, float | None] = json.loads(used_up)
-            found[after] = AiChange(ai, before, before in limits, limits.get(before))
-        last = ai
+    for each in answers:
+        before = last or each.instead_of
+        if before is not None and before != each.ai:
+            at_its_limit = before in each.limits
+            found[each.after] = AiChange(each.ai, before, at_its_limit, each.limits.get(before))
+        last = each.ai
     return found

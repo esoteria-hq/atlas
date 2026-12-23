@@ -288,7 +288,7 @@ layers = [
     apps_mail_knowledge_apis : apps_outreach : \
     apps_projects : apps_research : apps_research_apis : apps_twilio : apps_web_apis : \
     apps_whatsapp : apps_workplace_connectors : apps_zoho : campaign_types : client_description : config_coding_agents : \
-    config_decision : config_embeddings : config_plan_limit : config_supplies : config_voice : \
+    config_decision : config_embeddings : config_supplies : config_voice : \
     connector_action_words : credential_logging : credential_privacy : github_sheet : \
     instruction_security : listened : memory : native_connectors : own_app_steps : release : \
     sales_arguments : sales_policy : secure_form_fields : source_evidence : text_security : \
