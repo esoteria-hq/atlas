@@ -18,6 +18,7 @@ from atlas.api import (
     connect_cards,
     device_bootstrap,
     engine_stop,
+    image_sign_in,
     mcp_app_cards,
     model_setup_cards,
     onepassword_broker,
@@ -43,7 +44,6 @@ from atlas.api.engine_jobs import EngineJobs
 from atlas.api.engine_work import EngineWork
 from atlas.api.event_buffers import EventBuffers
 from atlas.api.http_compression import HttpCompressionMiddleware
-from atlas.api.image_sign_in import ImageSignIn
 from atlas.api.live_sessions import LiveSessions
 from atlas.api.mac_route_ws import MacRouteTiming
 from atlas.api.mcp_app_web import mount_mcp_app_web_routes
@@ -485,17 +485,6 @@ def _sign_ins(
     )
 
 
-def _image_sign_in(engine: Engine, profile: str) -> ImageSignIn:
-    database, clock = engine.using.database, engine.using.clock
-
-    def connected() -> None:
-        model_setup_cards.carry_on_configured(
-            engine.agent, engine.sessions, database, "image", now=clock().timestamp()
-        )
-
-    return ImageSignIn(database, profile=profile, clock=clock, on_connected=connected)
-
-
 def _accounts(
     app: FastAPI,
     sign_ins: SignIns,
@@ -517,12 +506,12 @@ def _accounts(
     add_canvas_page_routes(app, using.database)
     mount_mcp_app_web_routes(app, using.database, clock=using.clock)
     sign_ins.custom_finish = hosted.finish
-    image_sign_in = _image_sign_in(engine, hosted.profile)
-    sign_ins.key_finish = image_sign_in.finish
+    pictures = image_sign_in.of_engine(engine.agent, engine.sessions, using, profile=hosted.profile)
+    sign_ins.key_finish = pictures.finish
     return Accounts(
         providers,
         sign_ins,
-        image_sign_in,
+        pictures,
         admin_links,
         engine.desk,
         clock,

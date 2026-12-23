@@ -13,9 +13,12 @@ from datetime import datetime
 from urllib.parse import urlsplit
 
 from atlas import image_models, provider_keys, sign_in_return
-from atlas.api import sign_in_pages
+from atlas.api import model_setup_cards, sign_in_pages
 from atlas.api.contracts.image import ImageSignInResult, ImageSignInView
+from atlas.api.live_sessions import LiveSessions
 from atlas.api.sign_ins import SIGN_IN_LINK_SECONDS, Refused, Returned
+from atlas.connections.reach import Using
+from atlas.harness.agent import Agent
 from atlas.integrations import image_providers, oauth, openrouter_sign_in
 from atlas.integrations.openrouter_sign_in import CREDIT_BY_CARD, KEY_LIMIT_USD
 from atlas.sign_in_return import ActionLink, Page, SignInClient
@@ -42,6 +45,15 @@ _NOT_KEPT = (
     "openrouter.ai/settings/keys, then connect again from Atlas."
 )
 _NO_ANSWER = f"Not connected: {_NAME} didn't answer. Connect it again from Atlas."
+
+
+class _NotConnected(Exception):
+    """The browser came back and no key came of it: why, in the user's words, and its page's HTTP
+    status."""
+
+    def __init__(self, status: int, words: str) -> None:
+        super().__init__(words)
+        self.status, self.words = status, words
 
 
 class ImageSignIn:
@@ -122,28 +134,17 @@ class ImageSignIn:
             return self._declined(returned)
         if flow.provider != MODEL.provider.id:
             return None
-        if returned.error:
-            return self._not_connected(200, _SAID_NO)
-        if not returned.code:
+        if not returned.error and not returned.code:
             return sign_in_return.EXPIRED
         async with self._one_at_a_time:
             had_one = provider_keys.value(MODEL.key) is not None
-            if not had_one:
-                try:
-                    key = await openrouter_sign_in.exchange(returned.code, flow.verifier)
-                except openrouter_sign_in.CodeRefused:
-                    return self._not_connected(200, _RAN_OUT)
-                except openrouter_sign_in.NoAnswer:
-                    return self._not_connected(502, _NO_ANSWER)
-                # Kept before anything else is asked: it is the user's only copy.
-                try:
-                    provider_keys.save(MODEL.key, key)
-                except OSError:
-                    logger.exception("could not keep the key %s made", _NAME)
-                    return self._not_connected(500, _NOT_KEPT)
-                logger.info("connected %s by signing in", _NAME)
-                check = await image_providers.check_key(MODEL.provider, key)
-                image_providers.heard_credit(MODEL.provider, check.short)
+            try:
+                if returned.error:
+                    raise _NotConnected(200, _SAID_NO)
+                if not had_one:
+                    await _new_key(returned.code, flow.verifier)
+            except _NotConnected as why:
+                return self._not_connected(why)
             drop_flows(self._database, MODEL.provider.id)
             self._problem = None
             if image_models.in_use() is None:
@@ -158,14 +159,14 @@ class ImageSignIn:
             return None
         if not flow_waits(self._database, MODEL.provider.id, now=self._now()):
             return None
-        return self._not_connected(200, _SAID_NO)
+        return self._not_connected(_NotConnected(200, _SAID_NO))
 
-    def _not_connected(self, status: int, words: str) -> Page:
-        self._problem = words
+    def _not_connected(self, why: _NotConnected) -> Page:
+        self._problem = why.words
         return Page(
-            status,
+            why.status,
             f"{_NAME} couldn't connect",
-            words,
+            why.words,
             kind="error",
             eyebrow="Not connected",
             provider_name=_NAME,
@@ -174,6 +175,34 @@ class ImageSignIn:
 
     def _now(self) -> float:
         return self._clock().timestamp()
+
+
+async def _new_key(code: str, verifier: str) -> None:
+    """Trade the code for the user's key and keep it. Raises _NotConnected."""
+    try:
+        key = await openrouter_sign_in.exchange(code, verifier)
+        # Kept before anything else is asked: it is the user's only copy.
+        provider_keys.save(MODEL.key, key)
+    except openrouter_sign_in.CodeRefused:
+        raise _NotConnected(200, _RAN_OUT) from None
+    except openrouter_sign_in.NoAnswer:
+        raise _NotConnected(502, _NO_ANSWER) from None
+    except OSError as error:
+        logger.warning("could not keep the key %s made: %s", _NAME, error)
+        raise _NotConnected(500, _NOT_KEPT) from None
+    logger.info("connected %s by signing in", _NAME)
+    check = await image_providers.check_key(MODEL.provider, key)
+    image_providers.heard_credit(MODEL.provider, check.short)
+
+
+def of_engine(agent: Agent, sessions: LiveSessions, using: Using, *, profile: str) -> ImageSignIn:
+    """The profile's sign-in, whose key carries on every chat waiting for an image model."""
+
+    def connected() -> None:
+        now = using.clock().timestamp()
+        model_setup_cards.carry_on_configured(agent, sessions, using.database, "image", now=now)
+
+    return ImageSignIn(using.database, profile=profile, clock=using.clock, on_connected=connected)
 
 
 def _return_address(public_url: str, relay_port: int | None) -> str:

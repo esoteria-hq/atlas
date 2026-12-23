@@ -1,6 +1,6 @@
 // Connecting OpenRouter for pictures by signing in, from Make, a chat's Image model card and
-// Settings › Image: what it costs is said before the user leaves, the window waits while they are on
-// OpenRouter's page, and Atlas says what is left once they are back.
+// Settings › Image: what it costs is said before the user leaves, the window waits while they are
+// on OpenRouter's page, and Atlas says what is left once they are back.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ModelSetupCard } from "../../src/contract/generated";

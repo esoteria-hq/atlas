@@ -115,9 +115,7 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
             cost_usd=failed.cost_usd or 0.0,
             now=context.clock().timestamp(),
         )
-        if isinstance(failed, NoCredit):
-            return _without_credit(failed, model, args, context)
-        return tool_error(str(failed))
+        return _not_made(failed, model, args, context)
     except BaseException:
         # Stopped or broken mid-call: whether the provider charged is unknown, so it stays
         # uncertain.
@@ -138,11 +136,11 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
     return _published(made.content, made.media_type, args, context)
 
 
-def _without_credit(
-    failed: NoCredit, model: ImageModel, args: JsonObject, context: ToolContext
-) -> str:
-    """The user's account pays for no picture now: Atlas draws this one, unless they asked for the
-    image model by name, and says where to put it right."""
+def _not_made(failed: NotMade, model: ImageModel, args: JsonObject, context: ToolContext) -> str:
+    """Why the image model made no picture. Where the user's account can't pay for one, Atlas draws
+    it, unless they asked for the image model by name, and says where to put it right."""
+    if not isinstance(failed, NoCredit):
+        return tool_error(str(failed))
     right = image_providers.put_right(model.provider, failed.short)
     where = f"{right.key} at {right.at}"
     if text(args, "made_by") == "image_model" or not _can_draw(context):

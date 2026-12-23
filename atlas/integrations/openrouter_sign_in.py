@@ -78,5 +78,8 @@ def _key(response: httpx2.Response) -> str | None:
         said: Any = response.json()
     except ValueError:
         return None
-    key = said.get("key") if isinstance(said, dict) else None  # pyright: ignore[reportUnknownVariableType, reportUnknownMemberType] - OpenRouter's JSON
+    try:
+        key = said["key"]
+    except (LookupError, TypeError):
+        return None
     return key if isinstance(key, str) else None

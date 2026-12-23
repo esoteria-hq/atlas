@@ -56,6 +56,10 @@ have no free tier.
 - **What OpenRouter last said of the credit is kept in memory.** An account that never bought any
   shows in its key's own read, so that is asked again while Make or Settings shows the line; one that
   ran out shows only in the next picture, and its line says what happened to the last one.
+- **The desktop asks again on a timer in two cases** (`src/renderer/api/image.ts`, in the lint's
+  `READS_AGAIN`): every 3 s while the user is on OpenRouter's page, as a connection's sign-in does, and
+  every 10 s while an account has never bought credit. What changes either is in the user's browser,
+  where Atlas hears nothing.
 
 ## Considered options
 
