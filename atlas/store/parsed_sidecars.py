@@ -65,7 +65,7 @@ class SidecarHit:
     line: str
 
 
-def sidecar_digest(content: bytes, kind: str, version: str) -> str:
+def _sidecar_digest(content: bytes, kind: str, version: str) -> str:
     """Stable content digest keying both the plain-text sidecar and extraction metadata."""
     hasher = hashlib.sha256()
     hasher.update(version.encode("utf-8"))
@@ -94,7 +94,7 @@ def load(
     content: bytes, kind: str, version: str, *, home: Path | None = None
 ) -> StoredSidecar | None:
     """Load a cached sidecar payload and text path if present; None on miss or read error."""
-    digest = sidecar_digest(content, kind, version)
+    digest = _sidecar_digest(content, kind, version)
     folder = paths.parsed_docs_dir(home)
     text_path = folder / f"{digest}.txt"
     meta_path = folder / f"{digest}.meta.json"
@@ -115,7 +115,7 @@ def load(
 
 def save(entry: SidecarWrite, *, home: Path | None = None) -> StoredSidecar:
     """Persist page-marked plain text, metadata JSON, and manifest entry atomically."""
-    digest = sidecar_digest(entry.content, entry.media_type, entry.version)
+    digest = _sidecar_digest(entry.content, entry.media_type, entry.version)
     folder = paths.parsed_docs_dir(home)
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     text_file = f"{digest}.txt"

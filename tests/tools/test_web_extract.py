@@ -213,7 +213,7 @@ async def test_web_extractor_uses_web_extract_scope_and_records_usage(
 
     assert picked == (2,)
     assert len(transport.requests) == 1
-    assert transport.requests[0].cache_scope == "web_extract"
+    assert transport.requests[0].cache_scope == "page_excerpt"
     assert transport.requests[0].runs_own is False
     row = database.execute(
         "SELECT task, input_tokens, output_tokens FROM usage WHERE session_id = ?",

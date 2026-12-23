@@ -558,25 +558,17 @@ class WebSearchParams(BaseModel):
 
 
 class WebFetchParams(BaseModel):
-    url: str = Field(
-        description="Required. The URL to fetch. The content will be converted to a"
-        " readable markdown format.",
-    )
+    url: str = Field(description="Required. Fully-formed URL to fetch as markdown.")
     purpose: str | None = Field(
         default=None,
-        description="What you are looking for on this page. When set, Atlas returns only the"
-        " verbatim passages relevant to this purpose and saves the full raw page in saved/.",
+        description="What you need from this page; returns relevant verbatim passages.",
     )
     budget: Literal["low", "medium", "high"] | None = Field(
         default=None,
-        description="Excerpt size when purpose is set: low (~1,500 chars), medium (~4,000 chars,"
-        " default), or high (~10,000 chars).",
+        description="Excerpt size with purpose: low (~1.5k), medium (~4k, default), high (~10k).",
     )
-    max_chars: int | None = Field(default=None, description="How much of the page comes back.")
-    fresh: bool | None = Field(
-        default=None,
-        description="Read again instead of reusing cached text.",
-    )
+    max_chars: int | None = Field(default=None, description="Max chars returned.")
+    fresh: bool | None = Field(default=None, description="Bypass cached text.")
 
 
 _SEARCH_SCHEMA: JsonObject = schema_from_model(
@@ -599,27 +591,14 @@ _SEARCH_SCHEMA: JsonObject = schema_from_model(
 )
 
 _FETCH_SCHEMA: JsonObject = schema_from_model(
-    "Fetch content from a specified URL and return its contents in a readable markdown"
-    " format. Use this tool when you need to retrieve and analyze webpage content.\n\n"
-    "- The URL must be a fully-formed, valid URL.\n"
-    "- This tool is read-only and will not work for requests intended to have side"
-    " effects.\n"
-    "- This fetch tries to return live results but may return previously cached content.\n"
-    "- Authentication is not supported, and an error will be returned if the URL requires"
-    " authentication.\n"
-    "- This tool does not support fetching binary content, e.g. media or PDFs, but for one"
-    " case: with no cloud computer, a picture WebSearch found (its images) is kept as a file"
-    " that shows in the chat.\n"
-    "- One page a call; read several pages with several calls at once.\n\n"
-    "Pass purpose when you know what you need from a long page: Atlas extracts only the relevant"
-    " verbatim passages within budget (low, medium, high) and saves the full raw page in saved/."
-    " Without purpose, a long page comes back as its start and end and is saved whole in saved/,"
-    " so SearchFiles finds words anywhere in it and Read reads any part. max_chars is how"
-    f" much of the page comes back (default {PAGE_CHARS:,}, from {_LEAST_PAGE_CHARS:,} to"
-    f" {_MOST_PAGE_CHARS:,}). A page that can't be read (behind a sign-in, built only by"
-    " JavaScript, or blocking robots) says so; that is not evidence the page does not exist:"
-    " open it in the cloud computer's browser if you have one. Not for the user's own mail,"
-    " calendars, files and contacts: they have their own tools." + _FROM_THE_WEB,
+    "Fetch a URL as readable markdown (read-only, no auth or binary files except a WebSearch"
+    " picture kept when no cloud computer is set; one page per call, parallel calls allowed).\n\n"
+    "Pass purpose on long pages to extract only relevant verbatim passages within budget"
+    " (low/medium/high); without purpose, start and end come back. Full pages are saved in saved/"
+    f" for SearchFiles/Read. max_chars defaults to {PAGE_CHARS:,} ({_LEAST_PAGE_CHARS:,} to"
+    f" {_MOST_PAGE_CHARS:,}). Unreadable pages (sign-in, JS-only, robots) are not proof a page"
+    " is missing: try the cloud browser. Not for the user's own mail, calendars, files or"
+    " contacts." + _FROM_THE_WEB,
     WebFetchParams,
 )
 

@@ -35,7 +35,7 @@ def test_strip_tracking_url_never_mutates_signed_urls() -> None:
     assert strip_tracking_url(signed) == signed
 
 
-def test_clean_connector_payload_strips_nested_nulls_blanks_and_empty_containers() -> None:
+def test_clean_connector_payload_strips_nested_nulls_blanks_and_empty_objects() -> None:
     raw: dict[str, Any] = {
         "results": [
             {
@@ -69,13 +69,23 @@ def test_clean_connector_payload_strips_nested_nulls_blanks_and_empty_containers
                     "dealname": "Northwind Annual",
                     "amount": 0,
                     "closed": False,
+                    "empty_tags": [],
                     "link": "https://app.example.com/d/1?id=1",
                 },
+                "associations": {"contacts": []},
             }
         ],
         "next_cursor": None,
         "warnings": [],
     }
+
+
+def test_clean_connector_payload_preserves_positional_cells_and_empty_lists() -> None:
+    xero_row: dict[str, Any] = {"Cells": [{"Value": ""}, {"Value": "30 Sep 26"}]}
+    free_busy: dict[str, Any] = {"calendars": {"rowan@example.com": {"busy": []}}}
+
+    assert clean_connector_payload(xero_row) == xero_row
+    assert clean_connector_payload(free_busy) == free_busy
 
 
 def test_answered_cleans_payload_so_sparse_crm_response_fits_within_budget(

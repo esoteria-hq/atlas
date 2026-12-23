@@ -87,8 +87,9 @@ def strip_tracking_url(url: str) -> str:
 
 
 def clean_connector_payload(value: Any, *, preserve_top_keys: bool = True) -> Any:
-    """Strip nested nulls, blank strings, empty containers, and URL tracking parameters from
-    external connector payloads while preserving top-level keys, `False`, and `0`."""
+    """Strip nested nulls, blank strings, empty objects, and URL tracking parameters from external
+    connector payloads while preserving top-level keys, positional list cells, empty lists,
+    `False`, and `0`."""
     return _clean(value, depth=0, preserve_top_keys=preserve_top_keys)
 
 
@@ -109,8 +110,18 @@ def _clean(value: Any, *, depth: int, preserve_top_keys: bool) -> Any:
         seq = cast(list[Any], value)
         items: list[Any] = []
         for item in seq:
+            if item is None or item == {}:
+                continue
             next_item = _clean(item, depth=depth + 1, preserve_top_keys=preserve_top_keys)
-            if next_item is None or next_item == {}:
+            # Keep positional dict cells (e.g. report table cells `{"Value": ""}`) intact so list
+            # indices never shift when a cell holds an empty string.
+            if isinstance(item, dict) and next_item == {}:
+                items.append(
+                    {
+                        k: strip_tracking_url(v) if isinstance(v, str) else v
+                        for k, v in cast(dict[Any, Any], item).items()
+                    }
+                )
                 continue
             items.append(next_item)
         return items
@@ -124,6 +135,4 @@ def _is_empty(value: Any) -> bool:
         return not value.strip()
     if isinstance(value, dict):
         return len(cast(dict[Any, Any], value)) == 0
-    if isinstance(value, list):
-        return len(cast(list[Any], value)) == 0
     return False

@@ -62,7 +62,7 @@ class WebExtractor:
             [Message("user", prompt)],
             self._effort,
             _ANSWER_TOKENS,
-            cache_scope="web_extract",
+            cache_scope="page_excerpt",
             runs_own=False,
         )
         try:
