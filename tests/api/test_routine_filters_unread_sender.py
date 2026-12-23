@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas import paths
+from atlas import config, paths
 from atlas.api import routine_filters
 from atlas.store import connections, db, event_ownership, observations
 from tests.api.event_routine_cases import warm
@@ -19,7 +19,12 @@ from tests.api.model_calls import wait_calls
 from tests.api.routine_filter_cases import INSTRUCTION, slack_routine
 from tests.api.routine_filter_cases import app_options as app_options
 from tests.api.rpc import Rpc
-from tests.api.test_a_change_waits_out_what_passes import proactivity_off, signed_out
+from tests.api.test_a_change_waits_out_what_passes import (
+    fewer_permissions,
+    proactivity_off,
+    removed,
+    signed_out,
+)
 from tests.api.test_graph_events import ROUTE, SECRET
 from tests.api.test_graph_mail_catchup import bind, mail_health
 from tests.api.test_slack_events import ROOT, deliver, payload
@@ -35,6 +40,7 @@ FROM_BUYER = {"sent_by": ["buyer@contoso.com"]}
 FROM_SOMEONE_ELSE = {"sent_by": ["someone@contoso.com"]}
 SIGNED_OUT = "the connection needs reconnecting; waiting until it is"
 OFF = "proactivity is off"
+APP_OFF = "the app is switched off"
 UNREAD = "Atlas couldn't read who it is from; it will try again"
 THREAD = "C0DEAL:" + ROOT
 ALWAYS = 1000
@@ -205,14 +211,21 @@ def _atlas_can_go_on(
     clock.now += timedelta(seconds=1)
 
 
-def test_an_email_whose_sender_is_being_read_as_proactivity_goes_off_waits_for_it(
+def _app_off(_account: str) -> None:
+    paths.config_file().write_text("finance:\n  providers:\n    microsoft: false\n")
+
+
+@pytest.fixture
+def reading(
     rpc: Rpc,
     browser: TestClient,
     fake_microsoft: FakeMicrosoft,
-    clock: MovableClock,
     outlook: str,
     monkeypatch: pytest.MonkeyPatch,
-) -> None:
+) -> tuple[str, set[str], Hold]:
+    """The routine, the work so far, and the hold the check waits at as it reads who the email is
+    from, a read that then fails. Outlook is given a switch here, which only finance apps have."""
+    monkeypatch.setitem(config.FINANCE_SWITCHES, "microsoft", True)
     routine, before = _outlook_routine(rpc, outlook, FROM_BUYER), _work()
     fake_microsoft.throttle(ALWAYS, status=500, only=EMAIL)
     hold = Hold()
@@ -225,15 +238,60 @@ def test_an_email_whose_sender_is_being_read_as_proactivity_goes_off_waits_for_i
     monkeypatch.setattr(routine_filters, "_read", held)
     _outlook_tells_atlas(browser)
     hold.wait_reached()
-    proactivity_off(outlook)
+    return routine, before, hold
+
+
+@pytest.mark.parametrize(
+    ("stops", "words"),
+    [(proactivity_off, OFF), (_app_off, APP_OFF)],
+    ids=["proactivity-off", "app-off"],
+)
+def test_an_email_whose_sender_is_being_read_as_atlas_is_switched_off_waits_for_it(
+    reading: tuple[str, set[str], Hold],
+    rpc: Rpc,
+    browser: TestClient,
+    fake_microsoft: FakeMicrosoft,
+    clock: MovableClock,
+    outlook: str,
+    stops: Callable[[str], None],
+    words: str,
+) -> None:
+    routine, before, hold = reading
+    item = "me/messages/" + EMAIL
+    stops(outlook)
     hold.release()
 
-    assert _waits("me/messages/" + EMAIL) == OFF
+    assert _waits(item) == words
+    clock.now += timedelta(hours=3)
     assert quiet_for(0.5, lambda: _work() != before)
 
-    fake_microsoft.throttle(0)
     _atlas_can_go_on(rpc, browser, fake_microsoft, clock)
-    _handled_once(rpc, routine, "me/messages/" + EMAIL, before, by_routine=True)
+    until(lambda: _waits(item) == UNREAD)
+    fake_microsoft.throttle(0)
+    clock.now += timedelta(seconds=61)
+    _handled_once(rpc, routine, item, before, by_routine=True)
+
+
+@pytest.mark.parametrize(
+    ("stops", "words"),
+    [
+        (removed, "the connection was removed"),
+        (fewer_permissions, "the connection's permissions changed"),
+    ],
+    ids=["removed", "permissions-changed"],
+)
+def test_an_email_whose_sender_is_being_read_is_dropped_when_nothing_brings_its_account_back(
+    reading: tuple[str, set[str], Hold],
+    outlook: str,
+    stops: Callable[[str], None],
+    words: str,
+) -> None:
+    _routine, before, hold = reading
+    stops(outlook)
+    hold.release()
+
+    until(lambda: _kept("me/messages/" + EMAIL).closed_reason == words)
+    assert quiet_for(0.5, lambda: _work() != before)
 
 
 @pytest.mark.parametrize(

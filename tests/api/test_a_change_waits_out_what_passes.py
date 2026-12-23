@@ -43,12 +43,12 @@ def signed_out(account: str) -> None:
         assert connections.mark_needs_reconnect(database, seen, "Google signed it out.")
 
 
-def _removed(account: str) -> None:
+def removed(account: str) -> None:
     with closing(db.connect()) as database:
         connections.delete_connection(database, account)
 
 
-def _fewer_permissions(account: str) -> None:
+def fewer_permissions(account: str) -> None:
     with closing(db.connect()) as database:
         connections.save_settings(database, account, {"calendar": "off"})
 
@@ -158,8 +158,8 @@ def test_an_email_being_decided_on_waits_and_starts_one_wake_up_once_atlas_can_g
 @pytest.mark.parametrize(
     ("stops", "words"),
     [
-        (_removed, "the connection was removed"),
-        (_fewer_permissions, "the connection's permissions changed"),
+        (removed, "the connection was removed"),
+        (fewer_permissions, "the connection's permissions changed"),
     ],
     ids=["removed", "permissions-changed"],
 )
