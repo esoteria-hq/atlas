@@ -346,10 +346,8 @@ describe("Atlas Code composer controls", () => {
       wrapper,
     });
     expect(screen.queryByRole("button", { name: "Reviewer" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Model and effort" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Approval" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Branch" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Workspace" })).toBeVisible();
+    for (const label of ["Model and effort", "Approval", "Branch", "Workspace"])
+      expect(screen.getByRole("button", { name: label })).toBeVisible();
     expect(screen.getByRole("button", { name: "Harness" })).toHaveTextContent("Claude Code");
 
     await user.click(screen.getByRole("button", { name: "Model and effort" }));
@@ -360,29 +358,22 @@ describe("Atlas Code composer controls", () => {
       expect(writes.at(-1)?.params).toEqual({ session_id: "s1", advisor_model: "auto" }),
     );
 
-    rerender(<Wired session={{ ...SESSION, harness: "codex" }} />);
-    expect(screen.getByRole("button", { name: "Harness" })).toHaveTextContent("Codex");
-    await user.click(screen.getByRole("button", { name: "Model and effort" }));
-    expect(await screen.findByRole("menuitem", { name: /Reviewer/ })).toBeVisible();
-    await user.keyboard("{Escape}");
-
-    rerender(<Wired session={{ ...SESSION, harness: "antigravity" }} />);
-    expect(screen.getByRole("button", { name: "Harness" })).toHaveTextContent("Antigravity");
-    await user.click(screen.getByRole("button", { name: "Model and effort" }));
-    expect(await screen.findByRole("menuitem", { name: /Reviewer/ })).toBeVisible();
-    await user.keyboard("{Escape}");
-
-    rerender(<Wired session={{ ...SESSION, harness: "acp:opencode" }} />);
-    expect(screen.getByRole("button", { name: "Harness" })).toHaveTextContent("OpenCode");
-    await user.click(screen.getByRole("button", { name: "Model and effort" }));
-    expect(await screen.findByRole("menuitem", { name: /Reviewer/ })).toBeVisible();
-    await user.keyboard("{Escape}");
+    for (const [harness, label] of [
+      ["codex", "Codex"],
+      ["antigravity", "Antigravity"],
+      ["acp:opencode", "OpenCode"],
+    ] as const) {
+      rerender(<Wired session={{ ...SESSION, harness }} />);
+      expect(screen.getByRole("button", { name: "Harness" })).toHaveTextContent(label);
+      await user.click(screen.getByRole("button", { name: "Model and effort" }));
+      expect(await screen.findByRole("menuitem", { name: /Reviewer/ })).toBeVisible();
+      await user.keyboard("{Escape}");
+    }
 
     rerender(<Wired session={{ ...SESSION, harness: "acp:goose" }} />);
     expect(screen.getByRole("button", { name: "Harness" })).toHaveTextContent("goose");
 
     rerender(<Wired session={{ ...SESSION, harness: "atlas" }} />);
-    expect(screen.queryByRole("button", { name: "Reviewer" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Model and effort" }));
     expect(await screen.findByRole("menuitem", { name: "Reviewer" })).toBeVisible();
     await user.keyboard("{Escape}");

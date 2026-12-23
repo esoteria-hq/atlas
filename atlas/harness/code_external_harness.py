@@ -7,11 +7,10 @@ bridging, and remote execution over WS `/device` (`code_external_remote`)."""
 from __future__ import annotations
 
 import asyncio
-import json
 import os
 import sqlite3
 from collections.abc import AsyncGenerator, Callable, Mapping
-from contextlib import suppress
+from contextlib import aclosing, suppress
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -22,6 +21,7 @@ from atlas.config_coding_agents import CodeHarnessDescriptor
 from atlas.files_computer import ENGINE_MACHINE_ID
 from atlas.harness import code_external_drivers as drv
 from atlas.harness import code_external_remote as ext_remote
+from atlas.harness import code_external_review as ext_review
 from atlas.harness import code_handover, code_run, events, plan_limit, plan_usage
 from atlas.harness.code_external_acp import AcpMcpServer, PermissionRequestEvent
 from atlas.harness.code_external_drivers import DriverEvent, DriverParser, TurnLaunchConfig
@@ -32,6 +32,10 @@ from atlas.harness.code_external_remote import (
     ExternalTurnDeps,
     JsonWriter,
     TurnRecorder,
+    close_stdin,
+    shutdown_process,
+    tell_stdin,
+    write_json_line,
 )
 from atlas.harness.code_program_json import JsonObject
 from atlas.harness.code_program_limits import refusal_of, takes_model
@@ -131,19 +135,20 @@ class _PumpContext:
     steered: bool = False
     awaiting_steer_cancel: bool = False
     pending_followup: str | None = None
+    steer_events: list[RunEvent] = field(default_factory=list[RunEvent])
     on_steer: ext_remote.SteerHandler | None = None
 
     def approval_target(self) -> ext_remote.ApprovalTarget:
         return ext_remote.ApprovalTarget(
-            connection=self.connection,
-            session_id=self.session_id,
-            task_id=self.task_id,
-            harness_name=self.harness_name,
-            device_id=self.device_id,
-            control=self.control,
-            now=lambda: self.clock().timestamp(),
-            card_desk=self.deps.card_desk,
-            timeout_s=self.deps.approval_timeout_s,
+            self.connection,
+            self.session_id,
+            self.task_id,
+            self.harness_name,
+            self.device_id,
+            self.control,
+            lambda: self.clock().timestamp(),
+            self.deps.card_desk,
+            self.deps.approval_timeout_s,
         )
 
 
@@ -182,49 +187,6 @@ def _validate_target(session: CodeSession) -> tuple[CodeHarnessDescriptor, Path,
     if not workspace.is_dir():
         return f"Workspace folder does not exist: {session.workspace_root}."
     return descriptor, binary, workspace
-
-
-async def _write_json_line(stdin: asyncio.StreamWriter | None, payload: JsonObject) -> None:
-    if stdin is None or stdin.is_closing():
-        return
-    encoded = (json.dumps(payload, separators=(",", ":"), ensure_ascii=False) + "\n").encode(
-        "utf-8"
-    )
-    with suppress(BrokenPipeError, ConnectionResetError, OSError):
-        stdin.write(encoded)
-        await stdin.drain()
-
-
-async def _tell(stdin: asyncio.StreamWriter | None, prompt: str) -> None:
-    """The whole prompt and nothing after it, as `echo prompt | program` gives it."""
-    assert stdin is not None
-    with suppress(BrokenPipeError, ConnectionResetError, OSError):
-        stdin.write(prompt.encode("utf-8"))
-        await stdin.drain()
-    _close_stdin(stdin)
-
-
-def _close_stdin(stdin: asyncio.StreamWriter | None) -> None:
-    if stdin is not None and not stdin.is_closing():
-        with suppress(OSError):
-            stdin.close()
-
-
-async def _shutdown_process(
-    proc: asyncio.subprocess.Process, family: process_families.Family
-) -> None:
-    if proc.returncode is not None:
-        family.stop()
-        return
-    family.terminate()
-    try:
-        await asyncio.wait_for(proc.wait(), timeout=_SHUTDOWN_GRACE_S)
-    except TimeoutError:
-        family.stop()
-        with suppress(OSError):
-            await proc.wait()
-    else:
-        family.stop()
 
 
 def _translate_event(event: DriverEvent, ctx: _PumpContext, now: float) -> RunEvent | None:
@@ -283,84 +245,113 @@ async def _handle_decoded_line(
     return out
 
 
+async def _stdout_ticks(
+    stdout: asyncio.StreamReader, *, poll_steer: bool
+) -> AsyncGenerator[bytes | None]:
+    """Yield lines from `stdout`, plus `None` ticks when polling for mid-turn steering."""
+    timeout = ext_remote.STEER_POLL_SLICE_S if poll_steer else None
+    while True:
+        try:
+            raw = await asyncio.wait_for(stdout.readline(), timeout=timeout)
+        except TimeoutError:
+            yield None
+            continue
+        if not raw:
+            return
+        yield raw
+
+
+async def _maybe_send_steer_cancel(
+    write: JsonWriter, parser: DriverParser, ctx: _PumpContext, deadline: float | None
+) -> float | None:
+    if ctx.awaiting_steer_cancel or not parser.can_steer() or not ctx.control.has_corrections:
+        return deadline
+    ctx.awaiting_steer_cancel = True
+    ctx.steered = True
+    for msg in parser.cancel_messages():
+        await write(msg)
+    now_t = asyncio.get_running_loop().time()  # real clock: a timeout
+    return now_t + ext_remote.STEER_CANCEL_GRACE_S
+
+
+def _steer_timed_out(ctx: _PumpContext, deadline: float | None) -> bool:
+    if not ctx.awaiting_steer_cancel or deadline is None:
+        return False
+    return asyncio.get_running_loop().time() >= deadline  # real clock: a timeout
+
+
+async def _handle_pump_cancel(
+    proc: asyncio.subprocess.Process, parser: DriverParser, ctx: _PumpContext
+) -> None:
+    ctx.interrupted = True
+    cancel_msgs = parser.cancel_messages()
+    for msg in cancel_msgs:
+        await write_json_line(proc.stdin, msg)
+    close_stdin(proc.stdin)
+    if cancel_msgs and proc.returncode is None:
+        with suppress(TimeoutError):
+            await asyncio.wait_for(proc.wait(), timeout=_CANCEL_GRACE_S)
+
+
+async def _process_pump_line(
+    write: JsonWriter, parser: DriverParser, ctx: _PumpContext, raw: bytes
+) -> tuple[list[RunEvent], bool, bool]:
+    """Process one stdout line; returns `(events, continued_steer, should_stop)`."""
+    text = raw.decode("utf-8", errors="replace").rstrip("\r\n")
+    out = await _handle_decoded_line(write, parser, ctx, text)
+    if ctx.done is None:
+        return out, False, False
+    continued = await _continue_after_done(write, parser, ctx)
+    out.extend(ctx.steer_events)
+    ctx.steer_events.clear()
+    if continued:
+        return out, True, False
+    return out, False, ctx.keep_stdin_open
+
+
 async def _pump_stdout(
     proc: asyncio.subprocess.Process,
     parser: DriverParser,
     ctx: _PumpContext,
 ) -> AsyncGenerator[RunEvent]:
     assert proc.stdout is not None
-    loop = asyncio.get_running_loop()
 
     async def _write(payload: JsonObject) -> None:
-        await _write_json_line(proc.stdin, payload)
+        await write_json_line(proc.stdin, payload)
 
-    stop_task = asyncio.create_task(ctx.control.stopped.wait())
-    read_task: asyncio.Task[bytes] | None = None
-    cancel_deadline: float | None = None
+    deadline: float | None = None
+    ticks = _stdout_ticks(proc.stdout, poll_steer=ctx.keep_stdin_open)
     try:
-        while True:
-            if ctx.control.stop_requested or ctx.control.stopped.is_set():
-                raise CallCancelled
-            if not ctx.awaiting_steer_cancel and parser.can_steer() and ctx.control.has_corrections:
-                ctx.awaiting_steer_cancel = True
-                ctx.steered = True
-                cancel_deadline = loop.time() + ext_remote.STEER_CANCEL_GRACE_S  # real clock
-                for msg in parser.cancel_messages():
-                    await _write(msg)
-            if read_task is None:
-                read_task = asyncio.create_task(proc.stdout.readline())
-            timeout = ext_remote.STEER_POLL_SLICE_S if ctx.keep_stdin_open else None
-            done, _ = await asyncio.wait(
-                {read_task, stop_task}, timeout=timeout, return_when=asyncio.FIRST_COMPLETED
-            )
-            if stop_task in done or ctx.control.stop_requested:
-                raise CallCancelled
-            if read_task not in done:
-                if (
-                    ctx.awaiting_steer_cancel
-                    and cancel_deadline is not None
-                    and loop.time() >= cancel_deadline
-                ):
-                    _close_stdin(proc.stdin)
-                    return
-                continue
-            raw, read_task = read_task.result(), None
-            if not raw:
-                return
-            text = raw.decode("utf-8", errors="replace").rstrip("\r\n")
-            for run_event in await _handle_decoded_line(_write, parser, ctx, text):
-                yield run_event
-            if ctx.done is None:
-                continue
-            wants_steer = (
-                ctx.awaiting_steer_cancel
-                or (ctx.keep_stdin_open and parser.can_steer() and ctx.control.has_corrections)
-            ) and not ctx.control.stop_requested
-            if wants_steer and ctx.on_steer is not None:
-                steer_events, continued = await ctx.on_steer(parser, _write)
-                for ev in steer_events:
+        async with aclosing(ctx.control.model_call(ticks)) as stream:
+            async for raw in stream:
+                deadline = await _maybe_send_steer_cancel(_write, parser, ctx, deadline)
+                if raw is None:
+                    if _steer_timed_out(ctx, deadline):
+                        close_stdin(proc.stdin)
+                        return
+                    continue
+                emitted, continued, stop_now = await _process_pump_line(_write, parser, ctx, raw)
+                for ev in emitted:
                     yield ev
                 if continued:
-                    cancel_deadline = None
-                    continue
-            if ctx.keep_stdin_open:
-                _close_stdin(proc.stdin)
-                return
+                    deadline = None
+                elif stop_now:
+                    close_stdin(proc.stdin)
+                    return
     except CallCancelled:
-        ctx.interrupted = True
-        cancel_msgs = parser.cancel_messages()
-        for msg in cancel_msgs:
-            await _write_json_line(proc.stdin, msg)
-        _close_stdin(proc.stdin)
-        if cancel_msgs and proc.returncode is None:
-            with suppress(TimeoutError):
-                await asyncio.wait_for(proc.wait(), timeout=_CANCEL_GRACE_S)
-    finally:
-        for task in (read_task, stop_task):
-            if task is not None and not task.done():
-                task.cancel()
-                with suppress(asyncio.CancelledError):
-                    await task
+        await _handle_pump_cancel(proc, parser, ctx)
+
+
+async def _continue_after_done(write: JsonWriter, parser: DriverParser, ctx: _PumpContext) -> bool:
+    wants_steer = (
+        ctx.awaiting_steer_cancel
+        or (ctx.keep_stdin_open and parser.can_steer() and ctx.control.has_corrections)
+    ) and not ctx.control.stop_requested
+    if not wants_steer or ctx.on_steer is None:
+        return False
+    steer_events, continued = await ctx.on_steer(parser, write)
+    ctx.steer_events.extend(steer_events)
+    return continued
 
 
 _MOST_SAID = 200
@@ -534,17 +525,17 @@ async def _run_program(
         return
     try:
         for initial in spec.initial_stdin:
-            await _write_json_line(proc.stdin, initial)
+            await write_json_line(proc.stdin, initial)
         if spec.told is not None:
-            await _tell(proc.stdin, spec.told)
+            await tell_stdin(proc.stdin, spec.told)
         async for event in _pump_stdout(proc, parser, ctx):
             yield event
         if not ctx.interrupted and proc.returncode is None:
             with suppress(TimeoutError):
                 await asyncio.wait_for(proc.wait(), timeout=_SHUTDOWN_GRACE_S)
     finally:
-        _close_stdin(proc.stdin)
-        await _shutdown_process(proc, family)
+        close_stdin(proc.stdin)
+        await shutdown_process(proc, family, grace_s=_SHUTDOWN_GRACE_S)
     yield _final_event(target.descriptor, ctx, proc.returncode)
 
 
@@ -656,6 +647,24 @@ def _new_ctx(req: _TurnRequest, harness_name: str, seen: int) -> _PumpContext:
     return ctx
 
 
+async def _take_followup(
+    req: _TurnRequest, ctx: _PumpContext, final: MessageComplete
+) -> tuple[list[RunEvent], str | None]:
+    has_waiting = ctx.pending_followup is not None or (
+        req.control.has_corrections and (final.status in {"complete", "interrupted"} or ctx.steered)
+    )
+    if req.control.stop_requested or not has_waiting:
+        return [], None
+    if ctx.recorder.has_content:
+        _persist_segment(req, ctx, interrupted=ctx.steered)
+    if ctx.pending_followup is not None:
+        return [], ctx.pending_followup
+    taken, prompt = await ext_remote.drain_external_corrections(
+        req.connection, req.session.session_id, req.task.id, req.control, now=req.clock()
+    )
+    return list(taken), prompt or None
+
+
 async def _run_with_resume(
     req: _TurnRequest,
     target: _LaunchTarget,
@@ -681,41 +690,25 @@ async def _run_with_resume(
                 req.connection, req.session.session_id, req.session.harness
             )
             continue
-        if not req.control.stop_requested and (
-            ctx.pending_followup is not None
-            or (
-                req.control.has_corrections
-                and (final.status in {"complete", "interrupted"} or ctx.steered)
-            )
-        ):
-            if ctx.recorder.has_content:
-                _persist_segment(req, ctx, interrupted=ctx.steered)
-            if ctx.pending_followup is not None:
-                prompt_override = ctx.pending_followup
-            else:
-                taken, prompt_override = await ext_remote.drain_external_corrections(
-                    req.connection,
-                    req.session.session_id,
-                    req.task.id,
-                    req.control,
-                    now=req.clock(),
-                )
-                for ev in taken:
-                    yield ev
-            if prompt_override:
-                continue
+        taken_events, next_prompt = await _take_followup(req, ctx, final)
+        for ev in taken_events:
+            yield ev
+        if next_prompt is not None:
+            prompt_override = next_prompt
+            continue
         break
     settled = await _finish_turn(req, ctx, final)
     if settled.status == "complete" and not req.control.stop_requested:
-        review_events, review_text = await ext_remote.run_external_advisor_review(
+        rev_target = ext_review.AdvisorReviewTarget(
             req.connection,
             req.session,
             req.task,
             req.control,
             req.deps,
-            harness_name=target.descriptor.name,
-            now=lambda: req.clock().timestamp(),
+            target.descriptor.name,
+            lambda: req.clock().timestamp(),
         )
+        review_events, review_text = await ext_review.run_external_advisor_review(rev_target)
         for ev in review_events:
             yield ev
         if review_text:

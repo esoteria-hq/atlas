@@ -251,6 +251,33 @@ def _unwrap_user_request(text: str) -> str:
     return match.group(1).strip() if match else text.strip()
 
 
+def _first_nonempty(rec: Mapping[str, Any], keys: tuple[str, ...]) -> str:
+    for key in keys:
+        if isinstance(val := rec.get(key), str) and val.strip():
+            return val.strip()
+    return ""
+
+
+def _extract_agy_msg(rec: Mapping[str, Any]) -> ChatMsg | None:
+    source, rtype, role = rec.get("source"), rec.get("type"), rec.get("role")
+    is_user = (
+        source == "USER_EXPLICIT"
+        or rtype == "USER_INPUT"
+        or (role == "user" and not rec.get("isMeta"))
+    )
+    if (
+        is_user
+        and (raw := _extract_text(rec.get("content") or rec.get("text")))
+        and (cleaned := _unwrap_user_request(raw))
+    ):
+        return ("user", cleaned[:_MAX_MESSAGE_CHARS])
+    if (rtype == "PLANNER_RESPONSE" or role in ("assistant", "model")) and (
+        raw := _extract_text(rec.get("content") or rec.get("response") or rec.get("text"))
+    ):
+        return ("assistant", raw[:_MAX_MESSAGE_CHARS])
+    return None
+
+
 def _parse_antigravity_jsonl(path: Path, existing_ids: frozenset[str]) -> ScannedChat | None:
     records = _read_jsonl(path)
     if not records:
@@ -261,33 +288,16 @@ def _parse_antigravity_jsonl(path: Path, existing_ids: frozenset[str]) -> Scanne
     raw_id, cwd, latest_ts = default_id, "", None
     messages: list[ChatMsg] = []
     for rec in records:
-        for key in ("conversationId", "sessionId", "conversation_id"):
-            if isinstance(sid := rec.get(key), str) and sid.strip():
-                raw_id = sid.strip()
-                break
+        if sid := _first_nonempty(rec, ("conversationId", "sessionId", "conversation_id")):
+            raw_id = sid
         if not cwd:
-            for key in ("cwd", "workspace_root", "workspaceRoot", "working_directory"):
-                if isinstance(rcwd := rec.get(key), str) and rcwd.strip():
-                    cwd = rcwd.strip()
-                    break
+            cwd = _first_nonempty(
+                rec, ("cwd", "workspace_root", "workspaceRoot", "working_directory")
+            )
         if (ts := _parse_ts(rec.get("created_at") or rec.get("timestamp"))) is not None:
             latest_ts = ts if latest_ts is None else max(latest_ts, ts)
-        source, rtype, role = rec.get("source"), rec.get("type"), rec.get("role")
-        is_user = (
-            source == "USER_EXPLICIT"
-            or rtype == "USER_INPUT"
-            or (role == "user" and not rec.get("isMeta"))
-        )
-        if (
-            is_user
-            and (raw := _extract_text(rec.get("content") or rec.get("text")))
-            and (cleaned := _unwrap_user_request(raw))
-        ):
-            messages.append(("user", cleaned[:_MAX_MESSAGE_CHARS]))
-        elif (rtype == "PLANNER_RESPONSE" or role in ("assistant", "model")) and (
-            raw := _extract_text(rec.get("content") or rec.get("response") or rec.get("text"))
-        ):
-            messages.append(("assistant", raw[:_MAX_MESSAGE_CHARS]))
+        if msg := _extract_agy_msg(rec):
+            messages.append(msg)
     return _finalize_chat("antigravity", path, messages, (raw_id, "", cwd, latest_ts), existing_ids)
 
 
@@ -339,13 +349,16 @@ def _bounded_dirs(root: Path) -> list[Path]:
 
 def _antigravity_candidates(home: Path) -> list[tuple[float, CodeImportSource, Path]]:
     found: list[tuple[float, CodeImportSource, Path]] = []
-    brain_roots: list[Path] = []
-    for sess_dir in _bounded_dirs(home / ".orca/agy-sessions"):
-        if (brain := sess_dir / "brain").is_dir() and not brain.is_symlink():
-            brain_roots.append(brain)
-    for rel in (".gemini/antigravity-cli/brain", ".gemini/antigravity/brain"):
-        if (brain := home / rel).is_dir() and not brain.is_symlink():
-            brain_roots.append(brain)
+    brain_roots = [
+        brain
+        for sess_dir in _bounded_dirs(home / ".orca/agy-sessions")
+        if (brain := sess_dir / "brain").is_dir() and not brain.is_symlink()
+    ]
+    brain_roots.extend(
+        brain
+        for rel in (".gemini/antigravity-cli/brain", ".gemini/antigravity/brain")
+        if (brain := home / rel).is_dir() and not brain.is_symlink()
+    )
     for brain in brain_roots:
         for conv in _bounded_dirs(brain):
             cand = conv / ".system_generated/logs/transcript.jsonl"
@@ -370,26 +383,44 @@ def _antigravity_candidates(home: Path) -> list[tuple[float, CodeImportSource, P
     return found
 
 
+def _walk_jsonl_candidates(
+    source: CodeImportSource, root: Path
+) -> list[tuple[float, CodeImportSource, Path]]:
+    if not root.is_dir():
+        return []
+    found: list[tuple[float, CodeImportSource, Path]] = []
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+        dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
+        for fname in filenames:
+            if fname.endswith(".jsonl"):
+                full = Path(dirpath) / fname
+                with contextlib.suppress(OSError):
+                    if not full.is_symlink():
+                        found.append((full.stat().st_mtime, source, full))
+    return found
+
+
+def _parse_chat_file(
+    source: CodeImportSource, path: Path, existing_ids: frozenset[str]
+) -> ScannedChat | None:
+    if source == "claude":
+        return _parse_claude_jsonl(path, existing_ids)
+    if source == "codex":
+        return _parse_codex_jsonl(path, existing_ids)
+    if path.suffix == ".json":
+        return _parse_gemini_json(path, existing_ids)
+    return _parse_antigravity_jsonl(path, existing_ids)
+
+
 def scan_chats(
     existing_ids: frozenset[str], *, home: Path, source_filter: CodeImportSourceFilter
 ) -> tuple[ScannedChat, ...]:
     """Scan local Claude Code, Codex, and Antigravity / Gemini CLI chat logs safely."""
     candidates: list[tuple[float, CodeImportSource, Path]] = []
-    for src, root in (
-        ("claude", home / ".claude/projects"),
-        ("codex", home / ".codex/sessions"),
-    ):
-        source = cast(CodeImportSource, src)
-        if source_filter not in ("all", source) or not root.is_dir():
-            continue
-        for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
-            dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
-            for fname in filenames:
-                if fname.endswith(".jsonl"):
-                    full = Path(dirpath) / fname
-                    with contextlib.suppress(OSError):
-                        if not full.is_symlink():
-                            candidates.append((full.stat().st_mtime, source, full))
+    if source_filter in ("all", "claude"):
+        candidates.extend(_walk_jsonl_candidates("claude", home / ".claude/projects"))
+    if source_filter in ("all", "codex"):
+        candidates.extend(_walk_jsonl_candidates("codex", home / ".codex/sessions"))
     if source_filter in ("all", "antigravity"):
         candidates.extend(_antigravity_candidates(home))
     candidates.sort(key=lambda e: e[0], reverse=True)
@@ -397,16 +428,7 @@ def scan_chats(
     chats: list[ScannedChat] = []
     seen_ids: set[str] = set()
     for _, source, path in candidates[:_MAX_CHAT_FILES]:
-        if source == "claude":
-            parsed = _parse_claude_jsonl(path, existing_ids)
-        elif source == "codex":
-            parsed = _parse_codex_jsonl(path, existing_ids)
-        else:
-            parsed = (
-                _parse_gemini_json(path, existing_ids)
-                if path.suffix == ".json"
-                else _parse_antigravity_jsonl(path, existing_ids)
-            )
+        parsed = _parse_chat_file(source, path, existing_ids)
         if parsed is None or parsed.external_id in seen_ids:
             continue
         seen_ids.add(parsed.external_id)

@@ -40,7 +40,9 @@ from atlas.store import code_program_sessions, code_sessions, custom_mcp, sessio
 from atlas.store.code_sessions import CodeSession
 from atlas.store.db import transaction
 from atlas.store.sessions import Message
-from atlas.tools.code_skills import _parse_frontmatter  # pyright: ignore[reportPrivateUsage]
+from atlas.tools.code_skills import (
+    _parse_frontmatter,  # pyright: ignore[reportPrivateUsage] - reuses shared SKILL.md parser
+)
 
 _MAX_SKILL_FILES = 64
 _MAX_SKILL_BYTES = 8 * 1024 * 1024
@@ -446,23 +448,27 @@ def _should_preserve_harness(params: CodeImportApplyParams, chats: Sequence[Scan
     return len({c.item.source for c in selected}) == 1
 
 
+@dataclass(frozen=True)
+class _ChatImportOptions:
+    now: float
+    fallback_workspace: Path | None
+    home: Path
+    preserve_harness: bool
+
+
 def _import_one_chat(
     database: sqlite3.Connection,
     entry: ScannedChat,
-    *,
-    now: float,
-    fallback_workspace: Path | None,
-    home: Path,
-    preserve_harness: bool,
+    opts: _ChatImportOptions,
 ) -> str | None:
     if entry.external_id in read_existing_state(database).chat_ids:
         return None
     fallback = (
-        str(fallback_workspace.resolve())
-        if fallback_workspace and fallback_workspace.is_dir()
+        str(opts.fallback_workspace.resolve())
+        if opts.fallback_workspace and opts.fallback_workspace.is_dir()
         else ""
     )
-    chosen = entry.item.workspace_root or fallback or str(home.resolve())
+    chosen = entry.item.workspace_root or fallback or str(opts.home.resolve())
     try:
         ident = workspace_identity(chosen)
         ws_root, branch, repo = ident.root, ident.branch, ident.repo
@@ -470,7 +476,7 @@ def _import_one_chat(
         ws_root, branch, repo = chosen, "", Path(chosen).name
     session_id = uuid.uuid4().hex
     model = config.language_model().model
-    base_time = entry.item.updated_at if entry.item.updated_at > 0 else now
+    base_time = entry.item.updated_at if entry.item.updated_at > 0 else opts.now
     upstream_harness = _HARNESS_OF[entry.item.source]
     with transaction(database):
         sessions.create_session(
@@ -492,12 +498,14 @@ def _import_one_chat(
                 branch=branch,
                 repo=repo,
                 approval_mode="ask",
-                harness=upstream_harness if preserve_harness else ATLAS,
-                updated_at=now,
+                harness=upstream_harness if opts.preserve_harness else ATLAS,
+                updated_at=opts.now,
             ),
         )
         kept = entry.external_id.split(":", 2)[2]
-        code_program_sessions.keep_imported(database, session_id, upstream_harness, kept, now=now)
+        code_program_sessions.keep_imported(
+            database, session_id, upstream_harness, kept, now=opts.now
+        )
     return session_id
 
 
@@ -557,18 +565,14 @@ def apply_scanned_import(
         lambda e: _import_one_skill(e, skills_dest=snapshot.skills_dest),
         import_all=all_flag,
     )
+    chat_opts = _ChatImportOptions(
+        now=now, fallback_workspace=fb, home=snapshot.home, preserve_harness=preserve
+    )
     ic, sc, sids, ec = _run_batch(
         "chat",
         snapshot.chats,
         params.chat_ids,
-        lambda e: _import_one_chat(
-            database,
-            e,
-            now=now,
-            fallback_workspace=fb,
-            home=snapshot.home,
-            preserve_harness=preserve,
-        ),
+        lambda e: _import_one_chat(database, e, chat_opts),
         import_all=all_flag,
     )
     return CodeImportApplyResult(

@@ -90,7 +90,7 @@ function ReviewerSection({
   suggestedAdvisor: string | null;
   reviewerModels: readonly CodeModelChoice[];
   writerFamily: CodeModelFamily | null;
-  reviewerNote?: string;
+  reviewerNote?: string | undefined;
   onUpdate: (patch: CodeSessionPatch) => void;
   close: () => void;
 }) {
@@ -207,7 +207,7 @@ export function ModelEffortPicker({
 }: {
   codeSession: CodeSessionView;
   showReviewer: boolean;
-  reviewerNote?: string;
+  reviewerNote?: string | undefined;
   onUpdate: (patch: CodeSessionPatch) => void;
 }) {
   const [open, setOpen] = useState(false);

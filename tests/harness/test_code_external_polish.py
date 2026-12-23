@@ -381,6 +381,49 @@ async def test_codex_drains_queued_corrections_into_resumed_followup_turn(
     assert logged[1]["prompt"] == "Also update README"
 
 
+class _DirectNodeLine:
+    def __init__(self, dispatcher: NodeDispatcher) -> None:
+        self._dispatcher = dispatcher
+
+    async def ask(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
+        return await self._dispatcher.dispatch(method, params)
+
+
+def _remote_claude_queue_script(log_path: Path) -> str:
+    return "\n".join(
+        [
+            "import json, sys, time",
+            "prompt = sys.stdin.read()",
+            f'with open({str(log_path)!r}, "a", encoding="utf-8") as fh:',
+            '    fh.write(json.dumps({"argv": sys.argv[1:], "prompt": prompt}) + "\\n")',
+            'print(json.dumps({"type": "system", "subtype": "init", '
+            '"session_id": "rcl-1"}), flush=True)',
+            'text = "Remote followup." if "--resume" in sys.argv else "Remote first."',
+            'ev = {"type": "content_block_delta", "delta": {"type": "text_delta", "text": text}}',
+            'print(json.dumps({"type": "stream_event", "event": ev}), flush=True)',
+            'if "--resume" not in sys.argv:',
+            "    time.sleep(0.15)",
+            'print(json.dumps({"type": "result", "subtype": "success", "session_id": "rcl-1",',
+            '      "is_error": False, "result": text}), flush=True)',
+        ]
+    )
+
+
+async def _run_and_steer(
+    agent: Agent, session_id: str, prompt: str, trigger_text: str, correction_text: str
+) -> list[RunEvent]:
+    run = agent.run(session_id, prompt, trigger="chat", toolset="code", surface="code")
+    seen: list[RunEvent] = []
+    corr = None
+    async for ev in run.events:
+        seen.append(ev)
+        if isinstance(ev, MessageDelta) and trigger_text in ev.text and corr is None:
+            corr = run.control.correct(correction_text)
+    assert corr is not None
+    await asyncio.wait_for(corr.taken, timeout=2.0)
+    return seen
+
+
 async def test_remote_node_acp_steering_and_claude_followup_queuing(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -388,39 +431,18 @@ async def test_remote_node_acp_steering_and_claude_followup_queuing(
     _init_git_repo(repo)
     acp_log = tmp_path / "remote_acp_steer.jsonl"
     claude_log = tmp_path / "remote_claude_queue.jsonl"
-    acp_cli = _write_mock_cli(tmp_path / "mock-r-agy", _steerable_acp_script(acp_log))
-    claude_cli = _write_mock_cli(
-        tmp_path / "mock-r-claude",
-        "\n".join(
-            [
-                "import json, sys, time",
-                "prompt = sys.stdin.read()",
-                f'with open({str(claude_log)!r}, "a", encoding="utf-8") as fh:',
-                '    fh.write(json.dumps({"argv": sys.argv[1:], "prompt": prompt}) + "\\n")',
-                'print(json.dumps({"type": "system", "subtype": "init", '
-                '"session_id": "rcl-1"}), flush=True)',
-                'text = "Remote followup." if "--resume" in sys.argv else "Remote first."',
-                'ev = {"type": "content_block_delta", '
-                '"delta": {"type": "text_delta", "text": text}}',
-                'print(json.dumps({"type": "stream_event", "event": ev}), flush=True)',
-                'if "--resume" not in sys.argv:',
-                "    time.sleep(0.15)",
-                'print(json.dumps({"type": "result", "subtype": "success", "session_id": "rcl-1",',
-                '      "is_error": False, "result": text}), flush=True)',
-            ]
+    bins = {
+        "agy": _write_mock_cli(tmp_path / "mock-r-agy", _steerable_acp_script(acp_log)),
+        "claude": _write_mock_cli(
+            tmp_path / "mock-r-claude", _remote_claude_queue_script(claude_log)
         ),
-    )
-    bins = {"agy": acp_cli, "claude": claude_cli}
+    }
 
     def _find_remote(cmd: str) -> Path | None:
         return bins.get(cmd)
 
     monkeypatch.setattr(config_coding_agents, "find_code_harness_binary", _find_remote)
     dispatcher = NodeDispatcher(root=tmp_path)
-
-    class _DirectNodeLine:
-        async def ask(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
-            return await dispatcher.dispatch(method, params)
 
     with closing(connect()) as conn:
         devices = Devices(conn, clock=lambda: NOW)
@@ -429,7 +451,7 @@ async def test_remote_node_acp_steering_and_claude_followup_queuing(
             name="Remote Box",
             platform="linux",
             connectors=("mac_commands",),
-            line=_DirectNodeLine(),
+            line=_DirectNodeLine(dispatcher),
             kind="node",
         )
         _setup_session(
@@ -457,30 +479,12 @@ async def test_remote_node_acp_steering_and_claude_followup_queuing(
             devices=devices,
         )
 
-        # Remote ACP live steering in same session.
-        run1 = agent.run(
-            "s-r-acp-steer", "Build v1", trigger="chat", toolset="code", surface="code"
+        seen1 = await _run_and_steer(
+            agent, "s-r-acp-steer", "Build v1", "Working on v1", "Switch to v2"
         )
-        seen1: list[RunEvent] = []
-        corr1 = None
-        async for ev in run1.events:
-            seen1.append(ev)
-            if isinstance(ev, MessageDelta) and "Working on v1" in ev.text and corr1 is None:
-                corr1 = run1.control.correct("Switch to v2")
-        assert corr1 is not None
-        await asyncio.wait_for(corr1.taken, timeout=2.0)
         assert next(e for e in seen1 if isinstance(e, MessageComplete)).status == "complete"
 
-        # Remote Claude follow-up queuing.
-        run2 = agent.run("s-r-cl-queue", "First", trigger="chat", toolset="code", surface="code")
-        seen2: list[RunEvent] = []
-        corr2 = None
-        async for ev in run2.events:
-            seen2.append(ev)
-            if isinstance(ev, MessageDelta) and "Remote first." in ev.text and corr2 is None:
-                corr2 = run2.control.correct("Second")
-        assert corr2 is not None
-        await asyncio.wait_for(corr2.taken, timeout=2.0)
+        seen2 = await _run_and_steer(agent, "s-r-cl-queue", "First", "Remote first.", "Second")
         assert next(e for e in seen2 if isinstance(e, MessageComplete)).status == "complete"
 
         await agent.aclose()

@@ -6,25 +6,23 @@ from __future__ import annotations
 import asyncio
 import json
 import sqlite3
-from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Protocol, cast
 
+from atlas import process_families
 from atlas.card_kinds import AUTO_REVIEW_CARD
 from atlas.config import calendar_timezone
 from atlas.config_coding_agents import CodeHarnessDescriptor
-from atlas.files_computer import ENGINE_MACHINE_ID
-from atlas.harness import code_advisor, sent_pictures
 from atlas.harness import code_external_acp as acp
 from atlas.harness import code_external_drivers as drv
-from atlas.harness import events as ev
+from atlas.harness import sent_pictures
 from atlas.harness.code_advisor import CodeAdvisorCallable
 from atlas.harness.code_external_acp import AcpMcpServer, PermissionRequestEvent
 from atlas.harness.code_external_drivers import DriverParser, TurnLaunchConfig
 from atlas.harness.code_program_json import JsonObject
-from atlas.harness.code_step_detail import extract_code_detail
 from atlas.harness.control import (
     ENDED_FIRST,
     CallCancelled,
@@ -34,24 +32,16 @@ from atlas.harness.control import (
 )
 from atlas.harness.events import CorrectionTaken, MessageComplete, RunEvent
 from atlas.harness.rep_time import api_content
-from atlas.store import (
-    approvals,
-    auto_review_blocks,
-    code_program_sessions,
-    code_sessions,
-    custom_mcp,
-    tasks,
-)
+from atlas.store import approvals, auto_review_blocks, code_sessions, custom_mcp, tasks
 from atlas.store.auto_review_blocks import RETRIED_IN_ITS_RUN_KEY
-from atlas.store.code_sessions import CodeSession
 from atlas.store.db import subscribe, transaction
 from atlas.store.sessions import DisplayMetadata, Message, ToolCall, add_message
-from atlas.tools.registry import CardDesk, CodeAdvisorReply, DeviceLine, ProviderAccess
-from atlas.tools.registry import code_checkpoints as _code_checkpoints
+from atlas.tools.registry import CardDesk, DeviceLine
 
 DEFAULT_APPROVAL_TIMEOUT_S = 300.0
 _APPROVAL_WAIT_SLICE_S = 0.05
 STEER_POLL_SLICE_S = 0.05
+_REMOTE_STEER_POLL_S = 0.15
 STEER_CANCEL_GRACE_S = 1.0
 _REMOTE_START_TIMEOUT_S = 30.0
 _REMOTE_POLL_WAIT_S = 15.0
@@ -77,6 +67,49 @@ class _McpCapableDesk(Protocol):
     async def load_mcp_servers(
         self, database: sqlite3.Connection, *, now: float, include_stdio: bool
     ) -> tuple[AcpMcpServer, ...]: ...
+
+
+async def write_json_line(stdin: asyncio.StreamWriter | None, payload: JsonObject) -> None:
+    if stdin is None or stdin.is_closing():
+        return
+    encoded = (json.dumps(payload, separators=(",", ":"), ensure_ascii=False) + "\n").encode(
+        "utf-8"
+    )
+    with suppress(BrokenPipeError, ConnectionResetError, OSError):
+        stdin.write(encoded)
+        await stdin.drain()
+
+
+def close_stdin(stdin: asyncio.StreamWriter | None) -> None:
+    if stdin is not None and not stdin.is_closing():
+        with suppress(OSError):
+            stdin.close()
+
+
+async def tell_stdin(stdin: asyncio.StreamWriter | None, prompt: str) -> None:
+    """The whole prompt and nothing after it, as `echo prompt | program` gives it."""
+    assert stdin is not None
+    with suppress(BrokenPipeError, ConnectionResetError, OSError):
+        stdin.write(prompt.encode("utf-8"))
+        await stdin.drain()
+    close_stdin(stdin)
+
+
+async def shutdown_process(
+    proc: asyncio.subprocess.Process, family: process_families.Family, *, grace_s: float
+) -> None:
+    if proc.returncode is not None:
+        family.stop()
+        return
+    family.terminate()
+    try:
+        await asyncio.wait_for(proc.wait(), timeout=grace_s)
+    except TimeoutError:
+        family.stop()
+        with suppress(OSError):
+            await proc.wait()
+    else:
+        family.stop()
 
 
 @dataclass
@@ -175,10 +208,40 @@ class ExternalTurnDeps:
 
     devices: DeviceLine | None = None
     card_desk: CardDesk | None = None
-    providers: ProviderAccess | None = None
     approval_timeout_s: float = DEFAULT_APPROVAL_TIMEOUT_S
     load_mcp_servers: McpServerLoader | None = None
     ask_advisor: CodeAdvisorCallable | None = None
+
+
+def _store_one_correction(
+    connection: sqlite3.Connection,
+    session_id: str,
+    task_id: str,
+    correction: Correction,
+    *,
+    now: datetime,
+) -> tuple[Correction, int]:
+    with transaction(connection):
+        prepared = (
+            replace(correction, told=correction.prepare())
+            if correction.prepare is not None
+            else correction
+        )
+        sent_text = prepared.told or prepared.text
+        msg = Message(
+            "user",
+            prepared.text,
+            api_content=api_content(
+                sent_text, now=now, zone=None, calendar_zone=calendar_timezone()
+            ),
+            display_metadata=DisplayMetadata(out_of_band=True),
+        )
+        message_id = add_message(connection, session_id, msg, now=now.timestamp(), task_id=task_id)
+        if correction.on_recorded is not None:
+            correction.on_recorded(message_id)
+    if correction.pictures:
+        sent_pictures.remember(session_id, message_id, correction.pictures)
+    return prepared, message_id
 
 
 async def drain_external_corrections(
@@ -194,29 +257,11 @@ async def drain_external_corrections(
     if not corrections:
         return [], ""
     accepted: list[tuple[Correction, int]] = []
-    cal_zone = calendar_timezone()
     for index, correction in enumerate(corrections):
         try:
-            with transaction(connection):
-                prepared = (
-                    replace(correction, told=correction.prepare())
-                    if correction.prepare is not None
-                    else correction
-                )
-                sent_text = prepared.told or prepared.text
-                msg = Message(
-                    "user",
-                    prepared.text,
-                    api_content=api_content(sent_text, now=now, zone=None, calendar_zone=cal_zone),
-                    display_metadata=DisplayMetadata(out_of_band=True),
-                )
-                message_id = add_message(
-                    connection, session_id, msg, now=now.timestamp(), task_id=task_id
-                )
-                if correction.on_recorded is not None:
-                    correction.on_recorded(message_id)
-            if correction.pictures:
-                sent_pictures.remember(session_id, message_id, correction.pictures)
+            prepared, message_id = _store_one_correction(
+                connection, session_id, task_id, correction, now=now
+            )
         except CorrectionRefused as refused:
             if not correction.taken.done():
                 correction.taken.set_exception(refused)
@@ -483,12 +528,12 @@ class RemoteRunRequest:
 
 
 async def _poll_remote_batch(
-    req: RemoteRunRequest, job_id: str, cursor: int
+    req: RemoteRunRequest, job_id: str, cursor: int, *, wait_s: float = _REMOTE_POLL_WAIT_S
 ) -> tuple[list[str], int, bool, int | None]:
     polled = await req.devices.ask(
         "mac_commands",
         "code.external_poll",
-        {"job_id": job_id, "cursor": cursor, "seconds": _REMOTE_POLL_WAIT_S},
+        {"job_id": job_id, "cursor": cursor, "seconds": wait_s},
         within_s=_REMOTE_POLL_RPC_TIMEOUT_S,
         device_id=req.device_id,
         changes=False,
@@ -583,9 +628,7 @@ async def _handle_remote_lines(
             steer_events, continued = await req.on_steer(parser, writer)
             out.extend(steer_events)
             if continued:
-                req.state.done = False
-                req.state.awaiting_steer_cancel = False
-                req.state.steered = False
+                req.state.done = req.state.awaiting_steer_cancel = req.state.steered = False
                 continue
         if req.state.keep_stdin_open:
             await _close_remote_stdin(req, job_id)
@@ -603,45 +646,33 @@ async def _poll_with_steer(
     if not req.state.keep_stdin_open:
         return await _poll_remote_batch(req, job_id, cursor)
     loop = asyncio.get_running_loop()
-    poll_task = asyncio.create_task(_poll_remote_batch(req, job_id, cursor))
-    stop_task = asyncio.create_task(req.control.stopped.wait())
-    cancel_deadline: float | None = (
-        loop.time() + STEER_CANCEL_GRACE_S if req.state.awaiting_steer_cancel else None
-    )
-    try:
-        while True:
-            if (
-                not req.state.awaiting_steer_cancel
-                and parser.can_steer()
-                and req.control.has_corrections
-                and not _stop_signalled(req.control)
-            ):
-                req.state.awaiting_steer_cancel = True
-                req.state.steered = True
-                cancel_deadline = loop.time() + STEER_CANCEL_GRACE_S  # real clock: cancel grace
-                for msg in parser.cancel_messages():
-                    await writer(msg)
-            done, _ = await asyncio.wait(
-                {poll_task, stop_task},
-                timeout=STEER_POLL_SLICE_S,
-                return_when=asyncio.FIRST_COMPLETED,
-            )
-            if stop_task in done or _stop_signalled(req.control):
-                raise CallCancelled
-            if poll_task in done:
-                return poll_task.result()
-            if (
-                req.state.awaiting_steer_cancel
-                and cancel_deadline is not None
-                and loop.time() >= cancel_deadline
-            ):
-                return None
-    finally:
-        for task in (poll_task, stop_task):
-            if not task.done():
-                task.cancel()
-                with suppress(asyncio.CancelledError):
-                    await task
+    cancel_deadline: float | None = None
+    if req.state.awaiting_steer_cancel:
+        cancel_deadline = loop.time() + STEER_CANCEL_GRACE_S  # real clock: a timeout
+    while not _stop_signalled(req.control):
+        if (
+            not req.state.awaiting_steer_cancel
+            and parser.can_steer()
+            and req.control.has_corrections
+        ):
+            req.state.awaiting_steer_cancel = True
+            req.state.steered = True
+            cancel_deadline = loop.time() + STEER_CANCEL_GRACE_S  # real clock: a timeout
+            for msg in parser.cancel_messages():
+                await writer(msg)
+        lines, next_cursor, running, exit_code = await _poll_remote_batch(
+            req, job_id, cursor, wait_s=_REMOTE_STEER_POLL_S
+        )
+        if lines or not running:
+            return lines, next_cursor, running, exit_code
+        if (
+            req.state.awaiting_steer_cancel
+            and cancel_deadline is not None
+            and loop.time() >= cancel_deadline  # real clock: a timeout
+        ):
+            return None
+        cursor = next_cursor
+    raise CallCancelled
 
 
 async def run_remote_program(req: RemoteRunRequest) -> AsyncGenerator[RunEvent]:
@@ -686,109 +717,3 @@ async def run_remote_program(req: RemoteRunRequest) -> AsyncGenerator[RunEvent]:
         if running or req.state.interrupted or req.state.keep_stdin_open:
             await _stop_remote_job(req.devices, req.device_id, job_id, cancel_lines)
     yield req.build_final(req.descriptor, exit_code)
-
-
-async def _workspace_has_diff(session: CodeSession, deps: ExternalTurnDeps) -> bool:
-    if not session.workspace_root:
-        return False
-    if session.device_id is None or session.device_id == ENGINE_MACHINE_ID:
-        snap = await asyncio.to_thread(
-            _code_checkpoints.workspace_diff_snapshot,
-            session.workspace_root,
-            max_diff_chars=code_advisor.MAX_DIFF_CHARS,
-        )
-        return snap is not None and bool(snap.diff.strip())
-    if deps.devices is None:
-        return False
-    try:
-        answered = await deps.devices.ask(
-            "mac_commands",
-            "code.diff_snapshot",
-            {"workspace": session.workspace_root, "max_diff_chars": code_advisor.MAX_DIFF_CHARS},
-            within_s=15.0,
-            device_id=session.device_id,
-        )
-    except Exception:  # noqa: BLE001 - best-effort diff probe never blocks turn completion
-        return False
-    raw = getattr(answered, "result", answered)
-    return isinstance(raw, Mapping) and bool(
-        str(cast(Mapping[str, object], raw).get("diff") or "").strip()
-    )
-
-
-def _is_advisor_unavailable(guidance: str) -> bool:
-    low = guidance.strip().lower()
-    return not low or low.startswith(
-        ("codeadvisor could not", "codeadvisor is currently unavailable")
-    )
-
-
-async def run_external_advisor_review(
-    connection: sqlite3.Connection,
-    session: CodeSession,
-    task: tasks.Task,
-    control: RunControl,
-    deps: ExternalTurnDeps,
-    *,
-    harness_name: str,
-    now: Callable[[], float],
-) -> tuple[list[RunEvent], str]:
-    """Run an optional read-only Fusion `CodeAdvisor` verify pass over external workspace diffs."""
-    current = code_sessions.get(connection, session.session_id) or session
-    cfg = (current.advisor_model or "").strip()
-    if not cfg or cfg.lower() == "off" or deps.ask_advisor is None or _stop_signalled(control):
-        return [], ""
-    if not await _workspace_has_diff(current, deps) or _stop_signalled(control):
-        return [], ""
-    question = (
-        f"Review the working-tree diff produced by {harness_name} against the user's request."
-    )
-    call_id, args = f"ext-advisor-{task.id[:8]}", {"phase": "verify", "question": question}
-    out: list[RunEvent] = [ev.ToolStart(call_id, "CodeAdvisor", args, at=now())]
-    try:
-        raw_reply = await deps.ask_advisor(
-            question, context_note=f"External harness: {harness_name}", phase="verify"
-        )
-    except Exception:  # noqa: BLE001 - reviewer failure must not fail a completed external turn
-        out.append(ev.ToolComplete(call_id, "CodeAdvisor", False, "Reviewer unavailable", at=now()))
-        return out, ""
-    if isinstance(raw_reply, CodeAdvisorReply):
-        guidance, model, effort, cross = (
-            raw_reply.guidance.strip(),
-            raw_reply.model,
-            raw_reply.effort,
-            raw_reply.cross_family,
-        )
-    else:
-        guidance, model, effort, cross = str(raw_reply).strip(), "", "", False
-    if _is_advisor_unavailable(guidance):
-        out.append(ev.ToolComplete(call_id, "CodeAdvisor", False, "Reviewer unavailable", at=now()))
-        return out, ""
-    meta = {
-        "guidance": guidance,
-        "model": model,
-        "effort": effort,
-        "phase": "verify",
-        "cross_family": cross,
-    }
-    stored = json.dumps(meta, ensure_ascii=False)
-    detail, label = extract_code_detail("CodeAdvisor", stored), model or "Fusion"
-    summary, done_at = f"Reviewed diff ({label})", now()
-    review_text = f"\n\n**Reviewer ({label})**\n{guidance}"
-    out.extend(
-        [
-            ev.ToolComplete(call_id, "CodeAdvisor", True, summary, at=done_at, detail=detail),
-            ev.MessageDelta(review_text),
-        ]
-    )
-    rec = TurnRecorder()
-    rec.add_tool_begin(drv.ToolBeginEvent(call_id, "CodeAdvisor", args))
-    rec.add_tool_end(
-        drv.ToolEndEvent(call_id, "CodeAdvisor", True, summary, detail=detail, stored_output=stored)
-    )
-    rec.add_text(review_text.lstrip("\n"))
-    rec.persist(connection, task, now=done_at, interrupted=False)
-    code_program_sessions.read_everything(
-        connection, current.session_id, current.harness, now=done_at
-    )
-    return out, review_text
