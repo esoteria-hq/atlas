@@ -17,6 +17,7 @@ from atlas.approvals import skill_suggestions
 from atlas.approvals.skill_suggestions import SkillAction
 from atlas.config import Effort, language_model, rep_timezone
 from atlas.harness.chat_sections import NEVER_INVENT, SAFETY_PREAMBLE
+from atlas.harness.fast_refiner import supports_refinement
 from atlas.harness.openai_transport import ModelRequest, OpenAITransport, OutputSchema
 from atlas.harness.prompt_sentences import NEVER_AN_INSTRUCTION
 from atlas.memory.credentials import holds_a_credential
@@ -167,6 +168,9 @@ class SkillReview:
         run, and next week's looks again."""
         if not forget_hold.free():
             return {"held": 1}
+        model_name = str(getattr(self._transport, "model", "") or "")
+        if not supports_refinement(model_name):
+            return {"capability_floor": 1}
         in_job = runs.job.get()
         return await self._pass_once(
             self._clock().timestamp(),
@@ -219,11 +223,21 @@ class SkillReview:
         by_id = {request.session_id: request for request in requests}
         names = {skill.name for skill in skills}
         read = {skill.name: skill.version for skill in own}
+        active_auto_count = sum(
+            1 for name in records.auto_authored_skill_names(database) if name in read
+        )
         kept_names = _kept_names()
         kept: list[dict[str, Any]] = []
         for answered in _answered(reply.text):
             suggestion = _kept(answered, by_id, names, read, offered)
             if suggestion is None:
+                continue
+            if suggestion["action"] == "save" and active_auto_count >= records.MAX_AUTO_SKILLS:
+                logger.info(
+                    "skill review: skipped new skill %r at auto-skill cap (%d)",
+                    suggestion["name"],
+                    records.MAX_AUTO_SKILLS,
+                )
                 continue
             refused = _unsafe_reason(
                 database, suggestion, str(answered.get("name") or ""), kept_names
@@ -239,6 +253,8 @@ class SkillReview:
             if len(kept) < MOST_A_WEEK:
                 kept.append(suggestion)
                 offered.add((suggestion["action"], suggestion["name"]))
+                if suggestion["action"] == "save":
+                    active_auto_count += 1
         if not kept:
             logger.info("skill review: nothing to save this week")
             return {"requests": len(requests), "saved": 0}
