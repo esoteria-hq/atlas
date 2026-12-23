@@ -55,7 +55,7 @@ widgets = [
 
 - If a widget and a canonical field share a name but are distinct objects with no `/Parent` relationship, reattach neither. Report the ambiguity or deliver a flattened static result instead.
 
-- Two `pypdf` limitations affect flattening. Radio-group kids share one flattened appearance name (`/Fm_<field>`), so a flattened group paints every option with the first kid's look and silently loses the selection. The pre-paint walk also crashes on a `/Btn` widget with no `/AP`, which is legal when the form shipped `NeedAppearances`.
+- Two `pypdf` limitations affect flattening. Radio-group kids share one flattened appearance name (`/Fm_<field>`), so a flattened group paints every option with the first kid's look and silently loses the selection. The pre-paint walk also paints nothing for a `/Btn` widget with no `/AP`, which is legal when the form shipped `NeedAppearances`, so a checked box is lost.
 
 - Flatten only forms with no radio groups whose buttons all carry `/AP`. Otherwise deliver the interactive fill and say why.
 

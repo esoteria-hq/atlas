@@ -113,7 +113,7 @@ def check(spec: DocumentSpec, content: bytes, root: Path, original: bytes = b"")
 
         reader = PdfReader(io.BytesIO(content))
         verification.pages = len(reader.pages)
-        words = "\n".join(page.extract_text() for page in reader.pages)
+        words = "\n".join(_page_words(page) for page in reader.pages)
         expected = [
             spec.page_title,
             spec.content,
@@ -171,6 +171,17 @@ def check(spec: DocumentSpec, content: bytes, root: Path, original: bytes = b"")
         layouts=document_modern.deck_layouts(content) if suffix == ".pptx" else [],
         slide_text=document_modern.slide_text(content) if suffix == ".pptx" else [],
     )
+
+
+def _page_words(page: Any) -> str:
+    """A PDF page's words; none when its file writes a stream's filter by its short name (`/A85`),
+    as some statement makers do and pypdf 7 refuses (py-pdf/pypdf#4371). Poppler still draws it."""
+    from pypdf.errors import DeprecationError
+
+    try:
+        return page.extract_text()
+    except DeprecationError:
+        return ""
 
 
 def _slide_words(slide: Slide) -> list[str]:

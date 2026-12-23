@@ -409,7 +409,7 @@ document_runtime() {
   python3 -m venv "$OPT/document-runtime"
   "$OPT/document-runtime/bin/pip" install \
     'reportlab>=4.4,<5' 'python-docx>=1.2,<2' 'openpyxl>=3.1,<4' \
-    'python-pptx>=1,<2' 'pypdf>=6,<7' 'Pillow>=11,<13'
+    'python-pptx>=1,<2' 'pypdf>=7.4.2,<8' 'Pillow>=11,<13'
   chmod -R a+rX "$OPT/document-runtime"
 }
 
