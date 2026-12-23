@@ -15221,6 +15221,7 @@ export interface InflightRun {
   text: string;
   parts: HistoryPart[];
   waiting: ToolWaitingPayload | null;
+  /** Where another AI took over in it; left out when none did. */
   ai_changes?: HistoryAiChange[];
   /** Its tool calls it shows no step for, by id, as session.history's `call_ids`. */
   call_ids?: string[];

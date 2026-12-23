@@ -146,18 +146,21 @@ def _wake(database: sqlite3.Connection, task_id: str, *, now: float) -> None:
 _WAITING = (
     "FROM plan_limit_waits JOIN tasks ON tasks.id = task_id"
     " LEFT JOIN task_retries USING (task_id)"
-    f" WHERE status = 'waiting' AND wait_reason = '{waits.PLAN_LIMIT}' AND stop_requested = 0"
+    " WHERE status = 'waiting' AND wait_reason = ? AND stop_requested = 0"
 )
 
 
 def on_the_user(database: sqlite3.Connection) -> set[str]:
     """The tasks waiting for the user to say how to go on: nothing else will wake them."""
-    return {row[0] for row in database.execute(f"SELECT task_id {_WAITING} AND next_at IS NULL")}
+    rows = database.execute(f"SELECT task_id {_WAITING} AND next_at IS NULL", (waits.PLAN_LIMIT,))
+    return {row[0] for row in rows}
 
 
 def chats(database: sqlite3.Connection) -> set[str]:
     """The chats' own turns waiting on a limit, scheduled or not."""
-    rows = database.execute(f"SELECT task_id {_WAITING} AND trigger = 'chat' AND parent_id IS NULL")
+    rows = database.execute(
+        f"SELECT task_id {_WAITING} AND trigger = 'chat' AND parent_id IS NULL", (waits.PLAN_LIMIT,)
+    )
     return {row[0] for row in rows}
 
 
@@ -169,7 +172,9 @@ def choice_made(
     user goes on at the reset."""
     if choice == "ask":
         return
-    found = database.execute(f"SELECT task_id, plan, resets_at, next_at {_WAITING}").fetchall()
+    found = database.execute(
+        f"SELECT task_id, plan, resets_at, next_at {_WAITING}", (waits.PLAN_LIMIT,)
+    ).fetchall()
     for task_id, plan, resets_at, next_at in found:
         if choice == "switch" and plan in plans:
             _wake(database, task_id, now=now)
