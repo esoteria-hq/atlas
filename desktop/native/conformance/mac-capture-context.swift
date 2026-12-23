@@ -340,8 +340,8 @@ enum CaptureContextTests {
         writingDestinations()
         reset()
         Fixture.windowNumber = nil
-        let absent = Capture.take(blocked: .none)
-        precondition(absent["no_image"] as? String == "no_window" && absent["window_id"] == nil)
+        let missingWindow = Capture.take(blocked: .none)
+        precondition(missingWindow["no_image"] as? String == "no_window" && missingWindow["window_id"] == nil)
         reset()
         Fixture.sharesFrame = true
         let shared = Capture.take(blocked: .none)
