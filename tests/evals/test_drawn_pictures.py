@@ -43,6 +43,16 @@ def keep(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
 
 
 @pytest.fixture
+def eyes(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
+    return _loaded("eyes", monkeypatch)
+
+
+@pytest.fixture
+def open_model(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
+    return _loaded("open_model", monkeypatch)
+
+
+@pytest.fixture
 def suite(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
     return _loaded("suite", monkeypatch)
 
@@ -179,3 +189,36 @@ def test_a_judge_is_told_a_shape_only_when_one_was_asked_for(suite: ModuleType) 
     poster = {**any_shape, "shape": "3:4"}
     assert "Aspect ratio 3:4" in suite._asked(poster)
     assert "(shape 3:4)" in suite.graders(poster)["asked"]
+
+
+def test_an_open_model_is_asked_for_every_shape_a_brief_names(open_model: ModuleType) -> None:
+    briefs = json.loads((HERE / "cases.json").read_text())
+    assert {case["shape"] for case in briefs.values()} <= set(open_model.SIZES)
+    for width, height in open_model.SIZES.values():
+        assert width % 16 == height % 16 == 0
+
+
+def test_an_open_model_gets_the_words_and_its_own_files_and_steps(open_model: ModuleType) -> None:
+    out = Path("picture.png")
+    asked = open_model.command("klein", "a red fox; in snow", "16:9", Path("weights"), out)
+    assert asked[asked.index("--prompt") + 1] == "a red fox; in snow"
+    assert asked[asked.index("--steps") + 1] == "4"
+    assert asked[asked.index("--diffusion-model") + 1] == "weights/flux-2-klein-4b-Q4_0.gguf"
+    assert open_model.FILES.keys() == open_model.STEPS.keys()
+
+
+def test_a_quality_the_judge_leaves_out_either_way_is_no_score(
+    eyes: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    left_out = {"type": {"scores": None}, "idea": {"scores": [None, None]}}
+    given = {"type": {"scores": [5, 6]}, "idea": {"scores": [7, 7]}}
+    answers = iter(
+        [left_out | {"truth": {"scores": [8, 4]}}, given | {"truth": {"scores": [2, 6]}}]
+    )
+
+    def answer(*_: object) -> object:
+        return next(answers)
+
+    monkeypatch.setattr(eyes, "_asked", answer)
+    found = eyes._both("judge", "", "", Path("a"), Path("b"), ("type", "idea", "truth"))
+    assert found["scores"] == {"type": None, "idea": None, "truth": [7, 3]}

@@ -104,7 +104,8 @@ def _both(
     scores: dict[str, list[float] | None] = {}
     for name in need:
         there, back = one[name]["scores"], other[name]["scores"]
-        if None in there or None in back:
+        # A quality that can't apply comes back as null, or as null for each picture.
+        if not there or not back or None in there or None in back:
             scores[name] = None
             continue
         scores[name] = [(there[0] + back[1]) / 2, (there[1] + back[0]) / 2]

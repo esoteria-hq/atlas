@@ -106,6 +106,47 @@ from 4.5 to 9.0 and the idea from 3.6 to 7.9. Looked at by eye, 5 of the 8 had m
 facts before and none after. Its two clearest losses were pictures whose subject came out smaller
 or plainer.
 
+## An image model for someone who has only Claude, 2026-12-23
+
+Five ideas for better drawings failed (below), so the next gain has to come from who makes the
+picture. The eight briefs, each picture beside today's drawing:
+
+| Who makes it | From | HPS prefers it | Most keep judges keep it | `judge.py` | Public votes |
+|---|---|---|---|---|---|
+| ChatGPT's GPT Image 2 | the user's words | 8 of 8 | 5 of 8 | 6 to 2 | 1199 |
+| Gemini's image model | the user's words | 6 of 8 | 3 of 8 | 5 to 3 | 1170 |
+| Z-Image Turbo, an open model | the user's words | 6 of 8 | 1 of 8 | 3 to 4, 1 tie | 934 |
+| ChatGPT's GPT Image 2 | Atlas's brief | 4 of 8 | 3 of 8 | 7 to 1 | |
+| Z-Image Turbo, an open model | Atlas's brief | 3 of 8 | 2 of 8 | 3 to 5 | |
+
+Public votes are Artificial Analysis's text-to-image board, read that day; Gemini's is for Nano
+Banana 2.1, which may not be the model that made these. The rule for an open model, written before
+its pictures were looked at: 6 of 8 on HPS from the user's words, 4 of 8 kept, and `judge.py` not
+against it. **Z-Image Turbo misses it.** It is good at photographs, where `judge.py` chose it 3
+times of 3 from the brief, and wrong with words: "Focaccia with Fak" at 19 for figs at 9, "guesing",
+"Contondo".
+
+- **FLUX.2 klein 4B can't spell.** From Atlas's brief it wrote "stoppsd gussding", "Foccachia" and
+  "Tranning"; HPS and all three keep judges chose the drawing on all three pictures with words. On
+  the one picture made both ways, its 4-bit copy drew the same thing and misspelled it too.
+  Cloudflare gives about 95 of its pictures a day free, which this rules out.
+- **HPS can't read, so never let it stand alone on a picture with words.** It gave Z-Image's quote
+  card one of its widest wins (+6.0), with the quote printed across a stranger's face.
+- **HPS marks down Atlas's brief, mostly for not being the user's words.** It prefers ChatGPT's
+  pictures from the bare words on 8 of 8 when asked about the request, and on 7 of 8 when asked only
+  about "a picture", by a third of the margin. So about two thirds of its preference is for a
+  literal reading and a third is for the looks. Compare like with like.
+- **The brief stays.** Most keep judges split 4 to 4 between those pictures, and the bare words
+  brought made-up names, faces or facts in 5 of 8 where the brief brought none. A lighter brief was
+  tried too: the user's words first, then the exact text and nothing invented. The rule, written
+  before looking: HPS over the full brief on 6 of 8 asked both ways, and most keep judges on 4 of 8.
+  HPS chose it on 7 of 8 both ways and the keep judges on 2 of 8. HPS's widest win (+12) was an
+  office with a man on a screen, for a request that said nobody. Z-Image made both, the lighter ones
+  with its 4-bit copy and the full brief's at full precision.
+- `open_model.py` makes the pictures again with the 4-bit copies a 16 GB computer runs. The Z-Image
+  pictures above came from the full-precision model; the one portrait made both ways is as good at 4
+  bits. No open model was timed on a real Mac or PC.
+
 ## What was tried on 2026-12-23: nothing shipped
 
 **Two rewrites of the guide** aimed at what image models do better: texture, detail and light. Each
