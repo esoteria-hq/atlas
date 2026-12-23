@@ -4,7 +4,11 @@ import ApplicationServices
 import CryptoKit
 
 enum Writing {
-    private static let session = WritingSession()
+    // These commands run off the main thread, as each reads the app several times over, and so does
+    // what forgets their text.
+    private static let session = WritingSession(later: { seconds, forget in
+        Commands.requests.asyncAfter(deadline: .now() + seconds, execute: forget)
+    })
     private static var policy = Blocklist.none
 
     static func handle(_ cmd: String, _ request: [String: Any]) -> [String: Any] {
@@ -21,8 +25,11 @@ enum Writing {
                 Target.clear()
                 session.clear()
                 guard AXIsProcessTrusted() else { return failure("accessibility_denied") }
-                guard let field = FocusedField(blocked: blocked), let target = session.capture(field)
-                else { return failure("not_insertable") }
+                guard let field = FocusedField(blocked: blocked) else { return failure("not_insertable") }
+                guard let target = session.capture(field) else {
+                    // Typing over it any other way would replace it unseen, with no way back.
+                    return failure(field.selects ? "selection_unsupported" : "not_insertable")
+                }
                 return ["ok": true, "app": field.name, "bundle_id": field.bundle,
                     "target": target, "has_selection": session.hasSelection]
             case "write-text":
@@ -152,11 +159,40 @@ private struct FocusedField: WritingField {
 
     func digest(_ text: String) -> Data { Data(SHA256.hash(data: Data(text.utf8))) }
 
+    /// Whether something is selected, however much and in however many places.
+    var selects: Bool {
+        if let ranges = Accessibility.value(field, "AXSelectedTextRanges") as? [Any], ranges.count > 1 {
+            return true
+        }
+        guard let raw = Accessibility.value(field, kAXSelectedTextRangeAttribute),
+            CFGetTypeID(raw) == AXValueGetTypeID()
+        else { return false }
+        var range = CFRange()
+        return AXValueGetValue(raw as! AXValue, .cfRange, &range) && range.length > 0
+    }
+
     func read() -> WritingValue? {
+        guard let current = now(), current.url == url, current.context == context else { return nil }
+        return current.value()
+    }
+
+    /// An edit may mark the window's title or change a search page's address. The window and the
+    /// field themselves are the same ones.
+    func reread() -> (field: WritingField, value: WritingValue)? {
+        guard let current = now(), let value = current.value() else { return nil }
+        return (current, value)
+    }
+
+    private func now() -> FocusedField? {
         guard generation == Target.generation, let current = FocusedField(blocked: blocked),
-            current.pid == pid, current.bundle == bundle, current.url == url, current.context == context,
-            CFEqual(current.window, window), CFEqual(current.field, field),
-            Self.ordinary(field), focused(),
+            current.pid == pid, current.bundle == bundle,
+            CFEqual(current.window, window), CFEqual(current.field, field)
+        else { return nil }
+        return current
+    }
+
+    private func value() -> WritingValue? {
+        guard Self.ordinary(field), focused(),
             let values = Accessibility.completeValues(field, [kAXValueAttribute,
                 kAXSelectedTextRangeAttribute, "AXNumberOfCharacters", "AXSelectedTextRanges"]),
             let text = values[kAXValueAttribute] as? String,

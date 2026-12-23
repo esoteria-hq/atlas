@@ -23,12 +23,22 @@ private final class Field: WritingField {
     func read() -> WritingValue? {
         reads += 1
         if reads == changedAt { range = NSRange(location: 0, length: 0) }
-        if lost { return nil }
+        if lost || expected.map({ $0 != title }) == true { return nil }
         if hidden > 0, let shown {
             hidden -= 1
             return WritingValue(shown.text, shown.range)
         }
         return WritingValue(text, range)
+    }
+
+    // What the window is called, which only a read before an edit minds.
+    var title = "Notes"
+    var expected: String?
+    func reread() -> (field: WritingField, value: WritingValue)? {
+        let named = expected
+        expected = nil
+        defer { expected = named == nil ? nil : title }
+        return read().map { (self, $0) }
     }
 
     func canReplace(_ value: WritingValue) -> Bool { !formatted }
@@ -41,8 +51,10 @@ private final class Field: WritingField {
         return true
     }
 
+    var drops = false
     func replace(_ newText: String) -> Bool {
         writes += 1
+        if drops { return true }
         (shown, hidden) = ((text, range), delay)
         text.replaceSubrange(Range(range, in: text)!, with: newText)
         range = NSRange(location: range.location + newText.utf16.count, length: 0)
@@ -123,12 +135,45 @@ enum WritingTests {
         }
         let stale = Field()
         let saved = session.capture(stale)!
-        time += 301
+        time += WritingSession.longest + 1
         precondition((try? session.write(saved, "late")) == nil && stale.writes == 0)
         let blank = Field()
         blank.text = "one     one"
         precondition(!session.compose("opaque", field: blank, digest: blank.digest(blank.text),
             range: blank.range, selection: nil))
+
+        let speech = Field()
+        let spoken = session.capture(speech)!
+        time += 11 * 60
+        precondition((try? session.write(spoken, "three")) != nil, "The longest dictation still goes in")
+
+        let deaf = Field()
+        deaf.drops = true
+        let heard = session.capture(deaf)!
+        do {
+            _ = try session.write(heard, "three")
+            preconditionFailure("A dropped edit is no edit")
+        } catch WritingFailure.dropped {}
+        precondition(deaf.text == "one two one" && (try? session.write(heard, "three")) == nil)
+
+        let renamed = Field()
+        renamed.expected = "Notes"
+        let named = session.capture(renamed)!
+        renamed.afterReplacement = { renamed.title = "Notes — Edited" }
+        let mark = try session.write(named, "three")
+        renamed.afterReplacement = {}
+        try session.undo(mark)
+        precondition(renamed.text == "one two one")
+        let moved = Field()
+        moved.expected = "Notes"
+        let stay = session.capture(moved)!
+        moved.title = "Inbox"
+        precondition((try? session.write(stay, "three")) == nil && moved.writes == 0)
+        for (title, steady) in [("(3) Inbox", "Inbox"), ("(12+) Chat", "Chat"), ("Notes — Edited", "Notes"),
+            ("• main.swift", "main.swift"), ("report *", "report"), ("(2024) Plan", "Plan"), ("Edited", "Edited"),
+            ("(3)", "(3)"), ("*", "*"), ("Self-Edited notes", "Self-Edited notes"), ("", "")] {
+            precondition(steadyTitle(title) == steady, title)
+        }
 
         for delay in [1, 7, 8] {
             let slow = Field()

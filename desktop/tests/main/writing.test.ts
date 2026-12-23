@@ -11,8 +11,9 @@ function editor(selection = false) {
   const escape = new FakeEscape();
   const clipboard = new FakeClipboard();
   const capture = { app: "Notes", bundle: "org.example.notes", selection, target: "body" };
+  const tab = new FakeEscape();
   const helper = {
-    captureWriting: vi.fn(async () => capture),
+    captureWriting: vi.fn(async (): Promise<typeof capture | "selection" | null> => capture),
     writeText: vi.fn(async () => ({ kind: "written" as const, receipt: "local" })),
     undoWriting: vi.fn(async () => "restored" as "restored" | "changed"),
   };
@@ -22,6 +23,7 @@ function editor(selection = false) {
     capsule,
     clipboard,
     escape,
+    tab,
     identity: () => account,
     polish: (text) => (text === "Tues, sorry, Fri" ? "Fri" : text),
   });
@@ -42,6 +44,7 @@ function editor(selection = false) {
     capsule,
     clipboard,
     escape,
+    tab,
     signOut: () => {
       account = "two";
     },
@@ -166,6 +169,100 @@ it("leaves Escape to the user's app once the words are in, and takes it for a qu
   await speak("Friday");
   expect(view().stage).toBe("held");
   expect(escape.armed).toBe(true);
+});
+
+const SAID = "Bring the signed copy on Thursday.";
+
+it.each(["changed", "uncertain", "selection", "review"] as const)(
+  "keeps the user's words past the card that held them (%s)",
+  async (why) => {
+    for (const end of ["expiry", "another press", "a Compose press"] as const) {
+      const { writing, helper, speak, clipboard, capsule } = editor(why === "review");
+      if (why === "selection") helper.captureWriting.mockResolvedValue("selection");
+      else if (why !== "review") helper.writeText.mockResolvedValue({ kind: why } as never);
+      const t = harness(writing);
+      await speak(SAID);
+      expect(clipboard.written).toEqual([]);
+      if (end === "expiry") await vi.advanceTimersByTimeAsync(61_000);
+      else if (end === "another press") t.controller.handle({ kind: "prepare" });
+      else {
+        t.controller.keepWords();
+        t.controller.cancel();
+      }
+      await vi.advanceTimersByTimeAsync(0);
+      expect(clipboard.written).toEqual([SAID]);
+      expect(writing.active).toBe(false);
+      if (end === "expiry")
+        expect(capsule.views.at(-1)).toMatchObject({
+          kind: "notice",
+          text: "Copied your last words. Press ⌘V.",
+        });
+    }
+  },
+);
+
+it("throws words away only for the user or a sign-out", async () => {
+  for (const end of ["close", "Escape", "sign-out", "lock"] as const) {
+    const { writing, helper, speak, view, clipboard, escape, signOut } = editor();
+    helper.writeText.mockResolvedValue({ kind: "changed" } as never);
+    await speak(SAID);
+    if (end === "close") await writing.act(view().id, "close");
+    else if (end === "Escape") escape.press();
+    else if (end === "lock") writing.close();
+    else signOut();
+    if (end === "sign-out") await vi.advanceTimersByTimeAsync(61_000);
+    expect(clipboard.written).toEqual([]);
+    expect(writing.active).toBe(false);
+  }
+});
+
+it("keeps the words on their card when the clipboard won't take them", async () => {
+  const { helper, speak, view, clipboard } = editor();
+  helper.writeText.mockResolvedValue({ kind: "changed" } as never);
+  await speak(SAID);
+  clipboard.writeText = async () => {
+    throw new Error("busy");
+  };
+  await vi.advanceTimersByTimeAsync(61_000);
+  expect(view()).toMatchObject({ stage: "held", text: SAID });
+});
+
+it("never types over a selection it couldn't put back", async () => {
+  const { writing, helper, view, capsule } = editor();
+  helper.captureWriting.mockResolvedValue("selection");
+  const t = harness(writing);
+  t.helper.apps = ["Notes"];
+  t.voice.final = async () => SAID;
+  t.controller.handle({ kind: "prepare" });
+  await vi.advanceTimersByTimeAsync(0);
+  t.controller.handle({ kind: "begin", latched: false });
+  t.controller.handle({ kind: "finish" });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(view()).toMatchObject({ stage: "held", text: SAID });
+  expect(helper.writeText).not.toHaveBeenCalled();
+  expect([t.helper.inserted, t.helper.pastes]).toEqual([[], 0]);
+  expect(capsule.cues).toContain("error");
+});
+
+it("takes a review's main choice with Tab, and Tab for nothing else", async () => {
+  const { helper, speak, view, tab } = editor(true);
+  await speak("Thursday");
+  expect(tab.armed).toBe(true);
+  tab.press();
+  tab.press();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(helper.writeText).toHaveBeenCalledExactlyOnceWith("body", "Thursday");
+  expect(view().stage).toBe("undo");
+  expect(tab.armed).toBe(false);
+});
+
+it("clears the pill when the sign-in changed as the user spoke", async () => {
+  const { writing, capsule, signOut, helper } = editor();
+  writing.begin();
+  signOut();
+  await writing.finish(SAID, "Notes");
+  expect(capsule.views.at(-1)).toEqual({ kind: "hidden" });
+  expect(helper.writeText).not.toHaveBeenCalled();
 });
 
 it("discards old previews on a new press, Escape, sign-out or expiry", async () => {
@@ -310,6 +407,21 @@ it("keeps the original intact on a stale Undo", async () => {
   await writing.act(view().id, "undo");
   expect(view()).toMatchObject({ stage: "uncertain", notice: expect.stringContaining("changed") });
   expect(helper.writeText).toHaveBeenCalledTimes(1);
+});
+
+it("keeps the whole of what was said when the microphone closed late", async () => {
+  const { writing, helper } = editor();
+  const t = harness(writing);
+  t.helper.apps = ["Notes"];
+  t.voice.final = async () => SAID;
+  t.controller.handle({ kind: "prepare" });
+  await vi.advanceTimersByTimeAsync(0);
+  t.controller.handle({ kind: "begin", latched: false });
+  t.capsule.onCloseMic = () => undefined;
+  t.controller.handle({ kind: "finish" });
+  await vi.advanceTimersByTimeAsync(550);
+  expect(helper.writeText).not.toHaveBeenCalled();
+  expect(JSON.stringify(t.capsule.views.at(-1))).toContain(SAID);
 });
 
 it.each(["timeout", "unconfirmed"])(

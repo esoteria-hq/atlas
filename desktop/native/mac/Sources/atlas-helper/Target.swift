@@ -25,7 +25,7 @@ enum Target {
         init?(_ window: AXUIElement, blocked: Blocklist? = nil) {
             guard let values = Accessibility.completeValues(window, [kAXTitleAttribute, "AXDocument"])
             else { return nil }
-            let label = values[kAXTitleAttribute] as? String
+            let label = (values[kAXTitleAttribute] as? String).map(steadyTitle)
             let raw = values["AXDocument"]
             let address = (raw as? URL)?.absoluteString ?? raw as? String
             guard values[kAXTitleAttribute] == nil || label != nil,
@@ -37,7 +37,7 @@ enum Target {
             if title == nil && document == nil { return nil }
         }
 
-        func matches(_ front: FrontWindow) -> Bool { title == Self.digest(front.title) }
+        func matches(_ front: FrontWindow) -> Bool { title == Self.digest(front.title.map(steadyTitle)) }
 
         private static func digest(_ value: String?) -> Data? {
             guard let value, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -89,7 +89,7 @@ enum Target {
     static func consume(_ token: String) -> Snapshot? {
         guard let saved = captured, saved.token == token else { return nil }
         clear()
-        return (0..<300).contains(-saved.created.timeIntervalSinceNow) ? saved : nil
+        return (0..<WritingSession.longest).contains(-saved.created.timeIntervalSinceNow) ? saved : nil
     }
 
     /// Missing Accessibility identity never grants permission to paste into an arbitrary field.

@@ -93,7 +93,8 @@ export interface Front {
 
 /** What a press checks first: a password field owning the keyboard, and where the user is. */
 export interface PressChecks {
-  secureInputOn(requireAnswer?: boolean): Promise<boolean>;
+  /** Null: an answer was required and none came. */
+  secureInputOn(requireAnswer?: boolean): Promise<boolean | null>;
   frontmost(): Promise<Front>;
 }
 
@@ -155,6 +156,7 @@ const TAUGHT_AGAIN_MS = 60_000;
  * its one key. */
 export const NOTICES = {
   secureInput: "Not while a password field is active.",
+  uncheckedInput: "Couldn't check this field. Try again.",
   serverDown: OUT_OF_REACH,
   speechDown: "Speech is down. Try again in a moment.",
   speechUnsupported: "Add a Deepgram key in Voice settings.",
@@ -432,9 +434,10 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     ]);
     if (this.press !== press) return;
     if (window) this.ports.capsule.frontWindow?.(window);
-    const refusal: Refusal | null = secure
-      ? { text: NOTICES.secureInput }
-      : (this.ports.refusal?.() ?? null);
+    const refusal: Refusal | null =
+      secure !== false
+        ? { text: secure ? NOTICES.secureInput : NOTICES.uncheckedInput }
+        : (this.ports.refusal?.() ?? null);
     if (refusal) {
       this.ports.capsule.cue("error");
       this.settle(noticeView(refusal.text, refusal.act));
@@ -554,7 +557,15 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     const releasedAt = performance.now();
     const drained = await this.closeMic(press);
     if (this.press !== press || press.phase !== "transcribing") return;
-    if (this.ports.mode && !drained) return this.fail(NOTICES.micLost);
+    // A request that may have lost its end must not run. Dictated words are kept for the user.
+    if (this.ports.mode && !drained) {
+      if (!this.ports.requireFinal) {
+        const last = await voice.stop().catch(() => "");
+        if (this.press !== press || press.phase !== "transcribing") return;
+        if (spoken(last)) press.heard = last;
+      }
+      return this.fail(NOTICES.micLost);
+    }
     const drainMs = Math.round(performance.now() - releasedAt);
     this.passToneEcho(press);
     const sttAt = performance.now();

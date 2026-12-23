@@ -26,6 +26,7 @@ export function startDictate(shared: {
   helper: Helper;
   capsule: CapsuleWindow;
   escape: KeyPort;
+  tab?: KeyPort;
   pasteKey: PasteKey;
   compose: Pick<ComposeOnMic, "listeningNow" | "active" | "cancel">;
   beadAtKeyDown?: () => boolean;
@@ -37,6 +38,7 @@ export function startDictate(shared: {
         helper: shared.helper,
         capsule: shared.capsule,
         escape: shared.escape,
+        ...(shared.tab && { tab: shared.tab }),
         clipboard: electronClipboard,
         polish: polishDictation,
         identity: () => {

@@ -61,7 +61,9 @@ export function startCompose(shared: {
   tab: KeyPort;
   door?: KeyPort;
   pasteKey: PasteKey;
-  dictate: Pick<DictateOnMic, "busy" | "cancel" | "recovering"> & { writing?: Writing | undefined };
+  dictate: Pick<DictateOnMic, "busy" | "cancel" | "recovering" | "keepWords"> & {
+    writing?: Writing | undefined;
+  };
   signIn: SignInState;
   beadAtKeyDown?: () => boolean;
   teach?: Teaching;

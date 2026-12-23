@@ -106,4 +106,32 @@ describe("the capsule during computer use", () => {
     capsule.control(null);
     expect(capsule.inspect().view).toBe("hidden");
   });
+
+  it("gives back a writing card that control or a meeting's notice covered", async () => {
+    const { capsule } = await openWindow();
+    const card = { kind: "writing", id: "1", app: "Notes", stage: "held", text: "Mine" } as const;
+    const control = { kind: "screen-control", suspended: false, shortcut: "x" } as const;
+    capsule.show(card);
+    capsule.pressOver();
+    capsule.control(control);
+    expect(capsule.inspect().view).toBe("screen-control");
+    capsule.show({ kind: "notice", text: "Recording saved." }, "meeting");
+    capsule.show({ kind: "hidden" }, "meeting");
+    capsule.control(null);
+    expect(capsule.inspect().view).toBe("writing");
+  });
+
+  it("tells VoiceOver what a writing card says", async () => {
+    const { CapsuleWindow } = await import("../../src/main/capsule");
+    const said: string[] = [];
+    const capsule = new CapsuleWindow({ announce: (words) => void said.push(words) });
+    capsule.open();
+    capsule.rendererReady();
+    capsule.pressOpen();
+    const card = { kind: "writing", id: "1", app: "Notes", text: "Mine" } as const;
+    capsule.show({ ...card, stage: "working", notice: "Inserting…" });
+    capsule.show({ ...card, stage: "review", replace: true });
+    capsule.show({ ...card, stage: "undo", text: "" });
+    expect(said).toEqual(["Replace selection in Notes?", "Inserted in Notes"]);
+  });
 });

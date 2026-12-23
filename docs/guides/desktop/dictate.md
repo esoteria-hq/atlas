@@ -37,11 +37,13 @@ the configured speech service.
 
 An unchanged, eligible empty selection takes the transcript directly. Selected text or a proposed
 correction opens a review first. Choose the edit, the recognized version when different, or
-Close. A destination that changed keeps the text for explicit Copy. A field Atlas can't check (a
+Close (Tab takes the main choice). A destination that changed, or a selection over 8,000 characters or in
+several places, keeps the text for explicit Copy. A field Atlas can't check (a
 terminal, Firefox, an editor drawn inside another app such as Slack) takes the words as on other
 computers, below: inserted, else pasted with the clipboard given back, with no review and no
-Undo. That happens only when the checked write did nothing. Review and Copy expire
-after a minute. If a write may have happened, inspect the app before trying again. The card keeps
+Undo. That happens only when the checked write did nothing. Review and Copy last a
+minute. Words no field took then go to the clipboard, saying so, and so they do when another press takes the
+capsule. Only Close, Esc, lock or sign-out throws them away. If a write may have happened, inspect the app before trying again. The card keeps
 the words for Copy, as an app can accept an edit and drop it. Atlas never replays the write.
 
 After verified insertion the pill offers Undo for 15 seconds. This consumes a single local receipt,

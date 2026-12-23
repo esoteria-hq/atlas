@@ -78,6 +78,7 @@ def main() -> int:
                 SOURCES / "BrowserControls.swift",
                 SOURCES / "Output.swift",
                 SOURCES / "Target.swift",
+                SOURCES / "WritingEdit.swift",
                 SOURCES / "Selection.swift",
                 HERE / "mac-capture-context.swift",
             ],

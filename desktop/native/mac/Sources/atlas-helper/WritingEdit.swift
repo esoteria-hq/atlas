@@ -29,18 +29,38 @@ func oneOrdinaryStyle(_ runs: [[String: Any]]) -> Bool {
     return kept.allSatisfy { NSDictionary(dictionary: $0).isEqual(to: kept[0]) }
 }
 
+/// A title without what comes and goes while its document stays: an unread count in front and an
+/// edited mark at either end.
+func steadyTitle(_ title: String) -> String {
+    var title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+    for mark in [#"^(?:[•●*]\s*)?(?:\([0-9]{1,6}\+?\)\s*)?"#, #"\s*(?:[—–-]\s*Edited|[•●*])$"#] {
+        if let found = title.range(of: mark, options: .regularExpression), found != title.startIndex..<title.endIndex {
+            title.removeSubrange(found)
+        }
+    }
+    return title
+}
+
 protocol WritingField {
     func digest(_ text: String) -> Data
     func read() -> WritingValue?
+    /// The same field after an edit, which may have changed what its window or page is called.
+    func reread() -> (field: WritingField, value: WritingValue)?
     func canReplace(_ value: WritingValue) -> Bool
     func select(_ range: NSRange) -> Bool
     func replace(_ text: String) -> Bool
+}
+
+extension WritingField {
+    func reread() -> (field: WritingField, value: WritingValue)? { read().map { (self, $0) } }
 }
 
 enum WritingFailure: String, Error {
     case changed = "target_changed"
     case unavailable = "not_insertable"
     case uncertain = "not_confirmed"
+    /// The app took the edit and showed none of it: the field is as it was.
+    case dropped = "not_applied"
 }
 
 /// Commands are serial. Consume each capability before the first operation it authorizes.
@@ -67,24 +87,40 @@ final class WritingSession {
     private var inverse: Undo?
     private let now: () -> TimeInterval
     private let pause: () -> Void
+    private let later: (TimeInterval, @escaping () -> Void) -> Void
+
+    /// Longer than the longest press and hearing its last words. The field is read again before any
+    /// edit, so time alone makes no destination wrong.
+    static let longest: TimeInterval = 15 * 60
 
     init(now: @escaping () -> TimeInterval = { Date.timeIntervalSinceReferenceDate },
-        pause: @escaping () -> Void = { Thread.sleep(forTimeInterval: 0.025) })
+        pause: @escaping () -> Void = { Thread.sleep(forTimeInterval: 0.025) },
+        later: @escaping (TimeInterval, @escaping () -> Void) -> Void = {
+            DispatchQueue.main.asyncAfter(deadline: .now() + $0, execute: $1)
+        })
     {
+        self.later = later
         self.now = now
         self.pause = pause
     }
 
     /// Chromium, React and Electron show an edit a moment after they accept it. Reading again is
     /// safe. Nothing here ever writes again.
-    private func settled(_ field: WritingField, text: String, range: NSRange) -> WritingValue? {
-        for attempt in 0..<8 {
+    private func settled(_ field: WritingField, text: String, range: NSRange)
+        -> (now: (field: WritingField, value: WritingValue)?, last: WritingValue?)
+    {
+        // A read of a browser's page is slow itself, so time bounds these as well as their number.
+        let limit = ProcessInfo.processInfo.systemUptime + 0.3
+        var last: WritingValue?
+        for attempt in 0..<8 where attempt < 2 || ProcessInfo.processInfo.systemUptime < limit {
             if attempt > 0 { pause() }
-            if let value = field.read(), value.range == range,
-                value.text.utf8.elementsEqual(text.utf8)
-            { return value }
+            let now = field.reread()
+            last = now?.value
+            if let now, now.value.range == range, now.value.text.utf8.elementsEqual(text.utf8) {
+                return (now, last)
+            }
         }
-        return nil
+        return (nil, last)
     }
 
     func clear() {
@@ -118,8 +154,8 @@ final class WritingSession {
 
     private func prepare(_ id: String, field: WritingField, digest: Data, range: NSRange) {
         clear()
-        pending = Target(id: id, field: field, digest: digest, range: range, deadline: now() + 300)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 300) { [weak self] in
+        pending = Target(id: id, field: field, digest: digest, range: range, deadline: now() + Self.longest)
+        later(Self.longest) { [weak self] in
             if self?.pending?.id == id { self?.pending = nil }
         }
     }
@@ -142,13 +178,17 @@ final class WritingSession {
         else { throw WritingFailure.unavailable }
         guard let checked = field.read(), target.matches(checked), now() < target.deadline
         else { throw WritingFailure.changed }
-        guard field.replace(text), let after = settled(field, text: expected, range: caret)
-        else { throw WritingFailure.uncertain }
+        let took = field.replace(text)
+        let (found, last) = settled(field, text: expected, range: caret)
+        guard took, let after = found else {
+            if let last, target.matches(last) { throw WritingFailure.dropped }
+            throw WritingFailure.uncertain
+        }
         let receipt = UUID().uuidString
-        let post = Target(id: receipt, field: field, digest: field.digest(after.text),
+        let post = Target(id: receipt, field: after.field, digest: field.digest(after.value.text),
             range: caret, deadline: now() + 30)
         inverse = Undo(target: post, inserted: inserted, original: String(before.text[range]))
-        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
+        later(30) { [weak self] in
             if self?.inverse?.target.id == receipt { self?.inverse = nil }
         }
         return receipt
@@ -169,11 +209,11 @@ final class WritingSession {
         guard let current = field.read(), target.matches(current), now() < target.deadline
         else { throw WritingFailure.changed }
         guard field.select(undo.inserted),
-            let selected = settled(field, text: after.text, range: undo.inserted),
+            let selected = settled(field, text: after.text, range: undo.inserted).now?.value,
             field.canReplace(selected), let checked = field.read(),
             checked.range == undo.inserted, checked.text.utf8.elementsEqual(after.text.utf8),
             now() < target.deadline, field.replace(undo.original),
-            settled(field, text: expected, range: caret) != nil
+            settled(field, text: expected, range: caret).now != nil
         else { throw WritingFailure.uncertain }
     }
 }

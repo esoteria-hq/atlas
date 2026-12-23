@@ -509,6 +509,7 @@ function startKeys({
       ),
     ),
     escape: escape.port(),
+    tab: tab.port(),
     pasteKey,
     compose: {
       get listeningNow() {

@@ -163,11 +163,11 @@ export class Helper implements ComposeHelper {
   }
 
   /** Mac writing requires an explicit all-clear. Other platforms may lack a helper. */
-  async secureInputOn(requireAnswer = false): Promise<boolean> {
+  async secureInputOn(requireAnswer = false): Promise<boolean | null> {
     const reply = await this.client.request({ cmd: "secure-input" });
     if (reply.ok && typeof reply["screen_recording"] === "boolean")
       this.screenRecording({ allowed: reply["screen_recording"], source: "preflight" });
-    if (requireAnswer) return !reply.ok || reply["enabled"] !== false;
+    if (requireAnswer && (!reply.ok || typeof reply["enabled"] !== "boolean")) return null;
     return reply.ok && reply["enabled"] === true;
   }
 
@@ -207,14 +207,19 @@ export class Helper implements ComposeHelper {
   }
 
   /** An opaque field reference only. No screen or text travels back with it. */
-  async captureWriting(): Promise<{
-    target: string;
-    app: string;
-    bundle: string;
-    selection: boolean;
-  } | null> {
+  async captureWriting(): Promise<
+    | {
+        target: string;
+        app: string;
+        bundle: string;
+        selection: boolean;
+      }
+    | "selection"
+    | null
+  > {
     const reply = await this.client.request({ cmd: "capture-writing", blocked: composeBlocked() });
     if (!reply.ok) {
+      if (reply.error === "selection_unsupported") return "selection";
       if (reply.error === "accessibility_denied") this.accessibilityDenied();
       return null;
     }
@@ -259,6 +264,7 @@ export class Helper implements ComposeHelper {
           "unknown_command",
           "helper_missing",
           "bad_request",
+          "not_applied",
         ].includes(reply.error)
       )
         return { kind: "unavailable" };

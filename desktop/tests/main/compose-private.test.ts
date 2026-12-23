@@ -10,15 +10,15 @@ describe("a native refusal wins over context in the same reply", () => {
     const client = new HelperClient({ spawn: () => child, onKeyEvent: () => undefined });
     client.start();
     const helper = new Helper(client);
-    for (const reply of [
-      { ok: false, error: "helper_missing" },
-      { ok: true },
-      { ok: true, enabled: true },
-      { ok: true, enabled: "false" },
-    ]) {
+    for (const [reply, on] of [
+      [{ ok: false, error: "helper_missing" }, null],
+      [{ ok: true }, null],
+      [{ ok: true, enabled: "false" }, null],
+      [{ ok: true, enabled: true }, true],
+    ] as const) {
       const check = helper.secureInputOn(true);
       child.reply(reply);
-      expect(await check).toBe(true);
+      expect(await check).toBe(on);
     }
     const open = helper.secureInputOn(true);
     child.reply({ ok: true, enabled: false });

@@ -146,6 +146,21 @@ export async function deliver({
     const fastPaste = target === undefined && prefersPaste(helper, appAtStart);
     let keep = false;
     let saved: unknown;
+    const restoreLater = () => {
+      const entry: PendingRestore = {
+        saved,
+        text,
+        timer: setTimeout(() => {
+          if (pendingRestores.get(clipboard) === entry) pendingRestores.delete(clipboard);
+          // The user may have copied something new meanwhile; only undo our own write.
+          void clipboard
+            .readText()
+            .then((now) => (now === text ? clipboard.restore(saved) : undefined))
+            .catch(() => undefined);
+        }, pasteSettleMs(appAtStart)),
+      };
+      pendingRestores.set(clipboard, entry);
+    };
 
     if (fastPaste) {
       const [front, captured] = await Promise.all([
@@ -184,7 +199,11 @@ export async function deliver({
     await clipboard.writeText(text);
     if (!active()) return null;
     const pasted = await helper.paste(target);
-    if (!active()) return null;
+    // Esc after the paste went out still owes the user their own clipboard.
+    if (!active()) {
+      if (pasted === "pasted" && !keep) restoreLater();
+      return null;
+    }
     if (pasted === "accessibility_denied") return leaveOnClipboard(NOTICES.noAccessibility);
     if (pasted === "elevated_window") return leaveOnClipboard(NOTICES.elevated);
     if (pasted !== "pasted") {
@@ -193,19 +212,7 @@ export async function deliver({
     }
     if (keep) return { outcome: "pasted" };
     if (target === undefined) rememberPastePreferred(helper, appAtStart);
-    const entry: PendingRestore = {
-      saved,
-      text,
-      timer: setTimeout(() => {
-        if (pendingRestores.get(clipboard) === entry) pendingRestores.delete(clipboard);
-        // The user may have copied something new meanwhile; only undo our own write.
-        void clipboard
-          .readText()
-          .then((now) => (now === text ? clipboard.restore(saved) : undefined))
-          .catch(() => undefined);
-      }, pasteSettleMs(appAtStart)),
-    };
-    pendingRestores.set(clipboard, entry);
+    restoreLater();
     return { outcome: "pasted" };
   } catch {
     return leaveOnClipboard(NOTICES.copied);

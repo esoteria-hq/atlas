@@ -28,6 +28,7 @@ import {
   sheetRoom,
 } from "../shared/capsule-place";
 import { noticeWords } from "../shared/notice-words";
+import { writingStatus } from "../shared/writing-words";
 
 export { capsuleBounds };
 import type { ComposeCapsule } from "./compose/controller";
@@ -314,8 +315,8 @@ export class CapsuleWindow implements ComposeCapsule {
   /** A meeting ending must not clear the control session's Stop button. */
   control(view: CapsuleView | null): void {
     if (view?.kind === "screen-control") {
-      if (!this.controlling && this.view.kind !== "hidden" && this.pressing)
-        this.behindControl = this.view;
+      if (!this.controlling && (this.view.kind === "writing" || this.pressing))
+        this.behindControl = this.view.kind === "hidden" ? null : this.view;
       this.controlling = true;
       this.show(view, "meeting");
     } else if (this.controlling) {
@@ -337,6 +338,8 @@ export class CapsuleWindow implements ComposeCapsule {
   show(next: CapsuleView, from: "press" | "meeting" = "press"): void {
     // The physical Stop button stays reachable even while a press streams its answer.
     if (this.controlling && next.kind !== "screen-control") {
+      // A meeting's notice isn't worth the words a writing card holds.
+      if (from === "meeting" && this.behindControl?.kind === "writing") return;
       this.behindControl =
         (this.pressing || next.kind === "writing") && next.kind !== "hidden" ? next : null;
       return;
@@ -395,6 +398,7 @@ export class CapsuleWindow implements ComposeCapsule {
     }
     this.send(capsuleEdge.part.onView, this.withRoom(view, stay));
     if (view.kind === "notice") this.announce(noticeWords(view));
+    if (view.kind === "writing" && view.stage !== "working") this.announce(writingStatus(view));
     if (view.kind === "listening" && view.bead && this.marks && this.marks.sent === null)
       this.marks.sent = performance.now();
     if (

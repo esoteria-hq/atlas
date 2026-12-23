@@ -369,7 +369,9 @@ the clipboard alone.
 
 - `capture-writing` returns only `app`, `bundle_id`, `has_selection` and an opaque `target`. The helper
   fingerprints the field locally, keeping the range and digest. A new capture, a helper restart or
-  five minutes invalidate the target.
+  fifteen minutes, past the longest press, invalidate the target. `selection_unsupported`: a field it
+  can check holds more than one selection or over 8,000 UTF-16 units of one, so nothing may be
+  typed over it.
 - `write-text` consumes a `target` and takes nonempty `text`. A Compose target additionally requires
   its captured selection to match the replaced text exactly. Unknown formatting, selections
   of more than one style, invalid grapheme boundaries and selections over 8,000 UTF-16 units are refused. Inserted text is
@@ -382,7 +384,8 @@ the clipboard alone.
   in memory for undo, discarded on use, expiry or a new writing capture.
 
 `bad_request` means malformed input, `accessibility_denied` means no Accessibility grant,
-`not_insertable` means an unsupported edit, and `target_changed` means the destination could
+`not_insertable` means an unsupported edit, `not_applied` that the app took the edit and after
+0.2 s the field is exactly as it was, and `target_changed` means the destination could
 not be confirmed before acting. `not_confirmed`, a missing reply or an ambiguous reply may
 follow a mutation. Never replay the request or try paste on an uncertain outcome.
 

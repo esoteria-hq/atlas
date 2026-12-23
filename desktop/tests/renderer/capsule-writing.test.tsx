@@ -71,7 +71,7 @@ describe("dictation review", () => {
   it("names a selection and never substitutes the next review under a held key", async () => {
     const capsule = openCapsule();
     capsule.view({ ...review, replace: true });
-    const replace = screen.getByRole("button", { name: "Replace" });
+    const replace = screen.getByRole("button", { name: /^Replace ?Tab$/ });
     expect(screen.getByRole("status")).toHaveTextContent(/Replace selection in Mail/);
     replace.focus();
     await capsule.user.keyboard("[Space>]");
@@ -79,7 +79,8 @@ describe("dictation review", () => {
     await capsule.user.keyboard("[/Space]");
     expect(capsule.pressed()).toEqual([]);
     expect(screen.queryByRole("button", { name: /as spoken/ })).toBeNull();
-    await capsule.user.click(screen.getByRole("button", { name: "Insert" }));
+    expect(screen.getByRole("button", { name: /^Insert ?Tab$/ })).toHaveTextContent("Tab");
+    await capsule.user.click(screen.getByRole("button", { name: /^Insert ?Tab$/ }));
     expect(capsule.pressed()).toEqual([{ kind: "writing", id: "take-2", act: "accept" }]);
   });
 });

@@ -132,6 +132,8 @@ export class TakeController {
           if (went !== "unverified") return;
           // A terminal, Firefox, or an editor drawn inside another app: nothing was written, so the
           // words go in as they do on every other computer, by a paste the app itself takes.
+          ports.escape.arm(() => this.cancel());
+          ports.capsule.show({ kind: "working", mode: "dictate", going: false, line: null });
         }
         const delivering = {};
         this.delivery = delivering;
@@ -172,9 +174,14 @@ export class TakeController {
   handle(action: GestureAction): void {
     if (this.recovery.busy) return;
     if (action.kind === "prepare" && !this.listening.busy) {
+      this.keepWords();
       this.closePressed();
     }
     this.listening.handle(action);
+  }
+
+  keepWords(): void {
+    this.writing?.keepWords();
   }
 
   cancel(): void {

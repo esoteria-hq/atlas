@@ -1,6 +1,7 @@
 // A writing review shows plain text. Only the user's choice goes back to the owner of the take.
 import type { CapsuleAction, CapsuleView } from "../../../preload/bridge";
-import { CloseKey } from "./sheet-parts";
+import { writingExplanation, writingHeading } from "../../../shared/writing-words";
+import { Caps, CloseKey } from "./sheet-parts";
 
 type Writing = Extract<CapsuleView, { kind: "writing" }>;
 type Choice = Extract<CapsuleAction, { kind: "writing" }>["act"];
@@ -9,42 +10,11 @@ function choose(id: string, act: Choice) {
   window.atlas.capsule.act({ kind: "writing", id, act });
 }
 
-function heading({ app, stage, replace, notice }: Writing): string {
-  switch (stage) {
-    case "review":
-      return `${replace ? "Replace selection" : "Insert"} in ${app}?`;
-    case "held":
-      return app ? `Text for ${app}` : "Your text";
-    case "uncertain":
-      return `Change unconfirmed in ${app}`;
-    case "working":
-      return `${notice ?? "Writing…"} · ${app}`;
-    case "undo":
-      return `${replace ? "Replaced selection" : "Inserted"} in ${app}`;
-    case "restored":
-      return `Restored in ${app}`;
-  }
-}
-
-function explanation(view: Writing): string | undefined {
-  if (view.stage === "held")
-    return view.notice ?? "Nothing was inserted. Copy the words to keep them.";
-  if (view.stage === "uncertain") return view.notice ?? "Check the app before trying again.";
-  if (view.stage === "review") return view.notice;
-  return undefined;
-}
-
-export function writingStatus(view: Writing): string {
-  const detail = explanation(view);
-  const title = heading(view);
-  return detail ? `${title}${title.endsWith("?") ? "" : "."} ${detail}` : title;
-}
-
 export function WritingBar({ view }: { view: Writing }) {
   return (
     <>
       <span className="capsule-line" aria-hidden="true">
-        <span className="capsule-line-words">{heading(view)}</span>
+        <span className="capsule-line-words">{writingHeading(view)}</span>
       </span>
       {view.stage === "undo" && (
         <>
@@ -81,14 +51,14 @@ function compared(text: string, other: string) {
 export function WritingSheet({ view }: { view: Writing }) {
   const { stage, text, original, replace, id } = view;
   const heard = stage === "review" && original && original !== text ? original : null;
-  const detail = explanation(view);
+  const detail = writingExplanation(view);
   const copies = stage === "held" || (stage === "uncertain" && text !== "");
   const main = copies ? "Copy" : replace ? "Replace" : "Insert";
   return (
     <>
       <div className="sheet-top">
-        <p className="sheet-line" title={heading(view)}>
-          {heading(view)}
+        <p className="sheet-line" title={writingHeading(view)}>
+          {writingHeading(view)}
         </p>
         <CloseKey onClose={() => choose(id, "close")} />
       </div>
@@ -133,7 +103,8 @@ export function WritingSheet({ view }: { view: Writing }) {
             data-main-key=""
             onClick={() => choose(id, copies ? "copy" : "accept")}
           >
-            {main}
+            <span>{main}</span>
+            {stage === "review" && <Caps caps={["Tab"]} />}
           </button>
         </div>
       )}
