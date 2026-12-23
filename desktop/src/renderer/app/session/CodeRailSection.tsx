@@ -1,24 +1,34 @@
 // The rail's Code section above Chats: Atlas Code threads grouped under the repository each works
 // in, a one-press new thread per repository, and a compact picker to attach another repository.
+import { useStore } from "@nanostores/react";
 import { useState } from "react";
 import type { CodeSessionView, SessionListEntry } from "../../../contract/generated";
+import { useSessionMarks } from "../../api/chat-extras";
 import { useCodeGitRepos, useCodeSessionCreate, useCodeSessionList } from "../../api/code-sessions";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { WorkingDots } from "../../components/working-dots";
 import { cn } from "../../lib/utils";
 import { attempt } from "../../lib/attempt";
 import { useNavigator } from "../../store/nav";
 import { usePinnedChats } from "../../store/pinned-chats";
+import { useSidePane } from "../../store/side-pane";
 import { togglePinnedChatSynced } from "../../store/sync-state";
+import { atWork, IDLE, turnOf } from "../../store/turns";
 import { useChatStores } from "./chat-context";
 import { CodeImportDialog } from "./CodeImportDialog";
 import { CodeMachineMenu } from "./CodeMachineMenu";
+import { useSplitSession } from "./CodeSplitPane";
 import { RenameField } from "./RenameField";
 import { SessionMenu } from "./SessionMenu";
 import { sessionName } from "./session-name";
 import { Modal } from "../../components/modal";
 import { FIELD_GROUP, FIELD_LABEL, FIELD_LOOK } from "../../components/ui/field";
+
+type ThreadStatus = "needs-approval" | "working" | "fresh" | "idle";
+
+const DEFAULT_BRANCHES = new Set(["main", "master"]);
 
 /** One coding thread as the rail draws it: from the chat list, or a new one not yet listed. */
 interface CodeThread {
@@ -104,6 +114,10 @@ function codeThreads(
   return threads;
 }
 
+function isAtlasWorktreePath(path: string): boolean {
+  return path.split(/[\\/]+/).includes(".atlas-worktrees");
+}
+
 function groupByRepo(threads: readonly CodeThread[]): RepoGroup[] {
   const groups = new Map<string, RepoGroup>();
   for (const thread of threads) {
@@ -111,6 +125,9 @@ function groupByRepo(threads: readonly CodeThread[]): RepoGroup[] {
     const group = groups.get(key);
     if (group) {
       group.threads.push(thread);
+      if (isAtlasWorktreePath(group.workspace) && !isAtlasWorktreePath(thread.workspace)) {
+        group.workspace = thread.workspace;
+      }
       if (!group.deviceName && thread.deviceName) group.deviceName = thread.deviceName;
     } else
       groups.set(key, {
@@ -126,18 +143,23 @@ function groupByRepo(threads: readonly CodeThread[]): RepoGroup[] {
   return [...groups.values()];
 }
 
-/** Starts a coding thread in `workspace_root` (optionally on a remote machine) and opens it. */
+/** Starts a coding thread in `workspace_root` (optionally in a new worktree) and opens it. */
 function useStartCodeThread() {
   const { sessions } = useChatStores();
   const navigator = useNavigator();
   const create = useCodeSessionCreate();
-  const start = async (workspace: string, deviceId: string | null = null) => {
+  const start = async (
+    workspace: string,
+    deviceId: string | null = null,
+    options: { createWorktree?: boolean } = {},
+  ) => {
     const root = workspace.trim();
     if (!root) return;
     const outcome = await attempt(
       create.mutateAsync({
         workspace_root: root,
         ...(deviceId ? { device_id: deviceId } : {}),
+        ...(options.createWorktree ? { create_worktree: true } : {}),
       }),
     );
     if (!outcome.ok) {
@@ -166,11 +188,20 @@ export function CodeRailSection({
   freshOf: (session: SessionListEntry) => boolean;
   waitsOf: (session: SessionListEntry) => boolean;
 }) {
+  const { chat } = useChatStores();
+  const turns = useStore(chat.$turns);
+  const { marks } = useSessionMarks();
+  const sidePane = useSidePane();
+  const { splitSessionId, openSplit, closeSplit } = useSplitSession();
   const bound = useCodeSessionList().data ?? [];
   const [picking, setPicking] = useState(false);
   const [importing, setImporting] = useState(false);
   const { start, busy } = useStartCodeThread();
   const groups = groupByRepo(codeThreads(codeSessions, bound));
+  const workingOf = (id: string) =>
+    marks?.[id] === "working" || atWork(turnOf(turns.get(id), IDLE));
+  const needsApprovalOf = (thread: CodeThread) =>
+    (thread.entry ? waitsOf(thread.entry) : false) || marks?.[thread.id] === "needsYou";
   return (
     <section aria-labelledby="rail-code" data-rail-code="" className="flex flex-none flex-col">
       <div className="flex flex-none items-center pt-4 pb-1.5 pl-2.5">
@@ -234,10 +265,22 @@ export function CodeRailSection({
               key={group.key}
               group={group}
               here={here}
+              splitSessionId={splitSessionId}
               busy={busy}
               freshOf={freshOf}
-              waitsOf={waitsOf}
+              needsApprovalOf={needsApprovalOf}
+              workingOf={workingOf}
               onNew={() => void start(group.workspace, group.deviceId)}
+              onNewWorktree={() =>
+                void start(group.workspace, group.deviceId, { createWorktree: true })
+              }
+              onToggleSplit={(id) => {
+                if (id === splitSessionId) closeSplit();
+                else {
+                  if (here) sidePane.close(here);
+                  openSplit(id);
+                }
+              }}
             />
           ))}
         </div>
@@ -249,17 +292,25 @@ export function CodeRailSection({
 function RepoRows({
   group,
   here,
+  splitSessionId,
   busy,
   freshOf,
-  waitsOf,
+  needsApprovalOf,
+  workingOf,
   onNew,
+  onNewWorktree,
+  onToggleSplit,
 }: {
   group: RepoGroup;
   here: string | null;
+  splitSessionId: string | null;
   busy: boolean;
   freshOf: (session: SessionListEntry) => boolean;
-  waitsOf: (session: SessionListEntry) => boolean;
+  needsApprovalOf: (thread: CodeThread) => boolean;
+  workingOf: (id: string) => boolean;
   onNew: () => void;
+  onNewWorktree: () => void;
+  onToggleSplit: (id: string) => void;
 }) {
   const [open, setOpen] = useState(true);
   const baseTip = group.repo ? `${group.repo} (${group.workspace})` : group.workspace;
@@ -271,7 +322,7 @@ function RepoRows({
       data-rail-device={group.deviceId ?? undefined}
       className="flex flex-col gap-0.5"
     >
-      <div className="group/repo flex h-[28px] min-w-0 items-center gap-1 pl-1 text-meta text-ink-2">
+      <div className="group/repo flex h-[28px] min-w-0 items-center gap-0.5 pl-1 text-meta text-ink-2">
         <button
           data-raw="row"
           type="button"
@@ -295,6 +346,17 @@ function RepoRows({
         <Button
           variant="ghost"
           size="icon-xs"
+          data-new-worktree=""
+          aria-label={`New worktree thread in ${group.name}`}
+          title={`New worktree thread in ${group.name}`}
+          disabled={busy}
+          onClick={onNewWorktree}
+        >
+          <Icon name="layers" size="xs" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-xs"
           aria-label={`New coding thread in ${group.name}`}
           title={`New coding thread in ${group.name}`}
           disabled={busy}
@@ -310,8 +372,12 @@ function RepoRows({
               key={thread.id}
               thread={thread}
               current={thread.id === here}
+              inSplit={thread.id === splitSessionId}
+              canSplit={here !== null && thread.id !== here}
               fresh={thread.entry ? freshOf(thread.entry) : false}
-              waits={thread.entry ? waitsOf(thread.entry) : false}
+              waits={needsApprovalOf(thread)}
+              working={workingOf(thread.id)}
+              onToggleSplit={() => onToggleSplit(thread.id)}
             />
           ))}
         </div>
@@ -320,19 +386,43 @@ function RepoRows({
   );
 }
 
+function threadStatusOf({
+  waits,
+  working,
+  fresh,
+}: {
+  waits: boolean;
+  working: boolean;
+  fresh: boolean;
+}): ThreadStatus {
+  if (waits) return "needs-approval";
+  if (working) return "working";
+  if (fresh) return "fresh";
+  return "idle";
+}
+
 function ThreadRow({
   thread,
   current,
+  inSplit,
+  canSplit,
   fresh,
   waits,
+  working,
+  onToggleSplit,
 }: {
   thread: CodeThread;
   current: boolean;
+  inSplit: boolean;
+  canSplit: boolean;
   fresh: boolean;
   waits: boolean;
+  working: boolean;
+  onToggleSplit: () => void;
 }) {
   const { sessions } = useChatStores();
   const navigator = useNavigator();
+  const { closeSplit } = useSplitSession();
   const pinned = usePinnedChats();
   const [renaming, setRenaming] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -343,9 +433,29 @@ function ThreadRow({
       ? `${thread.worktree} · ${thread.branch}`
       : thread.worktree || thread.branch;
   const rowTitle = location || name;
-  const dotClass = current || waits ? "bg-ink" : fresh ? "bg-done" : "bg-ink-4";
+  const status = threadStatusOf({ waits, working, fresh });
+  const showBranchPill = Boolean(
+    thread.branch && !DEFAULT_BRANCHES.has(thread.branch.toLowerCase()),
+  );
+  const rowLabel =
+    status === "needs-approval"
+      ? `${name}, waits on you`
+      : status === "working"
+        ? `${name}, working`
+        : name;
+  const dotClass =
+    status === "needs-approval"
+      ? "h-2 w-2 bg-ink ring-2 ring-ink/20"
+      : status === "fresh"
+        ? "h-1.5 w-1.5 bg-done"
+        : current || inSplit
+          ? "h-1.5 w-1.5 bg-ink"
+          : "h-1.5 w-1.5 bg-ink-4";
   return (
-    <div className="group/row relative flex items-center">
+    <div
+      data-in-split={inSplit ? "" : undefined}
+      className="group/row relative flex items-center gap-0.5"
+    >
       {renaming && entry ? (
         <RenameField
           name={name}
@@ -358,23 +468,36 @@ function ThreadRow({
         <button
           data-raw="tab"
           type="button"
-          aria-label={waits ? `${name}, waits on you` : name}
+          aria-label={rowLabel}
           aria-current={current ? "page" : undefined}
           title={rowTitle}
-          onClick={() => navigator.go("session", { id: thread.id })}
+          onClick={() => {
+            if (inSplit) closeSplit();
+            navigator.go("session", { id: thread.id });
+          }}
           onContextMenu={(event) => {
             if (!entry) return;
             event.preventDefault();
             setMenu(true);
           }}
           className={cn(
-            "flex h-[29px] w-full min-w-0 items-center gap-2 rounded-lg px-2 text-left text-meta text-ink-2 hover:bg-paper-3 hover:text-ink",
+            "flex h-[29px] min-w-0 flex-1 items-center gap-1.5 rounded-lg px-2 text-left text-meta text-ink-2 hover:bg-paper-3 hover:text-ink",
             "focus-visible:bg-paper-3 focus-visible:text-ink focus-visible:shadow-[inset_0_0_0_1px_var(--color-hair)] focus-visible:outline-none",
-            current &&
+            (current || inSplit) &&
               "bg-paper text-ink shadow-[inset_0_0_0_1px_var(--color-hair)] hover:bg-paper",
           )}
         >
-          <span aria-hidden="true" className={cn("h-1.5 w-1.5 shrink-0 rounded-full", dotClass)} />
+          {status === "working" ? (
+            <span data-thread-status="working" className="inline-flex shrink-0 items-center">
+              <WorkingDots />
+            </span>
+          ) : (
+            <span
+              aria-hidden="true"
+              data-thread-status={status}
+              className={cn("shrink-0 rounded-full", dotClass)}
+            />
+          )}
           <span
             className={cn(
               "min-w-0 flex-1 truncate",
@@ -384,7 +507,37 @@ function ThreadRow({
           >
             {name}
           </span>
+          {showBranchPill && (
+            <span
+              data-thread-branch={thread.branch}
+              className="max-w-[74px] shrink-0 truncate rounded-[4px] border border-hair bg-paper px-1 py-px font-mono text-faint text-ink-3"
+            >
+              {thread.branch}
+            </span>
+          )}
         </button>
+      )}
+      {!renaming && canSplit && (
+        <span
+          className={cn(
+            "shrink-0 transition-opacity",
+            inSplit
+              ? "opacity-100"
+              : "opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100",
+          )}
+        >
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            data-open-in-split=""
+            aria-label={inSplit ? `Close ${name} from split` : `Open ${name} in split`}
+            aria-pressed={inSplit}
+            title={inSplit ? "Close split pane" : "Open in split"}
+            onClick={onToggleSplit}
+          >
+            <Icon name="panelRight" size="xs" />
+          </Button>
+        </span>
       )}
       {!renaming && entry && (
         <SessionMenu
