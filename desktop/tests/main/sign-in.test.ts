@@ -4,6 +4,7 @@ import { version } from "../../package.json";
 import { CLIENT_VERSION_HEADER } from "../../src/contract/generated";
 import { checkSignIn, isSignInPage, opensAsSignIn, SignInState } from "../../src/main/sign-in";
 import type { SocketConnectionState } from "../../src/shared/chat-socket";
+import { STALLED_OFFLINE_AFTER_MS } from "../../src/shared/reach";
 
 const SERVER = { serverUrl: "https://dana.atlas.example.com", token: "rep-token" };
 const answering = (status: number) =>
@@ -348,6 +349,42 @@ describe("how far Atlas is out of reach, which the window and the tray both read
     expect(state.reach).toBe("checking");
     await vi.advanceTimersByTimeAsync(20_000);
     expect(state.reach).toBe("offline");
+  });
+
+  it("reaches offline after 60 s with no open socket even when /health keeps answering 200", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", answering(200));
+    const state = new SignInState();
+    state.follow(composeSocket(), () => SERVER);
+
+    expect(await state.check(SERVER)).toBe("signed-in");
+    expect(state.reach).toBe("checking");
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(await state.check(SERVER)).toBe("signed-in");
+    expect(state.reach).toBe("checking");
+
+    await vi.advanceTimersByTimeAsync(STALLED_OFFLINE_AFTER_MS - 30_000);
+    expect(state.reach).toBe("offline");
+  });
+
+  it("coalesces overlapping health checks for the same server into one fetch", async () => {
+    let finish: (response: Response) => void = () => undefined;
+    const fetch = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const state = new SignInState();
+
+    const first = state.check(SERVER);
+    const second = state.check(SERVER);
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    finish(new Response(null, { status: 200 }));
+    expect(await Promise.all([first, second])).toEqual(["signed-in", "signed-in"]);
   });
 
   it("a server that refuses the sign-in is signed out at once, whatever the sockets say", async () => {

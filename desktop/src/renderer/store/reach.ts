@@ -6,7 +6,7 @@ import { atom, onMount, type ReadableAtom } from "nanostores";
 import { createContext, use } from "react";
 import type { SocketConnectionState, EngineClient } from "../api";
 import type { MainReach, Reach, SignInVerdict } from "../api/sign-in";
-import { SAY_OUT_OF_REACH_MS, windowReach } from "../../shared/reach";
+import { OFFLINE_AFTER_MS, SAY_OUT_OF_REACH_MS, windowReach } from "../../shared/reach";
 import { isPlanVerdict } from "../../shared/sign-in-verdict";
 import { oneTimer } from "../lib/timers";
 import { setWindowShown } from "./window-visibility";
@@ -30,15 +30,38 @@ const PLAN_MS = 5_000;
 export function createReach(engine: EngineClient, main: MainReach): ReachStore {
   const $reach = atom<Reach>("unknown");
   const next = oneTimer();
+  const ownTimer = oneTimer();
   let asked = 0;
   let atlasReach: Reach = "unknown";
   let mainHasSaid = false;
   let ownSocket: SocketConnectionState = engine.state;
+  let ownOffline = false;
+  let lastVerdict: SignInVerdict | null = null;
   let onScreen = true;
   let shownChanged = false;
 
+  const ownDown = () => ownSocket === "connecting" || ownSocket === "reconnecting";
+
   const showReach = () => {
-    $reach.set(windowReach(atlasReach, ownSocket));
+    $reach.set(windowReach(atlasReach, ownSocket, ownOffline));
+  };
+
+  const syncOwnTimer = (reset = false) => {
+    if (atlasReach !== "open" || !ownDown()) {
+      ownTimer.cancel();
+      ownOffline = false;
+      return;
+    }
+    if (reset) {
+      ownTimer.cancel();
+      ownOffline = false;
+    }
+    if (!ownOffline && !ownTimer.armed()) {
+      ownTimer.start(OFFLINE_AFTER_MS, () => {
+        ownOffline = true;
+        showReach();
+      });
+    }
   };
 
   const checkLater = (ms: number) => {
@@ -46,9 +69,12 @@ export function createReach(engine: EngineClient, main: MainReach): ReachStore {
   };
 
   const afterCheck = (verdict: SignInVerdict) => {
+    const was = lastVerdict;
+    lastVerdict = verdict;
     if (verdict === "signed-out" || verdict === "not-set-up") return;
-    if (verdict === "signed-in") engine.reachable();
-    if (isPlanVerdict(verdict)) checkLater(PLAN_MS);
+    if (verdict === "signed-in" && was !== "signed-in") engine.reachable();
+    if (verdict === "signed-in" || isPlanVerdict(verdict))
+      checkLater(onScreen ? PLAN_MS : HIDDEN_MS);
     else checkLater(onScreen ? SOON_MS : HIDDEN_MS);
   };
 
@@ -56,6 +82,7 @@ export function createReach(engine: EngineClient, main: MainReach): ReachStore {
     next.cancel();
     if (ownSocket !== engine.state) {
       ownSocket = engine.state;
+      syncOwnTimer();
       showReach();
     }
     const mine = ++asked;
@@ -65,10 +92,12 @@ export function createReach(engine: EngineClient, main: MainReach): ReachStore {
   };
 
   const mainSays = (reach: Reach) => {
+    const becameOpen = reach === "open" && atlasReach !== "open";
     mainHasSaid = true;
     atlasReach = reach;
+    syncOwnTimer(becameOpen);
     showReach();
-    if (reach === "open" && engine.state !== "open") engine.reachable();
+    if (becameOpen && engine.state !== "open") engine.reachable();
   };
 
   const shown = (now: boolean) => {
@@ -83,13 +112,17 @@ export function createReach(engine: EngineClient, main: MainReach): ReachStore {
     main.report(state);
     if (state !== "connecting") {
       ownSocket = state;
+      syncOwnTimer();
       showReach();
     }
     asked += 1;
     next.cancel();
     const dropped = wasOpen && state !== "open";
     wasOpen = state === "open";
-    if (state === "open" || state === "closed" || state === "not-set-up") return;
+    if (state === "open" || state === "closed" || state === "not-set-up") {
+      lastVerdict = null;
+      return;
+    }
     if (dropped && $reach.get() !== "signed-out") void checkNow();
     else if ($reach.get() !== "signed-out") checkLater(SOON_MS);
   };
@@ -116,6 +149,8 @@ export function createReach(engine: EngineClient, main: MainReach): ReachStore {
       stopMain();
       stopShown();
       next.cancel();
+      ownTimer.cancel();
+      ownOffline = false;
       onScreen = true;
       setWindowShown(true);
     };

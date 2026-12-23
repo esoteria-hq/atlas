@@ -152,6 +152,42 @@ describe("the chat socket's lifecycle", () => {
     expect(client.state).toBe("open");
   });
 
+  it("repeated reachable() nudges while the socket keeps failing do not reset backoff or storm redials", async () => {
+    peer.refusing = true;
+    connect({ random: () => 0 });
+    await wait(31_000);
+    const before = peer.sockets.length;
+
+    for (let second = 0; second < 60; second += 1) {
+      client.reachable();
+      await wait(1_000);
+    }
+
+    expect(peer.sockets.length - before).toBeLessThanOrEqual(7);
+  });
+
+  it("repeated quick abnormal drops after opening back off instead of looping every second", async () => {
+    connect({ random: () => 0 });
+    await wait(0);
+
+    peer.socket?.lose();
+    await wait(1_000);
+    expect(peer.sockets).toHaveLength(2);
+    expect(client.state).toBe("open");
+
+    peer.socket?.lose();
+    await wait(1_000);
+    expect(peer.sockets).toHaveLength(2);
+    await wait(1_000);
+    expect(peer.sockets).toHaveLength(3);
+
+    peer.socket?.lose();
+    await wait(3_999);
+    expect(peer.sockets).toHaveLength(3);
+    await wait(1);
+    expect(peer.sockets).toHaveLength(4);
+  });
+
   it("says each state it moves to once, and closed once close() is called, dialling no more", async () => {
     connect();
     await wait(0);
