@@ -270,22 +270,47 @@ def _pair_read(
     return _Reading(snap, items, values, data.get("window"))
 
 
+def _pair_waits(
+    window: Window,
+    targets: tuple[controls.Control, controls.Control],
+    changed: int,
+    states: tuple[_Reading | None, _Reading | None],
+    readings: int,
+) -> ModelReply | None:
+    """What to do while the last reading still shows the controls as they were before the click."""
+    previous, state = states
+    if not state or not previous or not state.follows(previous, None):
+        return None
+    if readings < _READINGS:
+        return window.read(again=True)
+    return _unchanged(targets[changed], state.items[changed], state.values[changed])
+
+
 def _pair_action(
     window: Window, target: controls.Pair, tail: list[tuple[str, JsonObject]], readings: int
 ) -> ModelReply | None:
     """Each verification doubles as a new observation for the next decision."""
     targets = (target.first, target.second)
+    if not _pair_read(window, targets, tail[0]):
+        return window.leave(tail[0][1])
+    return _pair_step(window, targets, tail, readings) or _say(_MISSED)
+
+
+def _pair_step(
+    window: Window,
+    targets: tuple[controls.Control, controls.Control],
+    tail: list[tuple[str, JsonObject]],
+    readings: int,
+) -> ModelReply | None:
     seen: set[str] = set()
     previous: _Reading | None = None
     changed = 0
     while tail:
         state = _pair_read(window, targets, tail[0])
-        if not state and not previous:
-            return window.leave(tail[0][1])
-        if state and previous and len(tail) == 1 and state.follows(previous, None):
-            if readings < _READINGS:
-                return window.read(again=True)
-            return _unchanged(targets[changed], state.items[changed], state.values[changed])
+        if len(tail) == 1 and (
+            waits := _pair_waits(window, targets, changed, (previous, state), readings)
+        ):
+            return waits
         if (
             not state
             or state.snapshot in seen
@@ -323,7 +348,7 @@ def _pair_action(
             return window.read()
         previous, changed = state, index
         tail = tail[2:]
-    return _say(_MISSED)
+    return None
 
 
 def terminal_notice(reply: ModelReply) -> str:
@@ -588,28 +613,24 @@ def decide(run: "RunContext", offered: frozenset[str]) -> ModelReply | None:
     return _for_press(run, offered, task, target)
 
 
-def _for_press(
-    run: "RunContext", offered: frozenset[str], task: tasks.Task, target: controls.Request
-) -> ModelReply | None:
-    context = run.tool_context
-    db = run.connection
-    past = db.execute(
-        "SELECT call_id,name,status,output FROM task_steps WHERE task_id=? ORDER BY rowid LIMIT ?",
-        (task.id, _MOST_STEPS + 1),
-    ).fetchall()
-    named = [row for row in past if row[0].startswith(_CALL)]
-    if len(named) < len(past) and not any(row[1] in (_CLICK, _SCROLL) for row in named):
-        # The model took this press over, and keeps it.
-        return None
+def _bound(
+    run: "RunContext",
+    offered: frozenset[str],
+    task: tasks.Task,
+    target: controls.Request,
+    past: list[tuple[str, str, str, str | None]],
+) -> tuple[Window, bool] | ModelReply | None:
+    """The window this press may work in and whether it is on a Mac, or why the press stops. None:
+    nothing began, so the model may answer it."""
     scrolling = isinstance(target, controls.Scroll)
-    devices = context.services.devices
+    devices = run.tool_context.services.devices
     identity = devices.compose_window(task.id) if devices else None
     action = _SCROLL if scrolling else _CLICK
     unverified = _unverified(action) if any(row[1] == action for row in past) else None
     if not identity:
         # Missing press metadata must not hand an interrupted plan to a model.
         return _say(unverified or _CHANGED) if past else None
-    desktop = compose_control.desktop(context)
+    desktop = compose_control.desktop(run.tool_context)
     if (
         not desktop
         or (scrolling and desktop.platform != "macos")
@@ -628,12 +649,31 @@ def _for_press(
         return _say(_MISSED)
     if not target.matches(window.app, window.title):
         return _say(_MISSED) if past else None
+    return window, desktop.platform == "macos"
+
+
+def _for_press(
+    run: "RunContext", offered: frozenset[str], task: tasks.Task, target: controls.Request
+) -> ModelReply | None:
+    db = run.connection
+    past = db.execute(
+        "SELECT call_id,name,status,output FROM task_steps WHERE task_id=? ORDER BY rowid LIMIT ?",
+        (task.id, _MOST_STEPS + 1),
+    ).fetchall()
+    named = [row for row in past if row[0].startswith(_CALL)]
+    if len(named) < len(past) and not any(row[1] in (_CLICK, _SCROLL) for row in named):
+        # The model took this press over, and keeps it.
+        return None
+    bound = _bound(run, offered, task, target, past)
+    if bound is None or isinstance(bound, ModelReply):
+        return bound
+    window, mac = bound
     if db.execute(
         "SELECT 1 FROM messages WHERE session_id=? AND role='user' AND id>? LIMIT 1",
         (task.session_id, task.message_id),
     ).fetchone():
         return _say(_MISSED)
-    steps = _records(db, task.id, past, target=target, mac=desktop.platform == "macos")
+    steps = _records(db, task.id, past, target=target, mac=mac)
     if isinstance(steps, ModelReply):
         return steps
     grant = mac_app_grants.in_request(db, [task.id], window.bundle)

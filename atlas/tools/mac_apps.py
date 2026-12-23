@@ -293,6 +293,18 @@ def _before_dispatch(
     return check
 
 
+async def _in_the_named_window(context: ToolContext, params: JsonObject) -> bool:
+    """Hold a named press's call to the window it named, waiting first when it only looks again:
+    the app may be about to show what the input changed."""
+    call_id = context.run_state.tool_call_id
+    if compose_control.READ_AGAIN in call_id and await wait_a_while(context, _SETTLES_S):
+        return False
+    params["front_only"] = True
+    if call_id.startswith("named_control_scroll_read_"):
+        params["check_scroll_support"] = True
+    return _check_named_target(context, params)
+
+
 async def _ask(spec: _Spec, params: JsonObject, context: ToolContext) -> DeviceAnswer | str:
     device_id = pinned(context)
     scroll = False
@@ -313,24 +325,20 @@ async def _ask(spec: _Spec, params: JsonObject, context: ToolContext) -> DeviceA
             context, params["pid"]
         ):
             return tool_error("Access to this app is no longer available.")
-        if named and spec.name in {
-            "ReadComputerAppState",
-            "ClickInComputerApp",
-            "ScrollInComputerApp",
-        }:
-            if not _check_named_target(context, params) or (scroll and "element" not in params):
-                return tool_error("The original window is no longer available.")
-            params["front_only"] = True
-            if spec.name == "ReadComputerAppState" and context.run_state.tool_call_id.startswith(
-                "named_control_scroll_read_"
-            ):
-                params["check_scroll_support"] = True
-            if compose_control.READ_AGAIN in context.run_state.tool_call_id:
-                # The app may be about to show what the input changed. Only look again.
-                if await wait_a_while(context, _SETTLES_S):
-                    return tool_error("Atlas stopped waiting: the user pressed Stop.")
-                if not _check_named_target(context, params):
-                    return tool_error("The original window is no longer available.")
+        if (
+            named
+            and spec.name
+            in {
+                "ReadComputerAppState",
+                "ClickInComputerApp",
+                "ScrollInComputerApp",
+            }
+            and (
+                (scroll and "element" not in params)
+                or not await _in_the_named_window(context, params)
+            )
+        ):
+            return tool_error("The original window is no longer available.")
         device_id = desktop.device_id
         guard = _before_dispatch(context, desktop, spec.name, params)
     with authority.also_guarded(guard) if guard else nullcontext():
