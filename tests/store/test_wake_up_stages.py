@@ -65,6 +65,25 @@ def test_every_unadmitted_change_of_an_account_waits_for_its_reason() -> None:
         assert [_in_step(database, receipt) for receipt in kept] == ["waiting", "waiting"]
 
 
+def test_a_change_waiting_until_later_is_left_alone_until_then_or_until_it_waits_for_more() -> None:
+    with closing(connect()) as database:
+        change = _change()
+        receipt = observations.receive(database, change, NOW).id
+
+        def looked_at(now: float) -> bool:
+            return observations.pending(database, ["acme"], now=now) == [change]
+
+        observations.waiting(database, change, why="unread", now=NOW, until=NOW + 60)
+        assert (looked_at(NOW + 59), looked_at(NOW + 60)) == (False, True)
+        observations.waiting(database, change, why="unread", now=NOW + 60, until=NOW + 120)
+        assert (looked_at(NOW + 119), looked_at(NOW + 120)) == (False, True)
+        assert observations.waiting_since(database, receipt, "unread") == NOW
+
+        observations.waiting_on(database, ["acme"], why="signed out", now=NOW + 70)
+        assert looked_at(NOW + 70)
+        assert observations.waiting_since(database, receipt, "unread") is None
+
+
 def test_a_cancel_never_reaches_a_wake_up_that_started() -> None:
     with closing(connect()) as database:
         change = _change()
@@ -104,7 +123,7 @@ def test_the_release_befores_writes_keep_the_stage_in_step() -> None:
             (woken(database).id, receipt),
         )
         assert _in_step(database, receipt) == "admitted"
-        assert observations.pending(database, ["acme"]) == []
+        assert observations.pending(database, ["acme"], now=NOW) == []
         database.execute(
             "INSERT INTO proactive_observations(id,source,connection_id,resource,version,"
             "occurred_at,received_at,context_json,origin_kind,admitted) "

@@ -78,7 +78,8 @@ Across the engine:
   owns it (`store/event_ownership.py`) or as ambient work. Authentication, deduplication and echo
   marking are correctness controls; nothing drops a valid event as irrelevant. An email or Slack
   routine's filters are checked just before admission
-  (`api/routine_filters.py`): a match they turn away was never that routine's.
+  (`api/routine_filters.py`): a match they turn away was never that routine's, and one whose
+  sender can't be read yet waits unadmitted (`observations.waiting`, `until` its next read).
 
 - What a run started by an event reads about it is Atlas's own words, never the user's
   (`proactive/event_messages.py`): a wake-up's first message says what changed (source, account

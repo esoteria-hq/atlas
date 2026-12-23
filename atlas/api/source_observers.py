@@ -309,7 +309,9 @@ async def _admit(
                     if account.state == "connected" and config.finance_switched_on(account.provider)
                 ]
                 _waiting_for_accounts(using, accounts, eligible)
-                batch = observations.pending(using.database, eligible)
+                batch = observations.pending(
+                    using.database, eligible, now=using.clock().timestamp()
+                )
                 await routine_filters.check(using, side, batch)
                 active_decider = decider() if callable(decider) else decider
                 await ambient_decision.check(using, active_decider, batch)
@@ -393,6 +395,8 @@ def _admit_one(
                 why="the promise or meeting is no longer current",
             )
         return
+    if _filters_wait(using, observation):
+        return
     if (
         event_context.uses_connected_account(observation)
         and (refused := source_authority.refused(using.database, observation)) is not None
@@ -402,6 +406,17 @@ def _admit_one(
         observations.cancel(using.database, observation, why=slack_startup.COVERED)
     else:
         event_dispatch.enqueue(agent, using.database, observation, using.clock().timestamp())
+
+
+def _filters_wait(using: Using, observation: observations.Observation) -> bool:
+    """Whether a routine's filters still wait on reading the observation, and its account is one
+    to wait for (`routine_filters.check` keeps what it waits for)."""
+    return bool(
+        routine_filters.unchecked(using.database, observation)
+    ) and source_authority.refused(using.database, observation) in (
+        None,
+        routine_filters.NEEDS_RECONNECTING,
+    )
 
 
 def _ambient(using: Using, observation: observations.Observation) -> bool:

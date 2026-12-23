@@ -4,6 +4,7 @@ unexpected bugs still log errors with tracebacks."""
 import asyncio
 import json
 import logging
+import sqlite3
 import traceback
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
@@ -22,7 +23,14 @@ from atlas.hosted_mcp_catalog import NotesListing
 from atlas.integrations.errors import brief_network_error
 from atlas.integrations.providers import Providers
 from atlas.integrations.public_address import NotPublic
-from atlas.store import db, event_ownership, observations, routines, source_positions
+from atlas.store import (
+    connections,
+    db,
+    event_ownership,
+    observations,
+    routines,
+    source_positions,
+)
 from atlas.store.custom_mcp import SavedMcp
 from tests.api.google_accounts import connect_google
 from tests.api.model_calls import wait_calls
@@ -247,13 +255,24 @@ def test_collector_network_drop_logs_warning(
     assert not any(r.levelno >= logging.ERROR for r in records)
 
 
+def _slack_account(database: sqlite3.Connection, clock: MovableClock) -> str:
+    return connections.save_connection(
+        database,
+        provider="slack",
+        address="sam@acme.com",
+        name="Acme",
+        scopes=(),
+        now=clock().timestamp(),
+    ).id
+
+
 def test_routine_filter_network_drop_logs_warning_while_bug_logs_error(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     clock = MovableClock(datetime(2026, 10, 10, 12, tzinfo=UTC))
     with closing(db.connect()) as database:
-        using = Using(database, Providers(), clock)
+        using, account = Using(database, Providers(), clock), _slack_account(database, clock)
         routines.save(
             database,
             routine_id="r-1",
@@ -268,13 +287,13 @@ def test_routine_filter_network_drop_logs_warning_while_bug_logs_error(
                 {
                     "kind": "event",
                     "source": "slack.thread",
-                    "connection_id": "conn-1",
+                    "connection_id": account,
                     "about": "pricing",
                 }
             ),
         )
         observation = observations.Observation(
-            "slack.thread", "conn-1", "C1:1.0", "1.0", clock().timestamp(), {}
+            "slack.thread", account, "C1:1.0", "1.0", clock().timestamp(), {}
         )
         observations.receive(database, observation, clock().timestamp())
         receipt = observations.receipt_id(database, observation)
@@ -303,7 +322,7 @@ def test_routine_filter_network_drop_logs_warning_while_bug_logs_error(
 
         caplog.clear()
         observation_bug = observations.Observation(
-            "slack.thread", "conn-1", "C1:2.0", "2.0", clock().timestamp(), {}
+            "slack.thread", account, "C1:2.0", "2.0", clock().timestamp(), {}
         )
         observations.receive(database, observation_bug, clock().timestamp())
         bug_receipt = observations.receipt_id(database, observation_bug)
@@ -334,7 +353,7 @@ def test_routine_filter_timeout_logs_timeout_warning_and_fails_open(
 ) -> None:
     clock = MovableClock(datetime(2026, 10, 10, 12, tzinfo=UTC))
     with closing(db.connect()) as database:
-        using = Using(database, Providers(), clock)
+        using, account = Using(database, Providers(), clock), _slack_account(database, clock)
         routines.save(
             database,
             routine_id="r-1",
@@ -349,13 +368,13 @@ def test_routine_filter_timeout_logs_timeout_warning_and_fails_open(
                 {
                     "kind": "event",
                     "source": "slack.thread",
-                    "connection_id": "conn-1",
+                    "connection_id": account,
                     "about": "pricing",
                 }
             ),
         )
         observation = observations.Observation(
-            "slack.thread", "conn-1", "C1:3.0", "3.0", clock().timestamp(), {}
+            "slack.thread", account, "C1:3.0", "3.0", clock().timestamp(), {}
         )
         observations.receive(database, observation, clock().timestamp())
         receipt = observations.receipt_id(database, observation)
