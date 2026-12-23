@@ -59,6 +59,7 @@ from atlas.tools.card_claims import holds_the_turn
 from atlas.tools.code_grants import code_call_has_session_grant
 from atlas.tools.coding_place import goes_to_the_mac
 from atlas.tools.computer_commands import RUN_COMPUTER_COMMAND, chosen_computer, through_auto_review
+from atlas.tools.declarations import holds
 from atlas.tools.registry import (
     AsItRuns,
     JsonObject,
@@ -180,7 +181,10 @@ def locked(name: str, parsed: JsonObject, context: ToolContext) -> str | None:
     A card an earlier turn left is no lock: the user's new message moved on from it."""
     if context.run.decided_card or private_work(name, parsed):
         return None
-    if not effects(name).scope_checked and not reviewed(name):
+    tool_effects = effects(name)
+    if not tool_effects.scope_checked and (
+        not reviewed(name) or (only_looks(name, parsed) and not holds(tool_effects.acts, parsed))
+    ):
         return None
     if context.run_state.task is None or not context.run.in_chat:
         return None
