@@ -89,7 +89,7 @@ def test_an_app_change_the_user_asked_for_is_reviewed_and_runs_with_no_card(
 def test_a_blocked_app_change_goes_back_to_atlas_and_its_retry_brings_the_auto_review_card(
     fake_openai: FakeOpenAI, rpc: Rpc, copper: FakeRestVendor
 ) -> None:
-    review(fake_openai, blocked(REASON, None))
+    review(fake_openai, blocked(REASON, None), blocked(REASON, None))
     retry = {**MOVE, "request_approval": True, "block_reason": REASON}
 
     events = _chat(
@@ -104,7 +104,7 @@ def test_a_blocked_app_change_goes_back_to_atlas_and_its_retry_brings_the_auto_r
     assert "retry the exact same RunAppAction call" in first["error"]
     [card] = _cards(events)
     assert (card["kind"], card["status"]) == ("auto_review.action", "pending")
-    assert len(reviewed(fake_openai)) == 1
+    assert len(reviewed(fake_openai)) == 2
     assert _moves(copper) == []
 
     decide(rpc, card, "approve")

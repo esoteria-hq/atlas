@@ -44,7 +44,10 @@ def _allowed_change(fake_openai: FakeOpenAI, rpc: Rpc, stage: str) -> None:
 
 
 def _stopped(fake_openai: FakeOpenAI, rpc: Rpc, stage: str, *, retried: bool = True) -> Json | None:
-    review(fake_openai, blocked(REASON))
+    if retried:
+        review(fake_openai, blocked(REASON), blocked(REASON))
+    else:
+        review(fake_openai, blocked(REASON))
     fake_openai.reply(ToolCall("EditCrmRecord", _move(stage), call_id="call-1"))
     if retried:
         retry = {**_move(stage), "request_approval": True, "block_reason": REASON}

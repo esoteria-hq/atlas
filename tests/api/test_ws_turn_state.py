@@ -85,7 +85,11 @@ def test_a_turn_waiting_on_an_approval_card_says_so_and_works_again_once_allowed
 ) -> None:
     fake_hubspot.crm.add(*MAYAS_RECORDS)
     crm_cards.seed_pages(fake_hubspot)
-    review(fake_openai, blocked(REASON, "Update deal stages in HubSpot when the user asks"))
+    review(
+        fake_openai,
+        blocked(REASON, "Update deal stages in HubSpot when the user asks"),
+        blocked(REASON, "Update deal stages in HubSpot when the user asks"),
+    )
     fake_openai.reply(ToolCall("EditCrmRecord", TO_CONTRACT, call_id="call-1"))
     fake_openai.reply(
         ToolCall(
@@ -238,7 +242,11 @@ def test_stopping_a_turn_waiting_on_a_non_kept_card_dismisses_it_and_ends_stoppe
         "schedule": "0 9 * * 1",
     }
     reason = "This sets up recurring work the user never asked for."
-    review(fake_openai, blocked(reason, "Let Atlas set up its own work"))
+    review(
+        fake_openai,
+        blocked(reason, "Let Atlas set up its own work"),
+        blocked(reason, "Let Atlas set up its own work"),
+    )
     fake_openai.reply(ToolCall("UpdateRoutine", routine, call_id="call-1"))
     fake_openai.reply(
         ToolCall(

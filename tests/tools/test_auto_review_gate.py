@@ -1,5 +1,6 @@
 """Auto Review's gate decides from what the run's reviewer answers: an ALLOW lets the call go, a
-block goes back to Atlas, a failed review makes a card."""
+block goes back to Atlas, a retry re-reviews before carding, a configured reviewer failure refuses
+without a card, and no reviewer falls back to a card."""
 
 import asyncio
 import json
@@ -28,6 +29,9 @@ from atlas.tools.tool_context import (
     AutoReviewer,
     DecisionContext,
     DispatchedCall,
+    ReviewAnswer,
+    ReviewedCall,
+    ReviewFailure,
     RunContext,
     review_failed,
 )
@@ -167,19 +171,34 @@ def test_a_block_by_the_users_ask_first_rule_makes_its_card_at_once(
     assert "end your turn now" in json.loads(waits.output)["next"]
 
 
-def test_a_failed_review_makes_the_auto_review_card_saying_what_failed(
-    database: sqlite3.Connection,
+class _SequenceReviewer:
+    """Returns scripted `ReviewAnswer`s in order, recording every reviewed call."""
+
+    def __init__(self, answers: list[ReviewAnswer]) -> None:
+        self._answers = list(answers)
+        self.asked: list[ReviewedCall] = []
+
+    async def __call__(self, call: ReviewedCall, context: ToolContext) -> ReviewAnswer:
+        _ = context
+        self.asked.append(call)
+        return replace(self._answers.pop(0), review_id=uuid.uuid4().hex)
+
+
+@pytest.mark.parametrize("failure", ["model_busy", "timed_out", "model_error"])
+def test_a_configured_reviewer_failure_refuses_without_creating_a_card(
+    database: sqlite3.Connection, failure: ReviewFailure
 ) -> None:
-    context = _context(database, ScriptedReviewer(otherwise=fail("model_busy")))
+    context = _context(database, ScriptedReviewer(otherwise=fail(failure)))
 
-    waits = asyncio.run(auto_review_gate.as_it_runs("UpdateRoutine", ROUTINE, context))
+    refused = asyncio.run(auto_review_gate.as_it_runs("UpdateRoutine", ROUTINE, context))
 
-    assert isinstance(waits, WaitsOnCard)
-    card = _auto_review_card(waits.output, database)
-    assert card.payload["tool"] == "UpdateRoutine"
-    assert card.payload["review_failed"] is True
-    assert card.payload["reason"] == REVIEW_FAILED
-    assert card.payload["failure"] == "model_busy"
+    assert isinstance(refused, Refused)
+    said = json.loads(refused.output)
+    assert said["category"] == "auto_review_failed"
+    assert "no approval card was created" in said["error"]
+    assert "Retry" in said["error"] or "retry" in said["error"]
+    assert _blocks(database, context) == [(True, None)]
+    assert database.execute("SELECT COUNT(*) FROM approvals").fetchone() == (0,)
 
 
 def test_no_reviewer_in_a_run_is_a_failed_review_never_an_unchecked_call(
@@ -196,7 +215,113 @@ def test_no_reviewer_in_a_run_is_a_failed_review_never_an_unchecked_call(
     assert card.payload["failure"] == "no_reviewer"
 
 
-def test_a_failed_review_retried_with_request_approval_makes_a_card_saying_what_failed(
+def test_retry_asking_approval_re_reviews_and_proceeds_when_second_review_allows(
+    database: sqlite3.Connection,
+) -> None:
+    reviewer = _SequenceReviewer([block("Needs a second look."), allow()])
+    context = _context(database, reviewer)
+    assert context.run_state.task is not None
+
+    first = asyncio.run(auto_review_gate.as_it_runs("UpdateRoutine", ROUTINE, context))
+    assert isinstance(first, Refused)
+    assert (
+        auto_review_blocks.awaiting_retry(
+            database, context.run_state.task.id, "UpdateRoutine", ROUTINE
+        )
+        is not None
+    )
+
+    retry_context = replace(
+        context,
+        decision=replace(
+            context.decision,
+            dispatched=DispatchedCall("UpdateRoutine", ROUTINE, asks_approval=True),
+        ),
+    )
+    second = asyncio.run(auto_review_gate.as_it_runs("UpdateRoutine", ROUTINE, retry_context))
+
+    assert second == LetGo("auto_review")
+    assert len(reviewer.asked) == 2
+    assert database.execute("SELECT COUNT(*) FROM approvals").fetchone() == (0,)
+    assert (
+        auto_review_blocks.awaiting_retry(
+            database, context.run_state.task.id, "UpdateRoutine", ROUTINE
+        )
+        is None
+    )
+
+
+def test_retry_asking_approval_re_reviews_and_shows_card_when_second_review_still_blocks(
+    database: sqlite3.Connection,
+) -> None:
+    reviewer = _SequenceReviewer(
+        [
+            block("First block reason.", rule="Allow routine writes"),
+            block("Still blocked on retry.", rule="Allow routine writes cleanly"),
+        ]
+    )
+    context = _context(database, reviewer)
+    assert context.run_state.task is not None
+
+    first = asyncio.run(auto_review_gate.as_it_runs("UpdateRoutine", ROUTINE, context))
+    assert isinstance(first, Refused)
+
+    retry_context = replace(
+        context,
+        decision=replace(
+            context.decision,
+            dispatched=DispatchedCall("UpdateRoutine", ROUTINE, asks_approval=True),
+        ),
+    )
+    waits = asyncio.run(auto_review_gate.as_it_runs("UpdateRoutine", ROUTINE, retry_context))
+
+    assert isinstance(waits, WaitsOnCard)
+    assert len(reviewer.asked) == 2
+    card = _auto_review_card(waits.output, database)
+    assert card.payload["tool"] == "UpdateRoutine"
+    assert card.payload["reason"] == "Still blocked on retry."
+    assert card.payload["rule"] == "Allow routine writes cleanly"
+    assert card.payload["review_failed"] is False
+    assert (
+        auto_review_blocks.awaiting_retry(
+            database, context.run_state.task.id, "UpdateRoutine", ROUTINE
+        )
+        is None
+    )
+
+
+def test_retry_asking_approval_refuses_without_card_when_second_review_fails(
+    database: sqlite3.Connection,
+) -> None:
+    reviewer = _SequenceReviewer([block("Blocked first."), fail("timed_out")])
+    context = _context(database, reviewer)
+    assert context.run_state.task is not None
+
+    first = asyncio.run(auto_review_gate.as_it_runs("UpdateRoutine", ROUTINE, context))
+    assert isinstance(first, Refused)
+
+    retry_context = replace(
+        context,
+        decision=replace(
+            context.decision,
+            dispatched=DispatchedCall("UpdateRoutine", ROUTINE, asks_approval=True),
+        ),
+    )
+    second = asyncio.run(auto_review_gate.as_it_runs("UpdateRoutine", ROUTINE, retry_context))
+
+    assert isinstance(second, Refused)
+    assert json.loads(second.output)["category"] == "auto_review_failed"
+    assert len(reviewer.asked) == 2
+    assert database.execute("SELECT COUNT(*) FROM approvals").fetchone() == (0,)
+    assert (
+        auto_review_blocks.awaiting_retry(
+            database, context.run_state.task.id, "UpdateRoutine", ROUTINE
+        )
+        is not None
+    )
+
+
+def test_a_prior_failed_review_is_not_treated_as_awaiting_retry(
     database: sqlite3.Connection,
 ) -> None:
     reviewer = ScriptedReviewer(otherwise=allow())
@@ -225,13 +350,11 @@ def test_a_failed_review_retried_with_request_approval_makes_a_card_saying_what_
         now=NOW,
     )
 
-    waits = asyncio.run(auto_review_gate.as_it_runs("UpdateRoutine", ROUTINE, context))
+    outcome = asyncio.run(auto_review_gate.as_it_runs("UpdateRoutine", ROUTINE, context))
 
-    assert isinstance(waits, WaitsOnCard)
-    assert reviewer.asked == []
-    card = _auto_review_card(waits.output, database)
-    assert card.payload["review_failed"] is True
-    assert card.payload["failure"] == "model_busy"
+    assert outcome == LetGo("auto_review")
+    assert len(reviewer.asked) == 1
+    assert database.execute("SELECT COUNT(*) FROM approvals").fetchone() == (0,)
 
 
 def test_a_send_the_reviewer_allows_goes_now(database: sqlite3.Connection) -> None:
@@ -247,12 +370,11 @@ def test_a_send_the_reviewer_allows_goes_now(database: sqlite3.Connection) -> No
     assert (asked.tool, asked.account) == ("SendEmail", "maya@northwind.io")
 
 
-@pytest.mark.parametrize("reviewer", [None, ScriptedReviewer(otherwise=fail())])
-def test_with_no_reviewer_a_send_waits_on_its_own_card_as_a_failed_review_leaves_it(
-    database: sqlite3.Connection, reviewer: ScriptedReviewer | None
+def test_with_no_reviewer_a_send_waits_on_its_own_card(
+    database: sqlite3.Connection,
 ) -> None:
     context = _context(
-        database, reviewer, dispatched=DispatchedCall("SendEmail", EMAIL, asks_approval=False)
+        database, None, dispatched=DispatchedCall("SendEmail", EMAIL, asks_approval=False)
     )
     card = _email_card(context)
 
@@ -266,6 +388,27 @@ def test_with_no_reviewer_a_send_waits_on_its_own_card_as_a_failed_review_leaves
     held = find_card(database, card.id)
     assert held is not None and held.status == "pending"
     assert _blocks(database, context) == [(True, card.id)]
+
+
+def test_a_send_with_configured_reviewer_failure_forgets_its_card_and_refuses(
+    database: sqlite3.Connection,
+) -> None:
+    context = _context(
+        database,
+        ScriptedReviewer(otherwise=fail("timed_out")),
+        dispatched=DispatchedCall("SendEmail", EMAIL, asks_approval=False),
+    )
+    card = _email_card(context)
+
+    assert sends.goes_now(card, context) is True
+    refused = asyncio.run(auto_review_gate.as_its_card_runs(card, context))
+
+    assert isinstance(refused, Refused)
+    said = json.loads(refused.output)
+    assert said["category"] == "auto_review_failed"
+    assert "timed out" in said["error"]
+    assert find_card(database, card.id) is None
+    assert _blocks(database, context) == [(True, None)]
 
 
 @pytest.mark.parametrize("reviewer", [None, ScriptedReviewer()])

@@ -169,7 +169,7 @@ def test_allow_once_on_a_blocked_command_runs_it_on_the_computer_it_was_blocked_
     with mac_on_the_line(client, "mac_commands") as mac:
         rpc.call("mac_execution.set", {"device_id": "mac-1", "mode": "always"})
         fake_openai.reply(ToolCall("RunComputerCommand", publish, call_id="call-1"))
-        review(fake_openai, blocked(reason, None))
+        review(fake_openai, blocked(reason, None), blocked(reason, None))
         retry = {**publish, "request_approval": True, "block_reason": reason}
         fake_openai.reply(ToolCall("RunComputerCommand", retry, call_id="call-2"))
         fake_openai.reply("It waits for you.")

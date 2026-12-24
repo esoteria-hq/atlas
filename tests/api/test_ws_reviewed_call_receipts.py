@@ -560,7 +560,11 @@ def test_no_reviewed_call_reads_as_a_start(rpc: Rpc, tool: str) -> None:
 def test_a_routine_the_user_allowed_on_its_card_is_one_receipt_on_their_yes(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    review(fake_openai, blocked(REASON, "Let Atlas set up its own work"))
+    review(
+        fake_openai,
+        blocked(REASON, "Let Atlas set up its own work"),
+        blocked(REASON, "Let Atlas set up its own work"),
+    )
     retry = {**ROUTINE, "request_approval": True, "block_reason": REASON}
     events = _chat(
         fake_openai,
@@ -586,7 +590,11 @@ def test_a_routine_the_user_allowed_on_its_card_is_one_receipt_on_their_yes(
 def test_another_routine_after_allow_once_in_the_same_request_names_that_allow_once(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
-    review(fake_openai, blocked(REASON, "Let Atlas set up its own work"))
+    review(
+        fake_openai,
+        blocked(REASON, "Let Atlas set up its own work"),
+        blocked(REASON, "Let Atlas set up its own work"),
+    )
     retry = {**ROUTINE, "request_approval": True, "block_reason": REASON}
     events = _chat(
         fake_openai,
@@ -621,7 +629,7 @@ def test_an_app_change_after_allow_once_in_the_same_request_names_that_allow_onc
     crm_cards.seed_pages(fake_hubspot)
     first = {"record": PILOT, "changes": {"stage": "Contract sent"}}
     then = {"record": PILOT, "changes": {"stage": "Qualified to buy"}}
-    review(fake_openai, blocked(REASON))
+    review(fake_openai, blocked(REASON), blocked(REASON))
     hold = Hold()
     fake_openai.reply(ToolCall("EditCrmRecord", first, call_id="call-1"))
     fake_openai.reply(

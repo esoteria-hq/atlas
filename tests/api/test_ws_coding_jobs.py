@@ -380,7 +380,7 @@ BLOCK = "This hands the site's code to a coding job nobody asked for. That needs
 def test_a_launch_auto_review_blocks_starts_nothing_and_its_retry_brings_the_card(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    review(fake_openai, blocked(BLOCK, None))
+    review(fake_openai, blocked(BLOCK, None), blocked(BLOCK, None))
     retry = {**LAUNCH, "request_approval": True, "block_reason": BLOCK}
     fake_openai.reply(coding_agent(LAUNCH, "first"))
     fake_openai.reply(coding_agent(retry, "retry"))
@@ -389,8 +389,9 @@ def test_a_launch_auto_review_blocks_starts_nothing_and_its_retry_brings_the_car
 
     events = rpc.submit(session, "Tidy up our site's repo")
 
-    [asked] = reviewed(fake_openai)
-    call = proposed(asked)
+    asked_reviews = reviewed(fake_openai)
+    assert len(asked_reviews) == 2
+    call = proposed(asked_reviews[0])
     assert (call["tool"], call["arguments"]["prompt"]) == ("CodingAgent", FIX)
     first = _output_anywhere(fake_openai, "first")
     assert first["error"].startswith(BLOCK)
