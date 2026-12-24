@@ -1,6 +1,6 @@
 // Whisper-quiet 44px CodeWorktreeBar and serene Code Home (repo heading only, zero starter cards).
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -113,7 +113,7 @@ describe("CodeWorktreeBar", () => {
     expect(onToggleTab).toHaveBeenCalledWith("terminal");
   });
 
-  it("shows thread title, border when lined, clean Workspace fallback, and toggles Terminal on Cmd+J", async () => {
+  it("shows thread title, border when lined, clean Workspace fallback, and toggles the remembered tab on click", async () => {
     const { wrapper } = startEngine({ files: [] });
     const onToggleTab = vi.fn();
     render(
@@ -141,9 +141,6 @@ describe("CodeWorktreeBar", () => {
     const user = userEvent.setup();
     await user.click(toggleBtn);
     expect(onToggleTab).toHaveBeenNthCalledWith(1, "changes");
-
-    fireEvent.keyDown(window, { key: "j", metaKey: true });
-    expect(onToggleTab).toHaveBeenNthCalledWith(2, "terminal");
   });
 });
 
