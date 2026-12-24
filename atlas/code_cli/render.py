@@ -19,6 +19,79 @@ _YELLOW = "\x1b[33m"
 _RED = "\x1b[31m"
 _MAGENTA = "\x1b[35m"
 
+_FRIENDLY_MODEL_LABELS: dict[str, str] = {
+    "claude-opus-5-5": "Claude Opus 5.5",
+    "claude-sonnet-5-5": "Claude Sonnet 5.5",
+    "claude-haiku-5-5": "Claude Haiku 5.5",
+    "anthropic/claude-opus-5.5": "Claude Opus 5.5",
+    "anthropic/claude-sonnet-5.5": "Claude Sonnet 5.5",
+    "gpt-6-luna": "GPT-6 Luna",
+    "gpt-5.6-luna": "GPT-5.6 Luna",
+    "gpt-5.4": "GPT-5.4",
+    "gemini-4-hydrogen": "Gemini 4 Hydrogen",
+    "gemini-3.8-flash": "Gemini 3.8 Flash",
+    "gemini-3.5-flash-lite": "Gemini 3.5 Flash Lite",
+    "gemini-3.1-pro": "Gemini 3.1 Pro",
+    "deepseek-flash": "DeepSeek Flash",
+    "deepseek-v4-pro": "DeepSeek V4 Pro",
+    "kimi-k3.1-pro": "Kimi K3.1 Pro",
+    "kimi-k3.1-pro-highspeed": "Kimi K3.1 Pro Fast",
+    "kimi-k3": "Kimi K3",
+}
+
+
+def _catalog_model_label(model_key: str, models_info: JsonObject | None) -> str | None:
+    raw_models = models_info.get("models") if models_info else None
+    if not isinstance(raw_models, list):
+        return None
+    for item in cast(list[object], raw_models):
+        if not isinstance(item, dict):
+            continue
+        entry = cast(JsonObject, item)
+        if str(entry.get("id") or "").strip().lower() == model_key:
+            label = str(entry.get("label") or "").strip()
+            if label:
+                return label
+    return None
+
+
+def friendly_model_label(model_id: str, models_info: JsonObject | None = None) -> str:
+    """Return a clean human-readable label for a known model id, else the id itself."""
+    cleaned = model_id.strip()
+    if not cleaned:
+        return ""
+    key = cleaned.lower()
+    if catalog_label := _catalog_model_label(key, models_info):
+        return catalog_label
+    return _FRIENDLY_MODEL_LABELS.get(key, cleaned)
+
+
+def format_writer_label(session: JsonObject, models_info: JsonObject | None = None) -> str:
+    """Format the active writer model label for CLI banners and `/status`."""
+    override = str(session.get("model_override") or "").strip()
+    if override:
+        return friendly_model_label(override, models_info)
+    default_raw = str((models_info.get("default_label") if models_info else None) or "").strip()
+    writer = friendly_model_label(default_raw, models_info) if default_raw else "default"
+    source = str(models_info.get("default_source_label") or "").strip() if models_info else ""
+    return f"{writer} ({source})" if source else writer
+
+
+def format_reviewer_label(session: JsonObject, models_info: JsonObject | None = None) -> str:
+    """Format the active Fusion reviewer label for CLI banners and `/status`."""
+    advisor = str(session.get("advisor_model") or "").strip()
+    if advisor.lower() == "auto":
+        suggested = str(
+            session.get("suggested_advisor_model")
+            or (models_info.get("suggested_advisor_model") if models_info else None)
+            or ""
+        ).strip()
+        friendly = friendly_model_label(suggested, models_info)
+        return f"Auto Fusion ({friendly})" if friendly else "Auto Fusion"
+    if advisor:
+        return friendly_model_label(advisor, models_info)
+    return "Off"
+
 
 def should_use_color(stream: TextIO, *, no_color: bool = False) -> bool:
     """Return True when ANSI colors should be emitted to `stream`."""
@@ -52,25 +125,8 @@ class TerminalRenderer:
         repo = str(session.get("repo") or session.get("workspace_root") or "")
         branch = str(session.get("branch") or "")
         mode = str(session.get("approval_mode") or "ask")
-        writer = str(
-            session.get("model_override")
-            or (models_info.get("default_label") if models_info else None)
-            or "default"
-        )
-        source = (
-            str(models_info.get("default_source_label") or "")
-            if models_info and not session.get("model_override")
-            else ""
-        )
-        writer_badge = f"{writer} ({source})" if source else writer
-        advisor = session.get("advisor_model")
-        suggested = str(session.get("suggested_advisor_model") or "")
-        if advisor == "auto":
-            reviewer = f"Auto Fusion ({suggested})" if suggested else "Auto Fusion"
-        elif advisor:
-            reviewer = str(advisor)
-        else:
-            reviewer = "Off"
+        writer_badge = format_writer_label(session, models_info)
+        reviewer = format_reviewer_label(session, models_info)
         device = str(session.get("device_name") or "This computer")
         harness = str(session.get("harness") or "atlas")
         sid = str(session.get("session_id") or "")[:10]
@@ -180,7 +236,8 @@ class TerminalRenderer:
             self.line(f"    {self.style('│', _DIM)} {self.style(line, _DIM)}")
 
     def _render_advisor_detail(self, detail: JsonObject, summary: str) -> None:
-        model = str(detail.get("model") or "CodeAdvisor")
+        raw_model = str(detail.get("model") or "").strip()
+        model = friendly_model_label(raw_model) if raw_model else "CodeAdvisor"
         effort = str(detail.get("effort") or "")
         phase = str(detail.get("phase") or "")
         tags = " · ".join(part for part in (model, phase, effort) if part)

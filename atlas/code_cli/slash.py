@@ -7,7 +7,12 @@ from dataclasses import dataclass
 from typing import Literal, cast
 
 from atlas.code_cli.client import AtlasWsClient, JsonObject, RpcCallError
-from atlas.code_cli.render import TerminalRenderer
+from atlas.code_cli.render import (
+    TerminalRenderer,
+    format_reviewer_label,
+    format_writer_label,
+    friendly_model_label,
+)
 
 type LineReader = Callable[[str], Awaitable[str | None]]
 
@@ -207,7 +212,7 @@ async def _cmd_reviewer(arg: str, ctx: SlashContext) -> None:
             0 if item.get("family") not in (writer_fam, "other") and writer_fam != "other" else 1
         ),
     )
-    suggested = str(catalog.get("suggested_advisor_model") or "")
+    suggested = friendly_model_label(str(catalog.get("suggested_advisor_model") or ""), catalog)
     ctx.ui.line("Available Fusion reviewers (cross-family first):")
     ctx.ui.line(f"  0) Auto (Fusion){f' · {suggested}' if suggested else ''}")
     ctx.ui.line("  off) Disable reviewer")
@@ -344,11 +349,13 @@ async def _cmd_status(_arg: str, ctx: SlashContext) -> None:
     files = cast(list[JsonObject], res.get("files") or [])
     harness = str(ctx.session.get("harness") or "atlas")
     ctx.ui.line(f"Workspace: {ctx.session.get('workspace_root')}  (branch: {branch or 'detached'})")
+    writer = format_writer_label(ctx.session)
+    reviewer = format_reviewer_label(ctx.session)
     ctx.ui.line(
         f"Session: {ctx.session_id}  ·  Harness: {harness}  ·  "
         f"Mode: {ctx.session.get('approval_mode')}  ·  "
-        f"Writer: {ctx.session.get('model_override') or 'default'}  ·  "
-        f"Reviewer: {ctx.session.get('advisor_model') or 'off'}"
+        f"Writer: {writer}  ·  "
+        f"Reviewer: {reviewer}"
     )
     if not files:
         ctx.ui.line("Working tree clean.")

@@ -202,6 +202,7 @@ async def test_slash_commands_switch_model_reviewer_device_and_show_diff() -> No
     # /diff renders diff output
     assert await handle_slash("/diff", ctx) == "continue"
     output = buf.getvalue()
+    assert "Auto (Fusion) · Claude Opus 5.5" in output
     assert "Fusion · ChatGPT plan" in output
     assert "+new" in output
 
@@ -303,6 +304,7 @@ async def test_run_turn_streams_tools_advisor_and_inline_session_approval() -> N
     output = buf.getvalue()
     assert "CodeEdit" in output
     assert "CodeAdvisor" in output
+    assert "CodeAdvisor (Claude Opus 5.5 · verify · max)" in output
     assert "Looks solid." in output
     assert "Allowed for session" in output
 
@@ -635,6 +637,7 @@ async def test_slash_ship_returns_workflow_prompt_and_runs_turn_in_repl(tmp_path
         "branch": "feat/ship",
         "repo": "acme/atlas",
         "approval_mode": "ask",
+        "advisor_model": "auto",
     }
     fake.responses["code_session.models"] = {
         "default_model": "gpt-5.4",
@@ -687,6 +690,7 @@ async def test_slash_ship_returns_workflow_prompt_and_runs_turn_in_repl(tmp_path
     submits = [params for method, params in fake.calls if method == "prompt.submit"]
     assert len(submits) == 1
     assert submits[0]["text"] == SHIP_WORKFLOW_PROMPT
+    assert "Reviewer: Auto Fusion (Claude Opus 5.5)" in buf.getvalue()
     assert "Draft PR opened." in buf.getvalue()
 
 
