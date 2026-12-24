@@ -8,15 +8,16 @@ account or the cloud computer. Tests, docs, scripts, CI and the area guides need
 version of a coding agent (the weekly update's lockfiles) needs a run, of a real coding job: its
 recorded checks can't see the agent's behaviour drift, and no reason stands in for that.
 
-A driven change to a screen (the app's renderer, the website) also shows it: a `## Before and
-after` section with at least two pictures `verify-atlas publish` put in this repo (a GitHub
-`/raw/<commit>/<run id>/` link; a GIF counts), the screen on main and with the change. A line
-starting `Nothing to show:` with a reason stands in for them: a refactor that changes no screen.
-The description is read as GitHub renders it (markdown-it), so only a picture the reviewer sees
-counts: not one in code, a comment or an escape.
+A driven change to a screen (the app's renderer, canvas, or website) also shows it: a `## Before
+and after` section with at least two pictures `verify-atlas publish` put in this repo (a GitHub
+`/raw/<commit>/<run id>/` link; a GIF counts) from two separate runs, the screen on main and with
+the change. A line starting `Nothing to show:` with a reason stands in for them: a refactor that
+changes no screen. The description is read as GitHub renders it (markdown-it), so only a picture
+the reviewer sees counts: not one in code, a comment or an escape.
 
     PR_BODY=... uv run python scripts/check_pr_evidence.py              CI: the PR's merge commit
     uv run python scripts/check_pr_evidence.py --body-file <description> before opening a PR
+    python3 scripts/check_pr_evidence.py --warn-unverified              Stop hook: stale verify
 """
 
 from __future__ import annotations
@@ -25,13 +26,15 @@ import os
 import re
 import subprocess
 import sys
+import time
 from html.parser import HTMLParser
 from pathlib import Path
 from posixpath import normpath
-from urllib.parse import urlsplit
+from typing import TYPE_CHECKING, NamedTuple
+from urllib.parse import unquote, urlsplit
 
-from markdown_it import MarkdownIt
-from markdown_it.token import Token
+if TYPE_CHECKING:
+    from markdown_it.token import Token
 
 ROOT = Path(__file__).resolve().parent.parent
 DRIVEN = (
@@ -44,7 +47,7 @@ DRIVEN = (
     "skills/",
     "config/",
 )
-SCREENS = ("desktop/src/renderer/", "desktop/src/canvas/", "desktop/web/")
+SCREENS = ("desktop/src/renderer/", "desktop/src/canvas/", "desktop/canvas/", "desktop/web/")
 NOT_DRIVEN_FOLDERS = {"tests", "Tests", "conformance"}
 NOT_DRIVEN_FILES = {"AGENTS.md", "CLAUDE.md", "GEMINI.md", "README.md", "contract.md"}
 CODING_AGENT_LOCKFILES = tuple(
@@ -58,9 +61,14 @@ BEFORE_AND_AFTER = re.compile(r"Before and after\b", re.IGNORECASE)
 REPO = os.environ.get("GITHUB_REPOSITORY", "esoteria-hq/atlas")
 # A picture `verify-atlas publish` put in this repo: /<owner>/<repo>/raw/<commit>/<run id>/<file>.
 PUBLISHED = re.compile(
-    rf"/(?P<repo>[^/]+/[^/]+)/raw/(?P<shown>[0-9a-f]{{40}}/{RUN_ID.pattern}/.+\.(?:png|jpe?g|gif))",
+    rf"/(?P<repo>[^/]+/[^/]+)/raw/(?P<shown>[0-9a-f]{{40}}/(?P<run_id>{RUN_ID.pattern})/.+\.(?:png|jpe?g|gif))",
     re.IGNORECASE,
 )
+
+
+class PublishedPicture(NamedTuple):
+    shown: str
+    run_id: str
 
 
 REASON_WORDS = 4
@@ -99,11 +107,13 @@ def _sources(token: Token) -> list[str]:
     return []
 
 
-def _published(source: str) -> str | None:
+def _published(source: str) -> PublishedPicture | None:
     url = urlsplit(source)
-    found = PUBLISHED.fullmatch(normpath(url.path))
+    found = PUBLISHED.fullmatch(normpath(unquote(url.path)))
     ours = url.scheme == "https" and url.netloc.lower() == "github.com"
-    return found["shown"] if ours and found and found["repo"].lower() == REPO.lower() else None
+    if ours and found and found["repo"].lower() == REPO.lower():
+        return PublishedPicture(found["shown"], found["run_id"])
+    return None
 
 
 # GitHub hides an HTML comment wherever it sits in HTML; code never reaches here, so a `<!--` in
@@ -133,10 +143,10 @@ def visible_text(tokens: list[Token]) -> str:
     return "\n".join(blocks)
 
 
-def shown_pictures(tokens: list[Token]) -> set[str]:
+def shown_pictures(tokens: list[Token]) -> set[PublishedPicture]:
     """The published pictures GitHub shows under a `Before and after` heading (levels 1 to 3),
     each once however its link is spelled."""
-    shown: set[str] = set()
+    shown: set[PublishedPicture] = set()
     inside = False
     for i, token in enumerate(tokens):
         if token.type == "heading_open" and int(token.tag[1:]) <= 3:
@@ -152,20 +162,34 @@ def pictures_problem(changed: list[str], tokens: list[Token]) -> list[str]:
     if not screens or reasoned(NO_PICTURES, visible_text(tokens)):
         return []
     shown = shown_pictures(tokens)
-    if len(shown) >= 2:
+    runs = {pic.run_id for pic in shown}
+    if len(shown) >= 2 and len(runs) >= 2:
         return []
     listed = "\n".join(f"  {path}" for path in screens[:20])
+    if len(shown) >= 2:
+        only = next(iter(runs))
+        return [
+            "This PR changes a screen:\n"
+            f"{listed}\n"
+            f"All pictures under `## Before and after` come from one run (`{only}`). "
+            "Show screenshots from two separate runs (one before the change on main, one after "
+            "the change) published with `verify-atlas publish <evidence files>`, or add a line "
+            "`Nothing to show: <why>` instead."
+        ]
     return [
         "This PR changes a screen:\n"
         f"{listed}\n"
-        "Show it under a `## Before and after` heading: a screenshot on main and one with the "
-        "change, put in this repo with `verify-atlas publish <evidence files>`, which prints the "
-        "lines to paste (a GIF from `record` counts). If no screen looks different, add a line "
-        "`Nothing to show: <why>` instead."
+        "Show it under a `## Before and after` heading: screenshots from two separate runs "
+        "(one on main and one with the change), put in this repo with "
+        "`verify-atlas publish <evidence files>`, which prints the lines to paste (a GIF from "
+        "`record` counts). If no screen looks different, add a line `Nothing to show: <why>` "
+        "instead."
     ]
 
 
 def problems(changed: list[str], body: str) -> list[str]:
+    from markdown_it import MarkdownIt
+
     driven = sorted(path for path in changed if needs_a_run(path))
     tokens = MarkdownIt("commonmark").enable("table").parse(body)
     body = visible_text(tokens)
@@ -197,21 +221,131 @@ def problems(changed: list[str], body: str) -> list[str]:
     ]
 
 
-def changed_files() -> list[str]:
-    def git(*args: str) -> str:
-        return subprocess.run(
-            ["git", *args], cwd=ROOT, capture_output=True, text=True, check=True
-        ).stdout.strip()
+def _safe_mtime(path: Path) -> float | None:
+    try:
+        return path.stat().st_mtime
+    except OSError:
+        return None
 
+
+def _run_mtime(run_dir: Path) -> float | None:
+    times: list[float] = []
+    if (mtime := _safe_mtime(run_dir / "state.json")) is not None:
+        times.append(mtime)
+    logs_dir = run_dir / "logs"
+    if logs_dir.is_dir():
+        for entry in logs_dir.iterdir():
+            if entry.is_file() and (mtime := _safe_mtime(entry)) is not None:
+                times.append(mtime)
+    evidence_dir = run_dir / "evidence"
+    if evidence_dir.is_dir():
+        for entry in evidence_dir.rglob("*"):
+            if entry.is_file() and (mtime := _safe_mtime(entry)) is not None:
+                times.append(mtime)
+    return max(times) if times else None
+
+
+def latest_verify_run(root: Path) -> tuple[str, float] | None:
+    """Most recently updated verify-atlas run under `.verify/` or `.verify/linux/`."""
+    latest: tuple[str, float] | None = None
+    for parent in (root / ".verify", root / ".verify" / "linux"):
+        if not parent.is_dir():
+            continue
+        for entry in parent.iterdir():
+            if not entry.is_dir() or not RUN_ID.fullmatch(entry.name):
+                continue
+            mtime = _run_mtime(entry)
+            if mtime is not None and (latest is None or mtime > latest[1]):
+                latest = (entry.name, mtime)
+    return latest
+
+
+def local_verify_warning(
+    root: Path, changed: list[str], *, deleted_mtime: float | None = None
+) -> str | None:
+    """Warn when product files changed and no verify-atlas run happened after the last edit."""
+    driven = sorted({path for path in changed if needs_a_run(path)})
+    if not driven:
+        return None
+    edit_times: list[float] = []
+    for path in driven:
+        mtime = _safe_mtime(root / path)
+        if mtime is not None:
+            edit_times.append(mtime)
+        elif deleted_mtime is not None:
+            edit_times.append(deleted_mtime)
+    if not edit_times:
+        return None
+    latest_edit = max(edit_times)
+    latest_run = latest_verify_run(root)
+    sample = ", ".join(driven[:3]) + (f" (+{len(driven) - 3} more)" if len(driven) > 3 else "")
+    if latest_run is None:
+        return (
+            f"Changed product code ({sample}) with no verify-atlas run under .verify/. "
+            "Drive the real app with verify-atlas before calling the task done."
+        )
+    run_id, run_mtime = latest_run
+    if run_mtime < latest_edit:
+        return (
+            f"Changed product code ({sample}) after the latest verify-atlas run ({run_id}). "
+            "Re-run verify-atlas before calling the task done."
+        )
+    return None
+
+
+def _git(root: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", *args], cwd=root, capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+
+def changed_files() -> list[str]:
     # CI checks out the PR's merge commit, whose first parent is the base branch.
     if os.environ.get("GITHUB_ACTIONS"):
         base = "HEAD^1"
     else:
-        base = git("merge-base", "origin/main", "HEAD")
-    return git("diff", "--name-only", "--no-renames", base, "HEAD").splitlines()
+        base = _git(ROOT, "merge-base", "origin/main", "HEAD")
+    return _git(ROOT, "diff", "--name-only", "--no-renames", base, "HEAD").splitlines()
+
+
+def _nearest_dir_mtime(root: Path, rel_path: str) -> float | None:
+    current = (root / rel_path).parent
+    while True:
+        if current.is_dir():
+            return _safe_mtime(current)
+        if current == root or current == current.parent:
+            return _safe_mtime(root)
+        current = current.parent
+
+
+def _working_tree_changed(root: Path) -> tuple[list[str], float]:
+    base = _git(root, "merge-base", "origin/main", "HEAD")
+    tracked = _git(root, "diff", "--name-only", "--no-renames", base).splitlines()
+    untracked = _git(root, "ls-files", "--others", "--exclude-standard").splitlines()
+    changed = sorted({p for p in (*tracked, *untracked) if p})
+    deleted = [p for p in changed if needs_a_run(p) and not (root / p).exists()]
+    deleted_times: list[float] = []
+    for path in deleted:
+        uncommitted = _git(root, "status", "--porcelain", "--", path)
+        if uncommitted:
+            mtime = _nearest_dir_mtime(root, path)
+            deleted_times.append(mtime if mtime is not None else time.time())
+        else:
+            head_ts = _git(root, "log", "-1", "--format=%ct", "--", path)
+            deleted_times.append(float(head_ts) if head_ts else time.time())
+    return changed, max(deleted_times) if deleted_times else 0.0
 
 
 def main(argv: list[str]) -> int:
+    if argv == ["--warn-unverified"]:
+        try:
+            changed, deleted_mtime = _working_tree_changed(ROOT)
+        except subprocess.CalledProcessError:
+            return 0
+        warning = local_verify_warning(ROOT, changed, deleted_mtime=deleted_mtime)
+        if warning:
+            print(warning)
+        return 0
     if argv[:1] == ["--body-file"] and len(argv) == 2:
         body = Path(argv[1]).read_text()
     elif not argv:

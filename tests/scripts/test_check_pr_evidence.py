@@ -1,4 +1,9 @@
-from check_pr_evidence import REPO, ROOT, problems
+import json
+import os
+import subprocess
+from pathlib import Path
+
+from check_pr_evidence import REPO, ROOT, local_verify_warning, problems
 
 RUN = "Run `2026-11-08-06-06-54-11338`, `up --fixture productivity`: the reply stayed dismissed."
 
@@ -89,11 +94,12 @@ def test_a_coding_jobs_run_id_proves_a_coding_agents_new_version() -> None:
 
 
 SHA = "5ad67545dfe34c8b3e46dc9c904ecfecfef7e732"
+BEFORE_R = "2026-11-08-06-00-00-1"
 R = "2026-11-08-06-06-54-11338"
 PICTURE = "![{0}](https://github.com/" + REPO + "/raw/" + SHA + "/{0}.png)"
 BEFORE_AND_AFTER = (
     "## Before and after\n"
-    f"Before, on main: {PICTURE.format('2026-11-08-06-00-00-1/home/today')}\n"
+    f"Before, on main: {PICTURE.format(f'{BEFORE_R}/home/today')}\n"
     f"After: {PICTURE.format(f'{R}/home/today')}\n"
 )
 
@@ -118,10 +124,36 @@ def test_a_gif_counts_as_a_picture_and_a_table_layout_counts() -> None:
     gif = PICTURE.format(f"{R}/home/after").replace(".png", ".gif")
     body = (
         f"{RUN}\n## Before and after\n| Before | After |\n|---|---|\n"
-        f"| {PICTURE.format(f'{R}/home/before')} | {gif} |\n"
+        f"| {PICTURE.format(f'{BEFORE_R}/home/before')} | {gif} |\n"
     )
 
     assert problems(["desktop/src/renderer/app/Home.tsx"], body) == []
+
+
+def test_two_pictures_from_the_same_run_do_not_count_as_before_and_after() -> None:
+    other_sha = "1" * 40
+    same_commit = (
+        f"{RUN}\n## Before and after\n"
+        f"{PICTURE.format(f'{R}/home/before')}\n"
+        f"{PICTURE.format(f'{R}/home/after')}\n"
+    )
+    different_commit = (
+        f"{RUN}\n## Before and after\n"
+        f"{PICTURE.format(f'{R}/home/before')}\n"
+        f"{PICTURE.replace(SHA, other_sha).format(f'{R}/home/after')}\n"
+    )
+
+    encoded_traversal = (
+        f"{RUN}\n## Before and after\n"
+        f"{PICTURE.format(f'{R}/home/after')}\n"
+        f"{PICTURE.format(f'{BEFORE_R}/%2e%2e/{R}/home/before')}\n"
+    )
+
+    for body in (same_commit, different_commit, encoded_traversal):
+        [problem] = problems(["desktop/src/renderer/app/Home.tsx"], body)
+        assert R in problem
+        assert "two separate runs" in problem
+        assert "Nothing to show:" in problem
 
 
 def test_one_picture_or_pictures_elsewhere_do_not_count() -> None:
@@ -193,8 +225,11 @@ def test_pictures_in_a_code_block_do_not_count() -> None:
     assert len(problems(["desktop/src/renderer/app/Home.tsx"], body)) == 1
 
 
-def test_the_canvas_kit_is_a_screen() -> None:
+def test_the_canvas_kit_and_canvas_compiler_are_screens() -> None:
     assert len(problems(["desktop/src/canvas/kit/Table.tsx"], f"{RUN}\n")) == 1
+    assert len(problems(["desktop/canvas/compile.mjs"], f"{RUN}\n")) == 1
+    assert problems(["desktop/canvas/compile.mjs"], f"{RUN}\n{BEFORE_AND_AFTER}") == []
+    assert problems(["desktop/canvas/tests/compile.test.ts"], "") == []
 
 
 def test_pictures_in_any_kind_of_code_do_not_count() -> None:
@@ -222,7 +257,7 @@ def test_a_top_level_before_and_after_heading_counts() -> None:
     assert problems(["desktop/src/renderer/app/Home.tsx"], body) == []
 
 
-H = PICTURE.format(f"{R}/home/before")
+H = PICTURE.format(f"{BEFORE_R}/home/before")
 N = PICTURE.format(f"{R}/home/after")
 HOME = ["desktop/src/renderer/app/Home.tsx"]
 
@@ -249,7 +284,7 @@ def test_one_picture_spelled_two_ways_counts_once() -> None:
 
 def test_pictures_github_shows_count_however_they_are_written() -> None:
     url = H[H.index("(") + 1 : -1]
-    after = url.replace("before", "after")
+    after = N[N.index("(") + 1 : -1]
     for section in (
         f"![Home [before]]({url})\n![Home [after]]({after})",
         f"![b](<{url}>)\n![a](<{after}>)",
@@ -298,3 +333,191 @@ def test_a_published_pictures_link_names_its_run() -> None:
     picture = "![b]" + H[H.index("(") :]
 
     assert problems(["atlas/approvals/decide.py"], f"{picture}\n") == []
+
+
+def test_local_verify_warning_ignores_non_driven_files(tmp_path: Path) -> None:
+    assert local_verify_warning(tmp_path, ["tests/test_x.py", "docs/design.md"]) is None
+
+
+def test_local_verify_warning_flags_driven_edit_without_a_verify_run(tmp_path: Path) -> None:
+    target = tmp_path / "atlas" / "approvals" / "decide.py"
+    target.parent.mkdir(parents=True)
+    target.write_text("x = 1\n")
+    (tmp_path / ".verify" / "kept" / "dev").mkdir(parents=True)
+    (tmp_path / ".verify" / "2026-12-24-18-00-00-99").mkdir(parents=True)
+
+    warning = local_verify_warning(tmp_path, ["atlas/approvals/decide.py"])
+
+    assert warning is not None
+    assert "atlas/approvals/decide.py" in warning
+    assert "verify-atlas" in warning
+
+
+def test_local_verify_warning_flags_edit_newer_than_latest_run(tmp_path: Path) -> None:
+    run_dir = tmp_path / ".verify" / "linux" / "2026-12-24-17-04-23-35" / "evidence"
+    run_dir.mkdir(parents=True)
+    shot = run_dir / "home.png"
+    shot.write_bytes(b"png")
+    os.utime(shot, (1000, 1000))
+
+    target = tmp_path / "desktop" / "canvas" / "compile.mjs"
+    target.parent.mkdir(parents=True)
+    target.write_text("export const x = 1;\n")
+    os.utime(target, (2000, 2000))
+
+    warning = local_verify_warning(tmp_path, ["desktop/canvas/compile.mjs"])
+
+    assert warning is not None
+    assert "2026-12-24-17-04-23-35" in warning
+    assert "desktop/canvas/compile.mjs" in warning
+
+
+def test_local_verify_warning_passes_when_verify_run_is_newer_than_edit(tmp_path: Path) -> None:
+    target = tmp_path / "atlas" / "approvals" / "decide.py"
+    target.parent.mkdir(parents=True)
+    target.write_text("x = 1\n")
+    os.utime(target, (1000, 1000))
+
+    for run_root in (
+        tmp_path / ".verify" / "2026-12-24-18-00-00-42",
+        tmp_path / ".verify" / "linux" / "2026-12-24-18-05-00-35",
+    ):
+        shot = run_root / "evidence" / "after.png"
+        shot.parent.mkdir(parents=True)
+        shot.write_bytes(b"png")
+        os.utime(shot, (2000, 2000))
+        assert local_verify_warning(tmp_path, ["atlas/approvals/decide.py"]) is None
+        shot.unlink()
+
+
+def test_local_verify_warning_handles_deleted_driven_file(tmp_path: Path) -> None:
+    run_dir = tmp_path / ".verify" / "2026-12-24-18-00-00-42" / "logs"
+    run_dir.mkdir(parents=True)
+    log = run_dir / "engine.log"
+    log.write_text("ok\n")
+    os.utime(log, (1500, 1500))
+
+    assert local_verify_warning(tmp_path, ["atlas/old.py"], deleted_mtime=1000.0) is None
+    warning = local_verify_warning(tmp_path, ["atlas/old.py"], deleted_mtime=2000.0)
+    assert warning is not None
+    assert "atlas/old.py" in warning
+
+
+def _make_hook_repo(tmp_path: Path, check_exit: int = 0) -> tuple[Path, Path]:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+
+    def git(*args: str) -> None:
+        subprocess.run(
+            ["git", *args],
+            cwd=repo,
+            check=True,
+            capture_output=True,
+            env={
+                **os.environ,
+                "GIT_AUTHOR_NAME": "Test",
+                "GIT_AUTHOR_EMAIL": "test@example.com",
+                "GIT_COMMITTER_NAME": "Test",
+                "GIT_COMMITTER_EMAIL": "test@example.com",
+            },
+        )
+
+    git("init", "-b", "main")
+    (repo / "atlas").mkdir()
+    (repo / "atlas" / "mod.py").write_text("x = 1\n")
+    (repo / "tests").mkdir()
+    (repo / "tests" / "test_mod.py").write_text("assert True\n")
+    (repo / "scripts").mkdir()
+    check_script = repo / "scripts" / "check"
+    check_script.write_text(f"#!/usr/bin/env bash\nexit {check_exit}\n")
+    check_script.chmod(0o755)
+    (repo / "scripts" / "check_pr_evidence.py").write_text(
+        (ROOT / "scripts" / "check_pr_evidence.py").read_text()
+    )
+    hook = repo / ".claude" / "hooks" / "stop-runs-changed-checks.sh"
+    hook.parent.mkdir(parents=True)
+    hook.write_text((ROOT / ".claude" / "hooks" / "stop-runs-changed-checks.sh").read_text())
+    hook.chmod(0o755)
+    git("add", ".")
+    git("commit", "-m", "base")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    return repo, hook
+
+
+def test_stop_hook_warns_when_driven_file_has_no_fresh_verify_run(tmp_path: Path) -> None:
+    repo, hook = _make_hook_repo(tmp_path)
+    payload = json.dumps({"cwd": str(repo), "session_id": "test-session"})
+
+    subprocess.run([str(hook), "turn-start"], input=payload, text=True, check=True)
+    (repo / "tests" / "test_mod.py").write_text("assert 1 == 1\n")
+    non_driven = subprocess.run(
+        [str(hook), "stop"], input=payload, text=True, capture_output=True, check=False
+    )
+    assert non_driven.returncode == 0
+    assert non_driven.stdout.strip() == ""
+
+    subprocess.run([str(hook), "turn-start"], input=payload, text=True, check=True)
+    (repo / "atlas" / "mod.py").write_text("x = 2\n")
+    stale = subprocess.run(
+        [str(hook), "stop"], input=payload, text=True, capture_output=True, check=False
+    )
+    assert stale.returncode == 0
+    msg = json.loads(stale.stdout)["systemMessage"]
+    assert "verify-atlas" in msg
+    assert "atlas/mod.py" in msg
+
+    subprocess.run([str(hook), "turn-start"], input=payload, text=True, check=True)
+    (repo / "atlas" / "mod.py").write_text("x = 3\n")
+    edit_mtime = (repo / "atlas" / "mod.py").stat().st_mtime
+    shot = repo / ".verify" / "linux" / "2026-12-24-18-30-00-35" / "evidence" / "ok.png"
+    shot.parent.mkdir(parents=True)
+    shot.write_bytes(b"png")
+    os.utime(shot, (edit_mtime + 10, edit_mtime + 10))
+    fresh = subprocess.run(
+        [str(hook), "stop"], input=payload, text=True, capture_output=True, check=False
+    )
+    assert fresh.returncode == 0
+    assert fresh.stdout.strip() == ""
+
+
+def test_stop_hook_blocks_without_verify_warning_when_checks_fail(tmp_path: Path) -> None:
+    repo, hook = _make_hook_repo(tmp_path, check_exit=1)
+    payload = json.dumps({"cwd": str(repo), "session_id": "fail-session"})
+
+    subprocess.run([str(hook), "turn-start"], input=payload, text=True, check=True)
+    (repo / "atlas" / "mod.py").write_text("x = 2\n")
+    failed = subprocess.run(
+        [str(hook), "stop"], input=payload, text=True, capture_output=True, check=False
+    )
+    assert failed.returncode == 2
+    assert failed.stdout.strip() == ""
+
+
+def test_stop_hook_clears_warning_after_verify_on_uncommitted_delete_and_rename(
+    tmp_path: Path,
+) -> None:
+    repo, hook = _make_hook_repo(tmp_path)
+    payload = json.dumps({"cwd": str(repo), "session_id": "delete-session"})
+
+    subprocess.run([str(hook), "turn-start"], input=payload, text=True, check=True)
+    (repo / "atlas" / "mod.py").unlink()
+    parent_mtime = (repo / "atlas").stat().st_mtime
+    shot = repo / ".verify" / "linux" / "2026-12-24-18-40-00-35" / "evidence" / "ok.png"
+    shot.parent.mkdir(parents=True)
+    shot.write_bytes(b"png")
+    os.utime(shot, (parent_mtime + 10, parent_mtime + 10))
+    fresh = subprocess.run(
+        [str(hook), "stop"], input=payload, text=True, capture_output=True, check=False
+    )
+    assert fresh.returncode == 0
+    assert fresh.stdout.strip() == ""
+
+    os.utime(shot, (parent_mtime - 10, parent_mtime - 10))
+    subprocess.run([str(hook), "turn-start"], input=payload, text=True, check=True)
+    (repo / "atlas" / "moved.py").write_text("x = 2\n")
+    os.utime(repo / "atlas" / "moved.py", (parent_mtime - 20, parent_mtime - 20))
+    stale = subprocess.run(
+        [str(hook), "stop"], input=payload, text=True, capture_output=True, check=False
+    )
+    assert stale.returncode == 0
+    assert "verify-atlas" in json.loads(stale.stdout)["systemMessage"]
