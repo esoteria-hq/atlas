@@ -155,9 +155,10 @@ def test_compression_retains_engine_source_references_and_current_user_limits(
     rpc.submit(session, "Continue reviewing, without sending.")
     sent = fake_openai.requests[-1]["input"]
     summary = next(
-        item["content"]
+        item["output"]
         for item in sent
-        if "[EARLIER CONVERSATION, SUMMARISED]" in str(item.get("content"))
+        if item.get("type") == "function_call_output"
+        and "[EARLIER CONVERSATION, SUMMARISED]" in str(item.get("output"))
     )
     assert '"call_id": "original-mail"' in summary
     assert '"resource": "t1"' in summary

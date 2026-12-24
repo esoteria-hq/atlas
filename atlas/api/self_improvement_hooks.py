@@ -8,6 +8,7 @@ import sqlite3
 from collections import defaultdict
 from typing import TYPE_CHECKING
 
+from atlas.api import trajectory_skill_learner
 from atlas.harness import fast_refiner, refinement_evaluator
 from atlas.harness.memory_upkeep import MemoryUpkeep
 from atlas.harness.openai_transport import OpenAITransport
@@ -201,6 +202,29 @@ async def _run_fast_refinement_and_sync(
         logger.exception("background fast_refiner pass failed")
 
 
+async def _run_trajectory_learning_step(
+    database: sqlite3.Connection,
+    upkeep: MemoryUpkeep,
+    *,
+    now: float,
+    counts: dict[str, int],
+) -> None:
+    try:
+        traj_outcome = await trajectory_skill_learner.run_trajectory_skill_learning(
+            database,
+            upkeep.transport,
+            effort=upkeep.effort,
+            now=now,
+        )
+    except Exception:
+        logger.exception("upkeep trajectory_skill_learner pass failed")
+        return
+    if traj_outcome.saved_count > 0:
+        counts["trajectory_skills_saved"] = traj_outcome.saved_count
+    if traj_outcome.retired_count > 0:
+        counts["trajectory_skills_retired"] = traj_outcome.retired_count
+
+
 async def run_upkeep_pass(
     database: sqlite3.Connection,
     upkeep: MemoryUpkeep,
@@ -208,7 +232,8 @@ async def run_upkeep_pass(
     now: float,
 ) -> dict[str, int]:
     """Hourly upkeep companion: drain any unconsumed revisions via fast_refiner, evaluate pending
-    refinements (promote/auto-rollback/prune), and synchronize managed bundled skill overlays."""
+    refinements (promote/auto-rollback/prune), learn from repeated tool-failure recoveries, and
+    synchronize managed bundled skill overlays."""
     counts: dict[str, int] = {}
     if not forget_hold.free():
         return counts
@@ -233,6 +258,7 @@ async def run_upkeep_pass(
         for key, value in eval_counts.items():
             if key != "held" and value > 0:
                 counts[f"refinement_{key}"] = value
+    await _run_trajectory_learning_step(database, upkeep, now=now, counts=counts)
     try:
         sync_skill_overlays()
     except Exception:

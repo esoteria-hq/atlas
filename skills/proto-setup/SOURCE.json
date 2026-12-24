@@ -1,0 +1,22 @@
+{
+  "name": "proto-setup",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "proto-bot",
+      "skill": "proto-setup",
+      "category": "Product",
+      "exact_copy": true,
+      "appearances": [
+        "proto-bot"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "5b83d2de5694d84caa211826137ff49c00c42486e93ae974cb9be3fbefa183b5"
+      }
+    }
+  ]
+}

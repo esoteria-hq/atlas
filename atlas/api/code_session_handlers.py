@@ -50,6 +50,7 @@ from atlas.api.contracts.code_sessions import (
     CodeSessionRunCommandResult,
     CodeSessionSkillsParams,
     CodeSessionSkillsResult,
+    CodeSessionTeammate,
     CodeSessionUpdateParams,
     CodeSessionUpdateResult,
     CodeSessionView,
@@ -80,6 +81,7 @@ from atlas.store import (
     code_program_sessions,
     code_sessions,
     plan_limit_waits,
+    teammates,
 )
 from atlas.store import devices as stored_devices
 from atlas.store import sessions as stored
@@ -135,6 +137,11 @@ def _view(connection: RpcConnection, bound: CodeSession) -> CodeSessionView:
         harness=bound.harness,
     ).model
     kept = code_program_sessions.get(connection.database, bound.session_id, bound.harness)
+    owner = (
+        teammates.get_teammate(connection.database, bound.teammate_id)
+        if bound.teammate_id
+        else None
+    )
     return CodeSessionView(
         session_id=bound.session_id,
         workspace_root=bound.workspace_root,
@@ -154,6 +161,7 @@ def _view(connection: RpcConnection, bound: CodeSession) -> CodeSessionView:
         last_activity_at=found.last_activity_at if found else None,
         harness=bound.harness,
         external_session_id=kept.program_session_id if kept is not None else None,
+        teammate=CodeSessionTeammate(id=owner.id, name=owner.name) if owner is not None else None,
     )
 
 

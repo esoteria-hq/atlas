@@ -71,6 +71,8 @@ export interface DeviceLine {
 export const QUIET_MS = 45_000;
 /** How long the engine has to answer a dial's hello or a check before the line counts as dead. */
 export const ANSWER_MS = 15_000;
+/** How long a ready line stays up before consecutive short-lived drops stop carrying backoff. */
+const STABLE_MS = 30_000;
 
 export function openDeviceLine(ports: LinePorts): DeviceLine {
   let socket: LineSocket | null = null;
@@ -79,6 +81,9 @@ export function openDeviceLine(ports: LinePorts): DeviceLine {
   let asleep = false;
   let quiet: ReturnType<typeof setTimeout> | undefined;
   let deadline: ReturnType<typeof setTimeout> | undefined;
+  let stable: ReturnType<typeof setTimeout> | undefined;
+  let readyAt: number | null = null;
+  let shortLived = false;
   let told = "";
   const inFlight = new Map<string, AbortController>();
 
@@ -118,7 +123,18 @@ export function openDeviceLine(ports: LinePorts): DeviceLine {
     const frame = readJson(text);
     if (!isRecord(frame)) return;
     if (frame["type"] === "ready") {
-      redials.good();
+      if (readyAt === null) {
+        readyAt = Date.now();
+        if (!shortLived) redials.good();
+        else {
+          clearTimeout(stable);
+          stable = setTimeout(() => {
+            stable = undefined;
+            shortLived = false;
+            redials.good();
+          }, STABLE_MS);
+        }
+      }
       ports.ready?.();
       return;
     }
@@ -171,7 +187,12 @@ export function openDeviceLine(ports: LinePorts): DeviceLine {
     abortInFlight();
     clearTimeout(quiet);
     clearTimeout(deadline);
-    quiet = deadline = undefined;
+    clearTimeout(stable);
+    quiet = deadline = stable = undefined;
+    if (readyAt !== null) {
+      shortLived = Date.now() - readyAt < STABLE_MS;
+      readyAt = null;
+    }
     mine.close();
     ports.disconnected?.();
     redials.after("failed");
@@ -235,7 +256,9 @@ export function openDeviceLine(ports: LinePorts): DeviceLine {
       abortInFlight();
       clearTimeout(quiet);
       clearTimeout(deadline);
-      quiet = deadline = undefined;
+      clearTimeout(stable);
+      quiet = deadline = stable = undefined;
+      readyAt = null;
       mine?.close();
       ports.disconnected?.();
     },
@@ -254,6 +277,9 @@ export function openDeviceLine(ports: LinePorts): DeviceLine {
       abortInFlight();
       clearTimeout(quiet);
       clearTimeout(deadline);
+      clearTimeout(stable);
+      stable = undefined;
+      readyAt = null;
       socket?.close();
       socket = null;
       open = false;

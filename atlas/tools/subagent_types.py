@@ -417,7 +417,7 @@ _KEEPS_ATLAS = frozenset(
         "ReadBrief",
     }
 )
-_TEAMMATES = frozenset({"CreateTeammate", "UpdateTeammateProfile", "SendToTeammate"})
+_TEAMMATES = frozenset({"CreateTeammate", "UpdateTeammateProfile", "SendToTeammate", "AtlasCode"})
 _SKILLS = frozenset({"Skill", "RunSkillHelper"})
 _PRIVATE_MESSAGES = frozenset(
     {

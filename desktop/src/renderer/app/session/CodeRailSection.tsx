@@ -40,6 +40,8 @@ interface CodeThread {
   branch: string;
   deviceId: string | null;
   deviceName: string | null;
+  teammateId: string | null;
+  teammateName: string | null;
   /** Its line in the chat list, for its menu; null for a thread with no message yet. */
   entry: SessionListEntry | null;
 }
@@ -93,6 +95,8 @@ function codeThreads(
       branch: entry.code.branch || view?.branch || "",
       deviceId: view?.device_id ?? null,
       deviceName: view?.device_name?.trim() || view?.device_id || null,
+      teammateId: entry.code.teammate?.id ?? view?.teammate?.id ?? null,
+      teammateName: entry.code.teammate?.name?.trim() || view?.teammate?.name?.trim() || null,
       entry,
     });
   }
@@ -108,6 +112,8 @@ function codeThreads(
       branch: session.branch ?? "",
       deviceId: session.device_id ?? null,
       deviceName: session.device_name?.trim() || session.device_id || null,
+      teammateId: session.teammate?.id ?? null,
+      teammateName: session.teammate?.name?.trim() || null,
       entry: null,
     });
   }
@@ -432,7 +438,10 @@ function ThreadRow({
     thread.worktree && thread.branch
       ? `${thread.worktree} · ${thread.branch}`
       : thread.worktree || thread.branch;
-  const rowTitle = location || name;
+  const baseTitle = location || name;
+  const rowTitle = thread.teammateName
+    ? `${baseTitle} · Started by ${thread.teammateName}`
+    : baseTitle;
   const status = threadStatusOf({ waits, working, fresh });
   const showBranchPill = Boolean(
     thread.branch && !DEFAULT_BRANCHES.has(thread.branch.toLowerCase()),
@@ -442,7 +451,9 @@ function ThreadRow({
       ? `${name}, waits on you`
       : status === "working"
         ? `${name}, working`
-        : name;
+        : thread.teammateName
+          ? `${name}, started by ${thread.teammateName}`
+          : name;
   const dotClass =
     status === "needs-approval"
       ? "h-2 w-2 bg-ink ring-2 ring-ink/20"
@@ -513,6 +524,15 @@ function ThreadRow({
               className="max-w-[74px] shrink-0 truncate rounded-[4px] border border-hair bg-paper px-1 py-px font-mono text-faint text-ink-3"
             >
               {thread.branch}
+            </span>
+          )}
+          {thread.teammateName && (
+            <span
+              data-rail-code-teammate=""
+              className="max-w-[76px] shrink-0 truncate rounded-[4px] border border-hair bg-paper px-1.5 py-0.5 text-faint text-ink-3"
+              title={`Started by ${thread.teammateName}`}
+            >
+              {thread.teammateName}
             </span>
           )}
         </button>

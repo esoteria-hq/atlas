@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from atlas import audio_models, video_models
 from atlas.config import model_input_budget
+from atlas.harness.summary_wire import summary_wire_overhead_bytes
 from atlas.source_evidence import ContextNote, summary_evidence, tool_result
 from atlas.store.sessions import JsonObject
 from atlas.tools.registry import from_others
@@ -31,6 +32,7 @@ def input_tokens(request: "ModelRequest") -> int:
         content = message.api_content if message.api_content is not None else message.content
         if message.summary:
             content = summary_evidence(content, message.source_refs)
+            size += summary_wire_overhead_bytes()
         if message.role == "tool":
             content = tool_result(
                 content,

@@ -18,7 +18,7 @@ def test_seen_cursor_is_monotonic_and_baseline_seeds_once(database: sqlite3.Conn
     assert initial.reconnect_alert_channel == "none"
     assert initial.reconnect_alert_target is None
 
-    snap1, settled1 = sync_state.mark_session_read(
+    outcome1 = sync_state.mark_session_read(
         database,
         ReadCursorUpdate(
             session_id="sess-1",
@@ -29,14 +29,15 @@ def test_seen_cursor_is_monotonic_and_baseline_seeds_once(database: sqlite3.Conn
             now=100.0,
         ),
     )
-    assert settled1 == []
+    snap1 = outcome1.snapshot
+    assert outcome1.settled_notification_ids == []
     assert snap1.seen_baseline == 90.0
     assert snap1.seen_cursors == {"sess-1": 100.0}
     assert sync_state.is_session_read_after(database, "sess-1", 100.0) is True
     assert sync_state.is_session_read_after(database, "sess-1", 100.1) is False
     assert sync_state.is_session_read_after(database, "sess-missing", 1.0) is False
 
-    snap2, _ = sync_state.mark_session_read(
+    snap2 = sync_state.mark_session_read(
         database,
         ReadCursorUpdate(
             session_id="sess-1",
@@ -46,7 +47,7 @@ def test_seen_cursor_is_monotonic_and_baseline_seeds_once(database: sqlite3.Conn
             device_id="iphone-1",
             now=105.0,
         ),
-    )
+    ).snapshot
     assert snap2.seen_baseline == 90.0
     assert snap2.seen_cursors["sess-1"] == 100.0
     row = database.execute(
@@ -55,7 +56,7 @@ def test_seen_cursor_is_monotonic_and_baseline_seeds_once(database: sqlite3.Conn
     ).fetchone()
     assert row == ("msg-1", "mac-1")
 
-    snap3, _ = sync_state.mark_session_read(
+    snap3 = sync_state.mark_session_read(
         database,
         ReadCursorUpdate(
             session_id="sess-1",
@@ -65,7 +66,7 @@ def test_seen_cursor_is_monotonic_and_baseline_seeds_once(database: sqlite3.Conn
             device_id="iphone-1",
             now=150.0,
         ),
-    )
+    ).snapshot
     assert snap3.seen_baseline == 90.0
     assert snap3.seen_cursors["sess-1"] == 150.0
     row = database.execute(
@@ -151,10 +152,10 @@ def test_mark_session_read_settles_undelivered_notifications(database: sqlite3.C
         ),
     )
 
-    _, settled = sync_state.mark_session_read(
+    outcome = sync_state.mark_session_read(
         database, ReadCursorUpdate(session_id="s-read", seen_at=20.0, device_id="mac", now=20.0)
     )
-    assert settled == ["n-1", "n-2"]
+    assert outcome.settled_notification_ids == ["n-1", "n-2"]
 
     rows = database.execute(
         "SELECT id, delivered FROM task_notifications ORDER BY id ASC"

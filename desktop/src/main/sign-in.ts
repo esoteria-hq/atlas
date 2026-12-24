@@ -70,6 +70,7 @@ interface FollowedSocket {
  * null until one comes. */
 export class SignInState {
   private readonly atlasReach = new AtlasReach();
+  private inFlight: { key: string; promise: Promise<SignInVerdict> } | null = null;
 
   get verdict(): SignInVerdict | null {
     return this.atlasReach.verdict;
@@ -89,6 +90,7 @@ export class SignInState {
   follow(socket: FollowedSocket, server: () => Connection | null): void {
     this.atlasReach.socket("compose", socket.state);
     socket.onState((state) => {
+      if (state === "open") this.inFlight = null;
       this.atlasReach.socket("compose", state);
       if (state === "reconnecting") void this.check(server());
     });
@@ -99,15 +101,25 @@ export class SignInState {
 
   /** The window's chat socket moved, as the window reports it; `closed` when the window went. */
   windowSocket(state: SocketConnectionState): void {
+    if (state === "open") this.inFlight = null;
     this.atlasReach.socket("window", state);
   }
 
   heard(verdict: SignInVerdict): void {
+    this.inFlight = null;
     this.atlasReach.hear({ verdict, keyRefused: false });
   }
 
   check(server: Connection | null): Promise<SignInVerdict> {
-    return this.atlasReach.check(() => checkSignIn(server));
+    const key = server ? `${server.serverUrl}\0${server.token}` : "";
+    if (this.inFlight?.key === key) return this.inFlight.promise;
+    const promise = this.atlasReach.check(() => checkSignIn(server));
+    const entry = { key, promise };
+    this.inFlight = entry;
+    void promise.finally(() => {
+      if (this.inFlight === entry) this.inFlight = null;
+    });
+    return promise;
   }
 }
 
@@ -210,9 +222,12 @@ const SIGN_IN_HOSTS: Record<Provider, readonly string[] | "own_address"> = {
   x: ["x.com"],
   linkedin_publish: ["www.linkedin.com"],
 };
-const HOSTS = new Set(
-  Object.values(SIGN_IN_HOSTS).flatMap((hosts) => (hosts === "own_address" ? [] : hosts)),
-);
+/** Where the user approves a key for Atlas instead of an account's connection (`image.sign_in`). */
+const KEY_HOSTS = ["openrouter.ai"];
+const HOSTS = new Set([
+  ...KEY_HOSTS,
+  ...Object.values(SIGN_IN_HOSTS).flatMap((hosts) => (hosts === "own_address" ? [] : hosts)),
+]);
 
 const bare = (host: string) => host.replace(/^\[|\]$/g, "");
 

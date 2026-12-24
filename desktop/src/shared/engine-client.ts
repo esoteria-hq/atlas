@@ -24,7 +24,7 @@ import {
 import { FirstOpen } from "./first-open";
 import { FollowedSessions } from "./followed-sessions";
 import { isRecord, readJson } from "./narrow";
-import { type Redial, redialWait } from "./redial";
+import { doublingWait, FIRST_WAIT_MS, LONGEST_WAIT_MS, type Redial, redialWait } from "./redial";
 import { type KeyStore, RequestKey, RequestKeys } from "./request-keys";
 import {
   RPC_ERROR_CODES,
@@ -106,6 +106,9 @@ const ANSWERED_WHEN_DONE: ReadonlySet<RpcMethod> = new Set<RpcMethod>([
 const RUNS_AGAIN: ReadonlySet<RpcMethod> = new Set(RUN_AGAIN_WHEN_UNKNOWN);
 /** How long a check of the socket (`checkNow`) waits to hear anything before it dials again. */
 export const CHECK_DEADLINE_MS = 3_000;
+/** How long an open socket stays up before an abnormal drop resets consecutive quick-drop
+ * backoff. */
+const STABLE_OPEN_MS = 30_000;
 const LOST = "Lost the connection to Atlas.";
 
 interface Pending {
@@ -154,6 +157,10 @@ export class EngineClient {
   private readonly keys: RequestKeys;
   private taken: Promise<boolean> | null = null;
   private checking = false;
+  private nudgeFailures = 0;
+  private lastNudgeAt = 0;
+  private openedAt = 0;
+  private quickDrops = 0;
   private readonly older = new Set<RpcMethod>();
   private readonly landedListeners = new Set<() => void>();
   private readonly followers: Followers = {
@@ -213,10 +220,24 @@ export class EngineClient {
     return this.firstOpen.onPressHeld(listener);
   }
 
-  /** Atlas looks reachable again: a dial waiting its turn goes now, its failures forgotten. */
+  /** Atlas looks reachable again: a dial waiting its turn goes now, backing off repeated failed
+   * nudges so intermittent health answers don't collapse the socket's backoff. */
   reachable(): void {
     if (this.link.kind !== "waiting") return;
-    this.redial("network-returned", { reconnect: this.link.reconnect, failures: 0 });
+    if (this.nudgeFailures > 0) {
+      const wait = doublingWait({
+        failures: this.nudgeFailures,
+        firstMs: FIRST_WAIT_MS,
+        longestMs: LONGEST_WAIT_MS,
+      });
+      if (Date.now() - this.lastNudgeAt < wait) return;
+    }
+    this.nudgeFailures += 1;
+    this.lastNudgeAt = Date.now();
+    this.redial("network-returned", {
+      reconnect: this.link.reconnect,
+      failures: this.link.failures,
+    });
   }
 
   /**
@@ -632,8 +653,14 @@ export class EngineClient {
     socket.addEventListener("close", (event) => {
       if (!mine()) return;
       if (this.link.kind !== "open") this.redial("failed", { reconnect, failures: failures + 1 });
-      else if (closedByTheEngine(event)) this.redial("closed", { reconnect: true, failures: 0 });
-      else this.redial("failed", { reconnect: true, failures: 1 });
+      else if (closedByTheEngine(event)) {
+        this.quickDrops = 0;
+        this.redial("closed", { reconnect: true, failures: 0 });
+      } else {
+        const quick = Date.now() - this.openedAt < STABLE_OPEN_MS;
+        this.quickDrops = quick ? this.quickDrops + 1 : 0;
+        this.redial("failed", { reconnect: true, failures: Math.max(1, this.quickDrops - 1) });
+      }
     });
   }
 
@@ -741,6 +768,15 @@ export class EngineClient {
     if (!MOVES[from.kind].includes(next.kind))
       throw new Error(`The chat socket can't move from ${from.kind} to ${next.kind}.`);
     this.link = next;
+    if (next.kind === "open") {
+      this.nudgeFailures = 0;
+      this.lastNudgeAt = 0;
+      this.openedAt = Date.now();
+    } else if (next.kind === "stopped") {
+      this.nudgeFailures = 0;
+      this.lastNudgeAt = 0;
+      this.quickDrops = 0;
+    }
     leave(from, next);
     if (from.kind === "open") this.failPending();
     if (next.kind === "open" || next.kind === "stopped" || next.kind === "not-set-up")

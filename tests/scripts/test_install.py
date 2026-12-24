@@ -163,6 +163,7 @@ def test_the_mac_launch_agent_runs_atlas_serve_at_login_and_keeps_it_alive(
     ]
     assert agent["EnvironmentVariables"]["ATLAS_HOME"] == str(mac.atlas_home)
     assert agent["RunAtLoad"] is True and agent["KeepAlive"] is True
+    assert agent["ProcessType"] == "Interactive"
     assert f"launchctl bootstrap gui/{os.getuid()} {plist_path}" in mac.log()
     assert not any(line.startswith("systemctl") for line in mac.log())
     assert not any(line.startswith("launchctl bootout") for line in mac.log())

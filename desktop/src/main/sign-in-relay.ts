@@ -6,6 +6,8 @@
 // the browser that Atlas's page with its scripts off. An IT admin's return from Microsoft's admin
 // link it answers itself
 // (docs/adr/2026-12-05-the-app-hands-a-sign-ins-return-on-to-atlas-on-another-computer.md).
+// OpenRouter's no comes back without a state, so it goes on as a bare no while a page of
+// OpenRouter's is open (docs/adr/2026-12-23-openrouter-connects-by-signing-in.md).
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { clientHeaders } from "../shared/client-version";
 import { onThisComputer } from "../shared/where-atlas-runs";
@@ -85,6 +87,8 @@ interface Expected {
   readonly to: Connection;
   readonly until: number;
   readonly microsoft: boolean;
+  /** Its page says no without the state, so a return with neither state nor code may be its. */
+  readonly saysNoBare: boolean;
   readonly path: "/" | "/oauth/callback";
 }
 
@@ -125,7 +129,17 @@ export function signInRelay(
         return;
       }
     }
-    const state = url.searchParams.get("state") ?? "";
+    if (!said.has("state") && said.has("error")) {
+      const refused = [...expected.values()].find(
+        (each) => each.saysNoBare && each.until >= ports.now() && each.path === url.pathname,
+      );
+      if (refused) {
+        // The sign-in stays: any page could send this, and the user may still approve.
+        await answerFrom(refused, "?error=access_denied", response);
+        return;
+      }
+    }
+    const state = said.get("state") ?? "";
     const sign = expected.get(state);
     if (!sign || sign.until < ports.now() || sign.path !== url.pathname) {
       if (sign && sign.until < ports.now()) expected.delete(state);
@@ -135,9 +149,17 @@ export function signInRelay(
     }
     expected.delete(state);
     if (sign.microsoft) adminUntil = ports.now() + LINK_MS;
+    await answerFrom(sign, url.search, response);
+  };
+
+  const answerFrom = async (
+    sign: Expected,
+    search: string,
+    response: ServerResponse,
+  ): Promise<void> => {
     // A redirect would take the code to an address the user never chose.
     const answer = await ports
-      .fetch(`${sign.to.serverUrl}${sign.path}${url.search}`, {
+      .fetch(`${sign.to.serverUrl}${sign.path}${search}`, {
         headers: clientHeaders(sign.to.token),
         redirect: "error",
         signal: AbortSignal.timeout(HAND_ON_TIMEOUT_MS),
@@ -208,12 +230,14 @@ export function signInRelay(
       const now = ports.now();
       for (const [old, { until }] of expected) if (until < now) expected.delete(old);
       const microsoft = parsed.hostname === "login.microsoftonline.com";
-      const redirectUri = parsed.searchParams.get("redirect_uri") ?? "";
+      const saysNoBare = parsed.hostname === "openrouter.ai";
+      const redirectUri =
+        parsed.searchParams.get(saysNoBare ? "callback_url" : "redirect_uri") ?? "";
       const path =
         URL.canParse(redirectUri) && new URL(redirectUri).pathname === "/oauth/callback"
           ? "/oauth/callback"
           : "/";
-      expected.set(state, { to, until: now + LINK_MS, microsoft, path });
+      expected.set(state, { to, until: now + LINK_MS, microsoft, saysNoBare, path });
     },
     stop: () => {
       void listening

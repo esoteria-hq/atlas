@@ -118,13 +118,14 @@ def mac_route(
 
 def _health(loops: BackgroundLoops) -> Callable[[], Awaitable[Health]]:
     computer = _computer_name()
+    build = release_build()
 
     async def health() -> Health:
         each = loops.health()
         return Health(
             ok=all(loop.state == "running" for loop in each),
             version=__version__,
-            build=release_build(),
+            build=build,
             loops=each,
             computer=computer,
         )

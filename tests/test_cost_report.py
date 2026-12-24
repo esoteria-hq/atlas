@@ -349,6 +349,31 @@ def test_atlas_cost_prints_the_report(
     assert "Where the money went" in capsys.readouterr().out
 
 
+def test_virtual_compact_conversation_items_bucket_as_compaction_summaries(
+    database: sqlite3.Connection,
+) -> None:
+    root = _run(database, _task(database, "chat-compact", toolset="chat"))
+    call = {
+        "type": "function_call",
+        "call_id": "compact_conversation_0123456789abcdef",
+        "name": "compact_conversation",
+        "arguments": "{}",
+    }
+    output = {
+        "type": "function_call_output",
+        "call_id": "compact_conversation_0123456789abcdef",
+        "output": "[CONTEXT SUMMARY]\nCompaction count: 1\n" + "summary " * 400,
+    }
+    _call(database, root, _body(call, output), Usage(input_tokens=8_000, output_tokens=200))
+
+    lines = report(database, days=7, now=NOW + DAY)
+
+    sources = {line.split("  ")[1].strip() for line in _section(lines, "Where the money")}
+    assert "compaction summaries" in sources
+    assert "tool calls (history)" not in sources
+    assert "tool results" not in sources
+
+
 def _heading(lines: list[str], heading: str) -> str:
     return lines[next(n for n, line in enumerate(lines) if line.startswith(heading)) + 1]
 

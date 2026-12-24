@@ -11,7 +11,7 @@ from typing import Any
 
 from fastapi import FastAPI, WebSocket
 from pydantic import TypeAdapter, ValidationError
-from starlette.websockets import WebSocketDisconnect, WebSocketState
+from starlette.websockets import WebSocketDisconnect, WebSocketDisconnected, WebSocketState
 
 from atlas.api.auth import accept_with_bearer
 from atlas.api.contracts.voice import (
@@ -43,6 +43,7 @@ from atlas.voice.stt import (
 )
 
 _frames: TypeAdapter[DictateFrame] = TypeAdapter(DictateFrame)
+_SOCKET_GONE = (WebSocketDisconnect, WebSocketDisconnected, OSError)
 PCM16_BYTES_PER_MS = 32  # 16 kHz mono, two bytes a sample
 OUTCOME_WAIT_S = 10
 # Emit `status: warming` only when opening the speech backend takes longer than this threshold so
@@ -88,7 +89,7 @@ async def _serve(
         await listen(socket, speech_to_text, clock)
     except _BadFrame:
         await _fail(socket, "bad_request")
-    except (_Gone, WebSocketDisconnect):
+    except (_Gone, *_SOCKET_GONE):
         pass  # the desktop left; a send to it found out first
     await _close(socket)
 
@@ -124,12 +125,12 @@ async def _heard(
     started_at = clock()
 
     async def relay_partial(text: str) -> None:
-        with suppress(WebSocketDisconnect):  # the desktop left: the take ends on its own
+        with suppress(*_SOCKET_GONE):  # the desktop left: the take ends on its own
             await socket.send_text(TranscriptPartial(text=text).model_dump_json(exclude_none=True))
 
     async def relay_checked(heard_ms: int, voice_checked: bool) -> None:
         partial = TranscriptPartial(text="", heard_ms=heard_ms, voice_checked=voice_checked or None)
-        with suppress(WebSocketDisconnect):
+        with suppress(*_SOCKET_GONE):
             await socket.send_text(partial.model_dump_json(exclude_none=True))
 
     try:
@@ -267,7 +268,7 @@ def _consume_pending(message: MutableMapping[str, Any], pending: _PendingAudio) 
 
 async def _send_status(socket: WebSocket, status: str) -> None:
     frame = VoiceStatus(status="warming" if status == "warming" else "listening").model_dump_json()
-    with suppress(WebSocketDisconnect):
+    with suppress(*_SOCKET_GONE):
         await socket.send_text(frame)
 
 
@@ -348,11 +349,14 @@ async def _until_cancelled(
     pending_recv = first_receive
     try:
         while True:
-            if pending_recv is not None:
-                message = await pending_recv
-                pending_recv = None
-            else:
-                message = await socket.receive()
+            try:
+                if pending_recv is not None:
+                    message = await pending_recv
+                    pending_recv = None
+                else:
+                    message = await socket.receive()
+            except _SOCKET_GONE:
+                return
             if message["type"] == "websocket.disconnect":
                 return
             with suppress(_BadFrame):
@@ -389,7 +393,7 @@ async def _reported_outcome(socket: WebSocket) -> TakeOutcome | None:
                     continue
                 frame = _parse(message["text"])
                 return frame.outcome if isinstance(frame, DictateOutcome) else None
-    except (TimeoutError, _BadFrame):
+    except (TimeoutError, _BadFrame, *_SOCKET_GONE):
         return None
 
 
@@ -402,7 +406,7 @@ def _save(take: takes.Take) -> None:
 
 
 async def _fail(socket: WebSocket, code: VoiceErrorCode) -> None:
-    with suppress(WebSocketDisconnect):
+    with suppress(*_SOCKET_GONE):
         await socket.send_text(VoiceError(code=code).model_dump_json())
     await _close(socket)
 
@@ -410,5 +414,5 @@ async def _fail(socket: WebSocket, code: VoiceErrorCode) -> None:
 async def _close(socket: WebSocket) -> None:
     """Closes `socket`; a desktop that already left, which the socket may not know yet, is fine."""
     if WebSocketState.DISCONNECTED not in (socket.client_state, socket.application_state):
-        with suppress(WebSocketDisconnect):
+        with suppress(*_SOCKET_GONE):
             await socket.close()

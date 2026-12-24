@@ -32,7 +32,8 @@ def add_screen_routes(app: FastAPI, cloud_computer: CloudComputer | None) -> Non
                 raise CloudComputerError("This profile has no browser to show.")
             link = await active.open_screen(ticket)
         except CloudComputerError:
-            await viewer.close(code=SCREEN_UNAVAILABLE)
+            with contextlib.suppress(WebSocketDisconnect, RuntimeError, OSError):
+                await viewer.close(code=SCREEN_UNAVAILABLE)
             return
         await _pump(viewer, link)
 
@@ -57,9 +58,9 @@ async def _pump(viewer: WebSocket, link: ScreenLink) -> None:
             pump.cancel()
         for pump in pumps:
             with contextlib.suppress(
-                asyncio.CancelledError, ScreenClosed, WebSocketDisconnect, RuntimeError
+                asyncio.CancelledError, ScreenClosed, WebSocketDisconnect, RuntimeError, OSError
             ):
                 await pump
         await link.close()
-        with contextlib.suppress(RuntimeError, WebSocketDisconnect):
+        with contextlib.suppress(RuntimeError, WebSocketDisconnect, OSError):
             await viewer.close()

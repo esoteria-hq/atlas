@@ -13,6 +13,7 @@ import type {
   CodeSessionUpdateParams,
 } from "../../contract/generated";
 import { useEngine } from "./engine-context";
+import { followed } from "./followed-pages";
 
 const CODE_SESSION_KEY = (sessionId: string | null) => ["code_session", sessionId ?? ""] as const;
 const CODE_SESSION_LIST_KEY = ["code_session.list"] as const;
@@ -49,7 +50,7 @@ export function useCodeSessionList(enabled = true) {
       return result.sessions;
     },
     enabled,
-    staleTime: 15_000,
+    ...followed(["chats"]),
   });
 }
 

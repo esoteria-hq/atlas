@@ -130,6 +130,12 @@ const WINDOWS = {
     await find("People");
     await key("Add someone").click();
   },
+  "Window, Connect OpenRouter": async () => {
+    await find("Make");
+    await key(/^What to make/).click();
+    await page.getByRole("menuitemradio", { name: "Picture", exact: true }).click();
+    await key("Connect OpenRouter").click();
+  },
   "Window, New teammate": () => key("Add a teammate").click(),
   "Window, About a teammate": async () => {
     await INSIDE["A teammate's chat"]();

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from atlas.store import saved_results
 from atlas.store.saved_results import saved_path
 from atlas.text_security import redact
+from atlas.tools.payload_hygiene import clean_connector_payload
 from atlas.tools.registry import JsonObject, ToolContext
 
 logger = logging.getLogger(__name__)
@@ -67,12 +68,14 @@ def kept(context: ToolContext, title: str, text: str, chars: int) -> Kept:
 
 
 def answered(context: ToolContext, title: str, answer: JsonObject, chars: int) -> JsonObject:
-    """An API's answer as a result's fields: whole as `response` when it fits in `chars`;
-    otherwise laid out a field a line, so a part of it reads and searches as JSON, as its start
-    and end (`response_cut`), saved whole under `title`."""
-    if len(json.dumps(answer, ensure_ascii=False)) <= chars:
-        return {"response": answer}
-    shown = kept(context, title, json.dumps(answer, ensure_ascii=False, indent=1), chars)
+    """An API's answer as a result's fields: cleaned of nested empty metadata and URL tracking
+    noise, returned whole as `response` when it fits in `chars`; otherwise laid out a field a line,
+    so a part of it reads and searches as JSON, as its start and end (`response_cut`), saved whole
+    under `title`."""
+    cleaned: JsonObject = clean_connector_payload(answer)
+    if len(json.dumps(cleaned, ensure_ascii=False)) <= chars:
+        return {"response": cleaned}
+    shown = kept(context, title, json.dumps(cleaned, ensure_ascii=False, indent=1), chars)
     return {"response_cut": shown.text, **shown.saved}
 
 

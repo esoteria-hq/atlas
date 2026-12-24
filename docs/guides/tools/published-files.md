@@ -38,7 +38,9 @@ nobody else, so the model offers the file itself, attached to a draft or downloa
   make it (`services.plan_pictures`, `harness/plan_pictures.py`;
   `docs/adr/2026-12-22-a-chatgpt-plan-makes-its-own-pictures.md`): a Codex of its own starts with
   only its picture tool on, reads at most five reference pictures from its empty folder, and ends
-  once the picture is there. A Claude chat is told to draw it (`draw_picture.py`). ChatGPT Free, whose
+  once the picture is there. A Claude chat is told to draw it (`draw_picture.py`), as any chat that
+  can draw is where the model's account is out of credit (`image_providers.NoCredit`), with the line
+  and link to pass on (`docs/adr/2026-12-23-openrouter-connects-by-signing-in.md`). ChatGPT Free, whose
   Codex makes none, a hosted Atlas on ChatGPT and every other profile get the Model setup card.
 
 PublishFile publishes a task file as an immutable downloadable result, independently

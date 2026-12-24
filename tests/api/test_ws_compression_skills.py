@@ -13,9 +13,13 @@ LOADED_TWO = (
 
 
 def _summary_sent(fake_openai: FakeOpenAI) -> str:
-    first: Json = conversation(fake_openai.requests[-1])[0]
-    assert first["content"].startswith("[EARLIER CONVERSATION, SUMMARISED]")
-    return str(first["content"])
+    items = conversation(fake_openai.requests[-1])
+    call: Json = items[0]
+    output: Json = items[1]
+    assert call["type"] == "function_call" and call["name"] == "compact_conversation"
+    assert output["type"] == "function_call_output"
+    assert str(output["output"]).startswith("[EARLIER CONVERSATION, SUMMARISED]")
+    return str(output["output"])
 
 
 def _session_that_loaded_two_skills(fake_openai: FakeOpenAI, rpc: Rpc) -> str:

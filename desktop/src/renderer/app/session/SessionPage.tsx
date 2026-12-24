@@ -399,6 +399,8 @@ export function SessionPage() {
             <CodeWorktreeBar
               sessionId={state.sessionId}
               title={sessionTitle}
+              teammateId={codeSession.teammate?.id}
+              teammateName={codeSession.teammate?.name}
               lined={state.messages.length > 0 || paneShowing || split.active}
               paneTab={paneCodeTab}
               browserLive={browserLive}
@@ -646,8 +648,7 @@ export function contextBudgetForModel(model?: string | null): number {
   if (lower.includes("deepseek") || lower.includes("kimi")) return 1_000_000;
   if (lower.includes("gemini-2") || lower.includes("gemini-3") || lower.includes("gemini-1.5"))
     return 1_000_000;
-  if (lower.includes("gpt-5") || lower.includes("gpt-4.1")) return 400_000;
-  return 200_000;
+  return lower.includes("gpt-5") || lower.includes("gpt-4.1") ? 400_000 : 200_000;
 }
 
 function jsonCharCount(value: unknown): number {

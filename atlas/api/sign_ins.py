@@ -64,7 +64,7 @@ _HINTED = frozenset({"google", "microsoft"})
 logger = logging.getLogger(__name__)
 
 CALLBACK_PATH = sign_in_return.PATH
-_SIGN_IN_LINK_SECONDS = 3600.0
+SIGN_IN_LINK_SECONDS = 3600.0
 
 
 class NotSetUp(Exception):
@@ -173,6 +173,11 @@ class SignIns:
         self._profile = profile
         self._clock = clock
         self.custom_finish: Callable[[Returned], Awaitable[Page | None]] | None = None
+        # A sign-in that brings Atlas a key and no connection (`api.image_sign_in`): given the
+        # sign-in that came back, None where the return names none; answers None for any other.
+        self.key_finish: Callable[[SignInFlow | None, Returned], Awaitable[Page | None]] | None = (
+            None
+        )
         self.problem: SignInProblem | None = None
 
     async def start(
@@ -245,7 +250,7 @@ class SignIns:
                 verifier=challenge.verifier,
                 redirect_uri=redirect_uri,
                 started_at=now,
-                expires_at=now + _SIGN_IN_LINK_SECONDS,
+                expires_at=now + SIGN_IN_LINK_SECONDS,
                 at=at,
                 settings=kept,
                 admin_link=context.admin_link,
@@ -360,6 +365,8 @@ class SignIns:
             return sign_in_return.NOT_APPROVED if returned.error else sign_in_return.APPROVED
         self._forget_expired()
         flow = consume_flow(self._database, returned.state, now=self._now())
+        if self.key_finish and (key_page := await self.key_finish(flow, returned)) is not None:
+            return key_page
         provider = self._providers.get(flow.provider) if flow is not None else None
         if flow is None or provider is None:
             return sign_in_return.EXPIRED
@@ -658,13 +665,7 @@ def return_address(
     Raises Refused, relayed, at a port the desktop app isn't registered at."""
     built_in = providers.built_in(provider)
     back = f"http://127.0.0.1:{relay_port}" if relay_port else public_url
-    parsed_public = urlsplit(public_url)
-    remote_plain_http = parsed_public.scheme == "http" and parsed_public.hostname not in {
-        "127.0.0.1",
-        "::1",
-        "localhost",
-    }
-    own_back = back if remote_plain_http else public_url
+    own_back = back if sign_in_return.needs_relay(public_url) else public_url
     match providers.client_source(provider), built_in.returns if built_in else None:
         case "own_app", _:
             return SignInReturn(sign_in_return.own_app_return(own_back))

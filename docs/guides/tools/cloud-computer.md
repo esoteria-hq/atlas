@@ -21,7 +21,7 @@ The cloud computer's browser, Shell and screen tools, and the browser's inputs, 
   `Shell` (always listed; with no cloud computer and no `machineId` it says what to do
   instead, before any scope check: `action_context.with_live_evidence` refuses a cloud computer
   action that has no cloud computer to inspect, in the same words) runs a command in the task's folder, or `cd` first into its `working_directory`, for
-  files and data, and blocks the call for `block_until_ms` (30 s by default, 780,000 ms at most;
+  files and data, and blocks the call for `block_until_ms` (30 s by default, 240,000 ms at most;
   the cloud computer kills a command at its 3,600 s limit; output over 12,000 characters comes
   back as its start and end, saved whole; Stop also kills the session's commands there). A
   command still running when its block runs out, or started with `block_until_ms` 0 (which
@@ -35,7 +35,7 @@ The cloud computer's browser, Shell and screen tools, and the browser's inputs, 
   (`harness/command_news.py`); a run that answers first leaves its task waiting
   `background-command` (one that failed or was stopped doesn't, and a task that ended is no
   longer followed). `AwaitShell` reads one by its `shell_id` until it ends, its output matches
-  `pattern` (a regular expression) or `block_until_ms` runs out (30 s by default, 119 minutes at
+  `pattern` (a regular expression) or `block_until_ms` runs out (30 s by default, 240 seconds at
   most), stops it first with Atlas's `stop`, or without a `shell_id` just waits; what the run
   read itself counts as told; the user's Stop drops the rest. Every command of every task
   (chat, routine, Subagent, any trigger) sees the user's

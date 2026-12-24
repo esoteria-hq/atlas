@@ -53,7 +53,7 @@ async def _sync_state(connection: RpcConnection, _params: SyncStateParams) -> Sy
 
 async def _sync_mark_read(connection: RpcConnection, params: SyncMarkReadParams) -> SyncStateResult:
     try:
-        snapshot, settled = sync_state.mark_session_read(
+        outcome = sync_state.mark_session_read(
             connection.database,
             ReadCursorUpdate(
                 session_id=params.session_id,
@@ -66,18 +66,21 @@ async def _sync_mark_read(connection: RpcConnection, params: SyncMarkReadParams)
         )
     except ValueError as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
-    state = _to_sync_result(snapshot)
+    state = _to_sync_result(outcome.snapshot)
     _broadcast_sync(connection, state, params.device_id)
     after_the_answer(
         partial(
             connection.sessions.tell_every_client,
             NotificationDismissedPayload(
-                notification_ids=settled,
-                session_ids=[params.session_id],
+                notification_ids=outcome.settled_notification_ids,
+                session_ids=outcome.dismissed_session_ids,
+                execution_ids=outcome.dismissed_execution_ids,
                 reason="session_read",
             ),
         )
     )
+    if outcome.marked_briefs_read:
+        after_the_answer(partial(connection.sessions.invalidate_pages, "documents"))
     return state
 
 

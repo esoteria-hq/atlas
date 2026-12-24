@@ -32,19 +32,26 @@ _OBS_MAIL_SOURCES = frozenset({"mail.thread", "mail.changed", "graph.mail"})
 _CLOSING = {"done": "fulfilled", "not needed": "not_applicable", "dropped": "dropped"}
 
 
+def _resolve_cloud_embedder(model: CloudEmbeddingModel) -> open_item_search.Embedder | None:
+    key = config_embeddings.embedding_key_value(model.key)
+    if key is None:
+        return None
+    return lambda texts, _is_query: cloud_embeddings.embed_cloud_sync(model, key, texts)
+
+
+open_item_search.register_cloud_embedder(_resolve_cloud_embedder)
+
+
 def active_embedder() -> tuple[open_item_search.Embedder | None, str | None]:
     """Return a sync cloud embedder when a cloud embedding model is configured and keyed; None
     lets `open_item_search` use its local model or lexical fallback."""
     active = config_embeddings.active_embedding_model()
     if not isinstance(active, CloudEmbeddingModel):
         return None, None
-    key = config_embeddings.embedding_key_value(active.key)
-    if key is None:
+    fn = _resolve_cloud_embedder(active)
+    if fn is None:
         return None, None
-    return (
-        lambda texts, _is_query: cloud_embeddings.embed_cloud_sync(active, key, texts),
-        active.id,
-    )
+    return fn, active.id
 
 
 def closed_matching(database: sqlite3.Connection, query: str, now: float) -> list[str]:

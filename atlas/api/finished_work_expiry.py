@@ -12,8 +12,8 @@ from atlas.api.task_cleanup import forget_session
 from atlas.connections.reach import Using
 from atlas.harness.agent import Agent, Clock
 from atlas.integrations.cloud_computer import CloudComputer
-from atlas.store import finished_work, traces
-from atlas.store.db import FREE_PAGES_AT_ONCE, give_back_free_pages
+from atlas.store import desktop_beats, finished_work, trace_outbox, traces
+from atlas.store.db import FREE_PAGES_AT_ONCE, give_back_free_pages, run_off_loop
 
 logger = logging.getLogger(__name__)
 
@@ -45,11 +45,12 @@ async def expire(
     What it stopped and kept before the refusal stays done, and is done again harmlessly when the
     engine next starts and tries it. Running it again forgets only what is still due."""
     passed_over: set[str] = set() if skipped is None else skipped
-    due = [
-        session_id
-        for session_id in finished_work.expired(database, now=now, limit=limit + len(passed_over))
-        if session_id not in passed_over
-    ][:limit]
+    expired_ids = await run_off_loop(
+        database,
+        lambda conn: finished_work.expired(conn, now=now, limit=limit + len(passed_over)),
+        read_only=True,
+    )
+    due = [session_id for session_id in expired_ids if session_id not in passed_over][:limit]
     went = 0
     for session_id in due:
         try:
@@ -66,7 +67,7 @@ async def expire(
             went += 1
         await asyncio.sleep(0)  # noqa: TID251 - yields to the event loop, waits for nothing
     if due:
-        await _give_back_space(database)
+        await reclaim_free_space(database)
     return went
 
 
@@ -76,18 +77,43 @@ async def forget_starts(
     """Forget the starts of up to `limit` runs of Atlas's own work past
     `finished_work.START_KEEP_DAYS`, with the texts nothing else names; how many went. Running it
     again forgets only what is still due."""
-    due = finished_work.starts_due(database, now=now, limit=limit)
+    due = await run_off_loop(
+        database,
+        lambda conn: finished_work.starts_due(conn, now=now, limit=limit),
+        read_only=True,
+    )
     if due:
-        traces.forget_starts(database, due)
-        await _give_back_space(database)
+        await run_off_loop(database, lambda conn: traces.forget_starts(conn, due))
+        await reclaim_free_space(database)
     return len(due)
 
 
-async def _give_back_space(database: sqlite3.Connection) -> None:
+async def _prune_local_traces(database: sqlite3.Connection, *, now: float) -> int:
+    """Prune expired side/job model calls, 90-day sessionless desktop beats, and one bounded batch
+    of orphaned `trace_texts` off the event loop; returns how many rows went."""
+    trace_cutoff = now - finished_work.KEEP_DAYS * 86400.0
+    beat_cutoff = now - trace_outbox.KEPT_THERE
+
+    def _prune(conn: sqlite3.Connection) -> int:
+        dropped = traces.drop_job_calls_before(conn, trace_cutoff)
+        dropped += desktop_beats.drop_sessionless_before(conn, beat_cutoff)
+        dropped += traces.drop_unused_texts_batch(conn)
+        return dropped
+
+    return await run_off_loop(database, _prune)
+
+
+async def reclaim_free_space(database: sqlite3.Connection) -> None:
+    """Return free pages to the OS incrementally off the event loop, yielding between batches."""
     more = True
     while more:
-        more = give_back_free_pages(database, pages=FREE_PAGES_AT_ONCE)
+        more = await run_off_loop(
+            database, lambda conn: give_back_free_pages(conn, pages=FREE_PAGES_AT_ONCE)
+        )
         await asyncio.sleep(0)  # noqa: TID251 - yields to the event loop, waits for nothing
+
+
+_give_back_space = reclaim_free_space
 
 
 async def keep_expiring(
@@ -111,6 +137,8 @@ async def keep_expiring(
                 database, agent, sessions, computer, using=using, now=now, skipped=skipped
             )
             forgot = await forget_starts(database, now=now)
+            await _prune_local_traces(database, now=now)
+            await reclaim_free_space(database)
             more = went + len(skipped) - before == EACH_PASS or forgot == STARTS_EACH_PASS
         except Exception:
             logger.exception("expiring Atlas's finished work failed; the next pass tries again")

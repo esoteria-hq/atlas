@@ -29,7 +29,13 @@ interface ToastSpec extends ToastOptions {
 
 const listeners = new Set<(spec: ToastSpec) => void>();
 const pressers = new Set<(id: number) => boolean>();
+const dismissers = new Set<(id: number) => void>();
 let nextId = 1;
+
+/** Dismiss a currently visible toast by the id returned from `toast()`. */
+export function dismissToast(id: number): void {
+  for (const dismissById of dismissers) dismissById(id);
+}
 
 /**
  * Fire a toast from anywhere in the main window; returns its id. A newer toast replaces it on
@@ -231,11 +237,17 @@ export function ToastHost() {
       held.action?.onClick();
       return true;
     };
+    const dismissById = (id: number) => {
+      clear(id);
+      dismiss(id);
+    };
     listeners.add(onToast);
     pressers.add(pressById);
+    dismissers.add(dismissById);
     return () => {
       listeners.delete(onToast);
       pressers.delete(pressById);
+      dismissers.delete(dismissById);
       timers.cancelAll();
       showing.current = null;
       press.current = () => undefined;

@@ -33,6 +33,7 @@ from atlas.store import (
     connections,
     coordinator_reports,
     execution_cards,
+    primary_deliveries,
     question_steps,
     sessions,
     sync_state,
@@ -553,13 +554,26 @@ def card_posted(
         )
 
 
+def _already_read(
+    database: sqlite3.Connection, task_id: str, session_id: str | None, created_at: float
+) -> bool:
+    if session_id and sync_state.is_session_read_after(database, session_id, created_at):
+        return True
+    delivery = primary_deliveries.find(database, task_id)
+    if delivery is None:
+        return False
+    return sync_state.is_session_read_after(
+        database, delivery.session_id, max(created_at, delivery.delivered_at)
+    )
+
+
 def _claim_row(
     database: sqlite3.Connection,
     row: tuple[str, str, str | None, str, str, float, str | None],
     now: float,
 ) -> dict[str, object] | None:
     fields = ("id", "task_id", "session_id", "kind", "heading", "created_at")
-    if row[2] and sync_state.is_session_read_after(database, str(row[2]), row[5]):
+    if _already_read(database, str(row[1]), str(row[2]) if row[2] else None, row[5]):
         database.execute("UPDATE task_notifications SET delivered=1 WHERE id=?", (row[0],))
         return None
     notice: dict[str, object] = dict(zip(fields, row[:6], strict=True))
@@ -595,8 +609,10 @@ def claim(
     with transaction(database):
         if viewing:
             database.execute(
-                "UPDATE task_notifications SET delivered=1 WHERE session_id=? AND delivered=0",
-                (viewing,),
+                "UPDATE task_notifications SET delivered=1 WHERE delivered=0 AND ("
+                "session_id=? OR task_id IN ("
+                "SELECT task_id FROM primary_deliveries WHERE session_id=?))",
+                (viewing, viewing),
             )
         rows = database.execute(
             "SELECT id,task_id,session_id,kind,heading,created_at,card_id FROM task_notifications"

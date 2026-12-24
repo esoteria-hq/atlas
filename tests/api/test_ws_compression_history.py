@@ -99,8 +99,9 @@ def test_an_edit_in_the_recent_tail_keeps_the_summary(fake_openai: FakeOpenAI, r
     rpc.events_until_complete()
 
     said = [reply_item(item) for item in conversation(fake_openai.requests[-1])]
-    assert said[0][1].startswith("[EARLIER CONVERSATION, SUMMARISED]") and SUMMARY in said[0][1]
-    assert [what.split("\n\n[Now:")[0] for who, what in said if who == "user"][1:] == [
+    assert said[0] == ("call", "compact_conversation")
+    assert said[1][1].startswith("[EARLIER CONVERSATION, SUMMARISED]") and SUMMARY in said[1][1]
+    assert [what.split("\n\n[Now:")[0] for who, what in said if who == "user"] == [
         "Remember that I cover the Nordics",
         "And Initech?",
     ]
@@ -180,7 +181,7 @@ def test_a_second_compression_folds_the_first_summary_into_the_new_one(
     assert f"PREVIOUS CHECKPOINT:\n{SUMMARY}" in second
     assert "NEW TURNS TO INCORPORATE:" in second
     assert "And Globex?" in second
-    assert "Both renew in March." in said[0] and all(SUMMARY not in what for what in said)
+    assert "Both renew in March." in said[1] and all(SUMMARY not in what for what in said)
     assert [m["compacted"] for m in session_history(rpc, session_id)] == [True] * 8 + [False] * 2
 
 

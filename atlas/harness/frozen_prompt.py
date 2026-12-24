@@ -10,6 +10,7 @@ from typing import TypedDict, cast
 from zoneinfo import ZoneInfo
 
 from atlas.config import has_cloud_computer, language_model, rep_timezone
+from atlas.harness import teammate_prompt
 from atlas.harness.chat_instructions import chat_facts
 from atlas.harness.prompt import (
     Surface,
@@ -224,6 +225,7 @@ def frozen(
         tools = _sent((tools, catalog), kind, size, unserved)
         freeze_tools(database, session_id, tools)
         freeze_tool_catalog(database, session_id, catalog)
+        bound_code = code_sessions.get(database, session_id)
         prompt = build_system_prompt(
             kind=kind,
             trigger=trigger,
@@ -239,7 +241,10 @@ def frozen(
                 database, session_id=None if kind.name == "direct_chat" else session_id
             ),
             size=size,
-            code_session=code_sessions.get(database, session_id),
+            code_session=bound_code,
+            delegating_teammate=teammate_prompt.delegated_code_context(
+                database, bound_code.teammate_id if bound_code else None
+            ),
             **_home(database, session_id, now),
         )
         freeze_system_prompt(database, session_id, prompt)
@@ -374,6 +379,7 @@ def rebuilt(
         from_atlas=False,
     )
     moment = datetime.fromtimestamp(session.started_at, UTC)
+    bound_code = code_sessions.get(database, session_id)
     return build_system_prompt(
         kind=kind,
         trigger=session.source,
@@ -389,7 +395,10 @@ def rebuilt(
             database, session_id=None if kind.name == "direct_chat" else session_id
         ),
         size=prompt_size(database, kind, users_own=users_own, model=model),
-        code_session=code_sessions.get(database, session_id),
+        code_session=bound_code,
+        delegating_teammate=teammate_prompt.delegated_code_context(
+            database, bound_code.teammate_id if bound_code else None
+        ),
         **_home(database, session_id, moment),
     )
 

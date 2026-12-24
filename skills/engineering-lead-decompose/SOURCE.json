@@ -1,0 +1,22 @@
+{
+  "name": "engineering-lead-decompose",
+  "exact_copy": true,
+  "sources": [
+    {
+      "origin": "template",
+      "template": "engineering-lead",
+      "skill": "engineering-lead-decompose",
+      "category": "Engineering",
+      "exact_copy": true,
+      "appearances": [
+        "engineering-lead"
+      ],
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "f888bdbd40260e68cd34b05274e3b13e1b1575e13a3e716d387c07681c36da6d"
+      }
+    }
+  ]
+}

@@ -17,6 +17,7 @@ from typing import assert_never
 from atlas.config import Effort, execution_policy, rep_timezone
 from atlas.harness import code_compaction, code_run
 from atlas.harness.browser_history import enabled as browser_history_enabled
+from atlas.harness.compaction_ledger import build_ledger, strip_ledger, transport_cap
 from atlas.harness.compression_text import (
     CURRENT_TASK,
     FIRST_SUMMARY_REQUEST,
@@ -206,7 +207,9 @@ class Compressor:
             if request
             else self._threshold
         )
-        return min(self._threshold, capacity)
+        limit = min(self._threshold, capacity)
+        cap = transport_cap(self._transport)
+        return min(limit, cap) if cap is not None else limit
 
     def try_prune(self, session_id: str, plan: CompressionPlan) -> bool:
         """Trim old tool outputs in place when that alone brings the session well below `plan.limit`
@@ -729,11 +732,13 @@ def summary_body(
 ) -> tuple[str, str]:
     if reply.truncated:
         raise ModelError("Compression summary was truncated. Original history retained.")
-    body = "\n".join(
-        line
-        for line in redact(reply.text.strip()).splitlines()
-        if not line.startswith(LOADED_SKILLS)
-    ).strip()
+    body = strip_ledger(
+        "\n".join(
+            line
+            for line in redact(reply.text.strip()).splitlines()
+            if not line.startswith(LOADED_SKILLS)
+        )
+    )
     if not body or reply.tool_calls or len(body.encode()) > 80_000:
         raise ModelError("Invalid or empty compression checkpoint. Original history retained.")
     references = json.dumps(
@@ -745,6 +750,7 @@ def summary_body(
     )
     body += f"\n\n{SOURCE_LINES}\n" + anchors(plan.compacted)
     body += "\nRecover omitted details using ReadTranscript: " + references
+    body += "\n\n" + build_ledger(plan.compacted, previous_summary=plan.previous_summary).render()
     if loaded := dropped_skills(plan, tail=tail, available=available):
         body += f"\n\n{LOADED_SKILLS}{', '.join(loaded)}{RELOAD_LOADED}"
     sent = f"{SUMMARY_PREFIX}\n{body}\n\n{SUMMARY_END_MARKER}"

@@ -668,6 +668,7 @@
       "files": [
         "src/renderer/api/read-again.ts",
         "src/renderer/api/files.ts",
+        "src/renderer/api/image.ts",
         "src/renderer/api/meeting.ts",
         "src/renderer/api/coding-jobs.ts",
         "src/renderer/api/picture-drafts.ts",

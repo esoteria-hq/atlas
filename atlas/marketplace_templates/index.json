@@ -1523,7 +1523,7 @@
       "creatorName": "Lauren Tan",
       "creatorHandle": "poteto",
       "memoryCount": 3,
-      "skillCount": 4,
+      "skillCount": 5,
       "routineCount": 0,
       "pluginCount": 0,
       "gettingStartedSkill": "engineering-lead-onboard",
@@ -2085,6 +2085,43 @@
       "pluginCount": 0,
       "gettingStartedSkill": null,
       "plugins": []
+    },
+    {
+      "slug": "proto-bot",
+      "name": "Proto Bot",
+      "title": "Prototype Studio",
+      "description": "Turns your daily ideas into live, shareable prototypes in your real app, built as draft pull requests with click-path screenshots and a short video, plus Figma mocks, images, and memes on the side. Never merges, publishes, or shares without your yes.",
+      "avatarColor": "violet",
+      "avatarShape": "crystal",
+      "category": "From Grok Bot Team",
+      "categories": [
+        "From Grok Bot Team",
+        "Product"
+      ],
+      "creatorName": "Shub Gaur",
+      "creatorHandle": "shubgaur",
+      "memoryCount": 12,
+      "skillCount": 9,
+      "routineCount": 2,
+      "pluginCount": 3,
+      "gettingStartedSkill": "proto-setup",
+      "plugins": [
+        {
+          "pluginId": "657",
+          "name": "Figma",
+          "description": "Optional. Reads your files for references and design reviews, and draws mocks, screens, and decks when a cloud agent can't."
+        },
+        {
+          "pluginId": "674",
+          "name": "Slack",
+          "description": "Optional. Reads a thread you point at so a prototype starts from the real discussion. Posts only a draft you approve."
+        },
+        {
+          "pluginId": "49086599",
+          "name": "X",
+          "description": "Optional. Searches posts and threads for craft research. Web search works without it."
+        }
+      ]
     },
     {
       "slug": "office-ops-desk",
@@ -3729,28 +3766,7 @@
     }
   ],
   "excluded": {
-    "bots": [
-      {
-        "slug": "proto-bot",
-        "name": "Proto Bot",
-        "reason": "Built around Grok's cloud coding agent.",
-        "skills": [
-          "proto-setup",
-          "proto-connect",
-          "proto-codebase",
-          "proto-build",
-          "proto-figma",
-          "proto-media",
-          "proto-research",
-          "proto-share",
-          "proto-scripts"
-        ],
-        "routines": [
-          "Prototype rundown",
-          "Craft scan"
-        ]
-      }
-    ],
+    "bots": [],
     "skills": [
       {
         "bot": "dr-eggbot-v2",
@@ -3770,11 +3786,6 @@
       {
         "bot": "pm-bot",
         "skill": "enterprise binding PRD cut",
-        "reason": "Requires Grok's cloud coding agent."
-      },
-      {
-        "bot": "engineering-lead",
-        "skill": "engineering-lead-decompose",
         "reason": "Requires Grok's cloud coding agent."
       }
     ],

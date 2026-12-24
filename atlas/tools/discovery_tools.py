@@ -696,6 +696,7 @@ _TASK_WORDS = {
     "CopyToCloudComputer": "copy bring file from mac computer laptop chat sent published made to"
     " cloud computer upload work on run code",
     "CopyFromCloudComputer": "copy save file to mac computer laptop downloads hand over",
+    "AtlasCode": "atlas code coding session repo repository git workspace fix build edit debug",
     "CodingAgent": "code project projects folder git repo repository app mac fix build",
     "UpdateRoutine": "routine recurring every daily weekly automate remind reminder schedule check "
     "later follow up watch",

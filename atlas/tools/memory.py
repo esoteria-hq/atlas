@@ -31,7 +31,7 @@ from atlas.store import (
 )
 from atlas.store import rolodex_pages as pages
 from atlas.store.teammate_memories import FactSource, FactUpdate, MemoryKind
-from atlas.tools import step_words
+from atlas.tools import memory_recall_semantic, step_words
 from atlas.tools.heard_words import carried_in, read_by_the_run, read_in_a_mac_file
 from atlas.tools.registry import (
     Effects,
@@ -44,6 +44,8 @@ from atlas.tools.registry import (
     tool_error,
 )
 from atlas.tools.users_word import NotSaid, latest, said_in_full, users_word
+
+memory_recall_semantic.register()
 
 _SECTIONS = [rule.title for rule in SECTIONS]
 _BY_NAME = {rule.title.casefold(): rule for rule in SECTIONS}

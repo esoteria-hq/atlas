@@ -10,6 +10,9 @@ import {
 } from "./sign-in-verdict";
 
 export const OFFLINE_AFTER_MS = 20_000;
+/** How long Atlas may sit with no open socket while `/health` still answers before moving to
+ * offline instead of staying stuck on Connecting or Reconnecting indefinitely. */
+export const STALLED_OFFLINE_AFTER_MS = 60_000;
 
 /** `unknown`: nothing has opened or answered yet. `checking`: not reached since Atlas started;
  * `reconnecting`: a socket was open and none is now; `offline`: unanswered for 20 s, the checks
@@ -88,10 +91,16 @@ export const REACH_WORDS: Record<Reach, ReachWords> = {
 
 /** What a window shows: main's one state (`atlas`), except that while Atlas is reached and this
  * window's own chat socket (`own`) isn't open, this chat isn't connected, so it says Checking
- * connection (the tray still says Connected: Atlas is). */
-export function windowReach(atlas: Reach, own: SocketConnectionState): Reach {
+ * connection until `ownOffline` (20 s down) moves the window to Offline (the tray still says
+ * Connected: Atlas is). */
+export function windowReach(atlas: Reach, own: SocketConnectionState, ownOffline = false): Reach {
   const ownDown = own === "connecting" || own === "reconnecting";
-  return atlas === "open" && ownDown ? "checking" : atlas;
+  if (atlas !== "open" || !ownDown) return atlas;
+  return ownOffline ? "offline" : "checking";
+}
+
+function isTakeover(reach: Reach): boolean {
+  return reach === "signed-out" || reach === "not-set-up" || isPlanVerdict(reach);
 }
 
 /** The one state: fed each socket's moves and each check's verdict, it says the reach and tells
@@ -101,6 +110,7 @@ export class AtlasReach {
   private lastAnswer: CheckAnswer | null = null;
   private everOpen = false;
   private answeredAt = Date.now();
+  private downSince = Date.now();
   private current: Reach = "unknown";
   private offlineAt: ReturnType<typeof setTimeout> | null = null;
   private readonly listeners = new Set<(reach: Reach) => void>();
@@ -125,7 +135,11 @@ export class AtlasReach {
     const wasOpen = this.anyOpen();
     if (state === "closed") this.sockets.delete(name);
     else this.sockets.set(name, state);
-    if (wasOpen && !this.anyOpen()) this.answeredAt = Date.now();
+    if (wasOpen && !this.anyOpen()) {
+      const now = Date.now();
+      this.answeredAt = now;
+      this.downSince = now;
+    }
     if (state === "open") {
       this.everOpen = true;
       this.hear({ verdict: "signed-in", keyRefused: false });
@@ -133,9 +147,11 @@ export class AtlasReach {
   }
 
   hear(answer: CheckAnswer): void {
+    const wasTakeover = isTakeover(this.current);
     this.asked += 1;
     this.lastAnswer = answer;
     if (answer.verdict !== "unreachable") this.answeredAt = Date.now();
+    if (wasTakeover && answer.verdict === "signed-in") this.downSince = Date.now();
     this.settle();
   }
 
@@ -156,10 +172,13 @@ export class AtlasReach {
     this.offlineAt = null;
     const reach = this.now();
     if (reach === "reconnecting" || reach === "checking") {
-      if (this.verdict === "unreachable") {
-        const left = this.answeredAt + OFFLINE_AFTER_MS - Date.now();
-        this.offlineAt = setTimeout(() => this.settle(), left);
-      }
+      const now = Date.now();
+      const stallLeft = this.downSince + STALLED_OFFLINE_AFTER_MS - now;
+      const left =
+        this.verdict === "unreachable"
+          ? Math.min(this.answeredAt + OFFLINE_AFTER_MS - now, stallLeft)
+          : stallLeft;
+      this.offlineAt = setTimeout(() => this.settle(), Math.max(0, left));
     }
     if (reach === this.current) return;
     this.current = reach;
@@ -175,8 +194,10 @@ export class AtlasReach {
     if (verdict === "signed-out" || verdict === "not-set-up") return verdict;
     if (verdict && isPlanVerdict(verdict)) return verdict;
     if ([...this.sockets.values()].includes("not-set-up")) return "not-set-up";
-    const unanswered = Date.now() - this.answeredAt;
-    if (verdict === "unreachable" && unanswered >= OFFLINE_AFTER_MS) return "offline";
+    const now = Date.now();
+    if (verdict === "unreachable" && now - this.answeredAt >= OFFLINE_AFTER_MS) return "offline";
+    if (now - this.downSince >= STALLED_OFFLINE_AFTER_MS && (this.everOpen || verdict !== null))
+      return "offline";
     if (this.everOpen) return "reconnecting";
     return verdict === null ? "unknown" : "checking";
   }
