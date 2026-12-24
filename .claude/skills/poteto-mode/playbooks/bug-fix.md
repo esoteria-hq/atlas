@@ -31,7 +31,22 @@ motivated. The smallest change the evidence justifies ships.
    before briefing a third.
 5. **Prove it yourself** per poteto-mode's Proof in Atlas. The original reproduction now passes on
    the same path. "Inconclusive" or a different path is not a pass: say so.
-6. **Hand-off** (poteto-mode).
+6. **Save an escaped real-app bug for nightly CI.** When the defect slipped past unit, API, and
+   renderer tests and only reproduces in the built Electron and engine app on the scripted Linux
+   fixture, lock it into `infra/verify-linux/explore.sh suite` before hand-off:
+   - Bombadil rule violation: replay and save the shortest verified trace at
+     `infra/verify-linux/regressions/<case>/trace.jsonl` per
+     [the Linux explore guide](../../../../infra/verify-linux/README.md#reproduce-a-failure), then
+     prove it passes after the fix with
+     `V=infra/verify-linux/verify infra/verify-linux/explore.sh --reproduce infra/verify-linux/regressions/<case>`.
+     The suite replays saved traces automatically.
+   - Behavioral or cross-process bug: add the check to an existing
+     `infra/verify-linux/explore-<name>.mjs` probe (or add a new `explore-<name>.mjs` and register
+     `<name>` in `.claude/skills/verify-atlas/explore-run.mjs` and `infra/verify-linux/explore.sh`),
+     then prove it passes with `V=infra/verify-linux/verify infra/verify-linux/explore.sh <name>`.
+   - Skip this step when a PR-level unit, API, or renderer test already catches the bug.
+7. **Hand-off** (poteto-mode).
 
-**Reply:** what was broken, the first wrong step and its evidence, the fix, and the proof: the
-reproduction failing before and passing after, with run ids.
+**Reply:** what was broken, the first wrong step and its evidence, the fix, whether a nightly
+explore regression was added or skipped (and why), and the proof: the reproduction failing before
+and passing after, with run ids.

@@ -16,6 +16,7 @@ Build the requested change with [poteto-mode](../poteto-mode/SKILL.md) and prove
    - Dispatch a fresh independent verifier subagent for non-trivial changes; single-file localized edits can verify directly.
    - Run `look.sh` across `Light,Dark,Obsidian` and capture before and after screenshots whenever `desktop/src/renderer/` changes (plus `$V record` for animations, timing, or multi-step flows).
    - Open and inspect every saved PNG and `$V frames` contact sheet yourself before calling verification passed (plus `$V audio-check` for audio features); fix any defect found and re-verify.
+   - When a bug fix caught an escaped real-app defect that unit, API, or renderer tests missed, save a permanent nightly regression under `infra/verify-linux/regressions/<case>/trace.jsonl` or `infra/verify-linux/explore-*.mjs` per `bug-fix.md`.
 3. **Commit and stop.** Commit the verified work on the task branch and stop with a clean tree (keep `.verify/` evidence on disk; do not push or publish unless asked, or under `full-stop` or `full-send`).
 
 ## Reply
