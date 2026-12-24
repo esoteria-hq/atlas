@@ -345,9 +345,10 @@ LeaseRunsOut ==
 
 \* The events a run's turn can end on (loop._turns): task_endings.lost at the top of a turn
 \* yields for the restart when only the lease ran out, else stops the run; a run marked by an
-\* allowance stops (task_suspension.stops_at_its_turn); a turn in flight may still complete.
+\* allowance stops (task_suspension.stops_at_its_turn); a turn in flight may still complete or
+\* error after the lease ran out (for example, timing out on wake from sleep).
 EndEvents(r) ==
-    IF Owns(r) /\ ~leaseLive THEN {"yielded"}
+    IF Owns(r) /\ ~leaseLive THEN {"yielded", "complete", "error"}
     ELSE IF Owns(r) THEN {"complete", "error"} \cup (IF wait = "quota" THEN {"interrupted"} ELSE {})
     ELSE {"interrupted", "complete", "error"}
 
@@ -382,24 +383,29 @@ Finish(r, ev) ==
 
 \* The run's last event reaches _task_events: one it sees after another execution took the
 \* task changes nothing (superseded); a restart yield gives the task back ready
-\* (task_endings.yielded, tasks.requeue: its execution, running, not stopped); any other end
-\* is Finish.
+\* (task_endings.yielded, tasks.requeue: its execution, running, not stopped); an error after
+\* the lease expired with no card or kept wait also requeues and yields (task_endings.finished);
+\* any other end is Finish.
 RunEnds(r) ==
     /\ up
     /\ pc[r] = "going"
     /\ \E ev \in EndEvents(r) :
-          /\ lastEv' = [lastEv EXCEPT ![r] = IF SameExecution(r) THEN ev ELSE "interrupted"]
-          /\ superseded' = [superseded EXCEPT ![r] = ~SameExecution(r)]
-          /\ IF ~SameExecution(r)
-             THEN UNCHANGED task
-             ELSE IF ev = "yielded"
-             THEN IF Owns(r)
-                  THEN /\ status' = "ready"
-                       /\ owner' = NoEngine
-                       /\ leaseLive' = FALSE
-                       /\ UNCHANGED <<stopReq, wait, epoch>>
-                  ELSE UNCHANGED task
-             ELSE Finish(r, ev)
+          LET requeuedError ==
+                ev = "error" /\ Owns(r) /\ ~leaseLive
+                /\ card \notin {"pending", "going"} /\ wait = "none"
+              wireEv == IF requeuedError THEN "yielded" ELSE ev
+          IN /\ lastEv' = [lastEv EXCEPT ![r] = IF SameExecution(r) THEN wireEv ELSE "interrupted"]
+             /\ superseded' = [superseded EXCEPT ![r] = ~SameExecution(r)]
+             /\ IF ~SameExecution(r)
+                THEN UNCHANGED task
+                ELSE IF ev = "yielded" \/ requeuedError
+                THEN IF Owns(r)
+                     THEN /\ status' = "ready"
+                          /\ owner' = NoEngine
+                          /\ leaseLive' = FALSE
+                          /\ UNCHANGED <<stopReq, wait, epoch>>
+                     ELSE UNCHANGED task
+                ELSE Finish(r, ev)
     /\ pc' = [pc EXCEPT ![r] = "ended"]
     /\ UNCHANGED <<uncertain, card, engine, up, rEngine, rEpoch, ending, session,
                    presses, budgetHit, userStopped>>

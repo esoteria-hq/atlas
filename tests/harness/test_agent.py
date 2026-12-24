@@ -558,11 +558,10 @@ async def test_a_background_retryable_failure_after_sleep_defers_instead_of_stic
 
         completes = [event for event in events if isinstance(event, MessageComplete)]
         assert len(completes) == 1 and completes[0].status == "yielded"
-        found = tasks.find(connection, run.task_id)
-        assert found is not None
+        found = tasks.list_tasks(connection, "wake-sleep")[0]
         assert (found.status, found.wait_reason) == ("waiting", "provider")
-        assert task_progress.retrying(connection, run.task_id)
-        assert not stuck_cards.holds(connection, run.task_id)
+        assert task_progress.retrying(connection, found.id)
+        assert not stuck_cards.holds(connection, found.id)
 
 
 async def test_a_chat_error_after_sleep_requeues_and_yields_instead_of_failing(
@@ -594,9 +593,9 @@ async def test_a_chat_error_after_sleep_requeues_and_yields_instead_of_failing(
 
         completes = [event for event in events if isinstance(event, MessageComplete)]
         assert len(completes) == 1 and completes[0].status == "yielded"
-        found = tasks.find(connection, run.task_id)
-        assert found is not None and found.status == "ready"
+        found = tasks.list_tasks(connection, "chat-sleep")[0]
+        assert found.status == "ready"
         ending = connection.execute(
-            "SELECT ending FROM runs WHERE task_id = ?", (run.task_id,)
+            "SELECT ending FROM runs WHERE task_id = ?", (found.id,)
         ).fetchone()
         assert ending is not None and ending[0] == "yielded"
