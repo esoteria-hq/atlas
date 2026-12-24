@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-23). Amends `2026-12-22-every-model-draws-pictures-in-code.md` and
 `2026-12-22-a-chatgpt-plan-makes-its-own-pictures.md`.
+Amended by `2026-12-23-openrouter-connects-by-signing-in.md`: Atlas draws where the image model's
+account is out of credit.
 
 On a paid ChatGPT plan Atlas drew most pictures in code and sent the plan only photographs and people
 close up. That rested on a judge that called ChatGPT's drawings and its image model's pictures level.

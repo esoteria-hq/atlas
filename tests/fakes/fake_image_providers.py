@@ -6,12 +6,20 @@ any key but `GOOD_KEY` as that provider does. Every picture is `picture()`, a PN
     providers = FakeImageProviders()
     monkeypatch.setattr(image_providers, "http_client", providers.client)
     providers.asked   # "POST api.x.ai/v1/images/generations", ... in order
+
+OpenRouter's sign-in is here too (`openrouter.ai/docs/guides/overview/auth/oauth`, read
+2026-12-23): `approve(page)` is the user pressing Authorize on its page and answers the code their
+browser brings back, which its exchange takes once, with the verifier of that page's challenge.
+`credit` is what the account behind the key has.
 """
 
 import base64
+import hashlib
 import io
+import json
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
+from urllib.parse import parse_qs, urlsplit
 
 import httpx2
 from PIL import Image, ImageDraw
@@ -74,9 +82,58 @@ def _refused(host: str) -> httpx2.Response:
             return httpx2.Response(401, json={"error": {"message": "Incorrect API key provided"}})
 
 
+# The account behind an OpenRouter key: with credit, never having bought any, its credit spent, the
+# key's own limit spent, or too many pictures in the making for a small balance.
+type Credit = Literal["paid", "never_bought", "spent", "key_limit", "busy"]
+
+_LIMIT_SOURCE: dict[Credit, str] = {
+    "never_bought": "openrouter_credits",
+    "spent": "openrouter_credits",
+    "key_limit": "openrouter_key_limit",
+    "busy": "openrouter_in_flight_budget",
+}
+
+
+def _challenge_of(verifier: str) -> str:
+    digest = hashlib.sha256(verifier.encode()).digest()
+    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
+
+
 @dataclass
 class FakeImageProviders:
     asked: list[str] = field(default_factory=list[str])
+    credit: Credit = "paid"
+    # Each code OpenRouter handed out and not yet traded, with its page's challenge.
+    codes: dict[str, str] = field(default_factory=dict[str, str])
+    keys_made: int = 0
+    # Whether OpenRouter's exchange answers at all, and whether every code is over 10 minutes old.
+    unreachable: bool = False
+    expired: bool = False
+
+    def approve(self, page: str) -> str:
+        """The user presses Authorize on OpenRouter's `page`: the code their browser returns."""
+        [challenge] = parse_qs(urlsplit(page).query)["code_challenge"]
+        code = f"or-code-{len(self.codes) + self.keys_made + 1}"
+        self.codes[code] = challenge
+        return code
+
+    def _exchanged(self, request: httpx2.Request) -> httpx2.Response:
+        if self.unreachable:
+            raise httpx2.ConnectError("no route to OpenRouter", request=request)
+        asked = json.loads(request.content)
+        if asked["code"] not in self.codes:
+            return _error(400, "Invalid code")
+        if self.expired:
+            return _error(403, "Authorization code expired")
+        if self.codes[asked["code"]] != _challenge_of(asked["code_verifier"]):
+            return _error(403, "Invalid code or code_verifier")
+        del self.codes[asked["code"]]
+        self.keys_made += 1
+        return httpx2.Response(200, json={"key": GOOD_KEY, "user_id": "user_stand_in"})
+
+    def _no_credit(self) -> httpx2.Response:
+        said = "This request requires more credits."
+        return _error(402, said, {"limit_source": _LIMIT_SOURCE[self.credit]})
 
     def client(self, timeout: float = 0) -> httpx2.AsyncClient:
         return httpx2.AsyncClient(transport=httpx2.MockTransport(self.answer))
@@ -86,14 +143,24 @@ class FakeImageProviders:
         self.asked.append(f"{request.method} {host}{path}")
         if host == "delivery.bfl.ai":
             return httpx2.Response(200, content=picture(), headers={"content-type": "image/png"})
+        if path == "/api/v1/auth/keys":
+            return self._exchanged(request)
         if _key(request) != GOOD_KEY:
             return _refused(host)
         if request.method == "GET" and path != "/v1/get_result":
-            return httpx2.Response(200, json=_checked(host))
+            return httpx2.Response(200, json=_checked(host, self.credit))
+        if host == "openrouter.ai" and self.credit != "paid":
+            return self._no_credit()
         return httpx2.Response(200, json=_made(host, path))
 
 
-def _checked(host: str) -> Any:
+def _error(status: int, message: str, metadata: dict[str, str] | None = None) -> httpx2.Response:
+    """An error as OpenRouter writes one."""
+    error = {"code": status, "message": message, **({"metadata": metadata} if metadata else {})}
+    return httpx2.Response(status, json={"error": error})
+
+
+def _checked(host: str, credit: Credit = "paid") -> Any:
     """Each provider's free read for a key that works."""
     match host:
         case "api.x.ai":
@@ -101,7 +168,9 @@ def _checked(host: str) -> Any:
         case "api.bfl.ai":
             return {"credits": 100}
         case "openrouter.ai":
-            return {"data": {"limit": None, "usage": 0}}
+            left = 0 if credit == "key_limit" else 5
+            free = credit == "never_bought"
+            return {"data": {"limit": 5, "limit_remaining": left, "is_free_tier": free}}
         case _:
             return {"data": [], "models": []}
 

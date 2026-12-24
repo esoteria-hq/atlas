@@ -8444,35 +8444,64 @@ export interface Health {
 
 // atlas.api.contracts.image: Settings › Image on the wire: the providers Atlas can make pictures
 // with, each with its model, the model in use, and each provider's key (image.get, .choose,
-// .save_key, .test_key, .remove_key). A key crosses the wire only into the engine, on the user's
-// own save or test; no answer ever holds one.
+// .save_key, .test_key, .remove_key), which the user may also get by signing in (.sign_in,
+// .cancel_sign_in). A key crosses the wire only into the engine, on the user's own save or test; no
+// answer ever holds one.
 
 export type ImageProviderId = "openai" | "gemini" | "xai" | "bfl" | "openrouter";
 
 export type ImageKeyFrom = "key_file" | "environment";
 
 /**
+ * A provider that makes Atlas a key once the user signs in to it, with none to copy: whether
+ * Atlas is `waiting` for the user's browser to come back, and why the last try didn't connect, in
+ * the user's words. Said before they go: what they pay whom (`pays`), and what the page asks
+ * (`asks`).
+ */
+export interface ImageSignInView {
+  waiting: boolean;
+  problem: string | null;
+  pays: string;
+  asks: string;
+}
+
+/**
  * A company that makes pictures on its own servers with the user's key: where they make one,
- * and where the key Atlas has is read from (None: no key).
+ * where the key Atlas has is read from (None: no key), and, where signing in makes one,
+ * `sign_in`.
  */
 export interface ImageProviderView {
   id: ImageProviderId;
   name: string;
   keys_at: string;
   key_from: ImageKeyFrom | null;
+  sign_in?: ImageSignInView | null;
 }
 
 /**
  * One provider's model Atlas makes pictures with once its key is there, and what it can't do
- * or asks first, in the user's words ("" when nothing).
+ * or asks first, in the user's words ("" when nothing). `price` is what a picture costs at its
+ * list price ("about 3¢ a picture"), "" for one with no price a picture.
  */
 export interface ImageModelView {
   id: string;
   name: string;
   provider: ImageProviderView;
   cannot: string;
+  price?: string;
   model?: string;
   models?: string[];
+}
+
+/**
+ * The model in use can't be paid for: what is short, in the user's words, and the page (`at`)
+ * and the `key` that puts it right. `watch`: Atlas can see it put right, so ask again.
+ */
+export interface ImageCreditView {
+  said: string;
+  key: string;
+  at: string;
+  watch: boolean;
 }
 
 /**
@@ -8480,12 +8509,14 @@ export interface ImageModelView {
  * the one it makes them with now. Atlas `draws` pictures itself in code on every model but one on
  * the user's own server: all of them with no image model (`chosen` null), and with one those the
  * user asks to have drawn. `on_plan`: with none chosen, the user's ChatGPT plan makes them.
- * With none of the three, a picture asked for says to pick one here.
+ * With none of the three, a picture asked for says to pick one here. `credit`: the chosen model's
+ * account is short of it, and Atlas `draws` meanwhile.
  */
 export interface ImageView {
   chosen: string | null;
   draws?: boolean;
   on_plan?: boolean;
+  credit?: ImageCreditView | null;
   models: ImageModelView[];
 }
 
@@ -8520,6 +8551,32 @@ export interface ImageTestKeyParams {
 export interface ImageProviderParams {
   request_key?: string | null;
   provider: ImageProviderId;
+}
+
+export type ImageSignInProvider = "openrouter";
+
+/**
+ * The provider to sign in to. `relay_port`: where the app's sign-in relay takes the browser's
+ * return on the user's computer, while Atlas runs on another.
+ */
+export interface ImageSignInParams {
+  request_key?: string | null;
+  provider: ImageSignInProvider;
+  relay_port?: number | null;
+}
+
+/**
+ * The approval page to open in the user's browser, which works once, within the hour, and the
+ * name that page gives Atlas: its own address.
+ */
+export interface ImageSignInResult {
+  url: string;
+  shown_as: string;
+}
+
+export interface ImageCancelSignInParams {
+  request_key?: string | null;
+  provider: ImageSignInProvider;
 }
 
 /**
@@ -19244,6 +19301,8 @@ export interface RpcMethods {
   "github.repositories": { params: GitHubConnectionParams; result: GitHubRepositoriesResult };
   /** Select GitHub repository access explicitly. */
   "github.select": { params: GitHubSelectParams; result: GitHubSelectResult };
+  /** Stop waiting for that sign-in: a page approved after this makes no key. */
+  "image.cancel_sign_in": { params: ImageCancelSignInParams; result: ImageView };
   /**
    * Make pictures with this model from the next one on, no restart. Refused (invalid params) for a
    * model Atlas doesn't know or one whose provider has no key.
@@ -19266,6 +19325,13 @@ export interface RpcMethods {
    * (invalid params) when the text can't be a key; nothing is kept unless it works.
    */
   "image.save_key": { params: ImageSaveKeyParams; result: ImageKeyResult };
+  /**
+   * Start signing in to a provider that makes Atlas a key once the user approves it: the page to
+   * open in their browser, which works once, within the hour. The key it makes is kept as a pasted
+   * one is, and with nobody set up before, its model then makes the pictures. Refused (invalid
+   * params) where Atlas has a key already, or where the browser couldn't come back.
+   */
+  "image.sign_in": { params: ImageSignInParams; result: ImageSignInResult };
   /**
    * Ask the provider about the key typed, or the one saved for it, in the same free read Save
    * makes, and say in a sentence whether it works. Keeps and changes nothing.

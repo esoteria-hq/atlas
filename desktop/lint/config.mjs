@@ -162,6 +162,8 @@ const READS_AGAIN = {
   "src/renderer/api/read-again.ts":
     "asks a read Atlas never answered (a dropped connection) again three times, 1, 2 and 4 s apart",
   "src/renderer/api/files.ts": "asks for a file's PDF again while the engine still draws its pages",
+  "src/renderer/api/image.ts":
+    "follows a sign-in to OpenRouter while the user is on its page, and an account until it has credit",
   "src/renderer/api/meeting.ts":
     "follows an open meeting while what was recorded lands, until a read fails",
   "src/renderer/api/coding-jobs.ts": "follows a coding job's steps while it is under way",

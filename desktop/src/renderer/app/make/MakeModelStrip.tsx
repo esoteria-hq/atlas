@@ -1,34 +1,64 @@
-// Pre-submit setup strip under MakeBox when Picture is selected without an image model configured;
-// one quiet line instead where pictures are made without one, by the user's ChatGPT plan or drawn
-// by Atlas; none while a drawing is asked for on a plan, which the line would contradict.
+// What Make says under its box about who makes a picture, while Picture is selected. With no image
+// model: a setup strip, or one quiet line where pictures are made without one, by the user's
+// ChatGPT plan or drawn by Atlas, which offers OpenRouter beside it. With one: nothing, unless its
+// account is out of credit. None while a drawing is asked for, which the line would contradict.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { ImageView } from "../../../contract/generated";
 import { answerOf, reason } from "../../../shared/engine-client";
 import { useEngine } from "../../api/engine-context";
-import { IMAGE_KEY } from "../../api/image";
+import { IMAGE_KEY, offeredSignIn } from "../../api/image";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 import { useNavigator } from "../../store/nav";
+import { connectWords, useConnectOpenRouter } from "../connectors";
 import type { Maker } from "./makers";
 
-export function MakeModelStrip({
+export function MakeModelStrip({ image, maker = "auto" }: { image: ImageView; maker?: Maker }) {
+  // The window outlives the line that opened it: connecting takes the line away.
+  const { open, connecting } = useConnectOpenRouter();
+  return (
+    <>
+      <Line image={image} maker={maker} onConnect={open} />
+      {connecting}
+    </>
+  );
+}
+
+const LINK = "cursor-pointer underline decoration-ink-4 underline-offset-2 hover:text-ink";
+
+function Line({
   image,
-  kind = "picture",
-  maker = "auto",
+  maker,
+  onConnect,
 }: {
   image: ImageView;
-  kind?: string;
-  maker?: Maker;
+  maker: Maker;
+  onConnect: () => void;
 }) {
   const engine = useEngine();
   const queries = useQueryClient();
   const navigator = useNavigator();
   const [busy, setBusy] = useState(false);
 
-  if (kind !== "picture" || (image.on_plan && maker === "drawing")) return null;
+  const { credit } = image;
+  if (maker === "drawing") return null;
+  if (image.chosen !== null)
+    return credit ? (
+      <p data-make-credit="" className="m-0 px-1 text-meta text-ink-3">
+        {credit.said}{" "}
+        <button
+          data-raw="link"
+          type="button"
+          onClick={() => window.atlas.links.open(credit.at)}
+          className={LINK}
+        >
+          {credit.key}
+        </button>
+      </p>
+    ) : null;
 
   const reusable = image.models.find((model) => model.provider.key_from !== null) ?? null;
 
@@ -45,25 +75,37 @@ export function MakeModelStrip({
     }
   };
 
+  // Someone whose plan makes their pictures isn't asked to pay for them.
+  const offered = image.on_plan || reusable ? null : offeredSignIn(image);
   const without = image.on_plan
     ? "Your ChatGPT plan makes the pictures. Or connect"
     : image.draws && !reusable
-      ? "Atlas draws pictures itself, in code. For a photo's detail and realism, connect"
+      ? "Atlas draws pictures itself, in code. For photos and people, connect"
       : null;
   if (without) {
     return (
-      <p data-make-without-model="" className="m-0 px-1 text-meta text-ink-3">
-        {without}{" "}
-        <button
-          data-raw="link"
-          type="button"
-          onClick={() => navigator.go("settings", { tab: "image" })}
-          className="cursor-pointer underline decoration-ink-4 underline-offset-2 hover:text-ink"
-        >
-          an image model
-        </button>
-        .
-      </p>
+      <div
+        data-make-without-model=""
+        className="flex flex-wrap items-center gap-x-3 gap-y-2 px-1 text-meta text-ink-3"
+      >
+        <p className="m-0">
+          {without}{" "}
+          <button
+            data-raw="link"
+            type="button"
+            onClick={() => navigator.go("settings", { tab: "image" })}
+            className={LINK}
+          >
+            an image model
+          </button>
+          .{offered && ` ${offered.provider.name} is ${offered.price}.`}
+        </p>
+        {offered && (
+          <Button size="sm" variant="quiet" onClick={onConnect}>
+            {connectWords(offered)}
+          </Button>
+        )}
+      </div>
     );
   }
 
@@ -89,7 +131,9 @@ export function MakeModelStrip({
           <p className="m-0 text-faint text-ink-3">
             {reusable
               ? `Turn on ${reusable.model || reusable.name} in one click.`
-              : "Connect an image provider in Settings › Models › Image."}
+              : offered
+                ? `${offered.provider.name} makes them, ${offered.price}, with no key to copy.`
+                : "Connect an image provider in Settings › Models › Image."}
           </p>
         </div>
       </div>
@@ -98,13 +142,20 @@ export function MakeModelStrip({
           Enable {reusable.provider.name}
         </Button>
       ) : (
-        <Button
-          size="sm"
-          variant="primary"
-          onClick={() => navigator.go("settings", { tab: "image" })}
-        >
-          Set up image model
-        </Button>
+        <div className="flex flex-none items-center gap-2">
+          <Button
+            size="sm"
+            variant={offered ? "quiet" : "primary"}
+            onClick={() => navigator.go("settings", { tab: "image" })}
+          >
+            {offered ? "Other image models" : "Set up image model"}
+          </Button>
+          {offered && (
+            <Button size="sm" variant="primary" onClick={onConnect}>
+              {connectWords(offered)}
+            </Button>
+          )}
+        </div>
       )}
     </section>
   );

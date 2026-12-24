@@ -620,6 +620,52 @@ describe("the sign-in relay", () => {
     expect(handedOn).toHaveLength(1);
   });
 
+  describe("OpenRouter's page, which makes Atlas a key for pictures", () => {
+    const back = encodeURIComponent("http://localhost:8701/oauth/callback");
+    const APPROVAL = `https://openrouter.ai/auth?callback_url=${back}&state=${STATE}`;
+
+    it("comes back at the address it was told", async () => {
+      const { relay, handedOn, browser } = world();
+      const port = await listening(relay);
+      relay.expect(APPROVAL);
+
+      const first = await browser(port, `/oauth/callback?code=c-1&state=${STATE}`);
+
+      expect(first.status).toBe(200);
+      expect(handedOn.map((each) => each.url)).toEqual([
+        `http://100.64.0.9:8700/oauth/callback?code=c-1&state=${STATE}`,
+      ]);
+    });
+
+    it("hands on a no, which names no sign-in, and still takes the approval", async () => {
+      const { relay, handedOn, browser } = world();
+      const port = await listening(relay);
+      relay.expect(APPROVAL);
+
+      const no = await browser(port, "/oauth/callback?error=access_denied&code=not-handed-on");
+      const yes = await browser(port, `/oauth/callback?code=c-1&state=${STATE}`);
+
+      expect([no.status, yes.status]).toEqual([200, 200]);
+      expect(handedOn.map((each) => each.url)).toEqual([
+        "http://100.64.0.9:8700/oauth/callback?error=access_denied",
+        `http://100.64.0.9:8700/oauth/callback?code=c-1&state=${STATE}`,
+      ]);
+    });
+
+    it("turns away a no while no page of OpenRouter's is open", async () => {
+      const { relay, handedOn, clock, browser } = world();
+      const port = await listening(relay);
+      relay.expect(CONSENT);
+      const another = await browser(port, "/oauth/callback?error=access_denied");
+      relay.expect(APPROVAL);
+      clock.now += 60 * 60_000 + 1;
+      const late = await browser(port, "/oauth/callback?error=access_denied");
+
+      expect([another.status, late.status]).toEqual([400, 400]);
+      expect(handedOn).toEqual([]);
+    });
+  });
+
   it("doesn't listen where Atlas runs on this computer or Esoteria's server", async () => {
     const here = world({
       serverUrl: "http://127.0.0.1:8700",

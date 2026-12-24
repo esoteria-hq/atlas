@@ -288,6 +288,14 @@ def test_a_sign_in_return_naming_no_profile_gets_the_same_page_as_an_expired_lin
     assert response.text == server.gateway().get("/oauth/callback").text
 
 
+def test_a_no_that_names_no_sign_in_says_nothing_was_connected(server: Server) -> None:
+    # OpenRouter sends no state back when the user says no.
+    response = server.gateway().get("/oauth/callback", params={"error": "access_denied"})
+
+    assert response.status_code == 200
+    assert "You said no, so nothing was connected." in response.text
+
+
 def test_only_the_sign_in_return_goes_without_a_token(server: Server) -> None:
     gateway = server.gateway()
 

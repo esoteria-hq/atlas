@@ -194,6 +194,7 @@ async def _activate_image(provider_id: str, typed_key: str | None) -> str | None
     if not check.works:
         return check.said or f"{model.provider.name} refused that key."
     provider_keys.save(model.key, typed_key)
+    image_providers.heard_credit(model.provider, check.short)
     image_models.choose(model)
     return None
 

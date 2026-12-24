@@ -207,13 +207,18 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   }, [reopened, opened]);
 
   const { refetch } = read;
+  // Each picture says whether the image model's account could pay for it.
+  const { refetch: refetchImage } = imageRead;
+  const modelPicked = !imageUnconfigured;
   const reading = making.length > 0 || changes.length > 0;
   useEffect(() => {
     if (!reading) return;
     return every(MAKING_EVERY_MS, () => {
-      if (document.visibilityState === "visible") void refetch();
+      if (document.visibilityState !== "visible") return;
+      void refetch();
+      if (modelPicked) void refetchImage();
     });
-  }, [reading, refetch]);
+  }, [reading, refetch, modelPicked, refetchImage]);
 
   const draft = { kind, ratio, maker, words, files };
   const leaving = useRef(draft);
@@ -228,7 +233,10 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   );
 
   const onEnded = async (id: string) => {
-    await queries.refetchQueries({ queryKey: ALL_PUBLISHED_KEY });
+    await Promise.all([
+      queries.refetchQueries({ queryKey: ALL_PUBLISHED_KEY }),
+      modelPicked && refetchImage(),
+    ]);
     setEnded((was) => new Set([...was, id]));
   };
 
@@ -632,8 +640,8 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
               onUnpick={() => setPicked(null)}
               {...(needsSetup ? { needsSetup } : {})}
             />
-            {!disabled && kind.id === "picture" && imageUnconfigured && imageRead.data && (
-              <MakeModelStrip image={imageRead.data} kind={kind.id} maker={maker} />
+            {!disabled && kind.id === "picture" && imageRead.data && (
+              <MakeModelStrip image={imageRead.data} maker={maker} />
             )}
             {!disabled && (
               <div className="flex flex-wrap items-center gap-2" data-make-prompts="">

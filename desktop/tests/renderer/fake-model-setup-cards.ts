@@ -33,6 +33,14 @@ export class FakeModelSetupCards {
     this.publish(card.session_id, { card: structuredClone(card) });
   }
 
+  /** The capability was set up elsewhere, as signing in to OpenRouter does: the card settles. */
+  settled(cardId: string, label: string): void {
+    const card = this.cards.find((each) => each.id === cardId);
+    if (!card) throw new Error(`no card ${cardId}`);
+    Object.assign(card, { state: "configured", configured_label: label, providers: [] });
+    this.publish(card.session_id, { card: structuredClone(card) });
+  }
+
   readonly handlers: Handlers = {
     "model_setup_card.list": ({ session_id }, { answer }) =>
       answer({
