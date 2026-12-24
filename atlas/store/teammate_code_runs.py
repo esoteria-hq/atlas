@@ -18,8 +18,17 @@ type CodeRunTaskStatus = Literal["completed", "failed", "stopped", "waiting"]
 
 _COLUMNS = (
     "id, code_session_id, code_task_id, teammate_id, reply_to_teammate_id, "
-    "reply_to_teammate_name, title, created_at, delivered_at, waiting_notified_key"
+    "reply_to_teammate_name, title, created_at, delivered_at, waiting_notified_key, "
+    "routine_id, routine_name"
 )
+
+
+@dataclass(frozen=True)
+class RoutineOrigin:
+    """The routine that launched a delegated Atlas Code turn."""
+
+    name: str
+    id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -32,6 +41,7 @@ class NewCodeRun:
     title: str = ""
     reply_to_teammate_id: str | None = None
     reply_to_teammate_name: str | None = None
+    routine: RoutineOrigin | None = None
 
 
 @dataclass(frozen=True)
@@ -48,6 +58,15 @@ class TeammateCodeRun:
     created_at: float = 0.0
     delivered_at: float | None = None
     waiting_notified_key: str | None = None
+    routine: RoutineOrigin | None = None
+
+    @property
+    def routine_id(self) -> str | None:
+        return self.routine.id if self.routine is not None else None
+
+    @property
+    def routine_name(self) -> str | None:
+        return self.routine.name if self.routine is not None and self.routine.name else None
 
 
 @dataclass(frozen=True)
@@ -61,6 +80,13 @@ class PendingCodeDelivery:
 
 
 def _from_row(row: tuple[Any, ...]) -> TeammateCodeRun:
+    routine_id = str(row[10]) if row[10] is not None else None
+    routine_name = str(row[11]) if row[11] is not None else None
+    routine = (
+        RoutineOrigin(name=routine_name or "", id=routine_id)
+        if routine_id is not None or routine_name is not None
+        else None
+    )
     return TeammateCodeRun(
         id=str(row[0]),
         code_session_id=str(row[1]),
@@ -72,18 +98,25 @@ def _from_row(row: tuple[Any, ...]) -> TeammateCodeRun:
         created_at=float(row[7]),
         delivered_at=float(row[8]) if row[8] is not None else None,
         waiting_notified_key=str(row[9]) if row[9] is not None else None,
+        routine=routine,
     )
 
 
 def record(database: sqlite3.Connection, new_run: NewCodeRun, *, now: float) -> TeammateCodeRun:
     """Record a new delegated Atlas Code turn to be delivered back to its Teammate on end."""
     run_id = f"tcr_{uuid.uuid4().hex[:16]}"
+    routine_id = new_run.routine.id if new_run.routine is not None else None
+    routine_name = (
+        new_run.routine.name.strip()
+        if new_run.routine is not None and new_run.routine.name.strip()
+        else None
+    )
     with transaction(database):
         database.execute(
             "INSERT INTO teammate_code_runs ("
             "id, code_session_id, code_task_id, teammate_id, reply_to_teammate_id, "
-            "reply_to_teammate_name, title, created_at"
-            ") VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "reply_to_teammate_name, title, created_at, routine_id, routine_name"
+            ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 run_id,
                 new_run.code_session_id,
@@ -93,6 +126,8 @@ def record(database: sqlite3.Connection, new_run: NewCodeRun, *, now: float) -> 
                 new_run.reply_to_teammate_name,
                 new_run.title.strip(),
                 now,
+                routine_id,
+                routine_name,
             ),
         )
     found = find_by_task(database, new_run.code_task_id)
@@ -124,7 +159,8 @@ def pending_deliveries(database: sqlite3.Connection) -> list[PendingCodeDelivery
     rows = database.execute(
         "SELECT r.id, r.code_session_id, r.code_task_id, r.teammate_id, "
         "r.reply_to_teammate_id, r.reply_to_teammate_name, r.title, r.created_at, "
-        "r.delivered_at, r.waiting_notified_key, t.status, t.result, t.wait_reason "
+        "r.delivered_at, r.waiting_notified_key, r.routine_id, r.routine_name, "
+        "t.status, t.result, t.wait_reason "
         "FROM teammate_code_runs r "
         "JOIN tasks t ON t.id = r.code_task_id "
         "JOIN teammates tm ON tm.id = r.teammate_id "
@@ -135,10 +171,10 @@ def pending_deliveries(database: sqlite3.Connection) -> list[PendingCodeDelivery
     ).fetchall()
     return [
         PendingCodeDelivery(
-            run=_from_row(row[:10]),
-            task_status=cast(CodeRunTaskStatus, str(row[10])),
-            task_result=str(row[11] or ""),
-            wait_reason=str(row[12]) if row[12] is not None else None,
+            run=_from_row(row[:12]),
+            task_status=cast(CodeRunTaskStatus, str(row[12])),
+            task_result=str(row[13] or ""),
+            wait_reason=str(row[14]) if row[14] is not None else None,
         )
         for row in rows
     ]

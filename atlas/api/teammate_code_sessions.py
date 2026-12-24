@@ -20,7 +20,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from atlas import config, config_coding_agents
-from atlas.api import chat_wakes, code_git_ops
+from atlas.api import chat_wakes, code_git_ops, code_worktrees
 from atlas.api.code_git_handlers import remote_device
 from atlas.api.code_git_ops import GitOpError, WorkspaceIdentity
 from atlas.api.contracts.code_tools import CodeGitContextParams, CodeGitContextResult
@@ -43,7 +43,7 @@ from atlas.store import (
 from atlas.store.code_sessions import DEFAULT_CODE_HARNESS, CodeApprovalMode, CodeSession
 from atlas.store.db import transaction
 from atlas.store.lifecycles import TASKS
-from atlas.store.teammate_code_runs import NewCodeRun, PendingCodeDelivery
+from atlas.store.teammate_code_runs import NewCodeRun, PendingCodeDelivery, RoutineOrigin
 from atlas.store.teammates import Teammate
 from atlas.tools.registry import JsonObject, ToolContext, tool_error
 from atlas.tools.services import DeviceLine
@@ -64,6 +64,8 @@ class _Call:
     params: AtlasCodeParams
     context: ToolContext
     live_sessions: LiveSessions | None
+    routine_id: str | None = None
+    routine_name: str | None = None
 
 
 @dataclass(frozen=True)
@@ -85,11 +87,12 @@ async def invoke(
     live_sessions: LiveSessions | None = None,
 ) -> str:
     """Dispatch one `AtlasCode` tool action from `teammate_tools`."""
-    caller = _resolve_caller(context)
-    if caller is None:
+    resolved = _resolve_caller(context)
+    if resolved is None:
         return tool_error(
             "AtlasCode can only be called from a Teammate session or a Teammate's routine."
         )
+    caller, routine_id, routine_name = resolved
     try:
         params = AtlasCodeParams.model_validate(args)
     except ValidationError as error:
@@ -98,25 +101,30 @@ async def invoke(
     handler = _HANDLERS.get(params.action)
     if handler is None:
         return tool_error(f"Unsupported AtlasCode action: {params.action!r}.")
-    return await handler(_Call(agent, caller, params, context, live_sessions))
+    return await handler(
+        _Call(agent, caller, params, context, live_sessions, routine_id, routine_name)
+    )
 
 
-def _resolve_caller(context: ToolContext) -> Teammate | None:
+def _resolve_caller(context: ToolContext) -> tuple[Teammate, str | None, str | None] | None:
     direct = teammates.find_by_session(context.database, context.session_id)
     if direct is not None:
-        return direct
+        return direct, None, None
     task = context.run_state.task
     if task is None:
         return None
     row = context.database.execute(
-        "SELECT r.teammate_id FROM routine_runs rr "
+        "SELECT r.teammate_id, r.id, r.name FROM routine_runs rr "
         "JOIN routines r ON r.id = rr.routine_id "
         "WHERE rr.task_id = ? AND r.deleted = 0 AND r.teammate_id IS NOT NULL LIMIT 1",
         (task.id,),
     ).fetchone()
     if row is None:
         return None
-    return teammates.get_teammate(context.database, str(row[0]))
+    member = teammates.get_teammate(context.database, str(row[0]))
+    if member is None:
+        return None
+    return member, str(row[1]), str(row[2])
 
 
 def _current_handoff_sender(
@@ -214,11 +222,44 @@ async def _repos(call: _Call) -> str:
     )
 
 
+def _queue_code_turn(
+    call: _Call, code_session_id: str, prompt: str, title: str, *, now: float
+) -> tasks.Task:
+    handoff = _current_handoff_sender(call.context.database, call.context.session_id)
+    queued = call.agent.admit(
+        code_session_id,
+        prompt,
+        trigger="chat",
+        toolset="code",
+        surface="code",
+        hidden=False,
+    )
+    tasks.requeue(call.context.database, queued, now=now)
+    routine = (
+        RoutineOrigin(name=call.routine_name or "", id=call.routine_id)
+        if call.routine_id is not None or call.routine_name is not None
+        else None
+    )
+    teammate_code_runs.record(
+        call.context.database,
+        NewCodeRun(
+            code_session_id=code_session_id,
+            code_task_id=queued.id,
+            teammate_id=call.caller.id,
+            title=title,
+            reply_to_teammate_id=handoff[0] if handoff is not None else None,
+            reply_to_teammate_name=handoff[1] if handoff is not None else None,
+            routine=routine,
+        ),
+        now=now,
+    )
+    return queued
+
+
 def _persist_launched_session(
     call: _Call, spec: _LaunchSpec, *, now: float
 ) -> tuple[str, tasks.Task]:
     code_session_id = str(uuid.uuid4())
-    handoff = _current_handoff_sender(call.context.database, call.context.session_id)
     with transaction(call.context.database):
         sessions.create_session(
             call.context.database,
@@ -244,27 +285,7 @@ def _persist_launched_session(
                 teammate_id=call.caller.id,
             ),
         )
-        queued = call.agent.admit(
-            code_session_id,
-            spec.prompt,
-            trigger="chat",
-            toolset="code",
-            surface="code",
-            hidden=False,
-        )
-        tasks.requeue(call.context.database, queued, now=now)
-        teammate_code_runs.record(
-            call.context.database,
-            NewCodeRun(
-                code_session_id=code_session_id,
-                code_task_id=queued.id,
-                teammate_id=call.caller.id,
-                title=spec.title,
-                reply_to_teammate_id=handoff[0] if handoff is not None else None,
-                reply_to_teammate_name=handoff[1] if handoff is not None else None,
-            ),
-            now=now,
-        )
+        queued = _queue_code_turn(call, code_session_id, spec.prompt, spec.title, now=now)
     return code_session_id, queued
 
 
@@ -291,12 +312,37 @@ async def _launch(call: _Call) -> str:
     if isinstance(workspace, str):
         return tool_error(workspace)
 
+    title = (params.title or "").strip() or _default_title(prompt, workspace.repo)
+    want_worktree = bool(
+        params.create_worktree or params.worktree_name is not None or params.auto_create_pr
+    )
+    if want_worktree:
+        branch_name = (
+            params.worktree_name
+            if params.worktree_name is not None
+            else code_worktrees.derive_branch_name(title)
+        )
+        try:
+            workspace = await code_worktrees.create_worktree_for_device_line(
+                call.context.services.devices,
+                workspace,
+                device_id=params.device_id,
+                worktree_name=branch_name,
+                timeout_s=_DEVICE_S,
+            )
+        except code_worktrees.WorktreeError as error:
+            return tool_error(str(error))
+
+    launch_prompt = (
+        f"{prompt}\n\n{code_worktrees.draft_pr_prompt(workspace.branch)}"
+        if params.auto_create_pr
+        else prompt
+    )
     now = call.context.clock().timestamp()
     approval_mode: CodeApprovalMode = params.approval_mode or "auto"
-    title = (params.title or "").strip() or _default_title(prompt, workspace.repo)
     spec = _LaunchSpec(
         workspace=workspace,
-        prompt=prompt,
+        prompt=launch_prompt,
         title=title,
         harness=harness,
         approval_mode=approval_mode,
@@ -311,6 +357,7 @@ async def _launch(call: _Call) -> str:
         message_id=queued.message_id,
     )
     place = workspace.repo or workspace.root
+    branch_note = f" on isolated branch `{workspace.branch}`" if want_worktree else ""
     return json.dumps(
         {
             "status": "queued",
@@ -320,12 +367,14 @@ async def _launch(call: _Call) -> str:
             "workspace_root": workspace.root,
             "repo": workspace.repo,
             "branch": workspace.branch,
+            "worktree": want_worktree,
+            "auto_create_pr": params.auto_create_pr,
             "approval_mode": approval_mode,
             "harness": harness,
             "teammate_id": call.caller.id,
             "message": (
-                f"Started Atlas Code session “{title}” ({code_session_id}) in {place}. "
-                "It runs asynchronously in the Code bar and wakes you when finished. "
+                f"Started Atlas Code session “{title}” ({code_session_id}) in {place}{branch_note}."
+                " It runs asynchronously in the Code bar and wakes you when finished. "
                 "Do not poll get in a loop."
             ),
         },
@@ -380,32 +429,11 @@ async def _reply(call: _Call) -> str:
     ):
         _stop_running_task(call, code_session_id, current, now=now)
 
-    handoff = _current_handoff_sender(call.context.database, call.context.session_id)
     found_session = sessions.find_session(call.context.database, code_session_id)
     title = (found_session.title if found_session else "") or _default_title(prompt, bound.repo)
 
     with transaction(call.context.database):
-        queued = call.agent.admit(
-            code_session_id,
-            prompt,
-            trigger="chat",
-            toolset="code",
-            surface="code",
-            hidden=False,
-        )
-        tasks.requeue(call.context.database, queued, now=now)
-        teammate_code_runs.record(
-            call.context.database,
-            NewCodeRun(
-                code_session_id=code_session_id,
-                code_task_id=queued.id,
-                teammate_id=call.caller.id,
-                title=title,
-                reply_to_teammate_id=handoff[0] if handoff is not None else None,
-                reply_to_teammate_name=handoff[1] if handoff is not None else None,
-            ),
-            now=now,
-        )
+        queued = _queue_code_turn(call, code_session_id, prompt, title, now=now)
 
     _notify_ui(
         call.live_sessions,
@@ -647,10 +675,15 @@ def _deliver_waiting(
     if not teammate_code_runs.claim_waiting_notice(database, pending.run.id, waiting_key):
         return False
 
+    header_lines = [
+        f"[BackgroundTaskCompletion] Your Atlas Code session “{pending.run.title}” "
+        f"(code_session_id: {pending.run.code_session_id}) paused waiting on input:"
+    ]
+    if pending.run.routine_name:
+        header_lines.append(f"Triggered by routine: “{pending.run.routine_name}”")
     note = "\n".join(
         [
-            f"[BackgroundTaskCompletion] Your Atlas Code session “{pending.run.title}” "
-            f"(code_session_id: {pending.run.code_session_id}) paused waiting on input:",
+            *header_lines,
             *lines,
             "",
             "If this is a question you can answer directly from your memory or workspace context, "
@@ -667,23 +700,14 @@ def _deliver_waiting(
 
 def _local_changed_files_line(database: sqlite3.Connection, code_session_id: str) -> str:
     bound = code_sessions.get(database, code_session_id)
-    if bound is None or remote_device(bound.device_id) is not None:
+    if bound is None:
         return ""
-    try:
-        status = code_git_ops.git_status(bound.workspace_root)
-    except GitOpError:
-        return ""
-    branch = status.branch or bound.branch
-    bits: list[str] = []
-    if bound.repo:
-        bits.append(f"Repository: {bound.repo}")
-    if branch:
-        bits.append(f"Branch: {branch}")
-    if status.files:
-        shown = ", ".join(f.path for f in status.files[:12])
-        extra = f" (+{len(status.files) - 12} more)" if len(status.files) > 12 else ""
-        bits.append(f"Changed files ({len(status.files)}): {shown}{extra}")
-    return "\n".join(bits)
+    return code_worktrees.local_git_summary_lines(
+        workspace_root=bound.workspace_root,
+        repo=bound.repo,
+        branch=bound.branch,
+        device_id=bound.device_id,
+    )
 
 
 def _completion_note(
@@ -695,8 +719,15 @@ def _completion_note(
         f"(code_session_id: {run.code_session_id}) ended with status: {pending.task_status}."
     )
     parts = [header]
+    meta_lines: list[str] = []
+    if run.routine_name:
+        meta_lines.append(f"Triggered by routine: “{run.routine_name}”")
     if git_lines := _local_changed_files_line(database, run.code_session_id):
-        parts.append(git_lines)
+        meta_lines.append(git_lines)
+    if pr_url := code_worktrees.extract_pr_url(summary):
+        meta_lines.append(f"Pull request: {pr_url}")
+    if meta_lines:
+        parts.append("\n".join(meta_lines))
     parts.append(f"Coding agent report:\n{summary or '(no final report text)'}")
     if run.reply_to_teammate_id and run.reply_to_teammate_name:
         parts.append(
@@ -705,6 +736,14 @@ def _completion_note(
             f"or blocked, reply back to {run.reply_to_teammate_name} via SendToTeammate "
             f"(Reply back to {run.reply_to_teammate_name} via SendToTeammate and stay silent to "
             "the user unless user approval or input is needed)."
+        )
+    elif run.routine_name:
+        parts.append(
+            f"Next step: This coding run was triggered by your routine “{run.routine_name}”. "
+            "Review the coding agent's report; if anything in scope is incomplete or needs a "
+            "quick fix, send a follow-up with AtlasCode (action='reply'). Once ready, deliver "
+            "a concise routine digest to the user via SendToUser (end_turn: true) leading with "
+            "the outcome, branch/PR link if available, and verification status."
         )
     else:
         parts.append(

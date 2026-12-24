@@ -219,6 +219,26 @@ class AtlasCodeParams(BaseModel):
         max_length=120,
         description="Optional model override for launch, only when explicitly requested.",
     )
+    create_worktree: bool = Field(
+        default=False,
+        description=(
+            "Optional for launch: create an isolated sibling git worktree and branch under "
+            "`.atlas-worktrees` so coding work stays isolated from the main checkout."
+        ),
+    )
+    worktree_name: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=120,
+        description="Optional branch/worktree name for launch (implies create_worktree=true).",
+    )
+    auto_create_pr: bool = Field(
+        default=False,
+        description=(
+            "Optional for launch: isolate work on a new branch/worktree and instruct Atlas Code "
+            "to commit, push, and open a draft pull request when done."
+        ),
+    )
     mode: Literal["queue", "steer", "interrupt"] = Field(
         default="queue",
         description=(

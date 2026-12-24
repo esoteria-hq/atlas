@@ -38,6 +38,8 @@ def test_teammate_prompt_and_terms_note_call_atlas_code_directly() -> None:
 
     assert "Call AtlasCode directly by name" in block
     assert "never Task or CodingAgent for local/device repositories" in block
+    assert "create_worktree=true" in block
+    assert "auto_create_pr=true" in block
     assert 'toolName="AtlasCode"' not in block
     assert "toolName='AtlasCode'" not in block
     assert "CallDynamicTool" not in block

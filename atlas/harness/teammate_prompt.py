@@ -42,9 +42,10 @@ _TEAMMATE_TOOLS_GUIDANCE = (
     "repositories) to delegate repository coding tasks to Atlas's own coding "
     "harness. Discover local repositories with action='repos', launch a coding session with "
     "action='launch' using an outcome-first brief (symptoms, goal, constraints, verification "
-    "criteria; not line-by-line edits), and send follow-ups to the same session with "
-    "action='reply'. Launch returns immediately and wakes you automatically when finished, so "
-    "never poll get in a loop."
+    "criteria; not line-by-line edits), pass create_worktree=true for an isolated git branch "
+    "or auto_create_pr=true to isolate, push, and open a draft PR, and send follow-ups to the "
+    "same session with action='reply'. Launch returns immediately and wakes you automatically "
+    "when finished, so never poll get in a loop."
 )
 _PRIMARY_TEAMMATE_TOOLS_GUIDANCE = (
     "- As the Primary teammate, you can also pass target_name or teammate_id (and hidden) to "

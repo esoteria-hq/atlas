@@ -9,13 +9,11 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
-import re
-import secrets
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from atlas import config, config_coding_agents
-from atlas.api import code_git_ops
+from atlas.api import code_worktrees
 from atlas.api.code_git_handlers import ask_device, remote_device, run_locally
 from atlas.api.code_git_ops import WorkspaceIdentity, workspace_identity
 from atlas.api.code_models import list_code_models
@@ -204,55 +202,6 @@ def _validated_harness(raw: str) -> str:
     return cleaned
 
 
-_WORKTREES_DIR = ".atlas-worktrees"
-_SLUG_UNSAFE_RE = re.compile(r"[^A-Za-z0-9._-]+")
-
-
-@dataclasses.dataclass(frozen=True)
-class _WorktreeTarget:
-    """Branch and relative sibling path for a newly created isolated session worktree."""
-
-    branch: str
-    rel_path: str
-
-
-def _worktree_slug(raw: str, *, fallback: str) -> str:
-    return _SLUG_UNSAFE_RE.sub("-", raw.strip()).strip("-.") or fallback
-
-
-def _worktree_target(workspace: WorkspaceIdentity, worktree_name: str | None) -> _WorktreeTarget:
-    repo_part = workspace.repo.rstrip("/").rsplit("/", 1)[-1] if workspace.repo else ""
-    root_posix = PurePosixPath(workspace.root.replace("\\", "/"))
-    repo_slug = _worktree_slug(repo_part or root_posix.name, fallback="repo")
-    if worktree_name is not None:
-        cleaned = worktree_name.strip()
-        if not cleaned:
-            raise RpcError(RpcErrorCode.INVALID_PARAMS, "Worktree name must be non-empty.")
-        branch = cleaned
-        suffix = _worktree_slug(cleaned, fallback="worktree")
-    else:
-        token = secrets.token_hex(3)
-        branch = f"atlas/{token}"
-        suffix = token
-    folder = f"{repo_slug}-{suffix}"
-    # When branching from an existing sibling under `.atlas-worktrees`, place the new one beside it
-    # instead of nesting `.atlas-worktrees/.atlas-worktrees`.
-    rel_path = folder if root_posix.parent.name == _WORKTREES_DIR else f"{_WORKTREES_DIR}/{folder}"
-    return _WorktreeTarget(branch=branch, rel_path=rel_path)
-
-
-def _canonical_local_repo(workspace: WorkspaceIdentity) -> str:
-    """Keep the main worktree's folder name as the repo label when a workspace has no origin."""
-    if "/" in workspace.repo:
-        return workspace.repo
-    with contextlib.suppress(code_git_ops.GitOpError, OSError):
-        listed = code_git_ops.git_worktrees(workspace.root)
-        main_wt = next((entry for entry in listed.worktrees if entry.is_main), None)
-        if main_wt is not None and main_wt.path:
-            return Path(main_wt.path).name
-    return workspace.repo
-
-
 async def _create_session_worktree(
     connection: RpcConnection,
     workspace: WorkspaceIdentity,
@@ -260,41 +209,19 @@ async def _create_session_worktree(
     worktree_name: str | None,
 ) -> WorkspaceIdentity:
     """Create a sibling git worktree for a new parallel Code session, locally or on `device_id`."""
-    device = remote_device(device_id)
-    if device is None:
-        canonical_repo = await run_locally(lambda: _canonical_local_repo(workspace))
-        workspace = dataclasses.replace(workspace, repo=canonical_repo)
-    target = _worktree_target(workspace, worktree_name)
-    if device is None:
-        result = await run_locally(
-            lambda: code_git_ops.git_action(
-                workspace.root,
-                "worktree_create",
-                code_git_ops.GitActionOptions(branch=target.branch, worktree_path=target.rel_path),
-            )
+
+    async def _ask_remote(device: str, params: CodeGitActionParams) -> CodeGitActionResult:
+        return await ask_device(connection, device, params, CodeGitActionResult)
+
+    try:
+        return await code_worktrees.create_worktree(
+            workspace,
+            device_id=device_id,
+            worktree_name=worktree_name,
+            ask_device=_ask_remote,
         )
-    else:
-        result = await ask_device(
-            connection,
-            device,
-            CodeGitActionParams(
-                workspace=workspace.root,
-                action="worktree_create",
-                branch=target.branch,
-                worktree_path=target.rel_path,
-            ),
-            CodeGitActionResult,
-        )
-    if not result.ok or not result.worktree_path:
-        raise RpcError(
-            RpcErrorCode.INVALID_PARAMS,
-            result.summary or "Atlas couldn't create a git worktree for this workspace.",
-        )
-    return WorkspaceIdentity(
-        root=result.worktree_path,
-        branch=result.branch or target.branch,
-        repo=workspace.repo,
-    )
+    except code_worktrees.WorktreeError as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
 
 
 async def create(
