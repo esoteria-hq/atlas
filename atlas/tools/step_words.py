@@ -180,6 +180,19 @@ def _code_glob(arguments: JsonObject) -> Words:
     return ("find", f"files matching {pattern}" if pattern else "workspace files")
 
 
+def _code_symbols(arguments: JsonObject) -> Words:
+    action = (text(arguments, "action") or "").strip().lower()
+    if action == "outline":
+        path = text(arguments, "path")
+        return ("read", f"outline of {_cut_path(path)}" if path else "a file outline")
+    query = _code_quoted(arguments, "query")
+    if action == "find":
+        return ("find", f"symbol {query}" if query else "workspace symbols")
+    if action == "references":
+        return ("find", f"references to {query}" if query else "symbol references")
+    return ("search", "workspace symbols")
+
+
 def _code_shell(arguments: JsonObject) -> Words:
     command = _code_quoted(arguments, "command")
     if command:
@@ -194,6 +207,7 @@ _CODE_WORDS: dict[str, Callable[[JsonObject], Words]] = {
     "CodeWrite": _code_path("write"),
     "CodeGrep": _code_search,
     "CodeGlob": _code_glob,
+    "CodeSymbols": _code_symbols,
     "CodeShell": _code_shell,
     "CodeTerminateJob": lambda _arguments: ("stop", "a running command"),
     "CodeAdvisor": lambda _arguments: ("ask", "the reviewer for advice"),

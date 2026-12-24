@@ -60,6 +60,7 @@ CODE_TOOLSET: tuple[str, ...] = (
     "CodeWrite",
     "CodeGrep",
     "CodeGlob",
+    "CodeSymbols",
     "CodeShell",
     "CodeTerminateJob",
     "CodeScript",

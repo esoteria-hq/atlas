@@ -456,6 +456,7 @@ _CODE_TOOLS = frozenset(
         "CodeScript",
         "CodeShell",
         "CodeSkill",
+        "CodeSymbols",
         "CodeTerminateJob",
         "CodeWrite",
     }

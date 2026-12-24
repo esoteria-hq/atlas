@@ -103,6 +103,7 @@ def test_code_toolset_and_registration() -> None:
         "CodeWrite",
         "CodeGrep",
         "CodeGlob",
+        "CodeSymbols",
         "CodeShell",
         "CodeTerminateJob",
         "CodeScript",

@@ -17,6 +17,7 @@ from atlas.tools.registry import format_skill_index
 CODE_ADVISOR_TOOL = "CodeAdvisor"
 CODE_SCRIPT_TOOL = "CodeScript"
 CODE_SKILL_TOOL = "CodeSkill"
+CODE_SYMBOLS_TOOL = "CodeSymbols"
 CODE_TASK_TOOL = "Task"
 ASK_USER_QUESTION_TOOL = "AskUserQuestion"
 MCP_SEARCH_TOOL = "SearchAppActions"
@@ -58,6 +59,11 @@ _READONLY_NOTICE = (
 _PARALLEL_WORKTREE_BULLET = (
     "- For parallel independent edits, pass `isolated_worktree: true` on `Task` so each "
     "Subagent edits its own git worktree safely."
+)
+
+_CODE_SYMBOLS_BULLET = (
+    "- Use `CodeSymbols` (`outline`, `find`, `references`) to map large files and locate symbol "
+    "definitions or references before reading whole files or grepping broadly."
 )
 
 _SHELL_AND_VERIFICATION = (
@@ -267,6 +273,8 @@ def build_code_prompt(prompt_input: CodePromptInput) -> str:
         code_session is not None and code_session.approval_mode == "plan"
     )
     editing_lines = [_EDITING_DISCIPLINE]
+    if CODE_SYMBOLS_TOOL in names:
+        editing_lines.append(_CODE_SYMBOLS_BULLET)
     if CODE_TASK_TOOL in names:
         editing_lines.append(_PARALLEL_WORKTREE_BULLET)
     if plan_only:
