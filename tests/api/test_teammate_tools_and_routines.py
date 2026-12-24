@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from atlas.api import card_scope
 from atlas.store import approvals, db, routines, sessions, tasks, teammate_memories, teammates
 from atlas.tools.offered_toolsets import DIRECT_CHAT_EXCLUDED
-from atlas.tools.teammates import TEAMMATE_TOOLS
+from atlas.tools.teammates import ATLAS_CODE, TEAMMATE_TOOLS
 from atlas.tools.toolsets import TOOLSETS
 from tests.api.google_accounts import connect_google
 from tests.api.loop_passes import engine_acted
@@ -160,7 +160,8 @@ def test_teammate_tools_offered_in_teammate_chat_and_excluded_from_direct_chat(
     assert set(TEAMMATE_TOOLS) <= offered_teammate
     assert set(TEAMMATE_TOOLS) <= DIRECT_CHAT_EXCLUDED
     assert not (set(TEAMMATE_TOOLS) & offered_direct)
-    assert not (set(TEAMMATE_TOOLS) & offered_routine)
+    assert ATLAS_CODE in offered_routine
+    assert not ((set(TEAMMATE_TOOLS) - {ATLAS_CODE}) & offered_routine)
 
     direct_id = rpc.call("session.create", {"chat_mode": "direct"})["session_id"]
     fake_openai.reply(

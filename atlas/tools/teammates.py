@@ -325,7 +325,11 @@ register(
         "Spawns a dedicated Atlas Code session that runs asynchronously in the Code bar while "
         "you stay free to keep talking to the user, and automatically wakes you with the final "
         "report when it finishes so you can follow up or inform the user. "
-        "Hand off the problem and desired outcome, not line-by-line edits; never poll get.",
+        "Not for quick non-coding questions, reading connected apps, or general subtasks "
+        "(use Task instead). "
+        "Hand off the problem and desired outcome, not line-by-line edits; never poll get. "
+        "Returns JSON with status, code_session_id, task_id, workspace details, or session "
+        "summaries.",
         AtlasCodeParams,
     ),
     atlas_code,

@@ -119,17 +119,6 @@ def latest_for_session(
     return _from_row(row) if row is not None else None
 
 
-def list_for_teammate(
-    database: sqlite3.Connection, teammate_id: str, *, limit: int = 30
-) -> list[TeammateCodeRun]:
-    rows = database.execute(
-        f"SELECT {_COLUMNS} FROM teammate_code_runs WHERE teammate_id = ? "
-        "ORDER BY created_at DESC, rowid DESC LIMIT ?",
-        (teammate_id, max(0, limit)),
-    ).fetchall()
-    return [_from_row(row) for row in rows]
-
-
 def pending_deliveries(database: sqlite3.Connection) -> list[PendingCodeDelivery]:
     """Undelivered delegated coding runs whose underlying task finished or paused waiting."""
     rows = database.execute(
