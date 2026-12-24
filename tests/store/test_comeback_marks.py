@@ -90,3 +90,58 @@ def test_a_finished_comeback_does_not_hold_the_next_one() -> None:
         assert tasks.finish(database, turn, "completed", now=LATER)
 
         assert comebacks.destination(database, item) == comebacks.Comeback(chat.session_id)
+
+
+def test_latest_shown_ignores_superseded_and_older_terminal_task_before_posted_message() -> None:
+    with closing(connect()) as database:
+        sessions.create_session(database, "sess-posted", source="chat", model="gpt-5.4", now=DUE)
+        wake_id = sessions.add_message(
+            database,
+            "sess-posted",
+            sessions.Message(
+                "user",
+                "[BackgroundTaskCompletion] failed wake",
+                display_metadata=sessions.DisplayMetadata(hidden=True, from_atlas=True),
+            ),
+            now=DUE,
+        )
+        failed = tasks.begin(
+            database,
+            session_id="sess-posted",
+            message_id=wake_id,
+            instruction="failed wake",
+            trigger="chat",
+            toolset="chat",
+            owner="engine",
+            now=DUE,
+        )
+        assert tasks.finish(database, failed, "failed", now=DUE + 1)
+        shown = comebacks.latest_shown(database, "sess-posted")
+        assert shown is not None and shown.id == failed.id
+
+        sessions.add_message(
+            database,
+            "sess-posted",
+            sessions.Message(
+                "assistant",
+                "**Update**\n\nPosted directly.",
+                display_metadata=sessions.DisplayMetadata(posted=True),
+            ),
+            now=DUE + 2,
+        )
+        assert comebacks.latest_shown(database, "sess-posted") is None
+
+        live_msg = sessions.add_message(
+            database, "sess-posted", sessions.Message("user", "Follow up"), now=DUE + 3
+        )
+        running = tasks.begin(
+            database,
+            session_id="sess-posted",
+            message_id=live_msg,
+            instruction="Follow up",
+            trigger="chat",
+            toolset="chat",
+            owner="engine",
+            now=DUE + 3,
+        )
+        assert comebacks.latest_shown(database, "sess-posted") == running
