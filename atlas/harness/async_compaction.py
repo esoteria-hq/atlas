@@ -46,7 +46,11 @@ class AsyncCompactor:
         limit. True when it started."""
         if self._job is not None:
             return False
-        plan = compressor.plan_early(session_id, request=request, cap=cap)
+        plan = (
+            compressor.plan_early(session_id, request=request, cap=cap)
+            if cap is not None
+            else compressor.plan_early(session_id, request=request)
+        )
         if plan is None or (through := plan.compacted[-1].id) in self._tried:
             return False
         self._tried.add(through)
@@ -112,7 +116,11 @@ async def compress_due(
     try:
         if (done := early.consume_ready(run.compressor, run.session_id)) is None:
             request = model_request(run, grace=grace)
-            plan = run.compressor.plan(run.session_id, request=request, cap=cap)
+            plan = (
+                run.compressor.plan(run.session_id, request=request, cap=cap)
+                if cap is not None
+                else run.compressor.plan(run.session_id, request=request)
+            )
             if plan is None:
                 if not grace and run.tool_answers is None:
                     early.maybe_start(run.compressor, run.session_id, request, cap=cap)

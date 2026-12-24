@@ -611,7 +611,9 @@ class _Turn:
                 self._usage.append(usage_of(cast(JsonObject, usage.get("last") or {})))
             case {"method": "account/rateLimits/updated", "params": {**params}}:
                 self._resets_at = (
-                    codex_wire.rate_limit_reset(cast(JsonObject, params), now=self._run.now())
+                    codex_wire.rate_limit_reset(
+                        cast(JsonObject, params), now=self._run.now(), read_resets=resets_at
+                    )
                     or self._resets_at
                 )
             case {"method": "error", "params": {"error": {**error}, "willRetry": False}}:

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import cast
 
 from atlas.harness import codex_program, codex_subscription, plan_updates, subscription_choice
@@ -135,12 +135,17 @@ def resets_at(limits: JsonObject) -> float | None:
     return max(resets) if resets else None
 
 
-def rate_limit_reset(params: JsonObject, *, now: float) -> float | None:
+def rate_limit_reset(
+    params: JsonObject,
+    *,
+    now: float,
+    read_resets: Callable[[JsonObject], float | None] = resets_at,
+) -> float | None:
     """Future Unix-seconds reset timestamp from an `account/rateLimits/updated` payload, or None."""
     raw = params.get("rateLimits") if "rateLimits" in params else params.get("rate_limits")
     if not isinstance(raw, dict):
         return None
-    at = resets_at(cast(JsonObject, raw))
+    at = read_resets(cast(JsonObject, raw))
     norm = at / 1000.0 if at is not None and at > 10_000_000_000 else at
     return norm if norm is not None and norm > now else None
 
