@@ -45,7 +45,7 @@ export function HomeModelNudge() {
   let nudge: Nudge | null = null;
   if (
     model?.subscription &&
-    !model.background &&
+    (!model.background || model.background.mode === "inherit") &&
     activeRoutines >= MIN_ROUTINES_FOR_BG_NUDGE &&
     !dismissed.has("background")
   ) {

@@ -177,7 +177,7 @@ it("shows the background model nudge on Home when routines run on a subscription
       note: null,
       model: "claude-sonnet",
     },
-    background: null,
+    background: { mode: "inherit", effort: "medium" },
   };
   for (const [id, name] of [
     ["r-1", "Morning brief"],
