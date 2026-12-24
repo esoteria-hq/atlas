@@ -84,7 +84,7 @@ def http_routes(
     app.get("/health")(_health(loops))
     voice = speech_to_text or ChosenSpeech(local_models, using.clock, using.database)
     add_voice_routes(app, voice, using.clock)
-    add_recording_routes(app, recordings)
+    add_recording_routes(app, recordings, using.clock)
     add_device_routes(app, devices, heard=heard, coding_ended=mac_coding_jobs.ended_with(devices))
     add_sign_in_routes(app, sign_ins)
     add_self_hosted_web_routes(app)

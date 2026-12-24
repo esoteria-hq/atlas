@@ -120,6 +120,7 @@ READS = frozenset(
         "prompt.status",
         "prospect_list.list",
         "prospect_list.rows",
+        "recording.visual",
         "rep.export",
         "rep.get",
         "references.list",
