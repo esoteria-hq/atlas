@@ -51,19 +51,27 @@ def maintain(database: sqlite3.Connection, owned: set[str], now: float) -> Recov
                 financial.fail(
                     database, session, "Research ended without a current assessment.", now
                 )
-        sessions = frozenset(
+        sessions: set[str] = {
             row[0]
             for row in database.execute(
                 "SELECT session_id FROM financial_cards WHERE state='researching'"
             )
-        )
+        }
         orphaned = database.execute(
-            "SELECT id FROM tasks WHERE toolset='financial' AND status IN "
+            "SELECT id,session_id,status FROM tasks WHERE toolset='financial' AND status IN "
             f"{TASKS.sql('unfinished')} AND session_id NOT IN "
             "(SELECT session_id FROM financial_cards WHERE state='researching' "
             "AND session_id IS NOT NULL)"
         ).fetchall()
-        for (task_id,) in orphaned:
+        for task_id, session_id, status in orphaned:
+            if (
+                status == "running"
+                and session_id in owned
+                and financial.submitted(database, session_id)
+            ):
+                # Keep owned submitted runs in sessions until their final turn finishes.
+                sessions.add(session_id)
+                continue
             tasks.stop(database, task_id, now=now)
             stop.append(task_id)
         revision = database.execute("SELECT COALESCE(MAX(id),0) FROM financial_changes").fetchone()[
@@ -71,4 +79,4 @@ def maintain(database: sqlite3.Connection, owned: set[str], now: float) -> Recov
         ]
         # AUTOINCREMENT keeps the change number rising after pruning.
         database.execute("DELETE FROM financial_changes WHERE id<?", (revision,))
-    return Recovery(revision, sessions, tuple(stop))
+    return Recovery(revision, frozenset(sessions), tuple(stop))
