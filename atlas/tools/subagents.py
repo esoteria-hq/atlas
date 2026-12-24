@@ -620,9 +620,9 @@ def _start_params(types: Mapping[SubagentType, str]) -> type[BaseModel]:
         )
         verification_criteria: str | None = Field(
             default=None,
-            description="Optional concrete proof checks the executor must run before finishing "
-            "(commands/tests, paths/row counts, HTTP status, exact fields). Omit for trivial "
-            "lookups.",
+            description="Optional concrete checks the executor should run and prove before "
+            "finishing (commands/tests, paths/row counts, HTTP status, exact fields). Omit for "
+            "trivial lookups.",
         )
         video_url: str | None = Field(
             default=None,

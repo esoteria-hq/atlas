@@ -414,17 +414,17 @@ _ON_A_MACHINE = (
     "the user's computers (requires local-tool approval).\n\n"
 )
 _ON_THE_CLOUD_COMPUTER = (
-    "Cloud computer: starts in this task's folder under `/data/home` (`~`) with public internet "
-    "(private/infra IPs blocked), python3, Node, ffmpeg, ripgrep, and browser downloads in "
-    "`~/downloads`. Commands exceeding `block_until_ms` continue in background and notify on exit "
-    "or `watch` match (don't poll; stop servers with AwaitShell). `gh`, `glab`, and `npm` stay "
-    "signed in; if needed, start CLI login in background (e.g. `gh auth login --hostname "
-    "github.com --git-protocol https --web`, watching `'one-time code'`) and hand off browser/TTY "
-    "auth via RequestTakeOver (or report blocked with the code from a Subagent); never type "
-    "secrets or bypass refused native tools (use GitHub tools for writes). Saved secrets are env "
-    "vars; request missing `$NAME` via RequestSecret in chat (else report missing) and never "
-    "print them. Returns exit code and output, or the shell_id of a command that went to the "
-    "background."
+    "On the cloud computer a command starts in this task's folder under `/data/home` (`~`) with "
+    "public internet (private/infra IPs blocked), python3, Node, ffmpeg, ripgrep, and browser "
+    "downloads in `~/downloads`. Commands exceeding `block_until_ms` continue in background and "
+    "notify on exit or `watch` match (don't poll; stop servers with AwaitShell). `gh`, `glab`, "
+    "and `npm` stay signed in; if needed, start CLI login in background (e.g. `gh auth login "
+    "--hostname github.com --git-protocol https --web`, watching `'one-time code'`) and hand off "
+    "browser/TTY auth via RequestTakeOver (or report blocked with the code from a Subagent); "
+    "never type secrets or bypass refused native tools (use GitHub tools for writes). Saved "
+    "secrets are env vars; request missing `$NAME` via RequestSecret in chat, elsewhere (a "
+    "routine, a Subagent) carry on without it and name the missing $NAME, and never print them. "
+    "Returns exit code and output, or the shell_id of a command that went to the background."
 )
 
 

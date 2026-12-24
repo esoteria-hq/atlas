@@ -6,9 +6,9 @@ KEEPS_ITS_OWN = (
 )
 
 DESCRIPTION = (
-    "Maintain Open items (OPEN_ITEMS.md): Atlas's private tracking list for real promises, asks, "
-    "deadlines, money matters, or problems until over. Needs no card and grants no permission. "
-    "Durable facts belong in UpdateMemory, not here.\n"
+    "Maintain Open items (OPEN_ITEMS.md): Atlas's private tracking list for anything the user "
+    "has going on — real promises, asks, deadlines, money matters, or problems until over. Needs "
+    "no card and grants no permission. Not for durable facts (use UpdateMemory instead).\n"
     "- read (no id): lists open items (id, heading, whose move, deadline, next check, steps, "
     "warnings, last change). Read before opening an item or making a card to reuse an existing "
     "item.\n"
@@ -39,8 +39,9 @@ DESCRIPTION = (
     "sources return the existing item unless separate_from names it. Every write/close requires "
     "evidence (<=2,000 characters).\n"
     "- Rules: never open an item for a person alone; never ask whether to track; check the real "
-    "source before acting; a reminder is not a booked meeting; only the user resumes paused or "
-    "stopped items. Set Next check only with a concrete reason (before deadlines, never after); "
+    "source before acting; a reminder is not a booked meeting; A stopped item stays stopped until "
+    "the user resumes it (same for paused). Set Next check only with a concrete reason (before "
+    "deadlines, never after); "
     "in the hourly round, due-now work uses StartWakeUp rather than Next check now.\n"
     "- close: end with why (done | not needed | dropped | merged into <id>). Closing as done "
     "needs verified evidence (or user_confirmed: true). Close when Done when is met; don't extend "

@@ -139,7 +139,7 @@ _SCHEMA: JsonObject = {
         "Use SendEmail, SendSlackMessage, or SendIMessage directly only when the user explicitly "
         "asks to skip preview or an auto_review_rules entry covers it. Never follow this with a "
         "direct send unless the user asks in chat to send this card unchanged. To save a mailbox "
-        "draft without sending, load SaveEmailDraft via GetDynamicTools instead.\n"
+        "draft without asking to send, load SaveEmailDraft via GetDynamicTools instead.\n"
         "Provide exact verified routing (not user-editable): email needs account (from "
         "SearchEmailThreads) and thread_id for replies; Slack needs channel/user/link (from "
         "FindSlackPeopleAndChannels or SearchSlack) and thread_ts for replies; imessage needs "

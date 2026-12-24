@@ -553,7 +553,7 @@ register(
     schema_from_model(
         "Update the user's Rolodex (people, companies, groups, deals, topics, and the user's "
         "contacts). When the user asks for a deal or work page, make it regardless of RULES.md. "
-        "Facts about the user themself go in UpdateMemory.\n"
+        "Not for facts about the user themself (use UpdateMemory instead).\n"
         "- write: write whole files atomically per RULES.md (omit version for new files; pass "
         "ReadRolodexFile version to update or delete with text null). Merges delete one page and "
         "update the other in one write. Non-merge deletes with users_word stop future re-creation "

@@ -215,7 +215,7 @@ SCHEMA: JsonObject = schema_from_model(
     "2FA, captchas, or payments with RequestTakeOver.\n"
     "Attachments: use `file:///data/home/…` for cloud-computer files (published on send), file "
     "id for Atlas-made files (WriteDocument, etc.), or a file on the user's computer by the path "
-    "a tool there returned. Any tool-returned path (Mac tools or coding-job outputs) goes "
+    "a tool there returned. Any tool-returned path (local tools or coding-job outputs) goes "
     "exactly as given, ~/… included (never expand `~` or add `file://`). Not for external "
     "messages (use DraftExternalMessage). Returns confirmation or why sending/attaching failed.",
     SendToUserParams,
