@@ -5928,6 +5928,7 @@ export type KeyProvider =
   | "snowflake"
   | "shopify"
   | "google_analytics"
+  | "google_search_console"
   | "google_ads"
   | "meta_ads"
   | "square"
@@ -21495,6 +21496,7 @@ export const APP_SITES = {
   ],
   google_ads: ["ads.google.com"],
   google_analytics: ["analytics.google.com"],
+  google_search_console: ["search.google.com"],
   hubspot: [
     "app.hubspot.com",
     "app-eu1.hubspot.com",

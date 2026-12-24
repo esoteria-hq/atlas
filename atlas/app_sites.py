@@ -42,6 +42,7 @@ APP_SITES: dict[str, tuple[str, ...]] = {
     ),
     "google_ads": ("ads.google.com",),
     "google_analytics": ("analytics.google.com",),
+    "google_search_console": ("search.google.com",),
     # HubSpot's app at each of its data-hosting locations: na1 (app.hubspot.com), eu1, na2, na3
     # and ap1.
     "hubspot": (

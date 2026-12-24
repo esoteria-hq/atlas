@@ -120,8 +120,10 @@ def test_each_connector_guide_is_listed_with_a_connector_atlas_knows() -> None:
 # directly before asking for a link; using-connected-apps lets ordinary searches, reads, and
 # single-record edits run straight from tool schemas and checks cross-app policy updates before
 # writes; using-salesforce clarifies that RunAppAction raises exact action review automatically
-# and should still be called for user-requested edits).
-GUIDE_VERSIONS = "35129076f803e95979963ad10f332b6ed87ea0ac45defcbf540adea394b6cb0b"
+# and should still be called for user-requested edits; using-google-search-console guides the
+# read-only Google Search Console connector; hosted MCP guides refresh Superhuman Mail and add
+# Browserless, Omneky, Shop by Razorpay, and Writer).
+GUIDE_VERSIONS = "d16430df425efb26f600f076ae601b5987fe398b0419f9b8730e049102079544"
 
 
 def test_no_connector_guide_package_changed() -> None:

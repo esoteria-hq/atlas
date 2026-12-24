@@ -95,6 +95,7 @@ async def test_builtin_wire_providers_can_be_connected_and_reached_unless_switch
         " user@aws.test (AWS), user@intercom.test (Intercom),"
         " user@bigquery.test (BigQuery), user@snowflake.test (Snowflake),"
         " user@shopify.test (Shopify), user@google_analytics.test (Google Analytics),"
+        " user@google_search_console.test (Google Search Console),"
         " user@google_ads.test (Google Ads), user@meta_ads.test (Meta Ads),"
         " user@square.test (Square), user@instagram.test (Instagram),"
         " user@plaid.test (Plaid), user@mixpanel.test (Mixpanel),"

@@ -1,7 +1,7 @@
 # Superhuman Mail in Atlas
 
 Catalog ID: `mcp-mail`. Hosted Streamable HTTP endpoint: `https://mcp.mail.superhuman.com/mcp`.
-Capability context: Use the selected Superhuman Mail tools.
+Capability context: Search, read, and draft email and calendar items in Superhuman Mail.
 Only the selected live MCP tools establish executable capabilities; this context does not promise
 all product features. Discover with SearchAppActions using app=`mcp-mail` and the requested work.
 Call RunAppAction with that app, the exact connection ID, action and current arguments.

@@ -1,0 +1,210 @@
+{
+  "source": "https://developers.google.com/webmaster-tools/v1/api_reference_index",
+  "operations": [
+    {
+      "id": "list_sites",
+      "method": "GET",
+      "path": "/webmasters/v3/sites",
+      "about": "List Google Search Console verified sites and permission levels accessible to the credentials.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_site",
+      "method": "GET",
+      "path": "/webmasters/v3/sites/{siteUrl}",
+      "about": "Retrieve site URL and permission level metadata for a specific Google Search Console property.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "siteUrl": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "query_search_analytics",
+      "method": "POST",
+      "path": "/webmasters/v3/sites/{siteUrl}/searchAnalytics/query",
+      "about": "Query Google Search Console search performance metrics (clicks, impressions, CTR, position) by date, query, page, country, or device.",
+      "reads": true,
+      "parameters": {},
+      "body": {
+        "startDate": "string: Start date in YYYY-MM-DD format.",
+        "endDate": "string: End date in YYYY-MM-DD format.",
+        "dimensions": "array: Optional dimensions such as query, page, country, device, date, or searchAppearance.",
+        "type": "string: Optional search type (web, image, video, news, discover, googleNews).",
+        "dimensionFilterGroups": "array: Optional Search Console dimension filter groups.",
+        "aggregationType": "string: Optional aggregation mode (auto, byPage, byProperty, byNewsShowcasePanel).",
+        "rowLimit": "integer: Maximum rows to return (1 to 25000).",
+        "startRow": "integer: Zero-based row offset for pagination.",
+        "dataState": "string: Optional data state (all or final)."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "siteUrl": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "startDate": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 10
+          },
+          "endDate": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 10
+          },
+          "dimensions": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "type": "string",
+              "enum": [
+                "country",
+                "device",
+                "page",
+                "query",
+                "searchAppearance",
+                "date"
+              ]
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": ["web", "image", "video", "news", "discover", "googleNews"]
+          },
+          "dimensionFilterGroups": {
+            "type": "array",
+            "maxItems": 20,
+            "items": { "type": "object" }
+          },
+          "aggregationType": {
+            "type": "string",
+            "enum": ["auto", "byPage", "byProperty", "byNewsShowcasePanel"]
+          },
+          "rowLimit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25000
+          },
+          "startRow": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "dataState": {
+            "type": "string",
+            "enum": ["all", "final"]
+          }
+        },
+        "required": ["startDate", "endDate"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_sitemaps",
+      "method": "GET",
+      "path": "/webmasters/v3/sites/{siteUrl}/sitemaps",
+      "about": "List sitemaps submitted for a Google Search Console site property.",
+      "reads": true,
+      "parameters": {
+        "sitemapIndex": {
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "about": "Optional sitemap index URL to filter child sitemaps."
+        }
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "siteUrl": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "sitemapIndex": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_sitemap",
+      "method": "GET",
+      "path": "/webmasters/v3/sites/{siteUrl}/sitemaps/{feedpath}",
+      "about": "Retrieve status, warnings, errors, and contents for one sitemap feedpath.",
+      "reads": true,
+      "parameters": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "siteUrl": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "feedpath": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "required": ["feedpath"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "inspect_url",
+      "method": "POST",
+      "path": "/v1/urlInspection/index:inspect",
+      "about": "Inspect the Google index status, canonical URL, crawl state, and rich results for a specific page URL.",
+      "reads": true,
+      "parameters": {},
+      "body": {
+        "inspectionUrl": "string: Fully qualified page URL to inspect.",
+        "siteUrl": "string: Optional Search Console property owning the URL (defaults to configured site_url).",
+        "languageCode": "string: Optional BCP-47 language code for localized issue messages."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "inspectionUrl": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "siteUrl": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "languageCode": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 32
+          }
+        },
+        "required": ["inspectionUrl"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}
