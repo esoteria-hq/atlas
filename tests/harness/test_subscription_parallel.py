@@ -621,3 +621,75 @@ async def test_collect_codex_burst_coalesces_streamed_calls_within_idle_window()
     assert [params["callId"] for _, params in burst] == ["c1", "c2", "c3", "c4"]
     assert await connection.next() == moderation
     await connection.cancel_pending()
+
+
+def test_pre_step_abort_yields_for_restart_when_lease_expires() -> None:
+    from atlas.harness.call_so_far import SoFar
+    from atlas.harness.compression import Compressor
+    from atlas.harness.control import RunControl
+    from atlas.harness.loop import RunContext
+    from atlas.harness.openai_transport import OpenAITransport
+    from atlas.harness.subscription_turn_common import pre_step_abort
+    from atlas.memory.store import MemoryStore
+    from atlas.store import tasks
+    from atlas.store.sessions import Message, ToolCall, add_message, create_session
+    from atlas.store.usage import Usage
+    from atlas.tools.registry import ToolContext
+    from atlas.tools.tool_context import RunContext as ToolRunContext
+
+    with closing(connect()) as connection:
+        session_id = "sub-lease-expire"
+        started_at = NOW.timestamp()
+        create_session(
+            connection, session_id, source="chat", model="deepseek-flash", now=started_at
+        )
+        msg_id = add_message(connection, session_id, Message("user", "Check"), now=started_at)
+        task = tasks.begin(
+            connection,
+            session_id=session_id,
+            message_id=msg_id,
+            instruction="Check",
+            trigger="chat",
+            toolset="chat",
+            owner="owner-1",
+            now=started_at,
+        )
+        expired_at = datetime.fromtimestamp(task.lease_until + 60.0, tz=UTC)
+        transport = OpenAITransport(None, model="deepseek-flash", profile="dana")
+        run = RunContext(
+            connection=connection,
+            transport=transport,
+            session_id=session_id,
+            instructions="Base",
+            tools=[],
+            effort="high",
+            clock=lambda: expired_at,
+            zone=None,
+            tool_context=ToolContext(
+                database=connection,
+                memory=MemoryStore(),
+                session_id=session_id,
+                clock=lambda: expired_at,
+                run_state=ToolRunContext(task=task),
+            ),
+            control=RunControl(),
+            compressor=Compressor(
+                connection,
+                transport,
+                threshold_tokens=200_000,
+                effort="high",
+                clock=lambda: expired_at,
+                rebuild_prompt=lambda _sid: "Base",
+            ),
+        )
+        pending = ToolCall("call-1", "SearchEmailThreads", '{"query":"acme"}')
+
+        events = pre_step_abort(run, pending, SoFar("deepseek-flash"), Usage())
+
+        assert events is not None
+        assert run.control.restart_requested and not run.control.stop_requested
+        complete = next(e for e in events if isinstance(e, MessageComplete))
+        assert complete.status == "yielded"
+        assert complete.restarting is True
+        tool_done = next(e for e in events if isinstance(e, ToolComplete))
+        assert "restarted" in tool_done.summary.lower()

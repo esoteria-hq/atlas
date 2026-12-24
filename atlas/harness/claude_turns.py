@@ -667,6 +667,8 @@ class _Turn:
                 self._words += block.text
             elif isinstance(block, ToolUseBlock):
                 self._seen.add(block.id)
+        if any(isinstance(block, ToolUseBlock) for block in message.content):
+            self._run.guard.begin_turn(message.message_id)
 
     def _after(
         self, asked: _Asked, done: ToolComplete | None, before: str, *, to_type: bool | None

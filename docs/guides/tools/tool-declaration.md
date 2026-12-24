@@ -281,3 +281,11 @@ How a tool is registered and what it declares where it registers: the handler, i
   them, `count`, `whole_number`, `flag`, `moment`: a day or time in the user's timezone); use it
   rather than reading `args` by hand. `wording.counted` words a count ("1 page",
   "3 pages").
+
+- **Descriptions and error text for the model:** Write each tool description concisely in the
+  model-facing pattern: what the tool does, what it returns, which neighbouring tool supplies any
+  required IDs, what to call next, and when a safer tool fits. Aim to keep each tool's serialized
+  schema (description plus parameters) under `4,000` characters (`tests/tools/test_tool_schema_hygiene.py`
+  flags oversized schemas and pins chat's eager tool payload), keeping every required field and
+  validation intact. Every `tool_error` message says what happened, whether to retry, and what to
+  do instead so the model does not burn extra turns retrying a failing call.

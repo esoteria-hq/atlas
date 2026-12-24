@@ -364,8 +364,9 @@ def pre_step_abort(
     """Return abort events when a step or batch must stop before executing `calls`, else None."""
     pending = [calls] if isinstance(calls, ToolCall) else list(calls)
     task = run.tool_context.run_state.task
-    lost = task is not None and task_endings.lost(run.connection, task, run.control, now=run.now())
-    if lost or run.control.stop_requested:
+    if task is not None:
+        task_endings.lost(run.connection, task, run.control, now=run.now())
+    if run.control.stop_requested:
         reason = stopped_calls.SKIPPED if skipped else stopped_calls.CANCELLED
         return [
             *stopped_calls.not_run(run, pending, reason),

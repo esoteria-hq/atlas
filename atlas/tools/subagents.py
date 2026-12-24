@@ -589,74 +589,54 @@ def _start_params(types: Mapping[SubagentType, str]) -> type[BaseModel]:
 
     class TaskParams(BaseModel):
         description: str = Field(
-            description="A short, user-friendly title for the Subagent. This appears in "
-            "the UI as the Subagent's name. Make it concrete and distinct, consider recent "
-            "titles to avoid reuse. For resumed Subagents which you are prompting to work on "
-            "a separate task, give an updated description based on the latest work the "
-            "Subagent is performing. (Do not rename if the Subagent is continuing work on the "
-            "same high-level task.)"
+            description="Short, distinct UI title for the Subagent. Update when resuming on a new "
+            "task; keep the same title when continuing the same task."
         )
         file_attachments: list[SubagentAttachmentParams] | None = Field(
             default=None,
-            description="Optional array of images, audio, or videos to attach to the Subagent: a "
-            "file the user sent in this chat (message_file_id), one Atlas made, a path on the "
-            "cloud computer or a file on the user's computer (mac_path). Files are read and "
-            "attached to the Subagent's context. Use to forward relevant media to any "
-            "Subagent (e.g. pass a user-attached image's message_file_id so the Subagent sees "
-            "the actual image rather than a prose description). A video goes only to "
-            "watchVideo or videoReview; an audio file goes only to listenAudio.",
+            description="Optional images, audio, or videos (message_file_id, Atlas file id, cloud "
+            "path, or mac_path) attached directly to the Subagent's context. Video goes only to "
+            "watchVideo/videoReview; audio only to listenAudio.",
         )
-        prompt: str = Field(description="The task for the Subagent to perform")
+        prompt: str = Field(description="Self-contained task instructions and what to report back.")
         resume: str | None = Field(
             default=None,
-            description="Optional Subagent ID to resume from. If provided, sends a "
-            "follow-up message to the Subagent after it has completed. Requests to a "
-            "currently running Subagent fail; wait for completion before resuming, or steer "
-            "it with MessageSubagent.",
+            description="Completed Subagent ID to follow up with (fails if still running; use "
+            "MessageSubagent to steer an active Subagent).",
         )
         run_in_background: bool | None = Field(
             default=None,
-            description="Run the Subagent in the background (the default; returns its "
-            "subagent_id). If this is false, you will be blocked until the Subagent "
-            "completes, and one that runs past the wait still reports as a message. When "
-            "true, the background Subagent will send a notification when it completes.",
+            description="Default true (returns subagent_id and notifies on completion); false "
+            "blocks until done.",
         )
         subagent_type: str = Field(
-            description="Subagent type to use for this task. Must be one of: "
-            + ", ".join(allowed)
-            + ".",
+            description="Subagent type: " + ", ".join(allowed) + ".",
             json_schema_extra={"enum": enum_values},
         )
         isolated_worktree: bool | None = Field(
             default=None,
-            description="Optional, for Atlas Code sessions: true gives this Subagent its own "
-            "isolated git worktree and branch so parallel coding Subagents never overwrite each "
-            "other's edits; omit for non-coding or readonly tasks.",
+            description="Atlas Code only: true gives an isolated git worktree/branch for parallel "
+            "edits; omit for non-coding or read-only work.",
         )
         verification_criteria: str | None = Field(
             default=None,
             description="Optional concrete checks the executor should run and prove before "
-            "finishing (for example: command or test output, file paths and row counts, HTTP "
-            "status, or exact fields to quote back). Include for medium or hard tasks where "
-            "missing an edge case would matter; omit for trivial lookups.",
+            "finishing (commands/tests, paths/row counts, HTTP status, exact fields). Omit for "
+            "trivial lookups.",
         )
         video_url: str | None = Field(
             default=None,
-            description="Optional, for watchVideo: a video link the user pasted. A public "
-            "YouTube link is watched as it is on Gemini (or extracted for other video models); "
-            "a link to a video file or web media page is downloaded and kept with the chat.",
+            description="watchVideo only: public YouTube link, video file URL, or web media link.",
         )
         audio_url: str | None = Field(
             default=None,
-            description="Optional, for listenAudio: a public HTTPS audio file, podcast enclosure "
-            "URL, or web media link (YouTube, SoundCloud, Vimeo, Loom, X, podcast page) to "
-            "extract audio from and listen to.",
+            description="listenAudio only: public HTTPS audio file, podcast URL, or web media "
+            "link.",
         )
         at: str | None = Field(
             default=None,
-            description="Optional, for watchVideo on a long video: the moment the question "
-            "is about (m:ss in the whole video), as its transcript places it; only the part "
-            "that holds it is watched.",
+            description="watchVideo only (long videos): timestamp (m:ss) from transcript to "
+            "focus on.",
         )
 
     return TaskParams

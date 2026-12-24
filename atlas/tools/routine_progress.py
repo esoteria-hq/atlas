@@ -56,7 +56,10 @@ def progress(args: JsonObject, context: ToolContext) -> str:
         return tool_error("Only the active owning routine execution can access its progress.")
     card = execution_cards.find(context.database, task.id)
     if card is None or card.routine_id is None:
-        return tool_error("This task is not a routine occurrence.")
+        return tool_error(
+            "This task is not a routine occurrence, so routine progress is unavailable. Do not "
+            "retry UpdateRoutineProgress; continue without it or use UpdateOpenItems for tracking."
+        )
     if args.get("action") == "delivered":
         return read_delivered(args, context, card.routine_id)
     current_scope = context.database.execute(
@@ -169,7 +172,10 @@ def read_delivered(args: JsonObject, context: ToolContext, routine_id: str) -> s
 def read_progress(args: JsonObject, context: ToolContext, card: execution_cards.Card) -> str:
     """Page full progress for the owning routine and one optional unfinished attempt."""
     if card.routine_id is None:
-        return tool_error("This task is not a routine occurrence.")
+        return tool_error(
+            "This task is not a routine occurrence, so routine progress is unavailable. Do not "
+            "retry UpdateRoutineProgress; continue without it or use UpdateOpenItems for tracking."
+        )
     memory = routine_memory.read(context.database, card.routine_id)
     offset = args.get("offset", 0)
     if not isinstance(offset, int) or isinstance(offset, bool) or offset < 0:

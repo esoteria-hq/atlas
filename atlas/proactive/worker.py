@@ -13,6 +13,7 @@ from typing import NoReturn, Protocol
 import yaml
 from openai import AsyncOpenAI
 
+from atlas import host_load
 from atlas.connections.reach import Using
 from atlas.integrations.cloud_computer import CloudComputer
 from atlas.integrations.providers import Providers
@@ -111,7 +112,7 @@ class Worker:
         (docs/adr/2026-10-26-background-work-keeps-going-or-says-it-stopped.md). `ran` hears of
         each run's end."""
         database = self._using.database
-        if emergency_stop.is_active(database):
+        if emergency_stop.is_active(database) or host_load.power_paused():
             return
         try:
             self._keep_schedules()

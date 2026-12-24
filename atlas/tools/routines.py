@@ -55,16 +55,17 @@ type _StopReason = Literal[
 WRITING_ROUTINES = "writing-routines"
 
 _SIGN_INS = (
-    "Its runs can't type a password or any other secret. When it works on a website the user "
-    "signs in to, say in your summary that a run which finds that sign-in has run out does the "
-    "rest of its work and leaves a card on Needs you for the user to sign in, rather than "
-    "promising it signs in by itself."
+    "Runs cannot type passwords or secrets; if a site sign-in expires, the run finishes what it "
+    "can and leaves a sign-in card on Needs you."
 )
 
 
 async def invoke(args: JsonObject, context: ToolContext, name: str) -> str:
     if context.decision.routine_control is None:
-        return tool_error("Routine controls are unavailable on this surface.")
+        return tool_error(
+            "Routine controls are unavailable on this surface. Do not retry UpdateRoutine here; "
+            "tell the user to manage the routine in their main chat or on Routines."
+        )
     return await context.decision.routine_control(name, args, context)
 
 
@@ -355,47 +356,27 @@ class UpdateRoutineParams(BaseModel):
 register(
     UPDATE_ROUTINE,
     schema_from_model(
-        "Read, create, or change your routines: saved prompts that fire on a schedule or when "
-        "an outside event arrives, even while the user is away. Your current routines and "
-        "their ids are in the latest <automation_status> reminder, which shows no prompts; "
-        "get with no id lists them too, with the connected accounts an event can use.\n"
-        'Be proactive: when an ask is recurring, time-based, or "tell me when X", create a '
-        "routine (or offer one when unsure it's wanted) instead of doing it once. Read the "
-        f"`{WRITING_ROUTINES}` skill before creating or changing one; it has the full recipe, "
-        "including every trigger shape, and without it in this run a create or update is "
-        "refused.\n"
-        "- create: name, prompt, description, and schedule or trigger (or at, for a one-off). "
+        "Read, create, or change routines (saved prompts firing on schedules or events). Current "
+        "routine ids appear in <automation_status> or `get` with no id (which also lists "
+        "connected event accounts). Load the "
+        f"`{WRITING_ROUTINES}` skill before creating or updating (required; otherwise refused).\n"
+        "- Actions: create (name, prompt, description, plus schedule/trigger/at); "
         "get: id; returns the saved prompt, description, trigger and timing, its next run, and "
-        "its latest runs with what each found: get it to answer the user's \"did it run, and "
-        'what did it find?". update: id plus only the fields to change; a changed prompt takes '
-        "its rewritten description with it. pause, resume, delete: id (pause and delete accept "
-        "optional stop_reason and stop_note). mute, unmute: id; silences or restores normal Home "
-        "delivery while keeping runs active (errors and approvals still alert the user). run: id; "
-        "starts a run now, as Run now on Routines "
-        "does, only when the user asks for it in their chat, Compose or a card's discussion.\n"
-        "Before you change a routine's prompt or describe what it does, get it and work from "
-        "the saved text, not from memory. The user sees a routine only through its name, "
-        "description and timing; the prompt is yours, never shown to them.\n"
-        "schedule: 5-field cron in the user's local time (or @hourly/@daily/@weekly/"
-        '"@every 2h"), at least 5 minutes apart: the time the user said ("8am" is '
-        '"0 8 * * *"), never a minute from the current time.\n'
-        'timing: usually leave this out, or use "flexible". Atlas then picks a start time '
-        "within earlyMinutes and lateMinutes of the schedule (15 minutes each by default, and "
-        'never more than half the time between runs). Use "exact" only if the user said '
-        '"sharp" or "exactly", the run must start right when a meeting or call does, it\'s '
-        "a one-off reminder, or they picked that minute on purpose. For something that must "
-        "be ready by a time, use flexible with lateMinutes 0 and start it early enough; don't "
-        "use exact. If you leave timing out, a new routine is flexible (a dated one-off is "
-        "exact) and a moved routine keeps its timing. Runs that are late because of a busy "
-        "queue won't be fixed by exact. Tell the user the saved time from the tool result; "
-        "even exact routines can start a few minutes late.\n"
-        "A routine's run may change or end its own routine (its id is in This routine): "
-        "delete it once it is finished, move its next check with update, pause it while a "
-        "sign-in is needed. A change saves with no yes; in a run woken by someone else's "
-        "message it waits for the user's Allow once on a card. Don't ask first, and don't "
-        "retry a denied write. "
+        "its latest runs with what each found (did it run, and what did it find; omit id to list "
+        "all); update (id + "
+        "changed fields; include updated description when prompt changes); pause/resume/delete "
+        "(id, optional stop_reason/stop_note); mute/unmute (id; silences Home delivery while "
+        "keeping runs active); run (id; user-requested immediate run in chat/Compose/discussion). "
+        "Not for one-off tracking items (use UpdateOpenItems instead).\n"
+        "- Always `get` before editing or describing a routine; users see name, description, and "
+        "timing (never prompt). Schedule: 5-field local cron (or @hourly/@daily/@weekly/@every "
+        "2h), >=5m apart. Timing defaults to flexible (±15m; use lateMinutes=0 for ready-by "
+        "deadlines); use exact only for sharp/one-off/meeting-aligned times. Tell the user the "
+        "saved time from the result.\n"
+        "- A routine run may update, pause, or delete its own routine (id in This routine). "
+        "External-trigger runs wait on an Allow card; never ask first or retry a denied write. "
         f"{_SIGN_INS}\n"
-        "Returns the routine as saved: its prompt, schedule or trigger, timing and next run.",
+        "Returns the saved routine (prompt, schedule or trigger, timing, next run).",
         UpdateRoutineParams,
     ),
     update_routine,

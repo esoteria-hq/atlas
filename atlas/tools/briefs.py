@@ -31,13 +31,19 @@ from atlas.tools.untrusted import carries_a_secret
 
 async def generate(args: JsonObject, context: ToolContext) -> str:
     if context.decision.routine_control is None:
-        return tool_error("Brief generation is unavailable on this surface.")
+        return tool_error(
+            "Brief generation is unavailable on this surface. Do not retry GenerateBrief here; "
+            "answer directly from sources or ask the user to run it in their main chat."
+        )
     return await context.decision.routine_control("GenerateBrief", args, context)
 
 
 async def read(args: JsonObject, context: ToolContext) -> str:
     if context.decision.routine_control is None:
-        return tool_error("Brief reads are unavailable on this surface.")
+        return tool_error(
+            "Brief reads are unavailable on this surface. Do not retry ReadBrief here; read the "
+            "underlying sources directly instead."
+        )
     return await context.decision.routine_control("ReadBrief", args, context)
 
 

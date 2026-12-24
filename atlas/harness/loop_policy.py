@@ -109,11 +109,11 @@ def _changing_result_reminder(tool: str, count: int, *, action: LoopAction) -> s
 def _progress_cap_reminder(count: int, *, action: LoopAction) -> str:
     if action == "stop":
         return (
-            f"Stopped after {count} consecutive tool calls without meaningful state progress. "
+            f"Stopped after {count} consecutive tool turns without meaningful state progress. "
             "Wrap up now and report your findings and any blocker."
         )
     return (
-        f"{count} consecutive tool calls have run without meaningful state progress. "
+        f"{count} consecutive tool turns have run without meaningful state progress. "
         "Stop exploring unchanged paths and wrap up with your current findings or explain the "
         "blocker."
     )
@@ -149,6 +149,10 @@ class LoopPolicyTracker:
         default_factory=dict[tuple[str, str], int], init=False
     )
     _no_progress_steps: int = field(default=0, init=False)
+    _in_turn: bool = field(default=False, init=False)
+    _turn_id: object = field(default=None, init=False)
+    _turn_counted_no_progress: bool = field(default=False, init=False)
+    _turn_made_progress: bool = field(default=False, init=False)
     _message_streak: int = field(default=0, init=False)
     _last_verdict: LoopVerdict = field(default=_CONTINUE, init=False)
 
@@ -164,12 +168,25 @@ class LoopPolicyTracker:
     def message_streak(self) -> int:
         return self._message_streak
 
+    def begin_turn(self, turn_id: object = None) -> None:
+        """Start one assistant tool turn so parallel calls count as one progress-cap step."""
+        if self._in_turn and turn_id is not None and turn_id == self._turn_id:
+            return
+        self._in_turn = True
+        self._turn_id = turn_id
+        self._turn_counted_no_progress = False
+        self._turn_made_progress = False
+
     def record_user_turn(self) -> None:
         """Reset loop and message counters when the user gives a fresh turn or direction."""
         self._last_exact_key = None
         self._exact_streak = 0
         self._same_args_counts.clear()
         self._no_progress_steps = 0
+        self._in_turn = False
+        self._turn_id = None
+        self._turn_counted_no_progress = False
+        self._turn_made_progress = False
         self._message_streak = 0
         self._last_verdict = _CONTINUE
 
@@ -219,8 +236,12 @@ class LoopPolicyTracker:
                 count=next_same_args,
                 reminder=_changing_result_reminder(tool, next_same_args, action="stop"),
             )
+        same_turn_already_accounted = self._in_turn and (
+            self._turn_counted_no_progress or self._turn_made_progress
+        )
         if (
             not made_progress
+            and not same_turn_already_accounted
             and tool not in self.config.progress_exempt_tools
             and self._no_progress_steps >= self.config.progress_cap_limit
         ):
@@ -257,6 +278,9 @@ class LoopPolicyTracker:
 
         if ok and made_progress and self._exact_streak == 1:
             self._no_progress_steps = 0
+            if self._in_turn:
+                self._turn_made_progress = True
+                self._turn_counted_no_progress = False
             self._same_args_counts.clear()
             self._message_streak = 0
             self._last_verdict = _CONTINUE
@@ -269,14 +293,21 @@ class LoopPolicyTracker:
         same_args_count = self._same_args_counts.get(args_key, 0) + 1
         self._same_args_counts[args_key] = same_args_count
         progress_exempt = tool in self.config.progress_exempt_tools
+        counted_step = False
         if not progress_exempt:
-            self._no_progress_steps += 1
+            if not self._in_turn:
+                self._no_progress_steps += 1
+                counted_step = True
+            elif not self._turn_made_progress and not self._turn_counted_no_progress:
+                self._no_progress_steps += 1
+                self._turn_counted_no_progress = True
+                counted_step = True
 
         verdict = self._evaluate(
             tool,
             same_args_count,
             tolerant=tool in self.config.tolerant_tools,
-            check_progress_cap=not progress_exempt,
+            check_progress_cap=counted_step,
         )
         self._last_verdict = verdict
         return verdict
