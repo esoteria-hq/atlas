@@ -1,0 +1,21 @@
+{
+  "name": "salesforce-schedule-meeting",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "schedule-meeting",
+      "path": "plugins/salesforce-headless-360/skills/schedule-meeting/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/schedule-meeting",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "8fdf04c9e2b9d0325d417de712406cfbae91d289025b19e052073da213d642de"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}

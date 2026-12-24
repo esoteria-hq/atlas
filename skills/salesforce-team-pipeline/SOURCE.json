@@ -1,0 +1,21 @@
+{
+  "name": "salesforce-team-pipeline",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "team-pipeline",
+      "path": "plugins/salesforce-headless-360/skills/team-pipeline/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/team-pipeline",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "ac187ecb2cd6caaa3f21577540acdbc2438a9d3cfd7b8b995ca4c822476eb2f3"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}

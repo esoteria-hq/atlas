@@ -1,0 +1,21 @@
+{
+  "name": "salesforce-call-prep",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "call-prep",
+      "path": "plugins/salesforce-headless-360/skills/call-prep/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/call-prep",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "e42ae37e909aa392046ca4d2a5e4975e771ea9ba2138679f6957e7a9781a40cd"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}

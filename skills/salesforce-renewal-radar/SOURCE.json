@@ -1,0 +1,21 @@
+{
+  "name": "salesforce-renewal-radar",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "renewal-radar",
+      "path": "plugins/salesforce-headless-360/skills/renewal-radar/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/renewal-radar",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "46309174a656ca4dd14fd672014de97e3ca45fed0878a676bce54aa4465e4925"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}

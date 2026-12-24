@@ -1,0 +1,21 @@
+{
+  "name": "salesforce-pipeline-review",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "pipeline-review",
+      "path": "plugins/salesforce-headless-360/skills/pipeline-review/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/pipeline-review",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "5fc41b0fb6f63c492f71d4eed6cb1b52f1f550149e0c367d647c0a7cc62ed474"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}

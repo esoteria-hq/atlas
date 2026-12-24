@@ -1,0 +1,21 @@
+{
+  "name": "salesforce-draft-outreach",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "draft-outreach",
+      "path": "plugins/salesforce-headless-360/skills/draft-outreach/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/draft-outreach",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "2fc39718a40722418306fb227ca463bcf4fabfc1273cfb9040211ef77843671c"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}

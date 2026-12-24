@@ -1,0 +1,21 @@
+{
+  "name": "salesforce-log-activity",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "log-activity",
+      "path": "plugins/salesforce-headless-360/skills/log-activity/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/log-activity",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "8ff63724789fa53c9e6df728169f8d36d2a70842507b179b115c0a5f2240f108"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}

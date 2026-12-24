@@ -1,0 +1,21 @@
+{
+  "name": "salesforce-calendar-events",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "calendar-events",
+      "path": "plugins/salesforce-headless-360/skills/calendar-events/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/calendar-events",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "66d55a31c7b6b41bcda9db5f15e8a3b08d6495a8e60a9edfc0b2c84ff6bf99af"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}

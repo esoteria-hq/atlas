@@ -1,0 +1,21 @@
+{
+  "name": "salesforce-close-plan",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "close-plan",
+      "path": "plugins/salesforce-headless-360/skills/close-plan/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/close-plan",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "b5bceb08067a19b3bdd8b88bc6d69d27b65bfe2fb6c220ccd6186b06d7773705"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}

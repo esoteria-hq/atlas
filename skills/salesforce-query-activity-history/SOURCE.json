@@ -1,0 +1,21 @@
+{
+  "name": "salesforce-query-activity-history",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "query-activity-history",
+      "path": "plugins/salesforce-headless-360/skills/query-activity-history/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/query-activity-history",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "914ce21df20cc9051089d9a114a1f15023cb58912c1d813f4326bfcb233920ec"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}

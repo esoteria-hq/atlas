@@ -1,0 +1,21 @@
+{
+  "name": "salesforce-call-follow-up",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "call-follow-up",
+      "path": "plugins/salesforce-headless-360/skills/call-follow-up/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/call-follow-up",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "d70d722ff9ca624b4101e05c15575ddbe49d7faf1de518875104b04f8bad300d"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}

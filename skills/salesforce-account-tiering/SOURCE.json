@@ -1,0 +1,21 @@
+{
+  "name": "salesforce-account-tiering",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "account-tiering",
+      "path": "plugins/salesforce-headless-360/skills/account-tiering/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/account-tiering",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "3700ee8dc48c461ee205c14f04d478a5b78bf004cd39ac3ac11563b0f54b6ff5"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}

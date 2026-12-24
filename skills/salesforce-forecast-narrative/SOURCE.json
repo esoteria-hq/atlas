@@ -1,0 +1,21 @@
+{
+  "name": "salesforce-forecast-narrative",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "forecast-narrative",
+      "path": "plugins/salesforce-headless-360/skills/forecast-narrative/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/forecast-narrative",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "fb17eac01f31e578a732da2aa8da8f8558cd3280fa17745b944f77e097c1ec69"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}

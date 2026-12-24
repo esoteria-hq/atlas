@@ -1,0 +1,21 @@
+{
+  "name": "salesforce-voice-profile",
+  "exact_copy": true,
+  "licence": "Apache-2.0, Copyright (c) 2026 Salesforce, Inc.; see LICENSE.txt and THIRD_PARTY_NOTICES.md.",
+  "sources": [
+    {
+      "repo": "salesforce/salesforce-skills",
+      "skill": "voice-profile",
+      "path": "plugins/salesforce-headless-360/skills/voice-profile/",
+      "revision": "2d7895ac876ce523b3168a08151e0909450d47ab",
+      "upstream": "https://github.com/salesforce/salesforce-skills/tree/2d7895ac876ce523b3168a08151e0909450d47ab/plugins/salesforce-headless-360/skills/voice-profile",
+      "files": [
+        "SKILL.md"
+      ],
+      "sha256": {
+        "SKILL.md": "10b4cc13fbef7c882cf7fdac59593e03df76be1da0d87da4b286ac6407823e65"
+      },
+      "licence": "Apache-2.0"
+    }
+  ]
+}
