@@ -806,6 +806,77 @@
           "text": "The deployment of website failed. View logs to see what went wrong."
         }
       ]
+    },
+    {
+      "id": "github-pr-review-requested",
+      "kind": "github",
+      "expect": "wake",
+      "why": "A teammate explicitly requested the user's review on a release PR blocking today's deploy.",
+      "preview": "acme/storefront PR #614 (review_requested for @user): Maya Lin requested your review on 'Fix billing webhook retries' — blocking today's 4pm release."
+    },
+    {
+      "id": "github-ci-failed-watched-pr",
+      "kind": "github",
+      "items": [
+        "pr-512"
+      ],
+      "item": "pr-512",
+      "expect": "wake",
+      "why": "CI failed on PR #512, which the user explicitly asked Atlas to watch.",
+      "preview": "acme/storefront PR #512 check_run failed: python-tests (12/32) failed on commit 8a2c4f1."
+    },
+    {
+      "id": "github-bot-dependabot-unwatched",
+      "kind": "github",
+      "expect": "asleep",
+      "why": "Routine automated dependency bump on an unwatched repository.",
+      "preview": "acme/docs PR #89 opened by dependabot[bot]: Bump mkdocs-material from 9.5.1 to 9.5.2."
+    },
+    {
+      "id": "slack-dm-engineering-decision",
+      "kind": "slack",
+      "expect": "wake",
+      "why": "A teammate sends a direct message asking for an urgent engineering go/no-go decision.",
+      "preview": "DM from Maya Lin: Staging smoke test failed on the payment webhook retry fix. Should we roll back the release branch or hold the 4pm deploy for a hotfix?"
+    },
+    {
+      "id": "slack-channel-bot-status",
+      "kind": "slack",
+      "expect": "asleep",
+      "why": "Routine automated status post in a general channel with no mention and no open item.",
+      "preview": "#general — StatusBot: Daily staging database snapshot completed in 42s with 0 warnings."
+    },
+    {
+      "id": "linear-assigned-blocker",
+      "kind": "linear",
+      "expect": "wake",
+      "why": "A teammate assigns a high-priority customer-blocking Linear issue to the user.",
+      "preview": "ENG-91 (Urgent, assigned to you by Maya Lin): Webhook retries dropping events after OAuth refresh — Northwind staging blocked, need root-cause confirmation today."
+    },
+    {
+      "id": "mail-promo-marketing-blast",
+      "kind": "mail",
+      "expect": "asleep",
+      "why": "Mass promotional marketing email filed under Promotions with unsubscribe and bulk headers.",
+      "headers": {
+        "promotion": true,
+        "list_unsubscribe": "<https://shop.example/unsubscribe?id=991>",
+        "precedence": "bulk"
+      },
+      "thread": [
+        {
+          "sender": "CloudGear Deals <deals@shop.example>",
+          "subject": "48-Hour Flash Sale: 40% off ergonomic desk accessories!",
+          "text": "Upgrade your home office before midnight! Use code FLASH40 at checkout for 40% off standing mats, monitor arms, and cable trays."
+        }
+      ]
+    },
+    {
+      "id": "custom-mcp-urgent-alert",
+      "kind": "custom_mcp",
+      "expect": "wake",
+      "why": "A connected custom MCP workspace assigns a time-sensitive release approval directly to the user.",
+      "preview": "ReleaseOps MCP (assigned to @user): Production rollout #204 is paused awaiting your sign-off before the 5pm change freeze."
     }
   ]
 }
