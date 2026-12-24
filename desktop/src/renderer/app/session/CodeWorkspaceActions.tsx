@@ -29,6 +29,7 @@ import { Select } from "../../components/ui/select";
 import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { FIELD_LOOK } from "../../components/ui/field";
+import { useWatchedPrState } from "../../store/code-pr-watcher";
 
 export type GitActionExtras = {
   paths?: string[];
@@ -97,12 +98,16 @@ export function useCodePrMutations(sessionId: string) {
   };
 }
 
-/** Label + optional `#number` chip and failing-CI dot for the Code workspace PR tab. */
+/** Label + optional `#number` chip, failing-CI dot, and live watching indicator for the PR tab. */
 export function CodePrTabLabel({ sessionId, enabled }: { sessionId: string; enabled: boolean }) {
   const summary = useCodePrStatus(sessionId, { enabled, includeLogs: false });
-  const prNumber = summary.data?.status === "ok" ? (summary.data.pr?.number ?? null) : null;
-  const hasFail =
-    summary.data?.status === "ok" && summary.data.checks.some((check) => check.state === "fail");
+  const watchState = useWatchedPrState(sessionId);
+  const okData = summary.data?.status === "ok" ? summary.data : null;
+  const watchSnap = watchState.watching ? watchState.lastSnapshot : null;
+  const prNumber = okData ? (okData.pr?.number ?? null) : (watchSnap?.prNumber ?? null);
+  const hasFail = okData
+    ? okData.checks.some((check) => check.state === "fail")
+    : (watchSnap?.failCount ?? 0) > 0;
   return (
     <>
       <span>PR</span>
@@ -115,6 +120,14 @@ export function CodePrTabLabel({ sessionId, enabled }: { sessionId: string; enab
         </span>
       )}
       {hasFail && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-ink" />}
+      {watchState.watching && (
+        <span
+          aria-hidden="true"
+          data-pr-watching=""
+          title={watchState.statusLine || "Watching CI"}
+          className="h-1.5 w-1.5 rounded-full border border-ink bg-paper-2"
+        />
+      )}
     </>
   );
 }

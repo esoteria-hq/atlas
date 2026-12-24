@@ -21,6 +21,7 @@ import { Textarea } from "../../components/ui/textarea";
 import { cn } from "../../lib/utils";
 import { useBoxHandles } from "./box-handle";
 import { useChatStores } from "./chat-context";
+import { CodePrWatcherToggle } from "./CodePrWatcherToggle";
 import {
   buildAddressThreadPrompt,
   buildFixFailingCiPrompt,
@@ -247,6 +248,7 @@ export function CodePrPanel({
                   <Icon name="out" size="xs" />
                 </a>
               )}
+              <CodePrWatcherToggle sessionId={sessionId} prStatus={data} />
               <Button
                 type="button"
                 variant="ghost"
