@@ -401,7 +401,7 @@ export function CodePtyTerminal({
     <div data-code-pty-terminal="" className="flex min-h-0 flex-1 flex-col bg-paper">
       <div className="flex flex-none items-center gap-2 border-b border-hair bg-paper-2 px-2.5 py-1.5">
         <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none]">
-          <div role="tablist" aria-label="Terminals" className="flex min-w-0 items-center gap-1">
+          <div role="tablist" aria-label="Terminals" className="flex flex-none items-center gap-1">
             {tabs.map((item) => {
               const selected = item.id === activeId;
               return (
@@ -438,6 +438,8 @@ export function CodePtyTerminal({
               );
             })}
           </div>
+        </div>
+        <div className="flex flex-none items-center gap-1.5">
           <Button
             type="button"
             variant="ghost"
@@ -448,8 +450,6 @@ export function CodePtyTerminal({
           >
             <Icon name="plus" size="xs" />
           </Button>
-        </div>
-        <div className="flex flex-none items-center gap-1.5">
           <CodeTerminalPresets
             workspaceRoot={workspaceRoot}
             disabled={workspaceRoot === null}
