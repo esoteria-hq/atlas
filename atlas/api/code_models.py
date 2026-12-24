@@ -225,6 +225,7 @@ def list_code_models(
         suggest_fusion_advisor(
             database,
             writer_model=writer_override,
+            harness=harness,
             secret_lookup=lambda key: lookup(key) or "",
         ).model
         or ""

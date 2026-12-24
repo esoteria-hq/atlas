@@ -112,8 +112,52 @@ def test_a_vendors_program_is_offered_only_its_own_models(tmp_path: Path) -> Non
         offered = list_code_models(db, session_id="c", secret_lookup=lambda _: "")
 
     assert offered.default_label == "Codex's own" and offered.default_model == ""
+    assert offered.suggested_advisor_model == "claude-opus-5-5"
     assert "gpt-5.4" in {each.id for each in offered.models}
     assert not [each.id for each in offered.models if each.family == "claude"]
+
+
+def test_list_code_models_external_harnesses_suggest_cross_family_subscriptions(
+    tmp_path: Path,
+) -> None:
+    from atlas import config
+
+    config.save_line("model", "chatgpt-subscription")
+    with closing(connect()) as db:
+        create_session(db, "cc", source="chat", model="m", now=1.0, surface="code")
+        code_sessions.upsert(db, CodeSession("cc", str(tmp_path), harness="claude_code"))
+        claude_code_models = list_code_models(db, session_id="cc", secret_lookup=lambda _: "")
+        assert claude_code_models.suggested_advisor_model == "gpt-6-luna"
+
+        create_session(db, "ag", source="chat", model="m", now=1.0, surface="code")
+        code_sessions.upsert(db, CodeSession("ag", str(tmp_path), harness="antigravity"))
+        agy_models = list_code_models(db, session_id="ag", secret_lookup=lambda _: "")
+        assert agy_models.suggested_advisor_model == "gpt-6-luna"
+
+    config.save_line("model", "claude-subscription")
+    with closing(connect()) as db:
+        create_session(db, "cx", source="chat", model="m", now=1.0, surface="code")
+        code_sessions.upsert(db, CodeSession("cx", str(tmp_path), harness="codex"))
+        codex_models = list_code_models(db, session_id="cx", secret_lookup=lambda _: "")
+        assert codex_models.suggested_advisor_model == "claude-opus-5-5"
+
+
+def test_code_session_get_suggests_harness_aware_fusion_advisor(rpc: Rpc, tmp_path: Path) -> None:
+    from atlas import config
+
+    config.save_line("model", "chatgpt-subscription")
+    with (
+        patch("atlas.harness.code_advisor_pairing.config.secret", return_value=""),
+        patch(
+            "atlas.api.code_session_handlers.workspace_identity",
+            return_value=type("W", (), {"root": str(tmp_path), "branch": "main", "repo": "r"})(),
+        ),
+    ):
+        created = rpc.call(
+            "code_session.create",
+            {"workspace_root": str(tmp_path), "harness": "claude_code"},
+        )
+    assert created["session"]["suggested_advisor_model"] == "gpt-6-luna"
 
 
 def test_list_code_models_surfaces_config_subscription_and_cooldown_state() -> None:

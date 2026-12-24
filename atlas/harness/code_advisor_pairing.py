@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from atlas import config
+from atlas.harness import subscription_choice
 from atlas.store import model_keys
 from atlas.store import subscription_waterfall as waterfall_store
 from atlas.store.code_sessions import AUTO_ADVISOR_MODEL
@@ -26,6 +27,19 @@ _STRONG_CRITIC_BY_KEY: tuple[tuple[str, str], ...] = (
     ("DEEPSEEK_API_KEY", "deepseek-flash"),
 )
 
+_FAMILY_SECRET_KEY: dict[ModelFamily, str] = {
+    "claude": "ANTHROPIC_API_KEY",
+    "openai": "OPENAI_API_KEY",
+    "gemini": "GEMINI_API_KEY",
+    "kimi": "MOONSHOT_API_KEY",
+    "deepseek": "DEEPSEEK_API_KEY",
+}
+
+_SUBSCRIPTION_FAMILY: dict[model_keys.SubscriptionName, ModelFamily] = {
+    "claude": "claude",
+    "chatgpt": "openai",
+}
+
 _PROVIDER_CRITIC_DEFAULT: dict[str, str] = {
     "anthropic": "claude-opus-5-5",
     "openrouter": "anthropic/claude-opus-5.5",
@@ -38,6 +52,12 @@ _PROVIDER_CRITIC_DEFAULT: dict[str, str] = {
 _SUBSCRIPTION_CRITIC_DEFAULT: dict[str, str] = {
     "claude": "claude-opus-5-5",
     "chatgpt": "gpt-6-luna",
+}
+
+_HARNESS_DEFAULT_WRITER: dict[str, str] = {
+    "claude_code": "claude-opus-5-5",
+    "codex": "gpt-6-luna",
+    "antigravity": "gemini-4-hydrogen",
 }
 
 # Preferred critic family ranking per writer family: cross-family frontier critics come first so
@@ -139,23 +159,86 @@ def connected_subscription_records(
     return tuple(records)
 
 
+def _connected_subscription_entries(
+    connection: sqlite3.Connection,
+) -> tuple[tuple[model_keys.SubscriptionName, str | None], ...]:
+    """Connected $0 subscriptions (config.yaml first, then primary and backup DB records)."""
+    records = connected_subscription_records(connection)
+    by_name = {sub.name: sub for sub in records}
+    ordered: list[model_keys.SubscriptionName] = []
+    if (configured := subscription_choice.in_config()) is not None:
+        ordered.append(configured)
+    for sub in records:
+        if sub.name not in ordered:
+            ordered.append(sub.name)
+    return tuple((name, by_name[name].model if name in by_name else None) for name in ordered)
+
+
 def effective_writer_model(
     connection: sqlite3.Connection,
     writer_model: str | None = None,
+    harness: str | None = None,
 ) -> str:
-    """Resolve the active writer model across session override, primary subscription, saved key,
-    or profile default."""
+    """Resolve the active writer model across session override, external harness default,
+    primary subscription, saved key, or profile default."""
     if writer_model and writer_model.strip():
         return writer_model.strip()
-    if (sub := model_keys.subscription(connection)) is not None:
-        if sub.model and sub.model.strip():
-            return sub.model.strip()
-        if fallback := _SUBSCRIPTION_CRITIC_DEFAULT.get(sub.name):
+    if harness and (harness_default := _HARNESS_DEFAULT_WRITER.get(harness.strip())):
+        return harness_default
+    for name, chosen_model in _connected_subscription_entries(connection):
+        if chosen_model and chosen_model.strip():
+            return chosen_model.strip()
+        if fallback := _SUBSCRIPTION_CRITIC_DEFAULT.get(name):
             return fallback
     saved = model_keys.saved(connection)
     if saved is not None and saved.refused_at is None and saved.model.strip():
         return saved.model.strip()
     return config.language_model().model
+
+
+def _saved_key_backs(saved: model_keys.OwnKey | None, model: str, fam: ModelFamily) -> bool:
+    if saved is None or saved.refused_at is not None:
+        return False
+    if saved.model.strip().lower() == model.strip().lower():
+        return True
+    if saved.provider == "openrouter" and "/" in model:
+        return True
+    return model_family(_PROVIDER_CRITIC_DEFAULT.get(saved.provider, saved.model)) == fam
+
+
+def _is_model_backed(
+    connection: sqlite3.Connection,
+    model: str,
+    secret_lookup: Callable[[str], str | None],
+) -> bool:
+    fam = model_family(model)
+    for sub_name, _ in _connected_subscription_entries(connection):
+        if _SUBSCRIPTION_FAMILY.get(sub_name) == fam:
+            return True
+    if _saved_key_backs(model_keys.saved(connection), model, fam):
+        return True
+    if _saved_key_backs(model_keys.saved_background(connection), model, fam):
+        return True
+    env_key = _FAMILY_SECRET_KEY.get(fam)
+    if env_key and (secret_lookup(env_key) or "").strip():
+        return True
+    return "/" in model and bool((secret_lookup("OPENROUTER_API_KEY") or "").strip())
+
+
+def _add_saved_key_candidates(
+    items: list[FusionCandidate],
+    seen: set[str],
+    connection: sqlite3.Connection,
+) -> None:
+    saved = model_keys.saved(connection)
+    if saved is not None and saved.refused_at is None:
+        preferred = _PROVIDER_CRITIC_DEFAULT.get(saved.provider, saved.model)
+        _add_candidate(items, seen, preferred, f"saved_key:{saved.provider}")
+        _add_candidate(items, seen, saved.model, f"saved_key:{saved.provider}")
+
+    saved_bg = model_keys.saved_background(connection)
+    if saved_bg is not None and saved_bg.refused_at is None:
+        _add_candidate(items, seen, saved_bg.model, f"background_key:{saved_bg.provider}")
 
 
 def _available_critic_candidates(
@@ -169,59 +252,64 @@ def _available_critic_candidates(
     items: list[FusionCandidate] = []
     seen: set[str] = set()
 
-    if configured_reviewer:
+    reviewer_backed = bool(
+        configured_reviewer and _is_model_backed(connection, configured_reviewer, secret_lookup)
+    )
+    if configured_reviewer and reviewer_backed:
         _add_candidate(items, seen, configured_reviewer, "reviewer_config")
 
-    for sub in connected_subscription_records(connection):
-        if sub.model and sub.model.strip():
-            _add_candidate(items, seen, sub.model, f"subscription:{sub.name}")
-        _add_candidate(
-            items, seen, _SUBSCRIPTION_CRITIC_DEFAULT.get(sub.name), f"subscription:{sub.name}"
-        )
+    for name, chosen_model in _connected_subscription_entries(connection):
+        _add_candidate(items, seen, chosen_model, f"subscription:{name}")
+        _add_candidate(items, seen, _SUBSCRIPTION_CRITIC_DEFAULT.get(name), f"subscription:{name}")
 
-    saved = model_keys.saved(connection)
-    if saved is not None and saved.refused_at is None:
-        preferred = _PROVIDER_CRITIC_DEFAULT.get(saved.provider, saved.model)
-        _add_candidate(items, seen, preferred, f"saved_key:{saved.provider}")
-        _add_candidate(items, seen, saved.model, f"saved_key:{saved.provider}")
-
-    saved_bg = model_keys.saved_background(connection)
-    if saved_bg is not None and saved_bg.refused_at is None:
-        _add_candidate(items, seen, saved_bg.model, f"background_key:{saved_bg.provider}")
+    _add_saved_key_candidates(items, seen, connection)
 
     for env_key, model_name in _STRONG_CRITIC_BY_KEY:
         if (secret_lookup(env_key) or "").strip():
             _add_candidate(items, seen, model_name, f"secret:{env_key}")
 
-    if profile_model:
-        _add_candidate(items, seen, profile_model, "profile_default")
+    if configured_reviewer and not reviewer_backed:
+        _add_candidate(items, seen, configured_reviewer, "profile_default")
+    _add_candidate(items, seen, profile_model, "profile_default")
 
     return tuple(items)
+
+
+def _pick_cross_family(
+    candidates: Sequence[FusionCandidate],
+    writer_fam: ModelFamily,
+) -> FusionCandidate | None:
+    priority = _FAMILY_PRIORITY.get(writer_fam, _FAMILY_PRIORITY["other"])
+    for fam in priority:
+        if fam == writer_fam:
+            continue
+        for candidate in candidates:
+            if candidate.family == fam:
+                return candidate
+    return None
 
 
 def pick_fusion_candidate(
     writer_model: str | None,
     candidates: Sequence[FusionCandidate],
 ) -> ResolvedFusionAdvisor:
-    """Choose the highest-priority cross-family critic, else best available same-family critic."""
+    """Choose the highest-priority backed cross-family critic, else best available backed critic,
+    falling back to unbacked `profile_default` only when no backed candidate exists."""
     writer_fam = model_family(writer_model)
     writer_norm = (writer_model or "").strip().lower()
-    priority = _FAMILY_PRIORITY.get(writer_fam, _FAMILY_PRIORITY["other"])
+    backed = [c for c in candidates if c.source != "profile_default"]
+    pool = backed if backed else list(candidates)
 
-    for fam in priority:
-        if fam == writer_fam:
-            continue
-        for candidate in candidates:
-            if candidate.family == fam:
-                return ResolvedFusionAdvisor(
-                    model=candidate.model,
-                    family=candidate.family,
-                    cross_family=True,
-                    source=candidate.source,
-                    auto_selected=True,
-                )
+    if cross := _pick_cross_family(pool, writer_fam):
+        return ResolvedFusionAdvisor(
+            model=cross.model,
+            family=cross.family,
+            cross_family=True,
+            source=cross.source,
+            auto_selected=True,
+        )
 
-    for candidate in candidates:
+    for candidate in pool:
         if candidate.model.lower() != writer_norm:
             return ResolvedFusionAdvisor(
                 model=candidate.model,
@@ -231,8 +319,8 @@ def pick_fusion_candidate(
                 auto_selected=True,
             )
 
-    if candidates:
-        first = candidates[0]
+    if pool:
+        first = pool[0]
         return ResolvedFusionAdvisor(
             model=first.model,
             family=first.family,
@@ -254,11 +342,12 @@ def suggest_fusion_advisor(
     connection: sqlite3.Connection,
     *,
     writer_model: str | None = None,
+    harness: str | None = None,
     secret_lookup: Callable[[str], str | None] = config.secret,
 ) -> ResolvedFusionAdvisor:
     """Compute the suggested smart Fusion critic for `writer_model` on this profile."""
     lm = config.language_model()
-    effective_writer = effective_writer_model(connection, writer_model)
+    effective_writer = effective_writer_model(connection, writer_model, harness=harness)
     reviewer_cfg = config.reviewer_model()
     candidates = _available_critic_candidates(
         connection,
@@ -274,11 +363,12 @@ def resolve_advisor_target(
     configured_advisor: str | None,
     *,
     writer_model: str | None = None,
+    harness: str | None = None,
     secret_lookup: Callable[[str], str | None] = config.secret,
 ) -> ResolvedFusionAdvisor:
     """Resolve `code_sessions.advisor_model` (`None`, `'auto'`, or explicit model id)."""
     cleaned = (configured_advisor or "").strip()
-    effective_writer = effective_writer_model(connection, writer_model)
+    effective_writer = effective_writer_model(connection, writer_model, harness=harness)
     writer_fam = model_family(effective_writer)
     if not cleaned:
         return ResolvedFusionAdvisor(
@@ -292,6 +382,7 @@ def resolve_advisor_target(
         return suggest_fusion_advisor(
             connection,
             writer_model=effective_writer,
+            harness=harness,
             secret_lookup=secret_lookup,
         )
     fam = model_family(cleaned)

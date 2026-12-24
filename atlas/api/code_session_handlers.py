@@ -129,7 +129,11 @@ def _device_name(connection: RpcConnection, device_id: str | None) -> str:
 
 def _view(connection: RpcConnection, bound: CodeSession) -> CodeSessionView:
     found = stored.find_session(connection.database, bound.session_id)
-    suggested = suggest_fusion_advisor(connection.database, writer_model=bound.model_override).model
+    suggested = suggest_fusion_advisor(
+        connection.database,
+        writer_model=bound.model_override,
+        harness=bound.harness,
+    ).model
     kept = code_program_sessions.get(connection.database, bound.session_id, bound.harness)
     return CodeSessionView(
         session_id=bound.session_id,
