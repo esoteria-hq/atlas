@@ -6,6 +6,7 @@ import { cn } from "../../lib/utils";
 import { attempt } from "../../lib/attempt";
 import { prefersReducedMotion } from "../../lib/reduced-motion";
 import { nextFrame } from "../../lib/timers";
+import { useCodeShortcuts } from "../../lib/use-custom-shortcut";
 import { useMessageJump } from "../../lib/use-message-jump";
 import { READ_COLUMN } from "../../components/page";
 import { OutOfDateNote } from "../../components/out-of-date";
@@ -15,6 +16,7 @@ import type { CanvasSelection, CodeSessionView } from "../../../contract/generat
 import { type CanvasHost, CanvasHostContext } from "../files/canvas-host";
 import { toast } from "../../components/toast";
 import { useScreenStore } from "../../store/screen";
+import { buildCodeWorkspaceShortcuts } from "../../store/code-shortcuts";
 import { codeWorkspaceItem, type CodeWorkspaceTab, useSidePane } from "../../store/side-pane";
 import { reason } from "../../api";
 import { useCodeSession, useCodeSessionDetach } from "../../api/code-sessions";
@@ -150,6 +152,17 @@ export function SessionPage() {
       sidePane.open(sessionId, codeWorkspaceItem(sessionId, tab));
     }
   };
+  useCodeShortcuts(
+    buildCodeWorkspaceShortcuts({
+      sessionId,
+      paneCodeTab,
+      lastCodeTab: here.lastCodeTab,
+      sidePane,
+      splitActive: split.active,
+      closeSplit: split.closeSplit,
+    }),
+    isCodeSession,
+  );
   const canSend = state.connection === "open" && !state.opening;
   const streamingReply = state.messages.find(isStreaming) ?? null;
   const streaming = streamingReply !== null;
@@ -651,16 +664,10 @@ function messageChars(message: TranscriptMessage): number {
   }
   let chars = 0;
   if (message.thoughtDetails && message.thoughtDetails.length > 0) {
-    for (const entry of message.thoughtDetails) {
-      chars += entry.detail ? entry.detail.length : entry.text.length;
-    }
+    for (const entry of message.thoughtDetails) chars += (entry.detail ?? entry.text).length;
   } else if (message.thoughts.length > 0) {
-    for (const entry of message.thoughts) {
-      chars += entry.length;
-    }
-  } else if (message.thought) {
-    chars += message.thought.length;
-  }
+    for (const entry of message.thoughts) chars += entry.length;
+  } else if (message.thought) chars += message.thought.length;
   for (const part of message.parts) {
     switch (part.kind) {
       case "text":
@@ -678,19 +685,15 @@ function messageChars(message: TranscriptMessage): number {
       case "tool": {
         chars += part.name.length + part.summary.length + jsonCharCount(part.arguments);
         const detail = part.detail;
-        if (detail?.kind === "edit" || detail?.kind === "write") {
+        if (detail?.kind === "edit" || detail?.kind === "write")
           chars += detail.path.length + (detail.diff?.length ?? 0);
-        } else if (detail?.kind === "shell" || detail?.kind === "script") {
+        else if (detail?.kind === "shell" || detail?.kind === "script")
           chars += Math.max(part.output?.length ?? 0, detail.output?.length ?? 0);
-        } else if (detail?.kind === "advisor") {
-          chars += detail.output?.length ?? 0;
-        } else if (detail?.kind === "read") {
-          chars += detail.path.length;
-        } else if (detail?.kind === "task") {
+        else if (detail?.kind === "advisor") chars += detail.output?.length ?? 0;
+        else if (detail?.kind === "read") chars += detail.path.length;
+        else if (detail?.kind === "task")
           chars += (detail.description?.length ?? 0) + (detail.worktree_summary?.length ?? 0);
-        } else if (part.output) {
-          chars += part.output.length;
-        }
+        else if (part.output) chars += part.output.length;
         break;
       }
       case "ai_change":
@@ -710,9 +713,7 @@ function estimateContextUsage(
   lastInputTokens: number | null = null,
 ): ChatContextUsage {
   const budgetTokens = contextBudgetForModel(model);
-  if (messages.length === 0) {
-    return { usedTokens: 0, budgetTokens, percent: 0, measured: false };
-  }
+  if (messages.length === 0) return { usedTokens: 0, budgetTokens, percent: 0, measured: false };
 
   const hasMeasured = (lastInputTokens ?? 0) > 0;
   let tokens: number;
@@ -743,9 +744,7 @@ function estimateContextUsage(
             Boolean(message.thought) ||
             Boolean(message.thoughts?.length))),
     );
-  if (!hasActivity) {
-    return { usedTokens: 0, budgetTokens, percent: 0, measured: false };
-  }
+  if (!hasActivity) return { usedTokens: 0, budgetTokens, percent: 0, measured: false };
   const usedTokens = Math.max(1, Math.round(tokens));
   const percent = Math.min(99, Math.max(1, Math.round((usedTokens / budgetTokens) * 100)));
   return { usedTokens, budgetTokens, percent, measured: hasMeasured };

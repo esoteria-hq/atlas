@@ -37,6 +37,13 @@
       "what": "Whether the chat composer sends on ⌘↵ / Ctrl+↵ and inserts a newline on plain Enter: \"1\"."
     },
     {
+      "key": "atlas:code-shortcuts:v1",
+      "in": "localStorage",
+      "owner": "src/renderer/store/code-shortcuts.ts",
+      "signOut": "keep",
+      "what": "Custom keyboard shortcuts for Atlas Code workspace actions: JSON map of action to combo."
+    },
+    {
       "key": "atlas.views-off",
       "in": "localStorage",
       "owner": "src/renderer/store/views-off.ts",
