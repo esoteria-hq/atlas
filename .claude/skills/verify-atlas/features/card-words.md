@@ -43,7 +43,7 @@ engine-authored words and provider wiring, with no live-model judgment or real S
 6. Check `Post in #deals: Acme pilot update` and `Post in #deals: Globex renewal note` on the
    page and in `approval.list`. Both are pending under the connection's card, the second with
    `failed_before`.
-7. Both invitation rows read `Invite Priya Shah and 2 others…`, with distinct visible detail.
+7. Both invitation rows read `Invite Priya Shah and 2 others to Q4 enterprise security architecture, compliance scope…`, with distinct visible detail.
    Save both rows, open one and Discard it. Before any reload or RPC read, observe the remaining
    row's detail disappear. Then read approval.list to confirm one card dismissed and the
    remaining card's row_detail null. A typed edit in an open draft is local until its decision;
@@ -85,7 +85,6 @@ snapshots, and RPC reads before `down`. A fresh engine is required after Python 
 
 ## Gotchas
 
-- `lost_slack.py`'s `--long-twins` seed (`Invite Priya Shah and 2 others: Acme pilot kickoff` / `Globex renewal review`) is 10 to 11 words / 52 to 55 chars, which fits uncut under the raised 14-word / 90-character row-title cap in `atlas/api/row_titles.py`; step 7's truncation and `row_detail` disappearance check needs a longer >14-word or >90-char twin seed to trigger truncation.
 - Read the full `Needs you, …` rail name from `snapshot` and pass `--exact --in navigation:Atlas`.
   `Connectors` is no longer a top-level rail button: healthy access lives under `Plugins` › `Connectors`, while the closed-by-default account menu (`button "account and settings" --in navigation:Atlas`) shows `Connectors need a look` (`aria-label="Connectors, <N> needs you"`) only while `lost > 0`. Work areas with `N need you` likewise live inside the closed-by-default `Work` menu (`menu "Work"`).
 - A card already open has a heading and keys, not its own row button. Close it before selecting
