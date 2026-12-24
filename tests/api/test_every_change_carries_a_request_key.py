@@ -167,6 +167,8 @@ READS = frozenset(
         "session.resume",
         "session.search",
         "share.list",
+        "skill.file_read",
+        "skill.history",
         "skill.list",
         "skill.read",
         "source.list",

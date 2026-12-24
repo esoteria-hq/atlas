@@ -41,6 +41,52 @@ OWN_NOTES = (
 skill_retrieval.register()
 
 
+def _read_skill_member(
+    name: str,
+    member: str,
+    skills: list[catalog.Skill],
+    context: ToolContext,
+) -> dict[str, Any]:
+    try:
+        loaded = catalog.load(
+            name, member, context.catalog.offered, extra_roots=context.catalog.skill_roots
+        )
+    except UnicodeError:
+        skill_obj = catalog.resolve(
+            name, context.catalog.offered, extra_roots=context.catalog.skill_roots
+        )
+        member_bytes = catalog.snapshot(skill_obj).get(member)
+        if member_bytes is None:
+            raise
+        return {
+            **skill_obj.view(),
+            "file_path": member,
+            "binary": True,
+            "size_bytes": len(member_bytes),
+            "sha256": hashlib.sha256(member_bytes).hexdigest(),
+            "content": None,
+            "files": [f for f in catalog.members(skill_obj.directory) if not is_record(f)],
+            "message": "This supporting file is binary and cannot be displayed as plain text.",
+            "note": OWN_NOTES,
+        }
+    disclosed_names: list[str] = []
+    if member == "SKILL.md":
+        work_area_rules.skill_loaded(context.database, context.session_id, loaded["name"])
+        loaded_skill = next((s for s in skills if s.id == loaded["id"]), None)
+        if loaded_skill is not None and loaded_skill.include_tools:
+            disclosed_names = [
+                str(tool["name"])
+                for tool in resolve_included_tools(loaded_skill.include_tools, context)
+            ]
+    return {
+        **loaded,
+        "content": _body(loaded["content"]) if member == "SKILL.md" else loaded["content"],
+        "files": [f for f in loaded["files"] if not is_record(f)],
+        **({"disclosed_tools": disclosed_names} if disclosed_names else {}),
+        "note": OWN_NOTES,
+    }
+
+
 async def view(args: JsonObject, context: ToolContext) -> str:
     """A skill loaded by `name` (with `file_path`, one of its files), or the best `MATCHES` for
     `query`, loading none. A source-qualified id this run can't reach is refused, never
@@ -74,27 +120,7 @@ async def view(args: JsonObject, context: ToolContext) -> str:
         member = str(file_path or "SKILL.md")
         if is_record(member):
             raise ValueError("Choose a member inside this skill package.")
-        loaded = catalog.load(
-            str(name), member, context.catalog.offered, extra_roots=context.catalog.skill_roots
-        )
-        disclosed_names: list[str] = []
-        if member == "SKILL.md":
-            work_area_rules.skill_loaded(context.database, context.session_id, loaded["name"])
-            loaded_skill = next((s for s in skills if s.id == loaded["id"]), None)
-            if loaded_skill is not None and loaded_skill.include_tools:
-                disclosed_names = [
-                    str(tool["name"])
-                    for tool in resolve_included_tools(loaded_skill.include_tools, context)
-                ]
-        return json.dumps(
-            {
-                **loaded,
-                "content": _body(loaded["content"]) if member == "SKILL.md" else loaded["content"],
-                "files": [f for f in loaded["files"] if not is_record(f)],
-                **({"disclosed_tools": disclosed_names} if disclosed_names else {}),
-                "note": OWN_NOTES,
-            }
-        )
+        return json.dumps(_read_skill_member(str(name), member, skills, context))
     except (ValueError, OSError, UnicodeError) as error:
         return tool_error(str(error))
 

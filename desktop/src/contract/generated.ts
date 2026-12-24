@@ -15891,6 +15891,7 @@ export interface SkillView {
   connector?: string | null;
   kind?: SkillKind | null;
   category?: string | null;
+  file_count?: number | null;
 }
 
 export type SkillListParams = Record<string, never>;
@@ -15925,6 +15926,7 @@ export interface SkillReadResult {
   connector?: string | null;
   kind?: SkillKind | null;
   category?: string | null;
+  file_count?: number | null;
   content: string;
   files: string[];
 }
@@ -15943,6 +15945,108 @@ export interface SkillImportParams {
 
 export interface SkillChangeResult {
   id: string;
+}
+
+export interface SkillFileEntry {
+  path: string;
+  size_bytes: number;
+  editable: boolean;
+}
+
+export interface SkillFileReadParams {
+  id: string;
+  file_path?: string;
+}
+
+export interface SkillFileReadResult {
+  id: string;
+  name: string;
+  origin: string;
+  version: string;
+  file_path: string;
+  editable: boolean;
+  content: string | null;
+  sha256: string;
+  size_bytes: number;
+  files: SkillFileEntry[];
+  total_bytes: number;
+  max_file_bytes: number;
+  max_package_bytes: number;
+}
+
+export interface SkillFileWriteParams {
+  id: string;
+  request_key?: string | null;
+  file_path: string;
+  content?: string | null;
+  content_base64?: string | null;
+  opened_sha256?: string | null;
+  summary?: string | null;
+}
+
+export interface SkillFileDeleteParams {
+  id: string;
+  request_key?: string | null;
+  file_path: string;
+  opened_sha256?: string | null;
+  summary?: string | null;
+}
+
+export interface SkillFileSaved {
+  status: "saved";
+  id: string;
+  file_path: string;
+  sha256?: string | null;
+  version: string;
+  revision_id: string;
+}
+
+export interface SkillFileStale {
+  status: "stale";
+  id: string;
+  file_path: string;
+  sha256?: string | null;
+  reason: string;
+}
+
+export interface SkillFileRefused {
+  status: "refused";
+  id: string;
+  file_path: string;
+  reason: string;
+}
+
+export type SkillFileOutcome = SkillFileSaved | SkillFileStale | SkillFileRefused;
+
+export interface SkillFileWriteResult {
+  outcome: SkillFileOutcome;
+}
+
+export interface SkillRevisionView {
+  id: string;
+  at_ms: number;
+  line: string;
+  paths: string[];
+  diff: string[];
+  restorable: boolean;
+}
+
+export interface SkillHistoryResult {
+  id: string;
+  revisions: SkillRevisionView[];
+}
+
+export interface SkillRollbackParams {
+  id: string;
+  request_key?: string | null;
+  revision_id: string;
+}
+
+export interface SkillRollbackResult {
+  id: string;
+  version: string;
+  revision_id: string;
+  restored_paths: string[];
 }
 
 // atlas.api.contracts.slack_events: External Slack message envelopes and strict Atlas callback
@@ -20533,6 +20637,14 @@ export interface RpcMethods {
   "share.revoke": { params: ShareRevokeParams; result: ShareRevokeResult };
   /** Enable or disable a skill. */
   "skill.enable": { params: SkillEnableParams; result: SkillChangeResult };
+  /** Remove a supporting file from a personal skill. */
+  "skill.file_delete": { params: SkillFileDeleteParams; result: SkillFileWriteResult };
+  /** Read one file and folder metadata inside a skill. */
+  "skill.file_read": { params: SkillFileReadParams; result: SkillFileReadResult };
+  /** Create or edit a file inside a personal skill. */
+  "skill.file_write": { params: SkillFileWriteParams; result: SkillFileWriteResult };
+  /** List edit history revisions for a personal skill. */
+  "skill.history": { params: SkillParams; result: SkillHistoryResult };
   /** Import a personal skill package. */
   "skill.import": { params: SkillImportParams; result: SkillChangeResult };
   /** List product skills. */
@@ -20541,6 +20653,8 @@ export interface RpcMethods {
   "skill.read": { params: SkillReadParams; result: SkillReadResult };
   /** Remove a personal skill or disable a bundled one. */
   "skill.remove": { params: SkillRemoveParams; result: SkillChangeResult };
+  /** Roll back a personal skill folder to an earlier snapshot. */
+  "skill.rollback": { params: SkillRollbackParams; result: SkillRollbackResult };
   /** Observation capability and current health for connected sources. */
   "source.list": { params: SourceListParams; result: SourceListResult };
   /**

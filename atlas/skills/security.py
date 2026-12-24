@@ -19,7 +19,7 @@ from atlas.instruction_security import (
 )
 from atlas.memory import threats
 
-_DATA_SUFFIXES = frozenset(
+DATA_SUFFIXES = frozenset(
     {
         ".png",
         ".jpg",
@@ -35,6 +35,7 @@ _DATA_SUFFIXES = frozenset(
         ".bin",
     }
 )
+_DATA_SUFFIXES = DATA_SUFFIXES
 _ADMITTED_AT_MOST = 4096
 _admitted: OrderedDict[tuple[str, str, str], str | None] = OrderedDict()
 _kept: dict[str, str | None] | None = None
